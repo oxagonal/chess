@@ -1,6 +1,8 @@
 // Offline support: the app shell is cached so training works without a connection.
 // Your data already lives in IndexedDB on the device; Lichess/Chess.com requests are never cached here.
 const CACHE = 'chess-prep-v1';
+// The stop watcher's id on this phone (written by the app): what to ask when a push comes in.
+const PUSH_CACHE = 'tabiya-push';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -8,14 +10,15 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PUSH_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
 
   if (req.mode === 'navigate') {
     // Network first so a new deploy is picked up; fall back to the cached page offline.
@@ -45,4 +48,34 @@ self.addEventListener('fetch', (event) => {
         }),
     ),
   );
+});
+
+// The stop watcher (Plan tab → Tell me while I play): a push only wakes this up; what to say comes
+// from the watcher itself. iOS wants every push to show a notification.
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    (async () => {
+      let title = 'Time to stop';
+      let body = "Your stop rule says so. Close the app: you said you'd stop.";
+      try {
+        const hit = await (await caches.open(PUSH_CACHE)).match('/push-id');
+        const id = hit && (await hit.text());
+        if (id) {
+          const m = await (await fetch(`/api/push/message?id=${encodeURIComponent(id)}`, { cache: 'no-store' })).json();
+          if (m && m.title) {
+            title = m.title;
+            body = m.body || '';
+          }
+        }
+      } catch (e) {
+        /* the generic message, then */
+      }
+      await self.registration.showNotification(title, { body, tag: 'tabiya-stop', renotify: true, icon: './icon-192.png', badge: './icon-192.png' });
+    })(),
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow('./#/plan'));
 });

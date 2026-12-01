@@ -44,6 +44,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   it, and your phone can too: an iPhone/iPad Shortcut runs when you open Chess.com, asks `/api/stop` about your
   latest Chess.com and Lichess games, and sends you back to the Home Screen if it says STOP. With device sync
   on, the rule lives in a private gist that Tabiya keeps up to date, so you only ever change it in Tabiya.
+  That check only runs when you open the app, so for the games you play without leaving it there's *Tell me
+  while I play*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) looks at
+  your games every minute while you're playing and sends a notification the moment your rule says stop, then
+  after every game past it (on an iPhone, from Tabiya on the Home Screen). Daily games don't count towards a
+  session.
 - **Split into chapters** — a chapter's ⋯ menu suggests chapters from the opening names of its lines (by
   position, so transposed move orders land together); rename, merge or leave out suggestions first.
 - **Import wizard** — Repertoire → *Import a Lichess study or PGN*: study chapters become chapters (or go into
@@ -245,7 +250,8 @@ Repertoires, notes, training progress and history, games, coverage results and s
 Lichess API token stays on each device. It syncs when the app opens, a few seconds after you change
 something, when you switch away from the app, and every minute while it's open if another device has
 synced. Changes merge record by record (the newer edit of each move/card wins; deletions carry over), so
-training on both devices between syncs loses nothing. With sync on, **Restore backup** and **Delete all
+training on both devices between syncs loses nothing. A game keeps what you added on either device (your
+review, takeaways, what to work on, notes, the engine's findings), even when the other one downloaded it later. With sync on, **Restore backup** and **Delete all
 data** apply to every device.
 
 ## Where the probabilities come from

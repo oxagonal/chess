@@ -5,7 +5,7 @@
  */
 import { planTotals, weekStart, type PlanTotals } from './plan';
 import { SESSION_GAP, stopCheck, type StopRule } from './stopRule';
-import { asSessionGame } from './tilt';
+import { asSessionGame, liveOnline } from './tilt';
 import type { Activity, StoredGame } from './types';
 
 const DAY = 86_400_000;
@@ -23,9 +23,9 @@ export interface SessionLook {
   points: number;
 }
 
-/** Your online games, oldest first, as sessions (sorted by when they started). */
+/** Your online games played in one sitting (no daily games), oldest first, as sessions. */
 export function sessions(games: readonly StoredGame[]): StoredGame[][] {
-  const online = games.filter((g) => g.source !== 'otb').sort((a, b) => a.playedAt - b.playedAt);
+  const online = games.filter(liveOnline).sort((a, b) => a.playedAt - b.playedAt);
   const out: StoredGame[][] = [];
   for (const g of online) {
     const last = out[out.length - 1];

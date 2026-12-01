@@ -12,7 +12,7 @@ const UA = 'Tabiya stop check (+https://chess.oxagon.workers.dev)';
 const LOOK_BACK = 12 * 3600_000;
 const DRAWS = new Set(['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient']);
 
-type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
+export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
 
 function text(body: string, status = 200): Response {
   return new Response(body, {
@@ -31,32 +31,40 @@ export function wantsPage(url: URL, headers?: Headers): boolean {
   return !!headers && /text\/html/.test(headers.get('accept') ?? '') && /^Mozilla\//.test(headers.get('user-agent') ?? '');
 }
 
-export async function handleStop(url: URL, now = Date.now(), fetcher: Fetcher = fetch, headers?: Headers): Promise<Response> {
-  const q = url.searchParams;
-  const page = wantsPage(url, headers);
-  let doc: StopRuleDoc;
+/** Your stop rule and accounts, from the link's query: the gist it names, or the link itself. */
+export async function loadDoc(q: URLSearchParams, now: number, fetcher: Fetcher = fetch): Promise<{ doc: StopRuleDoc } | { error: string; status?: number }> {
   const ref = q.get('rule');
-  if (ref) {
-    const m = /^([A-Za-z0-9-]{1,39})\/([0-9a-f]{20,40})$/.exec(ref);
-    if (!m) return text("OK. This link doesn't look right. Copy it again from Tabiya's Plan tab.", 400);
-    try {
-      const res = await fetcher(`https://gist.githubusercontent.com/${m[1]}/${m[2]}/raw/${STOP_FILE}?t=${Math.floor(now / 60_000)}`, {
-        headers: { 'User-Agent': UA },
-      });
-      if (!res.ok) return text(`OK. Couldn't load your stop rule (GitHub said ${res.status}). Set it up again from Tabiya's Plan tab.`);
-      doc = (await res.json()) as StopRuleDoc;
-    } catch {
-      return text("OK. Couldn't load your stop rule just now.");
-    }
-  } else {
+  if (!ref) {
     const n = (k: string) => (q.has(k) ? Number(q.get(k)) : undefined);
-    doc = { chesscom: q.get('cc') ?? undefined, lichess: q.get('li') ?? undefined, games: n('games'), losses: n('losses'), drop: n('drop'), onTime: q.has('ontime') ? q.get('ontime') !== '0' : undefined };
+    return { doc: { chesscom: q.get('cc') ?? undefined, lichess: q.get('li') ?? undefined, games: n('games'), losses: n('losses'), drop: n('drop'), onTime: q.has('ontime') ? q.get('ontime') !== '0' : undefined } };
   }
+  const m = /^([A-Za-z0-9-]{1,39})\/([0-9a-f]{20,40})$/.exec(ref);
+  if (!m) return { error: "OK. This link doesn't look right. Copy it again from Tabiya's Plan tab.", status: 400 };
+  try {
+    const res = await fetcher(`https://gist.githubusercontent.com/${m[1]}/${m[2]}/raw/${STOP_FILE}?t=${Math.floor(now / 60_000)}`, {
+      headers: { 'User-Agent': UA },
+    });
+    if (!res.ok) return { error: `OK. Couldn't load your stop rule (GitHub said ${res.status}). Set it up again from Tabiya's Plan tab.` };
+    return { doc: (await res.json()) as StopRuleDoc };
+  } catch {
+    return { error: "OK. Couldn't load your stop rule just now." };
+  }
+}
+
+export interface CheckRun {
+  check: StopCheck;
+  rule: StopRule;
+  /** Sites that couldn't be reached. */
+  failed: string[];
+}
+
+/** Your latest games against your rule (undefined: no username to check). */
+export async function runCheck(doc: StopRuleDoc, now: number, fetcher: Fetcher = fetch): Promise<CheckRun | undefined> {
   const rule = normalRule(doc);
   const sources: [string, Promise<SessionGame[]>][] = [];
   if (doc.chesscom?.trim()) sources.push(['Chess.com', chesscomGames(doc.chesscom.trim(), now, fetcher)]);
   if (doc.lichess?.trim()) sources.push(['Lichess', lichessGames(doc.lichess.trim(), now, fetcher)]);
-  if (!sources.length) return text("OK. There's no Chess.com or Lichess username to check. Add yours in Tabiya's Settings.");
+  if (!sources.length) return undefined;
   const games: SessionGame[] = [];
   const failed: string[] = [];
   for (const [name, p] of sources) {
@@ -66,7 +74,17 @@ export async function handleStop(url: URL, now = Date.now(), fetcher: Fetcher = 
       failed.push(name);
     }
   }
-  const check = stopCheck(games, rule, now);
+  return { check: stopCheck(games, rule, now), rule, failed };
+}
+
+export async function handleStop(url: URL, now = Date.now(), fetcher: Fetcher = fetch, headers?: Headers): Promise<Response> {
+  const q = url.searchParams;
+  const page = wantsPage(url, headers);
+  const loaded = await loadDoc(q, now, fetcher);
+  if ('error' in loaded) return text(loaded.error, loaded.status);
+  const run = await runCheck(loaded.doc, now, fetcher);
+  if (!run) return text("OK. There's no Chess.com or Lichess username to check. Add yours in Tabiya's Settings.");
+  const { check, rule, failed } = run;
   if (q.get('format') === 'json') {
     return new Response(JSON.stringify({ stop: check.reasons.length > 0, reasons: check.reasons, games: check.session.length, rule, failed }), {
       headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },

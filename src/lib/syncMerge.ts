@@ -155,17 +155,25 @@ function resolve(table: SyncTable, l: Row, r: Row): Row {
   if (vl === vr) return r;
   const newer = vl > vr ? l : r;
   const older = newer === l ? r : l;
-  if (table === 'games') {
-    // A computer review run on one device and "prep applied" on another must both survive.
-    const g = { ...newer };
-    if (older.prepApplied && !g.prepApplied) g.prepApplied = true;
-    if (!g.review && older.review) g.review = older.review;
-    // Cleared annotations / side lines are stored as {} / [], so only a copy that never had them takes the other's.
-    if (g.annotations === undefined && older.annotations) g.annotations = older.annotations;
-    if (g.lines === undefined && older.lines) g.lines = older.lines;
-    return sameRow(g, newer) ? newer : g;
-  }
+  if (table === 'games') return sameRow(mergeGame(newer, older), newer) ? newer : mergeGame(newer, older);
   return newer;
+}
+
+/**
+ * A game both devices have: the newer copy, plus what you added on the other one that it doesn't
+ * have — a game is downloaded on each device on its own, and the copy downloaded later is "newer"
+ * even though it has none of the review you did on the first (done, takeaways, what to work on,
+ * notes, side lines, the computer review, what the Stockfish box found).
+ */
+export function mergeGame(newer: Row, older: Row): Row {
+  const g = { ...newer };
+  if (older.prepApplied && !g.prepApplied) g.prepApplied = true;
+  if (!g.review && older.review) g.review = older.review;
+  // Cleared notes / side lines / takeaways are stored as {} / [] / '', so only a copy that never had them takes the other's.
+  for (const k of ['annotations', 'lines', 'takeaways', 'workOn', 'reviewedAt'] as const) if (g[k] === undefined && older[k] !== undefined) g[k] = older[k];
+  // Engine findings by position: both devices' (the newer's where both have one).
+  for (const k of ['liveEvals', 'bestLines'] as const) if (older[k]) g[k] = { ...older[k], ...(g[k] ?? {}) };
+  return g;
 }
 
 export interface MergeInput {

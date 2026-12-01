@@ -4,6 +4,7 @@ import { normalRule, type StopRule } from '../lib/stopRule';
 import { useSyncStatus } from '../services/cloudSync';
 import { plainStopCheckLink, publishStopRule, stopCheckLink, stopRuleDoc } from '../services/stopCheck';
 import { href } from '../router';
+import { startWatch, stopWatch, testWatch, updateWatch, watchId, watchStatus, watchSupport, type WatchStatus } from '../services/stopWatch';
 
 /**
  * Your stop rule (Noël Studer: decide before you start how many games you'll play, and when a
@@ -86,6 +87,7 @@ export function StopRuleCard() {
           or a loss on time
         </label>
       </div>
+      <WhilePlaying link={link ?? (names ? plainStopCheckLink(s) : undefined)} names={names} />
       <p className="muted small" style={{ margin: 0 }}>
         Games less than 45 minutes apart count as one session. Set a number to 0 to turn it off. Home will tell you when you hit
         your rule, and your phone can check every time you open Chess.com.{' '}
@@ -151,6 +153,86 @@ export function StopRuleCard() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * "Tell me while I play": the phone check runs when you open Chess.com, not between games; the stop
+ * watcher looks every minute while you play and notifies you over the app the moment your rule says
+ * stop — and after each game past it.
+ */
+function WhilePlaying({ link, names }: { link?: string; names: boolean }) {
+  const support = watchSupport();
+  const [on, setOn] = useState(() => !!watchId());
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ kind: 'error' | 'ok'; text: string }>();
+  const [status, setStatus] = useState<WatchStatus>();
+  const query = link ? new URL(link).search.slice(1) : undefined;
+  // A link with the rule in it changes with the rule: hand the watcher the new one.
+  useEffect(() => {
+    if (on && query) void updateWatch(query).catch(() => undefined);
+  }, [on, query]);
+  useEffect(() => {
+    if (!on) return;
+    let off = false;
+    const load = () => void watchStatus().then((st) => !off && setStatus(st));
+    load();
+    const t = setInterval(load, 60_000);
+    return () => {
+      off = true;
+      clearInterval(t);
+    };
+  }, [on]);
+
+  const run = async (f: () => Promise<void>, ok?: string) => {
+    setBusy(true);
+    setNote(undefined);
+    try {
+      await f();
+      if (ok) setNote({ kind: 'ok', text: ok });
+    } catch (e) {
+      setNote({ kind: 'error', text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const toggle = (want: boolean) =>
+    run(async () => {
+      if (want) {
+        if (!query) throw new Error('Add your Chess.com or Lichess username in Settings first.');
+        await startWatch(query);
+      } else await stopWatch();
+      setOn(want);
+    });
+
+  const last = status?.last;
+  return (
+    <div className="col while-playing" style={{ gap: 6 }}>
+      <label className="check small">
+        <input type="checkbox" checked={on} disabled={busy || support !== 'ok' || !names} onChange={(e) => void toggle(e.target.checked)} />
+        <span>
+          <b>Tell me while I play</b>: a notification over the Chess.com app the moment your rule says stop, and after every game you play past
+          it. It checks your games every minute while you're playing.
+        </span>
+      </label>
+      {support === 'install' && (
+        <div className="muted small">On an iPhone this needs Tabiya on your Home Screen: in Safari, Share → Add to Home Screen, then turn it on there.</div>
+      )}
+      {support === 'no' && <div className="muted small">This browser can't show notifications from Tabiya.</div>}
+      {on && (
+        <div className="row small" style={{ gap: 8 }}>
+          <span className="muted">
+            {last
+              ? `On for this device. Last looked ${Math.max(0, Math.round((Date.now() - last.at) / 60_000))} min ago${last.games ? `: ${last.games} game${last.games === 1 ? '' : 's'} this session` : ''}.`
+              : 'On for this device.'}
+          </span>
+          <button className="small" disabled={busy} onClick={() => void run(testWatch, 'Sent. It should show up in a few seconds.')}>
+            Send a test
+          </button>
+        </div>
+      )}
+      {note && <div className={note.kind === 'error' ? 'error small' : 'muted small'}>{note.text}</div>}
     </div>
   );
 }

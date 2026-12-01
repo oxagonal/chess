@@ -1,0 +1,168 @@
+/**
+ * The stop watcher: a Durable Object per phone that has turned on "Tell me while I play" (Plan tab).
+ * It checks your latest games against your stop rule — the same check as the phone link, /api/stop —
+ * every minute while you're playing (every few minutes otherwise), and sends a notification the
+ * moment the rule says stop, then again after each game you play past it. The phone check only runs
+ * when you open the Chess.com app; this catches the games you play without leaving it.
+ */
+import { reasonsSentence, type StopCheck, type StopRuleDoc } from '../lib/stopRule';
+import { makeVapid, sendPush, type PushSub, type Vapid } from './push';
+import { loadDoc, runCheck, type Fetcher } from './stop';
+
+/** What a Durable Object gets (the parts used here). */
+export interface WatchStorage {
+  get<T>(key: string): Promise<T | undefined>;
+  put(key: string, value: unknown): Promise<void>;
+  delete(key: string): Promise<boolean>;
+  deleteAll(): Promise<void>;
+  setAlarm(at: number): Promise<void>;
+  deleteAlarm(): Promise<void>;
+}
+export interface WatchState {
+  storage: WatchStorage;
+}
+
+/** How often it looks: while you're playing (a game in the last 90 minutes), and otherwise. */
+export const BUSY_MS = 60_000;
+export const IDLE_MS = 3 * 60_000;
+/** Your rule is read again from its gist this often. */
+const DOC_MS = 10 * 60_000;
+
+/** What it last told you, in a session (the session is known by its first game's time). */
+export interface Told {
+  session: number;
+  /** Games in the session when the rule first said stop, and when it last told you. */
+  stopAt: number;
+  told: number;
+}
+
+export interface Message {
+  title: string;
+  body: string;
+  at: number;
+}
+
+/**
+ * Whether to tell you now: when the rule first says stop in a session, and after each game you
+ * play past that — never twice for the same game.
+ */
+export function decide(check: StopCheck, prev: Told | undefined): { message?: Omit<Message, 'at'>; next?: Told } {
+  const n = check.session.length;
+  if (!check.reasons.length || !n) return {};
+  const session = check.session[n - 1].at;
+  if (prev && prev.session === session) {
+    if (n <= prev.told) return {};
+    const past = n - prev.stopAt;
+    return {
+      message: { title: past === 1 ? 'One game past your stop' : `${past} games past your stop`, body: `${reasonsSentence(check.reasons)} Close the app: you said you'd stop.` },
+      next: { ...prev, told: n },
+    };
+  }
+  return { message: { title: 'Time to stop', body: `${reasonsSentence(check.reasons)} That's where you said you'd stop.` }, next: { session, stopAt: n, told: n } };
+}
+
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+
+const gone = (status: number) => status === 404 || status === 410;
+
+export class StopWatch {
+  private readonly state: WatchState;
+  private readonly fetcher: Fetcher;
+  constructor(state: WatchState, _env?: unknown, fetcher?: Fetcher) {
+    this.state = state;
+    this.fetcher = fetcher ?? ((u, i) => fetch(u, i));
+  }
+
+  private get s() {
+    return this.state.storage;
+  }
+
+  async fetch(req: Request): Promise<Response> {
+    const action = new URL(req.url).pathname.split('/').pop();
+    const now = Date.now();
+    switch (action) {
+      case 'key': {
+        let v = await this.s.get<Vapid>('vapid');
+        if (!v) {
+          v = await makeVapid();
+          await this.s.put('vapid', v);
+        }
+        return json({ publicKey: v.publicKey });
+      }
+      case 'watch': {
+        const body = (await req.json().catch(() => undefined)) as { subscription?: PushSub; query?: string; origin?: string } | undefined;
+        const endpoint = body?.subscription?.endpoint;
+        if (!endpoint || !/^https:\/\//.test(endpoint) || typeof body?.query !== 'string') return json({ error: 'bad request' }, 400);
+        if (!(await this.s.get<Vapid>('vapid'))) return json({ error: 'no key yet' }, 409);
+        await this.s.put('sub', { endpoint });
+        await this.s.put('query', body.query);
+        await this.s.put('subject', /^https:\/\//.test(body.origin ?? '') ? body.origin : 'https://chess.oxagon.workers.dev');
+        await this.s.delete('doc');
+        await this.s.setAlarm(now + 1000);
+        return json({ ok: true });
+      }
+      case 'stop':
+        await this.s.deleteAlarm();
+        await this.s.deleteAll();
+        return json({ ok: true });
+      case 'test': {
+        const status = await this.push({ title: 'Notifications work', body: "Tabiya will tell you here when your stop rule says it's time to stop." }, now);
+        return json({ status });
+      }
+      case 'message':
+        return json((await this.s.get<Message>('message')) ?? {});
+      case 'status':
+        return json({ watching: !!(await this.s.get('sub')), last: (await this.s.get('last')) ?? null });
+      default:
+        return json({ error: 'not found' }, 404);
+    }
+  }
+
+  /** Look at your games; tell you if it's time; look again in a minute (or a few). */
+  async alarm(): Promise<void> {
+    const query = await this.s.get<string>('query');
+    if (!(await this.s.get('sub')) || query === undefined) return;
+    const now = Date.now();
+    let wait = IDLE_MS;
+    try {
+      const doc = await this.doc(query, now);
+      const run = doc && (await runCheck(doc, now, this.fetcher));
+      if (run) {
+        if (run.check.session.length) wait = BUSY_MS;
+        await this.s.put('last', { at: now, games: run.check.session.length, reasons: run.check.reasons, failed: run.failed });
+        const d = decide(run.check, await this.s.get<Told>('told'));
+        if (d.message) {
+          const status = await this.push(d.message, now);
+          if (gone(status)) {
+            // The phone unsubscribed (or the app was removed): stop watching.
+            await this.s.deleteAll();
+            return;
+          }
+          if (status >= 200 && status < 300) await this.s.put('told', d.next);
+        }
+      }
+    } catch {
+      /* a passing failure: look again next time */
+    }
+    await this.s.setAlarm(now + wait);
+  }
+
+  /** Your rule and accounts (the gist read again every few minutes). */
+  private async doc(query: string, now: number): Promise<StopRuleDoc | undefined> {
+    const cached = await this.s.get<{ at: number; doc: StopRuleDoc }>('doc');
+    if (cached && now - cached.at < DOC_MS) return cached.doc;
+    const loaded = await loadDoc(new URLSearchParams(query), now, this.fetcher);
+    if ('error' in loaded) return cached?.doc;
+    await this.s.put('doc', { at: now, doc: loaded.doc });
+    return loaded.doc;
+  }
+
+  private async push(m: Omit<Message, 'at'>, now: number): Promise<number> {
+    const sub = await this.s.get<PushSub>('sub');
+    const vapid = await this.s.get<Vapid>('vapid');
+    if (!sub || !vapid) return 0;
+    await this.s.put('message', { ...m, at: now });
+    return sendPush(sub, vapid, { now, subject: (await this.s.get<string>('subject')) ?? 'https://chess.oxagon.workers.dev', fetcher: this.fetcher as typeof fetch });
+  }
+}

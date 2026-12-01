@@ -20,6 +20,11 @@ export function lostOnTime(g: StoredGame): boolean {
   return g.userScore === 0 && (g.termination === 'outoftime' || g.termination === 'timeout');
 }
 
+/** A game played in one sitting online (not over the board, not a daily / correspondence game): what sessions are made of. */
+export function liveOnline(g: Pick<StoredGame, 'source' | 'timeClass'>): boolean {
+  return g.source !== 'otb' && g.timeClass !== 'daily' && g.timeClass !== 'correspondence';
+}
+
 /** A game as the stop rule sees it. */
 export function asSessionGame(g: StoredGame): SessionGame {
   const rating = g.userColor === 'white' ? g.whiteElo : g.blackElo;
@@ -28,7 +33,7 @@ export function asSessionGame(g: StoredGame): SessionGame {
 
 /** Your current session's warning signs by your stop rule, if you've played recently and there are any. */
 export function tiltCheck(games: readonly StoredGame[], now = Date.now(), rule: StopRule = DEFAULT_STOP_RULE): Tilt | undefined {
-  const online = games.filter((g) => g.source !== 'otb');
+  const online = games.filter(liveOnline);
   const check = stopCheck(online.map(asSessionGame), rule, now);
   if (!check.reasons.length) return undefined;
   const idx = sessionIndexes(online.map((g) => ({ at: g.playedAt })), now);

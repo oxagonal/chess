@@ -422,3 +422,8 @@ export async function disconnect() {
 export function currentToken(): string | undefined {
   return config?.token;
 }
+
+/** Where this device syncs to (for reading the gist's earlier versions). */
+export function syncAccount(): { token: string; gistId: string; login?: string } | undefined {
+  return config && { token: config.token, gistId: config.gistId, login: config.login };
+}

@@ -122,6 +122,22 @@ describe('merge', () => {
     expect(merged.prepApplied).toBe(true);
     expect(merged.review.depth).toBe(18);
   });
+
+  it("keeps a review done on the phone when the computer downloads the same game later", () => {
+    const game = { id: 'g', playedAt: 1, sans: ['e4'] };
+    // Reviewed on the phone at 5…
+    const doc = mergeSync({ local: emptySnapshot(), remote: null, base: null, now: 0 }).doc;
+    doc.tables.games.rows = [{ ...game, reviewedAt: 5, takeaways: 'Saw Bc3 too late', workOn: ['Tactics'], liveEvals: { '3': { cp: 20, depth: 20 } }, modifiedAt: 5 }];
+    // …downloaded on the computer at 9, before it had synced: the newer copy, with none of it.
+    const local = emptySnapshot();
+    local.games.set('g', { ...game, liveEvals: { '7': { cp: -40, depth: 18 } }, modifiedAt: 9 });
+    const [merged] = mergeSync({ local, remote: doc, base: null, now: 10 }).doc.tables.games.rows;
+    expect(merged).toMatchObject({ reviewedAt: 5, takeaways: 'Saw Bc3 too late', workOn: ['Tactics'] });
+    expect(Object.keys(merged.liveEvals).sort()).toEqual(['3', '7']);
+    // Takeaways you cleared on the newer copy stay cleared.
+    local.games.set('g', { ...game, takeaways: '', modifiedAt: 9 });
+    expect(mergeSync({ local, remote: doc, base: null, now: 10 }).doc.tables.games.rows[0].takeaways).toBe('');
+  });
 });
 
 describe('sync between two devices', () => {
