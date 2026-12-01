@@ -34,6 +34,7 @@ export function GameReviewPanel({
   opponentName,
   prepPly,
   merged,
+  hidden = false,
 }: {
   game: StoredGame;
   positions: Chess[];
@@ -45,6 +46,8 @@ export function GameReviewPanel({
   prepPly?: number;
   /** The review with the Stockfish box's deeper evaluations (or just those, before a computer review). */
   merged?: GameReview;
+  /** Think first: it runs, but what it found stays hidden. */
+  hidden?: boolean;
 }) {
   const review = game.review;
   const shown = merged ?? review;
@@ -177,7 +180,11 @@ export function GameReviewPanel({
   const theirTactics = tactics.filter((t) => t.mover !== userColor);
   const tacticRow = (t: MissedTactic) => <TacticRow key={t.ply} t={t} san={sans[t.ply]} prev={sans[t.ply - 1]} pos={positions[t.ply]} yours={t.mover === userColor} active={cursor === t.ply} onJump={onJump} />;
   // The graph and each side's biggest mistakes (with the Stockfish box's deeper evaluations).
-  const findings = shown && shown.evals.some(Boolean) && (
+  const findings = hidden ? (
+    <p className="muted small" style={{ marginBottom: 0 }}>
+      What it found stays hidden while you think first: your mistakes are in the Think first card, for you to work through before you look.
+    </p>
+  ) : shown && shown.evals.some(Boolean) && (
     <>
       <EvalGraph review={shown} cursor={cursor} onJump={onJump} prepPly={prepPly} />
       {tactics.length > 0 && (

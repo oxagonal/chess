@@ -11,7 +11,7 @@ import { decode, gh, MANIFEST } from './gist';
 import { syncAccount } from './cloudSync';
 
 const DONE_KEY = 'chess-prep:recoveredGameReviews';
-const FIELDS = ['reviewedAt', 'takeaways', 'workOn', 'annotations', 'lines', 'review', 'liveEvals', 'bestLines'] as const;
+const FIELDS = ['reviewedAt', 'takeaways', 'workOn', 'annotations', 'lines', 'review', 'liveEvals', 'bestLines', 'thinking'] as const;
 type Field = (typeof FIELDS)[number];
 const DAY = 86_400_000;
 /** How far back: versions of the gist, and the games in them. */

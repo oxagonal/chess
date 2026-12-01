@@ -7,6 +7,7 @@ import { lineTarget, markForgotten } from '../db/repertoire';
 import { sourcesOf } from '../lib/chapters';
 import { useAllGraphs, useGames, usePositionSearch } from '../hooks';
 import { syncSource, lastSync, type SyncResult } from '../services/sync';
+import { reasonTally, THINK_REASONS } from '../lib/thinkFirst';
 import { analyzeGame, summarize, PREP_LABEL, type PrepKind, type PrepResult, type RepWithGraph } from '../lib/prep';
 import { formatLine } from '../lib/chess';
 import type { GameSource, StoredGame } from '../lib/types';
@@ -274,6 +275,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
 
           {!searching && (
             <>
+              <WhyWrong games={filtered} />
               <div className="panel">
                 <div className="row">
                   <h2 style={{ margin: 0 }}>Recent games</h2>
@@ -519,4 +521,36 @@ function shortDate(ts: number): string {
   const d = new Date(ts);
   const sameYear = d.getFullYear() === new Date().getFullYear();
   return d.toLocaleDateString(undefined, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: '2-digit' });
+}
+
+/**
+ * Think first, added up: why you went wrong at the mistakes you thought through (in the games listed),
+ * most common first, with what to do about the top one.
+ */
+function WhyWrong({ games }: { games: StoredGame[] }) {
+  const thoughts = games.flatMap((g) => Object.values(g.thinking ?? {}));
+  const tally = reasonTally(thoughts);
+  const total = tally.reduce((a, t) => a + t.count, 0);
+  if (!total) return null;
+  const top = THINK_REASONS.find((r) => r.key === tally[0].reason)!;
+  const label = (k: string) => THINK_REASONS.find((r) => r.key === k)?.label ?? k;
+  return (
+    <div className="panel col" style={{ gap: 6 }}>
+      <div className="row">
+        <h2 style={{ margin: 0 }}>Why you go wrong</h2>
+        <span className="muted small">
+          {total} mistake{total === 1 ? '' : 's'} you thought through (Think first)
+        </span>
+      </div>
+      <div className="small">
+        {tally.map((t, i) => (
+          <span key={t.reason}>
+            {i > 0 && ' · '}
+            {i === 0 ? <b>{label(t.reason)}</b> : label(t.reason)} {t.count}
+          </span>
+        ))}
+      </div>
+      <div className="muted small">{top.tip}</div>
+    </div>
+  );
 }

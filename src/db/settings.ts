@@ -123,6 +123,11 @@ export interface AppSettings {
    * than the goal a position there can be and still need an answer (1 = no deeper). 3 by default.
    */
   deeperFactor: number;
+  /**
+   * Game review, Think first (András Tóth): the engine stays hidden until you've written your candidates
+   * and line at each of your mistakes. On by default.
+   */
+  reviewThinkFirst: boolean;
   /** Plan: chess training a week, in minutes (split into thirds: tactics, your games, study). */
   weeklyMinutes: number;
   /** Plan: what the study third works on now — one thing at a time. */
@@ -208,6 +213,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   workOnTags: [],
   chapterOneInN: 20,
   deeperFactor: DEEPER,
+  reviewThinkFirst: true,
   weeklyMinutes: 420,
   studyFocus: 'openings',
   planSlots: [],

@@ -48,6 +48,9 @@ import { Empty, MoreMenu, fmtDate } from '../components/ui';
 import type { StudioPanelDef } from '../components/Studio';
 import { href, navigate } from '../router';
 import type { GameSource, StoredGame } from '../lib/types';
+import { ThinkFirst } from '../components/ThinkFirst';
+import { moments as thinkMoments } from '../lib/thinkFirst';
+import { useSettings } from '../db/settings';
 
 /** Outline piece symbols for the material balance (text presentation, never emoji). */
 
@@ -89,6 +92,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const [menu, setMenu] = useState<AnnotationTarget | null>(null);
   /** Phones: the card about your prep, closed with its ✕ until the board leaves that move. */
   const [prepClosed, setPrepClosed] = useState(false);
+  /** Phones: the Think first card at a mistake, likewise. */
+  const [thinkClosed, setThinkClosed] = useState<number | undefined>(undefined);
+  const settings = useSettings();
   const [layoutVersion, setLayoutVersion] = useState(0);
   /** Where the board is in a side line (`at` = moves into it), or null when it's on the game itself. */
   const [sel, setSel] = useState<{ id: string; at: number } | null>(left?.sel ?? null);
@@ -299,6 +305,13 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const review = withLiveEvals(game.review, game.liveEvals, replay.positions.length, replay.ucis, game.bestLines);
   if (!inLine) visitedRef.current.plies.add(cur);
   const allSwings = review ? swings(review) : [];
+  // Think first (András Tóth): Stockfish stays hidden until you've written your candidates and line at
+  // each of your mistakes — or chosen to see it for this game.
+  const hideEngine = settings.reviewThinkFirst && !game.engineShown;
+  const myMoments = thinkMoments(review?.complete !== false ? review : undefined, game.userColor);
+  const momentAt = inLine ? selLine.from : cur;
+  const activeMoment = myMoments.some((m) => m.ply === momentAt) ? momentAt : undefined;
+  const revealedAt = (ply: number) => !!game.thinking?.[String(ply)]?.revealedAt;
   const judged = new Map(allSwings.filter((s) => s.judgement).map((s) => [s.ply, s]));
   const top = new Set(review ? [...biggestSwingsFor(review, game.userColor), ...biggestSwingsFor(review, opposite(game.userColor))].map((s) => s.ply) : []);
   const arrows: Arrow[] = [];
@@ -311,7 +324,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     const swingHere = judged.get(cur) ?? (top.has(cur) ? allSwings.find((s) => s.ply === cur) : undefined);
     if (swingHere && cur < replay.ucis.length) {
       arrows.push({ uci: replay.ucis[cur], brush: 'red' });
-      if (swingHere.best && swingHere.best !== replay.ucis[cur]) arrows.push({ uci: swingHere.best, brush: 'green' });
+      if (swingHere.best && swingHere.best !== replay.ucis[cur] && (!hideEngine || revealedAt(cur))) arrows.push({ uci: swingHere.best, brush: 'green' });
     }
   }
 
@@ -335,6 +348,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   };
   // The engine's eval of the position after each move, beside the move like Lichess.
   const evalAfter = (i: number) => {
+    if (hideEngine) return undefined;
     const e = review?.evals[i + 1];
     return e && !replay.sans[i].endsWith('#') ? formatEvalShort(e) : undefined;
   };
@@ -575,9 +589,23 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       prepPly={prepEndPly}
       atPrep={!inLine && prepEndPly !== undefined && cur === prepEndPly}
       swings={review?.complete !== false && review ? crucialSwings(review, game.timeClass) : undefined}
+      hideEvals={hideEngine}
       visited={visitedRef.current.plies}
       takeaway={!!game.takeaways?.trim()}
       done={!!game.reviewedAt}
+      onGo={goTo}
+    />
+  );
+  const think = (
+    <ThinkFirst
+      game={game}
+      moments={myMoments}
+      hasReview={!!review && review.complete !== false}
+      active={activeMoment}
+      positions={replay.positions}
+      sans={replay.sans}
+      lines={lines}
+      you={game.userColor}
       onGo={goTo}
     />
   );
@@ -620,6 +648,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           </MoreMenu>
         )}
       </div>
+      {think}
       {quick}
     </div>
   );
@@ -635,9 +664,19 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       opponentName={opp}
       prepPly={devPly}
       merged={review}
+      hidden={hideEngine}
     />
   );
-  const engine = <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} />;
+  // Hidden while you think first: a word about it, and the way to see it anyway.
+  const engineHidden = (
+    <div className="panel engine-hidden row small">
+      <span className="muted">Stockfish is hidden while you think first.</span>
+      <button className="linklike small" onClick={() => void db.games.update(game.id, { engineShown: Date.now() })}>
+        Show it
+      </button>
+    </div>
+  );
+  const engine = hideEngine ? engineHidden : <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} />;
   // The explorer shows what's played here; picking a move plays it like a move on the board.
   const explorer = <ExplorerPanel fenKey={key} color={game.userColor} onPlay={(san) => play({ san })} />;
   const menuLine = menu?.lineId ? lines.find((l) => l.id === menu.lineId) : undefined;
@@ -719,6 +758,16 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     const atPrep = !inLine && prepPly !== undefined && cur === prepPly;
     // Closed for this visit: coming back to the move shows it again.
     if (prepClosed && !atPrep) setPrepClosed(false);
+    // At one of your mistakes (or in a line you're writing from it): the Think first card pops up.
+    if (thinkClosed !== undefined && thinkClosed !== activeMoment) setThinkClosed(undefined);
+    const thinkCard = settings.reviewThinkFirst && activeMoment !== undefined && thinkClosed !== activeMoment && (
+      <>
+        <button className="ghost small ps-popup-close" onClick={() => setThinkClosed(activeMoment)} aria-label="Close" title="Close (it comes back when you return to this move)">
+          ✕
+        </button>
+        <div className="ps-popup-body">{think}</div>
+      </>
+    );
     const prepCard = atPrep && !prepClosed && (
       <>
         <button className="ghost small ps-popup-close" onClick={() => setPrepClosed(true)} aria-label="Close" title="Close (it comes back when you return to this move)">
@@ -736,9 +785,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           board={board}
           bottom={strip(orientation)}
           // (the computer review's evaluation of a game position until Stockfish has one)
-          evalBar={<EvalBar fenKey={key} orientation={orientation} fallback={inLine ? undefined : (review?.evals[cur] ?? undefined)} />}
-          // Stockfish at the top, like Chess.com
-          engine={<EnginePanel top fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} />}
+          evalBar={hideEngine ? undefined : <EvalBar fenKey={key} orientation={orientation} fallback={inLine ? undefined : (review?.evals[cur] ?? undefined)} />}
+          // Stockfish at the top, like Chess.com (hidden while you think first)
+          engine={hideEngine ? engineHidden : <EnginePanel top fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} />}
           tabs={[
             { id: 'moves', label: 'Moves', content: movesPanel },
             {
@@ -747,6 +796,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
               mark: <ReviewTimer compact spentMs={spentMs} timeClass={game.timeClass} />,
               content: (
                 <>
+                  {think}
                   {quick}
                   {reviewPanel}
                 </>
@@ -755,7 +805,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
             { id: 'explorer', label: 'Explorer', content: explorer },
             { id: 'notes', label: 'Notes', mark: game.reviewedAt ? <span className="ps-mark" title="Reviewed">✓</span> : undefined, content: takeaways },
           ]}
-          popup={prepCard || undefined}
+          popup={thinkCard || prepCard || undefined}
           controls={
             <>
               {navButtons}

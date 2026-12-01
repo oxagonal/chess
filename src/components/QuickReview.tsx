@@ -47,6 +47,7 @@ export function QuickReview({
   takeaway,
   done,
   onGo,
+  hideEvals = false,
 }: {
   timeClass: string;
   spentMs: number;
@@ -63,6 +64,8 @@ export function QuickReview({
   takeaway: boolean;
   done: boolean;
   onGo: (ply: number) => void;
+  /** Think first: no evaluations until you've looked. */
+  hideEvals?: boolean;
 }) {
   const over = spentMs > reviewBudgetMs(timeClass);
   const moveLabel = (ply: number) => `${moveNumberPrefix(ply, true)}${sans[ply] ?? ''}`;
@@ -102,7 +105,8 @@ export function QuickReview({
                 <span key={s.ply}>
                   {i > 0 && ' · '}
                   <button className={`linklike ${seen(s.ply) ? 'qr-seen' : ''}`} onClick={() => onGo(s.ply)} title={`${s.mover === 'white' ? 'White' : 'Black'} to move: what should have been played?`}>
-                    {moveLabel(s.ply)} {formatEvalShort(s.scoreAfter)}
+                    {moveLabel(s.ply)}
+                    {hideEvals ? '' : ` ${formatEvalShort(s.scoreAfter)}`}
                   </button>
                 </span>
               ))}

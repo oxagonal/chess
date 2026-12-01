@@ -170,9 +170,10 @@ export function mergeGame(newer: Row, older: Row): Row {
   if (older.prepApplied && !g.prepApplied) g.prepApplied = true;
   if (!g.review && older.review) g.review = older.review;
   // Cleared notes / side lines / takeaways are stored as {} / [] / '', so only a copy that never had them takes the other's.
-  for (const k of ['annotations', 'lines', 'takeaways', 'workOn', 'reviewedAt'] as const) if (g[k] === undefined && older[k] !== undefined) g[k] = older[k];
-  // Engine findings by position: both devices' (the newer's where both have one).
-  for (const k of ['liveEvals', 'bestLines'] as const) if (older[k]) g[k] = { ...older[k], ...(g[k] ?? {}) };
+  for (const k of ['annotations', 'lines', 'takeaways', 'workOn', 'reviewedAt', 'engineShown'] as const) if (g[k] === undefined && older[k] !== undefined) g[k] = older[k];
+  // By position: both devices' (the newer's where both have one) — engine findings, and what you
+  // wrote at your mistakes (Think first).
+  for (const k of ['liveEvals', 'bestLines', 'thinking'] as const) if (older[k]) g[k] = { ...older[k], ...(g[k] ?? {}) };
   return g;
 }
 

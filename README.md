@@ -82,6 +82,15 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   at get evaluations all the same (its second line too). "Done reviewing" turns your mistakes — the crucial
   swings, the missed tactics, your blunders they let you off, and the moves you marked ? or ?? yourself —
   into puzzles that come back spaced (see Puzzles).
+  **Think first** (András Tóth's method; on by default, a switch in the review): Stockfish stays hidden — no
+  Stockfish box, eval bar, evaluations beside the moves, best-move arrows or computer review findings; the
+  ?/?? marks stay. At each of your mistakes and blunders you write down your candidate moves and calculate
+  each line, on the board (each first move a candidate, the rest your line, kept as side lines), with what you
+  thought in the game if you like. Only then *Compare with Stockfish*: its move and line, each candidate's
+  evaluation next to it (one search over just those moves), where your line parts from its best play ("you
+  expected …dxe5; Stockfish answers …Bxf2+"), and one tap for why you went wrong (didn't see the move, missed
+  their reply, miscalculated, misjudged the position, played too fast, short of time). The Games tab adds up
+  your reasons, with what to do about the top one. *Show Stockfish* brings it all back for a game.
 - **On a phone** the builder and the game review work like the Lichess and Chess.com apps: Stockfish sits
   at the top (switch it on or off there — phones keep their own engine settings, e.g. fewer lines), the
   board stays on screen, the moves, explorer, computer review and the rest are tabs under it (each
