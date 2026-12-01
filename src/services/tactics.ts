@@ -9,7 +9,7 @@ import { winChanceOf, type Score } from '../lib/review';
 import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, mistakeAt, needsLine, needsUpgrade, solutionLine, type GameMistake, type TacticCard } from '../lib/tacticCards';
 import { puzzleStart } from '../lib/puzzle';
 import type { StoredGame } from '../lib/types';
-import { analyseOnce, cloudLines, winChance } from './engine';
+import { analyseOnce, cloudLines } from './engine';
 
 /** The engine's best move in a position, and its evaluation (White's view): Lichess's cloud analysis, else here. */
 async function engineAt(key: string): Promise<{ best: string; eval: Score } | undefined> {
@@ -88,26 +88,65 @@ export async function upgradeGameCard(card: TacticCard): Promise<TacticCard> {
   return next;
 }
 
+/** How deep Stockfish looks here to judge a move of yours (deep enough for a trap a few moves on). */
+export const JUDGE_DEPTH = 20;
+
+/** Your move's evaluation and the engine's choice's, from one analysis (so they compare fairly). */
+async function sideBySide(key: string, mine: string, theirs: string): Promise<{ mine: Score; best: Score } | undefined> {
+  // Lichess's cloud analysis, when it has both moves among its lines.
+  const cloud = await cloudLines(key).catch(() => undefined);
+  const a = cloud?.find((l) => l.moves[0] === mine)?.eval;
+  const b = cloud?.find((l) => l.moves[0] === theirs)?.eval;
+  if (a && b) return { mine: a, best: b };
+  // Else Stockfish here, on just those two moves.
+  for (let i = 0; i < 2; i++) {
+    const lines = await analyseOnce(key, JUDGE_DEPTH, 2, [mine, theirs]);
+    const x = lines.find((l) => l.moves[0] === mine)?.eval;
+    const y = lines.find((l) => l.moves[0] === theirs)?.eval;
+    if (x && y) return { mine: x, best: y };
+  }
+  return undefined;
+}
+
 /**
  * Does `uci` hold up in a position of your game (`key`) where best play scores `best` (White's view)?
- * It does if it loses less than GAME_MOVE_OK_LOSS of the win chance — Lichess's cloud analysis of the
- * position after it, else Stockfish here. The engine's own choice there (`engineBest`) always does.
+ * It does if it loses less than `maxLoss` of the win chance. Against the engine's own choice there
+ * (`engineBest`, which always holds), both are judged in one analysis — Lichess's cloud when it has
+ * both, else Stockfish on just those two moves — so a move isn't let off by a shallower look at it.
+ * Without one: the position after your move (the cloud, else Stockfish) against `best`.
  * Throws when neither can say (Stockfish didn't answer): not the same as "it doesn't hold".
  */
-export async function holdsUp(key: string, uci: string, best: Score | undefined, you: Color, engineBest?: string): Promise<boolean> {
+export async function holdsUp(key: string, uci: string, best: Score | undefined, you: Color, engineBest?: string, maxLoss = GAME_MOVE_OK_LOSS): Promise<boolean> {
+  return (await judgeAgainstBest(key, uci, best, you, engineBest, maxLoss)).ok;
+}
+
+/** holdsUp, with the evaluations it went by (White's view): your move's, and the one it's compared with. */
+export async function judgeAgainstBest(
+  key: string,
+  uci: string,
+  best: Score | undefined,
+  you: Color,
+  engineBest?: string,
+  maxLoss = GAME_MOVE_OK_LOSS,
+): Promise<{ ok: boolean; mine?: Score; ref?: Score }> {
   const pos = posFromFen(key);
   const played = pos && playUci(pos, uci);
-  if (!played) return false;
-  if (played.pos.isCheckmate()) return true;
-  if (engineBest && pos && playUci(pos, engineBest)?.uci === played.uci) return true;
-  if (!best) return false;
+  if (!played) return { ok: false };
+  if (played.pos.isCheckmate()) return { ok: true };
+  const engine = engineBest && pos ? playUci(pos, engineBest) : undefined;
+  if (engine?.uci === played.uci) return { ok: true };
+  const lossOf = (ref: Score, after: Score) => (you === 'white' ? winChanceOf(ref) - winChanceOf(after) : winChanceOf(after) - winChanceOf(ref));
+  if (engine) {
+    const both = await sideBySide(key, played.uci, engine.uci);
+    if (both) return { ok: lossOf(both.best, both.mine) < maxLoss, mine: both.mine, ref: both.best };
+  }
+  if (!best) return { ok: false };
   const cloud = await cloudLines(played.key).catch(() => undefined);
   let after = cloud?.[0]?.eval;
   // Once more if the first search came back empty.
-  for (let i = 0; !after && i < 2; i++) after = (await analyseOnce(played.key, 16, 1))[0]?.eval;
+  for (let i = 0; !after && i < 2; i++) after = (await analyseOnce(played.key, JUDGE_DEPTH - 2, 1))[0]?.eval;
   if (!after) throw new Error("Stockfish didn't answer");
-  const loss = you === 'white' ? winChanceOf(best) - winChance(after) : winChance(after) - winChanceOf(best);
-  return loss < GAME_MOVE_OK_LOSS;
+  return { ok: lossOf(best, after) < maxLoss, mine: after, ref: best };
 }
 
 /** The engine's line from `key` starting with `first`: Lichess's cloud analysis, else Stockfish after that move. */

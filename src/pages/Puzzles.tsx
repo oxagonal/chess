@@ -22,8 +22,8 @@ import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puz
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
-import { cardId, isDueCard, missedCard, MISS_REASONS, needsLine, needsUpgrade, reviewed, type MissReason, type TacticCard } from '../lib/tacticCards';
-import { holdsUp, prepareGameCard } from '../services/tactics';
+import { BETTER_MOVE_OK_LOSS, cardId, isDueCard, missedCard, MISS_REASONS, needsLine, needsUpgrade, reviewed, type MissReason, type TacticCard } from '../lib/tacticCards';
+import { holdsUp, judgeAgainstBest, prepareGameCard } from '../services/tactics';
 import { formatEvalShort } from '../lib/review';
 import { moveNumberPrefix, playSan } from '../lib/chess';
 import { href } from '../router';
@@ -829,7 +829,7 @@ function gameCardProps(card: TacticCard | undefined) {
     orientation: g.you,
     // Their other replies that keep the win count too.
     judgeAlt: (key: string, uci: string) => holdsUp(key, uci, g.after, them),
-    betterMove: { played: `${moveNumberPrefix(ply, true)}${g.played}`, engine: g.betterMove, judge: (key: string, uci: string) => holdsUp(key, uci, g.best, g.you, g.betterMove) },
+    betterMove: { played: `${moveNumberPrefix(ply, true)}${g.played}`, engine: g.betterMove, judge: (key: string, uci: string) => judgeAgainstBest(key, uci, g.best, g.you, g.betterMove, BETTER_MOVE_OK_LOSS) },
     gameNote: note,
   };
 }

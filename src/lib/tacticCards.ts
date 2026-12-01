@@ -252,6 +252,11 @@ export function gameCards(game: StoredGame, now: number): TacticCard[] {
 
 /** A win chance lost (0–100, by the side to move) that still counts as a good move in your game's position. */
 export const GAME_MOVE_OK_LOSS = 10;
+/**
+ * A better move than your mistake: no worse than an inaccuracy next to the engine's (Lichess calls a
+ * drop of 5 an inaccuracy). 7.b3 at −1.4 next to 7.Qd1 at −0.35 is 9: not a better move.
+ */
+export const BETTER_MOVE_OK_LOSS = 5;
 
 export { LINE_GAIN, LINE_MAX_PLIES, solutionLine } from './lineGain';
 

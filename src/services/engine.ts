@@ -97,6 +97,8 @@ interface Job {
    * the Stockfish box asking about a position doesn't cut it short; the box's search waits instead.
    */
   keep?: boolean;
+  /** Only these root moves (standard UCI), each with its own line: to compare moves in one search. */
+  searchMoves?: string[];
 }
 
 class Stockfish {
@@ -157,7 +159,9 @@ class Stockfish {
     w.postMessage(`setoption name MultiPV value ${Math.max(1, job.multiPv)}`);
     w.postMessage(`position fen ${job.fen}`);
     // depth 0 = unlimited: search until stopped (the position changes or the box closes).
-    w.postMessage(job.depth > 0 ? `go depth ${job.depth}` : 'go infinite');
+    // (searchmoves takes every word after it, so it goes last.)
+    const only = job.searchMoves?.length ? ` searchmoves ${job.searchMoves.join(' ')}` : '';
+    w.postMessage(job.depth > 0 ? `go depth ${job.depth}${only}` : `go infinite${only}`);
   }
 
   async analyse(job: Job) {
@@ -258,11 +262,11 @@ export function analysePosition(key: string, depth: number, multiPv: number, rep
  * Stockfish's best `multiPv` lines at `depth`, once (no cloud): for background work like the coverage
  * run's sharpness checks. Resolves with [] if another search takes the engine over first.
  */
-export async function analyseOnce(key: string, depth: number, multiPv: number): Promise<EngineLine[]> {
-  const cacheKey = `${key}|${depth}|${multiPv}`;
+export async function analyseOnce(key: string, depth: number, multiPv: number, searchMoves?: string[]): Promise<EngineLine[]> {
+  const cacheKey = `${key}|${depth}|${multiPv}|${searchMoves?.join(',') ?? ''}`;
   const cached = localCache.get(cacheKey);
   if (cached) return cached;
-  const lines = await new Promise<EngineLine[]>((resolve) => void engine.analyse({ fen: `${key} 0 1`, multiPv, depth, resolve, onUpdate: () => {}, keep: true }));
+  const lines = await new Promise<EngineLine[]>((resolve) => void engine.analyse({ fen: `${key} 0 1`, multiPv, depth, resolve, onUpdate: () => {}, keep: true, searchMoves }));
   if (lines.length) localCache.set(cacheKey, lines);
   return lines;
 }

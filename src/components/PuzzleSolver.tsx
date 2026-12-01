@@ -8,6 +8,7 @@ import { isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Colo
 import { updateSettings, useSettings } from '../db/settings';
 import { gradeWritten, MoveTree, sameAnswer } from '../lib/moveTree';
 import { judgeMove, type LichessPuzzle } from '../lib/puzzle';
+import { formatEvalShort, type Score } from '../lib/review';
 import { tokenizeMoveText } from '../lib/pgn';
 import { clock as fmtClock } from '../lib/quickReview';
 import { MISS_REASONS, type MissReason } from '../lib/tacticCards';
@@ -87,7 +88,7 @@ export function PuzzleSolver({
    * A blunder of yours: after finding their punishment, a better move than the one you played, from the
    * position before it — any move Stockfish says holds. The puzzle counts as solved with both right.
    */
-  betterMove?: { played: string; engine?: string; judge: (fromKey: string, uci: string) => Promise<boolean> };
+  betterMove?: { played: string; engine?: string; judge: (fromKey: string, uci: string) => Promise<{ ok: boolean; mine?: Score; ref?: Score }> };
 }) {
   const built = useMemo(() => buildTree(puzzle), [puzzle]);
   const { tree, startId, you } = built;
@@ -215,18 +216,27 @@ export function PuzzleSolver({
     setChecking(true);
     setFeedback({ kind: 'info', text: <>Checking {played.san} with Stockfish…</> });
     // undefined: it couldn't be checked (Stockfish didn't answer) — not held against you.
-    const ok = await betterMove!.judge(from.key, uci).catch(() => undefined);
+    const verdict = await betterMove!.judge(from.key, uci).catch(() => undefined);
+    const ok = verdict?.ok;
     setChecking(false);
     const engine = betterMove!.engine ? playUci(from.pos, betterMove!.engine)?.san : undefined;
     if (engine && engine !== played.san) tree.add(built.beforeId, betterMove!.engine!, 'solution');
     bump();
-    const pick = engine && engine !== played.san ? <> Stockfish's pick was <b>{engine}</b>.</> : '';
+    // The numbers it went by: yours, and Stockfish's pick's (or best play's).
+    const nums =
+      verdict?.mine && verdict.ref ? (
+        <>
+          {' '}
+          ({played.san} {formatEvalShort(verdict.mine)}, {engine && engine !== played.san ? engine : 'best play'} {formatEvalShort(verdict.ref)})
+        </>
+      ) : null;
+    const pick = engine && engine !== played.san ? <> Stockfish's pick was <b>{engine}</b>{nums}.</> : nums ? <>{nums}.</> : '';
     setFeedback(
       ok === undefined
         ? { kind: 'info', text: <>Couldn't check {played.san} just now, so it counts as fine.{pick}</> }
         : ok
           ? { kind: 'good', text: <>✓ {played.san} holds.{pick}</> }
-          : { kind: 'bad', text: <>✗ {played.san} doesn't hold either.{engine ? <> Stockfish's pick was <b>{engine}</b>.</> : ''}</> },
+          : { kind: 'bad', text: <>✗ {played.san} doesn't hold either.{pick}</> },
     );
     flashFor(ok === false ? 'bad' : 'good');
     setBetter('done');

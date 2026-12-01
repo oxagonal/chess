@@ -177,7 +177,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   kinds. A missed tactic — one move stood out (above the second best), or you were clearly better — asks
   "what should you have played?": the engine's move or any other that Stockfish says holds up. A blunder
   where many moves held asks for their punishment instead: the position after your move, solved from your
-  side of the board (practice seeing their resources), then a better move than yours — both right counts.
+  side of the board (practice seeing their resources), then a better move than yours — both right counts. A
+  better move has to be no worse than an inaccuracy next to Stockfish's pick, judged side by side in one search
+  (Lichess's cloud when it has both, else Stockfish to depth 20), and the verdict shows both evaluations.
   Afterwards: what you played in the game (and whether they punished it), with a link to it. The Puzzles page
   shows why you miss most often, with what to do about it, and how many cards are coming back. Blocks (pick the size before you start — 10 by default, or just one) guard against tilt: your rating stays hidden
   until the block ends; three misses in a row, or a quick miss right after a miss, bring up a breather. With Lichess connected they're picked around your
