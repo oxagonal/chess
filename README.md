@@ -46,8 +46,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   on, the rule lives in a private gist that Tabiya keeps up to date, so you only ever change it in Tabiya.
   That check only runs when you open the app, so for the games you play without leaving it there's *Tell me
   while I play*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) looks at
-  your games every minute while you're playing and sends a notification the moment your rule says stop, then
-  after every game past it (on an iPhone, from Tabiya on the Home Screen). Daily games don't count towards a
+  your games every minute while you're playing (every 10 seconds once one more loss would hit your rule, with a
+  heads-up right then, before you press New game) and sends a notification the moment your rule says stop,
+  then after every game past it (on an iPhone, from Tabiya on the Home Screen). Daily games don't count towards a
   session.
 - **Split into chapters** — a chapter's ⋯ menu suggests chapters from the opening names of its lines (by
   position, so transposed move orders land together); rename, merge or leave out suggestions first.

@@ -213,7 +213,8 @@ function WhilePlaying({ link, names }: { link?: string; names: boolean }) {
         <input type="checkbox" checked={on} disabled={busy || support !== 'ok' || !names} onChange={(e) => void toggle(e.target.checked)} />
         <span>
           <b>Tell me while I play</b>: a notification over the Chess.com app the moment your rule says stop, and after every game you play past
-          it. It checks your games every minute while you're playing.
+          it. It checks your games every minute while you're playing, and every 10 seconds once you're one loss from your stop — with a
+          heads-up then, before you press New game.
         </span>
       </label>
       {support === 'install' && (

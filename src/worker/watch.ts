@@ -1,11 +1,12 @@
 /**
  * The stop watcher: a Durable Object per phone that has turned on "Tell me while I play" (Plan tab).
  * It checks your latest games against your stop rule — the same check as the phone link, /api/stop —
- * every minute while you're playing (every few minutes otherwise), and sends a notification the
- * moment the rule says stop, then again after each game you play past it. The phone check only runs
+ * every minute while you're playing (every 10 seconds once one more loss would hit it, with a heads-up
+ * then; every few minutes when you're not playing), and sends a notification the moment the rule says
+ * stop, then again after each game you play past it. The phone check only runs
  * when you open the Chess.com app; this catches the games you play without leaving it.
  */
-import { reasonsSentence, type StopCheck, type StopRuleDoc } from '../lib/stopRule';
+import { pointsLost, reasonsSentence, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
 import { makeVapid, sendPush, type PushSub, type Vapid } from './push';
 import { loadDoc, runCheck, type Fetcher } from './stop';
 
@@ -22,7 +23,11 @@ export interface WatchState {
   storage: WatchStorage;
 }
 
-/** How often it looks: while you're playing (a game in the last 90 minutes), and otherwise. */
+/**
+ * How often it looks: one game from your stop (or past it) — the moment the danger is pressing "New
+ * game" straight after a loss —, while you're playing (a game in the last 90 minutes), and otherwise.
+ */
+export const FAST_MS = 10_000;
 export const BUSY_MS = 60_000;
 export const IDLE_MS = 3 * 60_000;
 /** Your rule is read again from its gist this often. */
@@ -59,6 +64,24 @@ export function decide(check: StopCheck, prev: Told | undefined): { message?: Om
     };
   }
   return { message: { title: 'Time to stop', body: `${reasonsSentence(check.reasons)} That's where you said you'd stop.` }, next: { session, stopAt: n, told: n } };
+}
+
+/**
+ * One game from your stop: a loss next (not on time — any game could be that) would hit your rule.
+ * In words, for the heads-up (undefined: not that close, or already past it).
+ */
+export function oneFromStop(check: StopCheck, rule: StopRule, now: number): string | undefined {
+  const s = check.session;
+  if (!s.length || check.reasons.length) return undefined;
+  const last = s[0];
+  const loss: SessionGame = { at: now, score: 0, lostOnTime: false, rating: last.rating !== undefined ? last.rating - 8 : undefined, speed: last.speed };
+  if (!stopCheck([loss, ...s], rule, now).reasons.length) return undefined;
+  let streak = 0;
+  while (streak < s.length && s[streak].score === 0) streak++;
+  if (rule.games > 0 && s.length + 1 >= rule.games) return `That's ${s.length} of ${rule.games} games: the next one is your last.`;
+  if (rule.losses > 0 && streak + 1 >= rule.losses) return `${streak === 1 ? 'A loss' : `${streak} losses in a row`}. One more and your rule says stop. Take a breath before you press New game.`;
+  const lost = pointsLost(s);
+  return `${lost ? `Down ${lost} points. ` : ''}One more loss and your rule says stop. Take a breath before you press New game.`;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -129,8 +152,20 @@ export class StopWatch {
       const doc = await this.doc(query, now);
       const run = doc && (await runCheck(doc, now, this.fetcher));
       if (run) {
-        if (run.check.session.length) wait = BUSY_MS;
+        const playing = run.check.session.length > 0;
+        const near = oneFromStop(run.check, run.rule, now);
+        wait = playing && (near || run.check.reasons.length) ? FAST_MS : playing ? BUSY_MS : IDLE_MS;
         await this.s.put('last', { at: now, games: run.check.session.length, reasons: run.check.reasons, failed: run.failed });
+        // One heads-up a session, as you get one game from your stop.
+        const session = playing ? run.check.session[run.check.session.length - 1].at : undefined;
+        if (near && session !== undefined && (await this.s.get<number>('warned')) !== session) {
+          const status = await this.push({ title: 'One more and you stop', body: near }, now);
+          if (gone(status)) {
+            await this.s.deleteAll();
+            return;
+          }
+          if (status >= 200 && status < 300) await this.s.put('warned', session);
+        }
         const d = decide(run.check, await this.s.get<Told>('told'));
         if (d.message) {
           const status = await this.push(d.message, now);

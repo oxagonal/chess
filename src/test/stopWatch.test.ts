@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decide, StopWatch, BUSY_MS, type WatchStorage } from '../worker/watch';
+import { decide, oneFromStop, StopWatch, FAST_MS, type WatchStorage } from '../worker/watch';
 import { makeVapid, vapidJwt } from '../worker/push';
 import type { StopCheck } from '../lib/stopRule';
 
@@ -36,6 +36,16 @@ describe('stop watcher', () => {
     expect(decide(check(6, ['x']), past.next).message?.title).toBe('3 games past your stop');
     // A new session: the first stop again.
     expect(decide(check(3, ['x'], 9_000_000), past.next).message?.title).toBe('Time to stop');
+  });
+
+  it('knows when you are one game from your stop', () => {
+    const rule = { games: 10, losses: 3, drop: 0, onTime: true };
+    const now = 10 * 3600_000;
+    const s = (scores: number[]) => ({ reasons: [], session: scores.map((score, i) => ({ at: now - (i + 1) * 10 * MIN, score, lostOnTime: false })) });
+    expect(oneFromStop(s([0, 0, 1]), rule, now)).toMatch(/^2 losses in a row/);
+    expect(oneFromStop(s([0, 1, 1]), rule, now)).toBeUndefined(); // a loss on time could stop any game: not counted
+    expect(oneFromStop(s([1, 1, 1, 1, 1, 1, 1, 1, 1]), rule, now)).toMatch(/9 of 10 games/);
+    expect(oneFromStop({ reasons: ['x'], session: s([0, 0, 0]).session }, rule, now)).toBeUndefined();
   });
 
   it('signs its pushes with its own key (VAPID)', async () => {
@@ -76,15 +86,20 @@ describe('stop watcher', () => {
     const res = await w.fetch(new Request('https://watch/watch', { method: 'POST', body: JSON.stringify({ subscription: { endpoint: 'https://push.example/1' }, query: 'cc=Me&games=0&losses=3&drop=0&ontime=0' }) }));
     expect(res.status).toBe(200);
     await w.alarm();
-    expect(pushes).toEqual([]); // two losses: not yet
-    expect(storage.alarm! - Date.now()).toBeLessThanOrEqual(BUSY_MS); // playing: looks again in a minute
+    // Two losses: one from your stop — a heads-up, and it looks every few seconds now.
+    expect(pushes).toEqual(['vapid ']);
+    expect((await (await w.fetch(new Request('https://watch/message'))).json()).body).toMatch(/^2 losses in a row\. One more/);
+    expect(storage.alarm! - Date.now()).toBeLessThanOrEqual(FAST_MS);
+    await w.alarm();
+    expect(pushes).toHaveLength(1); // one heads-up a session
     games = 3;
     await w.alarm();
-    expect(pushes).toEqual(['vapid ']);
+    expect(pushes).toHaveLength(2);
     const msg = await (await w.fetch(new Request('https://watch/message'))).json();
     expect(msg.title).toBe('Time to stop');
     await w.alarm();
-    expect(pushes).toHaveLength(1); // nothing new
+    expect(pushes).toHaveLength(2); // nothing new
+    expect(storage.alarm! - Date.now()).toBeLessThanOrEqual(FAST_MS); // past your stop: each next game is caught at once
     // Turned off: everything gone.
     await w.fetch(new Request('https://watch/stop', { method: 'POST' }));
     expect(storage.data.size).toBe(0);
