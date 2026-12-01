@@ -1,0 +1,172 @@
+/**
+ * The endgames every player should be able to win or hold, to practise against perfect defence (the
+ * Endgames page, lib/endgame). Each was checked against Lichess's tablebase: the goal is what the side
+ * to move gets with best play, and most leave only a move or two that keep it. You play the side to move.
+ */
+export interface EndgameDrill {
+  id: string;
+  group: 'Mates' | 'King and pawn' | 'Queen against pawn' | 'Rook endings' | 'Studies';
+  title: string;
+  fen: string;
+  goal: 'win' | 'draw';
+  /** Only a mate finishes it (no pawns to promote). */
+  mate?: boolean;
+  /** The idea, shown on request. */
+  hint: string;
+  hard?: boolean;
+}
+
+export const ENDGAME_DRILLS: EndgameDrill[] = [
+  {
+    id: 'mate-q',
+    group: 'Mates',
+    title: 'Queen mate',
+    fen: '8/8/8/3k4/8/8/8/Q3K3 w - - 0 1',
+    goal: 'win',
+    mate: true,
+    hint: 'Box the king in with your queen a knight’s move away from it, shrink the box, then bring your king up and mate on the edge. Watch out for stalemate.',
+  },
+  {
+    id: 'mate-r',
+    group: 'Mates',
+    title: 'Rook mate',
+    fen: '8/8/8/3k4/8/8/8/R3K3 w - - 0 1',
+    goal: 'win',
+    mate: true,
+    hint: 'Cut the king off with the rook and bring your king up. When the kings face each other, check: the box gets a line smaller each time. Mate comes on the edge.',
+  },
+  {
+    id: 'mate-bb',
+    group: 'Mates',
+    title: 'Two bishops',
+    fen: '8/8/8/3k4/8/8/8/2B1KB2 w - - 0 1',
+    goal: 'win',
+    mate: true,
+    hint: 'Side by side, the bishops make a wall the king can’t cross. Push it to the edge and into a corner with your king’s help, then mate.',
+  },
+  {
+    id: 'mate-bn',
+    group: 'Mates',
+    title: 'Bishop and knight',
+    fen: '8/8/8/3k4/8/8/8/1N2KB2 w - - 0 1',
+    goal: 'win',
+    mate: true,
+    hard: true,
+    hint: 'Mate only comes in a corner of the bishop’s color. Drive the king to the edge, then walk it along to the right corner — the knight covers the squares the bishop can’t (the W manoeuvre). You have 50 moves.',
+  },
+  {
+    id: 'kp-sixth',
+    group: 'King and pawn',
+    title: 'King on the sixth',
+    fen: '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1',
+    goal: 'win',
+    hint: 'With your king on the sixth, in front of the pawn, it wins whoever is to move. Don’t push yet: step aside and take the square in front of the pawn.',
+  },
+  {
+    id: 'kp-key',
+    group: 'King and pawn',
+    title: 'King first',
+    fen: '8/8/3k4/8/8/3K4/3P4/8 w - - 0 1',
+    goal: 'win',
+    hint: 'Get your king in front of the pawn, as far up as you can (two squares ahead of it is the key), before the pawn moves. Pushing too soon draws.',
+  },
+  {
+    id: 'kp-opposition',
+    group: 'King and pawn',
+    title: 'Take the opposition',
+    fen: '4k3/8/8/4K3/4P3/8/8/8 b - - 0 1',
+    goal: 'draw',
+    hint: 'Face their king with one square between you — the opposition — and keep it as they come forward. Back straight down, never to the side.',
+  },
+  {
+    id: 'kp-hold',
+    group: 'King and pawn',
+    title: 'Stay in front',
+    fen: '8/8/8/3k4/8/8/3PK3/8 b - - 0 1',
+    goal: 'draw',
+    hint: 'Keep your king in front of the pawn. When their king comes up, take the opposition.',
+  },
+  {
+    id: 'kp-blocked',
+    group: 'King and pawn',
+    title: 'Blocked pawns',
+    fen: '8/8/8/1k1p4/3P4/1K6/8/8 w - - 0 1',
+    goal: 'draw',
+    hint: 'With the pawns blocked, it’s about the squares beside them. Their king wants c4 or e4 to win your pawn: keep it out.',
+  },
+  {
+    id: 'kp-outside',
+    group: 'King and pawn',
+    title: 'Outside passed pawn',
+    fen: '8/5k2/8/p7/8/5K2/7P/8 w - - 0 1',
+    goal: 'draw',
+    hint: 'Their a-pawn is far from your king. Start towards it now: one move decides it.',
+  },
+  {
+    id: 'reti',
+    group: 'Studies',
+    title: 'Réti’s study',
+    fen: '7K/8/k1P5/7p/8/8/8/8 w - - 0 1',
+    goal: 'draw',
+    hint: 'It looks hopeless: your king is miles from the h-pawn and your c-pawn will fall. But one king move can chase their pawn and help your own at the same time (Réti, 1921).',
+  },
+  {
+    id: 'saavedra',
+    group: 'Studies',
+    title: 'Saavedra',
+    fen: '8/8/1KP5/3r4/8/8/8/k7 w - - 0 1',
+    goal: 'win',
+    hard: true,
+    hint: 'Push the pawn and walk your king towards their rook to end the checks. When it’s time to promote, look for their stalemate trick first.',
+  },
+  {
+    id: 'q-vs-d',
+    group: 'Queen against pawn',
+    title: 'Queen against a pawn on the seventh',
+    fen: '8/8/8/8/4K3/8/3pk3/7Q w - - 0 1',
+    goal: 'win',
+    hint: 'Check (or pin) to get your queen in front of the pawn and force their king onto the queening square. Each time it blocks, bring your king a step closer.',
+  },
+  {
+    id: 'q-vs-c',
+    group: 'Queen against pawn',
+    title: 'Queen against a c-pawn',
+    fen: '8/8/8/8/K7/8/1kp5/7Q w - - 0 1',
+    goal: 'win',
+    hint: 'A c-pawn (or a-pawn) can draw by stalemate when your king is far away, but here it’s close enough. Use checks to gain time and bring your king in.',
+  },
+  {
+    id: 'lucena',
+    group: 'Rook endings',
+    title: 'Lucena: build a bridge',
+    fen: '1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1',
+    goal: 'win',
+    hint: 'Cut their king off with a check first. Then bring your rook to the fourth rank, step out with your king, and block the checks with the rook (the bridge).',
+  },
+  {
+    id: 'philidor',
+    group: 'Rook endings',
+    title: 'Philidor: third-rank defence',
+    fen: '4k3/8/8/3PK3/8/8/7r/R7 b - - 0 1',
+    goal: 'draw',
+    hint: 'Put your rook on your third rank and keep their king off it. Once the pawn steps forward, go behind it and check from far away.',
+  },
+  {
+    id: 'r-vs-p-win',
+    group: 'Rook endings',
+    title: 'Rook against pawn: bring the king',
+    fen: '8/8/8/8/1k6/8/1p6/4K2R w - - 0 1',
+    goal: 'win',
+    hint: 'Your rook can stop the pawn, but only your king can win it. Bring it over now, the fastest way.',
+  },
+  {
+    id: 'r-vs-p-draw',
+    group: 'Rook endings',
+    title: 'Rook against pawn: hold on',
+    fen: '8/8/8/8/8/4k3/4p3/1K5R b - - 0 1',
+    goal: 'draw',
+    hint: 'Keep your king next to your pawn. Together they can hold the rook off; on its own the pawn falls.',
+  },
+];
+
+export const ENDGAME_GROUPS: EndgameDrill['group'][] = ['Mates', 'King and pawn', 'Queen against pawn', 'Rook endings', 'Studies'];

@@ -135,10 +135,15 @@ function Balance({
                   <ReviewedGames totals={totals} when={when} />
                 </>
               )}
-              {t === 'study' &&
-                TOPICS.filter((x) => totals.topics[x] > 0 || x === focus)
-                  .map((x) => `${TOPIC_LABEL[x]} ${fmtDuration(totals.topics[x])}${x === focus ? ' (your focus)' : ''}`)
-                  .join(' · ')}
+              {t === 'study' && (
+                <>
+                  {TOPICS.filter((x) => totals.topics[x] > 0 || x === focus)
+                    .map((x) => `${TOPIC_LABEL[x]} ${fmtDuration(totals.topics[x])}${x === focus ? ' (your focus)' : ''}`)
+                    .join(' · ')}
+                  {' · '}
+                  <a href={href('endgames')}>endgame practice</a>
+                </>
+              )}
             </span>
           </div>
         );
@@ -216,6 +221,10 @@ function NextAction({ third, focus, toReview }: { third: Third; focus: StudyTopi
   return focus === 'openings' ? (
     <a className="btn small primary" href={href('repertoire')}>
       Train your openings
+    </a>
+  ) : focus === 'endgames' ? (
+    <a className="btn small primary" href={href('endgames')}>
+      Practise endgames
     </a>
   ) : (
     <span className="muted small">Study {TOPIC_LABEL[focus].toLowerCase()} — then log the time below</span>

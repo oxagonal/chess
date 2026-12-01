@@ -140,6 +140,15 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   of training accuracy, FSRS recall and difficulty, and slips in real games; *Drill* practices any line or
   your weakest moves on demand.
 
+- **Endgames** (from the Plan and Puzzles tabs; counts as study) — the endgames worth knowing cold (the basic mates,
+  king and pawn: opposition, key squares, outside passed pawn; queen against a pawn on the seventh; Lucena,
+  Philidor, rook against pawn; Réti's and Saavedra's studies), played against perfect defence: Lichess's tablebase
+  knows every position with up to 7 pieces, so a move that lets the win or the draw slip is caught at once, with
+  the moves that kept it (take it back and try again; a hint, or an arrow for a move, if you need one). A win is
+  done at mate, or once you promote or take their last piece with the win intact; a draw once you've held it
+  for 10 moves or it's drawn. Your own games join them: those of the last six months that got down to 7 pieces
+  are checked against the tablebase, and where you let a result slip you get the position before that move to
+  play again. Each drill comes back spaced (1, 3, 7, 21, 60 days), tomorrow after a slip; synced.
 - **Puzzles** — Lichess puzzles, the tactics third of the 1/3 rule (openings · games and their review ·
   tactics): a healthy mix, from your own openings, or by theme, at the difficulty you pick. Set a time per
   puzzle (5 min by default) and pick puzzles hard enough that you solve about 70% within it (Nate Solon:

@@ -103,6 +103,11 @@ export function PuzzlesPage() {
         )}
         <span className="spacer" />
         <TodayTally hideRating={active} />
+        {!active && (
+          <a className="btn small ghost" href={href('endgames')} title="Endgames to win or hold against perfect defence (counts as study)">
+            Endgames ▸
+          </a>
+        )}
       </div>
       <ConnectionNote connected={!!settings.lichessToken} canRead={canRead} />
       <PuzzlePicker canWrite={canWrite} />
