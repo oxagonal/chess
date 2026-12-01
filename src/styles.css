@@ -1371,6 +1371,15 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 .plan-chip { color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
 .warn-note { border-color: var(--warn); }
 .plan-next { border-top: 1px solid var(--border-soft); padding-top: 10px; }
+.lookback-summary { font-size: 14px; line-height: 1.45; }
+.lookback-weeks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.lookback-weeks li { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.lookback-weeks li:first-child { border-top: none; padding-top: 0; }
+.lookback-head { gap: 8px; flex-wrap: nowrap; }
+.lookback-bar { position: relative; display: flex; height: 8px; background: var(--panel3); border-radius: 4px; overflow: visible; }
+.lookback-bar .plan-fill { border-radius: 0; height: 100%; }
+.lookback-bar .plan-fill:first-child { border-radius: 4px 0 0 4px; }
+.lookback-target { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); opacity: .55; border-radius: 1px; }
 .plan-slots, .plan-recent { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .plan-slots li, .plan-recent li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border-soft); flex-wrap: wrap; }
 .plan-slots li:first-child, .plan-recent li:first-child { border-top: none; }

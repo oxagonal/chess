@@ -16,6 +16,7 @@ import { deleteActivity, logActivity } from '../services/activity';
 import { href } from '../router';
 import { fmtDate } from '../components/ui';
 import { StopRuleCard } from '../components/StopRuleCard';
+import { LookBack } from '../components/LookBack';
 
 type Period = 'today' | 'week' | 'last' | '30d';
 const PERIODS: [Period, string][] = [
@@ -62,6 +63,7 @@ export function PlanPage() {
       </div>
       <Balance totals={totals} target={target} thirdTargets={thirdTargets} planned={!!planned} focus={settings.studyFocus} period={period} />
       {(period === 'week' || period === 'today') && <WeekPlan slots={settings.planSlots} activities={activities} now={now} onlyToday={period === 'today'} />}
+      <LookBack />
       <StopRuleCard />
       <LogTime focus={settings.studyFocus} />
       <Recent activities={activities} />
