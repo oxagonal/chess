@@ -119,7 +119,7 @@ const KIND_RANK: Record<PrepKind, number> = {
 };
 
 /** Analyse one game against every repertoire for the color you played; the deepest match wins. */
-export function analyzeGame(game: StoredGame, reps: RepWithGraph[]): PrepResult {
+export function analyzeGame(game: StoredGame, reps: readonly RepWithGraph[]): PrepResult {
   const candidates = reps.filter((r) => r.rep.color === game.userColor && r.graph.size > 0);
   if (!candidates.length) return { gameId: game.id, kind: 'no-repertoire', bookPlies: 0 };
   let best: PrepResult | undefined;

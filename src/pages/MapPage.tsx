@@ -37,6 +37,7 @@ import { ImportWizard } from '../components/ImportWizard';
 import { ChapterSection, Readiness, runScopeOf, useMapData, type MapData } from './RepertoireMap';
 import { CoverageDetails, CoverageRunBar, scopeGaps, type ScopeGap } from './Coverage';
 import { TrainingDetails, useScopeInsights, type ScopeInsights } from './Insights';
+import { metInGames, PrepPayoff, usePrepGames } from './PrepPayoff';
 
 const SCOPE_KEY = 'chess-prep:mapScope';
 const DETAILS_KEY = 'chess-prep:mapDetails';
@@ -174,6 +175,8 @@ function MapView({ scopeId, chapters, collections, train }: { scopeId: string; c
   const counts = train.countsOf(scopeId);
   const [details, setDetails] = useState(() => remembered(DETAILS_KEY) === '1');
   const [panel, setPanel] = useState<ChapterPanel>(null);
+  // Your games in your lines (the Games tab's period): what "In your games" is about, and which gaps you've met.
+  const prepGames = usePrepGames(chapters);
   const { scope, maps, graphs, names } = data;
   if (!scope || !maps || !graphs) return <div className="muted">Loading…</div>;
 
@@ -257,10 +260,12 @@ function MapView({ scopeId, chapters, collections, train }: { scopeId: string; c
 
       <div className="map-todo">
         <TrainCard scope={scope} counts={counts} newLeft={train.newLeft} />
-        <GapsCard data={data} gaps={gaps} onOpen={openLine} />
+        <GapsCard data={data} gaps={gaps} met={metInGames(prepGames, scope.color)} onOpen={openLine} />
         <WeakCard scopeId={scopeId} insights={insights} />
         <PlansCard scope={scope} insights={insights} probs={data.gapRun?.probs} onOpen={openLine} />
       </div>
+
+      <PrepPayoff scope={scope} chapters={chapters} all={prepGames} onOpen={openLine} />
 
       {chapters_}
       {sets}
@@ -325,7 +330,7 @@ function TrainCard({ scope, counts, newLeft }: { scope: Scope; counts?: TrainCou
 }
 
 /** The common positions your lines don't answer, likeliest first — each opens where to add the move. */
-function GapsCard({ data, gaps, onOpen }: { data: MapData; gaps: ScopeGap[]; onOpen: (sans: string[]) => void }) {
+function GapsCard({ data, gaps, met, onOpen }: { data: MapData; gaps: ScopeGap[]; met: Map<string, number>; onOpen: (sans: string[]) => void }) {
   const hint = boostHint(deeperFactor(useSettings().deeperFactor));
   const [all, setAll] = useState(false);
   const run = data.gapRun;
@@ -354,6 +359,12 @@ function GapsCard({ data, gaps, onOpen }: { data: MapData; gaps: ScopeGap[]; onO
                   <span className="mono small">{g.path.length ? formatLine(g.path) : 'Start'}</span>
                   <span className="muted small">
                     {g.san ? 'no answer' : 'your move'} · {oneIn(g.prob)}
+                    {met.get(g.key) ? (
+                      <b className="warn-text" title="Your games (the Games tab's period) that left your lines here">
+                        {' '}
+                        · met in {met.get(g.key)} of your games
+                      </b>
+                    ) : null}
                     {g.boost && (
                       <span className="sharp-tag" title={hint[g.boost]}>
                         {' '}

@@ -586,6 +586,32 @@ button.danger-ghost { color: var(--warn); border-color: rgba(214, 160, 60, 0.5);
 .todo-list li > button { flex: none; }
 .todo-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .todo-what .str-swatch { width: 9px; height: 9px; }
+/* Repertoire → In your games: how your prep does, per chapter. */
+.payoff-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 14.5px; }
+.payoff-head > span:last-child { flex: 1 1 260px; }
+.payoff-head b { color: var(--text); }
+.payoff-num { font-size: 32px; font-weight: 750; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
+.payoff-bar { display: flex; gap: 2px; height: 6px; width: 110px; flex: none; border-radius: 3px; overflow: hidden; }
+.payoff-bar.wide { width: 100%; height: 8px; border-radius: 4px; }
+.payoff-seg { min-width: 3px; }
+.payoff-seg.you-deviated, .payoff-swatch.you-deviated { background: var(--bad); }
+.payoff-seg.opponent-deviated, .payoff-swatch.opponent-deviated { background: var(--warn); }
+.payoff-seg.end-of-prep, .payoff-swatch.end-of-prep { background: var(--accent2); }
+.payoff-seg.still-in-book, .payoff-swatch.still-in-book { background: var(--good); }
+.payoff-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
+.payoff-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); }
+.payoff-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+.payoff-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.payoff-list li { display: flex; flex-direction: column; gap: 3px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.payoff-list li:first-child { border-top: none; padding-top: 0; }
+.payoff-row-head, .payoff-row-sub { gap: 8px; flex-wrap: nowrap; }
+.payoff-row-head b { font-variant-numeric: tabular-nums; }
+.payoff-name { font-weight: 600; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+button.linklike.payoff-name { color: var(--text); }
+.payoff-verdict { color: var(--muted); }
+.payoff-verdict.bad { color: #f1a7a5; }
+.payoff-verdict.warn { color: var(--warn); }
+.payoff-verdict.good { color: var(--good); }
 table.data tr.current-row td { background: var(--panel2); }
 .session-buttons-compact, .map-row-actions { gap: 4px; flex-wrap: nowrap; }
 .today > .row { gap: 8px 12px; }

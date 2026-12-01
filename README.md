@@ -15,7 +15,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   than the target that leave your lines before they reach your target depth, which stay outside your prep
   even with every gap filled; games that reach your target depth count as your lines) — with the Coverage run's
   target and Run button under it. *What next?* To-dos with one action each: review what's due, prepare the
-  gaps, drill your weakest moves. *Where?* Each chapter as a strip of its lines, as wide as they come up
+  gaps (each says when you've met it in your games), drill your weakest moves. *In your games*: does your prep
+  pay off? Your games of the Games tab's period, each sorted into the chapter it was played in: your score, how
+  long your prep lasts, how it ended (you forgot your move, they left your lines, your line ran out, or in book
+  to the end, with your score for each) and the evaluation as you came out (from the game's review, else
+  Lichess's cloud analysis, else Stockfish when you ask) — per chapter, with what stands out ("you forgot your
+  prep in 4 of 11 games", "opponents leave your lines early"), the places your games leave your lines with one
+  thing to do each (Drill, Answer, Extend) and, for one chapter, its latest games. *Where?* Each chapter as a strip of its lines, as wide as they come up
   (hover a line for its position and status, and practice it), with its Review / Learn / Drill buttons and a
   ⋯ menu to edit, split, merge, import into, export, rename or delete it; plus New chapter, Import, Open all
   (a color's chapters as one tree in the builder) and your repertoires. *Details*, on demand: how the coverage
