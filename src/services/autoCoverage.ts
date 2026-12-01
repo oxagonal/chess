@@ -35,7 +35,7 @@ export function startAutoCoverage() {
         const run = await db.coverage.get(color);
         if (isCoverageFresh(run, scope, s) || coverageRunProgress(color) !== undefined) continue;
         if (!(await db.moves.where('repId').anyOf(scope.chapterIds).count())) continue;
-        const sig = `${scope.updatedAt}|${repTarget(scope, s)}|${sourceLabel(s)}|${s.chapterOneInN}`;
+        const sig = `${scope.updatedAt}|${repTarget(scope, s)}|${sourceLabel(s)}|${s.chapterOneInN}|${s.deeperFactor}`;
         if (tried.get(color) === sig) continue;
         tried.set(color, sig);
         // Lichess's cloud analysis only for sharp lines: the background mustn't take over Stockfish.

@@ -43,13 +43,14 @@ describe('coverage (1 in N)', () => {
     expect(res.unfinished).toEqual([]);
   });
 
-  it('prepares deeper after a move marked so: replies 10× rarer than the goal need an answer there', async () => {
+  it('prepares deeper after a move marked so: replies a few times rarer than the goal need an answer there', async () => {
     const lines = movesFromLines('b', 'black', ['e4 c5 Nf3 d6']);
     const stats: Record<string, PositionStats> = {
       [START_KEY]: stat([['e4', 'e2e4', 90], ['g3', 'g2g3', 6], ['b3', 'b2b3', 4]]),
       [keyAfter('e4 c5')]: stat([['Nf3', 'g1f3', 97], ['a3', 'a2a3', 3]]),
     };
-    const run = (ms: typeof lines) => computeCoverage(new RepGraph('black', ms), async (k) => stats[k], { repId: 'b', threshold: 1 / 20, source: 'lichess', paramsLabel: 't' });
+    const run = (ms: typeof lines, deeper?: number) =>
+      computeCoverage(new RepGraph('black', ms), async (k) => stats[k], { repId: 'b', threshold: 1 / 20, source: 'lichess', paramsLabel: 't', deeper });
     const plain = await run(lines);
     expect(plain.gaps.map((x) => x.san)).toEqual(['g3']);
     // 1...c5 starts a sharp line: 2.a3 (2.7% of games, rarer than 1 in 20) now needs an answer.
@@ -59,6 +60,13 @@ describe('coverage (1 in N)', () => {
     expect(1 - sharp.coverage![START_KEY]).toBeCloseTo(0.06 + 0.9 * 0.03);
     expect(sharp.boost![keyAfter('e4 c5')]).toBe(DEEPER);
     expect(sharp.boost![START_KEY]).toBeUndefined();
+    expect(sharp.deeper).toBe(DEEPER);
+    // How much deeper is a setting: at 1× (off) 2.a3 is just rare again.
+    const marked = lines.map((m) => (m.san === 'c5' ? { ...m, deeper: true } : m));
+    const off = await run(marked, 1);
+    expect(off.gaps.map((x) => x.san)).toEqual(['g3']);
+    expect(off.boost).toEqual({});
+    expect((await run(marked, 10)).boost![keyAfter('e4 c5')]).toBe(10);
   });
 
   it('finds sharp lines with the engine: rarer than the goal, but only one or two of your moves hold', async () => {
@@ -79,13 +87,14 @@ describe('coverage (1 in N)', () => {
       source: 'lichess',
       paramsLabel: 't',
       sharp,
+      deeper: 10,
     });
     // 2.a3 is answered (1...Nc6), so no gap there; 3.b4 is sharp and unanswered: a gap; 3.Nf3 is quiet.
     expect(res.gaps.map((x) => [x.path.concat(x.san).join(' '), x.boost])).toEqual([
       ['g3', undefined],
       ['e4 c5 a3 Nc6 b4', 'sharp'],
     ]);
-    expect(res.boost![keyAfter('e4 c5 a3')]).toBe(DEEPER);
+    expect(res.boost![keyAfter('e4 c5 a3')]).toBe(10);
     expect(res.boost![keyAfter('e4 c5')]).toBeUndefined();
     // Only the rare replies that could matter were asked about — not 1.b3 (its position needs no answer) or 2.Nf3.
     expect(asked).not.toContain(keyAfter('e4 c5 Nf3'));
@@ -93,6 +102,9 @@ describe('coverage (1 in N)', () => {
     // Without the engine: as before.
     const plain = await computeCoverage(new RepGraph('black', lines), async (k) => stats[k], { repId: 'b', threshold: 1 / 20, source: 'lichess', paramsLabel: 't' });
     expect(plain.gaps.map((x) => x.san)).toEqual(['g3']);
+    // Only 3× deeper: 3.b4 (1.6% of games) is still too rare to need an answer.
+    const less = await computeCoverage(new RepGraph('black', lines), async (k) => stats[k], { repId: 'b', threshold: 1 / 20, source: 'lichess', paramsLabel: 't', sharp, deeper: 3 });
+    expect(less.gaps.map((x) => x.san)).toEqual(['g3']);
   });
 
   it("covers each chapter to its own goal too: a rare opening goes deeper than the overall goal", async () => {

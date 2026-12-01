@@ -2,7 +2,7 @@ import { db } from '../db/db';
 import { sharpProvider } from './sharpness';
 import { getSettings, repTarget, type AppSettings } from '../db/settings';
 import { loadScope, loadScopeGraph } from '../db/scopes';
-import { computeCoverage, COVERAGE_ALGO, likelyPositions } from '../lib/coverage';
+import { computeCoverage, COVERAGE_ALGO, deeperFactor, likelyPositions, OLD_DEEPER } from '../lib/coverage';
 import { GameStatsIndex } from '../lib/mygames';
 import { bandsForRating, toLichessRating } from '../lib/ratings';
 import { moveGames, type CoverageResult, type PositionStats, type Repertoire } from '../lib/types';
@@ -82,6 +82,7 @@ export async function compareTargets(
       threshold: 1 / n,
       source: s.probabilitySource,
       paramsLabel: sourceLabel(s),
+      deeper: s.deeperFactor,
       signal: opts.signal,
       onProgress: (q) => opts.onProgress?.(n, q),
     });
@@ -161,6 +162,7 @@ async function runCoverageNow(
     paramsLabel: sourceLabel(s),
     sharp: sharpProvider({ local: !!opts.localEngine, signal: opts.signal }),
     chapters: s.chapterOneInN > 0 ? { anchors: await chapterAnchors(repId, graph.color), threshold: 1 / s.chapterOneInN } : undefined,
+    deeper: s.deeperFactor,
     signal: opts.signal,
     onProgress: (q) => opts.onProgress?.(q),
   });
@@ -263,6 +265,7 @@ export function coverageMatchesSettings(result: CoverageResult | undefined, rep:
     result.algo === COVERAGE_ALGO &&
     result.paramsLabel === sourceLabel(s) &&
     Math.abs(result.threshold - 1 / repTarget(rep, s)) < 1e-12 &&
-    (result.chapterOneInN ?? 0) === (s.chapterOneInN || 0)
+    (result.chapterOneInN ?? 0) === (s.chapterOneInN || 0) &&
+    (result.deeper ?? OLD_DEEPER) === deeperFactor(s.deeperFactor)
   );
 }

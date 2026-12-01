@@ -9,7 +9,7 @@
  */
 import { playUci, posFromFen, turnOfKey, type Color } from './chess';
 import type { RepGraph } from './graph';
-import { reachProbabilities, DEEPER, type SharpProvider } from './coverage';
+import { reachProbabilities, deeperFactor, type SharpProvider } from './coverage';
 import { moveGames, type PositionStats } from './types';
 
 export interface MemoryStep {
@@ -39,15 +39,18 @@ export async function nextMemoryTarget(opts: {
   skip: Set<string>;
   /** Find sharp lines with the engine and go deeper there (as the coverage run does). */
   sharp?: SharpProvider;
+  /** How much deeper sharp lines go (settings.deeperFactor; see coverage DEEPER). */
+  deeper?: number;
   signal?: AbortSignal;
 }): Promise<MemoryTarget | undefined> {
   const { graph, color, threshold, provider, skip, signal } = opts;
+  const DEEP = deeperFactor(opts.deeper);
   const visited = new Set<string>();
   // Positions in the repertoire: probability over all move orders. Elsewhere (off-repertoire
   // positions, or a start position the repertoire doesn't reach) fall back to the line's own.
-  const { prob: total, boost, required, statsAt } = await reachProbabilities(graph, provider, { threshold, signal, sharp: opts.sharp });
+  const { prob: total, boost, required, statsAt } = await reachProbabilities(graph, provider, { threshold, signal, sharp: opts.sharp, deeper: DEEP });
 
-  // `b`: how much deeper this line is prepared (after a move marked "prepare deeper"; see DEEPER).
+  // `b`: how much deeper this line is prepared (after a move marked "prepare deeper"; see coverage DEEPER).
   const explore = async (key: string, path: MemoryStep[], linePr: number, b: number): Promise<MemoryTarget | undefined> => {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const p = Math.max(linePr, total.get(key) ?? 0);
@@ -61,7 +64,7 @@ export async function nextMemoryTarget(opts: {
       const mine = graph.childrenOf(key).filter((m) => m.mine);
       if (!mine.length) return { path, prob: p };
       for (const m of mine) {
-        const r = await explore(m.toKey, [...path, { san: m.san, uci: m.uci, fromKey: key, key: m.toKey }], p / mine.length, m.deeper ? DEEPER : bk);
+        const r = await explore(m.toKey, [...path, { san: m.san, uci: m.uci, fromKey: key, key: m.toKey }], p / mine.length, m.deeper ? DEEP : bk);
         if (r) return r;
       }
       return undefined;
@@ -72,7 +75,7 @@ export async function nextMemoryTarget(opts: {
     const replies = [...stats.moves].sort((a, b) => moveGames(b) - moveGames(a));
     for (const ms of replies) {
       const q = (p * moveGames(ms)) / stats.total;
-      const bc = graph.edge(key, ms.san)?.deeper ? DEEPER : bk;
+      const bc = graph.edge(key, ms.san)?.deeper ? DEEP : bk;
       // In your lines the coverage pass has already settled which replies need an answer (sharp ones too).
       if (statsAt.has(key) ? !required.has(`${key}|${ms.san}`) : q * bc < threshold) continue;
       const next = playUci(pos, ms.uci);

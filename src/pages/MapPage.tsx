@@ -27,7 +27,7 @@ import { lineEnds, needsPlan } from '../lib/plans';
 import { setPlanStill } from '../db/repertoire';
 import { usePlans } from '../components/PlanBox';
 import { formatLine, START_KEY } from '../lib/chess';
-import { DEEPER, oneIn } from '../lib/coverage';
+import { deeperFactor, oneIn } from '../lib/coverage';
 import { STRENGTH_LABEL, strengthOf } from '../lib/map';
 import { weakestMoves } from '../lib/insights';
 import type { Chapter, Collection, GapBoost } from '../lib/types';
@@ -304,11 +304,11 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 /* ------------------------------------------------------------------ to-dos */
 
 const BOOST_LABEL: Record<GapBoost, string> = { deeper: '⚡ sharp line', sharp: '⚡ sharp', chapter: 'chapter goal' };
-const BOOST_HINT: Record<GapBoost, string> = {
-  deeper: `Rarer than your goal, but in a line you marked to prepare ${DEEPER}× deeper (⚡ in the builder)`,
+const boostHint = (deep: number): Record<GapBoost, string> => ({
+  deeper: `Rarer than your goal, but in a line you marked to prepare ${deep}× deeper (⚡ in the builder)`,
   sharp: "Rarer than your goal, but only one or two of your moves hold after it: a sharp line, prepared until it's quiet",
-  chapter: "Rarer than your overall goal, but common within its chapter: each chapter covers at least 1 in N of its own games (Settings)",
-};
+  chapter: "Rarer than your overall goal, but common within its chapter: each chapter covers at least 1 in N of its own games (Map → Details)",
+});
 
 /** What's due and what's new here (db/training's counts) — Review it, or Learn today's share. */
 function TrainCard({ scope, counts, newLeft }: { scope: Scope; counts?: TrainCounts; newLeft: number }) {
@@ -326,6 +326,7 @@ function TrainCard({ scope, counts, newLeft }: { scope: Scope; counts?: TrainCou
 
 /** The common positions your lines don't answer, likeliest first — each opens where to add the move. */
 function GapsCard({ data, gaps, onOpen }: { data: MapData; gaps: ScopeGap[]; onOpen: (sans: string[]) => void }) {
+  const hint = boostHint(deeperFactor(useSettings().deeperFactor));
   const [all, setAll] = useState(false);
   const run = data.gapRun;
   const shown = all ? gaps : gaps.slice(0, FEW);
@@ -354,7 +355,7 @@ function GapsCard({ data, gaps, onOpen }: { data: MapData; gaps: ScopeGap[]; onO
                   <span className="muted small">
                     {g.san ? 'no answer' : 'your move'} · {oneIn(g.prob)}
                     {g.boost && (
-                      <span className="sharp-tag" title={BOOST_HINT[g.boost]}>
+                      <span className="sharp-tag" title={hint[g.boost]}>
                         {' '}
                         · {BOOST_LABEL[g.boost]}
                       </span>

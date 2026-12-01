@@ -21,11 +21,19 @@ export const COVERAGE_ALGO = 4;
 
 /**
  * How much deeper a sharp line is prepared: after a move marked "prepare deeper" a position needs an
- * answer when it's reached DEEPER times less often than the goal (1 in 800 → 1 in 8,000) — for lines
- * where not knowing a rare move loses on the spot. A position's `boost` is this factor (1 elsewhere);
- * it only changes what needs an answer, never how often a position is said to come up.
+ * answer when it's reached this many times less often than the goal (×3: 1 in 800 → 1 in 2,400) —
+ * for lines where not knowing a rare move loses on the spot. A position's `boost` is this factor (1
+ * elsewhere); it only changes what needs an answer, never how often a position is said to come up.
+ * You set it (settings.deeperFactor, Map → Details → Change target); this is the default.
  */
-export const DEEPER = 10;
+export const DEEPER = 3;
+/** The factor before it was a setting: results without `deeper` were run with it. */
+export const OLD_DEEPER = 10;
+
+/** The factor as set (1–100; missing or bad: DEEPER). */
+export function deeperFactor(v: number | undefined): number {
+  return typeof v === 'number' && Number.isFinite(v) && v >= 1 ? Math.min(100, v) : DEEPER;
+}
 
 /**
  * Sharp lines, found by the engine: a reply rarer than the goal still needs an answer when only one
@@ -50,6 +58,8 @@ export interface CoverageOptions {
   sharp?: SharpProvider;
   /** Each chapter's own goal (see ChapterGoals). */
   chapters?: ChapterGoals;
+  /** How much deeper sharp lines and moves marked "prepare deeper" go (see DEEPER). */
+  deeper?: number;
   onProgress?: (queried: number, current: string) => void;
   signal?: AbortSignal;
 }
@@ -78,6 +88,8 @@ export interface ForwardOptions {
   sharp?: SharpProvider;
   /** Each chapter's own goal (see ChapterGoals). */
   chapters?: ChapterGoals;
+  /** How much deeper sharp lines and moves marked "prepare deeper" go (see DEEPER). */
+  deeper?: number;
   onProgress?: (queried: number, current: string) => void;
   signal?: AbortSignal;
 }
@@ -108,6 +120,7 @@ export interface ForwardResult {
  */
 export async function reachProbabilities(graph: RepGraph, provider: StatsProvider, opts: ForwardOptions): Promise<ForwardResult> {
   const { threshold } = opts;
+  const DEEP = deeperFactor(opts.deeper);
   const cutoff = opts.queryCutoff ?? threshold;
   const { kidsOf, order } = withTranspositions(graph);
   const prob = new Map<string, number>([[graph.root, 1]]);
@@ -143,7 +156,7 @@ export async function reachProbabilities(graph: RepGraph, provider: StatsProvide
     const manual = boost.get(key) ?? 1;
     const ofChapter = chapterBoost.get(key) ?? 1;
     const inStretch = stretch.get(key);
-    const b = Math.max(manual, ofChapter, inStretch !== undefined ? DEEPER : 1);
+    const b = Math.max(manual, ofChapter, inStretch !== undefined ? DEEP : 1);
     const kids = kidsOf(key);
     /** Why something this rare (`x`, rarer than the goal) needs an answer. */
     const why = (x: number, marked: number): GapBoost => (x * marked >= threshold ? 'deeper' : x * ofChapter >= threshold ? 'chapter' : 'sharp');
@@ -160,7 +173,7 @@ export async function reachProbabilities(graph: RepGraph, provider: StatsProvide
       // Several prepared moves: assume you pick between them evenly (or, for an import, play each).
       for (const m of kids) {
         add(m.toKey, opts.pickAll ? p : p / kids.length);
-        raise(m.toKey, m.deeper ? DEEPER : manual);
+        raise(m.toKey, m.deeper ? DEEP : manual);
         raiseChapter(m.toKey, ofChapter);
         if (inStretch !== undefined) extend(m.toKey, inStretch);
       }
@@ -183,7 +196,7 @@ export async function reachProbabilities(graph: RepGraph, provider: StatsProvide
       const edge = kids.find((m) => m.san === ms.san);
       const q = p * freq;
       // The position after the reply is prepared as deep as this one — or deeper, after a marked move.
-      const marked = edge?.deeper ? DEEPER : manual;
+      const marked = edge?.deeper ? DEEP : manual;
       const bc = Math.max(marked, ofChapter);
       let needed = q * bc >= threshold;
       // Rarer than that, but in a line still worth knowing (this position needs an answer): if only
@@ -191,7 +204,7 @@ export async function reachProbabilities(graph: RepGraph, provider: StatsProvide
       // a position of yours is quiet again.
       let sharpFrom: number | undefined;
       const next = inStretch === undefined ? 0 : inStretch + 1;
-      if (!needed && opts.sharp && p * b >= threshold && q * DEEPER >= threshold && next < SHARP_STRETCH) {
+      if (!needed && opts.sharp && p * b >= threshold && q * DEEP >= threshold && next < SHARP_STRETCH) {
         const toKey = edge?.toKey ?? afterUci(key, ms.uci);
         if (toKey && (await opts.sharp(key, ms.uci, toKey))) {
           needed = true;
@@ -211,7 +224,7 @@ export async function reachProbabilities(graph: RepGraph, provider: StatsProvide
     }
   }
   // What the rest of the analysis reads: the deepest of the three.
-  for (const k of stretch.keys()) raise(k, DEEPER);
+  for (const k of stretch.keys()) raise(k, DEEP);
   for (const [k, v] of chapterBoost) raise(k, v);
   return { prob, gaps, unfinished, minorGaps, minorUnfinished, noData, queried, statsAt, kidsOf, order, boost, required };
 }
@@ -302,6 +315,7 @@ export async function computeCoverage(graph: RepGraph, provider: StatsProvider, 
     sidelines: Object.fromEntries([...rare].filter(([, v]) => v > 0)),
     boost: Object.fromEntries([...boost].filter(([k, v]) => v > 1 && prob.has(k))),
     chapterOneInN: opts.chapters ? Math.round(1 / opts.chapters.threshold) : 0,
+    deeper: deeperFactor(opts.deeper),
     algo: COVERAGE_ALGO,
   };
 }

@@ -32,7 +32,7 @@ import { ColorPill, Empty, LineView, MoreMenu } from '../components/ui';
 import { href, navigate, openScope, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
 import { compactLine, formatLine, moveNumberPrefix, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
-import { DEEPER, oneIn, oneInShort } from '../lib/coverage';
+import { deeperFactor, oneIn, oneInShort } from '../lib/coverage';
 import { coverageMatchesSettings, isCoverageFresh, reachAlongLine, runCoverageForGraph, sourceLabel, statsProvider } from '../services/coverage';
 import { sharpProvider } from '../services/sharpness';
 import type { AppSettings } from '../db/settings';
@@ -331,6 +331,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
           skip: memSkip,
           // Sharp lines go deeper here too (Lichess's cloud analysis only: the Stockfish box is in use).
           sharp: sharpProvider({ local: false, signal: ctrl.signal }),
+          deeper: settings.deeperFactor,
           signal: ctrl.signal,
         });
         if (ctrl.signal.aborted) return;
@@ -356,7 +357,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
     };
     // Re-run when the repertoire changes (your answer was saved), when you skip, or settings change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [memory, rep?.updatedAt, memSkip, settings.loaded, goalN, sourceLabel(settings)]);
+  }, [memory, rep?.updatedAt, memSkip, settings.loaded, goalN, sourceLabel(settings), settings.deeperFactor]);
 
   const startMemory = () => {
     memStats.current = new Map();
@@ -510,7 +511,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
     title:
       [
         m.noTrain ? 'Not trained, nor the line after it' : untrained.has(m.id) ? 'Not trained: it comes after a move you don’t train' : '',
-        m.deeper ? `Sharp line: prepared ${DEEPER}× deeper than your coverage goal from here` : '',
+        m.deeper ? `Sharp line: prepared ${deeperFactor(settings.deeperFactor)}× deeper than your coverage goal from here` : '',
         m.plan?.trim() ? `Plan: ${m.plan.trim()}` : '',
         ...(m.glyphs ?? []).map(glyphName),
         m.comment ?? '',
@@ -1432,6 +1433,7 @@ type RepAnnotationTarget = AnnotationTarget & { id: string; sources?: string[]; 
 
 /** The annotation menu for a saved repertoire move: reads the move's latest symbols and note, saves as you go. */
 function RepAnnotationMenu({ target, onClose, onDelete }: { target: RepAnnotationTarget; onClose: () => void; onDelete?: () => void }) {
+  const deep = deeperFactor(useSettings().deeperFactor);
   const move = useLiveQuery(() => db.moves.get(target.id), [target.id]);
   if (!move) return null;
   return (
@@ -1463,7 +1465,7 @@ function RepAnnotationMenu({ target, onClose, onDelete }: { target: RepAnnotatio
             title={
               move.deeper
                 ? 'Prepare this line to your usual coverage goal again'
-                : `A sharp line, where not knowing a rare move loses at once: from here on, positions need an answer when they come up ${DEEPER} times less often than your goal (1 in 800 → 1 in 8,000). Run Coverage to see what that adds.`
+                : `A sharp line, where not knowing a rare move loses at once: from here on, positions need an answer when they come up ${deep} times less often than your goal (1 in 800 → 1 in ${(800 * deep).toLocaleString()}). You can change how much deeper in Map → Details.`
             }
             onClick={() => {
               void setDeeper(move, !move.deeper);

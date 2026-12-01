@@ -174,7 +174,7 @@ describe('coverage target per repertoire', () => {
     const { repTarget, DEFAULT_SETTINGS } = await import('../db/settings');
     const { setRepertoireTarget } = await import('../db/repertoire');
     const { isCoverageFresh } = await import('../services/coverage');
-    const { COVERAGE_ALGO } = await import('../lib/coverage');
+    const { COVERAGE_ALGO, DEEPER } = await import('../lib/coverage');
     const s = { ...DEFAULT_SETTINGS, oneInN: 200 };
     const rep = await createRepertoire('d4', 'white');
     expect(repTarget(rep, s)).toBe(200);
@@ -185,10 +185,14 @@ describe('coverage target per repertoire', () => {
     expect(updated.updatedAt).toBe(rep.updatedAt); // the moves didn't change
 
     const { sourceLabel } = await import('../services/coverage');
-    const result = { repId: rep.id, computedAt: Date.now(), threshold: 1 / 200, source: s.probabilitySource, paramsLabel: sourceLabel(s), probs: {}, gaps: [], unfinished: [], noData: [], queried: 0, coverage: {}, algo: COVERAGE_ALGO, chapterOneInN: s.chapterOneInN };
+    const result = { repId: rep.id, computedAt: Date.now(), threshold: 1 / 200, source: s.probabilitySource, paramsLabel: sourceLabel(s), probs: {}, gaps: [], unfinished: [], noData: [], queried: 0, coverage: {}, algo: COVERAGE_ALGO, chapterOneInN: s.chapterOneInN, deeper: DEEPER };
     expect(isCoverageFresh(result, rep, s)).toBe(true);
     // Each chapter's own goal changed: run again.
     expect(isCoverageFresh(result, rep, { ...s, chapterOneInN: 300 })).toBe(false);
+    // So did how much deeper sharp lines go (and a run from before it was a setting was at 10×).
+    expect(isCoverageFresh(result, rep, { ...s, deeperFactor: 5 })).toBe(false);
+    expect(isCoverageFresh({ ...result, deeper: undefined }, rep, s)).toBe(false);
+    expect(isCoverageFresh({ ...result, deeper: undefined }, rep, { ...s, deeperFactor: 10 })).toBe(true);
     expect(isCoverageFresh(result, updated, s)).toBe(false);
     expect(isCoverageFresh({ ...result, threshold: 1 / 300 }, updated, s)).toBe(true);
   });

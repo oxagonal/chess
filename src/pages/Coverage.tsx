@@ -11,7 +11,7 @@ import { GameRangeSelect } from '../components/GameRangeSelect';
 import { repertoireDepth } from '../lib/depth';
 import { useCoverage } from '../hooks';
 import { compareTargets, coverageRunProgress, runCoverage, sourceLabel, subscribeCoverageRuns, effectiveBands, type TargetRow } from '../services/coverage';
-import { COVERAGE_ALGO, likelyPositions, oneIn, pct } from '../lib/coverage';
+import { COVERAGE_ALGO, deeperFactor, likelyPositions, OLD_DEEPER, oneIn, pct } from '../lib/coverage';
 import { formatLine } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
 import { Stat, TableWrap, fmtDate } from '../components/ui';
@@ -60,12 +60,14 @@ export function CoverageRunBar({ scopeId, within }: { scopeId: string; within?: 
   };
   const n = scope ? repTarget(scope, settings) : 0;
   const stale = !!result && !!scope && scope.updatedAt > result.computedAt;
+  const deep = deeperFactor(settings.deeperFactor);
   const paramsChanged =
     !!result &&
     settings.loaded &&
     (result.paramsLabel !== sourceLabel(settings) ||
       Math.abs(result.threshold - 1 / n) > 1e-12 ||
       (result.chapterOneInN ?? 0) !== (settings.chapterOneInN || 0) ||
+      (result.deeper ?? OLD_DEEPER) !== deep ||
       result.algo !== COVERAGE_ALGO);
   const outdated = stale || paramsChanged;
 
@@ -73,7 +75,7 @@ export function CoverageRunBar({ scopeId, within }: { scopeId: string; within?: 
   // by itself, in the background — the explorer lookups it made before are cached, so it's quick.
   // Once per change: after a Cancel or an error it waits for you (or the next change).
   const tried = useRef<string | undefined>(undefined);
-  const autoSig = result && scope ? `${scope.updatedAt}|${n}|${sourceLabel(settings)}|${settings.chapterOneInN}` : undefined;
+  const autoSig = result && scope ? `${scope.updatedAt}|${n}|${sourceLabel(settings)}|${settings.chapterOneInN}|${deep}` : undefined;
   useEffect(() => {
     if (!outdated || running || !autoSig || !graph?.size || tried.current === autoSig) return;
     const t = setTimeout(() => {
@@ -138,6 +140,20 @@ export function CoverageRunBar({ scopeId, within }: { scopeId: string; within?: 
               style={{ width: 70 }}
             />
             of its own games <span className="muted">(0 = off)</span>
+          </label>
+          <label
+            className="small inline-field"
+            title="Sharp lines are the ones where one rare move can lose on the spot: the engine finds them (only one or two of your moves hold), and you can mark a move ⚡ in the builder. There, positions need an answer even when they come up this many times less often than your target."
+          >
+            Sharp lines go
+            <select value={deep} onChange={(e) => void updateSettings({ deeperFactor: Number(e.target.value) })}>
+              {[...new Set([1, 2, 3, 5, 10, deep])].sort((a, b) => a - b).map((f) => (
+                <option key={f} value={f}>
+                  {f === 1 ? 'no' : `${f}×`}
+                </option>
+              ))}
+            </select>
+            deeper than the target
           </label>
         </>
       )}

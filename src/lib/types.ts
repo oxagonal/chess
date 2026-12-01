@@ -279,6 +279,8 @@ export interface CoverageResult {
   boost?: Record<string, number>;
   /** The chapters' own goal it was run with (1 in N of each chapter's games; 0 = none). */
   chapterOneInN?: number;
+  /** How much deeper sharp lines went (see coverage DEEPER). Missing: run with OLD_DEEPER. */
+  deeper?: number;
   /** Version of the analysis that produced this result. */
   algo?: number;
   /** Set automatically on every write; the newer copy wins when devices sync. */
