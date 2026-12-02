@@ -38,43 +38,49 @@ function swallowRelease() {
   const failsafe = setTimeout(done, 4000);
 }
 
+/** How long a finger must stay on a move to open its menu (long enough not to happen by accident). */
+export const LONG_PRESS_MS = 800;
+/** A finger that moves this far (px) is scrolling, not pressing. */
+const MOVE_SLOP = 8;
+
 /**
- * Right-click (or long-press, on touch screens) handlers that open a move's annotation menu.
- * Spread onto the move's element.
+ * Right-click (or a long press, on touch screens) handlers that open a move's annotation menu.
+ * Spread onto the move's element. On touch, only a deliberate hold opens it: LONG_PRESS_MS without
+ * moving — scrolling the list, or resting a finger for a moment, doesn't.
  */
 export function annotateProps(open: (x: number, y: number) => void) {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  /** A finger is on the move (a touch's long press opens the menu once, guarded). */
-  let touching = false;
-  let opened = false;
-  const openByTouch = (x: number, y: number) => {
-    clearTimeout(timer);
-    if (opened) return;
-    opened = true;
-    swallowRelease();
-    open(x, y);
-  };
+  /** A finger is on the move, from where. */
+  let touch: { x: number; y: number } | undefined;
   const end = () => {
     clearTimeout(timer);
-    touching = false;
+    touch = undefined;
   };
   return {
     onContextMenu: (e: ReactMouseEvent) => {
       e.preventDefault();
-      // An iPad can send its own long-press "right-click" while the finger is down: same as ours.
-      if (touching) openByTouch(e.clientX, e.clientY);
-      else open(e.clientX, e.clientY);
+      // An iPad sends its own long-press "right-click" (sooner than ours) while the finger is down:
+      // ignored — the hold below decides.
+      if (touch) return;
+      open(e.clientX, e.clientY);
     },
     // iPhones have no right-click: holding a finger on the move does the same.
     onPointerDown: (e: ReactPointerEvent) => {
       if (e.pointerType !== 'touch') return;
       const { clientX, clientY } = e;
-      touching = true;
-      opened = false;
-      timer = setTimeout(() => openByTouch(clientX, clientY), 550);
+      touch = { x: clientX, y: clientY };
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        touch = undefined;
+        swallowRelease();
+        open(clientX, clientY);
+      }, LONG_PRESS_MS);
+    },
+    onPointerMove: (e: ReactPointerEvent) => {
+      if (touch && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > MOVE_SLOP) end();
     },
     onPointerUp: end,
-    onPointerLeave: () => clearTimeout(timer),
+    onPointerLeave: end,
     onPointerCancel: end,
   };
 }
