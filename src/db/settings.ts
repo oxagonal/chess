@@ -78,6 +78,8 @@ export interface AppSettings {
   puzzleWrite: boolean;
   /** Touch screens: draw arrows and circles with two fingers (one held on the board, the other drawing). */
   twoFingerDraw: boolean;
+  /** Pieces glide to their squares on the board; off, they jump straight there. */
+  boardAnimation: boolean;
   /** Puzzles: how many in a block, decided before you start (then a breather and your misses). */
   puzzleBlock: number;
   /** Puzzles, writing the solution: show your line as numbered arrows on the still board. */
@@ -189,6 +191,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   puzzleDifficulty: 'normal',
   puzzleWrite: true,
   twoFingerDraw: true,
+  boardAnimation: true,
   puzzleBlock: 10,
   puzzleArrows: true,
   puzzleBudgetMin: 5,

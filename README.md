@@ -99,7 +99,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Training and puzzles on a phone have the same grip under the board. Right thumb (in Settings, training's
   options or the puzzles' ⚙) puts the main buttons of the bottom row on the right (Continue, Show move,
   Check, Next, Replay; the arrows in the builder), and "Keep trying" under the thumb when you ask for a
-  puzzle's solution.
+  puzzle's solution. Settings → Training can turn off the board's animations: pieces jump straight to their
+  squares, on every board.
   Arrows and circles work as in the Lichess app: keep one finger on the board and drag another (a tap with
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).
 - **Players** — a tab next to the explorer in the builder for scouting opponents: save a player with their

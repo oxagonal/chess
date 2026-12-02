@@ -218,6 +218,10 @@ export function SettingsPage() {
           <input type="checkbox" checked={s.twoFingerDraw} onChange={(e) => set({ twoFingerDraw: e.target.checked })} />
           Draw arrows and circles with two fingers on a touch screen: keep one finger on the board, drag another
         </label>
+        <label className="check" title="Off: pieces jump straight to their squares — moves, takebacks and stepping through a game">
+          <input type="checkbox" checked={s.boardAnimation} onChange={(e) => set({ boardAnimation: e.target.checked })} />
+          Animate moves on the board
+        </label>
         <p className="muted small">
           Higher retention means more frequent reviews. 90% is a good default; raise it before a tournament. The answer timer grades
           how quickly you find a move in reviews and drills (0 = off): in time is Good, slower Hard, and Easy when you play it at once (in the first quarter of the time, 2 s at most) on a move that's already in regular reviews and that you didn't miss last time.

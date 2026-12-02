@@ -11,11 +11,23 @@ import { bindTwoFingerDrawing } from './twoFingerDraw';
 
 /** The two-finger drawing setting, watched once for every board. */
 let twoFingerDraw = DEFAULT_SETTINGS.twoFingerDraw;
+/** Pieces glide to their squares (Settings); off, they jump. Every board on screen follows a change. */
+let boardAnimation = DEFAULT_SETTINGS.boardAnimation;
+const animationListeners = new Set<(on: boolean) => void>();
 let watchingSettings = false;
 function watchTwoFingerDraw() {
   if (watchingSettings) return;
   watchingSettings = true;
-  liveQuery(getSettings).subscribe({ next: (s) => (twoFingerDraw = s.twoFingerDraw), error: () => {} });
+  liveQuery(getSettings).subscribe({
+    next: (s) => {
+      twoFingerDraw = s.twoFingerDraw;
+      if (s.boardAnimation !== boardAnimation) {
+        boardAnimation = s.boardAnimation;
+        animationListeners.forEach((f) => f(boardAnimation));
+      }
+    },
+    error: () => {},
+  });
 }
 
 export interface Arrow {
@@ -86,7 +98,7 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
       fen,
       orientation,
       coordinates,
-      animation: { enabled: true, duration: 180 },
+      animation: { enabled: boardAnimation, duration: 180 },
       highlight: { lastMove: true, check: true },
       movable: {
         free: false,
@@ -118,7 +130,10 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
     ro.observe(node);
     watchTwoFingerDraw();
     const unbindDrawing = bindTwoFingerDrawing(node, () => api.current, () => twoFingerDraw);
+    const onAnimation = (on: boolean) => api.current?.set({ animation: { enabled: on } });
+    animationListeners.add(onAnimation);
     return () => {
+      animationListeners.delete(onAnimation);
       unbindDrawing();
       ro.disconnect();
       api.current?.destroy();
