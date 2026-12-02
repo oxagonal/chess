@@ -23,7 +23,7 @@ import {
   type Snapshot,
   type SyncTable,
 } from '../lib/syncMerge';
-import { GistTransport, GitHubError, RemoteChangedError, createSyncGist, findSyncGist, gitHubLogin, type Transport } from './gist';
+import { GistTransport, GitHubError, RemoteChangedError, createSyncGist, findSyncGist, gitHubLogin, refusedWrite, type Transport } from './gist';
 
 interface SyncConfig {
   token: string;
@@ -161,6 +161,16 @@ export interface SyncReport {
 const toSets = (b: SyncBook['base']): BaseKeys | null => (b ? (Object.fromEntries(SYNC_TABLES.map((t) => [t, new Set(b[t] ?? [])])) as BaseKeys) : null);
 const toArrays = (k: BaseKeys) => Object.fromEntries(SYNC_TABLES.map((t) => [t, [...k[t]]])) as Record<SyncTable, string[]>;
 
+/**
+ * GitHub won't take more changes to the sync gist (it keeps every version, and this one grew too big):
+ * what was read from it is already on this device; the next sync goes to a fresh gist.
+ */
+export class GistRefusedError extends Error {
+  constructor(readonly cause: unknown) {
+    super('GitHub won’t save to the sync gist any more');
+  }
+}
+
 export async function syncOnce(
   db: ChessDB,
   transport: Transport,
@@ -192,6 +202,13 @@ export async function syncOnce(
         version = await transport.write(result.doc, remote.version);
       } catch (e) {
         if (e instanceof RemoteChangedError && attempt < 3) continue;
+        if (refusedWrite(e)) {
+          // Keep what the gist had (other devices' changes), and start over with a fresh gist: no
+          // base, so the next sync is a first one (everything here goes up, nothing counts as deleted).
+          await applyLocal(db, result, read, replace);
+          await db.syncState.put({ key: BOOK, value: { base: null, forceLocal: book.forceLocal } satisfies SyncBook });
+          throw new GistRefusedError(e);
+        }
         throw e;
       }
     }
@@ -247,10 +264,13 @@ export function useSyncStatus(): SyncStatus {
 
 // ───────────────────────── scheduling ─────────────────────────
 
-/** Wait this long after the last change before syncing… */
-const DEBOUNCE_MS = 5_000;
+/**
+ * Wait this long after the last change before syncing… (every sync is a new version of the gist, which
+ * GitHub keeps: not too often; leaving the app syncs at once anyway)
+ */
+const DEBOUNCE_MS = 20_000;
 /** …but never longer than this while you keep making changes. */
-const MAX_WAIT_MS = 30_000;
+const MAX_WAIT_MS = 120_000;
 /** How often to look for changes from other devices while the app is open. */
 const POLL_MS = 60_000;
 
@@ -288,6 +308,7 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
   }
   running = (async () => {
     let repairedGist = false;
+    let movedGist = false;
     do {
       again = false;
       dirtySince = 0;
@@ -301,6 +322,21 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
         failures = 0;
         setStatus({ state: 'idle', lastSyncAt: Date.now(), message: undefined });
       } catch (e) {
+        if (e instanceof GistRefusedError && !movedGist && config) {
+          // To the newest sync gist (another device may have moved already), else a fresh one.
+          movedGist = true;
+          try {
+            const newest = await findSyncGist(c.token);
+            const gistId: string = newest && newest !== c.gistId ? newest : await createSyncGist(c.token);
+            config = { ...c, gistId };
+            await appDb.syncState.put({ key: CONFIG, value: config });
+            setStatus({ gistId, message: 'Moving your data to a fresh sync gist…' });
+            again = true;
+            continue;
+          } catch (e2) {
+            e = e2 instanceof GitHubError && (e2.status === 403 || e2.status === 404) ? new GitHubError('This token isn’t allowed to use gists. Create one with the “gist” permission.', e2.status) : e2;
+          }
+        }
         if (e instanceof GitHubError && e.status === 404 && !repairedGist && config) {
           // The gist was deleted on GitHub: start a new one from this device's data.
           repairedGist = true;

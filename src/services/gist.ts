@@ -112,26 +112,32 @@ export async function gh<T>(token: string, path: string, init: { method?: string
 
 function describeError(status: number, detail: string): string {
   if (status === 401) return 'GitHub rejected the token (expired or revoked?). Disconnect and connect again with a new token.';
-  if (status === 403 && /rate limit/i.test(detail)) return 'GitHub rate limit reached — will try again in a few minutes.';
-  if (status === 403 || (status === 404 && /not accessible/i.test(detail)))
-    return 'This token isn’t allowed to use gists. Create one with the “gist” permission.';
-  return `GitHub returned HTTP ${status}${detail ? `: ${detail}` : ''}`;
+  if (status === 403 && /rate limit|abuse/i.test(detail)) return 'GitHub rate limit reached — will try again in a few minutes.';
+  if (/not accessible|scope|permission/i.test(detail)) return 'This token isn’t allowed to use gists. Create one with the “gist” permission.';
+  // Anything else: what GitHub said (a 403 can be the gist refusing more changes, not the token).
+  return `GitHub refused (HTTP ${status}${detail ? `: ${detail}` : ''})`;
 }
+
+/** GitHub refused to save to the sync gist though it could read it (it grew too big, say): see cloudSync's move to a fresh gist. */
+export const refusedWrite = (e: unknown) => e instanceof GitHubError && (e.status === 403 || e.status === 422) && !/rate limit|not allowed/i.test(e.message);
 
 /** The GitHub username a token belongs to (also checks that the token works). */
 export async function gitHubLogin(token: string): Promise<string> {
   return (await gh<{ login: string }>(token, '/user')).login;
 }
 
-/** Find the sync gist in the token owner's account. */
+/**
+ * Find the sync gist in the token owner's account — the newest, when there are several (after a move
+ * to a fresh one, the old one stays behind).
+ */
 export async function findSyncGist(token: string): Promise<string | null> {
+  let best: { id: string; created: string } | undefined;
   for (let page = 1; page <= 10; page++) {
-    const list = await gh<Gist[]>(token, `/gists?per_page=100&page=${page}`);
-    const hit = list.find((g) => g.files[MANIFEST]);
-    if (hit) return hit.id;
+    const list = await gh<(Gist & { created_at?: string })[]>(token, `/gists?per_page=100&page=${page}`);
+    for (const g of list) if (g.files[MANIFEST] && (!best || (g.created_at ?? '') > best.created)) best = { id: g.id, created: g.created_at ?? '' };
     if (list.length < 100) break;
   }
-  return null;
+  return best?.id ?? null;
 }
 
 export async function createSyncGist(token: string): Promise<string> {
@@ -237,8 +243,11 @@ async function fileText(f: GistFile): Promise<string> {
 }
 
 /**
- * Split into groups of rows (one file each): review log and games by month (a new game re-uploads only
- * its month, not a year of games), scouted players' games by player, the rest whole; plus tombstones.
+ * Split into groups of rows (one file each) so that a change re-uploads little: GitHub keeps every
+ * version of the gist, and a compressed file can't be stored as a small difference, so each sync adds
+ * the whole of every group it changed to the gist's history. Review log and games by month, scouted
+ * players' games by player and year, coverage by scope; and a big group (a busy month, your cards, your
+ * moves) further split by a hash of each row's key. Plus tombstones.
  */
 export function docGroups(doc: SyncDoc): Map<string, string> {
   const out = new Map<string, string>();
@@ -252,8 +261,18 @@ export function docGroups(doc: SyncDoc): Map<string, string> {
       else shards.set(name, [row]);
     }
     for (const [name, list] of shards) {
-      list.sort((a, b) => (rowKey(t, a) < rowKey(t, b) ? -1 : 1));
-      out.set(name, JSON.stringify(list));
+      const n = bucketsFor(t, list.length);
+      const parts = new Map<string, Row[]>();
+      for (const row of list) {
+        const part = n > 1 ? `${name}.${hash(rowKey(t, row)) % n}` : name;
+        const arr = parts.get(part);
+        if (arr) arr.push(row);
+        else parts.set(part, [row]);
+      }
+      for (const [part, rs] of parts) {
+        rs.sort((a, b) => (rowKey(t, a) < rowKey(t, b) ? -1 : 1));
+        out.set(part, JSON.stringify(rs));
+      }
     }
     const tombList = Object.entries(tombs).sort(([a], [b]) => (a < b ? -1 : 1));
     if (tombList.length) out.set(`${t}.tombs`, JSON.stringify(Object.fromEntries(tombList)));
@@ -261,13 +280,38 @@ export function docGroups(doc: SyncDoc): Map<string, string> {
   return out;
 }
 
+/** How many rows go in one file, by table (rows that change often or are big: fewer). */
+const ROWS_PER_FILE: Partial<Record<SyncTable, number>> = { games: 40, cards: 400, moves: 600, reviewLog: 1500, activity: 1500, puzzleLog: 1500, tacticCards: 200 };
+/** At most this many pieces per group (the gist's files stay well under GitHub's 300). */
+const MAX_PIECES = 8;
+
+function bucketsFor(t: SyncTable, rows: number): number {
+  const per = ROWS_PER_FILE[t];
+  return per ? Math.max(1, Math.min(MAX_PIECES, Math.ceil(rows / per))) : 1;
+}
+
+/** A small stable hash (FNV-1a) of a row's key: which piece of its group it goes in. */
+function hash(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
 function shardOf(t: SyncTable, row: Row): string {
-  if (t === 'reviewLog') return `${t}.${new Date(row.reviewedAt ?? 0).toISOString().slice(0, 7)}`;
-  if (t === 'games') return `${t}.${new Date(row.playedAt ?? 0).toISOString().slice(0, 7)}`;
-  // A scouted player's games together: downloading one player's re-uploads only theirs.
-  if (t === 'playerGames') return `${t}.${String(row.playerId ?? 'none').replace(/[^A-Za-z0-9_-]/g, '_')}`;
+  const month = (at: unknown) => new Date(typeof at === 'number' ? at : 0).toISOString().slice(0, 7);
+  if (t === 'reviewLog') return `${t}.${month(row.reviewedAt)}`;
+  if (t === 'games') return `${t}.${month(row.playedAt)}`;
+  // A scouted player's games by year: downloading their latest games re-uploads only this year's.
+  if (t === 'playerGames') return `${t}.${safe(row.playerId ?? 'none')}.${month(row.playedAt).slice(0, 4)}`;
+  // Each coverage run is its scope's row: re-running one re-uploads only that one.
+  if (t === 'coverage') return `${t}.${safe(row.repId ?? 'none')}`;
   return t;
 }
+
+const safe = (x: unknown) => String(x).replace(/[^A-Za-z0-9_-]/g, '_');
 
 function parseGroup(group: string): { table?: SyncTable; tombs: boolean } {
   const [name] = group.split('.');

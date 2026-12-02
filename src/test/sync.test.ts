@@ -140,6 +140,30 @@ describe('merge', () => {
   });
 });
 
+describe('a sync gist GitHub won’t save to any more', () => {
+  it('keeps what the gist had, and starts a fresh one as a first sync', async () => {
+    const { GitHubError } = await import('../services/gist');
+    const { GistRefusedError } = await import('../services/cloudSync');
+    // The other device's card is in the gist; this device has a card of its own.
+    await phone.players.put({ id: 'c-phone', name: 'From the phone', createdAt: clock });
+    await sync(phone);
+    await db.players.put({ id: 'c-here', name: 'From here', createdAt: clock });
+    const full = Object.assign(Object.create(Object.getPrototypeOf(remote)), remote) as typeof remote;
+    full.write = async () => {
+      throw new GitHubError('GitHub refused (HTTP 403)', 403);
+    };
+    tick();
+    await expect(syncOnce(db, full)).rejects.toBeInstanceOf(GistRefusedError);
+    // The gist's card came down all the same.
+    expect(await db.players.get('c-phone')).toBeDefined();
+    // A fresh gist: everything here goes up, nothing counts as deleted.
+    const fresh = new (Object.getPrototypeOf(remote).constructor as new () => typeof remote)();
+    tick();
+    await syncOnce(db, fresh);
+    expect(fresh.doc.tables.players.rows.map((c) => c.id).sort()).toEqual(['c-here', 'c-phone']);
+  });
+});
+
 describe('sync between two devices', () => {
   it('copies a repertoire to a new device and keeps both in step', async () => {
     const rep = await createRepertoire('Sicilian', 'black');
@@ -455,13 +479,27 @@ describe('gist storage', () => {
       { cardId: 'a', reviewedAt: Date.UTC(2026, 1, 5) },
     ];
     expect([...docGroups(doc).keys()]).toEqual(['reviewLog.2026-01', 'reviewLog.2026-02']);
-    // A scouted player's games in a file of their own.
+    // A scouted player's games in files of their own, by year (new games change only this year's).
     doc.tables.playerGames.rows = [
-      { id: 'p1|a', playerId: 'p1' },
-      { id: 'p2|b', playerId: 'p2' },
-      { id: 'p1|c', playerId: 'p1' },
+      { id: 'p1|a', playerId: 'p1', playedAt: Date.UTC(2026, 3, 1) },
+      { id: 'p2|b', playerId: 'p2', playedAt: Date.UTC(2026, 3, 1) },
+      { id: 'p1|c', playerId: 'p1', playedAt: Date.UTC(2024, 3, 1) },
     ];
-    expect([...docGroups(doc).keys()].filter((k) => k.startsWith('playerGames'))).toEqual(['playerGames.p1', 'playerGames.p2']);
+    expect([...docGroups(doc).keys()].filter((k) => k.startsWith('playerGames')).sort()).toEqual(['playerGames.p1.2024', 'playerGames.p1.2026', 'playerGames.p2.2026']);
+    // A busy month of games in pieces (a change re-uploads one), a quiet one whole; each coverage run its own.
+    doc.tables.games.rows = [
+      ...Array.from({ length: 100 }, (_, i) => ({ id: `g${i}`, playedAt: Date.UTC(2026, 10, 1 + (i % 28)) })),
+      { id: 'old', playedAt: Date.UTC(2026, 9, 3) },
+    ];
+    doc.tables.coverage.rows = [{ repId: 'white' }, { repId: 'set:abc' }];
+    const keys = [...docGroups(doc).keys()];
+    expect(keys.filter((k) => k.startsWith('games.2026-11')).sort()).toEqual(['games.2026-11.0', 'games.2026-11.1', 'games.2026-11.2']);
+    expect(keys).toContain('games.2026-10');
+    expect(keys.filter((k) => k.startsWith('coverage')).sort()).toEqual(['coverage.set_abc', 'coverage.white']);
+    // Every row is still there once, and the same on every device (the pieces come from the rows' keys).
+    const back = [...docGroups(doc)].filter(([k]) => k.startsWith('games.')).flatMap(([, j]) => JSON.parse(j) as { id: string }[]);
+    expect(back.length).toBe(101);
+    expect([...docGroups(doc).keys()]).toEqual(keys);
   });
 });
 
