@@ -19,10 +19,16 @@ export const THINK_REASONS: { key: ThinkReason; label: string; tip: string }[] =
   { key: 'time', label: 'Short of time', tip: 'Spend less early on: keep time for the critical moments (and play faster in the opening you know).' },
 ];
 
-/** What you wrote at one of your mistakes, and how it compared. */
+/**
+ * What you wrote at one of your mistakes, and how it compared — Noël Studer's three questions about a
+ * mistake (why you played it, why it's wrong, why the better move works) around Tóth's candidates.
+ */
 export interface MomentThought {
-  /** What you were thinking in the game (optional). */
+  /** Why you played your move: what you saw and were going for in the game (before you compare). */
   note?: string;
+  /** Why your move was wrong, and why Stockfish's move works (after you compare). */
+  wrong?: string;
+  works?: string;
   /** When you compared with Stockfish (until then you're still thinking). */
   revealedAt?: number;
   /**
@@ -35,12 +41,29 @@ export interface MomentThought {
   reason?: ThinkReason;
 }
 
-/** The moments to think about: your mistakes and blunders, in game order. */
-export function moments(review: GameReview | undefined, you: Color): Swing[] {
+/** Studer's quick review looks at your three biggest mistakes. */
+export const TOP_MOMENTS = 3;
+
+/**
+ * The moments to think about: your mistakes and blunders, in game order — the `top` costliest (all of
+ * them without), plus any you've already written about.
+ */
+export function moments(review: GameReview | undefined, you: Color, top?: number, keep: (ply: number) => boolean = () => false): Swing[] {
   if (!review) return [];
-  return swings(review)
-    .filter((s) => s.mover === you && (s.judgement === 'mistake' || s.judgement === 'blunder'))
-    .sort((a, b) => a.ply - b.ply);
+  const all = swings(review).filter((s) => s.mover === you && (s.judgement === 'mistake' || s.judgement === 'blunder'));
+  const biggest = new Set([...all].sort((a, b) => b.loss - a.loss).slice(0, top ?? all.length).map((s) => s.ply));
+  return all.filter((s) => biggest.has(s.ply) || keep(s.ply)).sort((a, b) => a.ply - b.ply);
+}
+
+/** What you wrote at a moment, for the scoresheet (under the move, like a comment). */
+export function thoughtText(t: MomentThought | undefined, played: string, best?: string): string | undefined {
+  if (!t) return undefined;
+  const parts = [
+    t.note?.trim() && `Why I played ${played}: ${t.note.trim()}`,
+    t.wrong?.trim() && `Why it's wrong: ${t.wrong.trim()}`,
+    t.works?.trim() && `Why ${best ?? 'the better move'} works: ${t.works.trim()}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join('\n') : undefined;
 }
 
 /** How a candidate compares with Stockfish's move (win chance lost, by the side to move). */

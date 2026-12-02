@@ -84,12 +84,14 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   into puzzles that come back spaced (see Puzzles).
   **Think first** (András Tóth's method; on by default, a switch in the review): Stockfish stays hidden — no
   Stockfish box, eval bar, evaluations beside the moves, best-move arrows or computer review findings; the
-  ?/?? marks stay. At each of your mistakes and blunders you write down your candidate moves and calculate
-  each line, on the board (each first move a candidate, the rest your line, kept as side lines), with what you
-  thought in the game if you like. Only then *Compare with Stockfish*: its move and line, each candidate's
-  evaluation next to it (one search over just those moves), where your line parts from its best play ("you
-  expected …dxe5; Stockfish answers …Bxf2+"), and one tap for why you went wrong (didn't see the move, missed
-  their reply, miscalculated, misjudged the position, played too fast, short of time). The Games tab adds up
+  ?/?? marks stay. At your three biggest mistakes (as in Noël Studer's quick review; +N more shows the rest)
+  you write down your candidate moves and calculate each line, on the board (each first move a candidate, the
+  rest your line, kept as side lines), and why you played your move. Only then *Compare with Stockfish*: its
+  move and line, each candidate's evaluation next to it (one search over just those moves), where your line
+  parts from its best play ("you expected …dxe5; Stockfish answers …Bxf2+"); then Studer's other two
+  questions, why your move is wrong and why the better move works, and one tap for why you went wrong (didn't
+  see the move, missed their reply, miscalculated, misjudged the position, played too fast, short of time).
+  What you write shows under the move in the scoresheet, beside any comment you wrote there. The Games tab adds up
   your reasons, with what to do about the top one. *Show Stockfish* brings it all back for a game.
 - **On a phone** the builder and the game review work like the Lichess and Chess.com apps: Stockfish sits
   at the top (switch it on or off there — phones keep their own engine settings, e.g. fewer lines), the

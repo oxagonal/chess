@@ -49,7 +49,7 @@ import type { StudioPanelDef } from '../components/Studio';
 import { href, navigate } from '../router';
 import type { GameSource, StoredGame } from '../lib/types';
 import { ThinkFirst } from '../components/ThinkFirst';
-import { moments as thinkMoments } from '../lib/thinkFirst';
+import { moments as thinkMoments, thoughtText, TOP_MOMENTS } from '../lib/thinkFirst';
 import { useSettings } from '../db/settings';
 
 /** Outline piece symbols for the material balance (text presentation, never emoji). */
@@ -94,6 +94,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const [prepClosed, setPrepClosed] = useState(false);
   /** Phones: the Think first card at a mistake, likewise. */
   const [thinkClosed, setThinkClosed] = useState<number | undefined>(undefined);
+  /** Think first on every mistake of yours, not only the three biggest (this visit). */
+  const [allMoments, setAllMoments] = useState(false);
   const settings = useSettings();
   const [layoutVersion, setLayoutVersion] = useState(0);
   /** Where the board is in a side line (`at` = moves into it), or null when it's on the game itself. */
@@ -308,7 +310,10 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   // Think first (András Tóth): Stockfish stays hidden until you've written your candidates and line at
   // each of your mistakes — or chosen to see it for this game.
   const hideEngine = settings.reviewThinkFirst && !game.engineShown;
-  const myMoments = thinkMoments(review?.complete !== false ? review : undefined, game.userColor);
+  const doneReview = review?.complete !== false ? review : undefined;
+  // Your three biggest (as in Studer's quick review), and any you've written about already.
+  const myMoments = thinkMoments(doneReview, game.userColor, allMoments ? undefined : TOP_MOMENTS, (ply) => !!game.thinking?.[String(ply)]);
+  const moreMoments = allMoments ? 0 : thinkMoments(doneReview, game.userColor).length - myMoments.length;
   const momentAt = inLine ? selLine.from : cur;
   const activeMoment = myMoments.some((m) => m.ply === momentAt) ? momentAt : undefined;
   const revealedAt = (ply: number) => !!game.thinking?.[String(ply)]?.revealedAt;
@@ -448,7 +453,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
                 mine ? glyphClass(mine) : computer ? `${glyphClass(JUDGEMENT_GLYPH[computer])} computer` : '',
               ].join(' '),
               title: titles.join(' · ') || undefined,
-              comment: a?.comment,
+              // Your note, and what you wrote here in Think first (why you played it, why it's wrong, why the better move works).
+              comment: [a?.comment, thoughtText(game.thinking?.[String(i)], san, game.thinking?.[String(i)]?.best?.line[0])].filter(Boolean).join('\n') || undefined,
               extra: evalAfter(i),
               aside: timeAside(i),
               menu: annotateProps((x, y) => setMenu({ ply: i, san, x, y })),
@@ -607,6 +613,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       lines={lines}
       you={game.userColor}
       onGo={goTo}
+      more={moreMoments}
+      onMore={() => setAllMoments(true)}
     />
   );
   const gamePanel = (

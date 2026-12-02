@@ -34,6 +34,8 @@ export function ThinkFirst({
   lines,
   you,
   onGo,
+  more = 0,
+  onMore,
 }: {
   game: StoredGame;
   /** Your mistakes and blunders (from the computer review). */
@@ -46,6 +48,9 @@ export function ThinkFirst({
   lines: SavedLine[];
   you: Color;
   onGo: (ply: number) => void;
+  /** More mistakes than the three biggest shown, and a way to show them. */
+  more?: number;
+  onMore?: () => void;
 }) {
   const settings = useSettings();
   const thinking = game.thinking ?? {};
@@ -96,6 +101,11 @@ export function ThinkFirst({
               {label(x)}
             </button>
           ))}
+          {more > 0 && onMore && (
+            <button className="linklike small" onClick={onMore} title="Your three biggest mistakes are here (as in Noël Studer's quick review); show the smaller ones too">
+              +{more} more
+            </button>
+          )}
         </div>
       )}
       {m && <Moment key={m.ply} game={game} m={m} thought={thought(m.ply)} pos={positions[m.ply]} played={sans[m.ply]} lines={lines.filter((l) => l.from === m.ply)} you={you} />}
@@ -115,7 +125,11 @@ function Moment({ game, m, thought, pos, played, lines, you }: { game: StoredGam
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [note, setNote] = useState(thought.note ?? '');
+  const [wrong, setWrong] = useState(thought.wrong ?? '');
+  const [works, setWorks] = useState(thought.works ?? '');
   const what = m.judgement === 'blunder' ? 'a blunder' : 'a mistake';
+  // A comment you wrote on the move before (the scoresheet's), shown with what you write here.
+  const earlier = game.annotations?.[String(m.ply)]?.comment?.trim();
   const moveNo = moveNumberPrefix(m.ply, true);
   const compare = async (withLines: string[][]) => {
     setBusy(true);
@@ -134,7 +148,7 @@ function Moment({ game, m, thought, pos, played, lines, you }: { game: StoredGam
     <textarea
       className="think-note"
       rows={2}
-      placeholder="What were you thinking in the game? (optional)"
+      placeholder={`Why did you play ${played}? What did you see, what were you going for?`}
       value={note}
       onChange={(e) => setNote(e.target.value)}
       onBlur={() => void saveThought(game.id, m.ply, { note: note.trim() || undefined })}
@@ -166,6 +180,7 @@ function Moment({ game, m, thought, pos, played, lines, you }: { game: StoredGam
         ) : (
           <div className="small warn-text">No candidates yet: play your first one on the board.</div>
         )}
+        {earlier && <div className="small muted">Your comment on this move: “{earlier}”</div>}
         {noteBox}
         {error && <div className="error small">{error}</div>}
         <div className="row" style={{ gap: 8 }}>
@@ -226,7 +241,29 @@ function Moment({ game, m, thought, pos, played, lines, you }: { game: StoredGam
       ) : (
         <div className="muted small">You compared without writing a candidate.</div>
       )}
-      {thought.note && <div className="small muted">You thought: “{thought.note}”</div>}
+      {thought.note && (
+        <div className="small muted">
+          Why you played {played}: “{thought.note}”
+        </div>
+      )}
+      <textarea
+        className="think-note"
+        rows={2}
+        placeholder={`Why is ${played} wrong?`}
+        value={wrong}
+        onChange={(e) => setWrong(e.target.value)}
+        onBlur={() => void saveThought(game.id, m.ply, { wrong: wrong.trim() || undefined })}
+      />
+      {bestSan && bestSan !== played && (
+        <textarea
+          className="think-note"
+          rows={2}
+          placeholder={`Why does ${bestSan} work?`}
+          value={works}
+          onChange={(e) => setWorks(e.target.value)}
+          onBlur={() => void saveThought(game.id, m.ply, { works: works.trim() || undefined })}
+        />
+      )}
       <div className="col" style={{ gap: 4 }}>
         <span className="small">Why did you go wrong here?</span>
         <div className="think-reasons">
