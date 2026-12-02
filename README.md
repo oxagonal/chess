@@ -88,6 +88,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   each: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. One
   line says how long you took over the move and what Stockfish preferred. Can't see why the better move is
   better? Skip it: a wrong lesson is worse than none. What you write shows under the move in the scoresheet.
+- **Under the board** (builder, game review): *Analyze on Lichess*, *Chessable* — its opening explorer opens
+  with the position's FEN already copied, to paste into its FEN box (its address can't take a position) — and
+  the FEN with a Copy button.
 - **On a phone** the builder and the game review work like the Lichess and Chess.com apps: Stockfish sits
   at the top (switch it on or off there — phones keep their own engine settings, e.g. fewer lines), the
   board stays on screen, the moves, explorer, computer review and the rest are tabs under it (each
