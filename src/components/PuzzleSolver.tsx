@@ -821,7 +821,10 @@ export function PuzzleSolver({
             )}
           </div>
         );
-  const engineEl = phase === 'done' && <EnginePanel fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} />;
+  // Stockfish once it's all over — not while a better move is still to find (it would give it away).
+  const engineEl = phase === 'done' && (!betterMove || better === 'done') && (
+    <EnginePanel fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} />
+  );
   const treeEl = <MoveTreeView tree={tree} cursor={cursor} onSelect={go} wrong={wrong} from={phone ? built.beforeId : undefined} />;
 
   // Phones: one screen between the header and the tab bar, like training — the board as big as the
