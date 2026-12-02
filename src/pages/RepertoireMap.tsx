@@ -244,8 +244,10 @@ export function Readiness({ data, subject, onGaps, children }: { data: MapData; 
           </span>
         )}
       </div>
+      {/* The same lines, each counting the same (the bar above weights them by how often they come up). */}
+      {cov && allLines.length > 0 && <ByLine lines={allLines} />}
       <div className="muted small">
-        {cov ? 'Weighted by how often each line comes up in your games.' : 'Every line counts the same — run Coverage to weight them by how often they come up.'}
+        {cov ? 'The top bar is weighted by how often each line comes up in your games.' : 'Every line counts the same — run Coverage to weight them by how often they come up.'}
         {uncovered && uncovered.share > 0 && (
           <>
             {' '}
@@ -328,6 +330,32 @@ export function ChapterSection({ data, actions, groupExtra }: { data: MapData } 
         groupExtra={groupExtra}
       />
     </>
+  );
+}
+
+/** Your lines by strength, each line counting once: how many you know, whatever how often they come up. */
+function ByLine({ lines }: { lines: readonly MapLine[] }) {
+  const counts = Object.fromEntries(STRENGTHS.map((k) => [k, 0])) as Record<Strength, number>;
+  for (const l of lines) counts[l.strength]++;
+  const s = shares(lines, lines.map(() => 1));
+  const well = WELL.reduce((a, k) => a + counts[k], 0);
+  return (
+    <div className="col by-line" style={{ gap: 6 }}>
+      <div className="small">
+        <b>
+          {well} of {lines.length}
+        </b>{' '}
+        <span className="muted">lines known well ({pct(well / lines.length)}), each line counting the same</span>
+      </div>
+      <WeightedBar s={s} />
+      <div className="readiness-legend">
+        {ORDER.filter((k) => counts[k] > 0).map((k) => (
+          <span key={k} title={STRENGTH_HINT[k]}>
+            <span className={`str-swatch str-${k}`} /> {STRENGTH_LABEL[k]} <b>{counts[k]}</b>
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }
 

@@ -13,8 +13,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   (not learned, missed last time, learning, growing, solid), the games your lines don't cover (they leave
   them while still more common than your coverage target), and the *rare sidelines* (opponent moves rarer
   than the target that leave your lines before they reach your target depth, which stay outside your prep
-  even with every gap filled; games that reach your target depth count as your lines) — with the Coverage run's
-  target and Run button under it. *What next?* To-dos with one action each: review what's due, prepare the
+  even with every gap filled; games that reach your target depth count as your lines) — and under it the same
+  lines counted one each (how many you know well, whatever how often they come up), with the Coverage run's
+  target and Run button. *What next?* To-dos with one action each: review what's due, prepare the
   gaps (each says when you've met it in your games), drill your weakest moves. *In your games*: does your prep
   pay off? Your games of the Games tab's period, each sorted into the chapter it was played in: your score, how
   long your prep lasts, how it ended (you forgot your move, they left your lines, your line ran out, or in book
