@@ -56,7 +56,11 @@ export interface TacticCard {
     /** punish: what they actually replied in the game (did they find it?). */
     theyPlayed?: string;
     /** The solution has been made the engine's whole line (solutionLine), not just its first move. */
-    lineChecked?: boolean;
+    /**
+     * true: the solution has been made the engine's whole line; LINE_VERSION: and cut where your move
+     * stops being the only good one (as a Lichess puzzle ends).
+     */
+    lineChecked?: boolean | number;
   };
   reason?: MissReason;
   /** Index into REVIEW_DAYS of the wait before it's due. */
@@ -260,5 +264,7 @@ export const BETTER_MOVE_OK_LOSS = 5;
 
 export { LINE_GAIN, LINE_MAX_PLIES, solutionLine } from './lineGain';
 
-/** A game card whose solution is still only the engine's first move. */
-export const needsLine = (card: TacticCard) => card.source === 'game' && !!card.game && !card.game.lineChecked;
+/** How game cards' solutions are made now (see lineChecked). */
+export const LINE_VERSION = 2;
+/** A game card whose solution isn't made the current way yet (only the engine's first move, or not cut to only moves). */
+export const needsLine = (card: TacticCard) => card.source === 'game' && !!card.game && card.game.lineChecked !== LINE_VERSION;

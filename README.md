@@ -184,7 +184,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   row within your time, it's done. Your own games' mistakes join them (Nate Solon's spaced review of the
   positions where you went wrong): "Done reviewing" a game turns your mistakes into the same cards, of two
   kinds. A missed tactic — one move stood out (above the second best), or you were clearly better — asks
-  "what should you have played?": the engine's move or any other that Stockfish says holds up. A blunder
+  "what should you have played?": the engine's move or any other that Stockfish says holds up; the line
+  goes on, as on Lichess, only while your next move is the only good one. A blunder
   where many moves held asks for their punishment instead: the position after your move, solved from your
   side of the board (practice seeing their resources), then a better move than yours — both right counts. A
   better move has to be no worse than an inaccuracy next to Stockfish's pick, judged side by side in one search

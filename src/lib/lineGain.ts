@@ -43,6 +43,49 @@ export function solutionLine(start: Position, pv: readonly string[]): string[] {
 }
 
 
+/** The engine's two best moves in a position (evaluations, White's view); `second` absent: the only legal move. */
+export interface TopTwo {
+  best: { uci: string; cp?: number; mate?: number };
+  second?: { cp?: number; mate?: number };
+}
+
+/** Win chance (0–100) for White. */
+function whiteChance(s: { cp?: number; mate?: number }): number {
+  if (s.mate !== undefined) return s.mate > 0 ? 100 : s.mate < 0 ? 0 : 50;
+  const cp = Math.max(-1000, Math.min(1000, s.cp ?? 0));
+  return 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * cp)) - 1);
+}
+
+/** Your move stands out from the next best by at least this much win chance: the only good move. */
+export const ONLY_MOVE = 10;
+
+/**
+ * A solution as a Lichess puzzle has it: it goes on only while your move is the only good one. Each of
+ * your moves after the first (the first is judged on its own: another one that holds counts too) is
+ * looked at; where the engine's best isn't the line's move, or a second move is about as good, the
+ * line ends at your move before it.
+ */
+export async function onlyMovesLine(start: Position, line: readonly string[], topTwo: (pos: Position) => Promise<TopTwo | undefined>): Promise<string[]> {
+  let pos = start;
+  const positions: Position[] = [];
+  for (const u of line) {
+    positions.push(pos);
+    const r = playUci(pos, u);
+    if (!r) break;
+    pos = r.pos;
+  }
+  for (let i = 2; i < positions.length; i += 2) {
+    const t = await topTwo(positions[i]);
+    if (!t) break; // can't tell: keep the rest as it was
+    if (t.best.uci !== line[i]) return line.slice(0, i - 1);
+    if (t.second) {
+      const gap = Math.abs(whiteChance(t.best) - whiteChance(t.second));
+      if (gap < ONLY_MOVE) return line.slice(0, i - 1);
+    }
+  }
+  return [...line];
+}
+
 /** The line mates, or wins LINE_GAIN points and keeps them, within LINE_MAX_PLIES: a tactic. */
 export function lineWins(start: Position, pv: readonly string[]): boolean {
   let pos = start;

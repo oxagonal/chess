@@ -195,3 +195,27 @@ describe('a missed tactic wins something; a strong positional move is not one', 
     expect(missedTactics(review, ucis).find((t) => t.ply === 8)!.tactic).toBeUndefined();
   });
 });
+
+describe('a game puzzle ends where your move stops being the only good one', () => {
+  it('cuts the line before a move of yours with a near-equal alternative (15…f6 next to 15…Ne7)', async () => {
+    const { onlyMovesLine } = await import('../lib/lineGain');
+    const { Chess } = await import('chessops/chess');
+    const start = Chess.default();
+    // A made-up line of 6 plies; your moves at 0, 2, 4.
+    const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'];
+    const evals: Record<number, { best: string; cp: number; second?: number }> = {
+      2: { best: 'g1f3', cp: 250, second: 40 }, // the only good move: kept
+      4: { best: 'f1c4', cp: 213, second: 211 }, // about as good as another: the line ends before it
+    };
+    let ply = 0;
+    const topTwo = async (pos: { fullmoves: number; turn: string }) => {
+      ply = (pos.fullmoves - 1) * 2 + (pos.turn === 'black' ? 1 : 0);
+      const e = evals[ply];
+      return e && { best: { uci: e.best, cp: e.cp }, ...(e.second !== undefined ? { second: { cp: e.second } } : {}) };
+    };
+    expect(await onlyMovesLine(start, line, topTwo)).toEqual(['e2e4', 'e7e5', 'g1f3']);
+    // The engine now prefers another move at your second step: it ends after your first.
+    evals[2].best = 'b1c3';
+    expect(await onlyMovesLine(start, line, topTwo)).toEqual(['e2e4']);
+  });
+});

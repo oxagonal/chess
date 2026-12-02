@@ -4,9 +4,11 @@
  * so another good move counts too.
  */
 import { db } from '../db/db';
-import { keyOf, playSan, playUci, posFromFen, startPos, type Color } from '../lib/chess';
+import { keyOf, legalDests, playSan, playUci, posFromFen, startPos, type Color } from '../lib/chess';
 import { winChanceOf, type Score } from '../lib/review';
-import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, mistakeAt, needsLine, needsUpgrade, solutionLine, type GameMistake, type TacticCard } from '../lib/tacticCards';
+import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, LINE_VERSION, mistakeAt, needsLine, needsUpgrade, solutionLine, type GameMistake, type TacticCard } from '../lib/tacticCards';
+import { onlyMovesLine, type TopTwo } from '../lib/lineGain';
+import type { Position } from 'chessops/chess';
 import { puzzleStart } from '../lib/puzzle';
 import type { StoredGame } from '../lib/types';
 import { analyseOnce, cloudLines } from './engine';
@@ -161,10 +163,23 @@ export async function engineLine(key: string, first: string): Promise<string[]> 
   return [r.uci, ...after];
 }
 
+/** The engine's two best moves in a position: Lichess's cloud analysis, else Stockfish here. */
+async function topTwo(pos: Position): Promise<TopTwo | undefined> {
+  const key = keyOf(pos);
+  let n = 0;
+  for (const d of legalDests(pos).values()) n += d.length;
+  const cloud = await cloudLines(key).catch(() => undefined);
+  const lines = cloud && (cloud.length >= 2 || n < 2) ? cloud : await analyseOnce(key, 16, 2);
+  const [a, b] = lines;
+  if (!a?.moves[0]) return undefined;
+  return { best: { uci: a.moves[0], cp: a.eval.cp, mate: a.eval.mate }, ...(b ? { second: { cp: b.eval.cp, mate: b.eval.mate } } : {}) };
+}
+
 /**
- * A game card's solution as the engine's whole line — until it has won something (solutionLine) —
- * so a sacrifice asks for its follow-up too, not only the first move. Done once per card (saved);
- * as it was if the engine can't say.
+ * A game card's solution as the engine's whole line — until it has won something (solutionLine) — so
+ * a sacrifice asks for its follow-up too, not only the first move; and like a Lichess puzzle, only
+ * while your move is the only good one (onlyMovesLine). Done once per card (saved); as it was if the
+ * engine can't say.
  */
 export async function withSolutionLine(card: TacticCard): Promise<TacticCard> {
   if (!needsLine(card)) return card;
@@ -173,12 +188,14 @@ export async function withSolutionLine(card: TacticCard): Promise<TacticCard> {
   if (!start || !first) return card;
   let line: string[];
   try {
-    line = solutionLine(start.pos, await engineLine(keyOf(start.pos), first));
+    // Made the whole line before: just cut it now.
+    line = card.game?.lineChecked === true ? [...card.puzzle.puzzle.solution] : solutionLine(start.pos, await engineLine(keyOf(start.pos), first));
+    if (!line.length || line[0] !== first) line = [first];
+    line = await onlyMovesLine(start.pos, line, topTwo);
   } catch {
     return card;
   }
-  if (!line.length || line[0] !== first) line = [first];
-  const next: TacticCard = { ...card, puzzle: { ...card.puzzle, puzzle: { ...card.puzzle.puzzle, solution: line } }, game: { ...card.game!, lineChecked: true } };
+  const next: TacticCard = { ...card, puzzle: { ...card.puzzle, puzzle: { ...card.puzzle.puzzle, solution: line } }, game: { ...card.game!, lineChecked: LINE_VERSION } };
   await db.tacticCards.put(next);
   return next;
 }
