@@ -9,6 +9,7 @@ import { useSyncExternalStore } from 'react';
 import type { Transaction } from 'dexie';
 import { db as appDb, type ChessDB } from '../db/db';
 import { markQuiet, onLocalChange } from '../db/changes';
+import { isConnectionLost, reloadOnce, reopen } from '../db/idbHealth';
 import {
   SYNC_FORMAT,
   upgradeSyncDoc,
@@ -309,6 +310,7 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
   running = (async () => {
     let repairedGist = false;
     let movedGist = false;
+    let reopened = false;
     do {
       again = false;
       dirtySince = 0;
@@ -322,6 +324,16 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
         failures = 0;
         setStatus({ state: 'idle', lastSyncAt: Date.now(), message: undefined });
       } catch (e) {
+        // Safari lost the connection to this device's database: reopen it and try again (once), else reload.
+        if (isConnectionLost(e)) {
+          if (!reopened && (await reopen(appDb))) {
+            reopened = true;
+            again = true;
+            continue;
+          }
+          if (reloadOnce()) return;
+          e = new Error('This browser lost its connection to Tabiya’s storage (your data is safe). Close Tabiya and open it again.');
+        }
         if (e instanceof GistRefusedError && !movedGist && config) {
           // To the newest sync gist (another device may have moved already), else a fresh one.
           movedGist = true;

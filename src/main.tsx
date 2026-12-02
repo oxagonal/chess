@@ -11,10 +11,14 @@ import { creditPracticedMoves } from './services/practiceCredit';
 import { startAutoCoverage } from './services/autoCoverage';
 import { lowerChapterGoal } from './services/chapterGoal';
 import { recoverGameReviews } from './services/recoverReviews';
+import { watchConnection } from './db/idbHealth';
+import { db } from './db/db';
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
 }
+// Safari can lose the connection to the database while the app is in the background: get it back.
+watchConnection(db);
 // Back from lichess.org's "Connect Lichess" page? Must run before the first render (it fixes the URL).
 completeLichessLogin();
 // Ask the browser not to evict our IndexedDB data when the device is low on space.
