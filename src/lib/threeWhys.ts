@@ -1,0 +1,99 @@
+/**
+ * Reviewing a game the 3×3 way (Noël Studer): three moments a game — your three biggest swings, or ones
+ * you pick because something felt wrong — and three questions at each: why did I play my move, why
+ * isn't it ideal, why is the better move better; then what you'll do next time. Short enough to do
+ * for every game (a blitz game shouldn't take 15 minutes), and aimed at the next game, not this one.
+ * A move you can't understand yet is skipped: a wrong lesson is worse than none. Pure.
+ */
+import type { Color } from './chess';
+import { swings, type GameReview, type Judgement } from './review';
+
+/** What went wrong in your thinking at a moment (one tap). */
+export type WhyReason = 'unseen' | 'defence' | 'calc' | 'eval' | 'rushed' | 'time';
+
+export const WHY_REASONS: { key: WhyReason; label: string; tip: string }[] = [
+  { key: 'unseen', label: "Didn't see it", tip: 'Before you move, look at your candidates: every check, capture, threat and pawn break — yours first.' },
+  { key: 'defence', label: 'Missed their reply', tip: "Before you move, ask what your opponent will do after it: their checks, captures and threats." },
+  { key: 'calc', label: 'Miscalculated', tip: 'Calculate to the end of the line, one move at a time, and picture each position before going on.' },
+  { key: 'eval', label: 'Misjudged it', tip: 'At the end of a line, count the material and look for their counterplay before calling it good.' },
+  { key: 'rushed', label: 'Played too fast', tip: 'At a critical moment (a capture, a check, a change in the pawns), slow down and look at your candidates.' },
+  { key: 'time', label: 'Short of time', tip: 'Spend less early on: keep time for the critical moments (and play faster in the opening you know).' },
+];
+
+/** What you wrote at one moment of a game (by its move's index on the game). */
+export interface MomentThought {
+  /** Why I played my move. */
+  note?: string;
+  /** Why it isn't ideal. */
+  wrong?: string;
+  /** Why the better move is better. */
+  works?: string;
+  /** Next time I will… */
+  next?: string;
+  reason?: WhyReason;
+  /** You couldn't see why the better move is better: no lesson from this one (better than a wrong one). */
+  skipped?: boolean;
+  /** You picked this moment yourself (something felt wrong), or took it out of the three. */
+  picked?: boolean;
+  dropped?: boolean;
+}
+
+/** Three moments a game. */
+export const MOMENTS = 3;
+
+export interface Moment {
+  ply: number;
+  judgement?: Judgement;
+  /** The engine's move there (standard UCI), if known. */
+  best?: string;
+  /** Win chance lost (0–100). */
+  loss: number;
+  picked?: boolean;
+}
+
+const wrote = (t: MomentThought | undefined) => !!t && !!(t.note || t.wrong || t.works || t.next || t.reason || t.skipped);
+
+/**
+ * The game's moments: the ones you picked or wrote about, then your biggest swings (any judgement)
+ * until there are three — leaving out ones you took out. In game order.
+ */
+export function pickMoments(review: GameReview | undefined, you: Color, thinking: Record<string, MomentThought> = {}): Moment[] {
+  const t = (ply: number) => thinking[String(ply)];
+  const yours = review ? swings(review).filter((s) => s.mover === you && s.judgement) : [];
+  const bySwing = new Map(yours.map((s) => [s.ply, s]));
+  const chosen = new Map<number, Moment>();
+  const add = (ply: number, picked = false) => {
+    const s = bySwing.get(ply);
+    chosen.set(ply, { ply, loss: s?.loss ?? 0, ...(s?.judgement ? { judgement: s.judgement } : {}), ...((s?.best ?? review?.best[ply]) ? { best: (s?.best ?? review?.best[ply])! } : {}), ...(picked ? { picked } : {}) });
+  };
+  for (const [k, v] of Object.entries(thinking)) if (!v.dropped && (v.picked || wrote(v))) add(Number(k), !!v.picked);
+  for (const s of [...yours].sort((a, b) => b.loss - a.loss)) {
+    if (chosen.size >= MOMENTS) break;
+    if (!chosen.has(s.ply) && !t(s.ply)?.dropped) add(s.ply);
+  }
+  return [...chosen.values()].sort((a, b) => a.ply - b.ply);
+}
+
+/** All three whys answered — or skipped, as one you can't learn from yet. */
+export function isDone(t: MomentThought | undefined): boolean {
+  return !!t && (!!t.skipped || !!(t.note?.trim() && t.wrong?.trim() && t.works?.trim()));
+}
+
+/** What you wrote at a moment, for the scoresheet (under the move, like a comment). */
+export function thoughtText(t: MomentThought | undefined, played: string, best?: string): string | undefined {
+  if (!t) return undefined;
+  const parts = [
+    t.note?.trim() && `Why I played ${played}: ${t.note.trim()}`,
+    t.wrong?.trim() && `Why it's not ideal: ${t.wrong.trim()}`,
+    t.works?.trim() && `Why ${best ?? 'the better move'} is better: ${t.works.trim()}`,
+    t.next?.trim() && `Next time: ${t.next.trim()}`,
+  ].filter(Boolean);
+  return parts.length ? parts.join('\n') : undefined;
+}
+
+/** Your reasons over many games, most common first. */
+export function reasonTally(thoughts: Iterable<MomentThought>): { reason: WhyReason; count: number }[] {
+  const n = new Map<WhyReason, number>();
+  for (const t of thoughts) if (t.reason && !t.dropped) n.set(t.reason, (n.get(t.reason) ?? 0) + 1);
+  return [...n].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
+}

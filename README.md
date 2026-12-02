@@ -83,17 +83,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   at get evaluations all the same (its second line too). "Done reviewing" turns your mistakes — the crucial
   swings, the missed tactics, your blunders they let you off, and the moves you marked ? or ?? yourself —
   into puzzles that come back spaced (see Puzzles).
-  **Think first** (András Tóth's method; on by default, a switch in the review): Stockfish stays hidden — no
-  Stockfish box, eval bar, evaluations beside the moves, best-move arrows or computer review findings; the
-  ?/?? marks stay. At your three biggest mistakes (as in Noël Studer's quick review; +N more shows the rest)
-  you write down your candidate moves and calculate each line, on the board (each first move a candidate, the
-  rest your line, kept as side lines), and why you played your move. Only then *Compare with Stockfish*: its
-  move and line, each candidate's evaluation next to it (one search over just those moves), where your line
-  parts from its best play ("you expected …dxe5; Stockfish answers …Bxf2+"); then Studer's other two
-  questions, why your move is wrong and why the better move works, and one tap for why you went wrong (didn't
-  see the move, missed their reply, miscalculated, misjudged the position, played too fast, short of time).
-  What you write shows under the move in the scoresheet, beside any comment you wrote there. The Games tab adds up
-  your reasons, with what to do about the top one. *Show Stockfish* brings it all back for a game.
+  **3×3** (Noël Studer's way, part of the quick review): three moments a game — your three biggest swings,
+  or a move you pick because something felt wrong (swap one out with *Not this moment*) — and three whys at
+  each: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. One
+  line says how long you took over the move and what Stockfish preferred. Can't see why the better move is
+  better? Skip it: a wrong lesson is worse than none. What you write shows under the move in the scoresheet.
 - **On a phone** the builder and the game review work like the Lichess and Chess.com apps: Stockfish sits
   at the top (switch it on or off there — phones keep their own engine settings, e.g. fewer lines), the
   board stays on screen, the moves, explorer, computer review and the rest are tabs under it (each

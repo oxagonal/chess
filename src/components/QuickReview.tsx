@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { moveNumberPrefix } from '../lib/chess';
-import { clock, crucialThreshold, reviewBudgetMs } from '../lib/quickReview';
-import { formatEvalShort, type Swing } from '../lib/review';
+import { clock, reviewBudgetMs } from '../lib/quickReview';
 
 /** The review's time against its budget: green, then amber near the end, red when over. */
 export function ReviewTimer({ spentMs, timeClass, compact = false }: { spentMs: number; timeClass: string; compact?: boolean }) {
@@ -30,9 +29,17 @@ export interface PrepSummary {
   detail?: ReactNode;
 }
 
+/** One of the game's three moments, as the checklist shows it. */
+export interface MomentChip {
+  ply: number;
+  label: string;
+  done: boolean;
+  active: boolean;
+}
+
 /**
- * Noël Studer's quick review of a game: where your opening knowledge ended, the crucial moments (the
- * big swings), one takeaway, done — within a few minutes for a fast game. Each step ticks itself off
+ * Noël Studer's quick review of a game: where your opening knowledge ended, three moments with three
+ * whys each (3×3), a takeaway, done — within a few minutes for a fast game. Each step ticks itself off
  * as you do it.
  */
 export function QuickReview({
@@ -42,12 +49,13 @@ export function QuickReview({
   prep,
   prepPly,
   atPrep,
-  swings,
+  moments,
+  pick,
+  whys,
   visited,
   takeaway,
   done,
   onGo,
-  hideEvals = false,
 }: {
   timeClass: string;
   spentMs: number;
@@ -57,20 +65,21 @@ export function QuickReview({
   prepPly?: number;
   /** The board is there now. */
   atPrep: boolean;
-  /** The crucial swings; undefined: no computer review yet. */
-  swings?: Swing[];
+  /** The three moments; undefined: no computer review yet. */
+  moments?: MomentChip[];
+  /** The board is at a move of yours that isn't one of them: make it one. */
+  pick?: () => void;
+  /** The three whys at the moment the board is at. */
+  whys?: ReactNode;
   /** Positions of the game you've been to (move counts). */
   visited: ReadonlySet<number>;
   takeaway: boolean;
   done: boolean;
   onGo: (ply: number) => void;
-  /** Think first: no evaluations until you've looked. */
-  hideEvals?: boolean;
 }) {
   const over = spentMs > reviewBudgetMs(timeClass);
   const moveLabel = (ply: number) => `${moveNumberPrefix(ply, true)}${sans[ply] ?? ''}`;
   const seen = (ply: number) => visited.has(ply) || visited.has(ply + 1);
-  const pawns = crucialThreshold(timeClass) / 100;
   return (
     <div className="quick-review col">
       <div className="row">
@@ -92,28 +101,35 @@ export function QuickReview({
           {prep.text}
           {atPrep && prep.detail && <div className="qr-detail">{prep.detail}</div>}
         </li>
-        <li className={swings && swings.every((s) => seen(s.ply)) ? 'done' : ''}>
-          Crucial moments{' '}
-          {swings === undefined ? (
-            <span className="muted">— run the Computer review to find the big swings</span>
-          ) : swings.length === 0 ? (
-            <span className="muted">— no swing of {pawns}+ pawns</span>
+        <li className={moments?.length && moments.every((m) => m.done) ? 'done' : ''}>
+          3 moments, 3 whys{' '}
+          {moments === undefined ? (
+            <span className="muted">— run the Computer review to find your biggest swings</span>
           ) : (
             <>
-              <span className="muted">(swings of {pawns}+ pawns):</span>{' '}
-              {swings.map((s, i) => (
-                <span key={s.ply}>
+              {moments.map((m, i) => (
+                <span key={m.ply}>
                   {i > 0 && ' · '}
-                  <button className={`linklike ${seen(s.ply) ? 'qr-seen' : ''}`} onClick={() => onGo(s.ply)} title={`${s.mover === 'white' ? 'White' : 'Black'} to move: what should have been played?`}>
-                    {moveLabel(s.ply)}
-                    {hideEvals ? '' : ` ${formatEvalShort(s.scoreAfter)}`}
+                  <button className={`linklike ${m.done ? 'qr-seen' : ''} ${m.active ? 'qr-active' : ''}`} onClick={() => onGo(m.ply)} title="Why did I play it? Why isn't it ideal? Why is the better move better?">
+                    {m.done ? '✓ ' : ''}
+                    {m.label}
                   </button>
                 </span>
               ))}
+              {!moments.length && <span className="muted">— no swings of yours</span>}
+              {pick && (
+                <>
+                  {' · '}
+                  <button className="linklike muted" onClick={pick} title="Something went wrong here, even if the engine doesn't say much">
+                    + this move
+                  </button>
+                </>
+              )}
             </>
           )}
+          {whys && <div className="qr-detail">{whys}</div>}
         </li>
-        <li className={takeaway ? 'done' : ''}>One takeaway, in a sentence (Takeaways)</li>
+        <li className={takeaway ? 'done' : ''}>Next time I will… (at a moment, or in Takeaways)</li>
         <li className={done ? 'done' : ''}>Done reviewing — then on to the next game</li>
       </ol>
       {over && (

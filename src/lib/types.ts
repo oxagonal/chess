@@ -2,7 +2,7 @@ import type { GameReview, LiveEval } from './review';
 import type { MoveAnnotation, SavedLine } from './annotations';
 import type { Color } from './chess';
 import type { TimeClass } from './importers/common';
-import type { MomentThought } from './thinkFirst';
+import type { MomentThought } from './threeWhys';
 
 /**
  * A chapter: one color's move tree from the starting position, with its notes — e.g. "Italian" or
@@ -167,10 +167,8 @@ export interface StoredGame {
   workOn?: string[];
   /** When you marked the review done — a ✓ beside the game on the Games tab. */
   reviewedAt?: number;
-  /** Think first (game review): what you wrote at each of your mistakes, by its move's index. */
+  /** The 3×3 review: what you wrote at the game's three moments, by the move's index. */
   thinking?: Record<string, MomentThought>;
-  /** You chose to see the engine in this game's review (Think first hides it until then). */
-  engineShown?: number;
   /** Set automatically on every write; the newer copy wins when devices sync. */
   modifiedAt?: number;
 }
