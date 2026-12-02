@@ -1,7 +1,7 @@
 /**
  * Players you scout (Builder → Players): saving them, and downloading their online games — since the
- * date chosen for each player, in its time controls — into a local cache (`playerGames`, not synced:
- * every device downloads its own copy).
+ * date chosen for each player, in its time controls — into `playerGames`, which syncs: another device
+ * gets them with the rest of your data and only downloads what's newer.
  */
 import { db, uid } from '../db/db';
 import { getSettings } from '../db/settings';
@@ -17,30 +17,36 @@ type Accounts = Pick<Player, 'lichess' | 'chesscom' | 'dbLinks' | 'since' | 'tim
 type Online = 'lichess' | 'chesscom';
 
 /**
- * What this device's cache holds of a player's account: every game since `from` in the time controls
- * `tc`. Later downloads only fetch newer games — unless you ask for older ones or more time controls.
+ * What's been downloaded of a player's account: every game since `from` in the time controls `tc`.
+ * Later downloads only fetch newer games — unless you ask for older ones or more time controls. Kept
+ * on the player (synced, like the games), so another device doesn't download them all again.
  */
 interface Covered {
   from: number;
   tc: TimeClass[];
 }
-const coveredKey = (playerId: string, source: Online) => `chess-prep:playerCovered:${playerId}:${source}`;
+/** Where it was kept before it synced (this device only). */
+const legacyKey = (playerId: string, source: Online) => `chess-prep:playerCovered:${playerId}:${source}`;
 
-function getCovered(playerId: string, source: Online): Covered | undefined {
+function getCovered(player: Player, source: Online): Covered | undefined {
+  if (player.covered?.[source]) return player.covered[source];
   try {
-    const raw = localStorage.getItem(coveredKey(playerId, source));
+    const raw = localStorage.getItem(legacyKey(player.id, source));
     return raw ? (JSON.parse(raw) as Covered) : undefined;
   } catch {
     return undefined;
   }
 }
 
-function setCovered(playerId: string, source: Online, c: Covered | undefined) {
+async function setCovered(playerId: string, source: Online, c: Covered) {
+  await db.transaction('rw', db.players, async () => {
+    const p = await db.players.get(playerId);
+    if (p) await db.players.update(playerId, { covered: { ...(p.covered ?? {}), [source]: c } });
+  });
   try {
-    if (c) localStorage.setItem(coveredKey(playerId, source), JSON.stringify(c));
-    else localStorage.removeItem(coveredKey(playerId, source));
+    localStorage.removeItem(legacyKey(playerId, source));
   } catch {
-    /* storage unavailable: the next refresh downloads the whole period again (duplicates are merged) */
+    /* fine */
   }
 }
 
@@ -66,6 +72,7 @@ export async function savePlayer(input: {
     dbLinks: input.dbLinks?.length ? input.dbLinks : undefined,
     since: input.since ?? old?.since,
     timeClasses: input.timeClasses?.length ? input.timeClasses : old?.timeClasses,
+    ...(old?.covered ? { covered: { ...old.covered } } : {}),
     createdAt: old?.createdAt ?? Date.now(),
   };
   const linkKey = (p?: Player) => (p?.dbLinks ?? []).map((l) => l.id).sort().join(',');
@@ -74,7 +81,7 @@ export async function savePlayer(input: {
     for (const source of ['lichess', 'chesscom'] as const) {
       if (old && (old[source] ?? '').toLowerCase() !== (player[source] ?? '').toLowerCase()) {
         await db.playerGames.where('[playerId+source]').equals([player.id, source]).delete();
-        setCovered(player.id, source, undefined);
+        if (player.covered) delete player.covered[source];
       }
     }
     // Different database names linked: download their games afresh.
@@ -89,8 +96,6 @@ export async function deletePlayer(id: string) {
     await db.playerGames.where('playerId').equals(id).delete();
     await db.players.delete(id);
   });
-  setCovered(id, 'lichess', undefined);
-  setCovered(id, 'chesscom', undefined);
 }
 
 export interface PlayerRefresh {
@@ -120,7 +125,10 @@ export async function refreshPlayerGames(
     if (!username) continue;
     const cached = await db.playerGames.where('[playerId+source]').equals([player.id, source]).toArray();
     const newest = cached.reduce((m, g) => Math.max(m, g.playedAt), 0);
-    const covered = getCovered(player.id, source);
+    const row = (await db.players.get(player.id)) ?? player;
+    const covered = getCovered(row, source);
+    // Kept only on this device so far: onto the player, for your other devices.
+    if (covered && !row.covered?.[source]) await setCovered(player.id, source, covered);
     // Asked for older games or more time controls than the cache holds: fetch the whole window again
     // (games already here are just merged). Otherwise only what's newer than the newest one cached.
     const full = !covered || want.since < covered.from || want.timeClasses.some((t) => !covered.tc.includes(t));
@@ -135,7 +143,7 @@ export async function refreshPlayerGames(
     try {
       if (source === 'lichess') await importLichess({ ...common, token: settings.lichessToken || undefined });
       else await importChessCom(common);
-      if (full) setCovered(player.id, source, { from: want.since, tc: want.timeClasses });
+      if (full) await setCovered(player.id, source, { from: want.since, tc: want.timeClasses });
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e;
       errors.push(`${source === 'lichess' ? 'Lichess' : 'Chess.com'}: ${(e as Error).message}`);

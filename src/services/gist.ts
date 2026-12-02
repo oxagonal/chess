@@ -238,7 +238,7 @@ async function fileText(f: GistFile): Promise<string> {
 
 /**
  * Split into groups of rows (one file each): review log and games by month (a new game re-uploads only
- * its month, not a year of games), the rest whole; plus tombstones.
+ * its month, not a year of games), scouted players' games by player, the rest whole; plus tombstones.
  */
 export function docGroups(doc: SyncDoc): Map<string, string> {
   const out = new Map<string, string>();
@@ -264,6 +264,8 @@ export function docGroups(doc: SyncDoc): Map<string, string> {
 function shardOf(t: SyncTable, row: Row): string {
   if (t === 'reviewLog') return `${t}.${new Date(row.reviewedAt ?? 0).toISOString().slice(0, 7)}`;
   if (t === 'games') return `${t}.${new Date(row.playedAt ?? 0).toISOString().slice(0, 7)}`;
+  // A scouted player's games together: downloading one player's re-uploads only theirs.
+  if (t === 'playerGames') return `${t}.${String(row.playerId ?? 'none').replace(/[^A-Za-z0-9_-]/g, '_')}`;
   return t;
 }
 

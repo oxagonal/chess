@@ -273,18 +273,24 @@ describe('sync between two devices', () => {
     expect(mergeSettings(b, 20, a2, 30).newPerDay).toBe(4);
   });
 
-  it('syncs scouted players and over-the-board games', async () => {
-    await db.players.add({ id: 'p1', name: 'Anna Smith', lichess: 'anna', createdAt: clock });
+  it('syncs scouted players, their downloaded games and over-the-board games', async () => {
+    await db.players.add({ id: 'p1', name: 'Anna Smith', lichess: 'anna', covered: { lichess: { from: 0, tc: ['blitz'] } }, createdAt: clock });
     await db.games.add({ id: 'otb:1', source: 'otb', account: 'otb', url: '', white: 'Me', black: 'Anna Smith', userColor: 'white', result: '1-0', timeClass: 'classical', rated: true, playedAt: clock, sans: ['e4'] });
+    await db.playerGames.add({ id: 'p1|lichess:x', playerId: 'p1', gameId: 'lichess:x', source: 'lichess', account: 'anna', url: '', white: 'anna', black: 'B', userColor: 'white', result: '1-0', timeClass: 'blitz', rated: true, playedAt: clock, sans: ['e4', 'c5'] });
     await sync(db);
     await sync(phone);
     expect((await phone.players.get('p1'))?.lichess).toBe('anna');
+    // Her games, and what's been downloaded of her account: the phone needn't download them again.
+    expect((await phone.playerGames.get('p1|lichess:x'))?.sans).toEqual(['e4', 'c5']);
+    expect((await phone.players.get('p1'))?.covered?.lichess?.tc).toEqual(['blitz']);
     expect((await phone.games.get('otb:1'))?.black).toBe('Anna Smith');
     tick();
     await phone.players.delete('p1');
+    await phone.playerGames.where('playerId').equals('p1').delete();
     await sync(phone);
     await sync(db);
     expect(await db.players.count()).toBe(0);
+    expect(await db.playerGames.count()).toBe(0);
   });
 
   it('a restored backup replaces the data on every device', async () => {
@@ -449,6 +455,13 @@ describe('gist storage', () => {
       { cardId: 'a', reviewedAt: Date.UTC(2026, 1, 5) },
     ];
     expect([...docGroups(doc).keys()]).toEqual(['reviewLog.2026-01', 'reviewLog.2026-02']);
+    // A scouted player's games in a file of their own.
+    doc.tables.playerGames.rows = [
+      { id: 'p1|a', playerId: 'p1' },
+      { id: 'p2|b', playerId: 'p2' },
+      { id: 'p1|c', playerId: 'p1' },
+    ];
+    expect([...docGroups(doc).keys()].filter((k) => k.startsWith('playerGames'))).toEqual(['playerGames.p1', 'playerGames.p2']);
   });
 });
 

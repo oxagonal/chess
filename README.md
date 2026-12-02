@@ -103,7 +103,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Arrows and circles work as in the Lichess app: keep one finger on the board and drag another (a tap with
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).
 - **Players** — a tab next to the explorer in the builder for scouting opponents: save a player with their
-  Lichess / Chess.com usernames (their games since a date you choose, or all of them, in the time controls you pick, are downloaded and cached on the device) or just a name
+  Lichess / Chess.com usernames (their games since a date you choose, or all of them, in the time controls you pick, are downloaded once and sync to your other devices, which then only fetch newer games) or just a name
   (your over-the-board games against them, plus any PGN you paste), or find them by name in the
   **over-the-board games database** (13 million games from Lumbra's Gigabase, exported and deployed as a
   separate static site — see `gamesdb/SPEC.md`), and see what they play in the position you're on.
@@ -258,7 +258,7 @@ no server to run — the data goes to a secret gist in your GitHub account:
 2. Paste it into Settings → Connections → Sync between devices on your computer and press **Connect**.
 3. Do the same on your phone, with the same token (*Copy token for another device* helps).
 
-Repertoires, notes, training progress and history, games, coverage results and settings sync — your
+Repertoires, notes, training progress and history, games, scouted players and their games, coverage results and settings sync — your
 Lichess API token stays on each device. It syncs when the app opens, a few seconds after you change
 something, when you switch away from the app, and every minute while it's open if another device has
 synced. Changes merge record by record (the newer edit of each move/card wins; deletions carry over), so

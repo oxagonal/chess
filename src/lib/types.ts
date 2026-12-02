@@ -372,14 +372,19 @@ export interface Player {
   since?: string;
   /** …in these time controls (unset = the ones you import for yourself). */
   timeClasses?: TimeClass[];
+  /**
+   * What's been downloaded of each online account (synced with the games, so another device only
+   * fetches what's newer): every game since `from` in the time controls `tc`.
+   */
+  covered?: Partial<Record<'lichess' | 'chesscom', { from: number; tc: TimeClass[] }>>;
   createdAt: number;
   /** Set automatically on every write; the newer copy wins when devices sync. */
   modifiedAt?: number;
 }
 
 /**
- * A downloaded game of a scouted player: a local cache (not synced — it can be downloaded again).
- * `userColor` is the scouted player's color. `id` is `${playerId}|${gameId}`.
+ * A downloaded game of a scouted player, synced (one file per player), so each device doesn't
+ * download them again. `userColor` is the scouted player's color. `id` is `${playerId}|${gameId}`.
  */
 export interface PlayerGame extends StoredGame {
   playerId: string;
