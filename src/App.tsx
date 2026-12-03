@@ -37,14 +37,15 @@ const TABS: Tab[] = [
   { path: '', label: 'Home', page: HomePage },
   // Your chapters, how ready they are and training them (it took over the Map tab); a chapter's builder.
   { path: 'repertoire', label: 'Repertoire', page: RepertoirePage },
-  { path: 'puzzles', label: 'Puzzles', page: PuzzlesPage },
+  // Exercises: puzzles (Lichess's, the ones you missed, your games' mistakes) and endgames. (Still #/puzzles.)
+  { path: 'puzzles', label: 'Exercises', page: PuzzlesPage },
   // Training sessions (#/train?mode=…) are started from the Repertoire tab.
   { path: 'train', label: 'Train', page: TrainPage, under: 'repertoire' },
   { path: 'games', label: 'Games', page: GamesPage },
   // Your training time against the 1/3 rule, and your week's plan.
   { path: 'plan', label: 'Plan', page: PlanPage },
-  // Endgame practice against the tablebase (the study third), opened from the Plan tab.
-  { path: 'endgames', label: 'Endgames', page: EndgamesPage, under: 'plan' },
+  // Endgame practice against the tablebase (counts as study): one of the Exercises (also opened from the Plan tab).
+  { path: 'endgames', label: 'Endgames', page: EndgamesPage, under: 'puzzles' },
   { path: 'settings', label: 'Settings', page: SettingsPage },
 ];
 
@@ -106,7 +107,7 @@ export function App() {
   const thumbRight = useSettings().thumbRight;
   // What a review would actually have — not a due card of a move you've taken out of training.
   const due = useLiveQuery(() => loadDueCount(now), [now]);
-  // Positions to solve again today (missed puzzles, your games' mistakes): on the Puzzles tab.
+  // Positions to solve again today (missed puzzles, your games' mistakes): on the Exercises tab.
   const toSolve = useLiveQuery(() => db.tacticCards.where('due').belowOrEqual(now).filter((c) => !c.retired).count(), [now]);
   const moved = movedTo(route);
   useEffect(() => {

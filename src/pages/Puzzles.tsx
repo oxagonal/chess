@@ -8,6 +8,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
+import { ENDGAME_DRILLS } from '../data/endgames';
+import { isDue } from '../lib/endgame';
 import { updateSettings, useSettings } from '../db/settings';
 import { useChaptersAndSets } from '../db/scopes';
 import { useOpeningIndex } from '../components/ChapterTree';
@@ -67,8 +69,8 @@ function SessionPage({ mode }: { mode: PuzzleMode }) {
   const settings = useSettings();
   const phone = useMediaQuery(PHONE_QUERY);
   const back = (
-    <a className="btn small ghost" href={href('puzzles')} title="Back to the puzzles home (your block is kept)">
-      ‹ Puzzles
+    <a className="btn small ghost" href={href('puzzles')} title="Back to Exercises (your block is kept)">
+      ‹ Exercises
     </a>
   );
   return (
@@ -120,6 +122,15 @@ function PuzzleHome() {
   }, []);
   const [adding, setAdding] = useState<{ done: number; total: number }>();
   const openings = useOpeningAngles();
+  // Endgame drills due (and new ones from your games), and how many of the classics you've done.
+  const endgames = useLiveQuery(async () => {
+    const rows = await db.endgames.toArray();
+    const t = Date.now();
+    return {
+      due: rows.filter((p) => isDue(p, t) || (p.source === 'game' && !!p.fen && !p.tries)).length,
+      done: ENDGAME_DRILLS.filter((d) => rows.some((p) => p.id === d.id && p.clean > 0)).length,
+    };
+  }, [now]);
   if (!cards) return null;
 
   const count = (source: TacticCard['source']) => {
@@ -242,7 +253,7 @@ function PuzzleHome() {
             <b>Endgames</b>
             <span className="muted small">Win or hold against perfect defence (counts as study).</span>
           </span>
-          <span className="pz-mode-go">›</span>
+          {endgames && <ModeCount due={endgames.due} later={endgames.due ? '' : `${endgames.done} of ${ENDGAME_DRILLS.length} done`} />}
         </a>
       </div>
 
@@ -810,7 +821,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
             Another puzzle
           </button>
           <a className="btn ghost" href={href('puzzles')}>
-            Back to Puzzles
+            Back to Exercises
           </a>
         </div>
       </div>
@@ -876,7 +887,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
       </div>
       <div className="row">
         <a className="btn primary" href={href('puzzles')}>
-          Back to Puzzles
+          Back to Exercises
         </a>
         <button className="ghost" onClick={onAnother}>
           Another block

@@ -81,6 +81,11 @@ export function EndgamesPage() {
   const done = ENDGAME_DRILLS.filter((d) => (progress.get(d.id)?.clean ?? 0) > 0).length;
   return (
     <div className="col endgames-page" style={{ gap: 14 }}>
+      <div>
+        <a className="btn small ghost" href={href('puzzles')}>
+          ‹ Exercises
+        </a>
+      </div>
       <div className="row">
         <h1 style={{ margin: 0 }}>Endgames</h1>
         <span className="spacer" />
@@ -195,6 +200,19 @@ const repeated = (pos: Chess, hist: Ply[]) => {
   return hist.filter((p) => keyOf(p.pos) === k).length >= 3;
 };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** "Show me how": the tablebase plays both sides from where you are, a move at a time, like a video. */
+interface Demo {
+  /** The moves from where you started watching (fetched ahead, one question at a time). */
+  plies: Ply[];
+  /** How many of them are on the board. */
+  at: number;
+  playing: boolean;
+  /** Where it stops (the drill would be done), once it's known. */
+  end?: string;
+}
+const DEMO_MAX = 60;
+const DEMO_STEP_MS = 1200;
+
 const keepersText = (ms: TbMove[]) => `${ms.slice(0, 4).map((m) => m.san).join(', ')}${ms.length > 4 ? '…' : ''}`;
 
 function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: () => void; onNext: () => void; hasNext: boolean }) {
@@ -232,10 +250,13 @@ function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill:
   const [hint, setHint] = useState(false);
   const [arrow, setArrow] = useState<string>();
   const [over, setOver] = useState(false);
+  const [gaveUp, setGaveUp] = useState(false);
+  const [demo, setDemo] = useState<Demo>();
   const [error, setError] = useState<{ message: string; retryAt?: number }>();
   // Bumped to ask the tablebase again.
   const [attempt, setAttempt] = useState(0);
-  // Slips on the way, and whether you had help (a move shown): either way the try isn't clean.
+  // Slips on the way, and whether you had help (a move shown, or watched it played): either way the try
+  // isn't clean. Help counts until you leave the drill, Start again included.
   const slips = useRef(0);
   const help = useRef(false);
   const ctrl = useRef<AbortController>(undefined);
@@ -250,16 +271,18 @@ function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill:
     };
   }, []);
 
-  const cur = line[line.length - 1];
+  // On the board: your game so far, and while watching, the moves played for you since.
+  const shown = demo ? [...line, ...demo.plies.slice(0, demo.at)] : line;
+  const cur = shown[shown.length - 1];
   const fen = useMemo(() => makeFen(cur.pos.toSetup()), [cur]);
   const tb = answer?.fen === fen ? answer.tb : undefined;
   const yourTurn = cur.pos.turn === you;
-  const playing = !over && !slipped;
+  const playing = !over && !slipped && !demo;
   // Waiting for the tablebase: your position's answer, or their reply.
   const waiting = playing && !error && (!yourTurn || !tb);
   const yourMoves = line.filter((_, i) => i > 0 && line[i - 1].pos.turn === you).length;
-  const ends = (pos: Chess, hist: Ply[]) =>
-    finished({ pos, you, goal: drill.goal, mateOnly: drill.mate, yourMoves: hist.filter((_, i) => i > 0 && hist[i - 1].pos.turn === you).length, repeated: repeated(pos, hist) });
+  const ends = (pos: Chess, hist: Ply[], promoted?: boolean) =>
+    finished({ pos, you, goal: drill.goal, mateOnly: drill.mate, yourMoves: hist.filter((_, i) => i > 0 && hist[i - 1].pos.turn === you).length, promoted, repeated: repeated(pos, hist) });
 
   const failed = (e: unknown) => {
     if ((e as Error).name === 'AbortError') return;
@@ -325,6 +348,61 @@ function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fen, playing, yourTurn, attempt]);
 
+  // Watching: the next move, asked ahead of the one on the board — yours the tablebase's best that keeps
+  // the goal, theirs its best defence — until the drill would be done.
+  useEffect(() => {
+    if (!demo || demo.end !== undefined) return;
+    let off = false;
+    const hist = [...line, ...demo.plies];
+    const pos = hist[hist.length - 1].pos;
+    probe(makeFen(pos.toSetup()), ctrl.current?.signal).then(
+      (a) => {
+        if (off) return;
+        const mine = pos.turn === you;
+        const m = mine ? (keepersOf(a, drill.goal)[0] ?? a.moves[0]) : a.moves[0];
+        const r = m && playUci(pos, m.uci);
+        if (!r) return setDemo((d) => d && { ...d, end: '' });
+        const ply: Ply = { pos: r.pos, uci: r.uci, san: r.san };
+        const all = [...hist, ply];
+        const end = ends(r.pos, all, mine && r.uci.length === 5) ?? (demo.plies.length + 1 >= DEMO_MAX ? '' : undefined);
+        setDemo((d) => d && { ...d, plies: [...d.plies, ply], end });
+      },
+      (e) => !off && failed(e),
+    );
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo?.plies.length, demo?.end, !!demo, attempt]);
+  // …and played on the board, a move every so often while it's playing.
+  useEffect(() => {
+    if (!demo?.playing || demo.at >= demo.plies.length) return;
+    const t = setTimeout(() => setDemo((d) => d && { ...d, at: d.at + 1 }), demo.at === 0 ? 400 : DEMO_STEP_MS);
+    return () => clearTimeout(t);
+  }, [demo]);
+
+  const watch = () => {
+    help.current = true;
+    if (!over) setHelped(true);
+    // From before a slip, if you'd just slipped.
+    if (slipped) setLine(line.slice(0, -1));
+    setSlipped(undefined);
+    setFlash(null);
+    setArrow(undefined);
+    setError(undefined);
+    // The idea in words, beside the moves.
+    setHint(true);
+    setDemo({ plies: [], at: 0, playing: true });
+  };
+  const stopWatching = () => {
+    setDemo(undefined);
+    setError(undefined);
+    // Given up: a fresh try from the start. Otherwise on from where you started watching.
+    if (over) restart();
+    else setFeedback({ kind: 'info', text: `${goalText(drill)}. Your move, from where you started watching.` });
+  };
+  const step = (by: number) => setDemo((d) => d && { ...d, playing: false, at: Math.max(0, Math.min(d.plies.length, d.at + by)) });
+
   const finish = (text: string, tail?: string) => {
     setOver(true);
     const ok = slips.current === 0 && !help.current && !tail;
@@ -373,12 +451,13 @@ function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill:
     setLine([{ pos: start }]);
     setSlipped(undefined);
     setOver(false);
+    setGaveUp(false);
+    setDemo(undefined);
     setArrow(undefined);
     setFlash(null);
     setError(undefined);
     slips.current = 0;
-    help.current = false;
-    setHelped(false);
+    setHelped(help.current);
     setFeedback({ kind: 'info', text: goalText(drill) + '.' });
   };
   const showMove = () => {
@@ -389,6 +468,7 @@ function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill:
     setArrow(best.uci);
   };
   const giveUp = () => {
+    setGaveUp(true);
     // What kept it where you stopped (before the slip, if you'd just slipped).
     const here = slipped ? slipped.keepers : yourTurn && tb ? keepersOf(tb, drill.goal) : [];
     if (slipped) setLine(line.slice(0, -1));
@@ -400,7 +480,10 @@ function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill:
 
   // From your game, what kept it is the answer: shown once you're done (or had a move shown).
   const revealed = over || helped;
-  const sans = line.slice(1).map((p) => p.san!);
+  const sans = shown.slice(1).map((p) => p.san!);
+  // Watch from where you are: your move (or your move before a slip), the drill not yet done (or given up).
+  const canWatch = !demo && (!over || gaveUp) && (slipped ? true : yourTurn) && !cur.pos.isEnd();
+  const demoDone = !!demo && demo.end !== undefined && demo.at >= demo.plies.length;
   const startPly = (start.fullmoves - 1) * 2 + (start.turn === 'black' ? 1 : 0);
   const waitSecs = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : 0;
   return (
@@ -441,7 +524,15 @@ function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill:
               </>
             )}
           </div>
-          <div className={`feedback ${feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : ''}`}>{feedback.text}</div>
+          {demo ? (
+            <div className="feedback">
+              {demoDone
+                ? `${demo.end || 'That’s the idea.'} Now try it yourself.`
+                : `The tablebase plays both sides from where you were${demo.at ? ` (move ${demo.at} of ${demo.end !== undefined ? demo.plies.length : `${demo.plies.length}…`})` : ''}. Watch how it’s done.`}
+            </div>
+          ) : (
+            <div className={`feedback ${feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : ''}`}>{feedback.text}</div>
+          )}
           {error && (
             <div className="error small row" style={{ gap: 8 }}>
               <span>{error.retryAt ? `Lichess’s tablebase asked to slow down. Trying again in ${waitSecs} s.` : error.message}</span>
@@ -452,9 +543,29 @@ function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill:
               )}
             </div>
           )}
-          {waiting && <div className="muted small">{yourTurn ? 'Asking Lichess’s tablebase…' : '…'}</div>}
+          {(waiting || (demo && !error && demo.end === undefined && demo.at >= demo.plies.length)) && <div className="muted small">{yourTurn || demo ? 'Asking Lichess’s tablebase…' : '…'}</div>}
           {sans.length > 0 && <div className="mono small">{formatLine(sans, startPly)}</div>}
           {hint && drill.hint && <div className="note small">{drill.hint}</div>}
+          {demo && (
+            <div className="row" style={{ gap: 6 }}>
+              <button className="small" onClick={() => step(-1)} disabled={!demo.at} title="A move back">
+                ◀
+              </button>
+              <button
+                className="small"
+                onClick={() => setDemo((d) => d && { ...d, playing: !d.playing, at: !d.playing && demoDone ? 0 : d.at })}
+                title={demo.playing ? 'Pause' : 'Play'}
+              >
+                {demo.playing ? '❚❚ Pause' : demoDone ? '▶ Again' : '▶ Play'}
+              </button>
+              <button className="small" onClick={() => step(1)} disabled={demo.at >= demo.plies.length} title="A move on">
+                ▶
+              </button>
+              <button className={`small ${demoDone ? 'primary' : ''}`} onClick={stopWatching}>
+                Try it yourself
+              </button>
+            </div>
+          )}
           <div className="row" style={{ gap: 6 }}>
             {slipped && !over && (
               <button className="primary small" onClick={takeBack}>
@@ -471,7 +582,12 @@ function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill:
                 Hint
               </button>
             )}
-            {!over && (
+            {canWatch && (
+              <button className="small" onClick={watch} disabled={!!error} title="The tablebase plays both sides from here, a move at a time (then it isn't clean)">
+                Show me how
+              </button>
+            )}
+            {!over && !demo && (
               <button className="small ghost" onClick={giveUp} title="Stop here and see what keeps it (it comes back tomorrow)">
                 Give up
               </button>
@@ -480,7 +596,7 @@ function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill:
               Start again
             </button>
           </div>
-          {helped && !over && <div className="muted small">With help, this try won't count as clean.</div>}
+          {helped && !over && !demo && <div className="muted small">With help, this try won't count as clean.</div>}
         </div>
       </div>
     </div>

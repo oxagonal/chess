@@ -49,7 +49,7 @@ export function LichessAccount() {
       {!connected && (
         <div className="muted small">
           Connecting fills in your username and is required for the Lichess opening explorer. It asks to read your studies (so
-          private and unlisted ones can be imported) and to read and record your puzzles — the Puzzles tab picks them at your rating,
+          private and unlisted ones can be imported) and to read and record your puzzles — the Exercises tab picks them at your rating,
           and counts your results on Lichess only if you let it.
         </div>
       )}

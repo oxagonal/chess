@@ -141,7 +141,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     title: 'Lucena: build a bridge',
     fen: '1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1',
     goal: 'win',
-    hint: 'Cut their king off with a check first. Then bring your rook to the fourth rank, step out with your king, and block the checks with the rook (the bridge).',
+    hint: 'Your king can’t get out yet: their rook guards the a-file and their king guards c7 and c8. First check on the d-file to push their king a file further away. Then put your rook on the fourth rank and walk your king out (c7, then b6…). Their rook checks from below; once your king is on the b-file, block the check with your rook on b4. That’s the bridge.',
   },
   {
     id: 'philidor',

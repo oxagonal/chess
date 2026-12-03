@@ -82,7 +82,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   graph and the biggest mistakes then match it — and without a computer review, the positions you've looked
   at get evaluations all the same (its second line too). "Done reviewing" turns your mistakes — the crucial
   swings, the missed tactics, your blunders they let you off, and the moves you marked ? or ?? yourself —
-  into puzzles that come back spaced (see Puzzles).
+  into puzzles that come back spaced (see Exercises).
   **3×3** (Noël Studer's way, part of the quick review): three moments a game — your three biggest swings,
   or a move you pick because something felt wrong (swap one out with *Not this moment*) — and three whys at
   each: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. One
@@ -158,20 +158,22 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   of training accuracy, FSRS recall and difficulty, and slips in real games; *Drill* practices any line or
   your weakest moves on demand.
 
-- **Endgames** (from the Plan and Puzzles tabs; counts as study) — the endgames worth knowing cold (the basic mates,
+- **Endgames** (on the Exercises tab, also linked from Plan; counts as study) — the endgames worth knowing cold (the basic mates,
   king and pawn: opposition, key squares, outside passed pawn; queen against a pawn on the seventh; Lucena,
   Philidor, rook against pawn; Réti's and Saavedra's studies), played against perfect defence: Lichess's tablebase
   knows every position with up to 7 pieces, so a move that lets the win or the draw slip is caught at once, with
   the moves that kept it (take it back and try again; a hint, or an arrow for a move, if you need one; or give
-  up and see what kept it). When the other side has several equally good moves, it plays the one that leaves you
+  up and see what kept it). Stuck? **Show me how**: the tablebase plays both sides from where you are, a move at a
+  time (pause, step back and forth), with the idea beside it; then try it yourself from there. Help of any kind
+  means it comes back tomorrow. When the other side has several equally good moves, it plays the one that leaves you
   the fewest moves that keep the result. A win is done at mate, or once you promote or take their last piece
   with the win intact; a draw once you've held it for 10 moves, it's drawn, or they no longer have enough to mate
   you. Your own games join them: those of the last six months that got down to 7 pieces are checked against the
   tablebase (in the background, one question at a time, and never while you're playing a drill), and where you
   let a result slip you get the position before that move to play again; what kept it there stays hidden until
   you're done. Each drill comes back spaced (1, 3, 7, 21, 60 days), tomorrow after a slip or help; synced.
-- **Puzzles** — the tactics third of the 1/3 rule (openings · games and their review · tactics). The
-  Puzzles tab opens on its home: how many positions you have to solve again today (also on the tab), and a
+- **Exercises** (puzzles and endgames) — puzzles are the tactics third of the 1/3 rule (openings · games and their review · tactics). The
+  Exercises tab opens on its home: how many positions you have to solve again today (also on the tab), and a
   block in one tap — today's mix (what's due, every other puzzle, and new ones), or only your games'
   mistakes, only puzzles you missed, or only new puzzles; this week's tactics time against its share of your
   week; your settings and history. Games you reviewed whose mistakes aren't there yet can be added from it.
@@ -200,7 +202,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   side of the board (practice seeing their resources), then a better move than yours — both right counts. A
   better move has to be no worse than an inaccuracy next to Stockfish's pick, judged side by side in one search
   (Lichess's cloud when it has both, else Stockfish to depth 20), and the verdict shows both evaluations.
-  Afterwards: what you played in the game (and whether they punished it), with a link to it. The Puzzles page
+  Afterwards: what you played in the game (and whether they punished it), with a link to it. The Exercises tab
   shows why you miss most often, with what to do about it, and how many cards are coming back. Blocks (pick the size before you start — 10 by default, or just one) guard against tilt: your rating stays hidden
   until the block ends; three misses in a row, or a quick miss right after a miss, bring up a breather. With Lichess connected they're picked around your
   Lichess puzzle rating and, if you let them, count toward it. Every puzzle is kept in your history with
