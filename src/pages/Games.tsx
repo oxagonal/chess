@@ -21,6 +21,7 @@ import { GameRangeSelect } from '../components/GameRangeSelect';
 import { LichessAccount } from '../components/LichessConnect';
 import { OtbGameEditor } from './OtbGame';
 import { GameReview } from './GameReview';
+import { momentLessons } from '../lib/threeWhys';
 
 /** "Lichess", "Chess.com" or "Over the board". */
 export function sourceName(source: GameSource): string {
@@ -331,7 +332,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                           </td>
                           <td className="review-cell">
                             {g.reviewedAt && (
-                              <span className="reviewed-check" title={`Reviewed ${fmtDate(g.reviewedAt)}${g.takeaways ? ` — ${g.takeaways}` : ''}`}>
+                              <span className="reviewed-check" title={[`Reviewed ${fmtDate(g.reviewedAt)}`, ...momentLessons(g.thinking).map((l) => l.next), g.takeaways?.trim()].filter(Boolean).join(' — ')}>
                                 ✓
                               </span>
                             )}

@@ -8,6 +8,16 @@ import type { StoredGame } from '../lib/types';
 import { evaluatePosition } from '../services/engine';
 
 const DEPTHS = [10, 12, 14, 16];
+/** The depth a review runs at by itself: 12, or the one you last picked (on this device). */
+const DEPTH_KEY = 'review-depth';
+function savedDepth(): number {
+  try {
+    const d = Number(localStorage.getItem(DEPTH_KEY));
+    return DEPTHS.includes(d) ? d : 12;
+  } catch {
+    return 12;
+  }
+}
 
 /** Engine score of a finished position (no legal moves): mate or draw. */
 function terminalScore(pos: Chess): Score {
@@ -19,47 +29,38 @@ function terminalScore(pos: Chess): Score {
 /** Save the analysis every this many positions, so leaving the page loses at most a few. */
 const SAVE_EVERY = 6;
 
-/**
- * Runs Stockfish over every position of a game and saves the result on the game as it goes (an
- * interrupted analysis continues where it stopped next time the game is opened). Shows the eval graph
- * and each side's three biggest swings.
- */
-export function GameReviewPanel({
-  game,
-  positions,
-  sans,
-  cursor,
-  onJump,
-  userColor,
-  opponentName,
-  prepPly,
-  merged,
-}: {
-  game: StoredGame;
-  positions: Chess[];
-  sans: string[];
-  cursor: number;
-  onJump: (ply: number) => void;
-  userColor: Color;
-  opponentName: string;
-  prepPly?: number;
-  /** The review with the Stockfish box's deeper evaluations (or just those, before a computer review). */
-  merged?: GameReview;
-}) {
-  const review = game.review;
-  const shown = merged ?? review;
-  const partial = review?.complete === false;
-  const [depth, setDepth] = useState(12);
-  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
-  /** The analysis running now; each run has its own token so a stopped one can't get in a new one's way. */
-  const run = useRef<{ cancelled: boolean } | null>(null);
-  useEffect(() => () => void (run.current && (run.current.cancelled = true)), []);
+/** The computer review going through a game, and what you can do about it. */
+export interface ReviewRun {
+  /** Positions done of all of them, while it runs. */
+  progress: { done: number; total: number } | null;
+  pause: () => void;
+  /** Carry on (or start) after a pause. */
+  resume: () => void;
+  /** Throw the review away and run it again, at this depth. */
+  redo: (depth: number) => void;
+}
 
-  const analyze = async (resume?: GameReview) => {
-    if (run.current && !run.current.cancelled) return;
-    const token = { cancelled: false };
+/**
+ * Runs Stockfish over every position of a game by itself when the game is opened, and saves the result
+ * on the game as it goes: leaving the game stops it, and it carries on where it stopped next time. Kept
+ * by the page (not the panel), so it runs whichever panes or tabs are showing.
+ */
+export function useComputerReview(game: StoredGame | undefined | null, positions: Chess[] | undefined): ReviewRun {
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  /** The game paused this visit: it doesn't start again until you say. */
+  const [paused, setPaused] = useState<string | undefined>(undefined);
+  /** The analysis running now; each run has its own token so a stopped one can't get in a new one's way. */
+  const run = useRef<{ cancelled: boolean; gameId: string } | null>(null);
+  const latest = useRef({ game, positions });
+  latest.current = { game, positions };
+
+  const analyze = async ({ depth, fresh = false }: { depth?: number; fresh?: boolean } = {}) => {
+    const { game, positions } = latest.current;
+    if (!game || !positions || (run.current && !run.current.cancelled)) return;
+    const resume = !fresh && game.review?.complete === false ? game.review : undefined;
+    const token = { cancelled: false, gameId: game.id };
     run.current = token;
-    const d = resume?.depth ?? depth;
+    const d = resume?.depth ?? depth ?? savedDepth();
     const total = positions.length;
     const evals: (Score | null)[] = resume ? resume.evals.slice(0, total) : [];
     const best: (string | null)[] = resume ? resume.best.slice(0, total) : [];
@@ -69,9 +70,10 @@ export function GameReviewPanel({
     // And the best line's first moves: a tactic's wins something, a positional move's doesn't.
     const lines: (string[] | null)[] = resume ? (resume.lines ?? []).slice(0, total) : [];
     while (lines.length < evals.length) lines.push(null);
-    // A run stopped because another took over doesn't save (the new one owns the result).
+    // A run stopped because another took over on the same game doesn't save (the new one owns the
+    // result); one stopped by leaving the game, or by opening another, saves how far it got.
     const save = async (complete: boolean) =>
-      (run.current === token || !token.cancelled) &&
+      (run.current === token || !token.cancelled || run.current?.gameId !== token.gameId) &&
       db.games.update(game.id, { review: { depth: d, analyzedAt: Date.now(), evals: [...evals], best: [...best], second: [...second], lines: [...lines], ...(complete ? {} : { complete: false }) } });
     setProgress({ done: evals.length, total });
     try {
@@ -103,12 +105,74 @@ export function GameReviewPanel({
     }
   };
 
-  // An analysis that was interrupted (you left the page) carries on by itself.
+  // A game without a finished review: Stockfish goes through it (or carries on) by itself.
+  const id = game?.id;
+  const needed = !!game && !!positions && (!game.review || game.review.complete === false);
   useEffect(() => {
-    if (partial && review) void analyze(review);
-    return () => void (run.current && (run.current.cancelled = true));
+    if (needed && paused !== id) void analyze();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game.id, partial]);
+  }, [id, needed, paused]);
+  // Leaving the game stops it (saved as far as it got).
+  useEffect(() => () => void (run.current && (run.current.cancelled = true)), [id]);
+
+  return {
+    progress,
+    pause: () => {
+      if (run.current) run.current.cancelled = true;
+      setPaused(id);
+    },
+    resume: () => {
+      setPaused(undefined);
+      void analyze();
+    },
+    redo: (depth: number) => {
+      if (!id || (run.current && !run.current.cancelled)) return;
+      try {
+        localStorage.setItem(DEPTH_KEY, String(depth));
+      } catch {
+        /* storage unavailable: just this once */
+      }
+      setPaused(id); // until the old review is gone: then this starts it
+      void db.games.update(id, { review: undefined }).then(() => {
+        setPaused(undefined);
+        void analyze({ depth, fresh: true });
+      });
+    },
+  };
+}
+
+/**
+ * The computer review of a game (run by useComputerReview): the eval graph, the tactics either side
+ * missed, and the opponent's biggest mistakes (yours are the quick review's three moments).
+ */
+export function GameReviewPanel({
+  game,
+  positions,
+  sans,
+  cursor,
+  onJump,
+  userColor,
+  opponentName,
+  prepPly,
+  merged,
+  run,
+}: {
+  game: StoredGame;
+  positions: Chess[];
+  sans: string[];
+  cursor: number;
+  onJump: (ply: number) => void;
+  userColor: Color;
+  opponentName: string;
+  prepPly?: number;
+  /** The review with the Stockfish box's deeper evaluations (or just those, before a computer review). */
+  merged?: GameReview;
+  run: ReviewRun;
+}) {
+  const review = game.review;
+  const shown = merged ?? review;
+  const partial = review?.complete === false;
+  const { progress } = run;
 
   const progressBar = progress && (
     <div style={{ marginTop: 10 }}>
@@ -120,25 +184,15 @@ export function GameReviewPanel({
           Stockfish is going through the game… {progress.done}/{progress.total} positions (saved as it goes)
         </span>
         <span className="spacer" />
-        <button className="small" onClick={() => run.current && (run.current.cancelled = true)}>
+        <button className="small" onClick={run.pause}>
           Pause
         </button>
       </div>
     </div>
   );
 
-  const mine = shown ? biggestSwingsFor(shown, userColor, 3) : [];
+  // Yours are the quick review's three moments; theirs, here.
   const theirs = shown ? biggestSwingsFor(shown, opposite(userColor), 3) : [];
-  const list = (items: Swing[], empty: string) =>
-    items.length === 0 ? (
-      <div className="muted small">{empty}</div>
-    ) : (
-      <div className="col" style={{ gap: 6 }}>
-        {items.map((s) => (
-          <SwingRow key={s.ply} s={s} san={sans[s.ply]} pos={positions[s.ply]} active={cursor === s.ply} onJump={onJump} />
-        ))}
-      </div>
-    );
   // Strong moves that stood out (above the second best) and weren't played.
   const ucis = positions.slice(0, sans.length).map((p, i) => playUciOfSan(p, sans[i]) ?? '');
   const candidates = shown ? missedTactics(shown, ucis) : [];
@@ -198,69 +252,65 @@ export function GameReviewPanel({
       )}
       <div className="swing-columns">
         <div className="col" style={{ gap: 6 }}>
-          <h3 style={{ margin: 0 }}>Your biggest mistakes</h3>
-          {list(mine, partial || !review ? 'None so far.' : 'No real swings — a clean game for you.')}
-        </div>
-        <div className="col" style={{ gap: 6 }}>
           <h3 style={{ margin: 0 }}>
             <span className="keep-case">{opponentName}’s</span> biggest mistakes
           </h3>
-          {list(theirs, partial || !review ? 'None so far.' : 'No real swings.')}
+          {theirs.length === 0 ? (
+            <div className="muted small">{partial || !review ? 'None so far.' : 'No real swings.'}</div>
+          ) : (
+            <div className="col" style={{ gap: 6 }}>
+              {theirs.map((x) => (
+                <SwingRow key={x.ply} s={x} san={sans[x.ply]} pos={positions[x.ply]} active={cursor === x.ply} onJump={onJump} />
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </>
   );
 
-  if (!review) {
-    return (
-      <div className="panel review-panel">
-        <div className="row">
-          <h3 style={{ margin: 0 }}>Computer review</h3>
-          <span className="spacer" />
-          {!progress && (
-            <>
-              <select value={depth} onChange={(e) => setDepth(Number(e.target.value))} title="Search depth per position">
-                {DEPTHS.map((d) => (
-                  <option key={d} value={d}>
-                    depth {d}
-                  </option>
-                ))}
-              </select>
-              <button className="primary small" onClick={() => analyze()}>
-                Analyze game
-              </button>
-            </>
-          )}
-        </div>
-        {progressBar ?? (
-          <p className="muted small" style={{ marginTop: 8, marginBottom: 0 }}>
-            Runs Stockfish on every position (in your browser) and finds each side’s three biggest swings. Saved with the game as it goes.
-            {findings && ' Meanwhile, from the positions you’ve looked at with the Stockfish box on:'}
-          </p>
-        )}
-        {findings}
-      </div>
-    );
-  }
-
+  const depths = review ? [...new Set([...DEPTHS, review.depth])].sort((a, b) => a - b) : DEPTHS;
   return (
     <div className="panel review-panel">
       <div className="row">
         <h3 style={{ margin: 0 }}>Computer review</h3>
         <span className="spacer" />
-        <span className="muted small">Stockfish depth {review.depth}</span>
+        {review && !partial && !progress ? (
+          <label className="row muted small review-depth" title="How deep Stockfish looks at each position: pick another to go through the game again">
+            Stockfish depth
+            <select value={review.depth} onChange={(e) => run.redo(Number(e.target.value))}>
+              {depths.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : (
+          review && <span className="muted small">Stockfish depth {review.depth}</span>
+        )}
         {partial && !progress && (
-          <button className="small primary" onClick={() => analyze(review)}>
+          <button className="small primary" onClick={run.resume}>
             Continue ({review.evals.length}/{positions.length})
           </button>
         )}
-        {!progress && (
-          <button className="small ghost" onClick={() => db.games.update(game.id, { review: undefined })} title="Discard and analyze again">
+        {review && !partial && !progress && (
+          <button className="small ghost" onClick={() => run.redo(review.depth)} title="Throw this review away and go through the game again">
             Re-analyze
           </button>
         )}
+        {!review && !progress && (
+          <button className="small primary" onClick={run.resume}>
+            Analyze game
+          </button>
+        )}
       </div>
-      {progressBar}
+      {progressBar ??
+        (!review && (
+          <p className="muted small" style={{ marginTop: 8, marginBottom: 0 }}>
+            Stockfish goes through every position (in your browser) and finds the swings. Saved with the game as it goes.
+          </p>
+        ))}
       {findings}
     </div>
   );

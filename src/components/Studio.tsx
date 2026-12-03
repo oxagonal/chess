@@ -29,6 +29,11 @@ export interface StudioPanelDef {
    * it, it's added as a tab beside this kind of panel (once — close it and it stays closed).
    */
   joins?: string;
+  /**
+   * Kinds of panel this one took the place of: in a saved layout they're closed, and this one is
+   * opened where the first of them was (if it isn't open already).
+   */
+  absorbs?: string[];
   render: (api: DockviewPanelApi) => ReactNode;
 }
 
@@ -258,6 +263,22 @@ export function Studio({
     }
   };
 
+  // Panels merged into another kind, and renamed ones, in a layout saved before the change.
+  const migrate = (api: DockviewApi) => {
+    for (const def of panels) {
+      const old = api.panels.filter((p) => def.absorbs?.includes(p.id));
+      if (!old.length) continue;
+      if (!api.getPanel(def.type))
+        api.addPanel({ id: def.type, component: 'panel', title: def.title, params: { type: def.type }, position: { referencePanel: old[0].id, direction: 'within' } });
+      for (const p of old) api.removePanel(p);
+      api.getPanel(def.type)?.api.setActive();
+    }
+    for (const p of api.panels) {
+      const def = defs.get(p.id);
+      if (def && p.title !== def.title) p.api.setTitle(def.title);
+    }
+  };
+
   return (
     <Ctx.Provider value={{ defs }}>
       <DockviewReact
@@ -282,7 +303,10 @@ export function Studio({
             api.clear();
           }
           if (!restored) defaultLayout(api);
-          else addNewKinds(api);
+          else {
+            migrate(api);
+            addNewKinds(api);
+          }
           rememberKinds();
           api.onDidLayoutChange(() => {
             clearTimeout(saveTimer.current);

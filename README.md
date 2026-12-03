@@ -69,8 +69,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   last gap filled — sets off confetti (once per chapter and goal). Import PGN (with variations and comments),
   `.pgn` files or public Lichess studies; export back to PGN.
 - **Game review** — each game opens in the same dockable studio as the builder: board with both clocks,
-  Stockfish, the game's moves as a scoresheet (always the game itself, with each move's clock), and a
-  computer review (eval graph, your three biggest mistakes and your opponent's, and the missed tactics:
+  Stockfish, the game's moves as a scoresheet (always the game itself, with each move's clock), and one
+  Review pane: the game, the quick review, the computer review and your takeaways. The computer review runs
+  by itself when you open a game, on a Stockfish of its own (so the Stockfish box keeps thinking), and
+  carries on next time if you leave first (eval graph, your opponent's three biggest mistakes, and the missed tactics:
   a winning move that stood out above the second best — it looks at two lines per position — that you
   didn't play, and your blunders they let you off; only real tactics, whose line mates or wins material,
   not a strong positional move). Right-click a move — or
@@ -87,7 +89,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   or a move you pick because something felt wrong (swap one out with *Not this moment*) — and three whys at
   each: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. One
   line says how long you took over the move and what Stockfish preferred. Can't see why the better move is
-  better? Skip it: a wrong lesson is worse than none. What you write shows under the move in the scoresheet.
+  better? Skip it: a wrong lesson is worse than none. What you write shows under the move in the scoresheet,
+  and each *Next time I will…* heads the game's takeaways, with a box under them for the overall lesson.
 - **Under the board** (builder, game review): *Analyze on Lichess*, *Chessable* — its opening explorer opens
   with the position's FEN already copied, to paste into its FEN box (its address can't take a position) — and
   the FEN with a Copy button.

@@ -5,15 +5,19 @@ import { addGameCards } from '../services/tactics';
 import { gameMistakes } from '../lib/tacticCards';
 import { updateSettings, useSettings } from '../db/settings';
 import { tagOptions, toggleTag } from '../lib/takeaways';
+import { momentLessons } from '../lib/threeWhys';
+import { moveNumberPrefix } from '../lib/chess';
 import type { StoredGame } from '../lib/types';
 import { fmtDate } from './ui';
 
 /**
- * The end of a game review: your takeaways in your own words, what to work on (tags), and "Done
- * reviewing" — which puts a ✓ and the tags beside the game on the Games tab. Everything saves as
- * you go (and syncs with the game).
+ * The end of a game review: what you'll do next time from each of the three moments (as you write them
+ * there), your overall takeaways in your own words, what to work on (tags), and "Done reviewing" —
+ * which puts a ✓ and the tags beside the game on the Games tab. Everything saves as you go (and syncs
+ * with the game).
  */
-export function TakeawaysPanel({ game }: { game: StoredGame }) {
+export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: readonly string[]; onGo?: (ply: number) => void }) {
+  const lessons = momentLessons(game.thinking);
   const settings = useSettings();
   const [text, setText] = useState(game.takeaways ?? '');
   const [adding, setAdding] = useState('');
@@ -48,10 +52,28 @@ export function TakeawaysPanel({ game }: { game: StoredGame }) {
   return (
     <div className="panel col takeaways" style={{ gap: 10 }}>
       <h3 style={{ margin: 0 }}>Takeaways</h3>
+      {lessons.length > 0 && (
+        <ul className="lessons">
+          {lessons.map((l) => (
+            <li key={l.ply}>
+              {sans?.[l.ply] && (
+                <>
+                  <button className="linklike" onClick={() => onGo?.(l.ply)} title="Go to the moment (change it there)">
+                    {moveNumberPrefix(l.ply, true)}
+                    {sans[l.ply]}
+                  </button>
+                  {': '}
+                </>
+              )}
+              {l.next}
+            </li>
+          ))}
+        </ul>
+      )}
       <textarea
         className="takeaways-text"
         rows={4}
-        placeholder="What did this game teach you? What will you do differently?"
+        placeholder={lessons.length ? 'Overall: what ties these together? What will you do differently?' : 'What did this game teach you? What will you do differently?'}
         value={text}
         onChange={(e) => setText(e.target.value)}
         onBlur={() => text !== (game.takeaways ?? '') && void db.games.update(game.id, { takeaways: text })}

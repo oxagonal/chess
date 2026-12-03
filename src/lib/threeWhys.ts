@@ -98,3 +98,11 @@ export function reasonTally(thoughts: Iterable<MomentThought>): { reason: WhyRea
   for (const t of thoughts) if (t.reason && !t.dropped) n.set(t.reason, (n.get(t.reason) ?? 0) + 1);
   return [...n].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count);
 }
+
+/** What you'll do next time, from each moment you wrote it at (in the game's order): the start of the game's takeaways. */
+export function momentLessons(thinking: Record<string, MomentThought> = {}): { ply: number; next: string }[] {
+  return Object.entries(thinking)
+    .filter(([, t]) => !t.dropped && !!t.next?.trim())
+    .map(([k, t]) => ({ ply: Number(k), next: t.next!.trim() }))
+    .sort((a, b) => a.ply - b.ply);
+}

@@ -107,8 +107,10 @@ class Stockfish {
   private current?: Job & { lines: Map<number, EngineLine>; whiteToMove: boolean };
   /** Waiting to run: one-off searches (kept, in order), then at most one of the box's. */
   private waiting: Job[] = [];
+  private idleTimer?: ReturnType<typeof setTimeout>;
 
   private start(): Promise<void> {
+    clearTimeout(this.idleTimer);
     if (this.ready) return this.ready;
     this.worker = new Worker(`${import.meta.env.BASE_URL}engine/stockfish-19-lite-single.js`);
     this.ready = new Promise((resolve, reject) => {
@@ -179,6 +181,17 @@ class Stockfish {
     if (!this.current.keep) this.worker!.postMessage('stop');
   }
 
+  /** Let the worker go (and its memory) once it has had nothing to do for `ms`; it starts again when asked. */
+  releaseWhenIdle(ms: number) {
+    clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      if (this.current || this.waiting.length || !this.worker) return;
+      this.worker.terminate();
+      this.worker = undefined;
+      this.ready = undefined;
+    }, ms);
+  }
+
   /** Stop the box's search (one-off searches finish). */
   stop() {
     for (const w of this.waiting.filter((x) => !x.keep)) w.resolve([]);
@@ -188,6 +201,11 @@ class Stockfish {
 }
 
 const engine = new Stockfish();
+/**
+ * The computer review's own Stockfish, so it can go through a game while the Stockfish box keeps
+ * thinking about the position on the board (each takes the other's searches otherwise).
+ */
+const reviewEngine = new Stockfish();
 const localCache = new Map<string, EngineLine[]>();
 
 export interface AnalysisStatus {
@@ -341,22 +359,23 @@ export interface PositionEval {
   line?: string[];
 }
 
-/**
- * Evaluate one position. Resolves `undefined` if the position is over (mate/stalemate) or the search
- * was replaced.
- */
 /** How much of the engine's line a review keeps (enough to tell a tactic from a positional move). */
 export const LINE_KEPT = 12;
 
+/**
+ * Evaluate one position for the computer review (on its own engine). Resolves `undefined` if the
+ * position is over (mate/stalemate) or the engine couldn't say.
+ */
 export function evaluatePosition(fen: string, depth: number, multiPv = 1): Promise<PositionEval | undefined> {
   if (!(depth > 0)) depth = 18; // a review needs a finite search
-  return new Promise((resolve) => {
+  return new Promise<PositionEval | undefined>((resolve) => {
     let best: EngineLine | undefined;
-    engine
+    reviewEngine
       .analyse({
         fen,
         multiPv,
         depth,
+        keep: true,
         onUpdate: (lines) => {
           if (lines[0]) best = lines[0];
         },
@@ -366,7 +385,7 @@ export function evaluatePosition(fen: string, depth: number, multiPv = 1): Promi
         },
       })
       .catch(() => resolve(undefined));
-  });
+  }).finally(() => reviewEngine.releaseWhenIdle(30_000));
 }
 
 /** Lichess's win-chance curve: 0–100 for White. Mates count as 0 or 100. */

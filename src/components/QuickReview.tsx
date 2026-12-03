@@ -104,7 +104,7 @@ export function QuickReview({
         <li className={moments?.length && moments.every((m) => m.done) ? 'done' : ''}>
           3 moments, 3 whys{' '}
           {moments === undefined ? (
-            <span className="muted">— run the Computer review to find your biggest swings</span>
+            <span className="muted">— your biggest swings, once Stockfish has gone through the game</span>
           ) : (
             <>
               {moments.map((m, i) => (
@@ -129,7 +129,7 @@ export function QuickReview({
           )}
           {whys && <div className="qr-detail">{whys}</div>}
         </li>
-        <li className={takeaway ? 'done' : ''}>Next time I will… (at a moment, or in Takeaways)</li>
+        <li className={takeaway ? 'done' : ''}>Next time I will… (at each moment, then the overall lesson in Takeaways)</li>
         <li className={done ? 'done' : ''}>Done reviewing — then on to the next game</li>
       </ol>
       {over && (

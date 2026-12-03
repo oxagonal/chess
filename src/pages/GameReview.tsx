@@ -39,7 +39,7 @@ import { MoveList, type SideNode } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { ChaptersPanel } from '../components/ChaptersPanel';
-import { GameReviewPanel } from '../components/GameReviewPanel';
+import { GameReviewPanel, useComputerReview } from '../components/GameReviewPanel';
 import { TakeawaysPanel } from '../components/TakeawaysPanel';
 import { AnnotationMenu, type AnnotationTarget } from '../components/AnnotationMenu';
 import { annotateProps } from '../components/NotePopover';
@@ -193,6 +193,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       void flush();
     };
   }, [gameId, replay]);
+
+  // Stockfish goes through a game you open by itself (and carries on with one it didn't finish).
+  const reviewRun = useComputerReview(game, replay?.positions);
 
   if (game === undefined || !graphs || !replay) return <div className="muted">Loading…</div>;
   if (!game) return <Empty>Game not found.</Empty>;
@@ -679,6 +682,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       opponentName={opp}
       prepPly={devPly}
       merged={review}
+      run={reviewRun}
     />
   );
   const engine = <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} />;
@@ -750,7 +754,15 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   );
 
   // Your takeaways, what to work on, and "Done reviewing" (the ✓ on the Games tab).
-  const takeaways = <TakeawaysPanel key={game.id} game={game} />;
+  const takeaways = <TakeawaysPanel key={game.id} game={game} sans={replay.sans} onGo={goTo} />;
+  // The studio's one review pane: the game and the quick review, the computer review, your takeaways.
+  const reviewPane = (
+    <div className="col review-pane">
+      {gamePanel}
+      {reviewPanel}
+      {takeaways}
+    </div>
+  );
   // Your chapters of this color — those with the game's position first — to open in the builder.
   const chapters = <ChaptersPanel color={game.userColor} line={replay.sans.slice(0, cur)} />;
 
@@ -862,13 +874,11 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   }
 
   const panels: StudioPanelDef[] = [
-    // What you take from the game; it joins layouts saved before it existed, beside the computer review.
-    { type: 'takeaways', title: 'Takeaways', joins: 'review', render: () => takeaways },
     { type: 'board', title: 'Board', render: () => <div className="board-pane">{boardPane}</div> },
     { type: 'stockfish', title: 'Stockfish', fitHeight: true, render: () => engine },
-    { type: 'game', title: 'Game', fitHeight: true, render: () => gamePanel },
+    // The game, the computer review and your takeaways, once three panes of their own.
+    { type: 'review', title: 'Review', absorbs: ['game', 'takeaways'], render: () => reviewPane },
     { type: 'moves', title: 'Moves', render: () => movesPanel },
-    { type: 'review', title: 'Computer review', render: () => reviewPanel },
     { type: 'explorer', title: 'Explorer', multiple: true, render: () => explorer },
     // Your chapters of this color — those with the game's position first — to open in the builder.
     { type: 'chapters', title: 'Chapters', render: () => chapters },
@@ -939,27 +949,22 @@ function PrepActions({ game, r, graph }: { game: StoredGame; r: PrepResult; grap
 
 /**
  * Like a Lichess study: the board in a full-height middle column, as big as the height allows; the
- * game and the computer review on the left; Stockfish and the moves on the right.
+ * review (the game, the computer review, your takeaways) on the left; Stockfish and the moves on the right.
  */
 function defaultReviewLayout(api: DockviewApi) {
   const add = (type: string, title: string, position?: Parameters<DockviewApi['addPanel']>[0]['position']) =>
     api.addPanel({ id: type, component: 'panel', title, params: { type }, ...(position ? { position } : {}) });
   add('board', 'Board');
-  add('game', 'Game', { referencePanel: 'board', direction: 'left' });
+  add('review', 'Review', { referencePanel: 'board', direction: 'left' });
   add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
-  add('review', 'Computer review', { referencePanel: 'game', direction: 'below' });
-  add('chapters', 'Chapters', { referencePanel: 'review', direction: 'within' });
-  add('takeaways', 'Takeaways', { referencePanel: 'review', direction: 'within' });
-  api.getPanel('review')?.api.setActive();
   // The board's pane: as wide as the board can be tall (tab bar, two player bars and the buttons
   // take ~130px), leaving at least 280px on each side.
   const board = Math.max(320, Math.min(api.height - 130, api.width - 2 * 280 - 16));
   const sides = api.width - (board + 16);
   api.getPanel('board')?.group.api.setSize({ width: board + 16 });
-  api.getPanel('game')?.group.api.setSize({ width: Math.round(sides * 0.42) });
+  api.getPanel('review')?.group.api.setSize({ width: Math.round(sides * 0.42) });
   api.getPanel('stockfish')?.group.api.setSize({ height: 160 });
-  api.getPanel('game')?.group.api.setSize({ height: Math.round(api.height * 0.45) });
 }
 
 /** Snap the board's pane to the board (see the builder's Fit button). */
