@@ -81,7 +81,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   // adds the time of earlier visits to this one.
   const reviewClock = useActivityClock({ third: 'games', what: 'review', refId: id });
   const earlierReviews = useLiveQuery(() => db.activity.where('refId').equals(id).toArray(), [id]);
-  const spentMs = (earlierReviews ?? []).filter((a) => a.id !== reviewClock.id).reduce((t, a) => t + a.ms, 0) + reviewClock.ms;
+  const reviewTime = { clock: reviewClock, earlierMs: (earlierReviews ?? []).filter((a) => a.id !== reviewClock?.id).reduce((t, a) => t + a.ms, 0) };
   // The game's positions you've been to this visit (for the quick review's ticks).
   const visitedRef = useRef<{ id: string; plies: Set<number> }>({ id, plies: new Set() });
   if (visitedRef.current.id !== id) visitedRef.current = { id, plies: new Set() };
@@ -617,7 +617,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const quick = (
     <QuickReview
       timeClass={game.timeClass}
-      spentMs={spentMs}
+      time={reviewTime}
       sans={replay.sans}
       prep={prepSummary()}
       prepPly={prepEndPly}
@@ -826,7 +826,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
             {
               id: 'review',
               label: 'Review',
-              mark: <ReviewTimer compact spentMs={spentMs} timeClass={game.timeClass} />,
+              mark: <ReviewTimer compact time={reviewTime} timeClass={game.timeClass} />,
               content: (
                 <>
                   {quick}

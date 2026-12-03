@@ -1,9 +1,18 @@
 import type { ReactNode } from 'react';
 import { moveNumberPrefix } from '../lib/chess';
 import { clock, reviewBudgetMs } from '../lib/quickReview';
+import { useClockMs } from '../hooks';
+import type { ActivityClock } from '../services/activity';
 
-/** The review's time against its budget: green, then amber near the end, red when over. */
-export function ReviewTimer({ spentMs, timeClass, compact = false }: { spentMs: number; timeClass: string; compact?: boolean }) {
+/** The time on a game's review: this visit's clock (ticking every second) and earlier visits'. */
+export interface ReviewTime {
+  clock?: ActivityClock;
+  earlierMs: number;
+}
+
+/** The review's time against its budget: green, then amber near the end, red when over. A real clock. */
+export function ReviewTimer({ time, timeClass, compact = false }: { time: ReviewTime; timeClass: string; compact?: boolean }) {
+  const spentMs = time.earlierMs + useClockMs(time.clock);
   const budget = reviewBudgetMs(timeClass);
   const state = spentMs > budget ? 'over' : spentMs > budget * 0.8 ? 'near' : 'ok';
   const title = `Time on this review (while it's on screen and you're using it) — ${budget / 60_000} min is plenty for a ${timeClass} game`;
@@ -44,7 +53,7 @@ export interface MomentChip {
  */
 export function QuickReview({
   timeClass,
-  spentMs,
+  time,
   sans,
   prep,
   prepPly,
@@ -58,7 +67,7 @@ export function QuickReview({
   onGo,
 }: {
   timeClass: string;
-  spentMs: number;
+  time: ReviewTime;
   sans: readonly string[];
   prep: PrepSummary;
   /** Where your prep ended (the move's index), if it did. */
@@ -77,7 +86,7 @@ export function QuickReview({
   done: boolean;
   onGo: (ply: number) => void;
 }) {
-  const over = spentMs > reviewBudgetMs(timeClass);
+  const over = time.earlierMs + useClockMs(time.clock) > reviewBudgetMs(timeClass);
   const moveLabel = (ply: number) => `${moveNumberPrefix(ply, true)}${sans[ply] ?? ''}`;
   const seen = (ply: number) => visited.has(ply) || visited.has(ply + 1);
   return (
@@ -85,7 +94,7 @@ export function QuickReview({
       <div className="row">
         <b>Quick review</b>
         <span className="spacer" />
-        <ReviewTimer spentMs={spentMs} timeClass={timeClass} />
+        <ReviewTimer time={time} timeClass={timeClass} />
       </div>
       <ol className="qr-steps">
         <li className={prepPly === undefined || seen(prepPly) ? 'done' : ''}>

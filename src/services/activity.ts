@@ -14,7 +14,10 @@ export interface ActivitySpec {
   refId?: string;
 }
 
-const TICK_MS = 5_000;
+/** The clock's tick: every second, so a timer showing it reads like a real clock. */
+const TICK_MS = 1_000;
+/** A longer gap between ticks (the computer slept, the tab was frozen) counts for at most this. */
+const MAX_GAP_MS = 10_000;
 /** No mouse, key or touch for this long: you've stepped away, the clock stops. */
 export const IDLE_MS = 90_000;
 /** Visits shorter than this aren't worth a row. */
@@ -30,6 +33,7 @@ export class ActivityClock {
   private lastInput = Date.now();
   private saved = 0;
   private timer?: ReturnType<typeof setInterval>;
+  private readonly listeners = new Set<(ms: number) => void>();
   private readonly onInput = () => {
     this.lastInput = Date.now();
   };
@@ -38,10 +42,13 @@ export class ActivityClock {
     if (document.visibilityState === 'hidden') void this.save();
   };
 
-  constructor(
-    private readonly spec: ActivitySpec,
-    private readonly onTick?: (ms: number) => void,
-  ) {}
+  constructor(private readonly spec: ActivitySpec) {}
+
+  /** Called with the time so far at every tick; returns the unsubscribe. */
+  subscribe(fn: (ms: number) => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
 
   begin() {
     for (const e of ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const) window.addEventListener(e, this.onInput, { passive: true });
@@ -51,11 +58,11 @@ export class ActivityClock {
 
   private tick() {
     const now = Date.now();
-    const dt = Math.min(now - this.last, TICK_MS * 2);
+    const dt = Math.min(now - this.last, MAX_GAP_MS);
     this.last = now;
     if (document.visibilityState === 'visible' && now - this.lastInput < IDLE_MS) this.ms += dt;
     if (this.ms - this.saved >= SAVE_EVERY_MS) void this.save();
-    this.onTick?.(this.ms);
+    for (const fn of this.listeners) fn(this.ms);
   }
 
   private async save() {

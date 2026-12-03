@@ -178,19 +178,29 @@ export function useNow(intervalMs = 30_000) {
 
 /**
  * Record the time spent here (services/activity) while the component is mounted — one activity per
- * visit; returns this visit's active time so far (ms), updated every few seconds, and its row's id.
- * Undefined: nothing.
+ * visit; returns the visit's clock (its id is its row's). The page doesn't re-render as it ticks: a
+ * timer that shows it reads it with useClockMs. Undefined spec: nothing.
  */
-export function useActivityClock(spec: ActivitySpec | undefined): { ms: number; id?: string } {
-  const [state, setState] = useState<{ ms: number; id?: string }>({ ms: 0 });
+export function useActivityClock(spec: ActivitySpec | undefined): ActivityClock | undefined {
+  const [clock, setClock] = useState<ActivityClock>();
   const key = spec ? `${spec.third}|${spec.topic ?? ''}|${spec.what}|${spec.refId ?? ''}` : '';
   useEffect(() => {
     if (!spec) return;
-    const clock = new ActivityClock(spec, (ms) => setState({ ms, id: clock.id }));
-    setState({ ms: 0, id: clock.id });
-    clock.begin();
-    return () => clock.end();
+    const c = new ActivityClock(spec);
+    setClock(c);
+    c.begin();
+    return () => c.end();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return state;
+  return clock;
+}
+
+/** A clock's time so far (ms), every second. */
+export function useClockMs(clock: ActivityClock | undefined): number {
+  const [ms, setMs] = useState(0);
+  useEffect(() => {
+    setMs(clock?.ms ?? 0);
+    return clock?.subscribe(setMs);
+  }, [clock]);
+  return clock ? ms : 0;
 }
