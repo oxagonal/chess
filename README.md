@@ -175,6 +175,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   tablebase (in the background, one question at a time, and never while you're playing a drill), and where you
   let a result slip you get the position before that move to play again; what kept it there stays hidden until
   you're done. Each drill comes back spaced (1, 3, 7, 21, 60 days), tomorrow after a slip or help; synced.
+  The first time a classic drill is the textbook position; after that it's set up another way, so you learn the
+  idea and not one position: mirrored, moved along the files, with the colors swapped (you play Black), or with a
+  rook or king elsewhere on its line, and the mates with their pieces anywhere. Each new position is checked with
+  the tablebase first (the same result, a move that would let it slip, and the mates far enough from mate), and the
+  hint's squares move with it. **Another position** deals a new one; **Textbook position** goes back.
 - **Exercises** (puzzles and endgames) — puzzles are the tactics third of the 1/3 rule (openings · games and their review · tactics). The
   Exercises tab opens on its home: how many positions you have to solve again today (also on the tab), and a
   block in one tap — today's mix (what's due, every other puzzle, and new ones), or only your games'

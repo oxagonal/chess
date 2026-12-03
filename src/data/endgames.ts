@@ -2,7 +2,11 @@
  * The endgames every player should be able to win or hold, to practise against perfect defence (the
  * Endgames page, lib/endgame). Each was checked against Lichess's tablebase: the goal is what the side
  * to move gets with best play, and most leave only a move or two that keep it. You play the side to move.
+ * After the first time a drill is set up differently (`vary`, lib/endgameVariants), so titles and hints
+ * write the squares and files they name in braces — `{c4}`, the `{a}`-file — to move with the position.
  */
+import type { Vary } from '../lib/endgameVariants';
+
 export interface EndgameDrill {
   id: string;
   group: 'Mates' | 'King and pawn' | 'Queen against pawn' | 'Rook endings' | 'Studies';
@@ -14,6 +18,8 @@ export interface EndgameDrill {
   /** The idea, shown on request. */
   hint: string;
   hard?: boolean;
+  /** How it may be set up after the first time (each candidate checked with the tablebase). */
+  vary?: Vary;
 }
 
 export const ENDGAME_DRILLS: EndgameDrill[] = [
@@ -25,6 +31,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     goal: 'win',
     mate: true,
     hint: 'Box the king in with your queen a knight’s move away from it, shrink the box, then bring your king up and mate on the edge. Watch out for stalemate.',
+    vary: { random: { minDtm: 11 } },
   },
   {
     id: 'mate-r',
@@ -34,6 +41,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     goal: 'win',
     mate: true,
     hint: 'Cut the king off with the rook and bring your king up. When the kings face each other, check: the box gets a line smaller each time. Mate comes on the edge.',
+    vary: { random: { minDtm: 19 } },
   },
   {
     id: 'mate-bb',
@@ -43,6 +51,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     goal: 'win',
     mate: true,
     hint: 'Side by side, the bishops make a wall the king can’t cross. Push it to the edge and into a corner with your king’s help, then mate.',
+    vary: { random: { minDtm: 23 } },
   },
   {
     id: 'mate-bn',
@@ -53,6 +62,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     mate: true,
     hard: true,
     hint: 'Mate only comes in a corner of the bishop’s color. Drive the king to the edge, then walk it along to the right corner — the knight covers the squares the bishop can’t (the W manoeuvre). You have 50 moves.',
+    vary: { random: { minDtm: 41 } },
   },
   {
     id: 'kp-sixth',
@@ -61,6 +71,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     fen: '4k3/8/4K3/4P3/8/8/8/8 w - - 0 1',
     goal: 'win',
     hint: 'With your king on the sixth, in front of the pawn, it wins whoever is to move. Don’t push yet: step aside and take the square in front of the pawn.',
+    vary: { shift: [-3, 2], flip: true },
   },
   {
     id: 'kp-key',
@@ -69,6 +80,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     fen: '8/8/3k4/8/8/3K4/3P4/8 w - - 0 1',
     goal: 'win',
     hint: 'Get your king in front of the pawn, as far up as you can (two squares ahead of it is the key), before the pawn moves. Pushing too soon draws.',
+    vary: { shift: [-2, 3], flip: true, slide: { d3: ['c3', 'e3'], d6: ['c6', 'e6'] } },
   },
   {
     id: 'kp-opposition',
@@ -77,6 +89,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     fen: '4k3/8/8/4K3/4P3/8/8/8 b - - 0 1',
     goal: 'draw',
     hint: 'Face their king with one square between you — the opposition — and keep it as they come forward. Back straight down, never to the side.',
+    vary: { shift: [-3, 2], flip: true },
   },
   {
     id: 'kp-hold',
@@ -85,6 +98,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     fen: '8/8/8/3k4/8/8/3PK3/8 b - - 0 1',
     goal: 'draw',
     hint: 'Keep your king in front of the pawn. When their king comes up, take the opposition.',
+    vary: { shift: [-2, 2], mirror: true, flip: true },
   },
   {
     id: 'kp-blocked',
@@ -92,7 +106,8 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     title: 'Blocked pawns',
     fen: '8/8/8/1k1p4/3P4/1K6/8/8 w - - 0 1',
     goal: 'draw',
-    hint: 'With the pawns blocked, it’s about the squares beside them. Their king wants c4 or e4 to win your pawn: keep it out.',
+    hint: 'With the pawns blocked, it’s about the squares beside them. Their king wants {c4} or {e4} to win your pawn: keep it out.',
+    vary: { shift: [-1, 3], mirror: true, flip: true },
   },
   {
     id: 'kp-outside',
@@ -100,7 +115,8 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     title: 'Outside passed pawn',
     fen: '8/5k2/8/p7/8/5K2/7P/8 w - - 0 1',
     goal: 'draw',
-    hint: 'Their a-pawn is far from your king. Start towards it now: one move decides it.',
+    hint: 'Their {a}-pawn is far from your king. Start towards it now: there’s no time to lose.',
+    vary: { mirror: true, flip: true, slide: { f3: ['e3'], f7: ['e7', 'g7', 'f6'] } },
   },
   {
     id: 'reti',
@@ -108,7 +124,8 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     title: 'Réti’s study',
     fen: '7K/8/k1P5/7p/8/8/8/8 w - - 0 1',
     goal: 'draw',
-    hint: 'It looks hopeless: your king is miles from the h-pawn and your c-pawn will fall. But one king move can chase their pawn and help your own at the same time (Réti, 1921).',
+    hint: 'It looks hopeless: your king is miles from their {h}-pawn and your {c}-pawn will fall. But one king move can chase their pawn and help your own at the same time (Réti, 1921).',
+    vary: { mirror: true, flip: true },
   },
   {
     id: 'saavedra',
@@ -118,6 +135,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     goal: 'win',
     hard: true,
     hint: 'Push the pawn and walk your king towards their rook to end the checks. When it’s time to promote, look for their stalemate trick first.',
+    vary: { mirror: true, flip: true },
   },
   {
     id: 'q-vs-d',
@@ -126,14 +144,16 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     fen: '8/8/8/8/4K3/8/3pk3/7Q w - - 0 1',
     goal: 'win',
     hint: 'Check (or pin) to get your queen in front of the pawn and force their king onto the queening square. Each time it blocks, bring your king a step closer.',
+    vary: { shift: [-2, 0], mirror: true, flip: true },
   },
   {
     id: 'q-vs-c',
     group: 'Queen against pawn',
-    title: 'Queen against a c-pawn',
+    title: 'Queen against a pawn on the {c}-file',
     fen: '8/8/8/8/K7/8/1kp5/7Q w - - 0 1',
     goal: 'win',
-    hint: 'A c-pawn (or a-pawn) can draw by stalemate when your king is far away, but here it’s close enough. Use checks to gain time and bring your king in.',
+    hint: 'A pawn on the {c}-file (or the {a}-file) can draw by stalemate when your king is far away, but here it’s close enough. Use checks to gain time and bring your king in.',
+    vary: { mirror: true, flip: true },
   },
   {
     id: 'lucena',
@@ -141,7 +161,8 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     title: 'Lucena: build a bridge',
     fen: '1K6/1P1k4/8/8/8/8/r7/2R5 w - - 0 1',
     goal: 'win',
-    hint: 'Your king can’t get out yet: their rook guards the a-file and their king guards c7 and c8. First check on the d-file to push their king a file further away. Then put your rook on the fourth rank and walk your king out (c7, then b6…). Their rook checks from below; once your king is on the b-file, block the check with your rook on b4. That’s the bridge.',
+    hint: 'Your king can’t get out yet: their rook guards the {a}-file and their king guards {c7} and {c8}. First check on the {d}-file to push their king a file further away. Then put your rook on your fourth rank and walk your king out ({c7}, then {b6}…). Their rook checks from below; once your king is on the {b}-file, block the check with your rook on {b4}. That’s the bridge.',
+    vary: { shift: [0, 2], mirror: true, flip: true, slide: { c1: ['c2', 'c3', 'c4'], a2: ['a1', 'a3', 'a4'] } },
   },
   {
     id: 'philidor',
@@ -150,6 +171,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     fen: '4k3/8/8/3PK3/8/8/7r/R7 b - - 0 1',
     goal: 'draw',
     hint: 'Put your rook on your third rank and keep their king off it. Once the pawn steps forward, go behind it and check from far away.',
+    vary: { mirror: true, flip: true, slide: { a1: ['a2', 'a3', 'b1'], h2: ['h1', 'g2'] } },
   },
   {
     id: 'r-vs-p-win',
@@ -158,6 +180,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     fen: '8/8/8/8/1k6/8/1p6/4K2R w - - 0 1',
     goal: 'win',
     hint: 'Your rook can stop the pawn, but only your king can win it. Bring it over now, the fastest way.',
+    vary: { mirror: true, flip: true, slide: { e1: ['d1', 'f1', 'e2'] } },
   },
   {
     id: 'r-vs-p-draw',
@@ -166,6 +189,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     fen: '8/8/8/8/8/4k3/4p3/1K5R b - - 0 1',
     goal: 'draw',
     hint: 'Keep your king next to your pawn. Together they can hold the rook off; on its own the pawn falls.',
+    vary: { mirror: true, flip: true, slide: { b1: ['a1', 'a2', 'b2'] } },
   },
 ];
 

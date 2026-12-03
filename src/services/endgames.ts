@@ -21,11 +21,15 @@ import {
   scanId,
   TB_PIECES,
   worse,
+  keepersOf,
   type EndgameProgress,
+  type Outcome,
   type Slip,
   type TbAnswer,
   type TbMove,
 } from '../lib/endgame';
+import { randomVariant, type Variant } from '../lib/endgameVariants';
+import type { EndgameDrill } from '../data/endgames';
 import type { StoredGame } from '../lib/types';
 import { probe } from './tablebase';
 
@@ -175,4 +179,32 @@ export async function scanGames(signal?: AbortSignal): Promise<void> {
   } finally {
     set({ running: false });
   }
+}
+
+/**
+ * The drill set up another way (lib/endgameVariants), checked with the tablebase: the same result
+ * with best play, still a move that would let it slip (or it isn't a test), and the mates far enough
+ * from mate. Undefined if none of a few tries passes (then the textbook position it is). `avoid`: the
+ * position just played, not to get it again.
+ */
+export async function variantOf(drill: EndgameDrill, signal?: AbortSignal, avoid?: string): Promise<Variant | undefined> {
+  if (!drill.vary) return undefined;
+  const seen = new Set([drill.fen, avoid]);
+  let asked = 0;
+  for (let i = 0; i < 40 && asked < 6; i++) {
+    const v = randomVariant(drill);
+    if (!v || seen.has(v.fen)) continue;
+    seen.add(v.fen);
+    asked++;
+    const tb = await probe(v.fen, signal);
+    if (variantHolds(tb, drill.goal, v.minDtm)) return v;
+  }
+  return undefined;
+}
+
+/** A position fit for the drill: `goal` with best play, a move that loses it, and (mates) far enough from mate. */
+export function variantHolds(tb: TbAnswer, goal: Outcome, minDtm?: number): boolean {
+  if (outcomeOf(tb.category) !== goal) return false;
+  if (keepersOf(tb, goal).length >= tb.moves.length) return false;
+  return !minDtm || Math.abs(tb.dtm ?? 0) >= minDtm;
 }

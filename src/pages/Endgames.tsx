@@ -16,7 +16,8 @@ import { fmtDate } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
 import { finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
-import { chooseReply, onScan, recordTry, scanGames, scanState, type ScanState } from '../services/endgames';
+import { chooseReply, onScan, recordTry, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
+import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href } from '../router';
 
@@ -38,7 +39,7 @@ const turnOf = (fen: string): Color => (fen.split(' ')[1] === 'b' ? 'black' : 'w
 const goalText = (p: Pick<Playable, 'fen' | 'goal'>) => `${sideName(turnOf(p.fen))} to play and ${p.goal}`;
 
 function fromDrill(d: EndgameDrill, progress?: EndgameProgress): Playable {
-  return { id: d.id, title: d.title, fen: d.fen, goal: d.goal, mate: d.mate, hint: d.hint, progress };
+  return { id: d.id, title: plainText(d.title), fen: d.fen, goal: d.goal, mate: d.mate, hint: plainText(d.hint), progress };
 }
 function fromGame(p: EndgameProgress): Playable | undefined {
   if (!p.fen || !p.goal || !p.game) return undefined;
@@ -215,29 +216,72 @@ const DEMO_STEP_MS = 1200;
 
 const keepersText = (ms: TbMove[]) => `${ms.slice(0, 4).map((m) => m.san).join(', ')}${ms.length > 4 ? '…' : ''}`;
 
+/** Choosing between the textbook position and others like it (a classic drill with `vary`). */
+interface Setups {
+  textbook: boolean;
+  another: () => void;
+  toTextbook: () => void;
+}
+
 function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: () => void; onNext: () => void; hasNext: boolean }) {
-  const start = useMemo(() => startOf(drill.fen), [drill.fen]);
+  // A classic drill is the textbook position the first time; after that, set up another way (checked
+  // with the tablebase), so it's the idea you learn and not one position.
+  const classic = drill.game ? undefined : ENDGAME_DRILLS.find((d) => d.id === drill.id && d.vary);
+  const [wantVariant, setWantVariant] = useState(() => !!classic && (drill.progress?.tries ?? 0) > 0);
+  const [variant, setVariant] = useState<Variant | null>();
+  const [asked, setAsked] = useState(0);
+  const last = useRef<string>(undefined);
+  useEffect(() => {
+    if (!classic || !wantVariant) return;
+    const c = new AbortController();
+    setVariant(undefined);
+    variantOf(classic, c.signal, last.current)
+      .then((v) => setVariant(v ?? null))
+      .catch((e: Error) => e.name !== 'AbortError' && setVariant(null));
+    return () => c.abort();
+  }, [classic, wantVariant, asked]);
+  const shown = wantVariant && variant ? { ...drill, fen: variant.fen, title: variant.title, hint: variant.hint } : drill;
+  last.current = shown.fen;
+  const start = useMemo(() => startOf(shown.fen), [shown.fen]);
+  const setups: Setups | undefined = classic && {
+    textbook: shown.fen === drill.fen,
+    another: () => {
+      setWantVariant(true);
+      setAsked((n) => n + 1);
+    },
+    toTextbook: () => setWantVariant(false),
+  };
+  const bar = (
+    <div className="row">
+      <button className="small ghost" onClick={onBack}>
+        ← Endgames
+      </button>
+      <span className="spacer" />
+      {hasNext && (
+        <button className="small" onClick={onNext}>
+          Next ▸
+        </button>
+      )}
+    </div>
+  );
+  if (wantVariant && variant === undefined)
+    return (
+      <div className="col" style={{ gap: 10 }}>
+        {bar}
+        <div className="panel muted">Setting up a position like it (checking it with Lichess’s tablebase)…</div>
+      </div>
+    );
   if (!start)
     return (
       <div className="col" style={{ gap: 10 }}>
-        <div className="row">
-          <button className="small ghost" onClick={onBack}>
-            ← Endgames
-          </button>
-          <span className="spacer" />
-          {hasNext && (
-            <button className="small" onClick={onNext}>
-              Next ▸
-            </button>
-          )}
-        </div>
+        {bar}
         <div className="panel">This position can’t be played here: it isn’t one the tablebase knows (7 pieces or fewer, a legal position not yet over).</div>
       </div>
     );
-  return <Drill start={start} drill={drill} onBack={onBack} onNext={onNext} hasNext={hasNext} />;
+  return <Drill key={shown.fen} start={start} drill={shown} setups={setups} onBack={onBack} onNext={onNext} hasNext={hasNext} />;
 }
 
-function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill: Playable; onBack: () => void; onNext: () => void; hasNext: boolean }) {
+function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess; drill: Playable; setups?: Setups; onBack: () => void; onNext: () => void; hasNext: boolean }) {
   // You play the side to move in the drill's position.
   const you = start.turn;
   const [line, setLine] = useState<Ply[]>([{ pos: start }]);
@@ -595,6 +639,16 @@ function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill:
             <button className="small ghost" onClick={restart}>
               Start again
             </button>
+            {setups && (
+              <button className="small ghost" onClick={setups.another} title="The same idea with the pieces elsewhere (checked with the tablebase)">
+                Another position
+              </button>
+            )}
+            {setups && !setups.textbook && (
+              <button className="small ghost" onClick={setups.toTextbook}>
+                Textbook position
+              </button>
+            )}
           </div>
           {helped && !over && !demo && <div className="muted small">With help, this try won't count as clean.</div>}
         </div>
