@@ -30,6 +30,19 @@ export const DEEPER = 3;
 /** The factor before it was a setting: results without `deeper` were run with it. */
 export const OLD_DEEPER = 10;
 
+/**
+ * Lets the app answer between bits of a long run: lookups already in memory answer at once, so without
+ * this a run over thousands of positions would hold the screen (taps, scrolling) until it's done.
+ */
+export function breather(sliceMs = 12): () => Promise<void> {
+  let since = Date.now();
+  return async () => {
+    if (Date.now() - since < sliceMs) return;
+    await new Promise((r) => setTimeout(r, 0));
+    since = Date.now();
+  };
+}
+
 /** The factor as set (1–100; missing or bad: DEEPER). */
 export function deeperFactor(v: number | undefined): number {
   return typeof v === 'number' && Number.isFinite(v) && v >= 1 ? Math.min(100, v) : DEEPER;
@@ -147,7 +160,9 @@ export async function reachProbabilities(graph: RepGraph, provider: StatsProvide
   const pathSans = (key: string) => (graph.pathTo(key) ?? []).map((m) => m.san);
   const statsAt = new Map<string, PositionStats>();
 
+  const breathe = breather();
   for (const key of order) {
+    await breathe();
     if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const p = prob.get(key) ?? 0;
     if (p <= 0) continue;
