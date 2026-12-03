@@ -28,6 +28,7 @@ import { puzzleTilt } from '../lib/tilt';
 import { BETTER_MOVE_OK_LOSS, cardId, gameMistakes, isDueCard, missedCard, MISS_REASONS, needsLine, needsUpgrade, reviewed, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
 import { addGameCards, holdsUp, judgeAgainstBest, prepareGameCard } from '../services/tactics';
 import { formatEvalShort } from '../lib/review';
+import { WHY_REASONS } from '../lib/threeWhys';
 import { moveNumberPrefix, playSan } from '../lib/chess';
 import { href } from '../router';
 import type { PageProps } from '../App';
@@ -1015,7 +1016,10 @@ function gameCardProps(card: TacticCard | undefined) {
   const g = card?.game;
   if (!card || !g) return {};
   const note = <GameNote card={card} />;
-  if (g.kind !== 'punish') return { judgeAlt: (key: string, uci: string) => holdsUp(key, uci, g.best, g.you), gameNote: note };
+  // Your move's index in the game (what the game's review keys your notes by).
+  const yourPly = g.kind === 'punish' ? card.puzzle.puzzle.initialPly : card.puzzle.puzzle.initialPly + 1;
+  const reviewNotes = <ReviewNotes gameId={g.id} ply={yourPly} played={`${moveNumberPrefix(yourPly, true)}${g.played}`} />;
+  if (g.kind !== 'punish') return { judgeAlt: (key: string, uci: string) => holdsUp(key, uci, g.best, g.you), gameNote: note, reviewNotes };
   const them = g.you === 'white' ? 'black' : 'white';
   const ply = card.puzzle.puzzle.initialPly;
   return {
@@ -1024,7 +1028,45 @@ function gameCardProps(card: TacticCard | undefined) {
     judgeAlt: (key: string, uci: string) => holdsUp(key, uci, g.after, them),
     betterMove: { played: `${moveNumberPrefix(ply, true)}${g.played}`, engine: g.betterMove, judge: (key: string, uci: string) => judgeAgainstBest(key, uci, g.best, g.you, g.betterMove, BETTER_MOVE_OK_LOSS) },
     gameNote: note,
+    reviewNotes,
   };
+}
+
+/** What you wrote about the move when you reviewed the game (the three whys), if you did. */
+function ReviewNotes({ gameId, ply, played }: { gameId: string; ply: number; played: string }) {
+  const t = useLiveQuery(() => db.games.get(gameId).then((g) => g?.thinking?.[String(ply)] ?? null), [gameId, ply]);
+  if (!t || t.skipped || !(t.reason || t.note || t.wrong || t.works || t.next)) return null;
+  const reason = t.reason && WHY_REASONS.find((r) => r.key === t.reason);
+  return (
+    <div className="review-notes small">
+      <div className="muted">What you wrote when you reviewed the game</div>
+      {reason && (
+        <div>
+          <span className="muted">What went wrong:</span> {reason.label}
+        </div>
+      )}
+      {t.note && (
+        <div>
+          <span className="muted">Why you played {played}:</span> {t.note}
+        </div>
+      )}
+      {t.wrong && (
+        <div>
+          <span className="muted">Why it isn't ideal:</span> {t.wrong}
+        </div>
+      )}
+      {t.works && (
+        <div>
+          <span className="muted">Why the better move is better:</span> {t.works}
+        </div>
+      )}
+      {t.next && (
+        <div>
+          <b>Next time I will</b> {t.next}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** After a position from your game: what you played there (and, for a blunder, whether they punished it), and the game. */

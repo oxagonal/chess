@@ -1413,35 +1413,43 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 /* ------------------------------------------------------------- Plan tab */
 .plan-total { font-size: 22px; }
 .plan-fill { height: 100%; border-radius: 5px; }
-.plan-fill.tactics, .plan-chip.tactics { background: #bc781a; }
-.plan-fill.games, .plan-chip.games { background: #2d6fbe; }
-.plan-fill.study, .plan-chip.study { background: #187e36; }
+.plan-fill.tactics, .plan-chip.tactics { background: #dc831e; }
+.plan-fill.games, .plan-chip.games { background: #2d74ca; }
+.plan-fill.study, .plan-chip.study { background: #855bcd; }
 /* Your games: playing and reviewing side by side in one bar. */
-.plan-fill.review { background: #37a8d7; }
+.plan-fill.review { background: #4caad7; }
 .plan-reviewed { margin-top: 2px; color: var(--text); }
 .plan-chip { color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
 .warn-note { border-color: var(--warn); }
 .plan-next { border-top: 1px solid var(--border-soft); padding-top: 10px; }
 /* The Plan tab's ring: the period's time by third and part, with each third against its target beside it. */
-.plan-donut { display: grid; grid-template-columns: 180px 1fr; gap: 20px; align-items: center; }
-.pd-chart { position: relative; width: 180px; height: 180px; }
+.plan-donut { position: relative; }
+.plan-donut.under { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.pd-figure { position: absolute; inset: 0; display: block; overflow: visible; }
+.pd-chart { position: relative; width: 184px; height: 184px; flex: none; }
 .pd-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .pd-slice { transition: opacity .12s; }
-.pd-chart.hot .pd-slice:not(.on) { opacity: .3; }
+.plan-donut.hot .pd-slice:not(.on) { opacity: .3; }
 .pd-mark { pointer-events: none; }
-.pd-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 40px; pointer-events: none; line-height: 1.25; }
+.pd-leader { stroke: var(--faint); stroke-width: 1; transition: stroke .12s; }
+.pd-leader.on { stroke: var(--text); }
+.pd-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; line-height: 1.25; }
 .pd-centre b { font-size: 17px; }
-.pd-legend { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 560px; }
-.pd-third-head { display: flex; align-items: baseline; gap: 8px; border-radius: 4px; padding: 1px 4px; margin: 0 -4px; }
+/* Each third's label: beside its slices, or under the ring on a narrow screen. */
+.plan-donut.beside .pd-calls { position: absolute; inset: 0; pointer-events: none; }
+.plan-donut.beside .pd-call { position: absolute; pointer-events: auto; }
+.plan-donut.under .pd-calls { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 520px; }
+.pd-call { display: flex; flex-direction: column; gap: 3px; }
+.pd-call-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; border-radius: 4px; padding: 1px 4px; margin: 0 -4px; }
+.pd-call.left { align-items: flex-end; text-align: right; }
+.pd-call.left .pd-call-head, .pd-call.left .pd-parts { justify-content: flex-end; }
 .pd-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; align-self: center; }
-.pd-parts { list-style: none; margin: 4px 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
-.pd-parts li { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; padding: 1px 4px; }
-.pd-parts li.on, .pd-third-head.on { background: var(--panel3); }
-.pd-detail { margin: 3px 0 0 18px; }
-@media (max-width: 600px) {
-  .plan-donut { grid-template-columns: 1fr; justify-items: center; }
-  .pd-legend { width: 100%; }
-}
+.pd-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; }
+.pd-parts li { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; padding: 1px 4px; margin: 0 -4px; white-space: nowrap; }
+.pd-parts li.on, .pd-call.on .pd-call-head { background: var(--panel3); }
+.pd-note { text-align: center; }
+/* Your notes on the move from the game's review, after a puzzle from that game. */
+.review-notes { margin-top: 8px; padding: 6px 10px; border-left: 3px solid var(--accent2); border-radius: 4px; background: rgba(0, 0, 0, 0.18); display: flex; flex-direction: column; gap: 3px; white-space: pre-wrap; }
 .lookback-summary { font-size: 14px; line-height: 1.45; }
 .lookback-weeks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .lookback-weeks li { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--border-soft); }

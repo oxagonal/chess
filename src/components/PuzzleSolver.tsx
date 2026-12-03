@@ -55,6 +55,7 @@ export function PuzzleSolver({
   timer,
   judgeAlt,
   gameNote,
+  reviewNotes,
   orientation,
   betterMove,
 }: {
@@ -83,6 +84,8 @@ export function PuzzleSolver({
   judgeAlt?: (fromKey: string, uci: string) => Promise<boolean>;
   /** Shown once it's over: what you played in the game. */
   gameNote?: ReactNode;
+  /** What you wrote about the move when you reviewed the game: shown once it's all over (it could give the answer away). */
+  reviewNotes?: ReactNode;
   /** The board's side and the "you" badge, when you solve the other side's move (their punishment). */
   orientation?: Color;
   /**
@@ -659,6 +662,7 @@ export function PuzzleSolver({
         <div className={`feedback ${feedback?.kind ?? ''}`}>
           <div>{feedback?.text ?? '…'}</div>
           {phase === 'done' && gameNote && <div className="small" style={{ marginTop: 6 }}>{gameNote}</div>}
+          {phase === 'done' && (!betterMove || better === 'done') && reviewNotes}
           {phase === 'done' && !gameNote && (
             <div className="small" style={{ marginTop: 6 }}>
               Puzzle rated <b>{p.rating}</b>

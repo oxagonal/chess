@@ -25,7 +25,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   thing to do each (Drill, Answer, Extend) and, for one chapter, its latest games. *Where?* Each chapter as a strip of its lines, as wide as they come up
   (hover a line for its position and status, and practice it), with its Review / Learn / Drill buttons and a
   ⋯ menu to edit, split, merge, import into, export, rename or delete it; plus New chapter, Import, Open all
-  (a color's chapters as one tree in the builder) and your repertoires. *Details*, on demand: how the coverage
+  (a color's chapters as one tree in the builder) and your repertoires. Chapters are grouped by first move, then
+  opening: White's by the move you play, Black's by the opening's own first move, so a Slav you reach by
+  1.c4 c6 2.d4 d5 or 1.Nf3 sits under *vs 1.d4* with the rest of your Slavs. *Details*, on demand: how the coverage
   numbers come about, the positions worth knowing cold, and your lines as a tree with accuracy, recall and
   slips in games. How well you know something is always the same strength bands.
 - **Plan tab: the 1/3 rule** (Noël Studer) — training time split evenly between tactics, your games (playing
@@ -35,9 +37,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   from the app is logged by hand. Today, this week, last week or 30 days against your weekly hours (today:
   against what your week plan has for today, by third, else a seventh of the week), what's furthest
   behind with a button to it, and your week's plan: slots with a day, time, third and the exact task. A ring
-  shows the time by third and part (tactics; playing and reviewing; openings, endgames, positional play and
-  other), with marks where each third would end if they were even; beside it each third against its target.
-  Your games show how many of them you've reviewed (the goal
+  shows the time by third and part (tactics orange; playing and reviewing in blues; openings, endgames,
+  positional play and other in violets), with white ticks where each third would end if they were even. Each
+  third is labelled on the chart beside its slices (under the ring on a phone): its time against its target and
+  its parts. Your games show how many of them you've reviewed (the goal
   is all of them), a link to the latest one that isn't, and a warning once 3 are waiting. *Looking back*:
   the last 4, 8 or 12 weeks side by side — training time by third against your weekly hours, games, score and
   rating per speed, and your sessions checked against your stop rule: where it said stop, whether you kept
@@ -98,6 +101,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   in, as Lichess names it (ECO code too, e.g. *D10 Slav Defense: Exchange Variation, Boor Attack*), however
   the position was reached. ✎ gives the position on the board your own name (*Naroditsky Variation* for
   1.e4 c5 2.c3 d5 3.exd5 Nf6): it shows beside the book's name wherever a line or game reaches it, and syncs.
+- **Material** (builder, game review, puzzles): above and below the board, the pieces each side is up and
+  +points for the side ahead, like Lichess. In the builder on a phone it's off until you turn it on (More →
+  Show the material count by the board).
 - **Under the board** (builder, game review): *Analyze on Lichess*, *Chessable* — its opening explorer opens
   with the position's FEN already copied, to paste into its FEN box (its address can't take a position) — and
   the FEN with a Copy button.
@@ -222,7 +228,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   side of the board (practice seeing their resources), then a better move than yours — both right counts. A
   better move has to be no worse than an inaccuracy next to Stockfish's pick, judged side by side in one search
   (Lichess's cloud when it has both, else Stockfish to depth 20), and the verdict shows both evaluations.
-  Afterwards: what you played in the game (and whether they punished it), with a link to it. The Exercises tab
+  Afterwards: what you played in the game (and whether they punished it), with a link to it, and what you
+  wrote about the move when you reviewed the game (the three whys and *next time I will…*). The Exercises tab
   shows why you miss most often, with what to do about it, and how many cards are coming back. Blocks (pick the size before you start — 10 by default, or just one) guard against tilt: your rating stays hidden
   until the block ends; three misses in a row, or a quick miss right after a miss, bring up a breather. With Lichess connected they're picked around your
   Lichess puzzle rating and, if you let them, count toward it. Every puzzle is kept in your history with

@@ -8,6 +8,18 @@ import { playSan, START_KEY, startPos } from './chess';
 /** Position key → opening name, e.g. "Sicilian Defense: Four Knights Variation"; `eco` → its ECO code (B45). */
 export class OpeningIndex extends Map<string, string> {
   readonly eco = new Map<string, string>();
+  /** Family → first move → how many of the book's lines of that family start with it. */
+  readonly firstMoves = new Map<string, Map<string, number>>();
+  /**
+   * The first move most of a family's book lines start with: "Slav Defense" → d4, "Réti Opening" →
+   * Nf3. Where the opening belongs, however a game reached it (1.c4 c6 2.d4 d5 is still a Slav).
+   */
+  homeMove(family: string): string | undefined {
+    let best: string | undefined;
+    let n = 0;
+    for (const [san, c] of this.firstMoves.get(family) ?? []) if (c > n) [best, n] = [san, c];
+    return best;
+  }
 }
 
 export function buildOpeningIndex(entries: readonly (readonly [string, string, string?])[]): OpeningIndex {
@@ -25,6 +37,11 @@ type Reached = { pos: Position; key: string } | null;
 function addLines(index: OpeningIndex, entries: readonly (readonly [string, string, string?])[], from: number, to: number, memo: Map<string, Reached>) {
   for (let n = from; n < to; n++) {
     const [name, sans, eco] = entries[n];
+    const family = nameParts(name).family;
+    const firsts = index.firstMoves.get(family) ?? new Map<string, number>();
+    index.firstMoves.set(family, firsts);
+    const first = sans.split(' ')[0];
+    firsts.set(first, (firsts.get(first) ?? 0) + 1);
     let at: Reached = { pos: startPos(), key: START_KEY };
     let path = '';
     for (const san of sans.split(' ')) {

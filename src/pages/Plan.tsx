@@ -5,7 +5,7 @@
  * third and the exact task beforehand); and time logged by hand for what happens away from the app.
  * Time in the app is recorded as you use it (services/activity).
  */
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, uid } from '../db/db';
 import { updateSettings, useSettings, type PlanSlot } from '../db/settings';
@@ -96,14 +96,8 @@ function Balance({
   const when = period === 'today' ? 'today' : period === 'week' ? 'this week' : period === 'last' ? 'last week' : 'in the last 30 days';
   return (
     <div className="panel col" style={{ gap: 12 }}>
-      <div className="row">
-        <span>
-          <b className="plan-total">{fmtDuration(totals.total)}</b> <span className="muted">of {fmtDuration(target)} {when}</span>
-        </span>
-        <span className="spacer" />
-        <span className="muted small">{planned ? 'as planned for today in your week' : 'a third each: tactics · your games · study'}</span>
-      </div>
-      <PlanDonut totals={totals} thirdTargets={thirdTargets} planned={planned} focus={focus} when={when} />
+      <div className="muted small">{planned ? 'Your time against what you planned for today in your week.' : 'A third each: tactics, your games and study.'}</div>
+      <PlanDonut totals={totals} target={target} thirdTargets={thirdTargets} planned={planned} focus={focus} when={when} />
       {totals.toReview.length >= UNREVIEWED_WARN && (
         <div className="note warn-note">
           ⚠ <b>{totals.toReview.length} games</b> {when} aren't reviewed yet. Review them before you play more — every game is a lesson, and
@@ -137,14 +131,18 @@ interface Part {
   ms: number;
   color: string;
 }
+/**
+ * A hue per third, a shade per part: tactics orange, your games blue, study violet (checked for the
+ * dark panel: lightness, contrast and neighbouring slices told apart).
+ */
 const PART_COLOR: Record<string, string> = {
-  tactics: '#bc781a',
-  playing: '#2d6fbe',
-  reviewing: '#37a8d7',
-  openings: '#187e36',
-  endgames: '#1eb39e',
-  positional: '#66740a',
-  other: '#6ead70',
+  tactics: '#dc831e',
+  playing: '#2d74ca',
+  reviewing: '#4caad7',
+  openings: '#855bcd',
+  endgames: '#bb88cb',
+  positional: '#9b4e8d',
+  other: '#db7c91',
 };
 
 /** Where on the ring (0 = the top, clockwise; a share of the whole). */
@@ -154,14 +152,38 @@ function arcPath(a0: number, a1: number, R: number, r: number): string {
   return `M${pt(R, a0)} A${R},${R} 0 ${large} 1 ${pt(R, a1)} L${pt(r, a1)} A${r},${r} 0 ${large} 0 ${pt(r, a0)} Z`;
 }
 
+/** The ring's size, and the room between it and the labels beside it (for the lines to them). */
+const RING = { R: 84, r: 56, gap: 46 };
+/** Narrower than this, the labels go under the ring. */
+const SIDE_LABELS_MIN = 560;
+
 /**
  * The period's training as a ring: tactics, your games (playing, reviewing) and study (openings,
- * endgames, positional play, other), each slice its share of the time. The marks on the ring are where
- * each third would end if they were even (or as planned today). Beside it, each third against its
- * target and its parts; pointing at a slice or a row picks it out.
+ * endgames, positional play, other), each slice its share of the time. Each third is labelled on the
+ * chart, beside its slices (under the ring on a narrow screen): its time against its target, its
+ * parts, and what to do about it. The ticks on the ring are where each third would end if they were
+ * even (or as planned today). Pointing at a slice or a label picks it out.
  */
-function PlanDonut({ totals, thirdTargets, planned, focus, when }: { totals: PlanTotals; thirdTargets: Record<Third, number>; planned: boolean; focus: StudyTopic; when: string }) {
+function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { totals: PlanTotals; target: number; thirdTargets: Record<Third, number>; planned: boolean; focus: StudyTopic; when: string }) {
   const [hot, setHot] = useState<string | undefined>();
+  const box = useRef<HTMLDivElement>(null);
+  const calls = useRef<Partial<Record<Third, HTMLDivElement | null>>>({});
+  const [width, setWidth] = useState(0);
+  const [heights, setHeights] = useState<Record<Third, number> | undefined>();
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    setWidth(el.clientWidth);
+    return () => ro.disconnect();
+  }, []);
+  // The labels' heights (they wrap), to lay them out beside the ring without overlapping.
+  useLayoutEffect(() => {
+    const h = Object.fromEntries(THIRDS.map((t) => [t, calls.current[t]?.offsetHeight ?? 0])) as Record<Third, number>;
+    if (!heights || THIRDS.some((t) => heights[t] !== h[t])) setHeights(h);
+  });
+
   const raw: Omit<Part, 'color'>[] = [
     { id: 'tactics', third: 'tactics', label: 'Tactics', ms: totals.by.tactics },
     { id: 'playing', third: 'games', label: 'Playing', ms: totals.playing },
@@ -171,8 +193,7 @@ function PlanDonut({ totals, thirdTargets, planned, focus, when }: { totals: Pla
   const parts: Part[] = raw.map((x) => ({ ...x, color: PART_COLOR[x.id] }));
   const sum = parts.reduce((t, x) => t + x.ms, 0);
   const isOn = (x: Part) => hot === x.id || hot === x.third;
-  const R = 80;
-  const r = 52;
+  const { R, r } = RING;
   let at = 0;
   const slices = parts
     .filter((x) => x.ms > 0)
@@ -183,92 +204,182 @@ function PlanDonut({ totals, thirdTargets, planned, focus, when }: { totals: Pla
     });
   // Where each third would end if they were even (or as planned).
   const targetSum = THIRDS.reduce((t, x) => t + thirdTargets[x], 0);
-  const marks = targetSum ? [thirdTargets.tactics / targetSum, (thirdTargets.tactics + thirdTargets.games) / targetSum].filter((f) => f > 0 && f < 1) : [];
+  const ends = targetSum ? [thirdTargets.tactics / targetSum, (thirdTargets.tactics + thirdTargets.games) / targetSum] : [1 / 3, 2 / 3];
+  const marks = targetSum ? ends.filter((f) => f > 0 && f < 1) : [];
+  // Each third's place on the ring: the middle of its slices (or of where it would be, with no time yet).
+  const spans = THIRDS.map((t, i) => {
+    const own = slices.filter((x) => x.third === t);
+    if (sum && own.length) return { third: t, a0: own[0].a0, a1: own[own.length - 1].a1, empty: false };
+    const before = sum ? slices.filter((x) => THIRDS.indexOf(x.third) < i).reduce((a, x) => Math.max(a, x.a1), 0) : [0, ...ends][i];
+    const after = sum ? before : [...ends, 1][i];
+    return { third: t, a0: before, a1: after, empty: true };
+  });
+
   const hotPart = parts.find((x) => x.id === hot);
   const hotThird = THIRDS.find((t) => t === hot);
   const centre = hotPart ? { name: hotPart.label, ms: hotPart.ms } : hotThird ? { name: THIRD_LABEL[hotThird], ms: totals.by[hotThird] } : undefined;
   const share = (ms: number) => (sum ? `${Math.round((100 * ms) / sum)}%` : '');
   const hover = (id: string) => ({ onPointerEnter: () => setHot(id), onPointerLeave: () => setHot(undefined) });
-  const mark = (f: number) => {
+  const tick = (f: number) => {
     const a = f * 2 * Math.PI;
     const p = (rad: number) => ({ x: rad * Math.sin(a), y: -rad * Math.cos(a) });
     const [i, o] = [p(r - 6), p(R + 6)];
     return { x1: i.x, y1: i.y, x2: o.x, y2: o.y };
   };
-  return (
-    <div className="plan-donut">
-      <div className={`pd-chart ${hot ? 'hot' : ''}`}>
-        <svg viewBox="-90 -90 180 180" role="img" aria-label={`${fmtDuration(sum)} ${when}: ${parts.filter((x) => x.ms > 0).map((x) => `${x.label} ${fmtDuration(x.ms)}`).join(', ')}`}>
-          {!slices.length && <circle r={(R + r) / 2} fill="none" stroke="var(--panel3)" strokeWidth={R - r} />}
-          {slices.length === 1 && (
-            <circle className={`pd-slice ${isOn(slices[0]) ? 'on' : ''}`} r={(R + r) / 2} fill="none" stroke={slices[0].color} strokeWidth={R - r} {...hover(slices[0].id)}>
-              <title>{`${slices[0].label}: ${fmtDuration(slices[0].ms)}`}</title>
-            </circle>
-          )}
-          {slices.length > 1 &&
-            slices.map((x) => (
-              <path key={x.id} className={`pd-slice ${isOn(x) ? 'on' : ''}`} d={arcPath(x.a0, x.a1, R, r)} fill={x.color} stroke="var(--panel)" strokeWidth={2} strokeLinejoin="round" {...hover(x.id)}>
-                <title>{`${x.label}: ${fmtDuration(x.ms)} (${share(x.ms)})`}</title>
-              </path>
+
+  // Beside the ring when there's room: each third's label on its side, lined up with its slices.
+  const callW = Math.min(270, Math.floor((width - 2 * R) / 2 - RING.gap));
+  const beside = width >= SIDE_LABELS_MIN && callW >= 150 && !!heights;
+  const cx = width / 2;
+  let H = 2 * R + 28;
+  let cy = H / 2;
+  const placed: Partial<Record<Third, { left: number; top: number; right: boolean; ax: number; ay: number; empty: boolean }>> = {};
+  if (beside) {
+    const items = spans.map((s) => {
+      const mid = (s.a0 + s.a1) / 2;
+      const a = mid * 2 * Math.PI;
+      return { ...s, mid, right: Math.sin(a) > 0, flex: Math.abs(Math.sin(a)) < 0.25, want: -Math.cos(a) * (R + 10), h: heights![s.third] };
+    });
+    // A label near the top or the bottom of the ring goes to the side with fewer.
+    for (const x of items.filter((i) => i.flex)) {
+      const n = (side: boolean) => items.filter((i) => i !== x && (!i.flex || items.indexOf(i) < items.indexOf(x)) && i.right === side).length;
+      x.right = n(true) <= n(false);
+    }
+    const GAP = 14;
+    for (const side of [true, false]) {
+      const list = items.filter((x) => x.right === side);
+      H = Math.max(H, list.reduce((t, x) => t + x.h, 0) + GAP * (list.length - 1) + 8);
+    }
+    cy = H / 2;
+    for (const side of [true, false]) {
+      // Top to bottom by where their slices are, then pushed apart (down, and back up at the bottom).
+      const list = items.filter((x) => x.right === side).sort((a, b) => a.want - b.want);
+      const top = list.map((x) => cy + x.want - 11);
+      for (let i = 0; i < list.length; i++) top[i] = Math.max(top[i], i ? top[i - 1] + list[i - 1].h + GAP : 0);
+      for (let i = list.length - 1; i >= 0; i--) top[i] = Math.max(0, Math.min(top[i], (i < list.length - 1 ? top[i + 1] - GAP : H) - list[i].h));
+      list.forEach((x, i) => {
+        const a = x.mid * 2 * Math.PI;
+        placed[x.third] = { left: side ? cx + R + RING.gap : cx - R - RING.gap - callW, top: top[i], right: side, ax: Math.sin(a), ay: -Math.cos(a), empty: x.empty };
+      });
+    }
+  }
+  const leader = (t: Third) => {
+    const p = placed[t]!;
+    const y = p.top + 11;
+    const edge = p.right ? p.left - 6 : p.left + callW + 6;
+    const knee = cx + (p.right ? 1 : -1) * (R + 18);
+    const x0 = cx + p.ax * (R + 3);
+    const y0 = cy + p.ay * (R + 3);
+    const x1 = cx + p.ax * (R + 12);
+    const y1 = cy + p.ay * (R + 12);
+    return `M${x0.toFixed(1)},${y0.toFixed(1)} L${x1.toFixed(1)},${y1.toFixed(1)} L${knee.toFixed(1)},${y.toFixed(1)} L${edge.toFixed(1)},${y.toFixed(1)}`;
+  };
+
+  const ring = (
+    <g transform={beside ? `translate(${cx} ${cy})` : undefined}>
+      {!slices.length && <circle r={(R + r) / 2} fill="none" stroke="var(--panel3)" strokeWidth={R - r} />}
+      {slices.length === 1 && (
+        <circle className={`pd-slice ${isOn(slices[0]) ? 'on' : ''}`} r={(R + r) / 2} fill="none" stroke={slices[0].color} strokeWidth={R - r} {...hover(slices[0].id)}>
+          <title>{`${slices[0].label}: ${fmtDuration(slices[0].ms)}`}</title>
+        </circle>
+      )}
+      {slices.length > 1 &&
+        slices.map((x) => (
+          <path key={x.id} className={`pd-slice ${isOn(x) ? 'on' : ''}`} d={arcPath(x.a0, x.a1, R, r)} fill={x.color} stroke="var(--panel)" strokeWidth={2} strokeLinejoin="round" {...hover(x.id)}>
+            <title>{`${x.label}: ${fmtDuration(x.ms)} (${share(x.ms)})`}</title>
+          </path>
+        ))}
+      {marks.map((f) => (
+        <g key={f} className="pd-mark">
+          <line {...tick(f)} stroke="var(--panel)" strokeWidth={5} strokeLinecap="round" />
+          <line {...tick(f)} stroke="var(--text)" strokeWidth={2} strokeLinecap="round" />
+        </g>
+      ))}
+    </g>
+  );
+  const centreEl = (
+    <div className="pd-centre" style={beside ? { left: cx - r, top: cy - r, width: 2 * r, height: 2 * r } : undefined}>
+      {centre ? (
+        <>
+          <span className="small">{centre.name}</span>
+          <b>{fmtDuration(centre.ms)}</b>
+          <span className="muted small">{share(centre.ms)}</span>
+        </>
+      ) : (
+        <>
+          <b>{fmtDuration(sum)}</b>
+          <span className="muted small">
+            of {fmtDuration(target)} {when}
+          </span>
+        </>
+      )}
+    </div>
+  );
+  const label = (t: Third) => {
+    const own = parts.filter((x) => x.third === t);
+    const shown = t === 'study' ? own.filter((x) => x.ms > 0 || x.id === focus) : t === 'games' ? own : [];
+    const p = placed[t];
+    return (
+      <div
+        key={t}
+        ref={(el) => {
+          calls.current[t] = el;
+        }}
+        className={`pd-call ${p ? (p.right ? 'right' : 'left') : ''} ${hot === t ? 'on' : ''}`}
+        style={beside && p ? { left: p.left, top: p.top, width: callW } : beside ? { visibility: 'hidden', width: callW } : undefined}
+      >
+        <div className="pd-call-head" {...hover(t)}>
+          <span className="pd-swatch" style={{ background: own[0].color }} />
+          <b>{THIRD_LABEL[t]}</b>
+          <span className="nowrap">
+            <b>{fmtDuration(totals.by[t])}</b> <span className="muted">/ {thirdTargets[t] ? fmtDuration(thirdTargets[t]) : 'not planned'}</span>
+          </span>
+        </div>
+        {shown.length > 0 && (
+          <ul className="pd-parts">
+            {shown.map((x) => (
+              <li key={x.id} className={hot === x.id ? 'on' : ''} {...hover(x.id)}>
+                <span className="pd-swatch" style={{ background: x.color }} />
+                {x.label} {fmtDuration(x.ms)}
+                {x.id === 'reviewing' && totals.by.games > 0 && <span className="muted">({Math.round((100 * totals.reviewing) / totals.by.games)}%)</span>}
+                {x.id === focus && <span className="muted">(your focus)</span>}
+              </li>
             ))}
-          {marks.map((f) => (
-            <g key={f} className="pd-mark">
-              <line {...mark(f)} stroke="var(--panel)" strokeWidth={5} strokeLinecap="round" />
-              <line {...mark(f)} stroke="var(--text)" strokeWidth={2} strokeLinecap="round" />
-            </g>
-          ))}
-        </svg>
-        <div className="pd-centre">
-          {centre ? (
-            <>
-              <span className="small">{centre.name}</span>
-              <b>{fmtDuration(centre.ms)}</b>
-              <span className="muted small">{share(centre.ms)}</span>
-            </>
-          ) : (
-            <>
-              <b>{fmtDuration(sum)}</b>
-              <span className="muted small">{when}</span>
-            </>
-          )}
+          </ul>
+        )}
+        <div className="muted small pd-detail">
+          {t === 'tactics' && 'Puzzles here, and tactics you logged'}
+          {t === 'games' && <ReviewedGames totals={totals} when={when} />}
+          {t === 'study' && <a href={href('endgames')}>Endgame practice</a>}
         </div>
       </div>
-      <div className="pd-legend">
-        {THIRDS.map((t) => {
-          const own = parts.filter((x) => x.third === t);
-          const shown = t === 'study' ? own.filter((x) => x.ms > 0 || x.id === focus) : t === 'games' ? own : [];
-          return (
-            <div key={t} className="pd-third">
-              <div className={`pd-third-head ${hot === t ? 'on' : ''}`} {...hover(t)}>
-                <span className="pd-swatch" style={{ background: own[0].color }} />
-                <b>{THIRD_LABEL[t]}</b>
-                <span className="spacer" />
-                <span className="nowrap">
-                  <b>{fmtDuration(totals.by[t])}</b> <span className="muted">/ {thirdTargets[t] ? fmtDuration(thirdTargets[t]) : 'not planned'}</span>
-                </span>
-              </div>
-              {shown.length > 0 && (
-                <ul className="pd-parts">
-                  {shown.map((x) => (
-                    <li key={x.id} className={hot === x.id ? 'on' : ''} {...hover(x.id)}>
-                      <span className="pd-swatch" style={{ background: x.color }} />
-                      {x.label} {fmtDuration(x.ms)}
-                      {x.id === 'reviewing' && totals.by.games > 0 && <span className="muted">({Math.round((100 * totals.reviewing) / totals.by.games)}%)</span>}
-                      {x.id === focus && <span className="muted">(your focus)</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <div className="muted small pd-detail">
-                {t === 'tactics' && 'Puzzles here, and tactics you logged'}
-                {t === 'games' && <ReviewedGames totals={totals} when={when} />}
-                {t === 'study' && <a href={href('endgames')}>Endgame practice</a>}
-              </div>
-            </div>
-          );
-        })}
-        {marks.length > 0 && <div className="muted small">The marks on the ring: where each third would end {planned ? 'as planned' : 'if they were even'}.</div>}
+    );
+  };
+  const aria = `${fmtDuration(sum)} ${when}: ${parts
+    .filter((x) => x.ms > 0)
+    .map((x) => `${x.label} ${fmtDuration(x.ms)}`)
+    .join(', ')}`;
+  return (
+    <div className="col" style={{ gap: 6 }}>
+      <div ref={box} className={`plan-donut ${beside ? 'beside' : 'under'} ${hot ? 'hot' : ''}`} style={beside ? { height: H } : undefined}>
+        {beside ? (
+          <svg className="pd-figure" width={width} height={H} role="img" aria-label={aria}>
+            {/* A line from each third's slices to its label (none for a third with no time yet). */}
+            {THIRDS.map((t) => placed[t] && !placed[t]!.empty && <path key={t} className={`pd-leader ${hot === t ? 'on' : ''}`} d={leader(t)} fill="none" />)}
+            {ring}
+          </svg>
+        ) : (
+          <div className="pd-chart">
+            <svg viewBox={`${-R - 8} ${-R - 8} ${2 * R + 16} ${2 * R + 16}`} role="img" aria-label={aria}>
+              {ring}
+            </svg>
+            {centreEl}
+          </div>
+        )}
+        {beside && centreEl}
+        <div className="pd-calls">{THIRDS.map(label)}</div>
       </div>
+      {marks.length > 0 && <div className="muted small pd-note">The white ticks: where each third would end {planned ? 'as planned' : 'if they were even'}.</div>}
     </div>
   );
 }

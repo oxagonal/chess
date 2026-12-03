@@ -59,4 +59,32 @@ describe('organizing chapters', () => {
     const mixed = out.find((g) => g.families.some((f) => f.family === SEVERAL_OPENINGS));
     expect(mixed?.firstMove).toBe('Several first moves');
   });
+
+  it("files Black's chapters under their opening's first move, however the lines get there", () => {
+    const { chapters, graphs } = make([
+      { name: 'Slav Defense', color: 'black', lines: ['c4 c6 d4 d5 Nf3 Nf6', 'c4 c6 d4 d5 Nc3 Nf6'] },
+      { name: 'Semi-Slav Defense Accepted', color: 'black', lines: ['Nf3 d5 d4 Nf6 c4 c6 Nc3 e6 Bg5 dxc4'] },
+      { name: 'Slav Defense: Quiet Variation', color: 'black', lines: ['d4 d5 c4 c6 Nf3 Nf6 e3'] },
+      { name: 'Accelerated Panov', color: 'black', lines: ['c4 c6 e4 d5 exd5 cxd5'] },
+      { name: 'Caro-Kann Exchange', color: 'black', lines: ['e4 c6 d4 d5 exd5 cxd5'] },
+      { name: 'English Opening: Caro-Kann Defensive System', color: 'black', lines: ['c4 c6 g3 d5'] },
+    ]);
+    const out = organize(chapters, graphs, names, 'black');
+    const group = (title: string) => out.find((g) => g.families.some((f) => f.chapters.some((c) => c.chapter.name === title)))!.firstMove;
+    expect(group('Slav Defense')).toBe('vs 1.d4');
+    expect(group('Semi-Slav Defense Accepted')).toBe('vs 1.d4');
+    expect(group('Slav Defense: Quiet Variation')).toBe('vs 1.d4');
+    // 1.c4 c6 2.e4 is a Caro-Kann (the Accelerated Panov): with the Caro-Kann.
+    expect(group('Accelerated Panov')).toBe('vs 1.e4');
+    expect(group('English Opening: Caro-Kann Defensive System')).toBe('vs 1.c4');
+    const d4 = out.find((g) => g.firstMove === 'vs 1.d4')!;
+    // (Lichess names the accepted Semi-Slav as a family of its own.)
+    expect(d4.families.map((f) => [f.family, f.chapters.length])).toEqual([
+      ['Slav Defense', 2],
+      ['Semi-Slav Defense Accepted', 1],
+    ]);
+    // White: the move you play, as before.
+    const w = make([{ name: 'Slav via Nf3', color: 'white', lines: ['Nf3 d5 d4 Nf6 c4 c6'] }]);
+    expect(organize(w.chapters, w.graphs, names, 'white')[0].firstMove).toBe('1.Nf3');
+  });
 });

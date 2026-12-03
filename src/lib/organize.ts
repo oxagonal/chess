@@ -1,6 +1,8 @@
 /**
  * Organizing chapters: by first move (1.e4, 1.d4 … or, for Black, what you meet), then by opening
  * family (Sicilian, Semi-Slav, Catalan …) in ECO order — read off each chapter's lines.
+ * For Black the first move is the opening's own (a Slav is "vs 1.d4" even when your lines get there
+ * by 1.c4 c6 2.d4 d5 or 1.Nf3), so an opening's chapters sit together; for White it's the move you play.
  * Pure: no DOM, no database.
  */
 import type { Color } from './chess';
@@ -47,23 +49,33 @@ export function chapterInfo(chapter: Chapter, graph: RepGraph, names: OpeningInd
     return chapter.name;
   };
   if (!lines.length) return { firstMove: 'Empty', family: 'Empty', eco: '~', short: chapter.name };
-  const first = majority(lines.map((l) => l[0].san))!;
-  const firstMove = first.share >= MAJORITY ? `${chapter.color === 'white' ? '' : 'vs '}1.${first.value}` : SEVERAL_FIRST;
-  if (!names) return { firstMove, family: SEVERAL_OPENINGS, eco: '~', short: chapter.name };
+  const black = chapter.color === 'black';
+  const label = (firsts: string[]) => {
+    const first = majority(firsts)!;
+    return first.share >= MAJORITY ? `${black ? 'vs ' : ''}1.${first.value}` : SEVERAL_FIRST;
+  };
+  if (!names) return { firstMove: label(lines.map((l) => l[0].san)), family: SEVERAL_OPENINGS, eco: '~', short: chapter.name };
+  // Black: each line counts for its opening's own first move (the move you meet, for a line that
+  // isn't named in the book).
+  const home = (family: string | undefined, l: (typeof lines)[number]) => (black && family ? names.homeMove(family) : undefined) ?? l[0].san;
   const named = lines.map((l) => {
     for (let i = l.length - 1; i >= 0; i--) {
       const n = names.get(l[i].toKey);
-      if (n) return { family: nameParts(n).family, eco: names.eco.get(l[i].toKey) ?? '~' };
+      if (n) {
+        const family = nameParts(n).family;
+        return { family, eco: names.eco.get(l[i].toKey) ?? '~', first: home(family, l) };
+      }
     }
-    return { family: 'Other', eco: '~' };
+    return { family: 'Other', eco: '~', first: l[0].san };
   });
+  const firstMove = label(named.map((n) => n.first));
   // A catch-all ("Italian Game: Other lines") goes with the opening it's named for, however mixed its
   // lines are — that's what it's for (3...Be7, say, is the Hungarian Defense, not the Italian).
   const own = catchAllOf(chapter.name);
   if (own) {
     const family = nameParts(own).family;
     const eco = named.filter((n) => n.family === family).reduce((a, n) => (n.eco < a ? n.eco : a), '~');
-    return { firstMove, family, eco, short: short(family) };
+    return { firstMove: label(lines.map((l) => home(family, l))), family, eco, short: short(family) };
   }
   const fam = majority(named.map((n) => n.family))!;
   if (fam.share < MAJORITY) return { firstMove, family: SEVERAL_OPENINGS, eco: '~', short: chapter.name };
