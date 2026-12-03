@@ -6,7 +6,7 @@ import { canPromote, glyphsFromNags, lineTree, moveGlyph, nagsOf, otherGlyphs, p
 import { biggestSwingsFor, formatEvalShort, swings, withLiveEvals, type GameReview } from '../lib/review';
 import { clocksAt, formatClock, formatMoveTime, inferIncrement, moveTimes, timeSpent } from '../lib/clocks';
 import { materialBalance } from '../lib/material';
-import { WORK_ON_TAGS, tagOptions, toggleTag } from '../lib/takeaways';
+import { WORK_ON_TAGS, tagOptions, toggleTag, focusFromTags } from '../lib/takeaways';
 import { playSan, startPos } from '../lib/chess';
 import { emptySnapshot, mergeSync } from '../lib/syncMerge';
 import type { StoredGame } from '../lib/types';
@@ -262,5 +262,27 @@ describe('the live engine and the computer review', () => {
     expect(other.judgement).toBe('inaccuracy');
     // Without the Stockfish box too.
     expect(withLiveEvals(r, undefined, 4, played)!.played).toEqual(played);
+  });
+});
+
+describe('what your reviews say to study', () => {
+  it('counts each tag once a game and picks the topic most games point to', () => {
+    const games = [
+      { workOn: ['Endgames', 'Tactics'] },
+      { workOn: ['endgames', 'Converting', 'Endgames'] },
+      { workOn: ['Opening prep'] },
+      { workOn: ['Tactics', 'My own tag'] },
+      {},
+    ];
+    const f = focusFromTags(games);
+    expect(f.tags).toEqual([['Endgames', 2], ['Tactics', 2], ['Converting', 1], ['Opening prep', 1], ['My own tag', 1]]);
+    expect(f.topic).toBe('endgames');
+    expect(f.topicGames).toBe(2);
+  });
+  it('a tie goes to your current focus; tactics alone point to no study topic', () => {
+    const tie = [{ workOn: ['Opening trap'] }, { workOn: ['Defending'] }];
+    expect(focusFromTags(tie, 'positional').topic).toBe('positional');
+    expect(focusFromTags(tie).topic).toBe('openings');
+    expect(focusFromTags([{ workOn: ['Tactics', 'Calculation', 'Time management'] }]).topic).toBeUndefined();
   });
 });

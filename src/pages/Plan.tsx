@@ -12,6 +12,7 @@ import { updateSettings, useSettings, type PlanSlot } from '../db/settings';
 import { useNow } from '../hooks';
 import { behind, behindTargets, fmtDuration, minutes, periodBounds, planTotals, SPEEDS, THIRD_LABEL, THIRDS, tooMuchOpenings, TOPIC_LABEL, weekStart, type PlanTotals } from '../lib/plan';
 import type { Activity, StudyTopic, Third } from '../lib/types';
+import { focusFromTags } from '../lib/takeaways';
 import { deleteActivity, logActivity } from '../services/activity';
 import { href } from '../router';
 import { fmtDate } from '../components/ui';
@@ -118,6 +119,55 @@ function Balance({
           <span className="spacer" />
           <NextAction third={next} focus={focus} toReview={totals.toReview} />
         </div>
+      )}
+      <TagsFocus focus={focus} />
+    </div>
+  );
+}
+
+/** How far back your reviews' Work-on tags count toward what to study. */
+const TAGS_DAYS = 30;
+/** Games tagged for a topic before it's suggested. */
+const TAGS_MIN = 2;
+
+/**
+ * What your reviews say to study: the Work-on tags on the last 30 days' games, counted, and the study
+ * topic most of them point to, with a button to make it your focus.
+ */
+function TagsFocus({ focus }: { focus: StudyTopic }) {
+  const now = useNow(3_600_000);
+  const since = now - TAGS_DAYS * DAY_MS;
+  const tagged = useLiveQuery(() => db.games.where('playedAt').above(since).filter((g) => !!g.workOn?.length).toArray(), [since]);
+  if (!tagged?.length) return null;
+  const f = focusFromTags(tagged, focus);
+  const top = f.tags.slice(0, 5);
+  const suggest = f.topic && f.topicGames >= TAGS_MIN ? f.topic : undefined;
+  return (
+    <div className="row plan-tags small">
+      <span>
+        Your reviews ({TAGS_DAYS} days) say work on{' '}
+        {top.map(([tag, n], i) => (
+          <span key={tag}>
+            {i > 0 && ' · '}
+            <b>{tag}</b> <span className="muted">×{n}</span>
+          </span>
+        ))}
+        {f.tags.length > top.length && <span className="muted"> · {f.tags.length - top.length} more</span>}.
+        {suggest && suggest === focus && <span className="muted"> Your study focus, {TOPIC_LABEL[focus].toLowerCase()}, is where they point.</span>}
+        {suggest && suggest !== focus && (
+          <>
+            {' '}
+            For study that's <b>{TOPIC_LABEL[suggest].toLowerCase()}</b> ({f.topicGames} games); your focus is {TOPIC_LABEL[focus].toLowerCase()}.
+          </>
+        )}
+      </span>
+      {suggest && suggest !== focus && (
+        <>
+          <span className="spacer" />
+          <button className="small" onClick={() => void updateSettings({ studyFocus: suggest })}>
+            Make {TOPIC_LABEL[suggest].toLowerCase()} my focus
+          </button>
+        </>
       )}
     </div>
   );

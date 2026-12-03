@@ -1420,6 +1420,7 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 .plan-chip { color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
 .warn-note { border-color: var(--warn); }
 .plan-next { border-top: 1px solid var(--border-soft); padding-top: 10px; }
+.plan-tags { flex-wrap: wrap; gap: 6px 10px; line-height: 1.5; }
 /* The Plan tab's ring: the period's time by third and part, with each third against its target beside it. */
 .plan-donut { position: relative; }
 .plan-donut.under { display: flex; flex-direction: column; align-items: center; gap: 14px; }
