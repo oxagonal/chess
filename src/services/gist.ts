@@ -15,7 +15,7 @@ export interface Transport {
   /** Current version, cheaply (to see whether another device synced). */
   latestVersion(): Promise<string | null>;
   /** Replace the synced copy; throws RemoteChangedError if it is no longer at `expectedVersion`. Returns the new version. */
-  write(doc: SyncDoc, expectedVersion: string | null): Promise<string | null>;
+  write(doc: SyncDoc, expectedVersion: string | null, changed?: readonly SyncTable[]): Promise<string | null>;
 }
 
 /** Another device synced in between; read again and merge. */
@@ -191,7 +191,7 @@ export class GistTransport implements Transport {
   async read() {
     const [head] = await gh<{ version: string; user?: { login?: string } }[]>(this.token, `/gists/${this.gistId}/commits?per_page=1`);
     const version = head?.version ?? null;
-    if (version && this.known?.version === version) return { version, doc: this.known.doc && structuredClone(this.known.doc) };
+    if (version && this.known?.version === version) return { version, doc: this.known.doc }; // (merging never changes the synced copy it reads)
     const owner = head?.user?.login;
     if (version && owner) {
       const r = await this.readFiles(owner, version).catch((e) => {
@@ -247,7 +247,7 @@ export class GistTransport implements Transport {
     this.files = new Set([MANIFEST, ...entries.flatMap(([, g]) => g.files)]);
     this.groups = groups;
     const result = manifest.format > SYNC_FORMAT ? doc : entries.length ? doc : null;
-    this.known = { version, doc: result && structuredClone(result) };
+    this.known = { version, doc: result };
     return { version, doc: result };
   }
 
@@ -291,11 +291,18 @@ export class GistTransport implements Transport {
     return commits[0]?.version ?? null;
   }
 
-  async write(doc: SyncDoc, expectedVersion: string | null): Promise<string | null> {
+  async write(doc: SyncDoc, expectedVersion: string | null, changed?: readonly SyncTable[]): Promise<string | null> {
     if ((await this.latestVersion()) !== expectedVersion) throw new RemoteChangedError();
     const files: Record<string, { content: string } | null> = {};
     const groups = new Map<string, { json: string; enc: Encoding; files: string[]; h?: string }>();
-    for (const [group, json] of docGroups(doc)) {
+    // Only the tables that changed are made into files again (megabytes of JSON otherwise, every sync);
+    // the others' groups stay as they were read or last written.
+    const tableOf = (group: string) => parseGroup(group).table;
+    const had = new Set([...this.groups.keys()].map(tableOf));
+    const rebuild = changed ? new Set(changed.filter(Boolean)) : undefined;
+    if (rebuild) for (const t of SYNC_TABLES) if (!had.has(t) && doc.tables[t].rows.length + Object.keys(doc.tables[t].tombs).length > 0) rebuild.add(t);
+    if (rebuild) for (const [group, g] of this.groups) if (!rebuild.has(tableOf(group)!)) groups.set(group, { ...g, h: g.h ?? fingerprint(g.json) });
+    for (const [group, json] of docGroups(doc, rebuild)) {
       const prev = this.groups.get(group);
       if (prev?.json === json) {
         groups.set(group, { ...prev, h: prev.h ?? fingerprint(json) }); // unchanged: don't upload again
@@ -328,7 +335,7 @@ export class GistTransport implements Transport {
     const recent = await gh<{ version: string }[]>(this.token, `/gists/${this.gistId}/commits?per_page=5`).catch(() => []);
     const i = recent.findIndex((c) => c.version === expectedVersion);
     const version = i > 0 ? recent[i - 1].version : expectedVersion === null && recent.length === 1 ? recent[0].version : null;
-    this.known = version ? { version, doc: structuredClone(doc) } : undefined;
+    this.known = version ? { version, doc } : undefined;
     return version;
   }
 
@@ -354,9 +361,10 @@ async function fileText(f: GistFile): Promise<string> {
  * players' games by player and year, coverage by scope; and a big group (a busy month, your cards, your
  * moves) further split by a hash of each row's key. Plus tombstones.
  */
-export function docGroups(doc: SyncDoc): Map<string, string> {
+export function docGroups(doc: SyncDoc, only?: ReadonlySet<SyncTable>): Map<string, string> {
   const out = new Map<string, string>();
   for (const t of SYNC_TABLES) {
+    if (only && !only.has(t)) continue;
     const { rows, tombs } = doc.tables[t];
     const shards = new Map<string, Row[]>();
     for (const row of rows) {

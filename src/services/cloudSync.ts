@@ -162,6 +162,9 @@ export interface SyncReport {
 const toSets = (b: SyncBook['base']): BaseKeys | null => (b ? (Object.fromEntries(SYNC_TABLES.map((t) => [t, new Set(b[t] ?? [])])) as BaseKeys) : null);
 const toArrays = (k: BaseKeys) => Object.fromEntries(SYNC_TABLES.map((t) => [t, [...k[t]]])) as Record<SyncTable, string[]>;
 
+/** Let the app answer taps between the heavy steps of a sync (it runs on the same thread). */
+const pause = () => new Promise<void>((r) => setTimeout(r, 0));
+
 /**
  * GitHub won't take more changes to the sync gist (it keeps every version, and this one grew too big):
  * what was read from it is already on this device; the next sync goes to a fresh gist.
@@ -187,8 +190,10 @@ export async function syncOnce(
     if (remote.doc && remote.doc.format > SYNC_FORMAT) throw new Error('Your synced data was saved by a newer version of Tabiya — reload the app to update.');
     // Saved by an older version: bring it up to date first (e.g. cards from before chapters).
     if (remote.doc) remote.doc = upgradeSyncDoc(remote.doc);
+    await pause();
     step('Comparing with this device');
     const read = await readLocal(db);
+    await pause();
     const result = mergeSync({
       local: replace ? emptySnapshot() : read.snap,
       remote: remote.doc,
@@ -200,7 +205,8 @@ export async function syncOnce(
     if (result.remoteChanged.length) {
       try {
         step('Uploading to GitHub');
-        version = await transport.write(result.doc, remote.version);
+        await pause();
+        version = await transport.write(result.doc, remote.version, result.remoteChanged);
       } catch (e) {
         if (e instanceof RemoteChangedError && attempt < 3) continue;
         if (refusedWrite(e)) {
@@ -213,6 +219,7 @@ export async function syncOnce(
         throw e;
       }
     }
+    await pause();
     step('Saving on this device');
     const skipped = await applyLocal(db, result, read, replace);
     await db.transaction('rw', db.syncState, async () => {

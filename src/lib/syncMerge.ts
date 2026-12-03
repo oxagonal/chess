@@ -136,26 +136,46 @@ function canonical(v: unknown): string {
   );
 }
 
+/** Same content, field by field (whatever the order of the fields). */
+function sameContent(a: Row, b: Row): boolean {
+  if (a === b) return true;
+  // Usually the fields come in the same order: the quick comparison settles it.
+  return JSON.stringify(a) === JSON.stringify(b) || canonical(a) === canonical(b);
+}
+
+/**
+ * The same row on both sides? Rows stamped with when they last changed (every write is) at different
+ * times differ — no need to compare everything; the same stamp is compared quickly (sameContent). A row
+ * combined from two copies gets a stamp of its own (see resolve).
+ */
 export function sameRow(a: Row | undefined, b: Row | undefined): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
-  return canonical(a) === canonical(b);
+  // Stamped at different times: changed. (The same time, as in two edits in one millisecond: compare.)
+  if (typeof a.modifiedAt === 'number' && typeof b.modifiedAt === 'number' && a.modifiedAt !== b.modifiedAt) return false;
+  return sameContent(a, b);
 }
+
+/** A row made from both copies: newer than either, so every device takes it. */
+const combined = (row: Row, vl: number, vr: number): Row => ({ ...row, modifiedAt: Math.max(vl, vr) + 1 });
 
 /** Both sides have the row and (maybe) differ: newer wins, except a few fields that only ever get added. */
 function resolve(table: SyncTable, l: Row, r: Row): Row {
   const vl = rowVersion(table, l);
   const vr = rowVersion(table, r);
-  if (table === 'kv' && l.key === 'settings' && !sameRow(l, r)) {
+  if (table === 'kv' && l.key === 'settings' && !sameContent(l, r)) {
     // Setting by setting: a change on one device doesn't undo another's (a plan, a toggle).
     const value = mergeSettings(l.value ?? {}, vl, r.value ?? {}, vr);
     const row = { ...(vl > vr ? l : r), value };
-    return sameRow(row, r) ? r : sameRow(row, l) ? l : row;
+    return sameContent(row, r) ? r : sameContent(row, l) ? l : combined(row, vl, vr);
   }
   if (vl === vr) return r;
   const newer = vl > vr ? l : r;
   const older = newer === l ? r : l;
-  if (table === 'games') return sameRow(mergeGame(newer, older), newer) ? newer : mergeGame(newer, older);
+  if (table === 'games') {
+    const g = mergeGame(newer, older);
+    return sameContent(g, newer) ? newer : combined(g, vl, vr);
+  }
   return newer;
 }
 
