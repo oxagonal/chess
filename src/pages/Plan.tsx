@@ -233,7 +233,7 @@ function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { tot
   const cx = width / 2;
   let H = 2 * R + 28;
   let cy = H / 2;
-  const placed: Partial<Record<Third, { left: number; top: number; right: boolean; ax: number; ay: number; empty: boolean }>> = {};
+  const placed: Partial<Record<Third, { left: number; top: number; right: boolean; a0: number; a1: number; empty: boolean }>> = {};
   if (beside) {
     const items = spans.map((s) => {
       const mid = (s.a0 + s.a1) / 2;
@@ -244,6 +244,12 @@ function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { tot
     for (const x of items.filter((i) => i.flex)) {
       const n = (side: boolean) => items.filter((i) => i !== x && (!i.flex || items.indexOf(i) < items.indexOf(x)) && i.right === side).length;
       x.right = n(true) <= n(false);
+    }
+    // A big third lines up with the middle of its part on the label's side (2/3 of the ring for your
+    // games: the right-hand half of it, not the bottom).
+    for (const x of items) {
+      const [lo, hi] = x.right ? [Math.max(x.a0, 0), Math.min(x.a1, 0.5)] : [Math.max(x.a0, 0.5), Math.min(x.a1, 1)];
+      if (hi > lo) x.want = -Math.cos(((lo + hi) / 2) * 2 * Math.PI) * (R + 10);
     }
     const GAP = 14;
     for (const side of [true, false]) {
@@ -258,8 +264,7 @@ function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { tot
       for (let i = 0; i < list.length; i++) top[i] = Math.max(top[i], i ? top[i - 1] + list[i - 1].h + GAP : 0);
       for (let i = list.length - 1; i >= 0; i--) top[i] = Math.max(0, Math.min(top[i], (i < list.length - 1 ? top[i + 1] - GAP : H) - list[i].h));
       list.forEach((x, i) => {
-        const a = x.mid * 2 * Math.PI;
-        placed[x.third] = { left: side ? cx + R + RING.gap : cx - R - RING.gap - callW, top: top[i], right: side, ax: Math.sin(a), ay: -Math.cos(a), empty: x.empty };
+        placed[x.third] = { left: side ? cx + R + RING.gap : cx - R - RING.gap - callW, top: top[i], right: side, a0: x.a0, a1: x.a1, empty: x.empty };
       });
     }
   }
@@ -268,10 +273,21 @@ function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { tot
     const y = p.top + 11;
     const edge = p.right ? p.left - 6 : p.left + callW + 6;
     const knee = cx + (p.right ? 1 : -1) * (R + 18);
-    const x0 = cx + p.ax * (R + 3);
-    const y0 = cy + p.ay * (R + 3);
-    const x1 = cx + p.ax * (R + 12);
-    const y1 = cy + p.ay * (R + 12);
+    // From the point of the third's slices nearest its label (kept off the ends), so the line never
+    // runs behind the ring.
+    const m = Math.min(0.02, (p.a1 - p.a0) / 4);
+    let ax = 0;
+    let ay = -1;
+    let d = Infinity;
+    for (let k = 0; k <= 90; k++) {
+      const a = (p.a0 + m + ((p.a1 - p.a0 - 2 * m) * k) / 90) * 2 * Math.PI;
+      const dist = Math.hypot(cx + Math.sin(a) * (R + 12) - knee, cy - Math.cos(a) * (R + 12) - y);
+      if (dist < d) [d, ax, ay] = [dist, Math.sin(a), -Math.cos(a)];
+    }
+    const x0 = cx + ax * (R + 3);
+    const y0 = cy + ay * (R + 3);
+    const x1 = cx + ax * (R + 12);
+    const y1 = cy + ay * (R + 12);
     return `M${x0.toFixed(1)},${y0.toFixed(1)} L${x1.toFixed(1)},${y1.toFixed(1)} L${knee.toFixed(1)},${y.toFixed(1)} L${edge.toFixed(1)},${y.toFixed(1)}`;
   };
 
@@ -329,7 +345,8 @@ function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { tot
         style={beside && p ? { left: p.left, top: p.top, width: callW } : beside ? { visibility: 'hidden', width: callW } : undefined}
       >
         <div className="pd-call-head" {...hover(t)}>
-          <span className="pd-swatch" style={{ background: own[0].color }} />
+          {/* A swatch is a slice: a third of several parts is named here, its parts below carry the colours. */}
+          {shown.length === 0 && <span className="pd-swatch" style={{ background: own[0].color }} />}
           <b>{THIRD_LABEL[t]}</b>
           <span className="nowrap">
             <b>{fmtDuration(totals.by[t])}</b> <span className="muted">/ {thirdTargets[t] ? fmtDuration(thirdTargets[t]) : 'not planned'}</span>

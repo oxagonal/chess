@@ -102,7 +102,7 @@ export function QuickReview({
           {atPrep && prep.detail && <div className="qr-detail">{prep.detail}</div>}
         </li>
         <li className={moments?.length && moments.every((m) => m.done) ? 'done' : ''}>
-          {moments?.length ? `${moments.length} moment${moments.length === 1 ? '' : 's'}` : 'Your mistakes'}, 3 whys{' '}
+          {moments?.length ? `${moments.length} moment${moments.length === 1 ? '' : 's'}:` : 'Your mistakes'}{' '}
           {moments === undefined ? (
             <span className="muted">— every mistake of yours, once Stockfish has gone through the game</span>
           ) : (

@@ -40,7 +40,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   shows the time by third and part (tactics orange; playing and reviewing in blues; openings, endgames,
   positional play and other in violets), with white ticks where each third would end if they were even. Each
   third is labelled on the chart beside its slices (under the ring on a phone): its time against its target and
-  its parts. Your games show how many of them you've reviewed (the goal
+  its parts. A coloured square stands for a slice, so a third made of parts (your games, study) is labelled by
+  name and its parts carry the colours. Your games show how many of them you've reviewed (the goal
   is all of them), a link to the latest one that isn't, and a warning once 3 are waiting. *Looking back*:
   the last 4, 8 or 12 weeks side by side — training time by third against your weekly hours, games, score and
   rating per speed, and your sessions checked against your stop rule: where it said stop, whether you kept
