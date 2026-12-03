@@ -95,7 +95,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   at the top (switch it on or off there — phones keep their own engine settings, e.g. fewer lines), the
   board stays on screen, the moves, explorer, computer review and the rest are tabs under it (each
   scrolling in its own box), and the move buttons sit at the bottom. Drag the grip under the board to make it
-  smaller (an evaluation bar appears beside it); in a review, where the game left your prep pops up at that move.
+  smaller. Whenever the board leaves room beside it, the evaluation bar goes there, and Stockfish's own bar
+  row at the top folds away (its switch and ⚙ move to the end of the first line), so the board gets that
+  height back; in a review, where the game left your prep pops up at that move.
   Training and puzzles on a phone have the same grip under the board. Right thumb (in Settings, training's
   options or the puzzles' settings) puts the main buttons of the bottom row on the right (Continue, Show move,
   Check, Next, Replay; the arrows in the builder), and "Keep trying" under the thumb when you ask for a

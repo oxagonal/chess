@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { createContext, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { revealInBox } from './MoveList';
 
 /** One tab under the board. */
@@ -20,8 +20,17 @@ export interface PhoneTab {
  * the tab you were on is remembered per page on this device. The grip under the board makes it
  * smaller (more room for the tabs) — remembered too — and whenever there's room beside the board,
  * an evaluation bar sits on its left.
+ *
+ * With Stockfish on, its strip above the board has a bar of its own. One bar is enough: when the
+ * board doesn't fill the width anyway, the bar goes beside the board and the strip drops its head row
+ * (told through `SideEvalBar`), which gives the board that height back.
  */
 const MIN_SCALE = 0.5;
+/** Room the bar beside the board takes: its width and the gap. */
+const SIDE_BAR = 24;
+
+/** True inside the strip above the board while the evaluation bar is shown beside the board. */
+export const SideEvalBar = createContext(false);
 export function PhoneStudio({
   page,
   head,
@@ -86,8 +95,10 @@ export function PhoneStudio({
   const boardBox = useRef<HTMLDivElement>(null);
   // The largest board that fits: the screen's width, or the height left once every other row (header,
   // Stockfish, players, tabs, buttons…) and the smallest tab box have their room — measured, so it
-  // follows Stockfish being switched on or off.
-  const [dims, setDims] = useState<{ fit: number; width: number } | undefined>();
+  // follows Stockfish being switched on or off. `left`: the height left for the board with Stockfish's head row in place, however the strip is
+  // shown now, so dropping that row (a bigger board) can't flip the choice of bar back.
+  const [dims, setDims] = useState<{ left: number; width: number; lines: boolean; headRow: number } | undefined>();
+  const headRow = useRef(30);
   const paneMin = tabs.length > 1 ? 140 : 150;
   useLayoutEffect(() => {
     const el = root.current;
@@ -100,8 +111,14 @@ export function PhoneStudio({
         const st = getComputedStyle(k);
         taken += k.getBoundingClientRect().height + parseFloat(st.marginTop) + parseFloat(st.marginBottom);
       }
-      const fit = Math.max(180, Math.floor(Math.min(el.clientWidth, el.clientHeight - taken)));
-      setDims((d) => (d && d.fit === fit && d.width === el.clientWidth ? d : { fit, width: el.clientWidth }));
+      const strip = el.querySelector(':scope > .ps-engine > .engine-top');
+      const lines = !!strip?.querySelector(':scope > .engine-lines');
+      const head = strip?.querySelector<HTMLElement>(':scope > .engine-top-head');
+      if (head && lines) headRow.current = head.getBoundingClientRect().height + (parseFloat(getComputedStyle(strip!).rowGap) || 0);
+      const left = Math.floor(el.clientHeight - taken - (lines && !head ? headRow.current : 0));
+      const width = el.clientWidth;
+      const row = headRow.current;
+      setDims((d) => (d && d.left === left && d.width === width && d.lines === lines && d.headRow === row ? d : { left, width, lines, headRow: row }));
     };
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -109,7 +126,11 @@ export function PhoneStudio({
     measure();
     return () => ro.disconnect();
   }, [paneMin, !!head, !!engine, !!top, !!bottom]);
-  const room = dims ? dims.width - dims.fit * scale : 0;
+  // With Stockfish on, the bar goes beside the board whenever the board leaves room for it; then the
+  // strip's head row goes and the board may take its height (still leaving the bar its room).
+  const side = !!(dims && evalBar && engine && dims.lines && Math.min(dims.width, dims.left) * scale <= dims.width - SIDE_BAR);
+  const fit = dims && Math.max(180, Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / scale) : Math.min(dims.width, dims.left)));
+  const room = dims && fit ? dims.width - fit * scale : 0;
   const saveScale = (v: number) => {
     try {
       localStorage.setItem(scaleKey, String(v));
@@ -153,13 +174,17 @@ export function PhoneStudio({
     <div
       ref={root}
       className={`phone-studio ${tabs.length > 1 ? '' : 'one-tab'} ${className}`}
-      style={{ '--ps-scale': scale, ...(dims ? { '--ps-fit': `${dims.fit}px` } : {}) } as CSSProperties}
+      style={{ '--ps-scale': scale, ...(fit ? { '--ps-fit': `${fit}px` } : {}) } as CSSProperties}
     >
       {head && <div className="ps-head">{head}</div>}
-      {engine && <div className="ps-engine">{engine}</div>}
+      {engine && (
+        <div className="ps-engine">
+          <SideEvalBar.Provider value={side}>{engine}</SideEvalBar.Provider>
+        </div>
+      )}
       {top}
       <div className="ps-board-row">
-        {evalBar && room >= 30 && <div className="ps-evalbar">{evalBar}</div>}
+        {evalBar && (engine ? side : room >= 30) && <div className="ps-evalbar">{evalBar}</div>}
         <div className="ps-board" ref={boardBox}>
           {board}
         </div>

@@ -1383,6 +1383,15 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 .engine-top .engine-lines .engine-line { min-height: 0; padding: 1px 2px; font-size: 12px; line-height: 1.5; }
 .engine-top .engine-line-eval { min-width: 40px; font-size: 11px; }
 .engine-top .engine-options { margin: 2px 0; }
+/* The bar is beside the board: the lines alone, the switch and ⚙ at the end of the first (no taller
+   than a line, so dropping the head row saves all of its height). */
+.engine-top.slim { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'lines side' 'options options'; gap: 2px 4px; }
+.engine-top.slim > .engine-lines { grid-area: lines; }
+.engine-top.slim > .engine-options { grid-area: options; }
+.engine-top-side { grid-area: side; align-self: start; display: flex; align-items: center; gap: 2px; height: 20px; }
+.engine-top-side > button.engine-switch { height: 20px; width: 34px; }
+.engine-top-side > button.engine-switch > span { top: 2px; }
+.engine-top-side > button.ghost { min-height: 0; height: 20px; padding: 0 6px; line-height: 1; }
 
 /* ------------------------------------------------------------- Plan tab */
 .plan-total { font-size: 22px; }

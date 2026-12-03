@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
 import { moveNumberPrefix, playUci, posFromFen } from '../lib/chess';
 import { analysePosition, formatEval, winChance, type AnalysisStatus, type EngineLine } from '../services/engine';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
+import { SideEvalBar } from './PhoneStudio';
 
 const PLIES_SHOWN = 10;
 /** 0 = unlimited (keeps searching until you move on). */
@@ -19,8 +20,9 @@ const KEYS = {
  * engine's best lines (click a line to play its first move, or a move in it to play the line up to
  * there). ⚙ sets depth, number of lines and on/off —
  * kept apart on phones and computers. `top`: the phone's strip above the board, like Chess.com's —
- * a switch, a bar with the evaluation, and the lines under it. Generic — the builder and game review
- * both use it.
+ * a switch, a bar with the evaluation, and the lines under it; while the board has the bar beside it,
+ * just the lines, with the switch and ⚙ at the end of the first. Generic — the builder and game
+ * review both use it.
  */
 export function EnginePanel({
   fenKey,
@@ -49,6 +51,8 @@ export function EnginePanel({
   const lines = found?.key === fenKey ? found.lines : [];
   const status = found?.key === fenKey ? found.status : undefined;
   const [showOptions, setShowOptions] = useState(false);
+  // The bar is beside the board: no head row of our own.
+  const slim = useContext(SideEvalBar) && atTop && on;
 
   useEffect(() => {
     setFound(undefined);
@@ -119,13 +123,14 @@ export function EnginePanel({
       >
         {k === KEYS.phone ? 'phone' : ''} ⓘ
       </span>
+      {slim && depthText && <span className="muted small">{depthText}</span>}
     </div>
   );
   // Always as many rows as lines were asked for — empty ones while Stockfish thinks, or when it finds
   // fewer (few legal moves, a short cloud answer) — so the box keeps its height as you step through
   // moves and nothing sized around it (on a phone, the board) jumps.
   // (At the top the head row already says so.)
-  const note = atTop ? '' : over ? 'Game over in this position.' : !lines.length ? 'Thinking…' : '';
+  const note = atTop && !slim ? '' : over ? 'Game over in this position.' : !lines.length ? 'Thinking…' : '';
   const linesList = on && (
     <div className="engine-lines">
       {Array.from({ length: lineCount }, (_, i) => {
@@ -174,20 +179,39 @@ export function EnginePanel({
     </div>
   );
 
+  const settingsBtn = (
+    <button className={`small ghost ${showOptions ? 'blue' : ''}`} onClick={() => setShowOptions((v) => !v)} title="Stockfish settings (phone)" aria-expanded={showOptions}>
+      ⚙
+    </button>
+  );
+  const onOff = (
+    <button
+      role="switch"
+      aria-checked={!!on}
+      className={`engine-switch ${on ? 'on' : ''}`}
+      onClick={() => updateSettings({ [k.enabled]: !enabled })}
+      title={on ? 'Turn Stockfish off' : 'Turn Stockfish on'}
+      aria-label="Stockfish"
+    >
+      <span />
+    </button>
+  );
+  if (slim)
+    return (
+      <div className="engine engine-top slim">
+        {linesList}
+        <div className="engine-top-side">
+          {onOff}
+          {settingsBtn}
+        </div>
+        {optionsRow}
+      </div>
+    );
   if (atTop)
     return (
       <div className="engine engine-top">
         <div className="row engine-top-head">
-          <button
-            role="switch"
-            aria-checked={!!on}
-            className={`engine-switch ${on ? 'on' : ''}`}
-            onClick={() => updateSettings({ [k.enabled]: !enabled })}
-            title={on ? 'Turn Stockfish off' : 'Turn Stockfish on'}
-            aria-label="Stockfish"
-          >
-            <span />
-          </button>
+          {onOff}
           {on ? (
             best ? (
               <div className="evalbar engine-top-bar" title={`White's winning chances: ${Math.round(winChance(best))}%`}>
@@ -201,9 +225,7 @@ export function EnginePanel({
             <span className="muted small engine-top-note">Stockfish off</span>
           )}
           {on && depthText && <span className="muted small nowrap">{depthText}</span>}
-          <button className={`small ghost ${showOptions ? 'blue' : ''}`} onClick={() => setShowOptions((v) => !v)} title="Stockfish settings (phone)" aria-expanded={showOptions}>
-            ⚙
-          </button>
+          {settingsBtn}
         </div>
         {optionsRow}
         {linesList}
