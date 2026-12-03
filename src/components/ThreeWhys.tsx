@@ -1,5 +1,5 @@
 /**
- * The 3×3 review at one of the game's three moments: your move, how long you took over it and the
+ * The 3×3 review at one of the game's moments: your move, how long you took over it and the
  * engine's better move in a line, then the three whys and what you'll do next time — saved as you go,
  * shown under the move in the scoresheet. Skip a moment whose better move you can't see the point of
  * yet (a wrong lesson is worse than none), or swap it for another.

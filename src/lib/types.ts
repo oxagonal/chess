@@ -167,7 +167,7 @@ export interface StoredGame {
   workOn?: string[];
   /** When you marked the review done — a ✓ beside the game on the Games tab. */
   reviewedAt?: number;
-  /** The 3×3 review: what you wrote at the game's three moments, by the move's index. */
+  /** The 3×3 review: what you wrote at the game's moments, by the move's index. */
   thinking?: Record<string, MomentThought>;
   /** Set automatically on every write; the newer copy wins when devices sync. */
   modifiedAt?: number;
@@ -393,3 +393,11 @@ export interface PlayerGame extends StoredGame {
   gameId: string;
 }
 
+
+/** Your own name for a position (an opening's nickname, e.g. "Naroditsky Variation"), by its position key. */
+export interface OpeningNickname {
+  id: string;
+  name: string;
+  /** Set on every write (for sync). */
+  modifiedAt?: number;
+}

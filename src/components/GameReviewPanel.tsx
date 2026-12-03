@@ -143,7 +143,7 @@ export function useComputerReview(game: StoredGame | undefined | null, positions
 
 /**
  * The computer review of a game (run by useComputerReview): the eval graph, the tactics either side
- * missed, and the opponent's biggest mistakes (yours are the quick review's three moments).
+ * missed, and the opponent's biggest mistakes (yours are the quick review's moments).
  */
 export function GameReviewPanel({
   game,
@@ -191,7 +191,7 @@ export function GameReviewPanel({
     </div>
   );
 
-  // Yours are the quick review's three moments; theirs, here.
+  // Yours are the quick review's moments; theirs, here.
   const theirs = shown ? biggestSwingsFor(shown, opposite(userColor), 3) : [];
   // Strong moves that stood out (above the second best) and weren't played.
   const ucis = positions.slice(0, sans.length).map((p, i) => playUciOfSan(p, sans[i]) ?? '');

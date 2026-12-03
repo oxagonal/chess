@@ -12,16 +12,23 @@ describe('3×3 review', () => {
     best: ['d2d4', null, 'g1f3', null, 'b1c3', null, 'f1c4', null],
   };
 
-  it('picks your three biggest swings, in game order — or the ones you pick or keep', () => {
-    expect(pickMoments(review, 'white').map((m) => m.ply)).toEqual([2, 4, 6]);
-    expect(pickMoments(review, 'white')[0].best).toBe('g1f3');
-    // Take one out: the next biggest comes in.
+  it('takes every mistake and blunder of yours, in game order — and the ones you pick or keep', () => {
+    // All four of White's moves are mistakes or blunders: four moments, not three.
+    expect(pickMoments(review, 'white').map((m) => m.ply)).toEqual([0, 2, 4, 6]);
+    expect(pickMoments(review, 'white')[1].best).toBe('g1f3');
+    // Take one out: it stays out.
     expect(pickMoments(review, 'white', { '6': { dropped: true } }).map((m) => m.ply)).toEqual([0, 2, 4]);
     // Pick one yourself (a move the engine says little about): it joins.
-    expect(pickMoments(review, 'white', { '1': { picked: true } }).map((m) => m.ply)).toEqual([1, 4, 6]);
-    // One you've written about stays, even when it isn't among the biggest.
-    expect(pickMoments(review, 'white', { '0': { note: 'wanted the center' } }).map((m) => m.ply)).toEqual([0, 4, 6]);
+    expect(pickMoments(review, 'white', { '1': { picked: true } }).map((m) => m.ply)).toEqual([0, 1, 2, 4, 6]);
     expect(pickMoments(undefined, 'white')).toEqual([]);
+  });
+
+  it('makes up three with your biggest inaccuracies in a cleaner game', () => {
+    // One mistake (move 0), then three inaccuracies, the last two the bigger.
+    const clean: GameReview = { ...review, evals: [{ cp: 0 }, { cp: -150 }, { cp: 0 }, { cp: -70 }, { cp: 0 }, { cp: -80 }, { cp: 0 }, { cp: -90 }, { cp: 0 }] };
+    expect(pickMoments(clean, 'white').map((m) => m.ply)).toEqual([0, 4, 6]);
+    // One you've written about stays, even when it isn't among the biggest.
+    expect(pickMoments(clean, 'white', { '2': { note: 'wanted the center' } }).map((m) => m.ply)).toEqual([0, 2, 6]);
   });
 
   it('is done with all three whys, or skipped', () => {

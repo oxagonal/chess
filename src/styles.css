@@ -980,7 +980,6 @@ button.take-back { white-space: nowrap; }
 .builder-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
 .builder-head h1 { margin: 0; font-size: 22px; }
 .moves-head { margin-bottom: 6px; gap: 6px; }
-.moves-opening { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40%; }
 .seg { display: inline-flex; border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; }
 .seg button { border: none; border-radius: 0; background: transparent; color: var(--muted); }
 .seg button.active { background: var(--panel3); color: var(--text); }
@@ -1272,7 +1271,7 @@ button.take-back { white-space: nowrap; }
   .phone-studio .moves-head > * { flex: none; }
   /* The builder's actions (+ Add line…) stay at the top of the tab while the moves scroll under them. */
   .ps-tab > .moves-panel > .moves-head { position: sticky; top: 0; z-index: 2; margin: 0 -8px 6px; padding: 4px 8px; background: var(--bg); }
-  .phone-studio .moves-head > h3, .phone-studio .moves-head > .moves-opening, .phone-studio .moves-head > .spacer { display: none; }
+  .phone-studio .moves-head > h3, .phone-studio .moves-head > .spacer { display: none; }
   .phone-studio .review-moves .moves-head { display: none; }
   .phone-studio .movelist2 { grid-template-columns: 30px 1fr 1fr; font-size: 13.5px; }
   .phone-studio .movelist2.with-aside { grid-template-columns: 30px 1fr 1fr auto; }
@@ -1339,6 +1338,13 @@ button.take-back { white-space: nowrap; }
 .tag-toggle { border-radius: 999px; padding: 3px 10px; font-weight: 500; color: var(--muted); background: transparent; }
 .tag-toggle.on, .tag-toggle.on:hover:not(:disabled) { background: var(--accent2); border-color: var(--accent2); color: #fff; }
 .tag-add input { width: 110px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; }
+/* The opening the board's line is in, above the moves: your name for it, the book's, and ✎. */
+.opening-name { padding: 4px 2px 6px; line-height: 1.35; }
+div.opening-name > * + * { margin-left: 8px; }
+.opening-nick { color: var(--accent2); }
+.opening-edit { font-size: 12px; padding: 0 2px; }
+form.opening-name { display: flex; align-items: center; gap: 6px; }
+.opening-name-input { flex: 1; min-width: 160px; padding: 4px 8px; font-size: 13px; }
 .lessons { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .lessons .linklike { font-weight: 650; }
 /* Games list: ✓ and the tags of a reviewed game. */

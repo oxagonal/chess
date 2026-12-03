@@ -68,3 +68,26 @@ describe('suggesting chapters', () => {
     expect(groups.some((n) => n === 'Sicilian Defense: Alapin Variation')).toBe(false);
   });
 });
+
+describe('the opening a line is in', () => {
+  it('is the furthest named position on the way, with your own name beside the book’s', async () => {
+    const { openingAlong, openingLabel } = await import('../lib/openingNames');
+    const { playSan, startPos, START_KEY } = await import('../lib/chess');
+    const index = buildOpeningIndex(openings as [string, string, string][]);
+    const keys = [START_KEY];
+    let pos = startPos();
+    for (const san of 'e4 c5 c3 d5 exd5 Nf6 Bb5+'.split(' ')) {
+      const r = playSan(pos, san)!;
+      keys.push(r.key);
+      pos = r.pos;
+    }
+    // 4.Bb5+ has no name of its own: still the gambit's.
+    const o = openingAlong(keys, index);
+    expect(o.book).toEqual({ name: 'Sicilian Defense: Alapin Variation, Anti-Alapin Gambit', eco: 'B22', ply: 6 });
+    const mine = new Map([[keys[6], 'Naroditsky Variation']]);
+    expect(openingLabel(openingAlong(keys, index, mine))).toBe('Naroditsky Variation (Sicilian Defense: Alapin Variation, Anti-Alapin Gambit)');
+    // Before the position you named, only the book's.
+    expect(openingAlong(keys.slice(0, 4), index, mine).mine).toBeUndefined();
+    expect(openingAlong([START_KEY], index)).toEqual({});
+  });
+});

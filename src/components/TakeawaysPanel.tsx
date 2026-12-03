@@ -11,7 +11,7 @@ import type { StoredGame } from '../lib/types';
 import { fmtDate } from './ui';
 
 /**
- * The end of a game review: what you'll do next time from each of the three moments (as you write them
+ * The end of a game review: what you'll do next time from each moment (as you write them
  * there), your overall takeaways in your own words, what to work on (tags), and "Done reviewing" —
  * which puts a ✓ and the tags beside the game on the Games tab. Everything saves as you go (and syncs
  * with the game).

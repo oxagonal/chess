@@ -85,12 +85,17 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   at get evaluations all the same (its second line too). "Done reviewing" turns your mistakes — the crucial
   swings, the missed tactics, your blunders they let you off, and the moves you marked ? or ?? yourself —
   into puzzles that come back spaced (see Exercises).
-  **3×3** (Noël Studer's way, part of the quick review): three moments a game — your three biggest swings,
-  or a move you pick because something felt wrong (swap one out with *Not this moment*) — and three whys at
+  **3×3** (after Noël Studer, part of the quick review): the moments of a game — every mistake and blunder of
+  yours (a cleaner game makes up three with its biggest inaccuracies), or a move you pick because something
+  felt wrong (take one out with *Not this moment*) — and three whys at
   each: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. One
   line says how long you took over the move and what Stockfish preferred. Can't see why the better move is
   better? Skip it: a wrong lesson is worse than none. What you write shows under the move in the scoresheet,
   and each *Next time I will…* heads the game's takeaways, with a box under them for the overall lesson.
+- **Opening names** (builder, game review, the Games list): above the moves, the opening the board's line is
+  in, as Lichess names it (ECO code too, e.g. *D10 Slav Defense: Exchange Variation, Boor Attack*), however
+  the position was reached. ✎ gives the position on the board your own name (*Naroditsky Variation* for
+  1.e4 c5 2.c3 d5 3.exd5 Nf6): it shows beside the book's name wherever a line or game reaches it, and syncs.
 - **Under the board** (builder, game review): *Analyze on Lichess*, *Chessable* — its opening explorer opens
   with the position's FEN already copied, to paste into its FEN box (its address can't take a position) — and
   the FEN with a Copy button.

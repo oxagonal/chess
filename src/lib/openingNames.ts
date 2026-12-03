@@ -72,3 +72,32 @@ export function nameParts(name: string): { family: string; variation?: string } 
   const variation = rest?.split(/,\s*/)[0];
   return { family: family.trim(), variation: variation?.trim() || undefined };
 }
+
+export interface OpeningAlong {
+  /** The book's name of the furthest named position on the way (`ply`: how many moves in). */
+  book?: { name: string; eco?: string; ply: number };
+  /** Your own name of the furthest position you named on the way. */
+  mine?: { name: string; ply: number };
+}
+
+/**
+ * The opening a line is in, like Lichess shows it: the furthest position along it that has a name in
+ * the book, and the furthest you named yourself. `keys` are the line's positions, the start first.
+ */
+export function openingAlong(keys: readonly string[], index?: OpeningIndex, nicknames?: ReadonlyMap<string, string>): OpeningAlong {
+  const out: OpeningAlong = {};
+  for (let i = keys.length - 1; i >= 0 && (!out.book || !out.mine); i--) {
+    const k = keys[i];
+    const name = !out.book ? index?.get(k) : undefined;
+    if (name) out.book = { name, ply: i, ...(index!.eco.get(k) ? { eco: index!.eco.get(k) } : {}) };
+    const nick = !out.mine ? nicknames?.get(k) : undefined;
+    if (nick) out.mine = { name: nick, ply: i };
+  }
+  return out;
+}
+
+/** The same in one line: your name, then the book's ("Naroditsky Variation (Sicilian Defense: …)"). */
+export function openingLabel(o: OpeningAlong): string | undefined {
+  if (o.mine && o.book) return `${o.mine.name} (${o.book.name})`;
+  return o.mine?.name ?? o.book?.name;
+}

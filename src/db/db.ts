@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Collection, CoverageResult, Player, PlayerGame, PositionStats, PuzzleAttempt, Repertoire, RepMove, ReviewCard, ReviewLogEntry, StoredGame, Activity } from '../lib/types';
+import type { Collection, CoverageResult, Player, PlayerGame, PositionStats, PuzzleAttempt, Repertoire, RepMove, ReviewCard, ReviewLogEntry, StoredGame, Activity, OpeningNickname } from '../lib/types';
 import { migrateCardRows } from '../lib/chapters';
 import { trackChanges } from './changes';
 import type { TacticCard } from '../lib/tacticCards';
@@ -51,6 +51,7 @@ export type ChessDB = Dexie & {
   activity: EntityTable<Activity, 'id'>;
   tacticCards: EntityTable<TacticCard, 'id'>;
   endgames: EntityTable<EndgameProgress, 'id'>;
+  nicknames: EntityTable<OpeningNickname, 'id'>;
 };
 
 export function openDb(name = 'chess-prep'): ChessDB {
@@ -105,6 +106,8 @@ export function openDb(name = 'chess-prep'): ChessDB {
   db.version(8).stores({ tacticCards: 'id, due' });
   // Endgame practice: your progress with each drill, and the endgames from your games (the Endgames page).
   db.version(9).stores({ endgames: 'id, due' });
+  // Your own names for openings, by position.
+  db.version(10).stores({ nicknames: 'id' });
   trackChanges(db);
   return db;
 }

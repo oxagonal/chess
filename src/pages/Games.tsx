@@ -7,7 +7,10 @@ import { lineTarget, markForgotten } from '../db/repertoire';
 import { sourcesOf } from '../lib/chapters';
 import { useAllGraphs, useGames, usePositionSearch } from '../hooks';
 import { syncSource, lastSync, type SyncResult } from '../services/sync';
-import { analyzeGame, summarize, PREP_LABEL, type PrepKind, type PrepResult, type RepWithGraph } from '../lib/prep';
+import { analyzeGame, gameKeys, summarize, PREP_LABEL, type PrepKind, type PrepResult, type RepWithGraph } from '../lib/prep';
+import { openingAlong, openingLabel } from '../lib/openingNames';
+import { useOpeningIndex } from '../components/ChapterTree';
+import { useNicknames } from '../db/nicknames';
 import { formatLine } from '../lib/chess';
 import type { GameSource, StoredGame } from '../lib/types';
 import type { ImportProgress } from '../lib/importers/common';
@@ -167,6 +170,10 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
   const searching = at !== undefined && !paths;
   const [kind, setKind] = useState<'all' | PrepKind>('all');
   const [limit, setLimit] = useState(100);
+  // Each game's opening: your name for it and the book's (worked out for the games on screen).
+  const openingIndex = useOpeningIndex();
+  const nicknames = useNicknames();
+  const openingOf = (g: StoredGame) => openingLabel(openingAlong(gameKeys(g, 40).keys, openingIndex, nicknames)) ?? g.opening;
   const [applyMsg, setApplyMsg] = useState<string | null>(null);
   const [openNote, setOpenNote] = useState<string | null>(null);
 
@@ -345,7 +352,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                           <td className="small muted hide-sm">
                             {g.source === 'otb' ? 'OTB' : sourceName(g.source)} · {g.timeClass}
                           </td>
-                          <td className="small hide-sm">{g.opening ?? ''}</td>
+                          <td className="small hide-sm">{openingOf(g) ?? ''}</td>
                           <td>
                             {r && (
                               <span className={`badge wrap ${KIND_BADGE[r.kind]}`} title={r.ply !== undefined ? `Move ${Math.floor(r.ply / 2) + 1}` : ''}>

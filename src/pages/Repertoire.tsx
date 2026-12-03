@@ -4,6 +4,7 @@ import type { PageProps } from '../App';
 import { db } from '../db/db';
 import { addEdges, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, splitOff } from '../db/repertoire';
 import { loadOpeningIndex, nameParts } from '../lib/openingNames';
+import { OpeningName } from '../components/OpeningName';
 import { catchAllName, catchAllOf, chapterGap, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, sourcesOf, trainable } from '../lib/chapters';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { ChaptersPanel, ChapterSwitcher } from '../components/ChaptersPanel';
@@ -230,7 +231,6 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
   // Phones: the board, its buttons and the moves fit on the first screen (see .builder-phone).
   const phone = useMediaQuery(PHONE_QUERY);
   const [layoutVersion, setLayoutVersion] = useState(0);
-  const [opening, setOpening] = useState<string | undefined>();
   const [message, setMessage] = useState<string | null>(null);
   const autoAdd = settings.builderAutoAdd;
 
@@ -744,7 +744,6 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
     <div className="panel moves-panel">
       <div className="row moves-head">
         <h3 style={{ margin: 0 }}>Moves</h3>
-        {opening && !zen && <span className="muted small moves-opening">{opening}</span>}
         <span className="spacer" />
         {!zen && (
           <>
@@ -795,6 +794,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
           </>
         )}
       </div>
+      {!zen && <OpeningName keys={[START_KEY, ...line.slice(0, cursor).map((m) => m.key)]} />}
       {!zen &&
         // Lines of another chapter filed here: which, and a button to move them there.
         misfiled
@@ -1024,7 +1024,6 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
       onPlay={(san) => play(san)}
       onAdd={(san) => play(san, true)}
       onDelete={(id, san) => removeMove(id, san)}
-      onOpening={setOpening}
       reachHere={reach.loading ? undefined : reach.prob}
     />
   );

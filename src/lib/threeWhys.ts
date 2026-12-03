@@ -1,6 +1,7 @@
 /**
- * Reviewing a game the 3×3 way (Noël Studer): three moments a game — your three biggest swings, or ones
- * you pick because something felt wrong — and three questions at each: why did I play my move, why
+ * Reviewing a game the 3×3 way (after Noël Studer): the moments of a game — every mistake and blunder of
+ * yours (at least three, with the biggest inaccuracies in a cleaner game), and ones you pick because
+ * something felt wrong — and three questions at each: why did I play my move, why
  * isn't it ideal, why is the better move better; then what you'll do next time. Short enough to do
  * for every game (a blitz game shouldn't take 15 minutes), and aimed at the next game, not this one.
  * A move you can't understand yet is skipped: a wrong lesson is worse than none. Pure.
@@ -39,7 +40,7 @@ export interface MomentThought {
   dropped?: boolean;
 }
 
-/** Three moments a game. */
+/** At least this many moments a game: every mistake and blunder, and in a cleaner game the biggest inaccuracies too. */
 export const MOMENTS = 3;
 
 export interface Moment {
@@ -68,8 +69,10 @@ export function pickMoments(review: GameReview | undefined, you: Color, thinking
     chosen.set(ply, { ply, loss: s?.loss ?? 0, ...(s?.judgement ? { judgement: s.judgement } : {}), ...((s?.best ?? review?.best[ply]) ? { best: (s?.best ?? review?.best[ply])! } : {}), ...(picked ? { picked } : {}) });
   };
   for (const [k, v] of Object.entries(thinking)) if (!v.dropped && (v.picked || wrote(v))) add(Number(k), !!v.picked);
+  // Every mistake and blunder of yours; inaccuracies only to make up three.
   for (const s of [...yours].sort((a, b) => b.loss - a.loss)) {
-    if (chosen.size >= MOMENTS) break;
+    const serious = s.judgement === 'mistake' || s.judgement === 'blunder';
+    if (!serious && chosen.size >= MOMENTS) continue;
     if (!chosen.has(s.ply) && !t(s.ply)?.dropped) add(s.ply);
   }
   return [...chosen.values()].sort((a, b) => a.ply - b.ply);

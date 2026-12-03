@@ -29,7 +29,7 @@ export interface PrepSummary {
   detail?: ReactNode;
 }
 
-/** One of the game's three moments, as the checklist shows it. */
+/** One of the game's moments (your mistakes), as the checklist shows it. */
 export interface MomentChip {
   ply: number;
   label: string;
@@ -65,7 +65,7 @@ export function QuickReview({
   prepPly?: number;
   /** The board is there now. */
   atPrep: boolean;
-  /** The three moments; undefined: no computer review yet. */
+  /** The moments; undefined: no computer review yet. */
   moments?: MomentChip[];
   /** The board is at a move of yours that isn't one of them: make it one. */
   pick?: () => void;
@@ -102,9 +102,9 @@ export function QuickReview({
           {atPrep && prep.detail && <div className="qr-detail">{prep.detail}</div>}
         </li>
         <li className={moments?.length && moments.every((m) => m.done) ? 'done' : ''}>
-          3 moments, 3 whys{' '}
+          {moments?.length ? `${moments.length} moment${moments.length === 1 ? '' : 's'}` : 'Your mistakes'}, 3 whys{' '}
           {moments === undefined ? (
-            <span className="muted">— your biggest swings, once Stockfish has gone through the game</span>
+            <span className="muted">— every mistake of yours, once Stockfish has gone through the game</span>
           ) : (
             <>
               {moments.map((m, i) => (
@@ -116,7 +116,7 @@ export function QuickReview({
                   </button>
                 </span>
               ))}
-              {!moments.length && <span className="muted">— no swings of yours</span>}
+              {!moments.length && <span className="muted">— none in this game</span>}
               {pick && (
                 <>
                   {' · '}

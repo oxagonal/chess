@@ -40,6 +40,10 @@ import { EnginePanel } from '../components/EnginePanel';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { ChaptersPanel } from '../components/ChaptersPanel';
 import { GameReviewPanel, useComputerReview } from '../components/GameReviewPanel';
+import { OpeningName } from '../components/OpeningName';
+import { useOpeningIndex } from '../components/ChapterTree';
+import { useNicknames } from '../db/nicknames';
+import { openingAlong, openingLabel } from '../lib/openingNames';
 import { TakeawaysPanel } from '../components/TakeawaysPanel';
 import { AnnotationMenu, type AnnotationTarget } from '../components/AnnotationMenu';
 import { annotateProps } from '../components/NotePopover';
@@ -196,6 +200,10 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
 
   // Stockfish goes through a game you open by itself (and carries on with one it didn't finish).
   const reviewRun = useComputerReview(game, replay?.positions);
+  // The game's positions by key, for its opening's name (the book's, and yours).
+  const gameKeys = useMemo(() => replay?.positions.map(keyOf) ?? [], [replay]);
+  const openingIndex = useOpeningIndex();
+  const nicknames = useNicknames();
 
   if (game === undefined || !graphs || !replay) return <div className="muted">Loading…</div>;
   if (!game) return <Empty>Game not found.</Empty>;
@@ -298,6 +306,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   };
   const key = keyOf(pos);
   const opp = game.userColor === 'white' ? game.black : game.white;
+  // The line to the board's position (through a side line you're trying), and the game's opening.
+  const lineKeys = inLine ? [...gameKeys.slice(0, selLine.from + 1), ...tried.positions.slice(1, at + 1).map(keyOf)] : gameKeys.slice(0, cur + 1);
+  const gameOpening = openingLabel(openingAlong(gameKeys, openingIndex, nicknames)) ?? game.opening;
   const orientation = flipped ? opposite(game.userColor) : game.userColor;
 
   // Arrows: where you left your prep (your prepared moves vs what was played), and at the computer's
@@ -306,7 +317,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const review = withLiveEvals(game.review, game.liveEvals, replay.positions.length, replay.ucis, game.bestLines);
   if (!inLine) visitedRef.current.plies.add(cur);
   const allSwings = review ? swings(review) : [];
-  // The 3×3 review: three moments (your biggest swings, or ones you pick), three whys at each. The board
+  // The 3×3 review: the moments (every mistake of yours, or ones you pick), three whys at each. The board
   // at one — or in a line tried from it — brings up its questions.
   const doneReview = review?.complete !== false ? review : undefined;
   const moments = pickMoments(doneReview, game.userColor, game.thinking);
@@ -415,6 +426,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
         <span className="spacer" />
         <span className="muted small">Play on the board to try a line · {stacked ? 'long-press' : 'right-click'} a move to annotate it</span>
       </div>
+      <OpeningName keys={lineKeys} />
       <div className="moves-body">
         <MoveList
           moves={replay.sans.map((san, i) => {
@@ -642,7 +654,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
         <div className="muted small">
           {fmtDate(game.playedAt)} · {sourceName(game.source)} {game.timeClass}
           {game.event ? ` · ${game.event}` : ''} · {game.result}
-          {game.opening ? ` · ${game.opening}` : ''}{' '}
+          {gameOpening ? ` · ${gameOpening}` : ''}{' '}
           {game.url && (
             <a href={game.url} target="_blank" rel="noreferrer">
               open on site ↗
@@ -775,7 +787,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     const atPrep = !inLine && prepPly !== undefined && cur === prepPly;
     // Closed for this visit: coming back to the move shows it again.
     if (prepClosed && !atPrep) setPrepClosed(false);
-    // At one of the three moments (or in a line tried from it): its three whys pop up.
+    // At one of the moments (or in a line tried from it): its three whys pop up.
     if (whysClosed !== undefined && whysClosed !== activeMoment?.ply) setWhysClosed(undefined);
     const whysCard = activeMoment && whysClosed !== activeMoment.ply && (
       <>
@@ -830,7 +842,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
                 <div className="menu-note muted small keep-case">
                   {fmtDate(game.playedAt)} · {sourceName(game.source)} {game.timeClass}
                   {game.event ? ` · ${game.event}` : ''} · {game.result}
-                  {game.opening ? ` · ${game.opening}` : ''}
+                  {gameOpening ? ` · ${gameOpening}` : ''}
                 </div>
                 {game.url && <button onClick={() => window.open(game.url, '_blank', 'noreferrer')}>Open on {sourceName(game.source)} ↗</button>}
                 {game.source === 'otb' && (
