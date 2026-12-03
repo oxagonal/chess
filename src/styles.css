@@ -319,8 +319,9 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .plan-add { align-self: flex-start; margin: 6px 10px; }
 .master-games ul { margin: 4px 0 0; padding-left: 18px; }
 .master-games li { margin: 2px 0; }
-.has-plan::after { content: '◆'; font-size: 0.55em; vertical-align: super; margin-left: 2px; color: var(--accent2); }
-.current.has-plan::after { color: #fff; }
+/* Drawn rather than a ◆ character: at this size fonts blur it into a blob. */
+.has-plan::after { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 1px 0 5px; vertical-align: 0.6em; background: var(--accent2); transform: rotate(45deg); }
+.current.has-plan::after { background: #fff; }
 .train-plan { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: rgba(90, 158, 227, 0.08); border-left: 3px solid var(--accent2); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .train-plan.ahead { margin: 0 0 8px; }
 .train-plan .plan-text { white-space: pre-wrap; }

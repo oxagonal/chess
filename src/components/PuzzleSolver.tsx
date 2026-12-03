@@ -14,6 +14,7 @@ import { clock as fmtClock } from '../lib/quickReview';
 import { MISS_REASONS, type MissReason } from '../lib/tacticCards';
 import { parseSquare } from 'chessops/util';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
+import { typingIn } from '../lib/typing';
 
 const LICHESS = 'https://lichess.org';
 
@@ -603,7 +604,7 @@ export function PuzzleSolver({
   nav.current = { back, forward, takeBack: takeBackMove };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest('input, textarea, select')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
       if (e.key === 'ArrowLeft') nav.current.back();
       else if (e.key === 'ArrowRight') nav.current.forward();
       else if (e.key === 'Backspace' || e.key === 'Delete') nav.current.takeBack();

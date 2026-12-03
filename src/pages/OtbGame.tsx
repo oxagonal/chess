@@ -10,6 +10,7 @@ import { playSan, playUci, startPos, type Color } from '../lib/chess';
 import { draftFromPgn, draftOf, isoDay, makeOtbGame, readPgnGames, sideOf, type OtbDraft, type PgnGame } from '../lib/otb';
 import type { TimeClass } from '../lib/importers/common';
 import type { StoredGame } from '../lib/types';
+import { typingIn } from '../lib/typing';
 
 type Outcome = 'win' | 'draw' | 'loss' | 'unknown';
 
@@ -74,7 +75,7 @@ export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; in
   // ← / → step through the moves.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest('input, textarea, select')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
       if (e.key === 'ArrowLeft') setCursor((c) => Math.max(0, c - 1));
       if (e.key === 'ArrowRight') setCursor((c) => Math.min(line.length - 1, c + 1));
     };

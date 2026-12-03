@@ -49,6 +49,7 @@ import { href, navigate } from '../router';
 import type { GameSource, StoredGame } from '../lib/types';
 import { saveThought, ThreeWhys } from '../components/ThreeWhys';
 import { isDone, pickMoments, thoughtText } from '../lib/threeWhys';
+import { typingIn } from '../lib/typing';
 
 /** Outline piece symbols for the material balance (text presentation, never emoji). */
 
@@ -132,7 +133,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Not with Ctrl / ⌘ / Alt: those are the browser's (Ctrl+F finds, Alt+← goes back).
-      if (!replay || e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest('input, textarea, select, [contenteditable]')) return;
+      if (!replay || e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
       if (e.key === 'ArrowLeft') nav.current.back();
       else if (e.key === 'ArrowRight') nav.current.forward();
       else if (e.key === 'Home') nav.current.start();

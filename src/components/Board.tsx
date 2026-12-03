@@ -128,12 +128,20 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
       api.current?.redrawAll();
     });
     ro.observe(node);
+    // Chessground doesn't take focus when you play on it, so a checkbox or field you used last would
+    // keep it, and ← → would go there instead of through the moves. Using the board lets go of it.
+    const release = () => {
+      const active = document.activeElement as HTMLElement | null;
+      if (active && active !== document.body && !node.contains(active)) active.blur();
+    };
+    node.addEventListener('pointerdown', release, true);
     watchTwoFingerDraw();
     const unbindDrawing = bindTwoFingerDrawing(node, () => api.current, () => twoFingerDraw);
     const onAnimation = (on: boolean) => api.current?.set({ animation: { enabled: on } });
     animationListeners.add(onAnimation);
     return () => {
       animationListeners.delete(onAnimation);
+      node.removeEventListener('pointerdown', release, true);
       unbindDrawing();
       ro.disconnect();
       api.current?.destroy();

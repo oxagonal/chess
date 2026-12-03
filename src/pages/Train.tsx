@@ -28,6 +28,7 @@ import { Builder } from './Repertoire';
 import { computeInsights, movesForLine, movesUnder, weakestMoves } from '../lib/insights';
 import { formatInterval, isDue, isNew, Rating, type Grade } from '../lib/srs';
 import type { RepMove, ReviewCard } from '../lib/types';
+import { typingIn } from '../lib/typing';
 
 /** Where a session goes back to: the Map of what it trained ('all': the Map as you left it). */
 const mapHref = (rep: string) => scopeHref(rep === 'all' ? undefined : rep);
@@ -699,8 +700,8 @@ function Session({ setup }: { setup: SessionSetup }) {
   const stepForward = useCallback(() => setView((v) => (v === null || v + 1 >= idx ? null : v + 1)), [idx]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (e.ctrlKey || e.metaKey || e.altKey || (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) return;
+      // While a line is being edited the builder's own keys move through it.
+      if (editing || e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         stepBack();
@@ -711,7 +712,7 @@ function Session({ setup }: { setup: SessionSetup }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [stepBack, stepForward]);
+  }, [stepBack, stepForward, editing]);
 
   const total = queue.length;
   const progress = total ? (total - pendingRef.current.size) / total : 1;

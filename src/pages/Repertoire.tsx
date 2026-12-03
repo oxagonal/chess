@@ -40,6 +40,7 @@ import { type CoverageResult, type PositionStats, type RepMove, type Repertoire 
 import { isDue, isNew } from '../lib/srs';
 import { RepGraph } from '../lib/graph';
 import { confetti } from '../components/Confetti';
+import { typingIn } from '../lib/typing';
 
 export function RepertoirePage({ route }: PageProps) {
   const id = route.path[1];
@@ -504,7 +505,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
   // keyboard navigation (not with Ctrl / ⌘ / Alt: those are the browser's — Ctrl+F finds, Alt+← goes back)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest('input, textarea, select')) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
       if (e.key === 'ArrowLeft') setCursor((c) => Math.max(0, c - 1));
       else if (e.key === 'ArrowRight') forward();
       else if (e.key === 'Home') setCursor(0);
