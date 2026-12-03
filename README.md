@@ -182,7 +182,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   the board: find the rest and it's a soft pass (✓~), a wrong move a miss. Unchecking "Write the line first"
   gives move-by-move solving. Afterwards the puzzle is a small study: the game from move 1 with the players'
   names, titles and ratings, Stockfish, any move you like. After a miss: one tap for why (didn't see the
-  move · missed their defence · miscalculated · misjudged the end · rushed), then you replay the solution
+  move · missed their defence · miscalculated · didn't calculate far enough · misjudged the end · rushed), then you replay the solution
   yourself — your moves, their replies played for you, a hint arrow when you go wrong — before the next
   puzzle; doing it sticks better than watching it. The missed puzzle then comes back to solve again cold,
   spaced (the next day, then 3, 7 and 30 days), mixed into your blocks and never rated; solved twice in a

@@ -314,7 +314,7 @@ export interface PuzzleAttempt {
   /** A missed puzzle solved again (a card): not sent to Lichess. */
   review?: boolean;
   /** Missed: why (your tap afterwards). */
-  reason?: 'unseen' | 'defence' | 'calc' | 'eval' | 'rushed';
+  reason?: 'unseen' | 'defence' | 'calc' | 'short' | 'eval' | 'rushed';
   startedAt: number;
   /** Sent to Lichess, whether it counted toward your Lichess puzzle rating, and the change it made. */
   reported?: boolean;

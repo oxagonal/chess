@@ -592,13 +592,21 @@ export function PuzzleSolver({
     const next = (phase === 'done' && kids.find((k) => k.tags.includes('solution'))) || kids[0];
     if (next) go(next.id);
   };
-  const nav = useRef({ back, forward });
-  nav.current = { back, forward };
+  const takeBackMove = () => {
+    if (mode !== 'write' || phase !== 'solve' || !node.tags.includes('mine') || !node.parent) return;
+    const parent = node.parent;
+    tree.remove(cursor);
+    setCursor(parent);
+    bump();
+  };
+  const nav = useRef({ back, forward, takeBack: takeBackMove });
+  nav.current = { back, forward, takeBack: takeBackMove };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || (e.target as HTMLElement)?.closest('input, textarea, select')) return;
       if (e.key === 'ArrowLeft') nav.current.back();
       else if (e.key === 'ArrowRight') nav.current.forward();
+      else if (e.key === 'Backspace' || e.key === 'Delete') nav.current.takeBack();
       else return;
       e.preventDefault();
     };
@@ -729,19 +737,11 @@ export function PuzzleSolver({
               {info && !notice && <div className="small muted">{info}</div>}
     </>
   );
-  const takeBack = mode === 'write' && phase === 'solve' && hasMine && (
-    <button
-      className="small ghost"
-      onClick={() => {
-        const parent = node.parent!;
-        tree.remove(cursor);
-        setCursor(parent);
-        bump();
-      }}
-      title="Take back this move and what follows"
-      aria-label="Take back"
-    >
-      {phone ? '✕' : '✕ Take back'}
+  // Take back: always in its place while you write (greyed out on a move that isn't yours to take back),
+  // so the row doesn't jump; Backspace does it too.
+  const takeBack = mode === 'write' && phase === 'solve' && (
+    <button className="take-back" disabled={!hasMine} onClick={() => nav.current.takeBack()} title="Take back this move and what follows (Backspace)">
+      ↶ Take back
     </button>
   );
   const checkBtn = mode === 'write' && phase === 'solve' && (
@@ -846,6 +846,7 @@ export function PuzzleSolver({
           {missReview}
           <div className="pp-tree">{treeEl}</div>
           {writeTools}
+          {mode === 'write' && showSolutionBtn && <div className="row pp-give-up">{showSolutionBtn}</div>}
           {engineEl}
           {phase === 'done' && <div className="row">{lichessLink}</div>}
         </div>
@@ -867,7 +868,7 @@ export function PuzzleSolver({
                 ▶
               </button>
             </span>
-            {showSolutionBtn}
+            {mode !== 'write' && showSolutionBtn}
           </div>
         )}
       </div>

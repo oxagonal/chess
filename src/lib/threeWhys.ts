@@ -9,12 +9,13 @@ import type { Color } from './chess';
 import { swings, type GameReview, type Judgement } from './review';
 
 /** What went wrong in your thinking at a moment (one tap). */
-export type WhyReason = 'unseen' | 'defence' | 'calc' | 'eval' | 'rushed' | 'time';
+export type WhyReason = 'unseen' | 'defence' | 'calc' | 'short' | 'eval' | 'rushed' | 'time';
 
 export const WHY_REASONS: { key: WhyReason; label: string; tip: string }[] = [
   { key: 'unseen', label: "Didn't see it", tip: 'Before you move, look at your candidates: every check, capture, threat and pawn break — yours first.' },
   { key: 'defence', label: 'Missed their reply', tip: "Before you move, ask what your opponent will do after it: their checks, captures and threats." },
   { key: 'calc', label: 'Miscalculated', tip: 'Calculate to the end of the line, one move at a time, and picture each position before going on.' },
+  { key: 'short', label: "Didn't calculate far enough", tip: "Don't stop at a capture or a check: go on until nothing hangs and they have no checks, captures or threats left, then judge the position." },
   { key: 'eval', label: 'Misjudged it', tip: 'At the end of a line, count the material and look for their counterplay before calling it good.' },
   { key: 'rushed', label: 'Played too fast', tip: 'At a critical moment (a capture, a check, a change in the pawns), slow down and look at your candidates.' },
   { key: 'time', label: 'Short of time', tip: 'Spend less early on: keep time for the critical moments (and play faster in the opening you know).' },

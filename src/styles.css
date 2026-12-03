@@ -959,6 +959,10 @@ details[open] > .ctree-summary::before { transform: rotate(90deg); }
 }
 .pp-nav { display: flex; gap: 6px; flex: none; }
 .pp-nav > button { min-height: 40px; min-width: 40px; padding: 0 8px; }
+/* Take back: a real button (the size of the arrows), not a small ✕. */
+button.take-back { white-space: nowrap; }
+.pp-actions > button.take-back { padding: 0 12px; }
+.pp-give-up { justify-content: flex-end; }
 /* Right thumb (Settings): the main buttons of a phone's bottom row on the right; the move arrows keep
    their order (in their own group, or by moving the rest to the left). */
 @media (max-width: 700px) {
