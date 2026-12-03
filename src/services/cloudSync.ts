@@ -335,6 +335,13 @@ export async function startFreshGist(): Promise<void> {
   await runSync();
 }
 
+/** A database step the browser stopped (no error of its own), or one that closed under it. */
+export function wasStopped(e: unknown): boolean {
+  const err = e as { name?: string; inner?: { name?: string } | null } | undefined;
+  // An abort that carries an error of its own (the storage is full…) is a real failure.
+  return (err?.name === 'AbortError' && (!err.inner || err.inner.name === 'AbortError')) || err?.name === 'TransactionInactiveError';
+}
+
 /** Sync now (or right after the sync that is already running). */
 export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
   if (!config) return Promise.resolve();
@@ -346,8 +353,10 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
     let repairedGist = false;
     let movedGist = false;
     let reopened = false;
+    let retriedStop = false;
     do {
       again = false;
+      const wasDirty = dirtySince;
       dirtySince = 0;
       clearTimeout(timer);
       const c: SyncConfig | undefined = config;
@@ -359,6 +368,23 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
         failures = 0;
         setStatus({ state: 'idle', lastSyncAt: Date.now(), message: undefined });
       } catch (e) {
+        // What this device changed still has to go out.
+        if (wasDirty && !dirtySince) dirtySince = wasDirty;
+        // The browser stopped a database step partway (an iPhone does when you switch away from the
+        // app mid-sync): nothing half-written is kept. Again now, or when you're back in the app.
+        if (wasStopped(e)) {
+          if (document.visibilityState === 'hidden') {
+            dirtySince ||= Date.now();
+            setStatus({ state: 'idle', message: undefined });
+            break;
+          }
+          if (!retriedStop) {
+            retriedStop = true;
+            again = true;
+            continue;
+          }
+          e = new Error('The browser stopped the sync partway (your data is safe). It will try again in a moment.');
+        }
         // Safari lost the connection to this device's database: reopen it and try again (once), else reload.
         if (isConnectionLost(e)) {
           if (!reopened && (await reopen(appDb))) {

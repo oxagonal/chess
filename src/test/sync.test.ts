@@ -556,3 +556,15 @@ describe('the chapters’ own goal: 1 in 20', () => {
     expect((await getSettings()).chapterOneInN).toBe(100);
   });
 });
+
+describe('a sync the browser stops', () => {
+  it('is tried again, not reported as failed — unless the abort has an error of its own', async () => {
+    const { wasStopped } = await import('../services/cloudSync');
+    const { default: Dexie } = await import('dexie');
+    expect(wasStopped(new Dexie.AbortError())).toBe(true); // "Transaction aborted": switched away mid-sync
+    expect(wasStopped(new Dexie.AbortError('aborted', new DOMException('The transaction was aborted', 'AbortError')))).toBe(true);
+    expect(wasStopped(new Dexie.TransactionInactiveError())).toBe(true);
+    expect(wasStopped(new Dexie.AbortError(new DOMException('Quota exceeded', 'QuotaExceededError')))).toBe(false);
+    expect(wasStopped(new Error('Load failed'))).toBe(false);
+  });
+});
