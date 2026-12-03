@@ -138,23 +138,31 @@ const WAS_BETTER = 65;
  */
 export const CARD_MIN_LOSS = 10;
 
+/**
+ * Already lost before the move (your win chance with best play below this, about −2.3 or worse):
+ * every move loses there, so there's no punishment worth finding and no better move to learn.
+ */
+export const ALREADY_LOST = 30;
+
 /** You marked the move ? or ?? yourself: a card whatever the engine says. */
 const marked = (game: StoredGame, ply: number) => !!game.annotations?.[String(ply)]?.glyphs?.some((g) => g === '?' || g === '??');
 
 /**
- * Not a mistake after all: the engine's own move (a drop in the numbers there is two searches
- * disagreeing), or one that cost less than a mistake's worth of win chance — a won position still won.
+ * Not a mistake worth a card: the engine's own move (a drop in the numbers there is two searches
+ * disagreeing), one that cost less than a mistake's worth of win chance (a won position still won), or
+ * one in a position that was lost already.
  */
 function notAMistake(game: StoredGame, ply: number, engineMove: string | undefined, before: Score | undefined, after: Score | undefined): boolean {
   if (marked(game, ply)) return false;
   if (engineMove && engineMove === ucisOf(game.sans.slice(0, ply + 1))[ply]) return true;
+  if (before && winFor(before, game.userColor) < ALREADY_LOST) return true;
   return !!before && !!after && winFor(before, game.userColor) - winFor(after, game.userColor) < CARD_MIN_LOSS;
 }
 
 /** Worth a card, as far as the engine has looked: see notAMistake. */
 export const worthACard = (game: StoredGame, m: GameMistake) => !notAMistake(game, m.ply, m.best, m.before, m.after);
 
-/** A card made before cards had to be real mistakes (a swing at +9, or the engine's own move): to drop. */
+/** A card made before cards had to be real mistakes (a swing at +9, the engine's own move, a lost position): to drop. */
 export function staleGameCard(card: TacticCard, game: StoredGame): boolean {
   const g = card.game;
   if (card.source !== 'game' || !g) return false;
@@ -298,6 +306,6 @@ export const BETTER_MOVE_OK_LOSS = 5;
 export { LINE_GAIN, LINE_MAX_PLIES, solutionLine } from './lineGain';
 
 /** How game cards' solutions are made now (see lineChecked). */
-export const LINE_VERSION = 2;
-/** A game card whose solution isn't made the current way yet (only the engine's first move, or not cut to only moves). */
+export const LINE_VERSION = 3;
+/** A game card whose solution isn't made the current way yet (only the engine's first move, not cut to only moves, or a quiet line stopped after one move). */
 export const needsLine = (card: TacticCard) => card.source === 'game' && !!card.game && card.game.lineChecked !== LINE_VERSION;

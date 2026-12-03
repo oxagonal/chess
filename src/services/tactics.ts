@@ -47,7 +47,7 @@ export async function addGameCards(game: StoredGame): Promise<number> {
 let pruning: Promise<string[]> | undefined;
 /**
  * Once a session: drop the game cards that aren't real mistakes (made by an older rule: a swing in a
- * position that stayed won, or the engine's own move). The ids that went (the same answer to every caller).
+ * position that stayed won, the engine's own move, or a move in a position already lost). The ids that went (the same answer to every caller).
  */
 export function pruneGameCards(): Promise<string[]> {
   pruning ??= prune().catch(() => []);
@@ -203,7 +203,8 @@ async function topTwo(pos: Position): Promise<TopTwo | undefined> {
 /**
  * A game card's solution as the engine's whole line — until it has won something (solutionLine) — so
  * a sacrifice asks for its follow-up too, not only the first move; and like a Lichess puzzle, only
- * while your move is the only good one (onlyMovesLine). Done once per card (saved); as it was if the
+ * while your move is the only good one (onlyMovesLine), which also keeps a quiet line's forced
+ * follow-up (25...Qb1+ 26.Kh2 Qf5). Done once per card (saved); as it was if the
  * engine can't say.
  */
 export async function withSolutionLine(card: TacticCard): Promise<TacticCard> {
@@ -213,8 +214,7 @@ export async function withSolutionLine(card: TacticCard): Promise<TacticCard> {
   if (!start || !first) return card;
   let line: string[];
   try {
-    // Made the whole line before: just cut it now.
-    line = card.game?.lineChecked === true ? [...card.puzzle.puzzle.solution] : solutionLine(start.pos, await engineLine(keyOf(start.pos), first));
+    line = solutionLine(start.pos, await engineLine(keyOf(start.pos), first));
     if (!line.length || line[0] !== first) line = [first];
     line = await onlyMovesLine(start.pos, line, topTwo);
   } catch {

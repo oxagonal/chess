@@ -22,7 +22,9 @@ export const LINE_MAX_PLIES = 11;
  * The moves a card asks for, from the engine's line `pv` (standard UCI, starting with the solver's
  * move): through the solver's move that mates, or after which they're LINE_GAIN points up on the start
  * and still are after the reply. A sacrifice's whole point — 33.Rxg7+ Kxg7 34.Bc3+ Kg6 35.Bxb2 — not
- * just its first move. A line that wins nothing that soon (a quiet best move): only its first move.
+ * just its first move. A line that wins nothing that soon: all of it (up to LINE_MAX_PLIES, ending on
+ * the solver's move), for onlyMovesLine to cut to the stretch of only moves — 25...Qb1+ 26.Kh2 Qf5,
+ * where the check makes no sense without the queen's return.
  */
 export function solutionLine(start: Position, pv: readonly string[]): string[] {
   const side = start.turn;
@@ -39,7 +41,7 @@ export function solutionLine(start: Position, pv: readonly string[]): string[] {
     const reply = pv[i + 1] ? playUci(pos, pv[i + 1]) : undefined;
     if (pointsFor(reply?.pos ?? pos, side) - base >= LINE_GAIN) return out;
   }
-  return out.slice(0, 1);
+  return out.slice(0, out.length % 2 ? out.length : out.length - 1);
 }
 
 

@@ -84,27 +84,32 @@ describe('only real mistakes become cards', () => {
     expect(staleGameCard(card('best', 'f1c4', 300, 0), g)).toBe(true);
     // A real blunder stays.
     expect(staleGameCard(card('punish', 'd2d3', 30, -300), g)).toBe(false);
+    // Lost before it (−2.7, the best move −3.6 deeper): every move loses — dropped.
+    expect(staleGameCard(card('punish', 'd2d3', -270, -510), g)).toBe(true);
     // Marked ? yourself: stays.
     const mine = { ...g, annotations: { 4: { glyphs: ['?'] } } } as unknown as StoredGame;
     expect(staleGameCard(card('punish', 'd2d3', 930, 710), mine)).toBe(false);
   });
 });
 
-describe('a blunder when you were already losing', () => {
-  it('many moves kept it at about −4, yours lost more: their punishment to find; old cards are sorted again', () => {
+describe('a blunder when you were worse', () => {
+  it('many moves kept it at about −1.5, yours lost more: their punishment to find; old cards are sorted again', () => {
     const sans = ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6', 'Qxf7#'];
     const cp = (v: number) => ({ cp: v });
-    // You are Black; before 3...Nf6 White is +3.95, the second-best move +4.47 (barely worse).
-    const evals = [cp(30), cp(30), cp(20), cp(300), cp(380), cp(395), { mate: 1 }, { mate: 0 }];
+    // You are Black; before 3...Nf6 White is +1.5, the second-best move +1.9 (barely worse).
+    const evals = [cp(30), cp(30), cp(20), cp(120), cp(140), cp(150), { mate: 1 }, { mate: 0 }];
     const game = {
       id: 'lichess:x:y', white: 'Opp', black: 'Me', userColor: 'black', timeClass: 'blitz', playedAt: 5, sans,
-      review: { depth: 18, analyzedAt: 1, complete: true, evals, second: evals.map((_, i) => (i === 5 ? cp(447) : null)), best: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d3', 'g7g6', 'h5f7', null] },
+      review: { depth: 18, analyzedAt: 1, complete: true, evals, second: evals.map((_, i) => (i === 5 ? cp(190) : null)), best: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d3', 'g7g6', 'h5f7', null] },
     } as unknown as StoredGame;
     const m = mistakeAt(game, 5);
     expect([m.kind, m.reply]).toEqual(['punish', 'h5f7']);
+    // Already lost before it (+3.95, every move losing): no card.
+    const lost = { ...game, review: { ...game.review!, evals: evals.map((e, i) => (i === 5 ? cp(395) : e)) } } as StoredGame;
+    expect(gameCards(lost, noon).filter((x) => x.id.endsWith(':5'))).toEqual([]);
     const [c] = gameCards(game, noon).filter((x) => x.id.endsWith(':5'));
     // The game's id has colons; the move's index is the last part.
-    expect([cardPly(c), c.game!.best, c.game!.after]).toEqual([5, cp(395), { mate: 1 }]);
+    expect([cardPly(c), c.game!.best, c.game!.after]).toEqual([5, cp(150), { mate: 1 }]);
     expect(needsUpgrade(c)).toBe(false);
     expect(needsUpgrade({ ...c, game: { ...c.game!, kind: undefined } })).toBe(true);
   });
@@ -193,9 +198,10 @@ describe('a game card asks for the whole line', () => {
     const pv = after(['Rxg7+', 'Kxg7', 'Bc3+', 'Kg6', 'Bxb2', 'Re2', 'Rb1']);
     expect(solutionLine(pos, pv)).toEqual(pv.slice(0, 5));
   });
-  it('a quiet best move: just that move; a mate: through the mate', () => {
+  it('a quiet line: all of it, ending on your move (cut to only moves later); a mate: through the mate', () => {
     const quiet = play(['e4', 'e5']);
-    expect(solutionLine(quiet.pos, play(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6']).ucis.slice(2))).toEqual([play(['e4', 'e5', 'Nf3']).ucis[2]]);
+    const ucis = play(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6']).ucis.slice(2);
+    expect(solutionLine(quiet.pos, ucis)).toEqual(ucis.slice(0, 3));
     const scholars = play(['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6']);
     expect(solutionLine(scholars.pos, play([...['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6'], 'Qxf7#']).ucis.slice(6))).toEqual(['h5f7']);
   });
