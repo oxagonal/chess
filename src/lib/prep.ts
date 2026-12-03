@@ -51,12 +51,18 @@ export interface RepWithGraph {
   graph: RepGraph;
 }
 
-/** Every position of the game: keys[i] = before move i (keys[n] = after the last move). */
+/**
+ * How far into a game its prep is looked for (leaving it, and coming back by transposition): 40 moves.
+ * Replaying whole games — hundreds of them, on several pages — is what made pages slow.
+ */
+export const PREP_PLIES = 80;
+
+/** The game's positions up to PREP_PLIES: keys[i] = before move i (keys[n] = after the last move looked at). */
 function replayKeys(sans: readonly string[]): { keys: string[]; played: { san: string; uci: string }[] } {
   let pos: Position = startPos();
   const keys = [START_KEY];
   const played: { san: string; uci: string }[] = [];
-  for (const s of sans) {
+  for (const s of sans.slice(0, PREP_PLIES)) {
     const r = playSan(pos, s);
     if (!r) break;
     played.push({ san: r.san, uci: r.uci });
@@ -98,10 +104,60 @@ function rejoinsAfter(graph: RepGraph, keys: string[], played: { san: string; uc
   return out;
 }
 
+/**
+ * Results kept per repertoire (its moves, as a fingerprint — every page builds its own copy of the
+ * same graph) and game: the same game against the same lines is worked out once, not on every page and
+ * every render.
+ */
+const byGraph = new WeakMap<RepGraph, Map<string, Omit<PrepResult, 'gameId'>>>();
+const bySignature = new Map<string, Map<string, Omit<PrepResult, 'gameId'>>>();
+function resultsFor(graph: RepGraph): Map<string, Omit<PrepResult, 'gameId'>> {
+  let m = byGraph.get(graph);
+  if (m) return m;
+  let h = 0x811c9dc5;
+  for (const mv of graph.byId.values()) {
+    const s = `${mv.id}|${mv.fromKey}|${mv.san}|${mv.mine ? 1 : 0};`;
+    for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  }
+  const sig = `${graph.color}|${graph.root}|${graph.size}|${h >>> 0}`;
+  m = bySignature.get(sig);
+  if (!m) {
+    m = new Map();
+    bySignature.set(sig, m);
+    // A few repertoires' worth (they change as you edit).
+    if (bySignature.size > 6) bySignature.delete(bySignature.keys().next().value!);
+  }
+  byGraph.set(graph, m);
+  return m;
+}
+
 function analyzeAgainst(game: StoredGame, graph: RepGraph): Omit<PrepResult, 'gameId'> {
-  const { keys, played } = replayKeys(game.sans);
+  const cache = resultsFor(graph);
+  const key = `${game.id}|${game.userColor}|${game.sans.length}|${game.sans[game.sans.length - 1] ?? ''}`;
+  const known = cache.get(key);
+  if (known) return known;
+  const r = analyzeFresh(game, graph);
+  cache.set(key, r);
+  return r;
+}
+
+/** A game's positions up to PREP_PLIES, worked out once per game (every page and check uses them). */
+const replays = new Map<string, { keys: string[]; played: { san: string; uci: string }[] }>();
+export function gameKeys(game: Pick<StoredGame, 'id' | 'sans'>): { keys: string[]; played: { san: string; uci: string }[] } {
+  const k = `${game.id}|${game.sans.length}|${game.sans[game.sans.length - 1] ?? ''}`;
+  let r = replays.get(k);
+  if (!r) {
+    r = replayKeys(game.sans);
+    replays.set(k, r);
+    if (replays.size > 6000) replays.delete(replays.keys().next().value!);
+  }
+  return r;
+}
+
+function analyzeFresh(game: StoredGame, graph: RepGraph): Omit<PrepResult, 'gameId'> {
+  const { keys, played } = gameKeys(game);
   const exit = followFrom(graph, keys, played, 0);
-  if (!exit) return { kind: 'still-in-book', bookPlies: game.sans.length };
+  if (!exit) return { kind: 'still-in-book', bookPlies: Math.min(game.sans.length, played.length) };
   const base = { bookPlies: exit.ply, ply: exit.ply, key: exit.key, played: exit.played, playedUci: exit.playedUci };
   const rejoins = rejoinsAfter(graph, keys, played, exit.ply);
   const extra = rejoins.length ? { rejoins } : {};

@@ -4,10 +4,9 @@
  * chapter, and where the games leave your lines. Pure: the evaluations come from outside (a game's
  * review, else Lichess's cloud analysis or Stockfish: services/prepEvals).
  */
-import { playSan, START_KEY, startPos, type Color } from './chess';
-import type { Position } from 'chessops/chess';
+import type { Color } from './chess';
 import type { RepGraph } from './graph';
-import { analyzeGame, type PrepKind, type RepWithGraph } from './prep';
+import { analyzeGame, gameKeys, type PrepKind, type RepWithGraph } from './prep';
 import type { Score } from './review';
 import type { StoredGame } from './types';
 
@@ -53,19 +52,6 @@ export interface PrepGame {
   outIndex?: number;
 }
 
-/** Positions of the game's first `plies` moves: keys[i] is before move i. */
-function keysOf(sans: readonly string[], plies: number): string[] {
-  let pos: Position = startPos();
-  const keys = [START_KEY];
-  for (let i = 0; i < Math.min(plies, sans.length); i++) {
-    const r = playSan(pos, sans[i]);
-    if (!r) break;
-    keys.push(r.key);
-    pos = r.pos;
-  }
-  return keys;
-}
-
 /**
  * The chapter a game was played in: the one whose lines it went deepest into before leaving your
  * prep. Where several go as deep (moves they share), the one whose opening it reached — and where it
@@ -102,7 +88,7 @@ export function prepGames(games: readonly StoredGame[], colorGraphs: readonly Re
     const kind = r.kind;
     const ended = kind === 'still-in-book';
     const at = ended ? game.sans.length : (r.ply ?? 0);
-    const keys = keysOf(game.sans, at + 1);
+    const keys = gameKeys(game).keys.slice(0, at + 2);
     if (keys.length <= at) continue; // a move that doesn't replay
     const mine = chapters.filter((c) => c.color === game.userColor);
     const outIndex = ended ? undefined : kind === 'end-of-prep' ? at : at + 1;
