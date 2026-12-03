@@ -1,7 +1,7 @@
 /**
  * Compare real games against your repertoire to find where you (or your opponent) left the book.
  */
-import { playSan, START_KEY, startPos, turnOfKey, type Color } from './chess';
+import { playSan, posFromFen, START_KEY, turnOfKey, type Color } from './chess';
 import type { Position } from 'chessops/chess';
 import type { RepGraph } from './graph';
 import type { StoredGame } from './types';
@@ -57,26 +57,73 @@ export interface RepWithGraph {
  */
 export const PREP_PLIES = 80;
 
-/** The game's positions up to PREP_PLIES: keys[i] = before move i (keys[n] = after the last move looked at). */
-function replayKeys(sans: readonly string[]): { keys: string[]; played: { san: string; uci: string }[] } {
-  let pos: Position = startPos();
-  const keys = [START_KEY];
-  const played: { san: string; uci: string }[] = [];
-  for (const s of sans.slice(0, PREP_PLIES)) {
-    const r = playSan(pos, s);
-    if (!r) break;
-    played.push({ san: r.san, uci: r.uci });
-    keys.push(r.key);
-    pos = r.pos;
+/**
+ * A game's positions, worked out as far as a check needs them (most games leave your prep in the
+ * first moves: replaying them to move 40 for every page is what made opening the app slow).
+ * keys[i] = the position before move i; keys[played.length] = after the last move worked out.
+ */
+interface Replay {
+  sans: readonly string[];
+  keys: string[];
+  played: { san: string; uci: string }[];
+  /** Where it got to, in the tree of moves your games share. */
+  node: Step;
+  /** That position, when just worked out (undefined: from the tree — set up again from its key if needed). */
+  pos?: Position;
+  done: boolean;
+}
+
+/**
+ * Your games share their first moves (they're your openings): each position reached by the same
+ * moves is worked out once, for all of them. A move as the game has it → what it leads to.
+ */
+interface Step {
+  key: string;
+  san: string;
+  uci: string;
+  next?: Map<string, Step>;
+}
+const TREE: Step = { key: START_KEY, san: '', uci: '' };
+let treeSize = 0;
+const TREE_MAX = 200_000;
+
+/** Work the game out to at least `n` moves (or as far as it goes). */
+function extend(r: Replay, n: number): void {
+  const upTo = Math.min(n, PREP_PLIES, r.sans.length);
+  while (!r.done && r.played.length < upTo) {
+    const raw = r.sans[r.played.length];
+    let step = r.node.next?.get(raw);
+    if (step) {
+      r.pos = undefined;
+    } else {
+      const pos = r.pos ?? posFromFen(r.node.key);
+      const m = pos && playSan(pos, raw);
+      if (!m) {
+        r.done = true;
+        break;
+      }
+      step = { key: m.key, san: m.san, uci: m.uci };
+      if (treeSize < TREE_MAX) {
+        (r.node.next ??= new Map()).set(raw, step);
+        treeSize++;
+      }
+      r.pos = m.pos;
+    }
+    r.played.push(step);
+    r.keys.push(step.key);
+    r.node = step;
   }
-  return { keys, played };
+  if (r.played.length >= Math.min(PREP_PLIES, r.sans.length)) r.done = true;
 }
 
 type Exit = { kind: 'you-deviated' | 'opponent-deviated' | 'end-of-prep'; ply: number; key: string; played: string; playedUci: string; expected?: string[] };
 
 /** Follow the game in prep from ply `from` until it leaves (undefined: it never does). */
-function followFrom(graph: RepGraph, keys: string[], played: { san: string; uci: string }[], from: number): Exit | undefined {
-  for (let i = from; i < played.length; i++) {
+function followFrom(graph: RepGraph, r: Replay, from: number): Exit | undefined {
+  const { keys, played } = r;
+  for (let i = from; ; i++) {
+    extend(r, i + 1);
+    if (i >= played.length) break;
     const key = keys[i];
     const edges = graph.childrenOf(key);
     const base = { ply: i, key, played: played[i].san, playedUci: played[i].uci };
@@ -90,12 +137,14 @@ function followFrom(graph: RepGraph, keys: string[], played: { san: string; uci:
 }
 
 /** After the game left prep at `exitPly`: each time it comes back (to a position with prep to follow). */
-function rejoinsAfter(graph: RepGraph, keys: string[], played: { san: string; uci: string }[], exitPly: number): Rejoin[] {
+function rejoinsAfter(graph: RepGraph, r: Replay, exitPly: number): Rejoin[] {
+  extend(r, PREP_PLIES);
+  const { keys, played } = r;
   const out: Rejoin[] = [];
   for (let i = exitPly + 1; i <= played.length - 1; i++) {
     const key = keys[i];
     if (!graph.has(key) || !graph.childrenOf(key).length) continue;
-    const exit = followFrom(graph, keys, played, i);
+    const exit = followFrom(graph, r, i);
     const { kind, ply, played: san, expected } = exit ?? ({} as Partial<Exit>);
     out.push({ ply: i - 1, key, inBook: (exit ? exit.ply : played.length) - i, ...(exit ? { left: { kind: kind!, ply: ply!, key: exit.key, played: san!, ...(expected ? { expected } : {}) } } : {}) });
     if (!exit) break;
@@ -141,28 +190,33 @@ function analyzeAgainst(game: StoredGame, graph: RepGraph): Omit<PrepResult, 'ga
   return r;
 }
 
-/** A game's positions up to PREP_PLIES, worked out once per game (every page and check uses them). */
-const replays = new Map<string, { keys: string[]; played: { san: string; uci: string }[] }>();
-export function gameKeys(game: Pick<StoredGame, 'id' | 'sans'>): { keys: string[]; played: { san: string; uci: string }[] } {
+/** Each game's replay, kept (every page and check uses it). */
+const replays = new Map<string, Replay>();
+function replayOf(game: Pick<StoredGame, 'id' | 'sans'>): Replay {
   const k = `${game.id}|${game.sans.length}|${game.sans[game.sans.length - 1] ?? ''}`;
   let r = replays.get(k);
   if (!r) {
-    r = replayKeys(game.sans);
+    r = { sans: game.sans, keys: [START_KEY], played: [], node: TREE, done: false };
     replays.set(k, r);
     if (replays.size > 6000) replays.delete(replays.keys().next().value!);
   }
   return r;
 }
 
+/** A game's positions and moves, to at least `upTo` moves (as far as it goes, and at most PREP_PLIES). */
+export function gameKeys(game: Pick<StoredGame, 'id' | 'sans'>, upTo = PREP_PLIES): { keys: readonly string[]; played: readonly { san: string; uci: string }[] } {
+  const r = replayOf(game);
+  extend(r, upTo);
+  return { keys: r.keys, played: r.played };
+}
+
 function analyzeFresh(game: StoredGame, graph: RepGraph): Omit<PrepResult, 'gameId'> {
-  const { keys, played } = gameKeys(game);
-  const exit = followFrom(graph, keys, played, 0);
-  if (!exit) return { kind: 'still-in-book', bookPlies: Math.min(game.sans.length, played.length) };
+  const r = replayOf(game);
+  const exit = followFrom(graph, r, 0);
+  if (!exit) return { kind: 'still-in-book', bookPlies: Math.min(game.sans.length, r.played.length) };
   const base = { bookPlies: exit.ply, ply: exit.ply, key: exit.key, played: exit.played, playedUci: exit.playedUci };
-  const rejoins = rejoinsAfter(graph, keys, played, exit.ply);
-  const extra = rejoins.length ? { rejoins } : {};
-  if (exit.kind === 'you-deviated') return exit.ply <= 1 ? { kind: 'other-opening', ...base, expected: exit.expected, ...extra } : { kind: 'you-deviated', ...base, expected: exit.expected, ...extra };
-  return { kind: exit.kind, ...base, ...extra };
+  if (exit.kind === 'you-deviated') return exit.ply <= 1 ? { kind: 'other-opening', ...base, expected: exit.expected } : { kind: 'you-deviated', ...base, expected: exit.expected };
+  return { kind: exit.kind, ...base };
 }
 
 const KIND_RANK: Record<PrepKind, number> = {
@@ -174,16 +228,26 @@ const KIND_RANK: Record<PrepKind, number> = {
   'no-repertoire': 0,
 };
 
-/** Analyse one game against every repertoire for the color you played; the deepest match wins. */
-export function analyzeGame(game: StoredGame, reps: readonly RepWithGraph[]): PrepResult {
+/**
+ * Analyse one game against every repertoire for the color you played; the deepest match wins. With
+ * `rejoins`, also the times it came back into that prep later (one game's review: it needs the game
+ * worked out to move 40, which lists of games don't).
+ */
+export function analyzeGame(game: StoredGame, reps: readonly RepWithGraph[], opts?: { rejoins?: boolean }): PrepResult {
   const candidates = reps.filter((r) => r.rep.color === game.userColor && r.graph.size > 0);
   if (!candidates.length) return { gameId: game.id, kind: 'no-repertoire', bookPlies: 0 };
   let best: PrepResult | undefined;
+  let bestGraph: RepGraph | undefined;
   for (const { rep, graph } of candidates) {
     const r: PrepResult = { gameId: game.id, repId: rep.id, ...analyzeAgainst(game, graph) };
     if (!best || r.bookPlies > best.bookPlies || (r.bookPlies === best.bookPlies && KIND_RANK[r.kind] > KIND_RANK[best.kind])) {
       best = r;
+      bestGraph = graph;
     }
+  }
+  if (opts?.rejoins && best!.ply !== undefined && best!.kind !== 'still-in-book') {
+    const rejoins = rejoinsAfter(bestGraph!, replayOf(game), best!.ply);
+    if (rejoins.length) return { ...best!, rejoins };
   }
   return best!;
 }

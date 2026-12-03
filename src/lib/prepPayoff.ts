@@ -88,7 +88,7 @@ export function prepGames(games: readonly StoredGame[], colorGraphs: readonly Re
     const kind = r.kind;
     const ended = kind === 'still-in-book';
     const at = ended ? game.sans.length : (r.ply ?? 0);
-    const keys = gameKeys(game).keys.slice(0, at + 2);
+    const keys = gameKeys(game, at + 1).keys.slice(0, at + 2);
     if (keys.length <= at) continue; // a move that doesn't replay
     const mine = chapters.filter((c) => c.color === game.userColor);
     const outIndex = ended ? undefined : kind === 'end-of-prep' ? at : at + 1;

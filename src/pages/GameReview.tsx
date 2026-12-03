@@ -110,7 +110,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   // computer review are saved, which happens as you go.
   const movesKey = game ? `${game.id}|${game.userColor}|${game.sans.join(' ')}` : '';
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const result = useMemo(() => (game && graphs ? analyzeGame(game, graphs) : undefined), [movesKey, graphs]);
+  const result = useMemo(() => (game && graphs ? analyzeGame(game, graphs, { rejoins: true }) : undefined), [movesKey, graphs]);
   const replay = useMemo(() => {
     if (!game) return undefined;
     let pos: Chess = startPos();

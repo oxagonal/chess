@@ -14,7 +14,7 @@ describe('back in prep', () => {
 
   it('notices when the game transposes back into your prep after leaving it', () => {
     // 2.Nc3 is off your book, but 5.Nxd4 brings the Four Knights back; your prep ends after 5...Nf6.
-    const r = analyzeGame(game('e4 c5 Nc3 e6 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Ndb5'), reps);
+    const r = analyzeGame(game('e4 c5 Nc3 e6 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Ndb5'), reps, { rejoins: true });
     expect(r.kind).toBe('opponent-deviated');
     expect(r.ply).toBe(2);
     expect(r.rejoins).toHaveLength(1);
@@ -22,9 +22,30 @@ describe('back in prep', () => {
   });
 
   it('says so when you leave it again once back, and stays quiet when the game never returns', () => {
-    const r = analyzeGame(game('e4 c5 Nc3 e6 Nf3 Nc6 d4 cxd4 Nxd4 d6'), reps);
+    const r = analyzeGame(game('e4 c5 Nc3 e6 Nf3 Nc6 d4 cxd4 Nxd4 d6'), reps, { rejoins: true });
     expect(r.rejoins![0].left).toMatchObject({ kind: 'you-deviated', ply: 9, played: 'd6', expected: ['Nf6'] });
-    expect(analyzeGame(game('e4 c5 c3 d5 exd5 Qxd5'), reps).rejoins).toBeUndefined();
+    expect(analyzeGame(game('e4 c5 c3 d5 exd5 Qxd5'), reps, { rejoins: true }).rejoins).toBeUndefined();
     expect(analyzeGame(game('e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Nf6'), reps).kind).toBe('still-in-book');
+  });
+});
+
+describe('replaying games', () => {
+  it('works out the same positions when games share their first moves', async () => {
+    const { gameKeys } = await import('../lib/prep');
+    const { playSan, startPos, START_KEY } = await import('../lib/chess');
+    const lines = ['e4 d5 e5 f5 exf6 Nxf6 Nf3 e6 Be2 Be7 O-O O-O', 'e4 d5 e5 f5 Nf3 e6 Be2 Be7 O-O Nh6', 'e4 d5 exd5 Qxd5 Nc3 Qa5', 'e4 d5 e5 f5 exf6 exf6 Qh5+ g6'];
+    lines.forEach((l, i) => {
+      const sans = l.split(' ');
+      let pos = startPos();
+      const want = [START_KEY];
+      for (const s of sans) {
+        const r = playSan(pos, s)!;
+        want.push(r.key);
+        pos = r.pos;
+      }
+      expect(gameKeys({ id: `t${i}`, sans }).keys).toEqual(want);
+    });
+    // A move that doesn't replay stops it there.
+    expect(gameKeys({ id: 'bad', sans: ['e4', 'd5', 'Ke3'] }).keys).toHaveLength(3);
   });
 });
