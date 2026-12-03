@@ -133,6 +133,38 @@ export async function splitOff(
 }
 
 /**
+ * Lines of a chapter that belong in another: they go on through that chapter's opening (`atKey`, a
+ * more specific one — Semi-Slav lines in "Queen's Pawn Game: Other lines"). Moved there with the moves
+ * to them, so they start from move 1, and taken out of this chapter along with the moves that only
+ * led to them — not this chapter's own opening (`keep`: its moves). Progress is untouched.
+ */
+export async function moveLinesTo(fromId: string, intoId: string, atKey: string, keep: readonly string[] = []): Promise<void> {
+  const chapter = await db.repertoires.get(fromId);
+  if (!chapter) throw new Error('Chapter not found');
+  const before = new RepGraph(chapter.color, await db.moves.where('repId').equals(fromId).toArray());
+  const into = [...before.byId.values()].filter((m) => m.toKey === atKey).map((m) => m.id);
+  if (!into.length) return;
+  await splitOff(fromId, into, { chapterId: intoId });
+  // What led only there now ends nowhere (a position that had moves after it and has none): out too.
+  const kept = new Set(keep);
+  await db.transaction('rw', [db.moves, db.repertoires], async () => {
+    let rest = await db.moves.where('repId').equals(fromId).toArray();
+    const gone: string[] = [];
+    for (;;) {
+      const g = new RepGraph(chapter.color, rest);
+      const dead = new Set(rest.filter((m) => !kept.has(m.id) && !g.childrenOf(m.toKey).length && before.childrenOf(m.toKey).length > 0).map((m) => m.id));
+      if (!dead.size) break;
+      gone.push(...dead);
+      rest = rest.filter((m) => !dead.has(m.id));
+    }
+    if (gone.length) {
+      await db.moves.bulkDelete(gone);
+      await db.repertoires.update(fromId, { updatedAt: Date.now() });
+    }
+  });
+}
+
+/**
  * Merge a chapter into another of the same color: its moves (with notes and symbols) join the
  * target, it's deleted, and repertoires that had it get the target instead. Progress is untouched.
  */

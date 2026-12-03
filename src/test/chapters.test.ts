@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db, openDb } from '../db/db';
-import { addLine, chapterForNewLine, createRepertoire, deleteMove, deleteRepertoire, deleteUnionMove, loadGraph, mergeChapter, setMoveComment, setNoTrain, splitChapter, splitOff } from '../db/repertoire';
+import { addLine, chapterForNewLine, createRepertoire, deleteMove, deleteRepertoire, deleteUnionMove, loadGraph, mergeChapter, moveLinesTo, setMoveComment, setNoTrain, splitChapter, splitOff } from '../db/repertoire';
 import { loadScopeGraph, repertoireScopeId } from '../db/scopes';
 import { cardIdOf, cardsOf, catchAllName, catchAllOf, chapterConflicts, chapterForLine, chapterGap, chapterPosition, chapterTrunk, matchChapter, migrateCardRows, routeLine, trainable, unionGraph } from '../lib/chapters';
 import openings from '../data/openings.json';
@@ -443,5 +443,55 @@ describe('a line going into another chapter', () => {
     expect([hit.index, hit.other.id]).toEqual([6, 'p']);
     // Moves the chapter already has aren't new: no warning for them.
     expect(entersOtherChapter(path('e4 e5 Bc4 Nc6 Nf3 Bc5 d3'), () => true, others)).toBeUndefined();
+  });
+});
+
+describe('a line on its way to this chapter’s opening', () => {
+  const names = buildOpeningIndex(openings as [string, string, string][]);
+  const path = (line: string) => movesFromLines('x', 'black', [line]).map((m) => ({ fromKey: m.fromKey, key: m.toKey, san: m.san }));
+
+  it("stays in this chapter though it passes through a catch-all's opening (1.d4)", async () => {
+    const { chapterTerritory, entersOtherChapter } = await import('../lib/chapters');
+    // "Queen's Pawn Game: Other lines" starts at 1.d4 and has its own lines from there.
+    const qp = new RepGraph('black', movesFromLines('q', 'black', ['d4 d5 Bf4 Nf6 e3 c5', 'd4 d5 Nf3 Nf6 Bg5 e6']));
+    const t = chapterTerritory(qp, names, "Queen's Pawn Game: Other lines")!;
+    expect(t.moves.map((m) => m.san)).toEqual(['d4']);
+    const others = [{ id: 'q', ...t }];
+    // A Semi-Slav Accepted chapter that only has the 1.c4 and 1.Nf3 move orders so far.
+    const ss = new RepGraph('black', movesFromLines('s', 'black', ['c4 c6 d4 d5 Nf3 Nf6 Nc3 e6 Bg5 dxc4 e4 b5', 'Nf3 d5 d4 Nf6 c4 c6 Nc3 e6 Bg5 dxc4']));
+    const own = chapterPosition(ss, names, 'Semi-Slav Defense Accepted');
+    expect(own.moves.at(-1)?.san).toBe('dxc4');
+    const has = (fromKey: string, san: string) => !!ss.edge(fromKey, san);
+    // The 1.d4 move order, to the chapter's own opening and on: no question.
+    expect(entersOtherChapter(path('d4 d5 c4 c6 Nc3 Nf6 Nf3 e6 Bg5 dxc4 e4 b5 e5 h6'), has, others, own.key)).toBeUndefined();
+    // A London (1.d4 d5 2.Bf4) never gets there: still asked, at 1.d4.
+    expect(entersOtherChapter(path('d4 d5 Bf4 Nf6'), has, others, own.key)?.index).toBe(0);
+  });
+});
+
+describe('lines filed in the wrong chapter', () => {
+  it('move to the chapter whose opening they go through, with the moves that only led there', async () => {
+    const { chapterTerritory } = await import('../lib/chapters');
+    const names = buildOpeningIndex(openings as [string, string, string][]);
+    const qp = await createRepertoire("Queen's Pawn Game — other lines", 'black');
+    const ss = await createRepertoire('Semi-Slav Defense Accepted', 'black');
+    await addLine(qp.id, 'd4 d5 Bf4 Nf6 e3 c5'.split(' '));
+    // Semi-Slav lines that ended up in the catch-all, by the 1.d4 move order.
+    await addLine(qp.id, 'd4 d5 c4 c6 Nc3 Nf6 Nf3 e6 Bg5 dxc4 e4 b5'.split(' '));
+    await addLine(qp.id, 'd4 d5 c4 c6 Nc3 Nf6 Nf3 e6 Bg5 dxc4 a4 Bb4'.split(' '));
+    await addLine(ss.id, 'c4 c6 d4 d5 Nf3 Nf6 Nc3 e6 Bg5 dxc4 e4 b5 e5 h6'.split(' '));
+    const g = async (id: string) => (await loadGraph(id))!.graph;
+    const qpGraph = await g(qp.id);
+    const own = chapterTerritory(qpGraph, names, qp.name)!;
+    const theirs = chapterTerritory(await g(ss.id), names, ss.name)!;
+    expect(own.keys.has(theirs.key)).toBe(true); // the catch-all has them
+    await moveLinesTo(qp.id, ss.id, theirs.key, chapterPosition(qpGraph, names, qp.name).moves.map((m) => m.id));
+    const lines = (graph: RepGraph) => graph.leaves().map((k) => (graph.pathTo(k) ?? []).map((m) => m.san).join(' ')).sort();
+    // The catch-all keeps its London only; the Semi-Slav gets the 1.d4 move order and its lines.
+    expect(lines(await g(qp.id))).toEqual(['d4 d5 Bf4 Nf6 e3 c5']);
+    const after = await g(ss.id);
+    expect(after.childrenOf(START_KEY).map((m) => m.san).sort()).toEqual(['c4', 'd4']);
+    expect(after.childrenOf(theirs.key).map((m) => m.san).sort()).toEqual(['a4', 'e4']);
+    expect(lines(after)).toHaveLength(2);
   });
 });

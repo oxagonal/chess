@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
-import { addEdges, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, splitOff } from '../db/repertoire';
+import { addEdges, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, splitOff } from '../db/repertoire';
 import { loadOpeningIndex, nameParts } from '../lib/openingNames';
 import { catchAllName, catchAllOf, chapterGap, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, sourcesOf, trainable } from '../lib/chapters';
 import { useOpeningIndex } from '../components/ChapterTree';
@@ -103,6 +103,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
   /** Chapters you said to add into this one anyway (this visit): not asked about again. */
   const addHereAnyway = useRef(new Set<string>());
   const territoriesRef = useRef<Territory[]>([]);
+  const ownOpeningRef = useRef<string | undefined>(undefined);
   /**
    * Save a line (from the start): into this chapter, or — browsing a color — the chapter it belongs in.
    * In a chapter, a line going into another chapter's own part of the tree (a transposition, or the
@@ -111,7 +112,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
   const saveLine = async (path: LineMove[], opts?: { known?: boolean }) => {
     if (!colorMode && graph) {
       const others = territoriesRef.current.filter((t) => !addHereAnyway.current.has(t.chapter.id));
-      const hit = entersOtherChapter(path, (fromKey, san) => !!graph.edge(fromKey, san), others);
+      const hit = entersOtherChapter(path, (fromKey, san) => !!graph.edge(fromKey, san), others, ownOpeningRef.current);
       if (hit) {
         const at = path[hit.index];
         const choice = await new Promise<'there' | 'here' | 'cancel'>((resolve) => setEntering({ san: at.san, key: at.key, other: hit.other, resolve }));
@@ -174,6 +175,35 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
   }, [colorMode, rep?.id, rep?.color, chapterGraphs, allChapters, openingNames]);
   territoriesRef.current = territories;
   const chapterOpening = useMemo(() => (graph && rep && !colorMode ? chapterPosition(graph, openingNames, rep.name) : undefined), [graph, openingNames, rep, colorMode]);
+  // (Its key, for saveLine: a line that goes on to it belongs here, whatever it passes on the way.)
+  ownOpeningRef.current = chapterOpening && chapterOpening.key !== graph?.root ? chapterOpening.key : undefined;
+  // This chapter's lines that go on through another chapter's opening, a more specific one (Semi-Slav
+  // lines in "Queen's Pawn Game: Other lines"): they belong there.
+  const misfiled = useMemo(() => {
+    if (!graph || !rep || colorMode) return [];
+    const own = chapterTerritory(graph, openingNames, rep.name);
+    if (!own) return [];
+    return territories.filter((t) => t.key !== own.key && own.keys.has(t.key) && graph.childrenOf(t.key).length > 0);
+  }, [graph, rep, colorMode, openingNames, territories]);
+  // Positions a line that reaches this chapter's opening passes on the way (1.d4 for a Semi-Slav):
+  // shared with the chapter that starts there, not "part of" it.
+  const headsHome = (key: string) => {
+    const own = ownOpeningRef.current;
+    if (!own || !graph) return false;
+    if (line.slice(cursor).some((m) => m.key === own)) return true;
+    const seen = new Set([key]);
+    const stack = [key];
+    while (stack.length) {
+      for (const m of graph.childrenOf(stack.pop()!)) {
+        if (m.toKey === own) return true;
+        if (!seen.has(m.toKey)) {
+          seen.add(m.toKey);
+          stack.push(m.toKey);
+        }
+      }
+    }
+    return false;
+  };
   const openingPath = (chapterOpening?.moves ?? []).map((m) => ({ fromKey: m.fromKey, san: m.san, key: m.toKey }));
   const openingReach = useLineReach(openingPath, rep?.color, colorGraph, settings, freshCoverage);
   const here = line.slice(0, cursor);
@@ -764,6 +794,29 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
           </>
         )}
       </div>
+      {!zen &&
+        // Lines of another chapter filed here: which, and a button to move them there.
+        misfiled
+          .filter((t) => key === graph.root || t.keys.has(key) || (graph.pathTo(t.key) ?? []).some((m) => m.fromKey === key))
+          .map((t) => {
+            const path = graph.pathTo(t.key) ?? [];
+            const at = path.length ? `${moveNumberPrefix(path.length - 1, true)}${path[path.length - 1].san}` : '';
+            return (
+              <div key={t.chapter.id} className="note" style={{ margin: '6px 0' }}>
+                This chapter also has lines of your “{t.chapter.name}” chapter (from {at}).{' '}
+                <button
+                  className="linklike"
+                  onClick={async () => {
+                    if (!confirm(`Move this chapter's lines from ${at} to “${t.chapter.name}”? They leave this chapter; your training progress stays.`)) return;
+                    await moveLinesTo(rep.id, t.chapter.id, t.key, chapterOpening?.moves.map((m) => m.id));
+                    navigate(`repertoire/${t.chapter.id}`, { line: path.map((m) => m.san).join(' ') });
+                  }}
+                >
+                  Move them there
+                </button>
+              </div>
+            );
+          })}
       <div className="moves-body" ref={lineBox}>
         {zen && phone ? (
           // Play from memory on a phone: the line as a few lines of text, not a tall scoresheet.
@@ -948,7 +1001,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
             </div>
           )}
           {territories
-            .filter((t) => t.keys.has(key))
+            .filter((t) => t.keys.has(key) && !misfiled.includes(t) && !headsHome(key))
             .map((t) => (
               <div key={t.chapter.id} className="note" style={{ marginBottom: 6 }}>
                 ↪ This position is part of your “{t.chapter.name}” chapter — its lines from here are there.{' '}

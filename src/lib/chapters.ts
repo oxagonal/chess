@@ -97,16 +97,21 @@ export function chapterTerritory(graph: RepGraph, names: OpeningIndex | undefine
  * Where saving a line (`path`, from the start) into a chapter would go into another chapter's own part
  * of the tree (see chapterTerritory): the first move the chapter doesn't have yet (`has`) that leads
  * from outside that part into it — a transposition, or a line carried on in the wrong chapter.
+ * A line that goes on to this chapter's own opening (`ownKey`) belongs here: what it passes through on
+ * the way (1.d4, which a "Queen's Pawn Game: Other lines" chapter starts at) is shared, not that
+ * chapter's — the more specific opening wins.
  */
-export function entersOtherChapter<T extends { keys: ReadonlySet<string> }>(
+export function entersOtherChapter<T extends { keys: ReadonlySet<string>; key?: string }>(
   path: readonly { fromKey: string; key: string; san: string }[],
   has: (fromKey: string, san: string) => boolean,
   others: readonly T[],
+  ownKey?: string,
 ): { index: number; other: T } | undefined {
+  const reachesOwn = ownKey === undefined ? -1 : path.findIndex((m) => m.key === ownKey);
   for (let i = 0; i < path.length; i++) {
     const m = path[i];
     if (has(m.fromKey, m.san)) continue;
-    const other = others.find((o) => o.keys.has(m.key) && !o.keys.has(m.fromKey));
+    const other = others.find((o) => o.keys.has(m.key) && !o.keys.has(m.fromKey) && !(reachesOwn >= i && o.key !== ownKey));
     if (other) return { index: i, other };
   }
   return undefined;
