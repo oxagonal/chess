@@ -320,7 +320,7 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .master-games ul { margin: 4px 0 0; padding-left: 18px; }
 .master-games li { margin: 2px 0; }
 /* Drawn rather than a ◆ character: at this size fonts blur it into a blob. */
-.has-plan::after { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 1px 0 5px; vertical-align: 0.6em; background: var(--accent2); transform: rotate(45deg); }
+.has-plan::after { content: ''; display: inline-block; width: 0.36em; height: 0.36em; margin: 0 0.1em 0 0.4em; vertical-align: middle; background: var(--accent2); transform: rotate(45deg); }
 .current.has-plan::after { background: #fff; }
 .train-plan { margin-top: 8px; padding: 8px 10px; border-radius: 6px; background: rgba(90, 158, 227, 0.08); border-left: 3px solid var(--accent2); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .train-plan.ahead { margin: 0 0 8px; }
@@ -1027,6 +1027,12 @@ button.take-back { white-space: nowrap; }
 .board-pane { height: 100%; display: flex; flex-direction: column; gap: 8px; padding: 8px; box-sizing: border-box; }
 .board-pane .board-fit { flex: 1; min-height: 0; container-type: size; display: flex; justify-content: center; align-items: flex-start; }
 .board-pane .board-fit > .board-wrap { width: min(100cqw, 100cqh); }
+/* The board with the strips above and below it (players, material): they keep to the board's width,
+   and the board leaves them their height. */
+.board-stack { display: flex; flex-direction: column; gap: 4px; }
+.board-stack > .player-strip { height: 28px; box-sizing: border-box; }
+.board-pane .board-fit > .board-stack { width: min(100cqw, calc(100cqh - 64px)); }
+.board-pane .board-fit > .board-stack > .board-wrap { width: 100%; }
 .board-pane > .row { flex: none; }
 .studio-actions { position: relative; height: 100%; display: flex; align-items: center; padding: 0 4px; }
 .studio-add { padding: 0 8px; height: 22px; line-height: 20px; font-size: 16px; background: transparent; border: none; color: var(--muted); }
@@ -1175,6 +1181,8 @@ button.take-back { white-space: nowrap; }
   font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif; font-variant-emoji: text;
 }
 .mat-plus { color: var(--muted); font-size: 12.5px; font-weight: 700; }
+/* The builder's strips: only the side and what it's up. */
+.mat-strip { font-size: 12.5px; }
 
 
 /* ---------- builder and game review on a phone ---------- */

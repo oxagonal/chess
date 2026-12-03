@@ -17,6 +17,7 @@ import type { StudioPanelDef } from '../components/Studio';
 const Studio = lazy(() => import('../components/Studio').then((m) => ({ default: m.Studio })));
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
 import { Board } from '../components/Board';
+import { MaterialBalance } from '../components/MaterialBalance';
 import { PhoneStudio } from '../components/PhoneStudio';
 import { EvalBar } from '../components/EvalBar';
 import { PositionMenuItems, PositionTools } from '../components/PositionTools';
@@ -32,7 +33,7 @@ import { EnginePanel } from '../components/EnginePanel';
 import { ColorPill, Empty, LineView, MoreMenu } from '../components/ui';
 import { href, navigate, openScope, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
-import { compactLine, formatLine, moveNumberPrefix, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
+import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
 import { deeperFactor, oneIn, oneInShort } from '../lib/coverage';
 import { coverageMatchesSettings, isCoverageFresh, reachAlongLine, runCoverageForGraph, sourceLabel, statsProvider } from '../services/coverage';
 import { sharpProvider } from '../services/sharpness';
@@ -661,6 +662,9 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
           <button onClick={() => updateSettings({ builderNav: nav === 'inline' ? 'scoresheet' : 'inline' })}>
             {nav === 'inline' ? 'Show moves as a scoresheet' : 'Show moves inline'}
           </button>
+          <button onClick={() => updateSettings({ builderPhoneMaterial: !settings.builderPhoneMaterial })}>
+            {settings.builderPhoneMaterial ? 'Hide the material count' : 'Show the material count by the board'}
+          </button>
           <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} />
           {!onDone && <button onClick={() => navigate('repertoire')}>All repertoires</button>}
           {!onDone && chapterActions}
@@ -923,6 +927,14 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
       arrows={zen ? [] : children.map((c) => ({ uci: c.uci, brush: c.mine ? 'green' : 'paleBlue' }))}
     />
   );
+  // Like Lichess beside the players: the pieces each side is up, and +points for the side ahead.
+  const materialStrip = (color: Color) => (
+    <div className={`player-strip mat-strip ${pos.turn === color ? 'to-move' : ''}`}>
+      <span className={`strip-dot ${color}`} />
+      <span className="muted">{color === 'white' ? 'White' : 'Black'}</span>
+      <MaterialBalance pos={pos} color={color} />
+    </div>
+  );
   const navButtons = (
     <>
       <button onClick={() => setCursor(0)} title="Start (Home)" aria-label="Start">
@@ -944,7 +956,13 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
   );
   const boardPane = (
     <>
-      <div className="board-fit">{board}</div>
+      <div className="board-fit">
+        <div className="board-stack">
+          {materialStrip(opposite(orientation))}
+          {board}
+          {materialStrip(orientation)}
+        </div>
+      </div>
       <div className="row">
         {navButtons}
         {!stacked && (
@@ -1036,7 +1054,9 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
         page="builder"
         className={`builder-phone ${zen ? 'zen' : ''}`}
         head={!zen && header}
+        top={settings.builderPhoneMaterial && materialStrip(opposite(orientation))}
         board={board}
+        bottom={settings.builderPhoneMaterial && materialStrip(orientation)}
         evalBar={!zen && <EvalBar fenKey={key} orientation={orientation} />}
         // Stockfish at the top, like Chess.com (not while playing from memory)
         engine={!zen && <EnginePanel top fenKey={key} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} orientation={orientation} />}
@@ -1147,7 +1167,11 @@ function fitBoard(from: HTMLElement) {
   const api = (from.closest('.studio-body') as (HTMLElement & { __dvPanelApi?: DockviewPanelApi }) | null)?.__dvPanelApi;
   if (!fit || !api) return;
   const { clientWidth: w, clientHeight: h } = fit;
-  if (Math.abs(w - h) > 2) api.group.api.setSize({ width: api.group.api.width + (h - w) });
+  // The players' strips above and below the board take some of the height.
+  const stack = fit.querySelector('.board-stack')?.getBoundingClientRect().height ?? 0;
+  const square = fit.querySelector('.board-wrap')?.getBoundingClientRect().height ?? 0;
+  const want = h - (stack && square ? stack - square : 0);
+  if (Math.abs(w - want) > 2) api.group.api.setSize({ width: api.group.api.width + (want - w) });
 }
 
 /** A learned move's training state in the explorer: due, or how long until it is. */

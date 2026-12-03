@@ -92,6 +92,8 @@ export interface AppSettings {
   thumbRight: boolean;
   /** Builder: save every move played on the board straight into the repertoire. */
   builderAutoAdd: boolean;
+  /** Builder on a phone: the material each side is up, above and below the board (always shown on bigger screens). */
+  builderPhoneMaterial: boolean;
   /** Show Stockfish evaluations next to each move in the builder. */
   engineEnabled: boolean;
   engineDepth: number;
@@ -198,6 +200,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   trainRecallPlans: true,
   thumbRight: false,
   builderAutoAdd: false,
+  builderPhoneMaterial: false,
   engineEnabled: true,
   engineDepth: 18,
   engineLines: 3,

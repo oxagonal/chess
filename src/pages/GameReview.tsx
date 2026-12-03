@@ -399,9 +399,13 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   );
   const boardPane = (
     <>
-      {strip(opposite(orientation))}
-      <div className="board-fit">{board}</div>
-      {strip(orientation)}
+      <div className="board-fit">
+        <div className="board-stack">
+          {strip(opposite(orientation))}
+          {board}
+          {strip(orientation)}
+        </div>
+      </div>
       <div className="row">
         {navButtons}
         {!stacked && (
@@ -985,7 +989,11 @@ function fitBoard(from: HTMLElement) {
   const api = (from.closest('.studio-body') as (HTMLElement & { __dvPanelApi?: DockviewPanelApi }) | null)?.__dvPanelApi;
   if (!fit || !api) return;
   const { clientWidth: w, clientHeight: h } = fit;
-  if (Math.abs(w - h) > 2) api.group.api.setSize({ width: api.group.api.width + (h - w) });
+  // The players' strips above and below the board take some of the height.
+  const stack = fit.querySelector('.board-stack')?.getBoundingClientRect().height ?? 0;
+  const square = fit.querySelector('.board-wrap')?.getBoundingClientRect().height ?? 0;
+  const want = h - (stack && square ? stack - square : 0);
+  if (Math.abs(w - want) > 2) api.group.api.setSize({ width: api.group.api.width + (want - w) });
 }
 
 /** A side line's positions and moves, from where it leaves the game (stops at an illegal move). */
