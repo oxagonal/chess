@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { decide, oneFromStop, StopWatch, FAST_MS, type WatchStorage } from '../worker/watch';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { decide, oneFromStop, StopWatch, FAST_MS, type WatchInfo, type WatchStorage } from '../worker/watch';
+import { newestGames, tailText } from '../worker/stop';
 import { makeVapid, vapidJwt } from '../worker/push';
 import type { StopCheck } from '../lib/stopRule';
 
@@ -103,5 +104,98 @@ describe('stop watcher', () => {
     // Turned off: everything gone.
     await w.fetch(new Request('https://watch/stop', { method: 'POST' }));
     expect(storage.data.size).toBe(0);
+  });
+});
+
+describe('the stop watcher keeps going', () => {
+  afterEach(() => vi.useRealTimers());
+  const loss = (at: number, rating = 1950) => ({ end_time: Math.floor(at / 1000), time_class: 'blitz', rules: 'chess', white: { username: 'Me', result: 'resigned', rating }, black: { username: 'opp', result: 'win' } });
+  const setup = (fetcher: (url: string, init?: RequestInit) => Promise<Response>) => {
+    const storage = memoryStorage();
+    const w = new StopWatch({ storage }, undefined, fetcher);
+    return { storage, w };
+  };
+  const watch = async (w: StopWatch) => {
+    await w.fetch(new Request('https://watch/key', { method: 'POST' }));
+    await w.fetch(new Request('https://watch/watch', { method: 'POST', body: JSON.stringify({ subscription: { endpoint: 'https://push.example/1' }, query: 'cc=Me&games=0&losses=3&drop=0&ontime=0' }) }));
+  };
+  const status = async (w: StopWatch) => (await (await w.fetch(new Request('https://watch/status'))).json()) as WatchInfo;
+
+  it('sets its next look before it looks, so a look that is cut short never ends the watching', async () => {
+    let alarmDuringLook: number | undefined;
+    const { storage, w } = setup(async (url) => {
+      if (url.startsWith('https://api.chess.com/')) {
+        alarmDuringLook = storage.alarm;
+        throw new Error('cut short');
+      }
+      return new Response(null, { status: 201 });
+    });
+    await watch(w);
+    storage.alarm = undefined;
+    const t = Date.now();
+    await w.alarm();
+    expect(alarmDuringLook).toBeGreaterThan(t);
+    expect(storage.alarm).toBeGreaterThan(t);
+  });
+
+  it('a refused subscription: stops looking, and says so (watching: false, when)', async () => {
+    const now = Date.now();
+    const { storage, w } = setup(async (url) => {
+      if (url.startsWith('https://api.chess.com/')) return new Response(JSON.stringify({ games: [loss(now - 20 * MIN), loss(now - 10 * MIN), loss(now - MIN)] }));
+      return new Response(null, { status: 410 });
+    });
+    await watch(w);
+    await w.alarm();
+    const st = await status(w);
+    expect(st.watching).toBe(false);
+    expect(st.gone).toBeGreaterThanOrEqual(now);
+    expect(storage.alarm).toBeUndefined();
+    // Turned on again: watching, the note gone.
+    await watch(w);
+    expect((await status(w)).watching).toBe(true);
+    expect((await status(w)).gone).toBeUndefined();
+  });
+
+  it('learns how late your games show up', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const t0 = Date.UTC(2026, 11, 3, 14);
+    vi.setSystemTime(t0);
+    const games = [loss(t0 - 30 * MIN, 1990)];
+    const { w } = setup(async (url) => (url.startsWith('https://api.chess.com/') ? new Response(JSON.stringify({ games })) : new Response(null, { status: 201 })));
+    await watch(w);
+    await w.alarm();
+    // A game ends at t0 + 1 min; Chess.com lists it by the look at t0 + 5 min (the one before, at t0 + 4 min, didn't see it).
+    vi.setSystemTime(t0 + 4 * MIN);
+    await w.alarm();
+    games.push(loss(t0 + MIN, 1982));
+    vi.setSystemTime(t0 + 5 * MIN);
+    await w.alarm();
+    expect((await status(w)).lagMs).toBe(3.5 * MIN);
+  });
+});
+
+describe("reading the end of Chess.com's archive", () => {
+  const game = (t: number, i: number) => ({ url: `https://www.chess.com/game/live/${i}`, pgn: '[Event "Live Chess"]\n1. e4 e5 {[%clk 0:03:00]} ]', end_time: t, time_class: 'blitz', rules: 'chess', white: { username: 'Me', result: 'win', rating: 2000 }, black: { username: 'opp', result: 'resigned' } });
+  const text = JSON.stringify({ games: Array.from({ length: 300 }, (_, i) => game(1_000_000 + i * 600, i)) });
+  it('only the newest games, back to when it needs (each parsed on its own)', () => {
+    const since = (1_000_000 + 290 * 600) * 1000;
+    const got = newestGames(text, since)!;
+    expect(got.filter((g) => g.end_time * 1000 >= since).map((g) => g.end_time)).toEqual(Array.from({ length: 10 }, (_, i) => 1_000_000 + (290 + i) * 600));
+    expect(got.length).toBeLessThan(15);
+    expect(newestGames('{"something":"else"}', since)).toBeUndefined();
+  });
+  it('keeps only the last bytes of a long response, and its newest games read the same', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      start(c) {
+        const bytes = new TextEncoder().encode(text);
+        for (let i = 0; i < bytes.length; i += 4096) c.enqueue(bytes.slice(i, i + 4096));
+        c.close();
+      },
+    });
+    const { text: tail, cut } = await tailText(new Response(stream), 20_000);
+    expect(cut).toBe(true);
+    expect(tail.length).toBeLessThan(30_000);
+    const since = (1_000_000 + 295 * 600) * 1000;
+    expect(newestGames(tail, since)!.slice(-5).map((g) => g.end_time)).toEqual(newestGames(text, since)!.slice(-5).map((g) => g.end_time));
   });
 });

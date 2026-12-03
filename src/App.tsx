@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
 import { loadDueCount } from './db/training';
 import { setDueBadge } from './services/appBadge';
-import { useNow } from './hooks';
+import { useNow, useWatchCheck } from './hooks';
 import { useSettings } from './db/settings';
 import { useRoute, href, scopeHref, type Route } from './router';
 import { HomePage } from './pages/Home';
@@ -118,6 +118,8 @@ export function App() {
   // The tab lit in the bar (a session lights the Repertoire tab, where it was started).
   const shownTab = (tab.under && TABS.find((t) => t.path === tab.under)) || tab;
   const lastGames = useLastGames(route);
+  // Is "Tell me while I play" still going on this device? Mended here if it stopped.
+  useWatchCheck();
   const tabHref = (t: Tab) => (t.path === 'games' && tab !== t && lastGames ? lastGames : href(t.path));
 
   useEffect(() => {

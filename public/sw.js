@@ -75,6 +75,32 @@ self.addEventListener('push', (event) => {
   );
 });
 
+// The browser renewed (or dropped) the push subscription: hand the stop watcher the new one, so the
+// notifications keep coming without opening the app.
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(PUSH_CACHE);
+      const id = await (await cache.match('/push-id'))?.text();
+      const query = await (await cache.match('/push-query'))?.text();
+      if (!id || !query) return;
+      let sub = event.newSubscription;
+      if (!sub) {
+        const { publicKey } = await (await fetch(`/api/push/key?id=${encodeURIComponent(id)}`, { method: 'POST' })).json();
+        const s = atob(publicKey.replace(/-/g, '+').replace(/_/g, '/'));
+        const key = new Uint8Array(s.length);
+        for (let i = 0; i < s.length; i++) key[i] = s.charCodeAt(i);
+        sub = await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+      }
+      await fetch(`/api/push/watch?id=${encodeURIComponent(id)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ subscription: sub.toJSON(), query, origin: self.location.origin }),
+      });
+    })().catch(() => undefined),
+  );
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   event.waitUntil(self.clients.openWindow('./#/plan'));

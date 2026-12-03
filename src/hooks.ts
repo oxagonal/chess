@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityClock, type ActivitySpec } from './services/activity';
+import { checkWatch, currentWatchHealth, onWatchHealth, type WatchHealth } from './services/stopWatch';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
 import { RepGraph } from './lib/graph';
@@ -203,4 +204,29 @@ export function useClockMs(clock: ActivityClock | undefined): number {
     return clock?.subscribe(setMs);
   }, [clock]);
   return clock ? ms : 0;
+}
+
+/** How often coming back to the app asks the stop watcher how it's doing. */
+const WATCH_CHECK_MS = 5 * 60_000;
+
+/** The stop watcher on this device: how it's doing (checkWatch), kept up to date. */
+export function useWatchHealth(): WatchHealth | undefined {
+  const [h, setH] = useState(currentWatchHealth);
+  useEffect(() => onWatchHealth(setH), []);
+  return h;
+}
+
+/** Ask the stop watcher how it's doing when the app opens, and again when it comes back to the front. */
+export function useWatchCheck() {
+  useEffect(() => {
+    let last = 0;
+    const run = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < WATCH_CHECK_MS) return;
+      last = Date.now();
+      void checkWatch();
+    };
+    run();
+    document.addEventListener('visibilitychange', run);
+    return () => document.removeEventListener('visibilitychange', run);
+  }, []);
 }

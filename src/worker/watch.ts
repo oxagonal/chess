@@ -32,6 +32,22 @@ export const BUSY_MS = 60_000;
 export const IDLE_MS = 3 * 60_000;
 /** Your rule is read again from its gist this often. */
 const DOC_MS = 10 * 60_000;
+/** How many of Chess.com's delays (a game's end to the watcher first seeing it) are kept. */
+const LAGS = 12;
+
+/** What the app is told about the watcher. */
+export interface WatchInfo {
+  watching: boolean;
+  /** The last look: when, the session's games, the rule's reasons, sites that couldn't be reached. */
+  last: { at: number; games: number; reasons: string[]; failed?: string[] } | null;
+  /** The phone's subscription was refused by its push service (expired, or notifications turned off): when. */
+  gone?: number;
+  /** How late your games show up, typically (ms from a game's end to the watcher seeing it). */
+  lagMs?: number;
+}
+
+/** The middle one. */
+const median = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 /** What it last told you, in a session (the session is known by its first game's time). */
 export interface Told {
@@ -119,6 +135,7 @@ export class StopWatch {
         if (!endpoint || !/^https:\/\//.test(endpoint) || typeof body?.query !== 'string') return json({ error: 'bad request' }, 400);
         if (!(await this.s.get<Vapid>('vapid'))) return json({ error: 'no key yet' }, 409);
         await this.s.put('sub', { endpoint });
+        await this.s.delete('gone');
         await this.s.put('query', body.query);
         await this.s.put('subject', /^https:\/\//.test(body.origin ?? '') ? body.origin : 'https://chess.oxagon.workers.dev');
         await this.s.delete('doc');
@@ -131,12 +148,21 @@ export class StopWatch {
         return json({ ok: true });
       case 'test': {
         const status = await this.push({ title: 'Notifications work', body: "Tabiya will tell you here when your stop rule says it's time to stop." }, now);
+        if (gone(status)) await this.lost(now);
         return json({ status });
       }
       case 'message':
         return json((await this.s.get<Message>('message')) ?? {});
-      case 'status':
-        return json({ watching: !!(await this.s.get('sub')), last: (await this.s.get('last')) ?? null });
+      case 'status': {
+        const lags = (await this.s.get<number[]>('lags')) ?? [];
+        const info: WatchInfo = {
+          watching: !!(await this.s.get('sub')),
+          last: (await this.s.get<WatchInfo['last']>('last')) ?? null,
+          gone: await this.s.get<number>('gone'),
+          lagMs: lags.length ? median(lags) : undefined,
+        };
+        return json(info);
+      }
       default:
         return json({ error: 'not found' }, 404);
     }
@@ -147,6 +173,9 @@ export class StopWatch {
     const query = await this.s.get<string>('query');
     if (!(await this.s.get('sub')) || query === undefined) return;
     const now = Date.now();
+    // The next look first: a look that fails or is cut short (a site that hangs, Cloudflare's CPU
+    // limit) must never end the watching — Cloudflare gives up on a failing alarm after a few retries.
+    await this.s.setAlarm(now + BUSY_MS);
     let wait = IDLE_MS;
     try {
       const doc = await this.doc(query, now);
@@ -155,25 +184,29 @@ export class StopWatch {
         const playing = run.check.session.length > 0;
         const near = oneFromStop(run.check, run.rule, now);
         wait = playing && (near || run.check.reasons.length) ? FAST_MS : playing ? BUSY_MS : IDLE_MS;
+        const prev = await this.s.get<NonNullable<WatchInfo['last']>>('last');
         await this.s.put('last', { at: now, games: run.check.session.length, reasons: run.check.reasons, failed: run.failed });
+        // How late Chess.com (or Lichess) lists a game: its end to the first look that sees it — counted
+        // only when the look before was recent, so the wait between looks doesn't swamp it.
+        const newest = run.check.session[0]?.at;
+        if (newest !== undefined && newest > ((await this.s.get<number>('newest')) ?? 0)) {
+          await this.s.put('newest', newest);
+          if (prev && now - prev.at <= BUSY_MS + 15_000) {
+            const lags = (await this.s.get<number[]>('lags')) ?? [];
+            await this.s.put('lags', [...lags, Math.max(0, now - newest - (now - prev.at) / 2)].slice(-LAGS));
+          }
+        }
         // One heads-up a session, as you get one game from your stop.
         const session = playing ? run.check.session[run.check.session.length - 1].at : undefined;
         if (near && session !== undefined && (await this.s.get<number>('warned')) !== session) {
           const status = await this.push({ title: 'One more and you stop', body: near }, now);
-          if (gone(status)) {
-            await this.s.deleteAll();
-            return;
-          }
+          if (gone(status)) return this.lost(now);
           if (status >= 200 && status < 300) await this.s.put('warned', session);
         }
         const d = decide(run.check, await this.s.get<Told>('told'));
         if (d.message) {
           const status = await this.push(d.message, now);
-          if (gone(status)) {
-            // The phone unsubscribed (or the app was removed): stop watching.
-            await this.s.deleteAll();
-            return;
-          }
+          if (gone(status)) return this.lost(now);
           if (status >= 200 && status < 300) await this.s.put('told', d.next);
         }
       }
@@ -181,6 +214,16 @@ export class StopWatch {
       /* a passing failure: look again next time */
     }
     await this.s.setAlarm(now + wait);
+  }
+
+  /**
+   * The phone's push service refused the subscription (it expired, or notifications were turned off):
+   * stop looking, but keep a note of it, so the app can say so and set it up again.
+   */
+  private async lost(now: number): Promise<void> {
+    await this.s.deleteAlarm();
+    await this.s.delete('sub');
+    await this.s.put('gone', now);
   }
 
   /** Your rule and accounts (the gist read again every few minutes). */

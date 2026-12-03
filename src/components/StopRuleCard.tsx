@@ -4,7 +4,8 @@ import { normalRule, type StopRule } from '../lib/stopRule';
 import { useSyncStatus } from '../services/cloudSync';
 import { plainStopCheckLink, publishStopRule, stopCheckLink, stopRuleDoc } from '../services/stopCheck';
 import { href } from '../router';
-import { startWatch, stopWatch, testWatch, updateWatch, watchId, watchStatus, watchSupport, type WatchStatus } from '../services/stopWatch';
+import { checkWatch, STALE_MS, startWatch, stopWatch, testWatch, updateWatch, watchId, watchStatus, watchSupport, type WatchStatus } from '../services/stopWatch';
+import { useWatchHealth } from '../hooks';
 
 /**
  * Your stop rule (Noël Studer: decide before you start how many games you'll play, and when a
@@ -173,9 +174,12 @@ function WhilePlaying({ link, names }: { link?: string; names: boolean }) {
   useEffect(() => {
     if (on && query) void updateWatch(query).catch(() => undefined);
   }, [on, query]);
+  const health = useWatchHealth();
   useEffect(() => {
     if (!on) return;
     let off = false;
+    // Here, the full check (it mends a watcher that stopped), then its status every minute.
+    void checkWatch();
     const load = () => void watchStatus().then((st) => !off && setStatus(st));
     load();
     const t = setInterval(load, 60_000);
@@ -206,7 +210,10 @@ function WhilePlaying({ link, names }: { link?: string; names: boolean }) {
       setOn(want);
     });
 
-  const last = status?.last;
+  const st = status ?? health?.status;
+  const last = st?.last;
+  const stale = !!st && (!st.watching || !last || Date.now() - last.at > STALE_MS);
+  const lagMin = st?.lagMs !== undefined ? Math.round(st.lagMs / 60_000) : undefined;
   return (
     <div className="col while-playing" style={{ gap: 6 }}>
       <label className="check small">
@@ -221,12 +228,34 @@ function WhilePlaying({ link, names }: { link?: string; names: boolean }) {
         <div className="muted small">On an iPhone this needs Tabiya on your Home Screen: in Safari, Share → Add to Home Screen, then turn it on there.</div>
       )}
       {support === 'no' && <div className="muted small">This browser can't show notifications from Tabiya.</div>}
-      {on && (
+      {on && health?.state === 'needs-you' && (
+        <div className="note warn-note row small" style={{ gap: 8 }}>
+          <span>
+            ⚠ <b>It isn't working on this device.</b> {health.why}
+          </span>
+          <span className="spacer" />
+          <button className="small primary" disabled={busy || !query} onClick={() => void run(() => startWatch(query!), 'On again. Send a test to be sure.')}>
+            Turn it on again
+          </button>
+        </div>
+      )}
+      {on && health?.state === 'fixed' && <div className="note small">{health.why}</div>}
+      {on && health?.state !== 'needs-you' && (
         <div className="row small" style={{ gap: 8 }}>
-          <span className="muted">
-            {last
-              ? `On for this device. Last looked ${Math.max(0, Math.round((Date.now() - last.at) / 60_000))} min ago${last.games ? `: ${last.games} game${last.games === 1 ? '' : 's'} this session` : ''}.`
-              : 'On for this device.'}
+          <span className={stale ? 'warn-text' : 'muted'}>
+            {!st
+              ? 'On for this device.'
+              : !st.watching
+                ? 'On for this device, but the watcher has stopped. Turn it off and on again.'
+                : last
+                  ? `${stale ? '⚠ ' : ''}On for this device. Last looked ${Math.max(0, Math.round((Date.now() - last.at) / 60_000))} min ago${last.games ? `: ${last.games} game${last.games === 1 ? '' : 's'} this session` : ''}${last.failed?.length ? ` (couldn't reach ${last.failed.join(' or ')})` : ''}.`
+                  : 'On for this device. It hasn’t looked yet.'}
+            {lagMin !== undefined && lagMin >= 1 && (
+              <>
+                {' '}
+                Your games show up about {lagMin} min after they end, so a notice can come a game late.
+              </>
+            )}
           </span>
           <button className="small" disabled={busy} onClick={() => void run(testWatch, 'Sent. It should show up in a few seconds.')}>
             Send a test

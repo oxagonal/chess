@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { useNow } from '../hooks';
+import { useNow, useWatchHealth } from '../hooks';
+import { href } from '../router';
 import { tiltCheck } from '../lib/tilt';
 import { checkRecentGames } from '../services/sync';
 import { useSettings } from '../db/settings';
@@ -48,6 +49,26 @@ export function TiltNote() {
       <button className="small ghost" aria-label="Close" onClick={close}>
         ✕
       </button>
+    </div>
+  );
+}
+
+/** On Home when "Tell me while I play" has stopped on this device and needs you to turn it back on. */
+export function WatchNote() {
+  const h = useWatchHealth();
+  if (h?.state !== 'needs-you') return null;
+  return (
+    <div className="panel row tilt-note" role="status">
+      <span className="tilt-icon" aria-hidden="true">
+        🔕
+      </span>
+      <span className="small">
+        <b>Tell me while I play is off.</b> {h.why}
+      </span>
+      <span className="spacer" />
+      <a className="btn small" href={href('plan')}>
+        Fix it
+      </a>
     </div>
   );
 }

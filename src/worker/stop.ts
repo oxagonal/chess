@@ -149,6 +149,67 @@ interface ChesscomGame {
   black: ChesscomSide;
 }
 
+/** How much of the end of a month's archive is read: a few hundred games, far more than LOOK_BACK holds. */
+export const TAIL_BYTES = 1_200_000;
+const GAME_START = '{"url":"https://www.chess.com/game/';
+
+/**
+ * The last `max` bytes of a response, as text. A month's archive runs to megabytes by its end (1,500
+ * games, 5 MB); the check only needs its newest games, and reading the whole of it on every look is
+ * what could cut a look short (Cloudflare's CPU limit).
+ */
+export async function tailText(res: Response, max = TAIL_BYTES): Promise<{ text: string; cut: boolean }> {
+  if (!res.body) return { text: await res.text(), cut: false };
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  let cut = false;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    chunks.push(value);
+    size += value.length;
+    while (chunks.length > 1 && size - chunks[0].length >= max) {
+      size -= chunks.shift()!.length;
+      cut = true;
+    }
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.length;
+  }
+  return { text: new TextDecoder().decode(all), cut };
+}
+
+/**
+ * The newest games of an archive's text (oldest first), back to `since`: each game parsed on its own,
+ * from the end, instead of the whole month. Undefined when the text isn't laid out as expected (then
+ * parse all of it).
+ */
+export function newestGames(text: string, since: number): ChesscomGame[] | undefined {
+  let end = text.lastIndexOf(']');
+  let i = text.lastIndexOf(GAME_START, end);
+  if (end < 0 || i < 0) return undefined;
+  const out: ChesscomGame[] = [];
+  let older = 0;
+  try {
+    while (i >= 0) {
+      const g = JSON.parse(text.slice(i, end).replace(/,\s*$/, '')) as ChesscomGame;
+      out.push(g);
+      // Games come oldest first; a few in a row from before `since`: done.
+      if (g.end_time * 1000 < since && ++older >= 3) break;
+      if (g.end_time * 1000 >= since) older = 0;
+      end = i;
+      i = text.lastIndexOf(GAME_START, i - 1);
+    }
+  } catch {
+    return undefined;
+  }
+  return out.reverse();
+}
+
 /** Your latest Chess.com games (this month's archive, and last month's just after it turns). */
 export async function chesscomGames(user: string, now: number, fetcher: Fetcher = fetch): Promise<SessionGame[]> {
   const d = new Date(now);
@@ -160,12 +221,14 @@ export async function chesscomGames(user: string, now: number, fetcher: Fetcher 
   const name = user.toLowerCase();
   const out: SessionGame[] = [];
   for (const [y, m] of months) {
-    const res = await fetcher(`https://api.chess.com/pub/player/${encodeURIComponent(name)}/games/${y}/${String(m).padStart(2, '0')}`, {
-      headers: { 'User-Agent': UA },
-    });
+    const url = `https://api.chess.com/pub/player/${encodeURIComponent(name)}/games/${y}/${String(m).padStart(2, '0')}`;
+    const res = await fetcher(url, { headers: { 'User-Agent': UA } });
     if (res.status === 404) continue;
     if (!res.ok) throw new Error(`Chess.com ${res.status}`);
-    const { games = [] } = (await res.json()) as { games?: ChesscomGame[] };
+    const { text, cut } = await tailText(res);
+    let games = newestGames(text, now - LOOK_BACK);
+    // Not laid out as expected: the whole month, the slow way.
+    if (!games) games = ((cut ? await (await fetcher(url, { headers: { 'User-Agent': UA } })).json() : JSON.parse(text)) as { games?: ChesscomGame[] }).games ?? [];
     for (const g of games) {
       const at = g.end_time * 1000;
       if (now - at > LOOK_BACK || (g.rules && g.rules !== 'chess') || g.time_class === 'daily') continue;

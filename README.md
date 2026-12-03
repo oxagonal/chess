@@ -59,7 +59,12 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   your games every minute while you're playing (every 10 seconds once one more loss would hit your rule, with a
   heads-up right then, before you press New game) and sends a notification the moment your rule says stop,
   then after every game past it (on an iPhone, from Tabiya on the Home Screen). Daily games don't count towards a
-  session.
+  session. It can't quietly stop: each look books the next one before it starts, it reads only the newest end
+  of Chess.com's month of games (a busy month runs to 5 MB, and reading all of it every minute could be cut
+  off by Cloudflare's limits), and when a phone drops its notifications the watcher keeps a note of it. Each
+  time Tabiya opens it asks the watcher how it's doing, starts it again if it stopped looking, hands it a
+  renewed subscription, and if only you can fix it (notifications turned off) says so on Home and the Plan
+  tab. The Plan tab also shows how late your games show up on Chess.com, since a notice can only come after.
 - **Split into chapters** — a chapter's ⋯ menu suggests chapters from the opening names of its lines (by
   position, so transposed move orders land together); rename, merge or leave out suggestions first.
 - **Import wizard** — Repertoire → *Import a Lichess study or PGN*: study chapters become chapters (or go into

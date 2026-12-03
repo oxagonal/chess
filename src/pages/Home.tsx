@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { TiltNote } from '../components/TiltNote';
+import { TiltNote, WatchNote } from '../components/TiltNote';
 import { PracticeCreditNote } from '../components/PracticeCreditNote';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
@@ -61,6 +61,7 @@ export function HomePage() {
     <div className="col" style={{ gap: 16 }}>
       <PracticeCreditNote />
       <TiltNote />
+      <WatchNote />
       <div className="hero">
         <div className="row">
           <div>
