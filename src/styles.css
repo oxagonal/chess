@@ -1500,3 +1500,7 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
   /* Opaque, like the ruler's layer: a see-through one let the shading come back. */
   .app { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }
 }
+
+/* The board under the mouse over a move in an engine line. */
+.engine-preview { position: fixed; z-index: 1000; pointer-events: none; border-radius: 4px; overflow: hidden; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55); }
+.mini-board { position: relative; }

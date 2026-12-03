@@ -1,11 +1,16 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { createPortal } from 'react-dom';
+import type { Position } from 'chessops/chess';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
-import { moveNumberPrefix, playUci, posFromFen } from '../lib/chess';
+import { moveNumberPrefix, playUci, posFromFen, type Color } from '../lib/chess';
+import { MiniBoard } from './MiniBoard';
 import { analysePosition, formatEval, winChance, type AnalysisStatus, type EngineLine } from '../services/engine';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { SideEvalBar } from './PhoneStudio';
 
 const PLIES_SHOWN = 10;
+/** The preview board shown over a move in a line. */
+const PREVIEW = 220;
 /** 0 = unlimited (keeps searching until you move on). */
 const DEPTHS = [12, 15, 18, 21, 24, 0];
 
@@ -30,6 +35,7 @@ export function EnginePanel({
   onPlay,
   onJump,
   top: atTop = false,
+  orientation = 'white',
 }: {
   fenKey: string;
   /** Plies played so far (for move numbers). */
@@ -38,6 +44,8 @@ export function EnginePanel({
   /** A move further along a line was clicked: play the line's moves up to and including it. */
   onJump?: (sans: string[]) => void;
   top?: boolean;
+  /** How the board is turned (the preview of a move in a line is turned the same way). */
+  orientation?: Color;
 }) {
   const settings = useSettings();
   const k = KEYS[useMediaQuery(PHONE_QUERY) ? 'phone' : 'computer'];
@@ -53,6 +61,9 @@ export function EnginePanel({
   const [showOptions, setShowOptions] = useState(false);
   // The bar is beside the board: no head row of our own.
   const slim = useContext(SideEvalBar) && atTop && on;
+  // The move in a line under the mouse: a small board shows the position after it.
+  const [preview, setPreview] = useState<{ key: string; pos: Position; uci: string; x: number; y: number }>();
+  useEffect(() => setPreview(undefined), [fenKey]);
 
   useEffect(() => {
     setFound(undefined);
@@ -70,17 +81,25 @@ export function EnginePanel({
     };
   }, [fenKey, on, depth, lineCount]);
 
-  // UCI line → SAN, numbered from the current move.
-  const toSan = (moves: string[]) => {
+  // UCI line → SAN (numbered from the current move), and the position after each move.
+  const steps = (moves: string[]) => {
     let pos = posFromFen(fenKey);
-    const out: string[] = [];
+    const out: { san: string; uci: string; pos: Position }[] = [];
     for (const u of moves.slice(0, PLIES_SHOWN)) {
       const r = pos && playUci(pos, u);
       if (!r) break;
-      out.push(r.san);
+      out.push({ san: r.san, uci: r.uci, pos: r.pos });
       pos = r.pos;
     }
     return out;
+  };
+  /** Mouse over a move: the preview under it (above it, near the bottom of the window). */
+  const hover = (e: ReactPointerEvent<HTMLElement>, step: { uci: string; pos: Position }) => {
+    if (e.pointerType !== 'mouse') return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = Math.min(Math.max(4, r.left + r.width / 2 - PREVIEW / 2), window.innerWidth - PREVIEW - 4);
+    const y = r.bottom + 6 + PREVIEW > window.innerHeight ? r.top - PREVIEW - 6 : r.bottom + 6;
+    setPreview({ key: fenKey, pos: step.pos, uci: step.uci, x, y });
   };
   const best = lines[0]?.eval;
   const over = posFromFen(fenKey)?.isEnd();
@@ -142,9 +161,10 @@ export function EnginePanel({
               <span className="engine-line-moves">{(i === 0 && note) || '\u00a0'}</span>
             </div>
           );
-        const sans = toSan(l.moves);
+        const line = steps(l.moves);
+        const sans = line.map((s) => s.san);
         return (
-          <button key={i} className="engine-line" onClick={() => sans[0] && onPlay?.(sans[0])} title={onPlay && sans[0] ? `Play ${sans[0]}` : undefined}>
+          <button key={i} className="engine-line" onClick={() => sans[0] && onPlay?.(sans[0])} aria-label={onPlay && sans[0] ? `Play ${sans[0]}` : undefined}>
             <span className={`engine-line-eval ${(l.eval.mate ?? l.eval.cp ?? 0) < 0 ? 'black' : 'white'}`}>{formatEval(l.eval)}</span>
             <span className="engine-line-moves">
               {sans.length
@@ -157,7 +177,8 @@ export function EnginePanel({
                         {prefix && `${prefix} `}
                         <span
                           className={go ? 'engine-move' : undefined}
-                          title={go ? `Go to ${moveNumberPrefix(ply + j, true)} ${san}` : undefined}
+                          onPointerEnter={(e) => hover(e, line[j])}
+                          onPointerLeave={() => setPreview(undefined)}
                           onClick={
                             go &&
                             ((e) => {
@@ -176,6 +197,13 @@ export function EnginePanel({
           </button>
         );
       })}
+      {preview?.key === fenKey &&
+        createPortal(
+          <div className="engine-preview" style={{ left: preview.x, top: preview.y }}>
+            <MiniBoard pos={preview.pos} orientation={orientation} lastMove={preview.uci} size={PREVIEW} />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 

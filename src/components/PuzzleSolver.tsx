@@ -824,7 +824,7 @@ export function PuzzleSolver({
         );
   // Stockfish once it's all over — not while a better move is still to find (it would give it away).
   const engineEl = phase === 'done' && (!betterMove || better === 'done') && (
-    <EnginePanel fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} />
+    <EnginePanel fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} />
   );
   const treeEl = <MoveTreeView tree={tree} cursor={cursor} onSelect={go} wrong={wrong} from={phone ? built.beforeId : undefined} />;
 

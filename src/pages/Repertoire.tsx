@@ -889,7 +889,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
     </div>
   );
 
-  const engine = <EnginePanel fenKey={key} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} />;
+  const engine = <EnginePanel fenKey={key} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} orientation={orientation} />;
   const coverageBox = (
     <CoverageBox
       reach={reach}
@@ -1040,7 +1040,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
         board={board}
         evalBar={!zen && <EvalBar fenKey={key} orientation={orientation} />}
         // Stockfish at the top, like Chess.com (not while playing from memory)
-        engine={!zen && <EnginePanel top fenKey={key} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} />}
+        engine={!zen && <EnginePanel top fenKey={key} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} orientation={orientation} />}
         tabs={
           zen
             ? [{ id: 'memory', label: 'Play from memory', content: <>{memoryPanel}{movesPanel}</> }]

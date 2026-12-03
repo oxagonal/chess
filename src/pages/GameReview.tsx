@@ -681,7 +681,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       merged={review}
     />
   );
-  const engine = <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} />;
+  const engine = <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} />;
   // The explorer shows what's played here; picking a move plays it like a move on the board.
   const explorer = <ExplorerPanel fenKey={key} color={game.userColor} onPlay={(san) => play({ san })} />;
   const menuLine = menu?.lineId ? lines.find((l) => l.id === menu.lineId) : undefined;
@@ -792,7 +792,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           // (the computer review's evaluation of a game position until Stockfish has one)
           evalBar={<EvalBar fenKey={key} orientation={orientation} fallback={inLine ? undefined : (review?.evals[cur] ?? undefined)} />}
           // Stockfish at the top, like Chess.com
-          engine={<EnginePanel top fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} />}
+          engine={<EnginePanel top fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} />}
           tabs={[
             { id: 'moves', label: 'Moves', content: movesPanel },
             {
