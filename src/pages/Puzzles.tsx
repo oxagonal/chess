@@ -26,7 +26,7 @@ import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
 import { BETTER_MOVE_OK_LOSS, cardId, gameMistakes, isDueCard, missedCard, MISS_REASONS, needsLine, needsUpgrade, reviewed, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
-import { addGameCards, holdsUp, judgeAgainstBest, prepareGameCard } from '../services/tactics';
+import { addGameCards, holdsUp, judgeAgainstBest, prepareGameCard, pruneGameCards } from '../services/tactics';
 import { formatEvalShort } from '../lib/review';
 import { WHY_REASONS } from '../lib/threeWhys';
 import { moveNumberPrefix, playSan } from '../lib/chess';
@@ -113,6 +113,10 @@ function PuzzleHome() {
   const active = blockActive(b);
   const waiting = active && !!b?.attempts.length;
   const cards = useLiveQuery(() => db.tacticCards.toArray(), []);
+  // Cards an older rule made that aren't real mistakes (a swing at +9, the engine's own move): gone.
+  useEffect(() => {
+    void pruneGameCards();
+  }, []);
   const from = weekStart(now);
   const week = useLiveQuery(() => db.activity.where('start').aboveOrEqual(from).toArray(), [from]);
   // Games you've reviewed whose mistakes aren't here yet (reviewed before this, or the computer review came later).
@@ -211,7 +215,7 @@ function PuzzleHome() {
         <a className="pz-mode" href={href('puzzles', { go: 'games' })}>
           <span className="pz-mode-text">
             <b>Your game mistakes</b>
-            <span className="muted small">The move you missed, or how they could have punished your blunder, then a better move.</span>
+            <span className="muted small">The move you missed, or how they could have punished your blunder, then a better move. All of them at once.</span>
           </span>
           <ModeCount due={games.due} later={later(games.soon)} />
         </a>
@@ -573,6 +577,15 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   );
   const doneCards = useRef(new Set<string>());
   const lastWasCard = useRef(false);
+  // Not-really-mistake cards go before the first one is picked (see pruneGameCards).
+  const [pruned, setPruned] = useState(false);
+  useEffect(() => {
+    void pruneGameCards().then((gone) => {
+      // (What's due may not have caught up with the deletion yet.)
+      for (const id of gone) doneCards.current.add(id);
+      setPruned(true);
+    });
+  }, []);
 
   useEffect(() => {
     if (!cardsOnly && !queue.length && !loading && !error) void load();
@@ -582,11 +595,12 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   const solving = !b || b.stage === 'solve';
   const upgrading = useRef(false);
   useEffect(() => {
-    if (cur || !solving || !due || upgrading.current) return;
+    if (cur || !solving || !due || !pruned || upgrading.current) return;
     const left = due.filter((c) => !doneCards.current.has(c.id));
     const card = left[0];
-    // Only cards: a block as long as what's due (up to your block size).
-    const size = cardsOnly ? Math.max(1, Math.min(settings.puzzleBlock, left.length)) : settings.puzzleBlock;
+    // Your game mistakes: all that are due, in one go (quick to solve, and nothing rated to tilt over).
+    // Missed puzzles: a block as long as what's due (up to your block size).
+    const size = mode === 'games' ? Math.max(1, left.length) : cardsOnly ? Math.max(1, Math.min(settings.puzzleBlock, left.length)) : settings.puzzleBlock;
     if (card && (cardsOnly || !lastWasCard.current || !queue.length)) {
       if (!needsUpgrade(card) && !needsLine(card)) return begin(card.puzzle, card, size);
       // Made before blunders became punishment cards (sorted again), or before cards asked for the
@@ -601,7 +615,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
     } else if (!cardsOnly && queue.length) begin(queue[0]);
     // Nothing more due: the block ends here.
     else if (cardsOnly && currentBlock?.attempts.length && currentBlock.stage === 'solve') setBlock({ ...currentBlock, stage: 'summary' });
-  }, [cur, queue, begin, solving, due, cardsOnly, settings.puzzleBlock]);
+  }, [cur, queue, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, mode]);
 
   const budgetMs = settings.puzzleBudgetMin * 60_000;
   const finish = async (c: Current, win: boolean, soft = false) => {
@@ -661,7 +675,8 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
     const bl = currentBlock;
     if (!bl) return;
     if (bl.attempts.length >= bl.size) return setBlock({ ...bl, stage: 'summary' });
-    const reason = puzzleTilt(bl.attempts.slice(bl.resumeAt));
+    // (No breathers in your game mistakes: you go through them all at once.)
+    const reason = bl.mode === 'games' ? undefined : puzzleTilt(bl.attempts.slice(bl.resumeAt));
     if (reason) setBlock({ ...bl, stage: 'breather', reason });
   };
   const solveMode = settings.puzzleWrite ? 'write' : 'play';

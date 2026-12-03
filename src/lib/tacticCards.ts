@@ -133,6 +133,37 @@ export interface GameMistake {
 const WAS_BETTER = 65;
 
 /**
+ * A move of yours is worth a card only if it lost at least this much win chance (Lichess's mistake):
+ * two pawns given back at +9 changes nothing, however big it looks in centipawns.
+ */
+export const CARD_MIN_LOSS = 10;
+
+/** You marked the move ? or ?? yourself: a card whatever the engine says. */
+const marked = (game: StoredGame, ply: number) => !!game.annotations?.[String(ply)]?.glyphs?.some((g) => g === '?' || g === '??');
+
+/**
+ * Not a mistake after all: the engine's own move (a drop in the numbers there is two searches
+ * disagreeing), or one that cost less than a mistake's worth of win chance — a won position still won.
+ */
+function notAMistake(game: StoredGame, ply: number, engineMove: string | undefined, before: Score | undefined, after: Score | undefined): boolean {
+  if (marked(game, ply)) return false;
+  if (engineMove && engineMove === ucisOf(game.sans.slice(0, ply + 1))[ply]) return true;
+  return !!before && !!after && winFor(before, game.userColor) - winFor(after, game.userColor) < CARD_MIN_LOSS;
+}
+
+/** Worth a card, as far as the engine has looked: see notAMistake. */
+export const worthACard = (game: StoredGame, m: GameMistake) => !notAMistake(game, m.ply, m.best, m.before, m.after);
+
+/** A card made before cards had to be real mistakes (a swing at +9, or the engine's own move): to drop. */
+export function staleGameCard(card: TacticCard, game: StoredGame): boolean {
+  const g = card.game;
+  if (card.source !== 'game' || !g) return false;
+  const ply = cardPly(card);
+  const engineMove = g.kind === 'punish' ? g.betterMove : card.puzzle.puzzle.solution[0];
+  return notAMistake(game, ply, engineMove, g.best, g.after);
+}
+
+/**
  * Your mistakes in a game worth solving again: your crucial swings in the quick review (with what the
  * Stockfish box found deeper, or without a computer review at all), the tactics you missed, and the
  * moves you marked ? or ?? yourself, and your blunders they let you off (their missed tactics). Each is a missed tactic — one move stood out (above the second
@@ -154,12 +185,12 @@ export function gameMistakes(game: StoredGame): GameMistake[] {
       else if (t.mover !== you && mine(t.ply - 1) && !out.has(t.ply - 1)) out.set(t.ply - 1, at(t.ply - 1, 'punish'));
     }
   }
-  for (const [k, a] of Object.entries(game.annotations ?? {})) {
+  for (const k of Object.keys(game.annotations ?? {})) {
     const ply = Number(k);
-    if (!mine(ply) || out.has(ply) || !a.glyphs?.some((g) => g === '?' || g === '??')) continue;
+    if (!mine(ply) || out.has(ply) || !marked(game, ply)) continue;
     out.set(ply, at(ply));
   }
-  return [...out.values()].sort((x, y) => x.ply - y.ply);
+  return [...out.values()].filter((m) => worthACard(game, m)).sort((x, y) => x.ply - y.ply);
 }
 
 const mergedReview = (game: StoredGame) => withLiveEvals(game.review, game.liveEvals, game.sans.length + 1, ucisOf(game.sans), game.bestLines);
@@ -252,6 +283,7 @@ export function gameCard(game: StoredGame, m: GameMistake, now: number): TacticC
 export function gameCards(game: StoredGame, now: number): TacticCard[] {
   return gameMistakes(game)
     .filter(cardReady)
+    .filter((m) => worthACard(game, m))
     .map((m) => gameCard(game, m, now));
 }
 

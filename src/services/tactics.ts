@@ -6,7 +6,7 @@
 import { db } from '../db/db';
 import { keyOf, legalDests, playSan, playUci, posFromFen, startPos, type Color } from '../lib/chess';
 import { winChanceOf, type Score } from '../lib/review';
-import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, LINE_VERSION, mistakeAt, needsLine, needsUpgrade, solutionLine, type GameMistake, type TacticCard } from '../lib/tacticCards';
+import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, LINE_VERSION, mistakeAt, needsLine, needsUpgrade, solutionLine, staleGameCard, worthACard, type GameMistake, type TacticCard } from '../lib/tacticCards';
 import { onlyMovesLine, type TopTwo } from '../lib/lineGain';
 import type { Position } from 'chessops/chess';
 import { puzzleStart } from '../lib/puzzle';
@@ -31,7 +31,7 @@ export async function addGameCards(game: StoredGame): Promise<number> {
   const cards: TacticCard[] = [];
   for (const m of gameMistakes(game)) {
     await fillFromEngine(m, keys);
-    if (cardReady(m)) cards.push(gameCard(game, m, now));
+    if (cardReady(m) && worthACard(game, m)) cards.push(gameCard(game, m, now));
   }
   let added = 0;
   await db.transaction('rw', db.tacticCards, async () => {
@@ -42,6 +42,31 @@ export async function addGameCards(game: StoredGame): Promise<number> {
     }
   });
   return added;
+}
+
+let pruning: Promise<string[]> | undefined;
+/**
+ * Once a session: drop the game cards that aren't real mistakes (made by an older rule: a swing in a
+ * position that stayed won, or the engine's own move). The ids that went (the same answer to every caller).
+ */
+export function pruneGameCards(): Promise<string[]> {
+  pruning ??= prune().catch(() => []);
+  return pruning;
+}
+
+async function prune(): Promise<string[]> {
+  const cards = await db.tacticCards.where('id').startsWith('g:').toArray();
+  const games = new Map<string, StoredGame | undefined>();
+  const stale: string[] = [];
+  for (const c of cards) {
+    const id = c.game?.id;
+    if (!id) continue;
+    if (!games.has(id)) games.set(id, await db.games.get(id));
+    const game = games.get(id);
+    if (game && staleGameCard(c, game)) stale.push(c.id);
+  }
+  if (stale.length) await db.tacticCards.bulkDelete(stale);
+  return stale;
 }
 
 /** Each position's key in a game, from the start. */

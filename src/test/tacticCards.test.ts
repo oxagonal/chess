@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cardPly, gameCards, gameMistakes, isDueCard, missedCard, mistakeAt, needsUpgrade, REVIEW_DAYS, reviewed, solutionLine, startOfDay } from '../lib/tacticCards';
+import { cardPly, gameCards, gameMistakes, isDueCard, missedCard, mistakeAt, needsUpgrade, REVIEW_DAYS, reviewed, solutionLine, staleGameCard, startOfDay } from '../lib/tacticCards';
 import { puzzleStart } from '../lib/puzzle';
 import { missedTactics } from '../lib/review';
 import { playSan, startPos } from '../lib/chess';
@@ -55,6 +55,38 @@ describe('mistakes in your games as cards', () => {
     const start = puzzleStart(c.puzzle)!;
     expect([start.color, start.lastMove]).toEqual(['white', 'g8f6']);
     expect(c.due).toBe(startOfDay(noon) + DAY);
+  });
+});
+
+describe('only real mistakes become cards', () => {
+  const sans = ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6', 'Qxf7#'];
+  const cp = (v: number) => ({ cp: v });
+  const game = (evals: { cp?: number; mate?: number }[], best: (string | null)[], extra = {}) =>
+    ({ id: 'lichess:w', white: 'Me', black: 'Opp', userColor: 'white', timeClass: 'blitz', playedAt: 5, sans, review: { depth: 18, analyzedAt: 1, complete: true, evals, best }, ...extra }) as unknown as StoredGame;
+  it('two pawns given back in a won position is no mistake (+9.3 → +7.1: a few points of win chance)', () => {
+    // You are White; 3.Bc4 drops from +9.3 to +7.1 — a 220-centipawn swing, but still winning.
+    const g = game([cp(30), cp(30), cp(930), cp(930), cp(930), cp(710), cp(710), { mate: 0 }], ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'g1f3', 'g8f6', 'h5f7', null]);
+    expect(gameMistakes(g).map((m) => m.ply)).not.toContain(4);
+    expect(gameCards(g, noon)).toEqual([]);
+  });
+  it("the engine's own move is no mistake, whatever the numbers before and after it say", () => {
+    const g = game([cp(30), cp(30), cp(20), cp(20), cp(300), cp(-300), cp(-300), { mate: 0 }], ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'f1c4', 'g8f6', 'h5f7', null]);
+    expect(gameMistakes(g).map((m) => m.ply)).not.toContain(4);
+  });
+  it('old cards like that are dropped; real ones and the moves you marked stay', () => {
+    const g = game([cp(30), cp(30), cp(20), cp(20), cp(20), cp(20), cp(20), { mate: 0 }], ['e2e4', 'e7e5', 'd1h5', 'b8c6', 'd2d3', 'g8f6', 'h5f7', null]);
+    const card = (kind: 'punish' | 'best', engine: string, before: number, after: number) =>
+      ({ id: 'g:lichess:w:4', source: 'game', puzzle: { puzzle: { solution: [kind === 'best' ? engine : 'g8f6'] } }, game: { id: 'lichess:w', kind, best: cp(before), after: cp(after), ...(kind === 'punish' ? { betterMove: engine } : {}) } }) as never;
+    // 3.Bc4 from +9.3 to +7.1: dropped.
+    expect(staleGameCard(card('punish', 'd2d3', 930, 710), g)).toBe(true);
+    // 3.Bc4 was the engine's pick (36.Kg2 in your game): dropped.
+    expect(staleGameCard(card('punish', 'f1c4', 30, -200), g)).toBe(true);
+    expect(staleGameCard(card('best', 'f1c4', 300, 0), g)).toBe(true);
+    // A real blunder stays.
+    expect(staleGameCard(card('punish', 'd2d3', 30, -300), g)).toBe(false);
+    // Marked ? yourself: stays.
+    const mine = { ...g, annotations: { 4: { glyphs: ['?'] } } } as unknown as StoredGame;
+    expect(staleGameCard(card('punish', 'd2d3', 930, 710), mine)).toBe(false);
   });
 });
 

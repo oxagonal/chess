@@ -221,7 +221,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   spaced (the next day, then 3, 7 and 30 days), mixed into your blocks and never rated; solved twice in a
   row within your time, it's done. Your own games' mistakes join them (Nate Solon's spaced review of the
   positions where you went wrong): "Done reviewing" a game turns your mistakes into the same cards, of two
-  kinds. A missed tactic — one move stood out (above the second best), or you were clearly better — asks
+  kinds. Only real mistakes count: a move that cost at least a mistake's worth of win chance (two pawns given
+  back at +9 changes nothing) and wasn't the engine's own move, or one you marked ? yourself. *Your game
+  mistakes* on the Exercises tab gives you all that are due in one go, without the blocks' breathers. A missed tactic — one move stood out (above the second best), or you were clearly better — asks
   "what should you have played?": the engine's move or any other that Stockfish says holds up; the line
   goes on, as on Lichess, only while your next move is the only good one. A blunder
   where many moves held asks for their punishment instead: the position after your move, solved from your
