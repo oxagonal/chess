@@ -13,7 +13,8 @@ import { useChaptersAndSets } from '../db/scopes';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { ConnectLichessButton } from '../components/LichessConnect';
 import { Stat, TableWrap, fmtDate } from '../components/ui';
-import { PHONE_QUERY, startOfToday, useActivityClock, useChapterGraphs, useMediaQuery } from '../hooks';
+import { PHONE_QUERY, startOfToday, useActivityClock, useChapterGraphs, useMediaQuery, useNow } from '../hooks';
+import { fmtDuration, weekStart } from '../lib/plan';
 import { chapterPosition } from '../lib/chapters';
 import type { Color } from '../lib/chess';
 import { PuzzleSolver } from '../components/PuzzleSolver';
@@ -22,11 +23,12 @@ import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puz
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
-import { BETTER_MOVE_OK_LOSS, cardId, isDueCard, missedCard, MISS_REASONS, needsLine, needsUpgrade, reviewed, type MissReason, type TacticCard } from '../lib/tacticCards';
-import { holdsUp, judgeAgainstBest, prepareGameCard } from '../services/tactics';
+import { BETTER_MOVE_OK_LOSS, cardId, gameMistakes, isDueCard, missedCard, MISS_REASONS, needsLine, needsUpgrade, reviewed, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
+import { addGameCards, holdsUp, judgeAgainstBest, prepareGameCard } from '../services/tactics';
 import { formatEvalShort } from '../lib/review';
 import { moveNumberPrefix, playSan } from '../lib/chess';
 import { href } from '../router';
+import type { PageProps } from '../App';
 import { startLichessLogin } from '../services/lichessAuth';
 import { fetchPuzzles, hasScope, reportPuzzles, type Glicko } from '../services/puzzles';
 
@@ -39,81 +41,233 @@ const DIFFICULTY_LABEL: Record<PuzzleDifficulty, string> = {
   hardest: 'Hardest (+600)',
 };
 
-export function PuzzlesPage() {
+/**
+ * What a block is made of: today's mix (what's due to solve again, every other puzzle, and new ones),
+ * only your games' mistakes, only puzzles you missed, or only new puzzles.
+ */
+export type PuzzleMode = 'all' | 'games' | 'missed' | 'new';
+const MODES: PuzzleMode[] = ['all', 'games', 'missed', 'new'];
+const MODE_LABEL: Record<PuzzleMode, string> = { all: "Today's puzzles", games: 'Your game mistakes', missed: 'Puzzles you missed', new: 'New puzzles' };
+
+/** Your Lichess puzzle rating, as last heard from Lichess (for the home page between blocks). */
+let lastGlicko: Glicko | undefined;
+
+export function PuzzlesPage({ route }: PageProps) {
   // Tactics: a third of your training (the Plan tab).
   useActivityClock({ third: 'tactics', what: 'puzzles' });
   const settings = useSettings();
-  const [glicko, setGlicko] = useState<Glicko>();
-  const active = blockActive(useBlock());
-  const phone = useMediaQuery(PHONE_QUERY);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const go = route.query.get('go') as PuzzleMode | null;
   if (!settings.loaded) return null;
-  const canRead = hasScope(settings, 'puzzle:read');
-  const canWrite = hasScope(settings, 'puzzle:write');
-  const session = <PuzzleSession key={`${settings.puzzleAngle}|${settings.puzzleDifficulty}`} onGlicko={setGlicko} toolbar={phone ? (
-    <button className="small" onClick={() => setSettingsOpen(true)} aria-label="Puzzle settings, your rating and history" title="Settings, your rating and history">
-      ⚙
-    </button>
-  ) : undefined} />;
-  // Phones: one screen — the puzzle; what to solve, the time, your rating and history behind ⚙ (the
-  // puzzle stays as it is underneath).
-  if (phone)
-    return (
-      <div className="col puzzles phone">
-        {settingsOpen && (
-          <div className="col pz-settings">
-            <div className="row">
-              <h2 style={{ margin: 0 }}>Puzzles</h2>
-              {glicko && !active && (
-                <span className="badge" title={`Your Lichess puzzle rating (±${Math.round(glicko.deviation)})`}>
-                  {Math.round(glicko.rating)}
-                  {glicko.provisional ? '?' : ''} on Lichess
-                </span>
-              )}
-              <span className="spacer" />
-              <button className="primary small" onClick={() => setSettingsOpen(false)}>
-                Back to the puzzle
-              </button>
-            </div>
-            <TodayTally hideRating={active} />
-            <ConnectionNote connected={!!settings.lichessToken} canRead={canRead} />
-            <PuzzlePicker canWrite={canWrite} />
-            <History hideRating={active} />
+  if (go && MODES.includes(go)) return <SessionPage mode={go} />;
+  return <PuzzleHome />;
+}
+
+/** Solving: one screen on a phone, with the way back to the puzzles home. */
+function SessionPage({ mode }: { mode: PuzzleMode }) {
+  const settings = useSettings();
+  const phone = useMediaQuery(PHONE_QUERY);
+  const back = (
+    <a className="btn small ghost" href={href('puzzles')} title="Back to the puzzles home (your block is kept)">
+      ‹ Puzzles
+    </a>
+  );
+  return (
+    <div className={`col puzzles ${phone ? 'phone' : ''}`} style={phone ? undefined : { gap: 14 }}>
+      <div className="pz-live">
+        <PuzzleSession key={`${mode}|${settings.puzzleAngle}|${settings.puzzleDifficulty}`} mode={mode} onGlicko={(g) => (lastGlicko = g)} back={back} />
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- the home */
+
+const DAY = 86_400_000;
+
+/** When, in words: "later today", "tomorrow", "on Friday", "on 12 Dec". */
+function whenLabel(t: number, now: number): string {
+  const days = Math.round((startOfDay(t) - startOfDay(now)) / DAY);
+  if (days <= 0) return 'later today';
+  if (days === 1) return 'tomorrow';
+  if (days < 7) return `on ${new Date(t).toLocaleDateString(undefined, { weekday: 'long' })}`;
+  return `on ${new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+}
+
+/**
+ * The puzzles home: how many positions you have to solve again today — your games' mistakes and the
+ * puzzles you missed — and a block of any of them, or of new puzzles, in a tap; how your tactics time
+ * is going this week; your settings and history.
+ */
+function PuzzleHome() {
+  const settings = useSettings();
+  const now = useNow(60_000);
+  // A finished block (or one with all its puzzles done) is over once you're back here.
+  useState(() => {
+    if (currentBlock && (currentBlock.stage === 'summary' || currentBlock.attempts.length >= currentBlock.size)) currentBlock = null;
+  });
+  const b = useBlock();
+  // (Your rating stays hidden during a block; one you've started counts as waiting for you.)
+  const active = blockActive(b);
+  const waiting = active && !!b?.attempts.length;
+  const cards = useLiveQuery(() => db.tacticCards.toArray(), []);
+  const from = weekStart(now);
+  const week = useLiveQuery(() => db.activity.where('start').aboveOrEqual(from).toArray(), [from]);
+  // Games you've reviewed whose mistakes aren't here yet (reviewed before this, or the computer review came later).
+  const unadded = useLiveQuery(async () => {
+    const reviewed = await db.games.where('playedAt').aboveOrEqual(Date.now() - 90 * DAY).filter((g) => !!g.reviewedAt).toArray();
+    const have = new Set((await db.tacticCards.where('id').startsWith('g:').primaryKeys()).map((id) => String(id).slice(2, String(id).lastIndexOf(':'))));
+    return reviewed.filter((g) => !have.has(g.id) && gameMistakes(g).length > 0);
+  }, []);
+  const [adding, setAdding] = useState<{ done: number; total: number }>();
+  const openings = useOpeningAngles();
+  if (!cards) return null;
+
+  const count = (source: TacticCard['source']) => {
+    const live = cards.filter((c) => c.source === source && !c.retired);
+    return { due: live.filter((c) => c.due <= now).length, soon: live.filter((c) => c.due > now && c.due <= now + 7 * DAY).length };
+  };
+  const games = count('game');
+  const missed = count('puzzle');
+  const due = games.due + missed.due;
+  const upcoming = cards.filter((c) => !c.retired && c.due > now);
+  const nextAt = upcoming.length ? Math.min(...upcoming.map((c) => c.due)) : undefined;
+  const nextCount = nextAt === undefined ? 0 : upcoming.filter((c) => startOfDay(c.due) === startOfDay(nextAt)).length;
+  const later = (n: number) => (n ? `${n} more this week` : '');
+  const angle =
+    settings.puzzleAngle === 'mix'
+      ? 'A healthy mix'
+      : (PUZZLE_THEMES.find(([k]) => k === settings.puzzleAngle)?.[1] ?? openings.find((o) => o.angle === settings.puzzleAngle)?.name ?? settings.puzzleAngle.replace(/_/g, ' '));
+  // Tactics this week, against its share of your week: your plan's tactics slots, else a third of your hours.
+  const slots = settings.planSlots.filter((x) => x.third === 'tactics');
+  const target = (slots.length ? slots.reduce((t, x) => t + x.minutes, 0) : settings.weeklyMinutes / 3) * 60_000;
+  const spent = (week ?? []).filter((a) => a.third === 'tactics').reduce((t, a) => t + a.ms, 0);
+
+  const addMistakes = async () => {
+    const list = unadded ?? [];
+    setAdding({ done: 0, total: list.length });
+    for (const [i, g] of list.entries()) {
+      await addGameCards(g).catch(() => 0);
+      setAdding({ done: i + 1, total: list.length });
+    }
+    setAdding(undefined);
+  };
+
+  return (
+    <div className="col puzzles-home" style={{ gap: 14 }}>
+      <div className="hero pz-hero">
+        <div className="row">
+          <div className="col" style={{ gap: 4 }}>
+            <h1 style={{ margin: 0 }}>{waiting && b ? `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done` : due ? `${due} to solve again` : 'Nothing to solve again today'}</h1>
+            <p className="muted" style={{ margin: 0 }}>
+              {waiting
+                ? 'Your block is waiting where you left it.'
+                : due
+                  ? `${[games.due && `${games.due} from your games`, missed.due && `${missed.due} you missed`].filter(Boolean).join(' · ')}, mixed in with new puzzles.`
+                  : nextAt !== undefined
+                    ? `The next ${nextCount === 1 ? 'one comes' : `${nextCount} come`} back ${whenLabel(nextAt, now)}. Time for new puzzles.`
+                    : 'Puzzles you miss, and the mistakes from games you review, come back here to solve again.'}
+            </p>
           </div>
-        )}
-        <div className="pz-live" style={settingsOpen ? { display: 'none' } : undefined}>
-          {session}
+          <span className="spacer" />
+          <a className="btn primary" href={href('puzzles', { go: waiting && b ? b.mode : 'all' })}>
+            {waiting ? 'Continue' : due ? 'Start' : 'New puzzles'}
+          </a>
+        </div>
+        <div className="pz-week" title="While Tabiya's puzzles are on screen. Your target is a third of your weekly hours, or your plan's tactics slots (Plan tab).">
+          <div className="row small" style={{ gap: 8 }}>
+            <span>
+              Tactics this week: <b>{fmtDuration(spent)}</b> <span className="muted">of {fmtDuration(target)}</span>
+            </span>
+            <span className="spacer" />
+            <TodayTally hideRating={active} />
+            {lastGlicko && !active && (
+              <span className="badge" title={`Your Lichess puzzle rating (±${Math.round(lastGlicko.deviation)})`}>
+                {Math.round(lastGlicko.rating)}
+                {lastGlicko.provisional ? '?' : ''} on Lichess
+              </span>
+            )}
+          </div>
+          <div className="pz-week-bar">
+            <span style={{ width: `${target ? Math.min(100, (100 * spent) / target) : 0}%` }} />
+          </div>
         </div>
       </div>
-    );
-  return (
-    <div className="col puzzles" style={{ gap: 14 }}>
-      <div className="row">
-        <h1 style={{ margin: 0 }}>Puzzles</h1>
-        {active && (
-          <span className="muted small" title="Play for learning, not rating: your puzzle rating and its changes show when the block ends">
-            Rating hidden until the block ends
+
+      <ConnectionNote connected={!!settings.lichessToken} canRead={hasScope(settings, 'puzzle:read')} />
+
+      <div className="panel pz-modes">
+        <a className="pz-mode" href={href('puzzles', { go: 'games' })}>
+          <span className="pz-mode-text">
+            <b>Your game mistakes</b>
+            <span className="muted small">The move you missed, or how they could have punished your blunder, then a better move.</span>
           </span>
+          <ModeCount due={games.due} later={later(games.soon)} />
+        </a>
+        {!!unadded?.length && (
+          <div className="pz-mode-extra small">
+            {adding ? (
+              <span className="muted">
+                Adding the mistakes… {adding.done} of {adding.total} games
+              </span>
+            ) : (
+              <>
+                <span className="muted">
+                  {unadded.length} game{unadded.length === 1 ? '' : 's'} you reviewed {unadded.length === 1 ? 'has' : 'have'} mistakes that aren't here yet.
+                </span>{' '}
+                <button className="linklike small" onClick={() => void addMistakes()}>
+                  Add them
+                </button>
+              </>
+            )}
+          </div>
         )}
-        {glicko && !active && (
-          <span className="badge" title={`Your Lichess puzzle rating (±${Math.round(glicko.deviation)})`}>
-            {Math.round(glicko.rating)}
-            {glicko.provisional ? '?' : ''} on Lichess
+        <a className="pz-mode" href={href('puzzles', { go: 'missed' })}>
+          <span className="pz-mode-text">
+            <b>Puzzles you missed</b>
+            <span className="muted small">Solved again from scratch, after 1, 3, 7 and 30 days, until you get one twice in a row.</span>
           </span>
-        )}
-        <span className="spacer" />
-        <TodayTally hideRating={active} />
-        {!active && (
-          <a className="btn small ghost" href={href('endgames')} title="Endgames to win or hold against perfect defence (counts as study)">
-            Endgames ▸
-          </a>
-        )}
+          <ModeCount due={missed.due} later={later(missed.soon)} />
+        </a>
+        <a className="pz-mode" href={href('puzzles', { go: 'new' })}>
+          <span className="pz-mode-text">
+            <b>New puzzles</b>
+            <span className="muted small">
+              {angle} · {DIFFICULTY_LABEL[settings.puzzleDifficulty].replace(/ \(.*\)$/, '').toLowerCase()} · from Lichess
+            </span>
+          </span>
+          <span className="pz-mode-go">›</span>
+        </a>
+        <a className="pz-mode" href={href('endgames')}>
+          <span className="pz-mode-text">
+            <b>Endgames</b>
+            <span className="muted small">Win or hold against perfect defence (counts as study).</span>
+          </span>
+          <span className="pz-mode-go">›</span>
+        </a>
       </div>
-      <ConnectionNote connected={!!settings.lichessToken} canRead={canRead} />
-      <PuzzlePicker canWrite={canWrite} />
-      {session}
+
+      <details className="panel pz-settings-box">
+        <summary>
+          <b>Settings</b>{' '}
+          <span className="muted small">
+            · blocks of {settings.puzzleBlock} · {settings.puzzleBudgetMin} min each{settings.puzzleWrite ? ' · write the line first' : ''}
+          </span>
+        </summary>
+        <PuzzlePicker canWrite={hasScope(settings, 'puzzle:write')} />
+      </details>
+
       <History hideRating={active} />
     </div>
+  );
+}
+
+/** How many of a kind are due now (and how many more this week). */
+function ModeCount({ due, later }: { due: number; later: string }) {
+  return (
+    <span className="pz-mode-count">
+      {due ? <span className="badge due">{due}</span> : <span className="muted small">none today</span>}
+      {later && <span className="muted small">{later}</span>}
+    </span>
   );
 }
 
@@ -137,6 +291,7 @@ interface BlockAttempt {
  * leaving the tab doesn't start a new block.
  */
 interface Block {
+  mode: PuzzleMode;
   size: number;
   startedAt: number;
   attempts: BlockAttempt[];
@@ -342,8 +497,14 @@ interface Current {
   card?: TacticCard;
 }
 
-function PuzzleSession({ onGlicko, toolbar }: { onGlicko: (g: Glicko) => void; toolbar?: ReactNode }) {
+function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (g: Glicko) => void; back: ReactNode }) {
+  // A block of another kind isn't carried on here: this one starts fresh.
+  useState(() => {
+    if (currentBlock && currentBlock.mode !== mode) currentBlock = null;
+  });
   const settings = useSettings();
+  /** Only what's due to solve again (no new puzzles from Lichess). */
+  const cardsOnly = mode === 'games' || mode === 'missed';
   const angle = settings.puzzleAngle;
   const difficulty = settings.puzzleDifficulty;
   const [queue, setQueue] = useState<LichessPuzzle[]>([]);
@@ -378,36 +539,44 @@ function PuzzleSession({ onGlicko, toolbar }: { onGlicko: (g: Glicko) => void; t
   }, [angle, difficulty, add, onGlicko]);
 
   const begin = useCallback(
-    (p: LichessPuzzle, card?: TacticCard) => {
+    (p: LichessPuzzle, card?: TacticCard, size = settings.puzzleBlock) => {
       if (!puzzleStart(p)) {
         if (card) doneCards.current.add(card.id);
         else setQueue((q) => q.filter((x) => x !== p));
         return;
       }
       setResult(undefined);
-      if (!currentBlock) setBlock({ size: settings.puzzleBlock, startedAt: Date.now(), attempts: [], resumeAt: 0, stage: 'solve' });
+      if (!currentBlock) setBlock({ mode, size, startedAt: Date.now(), attempts: [], resumeAt: 0, stage: 'solve' });
       setCur({ puzzle: p, startedAt: Date.now(), card });
       clock.reset();
     },
-    [clock, settings.puzzleBlock],
+    [clock, settings.puzzleBlock, mode],
   );
-  // Puzzles you missed before, due to solve again: mixed in, every other puzzle.
-  const due = useLiveQuery(async () => (await db.tacticCards.where('due').belowOrEqual(Date.now()).toArray()).filter((c) => isDueCard(c, Date.now())), []);
+  // Puzzles you missed before and your games' mistakes, due to solve again: mixed in, every other
+  // puzzle (or only them, or none).
+  const due = useLiveQuery(
+    async () =>
+      mode === 'new' ? [] : (await db.tacticCards.where('due').belowOrEqual(Date.now()).toArray()).filter((c) => isDueCard(c, Date.now()) && (mode === 'all' || (c.source === 'game') === (mode === 'games'))),
+    [mode],
+  );
   const doneCards = useRef(new Set<string>());
   const lastWasCard = useRef(false);
 
   useEffect(() => {
-    if (!queue.length && !loading && !error) void load();
-  }, [queue.length, loading, error, load]);
+    if (!cardsOnly && !queue.length && !loading && !error) void load();
+  }, [cardsOnly, queue.length, loading, error, load]);
   // The next puzzle — unless the block is at a breather or its end: a card that's due (every other
   // puzzle, while there are some), else the next from Lichess.
   const solving = !b || b.stage === 'solve';
   const upgrading = useRef(false);
   useEffect(() => {
     if (cur || !solving || !due || upgrading.current) return;
-    const card = due.find((c) => !doneCards.current.has(c.id));
-    if (card && (!lastWasCard.current || !queue.length)) {
-      if (!needsUpgrade(card) && !needsLine(card)) return begin(card.puzzle, card);
+    const left = due.filter((c) => !doneCards.current.has(c.id));
+    const card = left[0];
+    // Only cards: a block as long as what's due (up to your block size).
+    const size = cardsOnly ? Math.max(1, Math.min(settings.puzzleBlock, left.length)) : settings.puzzleBlock;
+    if (card && (cardsOnly || !lastWasCard.current || !queue.length)) {
+      if (!needsUpgrade(card) && !needsLine(card)) return begin(card.puzzle, card, size);
       // Made before blunders became punishment cards (sorted again), or before cards asked for the
       // engine's whole line: brought up to date first.
       upgrading.current = true;
@@ -415,10 +584,12 @@ function PuzzleSession({ onGlicko, toolbar }: { onGlicko: (g: Glicko) => void; t
         .catch(() => card)
         .then((c) => {
           upgrading.current = false;
-          begin(c.puzzle, c);
+          begin(c.puzzle, c, size);
         });
-    } else if (queue.length) begin(queue[0]);
-  }, [cur, queue, begin, solving, due]);
+    } else if (!cardsOnly && queue.length) begin(queue[0]);
+    // Nothing more due: the block ends here.
+    else if (cardsOnly && currentBlock?.attempts.length && currentBlock.stage === 'solve') setBlock({ ...currentBlock, stage: 'summary' });
+  }, [cur, queue, begin, solving, due, cardsOnly, settings.puzzleBlock]);
 
   const budgetMs = settings.puzzleBudgetMin * 60_000;
   const finish = async (c: Current, win: boolean, soft = false) => {
@@ -481,25 +652,20 @@ function PuzzleSession({ onGlicko, toolbar }: { onGlicko: (g: Glicko) => void; t
     const reason = puzzleTilt(bl.attempts.slice(bl.resumeAt));
     if (reason) setBlock({ ...bl, stage: 'breather', reason });
   };
-  const mode = settings.puzzleWrite ? 'write' : 'play';
+  const solveMode = settings.puzzleWrite ? 'write' : 'play';
 
-  // Phones: ⚙ always at hand (the block's bar has it while solving).
-  const bar = toolbar && (
+  // The way back to the puzzles home, always at hand (the block's bar has it while solving).
+  const bar = (
     <div className="row pz-toolbar">
-      <b>Puzzles</b>
-      <span className="spacer" />
-      {toolbar}
+      {back}
+      <b>{MODE_LABEL[mode]}</b>
     </div>
   );
   if (b?.stage === 'summary')
     return (
       <>
         {bar}
-        <BlockSummary
-        b={b}
-        budgetMs={budgetMs}
-        onAnother={() => setBlock(null)}
-      />
+        <BlockSummary b={b} budgetMs={budgetMs} onAnother={() => setBlock(null)} />
       </>
     );
   if (b?.stage === 'breather')
@@ -525,6 +691,21 @@ function PuzzleSession({ onGlicko, toolbar }: { onGlicko: (g: Glicko) => void; t
       </>
     );
 
+  if (!cur && cardsOnly && due && !due.some((c) => !doneCards.current.has(c.id)))
+    return (
+      <>
+        {bar}
+        <div className="panel col" style={{ gap: 10 }}>
+          <b>Nothing to solve again here today.</b>
+          <span className="muted small">{mode === 'games' ? 'Mistakes from the games you review come back here the next day, then spaced out.' : 'Puzzles you miss come back here the next day, then spaced out.'}</span>
+          <div className="row">
+            <a className="btn primary small" href={href('puzzles', { go: 'new' })}>
+              New puzzles instead
+            </a>
+          </div>
+        </div>
+      </>
+    );
   if (!cur)
     return (
       <>
@@ -549,11 +730,11 @@ function PuzzleSession({ onGlicko, toolbar }: { onGlicko: (g: Glicko) => void; t
   const lastOne = !!b && b.attempts.length + (recorded ? 0 : 1) >= b.size;
   return (
     <div className="col pz-session" style={{ gap: 8 }}>
-      {b ? <BlockProgress b={b} current={!recorded} review={cur.card} toolbar={toolbar} /> : bar}
+      {b ? <BlockProgress b={b} current={!recorded} review={cur.card} back={back} /> : bar}
       <PuzzleSolver
         key={`${cur.puzzle.puzzle.id}|${cur.startedAt}`}
         puzzle={cur.puzzle}
-        mode={mode}
+        mode={solveMode}
         report={report && !cur.card}
         review={!!cur.card}
         onReason={(r) => void saveReason(cur, r)}
@@ -571,10 +752,11 @@ function PuzzleSession({ onGlicko, toolbar }: { onGlicko: (g: Glicko) => void; t
 }
 
 /** Where you are in the block: a dot per puzzle — solved, missed, this one, to come. */
-function BlockProgress({ b, current, review, toolbar }: { b: Block; current: boolean; review?: TacticCard; toolbar?: ReactNode }) {
+function BlockProgress({ b, current, review, back }: { b: Block; current: boolean; review?: TacticCard; back: ReactNode }) {
   const n = b.attempts.length + (current ? 1 : 0);
   return (
     <div className="row puzzle-block-bar">
+      {back}
       <b>{b.size === 1 ? 'One puzzle' : `Puzzle ${Math.min(n, b.size)} of ${b.size}`}</b>
       {review && (
         <span className="badge" title={`${review.game ? (review.game.kind === 'punish' ? 'A blunder from your game: find their punishment, then a better move' : 'A mistake from your game') : 'You missed it'} ${fmtDate(review.createdAt)}${review.streak ? ` — solved again ${review.streak}× since` : ''}: solve it from scratch`}>
@@ -589,12 +771,6 @@ function BlockProgress({ b, current, review, toolbar }: { b: Block; current: boo
           />
         ))}
       </span>
-      {toolbar && (
-        <>
-          <span className="spacer" />
-          {toolbar}
-        </>
-      )}
     </div>
   );
 }
@@ -633,6 +809,9 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           <button className="primary" onClick={onAnother}>
             Another puzzle
           </button>
+          <a className="btn ghost" href={href('puzzles')}>
+            Back to Puzzles
+          </a>
         </div>
       </div>
     );
@@ -696,8 +875,11 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
         {misses.length > 0 && ' Your misses come back from tomorrow, mixed into your blocks, to solve again from scratch — that, not looking at the solution again, is what makes them stick.'}
       </div>
       <div className="row">
-        <button className="primary" onClick={onAnother}>
-          Start another block
+        <a className="btn primary" href={href('puzzles')}>
+          Back to Puzzles
+        </a>
+        <button className="ghost" onClick={onAnother}>
+          Another block
         </button>
       </div>
     </div>

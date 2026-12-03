@@ -543,7 +543,6 @@ button.chip:hover:not(:disabled) { background: var(--border); }
   .main:has(> .puzzles.phone) { padding-top: 8px; padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
 }
 .puzzles.phone { height: calc(100dvh - var(--safe-top) - 8px - 62px - env(safe-area-inset-bottom)); gap: 0 !important; }
-.puzzles.phone > .pz-settings { flex: 1; min-height: 0; overflow-y: auto; gap: 12px; }
 .puzzles.phone > .pz-live { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .pz-live > .pz-session { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px !important; }
 .pz-session > .puzzle-block-bar { flex: none; flex-wrap: nowrap; min-height: 32px; font-size: 14px; }
@@ -551,6 +550,37 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 .pz-session .block-dot { width: 8px; height: 8px; flex: none; }
 .pz-session .puzzle-block-bar .badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pz-toolbar { flex: none; min-height: 32px; margin-bottom: 6px; }
+.pz-toolbar, .puzzle-block-bar { gap: 8px; }
+.puzzle-block-bar > b, .pz-toolbar > b { white-space: nowrap; }
+.puzzle-block-bar > .btn, .pz-toolbar > .btn { flex: none; padding-left: 8px; padding-right: 10px; }
+/* The puzzles home: what's due, a row per kind of block, this week's tactics time. */
+.pz-hero h1 { font-size: 26px; }
+.pz-week { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
+.pz-week-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.pz-week-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.pz-modes { display: flex; flex-direction: column; padding: 4px 0; }
+.pz-mode { display: flex; align-items: center; gap: 12px; padding: 14px 18px; color: var(--text); text-decoration: none; border-top: 1px solid var(--border-soft); }
+.pz-modes > .pz-mode:first-child { border-top: none; }
+.pz-mode:hover { background: var(--panel2); text-decoration: none; }
+.pz-mode-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pz-mode-text b { font-size: 16px; }
+.pz-mode-count { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; text-align: right; }
+.pz-mode-count .badge.due { font-size: 15px; padding: 2px 10px; }
+.pz-mode-go { color: var(--muted); font-size: 22px; flex: none; }
+.pz-mode-extra { padding: 0 18px 12px; margin-top: -6px; }
+.pz-settings-box > summary { cursor: pointer; list-style: none; }
+.pz-settings-box > summary::-webkit-details-marker { display: none; }
+.pz-settings-box > summary::before { content: '▸ '; color: var(--muted); }
+.pz-settings-box[open] > summary::before { content: '▾ '; }
+.pz-settings-box[open] > summary { margin-bottom: 12px; }
+.pz-settings-box .puzzle-picker { border: none; padding: 0; background: none; box-shadow: none; }
+@media (max-width: 700px) {
+  .pz-hero { padding: 18px; }
+  .pz-hero h1 { font-size: 22px; }
+  .pz-hero > .row { flex-wrap: wrap; }
+  .pz-hero > .row > .btn { flex: 1 1 100%; justify-content: center; }
+  .pz-mode { padding: 12px 14px; }
+}
 .puzzle-phone { --pp-reserve: 262px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; container-type: size; }
 .pp-board { flex: none; align-self: center; width: calc(min(100cqw, max(160px, 100cqh - var(--pp-reserve))) * var(--board-scale, 1)); display: flex; flex-direction: column; gap: 4px; }
 .pp-board > .player-strip { min-height: 26px; padding-top: 2px; padding-bottom: 2px; font-size: 13px; }

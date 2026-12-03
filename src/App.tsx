@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from './db/db';
 import { loadDueCount } from './db/training';
 import { setDueBadge } from './services/appBadge';
 import { useNow } from './hooks';
@@ -105,6 +106,8 @@ export function App() {
   const thumbRight = useSettings().thumbRight;
   // What a review would actually have — not a due card of a move you've taken out of training.
   const due = useLiveQuery(() => loadDueCount(now), [now]);
+  // Positions to solve again today (missed puzzles, your games' mistakes): on the Puzzles tab.
+  const toSolve = useLiveQuery(() => db.tacticCards.where('due').belowOrEqual(now).filter((c) => !c.retired).count(), [now]);
   const moved = movedTo(route);
   useEffect(() => {
     if (moved) window.location.replace(moved);
@@ -134,6 +137,7 @@ export function App() {
               <span className="nav-icon">{NAV_ICONS[t.path]}</span>
               <span className="nav-label">{t.label}</span>
               {t.path === 'repertoire' && !!due && <span className="badge due">{due}</span>}
+              {t.path === 'puzzles' && !!toSolve && <span className="badge due">{toSolve}</span>}
               {t.path === 'settings' && <SyncIndicator inNav />}
             </a>
           ))}

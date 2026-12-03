@@ -97,7 +97,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   scrolling in its own box), and the move buttons sit at the bottom. Drag the grip under the board to make it
   smaller (an evaluation bar appears beside it); in a review, where the game left your prep pops up at that move.
   Training and puzzles on a phone have the same grip under the board. Right thumb (in Settings, training's
-  options or the puzzles' ⚙) puts the main buttons of the bottom row on the right (Continue, Show move,
+  options or the puzzles' settings) puts the main buttons of the bottom row on the right (Continue, Show move,
   Check, Next, Replay; the arrows in the builder), and "Keep trying" under the thumb when you ask for a
   puzzle's solution. Settings → Training can turn off the board's animations: pieces jump straight to their
   squares, on every board.
@@ -165,8 +165,12 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   for 10 moves or it's drawn. Your own games join them: those of the last six months that got down to 7 pieces
   are checked against the tablebase, and where you let a result slip you get the position before that move to
   play again. Each drill comes back spaced (1, 3, 7, 21, 60 days), tomorrow after a slip; synced.
-- **Puzzles** — Lichess puzzles, the tactics third of the 1/3 rule (openings · games and their review ·
-  tactics): a healthy mix, from your own openings, or by theme, at the difficulty you pick. Set a time per
+- **Puzzles** — the tactics third of the 1/3 rule (openings · games and their review · tactics). The
+  Puzzles tab opens on its home: how many positions you have to solve again today (also on the tab), and a
+  block in one tap — today's mix (what's due, every other puzzle, and new ones), or only your games'
+  mistakes, only puzzles you missed, or only new puzzles; this week's tactics time against its share of your
+  week; your settings and history. Games you reviewed whose mistakes aren't there yet can be added from it.
+  New puzzles come from Lichess: a healthy mix, from your own openings, or by theme, at the difficulty you pick. Set a time per
   puzzle (5 min by default) and pick puzzles hard enough that you solve about 70% within it (Nate Solon:
   5–10 minutes and ~70%; Noël Studer: go easier past 15 minutes or under 60%) — a quiet clock shows it,
   past it a nudge (never a penalty), and each block ends with how many you solved in time and a step easier
@@ -195,9 +199,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   shows why you miss most often, with what to do about it, and how many cards are coming back. Blocks (pick the size before you start — 10 by default, or just one) guard against tilt: your rating stays hidden
   until the block ends; three misses in a row, or a quick miss right after a miss, bring up a breather. With Lichess connected they're picked around your
   Lichess puzzle rating and, if you let them, count toward it. Every puzzle is kept in your history with
-  the time it took (synced), for the balance of the three. On a phone it's one screen, like training: the
-  block's bar, the board as big as the screen allows (your clock in your player strip), a box with what to
-  do and your line, and the buttons at the bottom — what to solve, your rating and history behind ⚙.
+  the time it took (synced), for the balance of the three. On a phone a block is one screen, like training:
+  the block's bar (with the way back to the home), the board as big as the screen allows (your clock in your
+  player strip), a box with what to do and your line, and the buttons at the bottom.
 - **Sync between devices** — optional: keep your phone and computer in step through a secret gist in your
   own GitHub account (see below).
 
