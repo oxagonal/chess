@@ -15,9 +15,9 @@ import { Board } from '../components/Board';
 import { fmtDate } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
-import { finished, isDue, judgeMove, outcomeOf, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
-import { onScan, recordTry, scanGames, scanState, type ScanState } from '../services/endgames';
-import { probe } from '../services/tablebase';
+import { finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
+import { chooseReply, onScan, recordTry, scanGames, scanState, type ScanState } from '../services/endgames';
+import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href } from '../router';
 
 /** A drill to play: a classic one, or a position from your game. */
@@ -183,15 +183,48 @@ interface Ply {
 
 type Feedback = { kind: 'info' | 'good' | 'bad' | 'done'; text: string };
 
+const startOf = (fen: string): Chess | undefined => {
+  const setup = parseFen(fen);
+  if (!setup.isOk) return undefined;
+  const pos = Chess.fromSetup(setup.value);
+  return pos.isOk && pieceCount(pos.value) <= TB_PIECES && !pos.value.isEnd() ? pos.value : undefined;
+};
+
+const repeated = (pos: Chess, hist: Ply[]) => {
+  const k = keyOf(pos);
+  return hist.filter((p) => keyOf(p.pos) === k).length >= 3;
+};
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const keepersText = (ms: TbMove[]) => `${ms.slice(0, 4).map((m) => m.san).join(', ')}${ms.length > 4 ? '…' : ''}`;
+
 function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: () => void; onNext: () => void; hasNext: boolean }) {
-  const start = useMemo(() => {
-    const setup = parseFen(drill.fen);
-    return setup.isOk ? Chess.fromSetup(setup.value).unwrap() : Chess.default();
-  }, [drill.fen]);
+  const start = useMemo(() => startOf(drill.fen), [drill.fen]);
+  if (!start)
+    return (
+      <div className="col" style={{ gap: 10 }}>
+        <div className="row">
+          <button className="small ghost" onClick={onBack}>
+            ← Endgames
+          </button>
+          <span className="spacer" />
+          {hasNext && (
+            <button className="small" onClick={onNext}>
+              Next ▸
+            </button>
+          )}
+        </div>
+        <div className="panel">This position can’t be played here: it isn’t one the tablebase knows (7 pieces or fewer, a legal position not yet over).</div>
+      </div>
+    );
+  return <Drill start={start} drill={drill} onBack={onBack} onNext={onNext} hasNext={hasNext} />;
+}
+
+function Drill({ start, drill, onBack, onNext, hasNext }: { start: Chess; drill: Playable; onBack: () => void; onNext: () => void; hasNext: boolean }) {
+  // You play the side to move in the drill's position.
   const you = start.turn;
   const [line, setLine] = useState<Ply[]>([{ pos: start }]);
-  const [tb, setTb] = useState<TbAnswer>();
-  const [busy, setBusy] = useState(false);
+  // The tablebase's answer for a position you're to move in.
+  const [answer, setAnswer] = useState<{ fen: string; tb: TbAnswer }>();
   const [feedback, setFeedback] = useState<Feedback>({ kind: 'info', text: goalText(drill) + '.' });
   const [flash, setFlash] = useState<'good' | 'bad' | null>(null);
   const [slipped, setSlipped] = useState<{ keepers: TbMove[] }>();
@@ -199,57 +232,111 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
   const [hint, setHint] = useState(false);
   const [arrow, setArrow] = useState<string>();
   const [over, setOver] = useState(false);
-  const [error, setError] = useState<string>();
-  const clean = useRef(true);
+  const [error, setError] = useState<{ message: string; retryAt?: number }>();
+  // Bumped to ask the tablebase again.
+  const [attempt, setAttempt] = useState(0);
+  // Slips on the way, and whether you had help (a move shown): either way the try isn't clean.
+  const slips = useRef(0);
+  const help = useRef(false);
   const ctrl = useRef<AbortController>(undefined);
   useEffect(() => {
     const c = new AbortController();
     ctrl.current = c;
-    return () => c.abort();
+    // The check of your games waits while you play.
+    const release = holdBackground();
+    return () => {
+      c.abort();
+      release();
+    };
   }, []);
 
   const cur = line[line.length - 1];
+  const fen = useMemo(() => makeFen(cur.pos.toSetup()), [cur]);
+  const tb = answer?.fen === fen ? answer.tb : undefined;
+  const yourTurn = cur.pos.turn === you;
+  const playing = !over && !slipped;
+  // Waiting for the tablebase: your position's answer, or their reply.
+  const waiting = playing && !error && (!yourTurn || !tb);
   const yourMoves = line.filter((_, i) => i > 0 && line[i - 1].pos.turn === you).length;
+  const ends = (pos: Chess, hist: Ply[]) =>
+    finished({ pos, you, goal: drill.goal, mateOnly: drill.mate, yourMoves: hist.filter((_, i) => i > 0 && hist[i - 1].pos.turn === you).length, repeated: repeated(pos, hist) });
 
-  // The tablebase's answer for the position you're to move in.
+  const failed = (e: unknown) => {
+    if ((e as Error).name === 'AbortError') return;
+    setError({ message: (e as Error).message, retryAt: e instanceof TablebaseError ? e.retryAt : undefined });
+  };
+  const retry = () => {
+    setError(undefined);
+    setAttempt((a) => a + 1);
+  };
+  // Lichess asked to wait: ask again once it's time (counting down meanwhile).
+  const [, tick] = useState(0);
   useEffect(() => {
-    if (cur.pos.turn !== you || over || slipped) return;
+    if (!error?.retryAt) return;
+    const t = setTimeout(retry, Math.max(0, error.retryAt - Date.now()));
+    const every = setInterval(() => tick((n) => n + 1), 1000);
+    return () => {
+      clearTimeout(t);
+      clearInterval(every);
+    };
+  }, [error]);
+
+  // Your turn: the tablebase's answer for the position.
+  useEffect(() => {
+    if (!playing || !yourTurn || tb) return;
     let off = false;
-    setBusy(true);
-    probe(makeFen(cur.pos.toSetup()), ctrl.current?.signal)
-      .then((a) => {
+    probe(fen, ctrl.current?.signal).then(
+      (a) => {
         if (off) return;
-        setTb(a);
-        setError(undefined);
+        setAnswer({ fen, tb: a });
         // A position from your game may have changed in meaning (never, but just in case): say what it is.
         const o = outcomeOf(a.category);
         if (line.length === 1 && o && o !== drill.goal) setFeedback({ kind: 'info', text: `${goalText(drill)} (the tablebase says it's a ${o} now).` });
-      })
-      .catch((e) => !off && (e as Error).name !== 'AbortError' && setError((e as Error).message))
-      .finally(() => !off && setBusy(false));
+      },
+      (e) => !off && failed(e),
+    );
     return () => {
       off = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cur, over, slipped]);
+  }, [fen, playing, yourTurn, attempt]);
 
-  const finish = (text: string) => {
+  // Their turn: the tablebase's best defence (of equally good moves, the hardest for you), after a moment.
+  useEffect(() => {
+    if (!playing || yourTurn) return;
+    let off = false;
+    const signal = ctrl.current?.signal;
+    Promise.all([chooseReply(cur.pos, drill.goal, (p) => !!ends(p, [...line, { pos: p }]), signal), sleep(350)]).then(
+      ([reply]) => {
+        if (off) return;
+        const r = reply && playUci(cur.pos, reply.move.uci);
+        if (!r) return setError({ message: 'The tablebase has no reply here.' });
+        const after = [...line, { pos: r.pos, uci: r.uci, san: r.san }];
+        setLine(after);
+        if (reply.after) setAnswer({ fen: makeFen(r.pos.toSetup()), tb: reply.after });
+        const d = ends(r.pos, after);
+        if (d) finish(d);
+      },
+      (e) => !off && failed(e),
+    );
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fen, playing, yourTurn, attempt]);
+
+  const finish = (text: string, tail?: string) => {
     setOver(true);
-    const ok = clean.current;
+    const ok = slips.current === 0 && !help.current && !tail;
     void recordTry(drill.id, ok, drill.progress);
     setFeedback({
       kind: 'done',
-      text: `${text} ${ok ? 'Clean. It comes back in a while to make sure it sticks.' : 'You slipped on the way, so it comes back tomorrow.'}`,
+      text: `${text} ${tail ?? (ok ? 'Clean. It comes back in a while to make sure it sticks.' : slips.current ? 'You slipped on the way, so it comes back tomorrow.' : 'You had help, so it comes back tomorrow.')}`,
     });
   };
 
-  const repeated = (pos: Chess, hist: Ply[]) => {
-    const k = keyOf(pos);
-    return hist.filter((p) => keyOf(p.pos) === k).length >= 3;
-  };
-
-  const onMove = async (uci: string) => {
-    if (!tb || busy || over || slipped || cur.pos.turn !== you) return;
+  const onMove = (uci: string) => {
+    if (!tb || waiting || !playing || !yourTurn) return;
     const played = playUci(cur.pos, uci);
     if (!played) return;
     const j = judgeMove(tb, played.uci, drill.goal);
@@ -257,13 +344,13 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
     setLine(next);
     setArrow(undefined);
     if (!j.ok) {
-      clean.current = false;
+      slips.current++;
       setFlash('bad');
       setSlipped({ keepers: j.keepers });
       const now = j.now ? (j.now === 'loss' ? 'it loses' : j.now === 'draw' ? 'it’s only a draw' : 'still a win') : 'the tablebase can’t say';
       setFeedback({
         kind: 'bad',
-        text: `${played.san} lets it slip: ${now} now. ${j.keepers.length ? `What kept the ${drill.goal}: ${j.keepers.slice(0, 4).map((m) => m.san).join(', ')}${j.keepers.length > 4 ? '…' : ''}.` : ''} Take it back and try again.`,
+        text: `${played.san} lets it slip: ${now} now. ${j.keepers.length ? `What kept the ${drill.goal}: ${keepersText(j.keepers)}.` : ''} Take it back and try again.`,
       });
       return;
     }
@@ -272,24 +359,6 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
     const doneText = finished({ pos: played.pos, you, goal: drill.goal, mateOnly: drill.mate, yourMoves: yourMoves + 1, promoted: uci.length === 5, repeated: repeated(played.pos, next) });
     if (doneText) return finish(doneText);
     setFeedback({ kind: 'good', text: j.keepers.length === 1 ? `${played.san}: the only move that keeps it.` : `${played.san} keeps it.` });
-    // Their reply: the tablebase's best defence.
-    setBusy(true);
-    try {
-      const theirs = await probe(makeFen(played.pos.toSetup()), ctrl.current?.signal);
-      const reply = theirs.moves[0];
-      if (!reply) return;
-      await new Promise((r) => setTimeout(r, 350));
-      const r = playUci(played.pos, reply.uci);
-      if (!r) return;
-      const after = [...next, { pos: r.pos, uci: r.uci, san: r.san }];
-      setLine(after);
-      const d = finished({ pos: r.pos, you, goal: drill.goal, mateOnly: drill.mate, yourMoves: yourMoves + 1, repeated: repeated(r.pos, after) });
-      if (d) finish(d);
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
   };
 
   const takeBack = () => {
@@ -297,6 +366,7 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
     setLine(line.slice(0, -1));
     setSlipped(undefined);
     setFlash(null);
+    setError(undefined);
     setFeedback({ kind: 'info', text: `${goalText(drill)}. Try another move.` });
   };
   const restart = () => {
@@ -305,24 +375,46 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
     setOver(false);
     setArrow(undefined);
     setFlash(null);
-    clean.current = true;
+    setError(undefined);
+    slips.current = 0;
+    help.current = false;
     setHelped(false);
     setFeedback({ kind: 'info', text: goalText(drill) + '.' });
   };
   const showMove = () => {
-    const best = tb?.moves.find((m) => judgeMove(tb, m.uci, drill.goal).ok);
+    const best = tb && keepersOf(tb, drill.goal)[0];
     if (!best) return;
-    clean.current = false;
+    help.current = true;
     setHelped(true);
     setArrow(best.uci);
   };
+  const giveUp = () => {
+    // What kept it where you stopped (before the slip, if you'd just slipped).
+    const here = slipped ? slipped.keepers : yourTurn && tb ? keepersOf(tb, drill.goal) : [];
+    if (slipped) setLine(line.slice(0, -1));
+    setSlipped(undefined);
+    setFlash(null);
+    if (here[0]) setArrow(here[0].uci);
+    finish(here.length ? `What kept the ${drill.goal} here: ${keepersText(here)}.` : 'Given up.', 'It comes back tomorrow.');
+  };
 
+  // From your game, what kept it is the answer: shown once you're done (or had a move shown).
+  const revealed = over || helped;
   const sans = line.slice(1).map((p) => p.san!);
   const startPly = (start.fullmoves - 1) * 2 + (start.turn === 'black' ? 1 : 0);
+  const waitSecs = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : 0;
   return (
     <div className="board-layout endgame-layout">
       <div className="board-col col">
-        <Board pos={cur.pos} orientation={you} interactive={!over && !slipped && !busy && cur.pos.turn === you} lastMove={cur.uci} onMove={onMove} flash={flash} arrows={arrow ? [{ uci: arrow, brush: 'green' }] : undefined} />
+        <Board
+          pos={cur.pos}
+          orientation={you}
+          interactive={playing && !waiting && !!tb && yourTurn}
+          lastMove={cur.uci}
+          onMove={onMove}
+          flash={flash}
+          arrows={arrow ? [{ uci: arrow, brush: 'green' }] : undefined}
+        />
       </div>
       <div className="col endgame-side" style={{ gap: 10 }}>
         <div className="row">
@@ -344,35 +436,44 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
               <>
                 {' '}
                 In the game you played <b>{drill.game.played}</b> here
-                {drill.game.best.length ? (
-                  <>
-                    ; what kept it: {drill.game.best.slice(0, 4).join(', ')}
-                    {drill.game.best.length > 4 ? '…' : ''}
-                  </>
-                ) : null}
+                {revealed && drill.game.best.length ? <>; what kept it: {drill.game.best.slice(0, 4).join(', ')}{drill.game.best.length > 4 ? '…' : ''}</> : null}
                 . <a href={href(`games/${encodeURIComponent(drill.game.id)}`, { ply: String(drill.game.ply) })}>Open the game</a>
               </>
             )}
           </div>
           <div className={`feedback ${feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : ''}`}>{feedback.text}</div>
-          {error && <div className="error small">{error}</div>}
-          {busy && !error && <div className="muted small">…</div>}
+          {error && (
+            <div className="error small row" style={{ gap: 8 }}>
+              <span>{error.retryAt ? `Lichess’s tablebase asked to slow down. Trying again in ${waitSecs} s.` : error.message}</span>
+              {!error.retryAt && (
+                <button className="small" onClick={retry}>
+                  Try again
+                </button>
+              )}
+            </div>
+          )}
+          {waiting && <div className="muted small">{yourTurn ? 'Asking Lichess’s tablebase…' : '…'}</div>}
           {sans.length > 0 && <div className="mono small">{formatLine(sans, startPly)}</div>}
           {hint && drill.hint && <div className="note small">{drill.hint}</div>}
           <div className="row" style={{ gap: 6 }}>
-            {slipped && (
+            {slipped && !over && (
               <button className="primary small" onClick={takeBack}>
                 Take back
               </button>
             )}
-            {!over && !slipped && (
-              <button className="small" onClick={showMove} disabled={!tb || busy} title="An arrow for a move that keeps it (then it isn't clean)">
+            {playing && (
+              <button className="small" onClick={showMove} disabled={!tb || waiting} title="An arrow for a move that keeps it (then it isn't clean)">
                 Show a move
               </button>
             )}
             {drill.hint && !hint && (
               <button className="small" onClick={() => setHint(true)}>
                 Hint
+              </button>
+            )}
+            {!over && (
+              <button className="small ghost" onClick={giveUp} title="Stop here and see what keeps it (it comes back tomorrow)">
+                Give up
               </button>
             )}
             <button className="small ghost" onClick={restart}>

@@ -4,7 +4,7 @@ import { reachesTablebase } from '../services/endgames';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { ENDGAME_DRILLS } from '../data/endgames';
-import { afterTry, finished, HOLD_MOVES, judgeMove, newProgress, outcomeOf, pieceCount, REVIEW_DAYS, TB_PIECES, type TbAnswer, type TbMove } from '../lib/endgame';
+import { afterTry, bestReplies, finished, HOLD_MOVES, judgeMove, newProgress, outcomeOf, pickReply, pieceCount, REVIEW_DAYS, TB_PIECES, type TbAnswer, type TbMove } from '../lib/endgame';
 import { startOfDay } from '../lib/tacticCards';
 
 const pos = (fen: string) => Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
@@ -52,6 +52,35 @@ describe('endgame drills', () => {
     // A draw: held long enough, or nothing left to mate with.
     expect(finished({ pos: pos('4k3/8/8/4K3/4P3/8/8/8 w - - 0 1'), you: 'black', goal: 'draw', yourMoves: HOLD_MOVES })).toMatch(/held/);
     expect(finished({ pos: pos('4k3/8/8/4K3/8/8/8/8 w - - 0 1'), you: 'black', goal: 'draw', yourMoves: 2 })).toMatch(/Not enough material/);
+    // The draw is locked in once they can't mate you any more, whatever you have left.
+    expect(finished({ pos: pos('4k3/8/8/8/8/8/8/R3K3 b - - 0 1'), you: 'white', goal: 'draw', yourMoves: 2 })).toMatch(/enough left to mate you/);
+    expect(finished({ pos: pos('4k3/8/8/8/8/8/7r/R3K3 b - - 0 1'), you: 'white', goal: 'draw', yourMoves: 2 })).toBeUndefined();
+    // (A win isn't over because they're short of material.)
+    expect(finished({ pos: pos('4k3/8/8/8/8/8/8/R3K3 b - - 0 1'), you: 'white', goal: 'win', mateOnly: true, yourMoves: 2 })).toBeUndefined();
+  });
+
+  it('has the other side pick, of its equal best moves, the one that leaves you the fewest that keep it', () => {
+    const at = (m: TbMove, dtz: number | null, dtm: number | null): TbMove => ({ ...m, dtz, dtm });
+    const reply: TbAnswer = {
+      category: 'loss',
+      dtz: -20,
+      dtm: -20,
+      checkmate: false,
+      stalemate: false,
+      insufficient_material: false,
+      moves: [at(mv('e5d5', 'Kd5', 'win'), 19, 19), at(mv('e5f5', 'Kf5', 'win'), 19, 19), at(mv('e5e6', 'Ke6', 'win'), 17, 17)],
+    };
+    // Equal: the same result, as slow. (Ke6 loses quicker.)
+    expect(bestReplies(reply).map((m) => m.san)).toEqual(['Kd5', 'Kf5']);
+    const answer = (cats: TbMove['category'][]): TbAnswer => ({ ...reply, category: 'win', moves: cats.map((c, i) => mv(`a${i + 1}a8`, `M${i}`, c)) });
+    const [d5, f5] = bestReplies(reply);
+    // After Kd5 three of your moves keep the win, after Kf5 one.
+    expect(pickReply([{ move: d5, after: answer(['loss', 'loss', 'loss', 'draw']) }, { move: f5, after: answer(['loss', 'draw', 'draw']) }], 'win')?.san).toBe('Kf5');
+    // One that would end the drill only if they all do; one not known after the known ones; a tie keeps the order.
+    expect(pickReply([{ move: d5, after: answer(['loss', 'loss']) }, { move: f5, after: answer(['loss']), ends: true }], 'win')?.san).toBe('Kd5');
+    expect(pickReply([{ move: d5 }, { move: f5, after: answer(['loss', 'loss']) }], 'win')?.san).toBe('Kf5');
+    expect(pickReply([{ move: d5, after: answer(['loss']) }, { move: f5, after: answer(['loss']) }], 'win')?.san).toBe('Kd5');
+    expect(pickReply([], 'win')).toBeUndefined();
   });
 
   it('only replays games with enough captures to get down to 7 pieces', () => {

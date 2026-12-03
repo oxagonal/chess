@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import 'fake-indexeddb/auto';
+import { Chess } from 'chessops/chess';
+import { makeFen, parseFen } from 'chessops/fen';
+import { playUci } from '../lib/chess';
 import type { TbAnswer, TbMove } from '../lib/endgame';
 import type { StoredGame } from '../lib/types';
 
@@ -22,5 +25,25 @@ describe('endgames from your games', () => {
     expect(await findSlip(game(0.5))).toMatchObject({ ply: 2, goal: 'win', played: 'Nf3', best: ['d4'] });
     // You won anyway: nothing to practise.
     expect(await findSlip(game(1))).toBeUndefined();
+  });
+});
+
+describe('the other side in a drill', () => {
+  it('plays, of its equal best moves, the one that leaves you the fewest that keep it', async () => {
+    const { chooseReply } = await import('../services/endgames');
+    // Take the opposition: you (Black) just played Ke7; White looks for the move that's hardest to answer.
+    const pos = Chess.fromSetup(parseFen('8/4k3/8/4K3/4P3/8/8/8 w - - 1 2').unwrap()).unwrap();
+    const key = (p: Chess) => makeFen(p.toSetup()).split(' ').slice(0, 2).join(' ');
+    const after = (uci: string) => key(playUci(pos, uci)!.pos);
+    answers.set(key(pos), tb('draw', [mv('e5d5', 'Kd5', 'draw'), mv('e5f5', 'Kf5', 'draw'), mv('e5d4', 'Kd4', 'draw')]));
+    answers.set(after('e5d5'), tb('draw', [mv('e7d7', 'Kd7', 'draw'), mv('e7e8', 'Ke8', 'draw'), mv('e7f8', 'Kf8', 'draw'), mv('e7d8', 'Kd8', 'win')]));
+    answers.set(after('e5f5'), tb('draw', [mv('e7f7', 'Kf7', 'draw'), mv('e7d6', 'Kd6', 'win')]));
+    answers.set(after('e5d4'), tb('draw', [mv('e7d6', 'Kd6', 'draw'), mv('e7e6', 'Ke6', 'draw')]));
+    const r = await chooseReply(pos, 'draw', () => false);
+    expect(r?.move.san).toBe('Kf5');
+    // With the answer for the position it leaves you.
+    expect(r?.after?.moves.map((m) => m.san)).toEqual(['Kf7', 'Kd6']);
+    // A move that would end the drill (here: Kf5) only if nothing else is as good.
+    expect((await chooseReply(pos, 'draw', (p) => key(p) === after('e5f5')))?.move.san).toBe('Kd4');
   });
 });

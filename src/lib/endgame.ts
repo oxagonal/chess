@@ -91,10 +91,39 @@ export interface Judged {
 
 /** Your move `uci` in a position the tablebase answered `tb` for, against the goal. */
 export function judgeMove(tb: TbAnswer, uci: string, goal: Outcome): Judged {
-  const keepers = tb.moves.filter((m) => holds(afterMove(m), goal));
+  const keepers = keepersOf(tb, goal);
   const move = tb.moves.find((m) => m.uci === uci);
   const now = move && afterMove(move);
   return { ok: holds(now, goal), now, keepers, move };
+}
+
+/** The moves that keep `goal` (or better) for the side to move. */
+export const keepersOf = (tb: TbAnswer, goal: Outcome) => tb.moves.filter((m) => holds(afterMove(m), goal));
+
+/** The other side's best replies, all equal for the tablebase: the same result, and as quick or as slow. */
+export function bestReplies(tb: TbAnswer): TbMove[] {
+  const [best] = tb.moves;
+  if (!best) return [];
+  return tb.moves.filter((m) => m.category === best.category && m.dtz === best.dtz && m.dtm === best.dtm);
+}
+
+/**
+ * Of the other side's equal best replies, the one that leaves you the fewest moves that keep the goal
+ * (the hardest to answer). `after`: the tablebase's answer once it's played (unknown: after the known
+ * ones); `ends`: it would end the drill (a repetition, a draw locked in…), only if they all do. Ties
+ * keep the tablebase's order.
+ */
+export function pickReply(options: { move: TbMove; after?: TbAnswer; ends?: boolean }[], goal: Outcome): TbMove | undefined {
+  let pick: TbMove | undefined;
+  let least = Infinity;
+  for (const o of options) {
+    const score = (o.ends ? 1e6 : 0) + (o.after ? keepersOf(o.after, goal).length : 1e3);
+    if (score < least) {
+      pick = o.move;
+      least = score;
+    }
+  }
+  return pick;
 }
 
 /** Pieces on the board, kings included (the tablebase knows up to 7). */
@@ -110,7 +139,8 @@ export function bareKing(pos: Position, side: Color): boolean {
 
 /**
  * A drill is done: mated (or, for a win that isn't a mating drill, you promoted or took their last
- * piece with the win intact); a draw held for HOLD_MOVES of your moves, or the game drawn.
+ * piece with the win intact); a draw held for HOLD_MOVES of your moves, the game drawn, or the draw
+ * locked in (they can't mate you with what they have left).
  */
 export const HOLD_MOVES = 10;
 
@@ -136,6 +166,8 @@ export function finished(opts: {
   }
   if (pos.isStalemate()) return 'Stalemate: drawn.';
   if (pos.isInsufficientMaterial()) return 'Not enough material left to mate: drawn.';
+  // The draw can't slip any more: they have nothing to mate you with.
+  if (pos.hasInsufficientMaterial(you === 'white' ? 'black' : 'white')) return 'They don’t have enough left to mate you: drawn.';
   if (opts.repeated) return 'The same position a third time: drawn.';
   if (opts.yourMoves >= HOLD_MOVES) return `You held it for ${HOLD_MOVES} moves.`;
   return undefined;

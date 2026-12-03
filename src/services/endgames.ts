@@ -7,9 +7,11 @@ import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import { parseSan } from 'chessops/san';
 import { db } from '../db/db';
-import { stdUci } from '../lib/chess';
+import { playUci, stdUci } from '../lib/chess';
 import {
   afterTry,
+  bestReplies,
+  pickReply,
   gameDrillId,
   newProgress,
   outcomeOf,
@@ -21,9 +23,45 @@ import {
   worse,
   type EndgameProgress,
   type Slip,
+  type TbAnswer,
+  type TbMove,
 } from '../lib/endgame';
 import type { StoredGame } from '../lib/types';
 import { probe } from './tablebase';
+
+/** At most this many of the other side's equal best replies are weighed. */
+const REPLY_CHOICES = 6;
+
+/**
+ * The other side's reply in a drill: the tablebase's best defence and, of equally good moves, the one
+ * that leaves you the fewest moves keeping the goal, and doesn't end the drill (`ends`) if another
+ * doesn't. Also the tablebase's answer for the position it leaves you (when known).
+ */
+export async function chooseReply(
+  pos: Chess,
+  goal: 'win' | 'draw',
+  ends: (after: Chess) => boolean,
+  signal?: AbortSignal,
+): Promise<{ move: TbMove; after?: TbAnswer } | undefined> {
+  const tb = await probe(makeFen(pos.toSetup()), signal);
+  const tied = bestReplies(tb).slice(0, REPLY_CHOICES);
+  const options: { move: TbMove; after?: TbAnswer; ends?: boolean }[] = [];
+  for (const move of tied) {
+    const r = playUci(pos, move.uci);
+    if (!r) continue;
+    let after: TbAnswer | undefined;
+    // (One question at a time; once one fails, the moves weighed so far will do.)
+    if (tied.length > 1)
+      after = await probe(makeFen(r.pos.toSetup()), signal).catch((e) => {
+        if ((e as Error).name === 'AbortError') throw e;
+        return undefined;
+      });
+    options.push({ move, after, ends: ends(r.pos) });
+    if (tied.length > 1 && !after) break;
+  }
+  const move = pickReply(options, goal) ?? tb.moves[0];
+  return move && { move, after: options.find((o) => o.move === move)?.after };
+}
 
 export async function recordTry(id: string, clean: boolean, base?: EndgameProgress): Promise<void> {
   const p = (await db.endgames.get(id)) ?? base ?? newProgress(id);
@@ -58,13 +96,13 @@ export async function findSlip(g: StoredGame, signal?: AbortSignal): Promise<Sli
   const moves = endgameMoves(g);
   if (!moves.length) return undefined;
   const result = resultOf(g.userScore);
-  const first = await probe(moves[0].fen, signal);
+  const first = await probe(moves[0].fen, signal, { background: true });
   const start = outcomeOf(first.category);
   // Got what it was worth (or more): nothing to practise.
   if (!start || !result || !worse(result, start)) return undefined;
   for (let i = 0; i < Math.min(moves.length, PER_GAME); i++) {
     const m = moves[i];
-    const tb = i === 0 ? first : await probe(m.fen, signal);
+    const tb = i === 0 ? first : await probe(m.fen, signal, { background: true });
     const had = outcomeOf(tb.category);
     if (!had || had === 'loss') continue;
     const played = tb.moves.find((x) => x.uci === m.uci);
