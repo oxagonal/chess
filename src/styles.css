@@ -1404,27 +1404,36 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 
 /* ------------------------------------------------------------- Plan tab */
 .plan-total { font-size: 22px; }
-.plan-third { display: grid; grid-template-columns: 110px 1fr auto; grid-template-areas: 'name bar amount' '. detail detail'; gap: 3px 12px; align-items: center; }
-.plan-third-name { grid-area: name; font-weight: 650; }
-.plan-bar { grid-area: bar; height: 10px; background: var(--panel3); border-radius: 5px; overflow: hidden; }
-.plan-third > .nowrap { grid-area: amount; }
-.plan-third-detail { grid-area: detail; }
 .plan-fill { height: 100%; border-radius: 5px; }
-.plan-fill.tactics, .plan-chip.tactics { background: #c98b2e; }
-.plan-fill.games, .plan-chip.games { background: #4a90d9; }
-.plan-fill.study, .plan-chip.study { background: #5fa346; }
+.plan-fill.tactics, .plan-chip.tactics { background: #bc781a; }
+.plan-fill.games, .plan-chip.games { background: #2d6fbe; }
+.plan-fill.study, .plan-chip.study { background: #187e36; }
 /* Your games: playing and reviewing side by side in one bar. */
-.plan-bar.split { display: flex; }
-.plan-bar.split .plan-fill { border-radius: 0; }
-.plan-bar.split .plan-fill:last-child { border-radius: 0 5px 5px 0; }
-.plan-fill.review { background: #9cc9f3; }
-.plan-key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: baseline; }
-.plan-key.games { background: #4a90d9; }
-.plan-key.review { background: #9cc9f3; }
+.plan-fill.review { background: #37a8d7; }
 .plan-reviewed { margin-top: 2px; color: var(--text); }
 .plan-chip { color: #fff; font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
 .warn-note { border-color: var(--warn); }
 .plan-next { border-top: 1px solid var(--border-soft); padding-top: 10px; }
+/* The Plan tab's ring: the period's time by third and part, with each third against its target beside it. */
+.plan-donut { display: grid; grid-template-columns: 180px 1fr; gap: 20px; align-items: center; }
+.pd-chart { position: relative; width: 180px; height: 180px; }
+.pd-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pd-slice { transition: opacity .12s; }
+.pd-chart.hot .pd-slice:not(.on) { opacity: .3; }
+.pd-mark { pointer-events: none; }
+.pd-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 40px; pointer-events: none; line-height: 1.25; }
+.pd-centre b { font-size: 17px; }
+.pd-legend { display: flex; flex-direction: column; gap: 12px; min-width: 0; max-width: 560px; }
+.pd-third-head { display: flex; align-items: baseline; gap: 8px; border-radius: 4px; padding: 1px 4px; margin: 0 -4px; }
+.pd-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; align-self: center; }
+.pd-parts { list-style: none; margin: 4px 0 0 14px; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; }
+.pd-parts li { display: inline-flex; align-items: center; gap: 5px; border-radius: 4px; padding: 1px 4px; }
+.pd-parts li.on, .pd-third-head.on { background: var(--panel3); }
+.pd-detail { margin: 3px 0 0 18px; }
+@media (max-width: 600px) {
+  .plan-donut { grid-template-columns: 1fr; justify-items: center; }
+  .pd-legend { width: 100%; }
+}
 .lookback-summary { font-size: 14px; line-height: 1.45; }
 .lookback-weeks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .lookback-weeks li { display: flex; flex-direction: column; gap: 4px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
@@ -1443,9 +1452,6 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 .plan-slot-task { color: var(--muted); }
 .plan-form { gap: 8px; flex-wrap: wrap; align-items: center; }
 .plan-task { flex: 1 1 220px; min-width: 0; }
-@media (max-width: 700px) {
-  .plan-third { grid-template-columns: 84px 1fr auto; }
-}
 
 /* ---------------------------------------------------- quick game review */
 .quick-review { gap: 6px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 10px 12px; background: var(--bg2); }

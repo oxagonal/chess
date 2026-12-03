@@ -34,8 +34,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   screen and you're using it), games you play count from their clocks (the speeds you choose), and time away
   from the app is logged by hand. Today, this week, last week or 30 days against your weekly hours (today:
   against what your week plan has for today, by third, else a seventh of the week), what's furthest
-  behind with a button to it, and your week's plan: slots with a day, time, third and the exact task. The
-  games bar shows playing and reviewing side by side, with how many of your games you've reviewed (the goal
+  behind with a button to it, and your week's plan: slots with a day, time, third and the exact task. A ring
+  shows the time by third and part (tactics; playing and reviewing; openings, endgames, positional play and
+  other), with marks where each third would end if they were even; beside it each third against its target.
+  Your games show how many of them you've reviewed (the goal
   is all of them), a link to the latest one that isn't, and a warning once 3 are waiting. *Looking back*:
   the last 4, 8 or 12 weeks side by side — training time by third against your weekly hours, games, score and
   rating per speed, and your sessions checked against your stop rule: where it said stop, whether you kept

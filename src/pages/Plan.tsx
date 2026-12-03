@@ -103,51 +103,7 @@ function Balance({
         <span className="spacer" />
         <span className="muted small">{planned ? 'as planned for today in your week' : 'a third each: tactics · your games · study'}</span>
       </div>
-      {THIRDS.map((t) => {
-        const done = totals.by[t];
-        const third = thirdTargets[t];
-        const pct = (ms: number) => `${Math.min(100, third ? (100 * ms) / third : 0)}%`;
-        return (
-          <div key={t} className="plan-third">
-            <span className="plan-third-name">{THIRD_LABEL[t]}</span>
-            {t === 'games' ? (
-              // Your games: playing, then reviewing — one third between them.
-              <div className="plan-bar split" title={`Playing ${fmtDuration(totals.playing)} · reviewing ${fmtDuration(totals.reviewing)} — ${fmtDuration(done)} of ${fmtDuration(third)}`}>
-                {/* Past the third, the two keep their proportions across the full bar. */}
-                <div className="plan-fill games" style={{ width: `${(100 * totals.playing) / Math.max(third, done, 1)}%` }} />
-                <div className="plan-fill review" style={{ width: `${(100 * totals.reviewing) / Math.max(third, done, 1)}%` }} />
-              </div>
-            ) : (
-              <div className="plan-bar" title={`${fmtDuration(done)} of ${fmtDuration(third)}`}>
-                <div className={`plan-fill ${t}`} style={{ width: pct(done) }} />
-              </div>
-            )}
-            <span className="small nowrap">
-              <b>{fmtDuration(done)}</b> <span className="muted">/ {third ? fmtDuration(third) : 'not planned'}</span>
-            </span>
-            <span className="muted small plan-third-detail">
-              {t === 'tactics' && 'puzzles here, and tactics you logged'}
-              {t === 'games' && (
-                <>
-                  <span className="plan-key games" /> playing {fmtDuration(totals.playing)} · <span className="plan-key review" /> reviewing{' '}
-                  {fmtDuration(totals.reviewing)}
-                  {done > 0 && ` (${Math.round((100 * totals.reviewing) / done)}%)`}
-                  <ReviewedGames totals={totals} when={when} />
-                </>
-              )}
-              {t === 'study' && (
-                <>
-                  {TOPICS.filter((x) => totals.topics[x] > 0 || x === focus)
-                    .map((x) => `${TOPIC_LABEL[x]} ${fmtDuration(totals.topics[x])}${x === focus ? ' (your focus)' : ''}`)
-                    .join(' · ')}
-                  {' · '}
-                  <a href={href('endgames')}>endgame practice</a>
-                </>
-              )}
-            </span>
-          </div>
-        );
-      })}
+      <PlanDonut totals={totals} thirdTargets={thirdTargets} planned={planned} focus={focus} when={when} />
       {totals.toReview.length >= UNREVIEWED_WARN && (
         <div className="note warn-note">
           ⚠ <b>{totals.toReview.length} games</b> {when} aren't reviewed yet. Review them before you play more — every game is a lesson, and
@@ -169,6 +125,150 @@ function Balance({
           <NextAction third={next} focus={focus} toReview={totals.toReview} />
         </div>
       )}
+    </div>
+  );
+}
+
+/** The slices of the ring: each third, split into its parts (fixed colors, the same everywhere). */
+interface Part {
+  id: string;
+  third: Third;
+  label: string;
+  ms: number;
+  color: string;
+}
+const PART_COLOR: Record<string, string> = {
+  tactics: '#bc781a',
+  playing: '#2d6fbe',
+  reviewing: '#37a8d7',
+  openings: '#187e36',
+  endgames: '#1eb39e',
+  positional: '#66740a',
+  other: '#6ead70',
+};
+
+/** Where on the ring (0 = the top, clockwise; a share of the whole). */
+function arcPath(a0: number, a1: number, R: number, r: number): string {
+  const pt = (rad: number, f: number) => `${(rad * Math.sin(f * 2 * Math.PI)).toFixed(2)},${(-rad * Math.cos(f * 2 * Math.PI)).toFixed(2)}`;
+  const large = a1 - a0 > 0.5 ? 1 : 0;
+  return `M${pt(R, a0)} A${R},${R} 0 ${large} 1 ${pt(R, a1)} L${pt(r, a1)} A${r},${r} 0 ${large} 0 ${pt(r, a0)} Z`;
+}
+
+/**
+ * The period's training as a ring: tactics, your games (playing, reviewing) and study (openings,
+ * endgames, positional play, other), each slice its share of the time. The marks on the ring are where
+ * each third would end if they were even (or as planned today). Beside it, each third against its
+ * target and its parts; pointing at a slice or a row picks it out.
+ */
+function PlanDonut({ totals, thirdTargets, planned, focus, when }: { totals: PlanTotals; thirdTargets: Record<Third, number>; planned: boolean; focus: StudyTopic; when: string }) {
+  const [hot, setHot] = useState<string | undefined>();
+  const raw: Omit<Part, 'color'>[] = [
+    { id: 'tactics', third: 'tactics', label: 'Tactics', ms: totals.by.tactics },
+    { id: 'playing', third: 'games', label: 'Playing', ms: totals.playing },
+    { id: 'reviewing', third: 'games', label: 'Reviewing', ms: totals.reviewing },
+    ...TOPICS.map((x): Omit<Part, 'color'> => ({ id: x, third: 'study', label: TOPIC_LABEL[x], ms: totals.topics[x] })),
+  ];
+  const parts: Part[] = raw.map((x) => ({ ...x, color: PART_COLOR[x.id] }));
+  const sum = parts.reduce((t, x) => t + x.ms, 0);
+  const isOn = (x: Part) => hot === x.id || hot === x.third;
+  const R = 80;
+  const r = 52;
+  let at = 0;
+  const slices = parts
+    .filter((x) => x.ms > 0)
+    .map((x) => {
+      const a0 = at;
+      at += x.ms / sum;
+      return { ...x, a0, a1: at };
+    });
+  // Where each third would end if they were even (or as planned).
+  const targetSum = THIRDS.reduce((t, x) => t + thirdTargets[x], 0);
+  const marks = targetSum ? [thirdTargets.tactics / targetSum, (thirdTargets.tactics + thirdTargets.games) / targetSum].filter((f) => f > 0 && f < 1) : [];
+  const hotPart = parts.find((x) => x.id === hot);
+  const hotThird = THIRDS.find((t) => t === hot);
+  const centre = hotPart ? { name: hotPart.label, ms: hotPart.ms } : hotThird ? { name: THIRD_LABEL[hotThird], ms: totals.by[hotThird] } : undefined;
+  const share = (ms: number) => (sum ? `${Math.round((100 * ms) / sum)}%` : '');
+  const hover = (id: string) => ({ onPointerEnter: () => setHot(id), onPointerLeave: () => setHot(undefined) });
+  const mark = (f: number) => {
+    const a = f * 2 * Math.PI;
+    const p = (rad: number) => ({ x: rad * Math.sin(a), y: -rad * Math.cos(a) });
+    const [i, o] = [p(r - 6), p(R + 6)];
+    return { x1: i.x, y1: i.y, x2: o.x, y2: o.y };
+  };
+  return (
+    <div className="plan-donut">
+      <div className={`pd-chart ${hot ? 'hot' : ''}`}>
+        <svg viewBox="-90 -90 180 180" role="img" aria-label={`${fmtDuration(sum)} ${when}: ${parts.filter((x) => x.ms > 0).map((x) => `${x.label} ${fmtDuration(x.ms)}`).join(', ')}`}>
+          {!slices.length && <circle r={(R + r) / 2} fill="none" stroke="var(--panel3)" strokeWidth={R - r} />}
+          {slices.length === 1 && (
+            <circle className={`pd-slice ${isOn(slices[0]) ? 'on' : ''}`} r={(R + r) / 2} fill="none" stroke={slices[0].color} strokeWidth={R - r} {...hover(slices[0].id)}>
+              <title>{`${slices[0].label}: ${fmtDuration(slices[0].ms)}`}</title>
+            </circle>
+          )}
+          {slices.length > 1 &&
+            slices.map((x) => (
+              <path key={x.id} className={`pd-slice ${isOn(x) ? 'on' : ''}`} d={arcPath(x.a0, x.a1, R, r)} fill={x.color} stroke="var(--panel)" strokeWidth={2} strokeLinejoin="round" {...hover(x.id)}>
+                <title>{`${x.label}: ${fmtDuration(x.ms)} (${share(x.ms)})`}</title>
+              </path>
+            ))}
+          {marks.map((f) => (
+            <g key={f} className="pd-mark">
+              <line {...mark(f)} stroke="var(--panel)" strokeWidth={5} strokeLinecap="round" />
+              <line {...mark(f)} stroke="var(--text)" strokeWidth={2} strokeLinecap="round" />
+            </g>
+          ))}
+        </svg>
+        <div className="pd-centre">
+          {centre ? (
+            <>
+              <span className="small">{centre.name}</span>
+              <b>{fmtDuration(centre.ms)}</b>
+              <span className="muted small">{share(centre.ms)}</span>
+            </>
+          ) : (
+            <>
+              <b>{fmtDuration(sum)}</b>
+              <span className="muted small">{when}</span>
+            </>
+          )}
+        </div>
+      </div>
+      <div className="pd-legend">
+        {THIRDS.map((t) => {
+          const own = parts.filter((x) => x.third === t);
+          const shown = t === 'study' ? own.filter((x) => x.ms > 0 || x.id === focus) : t === 'games' ? own : [];
+          return (
+            <div key={t} className="pd-third">
+              <div className={`pd-third-head ${hot === t ? 'on' : ''}`} {...hover(t)}>
+                <span className="pd-swatch" style={{ background: own[0].color }} />
+                <b>{THIRD_LABEL[t]}</b>
+                <span className="spacer" />
+                <span className="nowrap">
+                  <b>{fmtDuration(totals.by[t])}</b> <span className="muted">/ {thirdTargets[t] ? fmtDuration(thirdTargets[t]) : 'not planned'}</span>
+                </span>
+              </div>
+              {shown.length > 0 && (
+                <ul className="pd-parts">
+                  {shown.map((x) => (
+                    <li key={x.id} className={hot === x.id ? 'on' : ''} {...hover(x.id)}>
+                      <span className="pd-swatch" style={{ background: x.color }} />
+                      {x.label} {fmtDuration(x.ms)}
+                      {x.id === 'reviewing' && totals.by.games > 0 && <span className="muted">({Math.round((100 * totals.reviewing) / totals.by.games)}%)</span>}
+                      {x.id === focus && <span className="muted">(your focus)</span>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="muted small pd-detail">
+                {t === 'tactics' && 'Puzzles here, and tactics you logged'}
+                {t === 'games' && <ReviewedGames totals={totals} when={when} />}
+                {t === 'study' && <a href={href('endgames')}>Endgame practice</a>}
+              </div>
+            </div>
+          );
+        })}
+        {marks.length > 0 && <div className="muted small">The marks on the ring: where each third would end {planned ? 'as planned' : 'if they were even'}.</div>}
+      </div>
     </div>
   );
 }
