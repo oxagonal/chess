@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { checkToken, connect, currentToken, disconnect, runSync, useSyncStatus, type ConnectCheck, type SyncStatus } from '../services/cloudSync';
+import { checkToken, connect, currentToken, disconnect, runSync, startFreshGist, useSyncStatus, type ConnectCheck, type SyncStatus } from '../services/cloudSync';
 import { href } from '../router';
 import { timeAgo } from './ui';
 
@@ -109,9 +109,26 @@ export function SyncPanel({ embedded = false }: { embedded?: boolean }) {
             Disconnect this device
           </button>
         </div>
+        {/* A way out when the gist itself keeps failing (too big, GitHub refusing it). */}
+        {(st.state === 'error' || st.state === 'offline') && (
+          <div className="row small">
+            <span className="muted">Keeps failing?</span>
+            <button
+              className="small"
+              onClick={() =>
+                confirm(
+                  'Start a fresh sync gist? This device’s data goes up to it, and your other devices follow it (reconnect them with your token if they don’t). The old gist stays on GitHub until you delete it.',
+                ) &&
+                void startFreshGist().catch((e: Error) => alert(e.message))
+              }
+            >
+              Start a fresh sync gist
+            </button>
+          </div>
+        )}
         <p className="muted small">
           Connected to GitHub as <b>{st.login}</b>. Repertoires, notes, training progress, games and settings sync automatically when you open
-          the app, a few seconds after you change something, and when you switch away from it. To add another device, open Tabiya there →
+          the app, about 20 seconds after you change something, and when you switch away from it. To add another device, open Tabiya there →
           Settings → Connections, and paste the same token. Your Lichess connection stays on each device — connect Lichess there too.
         </p>
       </div>

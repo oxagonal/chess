@@ -24,7 +24,7 @@ import {
   type Snapshot,
   type SyncTable,
 } from '../lib/syncMerge';
-import { GistTransport, GitHubError, RemoteChangedError, createSyncGist, findSyncGist, gitHubLogin, refusedWrite, type Transport } from './gist';
+import { GistMovedError, GistTransport, GitHubError, RemoteChangedError, createSyncGist, findSyncGist, gitHubLogin, refusedWrite, type Transport } from './gist';
 
 interface SyncConfig {
   token: string;
@@ -300,6 +300,34 @@ function schedule(delay: number) {
   timer = setTimeout(() => void runSync(), delay);
 }
 
+/**
+ * Sync with another gist from now on: as a first sync (no base — a gist that's new to this device
+ * mustn't make anything look deleted). The old one is told where the data went, if it still takes
+ * changes, so devices still reading it follow.
+ */
+async function switchGist(c: SyncConfig, gistId: string) {
+  if (gistId === c.gistId) return;
+  await transportFor(c).pointTo(gistId).catch(() => {});
+  config = { ...c, gistId };
+  await appDb.syncState.put({ key: CONFIG, value: config });
+  const book = await getState<SyncBook>(appDb, BOOK);
+  await appDb.syncState.put({ key: BOOK, value: { base: null, forceLocal: book?.forceLocal } satisfies SyncBook });
+  setStatus({ gistId });
+}
+
+/**
+ * Start a fresh sync gist (when the old one keeps failing): this device's data goes up to it, then
+ * your other devices' as they follow — the old gist points them to it if GitHub still lets it.
+ */
+export async function startFreshGist(): Promise<void> {
+  const c = config;
+  if (!c) return;
+  if (running) await running.catch(() => {});
+  const gistId = await createSyncGist(c.token);
+  await switchGist(c, gistId);
+  await runSync();
+}
+
 /** Sync now (or right after the sync that is already running). */
 export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
   if (!config) return Promise.resolve();
@@ -334,15 +362,21 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
           if (reloadOnce()) return;
           e = new Error('This browser lost its connection to Tabiya’s storage (your data is safe). Close Tabiya and open it again.');
         }
+        // Another device moved the data to a fresh gist: follow it.
+        if (e instanceof GistMovedError && !movedGist && config) {
+          movedGist = true;
+          await switchGist(c, e.to);
+          again = true;
+          continue;
+        }
         if (e instanceof GistRefusedError && !movedGist && config) {
           // To the newest sync gist (another device may have moved already), else a fresh one.
           movedGist = true;
           try {
             const newest = await findSyncGist(c.token);
             const gistId: string = newest && newest !== c.gistId ? newest : await createSyncGist(c.token);
-            config = { ...c, gistId };
-            await appDb.syncState.put({ key: CONFIG, value: config });
-            setStatus({ gistId, message: 'Moving your data to a fresh sync gist…' });
+            await switchGist(c, gistId);
+            setStatus({ message: 'Moving your data to a fresh sync gist…' });
             again = true;
             continue;
           } catch (e2) {

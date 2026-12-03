@@ -46,7 +46,17 @@ interface Manifest {
   app: 'chess-prep';
   format: number;
   savedAt?: number;
-  groups?: Record<string, { enc: Encoding; files: string[] }>;
+  /** Each group's files, and a fingerprint of its rows (`h`): a reader that has it already skips the download. */
+  groups?: Record<string, { enc: Encoding; files: string[]; h?: string }>;
+  /** The data has moved to this gist (a fresh one): read that instead. */
+  movedTo?: string;
+}
+
+/** The sync data moved to another gist (see Manifest.movedTo). */
+export class GistMovedError extends Error {
+  constructor(readonly to: string) {
+    super('Your synced data moved to a fresh gist');
+  }
 }
 
 interface GistFile {
@@ -82,7 +92,7 @@ async function fetchWithin(url: string, init: RequestInit, ms: number): Promise<
   }
 }
 
-export async function gh<T>(token: string, path: string, init: { method?: string; json?: unknown } = {}): Promise<T> {
+export async function gh<T>(token: string, path: string, init: { method?: string; json?: unknown; ignoreBody?: boolean } = {}): Promise<T> {
   const method = init.method ?? 'GET';
   const res = await fetchWithin(
     API + path,
@@ -107,7 +117,17 @@ export async function gh<T>(token: string, path: string, init: { method?: string
     }
     throw new GitHubError(describeError(res.status, detail), res.status);
   }
-  return (res.status === 204 ? undefined : await res.json()) as T;
+  // An answer not needed (a save's: the whole gist again, megabytes): not downloaded.
+  if (init.ignoreBody) {
+    void res.body?.cancel().catch(() => {});
+    return undefined as T;
+  }
+  try {
+    return (res.status === 204 ? undefined : await res.json()) as T;
+  } catch {
+    // The answer broke off on the way (a slow or dropped connection: Safari's "Load failed").
+    throw new GitHubError('The download from GitHub broke off (a slow connection?). Trying again in a moment.', 0);
+  }
 }
 
 function describeError(status: number, detail: string): string {
@@ -152,7 +172,9 @@ export async function createSyncGist(token: string): Promise<string> {
 export class GistTransport implements Transport {
   /** Files in the gist, and the decoded JSON of each group as last read or written. */
   private files = new Set<string>();
-  private groups = new Map<string, { json: string; enc: Encoding; files: string[] }>();
+  private groups = new Map<string, { json: string; enc: Encoding; files: string[]; h?: string }>();
+  /** The version last read or written, and what it held: unchanged since, nothing is downloaded. */
+  private known: { version: string; doc: SyncDoc | null } | undefined;
 
   constructor(
     private readonly token: string,
@@ -160,7 +182,77 @@ export class GistTransport implements Transport {
     private readonly chunkChars = CHUNK_CHARS,
   ) {}
 
+  /**
+   * The synced copy. First a small question (the latest version): if it's the one this device last
+   * read or wrote, nothing more is downloaded. Else its files one by one, at that version (each a
+   * separate, retried download, never a 9 MB answer that breaks off), skipping groups whose
+   * fingerprint this device already has. The API's whole-gist answer is the fallback.
+   */
   async read() {
+    const [head] = await gh<{ version: string; user?: { login?: string } }[]>(this.token, `/gists/${this.gistId}/commits?per_page=1`);
+    const version = head?.version ?? null;
+    if (version && this.known?.version === version) return { version, doc: this.known.doc && structuredClone(this.known.doc) };
+    const owner = head?.user?.login;
+    if (version && owner) {
+      const r = await this.readFiles(owner, version).catch((e) => {
+        if (e instanceof GistMovedError) throw e;
+        return undefined;
+      });
+      if (r) return r;
+    }
+    return this.readWhole();
+  }
+
+  private async readFiles(owner: string, version: string): Promise<{ version: string; doc: SyncDoc | null }> {
+    const base = `https://gist.githubusercontent.com/${owner}/${this.gistId}/raw/${version}/`;
+    const text = async (name: string) => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          // A version's file never changes: the browser may keep it.
+          const res = await fetchWithin(base + encodeURIComponent(name), {}, TIMEOUT_MS.read);
+          if (!res.ok) throw new GitHubError(`GitHub returned HTTP ${res.status}`, res.status);
+          return await res.text();
+        } catch (e) {
+          if (attempt >= 2 || (e instanceof GitHubError && e.status === 404)) throw e;
+        }
+      }
+    };
+    const manifest = JSON.parse(await text(MANIFEST)) as Manifest;
+    if (manifest.app !== 'chess-prep') throw new Error('The sync gist doesn’t contain Tabiya data');
+    if (manifest.movedTo) throw new GistMovedError(manifest.movedTo);
+    const doc = emptyDoc(manifest.savedAt ?? 0);
+    doc.format = manifest.format;
+    const entries = Object.entries(manifest.groups ?? {});
+    const groups = new Map<string, { json: string; enc: Encoding; files: string[]; h?: string }>();
+    if (manifest.format <= SYNC_FORMAT) {
+      // A few at a time.
+      const queue = [...entries];
+      const worker = async () => {
+        for (let e = queue.shift(); e; e = queue.shift()) {
+          const [group, { enc, files, h }] = e;
+          const had = this.groups.get(group);
+          const json = h && had?.h === h ? had.json : await decode((await Promise.all(files.map(text))).join(''), enc);
+          groups.set(group, { json, enc, files, ...(h ? { h } : {}) });
+        }
+      };
+      await Promise.all(Array.from({ length: 4 }, worker));
+      for (const [group, { json }] of groups) {
+        const { table, tombs } = parseGroup(group);
+        if (!table) continue;
+        const value = JSON.parse(json);
+        if (tombs) Object.assign(doc.tables[table].tombs, value);
+        else doc.tables[table].rows.push(...(value as Row[]));
+      }
+    }
+    this.files = new Set([MANIFEST, ...entries.flatMap(([, g]) => g.files)]);
+    this.groups = groups;
+    const result = manifest.format > SYNC_FORMAT ? doc : entries.length ? doc : null;
+    this.known = { version, doc: result && structuredClone(result) };
+    return { version, doc: result };
+  }
+
+  /** The whole gist in one answer from the API (the way it was read before). */
+  private async readWhole() {
     const g = await gh<Gist>(this.token, `/gists/${this.gistId}`);
     this.files = new Set(Object.keys(g.files));
     this.groups.clear();
@@ -169,6 +261,7 @@ export class GistTransport implements Transport {
     if (!mf) return { version, doc: null };
     const manifest = JSON.parse(await fileText(mf)) as Manifest;
     if (manifest.app !== 'chess-prep') throw new Error('The sync gist doesn’t contain Tabiya data');
+    if (manifest.movedTo) throw new GistMovedError(manifest.movedTo);
     const doc = emptyDoc(manifest.savedAt ?? 0);
     doc.format = manifest.format;
     if (manifest.format > SYNC_FORMAT) return { version, doc };
@@ -183,7 +276,7 @@ export class GistTransport implements Transport {
         }),
       );
       const json = await decode(parts.join(''), enc);
-      this.groups.set(group, { json, enc, files });
+      this.groups.set(group, { json, enc, files, ...(manifest.groups?.[group]?.h ? { h: manifest.groups[group].h } : {}) });
       const { table, tombs } = parseGroup(group);
       if (!table) continue;
       const value = JSON.parse(json);
@@ -201,11 +294,11 @@ export class GistTransport implements Transport {
   async write(doc: SyncDoc, expectedVersion: string | null): Promise<string | null> {
     if ((await this.latestVersion()) !== expectedVersion) throw new RemoteChangedError();
     const files: Record<string, { content: string } | null> = {};
-    const groups = new Map<string, { json: string; enc: Encoding; files: string[] }>();
+    const groups = new Map<string, { json: string; enc: Encoding; files: string[]; h?: string }>();
     for (const [group, json] of docGroups(doc)) {
       const prev = this.groups.get(group);
       if (prev?.json === json) {
-        groups.set(group, prev); // unchanged: don't upload again
+        groups.set(group, { ...prev, h: prev.h ?? fingerprint(json) }); // unchanged: don't upload again
         continue;
       }
       const { enc, data } = await encode(json);
@@ -216,7 +309,7 @@ export class GistTransport implements Transport {
         names.push(name);
         files[name] = { content: data.slice(i * size, (i + 1) * size) };
       }
-      groups.set(group, { json, enc, files: names });
+      groups.set(group, { json, enc, files: names, h: fingerprint(json) });
     }
     const keep = new Set([MANIFEST, ...[...groups.values()].flatMap((g) => g.files)]);
     for (const name of this.files) if (!keep.has(name)) files[name] = null;
@@ -224,13 +317,25 @@ export class GistTransport implements Transport {
       app: 'chess-prep',
       format: doc.format,
       savedAt: doc.savedAt,
-      groups: Object.fromEntries([...groups].map(([k, { enc, files }]) => [k, { enc, files }])),
+      groups: Object.fromEntries([...groups].map(([k, { enc, files, h }]) => [k, { enc, files, ...(h ? { h } : {}) }])),
     };
     files[MANIFEST] = { content: JSON.stringify(manifest, null, 1) };
-    const g = await gh<Gist>(this.token, `/gists/${this.gistId}`, { method: 'PATCH', json: { files } });
+    await gh(this.token, `/gists/${this.gistId}`, { method: 'PATCH', json: { files }, ignoreBody: true });
     this.files = keep;
     this.groups = groups;
-    return g.history?.[0]?.version ?? null;
+    // The new version: the one right after the version this was based on (another device may already
+    // have saved after it).
+    const recent = await gh<{ version: string }[]>(this.token, `/gists/${this.gistId}/commits?per_page=5`).catch(() => []);
+    const i = recent.findIndex((c) => c.version === expectedVersion);
+    const version = i > 0 ? recent[i - 1].version : expectedVersion === null && recent.length === 1 ? recent[0].version : null;
+    this.known = version ? { version, doc: structuredClone(doc) } : undefined;
+    return version;
+  }
+
+  /** Tell devices still reading this gist that the data moved (best effort: it may refuse changes). */
+  async pointTo(gistId: string): Promise<void> {
+    const manifest: Manifest = { app: 'chess-prep', format: SYNC_FORMAT, movedTo: gistId, groups: {} };
+    await gh(this.token, `/gists/${this.gistId}`, { method: 'PATCH', json: { files: { [MANIFEST]: { content: JSON.stringify(manifest, null, 1) } } }, ignoreBody: true });
   }
 }
 
@@ -288,6 +393,11 @@ const MAX_PIECES = 8;
 function bucketsFor(t: SyncTable, rows: number): number {
   const per = ROWS_PER_FILE[t];
   return per ? Math.max(1, Math.min(MAX_PIECES, Math.ceil(rows / per))) : 1;
+}
+
+/** A group's fingerprint: same rows, same fingerprint (FNV-1a over its JSON, with its length). */
+export function fingerprint(json: string): string {
+  return `${hash(json).toString(36)}-${json.length.toString(36)}`;
 }
 
 /** A small stable hash (FNV-1a) of a row's key: which piece of its group it goes in. */

@@ -390,20 +390,37 @@ describe('sync between two devices', () => {
 });
 
 describe('gist storage', () => {
-  /** Just enough of the GitHub gist API. */
+  /** Just enough of the GitHub gist API (and its raw files, by version). */
   function fakeGitHub() {
     const files: Record<string, string> = {};
     let version = 0;
     const uploads: string[][] = [];
+    /** Each version's files; the newest first in `history`. */
+    const snapshots: Record<string, Record<string, string>> = {};
+    const history: string[] = [];
+    const downloads: string[] = [];
     const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    const commit = () => {
+      const v = `v${version}`;
+      snapshots[v] = { ...files };
+      history.unshift(v);
+    };
     vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
-      const path = new URL(url).pathname;
+      const u = new URL(url);
+      const path = u.pathname;
+      if (u.host === 'gist.githubusercontent.com') {
+        const m = /^\/me\/g1\/raw\/([^/]+)\/(.+)$/.exec(path);
+        const content = m && snapshots[m[1]]?.[decodeURIComponent(m[2])];
+        if (content === undefined || content === null) return new Response('404', { status: 404 });
+        downloads.push(decodeURIComponent(m![2]));
+        return new Response(content);
+      }
       const gist = () => ({
         id: 'g1',
         files: Object.fromEntries(Object.entries(files).map(([n, content]) => [n, { content, truncated: false }])),
-        history: [{ version: `v${version}` }],
+        history: history.map((v) => ({ version: v })),
       });
-      if (path === '/gists/g1/commits') return json([{ version: `v${version}` }]);
+      if (path === '/gists/g1/commits') return json(history.slice(0, Number(u.searchParams.get('per_page') ?? 30)).map((v) => ({ version: v, user: { login: 'me' } })));
       if (path === '/gists/g1' && (init.method ?? 'GET') === 'GET') return json(gist());
       if (path === '/gists/g1' && init.method === 'PATCH') {
         const body = JSON.parse(init.body as string) as { files: Record<string, { content: string } | null> };
@@ -412,13 +429,15 @@ describe('gist storage', () => {
           else files[name] = f.content;
         }
         version++;
+        commit();
         uploads.push(Object.keys(body.files).sort());
         return json(gist());
       }
       return new Response('{}', { status: 404 });
     });
     files[MANIFEST] = JSON.stringify({ app: 'chess-prep', format: 1, groups: {} });
-    return { files, uploads };
+    commit();
+    return { files, uploads, downloads };
   }
 
   afterEach(() => vi.unstubAllGlobals());
@@ -437,7 +456,8 @@ describe('gist storage', () => {
     expect(gh.files['games.2025-04.0.txt']).toBeDefined();
 
     // Another device reads it back.
-    await syncOnce(phone, new GistTransport('token', 'g1', 200));
+    const phoneT = new GistTransport('token', 'g1', 200);
+    await syncOnce(phone, phoneT);
     expect(await contents(phone)).toEqual(await contents(db));
 
     // Grading a card uploads cards + review log + manifest, not moves or games.
@@ -451,6 +471,27 @@ describe('gist storage', () => {
     expect(last.some((n) => n.startsWith('cards.'))).toBe(true);
     expect(last.some((n) => n.startsWith('reviewLog.'))).toBe(true);
     expect(last.some((n) => n.startsWith('moves.') || n.startsWith('games.'))).toBe(false);
+
+    // The phone reads the change file by file, and only what changed: not the moves or the games again.
+    gh.downloads.length = 0;
+    await syncOnce(phone, phoneT);
+    expect(gh.downloads).toContain(MANIFEST);
+    expect(gh.downloads.some((n) => n.startsWith('cards.'))).toBe(true);
+    expect(gh.downloads.some((n) => n.startsWith('moves.') || n.startsWith('games.'))).toBe(false);
+    expect(await contents(phone)).toEqual(await contents(db));
+    // Nothing new since: nothing downloaded at all.
+    gh.downloads.length = 0;
+    await syncOnce(phone, phoneT);
+    expect(gh.downloads).toEqual([]);
+  });
+
+  it('points devices still reading an old gist to the fresh one', async () => {
+    fakeGitHub();
+    const { GistMovedError } = await import('../services/gist');
+    await new GistTransport('token', 'g1').pointTo('g2');
+    const e = await new GistTransport('token', 'g1').read().catch((x) => x);
+    expect(e).toBeInstanceOf(GistMovedError);
+    expect((e as InstanceType<typeof GistMovedError>).to).toBe('g2');
   });
 
   it('gives up on GitHub after a while instead of waiting forever', async () => {
