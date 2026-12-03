@@ -125,7 +125,6 @@ export function PuzzleSolver({
   const [promoAsk, setPromoAsk] = useState<{ from: string; to: string }>();
   const [notice, setNotice] = useState<string>();
   const [info, setInfo] = useState<string>();
-  const [typed, setTyped] = useState('');
   useEffect(() => {
     setPicked(undefined);
     setPromoAsk(undefined);
@@ -150,13 +149,13 @@ export function PuzzleSolver({
         text: betterMove ? (
           <>
             You played <b>{betterMove.played}</b>. How does {you === 'white' ? 'White' : 'Black'} punish it?
-            {mode === 'write' ? ' Tap, drag or type their moves.' : ''}
+            {mode === 'write' ? ' Tap or drag their moves.' : ''}
           </>
         ) :
           mode === 'write' && phone ? (
             <>
               Your turn ({you === 'white' ? 'White' : 'Black'}). <b>Write your line to the end</b> — tap or drag each move as things stand in your
-              line (the board stays put), or type it.
+              line (the board stays put).
             </>
           ) : mode === 'write' ? (
             <>
@@ -423,16 +422,6 @@ export function PuzzleSolver({
     );
     setPicked(undefined);
   };
-  const typeMove = () => {
-    const san = typed.trim();
-    if (!san) return;
-    const id = tree.addSan(cursor, san, 'mine');
-    if (!id) return setNotice(`${san} isn't legal as things stand in your line (${sideName(node.pos.turn)} to play).`);
-    setTyped('');
-    setNotice(undefined);
-    setCursor(id);
-    bump();
-  };
   // Your line so far as arrows on the still board — yours green, theirs blue — each numbered in the
   // corner of the square it lands on.
   const linePath = blind ? tree.path(cursor).filter((n) => n.id !== startId && tree.isUnder(n.id, startId)) : [];
@@ -688,7 +677,7 @@ export function PuzzleSolver({
     <>
               {blind && (
                 <div className="row write-tools">
-                  {promoAsk ? (
+                  {promoAsk && (
                     <span className="row" style={{ gap: 6 }}>
                       <span className="small">Promote to</span>
                       {(['q', 'n', 'r', 'b'] as const).map((r) => (
@@ -697,27 +686,6 @@ export function PuzzleSolver({
                         </button>
                       ))}
                     </span>
-                  ) : (
-                    <form
-                      className="row"
-                      style={{ gap: 6 }}
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        typeMove();
-                      }}
-                    >
-                      <input
-                        className="type-move"
-                        value={typed}
-                        onChange={(e) => setTyped(e.target.value)}
-                        placeholder="or type it: Qh5+"
-                        aria-label="Type a move"
-                        autoCapitalize="off"
-                        autoCorrect="off"
-                        spellCheck={false}
-                        onKeyDown={(e) => e.stopPropagation()}
-                      />
-                    </form>
                   )}
                   <label className="check small" title="Show your line as numbered arrows on the board (off: all in your head)">
                     <input type="checkbox" checked={settings.puzzleArrows} onChange={(e) => void updateSettings({ puzzleArrows: e.target.checked })} />

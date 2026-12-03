@@ -298,7 +298,6 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 /* Entering moves by tapping squares (the board stays still). */
 .square-input { position: absolute; inset: 0; z-index: 5; cursor: pointer; touch-action: manipulation; }
 .write-tools { gap: 10px; align-items: center; flex-wrap: wrap; }
-.write-tools .type-move { width: 150px; }
 /* Tags in the corner of a square: the move numbers of a written puzzle line. */
 .square-labels { position: absolute; inset: 0; z-index: 4; pointer-events: none; container-type: inline-size; }
 .sq-label { position: absolute; width: 12.5%; height: 12.5%; }
@@ -589,7 +588,6 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 .pp-info > .feedback { flex: none; padding: 8px 10px; font-size: 13.5px; }
 .pp-tree { flex: none; }
 .pp-tree .move-tree { max-height: 68px; overflow-y: auto; font-size: 13.5px; }
-.pp-info .write-tools .type-move { width: 130px; }
 .pp-info .miss-review { padding: 8px 10px; }
 .pp-actions { flex: none; display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
 /* "Show solution" asks first (it counts as a miss). */

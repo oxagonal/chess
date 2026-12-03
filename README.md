@@ -210,7 +210,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   past it a nudge (never a penalty), and each block ends with how many you solved in time and a step easier
   or harder when that's off. By default you write your line to the end before anything is checked, without
   moving the pieces (Studer: "any solution not written down until the end is not correct"): the board stays
-  on the puzzle while you tap or drag a move as things stand in your line, or type it; your line shows as
+  on the puzzle while you tap or drag a move as things stand in your line; your line shows as
   numbered arrows; other replies are optional branches ("same answer to every king move / every other
   reply" in two clicks). If Lichess's line goes another way, it's played to that reply and you answer it on
   the board: find the rest and it's a soft pass (✓~), a wrong move a miss. Unchecking "Write the line first"
