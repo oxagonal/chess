@@ -216,7 +216,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   puzzle (5 min by default) and pick puzzles hard enough that you solve about 70% within it (Nate Solon:
   5–10 minutes and ~70%; Noël Studer: go easier past 15 minutes or under 60%) — a quiet clock shows it,
   past it a nudge (never a penalty), and each block ends with how many you solved in time and a step easier
-  or harder when that's off. By default you write your line to the end before anything is checked, without
+  or harder when that's off, and a card for each miss: the position, what you played there (your games) or the
+  puzzle's rating and themes, the answer, your time and why you missed it, and a link to the game or the
+  puzzle. A run of your game mistakes skips the difficulty advice (they aren't picked by difficulty). By default you write your line to the end before anything is checked, without
   moving the pieces (Studer: "any solution not written down until the end is not correct"): the board stays
   on the puzzle while you tap or drag a move as things stand in your line; your line shows as
   numbered arrows; other replies are optional branches ("same answer to every king move / every other

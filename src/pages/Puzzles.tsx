@@ -29,7 +29,8 @@ import { BETTER_MOVE_OK_LOSS, cardId, gameMistakes, isDueCard, missedCard, MISS_
 import { addGameCards, holdsUp, judgeAgainstBest, prepareGameCard, pruneGameCards } from '../services/tactics';
 import { formatEvalShort } from '../lib/review';
 import { WHY_REASONS } from '../lib/threeWhys';
-import { moveNumberPrefix, playSan } from '../lib/chess';
+import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
+import { MiniBoard } from '../components/MiniBoard';
 import { href } from '../router';
 import type { PageProps } from '../App';
 import { startLichessLogin } from '../services/lichessAuth';
@@ -292,6 +293,8 @@ function ModeCount({ due, later }: { due: number; later: string }) {
 /** A puzzle done in this block. */
 interface BlockAttempt {
   puzzle: LichessPuzzle;
+  /** A card's attempt (a puzzle you missed before, or one of your games' mistakes). */
+  card?: TacticCard;
   win: boolean;
   soft?: boolean;
   overTime?: boolean;
@@ -338,9 +341,9 @@ function blockActive(b: Block | null): boolean {
   return !!b && b.stage !== 'summary';
 }
 /** Your misses in the block, each once. */
-function blockMisses(b: Block): LichessPuzzle[] {
-  const out = new Map<string, LichessPuzzle>();
-  for (const a of b.attempts) if (!a.win) out.set(a.puzzle.puzzle.id, a.puzzle);
+function blockMisses(b: Block): BlockAttempt[] {
+  const out = new Map<string, BlockAttempt>();
+  for (const a of b.attempts) if (!a.win) out.set(a.puzzle.puzzle.id, a);
   return [...out.values()];
 }
 
@@ -634,7 +637,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
       ms: Math.round(ms),
       startedAt: c.startedAt,
     };
-    if (currentBlock) setBlock({ ...currentBlock, attempts: [...currentBlock.attempts, { puzzle: c.puzzle, win, soft, overTime, ms, rated: false }] });
+    if (currentBlock) setBlock({ ...currentBlock, attempts: [...currentBlock.attempts, { puzzle: c.puzzle, card: c.card, win, soft, overTime, ms, rated: false }] });
     await db.puzzleLog.put(attempt);
     // A card: when it comes back next (or it's done). A miss: it becomes one, back tomorrow.
     const now = Date.now();
@@ -843,9 +846,14 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
       </div>
     );
   }
+  const games = b.mode === 'games';
+  // The difficulty only picks new puzzles from Lichess: nothing to say about a run of cards.
+  const fresh = b.attempts.some((a) => !a.card);
   return (
     <div className="panel col block-summary" style={{ gap: 12 }}>
-      <h2 style={{ margin: 0 }}>{n >= b.size ? 'Block done' : `Block ended after ${n} puzzle${n === 1 ? '' : 's'}`}</h2>
+      <h2 style={{ margin: 0 }}>
+        {games ? `Done: ${n} mistake${n === 1 ? '' : 's'} from your games` : n >= b.size ? 'Block done' : `Block ended after ${n} puzzle${n === 1 ? '' : 's'}`}
+      </h2>
       <div className="grid3">
         <Stat
           value={`${advice.inTime} / ${n}`}
@@ -860,21 +868,16 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
         )}
       </div>
       {misses.length > 0 && (
-        <div className="col" style={{ gap: 4 }}>
+        <div className="col" style={{ gap: 6 }}>
           <b className="small">Your misses</b>
-          {misses.map((p) => (
-            <div key={p.puzzle.id} className="row small">
-              <span className="warn-text">✗</span>
-              <span>{p.puzzle.rating}</span>
-              <span className="muted">{p.puzzle.themes.slice(0, 3).join(', ')}</span>
-              <span className="spacer" />
-              <a href={`${LICHESS}/training/${p.puzzle.id}`} target="_blank" rel="noreferrer">
-                Lichess ↗
-              </a>
-            </div>
-          ))}
+          <div className="miss-cards">
+            {misses.map((a) => (
+              <MissCard key={a.puzzle.puzzle.id} a={a} budgetMs={budgetMs} />
+            ))}
+          </div>
         </div>
       )}
+      {fresh && (
       <div className="row difficulty-advice">
         <span className="small">
           {advice.step === -1 ? (
@@ -897,17 +900,113 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           </button>
         )}
       </div>
+      )}
       <div className="note">
-        Take five minutes off before anything else. Then another block only if you feel fresh and you're enjoying it.
-        {misses.length > 0 && ' Your misses come back from tomorrow, mixed into your blocks, to solve again from scratch — that, not looking at the solution again, is what makes them stick.'}
+        {games ? (
+          misses.length > 0 ? (
+            'Your misses come back from tomorrow, to solve again from scratch: that, not looking at the answer again, is what makes them stick.'
+          ) : (
+            'Every one solved. They come back later, further apart each time.'
+          )
+        ) : (
+          <>
+            Take five minutes off before anything else. Then another block only if you feel fresh and you're enjoying it.
+            {misses.length > 0 && ' Your misses come back from tomorrow, mixed into your blocks, to solve again from scratch: that, not looking at the solution again, is what makes them stick.'}
+          </>
+        )}
       </div>
       <div className="row">
         <a className="btn primary" href={href('puzzles')}>
           Back to Exercises
         </a>
-        <button className="ghost" onClick={onAnother}>
-          Another block
-        </button>
+        {!games && (
+          <button className="ghost" onClick={onAnother}>
+            Another block
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** How many of the answer's moves a miss card writes out. */
+const MISS_LINE_PLIES = 5;
+
+/**
+ * A miss, as a card: the position, what you played there (your games) or the puzzle's rating and
+ * themes, the answer, how long you took and why you missed it, and where it's from.
+ */
+function MissCard({ a, budgetMs }: { a: BlockAttempt; budgetMs: number }) {
+  const p = a.puzzle;
+  const card = a.card;
+  const g = card?.game;
+  const reasonKey = useLiveQuery(() => db.tacticCards.get(card?.id ?? cardId(p.puzzle.id)).then((c) => c?.reason ?? null), [card?.id, p.puzzle.id]);
+  const reason = reasonKey ? MISS_REASONS.find((r) => r.key === reasonKey) : undefined;
+  const start = puzzleStart(p);
+  if (!start) return null;
+  // The answer, in SAN, from the puzzle's position.
+  const sans: string[] = [];
+  let pos = start.pos;
+  for (const u of p.puzzle.solution.slice(0, MISS_LINE_PLIES)) {
+    const r = playUci(pos, u);
+    if (!r) break;
+    sans.push(r.san);
+    pos = r.pos;
+  }
+  const answer = compactLine(sans, p.puzzle.initialPly + 1) + (p.puzzle.solution.length > sans.length ? ' …' : '');
+  const punish = g?.kind === 'punish';
+  // Your move in the game: the one that set the puzzle up (a blunder), or the one the puzzle asks for.
+  const yourPly = punish ? p.puzzle.initialPly : p.puzzle.initialPly + 1;
+  const better = punish && g?.betterMove ? playUci(start.before, g.betterMove)?.san : undefined;
+  const themes = p.puzzle.themes
+    .map((t) => PUZZLE_THEMES.find(([k]) => k === t)?.[1])
+    .filter((x): x is string => !!x)
+    .slice(0, 3);
+  return (
+    <div className="miss-card">
+      <MiniBoard pos={start.pos} orientation={g?.you ?? start.color} lastMove={start.lastMove} size={116} />
+      <div className="col miss-text">
+        {g ? (
+          <div>
+            <b className="warn-text">
+              {moveNumberPrefix(yourPly, true)}
+              {g.played}
+            </b>{' '}
+            <span className="muted">
+              vs <span className="keep-case">{g.opponent}</span> · {fmtDate(g.playedAt)}
+            </span>
+          </div>
+        ) : (
+          <div>
+            <b>{p.puzzle.rating}</b> {themes.length > 0 && <span className="muted">· {themes.join(', ')}</span>}
+          </div>
+        )}
+        <div>
+          <span className="muted">{punish ? 'They punish with' : g ? 'Best was' : 'Answer'}</span> <b>{answer}</b>
+        </div>
+        {better && (
+          <div>
+            <span className="muted">Better than yours:</span>{' '}
+            <b>
+              {moveNumberPrefix(yourPly, true)}
+              {better}
+            </b>
+          </div>
+        )}
+        <div className="muted">
+          {fmtClock(a.ms)}
+          {a.ms > budgetMs && ' (over your time)'}
+          {reason && <> · {reason.label}</>}
+        </div>
+        <div className="miss-links">
+          {g ? (
+            <a href={href(`games/${encodeURIComponent(g.id)}`, { ply: String(yourPly) })}>Open the game</a>
+          ) : (
+            <a href={`${LICHESS}/training/${p.puzzle.id}`} target="_blank" rel="noreferrer">
+              Lichess ↗
+            </a>
+          )}
+        </div>
       </div>
     </div>
   );
