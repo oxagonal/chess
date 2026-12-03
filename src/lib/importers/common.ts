@@ -47,6 +47,13 @@ export interface ImportOptions {
   token?: string;
   /** Lichess only: just the newest `max` games (newest first) instead of everything since `since`. */
   max?: number;
+  /** Only games played up to then (epoch ms, inclusive). */
+  until?: number;
+  /**
+   * 'asc' (the default): oldest first, so an interrupted download can go on from the last game saved.
+   * 'desc': newest first, for downloading further back in time.
+   */
+  order?: 'asc' | 'desc';
 }
 
 export class HttpError extends Error {

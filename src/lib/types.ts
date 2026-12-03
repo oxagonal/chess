@@ -374,9 +374,11 @@ export interface Player {
   timeClasses?: TimeClass[];
   /**
    * What's been downloaded of each online account (synced with the games, so another device only
-   * fetches what's newer): every game since `from` in the time controls `tc`.
+   * fetches the rest): every game played from `from` to `to` in the time controls `tc`. Downloads go
+   * newest first and save this as they go, so a stopped one carries on further back next time.
+   * (Older rows have no `to`: everything since `from` up to the newest game downloaded.)
    */
-  covered?: Partial<Record<'lichess' | 'chesscom', { from: number; tc: TimeClass[] }>>;
+  covered?: Partial<Record<'lichess' | 'chesscom', { from: number; to?: number; tc: TimeClass[] }>>;
   createdAt: number;
   /** Set automatically on every write; the newer copy wins when devices sync. */
   modifiedAt?: number;

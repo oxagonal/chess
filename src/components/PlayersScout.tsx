@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { deletePlayer, refreshPlayerGames, savePlayer } from '../services/players';
+import { deletePlayer, downloadPlayerGames, getDownloads, hasSources, isDownloading, onDownloads, savePlayer, stopDownloads, type PlayerProgress } from '../services/players';
 import { defaultPlayerSince, inWindow, onlineWindow, otbGamesVs, pgnGamesOf } from '../lib/players';
 import { useSettings } from '../db/settings';
 import { TIME_CLASSES, type TimeClass } from '../lib/importers/common';
@@ -78,9 +78,6 @@ export function filterBySource(games: StoredGame[], source: ScoutSource): Stored
   return games.filter((g) => (source === 'otb') === (g.source === 'otb'));
 }
 
-/** Players refreshed during this visit, so switching back and forth doesn't download again. */
-const refreshed = new Set<string>();
-
 interface BarProps {
   playerId: string | undefined;
   onSelect: (id: string | undefined) => void;
@@ -96,9 +93,8 @@ interface BarProps {
 export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, scout }: BarProps) {
   const players = useLiveQuery(() => db.players.orderBy('name').toArray(), []);
   const [editing, setEditing] = useState<Player | 'new' | null>(null);
-  const [progress, setProgress] = useState<string | null>(null);
-  const [errors, setErrors] = useState<string[]>([]);
-  const ctrl = useRef<AbortController | null>(null);
+  // Downloads run in the background: leaving the panel doesn't stop them.
+  const downloads = useSyncExternalStore(onDownloads, getDownloads);
 
   // Pick the first player when none (or a deleted one) is selected.
   useEffect(() => {
@@ -108,35 +104,11 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
     } else if (!playerId || !players.some((p) => p.id === playerId)) onSelect(players[0].id);
   }, [players, playerId, onSelect]);
 
-  const update = async (p: Player) => {
-    if (!hasSources(p)) return;
-    ctrl.current?.abort();
-    const c = new AbortController();
-    ctrl.current = c;
-    refreshed.add(p.id);
-    setErrors([]);
-    setProgress('Contacting…');
-    try {
-      const r = await refreshPlayerGames(p, {
-        signal: c.signal,
-        onProgress: (x) =>
-          setProgress(`${x.source === 'lichess' ? 'Lichess' : x.source === 'chesscom' ? 'Chess.com' : 'games database'}: ${x.games} games${x.detail ? ` (${x.detail})` : ''}`),
-      });
-      setErrors(r.errors);
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') setErrors([(e as Error).message]);
-    } finally {
-      if (ctrl.current === c) setProgress(null);
-    }
-  };
-
   // Fetch new games once per visit for the selected player.
   useEffect(() => {
     const p = scout?.player;
-    if (p && !refreshed.has(p.id) && hasSources(p)) void update(p);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scout?.player.id]);
-  useEffect(() => () => ctrl.current?.abort(), []);
+    if (p && hasSources(p)) downloadPlayerGames(p.id);
+  }, [scout?.player]);
 
   if (!players) return null;
   if (editing) {
@@ -148,8 +120,7 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
           if (saved) {
             onSelect(saved.id);
             // Download what the player's (new) period and time controls ask for.
-            if (hasSources(saved)) void update(saved);
-            else refreshed.delete(saved.id);
+            if (hasSources(saved)) downloadPlayerGames(saved.id, { again: true });
           }
         }}
       />
@@ -172,6 +143,9 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
   }
   const p = scout?.player;
   const c = scout?.counts;
+  const cur = p && downloads.current?.playerId === p.id ? downloads.current : undefined;
+  const busy = !!p && isDownloading(downloads, p.id);
+  const errors = cur && !cur.running ? cur.errors : [];
   const otbCount = c ? c.db + c.otb + c.pgn : 0;
   const total = c ? c.online + otbCount : 0;
   const accounts = p ? [p.lichess && `Lichess ${p.lichess}`, p.chesscom && `Chess.com ${p.chesscom}`].filter(Boolean).join(', ') : '';
@@ -196,7 +170,7 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
           <button onClick={() => setEditing('new')}>Add a player…</button>
           {p && <button onClick={() => setEditing(p)}>Edit {p.name}…</button>}
           {p && hasSources(p) && (
-            <button disabled={!!progress} onClick={() => update(p)}>
+            <button disabled={busy} onClick={() => downloadPlayerGames(p.id, { again: true })}>
               Download new games
             </button>
           )}
@@ -223,8 +197,13 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
         </div>
       )}
       <div className="muted small scout-detail">
-        {progress ? (
-          <>Downloading {p?.name}’s games — {progress}</>
+        {busy && p ? (
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <span>{cur?.running ? progressText(p.name, cur.progress) : `${p.name}’s games download after ${downloads.current?.name ?? 'the one running'}’s.`}</span>
+            <button className="linklike" onClick={stopDownloads} title="What’s downloaded is kept; next time it goes on from there">
+              Stop
+            </button>
+          </div>
         ) : p && c ? (
           <>
             <div>
@@ -266,7 +245,7 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
           'Loading…'
         )}
       </div>
-      {p && c && !progress && total === 0 && (
+      {p && c && !busy && total === 0 && (
         <div className="note col" style={{ gap: 6 }}>
           <b>No games for {p.name} yet.</b>
           <span>
@@ -443,7 +422,15 @@ function PlayerEditor({ player, onDone }: { player?: Player; onDone: (saved?: Pl
   );
 }
 
-const hasSources = (p: Player) => !!(p.lichess || p.chesscom || p.dbLinks?.length);
+/** "Downloading Marc’s Lichess games, newest first: 12,400 so far, back to Mar 3, 2021." */
+function progressText(name: string, x: PlayerProgress | undefined): string {
+  if (!x) return `Downloading ${name}’s games…`;
+  const site = x.source === 'lichess' ? 'Lichess' : x.source === 'chesscom' ? 'Chess.com' : 'games database';
+  const n = x.games.toLocaleString();
+  if (x.pass === 'db') return `Downloading ${name}’s games from the games database: ${n} so far.`;
+  if (x.pass === 'new') return `Looking for ${name}’s new ${site} games${x.games ? `: ${n} so far` : '…'}`;
+  return `Downloading ${name}’s ${site} games, newest first: ${n} so far${x.reached ? `, back to ${fmtDate(x.reached)}` : ''}. You can leave this page; it keeps going while Tabiya is open.`;
+}
 
 /** "Nov 18, 2025" for "2025-11-18" (that calendar day, whatever the time zone). */
 const dayLabel = (iso: string) => fmtDate(new Date(`${iso}T00:00:00`).getTime());

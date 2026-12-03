@@ -103,9 +103,12 @@ export async function importChessCom(opts: ImportOptions): Promise<number> {
     `https://api.chess.com/pub/player/${user}/games/archives`,
     opts.signal,
   );
-  const sinceDate = new Date(opts.since);
-  const sinceIdx = sinceDate.getUTCFullYear() * 12 + sinceDate.getUTCMonth();
-  const months = archives.filter((u) => archiveMonthIndex(u) >= sinceIdx);
+  const monthIdx = (at: number) => new Date(at).getUTCFullYear() * 12 + new Date(at).getUTCMonth();
+  const sinceIdx = monthIdx(opts.since);
+  const untilIdx = opts.until === undefined ? Infinity : monthIdx(opts.until);
+  const months = archives.filter((u) => archiveMonthIndex(u) >= sinceIdx && archiveMonthIndex(u) <= untilIdx);
+  // The archives come oldest first.
+  if (opts.order === 'desc') months.reverse();
   const wanted = new Set(opts.timeClasses);
 
   let count = 0;
@@ -116,7 +119,8 @@ export async function importChessCom(opts: ImportOptions): Promise<number> {
     const { games } = await getJson<{ games: ChessComGameJson[] }>(months[i], opts.signal);
     const parsed = games
       .map((g) => parseChessComGame(g, opts.username))
-      .filter((g): g is StoredGame => !!g && g.playedAt >= opts.since && wanted.has(g.timeClass as never));
+      .filter((g): g is StoredGame => !!g && g.playedAt >= opts.since && (opts.until === undefined || g.playedAt <= opts.until) && wanted.has(g.timeClass as never))
+      .sort((a, b) => (opts.order === 'desc' ? b.playedAt - a.playedAt : a.playedAt - b.playedAt));
     if (parsed.length) await opts.onGames?.(parsed);
     count += parsed.length;
   }

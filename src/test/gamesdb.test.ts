@@ -131,10 +131,10 @@ describe('searching and linking (fake database)', () => {
 });
 
 describe("a scouted player's online games", () => {
-  const sinceAsked: number[] = [];
+  const asked: { since: number; until?: number; newestFirst: boolean }[] = [];
   beforeEach(async () => {
     await Promise.all(db.tables.map((t) => t.clear()));
-    sinceAsked.length = 0;
+    asked.length = 0;
     const store = new Map<string, string>();
     vi.stubGlobal('localStorage', {
       getItem: (k: string) => store.get(k) ?? null,
@@ -145,38 +145,75 @@ describe("a scouted player's online games", () => {
     vi.stubGlobal('fetch', async (url: string) => {
       const u = new URL(url);
       expect(u.searchParams.has('max')).toBe(false);
-      sinceAsked.push(Number(u.searchParams.get('since')));
+      const until = u.searchParams.get('until');
+      asked.push({ since: Number(u.searchParams.get('since')), ...(until ? { until: Number(until) } : {}), newestFirst: u.searchParams.get('sort') !== 'dateAsc' });
       return new Response('');
     });
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  const cache = (playerId: string, playedAt: number) =>
-    db.playerGames.put({
-      ...({ source: 'lichess', account: 'x', url: '', white: 'x', black: 'y', userColor: 'white', result: '1-0', timeClass: 'blitz', rated: true, sans: [] } as const),
-      id: `${playerId}|lichess:${playedAt}`,
-      gameId: `lichess:${playedAt}`,
-      playerId,
-      playedAt,
-    });
-
-  it('downloads the period chosen (all of it if asked), then only newer games — older ones when the date moves back', async () => {
+  it('downloads the period chosen newest first (all of it if asked), then only newer games — older ones when the date moves back', async () => {
     const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+    const HOURS_6 = 6 * 3600_000;
     let p = await savePlayer({ name: 'X', lichess: 'x', since: '2025-01-01', timeClasses: ['blitz'] });
+    const first = Date.now();
     await refreshPlayerGames(p);
-    expect(sinceAsked).toEqual([day('2025-01-01')]);
-    await cache(p.id, day('2026-06-01'));
+    expect(asked).toEqual([{ since: day('2025-01-01'), newestFirst: true }]);
+    // Next time: just what's newer than that download (and a little before, for games still being played).
     await refreshPlayerGames(p);
-    expect(sinceAsked[1]).toBe(day('2026-06-01') + 1); // just what's newer
-    p = await savePlayer({ ...p, since: '' }); // all their games
+    expect(asked[1].newestFirst).toBe(false);
+    expect(asked[1].since).toBeGreaterThanOrEqual(first - HOURS_6);
+    expect(asked[1].since).toBeLessThanOrEqual(Date.now() - HOURS_6 + 1);
+    p = await savePlayer({ ...p, since: '' }); // all their games: what's newer, then what's older
     await refreshPlayerGames(p);
-    expect(sinceAsked[2]).toBe(0);
+    expect(asked[2].newestFirst).toBe(false);
+    expect(asked[3]).toEqual({ since: 0, until: day('2025-01-01') - 1, newestFirst: true });
     p = await savePlayer({ ...p, since: '2026-01-01' }); // narrower: nothing to fetch but newer games
     await refreshPlayerGames(p);
-    expect(sinceAsked[3]).toBe(day('2026-06-01') + 1);
+    expect(asked.slice(4).map((a) => a.newestFirst)).toEqual([false]);
     p = await savePlayer({ ...p, timeClasses: ['blitz', 'bullet'] }); // another time control: its whole period
     await refreshPlayerGames(p);
-    expect(sinceAsked[4]).toBe(day('2026-01-01'));
+    expect(asked[5]).toEqual({ since: day('2026-01-01'), newestFirst: true });
+  });
+
+  it('saves what came of a download that stopped, and goes on further back from there', async () => {
+    const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+    const line = (n: number) =>
+      JSON.stringify({ id: `g${n}`, rated: true, variant: 'standard', speed: 'blitz', createdAt: day('2026-06-01') - n * 86_400_000, status: 'mate', winner: 'white', moves: 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8 d4 Nbd7 c4 c6 cxb5 axb5 Nc3 Bb7 Bg5 b4 Nb1 h6 Bh4 c5 dxe5 Nxe4', clocks: [100, 100], players: { white: { user: { id: 'x', name: 'X' } }, black: { user: { id: 'y', name: 'Y' } } } });
+    const ctrl = new AbortController();
+    vi.stubGlobal('fetch', async (url: string) => {
+      const u = new URL(url);
+      const until = u.searchParams.get('until');
+      asked.push({ since: Number(u.searchParams.get('since')), ...(until ? { until: Number(until) } : {}), newestFirst: u.searchParams.get('sort') !== 'dateAsc' });
+      // The first time 1,200 games come, newest first, and then the connection is stopped.
+      if (asked.length === 1) {
+        let n = 0;
+        const body = new ReadableStream<Uint8Array>({
+          pull(c) {
+            if (n >= 1200) {
+              ctrl.abort();
+              return c.error(new DOMException('Aborted', 'AbortError'));
+            }
+            c.enqueue(new TextEncoder().encode(`${line(n++)}\n`));
+          },
+        });
+        return new Response(body);
+      }
+      return new Response('');
+    });
+    const p = await savePlayer({ name: 'X', lichess: 'x', since: '', timeClasses: ['blitz'] });
+    await expect(refreshPlayerGames(p, { signal: ctrl.signal })).rejects.toThrow();
+    const rows = await db.playerGames.where('playerId').equals(p.id).toArray();
+    expect(rows.length).toBe(1200);
+    // Kept lean: no clocks, the first 30 moves.
+    expect(rows.every((r) => !r.clocks && r.sans.length <= 60)).toBe(true);
+    const covered = (await db.players.get(p.id))!.covered!.lichess!;
+    expect(covered).toMatchObject({ from: day('2026-06-01') - 1199 * 86_400_000, to: day('2026-06-01') });
+    // Next time: newer games, then the rest further back.
+    await refreshPlayerGames((await db.players.get(p.id))!);
+    expect(asked[1].newestFirst).toBe(false);
+    expect(asked[2]).toEqual({ since: 0, until: covered.from - 1, newestFirst: true });
+    expect((await db.players.get(p.id))!.covered!.lichess!.from).toBe(0);
   });
 
   it('shows only the games in the chosen period and time controls', () => {

@@ -11,6 +11,7 @@ import { creditPracticedMoves } from './services/practiceCredit';
 import { startAutoCoverage } from './services/autoCoverage';
 import { lowerChapterGoal } from './services/chapterGoal';
 import { recoverGameReviews } from './services/recoverReviews';
+import { resumePlayerDownloads } from './services/players';
 import { watchConnection } from './db/idbHealth';
 import { db } from './db/db';
 
@@ -27,8 +28,12 @@ navigator.storage?.persist?.().catch(() => {});
 void startAutoSync()
   .then((upToDate) => (upToDate ? Promise.all([creditPracticedMoves(), lowerChapterGoal(), recoverGameReviews().catch(() => 0)]) : undefined))
   .catch(() => {})
-  // Then keep Coverage up to date in the background (Home's bars, the Map, the builder read it).
-  .finally(() => startAutoCoverage());
+  // Then keep Coverage up to date in the background (Home's bars, the Map, the builder read it), and
+  // go on with downloads of scouted players' games that didn't finish.
+  .finally(() => {
+    startAutoCoverage();
+    void resumePlayerDownloads().catch(() => {});
+  });
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

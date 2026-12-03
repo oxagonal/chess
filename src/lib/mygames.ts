@@ -1,4 +1,6 @@
-import { playSan, posFromFen, START_KEY, startPos, type Color } from './chess';
+import { opposite, playSan, posFromFen, START_KEY, startPos, stdUci, type Color } from './chess';
+import { makeSan, parseSan } from 'chessops/san';
+import { pawnAttacks } from 'chessops/attacks';
 import type { Position } from 'chessops/chess';
 import { SquareSet } from 'chessops/squareSet';
 import type { MoveStat, PositionStats, StoredGame } from './types';
@@ -71,53 +73,263 @@ function stillReaches(target: Position): (pos: Position) => boolean {
  * "1 in N" analysis (what *your* opponents actually play against you).
  */
 export class GameStatsIndex {
-  private readonly stats = new Map<string, { total: number; white: number; draws: number; black: number; last: number; moves: Map<string, MoveStat> }>();
+  // Built for players with tens of thousands of games: positions are found by a 64-bit hash of what
+  // their key holds (no FEN strings), in an open-addressing table, and counts live in typed arrays —
+  // a fifth of the memory of maps of objects, and faster to build.
+  private readonly color?: Color;
+  private readonly maxPly: number;
+  private cap = 1 << 12;
+  private h1 = new Int32Array(this.cap);
+  private h2 = new Int32Array(this.cap);
+  /** Table cell → position + 1 (0 = empty). */
+  private cell = new Int32Array(this.cap);
+  private count = 0;
+  // Per position.
+  private total = new Int32Array(1024);
+  private white = new Int32Array(1024);
+  private draws = new Int32Array(1024);
+  private black = new Int32Array(1024);
+  private last = new Float64Array(1024);
+  /** Its most recently added move + 1 (0 = none); moves chain through `next`. */
+  private head = new Int32Array(1024);
+  // Per move played from a position.
+  private moves = 0;
+  private next = new Int32Array(1024);
+  private moveUci = new Int32Array(1024);
+  private moveSan = new Int32Array(1024);
+  private mWhite = new Int32Array(1024);
+  private mDraws = new Int32Array(1024);
+  private mBlack = new Int32Array(1024);
+  private mLast = new Float64Array(1024);
+  private readonly strings: string[] = [];
+  private readonly stringIds = new Map<string, number>();
 
-  constructor(games: readonly StoredGame[], filter?: { color?: Color }, maxPly = EXPLORER_PLIES) {
-    for (const g of games) {
-      if (filter?.color && g.userColor !== filter.color) continue;
-      const w = g.result === '1-0' ? 1 : 0;
-      const b = g.result === '0-1' ? 1 : 0;
-      const d = g.result === '1/2-1/2' ? 1 : 0;
-      let pos: Position = startPos();
-      let key = START_KEY;
-      for (let i = 0; i < Math.min(maxPly, g.sans.length); i++) {
-        const played = playSan(pos, g.sans[i]);
-        if (!played) break;
-        let s = this.stats.get(key);
-        if (!s) {
-          s = { total: 0, white: 0, draws: 0, black: 0, last: 0, moves: new Map() };
-          this.stats.set(key, s);
-        }
-        s.total++;
-        s.white += w;
-        s.black += b;
-        s.draws += d;
-        s.last = Math.max(s.last, g.playedAt || 0);
-        let ms = s.moves.get(played.san);
-        if (!ms) {
-          ms = { san: played.san, uci: played.uci, white: 0, draws: 0, black: 0 };
-          s.moves.set(played.san, ms);
-        }
-        ms.white += w;
-        ms.black += b;
-        ms.draws += d;
-        // (0 = undated, e.g. pasted PGN without a date)
-        if (g.playedAt) ms.lastPlayed = Math.max(ms.lastPlayed ?? 0, g.playedAt);
-        pos = played.pos;
-        key = played.key;
-      }
+  constructor(games: readonly StoredGame[] = [], filter?: { color?: Color }, maxPly = EXPLORER_PLIES) {
+    this.color = filter?.color;
+    this.maxPly = maxPly;
+    this.add(games);
+  }
+
+  /**
+   * Built a few hundred games at a time, letting the page carry on in between (a player with tens of
+   * thousands of games takes seconds). Stops with an AbortError when `signal` aborts.
+   */
+  static async build(games: readonly StoredGame[], filter?: { color?: Color }, opts: { signal?: AbortSignal; onProgress?: (done: number) => void } = {}): Promise<GameStatsIndex> {
+    const idx = new GameStatsIndex([], filter);
+    await idx.addInSlices(games, opts);
+    return idx;
+  }
+
+  /** add(), a slice at a time. */
+  async addInSlices(games: readonly StoredGame[], opts: { signal?: AbortSignal; onProgress?: (done: number) => void } = {}): Promise<void> {
+    const SLICE = 250;
+    for (let i = 0; i < games.length; i += SLICE) {
+      if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      this.add(games.slice(i, i + SLICE));
+      opts.onProgress?.(Math.min(games.length, i + SLICE));
+      if (i + SLICE < games.length) await new Promise((r) => setTimeout(r, 0));
+    }
+  }
+
+  /** Count more games in. */
+  add(games: readonly StoredGame[]): void {
+    for (const g of games) if (!this.color || g.userColor === this.color) this.addGame(g);
+  }
+
+  private addGame(g: StoredGame) {
+    const w = g.result === '1-0' ? 1 : 0;
+    const b = g.result === '0-1' ? 1 : 0;
+    const d = g.result === '1/2-1/2' ? 1 : 0;
+    const at = g.playedAt || 0;
+    const pos = startPos();
+    for (let i = 0; i < Math.min(this.maxPly, g.sans.length); i++) {
+      const move = parseSan(pos, cleanSan(g.sans[i]));
+      if (!move) break;
+      hashPosition(pos);
+      const p = this.slot(H1, H2, true);
+      this.total[p]++;
+      this.white[p] += w;
+      this.black[p] += b;
+      this.draws[p] += d;
+      if (at > this.last[p]) this.last[p] = at;
+      const uci = this.intern(stdUci(pos, move));
+      let m = this.head[p] - 1;
+      while (m >= 0 && this.moveUci[m] !== uci) m = this.next[m] - 1;
+      // The move's SAN as chessops writes it, worked out once per position and move.
+      if (m < 0) m = this.newMove(p, uci, this.intern(makeSan(pos, move)));
+      this.mWhite[m] += w;
+      this.mBlack[m] += b;
+      this.mDraws[m] += d;
+      // (0 = undated, e.g. pasted PGN without a date)
+      if (at > this.mLast[m]) this.mLast[m] = at;
+      pos.play(move);
     }
   }
 
   get(key: string): PositionStats | undefined {
-    const s = this.stats.get(key);
-    if (!s) return undefined;
-    const moves = [...s.moves.values()].sort((a, b) => b.white + b.draws + b.black - (a.white + a.draws + a.black));
-    return { total: s.total, white: s.white, draws: s.draws, black: s.black, moves, ...(s.last ? { lastPlayed: s.last } : {}) };
+    const pos = posFromFen(key);
+    if (!pos) return undefined;
+    hashPosition(pos);
+    const p = this.slot(H1, H2, false);
+    if (p < 0) return undefined;
+    const moves: MoveStat[] = [];
+    for (let m = this.head[p] - 1; m >= 0; m = this.next[m] - 1) {
+      moves.push({
+        san: this.strings[this.moveSan[m]],
+        uci: this.strings[this.moveUci[m]],
+        white: this.mWhite[m],
+        draws: this.mDraws[m],
+        black: this.mBlack[m],
+        ...(this.mLast[m] ? { lastPlayed: this.mLast[m] } : {}),
+      });
+    }
+    // In the order first played (they're chained newest first), then the most played first.
+    moves.reverse().sort((a, b) => b.white + b.draws + b.black - (a.white + a.draws + a.black));
+    const last = this.last[p];
+    return { total: this.total[p], white: this.white[p], draws: this.draws[p], black: this.black[p], moves, ...(last ? { lastPlayed: last } : {}) };
   }
 
   get positions(): number {
-    return this.stats.size;
+    return this.count;
   }
+
+  private intern(s: string): number {
+    let id = this.stringIds.get(s);
+    if (id === undefined) {
+      id = this.strings.length;
+      this.strings.push(s);
+      this.stringIds.set(s, id);
+    }
+    return id;
+  }
+
+  /** The position with hashes (a, b): found, added (`create`), or -1. */
+  private slot(a: number, b: number, create: boolean): number {
+    let i = a & (this.cap - 1);
+    for (;;) {
+      const v = this.cell[i];
+      if (v === 0) break;
+      if (this.h1[i] === a && this.h2[i] === b) return v - 1;
+      i = (i + 1) & (this.cap - 1);
+    }
+    if (!create) return -1;
+    const p = this.count++;
+    if (p >= this.total.length) this.growPositions();
+    this.h1[i] = a;
+    this.h2[i] = b;
+    this.cell[i] = p + 1;
+    if (this.count * 2 > this.cap) this.rehash();
+    return p;
+  }
+
+  private rehash() {
+    const { h1, h2, cell } = this;
+    this.cap *= 2;
+    this.h1 = new Int32Array(this.cap);
+    this.h2 = new Int32Array(this.cap);
+    this.cell = new Int32Array(this.cap);
+    for (let j = 0; j < cell.length; j++) {
+      if (!cell[j]) continue;
+      let i = h1[j] & (this.cap - 1);
+      while (this.cell[i]) i = (i + 1) & (this.cap - 1);
+      this.h1[i] = h1[j];
+      this.h2[i] = h2[j];
+      this.cell[i] = cell[j];
+    }
+  }
+
+  private growPositions() {
+    const n = this.total.length * 2;
+    this.total = grown(this.total, n);
+    this.white = grown(this.white, n);
+    this.draws = grown(this.draws, n);
+    this.black = grown(this.black, n);
+    this.last = grown(this.last, n);
+    this.head = grown(this.head, n);
+  }
+
+  private newMove(p: number, uci: number, san: number): number {
+    const m = this.moves++;
+    if (m >= this.next.length) {
+      const n = this.next.length * 2;
+      this.next = grown(this.next, n);
+      this.moveUci = grown(this.moveUci, n);
+      this.moveSan = grown(this.moveSan, n);
+      this.mWhite = grown(this.mWhite, n);
+      this.mDraws = grown(this.mDraws, n);
+      this.mBlack = grown(this.mBlack, n);
+      this.mLast = grown(this.mLast, n);
+    }
+    this.moveUci[m] = uci;
+    this.moveSan[m] = san;
+    this.next[m] = this.head[p];
+    this.head[p] = m + 1;
+    return m;
+  }
+}
+
+function grown<T extends Int32Array | Float64Array>(a: T, n: number): T {
+  const b = new (a.constructor as new (n: number) => T)(n);
+  b.set(a);
+  return b;
+}
+
+/** As playSan reads a move: no annotation, no move number. */
+const cleanSan = (san: string) => san.replace(/[!?]+$/g, '').replace(/^\d+\.+/, '').trim();
+
+// The hashes of the last position hashed (two numbers, so nothing is allocated per move).
+let H1 = 0;
+let H2 = 0;
+const SETS = ['white', 'black', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'] as const;
+
+/**
+ * Two independent 32-bit hashes (murmur3-style) of what a position key holds: the pieces, the side
+ * to move, castling rights and an en passant square only where a capture there is legal — so
+ * transpositions meet, as with keys.
+ */
+function hashPosition(pos: Position) {
+  let a = 0x9747b28c;
+  let b = 0x2545f491;
+  const word = (w: number) => {
+    let k = Math.imul(w, 0xcc9e2d51);
+    k = (k << 15) | (k >>> 17);
+    a ^= Math.imul(k, 0x1b873593);
+    a = (a << 13) | (a >>> 19);
+    a = (Math.imul(a, 5) + 0xe6546b64) | 0;
+    let l = Math.imul(w ^ 0x5bd1e995, 0x85ebca6b);
+    l = (l << 17) | (l >>> 15);
+    b ^= Math.imul(l, 0xc2b2ae35);
+    b = (b << 11) | (b >>> 21);
+    b = (Math.imul(b, 9) + 0x7a3d2f19) | 0;
+  };
+  const board = pos.board;
+  for (const s of SETS) {
+    word(board[s].lo);
+    word(board[s].hi);
+  }
+  const rights = pos.castles.castlingRights;
+  word(rights.lo);
+  word(rights.hi);
+  word((pos.turn === 'white' ? 1 : 2) + 4 * (legalEp(pos) ?? 64));
+  H1 = fmix(a);
+  H2 = fmix(b ^ 0x3c6ef372);
+}
+
+function fmix(h: number): number {
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  return h ^ (h >>> 16);
+}
+
+/** The en passant square, where a pawn can legally take there (as in a FEN key). */
+function legalEp(pos: Position): number | undefined {
+  const ep = pos.epSquare;
+  if (ep === undefined) return undefined;
+  const ctx = pos.ctx();
+  for (const from of pos.board.pieces(pos.turn, 'pawn').intersect(pawnAttacks(opposite(pos.turn), ep))) {
+    if (pos.dests(from, ctx).has(ep)) return ep;
+  }
+  return undefined;
 }

@@ -5,7 +5,7 @@ import { ConnectLichessButton } from './LichessConnect';
 import { fetchExplorer, onExplorerStatus, paramsLabel, type ExplorerParams } from '../services/explorer';
 import { lichessParams, MASTERS } from '../services/coverage';
 import { GameStatsIndex } from '../lib/mygames';
-import { moveGames, type MoveStat, type PositionStats } from '../lib/types';
+import { moveGames, type MoveStat, type PositionStats, type StoredGame } from '../lib/types';
 import { opposite, playUci, posFromFen, turnOfKey, type Color } from '../lib/chess';
 import { EQUAL_MARGIN, QUIET_MOVES } from '../lib/sharp';
 import { holdingAfter } from '../services/sharpness';
@@ -238,10 +238,8 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   useEffect(() => setPlayerAs(opposite(color)), [color]);
   const scout = usePlayerGames(tab === 'players' ? playerId : undefined);
   const [playerSource, setPlayerSource] = useState<ScoutSource>('all');
-  const scoutIndex = useMemo(
-    () => (scout ? new GameStatsIndex(filterBySource(scout.games, playerSource), { color: playerAs }) : undefined),
-    [scout, playerAs, playerSource],
-  );
+  const scoutGames = useMemo(() => (scout ? filterBySource(scout.games, playerSource) : undefined), [scout, playerSource]);
+  const { ready: scoutReady, counting } = useGrowingIndex(scoutGames, playerAs, `${playerId}|${playerSource}`);
   const params: ExplorerParams | undefined = tab === 'lichess' ? lichessParams(settings) : tab === 'masters' ? MASTERS : undefined;
   const paramsKey = params ? paramsLabel(params) : tab;
 
@@ -251,7 +249,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
     setError(undefined);
     setNeedsLogin(false);
     if (tab === 'mine' || tab === 'players') {
-      setData((tab === 'mine' ? mine : scoutIndex)?.get(fenKey));
+      setData((tab === 'mine' ? mine : scoutReady?.index)?.get(fenKey));
       setLoading(false);
       return;
     }
@@ -271,7 +269,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
       .finally(() => setLoading(false));
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fenKey, tab, paramsKey, mine, scoutIndex, settings.loaded, settings.lichessToken]);
+  }, [fenKey, tab, paramsKey, mine, scoutReady, settings.loaded, settings.lichessToken]);
 
   const total = data?.total ?? 0;
   // Database moves in popularity order, with your saved moves merged in; saved moves the database
@@ -399,8 +397,13 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         </div>
       )}
       {notes}
+      {tab === 'players' && counting && (
+        <div className="muted small">
+          Counting {scout?.player.name}’s games: {counting.done.toLocaleString()} of {counting.total.toLocaleString()}…
+        </div>
+      )}
       {loading && !data && !saved.length && <div className="muted">Loading…</div>}
-      {!loading && !error && !rows.length && (
+      {!loading && !error && !rows.length && !(tab === 'players' && !scoutReady) && (
         <div className="muted">
           {tab === 'mine'
             ? 'You have not reached this position in your imported games.'
@@ -647,4 +650,54 @@ function useUsualMoves(color: Color) {
     }
     return { moves, into, answers };
   }, [color]);
+}
+
+/**
+ * An explorer of `games` with `color`, counted a slice at a time (a scouted player can have tens of
+ * thousands of games) and topped up with just the new ones while a download brings more. Counted
+ * afresh when `resetKey` or the color changes, or games go (a narrower period).
+ */
+function useGrowingIndex(games: StoredGame[] | undefined, color: Color, resetKey: string) {
+  const built = useRef<{ key: string; index: GameStatsIndex; ids: Set<string> } | null>(null);
+  const [ready, setReady] = useState<{ index: GameStatsIndex; games: number } | undefined>();
+  const [counting, setCounting] = useState<{ done: number; total: number } | undefined>();
+  useEffect(() => {
+    if (!games) {
+      built.current = null;
+      setReady(undefined);
+      setCounting(undefined);
+      return;
+    }
+    const key = `${resetKey}|${color}`;
+    let cur = built.current;
+    let fresh = cur?.key === key ? games.filter((g) => !cur!.ids.has(g.id)) : games;
+    if (!cur || cur.key !== key || cur.ids.size + fresh.length !== games.length) {
+      cur = built.current = { key, index: new GameStatsIndex([], { color }), ids: new Set() };
+      fresh = games;
+      setReady(undefined);
+    }
+    const into = cur;
+    if (!fresh.length) {
+      setCounting(undefined);
+      setReady((r) => (r?.index === into.index ? r : { index: into.index, games: into.ids.size }));
+      return;
+    }
+    const ctrl = new AbortController();
+    const shown = fresh.length > 1000;
+    void (async () => {
+      for (let i = 0; i < fresh.length; i += 250) {
+        if (ctrl.signal.aborted) return;
+        const part = fresh.slice(i, i + 250);
+        into.index.add(part);
+        for (const g of part) into.ids.add(g.id);
+        if (shown) setCounting({ done: i + part.length, total: fresh.length });
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      if (ctrl.signal.aborted) return;
+      setCounting(undefined);
+      setReady({ index: into.index, games: into.ids.size });
+    })();
+    return () => ctrl.abort();
+  }, [games, color, resetKey]);
+  return { ready, counting };
 }

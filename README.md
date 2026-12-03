@@ -106,7 +106,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Arrows and circles work as in the Lichess app: keep one finger on the board and drag another (a tap with
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).
 - **Players** — a tab next to the explorer in the builder for scouting opponents: save a player with their
-  Lichess / Chess.com usernames (their games since a date you choose, or all of them, in the time controls you pick, are downloaded once and sync to your other devices, which then only fetch newer games) or just a name
+  Lichess / Chess.com usernames (their games since a date you choose, or all of them, in the time controls you pick, are downloaded once and sync to your other devices, which then only fetch newer games). The download goes newest first and runs in the background
+  while Tabiya is open, whatever page you're on; it saves as it goes, so if it's stopped or the tab is closed it
+  carries on from there next time (a player with tens of thousands of games takes the best part of an hour).
+  Only a game's first 30 moves are kept (the explorer reads 20, and the game itself is a click away). Or save just a name
   (your over-the-board games against them, plus any PGN you paste), or find them by name in the
   **over-the-board games database** (13 million games from Lumbra's Gigabase, exported and deployed as a
   separate static site — see `gamesdb/SPEC.md`), and see what they play in the position you're on.
