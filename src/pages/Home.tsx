@@ -20,6 +20,7 @@ import { scopeGaps } from './Coverage';
 import { lineTarget } from '../db/repertoire';
 import { oneIn } from '../lib/coverage';
 import { formatLine } from '../lib/chess';
+import { cardIdOf } from '../lib/chapters';
 
 export function HomePage() {
   const reps = useRepertoires();
@@ -161,7 +162,13 @@ function RepertoireAtAGlance({ toTrain }: { toTrain: Record<Color, TrainCounts> 
 }
 
 function ColorGlance({ color, chapters, collections, due }: { color: Color; chapters: Chapter[]; collections: Collection[]; due: number }) {
-  const { maps, allLines, overall, cov, uncovered, gapRun } = useMapData(color, chapters, collections);
+  const { maps, graphs, allLines, overall, cov, uncovered, gapRun } = useMapData(color, chapters, collections);
+  // Your moves to know in the color's chapters (a move shared by two chapters counts once).
+  const moveCount = useMemo(() => {
+    const ids = new Set<string>();
+    for (const ch of chapters) if (ch.color === color) for (const m of graphs?.get(ch.id)?.byId.values() ?? []) if (m.mine) ids.add(cardIdOf(m));
+    return ids.size;
+  }, [graphs, chapters, color]);
   if (!maps) return <div className="panel" />;
   // The Map's to-dos in brief: the likeliest gap (what's due is the Review button).
   const gap = scopeGaps(gapRun)[0];
@@ -175,7 +182,7 @@ function ColorGlance({ color, chapters, collections, due }: { color: Color; chap
       <div className="row">
         <h2 style={{ margin: 0 }}>{colorName(color)}</h2>
         <span className="muted small">
-          {count} chapter{count === 1 ? '' : 's'} · {allLines.length} line{allLines.length === 1 ? '' : 's'}
+          {count} chapter{count === 1 ? '' : 's'} · {allLines.length} line{allLines.length === 1 ? '' : 's'} · {moveCount} move{moveCount === 1 ? '' : 's'}
         </span>
         <span className="spacer" />
         <a className="btn small" href={scopeHref(color)}>
