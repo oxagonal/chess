@@ -471,7 +471,9 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
       setSlipped({ keepers: j.keepers });
       // (The tablebase knows the halfmove clock: a win that's no longer in time is a draw.)
       const fifty = j.move?.category === 'blessed-loss';
-      const now = j.now
+      const now = j.move?.stalemate
+        ? 'it’s stalemate, a draw'
+        : j.now
         ? j.now === 'loss'
           ? 'it loses'
           : j.now === 'draw'

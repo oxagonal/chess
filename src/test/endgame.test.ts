@@ -60,6 +60,17 @@ describe('endgame drills', () => {
     expect(finished({ pos: pos('4k3/8/8/8/8/8/8/R3K3 b - - 0 1'), you: 'white', goal: 'win', mateOnly: true, yourMoves: 2 })).toBeUndefined();
   });
 
+  it('a bare king is the end of a win only against a queen or rook', () => {
+    // Their king alone against your rook: a basic mate from here.
+    expect(finished({ pos: pos('4k3/8/8/8/8/8/8/R3K3 b - - 0 1'), you: 'white', goal: 'win', yourMoves: 2 })).toMatch(/basic mate/);
+    // A bishop and pawns against a cornered king isn't (the a-pawn's bishop is the wrong colour, and
+    // stalemate is one careless move away: Kc3 here).
+    expect(finished({ pos: pos('8/8/8/3b4/2k5/1p6/p7/K7 w - - 1 57'), you: 'black', goal: 'win', yourMoves: 1 })).toBeUndefined();
+    // Nor is king and pawn against king: the pawn still has to queen.
+    expect(finished({ pos: pos('4k3/8/4K3/4P3/8/8/8/8 b - - 0 1'), you: 'white', goal: 'win', yourMoves: 1 })).toBeUndefined();
+    expect(finished({ pos: pos('4k3/8/8/8/8/8/8/2B1KB2 b - - 0 1'), you: 'white', goal: 'win', yourMoves: 1 })).toBeUndefined();
+  });
+
   it('has the other side pick, of its equal best moves, the one that leaves you the fewest that keep it', () => {
     const at = (m: TbMove, dtz: number | null, dtm: number | null): TbMove => ({ ...m, dtz, dtm });
     const reply: TbAnswer = {

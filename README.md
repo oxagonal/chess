@@ -200,8 +200,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   up and see what kept it). Stuck? **Show me how**: the tablebase plays both sides from where you are, a move at a
   time (pause, step back and forth), with the idea beside it; then try it yourself from there. Help of any kind
   means it comes back tomorrow. When the other side has several equally good moves, it plays the one that leaves you
-  the fewest moves that keep the result. A win is done at mate, or once you promote or take their last piece
-  with the win intact; a draw once you've held it for 10 moves, it's drawn, or they no longer have enough to mate
+  the fewest moves that keep the result. A win is done at mate, or once you promote, or their king is alone
+  against your queen or rook, with the win intact (a bare king against a bishop, a knight or pawns plays on:
+  the pawn has to queen, and stalemate is never far; a stalemating move says so); a draw once you've held it for 10 moves, it's drawn, or they no longer have enough to mate
   you. When you're winning, a move that brings a position back a third time (or lets their reply do it) is a
   draw, so it's a slip, with the moves that keep the win without repeating; a second time gets a warning. The
   50-move rule counts too, and a slip because of it says so. Your own games join them: those of the last six months that got down to 7 pieces are checked against the

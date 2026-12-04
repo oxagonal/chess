@@ -139,9 +139,18 @@ export function bareKing(pos: Position, side: Color): boolean {
 }
 
 /**
- * A drill is done: mated (or, for a win that isn't a mating drill, you promoted or took their last
- * piece with the win intact); a draw held for HOLD_MOVES of your moves, the game drawn, or the draw
- * locked in (they can't mate you with what they have left).
+ * Their king alone against your queen or rook: the rest is a basic mate. (Against a bishop, a knight or
+ * pawns it isn't: the pawn still has to queen, the bishop may be the wrong one for a rook's pawn, and
+ * stalemate is never far away.)
+ */
+export function basicMateLeft(pos: Position, you: Color): boolean {
+  return bareKing(pos, you === 'white' ? 'black' : 'white') && pos.board[you].intersect(pos.board.queen.union(pos.board.rook)).nonEmpty();
+}
+
+/**
+ * A drill is done: mated (or, for a win that isn't a mating drill, you promoted, or their king is
+ * alone against your queen or rook, with the win intact); a draw held for HOLD_MOVES of your moves,
+ * the game drawn, or the draw locked in (they can't mate you with what they have left).
  */
 export const HOLD_MOVES = 10;
 
@@ -162,7 +171,7 @@ export function finished(opts: {
   if (goal === 'win') {
     if (opts.mateOnly) return undefined;
     if (opts.promoted) return 'Promoted, and it’s still a win.';
-    if (bareKing(pos, you === 'white' ? 'black' : 'white')) return 'Their last piece is gone. The rest is a basic mate.';
+    if (basicMateLeft(pos, you)) return 'Their king is on its own against your major piece: the rest is a basic mate.';
     return undefined;
   }
   if (pos.isStalemate()) return 'Stalemate: drawn.';
