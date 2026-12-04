@@ -4,7 +4,7 @@ import { reachesTablebase } from '../services/endgames';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { ENDGAME_DRILLS } from '../data/endgames';
-import { afterTry, bestReplies, finished, HOLD_MOVES, judgeMove, newProgress, outcomeOf, pickReply, pieceCount, repetitionAfter, REVIEW_DAYS, TB_PIECES, type TbAnswer, type TbMove } from '../lib/endgame';
+import { afterTry, bestReplies, finished, HOLD_MOVES, judgeMove, materialRisk, newProgress, outcomeOf, pickReply, pieceCount, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type TbAnswer, type TbMove } from '../lib/endgame';
 import { playSan } from '../lib/chess';
 import { startOfDay } from '../lib/tacticCards';
 
@@ -136,5 +136,36 @@ describe('endgame drills', () => {
     play('Kc5');
     // …and Bd5 again is the same position a third time.
     expect(repetitionAfter(playSan(hist[hist.length - 1], 'Bd5')!.pos, hist)).toEqual({ kind: 'third' });
+  });
+
+  it('in a draw, the side trying to win plays any drawing move but doesn\'t give material away', () => {
+    // White can't win this (Black to hold the draw); the tablebase lists Nxf5 first, a capture with a
+    // distance of 0 that the other drawing moves don't have, but after Kxf5 White is just a knight down.
+    const p = pos('8/1r6/4k3/3p1p2/8/3K2N1/8/2R5 w - - 0 45');
+    const draw = (uci: string, san: string, dtm: number | null): TbMove => ({ ...mv(uci, san, 'draw'), dtz: 0, dtm });
+    const tb: TbAnswer = {
+      category: 'draw',
+      dtz: 0,
+      dtm: null,
+      checkmate: false,
+      stalemate: false,
+      insufficient_material: false,
+      moves: [draw('g3f5', 'Nxf5', 0), draw('g3f1', 'Nf1', null), draw('c1c6', 'Rc6+', null), draw('d3e3', 'Ke3', null)],
+    };
+    expect(bestReplies(tb).map((m) => m.san)).toEqual(['Nxf5', 'Nf1', 'Rc6+', 'Ke3']);
+    expect(materialRisk(p, 'g3f5')).toBe(2);
+    expect(materialRisk(p, 'g3f1')).toBe(0);
+    expect(materialRisk(p, 'c1c6')).toBe(0);
+    expect(safestFirst(p, bestReplies(tb)).map((m) => m.san)).toEqual(['Nf1', 'Rc6+', 'Ke3', 'Nxf5']);
+    // Even if it leaves you the fewest moves, a move that gives material away is the last resort.
+    const answer = (n: number): TbAnswer => ({ ...tb, moves: Array.from({ length: n }, (_, i) => mv(`a${i + 1}a8`, `M${i}`, 'draw')) });
+    const [nxf5, nf1] = bestReplies(tb);
+    expect(pickReply([{ move: nxf5, after: answer(1), risk: 2 }, { move: nf1, after: answer(5), risk: 0 }], 'draw')?.san).toBe('Nf1');
+    // An even trade gives nothing away: a rook taken, the rook that took it can be taken back.
+    expect(materialRisk(pos('8/8/8/8/8/1k6/r7/R3K3 w - - 0 1'), 'a1a2')).toBe(0);
+    // …and a free rook is free.
+    expect(materialRisk(pos('4k3/8/8/8/8/8/r7/R3K3 w - - 0 1'), 'a1a2')).toBe(0);
+    // A rook put where a pawn takes it.
+    expect(materialRisk(pos('4k3/8/8/3p4/8/8/8/2R1K3 w - - 0 1'), 'c1c4')).toBe(5);
   });
 });

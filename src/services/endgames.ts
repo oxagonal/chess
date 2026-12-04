@@ -11,6 +11,8 @@ import { playUci, stdUci } from '../lib/chess';
 import {
   afterTry,
   bestReplies,
+  materialRisk,
+  safestFirst,
   pickReply,
   gameDrillId,
   newProgress,
@@ -48,8 +50,9 @@ export async function chooseReply(
   signal?: AbortSignal,
 ): Promise<{ move: TbMove; after?: TbAnswer } | undefined> {
   const tb = await probe(makeFen(pos.toSetup()), signal);
-  const tied = bestReplies(tb).slice(0, REPLY_CHOICES);
-  const options: { move: TbMove; after?: TbAnswer; ends?: boolean }[] = [];
+  // (Weighed: the ones that don't give material away, in a draw there can be dozens.)
+  const tied = safestFirst(pos, bestReplies(tb)).slice(0, REPLY_CHOICES);
+  const options: { move: TbMove; after?: TbAnswer; ends?: boolean; risk?: number }[] = [];
   for (const move of tied) {
     const r = playUci(pos, move.uci);
     if (!r) continue;
@@ -60,7 +63,7 @@ export async function chooseReply(
         if ((e as Error).name === 'AbortError') throw e;
         return undefined;
       });
-    options.push({ move, after, ends: ends(r.pos) });
+    options.push({ move, after, ends: ends(r.pos), risk: materialRisk(pos, move.uci) });
     if (tied.length > 1 && !after) break;
   }
   const move = pickReply(options, goal) ?? tb.moves[0];

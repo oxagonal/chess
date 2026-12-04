@@ -15,7 +15,7 @@ import { Board } from '../components/Board';
 import { fmtDate } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
-import { finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, repetitionAfter, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
+import { bestReplies, finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, repetitionAfter, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
 import { chooseReply, onScan, recordTry, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
@@ -403,7 +403,8 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
       (a) => {
         if (off) return;
         const mine = pos.turn === you;
-        const m = mine ? (keepersOf(a, drill.goal)[0] ?? a.moves[0]) : a.moves[0];
+        // Theirs: the best defence that doesn't give material away (in a draw, any drawing move is best).
+        const m = mine ? (keepersOf(a, drill.goal)[0] ?? a.moves[0]) : (safestFirst(pos, bestReplies(a))[0] ?? a.moves[0]);
         const r = m && playUci(pos, m.uci);
         if (!r) return setDemo((d) => d && { ...d, end: '' });
         const ply: Ply = { pos: r.pos, uci: r.uci, san: r.san };

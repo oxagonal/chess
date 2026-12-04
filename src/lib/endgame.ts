@@ -7,6 +7,8 @@
  */
 import type { Position } from 'chessops/chess';
 import { makeSan } from 'chessops/san';
+import type { Role } from 'chessops/types';
+import { parseUci } from 'chessops/util';
 import { keyOf, type Color } from './chess';
 import { startOfDay } from './tacticCards';
 
@@ -101,24 +103,72 @@ export function judgeMove(tb: TbAnswer, uci: string, goal: Outcome): Judged {
 /** The moves that keep `goal` (or better) for the side to move. */
 export const keepersOf = (tb: TbAnswer, goal: Outcome) => tb.moves.filter((m) => holds(afterMove(m), goal));
 
-/** The other side's best replies, all equal for the tablebase: the same result, and as quick or as slow. */
+/**
+ * The other side's best replies, all equal for the tablebase: the same result, and as quick or as slow.
+ * In a draw every drawing move is as good as any other (the tablebase lists captures first, with a
+ * distance of 0 the others don't have, but a draw is a draw).
+ */
 export function bestReplies(tb: TbAnswer): TbMove[] {
   const [best] = tb.moves;
   if (!best) return [];
+  if (best.category === 'draw') return tb.moves.filter((m) => m.category === 'draw');
   return tb.moves.filter((m) => m.category === best.category && m.dtz === best.dtz && m.dtm === best.dtm);
+}
+
+const VALUE: Record<Role, number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 0 };
+
+/**
+ * Roughly how much material a move gives away at once (0 if none): a piece left where it can be taken
+ * for nothing, or for less than it's worth, less what the move took. A quick look, not a search: the
+ * tablebase says the result is the same either way, but no one trying to win throws a knight away.
+ */
+export function materialRisk(pos: Position, uci: string): number {
+  const move = parseUci(uci);
+  if (!move || !('from' in move)) return 0;
+  const mover = pos.turn;
+  const them = mover === 'white' ? 'black' : 'white';
+  const taken = pos.board.get(move.to);
+  const took = taken ? VALUE[taken.role] : pos.board.pawn.has(move.from) && pos.epSquare === move.to ? 1 : 0;
+  const after = pos.clone();
+  after.play(move);
+  let lose = 0;
+  for (const sq of after.board[mover]) {
+    const piece = after.board.get(sq);
+    if (!piece || piece.role === 'king') continue;
+    const attackers = after.kingAttackers(sq, them, after.board.occupied);
+    if (attackers.isEmpty()) continue;
+    const defended = after.kingAttackers(sq, mover, after.board.occupied).nonEmpty();
+    let cheapest = Infinity;
+    for (const a of attackers) {
+      const r = after.board.get(a)?.role;
+      // A king can only take what isn't defended.
+      if (r && !(r === 'king' && defended)) cheapest = Math.min(cheapest, VALUE[r]);
+    }
+    if (cheapest === Infinity) continue;
+    lose = Math.max(lose, defended ? VALUE[piece.role] - cheapest : VALUE[piece.role]);
+  }
+  return Math.max(0, lose - took);
+}
+
+/** Moves in order of how little material they give away (the tablebase's order otherwise). */
+export function safestFirst(pos: Position, moves: TbMove[]): TbMove[] {
+  return moves
+    .map((m, i) => ({ m, i, risk: materialRisk(pos, m.uci) }))
+    .sort((a, b) => a.risk - b.risk || a.i - b.i)
+    .map((x) => x.m);
 }
 
 /**
  * Of the other side's equal best replies, the one that leaves you the fewest moves that keep the goal
  * (the hardest to answer). `after`: the tablebase's answer once it's played (unknown: after the known
- * ones); `ends`: it would end the drill (a repetition, a draw locked in…), only if they all do. Ties
- * keep the tablebase's order.
+ * ones); `ends`: it would end the drill (a repetition, a draw locked in…), only if they all do; `risk`:
+ * material it gives away (materialRisk), only if they all do. Ties keep the order given.
  */
-export function pickReply(options: { move: TbMove; after?: TbAnswer; ends?: boolean }[], goal: Outcome): TbMove | undefined {
+export function pickReply(options: { move: TbMove; after?: TbAnswer; ends?: boolean; risk?: number }[], goal: Outcome): TbMove | undefined {
   let pick: TbMove | undefined;
   let least = Infinity;
   for (const o of options) {
-    const score = (o.ends ? 1e6 : 0) + (o.after ? keepersOf(o.after, goal).length : 1e3);
+    const score = (o.ends ? 1e6 : 0) + (o.risk ?? 0) * 1e4 + (o.after ? keepersOf(o.after, goal).length : 1e3);
     if (score < least) {
       pick = o.move;
       least = score;
