@@ -81,6 +81,11 @@ export function chapterOfMoveId(moveId: string): string {
 export function chapterTerritory(graph: RepGraph, names: OpeningIndex | undefined, chapterName?: string): { key: string; moves: RepMove[]; keys: Set<string> } | undefined {
   const { key, moves } = chapterPosition(graph, names, chapterName);
   if (key === graph.root || !graph.has(key)) return undefined;
+  return { key, moves, keys: keysFrom(graph, key) };
+}
+
+/** A position and every position a graph goes on to from it. */
+export function keysFrom(graph: RepGraph, key: string): Set<string> {
   const keys = new Set<string>([key]);
   const stack = [key];
   while (stack.length) {
@@ -90,7 +95,7 @@ export function chapterTerritory(graph: RepGraph, names: OpeningIndex | undefine
       stack.push(m.toKey);
     }
   }
-  return { key, moves, keys };
+  return keys;
 }
 
 /**
@@ -258,6 +263,140 @@ export function chapterPosition(graph: RepGraph, names: OpeningIndex | undefined
   return { moves: best, key: best[best.length - 1].toKey };
 }
 
+/**
+ * What a chapter is for, by the name of its opening: a whole opening ("Slav Defense":
+ * any Slav position, however it's reached) or, for a chapter named for a variation, that variation
+ * ("Semi-Slav Defense: Botvinnik Variation"). Names like "Queen's Pawn Game" cover too much to go by,
+ * so they count only with their variation. Undefined for a catch-all (it takes what no other chapter
+ * claims) or an opening without a name.
+ */
+export interface ChapterScope {
+  name: string;
+  variation: boolean;
+}
+const UMBRELLA = new Set(["Queen's Pawn Game", "King's Pawn Game", 'Indian Defense', 'Zukertort Opening']);
+const groupOf = (n: string) => {
+  const p = nameParts(n);
+  return p.variation ? `${p.family}: ${p.variation}` : p.family;
+};
+
+/** The scope of a chapter whose opening (chapterPosition) is at `key`. */
+export function scopeAt(names: OpeningIndex | undefined, key: string, chapterName?: string): ChapterScope | undefined {
+  if (!names || (chapterName !== undefined && catchAllOf(chapterName) !== undefined)) return undefined;
+  const n = names.get(key);
+  if (!n) return undefined;
+  const { family, variation } = nameParts(n);
+  if (variation && (chapterName === groupOf(n) || UMBRELLA.has(family))) return { name: groupOf(n), variation: true };
+  return UMBRELLA.has(family) ? undefined : { name: family, variation: false };
+}
+
+/** A position's opening name is within a chapter's scope. */
+export const inScope = (scope: ChapterScope, name: string) => (scope.variation ? groupOf(name) === scope.name : nameParts(name).family === scope.name);
+
+/** Another chapter of the same color, by its own part of the tree (chapterTerritory). */
+export interface OtherChapter {
+  id: string;
+  name: string;
+  /** Its opening position, and the moves to it. */
+  key: string;
+  moves: readonly unknown[];
+  /** Its positions from its opening on. */
+  keys: ReadonlySet<string>;
+}
+
+/**
+ * A chapter's lines that belong in another chapter: where each set of them starts (`key`, a position
+ * in this chapter it carries on from) and which chapter (`id`). Only in this chapter's own part of
+ * the tree (what it passes on the way to its own opening is shared). Lines belong in another chapter
+ * when they go through
+ * - its opening (Semi-Slav lines in "Queen's Pawn Game: Other lines"),
+ * - or, by another move order, a position it has after its opening, when its opening is the more
+ *   specific (1.Nf3 d5 2.d4 Nf6 3.c4 c6 in a Zukertort chapter is the Slav's 3.Nf3 Nf6),
+ * - or a position named for its opening (ChapterScope), if it doesn't have that position itself.
+ * The first position on the way counts; what comes after it goes along.
+ */
+export function misfiledLines(
+  graph: RepGraph,
+  names: OpeningIndex | undefined,
+  chapterName: string | undefined,
+  others: readonly OtherChapter[],
+): { id: string; key: string }[] {
+  const own = chapterTerritory(graph, names, chapterName);
+  if (!own || !others.length) return [];
+  const ownDepth = catchAllOf(chapterName ?? '') !== undefined ? 0 : own.moves.length;
+  const ownScope = scopeAt(names, own.key, chapterName);
+  const scopes = others.map((o) => scopeAt(names, o.key, o.name));
+  const depths = graph.depths();
+  // Chapters more specific than this one (a deeper opening; never a catch-all) can claim its positions.
+  const claimants = others.flatMap((o, i) => (catchAllOf(o.name) === undefined && o.moves.length > ownDepth ? [{ o, scope: scopes[i] }] : []));
+  const hit = new Map<string, string>();
+  for (const k of own.keys) {
+    if (k === own.key || !graph.childrenOf(k).length) continue;
+    // Its opening; else a position it has (the most specific chapter's); else a position named for it
+    // (a variation's chapter before the whole opening's).
+    const opening = others.find((o) => o.key === k);
+    let best: OtherChapter | undefined = opening;
+    if (!best) {
+      // The opening this chapter's way here is in (the nearest name on it): a position still in this
+      // chapter's own opening stays, unless it's in the other's too (an Alapin line that gets to a
+      // Smith-Morra position is still an Alapin; a Panov in a Caro-Kann chapter isn't).
+      const path = graph.pathTo(k) ?? [];
+      let n: string | undefined;
+      for (let i = path.length - 1; i >= 0 && !n; i--) n = names?.get(path[i].toKey);
+      const ours = !!n && !!ownScope && inScope(ownScope, n);
+      for (const { o, scope } of claimants)
+        if (o.keys.has(k) && !(ours && !(scope && inScope(scope, n!))) && (!best || o.moves.length > best.moves.length)) best = o;
+    }
+    const n = !best ? names?.get(k) : undefined;
+    if (n && !(ownScope && inScope(ownScope, n))) {
+      const fits = claimants.filter((c) => c.scope && inScope(c.scope, n));
+      best = (fits.find((c) => c.scope!.variation) ?? fits[0])?.o;
+    }
+    if (best) hit.set(k, best.id);
+  }
+  // The first on the way: what's after one goes along with it.
+  const out: { id: string; key: string }[] = [];
+  const covered = new Set<string>();
+  for (const k of [...hit.keys()].sort((a, b) => (depths.get(a) ?? 0) - (depths.get(b) ?? 0))) {
+    if (covered.has(k)) continue;
+    out.push({ id: hit.get(k)!, key: k });
+    for (const after of keysFrom(graph, k)) covered.add(after);
+  }
+  return out;
+}
+
+/**
+ * Where saving a line (`path`, from the start) into a chapter goes into another chapter's opening by
+ * name (see misfiledLines): the first move the chapter doesn't have yet (`has`) that comes into a
+ * position named for it, when the line hasn't been in that opening before. A line that goes on to
+ * this chapter's own opening (`ownKey`) belongs here.
+ */
+export function entersOtherOpening(
+  path: readonly { fromKey: string; key: string; san: string }[],
+  has: (fromKey: string, san: string) => boolean,
+  names: OpeningIndex | undefined,
+  own: ChapterScope | undefined,
+  others: readonly { id: string; scope: ChapterScope }[],
+  ownKey?: string,
+): { index: number; id: string } | undefined {
+  if (!names || !others.length) return undefined;
+  const reachesOwn = ownKey === undefined ? -1 : path.findIndex((m) => m.key === ownKey);
+  for (let i = reachesOwn + 1; i < path.length; i++) {
+    const m = path[i];
+    if (has(m.fromKey, m.san)) continue;
+    const n = names.get(m.key);
+    if (!n || (own && inScope(own, n))) continue;
+    const fits = others.filter((o) => inScope(o.scope, n));
+    const best = fits.find((o) => o.scope.variation) ?? fits[0];
+    if (!best) continue;
+    let before: string | undefined;
+    for (let j = i - 1; j >= 0 && !before; j--) before = names.get(path[j].key);
+    if (before && inScope(best.scope, before)) continue;
+    return { index: i, id: best.id };
+  }
+  return undefined;
+}
+
 export type LineRoute = { kind: 'one'; id: string } | { kind: 'tie'; ids: string[] } | { kind: 'new'; name: string };
 
 /**
@@ -270,8 +409,11 @@ export type LineRoute = { kind: 'one'; id: string } | { kind: 'tie'; ids: string
  * then a catch-all chapter named "…: Other lines" (see catchAllOf); else it's a tie, for you to choose.
  */
 export function routeLine(sans: readonly string[], chapters: readonly { id: string; name: string; graph: RepGraph }[], names: OpeningIndex | undefined): LineRoute {
-  // The line's positions, and its own opening's name.
+  // The line's positions, the nearest name at each (by position: a transposition has the same
+  // name), and its own opening's name.
   const keys = new Set<string>([START_KEY]);
+  const lineKeys: string[] = [];
+  const nameAt: (string | undefined)[] = [];
   let pos = startPos();
   let lineName: string | undefined;
   for (const san of sans) {
@@ -279,18 +421,33 @@ export function routeLine(sans: readonly string[], chapters: readonly { id: stri
     if (!r) break;
     pos = r.pos;
     keys.add(r.key);
-    const n = names?.get(r.key);
-    if (n) lineName = n;
+    lineKeys.push(r.key);
+    lineName = names?.get(r.key) ?? lineName;
+    nameAt.push(lineName);
   }
   const group = (n: string) => {
     const p = nameParts(n);
     return p.variation ? `${p.family}: ${p.variation}` : p.family;
   };
-  const claims: { id: string; depth: number }[] = [];
-  for (const c of chapters) {
-    if (!c.graph.size) continue;
+  const defs = chapters.flatMap((c) => {
+    if (!c.graph.size) return [];
     const def = chapterPosition(c.graph, names, c.name);
-    if (keys.has(def.key)) claims.push({ id: c.id, depth: def.moves.length });
+    return [{ c, def, passes: keys.has(def.key), scope: scopeAt(names, def.key, c.name) }];
+  });
+  const claims: { id: string; depth: number }[] = [];
+  for (const { c, def, passes, scope } of defs) {
+    // Through its opening; or, another way, to a position it has after it (unless the line is still
+    // in the opening of a chapter it goes through: see misfiledLines) or one named for it (1.Nf3 d5
+    // 2.d4 Nf6 3.c4 c6 is a Slav) — not for a catch-all, which takes only what goes through it.
+    let claim = passes;
+    if (!claim && def.key !== c.graph.root && catchAllOf(c.name) === undefined) {
+      const after = keysFrom(c.graph, def.key);
+      const at = lineKeys.findIndex((k) => after.has(k));
+      const n = at >= 0 ? nameAt[at] : undefined;
+      const theirs = !n || (!!scope && inScope(scope, n)) || !defs.some((d) => d.passes && d.scope && inScope(d.scope, n));
+      claim = (at >= 0 && theirs) || (!!scope && lineKeys.some((k) => names?.has(k) && inScope(scope, names.get(k)!)));
+    }
+    if (claim) claims.push({ id: c.id, depth: def.moves.length });
   }
   // How far along the line a chapter already goes.
   const along = (c: { graph: RepGraph }) => {

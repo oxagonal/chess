@@ -74,15 +74,16 @@ export async function splitChapter(chapterId: string, parts: { name: string; mov
 /**
  * Split lines off by hand: `startId` (a move, or several — say a few rare replies at one position)
  * and everything after it go to another chapter (a new one named `target.name`, or an existing one),
- * with the moves leading to it copied so it starts from move 1. The original chapter loses what only
- * those moves led to (positions it reaches another way stay); with `keepCopy` it keeps everything.
- * Progress is untouched. Returns the target chapter's id.
+ * with the moves leading to it copied so it starts from move 1 (`withoutPath`: not, as the target
+ * already gets to that position its own way). The original chapter loses what only those moves led
+ * to (positions it reaches another way stay); with `keepCopy` it keeps everything. A note or symbol
+ * the target's same move lacks comes along. Progress is untouched. Returns the target chapter's id.
  */
 export async function splitOff(
   chapterId: string,
   startId: string | readonly string[],
   target: { name: string } | { chapterId: string },
-  opts: { keepCopy?: boolean } = {},
+  opts: { keepCopy?: boolean; withoutPath?: boolean } = {},
 ): Promise<string> {
   const startIds = typeof startId === 'string' ? [startId] : [...new Set(startId)];
   let targetId = '';
@@ -94,7 +95,7 @@ export async function splitOff(
     const starts = startIds.map((id) => graph.byId.get(id));
     if (!starts.length || starts.some((m) => !m)) throw new Error('Move not found');
     // The lines: the moves to each, the move, and everything that follows.
-    const take = new Map<string, RepMove>(starts.flatMap((start) => (graph.pathTo(start!.fromKey) ?? []).map((m) => [m.id, m] as const)));
+    const take = new Map<string, RepMove>(opts.withoutPath ? [] : starts.flatMap((start) => (graph.pathTo(start!.fromKey) ?? []).map((m) => [m.id, m] as const)));
     const stack = [...(starts as RepMove[])];
     while (stack.length) {
       const m = stack.pop()!;
@@ -112,8 +113,13 @@ export async function splitOff(
       await db.repertoires.add({ id: targetId, name: target.name.trim() || (starts.length > 1 ? catchAllName(chapter.name) : `${chapter.name}${chapter.name.includes(':') ? ', ' : ': '}${starts[0]!.san}`), color: chapter.color, createdAt: now, updatedAt: now });
     }
     const copies = [...take.values()].map(({ modifiedAt: _m, ...m }) => ({ ...m, id: moveId(targetId, m.fromKey, m.san), repId: targetId }));
-    const have = new Set((await db.moves.bulkGet(copies.map((c) => c.id))).filter((x): x is RepMove => !!x).map((x) => x.id));
-    await db.moves.bulkAdd(copies.filter((c) => !have.has(c.id)));
+    const existing = await db.moves.bulkGet(copies.map((c) => c.id));
+    await db.moves.bulkAdd(copies.filter((_, i) => !existing[i]));
+    for (const [i, c] of copies.entries()) {
+      const ex = existing[i];
+      if (ex && ((c.comment && !ex.comment) || (c.glyphs?.length && !ex.glyphs?.length) || (c.plan && !ex.plan)))
+        await db.moves.update(ex.id, { comment: ex.comment || c.comment, glyphs: ex.glyphs?.length ? ex.glyphs : c.glyphs, plan: ex.plan || c.plan });
+    }
     await db.repertoires.update(targetId, { updatedAt: now });
     if (opts.keepCopy) return;
     // From the original: the moves and whatever only they led to.

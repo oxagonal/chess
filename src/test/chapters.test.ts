@@ -4,10 +4,10 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db, openDb } from '../db/db';
 import { addLine, chapterForNewLine, createRepertoire, deleteMove, deleteRepertoire, deleteUnionMove, loadGraph, mergeChapter, moveLinesTo, setMoveComment, setNoTrain, splitChapter, splitOff } from '../db/repertoire';
 import { loadScopeGraph, repertoireScopeId } from '../db/scopes';
-import { cardIdOf, cardsOf, catchAllName, catchAllOf, chapterConflicts, chapterForLine, chapterGap, chapterPosition, chapterTrunk, matchChapter, migrateCardRows, routeLine, trainable, unionGraph } from '../lib/chapters';
+import { cardIdOf, cardsOf, catchAllName, catchAllOf, chapterConflicts, chapterForLine, chapterGap, chapterPosition, chapterTerritory, chapterTrunk, entersOtherOpening, matchChapter, migrateCardRows, misfiledLines, routeLine, scopeAt, trainable, unionGraph } from '../lib/chapters';
 import openings from '../data/openings.json';
 import { buildOpeningIndex } from '../lib/openingNames';
-import { RepGraph } from '../lib/graph';
+import { moveId, RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
 import { playSan, START_KEY, startPos } from '../lib/chess';
 import { emptyDoc, upgradeSyncDoc } from '../lib/syncMerge';
@@ -493,5 +493,79 @@ describe('lines filed in the wrong chapter', () => {
     expect(after.childrenOf(START_KEY).map((m) => m.san).sort()).toEqual(['c4', 'd4']);
     expect(after.childrenOf(theirs.key).map((m) => m.san).sort()).toEqual(['a4', 'e4']);
     expect(lines(after)).toHaveLength(2);
+  });
+});
+
+describe('lines that get to another chapter by another move order', () => {
+  const names = buildOpeningIndex(openings as [string, string, string][]);
+  const after = (line: string) => keyAfter(line.split(' '));
+  const chapter = (id: string, name: string, lines: string[]) => {
+    const graph = new RepGraph('black', movesFromLines(id, 'black', lines));
+    return { id, name, graph, ...chapterTerritory(graph, names, name)! };
+  };
+  // 1.Nf3 d5 2.d4 Nf6 3.c4 c6 is the Slav's 1.d4 d5 2.c4 c6 3.Nf3 Nf6.
+  const zukLines = ['Nf3 d5 d4 Nf6 c4 c6 Nc3 e6', 'Nf3 d5 d4 Nf6 c4 c6 e3 Bf5', 'Nf3 d5 d4 Nf6 Bf4 c5', 'Nf3 d5 g3 Nf6 Bg2 c6'];
+  const zuk = chapter('z', 'Zukertort Opening', zukLines);
+  const slav = chapter('s', 'Slav Defense', ['d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5', 'd4 d5 c4 c6 Nc3 Nf6 e3 a6']);
+  const exchangeOnly = chapter('x', 'Slav Defense', ['d4 d5 c4 c6 cxd5 cxd5 Nc3 Nf6']);
+
+  it('are found where they come in: the first position the other chapter has', () => {
+    expect(misfiledLines(zuk.graph, names, zuk.name, [slav])).toEqual([{ id: 's', key: after('Nf3 d5 d4 Nf6 c4 c6') }]);
+    // Not the other way round: a Zukertort is less specific than a Slav.
+    expect(misfiledLines(slav.graph, names, slav.name, [zuk])).toEqual([]);
+  });
+
+  it("or, if it has none of them, at the first positions named for the other chapter's opening", () => {
+    const r = misfiledLines(zuk.graph, names, zuk.name, [exchangeOnly]);
+    expect(r.map((x) => x.key).sort()).toEqual([after('Nf3 d5 d4 Nf6 c4 c6 Nc3'), after('Nf3 d5 d4 Nf6 c4 c6 e3')].sort());
+  });
+
+  it('stay in a more specific chapter they pass through the other on the way to', () => {
+    const botvinnik = chapter('b', 'Semi-Slav Defense: Botvinnik Variation', ['d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 Bg5 dxc4 e4 b5']);
+    expect(misfiledLines(botvinnik.graph, names, botvinnik.name, [slav, exchangeOnly])).toEqual([]);
+  });
+
+  it("stay where the position is still in this chapter's own opening", () => {
+    // 1.e4 c5 2.c3 Nf6 3.e5 Nd5 4.d4 cxd4 is the Smith-Morra Declined's 2.d4 cxd4 3.c3 Nf6 4.e5 Nd5,
+    // a deeper opening, but by name it's still an Alapin.
+    const alapin = chapter('a', 'Sicilian Defense: Alapin Variation', ['e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 cxd4 d6 Nf3 Nc6']);
+    const smithMorra = chapter('m', 'Sicilian Defense: Smith-Morra Gambit Declined', ['e4 c5 d4 cxd4 c3 Nf6 e5 Nd5 cxd4 d6 Nf3 Nc6']);
+    expect(smithMorra.moves.length).toBeGreaterThan(alapin.moves.length);
+    expect(misfiledLines(alapin.graph, names, alapin.name, [smithMorra])).toEqual([]);
+    const both = [alapin, smithMorra].map(({ id, name, graph }) => ({ id, name, graph }));
+    expect(routeLine('e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 cxd4 d6 Bc4'.split(' '), both, names)).toEqual({ kind: 'one', id: 'a' });
+  });
+
+  it('are filed there when added browsing a color, and asked about in a chapter', () => {
+    const chapters = [zuk, slav].map(({ id, name, graph }) => ({ id, name, graph }));
+    expect(routeLine('Nf3 d5 d4 Nf6 c4 c6 Qc2 dxc4'.split(' '), chapters, names)).toEqual({ kind: 'one', id: 's' });
+    expect(routeLine('Nf3 d5 d4 Nf6 c4 c6 Nc3 e6'.split(' '), [zuk, exchangeOnly], names)).toEqual({ kind: 'one', id: 'x' });
+    expect(routeLine('Nf3 d5 g3 Nf6 Bg2 c6 O-O'.split(' '), chapters, names)).toEqual({ kind: 'one', id: 'z' });
+    // In the Zukertort chapter: a new 4.e3 line is asked about at 4.e3 (a Slav, Quiet Variation).
+    const path = movesFromLines('p', 'black', ['Nf3 d5 d4 Nf6 c4 c6 e3 Bf5']).map((m) => ({ fromKey: m.fromKey, key: m.toKey, san: m.san }));
+    const scope = scopeAt(names, exchangeOnly.key, exchangeOnly.name)!;
+    expect(scope).toEqual({ name: 'Slav Defense', variation: false });
+    expect(entersOtherOpening(path, () => false, names, undefined, [{ id: 'x', scope }])).toEqual({ index: 6, id: 'x' });
+    // Umbrella names say too little to go by: a Zukertort chapter has no scope.
+    expect(scopeAt(names, zuk.key, zuk.name)).toBeUndefined();
+  });
+
+  it('move there from that position, and the chapter keeps its way to it', async () => {
+    const z = await createRepertoire('Zukertort Opening', 'black');
+    const s = await createRepertoire('Slav Defense', 'black');
+    for (const l of zukLines) await addLine(z.id, l.split(' '));
+    await addLine(s.id, 'd4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4'.split(' '));
+    await setMoveComment(moveId(z.id, after('Nf3 d5 d4 Nf6 c4 c6'), 'Nc3'), 'Main line');
+    const g = async (id: string) => (await loadGraph(id))!.graph;
+    const at = after('Nf3 d5 d4 Nf6 c4 c6');
+    await splitOff(z.id, (await g(z.id)).childrenOf(at).map((m) => m.id), { chapterId: s.id }, { withoutPath: true });
+    const lines = (graph: RepGraph) => graph.leaves().map((k) => (graph.pathTo(k) ?? []).map((m) => m.san).join(' ')).sort();
+    expect(lines(await g(z.id))).toEqual(['Nf3 d5 d4 Nf6 Bf4 c5', 'Nf3 d5 d4 Nf6 c4 c6', 'Nf3 d5 g3 Nf6 Bg2 c6']);
+    const sg = await g(s.id);
+    expect(sg.childrenOf(START_KEY).map((m) => m.san)).toEqual(['d4']);
+    expect(sg.childrenOf(at).map((m) => m.san).sort()).toEqual(['Nc3', 'e3']);
+    expect(sg.childrenOf(sg.edge(at, 'Nc3')!.toKey).map((m) => m.san).sort()).toEqual(['dxc4', 'e6']);
+    // The note on 4.Nc3 comes along to the Slav's 4.Nc3, which had none.
+    expect(sg.edge(at, 'Nc3')!.comment).toBe('Main line');
   });
 });

@@ -75,7 +75,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   opening explorer (at *your* rating), the masters database and your own games alongside. Positions are
   merged by FEN, so transpositions are handled automatically — and when a line you add to one chapter goes
   into another chapter's own part of the tree (a transposition, or simply the wrong chapter), the builder
-  asks whether to carry on in that chapter instead, and says so while you're on such a position. A live **coverage score** shows, for the
+  asks whether to carry on in that chapter instead, and says so while you're on such a position. Lines
+  already in a chapter that reach a more specific chapter's opening by another move order (1.Nf3 d5 2.d4
+  Nf6 3.c4 c6 in a Zukertort chapter is your Slav's 3.Nf3 Nf6), by position or by the opening's name, get
+  a **Move them there** link: what comes after that position joins the other chapter, and this chapter
+  keeps its moves up to it. A position still named for this chapter's own opening stays put. A live **coverage score** shows, for the
   position you're on (the start position or any move you click), the share of games reaching it that stay
   inside your prep until positions get rarer than 1 in N games — with a score per reply, recalculated as
   you edit; once everything from a position is prepared it says **✓ Done** (100% only when it's all of it).
