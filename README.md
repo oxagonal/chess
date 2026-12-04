@@ -140,6 +140,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   (your over-the-board games against them, plus any PGN you paste), or find them by name in the
   **over-the-board games database** (13 million games from Lumbra's Gigabase, exported and deployed as a
   separate static site — see `gamesdb/SPEC.md`), and see what they play in the position you're on.
+  A player's games are counted once while Tabiya is open (the last four player, colour and source choices are kept)
+  and shared by every explorer pane, so switching tabs, panes or pages doesn't count them again; games
+  that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
+  games, Players) on this device.
 - **Explorer columns** — the explorer's ⚙ picks its columns (games, %, 1 in N, Stockfish eval, result, last
   played; saved with your settings, so they sync). In *My games* and *Players* each move shows when it was
   last played, and 🔍 lists the games behind a move or the position (any move order) on the Games tab.

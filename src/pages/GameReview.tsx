@@ -703,7 +703,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   );
   const engine = <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} />;
   // The explorer shows what's played here; picking a move plays it like a move on the board.
-  const explorer = <ExplorerPanel fenKey={key} color={game.userColor} onPlay={(san) => play({ san })} />;
+  const explorerIn = (remember: string) => <ExplorerPanel remember={remember} fenKey={key} color={game.userColor} onPlay={(san) => play({ san })} />;
   const menuLine = menu?.lineId ? lines.find((l) => l.id === menu.lineId) : undefined;
   const annotationMenu = menu && (!menu.lineId || menuLine) && (
     <AnnotationMenu
@@ -834,7 +834,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
                 </>
               ),
             },
-            { id: 'explorer', label: 'Explorer', content: explorer },
+            { id: 'explorer', label: 'Explorer', content: explorerIn('review') },
             { id: 'notes', label: 'Notes', mark: game.reviewedAt ? <span className="ps-mark" title="Reviewed">✓</span> : undefined, content: takeaways },
           ]}
           popup={whysCard || prepCard || undefined}
@@ -895,7 +895,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     // The game, the computer review and your takeaways, once three panes of their own.
     { type: 'review', title: 'Review', absorbs: ['game', 'takeaways'], render: () => reviewPane },
     { type: 'moves', title: 'Moves', render: () => movesPanel },
-    { type: 'explorer', title: 'Explorer', multiple: true, render: () => explorer },
+    { type: 'explorer', title: 'Explorer', multiple: true, render: (api) => explorerIn(`review:${api.id}`) },
     // Your chapters of this color — those with the game's position first — to open in the builder.
     { type: 'chapters', title: 'Chapters', render: () => chapters },
   ];

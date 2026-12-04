@@ -982,8 +982,10 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
       {!zen && stacked && !phone && coverageBox}
     </>
   );
-  const explorer = !zen && (
+  // Each explorer pane remembers its tab (Lichess, Masters, My games, Players).
+  const explorerIn = (remember: string) => !zen && (
     <ExplorerPanel
+      remember={remember}
       fenKey={key}
       color={rep.color}
       lastSan={cursor > 0 ? line[cursor - 1].san : undefined}
@@ -1065,7 +1067,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
             ? [{ id: 'memory', label: 'Play from memory', content: <>{memoryPanel}{movesPanel}</> }]
             : [
                 { id: 'moves', label: 'Moves', content: movesPanel },
-                { id: 'explorer', label: 'Explorer', content: explorer },
+                { id: 'explorer', label: 'Explorer', content: explorerIn('builder') },
                 // (Chapters: the switcher on the chapter's name, at the top.)
                 // How often games reach this position, on the tab itself: no need to open it to see.
                 { id: 'coverage', label: 'Coverage', mark: reachMark, content: coverageBox },
@@ -1095,7 +1097,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
             {memoryPanel}
             {!zen && engine}
             {movesPanel}
-            {explorer}
+            {explorerIn('builder')}
           </div>
         </div>
       </div>
@@ -1115,7 +1117,7 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
         </>
       ),
     },
-    { type: 'explorer', title: 'Explorer', multiple: true, render: () => (zen ? hidden : explorer) },
+    { type: 'explorer', title: 'Explorer', multiple: true, render: (api) => (zen ? hidden : explorerIn(`builder:${api.id}`)) },
     {
       type: 'chapters',
       title: 'Chapters',

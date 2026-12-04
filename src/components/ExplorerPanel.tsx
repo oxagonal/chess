@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { updateSettings, useSettings, type ExplorerColumn } from '../db/settings';
 import { ConnectLichessButton } from './LichessConnect';
 import { fetchExplorer, onExplorerStatus, paramsLabel, type ExplorerParams } from '../services/explorer';
 import { lichessParams, MASTERS } from '../services/coverage';
 import { GameStatsIndex } from '../lib/mygames';
+import { growingIndex, type IndexState } from '../lib/growingIndex';
 import { moveGames, type MoveStat, type PositionStats, type StoredGame } from '../lib/types';
 import { opposite, playUci, posFromFen, turnOfKey, type Color } from '../lib/chess';
 import { EQUAL_MARGIN, QUIET_MOVES } from '../lib/sharp';
@@ -206,14 +207,40 @@ interface Props {
   reachHere?: number;
   /** The move that led here (for "your usual answer" to it). */
   lastSan?: string;
+  /** Remembers the tab under this name (per device): each explorer pane keeps its own. */
+  remember?: string;
 }
 
-export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan }: Props) {
+const TABS: Tab[] = ['lichess', 'masters', 'mine', 'players'];
+const tabKey = (name: string) => `chess-prep:explorerTab:${name}`;
+
+/** The tab this pane was left on. */
+function useRememberedTab(name: string | undefined): [Tab, (t: Tab) => void] {
+  const [tab, setTab] = useState<Tab>(() => {
+    try {
+      const t = name ? localStorage.getItem(tabKey(name)) : null;
+      return TABS.includes(t as Tab) ? (t as Tab) : 'lichess';
+    } catch {
+      return 'lichess';
+    }
+  });
+  const set = (t: Tab) => {
+    setTab(t);
+    try {
+      if (name) localStorage.setItem(tabKey(name), t);
+    } catch {
+      /* private mode: just not remembered */
+    }
+  };
+  return [tab, set];
+}
+
+export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, remember }: Props) {
   const settings = useSettings();
   const cols = new Set(settings.explorerColumns);
   // On your own turn every move you choose is reached as often as the position itself, so it's only useful for replies.
   const showReach = cols.has('reach') && reachHere !== undefined && turnOfKey(fenKey) !== color;
-  const [tab, setTab] = useState<Tab>('lichess');
+  const [tab, setTab] = useRememberedTab(remember);
   // Your games and a scouted player's: when each move was last played, and a link to those games.
   const fromGames = tab === 'mine' || tab === 'players';
   const showLast = cols.has('last') && fromGames;
@@ -239,11 +266,14 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   const scout = usePlayerGames(tab === 'players' ? playerId : undefined);
   const [playerSource, setPlayerSource] = useState<ScoutSource>('all');
   const scoutGames = useMemo(() => (scout ? filterBySource(scout.games, playerSource) : undefined), [scout, playerSource]);
-  const { ready: scoutReady, counting } = useGrowingIndex(scoutGames, playerAs, `${playerId}|${playerSource}`);
+  const { ready: scoutReady, counting } = useGrowingIndex(scoutGames, playerAs, playerId && `${playerId}|${playerSource}`);
   const params: ExplorerParams | undefined = tab === 'lichess' ? lichessParams(settings) : tab === 'masters' ? MASTERS : undefined;
   const paramsKey = params ? paramsLabel(params) : tab;
 
   useEffect(() => onExplorerStatus((s) => setWaitUntil(s.waitingUntil)), []);
+  // What this tab reads (`scoutReady` is a new object each time more games are counted in). A count
+  // finishing in the background doesn't reload another tab.
+  const counted = tab === 'mine' ? mine : tab === 'players' ? scoutReady : undefined;
 
   useEffect(() => {
     setError(undefined);
@@ -269,7 +299,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
       .finally(() => setLoading(false));
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fenKey, tab, paramsKey, mine, scoutReady, settings.loaded, settings.lichessToken]);
+  }, [fenKey, tab, paramsKey, counted, settings.loaded, settings.lichessToken]);
 
   const total = data?.total ?? 0;
   // Database moves in popularity order, with your saved moves merged in; saved moves the database
@@ -399,7 +429,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
       {notes}
       {tab === 'players' && counting && (
         <div className="muted small">
-          Counting {scout?.player.name}’s games: {counting.done.toLocaleString()} of {counting.total.toLocaleString()}…
+          Counting {scout ? `${scout.player.name}’s` : 'their'} games: {counting.done.toLocaleString()} of {counting.total.toLocaleString()}…
         </div>
       )}
       {loading && !data && !saved.length && <div className="muted">Loading…</div>}
@@ -654,50 +684,16 @@ function useUsualMoves(color: Color) {
 
 /**
  * An explorer of `games` with `color`, counted a slice at a time (a scouted player can have tens of
- * thousands of games) and topped up with just the new ones while a download brings more. Counted
- * afresh when `resetKey` or the color changes, or games go (a narrower period).
+ * thousands of games) and topped up with just the new ones while a download brings more. The count is
+ * shared and kept (see growingIndex), so switching tabs, panes or pages doesn't count again; it starts
+ * over when games go (a narrower period).
  */
-function useGrowingIndex(games: StoredGame[] | undefined, color: Color, resetKey: string) {
-  const built = useRef<{ key: string; index: GameStatsIndex; ids: Set<string> } | null>(null);
-  const [ready, setReady] = useState<{ index: GameStatsIndex; games: number } | undefined>();
-  const [counting, setCounting] = useState<{ done: number; total: number } | undefined>();
+function useGrowingIndex(games: StoredGame[] | undefined, color: Color, key: string | undefined): IndexState {
+  const shared = useMemo(() => (key ? growingIndex(`${key}|${color}`, color) : undefined), [key, color]);
   useEffect(() => {
-    if (!games) {
-      built.current = null;
-      setReady(undefined);
-      setCounting(undefined);
-      return;
-    }
-    const key = `${resetKey}|${color}`;
-    let cur = built.current;
-    let fresh = cur?.key === key ? games.filter((g) => !cur!.ids.has(g.id)) : games;
-    if (!cur || cur.key !== key || cur.ids.size + fresh.length !== games.length) {
-      cur = built.current = { key, index: new GameStatsIndex([], { color }), ids: new Set() };
-      fresh = games;
-      setReady(undefined);
-    }
-    const into = cur;
-    if (!fresh.length) {
-      setCounting(undefined);
-      setReady((r) => (r?.index === into.index ? r : { index: into.index, games: into.ids.size }));
-      return;
-    }
-    const ctrl = new AbortController();
-    const shown = fresh.length > 1000;
-    void (async () => {
-      for (let i = 0; i < fresh.length; i += 250) {
-        if (ctrl.signal.aborted) return;
-        const part = fresh.slice(i, i + 250);
-        into.index.add(part);
-        for (const g of part) into.ids.add(g.id);
-        if (shown) setCounting({ done: i + part.length, total: fresh.length });
-        await new Promise((r) => setTimeout(r, 0));
-      }
-      if (ctrl.signal.aborted) return;
-      setCounting(undefined);
-      setReady({ index: into.index, games: into.ids.size });
-    })();
-    return () => ctrl.abort();
-  }, [games, color, resetKey]);
-  return { ready, counting };
+    if (shared && games) shared.feed(games);
+  }, [shared, games]);
+  return useSyncExternalStore(shared?.subscribe ?? noSubscribe, () => shared?.state ?? NO_INDEX);
 }
+const NO_INDEX: IndexState = {};
+const noSubscribe = () => () => undefined;
