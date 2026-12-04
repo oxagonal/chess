@@ -50,11 +50,13 @@ const TABS: Tab[] = [
 ];
 
 /**
- * Where you were in Games — the game you were reviewing, or a filtered list — so its tab takes you back
- * there after you've been elsewhere (checking the line in the builder, drilling it…). Kept for the
- * session. Tapping Games while in Games goes to the list.
+ * Where you were in Games (the game you were reviewing, or a filtered list) and in Repertoire (the
+ * chapter and the position you were on in the builder, or the scope you were looking at), so their
+ * tabs take you back there after you've been elsewhere. Kept for the session. Tapping a tab you're
+ * already on goes to its start (the games list, the Repertoire overview).
  */
-const LAST_GAMES_KEY = 'chess-prep:lastGames';
+const LAST_KEY = (tab: string) => `chess-prep:last:${tab}`;
+const REMEMBERED = ['games', 'repertoire'];
 
 /**
  * Old addresses: Coverage and Insights were tabs of their own, then the Map tab — which is the
@@ -76,23 +78,28 @@ function movedTo(route: Route): string | undefined {
   return undefined;
 }
 
-function useLastGames(route: Route): string {
-  const [last, setLast] = useState(() => {
-    try {
-      return sessionStorage.getItem(LAST_GAMES_KEY) ?? '';
-    } catch {
-      return '';
+function useLastPlaces(route: Route): Record<string, string> {
+  const [last, setLast] = useState<Record<string, string>>(() => {
+    const out: Record<string, string> = {};
+    for (const t of REMEMBERED) {
+      try {
+        const v = sessionStorage.getItem(LAST_KEY(t));
+        if (v) out[t] = v;
+      } catch {
+        /* storage unavailable: just not remembered */
+      }
     }
+    return out;
   });
   useEffect(() => {
-    if (route.path[0] !== 'games') return;
-    const sub = route.path[1];
+    const [top, sub] = route.path;
+    if (!REMEMBERED.includes(top)) return;
     // Not the over-the-board editor: what you typed there isn't kept anyway.
-    const here = sub === 'new' || sub === 'edit' ? '' : window.location.hash;
-    setLast(here);
+    const here = top === 'games' && (sub === 'new' || sub === 'edit') ? '' : window.location.hash;
+    setLast((l) => (l[top] === here ? l : { ...l, [top]: here }));
     try {
-      if (here) sessionStorage.setItem(LAST_GAMES_KEY, here);
-      else sessionStorage.removeItem(LAST_GAMES_KEY);
+      if (here) sessionStorage.setItem(LAST_KEY(top), here);
+      else sessionStorage.removeItem(LAST_KEY(top));
     } catch {
       /* storage unavailable: just not remembered */
     }
@@ -117,10 +124,10 @@ export function App() {
   const Page = tab.page;
   // The tab lit in the bar (a session lights the Repertoire tab, where it was started).
   const shownTab = (tab.under && TABS.find((t) => t.path === tab.under)) || tab;
-  const lastGames = useLastGames(route);
+  const lastPlaces = useLastPlaces(route);
   // Is "Tell me while I play" still going on this device? Mended here if it stopped.
   useWatchCheck();
-  const tabHref = (t: Tab) => (t.path === 'games' && tab !== t && lastGames ? lastGames : href(t.path));
+  const tabHref = (t: Tab) => (shownTab !== t && lastPlaces[t.path]) || href(t.path);
 
   useEffect(() => {
     document.title = due ? `(${due}) Tabiya` : 'Tabiya';

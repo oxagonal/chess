@@ -87,7 +87,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   you edit; once everything from a position is prepared it says **✓ Done** (100% only when it's all of it).
   A chapter with nothing left to answer down to your goal gets a ✓ Done badge, and finishing one — the
   last gap filled — sets off confetti (once per chapter and goal). Import PGN (with variations and comments),
-  `.pgn` files or public Lichess studies; export back to PGN.
+  `.pgn` files or public Lichess studies; export back to PGN. The address keeps the chapter and the
+  position you're on, so the Repertoire tab takes you back there after another tab (as the Games tab does
+  with the game you were reviewing), and so does reloading; tap the tab again for the overview.
 - **Game review** — each game opens in the same dockable studio as the builder: board with both clocks,
   Stockfish, the game's moves as a scoresheet (always the game itself, with each move's clock), and one
   Review pane: the game, the quick review, the computer review and your takeaways. The computer review runs

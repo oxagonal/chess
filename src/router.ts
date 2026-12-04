@@ -11,14 +11,32 @@ function parse(): Route {
   return { path: p.split('/').filter(Boolean).map(decodeURIComponent), query: new URLSearchParams(q ?? '') };
 }
 
+/** Sent when replaceHash changes the address (the browser sends no hashchange for that). */
+const REPLACED = 'chess-prep:route-replaced';
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(parse);
   useEffect(() => {
     const on = () => setRoute(parse());
     window.addEventListener('hashchange', on);
-    return () => window.removeEventListener('hashchange', on);
+    window.addEventListener(REPLACED, on);
+    return () => {
+      window.removeEventListener('hashchange', on);
+      window.removeEventListener(REPLACED, on);
+    };
   }, []);
   return route;
+}
+
+/** Change the address in place: no new step for Back, and nothing reloads (where you are, kept in it). */
+export function replaceHash(h: string) {
+  if (window.location.hash === h) return;
+  try {
+    history.replaceState(history.state, '', h);
+  } catch {
+    return; // (Safari, too many in a row: the address just stays as it was)
+  }
+  window.dispatchEvent(new Event(REPLACED));
 }
 
 export function href(path: string, query?: Record<string, string | undefined>): string {

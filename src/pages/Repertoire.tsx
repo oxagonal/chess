@@ -31,7 +31,7 @@ import { glyphClass, glyphName, moveGlyph, sanWithGlyphs } from '../lib/annotati
 import { MoveList, revealInBox, type SideLine } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { ColorPill, Empty, LineView, MoreMenu } from '../components/ui';
-import { href, navigate, openScope, scopeHref } from '../router';
+import { href, navigate, openScope, replaceHash, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
 import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
 import { deeperFactor, oneIn, oneInShort } from '../lib/coverage';
@@ -47,7 +47,7 @@ import { typingIn } from '../lib/typing';
 export function RepertoirePage({ route }: PageProps) {
   const id = route.path[1];
   // Keyed by chapter: switching chapters starts the builder afresh at the line it was opened with.
-  if (id) return <Builder key={id} repId={id} initialLine={route.query.get('line') ?? ''} />;
+  if (id) return <Builder key={id} repId={id} initialLine={route.query.get('line') ?? ''} initialAt={route.query.get('at') ?? undefined} />;
   return <RepertoireHub route={route} />;
 }
 
@@ -74,6 +74,12 @@ function lineFromSans(sans: string[]): LineMove[] {
   return out;
 }
 
+/** The ?at= of a builder address: how far along its line you are (all of it if missing or bad). */
+const atOf = (at: string | undefined, length: number) => {
+  const n = at === undefined ? NaN : Number(at);
+  return Number.isInteger(n) && n >= 0 && n < length ? n : length;
+};
+
 const toEdges = (l: LineMove[]) => l.map((m) => ({ fromKey: m.fromKey, toKey: m.key, san: m.san, uci: m.uci }));
 
 /** Another chapter's own part of the tree (chapterTerritory), with the chapter and its graph. */
@@ -86,7 +92,7 @@ type Misfiled = { territory: Territory; entries: { key: string; path: RepMove[];
  * The repertoire builder. `onDone`: opened from a training session (Edit line) — shows "Continue
  * training" instead of the links that would leave the session.
  */
-export function Builder({ repId, initialLine, onDone }: { repId: string; initialLine: string; onDone?: () => void }) {
+export function Builder({ repId, initialLine, initialAt, onDone }: { repId: string; initialLine: string; initialAt?: string; onDone?: () => void }) {
   // Building your repertoire: the study third (the Plan tab) — not when opened from a training session, which counts already.
   useActivityClock(onDone ? undefined : { third: 'study', topic: 'openings', what: 'builder' });
   // `repId` is a chapter — or 'white' / 'black': all of that color's chapters as one tree, like a
@@ -167,7 +173,8 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
   const settings = useSettings();
   const live = useLiveCoverage(rep?.color ?? '', colorScope, colorGraph, settings, coverage);
   const [line, setLine] = useState<LineMove[]>(() => lineFromSans(initialLine.split(/\s+/).filter(Boolean)));
-  const [cursor, setCursor] = useState(line.length);
+  // (`initialAt`: a move back along the line, as the address keeps it — see below.)
+  const [cursor, setCursor] = useState(() => atOf(initialAt, line.length));
   // Only trust a coverage run that matches the current repertoire and settings.
   const goalN = repTarget(colorScope, settings);
   const freshCoverage = colorScope && settings.loaded && isCoverageFresh(coverage, colorScope, settings) ? coverage : undefined;
@@ -266,16 +273,30 @@ export function Builder({ repId, initialLine, onDone }: { repId: string; initial
   const [message, setMessage] = useState<string | null>(null);
   const autoAdd = settings.builderAutoAdd;
 
-  // Re-sync when navigated with a different ?line=
-  const lastInitial = useRef(initialLine);
+  // Re-sync when navigated with a different ?line= (or ?at=)
+  const lastInitial = useRef(`${initialLine}@${initialAt ?? ''}`);
   useEffect(() => {
-    if (initialLine !== lastInitial.current) {
-      lastInitial.current = initialLine;
+    const here = `${initialLine}@${initialAt ?? ''}`;
+    if (here !== lastInitial.current) {
+      lastInitial.current = here;
       const l = lineFromSans(initialLine.split(/\s+/).filter(Boolean));
       setLine(l);
-      setCursor(l.length);
+      setCursor(atOf(initialAt, l.length));
     }
-  }, [initialLine]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialLine, initialAt]);
+  // Where you are, kept in the address (in place, not as a step for Back): the Repertoire tab brings
+  // you back here from another tab, as the Games tab does, and so does reopening the page. Not when
+  // opened from a training session, which has an address of its own. Written a moment after you stop
+  // moving: Safari refuses more than 100 address changes in 30 seconds (holding an arrow key).
+  useEffect(() => {
+    if (onDone) return;
+    const sans = line.map((m) => m.san).join(' ');
+    const at = cursor < line.length ? String(cursor) : undefined;
+    lastInitial.current = `${sans}@${at ?? ''}`; // (already there: no re-sync)
+    const t = setTimeout(() => replaceHash(href(`repertoire/${repId}`, { line: sans || undefined, at })), 300);
+    return () => clearTimeout(t);
+  }, [line, cursor, repId, onDone]);
 
   const key = cursor === 0 ? START_KEY : line[cursor - 1].key;
   const pos = useMemo(() => posFromFen(key)!, [key]);
