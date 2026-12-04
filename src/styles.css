@@ -656,6 +656,10 @@ table.data tr.current-row td { background: var(--panel2); }
 .practice-credit { align-items: flex-start; gap: 8px; background: var(--panel2); border-color: var(--accent-strong); }
 .today > .practice-credit { margin: -4px -4px 4px; }
 .map-scope select { font-weight: 650; max-width: 100%; min-width: 0; }
+/* Safari lays a select's chosen option out on one line however long it is: a long chapter name ran
+   past the box (unseen) and made the whole page scroll sideways. Clipped here, with room for the
+   focus ring. */
+.map-scope { overflow: hidden; padding: 3px; margin: -3px; }
 @media (max-width: 700px) {
   /* The scope picker is as wide as the screen, not as its longest chapter name. */
   .map-scope select { width: 100%; }
