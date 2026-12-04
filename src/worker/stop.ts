@@ -221,7 +221,11 @@ export async function chesscomGames(user: string, now: number, fetcher: Fetcher 
   const name = user.toLowerCase();
   const out: SessionGame[] = [];
   for (const [y, m] of months) {
-    const url = `https://api.chess.com/pub/player/${encodeURIComponent(name)}/games/${y}/${String(m).padStart(2, '0')}`;
+    // A query string of its own each time: Chess.com's CDN keeps a copy of the archive for minutes
+    // (served 3–4 minutes old though it says max-age=5), so a game you just finished could stay
+    // missing that long — long enough to start the next one. Without one, the copy; with one, the
+    // archive as it is now.
+    const url = `https://api.chess.com/pub/player/${encodeURIComponent(name)}/games/${y}/${String(m).padStart(2, '0')}?at=${now}`;
     const res = await fetcher(url, { headers: { 'User-Agent': UA } });
     if (res.status === 404) continue;
     if (!res.ok) throw new Error(`Chess.com ${res.status}`);

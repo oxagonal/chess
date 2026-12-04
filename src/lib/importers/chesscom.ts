@@ -99,10 +99,11 @@ async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
 export async function importChessCom(opts: ImportOptions): Promise<number> {
   const user = encodeURIComponent(opts.username.toLowerCase());
   opts.onProgress?.({ phase: 'Listing Chess.com archives…', games: 0 });
-  const { archives } = await getJson<{ archives: string[] }>(
-    `https://api.chess.com/pub/player/${user}/games/archives`,
-    opts.signal,
-  );
+  // This month's games (and the list of months, which gains one when a month starts) asked for as
+  // they are now: Chess.com's CDN serves a copy that can be minutes old, so the game you just
+  // finished — the one the Home tilt flag needs — could be missing. Past months are fine from it.
+  const fresh = (url: string) => `${url}?at=${Date.now()}`;
+  const { archives } = await getJson<{ archives: string[] }>(fresh(`https://api.chess.com/pub/player/${user}/games/archives`), opts.signal);
   const monthIdx = (at: number) => new Date(at).getUTCFullYear() * 12 + new Date(at).getUTCMonth();
   const sinceIdx = monthIdx(opts.since);
   const untilIdx = opts.until === undefined ? Infinity : monthIdx(opts.until);
@@ -116,7 +117,8 @@ export async function importChessCom(opts: ImportOptions): Promise<number> {
     if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const label = months[i].match(/(\d{4}\/\d{2})\/?$/)?.[1] ?? months[i];
     opts.onProgress?.({ phase: 'Downloading Chess.com games', games: count, detail: `month ${i + 1}/${months.length} (${label})` });
-    const { games } = await getJson<{ games: ChessComGameJson[] }>(months[i], opts.signal);
+    const current = archiveMonthIndex(months[i]) >= monthIdx(Date.now());
+    const { games } = await getJson<{ games: ChessComGameJson[] }>(current ? fresh(months[i]) : months[i], opts.signal);
     const parsed = games
       .map((g) => parseChessComGame(g, opts.username))
       .filter((g): g is StoredGame => !!g && g.playedAt >= opts.since && (opts.until === undefined || g.playedAt <= opts.until) && wanted.has(g.timeClass as never))

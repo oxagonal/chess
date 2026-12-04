@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_STOP_RULE, ruleText, stopCheck, stopText, type SessionGame } from '../lib/stopRule';
-import { handleStop } from '../worker/stop';
+import { chesscomGames, handleStop } from '../worker/stop';
 
 const now = Date.UTC(2026, 10, 25, 20, 0);
 const min = 60_000;
@@ -43,6 +43,19 @@ describe('the phone check (/api/stop)', () => {
     for (const [k, body] of Object.entries(routes)) if (url.includes(k)) return new Response(typeof body === 'string' ? body : JSON.stringify(body));
     return new Response('{}', { status: 404 });
   };
+  it("asks Chess.com for the archive as it is now, not its CDN's copy", async () => {
+    const urls: string[] = [];
+    const f = async (url: string) => {
+      urls.push(url);
+      return new Response(JSON.stringify(ccArchive));
+    };
+    const games = await chesscomGames('MyName', now, f);
+    await chesscomGames('MyName', now + 10_000, f);
+    expect(games.length).toBeGreaterThan(0);
+    expect(urls[0]).toMatch(/^https:\/\/api\.chess\.com\/pub\/player\/myname\/games\/2026\/11\?at=\d+$/);
+    expect(new Set(urls).size).toBe(urls.length);
+  });
+
   it('reads your rule from your gist and answers STOP or OK', async () => {
     const rule = { chesscom: 'MyName', games: 5, losses: 2, drop: 0, onTime: true };
     const f = fetcher({ 'gist.githubusercontent.com/me/0123456789abcdef0123/raw/tabiya-stop-rule.json': rule, 'api.chess.com/pub/player/myname/games/2026/11': ccArchive });

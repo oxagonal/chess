@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
 import { computeCoverage, oneIn, oneInShort, likelyPositions, DEEPER } from '../lib/coverage';
 import { analyzeGame, summarize } from '../lib/prep';
 import { parseLichessGame } from '../lib/importers/lichess';
-import { parseChessComGame, archiveMonthIndex } from '../lib/importers/chesscom';
+import { parseChessComGame, archiveMonthIndex, importChessCom } from '../lib/importers/chesscom';
 import { GameStatsIndex, pathToPosition, positionFinder } from '../lib/mygames';
 import { bandsForRating, toLichessRating } from '../lib/ratings';
 import { keysAlong } from '../lib/pgn';
@@ -330,6 +330,30 @@ describe('importers', () => {
 
   it('indexes archive months', () => {
     expect(archiveMonthIndex('https://api.chess.com/pub/player/x/games/2024/03')).toBe(2024 * 12 + 2);
+  });
+
+  describe('asking Chess.com', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+    it('asks for this month (and the list of months) as they are now, past months from the CDN', async () => {
+      vi.useFakeTimers({ now: Date.UTC(2026, 11, 4, 18) });
+      const urls: string[] = [];
+      vi.stubGlobal('fetch', async (u: string) => {
+        urls.push(u);
+        const body = u.includes('/archives')
+          ? { archives: ['https://api.chess.com/pub/player/me/games/2026/11', 'https://api.chess.com/pub/player/me/games/2026/12'] }
+          : { games: [] };
+        return new Response(JSON.stringify(body), { status: 200 });
+      });
+      await importChessCom({ username: 'Me', since: Date.UTC(2026, 10, 1), timeClasses: ['blitz'] });
+      expect(urls).toEqual([
+        `https://api.chess.com/pub/player/me/games/archives?at=${Date.now()}`,
+        'https://api.chess.com/pub/player/me/games/2026/11',
+        `https://api.chess.com/pub/player/me/games/2026/12?at=${Date.now()}`,
+      ]);
+    });
   });
 });
 
