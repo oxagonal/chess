@@ -1408,10 +1408,13 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 .engine-top.slim { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'lines side' 'options options'; gap: 2px 4px; }
 .engine-top.slim > .engine-lines { grid-area: lines; }
 .engine-top.slim > .engine-options { grid-area: options; }
-.engine-top-side { grid-area: side; align-self: start; display: flex; align-items: center; gap: 2px; height: 20px; }
-.engine-top-side > button.engine-switch { height: 20px; width: 34px; }
-.engine-top-side > button.engine-switch > span { top: 2px; }
-.engine-top-side > button.ghost { min-height: 0; height: 20px; padding: 0 6px; line-height: 1; }
+.engine-top-side { grid-area: side; align-self: start; display: flex; flex-direction: column; gap: 3px; }
+.engine-top-buttons { display: flex; align-items: center; gap: 2px; height: 20px; }
+.engine-top-buttons > button.engine-switch { height: 20px; width: 34px; }
+.engine-top-buttons > button.engine-switch > span { top: 2px; }
+.engine-top-buttons > button.ghost { min-height: 0; height: 20px; padding: 0 6px; line-height: 1; }
+/* As wide as the buttons above it, never wider (it mustn't take room from the lines). */
+.engine-top-depth { width: 0; min-width: 100%; overflow: hidden; white-space: nowrap; text-align: center; font-size: 11px; line-height: 14px; font-variant-numeric: tabular-nums; }
 
 /* ------------------------------------------------------------- Plan tab */
 .plan-total { font-size: 22px; }

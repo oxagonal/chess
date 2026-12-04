@@ -109,6 +109,10 @@ export function EnginePanel({
       !status.done && status.source === 'local' ? (depth > 0 ? ` / ${depth}…` : ' / ∞') : ''
     }`;
 
+  // Under the switch and ⚙ in the slim strip, where there's room for only a few characters ("…" while
+  // Stockfish is still going; the depth it's going to is in ⚙).
+  const shortDepth = status && `depth ${status.depth}${!status.done && status.source === 'local' ? '…' : ''}`;
+
   const optionsRow = showOptions && (
     <div className="engine-options row">
       <label className="check small">
@@ -142,7 +146,7 @@ export function EnginePanel({
       >
         {k === KEYS.phone ? 'phone' : ''} ⓘ
       </span>
-      {slim && depthText && <span className="muted small">{depthText}</span>}
+      {slim && lineCount === 1 && depthText && <span className="muted small">{depthText}</span>}
     </div>
   );
   // Always as many rows as lines were asked for — empty ones while Stockfish thinks, or when it finds
@@ -229,8 +233,16 @@ export function EnginePanel({
       <div className="engine engine-top slim">
         {linesList}
         <div className="engine-top-side">
-          {onOff}
-          {settingsBtn}
+          <div className="engine-top-buttons">
+            {onOff}
+            {settingsBtn}
+          </div>
+          {/* (With one line there's no room under them: it's in ⚙.) */}
+          {lineCount > 1 && shortDepth && (
+            <span className="engine-top-depth muted" title={depthText || undefined}>
+              {shortDepth}
+            </span>
+          )}
         </div>
         {optionsRow}
       </div>
