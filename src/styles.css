@@ -1523,6 +1523,19 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 .title-badge { color: #e8a13c; font-weight: 800; margin-right: 5px; font-size: 0.92em; }
 .puzzle-nav { justify-content: center; gap: 6px; }
 .puzzle-nav button { min-width: 44px; }
+/* The endgame analysis board's tablebase box: who wins, and every move sorted by where it leads. */
+.bad-text { color: var(--bad); }
+.tb-verdict { font-weight: 600; }
+.tb-moves { display: flex; flex-direction: column; gap: 8px; }
+.tb-row { display: flex; flex-direction: column; gap: 4px; }
+.tb-label { font-size: 12px; color: var(--muted); }
+.tb-label.win { color: var(--good); }
+.tb-label.loss { color: var(--bad); }
+.tb-list { display: flex; flex-wrap: wrap; gap: 4px; }
+button.tb-move { min-height: 0; padding: 2px 9px; font-weight: 500; }
+button.tb-move.win { border-color: var(--good); }
+button.tb-move.loss { border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
+.tb-yours { color: var(--warn); }
 .puzzle-side { min-width: 0; }
 /* The board, both players and the buttons on screen together. */
 @media (min-width: 701px) {

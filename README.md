@@ -206,8 +206,12 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   knows every position with up to 7 pieces, so a move that lets the win or the draw slip is caught at once, with
   the moves that kept it (take it back and try again; a hint, or an arrow for a move, if you need one; or give
   up and see what kept it). Stuck? **Show me how**: the tablebase plays both sides from where you are, a move at a
-  time (pause, step back and forth), with the idea beside it; then try it yourself from there. Help of any kind
-  means it comes back tomorrow. When the other side has several equally good moves, it plays the one that leaves you
+  time (pause, step back and forth), with the idea beside it; then try it yourself from there. To see *why*,
+  the **Analysis board** takes the drill's position and your moves so far: move for both sides and branch off
+  anywhere, with every legal move sorted by Lichess's tablebase into the ones that win, draw and lose (your
+  game's move marked; mate in N where it knows), what the last move did ("Kd3 let the win slip", "the only
+  move that kept the win"), Stockfish's lines and the move tree; *Back to the drill* carries on where you were.
+  Help of any kind (the analysis board too, before you're done) means it comes back tomorrow. When the other side has several equally good moves, it plays the one that leaves you
   the fewest moves that keep the result, without giving material away (in a draw, every drawing move counts
   as equally good, so the side trying to win doesn't just hand over a piece for a pawn). A win is done at mate, or once you promote, or their king is alone
   against your queen or rook, with the win intact (a bare king against a bishop, a knight or pawns plays on:

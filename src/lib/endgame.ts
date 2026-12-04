@@ -103,6 +103,31 @@ export function judgeMove(tb: TbAnswer, uci: string, goal: Outcome): Judged {
 /** The moves that keep `goal` (or better) for the side to move. */
 export const keepersOf = (tb: TbAnswer, goal: Outcome) => tb.moves.filter((m) => holds(afterMove(m), goal));
 
+/** A position's moves by what each leaves the side that plays it (the analysis board's list), best first. */
+export function movesByOutcome(tb: TbAnswer): Record<Outcome, TbMove[]> {
+  const out: Record<Outcome, TbMove[]> = { win: [], draw: [], loss: [] };
+  for (const m of tb.moves) {
+    const o = afterMove(m);
+    if (o) out[o].push(m);
+  }
+  return out;
+}
+
+/**
+ * What a move did, for the side that played it: what it had before (`was`), what the move leaves it
+ * (`now`), and whether it was the only move that kept `was`.
+ */
+export function moveEffect(before: TbAnswer, uci: string): { was: Outcome; now: Outcome; only: boolean } | undefined {
+  const was = outcomeOf(before.category);
+  const move = before.moves.find((m) => m.uci === uci);
+  const now = move && afterMove(move);
+  if (!was || !now) return undefined;
+  return { was, now, only: now === was && before.moves.filter((m) => afterMove(m) === was).length === 1 };
+}
+
+/** Moves to mate from a tablebase distance (plies), when it knows one (up to 5 pieces). */
+export const mateIn = (dtm: number | null) => (dtm ? Math.ceil(Math.abs(dtm) / 2) : undefined);
+
 /**
  * The other side's best replies, all equal for the tablebase: the same result, and as quick or as slow.
  * In a draw every drawing move is as good as any other (the tablebase lists captures first, with a

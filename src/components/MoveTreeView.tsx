@@ -14,6 +14,7 @@ export function MoveTreeView({
   onSelect,
   wrong,
   from,
+  plyOffset = 0,
 }: {
   tree: MoveTree;
   cursor: string;
@@ -22,6 +23,8 @@ export function MoveTreeView({
   wrong?: string;
   /** Start from here (e.g. just before the puzzle), with "…" to show the moves before. */
   from?: string;
+  /** Plies before the tree's start (for move numbers: a tree from move 40, Black to move, is 79). */
+  plyOffset?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
   // Long groups of replies with the same answer show their first few until opened.
@@ -42,7 +45,7 @@ export function MoveTreeView({
     n.tags.includes('game') ? 'mt-game' : n.id === wrong ? 'mt-wrong' : n.tags.includes('solution') ? 'mt-solution' : n.tags.includes('mine') ? 'mt-mine' : 'mt-explore';
   const move = (n: TreeNode, numbered: boolean) => (
     <span key={n.id} className="mt-step">
-      {(numbered || n.ply % 2 === 1) && <span className="mt-num">{moveNumberPrefix(n.ply - 1, numbered)}</span>}
+      {(numbered || (n.ply + plyOffset) % 2 === 1) && <span className="mt-num">{moveNumberPrefix(n.ply + plyOffset - 1, numbered)}</span>}
       <button className={`mt-move ${cls(n)} ${n.id === cursor ? 'current' : ''}`} onClick={() => onSelect(n.id)}>
         {n.san}
       </button>
@@ -94,7 +97,7 @@ export function MoveTreeView({
               (
               {shown.map((a, i) => (
                 <span key={a.id} className="mt-step">
-                  {i === 0 ? <span className="mt-num">{moveNumberPrefix(a.ply - 1, true)}</span> : <span className="mt-sep">·</span>}
+                  {i === 0 ? <span className="mt-num">{moveNumberPrefix(a.ply + plyOffset - 1, true)}</span> : <span className="mt-sep">·</span>}
                   <button className={`mt-move ${cls(a)} ${a.id === cursor ? 'current' : ''}`} onClick={() => onSelect(a.id)}>
                     {a.san}
                   </button>

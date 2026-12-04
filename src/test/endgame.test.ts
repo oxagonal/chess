@@ -4,7 +4,7 @@ import { reachesTablebase } from '../services/endgames';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { ENDGAME_DRILLS } from '../data/endgames';
-import { afterTry, bestReplies, finished, HOLD_MOVES, judgeMove, materialRisk, newProgress, outcomeOf, pickReply, pieceCount, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type TbAnswer, type TbMove } from '../lib/endgame';
+import { afterTry, bestReplies, finished, HOLD_MOVES, judgeMove, mateIn, materialRisk, moveEffect, movesByOutcome, newProgress, outcomeOf, pickReply, pieceCount, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type TbAnswer, type TbMove } from '../lib/endgame';
 import { playSan } from '../lib/chess';
 import { startOfDay } from '../lib/tacticCards';
 
@@ -167,5 +167,38 @@ describe('endgame drills', () => {
     expect(materialRisk(pos('4k3/8/8/8/8/8/r7/R3K3 w - - 0 1'), 'a1a2')).toBe(0);
     // A rook put where a pawn takes it.
     expect(materialRisk(pos('4k3/8/8/3p4/8/8/8/2R1K3 w - - 0 1'), 'c1c4')).toBe(5);
+  });
+});
+
+describe('the analysis board’s tablebase box', () => {
+  // Black to play in a game position (8/5P2/r7/3pB3/8/2P1k3/8/3K4 b): only Ra1+ wins; Kd3, played in
+  // the game, draws; Ra4 loses (the pawn queens).
+  const mv = (san: string, category: TbMove['category'], dtm: number | null = null): TbMove => ({ uci: san, san, category, dtz: null, dtm, checkmate: false, stalemate: false });
+  const tb: TbAnswer = {
+    category: 'win',
+    dtz: 7,
+    dtm: null,
+    checkmate: false,
+    stalemate: false,
+    insufficient_material: false,
+    moves: [mv('Ra1+', 'loss'), mv('Kd3', 'draw'), mv('Ra8', 'draw'), mv('Ra4', 'win')],
+  };
+  it('sorts the moves by what they leave the side that plays them, best first', () => {
+    const g = movesByOutcome(tb);
+    expect(g.win.map((m) => m.san)).toEqual(['Ra1+']);
+    expect(g.draw.map((m) => m.san)).toEqual(['Kd3', 'Ra8']);
+    expect(g.loss.map((m) => m.san)).toEqual(['Ra4']);
+  });
+  it('says what a move did: the only one that kept the win, or let it slip', () => {
+    expect(moveEffect(tb, 'Ra1+')).toEqual({ was: 'win', now: 'win', only: true });
+    expect(moveEffect(tb, 'Kd3')).toEqual({ was: 'win', now: 'draw', only: false });
+    expect(moveEffect(tb, 'Ra4')).toEqual({ was: 'win', now: 'loss', only: false });
+    expect(moveEffect(tb, 'Kf2')).toBeUndefined();
+  });
+  it('turns a distance to mate in plies into moves', () => {
+    expect(mateIn(1)).toBe(1);
+    expect(mateIn(-4)).toBe(2);
+    expect(mateIn(23)).toBe(12);
+    expect(mateIn(null)).toBeUndefined();
   });
 });

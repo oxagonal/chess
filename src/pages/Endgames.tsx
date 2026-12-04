@@ -12,6 +12,7 @@ import { makeFen, parseFen } from 'chessops/fen';
 import { db } from '../db/db';
 import { useActivityClock, useNow } from '../hooks';
 import { Board } from '../components/Board';
+import { EndgameAnalysis } from '../components/EndgameAnalysis';
 import { fmtDate } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
@@ -296,6 +297,8 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
   const [over, setOver] = useState(false);
   const [gaveUp, setGaveUp] = useState(false);
   const [demo, setDemo] = useState<Demo>();
+  // The analysis board, over the drill (which waits where it was).
+  const [analysis, setAnalysis] = useState(false);
   const [error, setError] = useState<{ message: string; retryAt?: number }>();
   // Bumped to ask the tablebase again.
   const [attempt, setAttempt] = useState(0);
@@ -321,7 +324,7 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
   const fen = useMemo(() => makeFen(cur.pos.toSetup()), [cur]);
   const tb = answer?.fen === fen ? answer.tb : undefined;
   const yourTurn = cur.pos.turn === you;
-  const playing = !over && !slipped && !demo;
+  const playing = !over && !slipped && !demo && !analysis;
   // Waiting for the tablebase: your position's answer, or their reply.
   const waiting = playing && !error && (!yourTurn || !tb);
   const yourMoves = line.filter((_, i) => i > 0 && line[i - 1].pos.turn === you).length;
@@ -395,7 +398,7 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
   // Watching: the next move, asked ahead of the one on the board — yours the tablebase's best that keeps
   // the goal, theirs its best defence — until the drill would be done.
   useEffect(() => {
-    if (!demo || demo.end !== undefined) return;
+    if (!demo || demo.end !== undefined || analysis) return;
     let off = false;
     const hist = [...line, ...demo.plies];
     const pos = hist[hist.length - 1].pos;
@@ -418,7 +421,7 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
       off = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [demo?.plies.length, demo?.end, !!demo, attempt]);
+  }, [demo?.plies.length, demo?.end, !!demo, attempt, analysis]);
   // …and played on the board, a move every so often while it's playing.
   useEffect(() => {
     if (!demo?.playing || demo.at >= demo.plies.length) return;
@@ -445,6 +448,15 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
     // Given up: a fresh try from the start. Otherwise on from where you started watching.
     if (over) restart();
     else setFeedback({ kind: 'info', text: `${goalText(drill)}. Your move, from where you started watching.` });
+  };
+  const analyse = () => {
+    // Before it's done, it's help like Show me how.
+    if (!over) {
+      help.current = true;
+      setHelped(true);
+    }
+    setDemo((d) => d && { ...d, playing: false });
+    setAnalysis(true);
   };
   const step = (by: number) => setDemo((d) => d && { ...d, playing: false, at: Math.max(0, Math.min(d.plies.length, d.at + by)) });
 
@@ -567,6 +579,20 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
   const demoDone = !!demo && demo.end !== undefined && demo.at >= demo.plies.length;
   const startPly = (start.fullmoves - 1) * 2 + (start.turn === 'black' ? 1 : 0);
   const waitSecs = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : 0;
+  if (analysis)
+    return (
+      <EndgameAnalysis
+        start={start}
+        // Your try (and the tablebase's moves, if you were watching), as far as the board had got.
+        moves={shown.slice(1).map((p, i) => ({ uci: p.uci!, tag: i < line.length - 1 ? 'mine' : 'solution' }))}
+        slip={!!slipped && !demo}
+        orientation={you}
+        startPly={startPly}
+        gameMove={drill.game?.played}
+        backLabel={over ? 'Back' : 'Back to the drill'}
+        onClose={() => setAnalysis(false)}
+      />
+    );
   return (
     <div className="board-layout endgame-layout">
       <div className="board-col col">
@@ -668,6 +694,13 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
                 Show me how
               </button>
             )}
+            <button
+              className="small"
+              onClick={analyse}
+              title={`Move for both sides, with the tablebase's verdict on every move and Stockfish's lines${over ? '' : " (then it isn't clean)"}`}
+            >
+              Analysis board
+            </button>
             {!over && !demo && (
               <button className="small ghost" onClick={giveUp} title="Stop here and see what keeps it (it comes back tomorrow)">
                 Give up
