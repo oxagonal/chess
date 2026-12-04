@@ -202,7 +202,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   means it comes back tomorrow. When the other side has several equally good moves, it plays the one that leaves you
   the fewest moves that keep the result. A win is done at mate, or once you promote or take their last piece
   with the win intact; a draw once you've held it for 10 moves, it's drawn, or they no longer have enough to mate
-  you. Your own games join them: those of the last six months that got down to 7 pieces are checked against the
+  you. When you're winning, a move that brings a position back a third time (or lets their reply do it) is a
+  draw, so it's a slip, with the moves that keep the win without repeating; a second time gets a warning. The
+  50-move rule counts too, and a slip because of it says so. Your own games join them: those of the last six months that got down to 7 pieces are checked against the
   tablebase (in the background, one question at a time, and never while you're playing a drill), and where you
   let a result slip you get the position before that move to play again; what kept it there stays hidden until
   you're done. Each drill comes back spaced (1, 3, 7, 21, 60 days), tomorrow after a slip or help; synced.

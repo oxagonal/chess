@@ -15,7 +15,7 @@ import { Board } from '../components/Board';
 import { fmtDate } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
-import { finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
+import { finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, repetitionAfter, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
 import { chooseReply, onScan, recordTry, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
@@ -469,10 +469,40 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
       slips.current++;
       setFlash('bad');
       setSlipped({ keepers: j.keepers });
-      const now = j.now ? (j.now === 'loss' ? 'it loses' : j.now === 'draw' ? 'it’s only a draw' : 'still a win') : 'the tablebase can’t say';
+      // (The tablebase knows the halfmove clock: a win that's no longer in time is a draw.)
+      const fifty = j.move?.category === 'blessed-loss';
+      const now = j.now
+        ? j.now === 'loss'
+          ? 'it loses'
+          : j.now === 'draw'
+            ? fifty
+              ? 'it’s only a draw (the 50-move rule: no capture or pawn move for 50 moves runs out before you get there)'
+              : 'it’s only a draw'
+            : 'still a win'
+        : 'the tablebase can’t say';
       setFeedback({
         kind: 'bad',
         text: `${played.san} lets it slip: ${now} now. ${j.keepers.length ? `What kept the ${drill.goal}: ${keepersText(j.keepers)}.` : ''} Take it back and try again.`,
+      });
+      return;
+    }
+    // Winning, every move has to get somewhere: a position a third time is a draw.
+    const before = line.map((p) => p.pos);
+    const rep = drill.goal === 'win' ? repetitionAfter(played.pos, before) : undefined;
+    if (rep && rep.kind !== 'second') {
+      slips.current++;
+      setFlash('bad');
+      // What keeps the win without repeating, the tablebase's quickest first.
+      const onward = j.keepers.filter((m) => {
+        const r = playUci(cur.pos, m.uci);
+        const again = r && repetitionAfter(r.pos, before);
+        return r && (!again || again.kind === 'second');
+      });
+      setSlipped({ keepers: onward });
+      const why = rep.kind === 'third' ? 'the same position a third time is a draw' : `they’d answer ${rep.reply}, the same position a third time, and that’s a draw`;
+      setFeedback({
+        kind: 'bad',
+        text: `${played.san} lets it slip: ${why}. ${onward.length ? `What keeps the win without repeating: ${keepersText(onward)}.` : ''} Take it back and try again.`,
       });
       return;
     }
@@ -480,7 +510,11 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
     setTimeout(() => setFlash(null), 350);
     const doneText = finished({ pos: played.pos, you, goal: drill.goal, mateOnly: drill.mate, yourMoves: yourMoves + 1, promoted: uci.length === 5, repeated: repeated(played.pos, next) });
     if (doneText) return finish(doneText);
-    setFeedback({ kind: 'good', text: j.keepers.length === 1 ? `${played.san}: the only move that keeps it.` : `${played.san} keeps it.` });
+    const kept = j.keepers.length === 1 ? `${played.san}: the only move that keeps it.` : `${played.san} keeps it`;
+    setFeedback({
+      kind: 'good',
+      text: rep ? `${kept.replace(/\.$/, '')}, but this position has been on the board before. A third time is a draw, so find a way forward.` : j.keepers.length === 1 ? kept : `${kept}.`,
+    });
   };
 
   const takeBack = () => {

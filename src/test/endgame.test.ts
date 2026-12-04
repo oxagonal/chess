@@ -4,7 +4,8 @@ import { reachesTablebase } from '../services/endgames';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { ENDGAME_DRILLS } from '../data/endgames';
-import { afterTry, bestReplies, finished, HOLD_MOVES, judgeMove, newProgress, outcomeOf, pickReply, pieceCount, REVIEW_DAYS, TB_PIECES, type TbAnswer, type TbMove } from '../lib/endgame';
+import { afterTry, bestReplies, finished, HOLD_MOVES, judgeMove, newProgress, outcomeOf, pickReply, pieceCount, repetitionAfter, REVIEW_DAYS, TB_PIECES, type TbAnswer, type TbMove } from '../lib/endgame';
+import { playSan } from '../lib/chess';
 import { startOfDay } from '../lib/tacticCards';
 
 const pos = (fen: string) => Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
@@ -97,5 +98,32 @@ describe('endgame drills', () => {
     const slip = afterTry(first, false, now);
     expect(slip).toMatchObject({ tries: 2, clean: 1, streak: 0, step: 0, lastClean: false });
     expect(slip.due).toBe(startOfDay(now) + REVIEW_DAYS[0] * day);
+  });
+
+  it('when winning, a position a third time is a draw: repeating, or letting them repeat, throws it away', () => {
+    // Black wins (Kb7, Bd5, e6 against Kb5, b6, e5) but the bishop just goes back and forth.
+    const start = pos('8/1k6/1P2p3/1K1bP3/8/8/8/8 b - - 0 58');
+    const hist = [start];
+    const play = (san: string) => {
+      const r = playSan(hist[hist.length - 1], san);
+      if (!r) throw new Error(san);
+      hist.push(r.pos as typeof start);
+      return r.pos;
+    };
+    // A move that gets somewhere: nothing to say.
+    expect(repetitionAfter(playSan(start, 'Kc8')!.pos, hist)).toBeUndefined();
+    for (const san of ['Bg2', 'Kc5', 'Bd5', 'Kb5']) play(san);
+    // Back to a position a second time: a warning.
+    expect(repetitionAfter(playSan(hist[hist.length - 1], 'Bg2')!.pos, hist)).toEqual({ kind: 'second' });
+    play('Bg2');
+    play('Kc5');
+    // Bd5 now lets White play Kb5: the start position a third time.
+    expect(repetitionAfter(playSan(hist[hist.length - 1], 'Bd5')!.pos, hist)).toEqual({ kind: 'lets-them', reply: 'Kb5' });
+    play('Bd5');
+    play('Kb5');
+    play('Bg2');
+    play('Kc5');
+    // …and Bd5 again is the same position a third time.
+    expect(repetitionAfter(playSan(hist[hist.length - 1], 'Bd5')!.pos, hist)).toEqual({ kind: 'third' });
   });
 });

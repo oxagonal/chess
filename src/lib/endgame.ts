@@ -6,7 +6,8 @@
  * back spaced, sooner when you slipped. Pure: the tablebase answers come from services/tablebase.
  */
 import type { Position } from 'chessops/chess';
-import type { Color } from './chess';
+import { makeSan } from 'chessops/san';
+import { keyOf, type Color } from './chess';
 import { startOfDay } from './tacticCards';
 
 /** The tablebase's verdict for the side to move (Lichess's categories). */
@@ -171,6 +172,36 @@ export function finished(opts: {
   if (opts.repeated) return 'The same position a third time: drawn.';
   if (opts.yourMoves >= HOLD_MOVES) return `You held it for ${HOLD_MOVES} moves.`;
   return undefined;
+}
+
+/**
+ * Repetition when you're the one winning: a position on the board a third time is a draw, so moving
+ * about without getting anywhere throws the win away even though every move "keeps it". What your
+ * move does (`after`: the position it leaves; `before`: every position up to it, the start included):
+ * - 'third': the same position a third time;
+ * - 'lets-them': their `reply` would make one a third time;
+ * - 'second': the same position a second time (a warning).
+ * Only moves that undo nothing (no capture, no pawn move) can bring a position back.
+ */
+export type Repetition = { kind: 'third' } | { kind: 'lets-them'; reply: string } | { kind: 'second' };
+
+export function repetitionAfter(after: Position, before: readonly Position[]): Repetition | undefined {
+  const seen = new Map<string, number>();
+  for (const p of before) seen.set(keyOf(p), (seen.get(keyOf(p)) ?? 0) + 1);
+  const times = (seen.get(keyOf(after)) ?? 0) + 1;
+  if (times >= 3) return { kind: 'third' };
+  for (const [from, dests] of after.allDests()) {
+    if (after.board.pawn.has(from)) continue;
+    for (const to of dests) {
+      if (after.board.occupied.has(to)) continue;
+      const r = after.clone();
+      const move = { from, to };
+      const san = makeSan(r, move);
+      r.play(move);
+      if ((seen.get(keyOf(r)) ?? 0) >= 2) return { kind: 'lets-them', reply: san };
+    }
+  }
+  return times === 2 ? { kind: 'second' } : undefined;
 }
 
 /** Your record with a drill, synced: when it comes back, and how it went. */
