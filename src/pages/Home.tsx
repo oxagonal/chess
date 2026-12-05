@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { TiltNote, WatchNote } from '../components/TiltNote';
+import { TodayCard } from '../components/TodayCard';
 import { PracticeCreditNote } from '../components/PracticeCreditNote';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
-import { useAllGraphs, useCards, useLearnedToday, useNow, useRecentGames, useRepertoires, startOfToday } from '../hooks';
-import { rangeLabel } from '../lib/gameRange';
+import { useAllGraphs, useCards, useNow, useRecentGames, useRepertoires, startOfToday } from '../hooks';
 import { GameRangeSelect } from '../components/GameRangeSelect';
 import { analyzeGame, summarize } from '../lib/prep';
 import { isMature, isNew } from '../lib/srs';
@@ -29,7 +29,6 @@ export function HomePage() {
   const allGameCount = useLiveQuery(() => db.games.count(), []);
   const graphs = useAllGraphs();
   const settings = useSettings();
-  const learnedToday = useLearnedToday();
   const reviewsToday = useLiveQuery(() => db.reviewLog.where('reviewedAt').aboveOrEqual(startOfToday()).count(), []);
   const coverageCount = useLiveQuery(() => db.coverage.count(), []);
   // What Review and Learn would take (not a due card of a move you've taken out of training).
@@ -43,16 +42,14 @@ export function HomePage() {
   }, [games, graphs]);
 
   if (!reps || !cards || !toTrain) return null;
-  const { due, fresh } = toTrain.all;
   const mature = cards.filter(isMature).length;
   const learned = cards.filter((c) => !isNew(c)).length;
-  const newLeft = Math.max(0, settings.newPerDay - (learnedToday ?? 0));
 
   const steps = [
     { done: !!(settings.lichessUsername || settings.chesscomUsername), text: <>Add your Lichess / Chess.com usernames and rating in <a href={href('settings')}>Settings</a></> },
-    { done: reps.length > 0, text: <>Create a chapter and add lines — or import a Lichess study (<a href={href('repertoire')}>Repertoire</a>)</> },
+    { done: reps.length > 0, text: <>Create a chapter and add lines, or import a Lichess study (<a href={href('repertoire')}>Repertoire</a>)</> },
     { done: learned > 0, text: <>Learn your first moves (<a href={href('repertoire')}>Repertoire</a>)</> },
-    { done: (coverageCount ?? 0) > 0, text: <>Run Coverage on the <a href={href('repertoire')}>Repertoire</a> tab to find the positions you'll meet often enough to prepare</> },
+    { done: (coverageCount ?? 0) > 0, text: <>Fill the gaps the <a href={href('repertoire')}>Repertoire</a> tab finds: the positions you'll meet often enough to prepare</> },
     { done: (allGameCount ?? 0) > 0, text: <>Import your games to see where you forget your prep (<a href={href('games')}>Games</a>)</> },
   ];
   const allDone = steps.every((s) => s.done);
@@ -62,41 +59,12 @@ export function HomePage() {
       <PracticeCreditNote />
       <TiltNote />
       <WatchNote />
-      <div className="hero">
-        <div className="row">
-          <div>
-            <h1>{due ? `${due} move${due === 1 ? '' : 's'} to review` : 'All caught up'}</h1>
-            <p className="muted" style={{ margin: 0 }}>
-              {fresh ? `${fresh} new move${fresh === 1 ? '' : 's'} waiting to be learned.` : 'No new moves queued.'}
-            </p>
-          </div>
-          <span className="spacer" />
-          <a className={`btn primary ${due ? '' : 'disabled'}`} href={href('train', { rep: 'all', mode: 'review' })} aria-disabled={!due}>
-            Review now
-          </a>
-          {/* Never greyed out: past today's limit it learns another batch; with nothing new, it opens the repertoires. */}
-          <a
-            className="btn blue"
-            href={
-              !fresh
-                ? href('repertoire')
-                : newLeft
-                  ? href('train', { rep: 'all', mode: 'learn' })
-                  : href('train', { rep: 'all', mode: 'learn', extra: '10' })
-            }
-            title={!fresh ? 'Every move is learned — add new moves to a repertoire' : newLeft ? undefined : 'Today’s new-move limit is reached — learn more anyway'}
-          >
-            {!fresh || newLeft ? 'Learn new' : 'Learn 10 more'}
-          </a>
+      <TodayCard />
+      {learned > 0 && (
+        <div className="muted small home-tally">
+          {learned} moves learned · {mature} mature (reviewed 3+ weeks apart) · {reviewsToday ?? 0} reviews today
         </div>
-      </div>
-
-      <div className="grid3 home-stats">
-        <Stat value={learned} label="Moves learned" />
-        <Stat value={mature} label="Mature (21d+)" hint="Moves whose review interval is three weeks or more" />
-        <Stat value={reviewsToday ?? 0} label="Reviews today" />
-        {recent && <Stat value={recent.byKind['you-deviated']} label={`Forgot prep (${rangeLabel(settings.gameRange).toLowerCase()})`} />}
-      </div>
+      )}
 
       {!allDone && (
         <div className="panel">
@@ -131,7 +99,7 @@ export function HomePage() {
               <GameRangeSelect count={recent.games} />
               <div className="grid3">
                 <Stat value={recent.byKind['you-deviated']} label="Forgot prep" />
-                <Stat value={recent.byKind['opponent-deviated']} label="Opponent surprise" />
+                <Stat value={recent.byKind['opponent-deviated']} label="They left your prep" />
                 <Stat value={(recent.avgBookPlies / 2).toFixed(1)} label="Avg moves in book" />
               </div>
               {recent.forgotten.length > 0 && (
@@ -187,7 +155,7 @@ function ColorGlance({ color, chapters, collections, due }: { color: Color; chap
         </span>
         <span className="spacer" />
         <a className="btn small" href={scopeHref(color)}>
-          Map
+          Overview
         </a>
         {due > 0 && (
           <a className="btn small primary" href={href('train', { rep: color, mode: 'review', t: String(Date.now()) })}>

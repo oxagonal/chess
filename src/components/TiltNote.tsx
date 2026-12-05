@@ -63,7 +63,7 @@ export function WatchNote() {
         🔕
       </span>
       <span className="small">
-        <b>Tell me while I play is off.</b> {h.why}
+        <b>“Notify me when to stop” is off.</b> {h.why}
       </span>
       <span className="spacer" />
       <a className="btn small" href={href('plan')}>

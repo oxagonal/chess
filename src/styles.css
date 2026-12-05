@@ -1572,3 +1572,46 @@ button.tb-move.loss { border-color: color-mix(in srgb, var(--bad) 55%, transpare
 /* The board under the mouse over a move in an engine line. */
 .engine-preview { position: fixed; z-index: 1000; pointer-events: none; border-radius: 4px; overflow: hidden; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55); }
 .mini-board { position: relative; }
+
+/* ---------- Home: Today ---------- */
+/* The day's list, puzzles first, with one button for the next step (TodayCard). */
+.today-card { display: flex; flex-direction: column; gap: 12px; }
+.today-head { align-items: flex-start; }
+.today-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.today-step { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: var(--radius-sm); }
+.today-step.current { background: var(--panel2); }
+.today-mark {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 13px; font-weight: 700; border: 1.5px solid var(--border); color: var(--muted);
+}
+.today-step.current .today-mark { border-color: var(--accent); color: var(--accent); }
+.today-step.done .today-mark { border-color: var(--good); background: var(--good); color: var(--bg); }
+.today-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; color: var(--text); }
+.today-text:hover { text-decoration: none; }
+.today-text:hover b { text-decoration: underline; }
+.today-step.done .today-text b { color: var(--muted); }
+.home-tally { margin-top: -6px; padding: 0 4px; }
+/* At the end of a step: the next one on today's list. */
+.today-next { align-self: flex-start; display: inline-flex; gap: 8px; align-items: baseline; }
+.today-next.done { color: var(--good); }
+@media (max-width: 700px) {
+  .today-head { flex-wrap: wrap; }
+  .today-start { width: 100%; justify-content: center; }
+  .today-step { padding: 7px 6px; gap: 10px; }
+  .today-next { align-self: stretch; justify-content: center; }
+}
+/* A short "How it works" under a setting, instead of a paragraph beside it. */
+.how-it-works > summary { cursor: pointer; width: fit-content; }
+.how-it-works[open] > summary { margin-bottom: 4px; }
+.lookback-empty { padding: 4px 0; }
+/* Settings: shortcuts to its sections, and one-line hints under a field. */
+.settings-jump { gap: 6px; position: sticky; top: calc(56px + var(--safe-top)); z-index: 5; padding: 6px 0; background: var(--bg); }
+.settings-jump .chip-btn { border-radius: 999px; padding: 3px 11px; min-height: 30px; }
+.settings-page > .panel { scroll-margin-top: calc(110px + var(--safe-top)); }
+.field-hint { font-size: 11.5px; max-width: 190px; line-height: 1.35; }
+@media (max-width: 700px) {
+  .settings-jump { top: var(--safe-top); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 6px 12px; }
+  .settings-jump::-webkit-scrollbar { display: none; }
+  .settings-jump .chip-btn { flex: none; }
+  .settings-page > .panel { scroll-margin-top: calc(56px + var(--safe-top)); }
+}

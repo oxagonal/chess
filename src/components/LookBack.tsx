@@ -51,10 +51,22 @@ export function LookBack() {
       bySpeed.set(r.speed, s);
     }
   const main = [...bySpeed].sort((a, b) => b[1].games - a[1].games)[0];
-  // A week on average: the full weeks (this one isn't over).
-  const past = looks.slice(1);
+  // A week on average: the full weeks (this one isn't over), from the first with anything recorded
+  // (weeks before you used the app aren't weeks you didn't train).
+  const empty = (w: WeekLook) => !w.totals.total && !w.games;
+  let oldest = looks.length - 1;
+  while (oldest > 0 && empty(looks[oldest])) oldest--;
+  const past = looks.slice(1, oldest + 1);
   const avg = past.reduce((a, w) => a + w.totals.total, 0) / Math.max(1, past.length);
   const all = looks.reduce((a, w) => a + w.totals.total, 0);
+  // Weeks with nothing at all, side by side, fold into one line.
+  const rows: ({ week: WeekLook } | { from: WeekLook; to: WeekLook; n: number })[] = [];
+  for (const w of looks) {
+    const last = rows[rows.length - 1];
+    if (empty(w) && last && !('week' in last)) rows[rows.length - 1] = { ...last, to: w, n: last.n + 1 };
+    else if (empty(w) && last && 'week' in last && empty(last.week)) rows[rows.length - 1] = { from: last.week, to: w, n: 2 };
+    else rows.push({ week: w });
+  }
 
   return (
     <div className="panel col lookback" style={{ gap: 10 }}>
@@ -72,7 +84,16 @@ export function LookBack() {
 
       <div className="col lookback-summary" style={{ gap: 4 }}>
         <div>
-          You trained <b>{fmtDuration(avg)}</b> a week{past.length > 1 ? ' on average' : ''} <span className="muted">(you planned {fmtDuration(target)})</span>
+          {past.length ? (
+            <>
+              You trained <b>{fmtDuration(avg)}</b> a week{past.length > 1 ? ' on average' : ''}
+            </>
+          ) : (
+            <>
+              This is your first week with time recorded: <b>{fmtDuration(looks[0]?.totals.total ?? 0)}</b> so far
+            </>
+          )}{' '}
+          <span className="muted">(you planned {fmtDuration(target)})</span>
           {all > 0 && (
             <span className="muted">
               {' '}
@@ -113,7 +134,14 @@ export function LookBack() {
       </div>
 
       <ul className="lookback-weeks">
-        {looks.map((w) => {
+        {rows.map((row) => {
+          if (!('week' in row))
+            return (
+              <li key={row.from.from} className="lookback-empty muted small">
+                {weekLabel(row.to, now)} to {weekLabel(row.from, now)}: {row.n} weeks with no training and no games
+              </li>
+            );
+          const w = row.week;
           const s = w.sessions;
           const stopped = s.filter((x) => x.stopAfter !== undefined).length;
           const on = s.filter((x) => x.playedOn > 0);

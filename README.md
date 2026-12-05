@@ -2,6 +2,13 @@
 
 A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps:
 
+- **Today** (Home) — the day's training as one list with one button, puzzles first: a block of puzzles (with
+  the ones to solve again, and your tactics time this week against its share), the opening moves that are
+  due (new moves only once those are done, so a backlog doesn't grow), a review of your latest game, and an
+  endgame when one is due. Each step says how big it is and ticks itself off once it's done (a block's worth
+  of puzzles today, nothing due, a review finished today), and the button goes to the next one. The Repertoire
+  and Exercises tabs take you back to a training session, a puzzle block or an endgame drill you left for
+  another tab; the Exercises tab's badge counts the endgames that are due as well as the puzzles.
 - **Chapters and repertoires** — your openings are *chapters* (one color's move tree from move 1, e.g.
   "Italian" or "Caro-Kann, Exchange"). Training progress belongs to positions, not chapters: a move that's in
   several chapters is one card, learned once. A *repertoire* is a saved set of chapters (say an Exchange
@@ -36,7 +43,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   screen and you're using it), games you play count from their clocks (the speeds you choose), and time away
   from the app is logged by hand. Today, this week, last week or 30 days against your weekly hours (today:
   against what your week plan has for today, by third, else a seventh of the week), what's furthest
-  behind with a button to it, and your week's plan: slots with a day, time, third and the exact task. A ring
+  behind with a button to it, and your week's plan: slots with a day, time, third and the exact task (today's
+  have a Start button to that third, and removing one asks first). A ring
   shows the time by third and part (tactics orange; playing and reviewing in blues; openings, endgames,
   positional play and other in violets), with white ticks where each third would end if they were even. Each
   third is labelled on the chart beside its slices (under the ring on a phone): its time against its target and
@@ -48,14 +56,15 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   defending: positional play), with a button to make it your study focus. *Looking back*:
   the last 4, 8 or 12 weeks side by side — training time by third against your weekly hours, games, score and
   rating per speed, and your sessions checked against your stop rule: where it said stop, whether you kept
-  playing, and how you scored in the games after "stop" against the ones before.
+  playing, and how you scored in the games after "stop" against the ones before (weeks with nothing at all fold
+  into one line, and the weekly average starts at the first week with anything recorded). The stop rule comes first.
 - **Stop rule** (Plan tab) — pick it before you play: stop after so many games, losses in a row, rating points
   down, or a loss on time. Games less than 45 minutes apart count as one session. Home tells you when you hit
   it, and your phone can too: an iPhone/iPad Shortcut runs when you open Chess.com, asks `/api/stop` about your
   latest Chess.com and Lichess games, and sends you back to the Home Screen if it says STOP. With device sync
   on, the rule lives in a private gist that Tabiya keeps up to date, so you only ever change it in Tabiya.
-  That check only runs when you open the app, so for the games you play without leaving it there's *Tell me
-  while I play*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) looks at
+  That check only runs when you open the app, so for the games you play without leaving it there's *Notify me
+  when to stop*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) looks at
   your games every minute while you're playing (every 10 seconds once one more loss would hit your rule, with a
   heads-up right then, before you press New game) and sends a notification the moment your rule says stop,
   then after every game past it (on an iPhone, from Tabiya on the Home Screen). Daily games don't count towards a

@@ -20,7 +20,7 @@ const CREDITS: { name: string; url: string; what: string; license: string }[] = 
 export function AboutPanel() {
   const built = new Date(__BUILD_TIME__).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
   return (
-    <div className="panel col about">
+    <div className="panel col about" id="set-about">
       <h2>About &amp; credits</h2>
       <p className="small" style={{ margin: 0 }}>
         <b>Tabiya</b> · Copyright © 2026 oxagonal
@@ -44,8 +44,8 @@ export function AboutPanel() {
           License (GPL-3.0)
         </a>
       </div>
-      <div>
-        <h3>Built with</h3>
+      <details>
+        <summary className="small">Built with (credits)</summary>
         <ul className="credits small">
           {CREDITS.map((c) => (
             <li key={c.name}>
@@ -66,7 +66,7 @@ export function AboutPanel() {
           </a>{' '}
           (CC BY-NC 4.0). Not affiliated with Lichess, Chess.com or Lumbra’s Gigabase.
         </p>
-      </div>
+      </details>
       <p className="muted small" style={{ margin: 0 }}>
         Version {__BUILD_COMMIT__} · built {built}
       </p>

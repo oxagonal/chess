@@ -1,0 +1,241 @@
+/**
+ * Today: the day's training as one list with one button, puzzles first (tactics are where most
+ * points are won and lost), then the opening moves that are due, then your latest game, then an
+ * endgame if one is due. Each step says how big it is, ticks itself off once it's done, and the end
+ * of each one offers the next (TodayNext), so a day's work is a single path rather than a hunt
+ * through the tabs.
+ */
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/db';
+import { useSettings } from '../db/settings';
+import { loadTrainCounts } from '../db/training';
+import { startOfToday, useLearnedToday, useNow } from '../hooks';
+import { fmtDuration, weekStart } from '../lib/plan';
+import { isDue } from '../lib/endgame';
+import { href } from '../router';
+import type { StoredGame } from '../lib/types';
+
+export type TodayId = 'puzzles' | 'openings' | 'game' | 'endgame';
+
+export interface TodayStep {
+  id: TodayId;
+  title: string;
+  /** How big it is, or what's been done. */
+  detail: string;
+  /** The button on its row ("Start", "Review"…). */
+  action: string;
+  /** What "Next: …" says at the end of the step before. */
+  next: string;
+  href: string;
+  done: boolean;
+}
+
+/** From your side of the board. */
+export function resultWord(g: Pick<StoredGame, 'result' | 'userColor'>): string {
+  if (g.result === '1/2-1/2') return 'draw';
+  if (g.result === '*') return 'unfinished';
+  return (g.result === '1-0') === (g.userColor === 'white') ? 'win' : 'loss';
+}
+
+export const opponentOf = (g: Pick<StoredGame, 'white' | 'black' | 'userColor'>) => (g.userColor === 'white' ? g.black : g.white);
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** The day's steps, in order (undefined while loading). */
+export function useToday(): TodayStep[] | undefined {
+  const settings = useSettings();
+  const now = useNow(60_000);
+  const toTrain = useLiveQuery(() => loadTrainCounts(now), [now]);
+  const learnedToday = useLearnedToday();
+  const speeds = settings.trainingSpeeds;
+  const data = useLiveQuery(async () => {
+    const today = startOfToday();
+    const week = weekStart(now);
+    // A game to review: your latest at the speeds you train at (not over-the-board ones you typed in).
+    const counts = (g: StoredGame) => g.source !== 'otb' && speeds.includes(g.timeClass);
+    const [toSolve, puzzlesToday, activity, endgames, latest, unreviewedWeek, reviewedToday] = await Promise.all([
+      db.tacticCards.where('due').belowOrEqual(now).filter((c) => !c.retired).count(),
+      db.puzzleLog.where('startedAt').aboveOrEqual(today).count(),
+      db.activity.where('start').aboveOrEqual(week).toArray(),
+      db.endgames.toArray(),
+      db.games
+        .orderBy('playedAt')
+        .reverse()
+        .filter((g) => counts(g) && !g.reviewedAt)
+        .first(),
+      db.games
+        .where('playedAt')
+        .aboveOrEqual(week)
+        .filter((g) => counts(g) && !g.reviewedAt)
+        .count(),
+      db.games.filter((g) => (g.reviewedAt ?? 0) >= today).count(),
+    ]);
+    const tactics = activity.filter((a) => a.third === 'tactics').reduce((t, a) => t + a.ms, 0);
+    const endgamesDue = endgames.filter((p) => isDue(p, now) || (p.source === 'game' && !!p.fen && !p.tries)).length;
+    const endgameToday = endgames.some((p) => (p.lastAt ?? 0) >= today);
+    return { toSolve, puzzlesToday, tactics, endgamesDue, endgameToday, latest, unreviewedWeek, reviewedToday };
+  }, [now, speeds.join()]);
+
+  if (!settings.loaded || !toTrain || !data || learnedToday === undefined) return undefined;
+  const steps: TodayStep[] = [];
+
+  // 1. Puzzles: a block a day; done once you've done a block's worth today.
+  const block = settings.puzzleBlock;
+  const slots = settings.planSlots.filter((x) => x.third === 'tactics');
+  const tacticsTarget = (slots.length ? slots.reduce((t, x) => t + x.minutes, 0) : settings.weeklyMinutes / 3) * 60_000;
+  const puzzlesDone = data.puzzlesToday >= block;
+  steps.push({
+    id: 'puzzles',
+    title: 'Puzzles',
+    detail: [
+      puzzlesDone ? `${data.puzzlesToday} done today` : `A block of ${block}`,
+      !puzzlesDone && data.toSolve ? `${data.toSolve} to solve again` : '',
+      tacticsTarget ? `tactics ${fmtDuration(data.tactics)} of ${fmtDuration(tacticsTarget)} this week` : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    action: puzzlesDone ? 'Another block' : 'Start',
+    next: `A block of ${block} puzzles`,
+    href: href('puzzles', { go: 'all' }),
+    done: puzzlesDone,
+  });
+
+  // 2. Openings: what's due first; new moves only once the reviews are done (a backlog grows otherwise).
+  const { due, fresh } = toTrain.all;
+  const newLeft = Math.min(fresh, Math.max(0, settings.newPerDay - learnedToday));
+  const t = String(now);
+  steps.push(
+    due
+      ? {
+          id: 'openings',
+          title: 'Openings',
+          detail: `${plural(due, 'move')} to review`,
+          action: 'Review',
+          next: `Review ${plural(due, 'opening move')}`,
+          href: href('train', { rep: 'all', mode: 'review', t }),
+          done: false,
+        }
+      : newLeft
+        ? {
+            id: 'openings',
+            title: 'Openings',
+            detail: `Nothing due · ${plural(newLeft, 'new move')} to learn`,
+            action: 'Learn',
+            next: `Learn ${plural(newLeft, 'new move')}`,
+            href: href('train', { rep: 'all', mode: 'learn', t }),
+            done: false,
+          }
+        : {
+            id: 'openings',
+            title: 'Openings',
+            detail: fresh ? 'All caught up, and today’s new moves are learned' : 'All caught up',
+            action: 'Repertoire',
+            next: 'Your repertoire',
+            href: href('repertoire'),
+            done: true,
+          },
+  );
+
+  // 3. Your latest game: done once you've finished a review today (with a backlog, it's one a day).
+  const g = data.latest;
+  const gameDone = data.reviewedToday > 0 || !g;
+  steps.push({
+    id: 'game',
+    title: 'Your last game',
+    detail: g
+      ? [
+          data.reviewedToday ? `${plural(data.reviewedToday, 'review')} done today` : '',
+          `vs ${opponentOf(g)}, ${resultWord(g)}`,
+          data.unreviewedWeek > 1 ? `${data.unreviewedWeek} not reviewed this week` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : 'Every game is reviewed',
+    action: g ? 'Review' : 'Games',
+    next: g ? `Review your game vs ${opponentOf(g)}` : 'Your games',
+    href: g ? href(`games/${encodeURIComponent(g.id)}`) : href('games'),
+    done: gameDone,
+  });
+
+  // 4. An endgame, when one's due (or you've played one today).
+  if (data.endgamesDue || data.endgameToday)
+    steps.push({
+      id: 'endgame',
+      title: 'Endgame',
+      detail: data.endgamesDue ? `${plural(data.endgamesDue, 'drill')} due` : 'Done for today',
+      action: 'Play',
+      next: `Play ${data.endgamesDue === 1 ? 'the endgame' : 'an endgame'} that’s due`,
+      href: href('endgames'),
+      done: !data.endgamesDue,
+    });
+
+  return steps;
+}
+
+/** At the top of Home: the day's steps and one button for the next. */
+export function TodayCard() {
+  const steps = useToday();
+  if (!steps) return <div className="hero today-card" style={{ minHeight: 120 }} />;
+  const next = steps.find((s) => !s.done);
+  const started = steps.some((s) => s.done);
+  const left = steps.filter((s) => !s.done).length;
+  return (
+    <div className="hero today-card">
+      <div className="row today-head">
+        <div className="col" style={{ gap: 2 }}>
+          <h1 style={{ margin: 0 }}>Today</h1>
+          <span className="muted small">{left ? `${plural(left, 'thing')} to do, in this order` : 'Everything on today’s list is done'}</span>
+        </div>
+        <span className="spacer" />
+        {next ? (
+          <a className="btn primary today-start" href={next.href}>
+            {started ? 'Next' : 'Start'}: {next.title} →
+          </a>
+        ) : (
+          <span className="good-text today-start">✓ All done</span>
+        )}
+      </div>
+      <ol className="today-steps">
+        {steps.map((s, i) => (
+          <li key={s.id} className={`today-step ${s.done ? 'done' : ''} ${s === next ? 'current' : ''}`}>
+            <span className="today-mark" aria-label={s.done ? 'Done' : undefined}>
+              {s.done ? '✓' : i + 1}
+            </span>
+            <a className="today-text" href={s.href}>
+              <b>{s.title}</b>
+              <span className="muted small">{s.detail}</span>
+            </a>
+            {s !== next && (
+              <a className="btn small ghost" href={s.href}>
+                {s.action}
+              </a>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/**
+ * At the end of a step (a puzzle block, a training session, a game review, an endgame): the next
+ * thing on today's list, in one tap, or that the list is done.
+ */
+export function TodayNext({ after, className = '' }: { after: TodayId; className?: string }) {
+  const steps = useToday();
+  if (!steps) return null;
+  const i = steps.findIndex((s) => s.id === after);
+  const rest = i < 0 ? steps : [...steps.slice(i + 1), ...steps.slice(0, i)];
+  const next = rest.find((s) => !s.done);
+  if (!next)
+    return (
+      <div className={`today-next done small ${className}`}>
+        ✓ That’s everything on today’s list. <a href={href('')}>Home</a>
+      </div>
+    );
+  return (
+    <a className={`btn today-next ${className}`} href={next.href}>
+      <span className="muted small">Next today</span> {next.next} →
+    </a>
+  );
+}

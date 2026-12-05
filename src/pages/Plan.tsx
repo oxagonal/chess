@@ -18,6 +18,7 @@ import { href } from '../router';
 import { fmtDate } from '../components/ui';
 import { StopRuleCard } from '../components/StopRuleCard';
 import { LookBack } from '../components/LookBack';
+import { useToday, type TodayId } from '../components/TodayCard';
 
 type Period = 'today' | 'week' | 'last' | '30d';
 const PERIODS: [Period, string][] = [
@@ -64,8 +65,8 @@ export function PlanPage() {
       </div>
       <Balance totals={totals} target={target} thirdTargets={thirdTargets} planned={!!planned} focus={settings.studyFocus} period={period} />
       {(period === 'week' || period === 'today') && <WeekPlan slots={settings.planSlots} activities={activities} now={now} onlyToday={period === 'today'} />}
-      <LookBack />
       <StopRuleCard />
+      <LookBack />
       <LogTime focus={settings.studyFocus} />
       <Recent activities={activities} />
       <PlanSettings />
@@ -484,7 +485,7 @@ function ReviewedGames({ totals, when }: { totals: PlanTotals; when: string }) {
 function NextAction({ third, focus, toReview }: { third: Third; focus: StudyTopic; toReview: string[] }) {
   if (third === 'tactics')
     return (
-      <a className="btn small primary" href={href('puzzles')}>
+      <a className="btn small primary" href={href('puzzles', { go: 'all' })}>
         Do puzzles
       </a>
     );
@@ -519,7 +520,21 @@ function WeekPlan({ slots, activities, now, onlyToday = false }: { slots: PlanSl
   const dayTotal = (day: number, third: Third) =>
     activities.filter((a) => a.third === third && a.start >= w + day * DAY_MS && a.start < w + (day + 1) * DAY_MS).reduce((s, a) => s + a.ms, 0);
   const sorted = [...slots].filter((s) => !onlyToday || s.day === today).sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
-  const remove = (id: string) => void updateSettings({ planSlots: slots.filter((s) => s.id !== id) });
+  const remove = (s: PlanSlot) => {
+    if (!window.confirm(`Remove ${DAYS[s.day]} ${s.time} (${THIRD_LABEL[s.third]}, ${s.minutes} min) from your week?`)) return;
+    void updateSettings({ planSlots: slots.filter((x) => x.id !== s.id) });
+  };
+  // Today's slots start their third in a tap (the same places as the Today list on Home).
+  const todaySteps = useToday();
+  const focus = useSettings().studyFocus;
+  const startHref = (third: Third): string | undefined => {
+    const step = (id: TodayId) => todaySteps?.find((x) => x.id === id)?.href;
+    if (third === 'tactics') return step('puzzles') ?? href('puzzles', { go: 'all' });
+    if (third === 'games') return step('game') ?? href('games');
+    if (focus === 'openings') return step('openings') ?? href('repertoire');
+    if (focus === 'endgames') return href('endgames');
+    return undefined;
+  };
   const planned = (onlyToday ? sorted : slots).reduce((s, x) => s + x.minutes, 0);
   return (
     <div className="panel col" style={{ gap: 8 }}>
@@ -561,7 +576,12 @@ function WeekPlan({ slots, activities, now, onlyToday = false }: { slots: PlanSl
                 <span className="plan-slot-task">{s.task}</span>
                 <span className="spacer" />
                 {done && <span className="badge good" title="That day has about this much time in this third">✓ done</span>}
-                <button className="small ghost" aria-label="Remove" title="Remove this slot" onClick={() => remove(s.id)}>
+                {!done && s.day === today && startHref(s.third) && (
+                  <a className="btn small primary" href={startHref(s.third)}>
+                    Start
+                  </a>
+                )}
+                <button className="small ghost" aria-label="Remove" title="Remove this slot" onClick={() => remove(s)}>
                   ✕
                 </button>
               </li>

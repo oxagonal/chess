@@ -216,14 +216,16 @@ function WhilePlaying({ link, names }: { link?: string; names: boolean }) {
   const lagMin = st?.lagMs !== undefined ? Math.round(st.lagMs / 60_000) : undefined;
   return (
     <div className="col while-playing" style={{ gap: 6 }}>
-      <label className="check small">
+      <label className="check">
         <input type="checkbox" checked={on} disabled={busy || support !== 'ok' || !names} onChange={(e) => void toggle(e.target.checked)} />
-        <span>
-          <b>Tell me while I play</b>: a notification over the Chess.com app the moment your rule says stop, and after every game you play past
-          it. It checks your games every minute while you're playing, and every 10 seconds once you're one loss from your stop — with a
-          heads-up then, before you press New game.
-        </span>
+        <b>Notify me when to stop</b>
       </label>
+      <details className="how-it-works small muted">
+        <summary>How it works</summary>
+        A notification shows up over the Chess.com app the moment your rule says stop, and after every game you play past it. It checks your
+        games every minute while you're playing, and every 10 seconds once you're one loss from your stop, with a heads-up then, before you
+        press New game.
+      </details>
       {support === 'install' && (
         <div className="muted small">On an iPhone this needs Tabiya on your Home Screen: in Safari, Share → Add to Home Screen, then turn it on there.</div>
       )}

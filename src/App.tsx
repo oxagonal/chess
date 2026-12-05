@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
 import { loadDueCount } from './db/training';
+import { isDue } from './lib/endgame';
 import { setDueBadge } from './services/appBadge';
 import { useNow, useWatchCheck } from './hooks';
 import { useSettings } from './db/settings';
@@ -50,13 +51,14 @@ const TABS: Tab[] = [
 ];
 
 /**
- * Where you were in Games (the game you were reviewing, or a filtered list) and in Repertoire (the
- * chapter and the position you were on in the builder, or the scope you were looking at), so their
- * tabs take you back there after you've been elsewhere. Kept for the session. Tapping a tab you're
- * already on goes to its start (the games list, the Repertoire overview).
+ * Where you were in Games (the game you were reviewing, or a filtered list), in Repertoire (the
+ * chapter and the position you were on in the builder, the scope you were looking at, or a training
+ * session) and in Exercises (a puzzle block, an endgame drill), so their tabs take you back there
+ * after you've been elsewhere. Kept for the session. Tapping a tab you're already on goes to its
+ * start (the games list, the Repertoire overview, the Exercises home).
  */
 const LAST_KEY = (tab: string) => `chess-prep:last:${tab}`;
-const REMEMBERED = ['games', 'repertoire'];
+const REMEMBERED = ['games', 'repertoire', 'puzzles'];
 
 /**
  * Old addresses: Coverage and Insights were tabs of their own, then the Map tab — which is the
@@ -93,13 +95,16 @@ function useLastPlaces(route: Route): Record<string, string> {
   });
   useEffect(() => {
     const [top, sub] = route.path;
-    if (!REMEMBERED.includes(top)) return;
+    // A page under a tab (a training session, an endgame drill) is that tab's place.
+    const tab = TABS.find((t) => t.path === top);
+    const key = tab?.under ?? top;
+    if (!REMEMBERED.includes(key)) return;
     // Not the over-the-board editor: what you typed there isn't kept anyway.
     const here = top === 'games' && (sub === 'new' || sub === 'edit') ? '' : window.location.hash;
-    setLast((l) => (l[top] === here ? l : { ...l, [top]: here }));
+    setLast((l) => (l[key] === here ? l : { ...l, [key]: here }));
     try {
-      if (here) sessionStorage.setItem(LAST_KEY(top), here);
-      else sessionStorage.removeItem(LAST_KEY(top));
+      if (here) sessionStorage.setItem(LAST_KEY(key), here);
+      else sessionStorage.removeItem(LAST_KEY(key));
     } catch {
       /* storage unavailable: just not remembered */
     }
@@ -114,8 +119,13 @@ export function App() {
   const thumbRight = useSettings().thumbRight;
   // What a review would actually have — not a due card of a move you've taken out of training.
   const due = useLiveQuery(() => loadDueCount(now), [now]);
-  // Positions to solve again today (missed puzzles, your games' mistakes): on the Exercises tab.
-  const toSolve = useLiveQuery(() => db.tacticCards.where('due').belowOrEqual(now).filter((c) => !c.retired).count(), [now]);
+  // On the Exercises tab: positions to solve again today (missed puzzles, your games' mistakes) and
+  // endgame drills that are due (or new from your games).
+  const toSolve = useLiveQuery(async () => {
+    const cards = await db.tacticCards.where('due').belowOrEqual(now).filter((c) => !c.retired).count();
+    const endgames = await db.endgames.filter((p) => isDue(p, now) || (p.source === 'game' && !!p.fen && !p.tries)).count();
+    return cards + endgames;
+  }, [now]);
   const moved = movedTo(route);
   useEffect(() => {
     if (moved) window.location.replace(moved);

@@ -21,6 +21,17 @@ import { AppBadgeSetting } from '../components/AppBadgeSetting';
 
 const SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
 
+/** The sections, for the row of shortcuts at the top. */
+const SECTIONS: [string, string][] = [
+  ['set-connections', 'Accounts'],
+  ['set-import', 'Games'],
+  ['set-rating', 'Rating'],
+  ['set-training', 'Training'],
+  ['set-engine', 'Engine'],
+  ['set-data', 'Data'],
+  ['set-about', 'About'],
+];
+
 function toggle<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 }
@@ -62,11 +73,19 @@ export function SettingsPage() {
   };
 
   return (
-    <div className="col" style={{ gap: 16, maxWidth: 900 }}>
+    <div className="col settings-page" style={{ gap: 16, maxWidth: 900 }}>
       <h1>Settings</h1>
+      {/* Six screens on a phone: jump to a section. */}
+      <nav className="row settings-jump" aria-label="Sections">
+        {SECTIONS.map(([id, label]) => (
+          <button key={id} className="small chip-btn" onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            {label}
+          </button>
+        ))}
+      </nav>
       {msg && <div className="note">{msg}</div>}
 
-      <div className="panel col">
+      <div className="panel col" id="set-connections">
         <h2>Connections</h2>
         <h3>Lichess</h3>
         <LichessAccount />
@@ -83,7 +102,7 @@ export function SettingsPage() {
         </p>
       </div>
 
-      <div className="panel col">
+      <div className="panel col" id="set-import">
         <h2>Game import</h2>
         <div className="row">
           <label className="field">
@@ -102,7 +121,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="panel col">
+      <div className="panel col" id="set-rating">
         <h2>Your rating & move probabilities</h2>
         <p className="muted small">
           Used for “1 in N games” coverage and the Lichess explorer tab. Chess.com has no public opening database, so Chess.com ratings are
@@ -171,7 +190,7 @@ export function SettingsPage() {
         </div>
       </div>
 
-      <div className="panel col">
+      <div className="panel col" id="set-training">
         <h2>Training</h2>
         <div className="row">
           <label className="field">
@@ -187,14 +206,19 @@ export function SettingsPage() {
                 </option>
               ))}
             </select>
+            <small className="muted field-hint">Higher: more reviews. 90% suits most.</small>
           </label>
           <label className="field">
             <span>Max interval (days)</span>
             <input type="number" min={7} max={3650} value={s.maxIntervalDays} onChange={(e) => set({ maxIntervalDays: Number(e.target.value) })} style={{ width: 100 }} />
           </label>
-          <label className="field" title="Seconds per move in reviews and drills (0 = off): a right answer in time is Good, slower Hard, and Easy when played at once on a move you know well">
+          <label
+            className="field"
+            title="Seconds per move in reviews and drills (0 = off): a right answer in time is Good, slower Hard, and Easy when you play it at once (in the first quarter of the time, 2 s at most) on a move that's already in regular reviews and that you didn't miss last time"
+          >
             <span>Answer timer (s)</span>
             <AnswerTimerInput />
+            <small className="muted field-hint">In time: Good. Slower: Hard. 0 = off.</small>
           </label>
           <label className="field">
             <span>Opponent move speed</span>
@@ -209,27 +233,22 @@ export function SettingsPage() {
           <input type="checkbox" checked={s.trainOnlyLikely} onChange={(e) => set({ trainOnlyLikely: e.target.checked })} />
           Only train positions I'll meet at least as often as each repertoire's coverage target (uses its last Coverage run)
         </label>
-        <label className="check" title="Training, puzzles and the builder on a phone">
+        <label className="check" title="Training, puzzles and the builder on a phone: Continue, Show move, Check, Next, and the builder's move arrows">
           <input type="checkbox" checked={s.thumbRight} onChange={(e) => set({ thumbRight: e.target.checked })} />
-          Right thumb: on a phone, the main buttons of the bottom row on the right (Continue, Show move, Check, Next; the move arrows in
-          the builder)
+          Right thumb: on a phone, the main buttons of the bottom row go on the right
         </label>
         <label className="check" title="As in the Lichess app: keep one finger on the board and drag another from a square to a square for an arrow, or tap with it for a circle. A tap on an empty square clears them.">
           <input type="checkbox" checked={s.twoFingerDraw} onChange={(e) => set({ twoFingerDraw: e.target.checked })} />
-          Draw arrows and circles with two fingers on a touch screen: keep one finger on the board, drag another
+          Draw arrows and circles with two fingers on a touch screen
         </label>
         <label className="check" title="Off: pieces jump straight to their squares — moves, takebacks and stepping through a game">
           <input type="checkbox" checked={s.boardAnimation} onChange={(e) => set({ boardAnimation: e.target.checked })} />
           Animate moves on the board
         </label>
-        <p className="muted small">
-          Higher retention means more frequent reviews. 90% is a good default; raise it before a tournament. The answer timer grades
-          how quickly you find a move in reviews and drills (0 = off): in time is Good, slower Hard, and Easy when you play it at once (in the first quarter of the time, 2 s at most) on a move that's already in regular reviews and that you didn't miss last time.
-        </p>
         <AppBadgeSetting />
       </div>
 
-      <div className="panel col">
+      <div className="panel col" id="set-engine">
         <h2>Engine</h2>
         <div className="row">
           <label className="check">
@@ -254,7 +273,7 @@ export function SettingsPage() {
         </p>
       </div>
 
-      <div className="panel col">
+      <div className="panel col" id="set-data">
         <h2>Data</h2>
         <div className="row">
           <button
