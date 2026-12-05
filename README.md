@@ -126,8 +126,14 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   felt wrong (take one out with *Not this moment*) — and three whys at
   each: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. One
   line says how long you took over the move and what Stockfish preferred. Can't see why the better move is
-  better? Skip it: a wrong lesson is worse than none. What you write shows under the move in the scoresheet,
-  and each *Next time I will…* heads the game's takeaways, with a box under them for the overall lesson.
+  better? Skip it: a wrong lesson is worse than none. What you write saves as you type and shows under the move
+  in the scoresheet, and each *Next time I will…* heads the game's takeaways, with a box under them for the
+  overall lesson. The better move a moment asks about stays the one you opened it with (and is kept with your
+  answers), even when a deeper search prefers another. On a phone the questions come one at a time (the
+  keyboard's return key goes on to the next), with a smaller board while you answer. *Done reviewing* is the
+  quick review's last step (and the last moment's), and then it offers the **next game to review**: your newest
+  game not reviewed yet (of the Games tab's period, at a speed you train with or over the board), which opens
+  on the Review tab on a phone.
 - **Opening names** (builder, game review, the Games list): above the moves, the opening the board's line is
   in, as Lichess names it (ECO code too, e.g. *D10 Slav Defense: Exchange Variation, Boor Attack*), however
   the position was reached. ✎ gives the position on the board your own name (*Naroditsky Variation* for
@@ -146,7 +152,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   scrolling in its own box), and the move buttons sit at the bottom. Drag the grip under the board to make it
   smaller. Whenever the board leaves room beside it, the evaluation bar goes there, and Stockfish's own bar
   row at the top folds away (its switch and ⚙ move to the end of the first line), so the board gets that
-  height back; in a review, where the game left your prep pops up at that move.
+  height back; in a review, where the game left your prep pops up over the Review tab at that move, and *← Games*
+  in the bottom row goes back to the list.
 - **In a narrow window** (half a computer screen, a tablet held upright) nothing scrolls either: the studio
   keeps a layout of its own for narrow windows (the board as big as fits, Stockfish, the moves and the review
   or the explorer beside it, or under it when the window is taller than wide), saved apart from the
@@ -212,9 +219,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   above the threshold.
 - **Games** — downloads your Lichess and Chess.com games (incrementally), and takes **over-the-board games** you
   enter (play the moves on a board, or paste PGN — a multi-game PGN is matched to your name) and checks each one against your
-  repertoires: where *you* left your prep ("forgot prep"), where the *opponent* did (gaps), or where the
-  line simply ended. Forgotten moves can be sent straight back into review; opponent surprises open the
-  builder at that position so you can prepare an answer.
+  repertoires: where *you* left your prep ("forgot prep"), where *they* did ("they left your prep": gaps), or
+  where the line simply ended. Forgotten moves can be sent straight back into review; where they left your prep
+  opens the builder at that position so you can prepare an answer. One line at the top says when your games
+  were last looked for (*Check now*); opening the tab looks by itself (at most every 10 minutes, or a minute
+  after a try that failed, which it says), and the accounts are set in Settings. The list's filters (site,
+  color, time control, prep outcome, *Not reviewed*) are kept in its address, so coming back from a game finds
+  them as you left them; a game still to review says *To review*.
 - **Weakest moves** (on the Repertoire tab) — your learned moves ranked by strength band and, within one, by a blend
   of training accuracy, FSRS recall and difficulty, and slips in real games; *Drill* practices any line or
   your weakest moves on demand.
@@ -389,7 +400,7 @@ src/
     srs.ts          FSRS wrapper, retrievability, difficulty labels
     trainer.ts      plans each training line (what to auto-play, what to ask)
     coverage.ts     "1 in N" reach-probability analysis
-    prep.ts         compares games with repertoires (forgot prep / opponent left book / end of prep)
+    prep.ts         compares games with repertoires (forgot prep / they left your prep / end of prep)
     insights.ts     mastery scores per move and per line
     mygames.ts      opening explorer built from your games
     importers/      Lichess NDJSON + Chess.com archive parsers/downloaders

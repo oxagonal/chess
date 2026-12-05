@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { QuickReview, ReviewTimer, type PrepSummary } from '../components/QuickReview';
+import { QuickReview, type PrepSummary } from '../components/QuickReview';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
 import type { Chess } from 'chessops/chess';
@@ -45,7 +45,7 @@ import { OpeningName } from '../components/OpeningName';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { useNicknames } from '../db/nicknames';
 import { openingAlong, openingLabel } from '../lib/openingNames';
-import { TakeawaysPanel } from '../components/TakeawaysPanel';
+import { DoneReviewing, TakeawaysPanel } from '../components/TakeawaysPanel';
 import { AnnotationMenu, type AnnotationTarget } from '../components/AnnotationMenu';
 import { annotateProps } from '../components/NotePopover';
 import { Empty, MoreMenu, fmtDate } from '../components/ui';
@@ -53,12 +53,17 @@ import type { StudioPanelDef } from '../components/Studio';
 import { href, navigate } from '../router';
 import type { GameSource, StoredGame } from '../lib/types';
 import { saveThought, ThreeWhys } from '../components/ThreeWhys';
-import { isDone, pickMoments, thoughtText } from '../lib/threeWhys';
+import { isDone, pickMoments, thoughtText, type Moment } from '../lib/threeWhys';
 import { typingIn } from '../lib/typing';
+import { gamesListHref } from './gamesPlace';
 
 /** Outline piece symbols for the material balance (text presentation, never emoji). */
 
 const Studio = lazy(() => import('../components/Studio').then((m) => ({ default: m.Studio })));
+
+/** Phones: the board's size (a share of the largest) while a moment's three whys are open, and while you type in them. */
+const WHYS_BOARD = 0.8;
+const WHYS_TYPING_BOARD = 0.55;
 
 /** The Stockfish box's evaluations are kept with the game from this depth on (shallower ones say little). */
 const LIVE_MIN_DEPTH = 12;
@@ -111,6 +116,12 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   }, [game?.lines, localLines]);
   const nav = useRef({ back: () => {}, forward: () => {}, start: () => {}, end: () => {} });
   const closeMenu = useCallback(() => setMenu(null), []);
+  /**
+   * Each moment's better move as it was when you first opened it: a deeper search finding another
+   * mustn't change "Why is Qd2 better?" while you answer it (once you've written something, it's kept
+   * with your answers).
+   */
+  const openedBest = useRef(new Map<number, string>());
 
   // Redone when the game's moves (or your repertoire) change — not when its notes, side lines or
   // computer review are saved, which happens as you go.
@@ -328,6 +339,12 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const moments = pickMoments(doneReview, game.userColor, game.thinking);
   const momentAt = inLine ? selLine.from : cur;
   const activeMoment = moments.find((m) => m.ply === momentAt);
+  const fixedBest = (mo: Moment) => {
+    if (game.thinking?.[String(mo.ply)]?.better) return mo.best;
+    if (mo.best && !openedBest.current.has(mo.ply)) openedBest.current.set(mo.ply, mo.best);
+    return openedBest.current.get(mo.ply) ?? mo.best;
+  };
+  const activeBest = activeMoment && fixedBest(activeMoment);
   const judged = new Map(allSwings.filter((s) => s.judgement).map((s) => [s.ply, s]));
   const top = new Set(review ? [...biggestSwingsFor(review, game.userColor), ...biggestSwingsFor(review, opposite(game.userColor))].map((s) => s.ply) : []);
   const arrows: Arrow[] = [];
@@ -340,12 +357,18 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     const swingHere = judged.get(cur) ?? (top.has(cur) ? allSwings.find((s) => s.ply === cur) : undefined);
     if (swingHere && cur < replay.ucis.length) {
       arrows.push({ uci: replay.ucis[cur], brush: 'red' });
-      if (swingHere.best && swingHere.best !== replay.ucis[cur]) arrows.push({ uci: swingHere.best, brush: 'green' });
+      // At a moment you're answering, the better move its questions are about.
+      const best = activeMoment?.ply === cur ? activeBest : swingHere.best;
+      if (best && best !== replay.ucis[cur]) arrows.push({ uci: best, brush: 'green' });
     }
   }
 
   const annotation = (ply: number) => game.annotations?.[String(ply)];
-  const bestSanAt = (i: number) => (review?.best[i] ? playUci(replay.positions[i], review.best[i]!)?.san : undefined);
+  // (the better move your answers at a moment were about, if you wrote any)
+  const bestSanAt = (i: number) => {
+    const uci = game.thinking?.[String(i)]?.better ?? review?.best[i];
+    return uci ? playUci(replay.positions[i], uci)?.san : undefined;
+  };
   // Correspondence games (days per move) have no use for a clock.
   const clocks = game.clocks?.length && game.timeClass !== 'correspondence' ? game.clocks : undefined;
   const shownClocks = clocksAt(clocks, cur);
@@ -626,11 +649,14 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   // The three whys at the moment the board is at.
   const notDone = moments.filter((m) => m.ply !== activeMoment?.ply && !isDone(game.thinking?.[String(m.ply)]));
   const nextMoment = (activeMoment && notDone.find((m) => m.ply > activeMoment.ply)) ?? notDone[0];
+  // The end of the review: "Done reviewing", then the next game to review.
+  const finish = <DoneReviewing game={game} />;
   const whys = activeMoment && (
     <ThreeWhys
       key={activeMoment.ply}
       game={game}
       m={activeMoment}
+      best={activeBest}
       pos={replay.positions[activeMoment.ply]}
       played={replay.sans[activeMoment.ply]}
       took={times[activeMoment.ply]}
@@ -638,6 +664,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       playedEval={review?.evals[activeMoment.ply + 1] ?? undefined}
       next={nextMoment && { ply: nextMoment.ply, label: `${moveNumberPrefix(nextMoment.ply, true)}${replay.sans[nextMoment.ply]}` }}
       onNext={goTo}
+      finish={finish}
+      stepped={phone}
     />
   );
   const quick = (
@@ -667,15 +695,13 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       visited={visitedRef.current.plies}
       takeaway={!!game.takeaways?.trim() || Object.values(game.thinking ?? {}).some((t) => !t.dropped && !!t.next?.trim())}
       done={!!game.reviewedAt}
+      finish={finish}
       onGo={goTo}
     />
   );
   const gamePanel = (
     <div className="panel col review-game" style={{ gap: 10 }}>
       <div className="row review-game-head">
-        <a href={href('games')} className="btn small ghost" title="All games" aria-label="All games">
-          ←
-        </a>
         <div className="col review-game-title">
         <div className="keep-case review-players">
           <b>{game.white}</b> {game.whiteElo ? <span className="muted">({game.whiteElo})</span> : null} – <b>{game.black}</b>{' '}
@@ -839,7 +865,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   // explorer, your takeaways and the game's prep are tabs under it, the move buttons at the bottom.
   if (phone) {
     // What the game did with your prep matters at one move — where it left your prep (or your prep
-    // ran out) — so instead of a tab it pops up over the tabs when the board gets there.
+    // ran out) — so instead of a tab it pops up over the Review tab (the quick review's first step)
+    // when the board gets there. A game opens there, so not over the other tabs: they'd be hidden.
     const prepPly = prepEndPly;
     const atPrep = !inLine && prepPly !== undefined && cur === prepPly;
     // Closed for this visit: coming back to the move shows it again.
@@ -879,7 +906,6 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
             {
               id: 'review',
               label: 'Review',
-              mark: <ReviewTimer compact time={reviewTime} timeClass={game.timeClass} />,
               content: (
                 <>
                   {quick}
@@ -893,8 +919,18 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
             { id: 'notes', label: 'Notes', mark: game.reviewedAt ? <span className="ps-mark" title="Reviewed">✓</span> : undefined, content: takeaways },
           ]}
           popup={whysCard || prepCard || undefined}
+          // The three whys over the review and the moves (the ways you go through the game); where
+          // you left your prep only over the review.
+          popupTabs={whysCard ? ['review', 'moves'] : ['review']}
+          // Answering takes room: a smaller board while a moment is open, smaller still while you type
+          // (the keyboard takes half the screen). The size you chose comes back after.
+          popupBoardScale={whysCard ? WHYS_BOARD : undefined}
+          typingBoardScale={whysCard ? WHYS_TYPING_BOARD : undefined}
           controls={
             <>
+              <a className="btn small ps-back" href={gamesListHref()} title="Back to your games">
+                ← Games
+              </a>
               {navButtons}
               {/* The game itself: when and where it was played, and its links. */}
               <MoreMenu label="Game">
@@ -920,7 +956,6 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
                   </>
                 )}
                 <PositionMenuItems pos={pos} ply={plyHere} orientation={orientation} />
-                <button onClick={() => navigate('games')}>All games</button>
               </MoreMenu>
             </>
           }
@@ -945,7 +980,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   return (
     <div className="builder studio review-studio">
       <div className="builder-head">
-        <a href={href('games')} className="btn small">
+        <a href={gamesListHref()} className="btn small">
           ← Games
         </a>
         <h1 className="keep-case">

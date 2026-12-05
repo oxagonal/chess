@@ -31,6 +31,13 @@ describe('3×3 review', () => {
     expect(pickMoments(clean, 'white', { '2': { note: 'wanted the center' } }).map((m) => m.ply)).toEqual([0, 2, 6]);
   });
 
+  it('keeps the better move your answers were written about, whatever a deeper search says later', () => {
+    // A deeper search now prefers another move at move 2 (g1f3 at first).
+    const deeper: GameReview = { ...review, best: ['d2d4', null, 'b1c3', null, 'b1c3', null, 'f1c4', null] };
+    expect(pickMoments(deeper, 'white')[1].best).toBe('b1c3');
+    expect(pickMoments(deeper, 'white', { '2': { note: 'wanted the center', better: 'g1f3' } })[1].best).toBe('g1f3');
+  });
+
   it('is done with all three whys, or skipped', () => {
     expect(isDone({ note: 'a', wrong: 'b' })).toBe(false);
     expect(isDone({ note: 'a', wrong: 'b', works: 'c' })).toBe(true);

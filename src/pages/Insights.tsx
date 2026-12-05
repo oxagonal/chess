@@ -102,10 +102,10 @@ export function TrainingDetails({ scopeId, data }: { scopeId: string; data: Scop
         <Stat value={pct(t.recall)} label="Recall now" hint="Average chance you'd remember each learned move today (FSRS)" />
         <Stat value={`${t.learned}/${t.moves}`} label="Moves learned" />
         <Stat value={t.gameSlips} label="Forgot prep in games" hint={`Times you played something other than your prepared move in real games (${rangeLabel(gameRange).toLowerCase()})`} />
-        <Stat value={t.surprises} label="Opponent surprises" hint={`Games where the opponent left your repertoire (${rangeLabel(gameRange).toLowerCase()})`} />
+        <Stat value={t.surprises} label="They left your prep" hint={`Games where your opponent played a move your repertoire has no answer to (${rangeLabel(gameRange).toLowerCase()})`} />
       </div>
       <div className="row small">
-        <span>Games counted for forgotten prep &amp; surprises</span>
+        <span>Games counted for forgotten prep and where they left it</span>
         <GameRangeSelect count={data.recentGames} />
       </div>
       <h3 style={{ margin: 0 }}>Lines</h3>
