@@ -14,6 +14,7 @@ import { fmtDuration, weekStart } from '../lib/plan';
 import { isDue } from '../lib/endgame';
 import { href } from '../router';
 import { gameVs, reviewHref, toReviewTab, useGamesToReview } from './NextGameToReview';
+import { currentTrainSession } from '../services/trainSession';
 
 export type TodayId = 'puzzles' | 'openings' | 'game' | 'endgame';
 
@@ -30,6 +31,8 @@ export interface TodayStep {
   /** Before following the link (e.g. a game opens on its Review tab on a phone). */
   onClick?: () => void;
   done: boolean;
+  /** Something you started and left: its button says Resume. */
+  resume?: boolean;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -86,8 +89,21 @@ export function useToday(): TodayStep[] | undefined {
   const { due, fresh } = toTrain.all;
   const newLeft = Math.min(fresh, Math.max(0, settings.newPerDay - learnedToday));
   const t = String(now);
+  // A session you left for another page: carry on with it.
+  const session = currentTrainSession();
   steps.push(
-    due
+    session
+      ? {
+          id: 'openings',
+          title: 'Openings',
+          detail: `${session.label} in progress (${session.name}): ${plural(session.left, 'move')} left`,
+          action: 'Resume',
+          next: `Finish your ${session.label.toLowerCase()} (${plural(session.left, 'move')} left)`,
+          href: session.href,
+          done: false,
+          resume: true,
+        }
+      : due
       ? {
           id: 'openings',
           title: 'Openings',
@@ -154,7 +170,8 @@ export function useToday(): TodayStep[] | undefined {
 export function TodayCard() {
   const steps = useToday();
   if (!steps) return <div className="hero today-card" style={{ minHeight: 120 }} />;
-  const next = steps.find((s) => !s.done);
+  // Something you started and left comes first; else the first step not done yet.
+  const next = steps.find((s) => s.resume) ?? steps.find((s) => !s.done);
   const started = steps.some((s) => s.done);
   const left = steps.filter((s) => !s.done).length;
   return (
@@ -167,7 +184,7 @@ export function TodayCard() {
         <span className="spacer" />
         {next ? (
           <a className="btn primary today-start" href={next.href} onClick={next.onClick}>
-            {started ? 'Next' : 'Start'}: {next.title} →
+            {next.resume ? 'Resume' : started ? 'Next' : 'Start'}: {next.title} →
           </a>
         ) : (
           <span className="good-text today-start">✓ All done</span>

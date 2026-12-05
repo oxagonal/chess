@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
 import { loadDueCount } from './db/training';
 import { isDue } from './lib/endgame';
+import { currentTrainSession } from './services/trainSession';
 import { setDueBadge } from './services/appBadge';
 import { useNow, useWatchCheck } from './hooks';
 import { useSettings } from './db/settings';
@@ -58,6 +59,8 @@ const TABS: Tab[] = [
  * start (the games list, the Repertoire overview, the Exercises home).
  */
 const LAST_KEY = (tab: string) => `chess-prep:last:${tab}`;
+/** A training session's address names it by its `t`. */
+const sessionKey = (hash: string) => new URLSearchParams(hash.split('?')[1] ?? '').get('t');
 const REMEMBERED = ['games', 'repertoire', 'puzzles'];
 
 /**
@@ -137,7 +140,15 @@ export function App() {
   const lastPlaces = useLastPlaces(route);
   // Is "Tell me while I play" still going on this device? Mended here if it stopped.
   useWatchCheck();
-  const tabHref = (t: Tab) => (shownTab !== t && lastPlaces[t.path]) || href(t.path);
+  const tabHref = (t: Tab) => {
+    const last = shownTab !== t ? lastPlaces[t.path] : undefined;
+    // A training session you've finished or ended isn't a place to go back to: the overview is.
+    if (last?.startsWith('#/train')) {
+      const session = currentTrainSession();
+      if (!session || sessionKey(session.href) !== sessionKey(last)) return href(t.path);
+    }
+    return last || href(t.path);
+  };
 
   useEffect(() => {
     document.title = due ? `(${due}) Tabiya` : 'Tabiya';

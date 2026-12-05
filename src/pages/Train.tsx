@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { TodayNext } from '../components/TodayCard';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Chess } from 'chessops/chess';
 import type { PageProps } from '../App';
@@ -1343,6 +1344,7 @@ function SessionDone({
       <div className="hero session-done-head">
         <h1>Session complete</h1>
         <p className="session-summary">{sessionSummary(answered.size, [...new Set(missed)])}.</p>
+        <TodayNext after="openings" className="small" />
         {!phone && actions}
       </div>
       <SessionCards played={played} reps={setup.reps} />
