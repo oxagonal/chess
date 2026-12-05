@@ -6,9 +6,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   the ones to solve again, and your tactics time this week against its share), the opening moves that are
   due (new moves only once those are done, so a backlog doesn't grow), a review of your latest game, and an
   endgame when one is due. Each step says how big it is and ticks itself off once it's done (a block's worth
-  of puzzles today, nothing due, a review finished today), and the button goes to the next one. The Repertoire
-  and Exercises tabs take you back to a training session, a puzzle block or an endgame drill you left for
-  another tab; the Exercises tab's badge counts the endgames that are due as well as the puzzles.
+  of puzzles today, nothing due, a review finished today), and the button goes to the next one. Something you
+  started and left (a training session, a puzzle block, an endgame drill) turns its step into Resume, and the
+  end of each step (a block's summary, a session, a review, a drill) offers the next one on the list. The
+  Repertoire and Exercises tabs also take you back to what you left; the Exercises tab's badge counts the
+  endgames that are due as well as the puzzles.
 - **Chapters and repertoires** — your openings are *chapters* (one color's move tree from move 1, e.g.
   "Italian" or "Caro-Kann, Exchange"). Training progress belongs to positions, not chapters: a move that's in
   several chapters is one card, learned once. A *repertoire* is a saved set of chapters (say an Exchange
