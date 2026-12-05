@@ -31,6 +31,16 @@ const SIDE_BAR = 24;
 
 /** True inside the strip above the board while the evaluation bar is shown beside the board. */
 export const SideEvalBar = createContext(false);
+
+const tabKey = (page: string) => `chess-prep:phoneTab:${page}`;
+/** Open a page on one of its tabs next time it shows on a phone (the builder's Explorer, to answer gaps). */
+export function choosePhoneTab(page: string, id: string) {
+  try {
+    localStorage.setItem(tabKey(page), id);
+  } catch {
+    /* storage unavailable: it opens on the tab it would have */
+  }
+}
 export function PhoneStudio({
   page,
   head,
@@ -63,7 +73,7 @@ export function PhoneStudio({
   engine?: ReactNode;
   className?: string;
 }) {
-  const storeKey = `chess-prep:phoneTab:${page}`;
+  const storeKey = tabKey(page);
   const [chosen, setChosen] = useState(() => {
     try {
       return localStorage.getItem(storeKey) ?? '';

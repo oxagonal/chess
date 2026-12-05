@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db, openDb } from '../db/db';
 import { addLine, chapterForNewLine, createRepertoire, deleteMove, deleteRepertoire, deleteUnionMove, loadGraph, mergeChapter, moveLinesTo, setMoveComment, setNoTrain, splitChapter, splitOff } from '../db/repertoire';
 import { loadScopeGraph, repertoireScopeId } from '../db/scopes';
-import { cardIdOf, cardsOf, catchAllName, catchAllOf, chapterConflicts, chapterForLine, chapterGap, chapterPosition, chapterTerritory, chapterTrunk, entersOtherOpening, matchChapter, migrateCardRows, misfiledLines, routeLine, scopeAt, trainable, unionGraph } from '../lib/chapters';
+import { cardIdOf, cardsOf, catchAllName, catchAllOf, chapterConflicts, chapterForLine, chapterGap, chapterHoles, chapterPosition, chapterTerritory, chapterTrunk, entersOtherOpening, matchChapter, migrateCardRows, misfiledLines, nextHole, routeLine, scopeAt, trainable, unionGraph } from '../lib/chapters';
 import openings from '../data/openings.json';
 import { buildOpeningIndex } from '../lib/openingNames';
 import { moveId, RepGraph } from '../lib/graph';
@@ -189,6 +189,35 @@ describe('a chapter at a glance', () => {
     expect(chapterGap(open, early)?.sans).toEqual(['e4', 'c5', 'b3']);
     // All of a color's chapters: any hole in the graph, whatever its "opening".
     expect(chapterGap(g, early, undefined, undefined, true)?.sans).toEqual(['e4', 'c5', 'b3']);
+  });
+
+  it('lists its holes for Next gap, and stops at the goal', () => {
+    const cov = {
+      gaps: [
+        { path: ['e4', 'c5', 'c3', 'd5'], san: 'e5', prob: 0.004 },
+        { path: ['e4', 'c5', 'c3', 'd5'], san: 'd3', prob: 0.02 },
+      ],
+      unfinished: [{ path: ['e4', 'c5', 'c3', 'Nf6', 'e5', 'Nd5'], prob: 0.008 }],
+      minorGaps: [{ path: ['e4', 'c5', 'c3', 'd5'], san: 'Nf3', prob: 0.01 }],
+      probs: {},
+      threshold: 0.0025,
+    };
+    // Those needing an answer first (likeliest first), then the rarer ones, however common.
+    const holes = chapterHoles(g, cov);
+    expect(holes.map((h) => [h.sans[h.sans.length - 1], h.beyondTarget])).toEqual([
+      ['d3', false],
+      ['Nd5', false],
+      ['e5', false],
+      ['Nf3', true],
+    ]);
+    const line = (h?: { sans: string[] }) => h?.sans.join(' ');
+    // The likeliest, not where you are, not one you've been past (round again after the last).
+    expect(line(nextHole(holes, [], new Set()))).toBe('e4 c5 c3 d5 d3');
+    expect(line(nextHole(holes, holes[0].sans, new Set()))).toBe('e4 c5 c3 Nf6 e5 Nd5');
+    expect(line(nextHole(holes, holes[1].sans, new Set([line(holes[0])!])))).toBe('e4 c5 c3 d5 e5');
+    expect(line(nextHole(holes, holes[2].sans, new Set([line(holes[0])!, line(holes[1])!])))).toBe('e4 c5 c3 d5 d3');
+    // Done to the goal: no next gap, however many rarer holes there are.
+    expect(nextHole(holes.filter((h) => h.beyondTarget), [], new Set())).toBeUndefined();
   });
 });
 

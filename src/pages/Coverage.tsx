@@ -1,5 +1,5 @@
 /**
- * Coverage on the Map tab: the bar that runs the analysis (target, Run / Re-run, progress), the gaps it
+ * Coverage on the Repertoire tab's overview: the bar that runs the analysis (target, Run / Re-run, progress), the gaps it
  * finds for a scope, and the details (how the numbers come about, the positions to know).
  * The analysis itself is lib/coverage; running it, services/coverage.
  */
@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import { repTarget, updateSettings, useSettings } from '../db/settings';
 import { setScopeTarget, useScopeGraph, type Scope } from '../db/scopes';
 import { OneInNSlider } from '../components/OneInNSlider';
+import { HowCounted } from '../components/HowCounted';
 import { GameRangeSelect } from '../components/GameRangeSelect';
 import { repertoireDepth } from '../lib/depth';
 import { useCoverage } from '../hooks';
@@ -91,37 +92,32 @@ export function CoverageRunBar({ scopeId, within }: { scopeId: string; within?: 
   return (
     <div className="map-runbar col">
       <div className="row">
-        <span className="small nowrap">
-          Target <b>1 in {n}</b> games{' '}
+        {/* "Goal", said each time: beside how often you reach a position and a gap's 1 in N, a bare "1 in 200" could be any of them. */}
+        <span className="small nowrap" title="Your lines are done once every position you'll meet at least this often has an answer">
+          Goal <b>1 in {n}</b> games{' '}
           <button className="linklike small" onClick={() => setChanging(!changing)} aria-expanded={changing}>
             {changing ? 'done' : 'change'}
           </button>
         </span>
-        <span className="muted small map-runbar-info">
-          {result ? (
-            <>
-              Coverage run {fmtDate(result.computedAt)} · {result.paramsLabel}
-            </>
+        {/* When it ran and its button go to the next line together, if they must. (What the run used, and
+            that a chapter is measured within its color, on hover: it stays short. A phone leaves out
+            when an up-to-date run ran, to keep the button beside the goal.) */}
+        <span className="row map-runbar-run">
+          <span className={`muted small map-runbar-info ${result && !running && !outdated ? 'map-runbar-when' : ''}`} title={result ? `Coverage run ${fmtDate(result.computedAt)} · ${result.paramsLabel}${within ? ` · ${within}` : ''}` : within}>
+            {running ? `Looked up ${queried} positions…` : result ? `Last run ${fmtDate(result.computedAt)}` : 'No Coverage run yet'}
+          </span>
+          {!running ? (
+            <button className={`small ${!result || outdated ? 'primary' : ''}`} onClick={run} disabled={graph.size === 0}>
+              {result ? 'Re-run Coverage' : 'Run Coverage'}
+            </button>
           ) : (
-            'No Coverage run yet'
-          )}
-          {within ? ` · ${within}` : ''}
-        </span>
-        <span className="spacer" />
-        {!running ? (
-          <button className={`small ${!result || outdated ? 'primary' : ''}`} onClick={run} disabled={graph.size === 0}>
-            {result ? 'Re-run Coverage' : 'Run Coverage'}
-          </button>
-        ) : (
-          <>
-            <span className="muted small">Looked up {queried} positions…</span>
-            {runningHere && (
+            runningHere && (
               <button className="small" onClick={() => ctrl.current?.abort()}>
                 Cancel
               </button>
-            )}
-          </>
-        )}
+            )
+          )}
+        </span>
       </div>
       {changing && (
         <>
@@ -162,13 +158,15 @@ export function CoverageRunBar({ scopeId, within }: { scopeId: string; within?: 
         <div className="note">
           {stale ? 'Your chapters changed since this run. ' : ''}
           {paramsChanged ? 'Settings differ from the last run. ' : ''}
-          {running ? 'Bringing the map up to date…' : tried.current === autoSig ? 'Re-run to bring the map up to date.' : 'Updating in a moment…'}
+          {running ? 'Bringing the numbers up to date…' : tried.current === autoSig ? 'Re-run to bring the numbers up to date.' : 'Updating in a moment…'}
         </div>
       )}
       {settings.probabilitySource === 'lichess' && !result && !running && (
-        <div className="muted small">
-          Coverage works out how often each position comes up in your games, from Lichess games at your rating (Settings). The first run
-          looks up every opponent position (one request at a time, cached for 30 days), so a big repertoire can take a few minutes.
+        <div className="how-row">
+          <HowCounted label="What does Coverage do?">
+            It works out how often each position comes up in your games, from Lichess games at your rating (Settings). The first run looks
+            up every opponent position (one request at a time, cached for 30 days), so a big repertoire can take a few minutes.
+          </HowCounted>
         </div>
       )}
     </div>
@@ -303,7 +301,7 @@ export function TargetComparison({ scopeId }: { scopeId: string }) {
 }
 
 /**
- * How the coverage numbers come about, for the Map's details: what's assumed, where opponents' moves
+ * How the coverage numbers come about, for the overview's Details: what's assumed, where opponents' moves
  * come from, a few totals and the positions worth knowing cold.
  */
 export function CoverageDetails({
@@ -393,7 +391,7 @@ export function CoverageDetails({
           </div>
           <h3 style={{ margin: 0 }}>Positions to know ({myPositions.length})</h3>
           <p className="muted small" style={{ margin: 0 }}>
-            Your move in each, at least 1 in {n} games. To train only these, turn on “Only train positions you'll meet…” on the Train tab.
+            Your move in each, at least 1 in {n} games. To train only these, turn on “Only train positions…” in Today, at the top of this page.
           </p>
           <TableWrap>
             <table className="data">

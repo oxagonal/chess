@@ -35,6 +35,7 @@ import type { Chapter } from '../lib/types';
 import { knownEval, requestLocalEvals, usePrepEvals } from '../services/prepEvals';
 import { href, navigate, openScope } from '../router';
 import { fmtDate } from '../components/ui';
+import { HowCounted } from '../components/HowCounted';
 
 const FEW = 5;
 
@@ -187,19 +188,20 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
 
       {one && <RecentGames games={inScope} />}
 
-      <div className="muted small">
-        The evaluation is from your side, as the game left your prep (after the move that left it, or at the end of your line): from the
-        game's review, else Lichess's cloud analysis.
-        {pending > 0 && ` Looking up ${pending} position${pending === 1 ? '' : 's'}…`}
+      <div className="how-row">
+        {pending > 0 && <span className="muted small">Looking up {pending} evaluation{pending === 1 ? '' : 's'}…</span>}
         {!pending && unknown.length > 0 && (
-          <>
-            {' '}
-            The cloud doesn't know {unknown.length} of them.{' '}
+          <span className="muted small">
+            The cloud doesn't know {unknown.length} of the evaluations.{' '}
             <button className="linklike" onClick={() => requestLocalEvals(unknown)}>
               Check {unknown.length === 1 ? 'it' : 'them'} with Stockfish
             </button>
-          </>
+          </span>
         )}
+        <HowCounted label="Where does the evaluation come from?">
+          From your side, as the game left your prep (after the move that left it, or at the end of your line): from the game's review, else
+          Lichess's cloud analysis, else Stockfish when you ask.
+        </HowCounted>
       </div>
     </div>
   );

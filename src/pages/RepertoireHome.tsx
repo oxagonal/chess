@@ -303,8 +303,7 @@ function Repertoires({
       {editing === 'new' && <CollectionEditor chapters={chapters} defaultColor={color} onDone={() => setEditing(null)} />}
       {collections.length === 0 && editing !== 'new' && (
         <p className="muted small" style={{ margin: 0 }}>
-          None yet. Make one when you want to train just some chapters together — say an Exchange Caro-Kann and an Italian for one
-          tournament, the Fantasy and the Italian for the next.
+          None yet. A repertoire is a few chapters you train together, say for one tournament.
         </p>
       )}
       {collections.length > 0 && (
@@ -337,7 +336,7 @@ function Repertoires({
                     Edit
                   </button>
                   <MoreMenu>
-                    <button onClick={() => openScope(repertoireScopeId(set.id))}>Map</button>
+                    <button onClick={() => openScope(repertoireScopeId(set.id))}>Overview</button>
                     <button
                       className="danger"
                       onClick={() => {

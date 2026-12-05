@@ -3,13 +3,14 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { scopeOf, type Scope } from '../db/scopes';
-import { startOfToday, useCards, useChapterGraphs, useCoverage } from '../hooks';
+import { PHONE_QUERY, startOfToday, useCards, useChapterGraphs, useCoverage, useMediaQuery } from '../hooks';
 import { chapterGames, chapterLines, STRENGTH_HINT, STRENGTH_LABEL, STRENGTHS, strengthHistory, type ChapterGames, type MapLine, type Strength } from '../lib/map';
 import { catchAllOf, chapterPosition } from '../lib/chapters';
 import { compactLine, formatLine, START_KEY, turnOfKey, type Color } from '../lib/chess';
 import type { Chapter, Collection, CoverageResult } from '../lib/types';
 import { isCoverageFresh } from '../services/coverage';
 import { LineCard } from '../components/LineCard';
+import { HowCounted } from '../components/HowCounted';
 import { ChapterTree, useOpeningIndex } from '../components/ChapterTree';
 import type { RepGraph } from '../lib/graph';
 import { href, navigate, scopeHref } from '../router';
@@ -76,7 +77,7 @@ export const runScopeOf = (scope: Pick<Scope, 'id' | 'kind' | 'color'>): string 
 /**
  * A scope's chapters, each with its lines and their weights (how often they come up, from the color's
  * coverage run when it's up to date; otherwise every line counts the same) and readiness, and the
- * whole scope's shares — for the Map tab and Home. `scopeId`: a color, `set:<id>` or a chapter.
+ * whole scope's shares — for the Repertoire tab's overview and Home. `scopeId`: a color, `set:<id>` or a chapter.
  */
 export function useMapData(scopeId: string, chapters: Chapter[], collections: Collection[]) {
   const graphs = useChapterGraphs();
@@ -199,92 +200,131 @@ export { readyOf, shares, WeightedBar };
 
 export type MapData = ReturnType<typeof useMapData>;
 
-/**
- * A scope at a glance, weighted by how often things come up: how much of your games go down lines you
- * know well, as one bar — your lines by strength, then the games they don't cover and the rare
- * sidelines — with its legend. `subject` names the scope in the headline ("Black", "“Najdorf”");
- * `onGaps` jumps to the list of gaps; `children` go at the bottom (the coverage run's bar).
- */
-export function Readiness({ data, subject, onGaps, children }: { data: MapData; subject: string; onGaps?: () => void; children?: ReactNode }) {
+/** Lines known well now, against a week ago. */
+function useWeekGain(data: MapData): number | undefined {
   const settings = useSettings();
   const color = data.scope?.color ?? 'white';
   const logs = useLiveQuery(() => db.reviewLog.where('color').equals(color).toArray(), [color]);
-  const { allLines, cov, today, overall, uncovered } = data;
-  // A week ago vs now, in lines known well.
-  const week = useMemo(() => {
+  const { allLines, today } = data;
+  return useMemo(() => {
     if (!logs || !allLines.length) return undefined;
     const h = strengthHistory(allLines, logs, { requestRetention: settings.requestRetention, maximumIntervalDays: settings.maxIntervalDays }, 8, Date.now(), today);
     const well = (d: (typeof h)[number]) => WELL.reduce((a, s) => a + d.counts[s], 0);
     return well(h[h.length - 1]) - well(h[0]);
   }, [allLines, logs, settings.requestRetention, settings.maxIntervalDays, today]);
+}
 
+/** How the readiness bar is counted (behind "How is this counted?", and in the overview's Details). */
+function ReadinessHow({ data, onGaps }: { data: MapData; onGaps?: () => void }) {
+  const { cov, uncovered } = data;
+  return (
+    <>
+      {cov ? 'The bar is weighted by how often each line comes up in your games.' : 'Every line counts the same: run Coverage to weight them by how often they come up.'}{' '}
+      Each line is as strong as its weakest move.
+      {uncovered && uncovered.share > 0 && (
+        <>
+          {' '}
+          <b>Not covered</b>: games that leave your lines while still common (1 in {uncovered.oneInN} or more)
+          {onGaps && (
+            <>
+              {', '}
+              <button className="linklike" onClick={onGaps}>
+                the gaps
+              </button>
+            </>
+          )}
+          .
+        </>
+      )}
+      {uncovered && (
+        <>
+          {' '}
+          {uncovered.rare !== undefined ? (
+            <>
+              <b>Rare sidelines</b>: opponent moves rarer than that, before your lines reach your goal's depth. They stay out even with every
+              gap filled.
+            </>
+          ) : (
+            <>Run Coverage again to also see the rare sidelines (opponent moves rarer than your goal).</>
+          )}
+        </>
+      )}
+    </>
+  );
+}
+
+/**
+ * A scope at a glance, weighted by how often things come up: how much of your games go down lines you
+ * know well, as one bar — your lines by strength, then the games they don't cover and the rare
+ * sidelines — with what's in it. `subject` names the scope in the headline ("Black", "“Najdorf”");
+ * `onGaps` jumps to the list of gaps; `children` go at the bottom (the coverage run's bar). How it's
+ * counted waits behind a link; the same lines counted one each are in the overview's Details.
+ */
+export function Readiness({ data, subject, onGaps, children }: { data: MapData; subject: string; onGaps?: () => void; children?: ReactNode }) {
+  const { allLines, cov, overall, uncovered } = data;
+  const week = useWeekGain(data);
+  // Only what's in the bar: a band at 0% has nothing to point to.
+  const shown = ORDER.filter((s) => overall[s] >= 0.005);
   return (
     <div className="panel readiness">
       <div className="readiness-head">
         <span className="readiness-num">{allLines.length ? pct(readyOf(overall)) : '—'}</span>
         <span className="readiness-text">
           {cov ? `of your ${subject} games go down lines you know well` : `of your ${subject} lines you know well`}
+          {week !== undefined && week !== 0 && (
+            <b className={`readiness-week ${week > 0 ? 'good-text' : 'warn-text'}`} title="Lines known well now, against a week ago">
+              {' '}
+              {week > 0 ? `+${week}` : week} this week
+            </b>
+          )}
         </span>
       </div>
       <WeightedBar s={overall} uncovered={uncovered} />
       <div className="readiness-legend">
-        {ORDER.map((s) => (
+        {shown.map((s) => (
           <span key={s} title={STRENGTH_HINT[s]}>
             <span className={`str-swatch str-${s}`} /> {STRENGTH_LABEL[s]} <b>{pct(overall[s])}</b>
           </span>
         ))}
-        {uncovered && (
+        {uncovered && uncovered.share >= 0.005 && (
           <span title={uncoveredHint(uncovered)}>
-            <span className="str-swatch str-uncovered" /> Not covered <b>{pct(uncovered.share)}</b>
+            <span className="str-swatch str-uncovered" />{' '}
+            {onGaps ? (
+              <button className="linklike" onClick={onGaps} title="To the gaps">
+                Not covered
+              </button>
+            ) : (
+              'Not covered'
+            )}{' '}
+            <b>{pct(uncovered.share)}</b>
           </span>
         )}
-        {uncovered?.rare !== undefined && (
+        {uncovered?.rare !== undefined && uncovered.rare >= 0.005 && (
           <span title={rareHint(uncovered)}>
             <span className="str-swatch str-rare" /> Rare sidelines <b>{pct(uncovered.rare)}</b>
           </span>
         )}
       </div>
-      {/* The same lines, each counting the same (the bar above weights them by how often they come up). */}
+      {children}
+      <div className="how-row">
+        <HowCounted>
+          <ReadinessHow data={data} onGaps={onGaps} />
+        </HowCounted>
+      </div>
+    </div>
+  );
+}
+
+/** For the overview's Details: the same lines counted one each, and how the bar is counted. */
+export function ReadinessDetails({ data, onGaps }: { data: MapData; onGaps?: () => void }) {
+  const { allLines, cov } = data;
+  return (
+    <div className="col" style={{ gap: 10 }}>
+      {/* (Without a Coverage run the bar already counts each line the same.) */}
       {cov && allLines.length > 0 && <ByLine lines={allLines} />}
       <div className="muted small">
-        {cov ? 'The top bar is weighted by how often each line comes up in your games.' : 'Every line counts the same — run Coverage to weight them by how often they come up.'}
-        {uncovered && uncovered.share > 0 && (
-          <>
-            {' '}
-            <b>Not covered</b>: games that leave your lines while still common (1 in {uncovered.oneInN} or more)
-            {onGaps && (
-              <>
-                {' '}
-                —{' '}
-                <button className="linklike" onClick={onGaps}>
-                  the gaps
-                </button>
-              </>
-            )}
-            .
-          </>
-        )}
-        {uncovered && (
-          <>
-            {' '}
-            {uncovered.rare !== undefined ? (
-              <>
-                <b>Rare sidelines</b>: opponent moves rarer than that, before your lines reach your target depth — they stay out even with
-                every gap filled.
-              </>
-            ) : (
-              <>Run Coverage again to also see the rare sidelines (opponent moves rarer than your target).</>
-            )}
-          </>
-        )}
-        {week !== undefined && week !== 0 && (
-          <>
-            {' '}
-            This week: <b className={week > 0 ? 'good-text' : 'warn-text'}>{week > 0 ? `+${week}` : week}</b> line{Math.abs(week) === 1 ? '' : 's'} known well.
-          </>
-        )}
+        <ReadinessHow data={data} onGaps={onGaps} />
       </div>
-      {children}
     </div>
   );
 }
@@ -296,17 +336,29 @@ export function Readiness({ data, subject, onGaps, children }: { data: MapData; 
  */
 export function ChapterSection({ data, actions, groupExtra }: { data: MapData } & StripExtras) {
   const [order, setOrder] = useState<'opening' | 'weakest' | 'strongest'>('opening');
+  const phone = useMediaQuery(PHONE_QUERY);
   const { maps, graphs, cov, uncovered, scope } = data;
   if (!maps || !scope) return null;
   const one = scope.kind === 'chapter';
   const sorted = [...maps].sort((a, b) => (a.lines.length ? 0 : 1) - (b.lines.length ? 0 : 1) || (order === 'weakest' ? a.ready - b.ready : b.ready - a.ready));
   return (
     <>
-      <div className="row">
+      <div className="row chapters-head">
         <h2 style={{ margin: 0 }}>{one ? 'Lines' : 'Chapters'}</h2>
-        <span className="muted small">{cov ? 'width = how often a line comes up · hollow = due' : 'hollow = due'}</span>
+        <HowCounted label="What do they show?">
+          Each strip is {one ? 'the chapter’s' : 'a chapter’s'} lines, colored by how well you know each one's weakest move
+          {cov ? ', each as wide as it comes up in your games' : ''}. Hollow: due for review. Tap one for its position.
+        </HowCounted>
         <span className="spacer" />
-        {!one && (
+        {!one && phone && (
+          // (A phone: one control, on the heading's line.)
+          <select className="small chapters-order" value={order} onChange={(e) => setOrder(e.target.value as typeof order)} aria-label="Order">
+            <option value="opening">By opening</option>
+            <option value="weakest">Weakest first</option>
+            <option value="strongest">Strongest first</option>
+          </select>
+        )}
+        {!one && !phone && (
           <div className="seg" role="group" aria-label="Order">
             <button className={`small ${order === 'opening' ? 'active' : ''}`} onClick={() => setOrder('opening')}>
               By opening
@@ -493,7 +545,7 @@ function ChapterStrips({
                 className="strip-seg str-uncovered"
                 style={{ flexGrow: uncoveredWeight / sum }}
                 href={scopeHref(chapter.id)}
-                title={`Not covered: ${pct(uncovered)} of this chapter's games — ${uncoveredHint(gaps)}. Open the chapter's map for its gaps.`}
+                title={`Not covered: ${pct(uncovered)} of this chapter's games — ${uncoveredHint(gaps)}. Open the chapter's overview for its gaps.`}
                 aria-label={`Not covered: ${pct(uncovered)} of this chapter's games`}
               />
             )}

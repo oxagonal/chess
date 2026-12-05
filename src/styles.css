@@ -516,7 +516,7 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .readiness { display: flex; flex-direction: column; gap: 10px; }
 .readiness-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .readiness-num { font-size: 40px; font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; }
-.readiness-text { font-size: 15px; color: var(--muted); }
+.readiness-text { font-size: 15px; color: var(--muted); flex: 1 1 200px; }
 .readiness .str-bar { height: 10px; }
 .readiness-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12.5px; color: var(--muted); }
 .readiness-legend > span { display: inline-flex; align-items: center; gap: 6px; }
@@ -620,15 +620,49 @@ button.danger-ghost { color: var(--warn); border-color: rgba(214, 160, 60, 0.5);
 .map-runbar { gap: 6px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
 .map-runbar > .row { gap: 8px 14px; }
 .map-runbar-info { min-width: 0; }
-.map-todo { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: start; }
-.todo-card { gap: 8px; }
-.todo-card h3, .todo-card p { margin: 0; }
+.map-runbar-run { flex: 1 1 auto; justify-content: space-between; flex-wrap: nowrap; gap: 10px; }
+/* To do: gaps, weakest moves and plans in one card — side by side when there's room, a few of each. */
+.map-todo { gap: 10px; }
+.todo-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px 22px; align-items: start; }
+.todo-group { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.todo-group-head { gap: 8px; flex-wrap: nowrap; min-height: 30px; }
+.todo-group h3, .todo-group p { margin: 0; }
 .todo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.todo-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border-soft); }
+.todo-list li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--border-soft); }
 .todo-list li:first-child { border-top: none; padding-top: 0; }
 .todo-list li > button { flex: none; }
-.todo-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.todo-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .todo-what .str-swatch { width: 9px; height: 9px; }
+.todo-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.todo-count { font-weight: 600; letter-spacing: 0; }
+/* On a phone: a row each, its name opening its items. */
+button.todo-toggle { background: none; border: none; padding: 4px 0; min-height: 32px; gap: 6px; color: var(--muted); min-width: 0; }
+button.todo-toggle:hover:not(:disabled) { background: none; color: var(--text); }
+.todo-toggle[aria-expanded='true'] { color: var(--text); }
+.todo-caret { font-size: 11px; width: 10px; }
+.todo-title { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+@media (max-width: 700px) {
+  .map-todo { gap: 0; padding-block: 6px; }
+  .todo-groups { gap: 0; }
+  .todo-group { padding: 4px 0; }
+  .todo-group.open { padding-bottom: 10px; }
+  .todo-group + .todo-group { border-top: 1px solid var(--border-soft); }
+}
+/* "How is this counted?": a small link that opens its explanation in place, on a line of its own. */
+.how-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+button.linklike.how-link { color: var(--muted); text-decoration: underline dotted; text-underline-offset: 3px; }
+button.linklike.how-link:hover, button.linklike.how-link[aria-expanded='true'] { color: var(--accent2); }
+.how-text { flex-basis: 100%; order: 99; margin: 0; line-height: 1.45; }
+.readiness-week { font-size: 13px; white-space: nowrap; }
+@media (max-width: 700px) {
+  /* Still tall enough to tap, but lined up with the text around it, not padded like a button. */
+  button.linklike.how-link, .how-row > button.linklike { padding-inline: 0; min-height: 30px; }
+  .chapters-head { column-gap: 10px; }
+  select.chapters-order { padding: 5px 8px; }
+  .map-details-toggle { font-size: 14px; }
+  .map-runbar-when { display: none; }
+  .map-runbar-run { justify-content: flex-end; }
+}
 /* Repertoire → In your games: how your prep does, per chapter. */
 .payoff-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 14.5px; }
 .payoff-head > span:last-child { flex: 1 1 260px; }
@@ -987,6 +1021,8 @@ button.take-back { white-space: nowrap; }
   /* "Show the solution?": the safe answer under the thumb. */
   .thumb-right .give-up-confirm > button:not(.danger-ghost) { order: 1; }
   .thumb-right .ps-controls > label.check, .thumb-right .ps-controls > .small:not(button) { order: -1; }
+  /* (Next gap gives the right thumb the arrows, as Auto-add did; Continue stays on the right.) */
+  .thumb-right .ps-controls > .gap-btn, .thumb-right .ps-controls > .gap-done { order: -1; }
 }
 
 /* ---------- builder: one screen on desktop ---------- */
@@ -994,6 +1030,15 @@ button.take-back { white-space: nowrap; }
 .builder-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
 .builder-head h1 { margin: 0; font-size: 22px; }
 .moves-head { margin-bottom: 6px; gap: 6px; }
+/* Add line / Train this line take turns in one place, so what follows them doesn't move. */
+.moves-slot { display: inline-flex; min-width: 104px; }
+/* Next gap, with how many are left under it; at your goal, ✓ Done and Go deeper. */
+button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-height: 1.15; min-width: 84px; }
+.gap-sub { font-size: 10.5px; font-weight: 600; opacity: .8; }
+.gap-done { display: inline-flex; align-items: center; gap: 4px; }
+.gap-done-text { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; font-size: 12.5px; font-weight: 650; white-space: nowrap; padding: 0 4px; }
+.gap-done-text .gap-sub { color: var(--muted); opacity: 1; }
+.gap-note { margin: 6px 0; padding: 6px 10px; }
 .seg { display: inline-flex; border: 1px solid var(--border-soft); border-radius: 8px; overflow: hidden; }
 .seg button { border: none; border-radius: 0; background: transparent; color: var(--muted); }
 .seg button.active { background: var(--panel3); color: var(--text); }
@@ -1263,6 +1308,9 @@ button.take-back { white-space: nowrap; }
   .ps-tabs button > :not(.ps-label) { flex: none; }
   .ps-mark { color: var(--good); font-weight: 800; }
   .ps-reach { font-size: 11.5px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* The Coverage tab's "reached 1 in N" under its name (it wouldn't fit beside it). */
+  .ps-tabs button:has(> .ps-reach) { flex-direction: column; gap: 0; line-height: 1.15; padding-block: 2px; }
+  .ps-tabs button > .ps-reach { font-size: 10.5px; }
   /* Over the tabs, at the move it's about (e.g. where the game left your prep). */
   .ps-popup {
     position: absolute; z-index: 6; top: 4px; left: 8px; right: 8px; max-height: calc(100% - 8px); display: flex;
@@ -1279,6 +1327,10 @@ button.take-back { white-space: nowrap; }
   .ps-controls > button { flex: 1 1 0; justify-content: center; min-height: 40px; padding: 0 4px; font-size: 15px; }
   .ps-controls > button.ps-step { flex-grow: 1.5; }
   .ps-controls > label.check, .ps-controls > .small { flex: none; font-size: 12.5px; padding: 0 6px; }
+  /* The builder's Next gap (or ✓ Done) and, opened from a training session, Continue. */
+  .ps-controls > button.gap-btn { flex: none; padding: 0 10px; font-size: 13px; }
+  .ps-controls > .gap-done { flex: none; }
+  .ps-controls > button.continue-btn { flex: 2.2 1 0; font-size: 14px; }
   .phone-studio > .player-strip { padding: 2px 8px; font-size: 13px; }
 
   .phone-studio button.small, .phone-studio .btn.small { min-height: 30px; padding: 4px 9px; font-size: 12px; }
