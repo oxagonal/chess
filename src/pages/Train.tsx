@@ -22,7 +22,7 @@ import { colorName, loadScopeGraph, scopeIdsFor, useChaptersAndSets, type Scope 
 import { coverageFor, learnedTodayCount, loadScopeCounts, trainedCards } from '../db/training';
 import { EXTRA_BATCH, startSession } from '../components/SessionButtons';
 import { cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
-import { href, navigate, replaceHash, scopeHref } from '../router';
+import { href, navigate, previousHash, replaceHash, scopeHref } from '../router';
 import { compactLine, formatLine, moveNumberPrefix, playUci, startPos } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
 import { asQuiz, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, type PlannedStep, type StepKind } from '../lib/trainer';
@@ -35,6 +35,36 @@ import { dropTrainSession, loadTrainSession, saveTrainSession, sessionSummary, t
 
 /** Where a session goes back to: the Repertoire tab's overview of what it trained ('all': as you left it). */
 const mapHref = (rep: string) => scopeHref(rep === 'all' ? undefined : rep);
+
+/**
+ * Where a session goes back to when it ends: the page you started it from (the overview you were
+ * scrolled down, a chapter's builder, Home), noted when it first opens and kept for the browser
+ * session under its `t`, so a reload or Resume later still goes back there. Else `fallback`.
+ */
+const backLabel = (h: string) => {
+  const top = h.replace(/^#\/?/, '').split(/[/?]/)[0];
+  if (!top) return 'Back to Home';
+  if (top === 'repertoire') return 'Back to Repertoire';
+  if (top === 'plan') return 'Back to Plan';
+  return 'Back';
+};
+
+function sessionBack(t: string, fallback: string): string {
+  const key = (t: string) => `chess-prep:trainFrom:${t}`;
+  try {
+    let from = sessionStorage.getItem(key(t));
+    if (from === null) {
+      const prev = previousHash();
+      // Started from another session's end (Learn more, Drill what you missed): where that one goes back to.
+      const prevT = prev.startsWith('#/train') ? new URLSearchParams(prev.split('?')[1] ?? '').get('t') : null;
+      from = prev.startsWith('#/train') ? (prevT && sessionStorage.getItem(key(prevT))) || '' : prev;
+      sessionStorage.setItem(key(t), from);
+    }
+    return from || fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 export function TrainPage({ route }: PageProps) {
   const mode = route.query.get('mode') as SessionMode | null;
@@ -912,7 +942,7 @@ function Session({ setup }: { setup: SessionSetup }) {
 
   const total = queue.length;
   const progress = total ? (total - pendingRef.current.size) / total : 1;
-  const backHref = mapHref(reps.size === 1 ? [...reps.keys()][0] : 'all');
+  const [backHref] = useState(() => sessionBack(setup.t, mapHref(reps.size === 1 ? [...reps.keys()][0] : 'all')));
 
   if (finished) return <SessionDone setup={setup} answered={answeredRef.current} played={[...playedRef.current.values()]} backHref={backHref} phone={phone} />;
 
@@ -1329,12 +1359,12 @@ function SessionDone({
         </button>
       ) : (
         <a className="btn primary" href={backHref}>
-          Back to Repertoire
+          {backLabel(backHref)}
         </a>
       )}
       {next && (
         <a className="btn ghost" href={backHref}>
-          Back to Repertoire
+          {backLabel(backHref)}
         </a>
       )}
     </div>

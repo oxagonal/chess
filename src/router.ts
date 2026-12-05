@@ -14,6 +14,23 @@ function parse(): Route {
 /** Sent when replaceHash changes the address (the browser sends no hashchange for that). */
 const REPLACED = 'chess-prep:route-replaced';
 
+/**
+ * The address before this one (a change in place, replaceHash, updates the current one without moving
+ * it back): where a training session returns to when it ends.
+ */
+let previous = '';
+let current = typeof window === 'undefined' ? '' : window.location.hash;
+if (typeof window !== 'undefined') {
+  window.addEventListener('hashchange', () => {
+    previous = current;
+    current = window.location.hash;
+  });
+  window.addEventListener(REPLACED, () => {
+    current = window.location.hash;
+  });
+}
+export const previousHash = () => previous;
+
 export function useRoute(): Route {
   const [route, setRoute] = useState(parse);
   useEffect(() => {
