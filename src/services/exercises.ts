@@ -1,0 +1,249 @@
+/**
+ * Where you are in the Exercises: the puzzle block under way (its puzzles so far, the one on the board
+ * and the line you'd written on it) and the endgame drill you're playing (its moves). Kept for the
+ * session in sessionStorage, so going to another tab and back (or the phone reloading the page in the
+ * background) opens them where you were: #/puzzles?go=… and #/endgames?drill=… restore them. Home's
+ * "Resume" asks currentExercise(). Also what's due in endgames, for the tab's badge and the hero.
+ */
+import { useMemo, useSyncExternalStore } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/db';
+import { ENDGAME_DRILLS } from '../data/endgames';
+import { isDue, type EndgameProgress, type TbMove } from '../lib/endgame';
+import type { LichessPuzzle } from '../lib/puzzle';
+import type { TacticCard } from '../lib/tacticCards';
+import type { SolverSnapshot } from '../components/PuzzleSolver';
+import { useNow } from '../hooks';
+import { href } from '../router';
+
+/* ------------------------------------------------------------- the URLs */
+
+/**
+ * What a block is made of: today's mix (what's due to solve again, every other puzzle, and new ones),
+ * only your games' mistakes, only puzzles you missed, or only new puzzles.
+ */
+export type PuzzleMode = 'all' | 'games' | 'missed' | 'new';
+export const PUZZLE_MODES: PuzzleMode[] = ['all', 'games', 'missed', 'new'];
+export const MODE_LABEL: Record<PuzzleMode, string> = { all: "Today's puzzles", games: 'Your game mistakes', missed: 'Puzzles you missed', new: 'New puzzles' };
+
+/** A block of that kind: carries on the one under way (same kind), or starts one. */
+export const puzzleBlockHref = (mode: PuzzleMode = 'all') => href('puzzles', { go: mode });
+/**
+ * Today's block, straight away: carries on the block under way (of any kind), else starts a new one of
+ * today's mix. A finished block's summary isn't shown again (`start=1`).
+ */
+export const startPuzzlesHref = () => {
+  const b = blockInProgress();
+  return b ? puzzleBlockHref(b.mode) : href('puzzles', { go: 'all', start: '1' });
+};
+/** The next endgame drill: what's due (your games' first), else the next classic you haven't done. */
+export const nextEndgameHref = () => href('endgames', { drill: 'next' });
+export const endgameHref = (id: string) => href('endgames', { drill: id });
+
+/* ------------------------------------------------------------- storage */
+
+const BLOCK_KEY = 'chess-prep:puzzleBlock';
+const DRILL_KEY = 'chess-prep:endgameDrill';
+
+function load<T>(key: string): T | null {
+  try {
+    const v = sessionStorage.getItem(key);
+    return v ? (JSON.parse(v) as T) : null;
+  } catch {
+    return null;
+  }
+}
+function save(key: string, v: unknown) {
+  try {
+    if (v === null || v === undefined) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, JSON.stringify(v));
+  } catch {
+    /* storage unavailable (or full): kept in memory for now */
+  }
+}
+
+let version = 0;
+const listeners = new Set<() => void>();
+function changed() {
+  version++;
+  listeners.forEach((l) => l());
+}
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+/* ------------------------------------------------------------- puzzle blocks */
+
+/** A puzzle done in this block. */
+export interface BlockAttempt {
+  puzzle: LichessPuzzle;
+  /** When it was started (with its id, which puzzle of the block it was). */
+  startedAt?: number;
+  /** A card's attempt (a puzzle you missed before, or one of your games' mistakes). */
+  card?: TacticCard;
+  win: boolean;
+  soft?: boolean;
+  overTime?: boolean;
+  ms: number;
+  rated: boolean;
+  ratingDiff?: number;
+}
+
+/** The puzzle on the board: when it started, the time on it so far and what you'd done on it. */
+export interface CurrentPuzzle {
+  puzzle: LichessPuzzle;
+  startedAt: number;
+  card?: TacticCard;
+  /** Time on it while the app was on screen, when last kept. */
+  elapsed?: number;
+  solver?: SolverSnapshot;
+}
+
+/**
+ * A block of puzzles — how many is decided before you start (Studer's rule for games, kept for
+ * puzzles): what you've done, and where you are: solving, a breather when the signs of tilt show, or
+ * the summary at the end; the puzzle on the board, and the next ones Lichess sent.
+ */
+export interface Block {
+  mode: PuzzleMode;
+  size: number;
+  startedAt: number;
+  attempts: BlockAttempt[];
+  /** Attempts before this index were already let go with "Keep going". */
+  resumeAt: number;
+  stage: 'solve' | 'breather' | 'summary';
+  /** Why the breather. */
+  reason?: string;
+  current?: CurrentPuzzle;
+  /** Lichess's next puzzles, for the angle and difficulty they were asked for (`angle|difficulty`). */
+  queue?: { key: string; puzzles: LichessPuzzle[] };
+  touchedAt?: number;
+}
+
+let currentBlock: Block | null = load<Block>(BLOCK_KEY);
+
+export function getBlock(): Block | null {
+  return currentBlock;
+}
+/** `quiet`: while a page renders (nothing else is showing it then). */
+export function setBlock(b: Block | null, quiet = false) {
+  currentBlock = b && { ...b, touchedAt: Date.now() };
+  save(BLOCK_KEY, currentBlock);
+  if (quiet) version++;
+  else changed();
+}
+/**
+ * Kept quietly (nothing on screen depends on it): the puzzle on the board, Lichess's next ones. In
+ * place, so the block on screen stays the same object and nothing renders again for it.
+ */
+export function keepBlockState(part: Pick<Block, 'current'> | Pick<Block, 'queue'>) {
+  if (!currentBlock) return;
+  Object.assign(currentBlock, part, { touchedAt: Date.now() });
+  save(BLOCK_KEY, currentBlock);
+}
+export function useBlock(): Block | null {
+  return useSyncExternalStore(subscribe, () => currentBlock);
+}
+/** A block is under way (not at its summary): your rating stays out of sight until it ends. */
+export function blockActive(b: Block | null): boolean {
+  return !!b && b.stage !== 'summary';
+}
+/** A block with something done or on the board, not yet at its end. */
+export function blockInProgress(b: Block | null = currentBlock): Block | undefined {
+  return b && blockActive(b) && (b.attempts.length > 0 || !!b.current) && b.attempts.length < b.size ? b : undefined;
+}
+/** Over: at its summary, or every puzzle done. */
+export const blockOver = (b: Block) => b.stage === 'summary' || b.attempts.length >= b.size;
+
+/* ------------------------------------------------------------- endgame drills */
+
+/** The endgame drill you're playing: the position (a variant's, or the drill's) and your moves on it. */
+export interface DrillSnapshot {
+  /** The drill's id (data/endgames, or `g:<game>`). */
+  id: string;
+  /** The drill's title (for Home's "Resume"). */
+  title: string;
+  /** The position played, and its title and hint when it's another setup of a classic. */
+  fen: string;
+  variant?: { title: string; hint?: string };
+  /** From the position: your moves and their replies (UCI), a slip of yours included. */
+  moves: string[];
+  /** Just slipped: what would have kept it. */
+  slipped?: TbMove[];
+  over?: boolean;
+  gaveUp?: boolean;
+  feedback: { kind: 'info' | 'good' | 'bad' | 'done'; text: string };
+  slips: number;
+  /** Help had (it isn't clean), and whether it's been said. */
+  help: boolean;
+  helped: boolean;
+  hint: boolean;
+  arrow?: string;
+  touchedAt: number;
+}
+
+let currentDrill: DrillSnapshot | null = load<DrillSnapshot>(DRILL_KEY);
+
+export function getDrill(id?: string): DrillSnapshot | undefined {
+  return currentDrill && (id === undefined || currentDrill.id === id) ? currentDrill : undefined;
+}
+export function keepDrill(d: Omit<DrillSnapshot, 'touchedAt'> | null) {
+  const was = !!currentDrill && !currentDrill.over;
+  currentDrill = d && { ...d, touchedAt: Date.now() };
+  save(DRILL_KEY, currentDrill);
+  // (Only a change to whether one is under way matters to a page showing "Resume".)
+  if (was !== (!!currentDrill && !currentDrill.over)) changed();
+}
+
+/* ------------------------------------------------------------- resume */
+
+export interface CurrentExercise {
+  /** Opens it where you were. */
+  href: string;
+  /** E.g. "Today's puzzles: puzzle 3 of 10", "Endgame: Lucena position". */
+  label: string;
+  /** Puzzles left in the block, the one on the board included. */
+  left?: number;
+}
+
+/** What you were in the middle of in the Exercises, the latest first: a puzzle block, or an endgame drill not yet done. */
+export function currentExercise(): CurrentExercise | undefined {
+  const b = blockInProgress();
+  const d = currentDrill && !currentDrill.over ? currentDrill : undefined;
+  const block: CurrentExercise | undefined = b && {
+    href: puzzleBlockHref(b.mode),
+    label: b.size === 1 ? `${MODE_LABEL[b.mode]}: one puzzle` : `${MODE_LABEL[b.mode]}: puzzle ${Math.min(b.size, b.attempts.length + 1)} of ${b.size}`,
+    left: b.size - b.attempts.length,
+  };
+  const drill: CurrentExercise | undefined = d && { href: endgameHref(d.id), label: `Endgame: ${d.variant?.title ?? d.title}` };
+  if (block && drill) return (b!.touchedAt ?? b!.startedAt) >= d!.touchedAt ? block : drill;
+  return block ?? drill;
+}
+
+/** currentExercise(), kept up to date. */
+export function useCurrentExercise(): CurrentExercise | undefined {
+  const v = useSyncExternalStore(subscribe, () => version);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => currentExercise(), [v]);
+}
+
+/* ------------------------------------------------------------- due endgames */
+
+/** Due to play again, or a slip from your games you haven't played yet. */
+export function endgameDue(p: EndgameProgress, now: number): boolean {
+  if (p.source === 'game') return !!p.fen && !!p.game && (!p.tries || isDue(p, now));
+  return isDue(p, now) && ENDGAME_DRILLS.some((d) => d.id === p.id);
+}
+
+export async function dueEndgameCount(now = Date.now()): Promise<number> {
+  return (await db.endgames.toArray()).filter((p) => endgameDue(p, now)).length;
+}
+
+/** How many endgame drills are due (undefined while it's being counted), kept up to date. */
+export function useDueEndgames(): number | undefined {
+  const now = useNow(60_000);
+  return useLiveQuery(() => dueEndgameCount(), [now]);
+}

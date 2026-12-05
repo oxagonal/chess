@@ -6,7 +6,7 @@ import { MaterialBalance } from './MaterialBalance';
 import { MoveTreeView } from './MoveTreeView';
 import { isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Color } from '../lib/chess';
 import { updateSettings, useSettings } from '../db/settings';
-import { gradeWritten, MoveTree, sameAnswer } from '../lib/moveTree';
+import { gradeWritten, MoveTree, restoreTree, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
 import { judgeMove, type LichessPuzzle } from '../lib/puzzle';
 import { formatEvalShort, type Score } from '../lib/review';
 import { tokenizeMoveText } from '../lib/pgn';
@@ -20,6 +20,28 @@ const LICHESS = 'https://lichess.org';
 
 type Feedback = { kind: 'good' | 'bad' | 'info' | 'hint'; text: ReactNode } | null;
 
+/**
+ * What you'd done on a puzzle, to pick it up again where you left it (services/exercises keeps it with
+ * the block): your lines and anything else added to the game's moves, where you were, and how far it got.
+ */
+export interface SolverSnapshot {
+  tree: TreeSnapshot;
+  cursor: string;
+  phase: 'solve' | 'done';
+  /** Done: solved or not (a blunder's card: its first part). */
+  won?: boolean;
+  soft?: boolean;
+  /** Move by move: a wrong move was played (it counts as missed). */
+  failed?: boolean;
+  wrong?: string;
+  relearned?: boolean;
+  reason?: MissReason;
+  better?: 'todo' | 'active' | 'done';
+}
+
+/** The long "how to write your line" is for the first puzzle of the session; after that, a line. */
+let toldHowToWrite = false;
+
 /** The puzzle's game as a tree, up to the opponent's move that sets it up. */
 function buildTree(p: LichessPuzzle) {
   const tree = new MoveTree();
@@ -30,6 +52,22 @@ function buildTree(p: LichessPuzzle) {
     id = next;
   }
   return { tree, startId: id, beforeId: tree.get(id).parent ?? tree.root, you: tree.get(id).pos.turn };
+}
+
+/**
+ * Picked up again: as far as the solution's moves on the board go and, solving move by move, their
+ * reply if you'd left before it came.
+ */
+function restoredTip(tree: MoveTree, startId: string, solution: readonly string[] | undefined, you: Color): string {
+  let id = startId;
+  for (let next = tree.children(id).find((k) => k.tags.includes('solution')); next; next = tree.children(id).find((k) => k.tags.includes('solution'))) id = next.id;
+  const at = tree.get(id);
+  if (solution && at.pos.turn !== you) {
+    const step = at.ply - tree.get(startId).ply;
+    const reply = step < solution.length ? tree.add(id, solution[step], 'solution') : undefined;
+    if (reply) id = reply;
+  }
+  return id;
 }
 
 /**
@@ -58,6 +96,8 @@ export function PuzzleSolver({
   reviewNotes,
   orientation,
   betterMove,
+  saved,
+  onKeep,
 }: {
   puzzle: LichessPuzzle;
   mode: 'write' | 'play';
@@ -93,13 +133,27 @@ export function PuzzleSolver({
    * position before it — any move Stockfish says holds. The puzzle counts as solved with both right.
    */
   betterMove?: { played: string; engine?: string; judge: (fromKey: string, uci: string) => Promise<{ ok: boolean; mine?: Score; ref?: Score }> };
+  /** Where you were on this puzzle (it opens there), and a way to keep that as you go. */
+  saved?: SolverSnapshot;
+  onKeep?: (s: SolverSnapshot) => void;
 }) {
-  const built = useMemo(() => buildTree(puzzle), [puzzle]);
+  // (What it was opened with: later snapshots are only for keeping.)
+  const [restored] = useState(() => saved);
+  const built = useMemo(() => {
+    const b = buildTree(puzzle);
+    if (restored) restoreTree(b.tree, restored.tree);
+    return b;
+  }, [puzzle, restored]);
   const { tree, startId, you } = built;
   const solution = puzzle.puzzle.solution;
-  const [, setVersion] = useState(0);
+  const [version, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
-  const [cursor, setCursor] = useState(built.beforeId);
+  const [cursor, setCursor] = useState(() => {
+    if (!restored) return built.beforeId;
+    if (restored.better === 'active') return built.beforeId;
+    if (mode === 'play' && restored.phase === 'solve') return restoredTip(tree, startId, solution, you);
+    return restored.cursor !== built.beforeId && tree.has(restored.cursor) ? restored.cursor : startId;
+  });
   /**
    * Go to a move (the list, ◀ ▶). While you write, that's only where your next move goes: the board
    * stays on the puzzle (your line up to there is drawn as arrows); afterwards the board shows it.
@@ -107,15 +161,15 @@ export function PuzzleSolver({
   const go = (id: string) => setCursor(id);
   // Writing (or playing), then — when your lines missed one of their replies — Lichess's line played
   // through to it, for you to answer on the spot; then the study.
-  const [phase, setPhase] = useState<'solve' | 'replay' | 'done'>('solve');
+  const [phase, setPhase] = useState<'solve' | 'replay' | 'done'>(restored?.phase ?? 'solve');
   /** The replay has reached the reply you didn't write: your move. */
   const [replayReady, setReplayReady] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>(null);
   const [flash, setFlash] = useState<'good' | 'bad' | null>(null);
-  const [wrong, setWrong] = useState<string>();
+  const [wrong, setWrong] = useState<string | undefined>(restored?.wrong);
   // Play mode: where the solution has got to, and whether a wrong move was played.
-  const [tip, setTip] = useState(startId);
-  const failed = useRef(false);
+  const [tip, setTip] = useState(() => (restored ? restoredTip(tree, startId, mode === 'play' && restored.phase === 'solve' ? solution : undefined, you) : startId));
+  const failed = useRef(!!restored?.failed);
   // Writing: the board stays on the puzzle's position. A square you picked, a promotion to choose,
   // a word about a move that isn't legal, and what you're typing.
   const settings = useSettings();
@@ -132,44 +186,72 @@ export function PuzzleSolver({
   }, [cursor]);
   // After a miss: why (one tap), then you replay the solution yourself — your moves, their replies
   // played for you — before the next puzzle. Doing it beats watching it.
-  const [won, setWon] = useState<boolean>();
-  const [relearn, setRelearn] = useState<'todo' | 'active' | 'done'>('todo');
+  const [won, setWon] = useState<boolean | undefined>(restored?.won);
+  const [relearn, setRelearn] = useState<'todo' | 'active' | 'done'>(restored?.relearned ? 'done' : 'todo');
   const [hint, setHint] = useState<string>();
-  const [reason, setReason] = useState<MissReason>();
+  const [reason, setReason] = useState<MissReason | undefined>(restored?.reason);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (f: () => void, ms: number) => timers.current.push(setTimeout(f, ms));
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  // The whole how-to the first time; after that, a line.
+  const [howTo] = useState(() => !toldHowToWrite);
+  const side = you === 'white' ? 'White' : 'Black';
 
-  // The opponent's move that sets it up, then your turn.
+  // The opponent's move that sets it up, then your turn. (Picked up again: straight where you were.)
   useEffect(() => {
-    const t = setTimeout(() => {
-      setCursor(startId);
-      setFeedback({
-        kind: 'info',
-        text: betterMove ? (
-          <>
-            You played <b>{betterMove.played}</b>. How does {you === 'white' ? 'White' : 'Black'} punish it?
-            {mode === 'write' ? ' Tap or drag their moves.' : ''}
-          </>
-        ) :
-          mode === 'write' && phone ? (
+    if (mode === 'write') toldHowToWrite = true;
+    if (restored && restored.phase === 'done') return setFeedback(doneFeedback());
+    const t = setTimeout(
+      () => {
+        if (!restored) setCursor((c) => (c === built.beforeId ? startId : c));
+        setFeedback({
+          kind: failed.current ? 'bad' : 'info',
+          text: betterMove ? (
             <>
-              Your turn ({you === 'white' ? 'White' : 'Black'}). <b>Write your line to the end</b> — tap or drag each move as things stand in your
-              line (the board stays put).
+              You played <b>{betterMove.played}</b>. How does {side} punish it?
+              {mode === 'write' ? ' Tap or drag their moves.' : ''}
+            </>
+          ) : mode === 'write' && !howTo ? (
+            <>
+              Your turn ({side}). <b>Write your whole line, then Check.</b>
+            </>
+          ) : mode === 'write' && phone ? (
+            <>
+              Your turn ({side}). <b>Write your line to the end</b> — tap or drag each move as things stand in your line (the board stays put).
             </>
           ) : mode === 'write' ? (
             <>
-              Your turn ({you === 'white' ? 'White' : 'Black'}). <b>Write your line to the end without moving the pieces</b>: tap a piece's square,
-              then where it goes, as things stand in your line (the board stays on the puzzle) — your moves and their best replies, until the
-              outcome is clear. Other replies are optional. Nothing is checked until you say so.
+              Your turn ({side}). <b>Write your line to the end without moving the pieces</b>: tap a piece's square, then where it goes, as things
+              stand in your line (the board stays on the puzzle) — your moves and their best replies, until the outcome is clear. Other replies are
+              optional. Nothing is checked until you say so.
             </>
+          ) : failed.current ? (
+            'That’s not it — the puzzle counts as missed. Try again, or show the solution.'
           ) : (
-            <>Your turn — find the best move for {you === 'white' ? 'White' : 'Black'}.</>
+            <>Your turn — find the best move for {side}.</>
           ),
-      });
-    }, 450);
+        });
+      },
+      restored ? 0 : 450,
+    );
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startId, mode, you, phone]);
+  /** What to say on a puzzle picked up again after it was done. */
+  function doneFeedback(): Feedback {
+    if (restored?.better === 'active')
+      return {
+        kind: 'info',
+        text: (
+          <>
+            Now find a better move than <b>{betterMove?.played}</b>. Anything that holds counts.
+          </>
+        ),
+      };
+    if (restored?.relearned) return { kind: 'good', text: <>✓ That's the solution. It comes back tomorrow, to solve again from scratch.</> };
+    if (restored?.won) return { kind: 'good', text: restored.soft ? '✓ Solved (a soft pass).' : '✓ Solved.' };
+    return { kind: 'hint', text: phone ? 'Missed. The solution is in green.' : 'Missed. The solution is in green — step through it, try other moves, ask Stockfish.' };
+  }
 
   const node = tree.get(cursor);
   const flashFor = (f: 'good' | 'bad') => {
@@ -183,14 +265,14 @@ export function PuzzleSolver({
     bump();
   };
   // A blunder's card: their punishment first, then a better move — the result once both are done.
-  const [better, setBetter] = useState<'todo' | 'active' | 'done'>('todo');
-  const firstPart = useRef<{ win: boolean; soft: boolean } | undefined>(undefined);
+  const [better, setBetter] = useState<'todo' | 'active' | 'done'>(restored?.better ?? 'todo');
+  const firstPart = useRef<{ win: boolean; soft: boolean } | undefined>(restored?.won !== undefined ? { win: restored.won, soft: !!restored.soft } : undefined);
   const finish = (win: boolean, soft = false) => {
     setPhase('done');
     setWon(win);
+    firstPart.current = { win, soft };
     if (!win) addSolution();
-    if (betterMove) firstPart.current = { win, soft };
-    else onResult(win, soft);
+    if (!betterMove) onResult(win, soft);
   };
   const startBetter = () => {
     setBetter('active');
@@ -455,7 +537,7 @@ export function PuzzleSolver({
   const giveUp = () => {
     setConfirmGiveUp(false);
     addSolution();
-    setFeedback({ kind: 'hint', text: 'The solution is in green — step through it, try other moves, ask Stockfish.' });
+    setFeedback({ kind: 'hint', text: phone ? 'The solution is in green.' : 'The solution is in green — step through it, try other moves, ask Stockfish.' });
     setCursor(startId);
     finish(false);
   };
@@ -607,6 +689,33 @@ export function PuzzleSolver({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Kept as you go, so leaving and coming back opens it where you were. Halfway through Lichess's line
+  // to a reply you didn't write, it's kept as written (you check it again); their line stays out of sight.
+  useEffect(() => {
+    if (!onKeep) return;
+    const replaying = phase === 'replay';
+    onKeep({
+      tree: snapshotTree(tree, built.beforeId, (n) => n.tags.filter((t) => t !== 'game' && !(replaying && t === 'solution'))),
+      cursor: replaying ? startId : cursor,
+      phase: replaying ? 'solve' : phase,
+      won,
+      soft: firstPart.current?.soft || undefined,
+      failed: failed.current || undefined,
+      wrong,
+      relearned: relearn === 'done' || undefined,
+      reason,
+      better: betterMove ? better : undefined,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version, cursor, phase, won, relearn, reason, better, wrong, feedback]);
+
+  // A phone's box under the board: each new step (checked, missed, replaying the solution, a better
+  // move to find) starts at its top, where it says what to do.
+  const infoRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (infoRef.current) infoRef.current.scrollTop = 0;
+  }, [phase, relearn, better, replayReady]);
+
   // The players, as on Lichess: name, title, rating — and which side you are.
   const strip = (c: Color, extra?: ReactNode) => {
     const pl = puzzle.game.players?.find((x) => x.color === c);
@@ -647,12 +756,13 @@ export function PuzzleSolver({
       onSquareDrag={blind ? drag : undefined}
     />
   );
-  const feedbackEl = (
-        <div className={`feedback ${feedback?.kind ?? ''}`}>
-          <div>{feedback?.text ?? '…'}</div>
-          {phase === 'done' && gameNote && <div className="small" style={{ marginTop: 6 }}>{gameNote}</div>}
-          {phase === 'done' && (!betterMove || better === 'done') && reviewNotes}
-          {phase === 'done' && !gameNote && (
+  // Once it's done: your game, your notes on it, the puzzle's rating and what it did to yours. (On a
+  // phone after the verdict, your line and why you missed it: the box under the board is small.)
+  const doneDetails = phase === 'done' && (
+    <>
+          {gameNote && <div className="small" style={{ marginTop: 6 }}>{gameNote}</div>}
+          {(!betterMove || better === 'done') && reviewNotes}
+          {!gameNote && (
             <div className="small" style={{ marginTop: 6 }}>
               Puzzle rated <b>{p.rating}</b>
               {p.themes.length > 0 && <span className="muted puzzle-themes"> · {p.themes.slice(0, 4).join(', ')}</span>}
@@ -671,7 +781,13 @@ export function PuzzleSolver({
               {review && <span className="muted"> · a puzzle you missed before (not rated)</span>}
             </div>
           )}
-        </div>
+    </>
+  );
+  const feedbackEl = (
+    <div className={`feedback ${feedback?.kind ?? ''}`}>
+      <div>{feedback?.text ?? '…'}</div>
+      {!phone && doneDetails}
+    </div>
   );
   const writeTools = mode === 'write' && phase === 'solve' && (
     <>
@@ -723,8 +839,8 @@ export function PuzzleSolver({
     </button>
   );
   const showSolutionBtn = phase === 'solve' && !confirmGiveUp && (
-    <button className="small ghost" onClick={() => setConfirmGiveUp(true)}>
-      Show solution
+    <button className="small ghost" onClick={() => setConfirmGiveUp(true)} title="Show the solution (it counts as a miss)">
+      {phone ? 'Solution' : 'Show solution'}
     </button>
   );
   const giveUpConfirm = phase === 'solve' && confirmGiveUp && (
@@ -738,6 +854,12 @@ export function PuzzleSolver({
         Yes, show it
       </button>
     </div>
+  );
+  // Replaying the solution and stuck: the move, as an arrow (as after a wrong one).
+  const showMoveBtn = relearning && cursor === tip && node.pos.turn === you && !hint && (
+    <button onClick={() => setHint(solution[node.ply - tree.get(startId).ply])} title="An arrow for the solution's move here">
+      Show the move
+    </button>
   );
   const replayBtn = phase === 'done' && won === false && relearn === 'todo' && (
     <button className="primary" onClick={startRelearn} title="You play your moves, their replies come by themselves — doing it sticks better than watching">
@@ -812,14 +934,15 @@ export function PuzzleSolver({
           {strip(orientation ?? you, clockEl)}
         </div>
         {boardSize.grip}
-        <div className="pp-info">
+        <div className="pp-info" ref={infoRef}>
           {/* The instructions step aside once you've started writing: room for your line. */}
           {!(mode === 'write' && phase === 'solve' && writtenMain.length > 0 && feedback?.kind === 'info') && feedbackEl}
           {error && <div className="error small">{error}</div>}
-          {missReview}
           <div className="pp-tree">{treeEl}</div>
+          {/* (Replaying the solution: room for what to do; why you missed it comes back after.) */}
+          {!relearning && missReview}
           {writeTools}
-          {mode === 'write' && showSolutionBtn && <div className="row pp-give-up">{showSolutionBtn}</div>}
+          {doneDetails && <div className="pp-details">{doneDetails}</div>}
           {engineEl}
           {phase === 'done' && <div className="row">{lichessLink}</div>}
         </div>
@@ -827,13 +950,16 @@ export function PuzzleSolver({
           <div className="pp-actions">
             {checkBtn}
             {/* After a miss: replay the solution first, then the next puzzle. */}
-            {replayBtn || (!relearning && nextBtn)}
+            {replayBtn || showMoveBtn || (!relearning && nextBtn)}
             {takeBack}
             <span className="spacer" />
             <span className="pp-nav">
-              <button onClick={() => go(startId)} aria-label="The puzzle's position" title="The puzzle's position">
-                ⏮
-              </button>
+              {/* (Not while you write: room for Solution; ◀ gets you there.) */}
+              {!(mode === 'write' && phase === 'solve') && (
+                <button onClick={() => go(startId)} aria-label="The puzzle's position" title="The puzzle's position">
+                  ⏮
+                </button>
+              )}
               <button onClick={back} aria-label="Back">
                 ◀
               </button>
@@ -841,7 +967,7 @@ export function PuzzleSolver({
                 ▶
               </button>
             </span>
-            {mode !== 'write' && showSolutionBtn}
+            {showSolutionBtn}
           </div>
         )}
       </div>

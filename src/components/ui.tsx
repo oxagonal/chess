@@ -156,8 +156,8 @@ export function TableWrap({ children }: { children: ReactNode }) {
   return <div className="table-wrap">{children}</div>;
 }
 
-/** A "⋯" button that opens a small menu of less-used actions. */
-export function MoreMenu({ children, label = 'More actions' }: { children: ReactNode; label?: string }) {
+/** A "⋯" button (or `trigger`, e.g. "Help") that opens a small menu of less-used actions. */
+export function MoreMenu({ children, label = 'More actions', trigger = '⋯' }: { children: ReactNode; label?: string; trigger?: ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -176,7 +176,7 @@ export function MoreMenu({ children, label = 'More actions' }: { children: React
   return (
     <div className="menu" ref={ref}>
       <button className="small menu-trigger" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>
-        ⋯
+        {trigger}
       </button>
       {open && (
         <div className="menu-pop" role="menu" onClick={() => setOpen(false)}>

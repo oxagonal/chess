@@ -580,6 +580,19 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 .pz-mode-count .badge.due { font-size: 15px; padding: 2px 10px; }
 .pz-mode-go { color: var(--muted); font-size: 22px; flex: none; }
 .pz-mode-extra { padding: 0 18px 12px; margin-top: -6px; }
+/* A kind with nothing due: not a link, just when the next one comes back. */
+.pz-mode.idle .pz-mode-text b { color: var(--muted); }
+.pz-mode.idle:hover { background: none; }
+.pz-hero-go { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+/* Connecting Lichess: one line, which ✕ puts away. */
+.pz-connect { gap: 8px; align-items: center; flex-wrap: nowrap; padding-top: 8px; padding-bottom: 8px; }
+.pz-connect-text { flex: 1; min-width: 0; font-size: 13.5px; }
+.pz-connect > button { flex: none; }
+.pz-connect-x { padding: 0 8px; }
+/* The end of a block on a phone: what it says scrolls, the buttons stay at the bottom; the numbers in one row. */
+.pz-summary { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
+.pz-summary > .block-summary { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.pz-summary-actions > .btn, .pz-summary-actions > button { flex: 1 1 0; justify-content: center; min-height: 40px; }
 .pz-settings-box > summary { cursor: pointer; list-style: none; }
 .pz-settings-box > summary::-webkit-details-marker { display: none; }
 .pz-settings-box > summary::before { content: '▸ '; color: var(--muted); }
@@ -590,14 +603,19 @@ button.chip:hover:not(:disabled) { background: var(--border); }
   .pz-hero { padding: 18px; }
   .pz-hero h1 { font-size: 22px; }
   .pz-hero > .row { flex-wrap: wrap; }
-  .pz-hero > .row > .btn { flex: 1 1 100%; justify-content: center; }
+  .pz-hero > .row > .pz-hero-go { flex: 1 1 100%; }
+  .pz-hero-go > .btn { flex: 1 1 0; justify-content: center; white-space: nowrap; }
+  .pz-summary-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .pz-summary-stats .stat { padding: 8px 8px 9px; text-align: center; box-shadow: none; }
+  .pz-summary-stats .stat .v { font-size: 18px; }
+  .pz-summary-stats .stat .l { font-size: 9px; letter-spacing: .03em; line-height: 1.25; }
   .pz-mode { padding: 12px 14px; }
 }
 .puzzle-phone { --pp-reserve: 262px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; container-type: size; }
 .pp-board { flex: none; align-self: center; width: calc(min(100cqw, max(160px, 100cqh - var(--pp-reserve))) * var(--board-scale, 1)); display: flex; flex-direction: column; gap: 4px; }
 .pp-board > .player-strip { min-height: 26px; padding-top: 2px; padding-bottom: 2px; font-size: 13px; }
 .pp-info { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-.pp-info > .feedback { flex: none; padding: 8px 10px; font-size: 13.5px; }
+.pp-info > .feedback { flex: none; min-height: 0; padding: 8px 10px; font-size: 13.5px; }
 .pp-tree { flex: none; }
 .pp-tree .move-tree { max-height: 68px; overflow-y: auto; font-size: 13.5px; }
 .pp-info .miss-review { padding: 8px 10px; }
@@ -607,12 +625,27 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 .give-up-confirm > button { min-height: 36px; }
 button.danger-ghost { color: var(--warn); border-color: rgba(214, 160, 60, 0.5); background: transparent; }
 /* Phones: the verdict, then why (compact), your line from the puzzle on, the rest. */
-.pp-info .miss-review { padding: 6px 8px; gap: 6px !important; }
-.pp-info .reason-chips > .small:first-child { width: 100%; }
+.pp-info .miss-review { padding: 0 2px; gap: 6px !important; background: none; border: none; box-shadow: none; }
+.pp-details { flex: none; padding: 0 2px; }
+.pp-details > .small:first-child { margin-top: 0 !important; }
+.pp-info .reason-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.pp-info .reason-chips > .small:first-child { grid-column: 1 / -1; }
+.pp-info .reason-chips .chip { padding: 3px 5px; min-height: 32px; border-radius: 10px; text-align: center; justify-content: center; line-height: 1.2; font-size: 12px; }
 .pp-info .feedback .puzzle-themes { display: none; }
 .pp-tree .mt-more { font-size: 12.5px; }
 .pp-actions > button { min-height: 40px; }
 .pp-actions > button:not(.primary):not(.ghost) { min-width: 40px; padding: 0 8px; }
+/* An endgame drill on a phone: the puzzle's one screen (no players' strips, so a bigger board), the
+   drill's name in the bar on top, and Help and ⋯ in the bottom row opening upwards. */
+.endgame-phone { --pp-reserve: 200px; }
+.eg-bar { flex-wrap: nowrap; }
+.eg-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.eg-bar > button { flex: none; }
+.pp-actions .menu-pop { top: auto; bottom: calc(100% + 6px); }
+.pp-actions .menu-pop button { color: var(--text); font-size: 14px; }
+.pp-actions .menu-trigger { min-height: 40px; min-width: 44px; padding: 0 12px; font-size: 14px; }
+.pp-actions > .menu:last-child .menu-trigger { font-size: 15px; }
+.endgame-phone .pp-info .mono { overflow-wrap: anywhere; }
 .puzzle-clock.compact { margin-left: auto; padding-left: 8px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .puzzle-clock.compact.over { color: var(--warn); }
 
@@ -977,7 +1010,6 @@ details[open] > .ctree-summary::before { transform: rotate(90deg); }
 /* Take back: a real button (the size of the arrows), not a small ✕. */
 button.take-back { white-space: nowrap; }
 .pp-actions > button.take-back { padding: 0 12px; }
-.pp-give-up { justify-content: flex-end; }
 /* Right thumb (Settings): the main buttons of a phone's bottom row on the right; the move arrows keep
    their order (in their own group, or by moving the rest to the left). */
 @media (max-width: 700px) {

@@ -102,6 +102,45 @@ export class MoveTree {
   }
 }
 
+/** The moves after a node, each with its tags, in order (a node before its children, first choices first). */
+export type TreeSnapshot = [id: string, tags: NodeTag[]][];
+
+/**
+ * What's been added after `fromId` (your lines, the solution, what you explored), to keep and add back
+ * later with restoreTree, e.g. a puzzle you were writing when you left the tab. Node ids are the moves'
+ * path, so they come back the same and a kept cursor still points at its move.
+ */
+export function snapshotTree(tree: MoveTree, fromId: string, keep: (n: TreeNode) => NodeTag[] = (n) => n.tags): TreeSnapshot {
+  const out: TreeSnapshot = [];
+  // (A move kept for none of its tags is left out, but not what follows it: e.g. the game's moves,
+  // which come back with the puzzle, and your lines after them.)
+  const walk = (id: string) => {
+    for (const k of tree.children(id)) {
+      const tags = keep(k);
+      if (tags.length) out.push([k.id, tags]);
+      walk(k.id);
+    }
+  };
+  walk(fromId);
+  return out;
+}
+
+/** Add a snapshot's moves back (where they still play); the ids of the moves it added. */
+export function restoreTree(tree: MoveTree, snap: TreeSnapshot): string[] {
+  const added: string[] = [];
+  for (const [id, tags] of snap) {
+    const cut = id.lastIndexOf(' ');
+    if (cut < 0) continue;
+    const parent = id.slice(0, cut);
+    if (!tree.has(parent)) continue;
+    for (const tag of tags) {
+      const got = tree.add(parent, id.slice(cut + 1), tag);
+      if (got && !added.includes(got)) added.push(got);
+    }
+  }
+  return added;
+}
+
 /**
  * "Same answer to…": your answer to one of their moves, written against their other moves too — every
  * other move of the piece they moved (`piece`, e.g. any king move), or every other legal reply (`all`).

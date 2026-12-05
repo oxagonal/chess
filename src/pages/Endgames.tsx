@@ -5,22 +5,25 @@
  * the moves that would have kept it. Each drill comes back spaced: a clean finish waits longer, a
  * slip brings it back tomorrow. Time here counts as study (endgames) on the Plan tab.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Chess } from 'chessops/chess';
 import { makeFen, parseFen } from 'chessops/fen';
 import { db } from '../db/db';
-import { useActivityClock, useNow } from '../hooks';
+import { PHONE_QUERY, useActivityClock, useMediaQuery, useNow } from '../hooks';
 import { Board } from '../components/Board';
+import { useBoardScale } from '../components/BoardGrip';
 import { EndgameAnalysis } from '../components/EndgameAnalysis';
-import { fmtDate } from '../components/ui';
+import { fmtDate, MoreMenu } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
 import { bestReplies, finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, repetitionAfter, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
 import { chooseReply, onScan, recordTry, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
-import { href } from '../router';
+import { href, navigate, replaceHash } from '../router';
+import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
+import type { PageProps } from '../App';
 
 /** A drill to play: a classic one, or a position from your game. */
 interface Playable {
@@ -47,11 +50,15 @@ function fromGame(p: EndgameProgress): Playable | undefined {
   return { id: p.id, title: `Against ${p.game.opponent}, ${fmtDate(p.game.playedAt)}`, fen: p.fen, goal: p.goal, game: p.game, progress: p };
 }
 
-export function EndgamesPage() {
+/**
+ * The list, or a drill: #/endgames?drill=<id> plays it, picking it up where you were if you'd left it
+ * (services/exercises keeps its moves for the session); ?drill=next plays the next one due.
+ */
+export function EndgamesPage({ route }: PageProps) {
   useActivityClock({ third: 'study', topic: 'endgames', what: 'endgames' });
   const rows = useLiveQuery(() => db.endgames.toArray(), []);
   const now = useNow();
-  const [playing, setPlaying] = useState<Playable>();
+  const drillId = route.query.get('drill') ?? undefined;
   const scan = useScan();
   // Your new games' endgames are checked whenever you come here (each game once).
   useEffect(() => {
@@ -67,15 +74,29 @@ export function EndgamesPage() {
   const due = all.filter((p) => isDue(p.progress, now) || (p.game && !p.progress?.tries));
   const fresh = all.filter((p) => !p.game && !p.progress?.tries);
   const next = (skip?: string) => [...due, ...fresh].find((p) => p.id !== skip);
+  // "The next one": its own address in its place (the list if there's none).
+  const nextId = rows && drillId === 'next' ? (next()?.id ?? '') : undefined;
+  useEffect(() => {
+    if (nextId !== undefined) replaceHash(nextId ? endgameHref(nextId) : href('endgames'));
+  }, [nextId]);
+  const setPlaying = (p: Playable) => navigate('endgames', { drill: p.id });
+  const playing = drillId && drillId !== 'next' ? all.find((p) => p.id === drillId) : undefined;
 
-  if (!rows) return null;
+  if (!rows || drillId === 'next') return null;
   if (playing)
     return (
       <Player
-        key={`${playing.id}|${playing.progress?.tries ?? 0}`}
-        drill={{ ...playing, progress: progress.get(playing.id) }}
-        onBack={() => setPlaying(undefined)}
-        onNext={() => setPlaying(next(playing.id))}
+        key={playing.id}
+        drill={playing}
+        onBack={() => {
+          // Left on purpose: nothing to pick up again.
+          keepDrill(null);
+          navigate('endgames');
+        }}
+        onNext={() => {
+          const n = next(playing.id);
+          if (n) replaceHash(endgameHref(n.id));
+        }}
         hasNext={!!next(playing.id)}
       />
     );
@@ -92,7 +113,7 @@ export function EndgamesPage() {
         <h1 style={{ margin: 0 }}>Endgames</h1>
         <span className="spacer" />
         {next() && (
-          <button className="primary" onClick={() => setPlaying(next())}>
+          <button className="primary" onClick={() => { const n = next(); if (n) setPlaying(n); }}>
             {due.length ? `Practise ${due.length} due` : 'Start the next one'}
           </button>
         )}
@@ -225,15 +246,22 @@ interface Setups {
 }
 
 function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: () => void; onNext: () => void; hasNext: boolean }) {
+  // Where you were in this drill, if you'd left it this session: the same position, your moves on it.
+  const [saved] = useState(() => getDrill(drill.id));
   // A classic drill is the textbook position the first time; after that, set up another way (checked
   // with the tablebase), so it's the idea you learn and not one position.
   const classic = drill.game ? undefined : ENDGAME_DRILLS.find((d) => d.id === drill.id && d.vary);
-  const [wantVariant, setWantVariant] = useState(() => !!classic && (drill.progress?.tries ?? 0) > 0);
-  const [variant, setVariant] = useState<Variant | null>();
+  const keptVariant = saved && saved.fen !== drill.fen ? saved : undefined;
+  const [wantVariant, setWantVariant] = useState(() => (saved ? !!keptVariant : !!classic && (drill.progress?.tries ?? 0) > 0));
+  const [variant, setVariant] = useState<Variant | null | undefined>(() =>
+    keptVariant ? { fen: keptVariant.fen, title: keptVariant.variant?.title ?? drill.title, hint: keptVariant.variant?.hint ?? drill.hint ?? '' } : undefined,
+  );
   const [asked, setAsked] = useState(0);
   const last = useRef<string>(undefined);
   useEffect(() => {
     if (!classic || !wantVariant) return;
+    // (The one you were playing: not another until you ask.)
+    if (keptVariant && !asked) return;
     const c = new AbortController();
     setVariant(undefined);
     variantOf(classic, c.signal, last.current)
@@ -255,7 +283,7 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
   const bar = (
     <div className="row">
       <button className="small ghost" onClick={onBack}>
-        ← Endgames
+        ‹ Endgames
       </button>
       <span className="spacer" />
       {hasNext && (
@@ -279,23 +307,69 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
         <div className="panel">This position can’t be played here: it isn’t one the tablebase knows (7 pieces or fewer, a legal position not yet over).</div>
       </div>
     );
-  return <Drill key={shown.fen} start={start} drill={shown} setups={setups} onBack={onBack} onNext={onNext} hasNext={hasNext} />;
+  return (
+    <Drill
+      key={shown.fen}
+      start={start}
+      drill={shown}
+      variant={shown.fen !== drill.fen ? { title: shown.title, hint: shown.hint } : undefined}
+      baseTitle={drill.title}
+      saved={saved?.fen === shown.fen ? saved : undefined}
+      setups={setups}
+      onBack={onBack}
+      onNext={onNext}
+      hasNext={hasNext}
+    />
+  );
 }
 
-function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess; drill: Playable; setups?: Setups; onBack: () => void; onNext: () => void; hasNext: boolean }) {
+/** Your moves from the start, played again (as far as they go). */
+function replay(start: Chess, moves: readonly string[]): Ply[] {
+  const out: Ply[] = [{ pos: start }];
+  for (const uci of moves) {
+    const r = playUci(out[out.length - 1].pos, uci);
+    if (!r) break;
+    out.push({ pos: r.pos, uci: r.uci, san: r.san });
+  }
+  return out;
+}
+
+function Drill({
+  start,
+  drill,
+  variant,
+  baseTitle,
+  saved,
+  setups,
+  onBack,
+  onNext,
+  hasNext,
+}: {
+  start: Chess;
+  drill: Playable;
+  /** Another setup of a classic: its title and hint (kept with your moves, so it comes back the same). */
+  variant?: { title: string; hint?: string };
+  baseTitle: string;
+  /** Where you were, if you'd left it: your moves, and what had been said and shown. */
+  saved?: DrillSnapshot;
+  setups?: Setups;
+  onBack: () => void;
+  onNext: () => void;
+  hasNext: boolean;
+}) {
   // You play the side to move in the drill's position.
   const you = start.turn;
-  const [line, setLine] = useState<Ply[]>([{ pos: start }]);
+  const [line, setLine] = useState<Ply[]>(() => (saved ? replay(start, saved.moves) : [{ pos: start }]));
   // The tablebase's answer for a position you're to move in.
   const [answer, setAnswer] = useState<{ fen: string; tb: TbAnswer }>();
-  const [feedback, setFeedback] = useState<Feedback>({ kind: 'info', text: goalText(drill) + '.' });
+  const [feedback, setFeedback] = useState<Feedback>(() => saved?.feedback ?? { kind: 'info', text: goalText(drill) + '.' });
   const [flash, setFlash] = useState<'good' | 'bad' | null>(null);
-  const [slipped, setSlipped] = useState<{ keepers: TbMove[] }>();
-  const [helped, setHelped] = useState(false);
-  const [hint, setHint] = useState(false);
-  const [arrow, setArrow] = useState<string>();
-  const [over, setOver] = useState(false);
-  const [gaveUp, setGaveUp] = useState(false);
+  const [slipped, setSlipped] = useState<{ keepers: TbMove[] } | undefined>(() => (saved?.slipped ? { keepers: saved.slipped } : undefined));
+  const [helped, setHelped] = useState(!!saved?.helped);
+  const [hint, setHint] = useState(!!saved?.hint);
+  const [arrow, setArrow] = useState<string | undefined>(saved?.arrow);
+  const [over, setOver] = useState(!!saved?.over);
+  const [gaveUp, setGaveUp] = useState(!!saved?.gaveUp);
   const [demo, setDemo] = useState<Demo>();
   // The analysis board, over the drill (which waits where it was).
   const [analysis, setAnalysis] = useState(false);
@@ -304,9 +378,31 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
   const [attempt, setAttempt] = useState(0);
   // Slips on the way, and whether you had help (a move shown, or watched it played): either way the try
   // isn't clean. Help counts until you leave the drill, Start again included.
-  const slips = useRef(0);
-  const help = useRef(false);
+  const slips = useRef(saved?.slips ?? 0);
+  const help = useRef(!!saved?.help);
   const ctrl = useRef<AbortController>(undefined);
+  const phone = useMediaQuery(PHONE_QUERY);
+  const boardSize = useBoardScale('endgames');
+  // Kept as you go, so leaving (another tab, the app in the background) and coming back opens it where you were.
+  useEffect(() => {
+    keepDrill({
+      id: drill.id,
+      title: baseTitle,
+      fen: drill.fen,
+      variant,
+      moves: line.slice(1).map((p) => p.uci!),
+      slipped: slipped?.keepers,
+      over,
+      gaveUp,
+      feedback,
+      slips: slips.current,
+      help: help.current,
+      helped,
+      hint,
+      arrow,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line, slipped, over, gaveUp, feedback, helped, hint, arrow]);
   useEffect(() => {
     const c = new AbortController();
     ctrl.current = c;
@@ -422,12 +518,15 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [demo?.plies.length, demo?.end, !!demo, attempt, analysis]);
-  // …and played on the board, a move every so often while it's playing.
+  // …and played on the board, a move every so often while it's playing. (Not on every move fetched
+  // ahead: that would start the wait again each time, and nothing would play until the whole line was in.)
+  const nextReady = !!demo && demo.at < demo.plies.length;
   useEffect(() => {
-    if (!demo?.playing || demo.at >= demo.plies.length) return;
+    if (!demo?.playing || !nextReady) return;
     const t = setTimeout(() => setDemo((d) => d && { ...d, at: d.at + 1 }), demo.at === 0 ? 400 : DEMO_STEP_MS);
     return () => clearTimeout(t);
-  }, [demo]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo?.playing, demo?.at, nextReady]);
 
   const watch = () => {
     help.current = true;
@@ -594,23 +693,184 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
         onClose={() => setAnalysis(false)}
       />
     );
+  const boardEl = (
+    <Board
+      pos={cur.pos}
+      orientation={you}
+      interactive={playing && !waiting && !!tb && yourTurn}
+      lastMove={cur.uci}
+      onMove={onMove}
+      flash={flash}
+      arrows={arrow ? [{ uci: arrow, brush: 'green' }] : undefined}
+    />
+  );
+  const gameNote = drill.game && (
+    <>
+      In the game you played <b>{drill.game.played}</b> here
+      {revealed && drill.game.best.length ? <>; what kept it: {drill.game.best.slice(0, 4).join(', ')}{drill.game.best.length > 4 ? '…' : ''}</> : null}
+      . <a href={href(`games/${encodeURIComponent(drill.game.id)}`, { ply: String(drill.game.ply) })}>Open the game</a>
+    </>
+  );
+  const feedbackEl = demo ? (
+    <div className="feedback">
+      {demoDone
+        ? `${demo.end || 'That’s the idea.'} Now try it yourself.`
+        : `The tablebase plays both sides from where you were${demo.at ? ` (move ${demo.at} of ${demo.end !== undefined ? demo.plies.length : `${demo.plies.length}…`})` : ''}. Watch how it’s done.`}
+    </div>
+  ) : (
+    <div className={`feedback ${feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : ''}`}>{feedback.text}</div>
+  );
+  const errorEl = error && (
+    <div className="error small row" style={{ gap: 8 }}>
+      <span>{error.retryAt ? `Lichess’s tablebase asked to slow down. Trying again in ${waitSecs} s.` : error.message}</span>
+      {!error.retryAt && (
+        <button className="small" onClick={retry}>
+          Try again
+        </button>
+      )}
+    </div>
+  );
+  const waitingEl = (waiting || (demo && !error && demo.end === undefined && demo.at >= demo.plies.length)) && (
+    <div className="muted small">{yourTurn || demo ? 'Asking Lichess’s tablebase…' : '…'}</div>
+  );
+  const lineEl = sans.length > 0 && <div className="mono small">{formatLine(sans, startPly)}</div>;
+  const hintEl = hint && drill.hint && <div className="note small">{drill.hint}</div>;
+  const helpedEl = helped && !over && !demo && <div className="muted small">With help, this try won't count as clean.</div>;
+  // Watching: back, play or pause, on, and back to your own moves.
+  const demoButtons = demo && (
+    <>
+      <button className="small" onClick={() => step(-1)} disabled={!demo.at} title="A move back" aria-label="A move back">
+        ◀
+      </button>
+      <button
+        className="small"
+        onClick={() => setDemo((d) => d && { ...d, playing: !d.playing, at: !d.playing && demoDone ? 0 : d.at })}
+        title={demo.playing ? 'Pause' : 'Play'}
+      >
+        {demo.playing ? '❚❚ Pause' : demoDone ? '▶ Again' : '▶ Play'}
+      </button>
+      <button className="small" onClick={() => step(1)} disabled={demo.at >= demo.plies.length} title="A move on" aria-label="A move on">
+        ▶
+      </button>
+      <button className={`small ${demoDone ? 'primary' : ''}`} onClick={stopWatching}>
+        Try it yourself
+      </button>
+    </>
+  );
+  // Help (it isn't clean then): an arrow, the idea in words, the tablebase playing it, the analysis board.
+  const helpButtons = [
+    playing && (
+      <button key="move" className="small" onClick={showMove} disabled={!tb || waiting} title="An arrow for a move that keeps it (then it isn't clean)">
+        Show a move
+      </button>
+    ),
+    drill.hint && !hint && (
+      <button key="hint" className="small" onClick={() => setHint(true)}>
+        Hint
+      </button>
+    ),
+    canWatch && (
+      <button key="watch" className="small" onClick={watch} disabled={!!error} title="The tablebase plays both sides from here, a move at a time (then it isn't clean)">
+        Show me how
+      </button>
+    ),
+    <button
+      key="analysis"
+      className="small"
+      onClick={analyse}
+      title={`Move for both sides, with the tablebase's verdict on every move and Stockfish's lines${over ? '' : " (then it isn't clean)"}`}
+    >
+      Analysis board
+    </button>,
+  ];
+  // The rest: stop, from the top, another setup.
+  const moreButtons = [
+    !over && !demo && (
+      <button key="give-up" className="small ghost" onClick={giveUp} title="Stop here and see what keeps it (it comes back tomorrow)">
+        Give up
+      </button>
+    ),
+    <button key="restart" className="small ghost" onClick={restart}>
+      Start again
+    </button>,
+    setups && (
+      <button key="another" className="small ghost" onClick={setups.another} title="The same idea with the pieces elsewhere (checked with the tablebase)">
+        Another position
+      </button>
+    ),
+    setups && !setups.textbook && (
+      <button key="textbook" className="small ghost" onClick={setups.toTextbook}>
+        Textbook position
+      </button>
+    ),
+  ];
+
+  // Phones: one screen, like a puzzle: a bar on top (the way back, the drill, Next), the board as big
+  // as the screen allows, what's happening in a box under it that scrolls on its own, and the buttons
+  // at the bottom: the one that matters now, Help, and ⋯ for the rest.
+  if (phone)
+    return (
+      <div className="col puzzles phone endgame-drill">
+        <div className="pz-live">
+          <div className="row pz-toolbar eg-bar">
+            <button className="btn small ghost" onClick={onBack} title="Back to the endgames">
+              ‹ Endgames
+            </button>
+            <b className="eg-title">{drill.title}</b>
+            {hasNext && (
+              <button className="small" onClick={onNext}>
+                Next ▸
+              </button>
+            )}
+          </div>
+          <div className="puzzle-phone endgame-phone">
+            <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+              {boardEl}
+            </div>
+            {boardSize.grip}
+            <div className="pp-info">
+              {feedbackEl}
+              {errorEl}
+              {waitingEl}
+              {lineEl}
+              {hintEl}
+              {gameNote && <div className="muted small">{gameNote}</div>}
+              {helpedEl}
+            </div>
+            <div className="pp-actions">
+              {demo ? (
+                demoButtons
+              ) : slipped && !over ? (
+                <button className="primary" onClick={takeBack}>
+                  Take back
+                </button>
+              ) : over && hasNext ? (
+                <button className="primary" onClick={onNext}>
+                  Next ▸
+                </button>
+              ) : over ? (
+                <button className="primary" onClick={restart}>
+                  Start again
+                </button>
+              ) : null}
+              <span className="spacer" />
+              <MoreMenu label="Help" trigger="Help">
+                {helpButtons}
+              </MoreMenu>
+              {!demo && <MoreMenu label="More">{moreButtons}</MoreMenu>}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+
   return (
     <div className="board-layout endgame-layout">
-      <div className="board-col col">
-        <Board
-          pos={cur.pos}
-          orientation={you}
-          interactive={playing && !waiting && !!tb && yourTurn}
-          lastMove={cur.uci}
-          onMove={onMove}
-          flash={flash}
-          arrows={arrow ? [{ uci: arrow, brush: 'green' }] : undefined}
-        />
-      </div>
+      <div className="board-col col">{boardEl}</div>
       <div className="col endgame-side" style={{ gap: 10 }}>
         <div className="row">
           <button className="small ghost" onClick={onBack}>
-            ← Endgames
+            ‹ Endgames
           </button>
           <span className="spacer" />
           {hasNext && (
@@ -622,56 +882,16 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
         <div className="panel col" style={{ gap: 8 }}>
           <h2 style={{ margin: 0 }}>{drill.title}</h2>
           <div className="muted small">
-            {goalText(drill)}. The other side defends perfectly.
-            {drill.game && (
-              <>
-                {' '}
-                In the game you played <b>{drill.game.played}</b> here
-                {revealed && drill.game.best.length ? <>; what kept it: {drill.game.best.slice(0, 4).join(', ')}{drill.game.best.length > 4 ? '…' : ''}</> : null}
-                . <a href={href(`games/${encodeURIComponent(drill.game.id)}`, { ply: String(drill.game.ply) })}>Open the game</a>
-              </>
-            )}
+            {goalText(drill)}. The other side defends perfectly.{gameNote && <> {gameNote}</>}
           </div>
-          {demo ? (
-            <div className="feedback">
-              {demoDone
-                ? `${demo.end || 'That’s the idea.'} Now try it yourself.`
-                : `The tablebase plays both sides from where you were${demo.at ? ` (move ${demo.at} of ${demo.end !== undefined ? demo.plies.length : `${demo.plies.length}…`})` : ''}. Watch how it’s done.`}
-            </div>
-          ) : (
-            <div className={`feedback ${feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : ''}`}>{feedback.text}</div>
-          )}
-          {error && (
-            <div className="error small row" style={{ gap: 8 }}>
-              <span>{error.retryAt ? `Lichess’s tablebase asked to slow down. Trying again in ${waitSecs} s.` : error.message}</span>
-              {!error.retryAt && (
-                <button className="small" onClick={retry}>
-                  Try again
-                </button>
-              )}
-            </div>
-          )}
-          {(waiting || (demo && !error && demo.end === undefined && demo.at >= demo.plies.length)) && <div className="muted small">{yourTurn || demo ? 'Asking Lichess’s tablebase…' : '…'}</div>}
-          {sans.length > 0 && <div className="mono small">{formatLine(sans, startPly)}</div>}
-          {hint && drill.hint && <div className="note small">{drill.hint}</div>}
+          {feedbackEl}
+          {errorEl}
+          {waitingEl}
+          {lineEl}
+          {hintEl}
           {demo && (
             <div className="row" style={{ gap: 6 }}>
-              <button className="small" onClick={() => step(-1)} disabled={!demo.at} title="A move back">
-                ◀
-              </button>
-              <button
-                className="small"
-                onClick={() => setDemo((d) => d && { ...d, playing: !d.playing, at: !d.playing && demoDone ? 0 : d.at })}
-                title={demo.playing ? 'Pause' : 'Play'}
-              >
-                {demo.playing ? '❚❚ Pause' : demoDone ? '▶ Again' : '▶ Play'}
-              </button>
-              <button className="small" onClick={() => step(1)} disabled={demo.at >= demo.plies.length} title="A move on">
-                ▶
-              </button>
-              <button className={`small ${demoDone ? 'primary' : ''}`} onClick={stopWatching}>
-                Try it yourself
-              </button>
+              {demoButtons}
             </div>
           )}
           <div className="row" style={{ gap: 6 }}>
@@ -680,48 +900,10 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
                 Take back
               </button>
             )}
-            {playing && (
-              <button className="small" onClick={showMove} disabled={!tb || waiting} title="An arrow for a move that keeps it (then it isn't clean)">
-                Show a move
-              </button>
-            )}
-            {drill.hint && !hint && (
-              <button className="small" onClick={() => setHint(true)}>
-                Hint
-              </button>
-            )}
-            {canWatch && (
-              <button className="small" onClick={watch} disabled={!!error} title="The tablebase plays both sides from here, a move at a time (then it isn't clean)">
-                Show me how
-              </button>
-            )}
-            <button
-              className="small"
-              onClick={analyse}
-              title={`Move for both sides, with the tablebase's verdict on every move and Stockfish's lines${over ? '' : " (then it isn't clean)"}`}
-            >
-              Analysis board
-            </button>
-            {!over && !demo && (
-              <button className="small ghost" onClick={giveUp} title="Stop here and see what keeps it (it comes back tomorrow)">
-                Give up
-              </button>
-            )}
-            <button className="small ghost" onClick={restart}>
-              Start again
-            </button>
-            {setups && (
-              <button className="small ghost" onClick={setups.another} title="The same idea with the pieces elsewhere (checked with the tablebase)">
-                Another position
-              </button>
-            )}
-            {setups && !setups.textbook && (
-              <button className="small ghost" onClick={setups.toTextbook}>
-                Textbook position
-              </button>
-            )}
+            {helpButtons}
+            {moreButtons}
           </div>
-          {helped && !over && !demo && <div className="muted small">With help, this try won't count as clean.</div>}
+          {helpedEl}
         </div>
       </div>
     </div>

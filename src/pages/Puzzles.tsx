@@ -5,21 +5,19 @@
  * they're picked around your Lichess puzzle rating, and your results can count toward it. Every
  * puzzle is kept in your history (synced), with the time it took — for the 1/3 balance.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { ENDGAME_DRILLS } from '../data/endgames';
-import { isDue } from '../lib/endgame';
 import { updateSettings, useSettings } from '../db/settings';
 import { useChaptersAndSets } from '../db/scopes';
 import { useOpeningIndex } from '../components/ChapterTree';
-import { ConnectLichessButton } from '../components/LichessConnect';
 import { Stat, TableWrap, fmtDate } from '../components/ui';
 import { PHONE_QUERY, startOfToday, useActivityClock, useChapterGraphs, useMediaQuery, useNow } from '../hooks';
 import { fmtDuration, weekStart } from '../lib/plan';
 import { chapterPosition } from '../lib/chapters';
 import type { Color } from '../lib/chess';
-import { PuzzleSolver } from '../components/PuzzleSolver';
+import { PuzzleSolver, type SolverSnapshot } from '../components/PuzzleSolver';
 import { nameParts } from '../lib/openingNames';
 import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, stepDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
 import { clock as fmtClock } from '../lib/quickReview';
@@ -31,10 +29,27 @@ import { formatEvalShort } from '../lib/review';
 import { WHY_REASONS } from '../lib/threeWhys';
 import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
 import { MiniBoard } from '../components/MiniBoard';
-import { href } from '../router';
+import { href, replaceHash } from '../router';
 import type { PageProps } from '../App';
-import { startLichessLogin } from '../services/lichessAuth';
+import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
 import { fetchPuzzles, hasScope, reportPuzzles, type Glicko } from '../services/puzzles';
+import {
+  blockActive,
+  blockInProgress,
+  blockOver,
+  endgameDue,
+  getBlock,
+  keepBlockState,
+  MODE_LABEL,
+  nextEndgameHref,
+  PUZZLE_MODES,
+  setBlock,
+  useBlock,
+  type Block,
+  type BlockAttempt,
+  type CurrentPuzzle,
+  type PuzzleMode,
+} from '../services/exercises';
 
 const LICHESS = 'https://lichess.org';
 const DIFFICULTY_LABEL: Record<PuzzleDifficulty, string> = {
@@ -45,13 +60,7 @@ const DIFFICULTY_LABEL: Record<PuzzleDifficulty, string> = {
   hardest: 'Hardest (+600)',
 };
 
-/**
- * What a block is made of: today's mix (what's due to solve again, every other puzzle, and new ones),
- * only your games' mistakes, only puzzles you missed, or only new puzzles.
- */
-export type PuzzleMode = 'all' | 'games' | 'missed' | 'new';
-const MODES: PuzzleMode[] = ['all', 'games', 'missed', 'new'];
-const MODE_LABEL: Record<PuzzleMode, string> = { all: "Today's puzzles", games: 'Your game mistakes', missed: 'Puzzles you missed', new: 'New puzzles' };
+export type { PuzzleMode };
 
 /** Your Lichess puzzle rating, as last heard from Lichess (for the home page between blocks). */
 let lastGlicko: Glicko | undefined;
@@ -62,12 +71,24 @@ export function PuzzlesPage({ route }: PageProps) {
   const settings = useSettings();
   const go = route.query.get('go') as PuzzleMode | null;
   if (!settings.loaded) return null;
-  if (go && MODES.includes(go)) return <SessionPage mode={go} />;
+  if (go && PUZZLE_MODES.includes(go)) return <SessionPage mode={go} start={route.query.get('start') === '1'} />;
   return <PuzzleHome />;
 }
 
-/** Solving: one screen on a phone, with the way back to the puzzles home. */
-function SessionPage({ mode }: { mode: PuzzleMode }) {
+/**
+ * Solving: one screen on a phone, with the way back to the puzzles home. The block under way of this
+ * kind carries on where you were; `start` (#/puzzles?go=all&start=1, e.g. from Home) begins a new one
+ * unless one is under way. A finished block's summary isn't shown again.
+ */
+function SessionPage({ mode, start }: { mode: PuzzleMode; start: boolean }) {
+  useState(() => {
+    const b = getBlock();
+    if (start && b && (blockOver(b) || b.mode !== mode)) setBlock(null, true);
+  });
+  // (Then the address is the block's own, the one to come back to.)
+  useEffect(() => {
+    if (start) replaceHash(href('puzzles', { go: mode }));
+  }, [start, mode]);
   const settings = useSettings();
   const phone = useMediaQuery(PHONE_QUERY);
   const back = (
@@ -107,12 +128,13 @@ function PuzzleHome() {
   const now = useNow(60_000);
   // A finished block (or one with all its puzzles done) is over once you're back here.
   useState(() => {
-    if (currentBlock && (currentBlock.stage === 'summary' || currentBlock.attempts.length >= currentBlock.size)) currentBlock = null;
+    const b = getBlock();
+    if (b && blockOver(b)) setBlock(null, true);
   });
   const b = useBlock();
   // (Your rating stays hidden during a block; one you've started counts as waiting for you.)
   const active = blockActive(b);
-  const waiting = active && !!b?.attempts.length;
+  const waiting = !!blockInProgress(b);
   const cards = useLiveQuery(() => db.tacticCards.toArray(), []);
   // Cards an older rule made that aren't real mistakes (a swing at +9, the engine's own move): gone.
   useEffect(() => {
@@ -133,7 +155,7 @@ function PuzzleHome() {
     const rows = await db.endgames.toArray();
     const t = Date.now();
     return {
-      due: rows.filter((p) => isDue(p, t) || (p.source === 'game' && !!p.fen && !p.tries)).length,
+      due: rows.filter((p) => endgameDue(p, t)).length,
       done: ENDGAME_DRILLS.filter((d) => rows.some((p) => p.id === d.id && p.clean > 0)).length,
     };
   }, [now]);
@@ -141,7 +163,12 @@ function PuzzleHome() {
 
   const count = (source: TacticCard['source']) => {
     const live = cards.filter((c) => c.source === source && !c.retired);
-    return { due: live.filter((c) => c.due <= now).length, soon: live.filter((c) => c.due > now && c.due <= now + 7 * DAY).length };
+    const coming = live.filter((c) => c.due > now).map((c) => c.due);
+    return {
+      due: live.filter((c) => c.due <= now).length,
+      soon: live.filter((c) => c.due > now && c.due <= now + 7 * DAY).length,
+      nextAt: coming.length ? Math.min(...coming) : undefined,
+    };
   };
   const games = count('game');
   const missed = count('puzzle');
@@ -169,26 +196,46 @@ function PuzzleHome() {
     setAdding(undefined);
   };
 
+  // Endgames due count here too, with a button of their own (puzzles first: tactics are the third that's behind).
+  const egDue = endgames?.due ?? 0;
+  const nextPuzzles = nextAt !== undefined ? `the next ${nextCount === 1 ? 'one comes' : `${nextCount} come`} back ${whenLabel(nextAt, now)}` : '';
   return (
     <div className="col puzzles-home" style={{ gap: 14 }}>
       <div className="hero pz-hero">
         <div className="row">
           <div className="col" style={{ gap: 4 }}>
-            <h1 style={{ margin: 0 }}>{waiting && b ? `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done` : due ? `${due} to solve again` : 'Nothing to solve again today'}</h1>
+            <h1 style={{ margin: 0 }}>
+              {waiting && b
+                ? `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done`
+                : due
+                  ? `${due} to solve again`
+                  : egDue
+                    ? `${egDue} endgame${egDue === 1 ? '' : 's'} due`
+                    : 'Nothing to solve again today'}
+            </h1>
             <p className="muted" style={{ margin: 0 }}>
               {waiting
                 ? 'Your block is waiting where you left it.'
                 : due
                   ? `${[games.due && `${games.due} from your games`, missed.due && `${missed.due} you missed`].filter(Boolean).join(' · ')}, mixed in with new puzzles.`
-                  : nextAt !== undefined
-                    ? `The next ${nextCount === 1 ? 'one comes' : `${nextCount} come`} back ${whenLabel(nextAt, now)}. Time for new puzzles.`
-                    : 'Puzzles you miss, and the mistakes from games you review, come back here to solve again.'}
+                  : egDue
+                    ? `No puzzles to solve again${nextPuzzles ? `: ${nextPuzzles}` : ' today'}. New puzzles, or the endgame.`
+                    : nextPuzzles
+                      ? `${nextPuzzles[0].toUpperCase()}${nextPuzzles.slice(1)}. Time for new puzzles.`
+                      : 'Puzzles you miss, and the mistakes from games you review, come back here to solve again.'}
             </p>
           </div>
           <span className="spacer" />
-          <a className="btn primary" href={href('puzzles', { go: waiting && b ? b.mode : 'all' })}>
-            {waiting ? 'Continue' : due ? 'Start' : 'New puzzles'}
-          </a>
+          <div className="pz-hero-go">
+            <a className="btn primary" href={href('puzzles', { go: waiting && b ? b.mode : 'all' })}>
+              {waiting ? 'Continue' : due ? 'Start' : 'New puzzles'}
+            </a>
+            {egDue > 0 && (
+              <a className="btn" href={nextEndgameHref()} title="The next endgame that's due, against perfect defence">
+                Endgame ({egDue} due)
+              </a>
+            )}
+          </div>
         </div>
         <div className="pz-week" title="While Tabiya's puzzles are on screen. Your target is a third of your weekly hours, or your plan's tactics slots (Plan tab).">
           <div className="row small" style={{ gap: 8 }}>
@@ -213,13 +260,10 @@ function PuzzleHome() {
       <ConnectionNote connected={!!settings.lichessToken} canRead={hasScope(settings, 'puzzle:read')} />
 
       <div className="panel pz-modes">
-        <a className="pz-mode" href={href('puzzles', { go: 'games' })}>
-          <span className="pz-mode-text">
-            <b>Your game mistakes</b>
-            <span className="muted small">The move you missed, or how they could have punished your blunder, then a better move. All of them at once.</span>
-          </span>
-          <ModeCount due={games.due} later={later(games.soon)} />
-        </a>
+        <ModeRow href={href('puzzles', { go: 'games' })} due={games.due} later={later(games.soon)} nextAt={games.nextAt} now={now}>
+          <b>Your game mistakes</b>
+          <span className="muted small">The move you missed, or how they could have punished your blunder, then a better move. All of them at once.</span>
+        </ModeRow>
         {!!unadded?.length && (
           <div className="pz-mode-extra small">
             {adding ? (
@@ -238,13 +282,10 @@ function PuzzleHome() {
             )}
           </div>
         )}
-        <a className="pz-mode" href={href('puzzles', { go: 'missed' })}>
-          <span className="pz-mode-text">
-            <b>Puzzles you missed</b>
-            <span className="muted small">Solved again from scratch, after 1, 3, 7 and 30 days, until you get one twice in a row.</span>
-          </span>
-          <ModeCount due={missed.due} later={later(missed.soon)} />
-        </a>
+        <ModeRow href={href('puzzles', { go: 'missed' })} due={missed.due} later={later(missed.soon)} nextAt={missed.nextAt} now={now}>
+          <b>Puzzles you missed</b>
+          <span className="muted small">Solved again from scratch, after 1, 3, 7 and 30 days, until you get one twice in a row.</span>
+        </ModeRow>
         <a className="pz-mode" href={href('puzzles', { go: 'new' })}>
           <span className="pz-mode-text">
             <b>New puzzles</b>
@@ -288,58 +329,34 @@ function ModeCount({ due, later }: { due: number; later: string }) {
   );
 }
 
+/**
+ * A kind of card to solve again: a link to a block of them while some are due; otherwise not a link
+ * (it would only open an empty screen), with when the next one comes back.
+ */
+function ModeRow({ href: to, due, later, nextAt, now, children }: { href: string; due: number; later: string; nextAt?: number; now: number; children: ReactNode }) {
+  const text = <span className="pz-mode-text">{children}</span>;
+  if (due)
+    return (
+      <a className="pz-mode" href={to}>
+        {text}
+        <ModeCount due={due} later={later} />
+      </a>
+    );
+  return (
+    <div className="pz-mode idle">
+      {text}
+      <span className="pz-mode-count">
+        <span className="muted small">none today</span>
+        {nextAt !== undefined && <span className="muted small">next {whenLabel(nextAt, now)}</span>}
+      </span>
+    </div>
+  );
+}
+
 /* --------------------------------------------------------------- the block */
 
-/** A puzzle done in this block. */
-interface BlockAttempt {
-  puzzle: LichessPuzzle;
-  /** A card's attempt (a puzzle you missed before, or one of your games' mistakes). */
-  card?: TacticCard;
-  win: boolean;
-  soft?: boolean;
-  overTime?: boolean;
-  ms: number;
-  rated: boolean;
-  ratingDiff?: number;
-}
+/* (The block itself, kept for the session: services/exercises.) */
 
-/**
- * A block of puzzles — how many is decided before you start (Studer's rule for games, kept for
- * puzzles): what you've done, and where you are: solving, a breather when the signs of tilt show, or
- * the summary at the end; and your misses when you go over them. Kept while the app is open, so
- * leaving the tab doesn't start a new block.
- */
-interface Block {
-  mode: PuzzleMode;
-  size: number;
-  startedAt: number;
-  attempts: BlockAttempt[];
-  /** Attempts before this index were already let go with "Keep going". */
-  resumeAt: number;
-  stage: 'solve' | 'breather' | 'summary';
-  /** Why the breather. */
-  reason?: string;
-}
-
-let currentBlock: Block | null = null;
-const blockListeners = new Set<() => void>();
-function setBlock(b: Block | null) {
-  currentBlock = b;
-  blockListeners.forEach((l) => l());
-}
-function subscribeBlock(l: () => void) {
-  blockListeners.add(l);
-  return () => {
-    blockListeners.delete(l);
-  };
-}
-function useBlock(): Block | null {
-  return useSyncExternalStore(subscribeBlock, () => currentBlock);
-}
-/** A block is under way (not at its summary): your rating stays out of sight until it ends. */
-function blockActive(b: Block | null): boolean {
-  return !!b && b.stage !== 'summary';
-}
 /** Your misses in the block, each once. */
 function blockMisses(b: Block): BlockAttempt[] {
   const out = new Map<string, BlockAttempt>();
@@ -347,23 +364,43 @@ function blockMisses(b: Block): BlockAttempt[] {
   return [...out.values()];
 }
 
-/** What connecting Lichess (with puzzle permissions) adds, when it isn't. */
+const HIDE_CONNECT_KEY = 'chess-prep:hideConnectNote';
+
+/** What connecting Lichess (with puzzle permissions) adds, when it isn't: a line, which ✕ puts away on this device. */
 function ConnectionNote({ connected, canRead }: { connected: boolean; canRead: boolean }) {
-  if (canRead) return null;
+  const status = useLichessLoginStatus();
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(HIDE_CONNECT_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  if (canRead || hidden) return null;
+  const hide = () => {
+    setHidden(true);
+    try {
+      localStorage.setItem(HIDE_CONNECT_KEY, '1');
+    } catch {
+      /* storage unavailable: hidden until the page reloads */
+    }
+  };
   return (
-    <div className="note row" style={{ gap: 10 }}>
-      <span style={{ flex: 1 }}>
-        {connected
+    <div
+      className="note row pz-connect"
+      title={
+        connected
           ? 'Your Lichess connection is from before puzzles: reconnect once to get puzzles at your Lichess puzzle rating (ones you haven’t played) and to count your results there.'
-          : 'Connect Lichess to get puzzles at your Lichess puzzle rating and to count your results there. Without it, puzzles are picked around 1500 and kept only here.'}
-      </span>
-      {connected ? (
-        <button className="primary small" onClick={() => startLichessLogin()}>
-          Reconnect Lichess
-        </button>
-      ) : (
-        <ConnectLichessButton />
-      )}
+          : 'Without it, puzzles are picked around 1500 (often the same ones) and kept only here. With it, they’re picked at your Lichess puzzle rating, ones you haven’t played, and can count there.'
+      }
+    >
+      <span className="pz-connect-text">Puzzles at your Lichess rating</span>
+      <button className="small primary" disabled={status.busy} onClick={() => startLichessLogin()}>
+        {status.busy ? 'Connecting…' : connected ? 'Reconnect' : 'Connect'}
+      </button>
+      <button className="small ghost pz-connect-x" onClick={hide} aria-label="Hide this note" title="Hide this note (on this device)">
+        ✕
+      </button>
     </div>
   );
 }
@@ -446,7 +483,8 @@ function PuzzlePicker({ canWrite }: { canWrite: boolean }) {
           onChange={(e) => {
             const size = Number(e.target.value);
             void updateSettings({ puzzleBlock: size });
-            if (currentBlock && !currentBlock.attempts.length) setBlock({ ...currentBlock, size });
+            const b = getBlock();
+            if (b && !b.attempts.length) setBlock({ ...b, size });
           }}
         >
           {[1, 3, 5, 10, 15, 20, 30].map((n) => (
@@ -486,9 +524,9 @@ function PuzzlePicker({ canWrite }: { canWrite: boolean }) {
   );
 }
 
-/** Time on a puzzle while the app is on screen (switching away doesn't count). */
-function useVisibleClock() {
-  const c = useRef<{ spent: number; since: number | null }>({ spent: 0, since: null });
+/** Time on a puzzle while the app is on screen (switching away doesn't count); `from`: picked up again with that much on it. */
+function useVisibleClock(from?: number) {
+  const c = useRef<{ spent: number; since: number | null }>({ spent: from ?? 0, since: from !== undefined && !document.hidden ? performance.now() : null });
   useEffect(() => {
     const on = () => {
       const now = performance.now();
@@ -510,52 +548,121 @@ function useVisibleClock() {
 }
 
 /** The puzzle being worked on, and when it started — a card when it's one you missed before. */
-interface Current {
-  puzzle: LichessPuzzle;
-  startedAt: number;
-  card?: TacticCard;
-}
+type Current = Pick<CurrentPuzzle, 'puzzle' | 'startedAt' | 'card'>;
+
+/** How many puzzles to ask Lichess for at most (its limit). */
+const MAX_BATCH = 50;
+/**
+ * How far into Lichess's list to ask, by angle and difficulty: it sends puzzles in the same order
+ * (without Lichess connected, the very same ones each time), so once the first ones are all done
+ * here, more are asked for.
+ */
+const reachFor = new Map<string, number>();
 
 function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (g: Glicko) => void; back: ReactNode }) {
-  // A block of another kind isn't carried on here: this one starts fresh.
-  useState(() => {
-    if (currentBlock && currentBlock.mode !== mode) currentBlock = null;
+  // A block of another kind isn't carried on here: this one starts fresh. One of this kind carries on
+  // where you were: the puzzle on the board (with your line and its time), and Lichess's next ones.
+  const [kept] = useState(() => {
+    const b = getBlock();
+    if (b && b.mode !== mode) setBlock(null, true);
+    // (As it was now: the block's puzzle on the board is kept in place as it changes.)
+    return b && b.mode === mode ? { ...b, current: b.current && { ...b.current } } : undefined;
   });
   const settings = useSettings();
   /** Only what's due to solve again (no new puzzles from Lichess). */
   const cardsOnly = mode === 'games' || mode === 'missed';
   const angle = settings.puzzleAngle;
   const difficulty = settings.puzzleDifficulty;
-  const [queue, setQueue] = useState<LichessPuzzle[]>([]);
-  const [cur, setCur] = useState<Current>();
+  const queueKey = `${angle}|${difficulty}`;
+  const [queue, setQueue] = useState<LichessPuzzle[]>(() => (kept?.queue?.key === queueKey ? kept.queue.puzzles : []));
+  const [cur, setCur] = useState<Current | undefined>(() => (kept?.stage === 'solve' ? kept.current : undefined));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
-  const [result, setResult] = useState<{ ratingDiff?: number; rated: boolean }>();
-  const clock = useVisibleClock();
+  // Every puzzle Lichess would send for this is one you've done before (see reachFor).
+  const [allDone, setAllDone] = useState(false);
+  const repeats = useRef(false);
+  const [result, setResult] = useState<{ ratingDiff?: number; rated: boolean } | undefined>(() => {
+    const a = cur && kept?.attempts.find((x) => x.startedAt === cur.startedAt);
+    return a && { rated: a.rated, ratingDiff: a.ratingDiff };
+  });
+  const clock = useVisibleClock(cur ? (kept?.current?.elapsed ?? 0) : undefined);
   const b = useBlock();
-  const seen = useRef(new Set<string>());
+  const seen = useRef(new Set<string>([...queue, ...(kept?.attempts.map((a) => a.puzzle) ?? []), ...(cur ? [cur.puzzle] : [])].map((p) => p.puzzle.id)));
   const report = settings.puzzleRated && hasScope(settings, 'puzzle:write');
 
-  const add = useCallback((ps: LichessPuzzle[]) => {
+  // Kept as it changes: the puzzle on the board (a new one starts with nothing on it), Lichess's next ones.
+  const curRef = useRef(cur);
+  curRef.current = cur;
+  useEffect(() => {
+    const was = getBlock()?.current;
+    if (!cur) keepBlockState({ current: undefined });
+    else if (was?.startedAt !== cur.startedAt) keepBlockState({ current: { ...cur, elapsed: 0 } });
+  }, [cur, b]);
+  useEffect(() => {
+    keepBlockState({ queue: { key: queueKey, puzzles: queue } });
+  }, [queue, queueKey, b]);
+  /** The time on the puzzle, and what you'd done on it (the solver's snapshot). */
+  const keepCurrent = useCallback(
+    (solver?: SolverSnapshot) => {
+      const was = getBlock()?.current;
+      const c = curRef.current;
+      if (!was || !c || was.startedAt !== c.startedAt) return;
+      keepBlockState({ current: { ...was, elapsed: clock.elapsed(), ...(solver ? { solver } : {}) } });
+    },
+    [clock],
+  );
+  // (And its time when you leave: the page, or the app.)
+  useEffect(() => {
+    const hidden = () => document.hidden && keepCurrent();
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      document.removeEventListener('visibilitychange', hidden);
+      keepCurrent();
+    };
+  }, [keepCurrent]);
+
+  /** Lichess's puzzles, less those already here or in your history (it can send the same ones again); how many are new. */
+  const add = useCallback(async (ps: LichessPuzzle[]) => {
     const fresh = ps.filter((p) => !seen.current.has(p.puzzle.id));
     fresh.forEach((p) => seen.current.add(p.puzzle.id));
-    setQueue((q) => [...q, ...fresh]);
+    const done = repeats.current ? new Set<string>() : new Set((await db.puzzleLog.where('puzzleId').anyOf(fresh.map((p) => p.puzzle.id)).toArray()).map((a) => a.puzzleId));
+    const novel = fresh.filter((p) => !done.has(p.puzzle.id));
+    setQueue((q) => [...q, ...novel]);
+    return novel.length;
   }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(undefined);
     try {
-      const r = await fetchPuzzles(angle, { nb: 10, difficulty });
-      if (r.glicko) onGlicko(r.glicko);
-      if (!r.puzzles.length) setError('Lichess sent no puzzles for that — try another opening or theme.');
-      add(r.puzzles);
+      for (let nb = reachFor.get(queueKey) ?? 10; ; nb = Math.min(MAX_BATCH, nb + 20)) {
+        reachFor.set(queueKey, nb);
+        const r = await fetchPuzzles(angle, { nb, difficulty });
+        if (r.glicko) onGlicko(r.glicko);
+        if (!r.puzzles.length) {
+          setError('Lichess sent no puzzles for that — try another opening or theme.');
+          break;
+        }
+        if (await add(r.puzzles)) break;
+        // All done before: further along Lichess's list, up to its limit.
+        if (nb >= MAX_BATCH || r.puzzles.length < nb) {
+          setAllDone(true);
+          break;
+        }
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [angle, difficulty, add, onGlicko]);
+  }, [angle, difficulty, queueKey, add, onGlicko]);
+  /** Every puzzle Lichess sends for this has been done here: play them again after all. */
+  const allowRepeats = () => {
+    repeats.current = true;
+    seen.current = new Set([...(getBlock()?.attempts.map((a) => a.puzzle.puzzle.id) ?? [])]);
+    reachFor.delete(queueKey);
+    setAllDone(false);
+  };
 
   const begin = useCallback(
     (p: LichessPuzzle, card?: TacticCard, size = settings.puzzleBlock) => {
@@ -565,7 +672,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
         return;
       }
       setResult(undefined);
-      if (!currentBlock) setBlock({ mode, size, startedAt: Date.now(), attempts: [], resumeAt: 0, stage: 'solve' });
+      if (!getBlock()) setBlock({ mode, size, startedAt: Date.now(), attempts: [], resumeAt: 0, stage: 'solve' });
       setCur({ puzzle: p, startedAt: Date.now(), card });
       clock.reset();
     },
@@ -578,8 +685,9 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
       mode === 'new' ? [] : (await db.tacticCards.where('due').belowOrEqual(Date.now()).toArray()).filter((c) => isDueCard(c, Date.now()) && (mode === 'all' || (c.source === 'game') === (mode === 'games'))),
     [mode],
   );
-  const doneCards = useRef(new Set<string>());
-  const lastWasCard = useRef(false);
+  // (Picked up again: the cards already done in this block, and whether the last one was a card.)
+  const doneCards = useRef(new Set<string>(kept?.attempts.flatMap((a) => (a.card ? [a.card.id] : [])) ?? []));
+  const lastWasCard = useRef(!!kept?.attempts[kept.attempts.length - 1]?.card);
   // Not-really-mistake cards go before the first one is picked (see pruneGameCards).
   const [pruned, setPruned] = useState(false);
   useEffect(() => {
@@ -591,8 +699,8 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   }, []);
 
   useEffect(() => {
-    if (!cardsOnly && !queue.length && !loading && !error) void load();
-  }, [cardsOnly, queue.length, loading, error, load]);
+    if (!cardsOnly && !queue.length && !loading && !error && !allDone) void load();
+  }, [cardsOnly, queue.length, loading, error, allDone, load]);
   // The next puzzle — unless the block is at a breather or its end: a card that's due (every other
   // puzzle, while there are some), else the next from Lichess.
   const solving = !b || b.stage === 'solve';
@@ -617,7 +725,10 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
         });
     } else if (!cardsOnly && queue.length) begin(queue[0]);
     // Nothing more due: the block ends here.
-    else if (cardsOnly && currentBlock?.attempts.length && currentBlock.stage === 'solve') setBlock({ ...currentBlock, stage: 'summary' });
+    else {
+      const bl = getBlock();
+      if (cardsOnly && bl?.attempts.length && bl.stage === 'solve') setBlock({ ...bl, stage: 'summary' });
+    }
   }, [cur, queue, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, mode]);
 
   const budgetMs = settings.puzzleBudgetMin * 60_000;
@@ -637,7 +748,8 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
       ms: Math.round(ms),
       startedAt: c.startedAt,
     };
-    if (currentBlock) setBlock({ ...currentBlock, attempts: [...currentBlock.attempts, { puzzle: c.puzzle, card: c.card, win, soft, overTime, ms, rated: false }] });
+    const bl = getBlock();
+    if (bl) setBlock({ ...bl, attempts: [...bl.attempts, { puzzle: c.puzzle, startedAt: c.startedAt, card: c.card, win, soft, overTime, ms, rated: false }] });
     await db.puzzleLog.put(attempt);
     // A card: when it comes back next (or it's done). A miss: it becomes one, back tomorrow.
     const now = Date.now();
@@ -653,10 +765,10 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
       const diff = r.rounds.find((x) => x.id === attempt.puzzleId)?.ratingDiff;
       await db.puzzleLog.update(attempt.id, { reported: true, rated: true, ratingDiff: diff });
       if (r.glicko) onGlicko(r.glicko);
-      add(r.puzzles);
+      await add(r.puzzles);
       setResult({ rated: true, ratingDiff: diff });
-      if (currentBlock)
-        setBlock({ ...currentBlock, attempts: currentBlock.attempts.map((a) => (a.puzzle === c.puzzle ? { ...a, rated: true, ratingDiff: diff } : a)) });
+      const latest = getBlock();
+      if (latest) setBlock({ ...latest, attempts: latest.attempts.map((a) => (a.startedAt === c.startedAt ? { ...a, rated: true, ratingDiff: diff } : a)) });
     } catch (e) {
       setResult({ rated: false });
       setError(`Not counted on Lichess: ${(e as Error).message}`);
@@ -675,12 +787,12 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
     else setQueue((q) => q.slice(1));
     lastWasCard.current = !!cur?.card;
     setCur(undefined);
-    const bl = currentBlock;
+    const bl = getBlock();
     if (!bl) return;
-    if (bl.attempts.length >= bl.size) return setBlock({ ...bl, stage: 'summary' });
+    if (bl.attempts.length >= bl.size) return setBlock({ ...bl, current: undefined, stage: 'summary' });
     // (No breathers in your game mistakes: you go through them all at once.)
     const reason = bl.mode === 'games' ? undefined : puzzleTilt(bl.attempts.slice(bl.resumeAt));
-    if (reason) setBlock({ ...bl, stage: 'breather', reason });
+    if (reason) setBlock({ ...bl, current: undefined, stage: 'breather', reason });
   };
   const solveMode = settings.puzzleWrite ? 'write' : 'play';
 
@@ -736,6 +848,28 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
         </div>
       </>
     );
+  if (!cur && allDone)
+    return (
+      <>
+        {bar}
+        <div className="panel col" style={{ gap: 10 }}>
+          <b>You’ve done every puzzle Lichess sends for this.</b>
+          <span className="muted small">
+            {hasScope(settings, 'puzzle:read')
+              ? 'Pick another theme or difficulty on the Exercises page for new ones.'
+              : 'Without Lichess connected it sends the same puzzles each time, picked around 1500. Connect Lichess on the Exercises page, or pick another theme or difficulty there, for new ones.'}
+          </span>
+          <div className="row">
+            <a className="btn primary small" href={href('puzzles')}>
+              Back to Exercises
+            </a>
+            <button className="small ghost" onClick={allowRepeats}>
+              Play them again
+            </button>
+          </div>
+        </div>
+      </>
+    );
   if (!cur)
     return (
       <>
@@ -756,7 +890,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
     );
 
   // Has this puzzle's result gone into the block yet?
-  const recorded = !!b?.attempts.some((a) => a.puzzle === cur.puzzle);
+  const recorded = !!b?.attempts.some((a) => a.startedAt === cur.startedAt);
   const lastOne = !!b && b.attempts.length + (recorded ? 0 : 1) >= b.size;
   return (
     <div className="col pz-session" style={{ gap: 8 }}>
@@ -776,6 +910,8 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
         onResult={(win, soft) => void finish(cur, win, soft)}
         onNext={next}
         nextLabel={lastOne ? (b?.size === 1 ? 'Done →' : 'End of the block →') : 'Next puzzle →'}
+        saved={kept?.current?.startedAt === cur.startedAt ? kept.current.solver : undefined}
+        onKeep={keepCurrent}
       />
     </div>
   );
@@ -805,9 +941,22 @@ function BlockProgress({ b, current, review, back }: { b: Block; current: boolea
   );
 }
 
-/** The end of a block: how it went, your misses, and a break before anything else. */
+/**
+ * The end of a block: how it went, your misses, and a break before anything else. On a phone its
+ * buttons stay at the bottom of the screen, as while solving; what's above them scrolls.
+ */
 function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; onAnother: () => void }) {
   const settings = useSettings();
+  const phone = useMediaQuery(PHONE_QUERY);
+  const laidOut = (body: ReactNode, actions: ReactNode) =>
+    phone ? (
+      <div className="pz-summary">
+        {body}
+        <div className="pp-actions pz-summary-actions">{actions}</div>
+      </div>
+    ) : (
+      <>{body}</>
+    );
   const n = b.attempts.length;
   const advice = difficultyAdvice(b.attempts, budgetMs);
   const budgetMin = budgetMs / 60_000;
@@ -821,7 +970,17 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
   // Just one puzzle: how it went, and another if you like — no block's worth of numbers or break.
   if (b.size === 1 && n === 1) {
     const a = b.attempts[0];
-    return (
+    const actions = (
+      <>
+        <button className="primary" onClick={onAnother}>
+          Another puzzle
+        </button>
+        <a className="btn ghost" href={href('puzzles')}>
+          Back to Exercises
+        </a>
+      </>
+    );
+    return laidOut(
       <div className="panel col block-summary" style={{ gap: 10 }}>
         <h2 style={{ margin: 0 }}>{a.win ? (a.soft ? '✓ Solved (soft)' : '✓ Solved') : '✗ Missed'}</h2>
         <p className="small" style={{ margin: 0 }}>
@@ -835,26 +994,32 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           )}
           {!a.win && ' · it comes back from tomorrow, to solve again from scratch'}
         </p>
-        <div className="row">
-          <button className="primary" onClick={onAnother}>
-            Another puzzle
-          </button>
-          <a className="btn ghost" href={href('puzzles')}>
-            Back to Exercises
-          </a>
-        </div>
-      </div>
+        {!phone && <div className="row">{actions}</div>}
+      </div>,
+      actions,
     );
   }
   const games = b.mode === 'games';
   // The difficulty only picks new puzzles from Lichess: nothing to say about a run of cards.
   const fresh = b.attempts.some((a) => !a.card);
-  return (
+  const actions = (
+    <>
+      <a className="btn primary" href={href('puzzles')}>
+        Back to Exercises
+      </a>
+      {!games && (
+        <button className="ghost" onClick={onAnother}>
+          Another block
+        </button>
+      )}
+    </>
+  );
+  return laidOut(
     <div className="panel col block-summary" style={{ gap: 12 }}>
       <h2 style={{ margin: 0 }}>
         {games ? `Done: ${n} mistake${n === 1 ? '' : 's'} from your games` : n >= b.size ? 'Block done' : `Block ended after ${n} puzzle${n === 1 ? '' : 's'}`}
       </h2>
-      <div className="grid3">
+      <div className="grid3 pz-summary-stats">
         <Stat
           value={`${advice.inTime} / ${n}`}
           label={`Solved within ${budgetMin} min`}
@@ -915,17 +1080,9 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           </>
         )}
       </div>
-      <div className="row">
-        <a className="btn primary" href={href('puzzles')}>
-          Back to Exercises
-        </a>
-        {!games && (
-          <button className="ghost" onClick={onAnother}>
-            Another block
-          </button>
-        )}
-      </div>
-    </div>
+      {!phone && <div className="row">{actions}</div>}
+    </div>,
+    actions,
   );
 }
 
