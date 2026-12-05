@@ -68,13 +68,20 @@ interface BoardProps {
   onSquareClick?: (square: string) => void;
   /** With onSquareClick: a mouse drag (left or right button, like drawing an arrow) from one square to another. */
   onSquareDrag?: (from: string, to: string) => void;
+  /**
+   * A promotion to choose on the board itself, in the same column as moving a pawn there brings up:
+   * for a board that takes taps (onSquareClick), where the board doesn't make the move itself.
+   */
+  promotion?: { square: string; color: Color; onChoose: (role: PromoRole) => void; onCancel: () => void };
 }
+
+type PromoRole = 'q' | 'r' | 'b' | 'n';
 
 /**
  * Chessground board driven entirely by a chessops Position.
  * After every user move we re-apply the props, so a move the parent rejects snaps back.
  */
-export function Board({ pos, orientation, interactive = false, lastMove, arrows, onMove, flash, markSquare, coordinates = true, circles, squareLabels, onSquareClick, onSquareDrag }: BoardProps) {
+export function Board({ pos, orientation, interactive = false, lastMove, arrows, onMove, flash, markSquare, coordinates = true, circles, squareLabels, onSquareClick, onSquareDrag, promotion }: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
   const pendingShapes = useRef<DrawShape[] | null>(null);
   const api = useRef<Api | null>(null);
@@ -187,7 +194,7 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shapesKey, tick]);
 
-  const choose = (role: 'q' | 'r' | 'b' | 'n') => {
+  const choose = (role: PromoRole) => {
     if (promo) onMoveRef.current?.(promo.orig + promo.dest + role);
     setPromo(null);
     setTick((t) => t + 1);
@@ -197,19 +204,20 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
     setPromo(null);
     setTick((t) => t + 1);
   };
-  const pieceColor = turn;
   // The choice of piece on the promotion square itself, as on Lichess and Chess.com: a column from
   // that square toward the middle of the board — queen, knight, rook, bishop. A click elsewhere cancels.
-  const promoColumn = promo && (() => {
-    const file = 'abcdefgh'.indexOf(promo.dest[0]);
+  // (A move made on the board, or one the page asks about: a move written by tapping squares.)
+  const ask = promo ? { square: promo.dest, color: turn, onChoose: choose, onCancel: cancelPromo } : promotion;
+  const promoColumn = ask && (() => {
+    const file = 'abcdefgh'.indexOf(ask.square[0]);
     const col = orientation === 'white' ? file : 7 - file;
-    const atTop = (promo.dest[1] === '8') === (orientation === 'white');
+    const atTop = (ask.square[1] === '8') === (orientation === 'white');
     return (
-      <div className="promo-overlay" onClick={cancelPromo}>
+      <div className="promo-overlay" onClick={ask.onCancel}>
         <div className={`promo-column cg-wrap ${atTop ? 'top' : 'bottom'}`} style={{ left: `${col * 12.5}%` }} onClick={(e) => e.stopPropagation()}>
           {(['q', 'n', 'r', 'b'] as const).map((r) => (
-            <button key={r} className="promo-btn" onClick={() => choose(r)} title={`Promote to ${roleName(r)}`} aria-label={`Promote to ${roleName(r)}`}>
-              {createElement('piece', { className: `${roleName(r)} ${pieceColor}` })}
+            <button key={r} className="promo-btn" onClick={() => ask.onChoose(r)} title={`Promote to ${roleName(r)}`} aria-label={`Promote to ${roleName(r)}`}>
+              {createElement('piece', { className: `${roleName(r)} ${ask.color}` })}
             </button>
           ))}
         </div>
@@ -283,6 +291,6 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
   );
 }
 
-function roleName(r: 'q' | 'r' | 'b' | 'n') {
+function roleName(r: PromoRole) {
   return { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[r];
 }

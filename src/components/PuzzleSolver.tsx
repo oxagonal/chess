@@ -754,6 +754,17 @@ export function PuzzleSolver({
       circles={blind && picked ? [{ square: picked, brush: 'yellow' }] : undefined}
       onSquareClick={blind ? tap : undefined}
       onSquareDrag={blind ? drag : undefined}
+      // A promotion in your line: the pieces to choose from on the board, where you're looking.
+      promotion={
+        blind && promoAsk
+          ? {
+              square: promoAsk.to,
+              color: node.pos.turn,
+              onChoose: (r) => (setPromoAsk(undefined), write(promoAsk.from + promoAsk.to + r)),
+              onCancel: () => setPromoAsk(undefined),
+            }
+          : undefined
+      }
     />
   );
   // Once it's done: your game, your notes on it, the puzzle's rating and what it did to yours. (On a
@@ -793,16 +804,6 @@ export function PuzzleSolver({
     <>
               {blind && (
                 <div className="row write-tools">
-                  {promoAsk && (
-                    <span className="row" style={{ gap: 6 }}>
-                      <span className="small">Promote to</span>
-                      {(['q', 'n', 'r', 'b'] as const).map((r) => (
-                        <button key={r} className="small" onClick={() => (setPromoAsk(undefined), write(promoAsk.from + promoAsk.to + r))}>
-                          {{ q: 'Queen', n: 'Knight', r: 'Rook', b: 'Bishop' }[r]}
-                        </button>
-                      ))}
-                    </span>
-                  )}
                   <label className="check small" title="Show your line as numbered arrows on the board (off: all in your head)">
                     <input type="checkbox" checked={settings.puzzleArrows} onChange={(e) => void updateSettings({ puzzleArrows: e.target.checked })} />
                     Arrows
