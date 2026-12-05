@@ -46,6 +46,8 @@ export interface AppSettings {
   scopeTargets: Record<string, number>;
 
   newPerDay: number;
+  /** Game reviews a day: the Today list ticks game review off after this many (a backlog doesn't keep it open). */
+  gameReviewsPerDay: number;
   requestRetention: number;
   maxIntervalDays: number;
   /** Only review cards whose position is reached at least once in N games (needs a coverage run). */
@@ -180,6 +182,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   oneInN: 200,
   scopeTargets: {},
   newPerDay: 15,
+  gameReviewsPerDay: 3,
   requestRetention: 0.9,
   maxIntervalDays: 365,
   trainOnlyLikely: false,

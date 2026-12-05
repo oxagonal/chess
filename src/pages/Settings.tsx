@@ -198,6 +198,18 @@ export function SettingsPage() {
             <input type="number" min={0} max={500} value={s.newPerDay} onChange={(e) => set({ newPerDay: Number(e.target.value) })} style={{ width: 100 }} />
           </label>
           <label className="field">
+            <span>Game reviews per day</span>
+            <input
+              type="number"
+              min={1}
+              max={50}
+              value={s.gameReviewsPerDay}
+              onChange={(e) => set({ gameReviewsPerDay: Math.max(1, Number(e.target.value) || 1) })}
+              style={{ width: 100 }}
+            />
+            <small className="muted field-hint">Then Today ticks game review off.</small>
+          </label>
+          <label className="field">
             <span>Target retention</span>
             <select value={s.requestRetention} onChange={(e) => set({ requestRetention: Number(e.target.value) })}>
               {[0.8, 0.85, 0.9, 0.93, 0.95, 0.97].map((r) => (

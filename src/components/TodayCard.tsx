@@ -105,21 +105,26 @@ export function useToday(): TodayStep[] | undefined {
     });
 
   // 2. Game review, before openings: your latest game you haven't reviewed yet, then the one before
-  // it, until none are left (in the Games tab's period, at the speeds you train at).
+  // it (in the Games tab's period, at the speeds you train at), until you've done today's number of
+  // reviews (Settings) or none are left.
   const g = toReview[0];
+  const perDay = Math.max(1, settings.gameReviewsPerDay);
+  const reviewsDone = data.reviewedToday >= perDay;
   steps.push({
     id: 'game',
     title: 'Game review',
-    detail: g
-      ? [`Latest unreviewed: ${gameVs(g)}`, toReview.length > 1 ? `${toReview.length} to review` : '', data.reviewedToday ? `${data.reviewedToday} done today` : '']
-          .filter(Boolean)
-          .join(' · ')
-      : 'Every game is reviewed',
-    action: g ? 'Review' : 'Games',
+    detail: !g
+      ? 'Every game is reviewed'
+      : reviewsDone
+        ? [`${data.reviewedToday} done today`, `${toReview.length} to review`].join(' · ')
+        : [`Latest unreviewed: ${gameVs(g)}`, `${data.reviewedToday} of ${perDay} today`, toReview.length > 1 ? `${toReview.length} to review` : '']
+            .filter(Boolean)
+            .join(' · '),
+    action: !g ? 'Games' : reviewsDone ? 'Another game' : 'Review',
     next: g ? `Review your game ${gameVs(g)}` : 'Your games',
     href: g ? reviewHref(g.id) : href('games'),
     onClick: g ? toReviewTab : undefined,
-    done: !g,
+    done: !g || reviewsDone,
   });
 
   // 3. Openings: what's due first; new moves only once the reviews are done (a backlog grows otherwise).
