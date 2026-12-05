@@ -29,6 +29,7 @@ import { formatEvalShort } from '../lib/review';
 import { WHY_REASONS } from '../lib/threeWhys';
 import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
 import { MiniBoard } from '../components/MiniBoard';
+import { TodayNext } from '../components/TodayCard';
 import { href, replaceHash } from '../router';
 import type { PageProps } from '../App';
 import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
@@ -1080,6 +1081,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           </>
         )}
       </div>
+      <TodayNext after="puzzles" className="small" />
       {!phone && <div className="row">{actions}</div>}
     </div>,
     actions,

@@ -19,6 +19,7 @@ import { fmtDate } from '../components/ui';
 import { StopRuleCard } from '../components/StopRuleCard';
 import { LookBack } from '../components/LookBack';
 import { useToday, type TodayId } from '../components/TodayCard';
+import { nextEndgameHref, startPuzzlesHref } from '../services/exercises';
 
 type Period = 'today' | 'week' | 'last' | '30d';
 const PERIODS: [Period, string][] = [
@@ -485,7 +486,7 @@ function ReviewedGames({ totals, when }: { totals: PlanTotals; when: string }) {
 function NextAction({ third, focus, toReview }: { third: Third; focus: StudyTopic; toReview: string[] }) {
   if (third === 'tactics')
     return (
-      <a className="btn small primary" href={href('puzzles', { go: 'all' })}>
+      <a className="btn small primary" href={startPuzzlesHref()}>
         Do puzzles
       </a>
     );
@@ -502,7 +503,7 @@ function NextAction({ third, focus, toReview }: { third: Third; focus: StudyTopi
       Train your openings
     </a>
   ) : focus === 'endgames' ? (
-    <a className="btn small primary" href={href('endgames')}>
+    <a className="btn small primary" href={nextEndgameHref()}>
       Practise endgames
     </a>
   ) : (
@@ -529,10 +530,10 @@ function WeekPlan({ slots, activities, now, onlyToday = false }: { slots: PlanSl
   const focus = useSettings().studyFocus;
   const startHref = (third: Third): string | undefined => {
     const step = (id: TodayId) => todaySteps?.find((x) => x.id === id)?.href;
-    if (third === 'tactics') return step('puzzles') ?? href('puzzles', { go: 'all' });
+    if (third === 'tactics') return step('puzzles') ?? startPuzzlesHref();
     if (third === 'games') return step('game') ?? href('games');
     if (focus === 'openings') return step('openings') ?? href('repertoire');
-    if (focus === 'endgames') return href('endgames');
+    if (focus === 'endgames') return step('endgame') ?? nextEndgameHref();
     return undefined;
   };
   const planned = (onlyToday ? sorted : slots).reduce((s, x) => s + x.minutes, 0);

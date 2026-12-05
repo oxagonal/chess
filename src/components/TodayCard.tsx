@@ -11,10 +11,10 @@ import { useSettings } from '../db/settings';
 import { loadTrainCounts } from '../db/training';
 import { startOfToday, useLearnedToday, useNow } from '../hooks';
 import { fmtDuration, weekStart } from '../lib/plan';
-import { isDue } from '../lib/endgame';
 import { href } from '../router';
 import { gameVs, reviewHref, toReviewTab, useGamesToReview } from './NextGameToReview';
 import { currentTrainSession } from '../services/trainSession';
+import { blockInProgress, endgameDue, endgameHref, getDrill, MODE_LABEL, nextEndgameHref, puzzleBlockHref, startPuzzlesHref, useCurrentExercise } from '../services/exercises';
 
 export type TodayId = 'puzzles' | 'openings' | 'game' | 'endgame';
 
@@ -45,6 +45,10 @@ export function useToday(): TodayStep[] | undefined {
   const learnedToday = useLearnedToday();
   // Games to review: the Games tab's period, at the speeds you train at (the same as "Done reviewing" offers next).
   const toReview = useGamesToReview();
+  // A puzzle block or an endgame drill you left for another page (this keeps the list up to date with them).
+  useCurrentExercise();
+  const block = blockInProgress();
+  const drill = getDrill();
   const data = useLiveQuery(async () => {
     const today = startOfToday();
     const week = weekStart(now);
@@ -56,7 +60,7 @@ export function useToday(): TodayStep[] | undefined {
       db.games.filter((g) => (g.reviewedAt ?? 0) >= today).count(),
     ]);
     const tactics = activity.filter((a) => a.third === 'tactics').reduce((t, a) => t + a.ms, 0);
-    const endgamesDue = endgames.filter((p) => isDue(p, now) || (p.source === 'game' && !!p.fen && !p.tries)).length;
+    const endgamesDue = endgames.filter((p) => endgameDue(p, now)).length;
     const endgameToday = endgames.some((p) => (p.lastAt ?? 0) >= today);
     return { toSolve, puzzlesToday, tactics, endgamesDue, endgameToday, reviewedToday };
   }, [now]);
@@ -65,25 +69,40 @@ export function useToday(): TodayStep[] | undefined {
   const steps: TodayStep[] = [];
 
   // 1. Puzzles: a block a day; done once you've done a block's worth today.
-  const block = settings.puzzleBlock;
+  const size = settings.puzzleBlock;
   const slots = settings.planSlots.filter((x) => x.third === 'tactics');
   const tacticsTarget = (slots.length ? slots.reduce((t, x) => t + x.minutes, 0) : settings.weeklyMinutes / 3) * 60_000;
-  const puzzlesDone = data.puzzlesToday >= block;
-  steps.push({
-    id: 'puzzles',
-    title: 'Puzzles',
-    detail: [
-      puzzlesDone ? `${data.puzzlesToday} done today` : `A block of ${block}`,
-      !puzzlesDone && data.toSolve ? `${data.toSolve} to solve again` : '',
-      tacticsTarget ? `tactics ${fmtDuration(data.tactics)} of ${fmtDuration(tacticsTarget)} this week` : '',
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    action: puzzlesDone ? 'Another block' : 'Start',
-    next: `A block of ${block} puzzles`,
-    href: href('puzzles', { go: 'all' }),
-    done: puzzlesDone,
-  });
+  const tacticsWeek = tacticsTarget ? `tactics ${fmtDuration(data.tactics)} of ${fmtDuration(tacticsTarget)} this week` : '';
+  const puzzlesDone = data.puzzlesToday >= size;
+  if (block) {
+    // A block you started and left: carry on with it.
+    const left = block.size - block.attempts.length;
+    steps.push({
+      id: 'puzzles',
+      title: 'Puzzles',
+      detail: [`${MODE_LABEL[block.mode]} in progress: ${plural(left, 'puzzle')} left`, tacticsWeek].filter(Boolean).join(' · '),
+      action: 'Resume',
+      next: `Finish your block (${plural(left, 'puzzle')} left)`,
+      href: puzzleBlockHref(block.mode),
+      done: false,
+      resume: true,
+    });
+  } else
+    steps.push({
+      id: 'puzzles',
+      title: 'Puzzles',
+      detail: [
+        puzzlesDone ? `${data.puzzlesToday} done today` : `A block of ${size}`,
+        !puzzlesDone && data.toSolve ? `${data.toSolve} to solve again` : '',
+        tacticsWeek,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      action: puzzlesDone ? 'Another block' : 'Start',
+      next: `A block of ${size} puzzles`,
+      href: startPuzzlesHref(),
+      done: puzzlesDone,
+    });
 
   // 2. Openings: what's due first; new moves only once the reviews are done (a backlog grows otherwise).
   const { due, fresh } = toTrain.all;
@@ -151,15 +170,27 @@ export function useToday(): TodayStep[] | undefined {
     done: data.reviewedToday > 0 || !g,
   });
 
-  // 4. An endgame, when one's due (or you've played one today).
-  if (data.endgamesDue || data.endgameToday)
+  // 4. An endgame, when one's due (or you've played one today, or left one half-played).
+  const playing = drill && !drill.over ? drill : undefined;
+  if (playing)
+    steps.push({
+      id: 'endgame',
+      title: 'Endgame',
+      detail: `${playing.variant?.title ?? playing.title} in progress`,
+      action: 'Resume',
+      next: `Finish the endgame (${playing.variant?.title ?? playing.title})`,
+      href: endgameHref(playing.id),
+      done: false,
+      resume: true,
+    });
+  else if (data.endgamesDue || data.endgameToday)
     steps.push({
       id: 'endgame',
       title: 'Endgame',
       detail: data.endgamesDue ? `${plural(data.endgamesDue, 'drill')} due` : 'Done for today',
       action: 'Play',
       next: `Play ${data.endgamesDue === 1 ? 'the endgame' : 'an endgame'} that’s due`,
-      href: href('endgames'),
+      href: nextEndgameHref(),
       done: !data.endgamesDue,
     });
 
@@ -170,7 +201,8 @@ export function useToday(): TodayStep[] | undefined {
 export function TodayCard() {
   const steps = useToday();
   if (!steps) return <div className="hero today-card" style={{ minHeight: 120 }} />;
-  // Something you started and left comes first; else the first step not done yet.
+  // Something you started and left comes first (in the list's order, puzzles first); else the first
+  // step not done yet.
   const next = steps.find((s) => s.resume) ?? steps.find((s) => !s.done);
   const started = steps.some((s) => s.done);
   const left = steps.filter((s) => !s.done).length;

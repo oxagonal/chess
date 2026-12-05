@@ -2,7 +2,7 @@ import { useEffect, useState, type ComponentType } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
 import { loadDueCount } from './db/training';
-import { isDue } from './lib/endgame';
+import { endgameDue } from './services/exercises';
 import { currentTrainSession } from './services/trainSession';
 import { setDueBadge } from './services/appBadge';
 import { useNow, useWatchCheck } from './hooks';
@@ -126,7 +126,7 @@ export function App() {
   // endgame drills that are due (or new from your games).
   const toSolve = useLiveQuery(async () => {
     const cards = await db.tacticCards.where('due').belowOrEqual(now).filter((c) => !c.retired).count();
-    const endgames = await db.endgames.filter((p) => isDue(p, now) || (p.source === 'game' && !!p.fen && !p.tries)).count();
+    const endgames = await db.endgames.filter((p) => endgameDue(p, now)).count();
     return cards + endgames;
   }, [now]);
   const moved = movedTo(route);

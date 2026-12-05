@@ -23,6 +23,7 @@ import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
 import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
+import { TodayNext } from '../components/TodayCard';
 import type { PageProps } from '../App';
 
 /** A drill to play: a classic one, or a position from your game. */
@@ -836,6 +837,7 @@ function Drill({
               {hintEl}
               {gameNote && <div className="muted small">{gameNote}</div>}
               {helpedEl}
+              {over && !demo && <TodayNext after="endgame" className="small" />}
             </div>
             <div className="pp-actions">
               {demo ? (
@@ -905,6 +907,7 @@ function Drill({
           </div>
           {helpedEl}
         </div>
+        {over && !demo && <TodayNext after="endgame" className="small" />}
       </div>
     </div>
   );
