@@ -3,6 +3,10 @@
  * next to another (tabs), onto a pane's edge (a new row or column), or out to float; panes resize by
  * dragging their borders; "+" on any pane adds a panel there; × closes one; right-click a tab to
  * maximize or float it. The layout is saved per device. Generic — the builder and game review use it.
+ *
+ * A narrow window (half a computer screen, a tablet held upright) keeps a layout of its own, saved
+ * apart from the full-width one: the board and two or three panes beside or under it, so the page
+ * never scrolls. Going from one width to the other swaps the layouts.
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
@@ -15,6 +19,10 @@ import {
   type IWatermarkPanelProps,
 } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
+import { useMediaQuery } from '../hooks';
+
+/** Below this width the studio uses its narrow layout (too narrow for three columns). */
+export const NARROW_STUDIO_QUERY = '(max-width: 1099px)';
 
 /** A kind of panel the workspace can show. */
 export interface StudioPanelDef {
@@ -187,20 +195,22 @@ function Watermark({ containerApi }: IWatermarkPanelProps) {
 
 const components = { panel: PanelBody };
 
-export function Studio({
-  storageKey,
-  panels,
-  defaultLayout,
-  resetSignal = 0,
-}: {
-  /** Where the layout is saved (per device). */
+interface StudioProps {
+  /** Where the layout is saved (per device; the narrow layout under this plus ":narrow"). */
   storageKey: string;
   panels: StudioPanelDef[];
-  /** Builds the starting layout (also used by Reset). */
-  defaultLayout: (api: DockviewApi) => void;
+  /** Builds the starting layout (also used by Reset); `narrow`: for a narrow window. */
+  defaultLayout: (api: DockviewApi, narrow: boolean) => void;
   /** Change this number to reset to the default layout. */
   resetSignal?: number;
-}) {
+}
+
+export function Studio(props: StudioProps) {
+  const narrow = useMediaQuery(NARROW_STUDIO_QUERY);
+  return <StudioDock key={narrow ? 'narrow' : 'wide'} {...props} narrow={narrow} storageKey={narrow ? `${props.storageKey}:narrow` : props.storageKey} />;
+}
+
+function StudioDock({ storageKey, panels, defaultLayout, resetSignal = 0, narrow }: StudioProps & { narrow: boolean }) {
   const apiRef = useRef<DockviewApi | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Saving waits a moment after the last change and then looks at the workspace as it is: when the
@@ -213,7 +223,7 @@ export function Studio({
     const api = apiRef.current;
     if (!api) return;
     api.clear();
-    defaultLayout(api);
+    defaultLayout(api, narrow);
   };
 
   // Reset only when the number actually changes (not on mount, nor React re-running effects).
@@ -302,7 +312,7 @@ export function Studio({
             console.warn('Studio: could not restore the saved layout', e); // fall back to the default
             api.clear();
           }
-          if (!restored) defaultLayout(api);
+          if (!restored) defaultLayout(api, narrow);
           else {
             migrate(api);
             addNewKinds(api);

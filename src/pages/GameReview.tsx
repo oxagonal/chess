@@ -86,8 +86,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   // The game's positions you've been to this visit (for the quick review's ticks).
   const visitedRef = useRef<{ id: string; plies: Set<number> }>({ id, plies: new Set() });
   if (visitedRef.current.id !== id) visitedRef.current = { id, plies: new Set() };
-  const stacked = useMediaQuery('(max-width: 900px)');
   const phone = useMediaQuery(PHONE_QUERY);
+  const touch = useMediaQuery('(pointer: coarse)');
   // Coming back to a game (e.g. from the builder) finds it where you left it.
   const place = `${id}|${initialPly ?? ''}`;
   const left = reviewPlaces.get(place);
@@ -433,7 +433,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       </div>
       <div className="row">
         {navButtons}
-        {!stacked && (
+        {!phone && (
           <button onClick={(e) => fitBoard(e.currentTarget)} title="Snap this pane to the board: no spare space around it">
             Fit
           </button>
@@ -453,7 +453,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       <div className="row moves-head">
         <h3 style={{ margin: 0 }}>Moves</h3>
         <span className="spacer" />
-        <span className="muted small">Play on the board to try a line · {stacked ? 'long-press' : 'right-click'} a move to annotate it</span>
+        <span className="muted small">Play on the board to try a line · {touch ? 'long-press' : 'right-click'} a move to annotate it</span>
       </div>
       <OpeningName keys={lineKeys} />
       <div className="moves-body">
@@ -930,21 +930,6 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     );
   }
 
-  if (stacked) {
-    return (
-      <div className="review-stacked col">
-        {gamePanel}
-        <div className="board-col col">{boardPane}</div>
-        {movesPanel}
-        {reviewPanel}
-        {engine}
-        {tbFrom !== undefined && tablebase}
-        {takeaways}
-        {annotationMenu}
-      </div>
-    );
-  }
-
   const panels: StudioPanelDef[] = [
     { type: 'board', title: 'Board', render: () => <div className="board-pane">{boardPane}</div> },
     { type: 'stockfish', title: 'Stockfish', fitHeight: true, render: () => engine },
@@ -1023,14 +1008,33 @@ function PrepActions({ game, r, graph }: { game: StoredGame; r: PrepResult; grap
 
 /**
  * Like a Lichess study: the board in a full-height middle column, as big as the height allows; the
- * review (the game, the computer review, your takeaways) on the left; Stockfish and the moves on the right.
+ * review (the game, the computer review, your takeaways) on the left; Stockfish and the moves on the
+ * right. In a narrow window: the board on the left as big as fits beside a 320px column of Stockfish,
+ * the moves and the review — or, when there's room under the board, the review along the bottom.
  */
-function defaultReviewLayout(api: DockviewApi) {
+function defaultReviewLayout(api: DockviewApi, narrow: boolean) {
   const add = (type: string, title: string, position?: Parameters<DockviewApi['addPanel']>[0]['position']) =>
     api.addPanel({ id: type, component: 'panel', title, params: { type }, ...(position ? { position } : {}) });
+  const addTablebase = () =>
+    api.addPanel({ id: 'tablebase', component: 'panel', title: 'Tablebase', params: { type: 'tablebase' }, position: { referencePanel: 'review', direction: 'within' }, inactive: true });
+  if (narrow) {
+    // The board's pane: two player bars, the buttons, the position tools and the tab bar take ~210px.
+    const board = Math.max(280, Math.min(api.height - 210, api.width - 320 - 16));
+    const under = api.height - (board + 210) >= 260;
+    add('board', 'Board');
+    add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
+    add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
+    add('review', 'Review', under ? { direction: 'below' } : { referencePanel: 'moves', direction: 'below' });
+    addTablebase();
+    api.getPanel('board')?.group.api.setSize({ width: board + 16 });
+    if (under) api.getPanel('review')?.group.api.setSize({ height: api.height - (board + 210) });
+    api.getPanel('stockfish')?.group.api.setSize({ height: 160 });
+    if (!under) api.getPanel('moves')?.group.api.setSize({ height: Math.round((api.height - 160) * 0.42) });
+    return;
+  }
   add('board', 'Board');
   add('review', 'Review', { referencePanel: 'board', direction: 'left' });
-  api.addPanel({ id: 'tablebase', component: 'panel', title: 'Tablebase', params: { type: 'tablebase' }, position: { referencePanel: 'review', direction: 'within' }, inactive: true });
+  addTablebase();
   add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
   // The board's pane: as wide as the board can be tall (tab bar, two player bars and the buttons

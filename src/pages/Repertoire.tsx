@@ -264,9 +264,8 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   const [flipped, setFlipped] = useState(false);
   // The move whose annotation menu (symbols and note) is open, from a right-click.
   const [noteTarget, setNoteTarget] = useState<RepAnnotationTarget | null>(null);
-  // Desktop: a dockable "studio" (tabs, rows and columns you arrange; remembered per device).
-  // Narrow windows (tablets): everything stacked, the page scrolls.
-  const stacked = useMediaQuery('(max-width: 900px)');
+  // Computers and tablets: a dockable "studio" (tabs, rows and columns you arrange; remembered per
+  // device, with a layout of its own for a narrow window).
   // Phones: the board, its buttons and the moves fit on the first screen (see .builder-phone).
   const phone = useMediaQuery(PHONE_QUERY);
   const [layoutVersion, setLayoutVersion] = useState(0);
@@ -687,7 +686,7 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
         ▶{phone && onDone ? '' : phone ? ' From memory' : ` Play from memory${cursor > 0 ? ' from here' : ''}`}
       </button>
       {!phone && <span className="spacer" />}
-      {!stacked && (
+      {!phone && (
         <button className="small ghost" onClick={resetLayout} title="Put the panes back to their original sizes">
           Reset layout
         </button>
@@ -1030,7 +1029,7 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
       </div>
       <div className="row">
         {navButtons}
-        {!stacked && (
+        {!phone && (
           <button onClick={(e) => fitBoard(e.currentTarget)} title="Snap this pane to the board: no spare space around it">
             Fit
           </button>
@@ -1044,7 +1043,6 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
         )}
       </div>
       {!zen && !phone && positionTools}
-      {!zen && stacked && !phone && coverageBox}
     </>
   );
   // Each explorer pane remembers its tab (Lichess, Masters, My games, Players).
@@ -1152,22 +1150,6 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
       />
     );
 
-  if (stacked)
-    return (
-      <div className="builder">
-        {!zen && header}
-        <div className="board-layout builder-grid">
-          <div className="board-col col">{boardPane}</div>
-          <div className="col builder-right">
-            {memoryPanel}
-            {!zen && engine}
-            {movesPanel}
-            {explorerIn('builder')}
-          </div>
-        </div>
-      </div>
-    );
-
   const hidden = <div className="muted small studio-hidden">Hidden while you play from memory.</div>;
   const studioPanels: StudioPanelDef[] = [
     { type: 'board', title: 'Board', render: () => <div className="board-pane">{boardPane}</div> },
@@ -1209,10 +1191,33 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   );
 }
 
-/** Board on the left (coverage under it); Stockfish, moves and the explorer stacked on the right. */
-function defaultBuilderLayout(api: DockviewApi) {
+/**
+ * Board on the left (coverage under it); Stockfish, moves and the explorer stacked on the right. In a
+ * narrow window the board is as big as fits beside a 320px column (coverage goes in with the explorer);
+ * when there's room under it (a window taller than wide), the explorer runs along the bottom instead.
+ */
+function defaultBuilderLayout(api: DockviewApi, narrow: boolean) {
   const add = (type: string, title: string, position?: Parameters<DockviewApi['addPanel']>[0]['position'], size?: { initialWidth?: number; initialHeight?: number }) =>
     api.addPanel({ id: type, component: 'panel', title, params: { type }, ...(position ? { position } : {}), ...size });
+  if (narrow) {
+    // The board's pane: the material strips, the buttons, the position tools and the tab bar (~200px).
+    // Coverage is a tab beside the explorer, so the board has the column's height.
+    const board = Math.max(280, Math.min(api.height - 200, api.width - 320 - 16));
+    const top = board + 200;
+    const under = api.height - top >= 260;
+    add('board', 'Board');
+    add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
+    add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
+    add('explorer', 'Explorer', under ? { direction: 'below' } : { referencePanel: 'moves', direction: 'below' });
+    add('chapters', 'Chapters', { referencePanel: 'explorer', direction: 'within' });
+    add('coverage', 'Coverage', { referencePanel: 'explorer', direction: 'within' });
+    api.getPanel('explorer')?.api.setActive();
+    api.getPanel('board')?.group.api.setSize({ width: board + 16 });
+    if (under) api.getPanel('explorer')?.group.api.setSize({ height: api.height - top });
+    api.getPanel('stockfish')?.group.api.setSize({ height: 160 });
+    if (!under) api.getPanel('moves')?.group.api.setSize({ height: Math.round((api.height - 160) * 0.5) });
+    return;
+  }
   add('board', 'Board');
   add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' }, { initialWidth: Math.round(api.width * 0.56) });
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });

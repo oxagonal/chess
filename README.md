@@ -138,6 +138,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   smaller. Whenever the board leaves room beside it, the evaluation bar goes there, and Stockfish's own bar
   row at the top folds away (its switch and ⚙ move to the end of the first line), so the board gets that
   height back; in a review, where the game left your prep pops up at that move.
+- **In a narrow window** (half a computer screen, a tablet held upright) nothing scrolls either: the studio
+  keeps a layout of its own for narrow windows (the board as big as fits, Stockfish, the moves and the review
+  or the explorer beside it, or under it when the window is taller than wide), saved apart from the
+  full-width one; training, puzzles and the endgame drills keep their side column, and the board is never
+  taller than the window.
   Training and puzzles on a phone have the same grip under the board. Right thumb (in Settings, training's
   options or the puzzles' settings) puts the main buttons of the bottom row on the right (Continue, Show move,
   Check, Next, Replay; the arrows in the builder), and "Keep trying" under the thumb when you ask for a

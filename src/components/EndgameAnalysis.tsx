@@ -58,7 +58,6 @@ export function EndgameAnalysis({
   onClose: () => void;
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
-  const stacked = useMediaQuery('(max-width: 900px)');
   const [layoutVersion, setLayoutVersion] = useState(0);
   // Built once: the tree is changed in place as you play (the version redraws).
   const seeded = useMemo(() => {
@@ -202,24 +201,11 @@ export function EndgameAnalysis({
       <h1>Analysis board</h1>
       <span className="muted small">{title}</span>
       <span className="spacer" />
-      {!stacked && (
-        <button className="small ghost" onClick={() => setLayoutVersion((v) => v + 1)} title="Back to the standard arrangement of panels">
-          Reset layout
-        </button>
-      )}
+      <button className="small ghost" onClick={() => setLayoutVersion((v) => v + 1)} title="Back to the standard arrangement of panels">
+        Reset layout
+      </button>
     </div>
   );
-
-  if (stacked)
-    return (
-      <div className="col endgame-stacked" style={{ gap: 12 }}>
-        {head}
-        <div className="board-col col">{boardPane}</div>
-        {tablebase}
-        {movesPanel}
-        {engine}
-      </div>
-    );
 
   const panels: StudioPanelDef[] = [
     { type: 'board', title: 'Board', render: () => <div className="board-pane">{boardPane}</div> },
@@ -239,10 +225,28 @@ export function EndgameAnalysis({
   );
 }
 
-/** Like the game review's: the tablebase on the left, the board in the middle, Stockfish and the moves on the right. */
-function defaultLayout(api: DockviewApi) {
+/**
+ * Like the game review's: the tablebase on the left, the board in the middle, Stockfish and the moves
+ * on the right. In a narrow window: the board on the left as big as fits beside a 320px column of
+ * Stockfish, the tablebase and the moves — or, when there's room under the board, the moves along the bottom.
+ */
+function defaultLayout(api: DockviewApi, narrow: boolean) {
   const add = (type: string, title: string, position?: Parameters<DockviewApi['addPanel']>[0]['position']) =>
     api.addPanel({ id: type, component: 'panel', title, params: { type }, ...(position ? { position } : {}) });
+  if (narrow) {
+    // The board's pane: the buttons, the position tools and the tab bar take ~150px.
+    const board = Math.max(280, Math.min(api.height - 150, api.width - 320 - 16));
+    const under = api.height - (board + 150) >= 220;
+    add('board', 'Board');
+    add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
+    add('tablebase', 'Tablebase', { referencePanel: 'stockfish', direction: 'below' });
+    add('moves', 'Moves', under ? { direction: 'below' } : { referencePanel: 'tablebase', direction: 'below' });
+    api.getPanel('board')?.group.api.setSize({ width: board + 16 });
+    if (under) api.getPanel('moves')?.group.api.setSize({ height: api.height - (board + 150) });
+    api.getPanel('stockfish')?.group.api.setSize({ height: 160 });
+    if (!under) api.getPanel('tablebase')?.group.api.setSize({ height: Math.round((api.height - 160) * 0.55) });
+    return;
+  }
   add('board', 'Board');
   add('tablebase', 'Tablebase', { referencePanel: 'board', direction: 'left' });
   add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
