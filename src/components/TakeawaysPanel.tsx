@@ -9,6 +9,7 @@ import { momentLessons } from '../lib/threeWhys';
 import { moveNumberPrefix } from '../lib/chess';
 import type { StoredGame } from '../lib/types';
 import { fmtDate } from './ui';
+import { TodayNext } from './TodayCard';
 import { NextGameLink } from './NextGameToReview';
 
 /** "Done reviewing": the ✓ on the Games tab, and your crucial mistakes come back as puzzles. */
@@ -27,6 +28,7 @@ export function DoneReviewing({ game, takeaways }: { game: StoredGame; takeaways
     return (
       <span className="done-next">
         <span>Reviewed.</span> <NextGameLink except={game.id} />
+        <TodayNext after="game" className="small" />
       </span>
     );
   return (

@@ -13,7 +13,7 @@ import { startOfToday, useLearnedToday, useNow } from '../hooks';
 import { fmtDuration, weekStart } from '../lib/plan';
 import { isDue } from '../lib/endgame';
 import { href } from '../router';
-import type { StoredGame } from '../lib/types';
+import { gameVs, reviewHref, toReviewTab, useGamesToReview } from './NextGameToReview';
 
 export type TodayId = 'puzzles' | 'openings' | 'game' | 'endgame';
 
@@ -27,17 +27,10 @@ export interface TodayStep {
   /** What "Next: …" says at the end of the step before. */
   next: string;
   href: string;
+  /** Before following the link (e.g. a game opens on its Review tab on a phone). */
+  onClick?: () => void;
   done: boolean;
 }
-
-/** From your side of the board. */
-export function resultWord(g: Pick<StoredGame, 'result' | 'userColor'>): string {
-  if (g.result === '1/2-1/2') return 'draw';
-  if (g.result === '*') return 'unfinished';
-  return (g.result === '1-0') === (g.userColor === 'white') ? 'win' : 'loss';
-}
-
-export const opponentOf = (g: Pick<StoredGame, 'white' | 'black' | 'userColor'>) => (g.userColor === 'white' ? g.black : g.white);
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -47,36 +40,25 @@ export function useToday(): TodayStep[] | undefined {
   const now = useNow(60_000);
   const toTrain = useLiveQuery(() => loadTrainCounts(now), [now]);
   const learnedToday = useLearnedToday();
-  const speeds = settings.trainingSpeeds;
+  // Games to review: the Games tab's period, at the speeds you train at (the same as "Done reviewing" offers next).
+  const toReview = useGamesToReview();
   const data = useLiveQuery(async () => {
     const today = startOfToday();
     const week = weekStart(now);
-    // A game to review: your latest at the speeds you train at (not over-the-board ones you typed in).
-    const counts = (g: StoredGame) => g.source !== 'otb' && speeds.includes(g.timeClass);
-    const [toSolve, puzzlesToday, activity, endgames, latest, unreviewedWeek, reviewedToday] = await Promise.all([
+    const [toSolve, puzzlesToday, activity, endgames, reviewedToday] = await Promise.all([
       db.tacticCards.where('due').belowOrEqual(now).filter((c) => !c.retired).count(),
       db.puzzleLog.where('startedAt').aboveOrEqual(today).count(),
       db.activity.where('start').aboveOrEqual(week).toArray(),
       db.endgames.toArray(),
-      db.games
-        .orderBy('playedAt')
-        .reverse()
-        .filter((g) => counts(g) && !g.reviewedAt)
-        .first(),
-      db.games
-        .where('playedAt')
-        .aboveOrEqual(week)
-        .filter((g) => counts(g) && !g.reviewedAt)
-        .count(),
       db.games.filter((g) => (g.reviewedAt ?? 0) >= today).count(),
     ]);
     const tactics = activity.filter((a) => a.third === 'tactics').reduce((t, a) => t + a.ms, 0);
     const endgamesDue = endgames.filter((p) => isDue(p, now) || (p.source === 'game' && !!p.fen && !p.tries)).length;
     const endgameToday = endgames.some((p) => (p.lastAt ?? 0) >= today);
-    return { toSolve, puzzlesToday, tactics, endgamesDue, endgameToday, latest, unreviewedWeek, reviewedToday };
-  }, [now, speeds.join()]);
+    return { toSolve, puzzlesToday, tactics, endgamesDue, endgameToday, reviewedToday };
+  }, [now]);
 
-  if (!settings.loaded || !toTrain || !data || learnedToday === undefined) return undefined;
+  if (!settings.loaded || !toTrain || !data || !toReview || learnedToday === undefined) return undefined;
   const steps: TodayStep[] = [];
 
   // 1. Puzzles: a block a day; done once you've done a block's worth today.
@@ -137,24 +119,20 @@ export function useToday(): TodayStep[] | undefined {
   );
 
   // 3. Your latest game: done once you've finished a review today (with a backlog, it's one a day).
-  const g = data.latest;
-  const gameDone = data.reviewedToday > 0 || !g;
+  const g = toReview[0];
   steps.push({
     id: 'game',
     title: 'Your last game',
     detail: g
-      ? [
-          data.reviewedToday ? `${plural(data.reviewedToday, 'review')} done today` : '',
-          `vs ${opponentOf(g)}, ${resultWord(g)}`,
-          data.unreviewedWeek > 1 ? `${data.unreviewedWeek} not reviewed this week` : '',
-        ]
+      ? [data.reviewedToday ? `${plural(data.reviewedToday, 'review')} done today` : '', gameVs(g), toReview.length > 1 ? `${toReview.length} to review` : '']
           .filter(Boolean)
           .join(' · ')
       : 'Every game is reviewed',
     action: g ? 'Review' : 'Games',
-    next: g ? `Review your game vs ${opponentOf(g)}` : 'Your games',
-    href: g ? href(`games/${encodeURIComponent(g.id)}`) : href('games'),
-    done: gameDone,
+    next: g ? `Review your game ${gameVs(g)}` : 'Your games',
+    href: g ? reviewHref(g.id) : href('games'),
+    onClick: g ? toReviewTab : undefined,
+    done: data.reviewedToday > 0 || !g,
   });
 
   // 4. An endgame, when one's due (or you've played one today).
@@ -188,7 +166,7 @@ export function TodayCard() {
         </div>
         <span className="spacer" />
         {next ? (
-          <a className="btn primary today-start" href={next.href}>
+          <a className="btn primary today-start" href={next.href} onClick={next.onClick}>
             {started ? 'Next' : 'Start'}: {next.title} →
           </a>
         ) : (
@@ -201,12 +179,12 @@ export function TodayCard() {
             <span className="today-mark" aria-label={s.done ? 'Done' : undefined}>
               {s.done ? '✓' : i + 1}
             </span>
-            <a className="today-text" href={s.href}>
+            <a className="today-text" href={s.href} onClick={s.onClick}>
               <b>{s.title}</b>
               <span className="muted small">{s.detail}</span>
             </a>
             {s !== next && (
-              <a className="btn small ghost" href={s.href}>
+              <a className="btn small ghost" href={s.href} onClick={s.onClick}>
                 {s.action}
               </a>
             )}
@@ -234,7 +212,7 @@ export function TodayNext({ after, className = '' }: { after: TodayId; className
       </div>
     );
   return (
-    <a className={`btn today-next ${className}`} href={next.href}>
+    <a className={`btn today-next ${className}`} href={next.href} onClick={next.onClick}>
       <span className="muted small">Next today</span> {next.next} →
     </a>
   );

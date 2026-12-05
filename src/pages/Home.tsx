@@ -87,7 +87,7 @@ export function HomePage() {
           <h2>Recent games vs your prep</h2>
           {!allGameCount ? (
             <p className="muted">
-              No games imported. <a href={href('games')}>Sync games</a>
+              No games yet. <a href={href('games')}>Games</a>
             </p>
           ) : !recent || recent.games === 0 ? (
             <div className="row">
