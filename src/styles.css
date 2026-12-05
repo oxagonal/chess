@@ -971,7 +971,9 @@ details[open] > .ctree-summary::before { transform: rotate(90deg); }
 .tp-moves::-webkit-scrollbar { display: none; }
 .tp-info { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .tp-info > .feedback { flex: 1 0 auto; min-height: 0; padding: 9px 12px; font-size: 14px; }
-.tp-info > .train-options { flex: 0 0 auto; padding: 10px 12px; font-size: 13px; }
+/* ⚙ on a phone: in the board's place, the board's size. */
+.tp-options { flex: none; overflow-y: auto; height: calc(min(100cqw, max(160px, 100cqh - var(--tp-reserve))) * var(--board-scale, 1)); }
+.tp-options > .train-options { min-height: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 13px; }
 /* The answer timer: its seconds in ⚙, and a bar running down under "Your move". */
 .answer-timer { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
 .answer-timer > input { flex: none; padding: 4px 8px; }

@@ -1207,10 +1207,19 @@ function Session({ setup }: { setup: SessionSetup }) {
           </div>
           <ProgressBar value={progress} />
         </div>
-        <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
-          {board}
-        </div>
-        {boardSize.grip}
+        {/* ⚙ takes the board's place (the same size, so nothing else moves): all of it readable at once. */}
+        {optionsPanel ? (
+          <div className="tp-options" style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+            {optionsPanel}
+          </div>
+        ) : (
+          <>
+            <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+              {board}
+            </div>
+            {boardSize.grip}
+          </>
+        )}
         <div className="tp-line">
           {lineLabel}
           {orderBadge}
@@ -1220,13 +1229,9 @@ function Session({ setup }: { setup: SessionSetup }) {
           {phoneNav}
         </div>
         <div className="tp-info">
-          {optionsPanel || (
-            <>
-              {feedbackBox}
-              {tools}
-              {notes}
-            </>
-          )}
+          {feedbackBox}
+          {tools}
+          {notes}
         </div>
         {actions}
       </div>
