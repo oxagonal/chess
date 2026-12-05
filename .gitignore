@@ -9,3 +9,6 @@ playwright-report
 
 public/engine
 .wrangler
+
+# Temporary git worktrees made by Claude Code sessions
+.claude/worktrees/
