@@ -1,9 +1,9 @@
 /**
  * Today: the day's training as one list with one button, puzzles first (tactics are where most
- * points are won and lost), then the opening moves that are due, then your latest game, then an
- * endgame if one is due. Each step says how big it is, ticks itself off once it's done, and the end
- * of each one offers the next (TodayNext), so a day's work is a single path rather than a hunt
- * through the tabs.
+ * points are won and lost), then reviewing your games (the latest you haven't reviewed, until none
+ * are left), then the opening moves that are due, then an endgame if one is due. Each step says how
+ * big it is, ticks itself off once it's done, and the end of each one offers the next (TodayNext), so
+ * a day's work is a single path rather than a hunt through the tabs.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
@@ -104,7 +104,25 @@ export function useToday(): TodayStep[] | undefined {
       done: puzzlesDone,
     });
 
-  // 2. Openings: what's due first; new moves only once the reviews are done (a backlog grows otherwise).
+  // 2. Game review, before openings: your latest game you haven't reviewed yet, then the one before
+  // it, until none are left (in the Games tab's period, at the speeds you train at).
+  const g = toReview[0];
+  steps.push({
+    id: 'game',
+    title: 'Game review',
+    detail: g
+      ? [`Latest unreviewed: ${gameVs(g)}`, toReview.length > 1 ? `${toReview.length} to review` : '', data.reviewedToday ? `${data.reviewedToday} done today` : '']
+          .filter(Boolean)
+          .join(' · ')
+      : 'Every game is reviewed',
+    action: g ? 'Review' : 'Games',
+    next: g ? `Review your game ${gameVs(g)}` : 'Your games',
+    href: g ? reviewHref(g.id) : href('games'),
+    onClick: g ? toReviewTab : undefined,
+    done: !g,
+  });
+
+  // 3. Openings: what's due first; new moves only once the reviews are done (a backlog grows otherwise).
   const { due, fresh } = toTrain.all;
   const newLeft = Math.min(fresh, Math.max(0, settings.newPerDay - learnedToday));
   const t = String(now);
@@ -152,23 +170,6 @@ export function useToday(): TodayStep[] | undefined {
             done: true,
           },
   );
-
-  // 3. Your latest game: done once you've finished a review today (with a backlog, it's one a day).
-  const g = toReview[0];
-  steps.push({
-    id: 'game',
-    title: 'Your last game',
-    detail: g
-      ? [data.reviewedToday ? `${plural(data.reviewedToday, 'review')} done today` : '', gameVs(g), toReview.length > 1 ? `${toReview.length} to review` : '']
-          .filter(Boolean)
-          .join(' · ')
-      : 'Every game is reviewed',
-    action: g ? 'Review' : 'Games',
-    next: g ? `Review your game ${gameVs(g)}` : 'Your games',
-    href: g ? reviewHref(g.id) : href('games'),
-    onClick: g ? toReviewTab : undefined,
-    done: data.reviewedToday > 0 || !g,
-  });
 
   // 4. An endgame, when one's due (or you've played one today, or left one half-played).
   const playing = drill && !drill.over ? drill : undefined;
@@ -245,15 +246,24 @@ export function TodayCard() {
 }
 
 /**
+ * The first thing on today's list that isn't done, after `after` (going round to the start): undefined
+ * while it's being counted, null when everything is done.
+ */
+export function useTodayNext(after: TodayId): TodayStep | null | undefined {
+  const steps = useToday();
+  if (!steps) return undefined;
+  const i = steps.findIndex((s) => s.id === after);
+  const rest = i < 0 ? steps : [...steps.slice(i + 1), ...steps.slice(0, i)];
+  return rest.find((s) => !s.done) ?? null;
+}
+
+/**
  * At the end of a step (a puzzle block, a training session, a game review, an endgame): the next
  * thing on today's list, in one tap, or that the list is done.
  */
 export function TodayNext({ after, className = '' }: { after: TodayId; className?: string }) {
-  const steps = useToday();
-  if (!steps) return null;
-  const i = steps.findIndex((s) => s.id === after);
-  const rest = i < 0 ? steps : [...steps.slice(i + 1), ...steps.slice(0, i)];
-  const next = rest.find((s) => !s.done);
+  const next = useTodayNext(after);
+  if (next === undefined) return null;
   if (!next)
     return (
       <div className={`today-next done small ${className}`}>

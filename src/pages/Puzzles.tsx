@@ -29,7 +29,7 @@ import { formatEvalShort } from '../lib/review';
 import { WHY_REASONS } from '../lib/threeWhys';
 import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
 import { MiniBoard } from '../components/MiniBoard';
-import { TodayNext } from '../components/TodayCard';
+import { TodayNext, useTodayNext } from '../components/TodayCard';
 import { href, replaceHash } from '../router';
 import type { PageProps } from '../App';
 import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
@@ -948,6 +948,7 @@ function BlockProgress({ b, current, review, back }: { b: Block; current: boolea
  */
 function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; onAnother: () => void }) {
   const settings = useSettings();
+  const nextToday = useTodayNext('puzzles');
   const phone = useMediaQuery(PHONE_QUERY);
   const laidOut = (body: ReactNode, actions: ReactNode) =>
     phone ? (
@@ -1003,11 +1004,18 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
   const games = b.mode === 'games';
   // The difficulty only picks new puzzles from Lichess: nothing to say about a run of cards.
   const fresh = b.attempts.some((a) => !a.card);
+  // After the break: the next thing on today's list (not more puzzles), else back to the Exercises.
   const actions = (
     <>
-      <a className="btn primary" href={href('puzzles')}>
-        Back to Exercises
-      </a>
+      {nextToday ? (
+        <a className="btn primary" href={nextToday.href} onClick={nextToday.onClick}>
+          Next: {nextToday.title} →
+        </a>
+      ) : (
+        <a className="btn primary" href={href('puzzles')} style={nextToday === undefined ? { visibility: 'hidden' } : undefined}>
+          Back to Exercises
+        </a>
+      )}
       {!games && (
         <button className="ghost" onClick={onAnother}>
           Another block
@@ -1081,7 +1089,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           </>
         )}
       </div>
-      <TodayNext after="puzzles" className="small" />
+      {nextToday === null && <TodayNext after="puzzles" className="small" />}
       {!phone && <div className="row">{actions}</div>}
     </div>,
     actions,
