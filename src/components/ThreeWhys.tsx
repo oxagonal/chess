@@ -4,7 +4,7 @@
  * shown under the move in the scoresheet. Skip a moment whose better move you can't see the point of
  * yet (a wrong lesson is worse than none), or swap it for another.
  */
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Chess } from 'chessops/chess';
 import { db } from '../db/db';
 import { moveNumberPrefix, playUci } from '../lib/chess';
@@ -23,9 +23,18 @@ export async function saveThought(gameId: string, ply: number, patch: Partial<Mo
   });
 }
 
+type Field = 'note' | 'wrong' | 'works' | 'next';
+const FIELDS: Field[] = ['note', 'wrong', 'works', 'next'];
+/** Saved this long after you stop typing (as the takeaways are), and when you leave the box or the moment. */
+const SAVE_AFTER_MS = 600;
+
+/** A tap that mustn't take the cursor out of the box (the phone's keyboard would close). */
+const keepFocus = (e: { preventDefault: () => void }) => e.preventDefault();
+
 export function ThreeWhys({
   game,
   m,
+  best,
   pos,
   played,
   took,
@@ -33,9 +42,13 @@ export function ThreeWhys({
   playedEval,
   next,
   onNext,
+  finish,
+  stepped = false,
 }: {
   game: StoredGame;
   m: Moment;
+  /** The better move (UCI): fixed while the moment is open, whatever a deeper search finds meanwhile. */
+  best?: string;
   /** The position before your move. */
   pos: Chess;
   played: string;
@@ -47,70 +60,207 @@ export function ThreeWhys({
   /** The next moment not done yet, to go to. */
   next?: { label: string; ply: number };
   onNext: (ply: number) => void;
+  /** At the last moment (no next one): what ends the review ("Done reviewing"). */
+  finish?: ReactNode;
+  /** One question at a time, with Next under your thumb (a phone, where the keyboard takes half the screen). */
+  stepped?: boolean;
 }) {
   const t = game.thinking?.[String(m.ply)] ?? {};
-  const best = m.best ? playUci(pos, m.best)?.san : undefined;
-  const better = best && best !== played ? best : undefined;
-  const field = (key: 'note' | 'wrong' | 'works' | 'next', placeholder: string) => <Why key={`${m.ply}-${key}`} value={t[key] ?? ''} placeholder={placeholder} onSave={(v) => void saveThought(game.id, m.ply, { [key]: v || undefined })} />;
-  return (
-    <div className="whys col">
-      <div className="small">
-        <b>
-          {moveNumberPrefix(m.ply, true)}
-          {played}
-          {m.judgement ? JUDGEMENT_GLYPH[m.judgement] : ''}
-        </b>
-        {took !== undefined && <span className="muted"> · you took {formatMoveTime(took)}</span>}
-        {better && (
-          <>
-            {' '}
-            · better: <b>{better}</b>
-            {bestEval && playedEval && (
-              <span className="muted">
-                {' '}
-                ({formatEvalShort(bestEval)}, not {formatEvalShort(playedEval)})
-              </span>
-            )}
-          </>
-        )}
-      </div>
-      {t.skipped ? (
-        <div className="muted small">
-          Skipped: no lesson from this one for now.{' '}
-          <button className="linklike small" onClick={() => void saveThought(game.id, m.ply, { skipped: undefined })}>
-            Undo
-          </button>
-        </div>
-      ) : (
+  // The evaluations beside the better move stay as they were too (a deeper search's go with its own move).
+  const evals = useRef<{ best: Score; played: Score } | undefined>(undefined);
+  if (!evals.current && bestEval && playedEval) evals.current = { best: bestEval, played: playedEval };
+  const bestSan = best ? playUci(pos, best)?.san : undefined;
+  const better = bestSan && bestSan !== played ? bestSan : undefined;
+  const questions: { field: Field; text: string }[] = [
+    { field: 'note', text: `Why did I play ${played}?` },
+    { field: 'wrong', text: `Why isn't ${played} ideal?` },
+    { field: 'works', text: better ? `Why is ${better} better?` : 'Why is the better move better?' },
+    { field: 'next', text: 'Next time I will…' },
+  ];
+
+  // What you're typing, and what was saved last: saved a moment after you stop typing, when you leave
+  // the box and when you leave the moment (switching to another app mid-answer loses nothing).
+  const [drafts, setDrafts] = useState(() => Object.fromEntries(FIELDS.map((f) => [f, t[f] ?? ''])) as Record<Field, string>);
+  const saved = useRef<Record<Field, string>>(Object.fromEntries(FIELDS.map((f) => [f, (t[f] ?? '').trim()])) as Record<Field, string>);
+  const latest = useRef({ drafts, better: t.better, best });
+  latest.current = { drafts, better: t.better, best };
+  const flush = useCallback(() => {
+    const { drafts: d, better: kept, best: b } = latest.current;
+    const patch: Partial<MomentThought> = {};
+    for (const f of FIELDS) {
+      const v = d[f].trim();
+      if (v === saved.current[f]) continue;
+      patch[f] = v || undefined;
+      saved.current[f] = v;
+    }
+    if (!Object.keys(patch).length) return;
+    // Your answers are about this better move: it stays with them.
+    if (!kept && b) patch.better = b;
+    void saveThought(game.id, m.ply, patch);
+  }, [game.id, m.ply]);
+  useEffect(() => {
+    const timer = setTimeout(flush, SAVE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [drafts, flush]);
+  useEffect(() => {
+    // Switching to another app: now, not after the pause (a phone may not run it in the background).
+    const hidden = () => document.visibilityState === 'hidden' && flush();
+    document.addEventListener('visibilitychange', hidden);
+    return () => {
+      document.removeEventListener('visibilitychange', hidden);
+      flush();
+    };
+  }, [flush]);
+  const edit = (f: Field, v: string) => setDrafts((d) => ({ ...d, [f]: v }));
+
+  // One question at a time: the first one not answered yet.
+  const [step, setStep] = useState(() => Math.max(0, FIELDS.findIndex((f) => !(t[f] ?? '').trim())));
+  const box = useRef<HTMLTextAreaElement>(null);
+  const goStep = (i: number) => {
+    flush();
+    const typing = document.activeElement === box.current;
+    setStep(i);
+    // The same box stays, so the keyboard stays up for the next question.
+    if (typing) box.current?.focus();
+  };
+
+  const skip = (label: string) => (
+    <button className="linklike small" title="A wrong lesson is worse than none" onClick={() => void saveThought(game.id, m.ply, { skipped: true, ...(!t.better && best ? { better: best } : {}) })}>
+      {label}
+    </button>
+  );
+  const notThis = (
+    <button className="linklike small" onClick={() => void saveThought(game.id, m.ply, { dropped: true, picked: undefined })}>
+      Not this moment
+    </button>
+  );
+  const onward = next ? (
+    <button className="small" onClick={() => onNext(next.ply)}>
+      Next: {next.label} →
+    </button>
+  ) : (
+    finish
+  );
+
+  const head = (
+    <div className="small whys-head">
+      <b>
+        {moveNumberPrefix(m.ply, true)}
+        {played}
+        {m.judgement ? JUDGEMENT_GLYPH[m.judgement] : ''}
+      </b>
+      {took !== undefined && <span className="muted"> · you took {formatMoveTime(took)}</span>}
+      {better && (
         <>
-          {field('note', `Why did I play ${played}?`)}
-          {field('wrong', `Why isn't ${played} ideal?`)}
-          {field('works', better ? `Why is ${better} better?` : 'Why is the better move better?')}
-          {field('next', 'Next time I will…')}
+          {' '}
+          · better: <b>{better}</b>
+          {evals.current && (
+            <span className="muted">
+              {' '}
+              ({formatEvalShort(evals.current.best)}, not {formatEvalShort(evals.current.played)})
+            </span>
+          )}
         </>
       )}
+    </div>
+  );
+  const skipped = t.skipped && (
+    <div className="muted small">
+      Skipped: no lesson from this one for now.{' '}
+      <button className="linklike small" onClick={() => void saveThought(game.id, m.ply, { skipped: undefined })}>
+        Undo
+      </button>
+    </div>
+  );
+
+  if (stepped) {
+    const q = questions[step];
+    return (
+      <div className="whys col stepped">
+        {head}
+        {skipped || (
+          <>
+            <div className="row small whys-q-row">
+              <label className="whys-q" htmlFor={`why-${m.ply}`}>
+                {q.text}
+              </label>
+              <span className="spacer" />
+              {/* (the less used ways out, where they apply) */}
+              {step === 0 && notThis}
+              {step === 2 && skip("Can't see why? Skip it")}
+            </div>
+            <textarea
+              id={`why-${m.ply}`}
+              ref={box}
+              className="whys-box"
+              rows={2}
+              value={drafts[q.field]}
+              // The keyboard's return key goes on to the next question (answers are a line or two).
+              enterKeyHint={step < questions.length - 1 ? 'next' : 'done'}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                if (step < questions.length - 1) goStep(step + 1);
+                else box.current?.blur();
+              }}
+              onChange={(e) => edit(q.field, e.target.value)}
+              onBlur={flush}
+            />
+          </>
+        )}
+        <div className="row small whys-foot">
+          {!t.skipped && (
+            <span className="whys-steps">
+              {questions.map((x, i) => (
+                <button
+                  key={x.field}
+                  className={`whys-step ${i === step ? 'on' : ''} ${drafts[x.field].trim() ? 'filled' : ''}`}
+                  aria-label={`Question ${i + 1}: ${x.text}`}
+                  aria-current={i === step ? 'step' : undefined}
+                  title={x.text}
+                  onMouseDown={keepFocus}
+                  onClick={() => goStep(i)}
+                >
+                  {i + 1}
+                </button>
+              ))}
+            </span>
+          )}
+          <span className="spacer" />
+          {!t.skipped && step < questions.length - 1 ? (
+            <button className="small primary" onMouseDown={keepFocus} onClick={() => goStep(step + 1)}>
+              Next question →
+            </button>
+          ) : (
+            onward
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="whys col">
+      {head}
+      {skipped ||
+        questions.map((q) => (
+          <textarea
+            key={q.field}
+            className="whys-box"
+            rows={1}
+            placeholder={q.text}
+            aria-label={q.text}
+            value={drafts[q.field]}
+            onChange={(e) => edit(q.field, e.target.value)}
+            onBlur={flush}
+          />
+        ))}
       <div className="row small whys-foot">
-        {!t.skipped && (
-          <button className="linklike small" title="A wrong lesson is worse than none" onClick={() => void saveThought(game.id, m.ply, { skipped: true })}>
-            Can't see why {better ?? 'it'}'s better? Skip it
-          </button>
-        )}
-        <button className="linklike small" onClick={() => void saveThought(game.id, m.ply, { dropped: true, picked: undefined })}>
-          Not this moment
-        </button>
+        {!t.skipped && skip(`Can't see why ${better ?? 'it'}'s better? Skip it`)}
+        {notThis}
         <span className="spacer" />
-        {next && (
-          <button className="small" onClick={() => onNext(next.ply)}>
-            Next: {next.label} →
-          </button>
-        )}
+        {onward}
       </div>
     </div>
   );
-}
-
-/** One question: typed freely, saved when you leave the box. */
-function Why({ value, placeholder, onSave }: { value: string; placeholder: string; onSave: (v: string) => void }) {
-  const [v, setV] = useState(value);
-  return <textarea className="whys-box" rows={1} placeholder={placeholder} value={v} onChange={(e) => setV(e.target.value)} onBlur={() => v.trim() !== value && onSave(v.trim())} />;
 }

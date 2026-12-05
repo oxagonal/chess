@@ -9,6 +9,32 @@ import { momentLessons } from '../lib/threeWhys';
 import { moveNumberPrefix } from '../lib/chess';
 import type { StoredGame } from '../lib/types';
 import { fmtDate } from './ui';
+import { NextGameLink } from './NextGameToReview';
+
+/** "Done reviewing": the ✓ on the Games tab, and your crucial mistakes come back as puzzles. */
+export function markReviewed(game: StoredGame, takeaways?: string) {
+  void db.games.update(game.id, { ...(takeaways !== undefined ? { takeaways } : {}), reviewedAt: Date.now() });
+  // Your crucial mistakes come back as puzzles, to solve again cold (Nate Solon's spaced review).
+  void addGameCards(game);
+}
+
+/**
+ * The end of a review, wherever it's reached (the quick review, the last moment, the takeaways):
+ * "Done reviewing", then the next game to review.
+ */
+export function DoneReviewing({ game, takeaways }: { game: StoredGame; takeaways?: string }) {
+  if (game.reviewedAt)
+    return (
+      <span className="done-next">
+        <span>Reviewed.</span> <NextGameLink except={game.id} />
+      </span>
+    );
+  return (
+    <button className="primary small" title="Mark the review finished: a ✓ and the tags appear beside the game on the Games tab" onClick={() => markReviewed(game, takeaways)}>
+      ✓ Done reviewing
+    </button>
+  );
+}
 
 /**
  * The end of a game review: what you'll do next time from each moment (as you write them
@@ -112,21 +138,16 @@ export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: 
           </>
         ) : (
           <>
-            <button
-              className="primary small"
-              title="Mark the review finished: a ✓ and the tags appear beside the game on the Games tab"
-              onClick={() => {
-                void db.games.update(game.id, { takeaways: text, reviewedAt: Date.now() });
-                // Your crucial mistakes come back as puzzles, to solve again cold (Nate Solon's spaced review).
-                void addGameCards(game);
-              }}
-            >
-              ✓ Done reviewing
-            </button>
+            <DoneReviewing game={game} takeaways={text} />
             <span className="muted small">A ✓ and the tags then show beside the game on the Games tab.</span>
           </>
         )}
       </div>
+      {game.reviewedAt && (
+        <div className="row">
+          <NextGameLink except={game.id} />
+        </div>
+      )}
     </div>
   );
 }

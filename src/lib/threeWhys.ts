@@ -38,6 +38,11 @@ export interface MomentThought {
   /** You picked this moment yourself (something felt wrong), or took it out of the three. */
   picked?: boolean;
   dropped?: boolean;
+  /**
+   * The better move the questions were about (UCI), kept with your answers: a deeper search that
+   * prefers another move later mustn't change "Why is Qd2 better?" under what you wrote.
+   */
+  better?: string;
 }
 
 /** At least this many moments a game: every mistake and blunder, and in a cleaner game the biggest inaccuracies too. */
@@ -66,7 +71,9 @@ export function pickMoments(review: GameReview | undefined, you: Color, thinking
   const chosen = new Map<number, Moment>();
   const add = (ply: number, picked = false) => {
     const s = bySwing.get(ply);
-    chosen.set(ply, { ply, loss: s?.loss ?? 0, ...(s?.judgement ? { judgement: s.judgement } : {}), ...((s?.best ?? review?.best[ply]) ? { best: (s?.best ?? review?.best[ply])! } : {}), ...(picked ? { picked } : {}) });
+    // The better move your answers were written about, else the engine's.
+    const best = t(ply)?.better ?? s?.best ?? review?.best[ply];
+    chosen.set(ply, { ply, loss: s?.loss ?? 0, ...(s?.judgement ? { judgement: s.judgement } : {}), ...(best ? { best } : {}), ...(picked ? { picked } : {}) });
   };
   for (const [k, v] of Object.entries(thinking)) if (!v.dropped && (v.picked || wrote(v))) add(Number(k), !!v.picked);
   // Every mistake and blunder of yours; inaccuracies only to make up three.

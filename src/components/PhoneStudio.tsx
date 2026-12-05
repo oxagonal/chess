@@ -1,4 +1,4 @@
-import { createContext, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { revealInBox } from './MoveList';
 
 /** One tab under the board. */
@@ -31,6 +31,18 @@ const SIDE_BAR = 24;
 
 /** True inside the strip above the board while the evaluation bar is shown beside the board. */
 export const SideEvalBar = createContext(false);
+
+const tabKey = (page: string) => `chess-prep:phoneTab:${page}`;
+
+/** Open a page's PhoneStudio on one of its tabs next time it shows (e.g. a game opened to review it). */
+export function choosePhoneTab(page: string, id: string) {
+  try {
+    localStorage.setItem(tabKey(page), id);
+  } catch {
+    /* storage unavailable: it opens on the tab it would anyway */
+  }
+}
+
 export function PhoneStudio({
   page,
   head,
@@ -40,6 +52,9 @@ export function PhoneStudio({
   tabs,
   controls,
   popup,
+  popupTabs,
+  popupBoardScale,
+  typingBoardScale,
   evalBar,
   engine,
   className = '',
@@ -57,13 +72,22 @@ export function PhoneStudio({
   controls: ReactNode;
   /** Something that matters at the move you're on: shown over the tabs (never the board). */
   popup?: ReactNode;
+  /** The tabs the popup shows over (by id); without it, all of them. */
+  popupTabs?: string[];
+  /**
+   * While the popup shows, the board is at most this share of its size (room for what's in it), and
+   * while you type in it at most `typingBoardScale` (a phone's keyboard takes half the screen). The
+   * size chosen with the grip stays as it was.
+   */
+  popupBoardScale?: number;
+  typingBoardScale?: number;
   /** An evaluation bar, shown on the board's left when there's room beside it. */
   evalBar?: ReactNode;
   /** Stockfish, at the top like Chess.com's (it switches itself on and off there). */
   engine?: ReactNode;
   className?: string;
 }) {
-  const storeKey = `chess-prep:phoneTab:${page}`;
+  const storeKey = tabKey(page);
   const [chosen, setChosen] = useState(() => {
     try {
       return localStorage.getItem(storeKey) ?? '';
@@ -91,6 +115,18 @@ export function PhoneStudio({
       return 1;
     }
   });
+  // The popup, over the tabs it belongs to; typing in it.
+  const popupShown = !!popup && (!popupTabs || (!!active && popupTabs.includes(active.id)));
+  const [typingIn, setTypingIn] = useState(false);
+  useEffect(() => {
+    if (!popupShown) setTypingIn(false);
+  }, [popupShown]);
+  const typing = popupShown && typingIn;
+  const isField = (el: EventTarget | null) => el instanceof HTMLElement && el.matches('textarea, input:not([type=checkbox]):not([type=radio]), [contenteditable]');
+  // (from one box to another in it is still typing)
+  const blurred = (e: FocusEvent) => isField(e.target) && !(isField(e.relatedTarget) && e.currentTarget.contains(e.relatedTarget as Node)) && setTypingIn(false);
+  // The board's size for now: the one chosen, or smaller while the popup needs the room.
+  const shown = Math.min(scale, (typing && typingBoardScale) || (popupShown && popupBoardScale) || 1);
   const root = useRef<HTMLDivElement>(null);
   const boardBox = useRef<HTMLDivElement>(null);
   // The largest board that fits: the screen's width, or the height left once every other row (header,
@@ -128,9 +164,9 @@ export function PhoneStudio({
   }, [paneMin, !!head, !!engine, !!top, !!bottom]);
   // With Stockfish on, the bar goes beside the board whenever the board leaves room for it; then the
   // strip's head row goes and the board may take its height (still leaving the bar its room).
-  const side = !!(dims && evalBar && engine && dims.lines && Math.min(dims.width, dims.left) * scale <= dims.width - SIDE_BAR);
-  const fit = dims && Math.max(180, Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / scale) : Math.min(dims.width, dims.left)));
-  const room = dims && fit ? dims.width - fit * scale : 0;
+  const side = !!(dims && evalBar && engine && dims.lines && Math.min(dims.width, dims.left) * shown <= dims.width - SIDE_BAR);
+  const fit = dims && Math.max(180, Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / shown) : Math.min(dims.width, dims.left)));
+  const room = dims && fit ? dims.width - fit * shown : 0;
   const saveScale = (v: number) => {
     try {
       localStorage.setItem(scaleKey, String(v));
@@ -147,8 +183,8 @@ export function PhoneStudio({
     grip.setPointerCapture(e.pointerId);
     const startY = e.clientY;
     const w0 = box.getBoundingClientRect().width;
-    const largest = w0 / scale;
-    let next = scale;
+    const largest = w0 / shown;
+    let next = shown;
     const move = (ev: PointerEvent) => {
       next = Math.min(1, Math.max(MIN_SCALE, (w0 + ev.clientY - startY) / largest));
       setScale(next);
@@ -174,7 +210,7 @@ export function PhoneStudio({
     <div
       ref={root}
       className={`phone-studio ${tabs.length > 1 ? '' : 'one-tab'} ${className}`}
-      style={{ '--ps-scale': scale, ...(fit ? { '--ps-fit': `${fit}px` } : {}) } as CSSProperties}
+      style={{ '--ps-scale': shown, ...(fit ? { '--ps-fit': `${fit}px` } : {}) } as CSSProperties}
     >
       {head && <div className="ps-head">{head}</div>}
       {engine && (
@@ -220,8 +256,8 @@ export function PhoneStudio({
             {t.content}
           </div>
         ))}
-        {popup && (
-          <div className="ps-popup" role="dialog">
+        {popupShown && (
+          <div className="ps-popup" role="dialog" onFocus={(e) => isField(e.target) && setTypingIn(true)} onBlur={blurred}>
             {popup}
           </div>
         )}

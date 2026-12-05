@@ -1078,9 +1078,11 @@ button.take-back { white-space: nowrap; }
 .ml-side .mv:hover { color: var(--text); }
 .ml-more { color: var(--faint); padding: 0 4px; cursor: help; }
 
-/* Games page: the recent games list scrolls inside its box instead of stretching the page. */
-.recent-games { max-height: min(560px, 60vh); overflow-y: auto; }
-.recent-games thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
+/* Games page: the title, and under it when your games were last looked for (the accounts are in Settings).
+   The list itself scrolls with the page: one scroll, not a box inside it. */
+.games-head { gap: 4px; }
+.sync-line { line-height: 1.5; }
+.sync-failed { color: var(--bad); }
 
 /* Explorer header: one compact row of database tabs (the heading is the pane's tab in the studio). */
 .explorer .tabs { margin-bottom: 6px; align-items: center; }
@@ -1270,6 +1272,8 @@ button.take-back { white-space: nowrap; }
   }
   .ps-popup-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
   .ps-popup .feedback { margin: 0; padding-right: 36px; }
+  .ps-popup .whys { margin-top: 0; }
+  .ps-popup .whys-head { padding-right: 34px; min-height: 30px; }
   .ps-popup .movenote { margin-top: 6px; }
   .ps-popup-close { position: absolute; top: 8px; right: 8px; z-index: 1; }
   /* A menu in the bottom row opens upwards. */
@@ -1279,6 +1283,10 @@ button.take-back { white-space: nowrap; }
   .ps-controls > button { flex: 1 1 0; justify-content: center; min-height: 40px; padding: 0 4px; font-size: 15px; }
   .ps-controls > button.ps-step { flex-grow: 1.5; }
   .ps-controls > label.check, .ps-controls > .small { flex: none; font-size: 12.5px; padding: 0 6px; }
+  /* The way back to the list, as tall as the move buttons. */
+  .ps-controls > .ps-back { min-height: 40px; display: inline-flex; align-items: center; padding: 0 8px; white-space: nowrap; }
+  /* (16px: smaller text makes an iPhone zoom in when you tap the box) */
+  .phone-studio .whys-box { font-size: 16px; }
   .phone-studio > .player-strip { padding: 2px 8px; font-size: 13px; }
 
   .phone-studio button.small, .phone-studio .btn.small { min-height: 30px; padding: 4px 9px; font-size: 12px; }
@@ -1375,6 +1383,14 @@ form.opening-name { display: flex; align-items: center; gap: 6px; }
 .review-cell { white-space: normal; }
 .reviewed-check { color: var(--good); font-weight: 800; margin-right: 4px; cursor: help; }
 .badge.work-tag { background: rgba(74, 144, 217, 0.16); color: #a9c8ee; margin: 1px 3px 1px 0; }
+/* A game still to review (no ✓ yet). */
+.badge.to-review { background: rgba(232, 161, 60, 0.14); color: var(--warn); font-weight: 600; white-space: nowrap; }
+/* (a phone's columns are narrow: the chip takes two lines rather than squeezing the prep column) */
+@media (max-width: 700px) {
+  .badge.to-review { white-space: normal; border-radius: 6px; line-height: 1.35; padding: 2px 7px; text-align: center; }
+  .badge.prep-badge { display: inline-block; min-width: 5.6em; padding: 2px 5px; }
+  .recent-games table.data :is(th, td) { padding-inline: 4px; }
+}
 @media (max-width: 700px) { .tag-add input { font-size: 16px; } }
 
 /* Searching the games behind an explorer's 🔍. */
@@ -1495,6 +1511,18 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 .whys { gap: 6px; margin-top: 6px; }
 .whys-box { width: 100%; box-sizing: border-box; font-size: 13px; line-height: 1.4; resize: vertical; min-height: 34px; field-sizing: content; }
 .whys-foot { gap: 10px; flex-wrap: wrap; }
+/* On a phone, one question at a time: the question, its box, and the questions as numbers to go back to. */
+.whys-q { font-weight: 650; }
+.whys-q-row { gap: 4px 10px; flex-wrap: wrap; align-items: baseline; }
+.whys.stepped .whys-foot { gap: 8px; align-items: center; }
+.whys-steps { display: inline-flex; gap: 4px; }
+button.whys-step { min-width: 26px; min-height: 26px; padding: 0; border-radius: 999px; font-size: 12px; justify-content: center; color: var(--muted); }
+button.whys-step.filled { color: var(--good); border-color: rgba(116, 185, 90, 0.5); }
+button.whys-step.on { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+/* The review's end: "Done reviewing", then the next game to review. */
+.qr-steps li.qr-finish { color: var(--text); }
+.done-next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.btn.next-game { white-space: normal; text-align: left; }
 .qr-active { font-weight: 700; }
 .qr-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
 .qr-steps li.done { color: var(--muted); }
@@ -1512,7 +1540,6 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 .review-timer { font-size: 12.5px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--good); white-space: nowrap; }
 .review-timer.near { color: var(--warn); }
 .review-timer.over { color: var(--bad); }
-.ps-tabs .review-timer { font-size: 11.5px; }
 .review-phone .quick-review { margin-bottom: 8px; }
 
 /* ------------------------------------------------ puzzles: the move tree */

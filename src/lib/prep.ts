@@ -1,5 +1,6 @@
 /**
- * Compare real games against your repertoire to find where you (or your opponent) left the book.
+ * Compare real games against your repertoire to find where you left your prep (forgot it), where they
+ * left it (a move your repertoire has no answer to), or where your line ran out.
  */
 import { playSan, posFromFen, START_KEY, turnOfKey, type Color } from './chess';
 import type { Position } from 'chessops/chess';
@@ -365,7 +366,7 @@ export const PREP_LABEL: Record<PrepKind, string> = {
   'no-repertoire': 'No repertoire',
   'other-opening': 'Different opening',
   'you-deviated': 'Forgot prep',
-  'opponent-deviated': 'Opponent left book',
+  'opponent-deviated': 'They left your prep',
   'end-of-prep': 'End of prep',
   'still-in-book': 'In book to the end',
 };

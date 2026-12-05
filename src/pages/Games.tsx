@@ -1,30 +1,31 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
-import { updateSettings, useSettings } from '../db/settings';
+import { useSettings } from '../db/settings';
 import { lineTarget, markForgotten } from '../db/repertoire';
 import { sourcesOf } from '../lib/chapters';
-import { useAllGraphs, useGames, usePositionSearch } from '../hooks';
-import { syncSource, lastSync, type SyncResult } from '../services/sync';
+import { useAllGraphs, useGames, useNow, usePositionSearch } from '../hooks';
+import { checkRecentGames, onSyncActivity, stopSyncs, syncActivity, syncSource, syncStatus, type SyncResult } from '../services/sync';
 import { analyzeGame, gameKeys, summarize, PREP_LABEL, type PrepKind, type PrepResult, type RepWithGraph } from '../lib/prep';
 import { openingAlong, openingLabel } from '../lib/openingNames';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { useNicknames } from '../db/nicknames';
 import { formatLine } from '../lib/chess';
 import type { GameSource, StoredGame } from '../lib/types';
-import type { ImportProgress } from '../lib/importers/common';
 import { MoveNote } from '../components/MoveNote';
 import { ColorPill, Empty, Stat, TableWrap, fmtDate, timeAgo } from '../components/ui';
-import { href, navigate } from '../router';
-import { GAME_RANGES, rangeCutoff, type GameRange } from '../lib/gameRange';
+import { href, navigate, replaceHash } from '../router';
+import { rangeCutoff } from '../lib/gameRange';
+import { hasFilters, passes, readFilters, withFilters, type GameFilters } from '../lib/gameFilters';
+import { needsReview } from '../lib/toReview';
 import { PlayerGames } from './PlayerGames';
 import { PositionFilterNote, PositionSearchProgress } from '../components/PositionFilterNote';
 import { GameRangeSelect } from '../components/GameRangeSelect';
-import { LichessAccount } from '../components/LichessConnect';
 import { OtbGameEditor } from './OtbGame';
 import { GameReview } from './GameReview';
 import { momentLessons } from '../lib/threeWhys';
+import { listToRestore, rememberGamesList, setInGame } from './gamesPlace';
 
 /** "Lichess", "Chess.com" or "Over the board". */
 export function sourceName(source: GameSource): string {
@@ -33,6 +34,13 @@ export function sourceName(source: GameSource): string {
 
 export function GamesPage({ route }: PageProps) {
   const id = route.path[1];
+  // Back from a game by the Games tab (the plain list): the list as you left it, filters and all.
+  const restore = !id && !route.query.get('player') ? listToRestore(route.query) : undefined;
+  useLayoutEffect(() => {
+    if (restore) replaceHash(restore);
+    setInGame(!!id);
+  });
+  if (restore) return null;
   if (id === 'new') return <OtbGameEditor key="new" initialOpponent={route.query.get('opponent') ?? undefined} />;
   if (id === 'edit' && route.path[2]) return <OtbGameEditor key={route.path[2]} editId={route.path[2]} />;
   // ?ply= opens the game at a position (e.g. from a list of the games that reached it).
@@ -41,12 +49,8 @@ export function GamesPage({ route }: PageProps) {
   if (id) return <GameReview key={`${id}|${initialPly ?? ''}`} id={id} initialPly={initialPly} />;
   // From the explorer's Players tab: a scouted player's games (in a position).
   if (route.query.get('player')) return <PlayerGames key={route.query.toString()} query={route.query} />;
-  return <GamesOverview key={route.query.toString()} query={route.query} />;
-}
-
-/** A period from a link (?range=), if it's one we know. */
-function rangeParam(v: string | null): GameRange | undefined {
-  return GAME_RANGES.some((r) => r.value === v) ? (v as GameRange) : undefined;
+  // (the filters change the address, not the page: only a new position search starts it afresh)
+  return <GamesOverview key={`${route.query.get('at') ?? ''}|${route.query.get('move') ?? ''}`} query={route.query} />;
 }
 
 function usePrepResults(games: StoredGame[] | undefined, graphs: RepWithGraph[] | undefined) {
@@ -69,79 +73,81 @@ const KIND_BADGE: Record<PrepKind, string> = {
 
 /* ---------------------------------------------------------------- sync */
 
-function SyncPanel() {
-  const settings = useSettings();
-  const [busy, setBusy] = useState(false);
-  const [progress, setProgress] = useState<(ImportProgress & { source: GameSource }) | null>(null);
-  const [results, setResults] = useState<SyncResult[]>([]);
-  const ctrl = useRef<AbortController | null>(null);
-  const last = useLiveQuery(
-    async () => ({
-      lichess: await lastSync('lichess', settings.lichessUsername),
-      chesscom: await lastSync('chesscom', settings.chesscomUsername),
-    }),
-    [settings.lichessUsername, settings.chesscomUsername],
-  );
+const SITE_NAME: Record<GameSource, string> = { lichess: 'Lichess', chesscom: 'Chess.com', otb: 'Over the board' };
+const names = (sources: GameSource[]) => sources.map((x) => SITE_NAME[x]).join(' and ');
 
-  const run = async (sources: GameSource[]) => {
-    setBusy(true);
-    setResults([]);
-    ctrl.current = new AbortController();
+/**
+ * One line at the top of the list: when your games were last looked for, and "Check now". Opening the
+ * tab looks by itself (no more than every 10 minutes, or a minute after a try that failed); a try
+ * that failed says so. The accounts themselves are set in Settings.
+ */
+function SyncLine() {
+  const settings = useSettings();
+  const users: Partial<Record<GameSource, string>> = { lichess: settings.lichessUsername.trim(), chesscom: settings.chesscomUsername.trim() };
+  const sources = (['lichess', 'chesscom'] as const).filter((x) => users[x]);
+  const key = sources.map((x) => `${x}:${users[x]}`).join('|');
+  const status = useLiveQuery(() => Promise.all(sources.map((x) => syncStatus(x, users[x]!))), [key]);
+  const act = useSyncExternalStore(onSyncActivity, syncActivity);
+  const [added, setAdded] = useState<number | undefined>();
+  useNow(30_000);
+  const show = (out: SyncResult[]) => setAdded(out.some((r) => !r.error && !r.stopped) ? out.reduce((n, r) => n + r.added, 0) : undefined);
+  useEffect(() => {
+    if (settings.loaded && key) void checkRecentGames({ first: true }).then((out) => out.length && show(out));
+  }, [settings.loaded, key]);
+  const checkNow = async () => {
+    setAdded(undefined);
     const out: SyncResult[] = [];
-    try {
-      for (const s of sources) out.push(await syncSource(s, { signal: ctrl.current.signal, onProgress: setProgress }));
-    } catch (e) {
-      if ((e as Error).name !== 'AbortError') out.push({ source: sources[0], added: 0, error: (e as Error).message });
-    } finally {
-      setResults(out);
-      setProgress(null);
-      setBusy(false);
-    }
+    for (const x of sources) out.push(await syncSource(x));
+    show(out);
   };
 
-  const sources: GameSource[] = [];
-  if (settings.lichessUsername.trim()) sources.push('lichess');
-  if (settings.chesscomUsername.trim()) sources.push('chesscom');
-
+  if (!settings.loaded) return null;
+  if (!sources.length)
+    return (
+      <div className="sync-line muted small">
+        To download your games, add your Lichess or Chess.com username in <a href={href('settings')}>Settings</a>.
+      </div>
+    );
+  const busy = act.busy.filter((x) => users[x]);
+  if (busy.length) {
+    const p = act.progress[busy[0]];
+    return (
+      <div className="sync-line small" role="status">
+        <span className="muted">
+          Checking {names(busy)} for new games…{p?.games ? ` ${p.games} so far` : ''}
+          {p?.detail ? ` (${p.detail})` : ''}
+        </span>{' '}
+        <button className="linklike small" onClick={stopSyncs}>
+          Stop
+        </button>
+      </div>
+    );
+  }
+  // The latest try at each site: one that failed since the last download that worked is said plainly.
+  const failed = (status ?? []).filter((st) => !!st?.failedAt && st.failedAt > (st.lastSyncAt ?? 0)).map((st) => st!);
+  const fine = sources.filter((x) => !failed.some((st) => st.source === x));
+  const checked = fine.map((x) => status?.find((st) => st?.source === x)?.lastSyncAt);
+  const oldest = checked.every((t) => t) ? Math.min(...(checked as number[])) : undefined;
   return (
-    <div className="panel">
-      <div className="row">
-        <h2 style={{ margin: 0 }}>Import games</h2>
-        <span className="spacer" />
-        {busy ? (
-          <button onClick={() => ctrl.current?.abort()}>Stop</button>
-        ) : (
-          <button className="primary" disabled={!sources.length} onClick={() => run(sources)}>
-            Sync games
-          </button>
-        )}
-      </div>
-      <div style={{ marginTop: 10 }}>
-        <LichessAccount />
-      </div>
-      <div className="row" style={{ marginTop: 10 }}>
-        <label className="field">
-          <span>Chess.com username</span>
-          <input defaultValue={settings.chesscomUsername} key={`c${settings.loaded}`} onBlur={(e) => updateSettings({ chesscomUsername: e.target.value.trim() })} />
-        </label>
-        <div className="muted small" style={{ alignSelf: 'flex-end', paddingBottom: 6 }}>
-          Since {settings.importSince} · {settings.importTimeClasses.join(', ')} · <a href={href('settings')}>change</a>
-          <br />
-          {last?.lichess && `Lichess synced ${timeAgo(last.lichess)}. `}
-          {last?.chesscom && `Chess.com synced ${timeAgo(last.chesscom)}.`}
-        </div>
-      </div>
-      {progress && (
-        <div className="note" style={{ marginTop: 8 }}>
-          {progress.source === 'lichess' ? 'Lichess' : 'Chess.com'}: {progress.phase} — {progress.games} games {progress.detail ? `(${progress.detail})` : ''}
-        </div>
-      )}
-      {results.map((r) => (
-        <div key={r.source} className={r.error ? 'error' : 'note'} style={{ marginTop: 8 }}>
-          {r.source === 'lichess' ? 'Lichess' : 'Chess.com'}: {r.added} new game{r.added === 1 ? '' : 's'}
-          {r.error ? ` — ${r.error}` : ''}
-        </div>
+    <div className="sync-line small" title={`${sources.map((x) => `${SITE_NAME[x]}: ${users[x]}`).join(', ')} — games since ${settings.importSince} (${settings.importTimeClasses.join(', ')})`}>
+      {failed.map((st) => (
+        <span key={st.source} className="sync-failed">
+          Couldn't check {SITE_NAME[st.source]} {timeAgo(st.failedAt!)}: {st.error}.{' '}
+        </span>
       ))}
+      {added !== undefined && (
+        <span className={added ? 'good-text' : 'muted'}>
+          {added ? `${added} new game${added === 1 ? '' : 's'}` : 'No new games'} ·{' '}
+        </span>
+      )}
+      {fine.length > 0 && (
+        <span className="muted">
+          {failed.length ? `${names(fine)} checked` : 'Checked'} {oldest ? timeAgo(oldest) : 'never'} ·{' '}
+        </span>
+      )}
+      <button className="linklike small" onClick={() => void checkNow()}>
+        {failed.length ? 'Try again' : 'Check now'}
+      </button>
     </div>
   );
 }
@@ -151,24 +157,21 @@ function SyncPanel() {
 function GamesOverview({ query }: { query: URLSearchParams }) {
   const games = useGames();
   const graphs = useAllGraphs();
-  const [source, setSource] = useState<'all' | GameSource>('all');
-  const [color, setColor] = useState<'all' | 'white' | 'black'>(() => {
-    const c = query.get('color');
-    return c === 'white' || c === 'black' ? c : 'all';
-  });
-  const [tc, setTc] = useState('all');
-  const { gameRange: rangeSetting } = useSettings();
+  // The filters live in the address (lib/gameFilters), so coming back from a game finds them set.
+  const f = readFilters(query);
+  const setFilter = (patch: Partial<GameFilters>) => replaceHash(href('games', withFilters(query, { ...f, ...patch })));
+  const here = window.location.hash;
+  useEffect(() => rememberGamesList(here), [here]);
+  const { gameRange: rangeSetting, trainingSpeeds } = useSettings();
   // Opened from the explorer's 🔍: only games that reached its position (and played its move), over
   // the explorer's period, so the list matches the count you clicked.
   const at = query.get('at') ?? undefined;
   const atMove = query.get('move') ?? undefined;
-  const [rangeHere, setRangeHere] = useState<GameRange | undefined>(() => rangeParam(query.get('range')));
-  const gameRange = rangeHere ?? rangeSetting;
+  const gameRange = f.range ?? rangeSetting;
   // Found a slice at a time, with progress showing meanwhile (thousands of games take a moment).
   const search = usePositionSearch(games, at, atMove);
   const paths = search.paths;
   const searching = at !== undefined && !paths;
-  const [kind, setKind] = useState<'all' | PrepKind>('all');
   const [limit, setLimit] = useState(100);
   // Each game's opening: your name for it and the book's (worked out for the games on screen).
   const openingIndex = useOpeningIndex();
@@ -180,21 +183,17 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
   const filtered = useMemo(() => {
     if (!games) return [];
     const cutoff = rangeCutoff(gameRange);
-    return games.filter(
-      (g) =>
-        (source === 'all' || g.source === source) &&
-        (color === 'all' || g.userColor === color) &&
-        (tc === 'all' || g.timeClass === tc) &&
-        (at === undefined || !!paths?.has(g.id)) &&
-        g.playedAt >= cutoff,
-    );
-  }, [games, source, color, tc, gameRange, at, paths]);
+    // (the prep outcome and whether it's reviewed pick from these below: the counts beside them are of these)
+    return games.filter((g) => passes(g, { ...f, review: undefined }) && (at === undefined || !!paths?.has(g.id)) && g.playedAt >= cutoff);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [games, f.site, f.color, f.tc, gameRange, at, paths]);
   // Your prep in just the games listed.
   const results = usePrepResults(filtered, graphs);
   const summary = useMemo(() => summarize(filtered, results), [filtered, results]);
-  const shown = filtered.filter((g) => kind === 'all' || results.get(g.id)?.kind === kind);
+  const shown = filtered.filter((g) => (!f.prep || results.get(g.id)?.kind === f.prep) && passes(g, { review: f.review }));
+  const notReviewed = filtered.filter((g) => !g.reviewedAt).length;
 
-  if (!games || !graphs) return at !== undefined ? <PositionSearchProgress /> : <SyncPanel />;
+  if (!games || !graphs) return at !== undefined ? <PositionSearchProgress /> : <div className="muted">Loading…</div>;
 
   const graphOf = (repId: string) => graphs.find((x) => x.rep.id === repId);
   const pathOf = (repId: string, key: string) => (graphOf(repId)?.graph.pathTo(key) ?? []).map((m) => m.san);
@@ -235,36 +234,36 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
 
   return (
     <div className="col" style={{ gap: 16 }}>
-      <div className="row">
-        <h1 style={{ margin: 0 }}>Games</h1>
-        <span className="spacer" />
-        <a className="btn" href={href('games/new')}>
-          + Over-the-board game
-        </a>
+      <div className="col games-head">
+        <div className="row">
+          <h1 style={{ margin: 0 }}>Games</h1>
+          <span className="spacer" />
+          <a className="btn" href={href('games/new')}>
+            + Over-the-board game
+          </a>
+        </div>
+        <SyncLine />
       </div>
       {games.length === 0 ? (
-        <>
-          <SyncPanel />
-          <Empty>
-            No games yet. Connect Lichess or enter your usernames above and press “Sync games”, or{' '}
-            <a href={href('games/new')}>add a game you played over the board</a>.
-          </Empty>
-        </>
+        <Empty>
+          No games yet. Once your Lichess or Chess.com username is in <a href={href('settings')}>Settings</a>, they download here, or{' '}
+          <a href={href('games/new')}>add a game you played over the board</a>.
+        </Empty>
       ) : (
         <>
           <div className="row">
-            <select value={source} onChange={(e) => setSource(e.target.value as never)}>
+            <select value={f.site ?? 'all'} onChange={(e) => setFilter({ site: e.target.value === 'all' ? undefined : (e.target.value as GameSource) })}>
               <option value="all">All sites</option>
               <option value="lichess">Lichess</option>
               <option value="chesscom">Chess.com</option>
               <option value="otb">Over the board</option>
             </select>
-            <select value={color} onChange={(e) => setColor(e.target.value as never)}>
+            <select value={f.color ?? 'all'} onChange={(e) => setFilter({ color: e.target.value === 'all' ? undefined : (e.target.value as 'white') })}>
               <option value="all">Both colors</option>
               <option value="white">As White</option>
               <option value="black">As Black</option>
             </select>
-            <select value={tc} onChange={(e) => setTc(e.target.value)}>
+            <select value={f.tc ?? 'all'} onChange={(e) => setFilter({ tc: e.target.value === 'all' ? undefined : e.target.value })}>
               <option value="all">All time controls</option>
               {['bullet', 'blitz', 'rapid', 'classical', 'correspondence'].map((t) => (
                 <option key={t} value={t}>
@@ -272,7 +271,13 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                 </option>
               ))}
             </select>
-            <GameRangeSelect value={rangeHere} onChange={rangeHere ? setRangeHere : undefined} />
+            {/* The period is the shared setting, unless the list was opened for a period of its own. */}
+            <GameRangeSelect value={f.range} onChange={f.range ? (range) => setFilter({ range }) : undefined} />
+            {hasFilters(f) && (
+              <a className="small" href={href('games', withFilters(query, {}))} title="Show every game of the period again">
+                Clear filters
+              </a>
+            )}
           </div>
           {searching ? (
             <PositionSearchProgress done={search.done} total={search.total} />
@@ -286,13 +291,18 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                 <div className="row">
                   <h2 style={{ margin: 0 }}>Recent games</h2>
                   <span className="spacer" />
-                  <select value={kind} onChange={(e) => setKind(e.target.value as never)}>
+                  <select value={f.prep ?? 'all'} onChange={(e) => setFilter({ prep: e.target.value === 'all' ? undefined : (e.target.value as PrepKind) })}>
                     <option value="all">Any prep outcome</option>
                     {(Object.keys(PREP_LABEL) as PrepKind[]).map((k) => (
                       <option key={k} value={k}>
                         {PREP_LABEL[k]} ({summary.byKind[k]})
                       </option>
                     ))}
+                  </select>
+                  <select value={f.review ?? 'all'} onChange={(e) => setFilter({ review: e.target.value === 'all' ? undefined : (e.target.value as 'todo') })}>
+                    <option value="all">Reviewed or not</option>
+                    <option value="todo">Not reviewed ({notReviewed})</option>
+                    <option value="done">Reviewed ({filtered.length - notReviewed})</option>
                   </select>
                 </div>
                 <div className="recent-games">
@@ -338,6 +348,12 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                             </span>
                           </td>
                           <td className="review-cell">
+                            {/* Still to review (a game of the speeds you train with, or over the board). */}
+                            {needsReview(g, trainingSpeeds) && (
+                              <span className="badge to-review" title="Not reviewed yet: open it for the quick review">
+                                To review
+                              </span>
+                            )}
                             {g.reviewedAt && (
                               <span className="reviewed-check" title={[`Reviewed ${fmtDate(g.reviewedAt)}`, ...momentLessons(g.thinking).map((l) => l.next), g.takeaways?.trim()].filter(Boolean).join(' — ')}>
                                 ✓
@@ -355,9 +371,10 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                           <td className="small hide-sm">{openingOf(g) ?? ''}</td>
                           <td>
                             {r && (
-                              <span className={`badge wrap ${KIND_BADGE[r.kind]}`} title={r.ply !== undefined ? `Move ${Math.floor(r.ply / 2) + 1}` : ''}>
+                              <span className={`badge wrap prep-badge ${KIND_BADGE[r.kind]}`} title={r.ply !== undefined ? `Move ${Math.floor(r.ply / 2) + 1}` : ''}>
                                 {PREP_LABEL[r.kind]}
-                                {r.ply !== undefined && r.kind !== 'other-opening' ? ` · m${Math.floor(r.ply / 2) + 1}` : ''}
+                                {/* (on a phone the move is in the game: the column is narrow) */}
+                                {r.ply !== undefined && r.kind !== 'other-opening' ? <span className="hide-sm"> · m{Math.floor(r.ply / 2) + 1}</span> : ''}
                               </span>
                             )}
                           </td>
@@ -376,12 +393,10 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                 )}
               </div>
 
-              <SyncPanel />
-
               <div className="grid3">
                 <Stat value={summary.games} label="Games" />
                 <Stat value={summary.byKind['you-deviated']} label="Forgot prep" hint="Games where you left your repertoire while it had a move for you" />
-                <Stat value={summary.byKind['opponent-deviated']} label="Opponent left book" hint="Opponent played a move your repertoire does not cover" />
+                <Stat value={summary.byKind['opponent-deviated']} label="They left your prep" hint="Your opponent played a move your repertoire doesn't cover" />
                 <Stat value={(summary.avgBookPlies / 2).toFixed(1)} label="Avg moves in book" hint="Full moves played inside your repertoire (games with a matching repertoire)" />
               </div>
 
@@ -463,9 +478,9 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                 </div>
 
                 <div className="panel">
-                  <h2>Opponent moves you weren't ready for</h2>
+                  <h2>Where they left your prep</h2>
                   {summary.surprises.length === 0 ? (
-                    <Empty>Your opponents stayed inside your repertoire.</Empty>
+                    <Empty>Your opponents stayed inside your prep.</Empty>
                   ) : (
                     <TableWrap>
                     <table className="data" style={{ marginTop: 6 }}>

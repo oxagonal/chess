@@ -11,17 +11,11 @@ export interface ReviewTime {
 }
 
 /** The review's time against its budget: green, then amber near the end, red when over. A real clock. */
-export function ReviewTimer({ time, timeClass, compact = false }: { time: ReviewTime; timeClass: string; compact?: boolean }) {
+export function ReviewTimer({ time, timeClass }: { time: ReviewTime; timeClass: string }) {
   const spentMs = time.earlierMs + useClockMs(time.clock);
   const budget = reviewBudgetMs(timeClass);
   const state = spentMs > budget ? 'over' : spentMs > budget * 0.8 ? 'near' : 'ok';
   const title = `Time on this review (while it's on screen and you're using it) — ${budget / 60_000} min is plenty for a ${timeClass} game`;
-  if (compact)
-    return (
-      <span className={`review-timer ${state}`} title={title}>
-        {clock(spentMs)}
-      </span>
-    );
   return (
     <span className={`review-timer ${state}`} title={title}>
       ⏱ {clock(spentMs)} <span className="muted">/ {clock(budget)}</span>
@@ -64,6 +58,7 @@ export function QuickReview({
   visited,
   takeaway,
   done,
+  finish,
   onGo,
 }: {
   timeClass: string;
@@ -84,6 +79,8 @@ export function QuickReview({
   visited: ReadonlySet<number>;
   takeaway: boolean;
   done: boolean;
+  /** The last step: "Done reviewing", then the next game to review. */
+  finish?: ReactNode;
   onGo: (ply: number) => void;
 }) {
   const over = time.earlierMs + useClockMs(time.clock) > reviewBudgetMs(timeClass);
@@ -139,7 +136,7 @@ export function QuickReview({
           {whys && <div className="qr-detail">{whys}</div>}
         </li>
         <li className={takeaway ? 'done' : ''}>Next time I will… (at each moment, then the overall lesson in Takeaways)</li>
-        <li className={done ? 'done' : ''}>Done reviewing — then on to the next game</li>
+        <li className={`qr-finish ${done ? 'done' : ''}`}>{finish ?? 'Done reviewing'}</li>
       </ol>
       {over && (
         <div className="note warn-note small">
