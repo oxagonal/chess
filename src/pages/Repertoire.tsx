@@ -5,7 +5,7 @@ import { db } from '../db/db';
 import { addEdges, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, splitOff } from '../db/repertoire';
 import { loadOpeningIndex, nameParts } from '../lib/openingNames';
 import { OpeningName } from '../components/OpeningName';
-import { catchAllName, catchAllOf, chapterGap, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, entersOtherOpening, keysFrom, misfiledLines, scopeAt, sourcesOf, trainable, type ChapterScope } from '../lib/chapters';
+import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, entersOtherOpening, keysFrom, misfiledLines, nextHole, scopeAt, sourcesOf, trainable, type ChapterGap, type ChapterScope } from '../lib/chapters';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { ChaptersPanel, ChapterSwitcher } from '../components/ChaptersPanel';
 import { repTarget, useSettings, updateSettings } from '../db/settings';
@@ -473,20 +473,22 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   // Right after an edit, while the new run works it out, the last run's holes minus those you've just
   // filled — so the next gap is a tap away, not a wait.
   const lastCoverage = !freshCoverage && colorScope && settings.loaded && coverageMatchesSettings(coverage, colorScope, settings) ? coverage : undefined;
-  const biggestGap = useMemo(() => {
+  // Every hole, those to answer down to your goal first ("Next gap" goes through them), then the rarer
+  // ones ("Go deeper"). (All of a color's chapters: the whole repertoire's holes, not one opening's.)
+  const holes = useMemo(() => {
     const cov = freshCoverage ?? (lastCoverage && graph ? withoutFilled(lastCoverage, colorGraph ?? graph) : undefined);
     if (!cov || !graph) return undefined;
-    // (All of a color's chapters: the whole repertoire's biggest hole, not one opening's.)
-    const pick = chapterGap(graph, cov, openingNames, rep?.name, colorMode);
-    if (!pick) return undefined;
-    return { ...pick, label: formatLine(pick.sans) || 'the starting position', provisional: !freshCoverage };
+    return { list: chapterHoles(graph, cov, openingNames, rep?.name, colorMode), provisional: !freshCoverage };
   }, [freshCoverage, lastCoverage, graph, colorGraph, openingNames, rep?.name, colorMode]);
+  const biggestGap = holes?.list[0];
+  /** Holes left to answer down to your goal. */
+  const gapsLeft = holes?.list.filter((h) => !h.beyondTarget).length;
 
   // Done: nothing left to answer down to your goal in this chapter (holes rarer than it don't count) —
   // once the live coverage has caught up with your last edit.
   // (Only once the lines and the opening names have loaded: before, there are no gaps to see.)
   const settled = !!freshCoverage && !live.running && !live.stale && !loading && !!graph && graph.size > 0 && !!openingNames;
-  const chapterDone = settled && (!biggestGap || biggestGap.beyondTarget);
+  const chapterDone = settled && !gapsLeft;
   const goalText = `1 in ${goalN.toLocaleString()} games${settings.chapterOneInN > 0 && !colorMode ? ` (and 1 in ${settings.chapterOneInN} of the chapter's own)` : ''}`;
   const [cheer, setCheer] = useState<string>();
   useEffect(() => {
@@ -524,14 +526,37 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
     }, 1500);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settled, chapterDone, repId, goalN, settings.chapterOneInN, biggestGap?.label]);
+  }, [settled, chapterDone, repId, goalN, settings.chapterOneInN, biggestGap?.sans.join(' ')]);
 
-  const jumpToBiggestGap = () => {
-    if (!biggestGap) return;
-    const l = lineFromSans(biggestGap.sans);
+  /* ---- Next gap: from hole to hole, without leaving the tab you're answering them in ---- */
+  // The hole you last went to (its line and its position), to see when you've answered it.
+  const [gapAt, setGapAt] = useState<{ line: string; key: string }>();
+  // The holes you've gone past without answering: Next gap tries the others first.
+  const passedGaps = useRef(new Set<string>());
+  const goToHole = (h: ChapterGap) => {
+    const l = lineFromSans(h.sans);
     setLine(l);
     setCursor(l.length);
+    setGapAt({ line: h.sans.join(' '), key: l.length ? l[l.length - 1].key : START_KEY });
   };
+  const hereLine = line
+    .slice(0, cursor)
+    .map((m) => m.san)
+    .join(' ');
+  const nextGap = () => {
+    if (gapAt) passedGaps.current.add(gapAt.line);
+    const h = holes && nextHole(holes.list, hereLine ? hereLine.split(' ') : [], passedGaps.current);
+    if (h) goToHole(h);
+  };
+  // Past your goal: the likeliest rarer hole, when you ask for it.
+  const goDeeper = () => {
+    const h = holes?.list.find((x) => x.beyondTarget && x.sans.join(' ') !== hereLine);
+    if (h) goToHole(h);
+  };
+  // You've answered the hole you went to: Next gap offers the next one (one tap).
+  const answered = !!gapAt && !!graph?.childrenOf(gapAt.key).some((m) => m.mine);
+  // The hole you're on, if you're on one (what the explorer and the moves say about it).
+  const holeHere = holes?.list.find((h) => h.sans.join(' ') === hereLine);
 
   const addLineToRep = async () => {
     const { added } = await saveLine(line.slice(0, cursor));
@@ -553,6 +578,11 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   useEffect(() => {
     revealInBox(lineBox.current?.querySelector('.mv.current'));
   }, [cursor, line.length, memory, phone]);
+  // On a gap, a phone's Moves tab shows its note, under the current move.
+  const holeKey = holeHere?.sans.join(' ');
+  useEffect(() => {
+    if (phone && holeKey !== undefined) revealInBox(lineBox.current?.querySelector('.gap-note'));
+  }, [phone, holeKey, cursor]);
 
   // keyboard navigation (not with Ctrl / ⌘ / Alt: those are the browser's — Ctrl+F finds, Alt+← goes back)
   useEffect(() => {
@@ -668,34 +698,32 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
       )}
       <ChapterSwitcher chapter={rep} line={line.slice(0, cursor).map((m) => m.san)} />
       <ColorPill color={rep.color} />
-      {chapterDone && (
+      {/* (Under the board, Next gap's place says so too, when it's there.) */}
+      {chapterDone && (zen || !!onDone) && (
         <span className="badge good" title={`Done: every position you'll meet at least ${goalText} has an answer. The biggest gap now is beyond your goal.`}>
           ✓ Done
         </span>
       )}
       {!phone && <span className="muted small">{counts}</span>}
       {phone && <span className="spacer" />}
-      <button
-        className="primary small"
-        onClick={startMemory}
-        disabled={reach.loading && cursor > 0}
-        title="It plays your opponents' most popular moves and you answer. Your moves are saved as already known (no need to learn them), until everything from here is filled in down to your 1-in-N goal."
-        aria-label={phone && onDone ? 'Play from memory' : undefined}
-      >
-        {/* Opened from training, a phone's row also has Continue: just ▶, so the chapter's name still shows. */}
-        ▶{phone && onDone ? '' : phone ? ' From memory' : ` Play from memory${cursor > 0 ? ' from here' : ''}`}
-      </button>
+      {/* (Not in a training session's Edit line: you're already training, and Continue is the way on.) */}
+      {!onDone && (
+        <button
+          className="primary small"
+          onClick={startMemory}
+          disabled={reach.loading && cursor > 0}
+          title="It plays your opponents' most popular moves and you answer. Your moves are saved as already known (no need to learn them), until everything from here is filled in down to your 1-in-N goal."
+        >
+          ▶{phone ? ' From memory' : ` Play from memory${cursor > 0 ? ' from here' : ''}`}
+        </button>
+      )}
       {!phone && <span className="spacer" />}
       {!phone && (
         <button className="small ghost" onClick={resetLayout} title="Put the panes back to their original sizes">
           Reset layout
         </button>
       )}
-      {onDone && (
-        <button className="primary small" onClick={onDone}>
-          {phone ? 'Continue →' : 'Continue training →'}
-        </button>
-      )}
+      {/* (Opened from a training session, Continue sits under the board: in the bottom row on a phone.) */}
       {phone ? (
         // One row on a phone: the links and the notation choice wait in a menu.
         <MoreMenu label="More">
@@ -707,7 +735,7 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
               <button onClick={() => navigate('train', { rep: rep.id, mode: 'review' })}>
                 Review <span className="badge due">{dueCount}</span>
               </button>
-              <button onClick={() => openScope(rep.id)}>Map — gaps, weak moves</button>
+              <button onClick={() => openScope(rep.id)}>Overview: gaps, weak moves</button>
             </>
           )}
           <button onClick={() => updateSettings({ builderNav: nav === 'inline' ? 'scoresheet' : 'inline' })}>
@@ -717,7 +745,7 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
             {settings.builderPhoneMaterial ? 'Hide the material count' : 'Show the material count by the board'}
           </button>
           <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} />
-          {!onDone && <button onClick={() => navigate('repertoire')}>All repertoires</button>}
+          {!onDone && <button onClick={() => navigate('repertoire')}>All chapters</button>}
           {!onDone && chapterActions}
           <div className="menu-note muted small">{counts}</div>
         </MoreMenu>
@@ -729,10 +757,10 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
           <a className="btn small" href={href('train', { rep: rep.id, mode: 'review' })}>
             Review <span className="badge due">{dueCount}</span>
           </a>
-          <a className="btn small" href={scopeHref(rep.id)} title="How well you know this, its gaps and your weakest moves (Repertoire tab)">
-            Map
+          <a className="btn small" href={scopeHref(rep.id)} title="How well you know this, its gaps and your weakest moves (the Repertoire tab's overview)">
+            Overview
           </a>
-          <a className="btn small" href={href('repertoire')}>
+          <a className="btn small" href={href('repertoire')} title="All your chapters (the Repertoire tab)">
             All
           </a>
           {chapterActions && <MoreMenu label="Chapter">{chapterActions}</MoreMenu>}
@@ -781,6 +809,74 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
     </div>
   );
 
+  const autoAddToggle = !zen && (
+    <label className="check small" title="Every move you play on the board is saved into the repertoire immediately">
+      <input type="checkbox" checked={autoAdd} onChange={(e) => updateSettings({ builderAutoAdd: e.target.checked })} />
+      {phone ? 'Auto-add' : 'Auto-add moves'}
+    </label>
+  );
+  // On a hole: how often it comes up, against your goal — so its 1 in N reads as what it is.
+  const gapNote = (where: 'moves' | 'explorer') => holeHere && (
+    <div className="note gap-note">
+      {holeHere.beyondTarget ? (
+        <>
+          <b>Past your goal:</b> {oneIn(holeHere.prob)} games reach here (your goal is 1 in {goalN.toLocaleString()}), and you have no answer.
+        </>
+      ) : (
+        <>
+          <b>A gap:</b> {oneIn(holeHere.prob)} games reach here, and you have no answer yet.
+        </>
+      )}{' '}
+      {/* (A hole is always your move: an opponent's reply you don't answer, or nothing prepared.) */}
+      {where === 'explorer' ? 'Press + on your move below, or play it on the board.' : phone ? 'Press + on your move in the Explorer.' : 'Press + on your move in the explorer, or play it on the board.'}
+    </div>
+  );
+  // Next gap: the hole after this one, from any tab; it stops at your goal (going deeper is a choice).
+  // Not opened from a training session (Continue takes its place).
+  const goalLabel = `1 in ${goalN.toLocaleString()}`;
+  const gapControl =
+    !zen && !onDone && graph.size > 0 ? (
+      gapsLeft === undefined ? (
+        live.error ? null : (
+          <button className="small gap-btn" disabled title="Working out how often each position comes up">
+            <span>Next gap</span>
+            <span className="gap-sub">finding…</span>
+          </button>
+        )
+      ) : gapsLeft > 0 ? (
+        <button
+          className={`small gap-btn ${answered ? 'primary' : ''}`}
+          onClick={nextGap}
+          title={`The next position you'll meet at least ${goalText} and have no answer for${holes?.provisional ? ' (from the last run while the new one finishes)' : ''}`}
+        >
+          <span>{answered ? 'Next gap →' : 'Next gap'}</span>
+          <span className="gap-sub">{gapsLeft} left</span>
+        </button>
+      ) : (
+        <span className="gap-done">
+          <span className="gap-done-text" title={`Done: every position you'll meet at least ${goalText} has an answer`}>
+            <span className="good-text">✓ Done</span>
+            <span className="gap-sub">to {goalLabel}</span>
+          </span>
+          {holes?.list.some((h) => h.beyondTarget) && (
+            <button
+              className="small ghost"
+              onClick={goDeeper}
+              title={`The likeliest position past your goal you have no answer for (${biggestGap ? `${oneIn(biggestGap.prob)} games` : ''})`}
+            >
+              Go deeper
+            </button>
+          )}
+        </span>
+      )
+    ) : null;
+  // Opened from a training session: back to it, under the board (in the bottom row on a phone).
+  const continueButton = onDone && (
+    <button className="primary continue-btn" onClick={onDone}>
+      {phone ? 'Continue →' : 'Continue training →'}
+    </button>
+  );
+
   // The plan for where you are: the line's moves so far, as saved (none once you've left the repertoire).
   const planPath = (() => {
     const out: RepMove[] = [];
@@ -802,40 +898,36 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
         <span className="spacer" />
         {!zen && (
           <>
-            {missingUpToCursor && (
-              <button className="primary small" onClick={addLineToRep}>
-                + Add line
-              </button>
-            )}
-            {message && <span className="badge good">{message}</span>}
-            <button
-              className="small blue"
-              disabled={!inRep || (cursor === 0 && graph.size === 0)}
-              onClick={() => navigate('train', { rep: rep.id, mode: 'drill', at: key, t: String(Date.now()) })}
-              title={
-                inRep
-                  ? cursor === 0
-                    ? 'Train your whole repertoire now (learned and new moves, ignoring due dates)'
-                    : 'Train this line and everything after it now (learned and new moves, ignoring due dates)'
-                  : 'Add this line to your repertoire first'
-              }
-            >
-              Train this line
-            </button>
-            <button
-              className="small"
-              disabled={!biggestGap}
-              onClick={jumpToBiggestGap}
-              title={
-                biggestGap
-                  ? `${chapterDone ? `Done down to your goal (${goalText}). Beyond it, the most` : 'Most'} common position you have no answer for: ${biggestGap.label} (${oneIn(biggestGap.prob)} games)${biggestGap.provisional ? '. (From the last run while the new one finishes.)' : ''}`
-                  : live.running || live.stale
-                    ? 'Calculating coverage…'
-                    : 'No gaps found in this chapter'
-              }
-            >
-              Biggest gap{biggestGap ? ` · ${oneIn(biggestGap.prob)}` : ''}
-            </button>
+            {/* One place for Add line, what it said, and Train this line: the row doesn't shift as they take turns. */}
+            <span className="moves-slot">
+              {message ? (
+                <span className="badge good">{message}</span>
+              ) : missingUpToCursor ? (
+                <button className="primary small" onClick={addLineToRep}>
+                  + Add line
+                </button>
+              ) : (
+                // Not from a training session: it would leave the session.
+                !onDone && (
+                  <button
+                    className="small blue"
+                    disabled={!inRep || (cursor === 0 && graph.size === 0)}
+                    onClick={() => navigate('train', { rep: rep.id, mode: 'drill', at: key, t: String(Date.now()) })}
+                    title={
+                      inRep
+                        ? cursor === 0
+                          ? 'Train your whole repertoire now (learned and new moves, ignoring due dates)'
+                          : 'Train this line and everything after it now (learned and new moves, ignoring due dates)'
+                        : 'Add this line to your repertoire first'
+                    }
+                  >
+                    Train this line
+                  </button>
+                )
+              )}
+            </span>
+            {/* On a phone the bottom row has Next gap (or Continue) instead. */}
+            {phone && autoAddToggle}
             {!phone && (
               <span className="seg" title="How to show the moves · right-click a move to annotate it (symbols and a note)">
                 <button className={`small ${nav === 'scoresheet' ? 'active' : ''}`} onClick={() => updateSettings({ builderNav: 'scoresheet' })}>
@@ -850,6 +942,8 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
         )}
       </div>
       {!zen && <OpeningName keys={[START_KEY, ...line.slice(0, cursor).map((m) => m.key)]} />}
+      {/* (On a phone the tab scrolls to the current move, so there the note goes under the moves, by it.) */}
+      {!zen && !phone && gapNote('moves')}
       {!zen &&
         // Lines of another chapter filed here: which, and a button to move them there.
         misfiled
@@ -926,6 +1020,7 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
             untrained={untrained}
           />
         )}
+        {!zen && phone && gapNote('moves')}
         {!zen && rep && planPath && !untrainedHere && <PlanBox color={rep.color} path={planPath} lineEnd={lineEndHere} fenKey={key} />}
       </div>
       {noteTarget && (
@@ -975,7 +1070,8 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   );
   const reachMark = !reach.error && (reach.prob !== undefined || reach.loading) && (
     <span className="ps-reach" style={{ opacity: reach.loading ? 0.5 : 1 }} title="How often games reach this position">
-      {reach.prob === undefined ? '…' : reach.prob === 0 ? 'never' : `1 in ${oneInShort(reach.prob)}`}
+      {/* Said what it is: beside Next gap's count and your goal, a bare "1 in N" could be either. */}
+      {reach.prob === undefined ? '…' : reach.prob === 0 ? 'never reached' : `reached 1 in ${oneInShort(reach.prob)}`}
       {inColor && doneFrom(coverage?.coverage?.[key]) && !(live.running || live.stale) && <span className="good-text"> ✓</span>}
     </span>
   );
@@ -1035,12 +1131,9 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
           </button>
         )}
         <span className="spacer" />
-        {!zen && (
-          <label className="check small" title="Every move you play on the board is saved into the repertoire immediately">
-            <input type="checkbox" checked={autoAdd} onChange={(e) => updateSettings({ builderAutoAdd: e.target.checked })} />
-            {phone ? 'Auto-add' : 'Auto-add moves'}
-          </label>
-        )}
+        {gapControl}
+        {autoAddToggle}
+        {continueButton}
       </div>
       {!zen && !phone && positionTools}
     </>
@@ -1074,12 +1167,13 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
       })}
       notes={
         <>
-          {!inRep && (
+          {holeHere && gapNote('explorer')}
+          {!inRep && !holeHere && (
             <div className="note" style={{ marginBottom: 6 }}>
               Not in your repertoire yet. Use <b>Add line</b> to save the line up to here{autoAdd ? '' : ' (or turn on Auto-add)'}.
             </div>
           )}
-          {inRep && children.length === 0 && (
+          {inRep && children.length === 0 && !holeHere && (
             <div className="note" style={{ marginBottom: 6 }}>
               {myTurn ? 'No move prepared here yet — play one on the board or press + on a move below.' : 'End of line — press + on the replies you expect.'}
             </div>
@@ -1136,15 +1230,13 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
                 { id: 'coverage', label: 'Coverage', mark: reachMark, content: coverageBox },
               ]
         }
+        // The arrows, then Next gap (from any tab), or Continue when opened from a training session.
+        // (Auto-add is at the top of the Moves tab.)
         controls={
           <>
             {navButtons}
-            {!zen && (
-              <label className="check small" title="Every move you play on the board is saved into the repertoire immediately">
-                <input type="checkbox" checked={autoAdd} onChange={(e) => updateSettings({ builderAutoAdd: e.target.checked })} />
-                Auto-add
-              </label>
-            )}
+            {gapControl}
+            {continueButton}
           </>
         }
       />
@@ -1623,7 +1715,7 @@ function RepAnnotationMenu({ target, onClose, onDelete }: { target: RepAnnotatio
             title={
               move.deeper
                 ? 'Prepare this line to your usual coverage goal again'
-                : `A sharp line, where not knowing a rare move loses at once: from here on, positions need an answer when they come up ${deep} times less often than your goal (1 in 800 → 1 in ${(800 * deep).toLocaleString()}). You can change how much deeper in Map → Details.`
+                : `A sharp line, where not knowing a rare move loses at once: from here on, positions need an answer when they come up ${deep} times less often than your goal (1 in 800 → 1 in ${(800 * deep).toLocaleString()}). You can change how much deeper on the Repertoire tab, under Goal → change.`
             }
             onClick={() => {
               void setDeeper(move, !move.deeper);

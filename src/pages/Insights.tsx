@@ -1,5 +1,5 @@
 /**
- * Training insights on the Map tab: your weakest moves (ranked by lib/insights' mastery — the score
+ * Training insights on the Repertoire tab's overview: your weakest moves (ranked by lib/insights' mastery — the score
  * itself isn't shown: how well you know something is always the map's strength bands) and, in the
  * details, the totals and your lines as a tree.
  */

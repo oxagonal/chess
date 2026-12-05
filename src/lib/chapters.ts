@@ -513,26 +513,29 @@ export interface ChapterGap {
   beyondTarget: boolean;
 }
 
+/** What a coverage run says about holes: its gaps and unprepared positions, those rarer than the target too. */
+type HoleRun = {
+  gaps: { path: string[]; san: string; prob: number }[];
+  unfinished: { path: string[]; prob: number }[];
+  minorGaps?: { path: string[]; san: string; prob: number }[];
+  minorUnfinished?: { path: string[]; prob: number }[];
+  probs: Record<string, number>;
+  threshold?: number;
+};
+
 /**
- * A chapter's biggest hole, from a coverage run of its color (all chapters together, so a reply
- * another chapter answers isn't a hole): the likeliest gap or unprepared position inside the chapter
- * — including ones rarer than the target, so you see the real figure (1 in 800) rather than nothing.
+ * A chapter's holes, from a coverage run of its color (all chapters together, so a reply another
+ * chapter answers isn't a hole): the gaps and unprepared positions inside the chapter — those that
+ * need an answer (down to your goal) first, then the rarer ones, each lot likeliest first.
  */
-export function chapterGap(
+export function chapterHoles(
   graph: RepGraph,
-  cov: {
-    gaps: { path: string[]; san: string; prob: number }[];
-    unfinished: { path: string[]; prob: number }[];
-    minorGaps?: { path: string[]; san: string; prob: number }[];
-    minorUnfinished?: { path: string[]; prob: number }[];
-    probs: Record<string, number>;
-    threshold?: number;
-  },
+  cov: HoleRun,
   names?: OpeningIndex,
   chapterName?: string,
   /** The graph is all of a color's chapters (not one chapter): every hole in it counts. */
   whole = false,
-): ChapterGap | undefined {
+): ChapterGap[] {
   const gaps = [...cov.gaps, ...(cov.minorGaps ?? [])];
   const unfinished = [...cov.unfinished, ...(cov.minorUnfinished ?? [])];
   // A hole belongs to the chapter when it's under the chapter's opening position — a hole right after
@@ -556,14 +559,33 @@ export function chapterGap(
   const holes = [
     ...gaps.filter((g) => under(g.path)).map((g) => ({ sans: [...g.path, g.san], prob: g.prob, needed: needed.has(g) })),
     ...unfinished.filter((u) => under(u.path)).map((u) => ({ sans: u.path, prob: u.prob, needed: needed.has(u) })),
-  ];
-  if (!holes.length) return undefined;
-  const best = holes.reduce((a, b) => (Number(b.needed) - Number(a.needed) || b.prob - a.prob) > 0 ? b : a);
+  ].sort((a, b) => Number(b.needed) - Number(a.needed) || b.prob - a.prob);
   // "In this opening": as if the opening came up every game.
   const base = key === graph.root ? 1 : cov.probs[key];
-  const inChapter = key !== graph.root && base && best.prob < base ? best.prob / base : undefined;
-  const { needed: isNeeded, ...hole } = best;
-  return { ...hole, inChapter, beyondTarget: cov.threshold !== undefined && !isNeeded };
+  return holes.map(({ needed: isNeeded, ...hole }) => ({
+    ...hole,
+    inChapter: key !== graph.root && base && hole.prob < base ? hole.prob / base : undefined,
+    beyondTarget: cov.threshold !== undefined && !isNeeded,
+  }));
+}
+
+/**
+ * A chapter's biggest hole (the first of chapterHoles), one rarer than the target too: you see the
+ * real figure (1 in 800) rather than nothing.
+ */
+export function chapterGap(graph: RepGraph, cov: HoleRun, names?: OpeningIndex, chapterName?: string, whole = false): ChapterGap | undefined {
+  return chapterHoles(graph, cov, names, chapterName, whole)[0];
+}
+
+/**
+ * Where "Next gap" goes: the likeliest hole that still needs an answer, isn't where you are, and that
+ * you haven't gone past already (`passed`: lines as their moves joined by spaces) — round again once
+ * you've been past them all. None: nothing left to answer down to your goal (going deeper is asked for).
+ */
+export function nextHole(holes: readonly ChapterGap[], here: readonly string[], passed: ReadonlySet<string>): ChapterGap | undefined {
+  const at = here.join(' ');
+  const open = holes.filter((h) => !h.beyondTarget && h.sans.join(' ') !== at);
+  return open.find((h) => !passed.has(h.sans.join(' '))) ?? open[0];
 }
 
 /** A position where chapters played together give you different moves. */

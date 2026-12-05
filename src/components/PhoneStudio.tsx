@@ -34,7 +34,10 @@ export const SideEvalBar = createContext(false);
 
 const tabKey = (page: string) => `chess-prep:phoneTab:${page}`;
 
-/** Open a page's PhoneStudio on one of its tabs next time it shows (e.g. a game opened to review it). */
+/**
+ * Open a page's PhoneStudio on one of its tabs next time it shows (a game opened to review it, the
+ * builder's Explorer to answer gaps).
+ */
 export function choosePhoneTab(page: string, id: string) {
   try {
     localStorage.setItem(tabKey(page), id);

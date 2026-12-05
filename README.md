@@ -17,15 +17,19 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Caro-Kann and an Italian for one tournament) that you can train, measure and check — it says where its
   chapters give you different moves in the same position. Train all of a color, a repertoire or one chapter.
 - **Repertoire tab** — all your opening stuff in one place: your chapters, training them and where you
-  stand, for all of a color, a repertoire or one chapter, organized by the questions it answers. *Today*, across everything: what's due, what's new within your
+  stand, for all of a color, a repertoire or one chapter, organized by the questions it answers. It's kept short (about
+  2½ phone screens): each explanation sits behind a small "How is this counted?" link that opens in place, and
+  the page remembers where you'd scrolled, for when you come back from the builder or a session.
+  *Today*, across everything: what's due, what's new within your
   daily limit, what you learned today, Review / Learn all of it, and "only train likely positions". *How ready am I?* One bar of all your games: your lines by how well you know their weakest move
   (not learned, missed last time, learning, growing, solid), the games your lines don't cover (they leave
   them while still more common than your coverage target), and the *rare sidelines* (opponent moves rarer
   than the target that leave your lines before they reach your target depth, which stay outside your prep
-  even with every gap filled; games that reach your target depth count as your lines) — and under it the same
-  lines counted one each (how many you know well, whatever how often they come up), with the Coverage run's
-  target and Run button. *What next?* To-dos with one action each: review what's due, prepare the
-  gaps (each says when you've met it in your games), drill your weakest moves. *In your games*: does your prep
+  even with every gap filled; games that reach your target depth count as your lines), with your goal ("Goal 1 in
+  200 games", to change) and the Coverage run's button. *To do*, in one card: the gaps (each says when you've met
+  it in your games; *Fill these* opens the builder at the first, and its Next gap takes you through the rest),
+  your weakest moves (*Drill them*) and the line ends without a plan — a few of each, with Show all (on a phone,
+  one of them open at a time). *In your games* (in Details): does your prep
   pay off? Your games of the Games tab's period, each sorted into the chapter it was played in: your score, how
   long your prep lasts, how it ended (you forgot your move, they left your lines, your line ran out, or in book
   to the end, with your score for each) and the evaluation as you came out (from the game's review, else
@@ -36,7 +40,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   ⋯ menu to edit, split, merge, import into, export, rename or delete it; plus New chapter, Import, Open all
   (a color's chapters as one tree in the builder) and your repertoires. Chapters are grouped by first move, then
   opening: White's by the move you play, Black's by the opening's own first move, so a Slav you reach by
-  1.c4 c6 2.d4 d5 or 1.Nf3 sits under *vs 1.d4* with the rest of your Slavs. *Details*, on demand: how the coverage
+  1.c4 c6 2.d4 d5 or 1.Nf3 sits under *vs 1.d4* with the rest of your Slavs. *Details*, on demand: your lines
+  counted one each (how many you know well, whatever how often they come up), *In your games*, how the coverage
   numbers come about, the positions worth knowing cold, and your lines as a tree with accuracy, recall and
   slips in games. How well you know something is always the same strength bands.
 - **Plan tab: the 1/3 rule** (Noël Studer) — training time split evenly between tactics, your games (playing
@@ -96,8 +101,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   position you're on (the start position or any move you click), the share of games reaching it that stay
   inside your prep until positions get rarer than 1 in N games — with a score per reply, recalculated as
   you edit; once everything from a position is prepared it says **✓ Done** (100% only when it's all of it).
-  A chapter with nothing left to answer down to your goal gets a ✓ Done badge, and finishing one — the
-  last gap filled — sets off confetti (once per chapter and goal). Import PGN (with variations and comments),
+  **Next gap** (in the bottom row on a phone, whatever the tab; under the board on a computer) goes to the
+  likeliest position you have no answer for yet and says how many are left; once you've answered one it lights
+  up to take you on to the next. Where you're on a gap, the explorer and the moves say so ("A gap: 1 in 40 games
+  reach here"), and the Coverage tab says how often this position is reached. At your goal it says **✓ Done to
+  1 in 200**, with *Go deeper* for the likeliest position past it, and finishing a chapter — the
+  last gap filled — sets off confetti (once per chapter and goal). Opened from a training session (Edit line),
+  the builder has just **Continue** where Next gap would be. Import PGN (with variations and comments),
   `.pgn` files or public Lichess studies; export back to PGN. The address keeps the chapter and the
   position you're on, so the Repertoire tab takes you back there after another tab (as the Games tab does
   with the game you were reviewing), and so does reloading; tap the tab again for the overview.
@@ -220,11 +230,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   prepared, and the positions worth knowing cold. A color's run measures each of its chapters too (another
   chapter's answer to a move counts); a repertoire has its own. Each chapter also covers the positions in
   at least 1 in 20 of its own games — the games that reach its opening — so a rare opening still gets
-  prepared properly (Map → Details → Change target; 0 turns it off). Sharp lines, where one rare move can
+  prepared properly (Goal → change, on the Repertoire tab; 0 turns it off). Sharp lines, where one rare move can
   lose on the spot (the engine finds them, or you mark a move ⚡ in the builder), go 3× deeper than the
   target by default; the same place sets that (no, 2×, 3×, 5× or 10×). It keeps itself up to date: when your
   chapters change (on this device or another) or its settings do, it runs again in the background, so
-  Home's "lines you know well" bars and the Map stay current. Optionally restrict training to positions
+  Home's "lines you know well" bars and the Repertoire tab stay current. Optionally restrict training to positions
   above the threshold.
 - **Games** — downloads your Lichess and Chess.com games (incrementally), and takes **over-the-board games** you
   enter (play the moves on a board, or paste PGN — a multi-game PGN is matched to your name) and checks each one against your
