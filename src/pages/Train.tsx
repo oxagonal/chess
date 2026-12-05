@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import type { Chess } from 'chessops/chess';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
@@ -12,47 +13,56 @@ import { planAhead, planCover, type PlanRef } from '../lib/plans';
 import { AnswerTimerInput } from '../components/AnswerTimerInput';
 import { Board, type Arrow } from '../components/Board';
 import { PositionTools } from '../components/PositionTools';
-import { Empty, ProgressBar, Stat } from '../components/ui';
-import { PHONE_QUERY, useActivityClock, useCards, useMediaQuery, startOfToday } from '../hooks';
+import { Empty, ProgressBar } from '../components/ui';
+import { PHONE_QUERY, useActivityClock, useCards, useLearnedToday, useMediaQuery, startOfToday } from '../hooks';
 import { LineCard } from '../components/LineCard';
 import { mapLine } from '../lib/map';
 import { colorName, loadScopeGraph, scopeIdsFor, useChaptersAndSets, type Scope } from '../db/scopes';
-import { coverageFor, learnedTodayCount, trainedCards } from '../db/training';
-import { EXTRA_BATCH } from '../components/SessionButtons';
+import { coverageFor, learnedTodayCount, loadScopeCounts, trainedCards } from '../db/training';
+import { EXTRA_BATCH, startSession } from '../components/SessionButtons';
 import { cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
-import { href, navigate, scopeHref } from '../router';
-import { compactLine, formatLine, playUci, startPos } from '../lib/chess';
+import { href, navigate, replaceHash, scopeHref } from '../router';
+import { compactLine, formatLine, moveNumberPrefix, playUci, startPos } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
-import { asQuiz, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, type PlannedStep } from '../lib/trainer';
+import { asQuiz, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, type PlannedStep, type StepKind } from '../lib/trainer';
 import { Builder } from './Repertoire';
 import { computeInsights, movesForLine, movesUnder, weakestMoves } from '../lib/insights';
 import { formatInterval, isDue, isNew, Rating, type Grade } from '../lib/srs';
 import type { RepMove, ReviewCard } from '../lib/types';
 import { typingIn } from '../lib/typing';
+import { dropTrainSession, loadTrainSession, saveTrainSession, sessionSummary, type SavedTrainSession, type SessionMode } from '../services/trainSession';
 
-/** Where a session goes back to: the Map of what it trained ('all': the Map as you left it). */
+/** Where a session goes back to: the Repertoire tab's overview of what it trained ('all': as you left it). */
 const mapHref = (rep: string) => scopeHref(rep === 'all' ? undefined : rep);
-
-/** review = due moves, learn = new moves, drill = extra practice of a chosen line / your weakest moves. */
-type SessionMode = 'review' | 'learn' | 'drill';
 
 export function TrainPage({ route }: PageProps) {
   const mode = route.query.get('mode') as SessionMode | null;
+  const isSession = mode === 'review' || mode === 'learn' || mode === 'drill';
   const rep = route.query.get('rep') ?? 'all';
   const under = route.query.get('under') ?? undefined;
   const at = route.query.get('at') ?? undefined;
-  if (mode === 'review' || mode === 'learn' || mode === 'drill')
+  const t = route.query.get('t');
+  // A session's place is kept under its `t` (when it was started), so a link without one gets one:
+  // in place, so Back and the Repertoire tab come back to this session, not a new one.
+  useEffect(() => {
+    if (isSession && !t) replaceHash(href('train', { ...Object.fromEntries(route.query), t: String(Date.now()) }));
+  }, [isSession, t, route]);
+  if (isSession && t)
     return (
       <SessionLoader
-        key={`${mode}|${rep}|${under}|${at}|${route.query.get('t') ?? ''}`}
+        key={route.query.toString()}
         mode={mode}
         repParam={rep}
         under={under}
         at={at}
         extra={Number(route.query.get('extra')) || undefined}
+        missedFrom={route.query.get('missed') ?? undefined}
+        t={t}
+        address={href('train', Object.fromEntries(route.query))}
       />
     );
-  // The Train tab is part of the Map now (App sends #/train there): only sessions are shown here.
+  if (isSession) return <div className="muted">Preparing session…</div>;
+  // The Train tab is part of the Repertoire tab now (App sends #/train there): only sessions are shown here.
   return null;
 }
 
@@ -60,6 +70,11 @@ export function TrainPage({ route }: PageProps) {
 
 interface SessionSetup {
   mode: SessionMode;
+  /** What's trained, as the address has it ('all', a color, `set:<id>` or a chapter). */
+  repParam: string;
+  /** The session's start (its address's `t`) and address: its place is kept under them. */
+  t: string;
+  address: string;
   /** The scopes trained (one per color), by id; lines and graphs are keyed by scope id. */
   reps: Map<string, Scope>;
   graphs: Map<string, RepGraph>;
@@ -70,11 +85,32 @@ interface SessionSetup {
   probs: Map<string, Record<string, number>>;
   /** Your moves never learned (card ids = scope move ids): a review or drill line teaches them where it meets them. */
   unlearned: Set<string>;
+  /** Where you were, when this session's address was opened before (left for another tab, Back, a reload). */
+  resume?: SavedTrainSession;
 }
 
 const WEAK_DRILL_SIZE = 20;
 
-function SessionLoader({ mode, repParam, under, at, extra }: { mode: SessionMode; repParam: string; under?: string; at?: string; extra?: number }) {
+function SessionLoader({
+  mode,
+  repParam,
+  under,
+  at,
+  extra,
+  missedFrom,
+  t,
+  address,
+}: {
+  mode: SessionMode;
+  repParam: string;
+  under?: string;
+  at?: string;
+  extra?: number;
+  /** Drill what you missed: the `t` of the session whose misses to drill. */
+  missedFrom?: string;
+  t: string;
+  address: string;
+}) {
   const [setup, setSetup] = useState<SessionSetup | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -88,6 +124,37 @@ function SessionLoader({ mode, repParam, under, at, extra }: { mode: SessionMode
       const unlearned = new Set<string>();
       const now = Date.now();
       const runs = await db.coverage.toArray();
+      const resume = loadTrainSession(t);
+      if (resume && resume.mode === mode) {
+        // Carry on: the same queue, in the same order, with the cards as they are now.
+        for (const id of resume.scopes) {
+          const loaded = await loadScopeGraph(id);
+          if (!loaded) continue;
+          reps.push(loaded.scope);
+          graphs.set(loaded.scope.id, loaded.graph);
+          const cov = coverageFor(loaded.scope, runs);
+          if (cov) probs.set(loaded.scope.id, cov.probs);
+        }
+        const cards = (await db.cards.bulkGet(resume.queue)).filter((c): c is ReviewCard => !!c);
+        if (!cancelled)
+          setSetup({
+            mode,
+            repParam,
+            t,
+            address,
+            reps: new Map(reps.map((r) => [r.id, r])),
+            graphs,
+            queue: cards,
+            settings: s,
+            notes: resume.notes,
+            probs,
+            unlearned: new Set(resume.teach),
+            resume,
+          });
+        return;
+      }
+      // Drill what you missed: the moves that session's counts say you missed.
+      const missedIds = missedFrom ? new Set(loadTrainSession(missedFrom)?.answered.filter(([, , missed]) => missed).map(([id]) => id)) : undefined;
       for (const id of scopeIdsFor(repParam)) {
         const loaded = await loadScopeGraph(id);
         if (!loaded) continue;
@@ -102,13 +169,15 @@ function SessionLoader({ mode, repParam, under, at, extra }: { mode: SessionMode
         if (mode === 'drill') {
           // Drilling a chosen line or move takes every move in it, learned or not (drilling one counts as
           // learning it); the weakest-moves drill only has learned moves to choose from.
-          let pool = cards.filter((c) => (at || under ? true : !isNew(c)));
+          let pool = cards.filter((c) => (at || under || missedIds?.size ? true : !isNew(c)));
           if (at) {
             const ids = movesForLine(graph, at);
             pool = pool.filter((c) => ids.has(c.id));
           } else if (under) {
             const ids = movesUnder(graph, under);
             pool = pool.filter((c) => ids.has(c.id));
+          } else if (missedIds?.size) {
+            pool = pool.filter((c) => missedIds.has(c.id));
           } else {
             const inScope = new Set(cards.map((c) => c.id));
             const logs = (await db.reviewLog.where('color').equals(rep.color).toArray()).filter((l) => inScope.has(l.cardId));
@@ -130,15 +199,16 @@ function SessionLoader({ mode, repParam, under, at, extra }: { mode: SessionMode
         const left = extra ?? Math.max(0, s.newPerDay - (await learnedTodayCount()));
         finalQueue = queue.slice(0, left);
       }
-      if (!cancelled) setSetup({ mode, reps: new Map(reps.map((r) => [r.id, r])), graphs, queue: finalQueue, settings: s, notes, probs, unlearned });
+      if (!cancelled)
+        setSetup({ mode, repParam, t, address, reps: new Map(reps.map((r) => [r.id, r])), graphs, queue: finalQueue, settings: s, notes, probs, unlearned });
     })();
     return () => {
       cancelled = true;
     };
-  }, [mode, repParam, under, at, extra]);
+  }, [mode, repParam, under, at, extra, missedFrom, t, address]);
 
   if (!setup) return <div className="muted">Preparing session…</div>;
-  if (!setup.queue.length)
+  if (!setup.queue.length && !setup.resume?.finished)
     return (
       <Empty>
         {mode === 'review'
@@ -148,7 +218,7 @@ function SessionLoader({ mode, repParam, under, at, extra }: { mode: SessionMode
             : 'Nothing to drill here yet — learn some moves first.'}
         <div style={{ marginTop: 12 }}>
           <a className="btn" href={mapHref(repParam)}>
-            Back to the Map
+            Back to Repertoire
           </a>
         </div>
       </Empty>
@@ -229,28 +299,106 @@ function playedForYou(step: PlannedStep): boolean {
   return step.kind === 'auto';
 }
 
+/** Moves of a scope's graph by id (a saved line or path); undefined when one is gone (its chapter changed since). */
+function movesById(graph: RepGraph | undefined, ids: readonly string[]): RepMove[] | undefined {
+  if (!graph) return undefined;
+  const out: RepMove[] = [];
+  for (const id of ids) {
+    const m = graph.byId.get(id);
+    if (!m) return undefined;
+    out.push(m);
+  }
+  return out;
+}
+
+/** The board after the first `n` moves of a line. */
+function positionAfter(moves: readonly RepMove[], n: number): Chess {
+  let p: Chess = startPos();
+  for (const m of moves.slice(0, n)) {
+    const r = playUci(p, m.uci);
+    if (!r) break;
+    p = r.pos;
+  }
+  return p;
+}
+
+type Answered = Map<string, { san: string; missed: boolean }>;
+
+/** The session's counts: every move you've answered, once each (wherever it came up), and the ones you missed. */
+function countAnswers(answered: Answered) {
+  let failed = 0;
+  for (const a of answered.values()) if (a.missed) failed++;
+  return { done: answered.size, correct: answered.size - failed, failed };
+}
+
+/** Where a session was, back from a saved place (see services/trainSession), with the moves looked up again. */
+function restoreSession(setup: SessionSetup) {
+  const s = setup.resume;
+  const graphs = setup.graphs;
+  const missedPos = new Map<string, { scopeId: string; path: RepMove[] }>();
+  for (const [id, scopeId, ids] of s?.missedPos ?? []) {
+    const path = movesById(graphs.get(scopeId), ids);
+    if (path) missedPos.set(id, { scopeId, path });
+  }
+  const played = new Map<string, { scopeId: string; path: RepMove[]; missed: Set<string> }>();
+  for (const p of s?.played ?? []) {
+    const path = movesById(graphs.get(p.scopeId), p.path);
+    if (path) played.set(p.path.join(' '), { scopeId: p.scopeId, path, missed: new Set(p.missed) });
+  }
+  const saved = s?.line;
+  const moves = saved && movesById(graphs.get(saved.repId), saved.steps.map(([id]) => id));
+  let line: { state: LineState; idx: number } | undefined;
+  if (saved && moves?.length) {
+    const steps = moves.map((move, i) => ({ move, kind: saved.steps[i][1] as StepKind }));
+    const { repId, phase, order, repeat, newMoves } = saved;
+    line = { state: { repId, steps, phase, order, repeat, newMoves }, idx: Math.min(saved.idx, steps.length) };
+  }
+  return {
+    pending: new Set(s ? s.pending : setup.queue.map((c) => c.id)),
+    seen: new Set(s?.seen),
+    graded: new Set(s?.graded),
+    answered: new Map(s?.answered.map(([id, san, missed]) => [id, { san, missed }])) as Answered,
+    missedPos,
+    repeat: s?.repeat ?? { started: false, queue: [] as string[], round: 0, roundMissed: false },
+    played,
+    line,
+    lineSaved: line ? saved : undefined,
+  };
+}
+
 function Session({ setup }: { setup: SessionSetup }) {
   const { mode, reps, queue, settings } = setup;
   // Opening training: the study third (the Plan tab).
   useActivityClock({ third: 'study', topic: 'openings', what: `train-${mode}` });
+  // Back to a session you'd left: everything as it was (once, when it opens).
+  const [restored] = useState(() => restoreSession(setup));
+  const resumed = restored.line?.state;
   // Graphs are refreshed after you edit a line mid-session (Edit line), so keep them in a ref.
   const graphsRef = useRef(setup.graphs);
-  const [editing, setEditing] = useState<{ repId: string; chapterId: string; line: string } | null>(null);
+  const [editing, setEditing] = useState<{ repId: string; chapterId: string; line: string } | null>(setup.resume?.editing ?? null);
   // Cards are per color; each color has one scope in a session.
   const scopeIdOf = useMemo(() => new Map([...reps.values()].map((r) => [r.color, r.id])), [reps]);
-  const pendingRef = useRef(new Set(queue.map((c) => c.id)));
+  const pendingRef = useRef(restored.pending);
   // Moves you've never learned, until a line teaches them (then they're learning, like any other).
   const teachRef = useRef(new Set(setup.unlearned));
-  const [line, setLine] = useState<LineState | null>(null);
-  const [idx, setIdx] = useState(0);
-  const [pos, setPos] = useState<Chess>(startPos);
-  const [lastMove, setLastMove] = useState<string>();
-  const [wrong, setWrong] = useState(0);
-  const [hint, setHint] = useState(false);
-  const [feedback, setFeedback] = useState<Feedback>(null);
+  const [line, setLine] = useState<LineState | null>(resumed ?? null);
+  const [idx, setIdx] = useState(restored.line?.idx ?? 0);
+  const [pos, setPos] = useState<Chess>(() => (resumed ? positionAfter(resumed.steps.map((s) => s.move), restored.line!.idx) : startPos()));
+  const [lastMove, setLastMove] = useState<string | undefined>(() => (resumed && restored.line!.idx ? resumed.steps[restored.line!.idx - 1].move.uci : undefined));
+  const [wrong, setWrong] = useState(restored.lineSaved?.wrong ?? 0);
+  const [hint, setHint] = useState(restored.lineSaved?.hint ?? false);
+  const [feedback, setFeedback] = useState<Feedback>(resumed ? { kind: 'info', text: 'Back where you left off.' } : null);
   const [flash, setFlash] = useState<'good' | 'bad' | 'hint' | null>(null);
-  const [stats, setStats] = useState({ done: 0, correct: 0, failed: 0, lines: 0 });
-  const [finished, setFinished] = useState(false);
+  // Every move you've answered this session, once each, and whether you missed it: the counts
+  // during the session and at its end, the same moves the cards at the end list.
+  const answeredRef = useRef(restored.answered);
+  const [stats, setStats] = useState(() => countAnswers(restored.answered));
+  const answer = (move: RepMove, missed: boolean) => {
+    const had = answeredRef.current.get(move.id);
+    answeredRef.current.set(move.id, { san: move.san, missed: missed || !!had?.missed });
+    setStats(countAnswers(answeredRef.current));
+  };
+  const [finished, setFinished] = useState(!!setup.resume?.finished);
   const feedbackToken = useRef(0);
   // Trainer options (⚙): read live, so a change applies from the next line.
   const live = useSettings();
@@ -263,13 +411,13 @@ function Session({ setup }: { setup: SessionSetup }) {
   untilRightRef.current = live.trainRepeatUntilRight;
   // Positions you missed (by card), with the moves to them — they come back at the end of the session
   // (learn, review or drill), in random order; with "until right", until a whole round goes without a miss.
-  const missedPosRef = useRef(new Map<string, { scopeId: string; path: RepMove[] }>());
-  const repeatRef = useRef({ started: false, queue: [] as string[], round: 0, roundMissed: false });
-  const [repeatInfo, setRepeatInfo] = useState<{ left: number; total: number; round: number } | null>(null);
+  const missedPosRef = useRef(restored.missedPos);
+  const repeatRef = useRef(restored.repeat);
+  const [repeatInfo, setRepeatInfo] = useState<{ left: number; total: number; round: number } | null>(setup.resume?.repeatInfo ?? null);
   // Your moves played so far in this session (Skip repeats). A new session starts empty.
-  const seenRef = useRef(new Set<string>());
+  const seenRef = useRef(restored.seen);
   // Moves graded this session: a drill grades each move you play once, wherever it comes up.
-  const gradedRef = useRef(new Set<string>());
+  const gradedRef = useRef(restored.graded);
 
   // The answer timer (⚙): time spent on the question you're on, counting only while the app is on
   // screen — so switching away doesn't make an answer slow. It restarts with every position.
@@ -368,14 +516,9 @@ function Session({ setup }: { setup: SessionSetup }) {
       const item = id ? missedPosRef.current.get(id) : undefined;
       if (item) {
         // Straight to the position: the moves before it are already on the board.
-        let p: Chess = startPos();
-        for (const m of item.path.slice(0, -1)) {
-          const r = playUci(p, m.uci);
-          if (r) p = r.pos;
-        }
         setLine({ repId: item.scopeId, steps: item.path.map((m, i) => ({ move: m, kind: i === item.path.length - 1 ? 'practice' : 'auto' })), phase: 'quiz', repeat: true });
         setIdx(item.path.length - 1);
-        setPos(p);
+        setPos(positionAfter(item.path, item.path.length - 1));
         setLastMove(item.path.length > 1 ? item.path[item.path.length - 2].uci : undefined);
         setWrong(0);
         setHint(false);
@@ -388,13 +531,14 @@ function Session({ setup }: { setup: SessionSetup }) {
     setFinished(true);
   }, [mode, queue, setup.probs, scopeIdOf]);
 
+  // The first line — unless you're back in a session, where you are already.
+  const resumedRef = useRef(!!resumed || finished);
   useEffect(() => {
-    nextLine();
+    if (!resumedRef.current) nextLine();
   }, [nextLine]);
 
   // The move you last missed — its note opens for reading/editing once the answer is revealed.
-  const [noteMove, setNoteMove] = useState<{ id: string; san: string } | undefined>();
-  useEffect(() => setNoteMove(undefined), [line]);
+  const [noteMove, setNoteMove] = useState<{ id: string; san: string } | undefined>(restored.lineSaved?.noteMove);
   // A finished line waits for Continue (so you can edit it or its note) — unless Auto-advance is on,
   // which still stops after a missed move so you can write down why.
   // (Missed positions again go straight on when you get them right.)
@@ -404,7 +548,6 @@ function Session({ setup }: { setup: SessionSetup }) {
   // positions), its plan to recall, or a box to write one when it's a line end without any.
   const plans = useAllPlans();
   const [planShown, setPlanShown] = useState(false);
-  useEffect(() => setPlanShown(false), [line]);
   const linePath = line ? line.steps.map((st) => st.move) : [];
   const lineGraph = line ? graphsRef.current.get(line.repId) : undefined;
   const atLineEnd = !!line && line.phase === 'quiz' && idx >= line.steps.length && !line.repeat && !teaching;
@@ -422,11 +565,8 @@ function Session({ setup }: { setup: SessionSetup }) {
   // Learn: where a new line is going, up front.
   const planUpFront = line?.phase === 'show' && plans && lineGraph ? planAhead(lineGraph, linePath, plans) : undefined;
   // The lines you played (with the moves you missed), for the cards at the end of the session.
-  const playedRef = useRef(new Map<string, { scopeId: string; path: RepMove[]; missed: Set<string> }>());
-  const missedRef = useRef(new Set<string>());
-  useEffect(() => {
-    missedRef.current = new Set();
-  }, [line]);
+  const playedRef = useRef(restored.played);
+  const missedRef = useRef(new Set<string>(restored.lineSaved?.missed));
   const recordLine = () => {
     if (!line || line.phase !== 'quiz' || !line.steps.length || line.repeat) return;
     const path = line.steps.map((s) => s.move);
@@ -449,7 +589,6 @@ function Session({ setup }: { setup: SessionSetup }) {
   const continueAfterLine = () => {
     if (teaching) return replayNewMoves();
     recordLine();
-    setStats((s) => ({ ...s, lines: s.lines + 1 }));
     nextLine();
   };
   // Edit line opens the line in the chapter its last move comes from.
@@ -483,7 +622,6 @@ function Session({ setup }: { setup: SessionSetup }) {
           replayNewMoves();
         } else {
           recordLine();
-          setStats((s) => ({ ...s, lines: s.lines + 1 }));
           nextLine();
         }
       }, 800);
@@ -583,9 +721,10 @@ function Session({ setup }: { setup: SessionSetup }) {
             ),
           });
         show();
+        // Counted like the asked moves (a missed lead-in is a miss too); missed positions again aren't.
+        if (!line.repeat) answer(expected, missed);
         if (graded) {
           gradedRef.current.add(expected.id);
-          setStats((s) => ({ ...s, done: s.done + 1, correct: s.correct + (missed ? 0 : 1), failed: s.failed + (missed ? 1 : 0) }));
           void gradeAnswer(expected.id, { missed, ms, limitMs }, 'review', { ahead: true }).then(({ rating }) => token === feedbackToken.current && show(rating));
         }
         return;
@@ -598,7 +737,7 @@ function Session({ setup }: { setup: SessionSetup }) {
         missedPosRef.current.set(expected.id, { scopeId: line.repId, path: line.steps.slice(0, idx + 1).map((s) => s.move) });
       }
       pendingRef.current.delete(expected.id);
-      setStats((s) => ({ ...s, done: s.done + 1, correct: s.correct + (failed ? 0 : 1), failed: s.failed + (failed ? 1 : 0) }));
+      answer(expected, failed);
       // The grade (and so whether a quick answer is Easy) is settled where it's saved: gradeAnswer.
       const body = (g?: Grade, interval?: string) => (
         <>
@@ -643,7 +782,8 @@ function Session({ setup }: { setup: SessionSetup }) {
     }
     flashFor('bad');
     if (line.phase === 'show' || step.kind === 'show') {
-      setFeedback({ kind: 'hint', text: `Play ${expected.san} (follow the arrow).` });
+      // "Play …" is already said above it: just what went wrong.
+      setFeedback({ kind: 'hint', text: `Not ${r.san}: follow the arrow.` });
       return;
     }
     const w = wrong + 1;
@@ -670,11 +810,6 @@ function Session({ setup }: { setup: SessionSetup }) {
   // Phones get their own arrangement (see the end of this component).
   const phone = useMediaQuery(PHONE_QUERY);
   const movesRef = useRef<HTMLDivElement>(null);
-  // The phone's one-row move strip keeps the latest move in view.
-  useEffect(() => {
-    const el = movesRef.current;
-    if (el) el.scrollLeft = el.scrollWidth;
-  }, [idx, line, phone]);
 
   const arrows: Arrow[] = useMemo(() => {
     if (!step || !waiting) return [];
@@ -685,17 +820,28 @@ function Session({ setup }: { setup: SessionSetup }) {
   // Looking back through the line: `view` = moves shown (null: the live position). The board is
   // read-only while you look; stepping forward to the end (or ⏭) takes you back to play.
   const [view, setView] = useState<number | null>(null);
-  useEffect(() => setView(null), [line]);
+  // A new line (or the next pass of one): no note, plan or misses from the last, and the live board.
+  // (Not when the session opens: a line you come back to keeps them.)
+  const shownLine = useRef(line);
+  useEffect(() => {
+    if (shownLine.current === line) return;
+    shownLine.current = line;
+    setNoteMove(undefined);
+    setPlanShown(false);
+    missedRef.current = new Set();
+    setView(null);
+  }, [line]);
   const viewed = useMemo(() => {
     if (view === null || !line) return undefined;
-    let p: Chess = startPos();
-    for (const s of line.steps.slice(0, view)) {
-      const r = playUci(p, s.move.uci);
-      if (!r) break;
-      p = r.pos;
-    }
-    return { pos: p, lastMove: view > 0 ? line.steps[view - 1].move.uci : undefined };
+    return { pos: positionAfter(line.steps.map((s) => s.move), view), lastMove: view > 0 ? line.steps[view - 1].move.uci : undefined };
   }, [view, line]);
+  // The phone's one-row move strip keeps the latest move in view (looking back: the one you're at).
+  useEffect(() => {
+    const el = movesRef.current;
+    if (!el) return;
+    const at = view ? (el.children[view - 1] as HTMLElement | undefined) : undefined;
+    el.scrollLeft = view === null ? el.scrollWidth : at ? Math.max(0, at.offsetLeft + at.offsetWidth - el.clientWidth + 6) : 0;
+  }, [idx, line, phone, view]);
   const stepBack = useCallback(() => setView((v) => Math.max(0, (v ?? idx) - 1)), [idx]);
   const stepForward = useCallback(() => setView((v) => (v === null || v + 1 >= idx ? null : v + 1)), [idx]);
   useEffect(() => {
@@ -714,50 +860,60 @@ function Session({ setup }: { setup: SessionSetup }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [stepBack, stepForward, editing]);
 
+  // Keep the session's place for this tab, so its address opens it where you are: after the Repertoire
+  // tab, another tab, Back or a reload (services/trainSession). Not once it's been ended.
+  const endedRef = useRef(false);
+  useEffect(() => {
+    if (endedRef.current) return;
+    const ids = (ms: readonly RepMove[]) => ms.map((m) => m.id);
+    saveTrainSession({
+      v: 1,
+      t: setup.t,
+      href: setup.address,
+      mode,
+      rep: setup.repParam,
+      name: reps.size === 1 ? [...reps.values()][0].name : 'All chapters',
+      savedAt: Date.now(),
+      scopes: [...reps.keys()],
+      queue: queue.map((c) => c.id),
+      pending: [...pendingRef.current],
+      notes: setup.notes,
+      teach: [...teachRef.current],
+      seen: [...seenRef.current],
+      graded: [...gradedRef.current],
+      answered: [...answeredRef.current].map(([id, a]) => [id, a.san, a.missed]),
+      missedPos: [...missedPosRef.current].map(([id, p]) => [id, p.scopeId, ids(p.path)]),
+      repeat: repeatRef.current,
+      repeatInfo: repeatInfo ?? undefined,
+      played: [...playedRef.current.values()].map((p) => ({ scopeId: p.scopeId, path: ids(p.path), missed: [...p.missed] })),
+      line:
+        line && !finished
+          ? {
+              repId: line.repId,
+              steps: line.steps.map((st) => [st.move.id, st.kind]),
+              phase: line.phase,
+              order: line.order,
+              repeat: line.repeat,
+              newMoves: line.newMoves,
+              idx,
+              wrong,
+              hint,
+              noteMove,
+              missed: [...missedRef.current],
+            }
+          : undefined,
+      editing: editing ?? undefined,
+      finished,
+    });
+    // (Refs change together with these.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line, idx, wrong, hint, stats, finished, repeatInfo, noteMove, editing]);
+
   const total = queue.length;
   const progress = total ? (total - pendingRef.current.size) / total : 1;
+  const backHref = mapHref(reps.size === 1 ? [...reps.keys()][0] : 'all');
 
-  if (finished) {
-    return (
-      <div className="col" style={{ gap: 16, maxWidth: playedRef.current.size ? 1100 : 640, margin: '0 auto' }}>
-        <div className="hero">
-          <h1>Session complete</h1>
-          <p className="muted">
-            {mode === 'learn' ? 'New moves are scheduled for their first reviews shortly.' : mode === 'drill' ? 'Drill finished — each move you got right restarts its review interval from today (drilling early never pushes it further away); misses come back soon.' : 'All due reviews done.'}
-          </p>
-          <div className="grid3" style={{ marginTop: 12 }}>
-            <Stat value={stats.done} label="Moves" />
-            <Stat value={stats.correct} label="First try" />
-            <Stat value={stats.failed} label="Missed" />
-          </div>
-          <div className="row" style={{ marginTop: 16 }}>
-            <a className="btn primary" href={mapHref(setup.reps.size === 1 ? [...setup.reps.keys()][0] : 'all')}>
-              Back to the Map
-            </a>
-            {mode === 'learn' && (
-              <button
-                className="blue"
-                onClick={() =>
-                  navigate('train', {
-                    rep: setup.reps.size === 1 ? [...setup.reps.keys()][0] : 'all',
-                    mode: 'learn',
-                    extra: String(EXTRA_BATCH),
-                    t: String(Date.now()),
-                  })
-                }
-              >
-                Learn {EXTRA_BATCH} more
-              </button>
-            )}
-            <a className="btn" href={href('')}>
-              Home
-            </a>
-          </div>
-        </div>
-        <SessionCards played={[...playedRef.current.values()]} reps={reps} />
-      </div>
-    );
-  }
+  if (finished) return <SessionDone setup={setup} answered={answeredRef.current} played={[...playedRef.current.values()]} backHref={backHref} phone={phone} />;
 
   const prevStep = line && idx > 0 ? line.steps[idx - 1] : undefined;
   const pathSoFar = line ? line.steps.slice(0, idx).map((s) => s.move.san) : [];
@@ -769,10 +925,18 @@ function Session({ setup }: { setup: SessionSetup }) {
     line?.repeat && repeatInfo
       ? `${repeatInfo.left} of ${repeatInfo.total} left${repeatInfo.round > 1 ? ` · round ${repeatInfo.round}` : ''}`
       : `${total - pendingRef.current.size} / ${total}`;
+  // End drops the session (its address starts afresh); in the middle of a line it asks first.
+  const midLine = !!line && !line.repeat && idx > 0 && idx < line.steps.length;
+  const endSession = () => {
+    if (midLine && !confirm('End the session in the middle of this line? What you’ve answered so far is saved.')) return;
+    endedRef.current = true;
+    dropTrainSession(setup.t);
+    window.location.hash = backHref;
+  };
   const endButton = (
-    <a className="btn small" href={mapHref(reps.size === 1 ? [...reps.keys()][0] : 'all')}>
+    <button className="small" onClick={endSession}>
       End
-    </a>
+    </button>
   );
   const optionsButton = (
     <button className={`small ${showOptions ? 'primary' : ''}`} onClick={() => setShowOptions((v) => !v)} title="Training options" aria-expanded={showOptions}>
@@ -784,42 +948,40 @@ function Session({ setup }: { setup: SessionSetup }) {
       <label className="check">
         <input type="checkbox" checked={live.trainAutoNext} onChange={(e) => updateSettings({ trainAutoNext: e.target.checked })} />
         <span>
-          <b>Auto-advance</b> — next line without pressing Continue. Still stops after a miss, so you can write the note.
+          <b>Auto-advance.</b> Next line without Continue. Stops after a miss, for your note.
         </span>
       </label>
       <label className="check">
         <input type="checkbox" checked={live.trainSkipRepeats} onChange={(e) => updateSettings({ trainSkipRepeats: e.target.checked })} />
         <span>
-          <b>Skip repeats</b> — moves you've already played this session are played for you, and lines head for positions you haven't
-          seen yet. Due moves are always asked; a new session starts fresh. (Review and drills.)
+          <b>Skip repeats.</b> Moves you've played this session are played for you. Due moves are always asked.
         </span>
       </label>
       <label className="check">
         <input type="checkbox" checked={live.trainRepeatUntilRight} onChange={(e) => updateSettings({ trainRepeatUntilRight: e.target.checked })} />
         <span>
-          <b>Missed positions until right</b> — at the end of a session, the positions you missed come back in random order (always
-          once); with this on, again until you get all of them right in a row.
+          <b>Missed positions until right.</b> At the end, your misses come back until you get them all right (off: once).
         </span>
       </label>
       <label className="check">
         <input type="checkbox" checked={live.thumbRight} onChange={(e) => updateSettings({ thumbRight: e.target.checked })} />
         <span>
-          <b>Right thumb</b> — on a phone, the main buttons (Continue, Show move, Check, Next) on the right, where your right thumb is.
+          <b>Right thumb.</b> On a phone, the main buttons on the right.
         </span>
       </label>
       <label className="check">
         <input type="checkbox" checked={live.trainRecallPlans} onChange={(e) => updateSettings({ trainRecallPlans: e.target.checked })} />
         <span>
-          <b>Recall plans</b> — at the end of a line with a plan, say what you're aiming for before it's shown (the line waits for
-          Continue). Off: the plan is just shown.
+          <b>Recall plans.</b> At a line's end, say the plan before it's shown.
         </span>
       </label>
-      <label className="answer-timer">
+      <label
+        className="answer-timer"
+        title="A right answer in time is Good, slower Hard, and Easy when you play it at once (in the first quarter of the time, 2 s at most) on a move that's in regular reviews and that you didn't miss last time. Moves you know cold come back later, ones you have to dig for sooner."
+      >
         <AnswerTimerInput />
         <span>
-          <b>Answer timer</b> — seconds per move in reviews and drills (0 = off). A right answer in time is Good, slower Hard — and
-          Easy when you play it at once (in the first quarter of the time, 2 s at most) on a move that's already in regular reviews and
-          that you didn't miss last time. Moves you know cold come back later, ones you have to dig for sooner.
+          <b>Answer timer.</b> Seconds per move (0 = off). In time is Good, slower Hard, at once Easy on a move you know well.
         </span>
       </label>
       <div className="muted small">Changes apply from the next line.</div>
@@ -837,12 +999,13 @@ function Session({ setup }: { setup: SessionSetup }) {
       flash={looking ? undefined : flash}
     />
   );
-  const navBar = idx > 0 && (
+  // Always there (greyed out before the first move), so nothing under the board moves when it's played.
+  const navBar = (
     <div className="row train-nav">
-      <button className="small" onClick={() => setView(0)} disabled={view === 0} title="Start of the line" aria-label="Start of the line">
+      <button className="small" onClick={() => setView(0)} disabled={!idx || view === 0} title="Start of the line" aria-label="Start of the line">
         ⏮
       </button>
-      <button className="small" onClick={stepBack} disabled={view === 0} title="Back (←)" aria-label="Back">
+      <button className="small" onClick={stepBack} disabled={!idx || view === 0} title="Back (←)" aria-label="Back">
         ◀
       </button>
       <button className="small" onClick={stepForward} disabled={!looking} title="Forward (→)" aria-label="Forward">
@@ -853,10 +1016,27 @@ function Session({ setup }: { setup: SessionSetup }) {
       </button>
       {looking && (
         <span className="muted small">
-          Looking back — {!view ? 'the starting position' : `after ${compactLine([pathSoFar[view - 1]], view - 1)}`}. ▶ or ⏭ to carry on.
+          Looking back: {!view ? 'the starting position' : `after ${compactLine([pathSoFar[view - 1]], view - 1)}`}. ▶ or ⏭ to carry on.
         </span>
       )}
     </div>
+  );
+  // A phone has them at the end of the line strip instead: no row of their own, so the board, the line
+  // and the feedback stay where they are.
+  const phoneNav = (
+    <span className="tp-nav">
+      <button className="small" onClick={stepBack} disabled={!idx || view === 0} aria-label="Back">
+        ◀
+      </button>
+      <button className="small" onClick={stepForward} disabled={!looking} aria-label="Forward">
+        ▶
+      </button>
+      {looking && (
+        <button className="small" onClick={() => setView(null)} aria-label="Back to where you are">
+          ⏭
+        </button>
+      )}
+    </span>
   );
   // Lichess analysis and the FEN to copy (e.g. into Chessable) — only once the line is over and waits
   // for Continue, so they can't give a move away. Of the position on the board: stepping back through
@@ -923,7 +1103,21 @@ function Session({ setup }: { setup: SessionSetup }) {
       {phone ? 'Order' : 'Move order'} {line.order.index + 1} {phone ? '/' : 'of'} {line.order.count}
     </span>
   );
-  const lineText = pathSoFar.length ? formatLine(pathSoFar) : <span className="muted">Starting position</span>;
+  // One span per move: looking back, the moves after the position shown are dimmed.
+  const lineText = pathSoFar.length ? (
+    pathSoFar.map((san, i) => {
+      const n = moveNumberPrefix(i);
+      return (
+        <span key={i} className={view !== null && i >= view ? 'line-later' : undefined}>
+          {i ? ' ' : ''}
+          {n ? `${n} ` : ''}
+          {san}
+        </span>
+      );
+    })
+  ) : (
+    <span className="muted">Starting position</span>
+  );
   const notes = setup.notes.map((n) => (
     <div key={n} className="note">
       {n}
@@ -931,6 +1125,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   ));
   const feedbackBox = (
     <div className={`feedback ${waiting && !feedback ? '' : feedback?.kind ?? ''}`}>
+      {phone && looking && <div className="muted small">Looking back. ▶ or ⏭ to carry on.</div>}
       {planUpFront && (
         <div className="train-plan ahead small">
           <span className="muted">Where this line is going:</span> {planUpFront.text}
@@ -953,7 +1148,7 @@ function Session({ setup }: { setup: SessionSetup }) {
       {!waiting && !feedback && <span className="muted">…</span>}
       {holdAtEnd && !phone && (
         <div className="muted small" style={{ marginTop: 6 }}>
-          Line finished. {noteMove ? 'Write or edit the note under the board, or edit' : 'Edit'} the line in the builder, then press Continue.
+          {noteMove ? 'Line done. Write your note under the board, then Continue.' : 'Line done. Continue, or Edit line to change it.'}
         </div>
       )}
       {planPanel}
@@ -1012,26 +1207,31 @@ function Session({ setup }: { setup: SessionSetup }) {
           </div>
           <ProgressBar value={progress} />
         </div>
-        <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
-          {board}
-        </div>
-        {boardSize.grip}
-        {navBar}
+        {/* ⚙ takes the board's place (the same size, so nothing else moves): all of it readable at once. */}
+        {optionsPanel ? (
+          <div className="tp-options" style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+            {optionsPanel}
+          </div>
+        ) : (
+          <>
+            <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+              {board}
+            </div>
+            {boardSize.grip}
+          </>
+        )}
         <div className="tp-line">
           {lineLabel}
           {orderBadge}
           <div className="mono tp-moves" ref={movesRef}>
             {lineText}
           </div>
+          {phoneNav}
         </div>
         <div className="tp-info">
-          {optionsPanel || (
-            <>
-              {feedbackBox}
-              {tools}
-              {notes}
-            </>
-          )}
+          {feedbackBox}
+          {tools}
+          {notes}
         </div>
         {actions}
       </div>
@@ -1085,7 +1285,74 @@ function Session({ setup }: { setup: SessionSetup }) {
 }
 
 /**
- * The lines you played this session as cards (like the map's): what you missed, and where each line
+ * The end of a session: how it went in one line, and the one thing to do next (review what's due, else
+ * learn new moves, else drill what you missed), with a quiet way back. On a phone the button sits at
+ * the bottom, under your thumb, and the lines you played scroll above it.
+ */
+function SessionDone({
+  setup,
+  answered,
+  played,
+  backHref,
+  phone,
+}: {
+  setup: SessionSetup;
+  answered: Answered;
+  played: { scopeId: string; path: RepMove[]; missed: Set<string> }[];
+  backHref: string;
+  phone: boolean;
+}) {
+  const { mode, repParam, t } = setup;
+  const counts = useLiveQuery(() => loadScopeCounts(repParam), [repParam]);
+  const learnedToday = useLearnedToday();
+  const settings = useSettings();
+  const missed = [...answered.values()].filter((a) => a.missed).map((a) => a.san);
+  const ready = !!counts && learnedToday !== undefined && settings.loaded;
+  let next: { label: string; go: () => void } | undefined;
+  if (counts && ready) {
+    const fresh = Math.min(counts.fresh, Math.max(0, settings.newPerDay - learnedToday));
+    if (counts.due) next = { label: `Review ${counts.due} due`, go: () => startSession(repParam, 'review') };
+    else if (fresh) next = { label: `Learn ${fresh} new`, go: () => startSession(repParam, 'learn') };
+    // Past today's limit, only right after learning: another batch is what you were doing.
+    else if (mode === 'learn' && counts.fresh)
+      next = { label: `Learn ${Math.min(EXTRA_BATCH, counts.fresh)} more`, go: () => startSession(repParam, 'learn', EXTRA_BATCH) };
+    else if (missed.length)
+      next = { label: 'Drill what you missed', go: () => navigate('train', { rep: repParam, mode: 'drill', missed: t, t: String(Date.now()) }) };
+  }
+  const actions = (
+    // Hidden, not left out, until the counts are in: the button doesn't change under your finger.
+    <div className={`row session-next${phone ? ' phone' : ''}`} style={{ visibility: ready ? undefined : 'hidden' }}>
+      {next ? (
+        <button className="primary" onClick={next.go}>
+          {next.label}
+        </button>
+      ) : (
+        <a className="btn primary" href={backHref}>
+          Back to Repertoire
+        </a>
+      )}
+      {next && (
+        <a className="btn ghost" href={backHref}>
+          Back to Repertoire
+        </a>
+      )}
+    </div>
+  );
+  return (
+    <div className="col session-done" style={{ maxWidth: played.length ? 1100 : 640 }}>
+      <div className="hero session-done-head">
+        <h1>Session complete</h1>
+        <p className="session-summary">{sessionSummary(answered.size, [...new Set(missed)])}.</p>
+        {!phone && actions}
+      </div>
+      <SessionCards played={played} reps={setup.reps} />
+      {phone && actions}
+    </div>
+  );
+}
+
+/**
+ * The lines you played this session as cards (like the Repertoire overview's): what you missed, and where each line
  * stands now that this session's grades are in.
  */
 function SessionCards({ played, reps }: { played: { scopeId: string; path: RepMove[]; missed: Set<string> }[]; reps: Map<string, Scope> }) {

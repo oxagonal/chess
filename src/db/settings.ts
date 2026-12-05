@@ -184,8 +184,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   maxIntervalDays: 365,
   trainOnlyLikely: false,
   autoPlayDelayMs: 350,
-  trainAutoNext: false,
-  trainSkipRepeats: false,
+  // On by default: a review of 13 due moves took about a quarter fewer taps (no Continue after a clean
+  // line, no replaying moves you've just played). Settings only store what you changed, so this
+  // reaches everyone who never set them.
+  trainAutoNext: true,
+  trainSkipRepeats: true,
   trainRepeatUntilRight: false,
   trainAnswerSeconds: 10,
   puzzleRated: true,
