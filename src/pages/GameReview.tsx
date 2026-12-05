@@ -37,6 +37,7 @@ import { PositionMenuItems, PositionTools } from '../components/PositionTools';
 import { MoveNote } from '../components/MoveNote';
 import { MoveList, type SideNode } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
+import { effectText, tablebaseFrom, TablebasePanel, useTablebaseAlong, verdictText } from '../components/TablebasePanel';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { ChaptersPanel } from '../components/ChaptersPanel';
 import { GameReviewPanel, useComputerReview } from '../components/GameReviewPanel';
@@ -200,6 +201,10 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
 
   // Stockfish goes through a game you open by itself (and carries on with one it didn't finish).
   const reviewRun = useComputerReview(game, replay?.positions);
+  // Where the game gets down to 7 pieces, and from there what Lichess's tablebase says about each
+  // position (asked one at a time in the background): noted in the moves.
+  const tbFrom = useMemo(() => (replay ? tablebaseFrom(replay.positions) : undefined), [replay]);
+  const tbAlong = useTablebaseAlong(replay?.positions, tbFrom);
   // The game's positions by key, for its opening's name (the book's, and yours).
   const gameKeys = useMemo(() => replay?.positions.map(keyOf) ?? [], [replay]);
   const openingIndex = useOpeningIndex();
@@ -363,6 +368,26 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     const e = review?.evals[i + 1];
     return e && !replay.sans[i].endsWith('#') ? formatEvalShort(e) : undefined;
   };
+  // The tablebase in the moves: where the game gets down to 7 pieces (and who wins from there), and
+  // after that every move that changed the result.
+  const tbNotice = (i: number) => {
+    if (tbFrom === undefined || i < tbFrom - 1) return undefined;
+    if (i === tbFrom - 1) {
+      const v = verdictText(replay.positions[tbFrom], tbAlong.get(tbFrom));
+      return (
+        <>
+          <span className="tb-chip">Tablebase</span> Down to 7 pieces{v ? `: ${v.charAt(0).toLowerCase()}${v.slice(1)}` : '.'}
+        </>
+      );
+    }
+    const a = tbAlong.get(i);
+    const e = a && effectText(replay.sans[i], a, replay.ucis[i]);
+    return e && !e.good ? (
+      <>
+        <span className="tb-chip slip">Tablebase</span> {e.text}
+      </>
+    ) : undefined;
+  };
   const strip = (color: 'white' | 'black') => (
     <div className={`player-strip ${pos.turn === color && cur < last ? 'to-move' : ''}`}>
       <span className={`strip-dot ${color}`} />
@@ -468,6 +493,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
               comment: [a?.comment, thoughtText(game.thinking?.[String(i)], san, bestSanAt(i))].filter(Boolean).join('\n') || undefined,
               extra: evalAfter(i),
               aside: timeAside(i),
+              notice: tbNotice(i),
               menu: annotateProps((x, y) => setMenu({ ply: i, san, x, y })),
             };
           })}
@@ -702,6 +728,33 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     />
   );
   const engine = <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} />;
+  // The tablebase on the board's position (the game's, or a line you're trying), with the game's move marked.
+  const tbBefore = inLine
+    ? { pos: tried.positions[at - 1], uci: tried.ucis[at - 1], san: selLine.sans[at - 1] }
+    : cur > 0
+      ? { pos: replay.positions[cur - 1], uci: replay.ucis[cur - 1], san: replay.sans[cur - 1] }
+      : undefined;
+  const tablebase = (
+    <TablebasePanel
+      pos={pos}
+      before={tbBefore}
+      mark={!inLine && cur < last ? { san: replay.sans[cur], label: 'the game' } : undefined}
+      onPlay={(uci) => play({ uci })}
+      far={
+        tbFrom !== undefined ? (
+          <div className="small">
+            The game gets down to 7 pieces with {moveNumberPrefix(tbFrom - 1, true)}
+            {replay.sans[tbFrom - 1]}.{' '}
+            <button className="small" onClick={() => goTo(tbFrom)}>
+              Go there
+            </button>
+          </div>
+        ) : (
+          <div className="muted small">This game never gets down to 7 pieces.</div>
+        )
+      }
+    />
+  );
   // The explorer shows what's played here; picking a move plays it like a move on the board.
   const explorerIn = (remember: string) => <ExplorerPanel remember={remember} fenKey={key} color={game.userColor} onPlay={(san) => play({ san })} />;
   const menuLine = menu?.lineId ? lines.find((l) => l.id === menu.lineId) : undefined;
@@ -835,6 +888,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
               ),
             },
             { id: 'explorer', label: 'Explorer', content: explorerIn('review') },
+            // Only for a game that gets down to the tablebase's 7 pieces.
+            ...(tbFrom !== undefined ? [{ id: 'tablebase', label: 'Tablebase', content: tablebase }] : []),
             { id: 'notes', label: 'Notes', mark: game.reviewedAt ? <span className="ps-mark" title="Reviewed">✓</span> : undefined, content: takeaways },
           ]}
           popup={whysCard || prepCard || undefined}
@@ -883,6 +938,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
         {movesPanel}
         {reviewPanel}
         {engine}
+        {tbFrom !== undefined && tablebase}
         {takeaways}
         {annotationMenu}
       </div>
@@ -896,6 +952,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     { type: 'review', title: 'Review', absorbs: ['game', 'takeaways'], render: () => reviewPane },
     { type: 'moves', title: 'Moves', render: () => movesPanel },
     { type: 'explorer', title: 'Explorer', multiple: true, render: (api) => explorerIn(`review:${api.id}`) },
+    // Lichess's tablebase (7 pieces or fewer): a tab beside the review (added once to layouts saved before it).
+    { type: 'tablebase', title: 'Tablebase', joins: 'review', render: () => tablebase },
     // Your chapters of this color — those with the game's position first — to open in the builder.
     { type: 'chapters', title: 'Chapters', render: () => chapters },
   ];
@@ -972,6 +1030,7 @@ function defaultReviewLayout(api: DockviewApi) {
     api.addPanel({ id: type, component: 'panel', title, params: { type }, ...(position ? { position } : {}) });
   add('board', 'Board');
   add('review', 'Review', { referencePanel: 'board', direction: 'left' });
+  api.addPanel({ id: 'tablebase', component: 'panel', title: 'Tablebase', params: { type: 'tablebase' }, position: { referencePanel: 'review', direction: 'within' }, inactive: true });
   add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
   // The board's pane: as wide as the board can be tall (tab bar, two player bars and the buttons

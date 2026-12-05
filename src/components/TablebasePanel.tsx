@@ -1,0 +1,203 @@
+/**
+ * Lichess's tablebase on the board's position (7 pieces or fewer): who wins with best play, what the
+ * last move did (kept the win, let it slip), and every legal move sorted into the ones that win, draw
+ * and lose for the side to move (tap one to play it). Generic: the endgame analysis board and the game
+ * review use it.
+ */
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import type { Position } from 'chessops/chess';
+import { makeFen } from 'chessops/fen';
+import { opposite, type Color } from '../lib/chess';
+import { mateIn, moveEffect, movesByOutcome, outcomeOf, pieceCount, TB_PIECES, type Outcome, type TbAnswer, type TbMove } from '../lib/endgame';
+import { probe, TablebaseError } from '../services/tablebase';
+
+const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
+
+/** Who wins (or that it's a draw) with best play, in words: "Black wins with best play (mate in 12)." */
+export function verdictText(pos: Position, tb: TbAnswer | undefined): string | undefined {
+  const side = pos.turn;
+  if (pos.isCheckmate()) return `Checkmate: ${sideName(opposite(side))} wins.`;
+  if (pos.isStalemate()) return 'Stalemate: a draw.';
+  if (pos.isInsufficientMaterial()) return 'A draw: not enough left to mate.';
+  if (!tb) return undefined;
+  const o = outcomeOf(tb.category);
+  const mate = mateIn(tb.dtm);
+  if (o === 'win') return `${sideName(side)} wins with best play${mate ? ` (mate in ${mate})` : ''}.`;
+  if (o === 'loss') return `${sideName(opposite(side))} wins with best play${mate ? ` (mate in ${mate})` : ''}.`;
+  if (tb.category === 'cursed-win') return `A draw: ${sideName(side)} could mate, but not before the 50-move rule ends it.`;
+  if (tb.category === 'blessed-loss') return `A draw: ${sideName(opposite(side))} could mate, but not before the 50-move rule ends it.`;
+  if (o === 'draw') return 'A draw with best play.';
+  return 'The tablebase can’t say.';
+}
+
+/** What a move did to the result, in words (undefined: it kept it, and wasn't the only one that did). */
+export function effectText(san: string, before: TbAnswer, uci: string): { good: boolean; text: string } | undefined {
+  const effect = moveEffect(before, uci);
+  if (!effect) return undefined;
+  const { was, now, only } = effect;
+  if (now === was) return only && was !== 'loss' ? { good: true, text: `${san} was the only move that kept the ${was}.` } : undefined;
+  const text = was === 'win' ? (now === 'draw' ? `${san} let the win slip: it’s a draw now.` : `${san} threw the win away: it loses now.`) : `${san} let the draw slip: it loses now.`;
+  return { good: false, text };
+}
+
+const fenOf = (p: Position) => makeFen(p.toSetup());
+
+/** Where a game's positions get down to the tablebase's 7 pieces (the first such position's index), if they do. */
+export function tablebaseFrom(positions: readonly Position[]): number | undefined {
+  const i = positions.findIndex((p) => pieceCount(p) <= TB_PIECES);
+  return i >= 0 ? i : undefined;
+}
+
+/**
+ * The tablebase's answers for a game's positions from `from` on, by index: asked one at a time in the
+ * background (Lichess asks for one question at a time; a drill being played goes first), at most
+ * `max` of them, and drawn in batches rather than one by one.
+ */
+export function useTablebaseAlong(positions: readonly Position[] | undefined, from: number | undefined, max = 120): ReadonlyMap<number, TbAnswer> {
+  const [answers, setAnswers] = useState<ReadonlyMap<number, TbAnswer>>(new Map());
+  useEffect(() => {
+    setAnswers(new Map());
+    if (!positions || from === undefined) return;
+    const c = new AbortController();
+    const got = new Map<number, TbAnswer>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const flush = () => {
+      timer = undefined;
+      if (!c.signal.aborted) setAnswers(new Map(got));
+    };
+    void (async () => {
+      for (let i = from; i < Math.min(positions.length, from + max); i++) {
+        if (positions[i].isEnd()) continue;
+        try {
+          got.set(i, await probe(fenOf(positions[i]), c.signal, { background: true }));
+        } catch {
+          break; // stopped, or the tablebase can't be reached: what's known so far stays
+        }
+        timer ??= setTimeout(flush, 400);
+      }
+      if (timer) clearTimeout(timer);
+      flush();
+    })();
+    return () => {
+      c.abort();
+      if (timer) clearTimeout(timer);
+    };
+  }, [positions, from, max]);
+  return answers;
+}
+
+export function TablebasePanel({
+  pos,
+  before,
+  mark,
+  onPlay,
+  far,
+}: {
+  /** The board's position (with its halfmove clock: the 50-move rule counts). */
+  pos: Position;
+  /** The position before the board's last move, and that move: what it did. */
+  before?: { pos: Position; uci: string; san: string };
+  /** A move to mark in the list (e.g. the one played in the game). */
+  mark?: { san: string; label: string };
+  onPlay?: (uci: string) => void;
+  /** Shown while the board has more than 7 pieces (e.g. where the game gets down to 7). */
+  far?: ReactNode;
+}) {
+  const fen = useMemo(() => fenOf(pos), [pos]);
+  const known = pieceCount(pos) <= TB_PIECES;
+  const beforeFen = useMemo(() => (before && pieceCount(before.pos) <= TB_PIECES ? fenOf(before.pos) : undefined), [before?.pos]);
+  const [answers, setAnswers] = useState<Record<string, TbAnswer>>({});
+  const [error, setError] = useState<{ message: string; retryAt?: number }>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    setError(undefined);
+    if (!known) return;
+    const c = new AbortController();
+    // A moment after you stop stepping: Lichess takes one question at a time.
+    const t = setTimeout(async () => {
+      try {
+        for (const f of [pos.isEnd() ? undefined : fen, beforeFen]) {
+          if (!f) continue;
+          const a = await probe(f, c.signal);
+          setAnswers((k) => (k[f] ? k : { ...k, [f]: a }));
+        }
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+        setError({ message: (e as Error).message, retryAt: e instanceof TablebaseError ? e.retryAt : undefined });
+      }
+    }, 250);
+    return () => {
+      clearTimeout(t);
+      c.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fen, beforeFen, attempt]);
+  // Lichess asked to wait: ask again once it's time.
+  useEffect(() => {
+    if (!error?.retryAt) return;
+    const t = setTimeout(() => setAttempt((a) => a + 1), Math.max(0, error.retryAt - Date.now()));
+    return () => clearTimeout(t);
+  }, [error]);
+
+  if (!known)
+    return (
+      <div className="panel col tb-panel" style={{ gap: 8 }}>
+        <div className="muted small">
+          The tablebase knows every position with 7 pieces or fewer (kings and pawns count). There are {pieceCount(pos)} on the board.
+        </div>
+        {far}
+      </div>
+    );
+
+  const tb = answers[fen];
+  const side = pos.turn;
+  const verdict = verdictText(pos, tb);
+  const prior = beforeFen ? answers[beforeFen] : undefined;
+  const lastMove = before && prior ? effectText(before.san, prior, before.uci) : undefined;
+  const groups = tb && !pos.isEnd() ? movesByOutcome(tb) : undefined;
+  const rows: { o: Outcome; text: string }[] = [
+    { o: 'win', text: 'wins with' },
+    { o: 'draw', text: 'draws with' },
+    { o: 'loss', text: 'loses with' },
+  ];
+  const chip = (m: TbMove, o: Outcome) => {
+    const mate = o === 'win' ? mateIn(m.dtm) : undefined;
+    return (
+      <button key={m.uci} className={`small tb-move ${o}`} onClick={() => onPlay?.(m.uci)} disabled={!onPlay} title={o === 'win' ? 'Wins' : o === 'draw' ? 'Draws' : 'Loses'}>
+        {m.san}
+        {mate ? <span className="muted"> · mate in {mate}</span> : null}
+        {mark?.san === m.san ? <span className="tb-yours"> · {mark.label}</span> : null}
+      </button>
+    );
+  };
+  return (
+    <div className="panel col tb-panel" style={{ gap: 8 }}>
+      {lastMove && <div className={`small ${lastMove.good ? 'good-text' : 'bad-text'}`}>{lastMove.text}</div>}
+      {verdict ? <div className="tb-verdict">{verdict}</div> : !error && <div className="muted small">Asking Lichess’s tablebase…</div>}
+      {error && (
+        <div className="error small row" style={{ gap: 8 }}>
+          <span>{error.retryAt ? 'Lichess’s tablebase asked to slow down. Trying again in a minute.' : error.message}</span>
+          {!error.retryAt && (
+            <button className="small" onClick={() => setAttempt((a) => a + 1)}>
+              Try again
+            </button>
+          )}
+        </div>
+      )}
+      {groups && (
+        <div className="tb-moves">
+          {rows
+            .filter((r) => groups[r.o].length)
+            .map((r) => (
+              <div key={r.o} className="tb-row">
+                <span className={`tb-label ${r.o}`}>
+                  {sideName(side)} {r.text}
+                </span>
+                <span className="tb-list">{groups[r.o].map((m) => chip(m, r.o))}</span>
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -104,7 +104,12 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   continues). What the Stockfish box finds as you go through the game is kept too: where it searched deeper
   than the computer review, its evaluation replaces the review's — the move list, the ?/?? marks, the
   graph and the biggest mistakes then match it — and without a computer review, the positions you've looked
-  at get evaluations all the same (its second line too). "Done reviewing" turns your mistakes — the crucial
+  at get evaluations all the same (its second line too). A game that gets down to 7 pieces gets
+  Lichess's tablebase: a **Tablebase** tab (beside Review; on a phone, a tab under the board) with who wins
+  from the board's position with best play, what the last move did, and every legal move sorted into the
+  ones that win, draw and lose (the game's move marked; tap one to try it), and notes in the moves — where the
+  game got down to 7 pieces (and who wins from there), then every move that changed the result ("Kd3 let
+  the win slip: it's a draw now"), asked one position at a time in the background. "Done reviewing" turns your mistakes — the crucial
   swings, the missed tactics, your blunders they let you off, and the moves you marked ? or ?? yourself —
   into puzzles that come back spaced (see Exercises).
   **3×3** (after Noël Studer, part of the quick review): the moments of a game — every mistake and blunder of
@@ -207,10 +212,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   the moves that kept it (take it back and try again; a hint, or an arrow for a move, if you need one; or give
   up and see what kept it). Stuck? **Show me how**: the tablebase plays both sides from where you are, a move at a
   time (pause, step back and forth), with the idea beside it; then try it yourself from there. To see *why*,
-  the **Analysis board** takes the drill's position and your moves so far: move for both sides and branch off
-  anywhere, with every legal move sorted by Lichess's tablebase into the ones that win, draw and lose (your
-  game's move marked; mate in N where it knows), what the last move did ("Kd3 let the win slip", "the only
-  move that kept the win"), Stockfish's lines and the move tree; *Back to the drill* carries on where you were.
+  the **Analysis board** takes the drill's position and your moves so far, in the same studio as the game
+  review (panes on a computer; on a phone, Stockfish above the board and tabs under it): move for both sides
+  and branch off anywhere, with the same Tablebase panel (every legal move sorted into the ones that win, draw
+  and lose, your game's move marked, mate in N where it knows, what the last move did), Stockfish's lines and
+  the move tree; *Back to the drill* carries on where you were.
   Help of any kind (the analysis board too, before you're done) means it comes back tomorrow. When the other side has several equally good moves, it plays the one that leaves you
   the fewest moves that keep the result, without giving material away (in a draw, every drawing move counts
   as equally good, so the side trying to win doesn't just hand over a piece for a pawn). A win is done at mate, or once you promote, or their king is alone

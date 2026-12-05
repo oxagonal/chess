@@ -582,6 +582,7 @@ function Drill({ start, drill, setups, onBack, onNext, hasNext }: { start: Chess
   if (analysis)
     return (
       <EndgameAnalysis
+        title={drill.title}
         start={start}
         // Your try (and the tablebase's moves, if you were watching), as far as the board had got.
         moves={shown.slice(1).map((p, i) => ({ uci: p.uci!, tag: i < line.length - 1 ? 'mine' : 'solution' }))}

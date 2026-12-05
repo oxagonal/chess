@@ -1295,6 +1295,7 @@ button.take-back { white-space: nowrap; }
   .phone-studio .ml-sides { padding: 3px 6px 4px 14px; }
   .phone-studio .ml-side, .phone-studio .ml-comment { font-size: 12.5px; }
   .phone-studio .ml-comment { padding: 3px 10px 4px 38px; }
+  .phone-studio .ml-notice { padding: 3px 10px 4px 38px; font-size: 12px; }
   .phone-studio .inline-moves { font-size: 13px; line-height: 1.75; }
   .phone-studio .line { font-size: 13.5px; gap: 2px 1px; }
   .phone-studio .line .num { font-size: 11px; margin-left: 5px; }
@@ -1536,6 +1537,11 @@ button.tb-move { min-height: 0; padding: 2px 9px; font-weight: 500; }
 button.tb-move.win { border-color: var(--good); }
 button.tb-move.loss { border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
 .tb-yours { color: var(--warn); }
+.tb-panel .tb-verdict { font-size: 15px; }
+/* In the moves: where the game reaches the tablebase, and the moves that changed its result. */
+.ml-notice { grid-column: 1 / -1; padding: 3px 12px 4px 48px; font-size: 12.5px; color: var(--muted); background: var(--bg2); border-bottom: 1px solid var(--border-soft); cursor: pointer; }
+.tb-chip { display: inline-block; padding: 0 6px; margin-right: 4px; border-radius: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; background: var(--panel3); color: var(--text); vertical-align: 1px; }
+.tb-chip.slip { background: color-mix(in srgb, var(--bad) 30%, var(--panel3)); }
 .puzzle-side { min-width: 0; }
 /* The board, both players and the buttons on screen together. */
 @media (min-width: 701px) {

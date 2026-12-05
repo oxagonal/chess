@@ -1,23 +1,29 @@
 /**
  * The endgame analysis board: the drill's position with the moves played so far, where you move for
- * both sides and branch off wherever you like. For the position on the board, Lichess's tablebase
- * sorts every move by what it leads to (win, draw, lose) and says what the last move did (kept the
- * win, let it slip); Stockfish shows lines to see the idea. One line of "Show me how" says what wins,
- * not why the other moves don't: this is for that.
+ * both sides and branch off wherever you like — in the same studio as the builder and the game review
+ * (panes to arrange on a computer; on a phone the board with Stockfish above it and tabs under it).
+ * The Tablebase panel sorts every move of the board's position by what it leads to (win, draw, lose)
+ * and says what the last move did; Stockfish shows lines to see the idea. One line of "Show me how"
+ * says what wins, not why the other moves don't: this is for that.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import type { DockviewApi } from 'dockview-react';
 import type { Chess } from 'chessops/chess';
-import { makeFen } from 'chessops/fen';
 import { Board } from './Board';
 import { EnginePanel } from './EnginePanel';
+import { EvalBar } from './EvalBar';
 import { MoveTreeView } from './MoveTreeView';
-import { PositionTools } from './PositionTools';
-import { MoveTree, type NodeTag, type TreeNode } from '../lib/moveTree';
-import { opposite, type Color } from '../lib/chess';
-import { mateIn, moveEffect, movesByOutcome, outcomeOf, type Outcome, type TbAnswer, type TbMove } from '../lib/endgame';
-import { probe, TablebaseError } from '../services/tablebase';
+import { PhoneStudio } from './PhoneStudio';
+import { PositionMenuItems, PositionTools } from './PositionTools';
+import { TablebasePanel } from './TablebasePanel';
+import { MoreMenu } from './ui';
+import type { StudioPanelDef } from './Studio';
+import { MoveTree, type NodeTag } from '../lib/moveTree';
+import type { Color } from '../lib/chess';
+import { typingIn } from '../lib/typing';
+import { PHONE_QUERY, useMediaQuery } from '../hooks';
 
-const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
+const Studio = lazy(() => import('./Studio').then((m) => ({ default: m.Studio })));
 
 export interface SeedMove {
   uci: string;
@@ -26,6 +32,7 @@ export interface SeedMove {
 }
 
 export function EndgameAnalysis({
+  title,
   start,
   moves,
   orientation,
@@ -35,6 +42,8 @@ export function EndgameAnalysis({
   backLabel,
   onClose,
 }: {
+  /** The drill's name. */
+  title: string;
   start: Chess;
   /** The moves on the drill's board, from its start: the main line (the board opens after the last). */
   moves: SeedMove[];
@@ -48,7 +57,10 @@ export function EndgameAnalysis({
   backLabel: string;
   onClose: () => void;
 }) {
-  // Built once: the tree is changed in place as you play (`bump` redraws).
+  const phone = useMediaQuery(PHONE_QUERY);
+  const stacked = useMediaQuery('(max-width: 900px)');
+  const [layoutVersion, setLayoutVersion] = useState(0);
+  // Built once: the tree is changed in place as you play (the version redraws).
   const seeded = useMemo(() => {
     const tree = new MoveTree(start);
     let id = tree.root;
@@ -90,10 +102,11 @@ export function EndgameAnalysis({
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
       if (e.key === 'ArrowLeft') back();
       else if (e.key === 'ArrowRight') forward();
+      else if (e.key === 'Home') setCursor(tree.root);
+      else if (e.key === 'End') toEnd();
       else return;
       e.preventDefault();
     };
@@ -103,156 +116,141 @@ export function EndgameAnalysis({
 
   const wrong = slip && seeded.last !== tree.root ? seeded.last : undefined;
   const ply = startPly + node.ply;
-  return (
-    <div className="board-layout endgame-layout">
-      <div className="board-col col">
-        <Board pos={node.pos} orientation={orientation} interactive={!node.pos.isEnd()} lastMove={node.uci || undefined} onMove={play} />
-        <div className="row puzzle-nav">
-          <button onClick={() => setCursor(tree.root)} disabled={cursor === tree.root} aria-label="The drill's position" title="The drill's position">
-            ⏮
-          </button>
-          <button onClick={back} disabled={!node.parent} aria-label="Back" title="Back (←)">
-            ◀
-          </button>
-          <button onClick={forward} disabled={!node.children.length} aria-label="Forward" title="Forward (→)">
-            ▶
-          </button>
-          <button onClick={toEnd} disabled={!node.children.length} aria-label="To the end of the line" title="To the end of the line">
-            ⏭
-          </button>
-        </div>
+
+  /* ------------------------------------------------------------ panels */
+
+  const board = <Board pos={node.pos} orientation={orientation} interactive={!node.pos.isEnd()} lastMove={node.uci || undefined} onMove={play} />;
+  const navButtons = (
+    <>
+      <button onClick={() => setCursor(tree.root)} disabled={cursor === tree.root} aria-label="The drill's position" title="The drill's position (Home)">
+        ⏮
+      </button>
+      <button className="ps-step" onClick={back} disabled={!node.parent} aria-label="Back" title="Back (←)">
+        ◀
+      </button>
+      <button className="ps-step" onClick={forward} disabled={!node.children.length} aria-label="Forward" title="Forward (→)">
+        ▶
+      </button>
+      <button onClick={toEnd} disabled={!node.children.length} aria-label="To the end of the line" title="To the end of the line (End)">
+        ⏭
+      </button>
+    </>
+  );
+  const tablebase = (
+    <TablebasePanel
+      pos={node.pos}
+      before={parent && { pos: parent.pos, uci: node.uci, san: node.san }}
+      mark={cursor === tree.root && gameMove ? { san: gameMove, label: 'your game' } : undefined}
+      onPlay={play}
+    />
+  );
+  const movesPanel = (
+    <div className="panel moves-panel">
+      <div className="row moves-head">
+        <h3 style={{ margin: 0 }}>Moves</h3>
       </div>
-      <div className="col endgame-side" style={{ gap: 10 }}>
-        <div className="row">
-          <button className="small ghost" onClick={onClose}>
-            ← {backLabel}
-          </button>
-        </div>
-        <div className="panel col" style={{ gap: 8 }}>
-          <h2 style={{ margin: 0 }}>Analysis board</h2>
-          <div className="muted small">Move for both sides, or tap a move below: Lichess’s tablebase sorts them by where they lead.</div>
-          <TablebaseBox node={node} parent={parent} gameMove={cursor === tree.root ? gameMove : undefined} onPlay={play} />
-        </div>
-        {tree.children(tree.root).length > 0 && (
-          <div className="panel">
-            <MoveTreeView tree={tree} cursor={cursor} onSelect={setCursor} wrong={wrong} plyOffset={startPly} />
-          </div>
+      <div className="moves-body">
+        {tree.children(tree.root).length ? (
+          <MoveTreeView tree={tree} cursor={cursor} onSelect={setCursor} wrong={wrong} plyOffset={startPly} />
+        ) : (
+          <div className="muted small">Play a move on the board, or tap one in the Tablebase list.</div>
         )}
-        <EnginePanel fenKey={node.key} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />
-        <PositionTools pos={node.pos} ply={ply} orientation={orientation} />
+      </div>
+    </div>
+  );
+  const engine = <EnginePanel fenKey={node.key} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />;
+  const boardPane = (
+    <>
+      <div className="board-fit">{board}</div>
+      <div className="row">{navButtons}</div>
+      <PositionTools pos={node.pos} ply={ply} orientation={orientation} />
+    </>
+  );
+
+  // Phones: the board stays on screen with Stockfish above it; the tablebase and the moves are tabs
+  // under it, the move buttons at the bottom.
+  if (phone)
+    return (
+      <PhoneStudio
+        page="endgame-analysis"
+        board={board}
+        evalBar={<EvalBar fenKey={node.key} orientation={orientation} />}
+        engine={<EnginePanel top fenKey={node.key} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />}
+        tabs={[
+          { id: 'tablebase', label: 'Tablebase', content: tablebase },
+          { id: 'moves', label: 'Moves', content: movesPanel },
+        ]}
+        controls={
+          <>
+            <button className="small" onClick={onClose} title={backLabel}>
+              ← Back
+            </button>
+            {navButtons}
+            <MoreMenu label="Position">
+              <PositionMenuItems pos={node.pos} ply={ply} orientation={orientation} />
+            </MoreMenu>
+          </>
+        }
+      />
+    );
+
+  const head = (
+    <div className="builder-head">
+      <button className="small" onClick={onClose}>
+        ← {backLabel}
+      </button>
+      <h1>Analysis board</h1>
+      <span className="muted small">{title}</span>
+      <span className="spacer" />
+      {!stacked && (
+        <button className="small ghost" onClick={() => setLayoutVersion((v) => v + 1)} title="Back to the standard arrangement of panels">
+          Reset layout
+        </button>
+      )}
+    </div>
+  );
+
+  if (stacked)
+    return (
+      <div className="col endgame-stacked" style={{ gap: 12 }}>
+        {head}
+        <div className="board-col col">{boardPane}</div>
+        {tablebase}
+        {movesPanel}
+        {engine}
+      </div>
+    );
+
+  const panels: StudioPanelDef[] = [
+    { type: 'board', title: 'Board', render: () => <div className="board-pane">{boardPane}</div> },
+    { type: 'tablebase', title: 'Tablebase', render: () => tablebase },
+    { type: 'stockfish', title: 'Stockfish', fitHeight: true, render: () => engine },
+    { type: 'moves', title: 'Moves', render: () => movesPanel },
+  ];
+  return (
+    <div className="builder studio endgame-studio">
+      {head}
+      <div className="studio-wrap">
+        <Suspense fallback={<div className="muted small">Loading the studio…</div>}>
+          <Studio storageKey="endgame-studio-v1" panels={panels} defaultLayout={defaultLayout} resetSignal={layoutVersion} />
+        </Suspense>
       </div>
     </div>
   );
 }
 
-const fenOf = (n: TreeNode) => makeFen(n.pos.toSetup());
-
-/** What the tablebase says about the board's position: who wins, what the last move did, and every move. */
-function TablebaseBox({ node, parent, gameMove, onPlay }: { node: TreeNode; parent?: TreeNode; gameMove?: string; onPlay: (uci: string) => void }) {
-  const fen = useMemo(() => fenOf(node), [node]);
-  const parentFen = useMemo(() => parent && fenOf(parent), [parent]);
-  const [known, setKnown] = useState<Record<string, TbAnswer>>({});
-  const [error, setError] = useState<{ message: string; retryAt?: number }>();
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    setError(undefined);
-    const c = new AbortController();
-    // A moment after you stop stepping: Lichess takes one question at a time.
-    const t = setTimeout(async () => {
-      try {
-        for (const f of [node.pos.isEnd() ? undefined : fen, parentFen]) {
-          if (!f) continue;
-          const a = await probe(f, c.signal);
-          setKnown((k) => (k[f] ? k : { ...k, [f]: a }));
-        }
-      } catch (e) {
-        if ((e as Error).name === 'AbortError') return;
-        setError({ message: (e as Error).message, retryAt: e instanceof TablebaseError ? e.retryAt : undefined });
-      }
-    }, 250);
-    return () => {
-      clearTimeout(t);
-      c.abort();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fen, parentFen, attempt]);
-  // Lichess asked to wait: ask again once it's time.
-  useEffect(() => {
-    if (!error?.retryAt) return;
-    const t = setTimeout(() => setAttempt((a) => a + 1), Math.max(0, error.retryAt - Date.now()));
-    return () => clearTimeout(t);
-  }, [error]);
-
-  const tb = known[fen];
-  const before = parentFen ? known[parentFen] : undefined;
-  const side = node.pos.turn;
-  const verdict = (() => {
-    if (node.pos.isCheckmate()) return `Checkmate: ${sideName(opposite(side))} wins.`;
-    if (node.pos.isStalemate()) return 'Stalemate: a draw.';
-    if (node.pos.isInsufficientMaterial()) return 'A draw: not enough left to mate.';
-    if (!tb) return undefined;
-    const o = outcomeOf(tb.category);
-    const mate = mateIn(tb.dtm);
-    if (o === 'win') return `${sideName(side)} wins with best play${mate ? ` (mate in ${mate})` : ''}.`;
-    if (o === 'loss') return `${sideName(opposite(side))} wins with best play${mate ? ` (mate in ${mate})` : ''}.`;
-    if (tb.category === 'cursed-win') return `A draw: ${sideName(side)} could mate, but not before the 50-move rule ends it.`;
-    if (tb.category === 'blessed-loss') return `A draw: ${sideName(opposite(side))} could mate, but not before the 50-move rule ends it.`;
-    if (o === 'draw') return 'A draw with best play.';
-    return 'The tablebase can’t say.';
-  })();
-  const effect = before && node.uci ? moveEffect(before, node.uci) : undefined;
-  const lastMove = (() => {
-    if (!effect) return undefined;
-    const { was, now, only } = effect;
-    if (now === was) return only && was !== 'loss' ? { good: true, text: `${node.san} was the only move that kept the ${was}.` } : undefined;
-    const text =
-      was === 'win' ? (now === 'draw' ? `${node.san} let the win slip: it’s a draw now.` : `${node.san} threw the win away: it loses now.`) : `${node.san} let the draw slip: it loses now.`;
-    return { good: false, text };
-  })();
-  const groups = tb && !node.pos.isEnd() ? movesByOutcome(tb) : undefined;
-  const rows: { o: Outcome; text: string }[] = [
-    { o: 'win', text: 'wins with' },
-    { o: 'draw', text: 'draws with' },
-    { o: 'loss', text: 'loses with' },
-  ];
-  const chip = (m: TbMove, o: Outcome) => {
-    const mate = o === 'win' ? mateIn(m.dtm) : undefined;
-    return (
-      <button key={m.uci} className={`small tb-move ${o}`} onClick={() => onPlay(m.uci)} title={o === 'win' ? 'Wins' : o === 'draw' ? 'Draws' : 'Loses'}>
-        {m.san}
-        {mate ? <span className="muted"> · mate in {mate}</span> : null}
-        {gameMove === m.san ? <span className="tb-yours"> · your game</span> : null}
-      </button>
-    );
-  };
-  return (
-    <div className="col tb-box" style={{ gap: 8 }}>
-      {lastMove && <div className={`small ${lastMove.good ? 'good-text' : 'bad-text'}`}>{lastMove.text}</div>}
-      {verdict ? <div className="tb-verdict">{verdict}</div> : !error && <div className="muted small">Asking Lichess’s tablebase…</div>}
-      {error && (
-        <div className="error small row" style={{ gap: 8 }}>
-          <span>{error.retryAt ? 'Lichess’s tablebase asked to slow down. Trying again in a minute.' : error.message}</span>
-          {!error.retryAt && (
-            <button className="small" onClick={() => setAttempt((a) => a + 1)}>
-              Try again
-            </button>
-          )}
-        </div>
-      )}
-      {groups && (
-        <div className="tb-moves">
-          {rows
-            .filter((r) => groups[r.o].length)
-            .map((r) => (
-              <div key={r.o} className="tb-row">
-                <span className={`tb-label ${r.o}`}>
-                  {sideName(side)} {r.text}
-                </span>
-                <span className="tb-list">{groups[r.o].map((m) => chip(m, r.o))}</span>
-              </div>
-            ))}
-        </div>
-      )}
-    </div>
-  );
+/** Like the game review's: the tablebase on the left, the board in the middle, Stockfish and the moves on the right. */
+function defaultLayout(api: DockviewApi) {
+  const add = (type: string, title: string, position?: Parameters<DockviewApi['addPanel']>[0]['position']) =>
+    api.addPanel({ id: type, component: 'panel', title, params: { type }, ...(position ? { position } : {}) });
+  add('board', 'Board');
+  add('tablebase', 'Tablebase', { referencePanel: 'board', direction: 'left' });
+  add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
+  add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
+  // The board's pane as wide as the board can be tall (tab bar and the buttons take ~110px).
+  const board = Math.max(320, Math.min(api.height - 110, api.width - 2 * 280 - 16));
+  const sides = api.width - (board + 16);
+  api.getPanel('board')?.group.api.setSize({ width: board + 16 });
+  api.getPanel('tablebase')?.group.api.setSize({ width: Math.round(sides * 0.45) });
+  api.getPanel('stockfish')?.group.api.setSize({ height: 160 });
 }

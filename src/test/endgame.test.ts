@@ -202,3 +202,25 @@ describe('the analysis board’s tablebase box', () => {
     expect(mateIn(null)).toBeUndefined();
   });
 });
+
+describe('the tablebase in a game review', () => {
+  const at = (fen: string) => Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
+  it('finds where a game gets down to 7 pieces', async () => {
+    const { tablebaseFrom } = await import('../components/TablebasePanel');
+    const eight = at('8/5P2/r7/3pB3/8/2P1k3/4P3/3K4 b - - 0 52');
+    const seven = at('8/5P2/r7/3pB3/8/2P1k3/8/3K4 b - - 0 52');
+    expect(tablebaseFrom([eight, eight, seven, seven])).toBe(2);
+    expect(tablebaseFrom([eight])).toBeUndefined();
+  });
+  it('says who wins, and what a move did, in words', async () => {
+    const { effectText, verdictText } = await import('../components/TablebasePanel');
+    const pos = at('8/5P2/r7/3pB3/8/2P1k3/8/3K4 b - - 0 52');
+    const mv = (uci: string, san: string, category: TbMove['category']): TbMove => ({ uci, san, category, dtz: null, dtm: null, checkmate: false, stalemate: false });
+    const tb: TbAnswer = { category: 'win', dtz: 7, dtm: null, checkmate: false, stalemate: false, insufficient_material: false, moves: [mv('a6a1', 'Ra1+', 'loss'), mv('e3d3', 'Kd3', 'draw')] };
+    expect(verdictText(pos, tb)).toBe('Black wins with best play.');
+    expect(verdictText(pos, { ...tb, category: 'loss', dtm: -23 })).toBe('White wins with best play (mate in 12).');
+    expect(verdictText(pos, { ...tb, category: 'cursed-win' })).toMatch(/^A draw: Black could mate/);
+    expect(effectText('Kd3', tb, 'e3d3')).toEqual({ good: false, text: 'Kd3 let the win slip: it’s a draw now.' });
+    expect(effectText('Ra1+', tb, 'a6a1')).toEqual({ good: true, text: 'Ra1+ was the only move that kept the win.' });
+  });
+});

@@ -28,6 +28,8 @@ export interface ListMove {
   note?: boolean;
   /** The note's text, shown under the move's row (the line you're on shows its notes). */
   comment?: string;
+  /** Something the app has to say about the move (e.g. what the tablebase says), under its row before the note. */
+  notice?: ReactNode;
   /** Right-click / long-press handlers (e.g. to annotate it). */
   menu?: Record<string, unknown>;
   /** Small text at the end of the move's cell (e.g. the eval in a game review). */
@@ -188,9 +190,17 @@ export function MoveList({
     if (withAside) rowAsides.push(<div key={i} className="ml-aside-item">{m.aside}</div>);
     const sides = sideLines?.(i) ?? [];
     const tree = sideTree?.(i) ?? [];
-    const breaks = !!m.comment || sides.length > 0 || tree.length > 0;
+    const breaks = !!m.comment || !!m.notice || sides.length > 0 || tree.length > 0;
     if (breaks && white) cells.push(<span key={`g${i}`} className="ml-move ml-empty">…</span>);
     if (breaks || !white) endRow(i);
+    if (m.notice) {
+      cells.push(
+        <div key={`x${i}`} className="ml-notice" onClick={() => onSelect(i + 1)}>
+          {m.notice}
+        </div>,
+      );
+      restart = true;
+    }
     // A note on the line you're on reads under the move, like a comment in a Lichess study.
     if (m.comment) {
       cells.push(
