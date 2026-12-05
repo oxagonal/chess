@@ -168,3 +168,15 @@ describe('moves you never learned that reviews had you play', () => {
     expect(known.due).toBeGreaterThan(Date.now() + 86_400_000);
   });
 });
+
+describe('training options by default', () => {
+  it('has Auto-advance and Skip repeats on, unless you turned them off', async () => {
+    // Someone who changed other settings but never these gets the new defaults.
+    await updateSettings({ newPerDay: 20 });
+    let s = await getSettings();
+    expect([s.trainAutoNext, s.trainSkipRepeats, s.newPerDay]).toEqual([true, true, 20]);
+    await updateSettings({ trainAutoNext: false });
+    s = await getSettings();
+    expect([s.trainAutoNext, s.trainSkipRepeats]).toEqual([false, true]);
+  });
+});

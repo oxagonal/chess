@@ -189,6 +189,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Hard — so ones you dig for come back sooner. Easy (which FSRS rewards with a much longer interval) is kept for
   moves you play at once — in the first quarter of the time, 2 s at most — that are already in regular reviews
   and that you didn't miss last time; never right after a miss or while a move is still being learned.
+  By default a session goes straight on to the next line (it still stops after a miss, for your note) and
+  plays the moves you've already played in it for you (⚙ Auto-advance, Skip repeats). It keeps your place:
+  leave it for another tab, press Back or reload, and its address picks it up where you were (End asks first
+  in the middle of a line). On a phone ◀ ▶ sit at the end of the line strip. At the end, how it went in one
+  line ("32 moves, missed e4", a miss on the way to a due move counts too), one button for what's next
+  (Review what's due, else Learn new moves, else Drill what you missed; at the bottom on a phone) and the
+  lines you played as cards.
 - **Coverage — "1 in N games"** (on the Repertoire tab) — assuming you play your prep and opponents answer like players
   at your rating, how often does each position appear? Finds the opponent moves you'll face at least once
   every N games that your repertoire doesn't answer (*gaps*), positions where it's your move with nothing

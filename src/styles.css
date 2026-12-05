@@ -720,6 +720,26 @@ table.data tr.current-row td { background: var(--panel2); }
 .choose-chapter { width: min(420px, 100%); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); }
 .train-likely { font-size: 13.5px; color: var(--muted); }
 .train-nav { gap: 6px; flex-wrap: wrap; }
+/* Looking back through a training line: the moves after the position shown. */
+.line-later { color: var(--faint); }
+/* The end of a session: one line on how it went, one button for what's next, then the lines played. */
+.session-done { gap: 16px; margin: 0 auto; width: 100%; }
+.session-done-head h1 { margin: 0 0 6px; }
+.session-summary { margin: 0; font-size: 17px; }
+.session-next { margin-top: 16px; }
+@media (max-width: 700px) {
+  /* On a phone the button sits at the bottom, just over the tab bar, under your thumb: the page fills
+     the screen, and the button stays there while the lines scroll by. */
+  .main:has(> .session-done) { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .session-done { min-height: calc(100dvh - var(--safe-top) - 14px - 62px - env(safe-area-inset-bottom)); }
+  .session-done-head { padding: 16px 18px; }
+  .session-done-head h1 { font-size: 22px; }
+  .session-next.phone {
+    position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 5; flex-wrap: nowrap;
+    margin: auto -12px 0; padding: 10px 12px; background: var(--bg); border-top: 1px solid var(--border-soft);
+  }
+  .session-next.phone > .primary { flex: 1; justify-content: center; }
+}
 /* The lines you practiced, at the end of a session. */
 .session-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
 .line-card { display: flex; flex-direction: column; gap: 6px; }
@@ -922,9 +942,11 @@ details[open] > .ctree-summary::before { transform: rotate(90deg); }
 /* Only rendered on phones (Train.tsx). It fills the space between the header and the tab bar, so
    Continue / Show move never need a scroll. The board's size depends only on the screen: its width,
    or the height left after a fixed allowance (--tp-reserve) for the status strip, line strip,
-   feedback box and buttons — so it stays put while the line grows or a note opens. */
+   feedback box and buttons — so it stays put while the line grows or a note opens. The allowance
+   leaves the feedback box room for a missed move and its note on a short screen (an iPhone in
+   Safari, 664px), where the board gives up a little; taller screens keep it as wide as the screen. */
 .train-phone {
-  --tp-reserve: 250px;
+  --tp-reserve: 280px;
   display: flex; flex-direction: column; gap: 8px; container-type: size;
   height: calc(100dvh - var(--safe-top) - 8px - 62px - env(safe-area-inset-bottom));
 }
@@ -935,13 +957,17 @@ details[open] > .ctree-summary::before { transform: rotate(90deg); }
 .tp-status .row { gap: 6px; flex-wrap: nowrap; font-size: 14px; white-space: nowrap; }
 .tp-status .row > .muted:not(.small) { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tp-status .progress { height: 4px; }
+.tp-status .row > button.small { min-height: 30px; padding: 4px 10px; }
 .tp-board { flex: none; align-self: center; width: 100%; width: calc(min(100cqw, max(160px, 100cqh - var(--tp-reserve))) * var(--board-scale, 1)); }
 .tp-line {
-  flex: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px;
+  flex: none; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 3px 0 12px;
   background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius);
 }
 .tp-line > h3, .tp-line > .badge { flex: none; }
-.tp-moves { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: 14px; scrollbar-width: none; }
+.tp-moves { position: relative; flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; font-size: 14px; scrollbar-width: none; }
+/* ◀ ▶ (and ⏭ while you look back) at the end of the line strip: no row of their own. */
+.tp-nav { flex: none; display: flex; gap: 4px; }
+.train-phone .tp-nav > button { min-height: 30px; min-width: 38px; padding: 0 6px; }
 .tp-moves::-webkit-scrollbar { display: none; }
 .tp-info { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .tp-info > .feedback { flex: 1 0 auto; min-height: 0; padding: 9px 12px; font-size: 14px; }
@@ -958,7 +984,7 @@ details[open] > .ctree-summary::before { transform: rotate(90deg); }
 .tp-info .movenote.prompt { box-shadow: none; }
 .tp-info .movenote.prompt textarea { border-color: var(--warn); }
 .tp-info .movenote-ask { display: none; }
-.tp-info .movenote textarea { min-height: 0; height: 58px; resize: none; }
+.tp-info .movenote textarea { min-height: 0; height: 52px; resize: none; }
 .train-phone .train-actions { flex: none; flex-wrap: nowrap; }
 
 /* The grip under a phone board (training, puzzles — the builder's has its own): drag for a smaller or
@@ -982,7 +1008,6 @@ button.take-back { white-space: nowrap; }
    their order (in their own group, or by moving the rest to the left). */
 @media (max-width: 700px) {
   .thumb-right .train-phone .train-actions { flex-direction: row-reverse; }
-  .thumb-right .train-phone .train-nav { justify-content: flex-end; }
   .thumb-right .pp-actions { flex-direction: row-reverse; }
   /* "Show the solution?": the safe answer under the thumb. */
   .thumb-right .give-up-confirm > button:not(.danger-ghost) { order: 1; }
