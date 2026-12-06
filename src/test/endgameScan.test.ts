@@ -9,7 +9,13 @@ import type { StoredGame } from '../lib/types';
 // Every position counts as one the tablebase knows, and the tablebase is scripted.
 vi.mock('../lib/endgame', async (orig) => ({ ...(await orig<typeof import('../lib/endgame')>()), TB_PIECES: 32 }));
 const answers = new Map<string, TbAnswer>();
-vi.mock('../services/tablebase', () => ({ probe: async (fen: string) => answers.get(fen.split(' ').slice(0, 2).join(' '))! }));
+let asked = 0;
+vi.mock('../services/tablebase', () => ({
+  probe: async (fen: string) => {
+    asked++;
+    return (answers.get(fen) ?? answers.get(fen.split(' ').slice(0, 2).join(' ')))!;
+  },
+}));
 
 const mv = (uci: string, san: string, category: TbMove['category']): TbMove => ({ uci, san, category, dtz: null, dtm: null, checkmate: false, stalemate: false });
 const tb = (category: TbMove['category'], moves: TbMove[]): TbAnswer => ({ category, dtz: 0, dtm: 0, checkmate: false, stalemate: false, insufficient_material: false, moves });
@@ -25,6 +31,34 @@ describe('endgames from your games', () => {
     expect(await findSlip(game(0.5))).toMatchObject({ ply: 2, goal: 'win', played: 'Nf3', best: ['d4'] });
     // You won anyway: nothing to practise.
     expect(await findSlip(game(1))).toBeUndefined();
+  });
+
+  it('finds it in a long endgame with a few questions, not one per move', async () => {
+    const { findSlip } = await import('../services/endgames');
+    // Twenty moves of yours (knights out and back); the win slips to a draw at your 13th and stays one.
+    const shuffle = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+    let pos = Chess.default();
+    const sans: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      const uci = shuffle[i % 4];
+      if (pos.turn === 'white') {
+        const n = i / 2;
+        answers.set(makeFen(pos.toSetup()), tb(n <= 12 ? 'win' : 'draw', [mv(uci, '?', n < 12 ? 'loss' : 'draw')]));
+      }
+      const r = playUci(pos, uci)!;
+      sans.push(r.san);
+      pos = r.pos;
+    }
+    asked = 0;
+    expect(await findSlip({ ...game(0.5), id: 'g2', sans })).toMatchObject({ ply: 24, goal: 'win' });
+    expect(asked).toBeLessThanOrEqual(8);
+  });
+
+  it('leaves a game whose last move still kept it (lost on time)', async () => {
+    const { findSlip } = await import('../services/endgames');
+    answers.set('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w', tb('win', [mv('d2d4', 'd4', 'loss'), mv('g1f3', 'Nf3', 'loss')]));
+    expect(await findSlip(game(0))).toBeUndefined();
+    answers.set('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w', tb('win', [mv('d2d4', 'd4', 'loss'), mv('g1f3', 'Nf3', 'draw')]));
   });
 });
 

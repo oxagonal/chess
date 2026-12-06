@@ -293,13 +293,17 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .cg-wrap coords.files { left: 0; width: 100%; padding-left: 18px; box-sizing: border-box; }
 /* Puzzles: the block — where you are, a breather, the summary. */
 .puzzle-block-bar { gap: 10px; align-items: center; }
-.block-dots { display: inline-flex; flex-wrap: wrap; gap: 4px; }
-.block-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--panel3); border: 1px solid var(--border-soft); }
-.block-dot.win { background: var(--good); border-color: var(--good); }
-.block-dot.win.soft { background: transparent; border: 2px solid var(--good); }
+/* A piece of the bar per puzzle, sharing the width, so a block of 3 and one of 40 both fit. */
+.block-track { display: flex; gap: 3px; height: 6px; flex: none; }
+.block-track.dense { gap: 1px; }
+.block-track > span { flex: 1 1 0; min-width: 1px; border-radius: 3px; background: var(--panel3); }
+.block-track.dense > span { border-radius: 1px; }
+.block-track > .win { background: var(--good); }
+.block-track > .win.soft { background: var(--good); opacity: 0.5; }
+.block-track > .miss { background: var(--bad); }
+.block-track > .now { background: var(--accent2); }
+.block-tally { display: inline-flex; gap: 8px; margin-left: auto; flex: none; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .soft-text { color: var(--good); opacity: 0.75; }
-.block-dot.miss { background: var(--bad, #d9534f); border-color: var(--bad, #d9534f); }
-.block-dot.now { border: 2px solid var(--accent2); background: transparent; }
 .breather { border-left: 4px solid #c98b2e; }
 .block-summary .grid3 { margin: 0; }
 .miss-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
@@ -558,9 +562,8 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 .puzzles.phone > .pz-live { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .pz-live > .pz-session { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px !important; }
 .pz-session > .puzzle-block-bar { flex: none; flex-wrap: nowrap; min-height: 32px; font-size: 14px; }
-.pz-session .block-dots { flex-wrap: nowrap; overflow: hidden; gap: 3px; min-width: 0; }
-.pz-session .block-dot { width: 8px; height: 8px; flex: none; }
 .pz-session .puzzle-block-bar .badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pz-live > .pz-session > .block-track { height: 5px; margin-top: -2px; }
 .pz-toolbar { flex: none; min-height: 32px; margin-bottom: 6px; }
 .pz-toolbar, .puzzle-block-bar { gap: 8px; }
 .puzzle-block-bar > b, .pz-toolbar > b { white-space: nowrap; }
@@ -642,6 +645,62 @@ button.danger-ghost { color: var(--warn); border-color: rgba(214, 160, 60, 0.5);
 .eg-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
 .eg-bar > button { flex: none; }
 .pp-actions .menu-pop { top: auto; bottom: calc(100% + 6px); }
+/* The Endgames list: what's next with its position, then each section's progress and its drills as cards
+   (the position small, what to do, and where you are with it). */
+.eg-hero { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 18px; align-items: center; }
+.eg-hero-board, .eg-card { cursor: pointer; font: inherit; color: inherit; text-align: left; white-space: normal; }
+.eg-hero-board { display: block; padding: 0; border: none; background: none; border-radius: 6px; overflow: hidden; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.eg-hero-board:hover:not(:disabled) { background: none; }
+.eg-hero-text { gap: 6px; min-width: 0; }
+.eg-kicker { color: var(--accent); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
+.eg-hero-actions { margin-top: 4px; }
+.eg-stats { display: flex; flex-direction: column; gap: 10px; padding-left: 18px; border-left: 1px solid var(--border-soft); align-self: stretch; justify-content: center; }
+.eg-stat { display: flex; align-items: baseline; gap: 6px; }
+.eg-stat b { font-size: 20px; font-weight: 750; font-variant-numeric: tabular-nums; min-width: 2.6em; text-align: right; }
+.eg-goal { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.eg-side { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid var(--faint); }
+.eg-side.white { background: #f2efe9; }
+.eg-side.black { background: #1b1a18; }
+.eg-jump { gap: 6px; position: sticky; top: calc(56px + var(--safe-top)); z-index: 5; padding: 6px 0; background: var(--bg); }
+.eg-jump .chip-btn {
+  border-radius: 999px; padding: 3px 11px; min-height: 30px;
+  background: linear-gradient(90deg, rgba(116, 185, 90, 0.22) var(--p), var(--panel2) var(--p));
+}
+.eg-section { gap: 10px; scroll-margin-top: calc(110px + var(--safe-top)); }
+.eg-section-head { display: flex; flex-direction: column; gap: 6px; }
+.eg-bar-track, .eg-scan { height: 4px; border-radius: 2px; background: var(--panel3); overflow: hidden; }
+.eg-bar-track > div { height: 100%; background: var(--accent); border-radius: 2px; }
+.eg-scan { background: linear-gradient(90deg, var(--accent2) var(--p), var(--panel3) var(--p)); }
+.eg-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+.eg-card {
+  display: flex; align-items: flex-start; gap: 12px; padding: 10px; min-width: 0;
+  background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius); font-weight: 400;
+}
+.eg-card:hover:not(:disabled) { background: var(--panel2); border-color: var(--border); }
+.eg-card.due { border-color: rgba(232, 161, 60, 0.45); }
+.eg-thumb { flex: none; width: 92px; border-radius: 4px; overflow: hidden; }
+.eg-thumb-empty { aspect-ratio: 1; background: var(--panel3); }
+.eg-card-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.eg-card-title { font-weight: 650; font-size: 14px; line-height: 1.3; }
+.eg-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 10.5px; font-weight: 700; color: var(--bad); border: 1px solid rgba(224, 90, 85, 0.5); vertical-align: 1px; }
+.eg-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 2px; }
+.eg-status .faint { color: var(--faint); }
+.eg-pips { display: inline-flex; gap: 3px; }
+.eg-pips i { width: 12px; height: 4px; border-radius: 2px; background: var(--panel3); }
+.eg-pips i.on { background: var(--accent); }
+@media (max-width: 700px) {
+  .eg-hero { grid-template-columns: 116px minmax(0, 1fr); gap: 14px; padding: 14px; }
+  .eg-hero .eg-stats { grid-column: 1 / -1; flex-direction: row; justify-content: space-around; padding: 10px 0 0; border-left: none; border-top: 1px solid var(--border-soft); }
+  .eg-stat { flex-direction: column; align-items: center; gap: 0; }
+  .eg-stat b { min-width: 0; text-align: center; font-size: 18px; }
+  .eg-hero-actions > button { flex: 1; justify-content: center; }
+  .eg-jump { top: var(--safe-top); flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 6px 12px; }
+  .eg-jump::-webkit-scrollbar { display: none; }
+  .eg-jump .chip-btn { flex: none; }
+  .eg-section { scroll-margin-top: calc(56px + var(--safe-top)); }
+  .eg-cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .eg-thumb { width: 68px; }
+}
 .pp-actions .menu-pop button { color: var(--text); font-size: 14px; }
 .pp-actions .menu-trigger { min-height: 40px; min-width: 44px; padding: 0 12px; font-size: 14px; }
 .pp-actions > .menu:last-child .menu-trigger { font-size: 15px; }

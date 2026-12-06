@@ -10,8 +10,8 @@ const cache = new Map<string, TbAnswer>();
 const asking = new Map<string, Promise<TbAnswer>>();
 let pausedUntil = 0;
 const TIMEOUT = 10_000;
-/** Between two of the background check's questions. */
-const BACKGROUND_GAP = 300;
+/** Between two of the background check's questions (still one at a time, as Lichess asks). */
+const BACKGROUND_GAP = 100;
 
 /** The FEN's board, turn, castling, en passant and halfmove clock (the 50-move rule counts). */
 const cacheKey = (fen: string) => fen.trim().split(/\s+/).slice(0, 5).join(' ');

@@ -46,7 +46,13 @@ describe('endgame drills', () => {
   it('knows when a drill is done', () => {
     const you = 'white' as const;
     // Promoted with the win intact (a win that isn't a mating drill).
-    expect(finished({ pos: pos('8/8/8/8/8/2k5/8/K5Q1 b - - 0 1'), you, goal: 'win', yourMoves: 3, promoted: true })).toMatch(/Promoted/);
+    expect(finished({ pos: pos('6Q1/8/8/8/8/2k5/8/K7 b - - 0 1'), you, goal: 'win', yourMoves: 3, promoted: 'g7g8q' })).toMatch(/Promoted/);
+    // …not when the new queen is taken next move (57...a1=Q+ 58.Kxa1): it goes on.
+    const taken = pos('8/8/8/8/1kb5/1p6/1K6/q7 w - - 0 58');
+    expect(finished({ pos: taken, you: 'black', goal: 'win', yourMoves: 3, promoted: 'a2a1q' })).toBeUndefined();
+    // (Nor is a bare king against that queen a basic mate yet.)
+    expect(finished({ pos: pos('8/8/8/8/1k6/8/1K6/q7 w - - 0 58'), you: 'black', goal: 'win', yourMoves: 3 })).toBeUndefined();
+    expect(finished({ pos: pos('8/8/8/8/1k6/8/2K5/q7 w - - 0 58'), you: 'black', goal: 'win', yourMoves: 3 })).toMatch(/basic mate/);
     // A mating drill wants the mate.
     expect(finished({ pos: pos('8/8/8/3k4/8/8/8/Q3K3 b - - 0 1'), you, goal: 'win', mateOnly: true, yourMoves: 3 })).toBeUndefined();
     expect(finished({ pos: pos('Q6k/8/6K1/8/8/8/8/8 b - - 0 1'), you, goal: 'win', mateOnly: true, yourMoves: 3 })).toBe('Checkmate.');

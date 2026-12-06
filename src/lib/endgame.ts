@@ -231,19 +231,28 @@ export function bareKing(pos: Position, side: Color): boolean {
   return pos.board[side].size() === 1;
 }
 
-/**
- * Their king alone against your queen or rook: the rest is a basic mate. (Against a bishop, a knight or
- * pawns it isn't: the pawn still has to queen, the bishop may be the wrong one for a rook's pawn, and
- * stalemate is never far away.)
- */
-export function basicMateLeft(pos: Position, you: Color): boolean {
-  return bareKing(pos, you === 'white' ? 'black' : 'white') && pos.board[you].intersect(pos.board.queen.union(pos.board.rook)).nonEmpty();
+/** The side to move can take what's on `sq` (a legal capture there). */
+export function canTake(pos: Position, sq: number): boolean {
+  for (const [, dests] of pos.allDests()) if (dests.has(sq)) return true;
+  return false;
 }
 
 /**
- * A drill is done: mated (or, for a win that isn't a mating drill, you promoted, or their king is
- * alone against your queen or rook, with the win intact); a draw held for HOLD_MOVES of your moves,
- * the game drawn, or the draw locked in (they can't mate you with what they have left).
+ * Their king alone against your queen or rook: the rest is a basic mate. (Against a bishop, a knight or
+ * pawns it isn't: the pawn still has to queen, the bishop may be the wrong one for a rook's pawn, and
+ * stalemate is never far away.) Not while their king can take the piece (then it isn't over yet).
+ */
+export function basicMateLeft(pos: Position, you: Color): boolean {
+  if (!bareKing(pos, you === 'white' ? 'black' : 'white')) return false;
+  for (const sq of pos.board[you].intersect(pos.board.queen.union(pos.board.rook))) if (pos.turn === you || !canTake(pos, sq)) return true;
+  return false;
+}
+
+/**
+ * A drill is done: mated (or, for a win that isn't a mating drill, you promoted and the new piece can't
+ * be taken at once, or their king is alone against your queen or rook, with the win intact); a draw
+ * held for HOLD_MOVES of your moves, the game drawn, or the draw locked in (they can't mate you with
+ * what they have left).
  */
 export const HOLD_MOVES = 10;
 
@@ -254,8 +263,8 @@ export function finished(opts: {
   mateOnly?: boolean;
   /** Your moves so far (all keeping the goal). */
   yourMoves: number;
-  /** Your last move promoted. */
-  promoted?: boolean;
+  /** Your last move, when it promoted (UCI, e.g. a2a1q). */
+  promoted?: string;
   /** The position has come up three times. */
   repeated?: boolean;
 }): string | undefined {
@@ -263,7 +272,9 @@ export function finished(opts: {
   if (pos.isCheckmate()) return pos.turn === you ? undefined : 'Checkmate.';
   if (goal === 'win') {
     if (opts.mateOnly) return undefined;
-    if (opts.promoted) return 'Promoted, and it’s still a win.';
+    // (A queen they take next move is no promotion: then it goes on.)
+    const to = opts.promoted ? parseUci(opts.promoted) : undefined;
+    if (to && 'from' in to && !canTake(pos, to.to)) return 'Promoted, and it’s still a win.';
     if (basicMateLeft(pos, you)) return 'Their king is on its own against your major piece: the rest is a basic mate.';
     return undefined;
   }

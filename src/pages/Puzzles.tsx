@@ -918,27 +918,40 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   );
 }
 
-/** Where you are in the block: a dot per puzzle — solved, missed, this one, to come. */
+/**
+ * Where you are in the block: a bar split into a piece per puzzle (solved, missed, this one, to come)
+ * that fits the width whatever the block's size, and the count so far.
+ */
 function BlockProgress({ b, current, review, back }: { b: Block; current: boolean; review?: TacticCard; back: ReactNode }) {
   const n = b.attempts.length + (current ? 1 : 0);
+  const total = Math.max(b.size, b.attempts.length);
+  const wins = b.attempts.filter((a) => a.win).length;
+  const misses = b.attempts.length - wins;
   return (
-    <div className="row puzzle-block-bar">
-      {back}
-      <b>{b.size === 1 ? 'One puzzle' : `Puzzle ${Math.min(n, b.size)} of ${b.size}`}</b>
-      {review && (
-        <span className="badge" title={`${review.game ? (review.game.kind === 'punish' ? 'A blunder from your game: find their punishment, then a better move' : 'A mistake from your game') : 'You missed it'} ${fmtDate(review.createdAt)}${review.streak ? ` — solved again ${review.streak}× since` : ''}: solve it from scratch`}>
-          {review.game ? `↻ ${review.game.kind === 'punish' ? 'your blunder' : 'from your game'} vs ${review.game.opponent}` : '↻ one you missed'}
-        </span>
+    <>
+      <div className="row puzzle-block-bar">
+        {back}
+        <b>{b.size === 1 ? 'One puzzle' : `Puzzle ${Math.min(n, b.size)} of ${b.size}`}</b>
+        {review && (
+          <span className="badge" title={`${review.game ? (review.game.kind === 'punish' ? 'A blunder from your game: find their punishment, then a better move' : 'A mistake from your game') : 'You missed it'} ${fmtDate(review.createdAt)}${review.streak ? ` — solved again ${review.streak}× since` : ''}: solve it from scratch`}>
+            {review.game ? `↻ ${review.game.kind === 'punish' ? 'your blunder' : 'from your game'} vs ${review.game.opponent}` : '↻ one you missed'}
+          </span>
+        )}
+        {b.attempts.length > 0 && (
+          <span className="block-tally" title={`${wins} solved, ${misses} missed`}>
+            <span className="good-text">{wins} ✓</span>
+            {misses > 0 && <span className="bad-text">{misses} ✗</span>}
+          </span>
+        )}
+      </div>
+      {total > 1 && (
+        <div className={`block-track${total > 30 ? ' dense' : ''}`} role="img" aria-label={`${wins} solved, ${misses} missed, ${total - b.attempts.length} to go`}>
+          {Array.from({ length: total }, (_, i) => (
+            <span key={i} className={i < b.attempts.length ? (b.attempts[i].win ? (b.attempts[i].soft ? 'win soft' : 'win') : 'miss') : i === b.attempts.length && current ? 'now' : ''} />
+          ))}
+        </div>
       )}
-      <span className="block-dots" aria-hidden>
-        {Array.from({ length: Math.max(b.size, b.attempts.length) }, (_, i) => (
-          <span
-            key={i}
-            className={`block-dot ${i < b.attempts.length ? (b.attempts[i].win ? (b.attempts[i].soft ? 'win soft' : 'win') : 'miss') : i === b.attempts.length && current ? 'now' : ''}`}
-          />
-        ))}
-      </span>
-    </div>
+    </>
   );
 }
 

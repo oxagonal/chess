@@ -5,7 +5,7 @@
  * the moves that would have kept it. Each drill comes back spaced: a clean finish waits longer, a
  * slip brings it back tomorrow. Time here counts as study (endgames) on the Plan tab.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Chess } from 'chessops/chess';
 import { makeFen, parseFen } from 'chessops/fen';
@@ -14,10 +14,11 @@ import { PHONE_QUERY, useActivityClock, useMediaQuery, useNow } from '../hooks';
 import { Board } from '../components/Board';
 import { useBoardScale } from '../components/BoardGrip';
 import { EndgameAnalysis } from '../components/EndgameAnalysis';
+import { MiniBoard } from '../components/MiniBoard';
 import { fmtDate, MoreMenu } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
-import { bestReplies, finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
+import { bestReplies, finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
 import { chooseReply, onScan, recordTry, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
@@ -102,7 +103,14 @@ export function EndgamesPage({ route }: PageProps) {
       />
     );
 
-  const done = ENDGAME_DRILLS.filter((d) => (progress.get(d.id)?.clean ?? 0) > 0).length;
+  const learned = (ps: Playable[]) => ps.filter((p) => (p.progress?.clean ?? 0) > 0).length;
+  const groups = ENDGAME_GROUPS.map((g) => ({ name: g, id: `eg-${g.toLowerCase().replace(/[^a-z]+/g, '-')}`, items: ENDGAME_DRILLS.filter((d) => d.group === g).map((d) => fromDrill(d, progress.get(d.id))) }));
+  const classics = groups.flatMap((g) => g.items);
+  const up = next();
+  // Nothing due or new: when the first comes back.
+  const back = up ? undefined : Math.min(...all.map((p) => p.progress?.due ?? Infinity));
+  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const sections = [{ name: 'From your games', id: 'eg-games', items: fromGames }, ...groups];
   return (
     <div className="col endgames-page" style={{ gap: 14 }}>
       <div>
@@ -110,49 +118,85 @@ export function EndgamesPage({ route }: PageProps) {
           ‹ Exercises
         </a>
       </div>
-      <div className="row">
+      <div className="col" style={{ gap: 4 }}>
         <h1 style={{ margin: 0 }}>Endgames</h1>
-        <span className="spacer" />
-        {next() && (
-          <button className="primary" onClick={() => { const n = next(); if (n) setPlaying(n); }}>
-            {due.length ? `Practise ${due.length} due` : 'Start the next one'}
-          </button>
-        )}
+        <p className="muted small" style={{ margin: 0 }}>
+          Played against perfect defence from Lichess’s tablebase, so a move that lets the win or the draw slip is caught at once. Each one comes back
+          later, and sooner if you slipped. Time here counts as study on the <a href={href('plan')}>Plan</a> tab.
+        </p>
       </div>
-      <p className="muted" style={{ margin: 0 }}>
-        The endgames worth knowing cold, played against perfect defence: Lichess’s tablebase knows every position with up to 7 pieces, so a move
-        that lets the win (or the draw) slip is caught at once. Each comes back later, and sooner if you slipped. {done} of {ENDGAME_DRILLS.length} done
-        cleanly at least once. Time here counts as study on the <a href={href('plan')}>Plan</a> tab.
-      </p>
 
-      <div className="panel col" style={{ gap: 8 }}>
-        <div className="row">
-          <h2 style={{ margin: 0 }}>From your games</h2>
-          <span className="spacer" />
+      <div className="panel eg-hero">
+        {up ? (
+          <>
+            <button className="eg-hero-board" onClick={() => setPlaying(up)} aria-label={`Play ${up.title}`}>
+              <Thumb fen={up.fen} />
+            </button>
+            <div className="col eg-hero-text">
+              <span className="eg-kicker">{isDue(up.progress, now) || (up.game && !up.progress?.tries) ? (up.game ? 'Up next · from your game' : 'Up next · due again') : 'Up next · new'}</span>
+              <h2 style={{ margin: 0 }}>{up.title}</h2>
+              <GoalChip p={up} />
+              {up.game && <span className="muted small">You played {up.game.played} there.</span>}
+              <div className="row eg-hero-actions">
+                <button className="primary" onClick={() => setPlaying(up)}>
+                  {due.length > 1 ? `Practise ${due.length} due` : 'Play'}
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="col eg-hero-text">
+            <span className="eg-kicker">All caught up</span>
+            <h2 style={{ margin: 0 }}>Nothing due</h2>
+            <span className="muted small">{Number.isFinite(back) ? `The next one comes back ${fmtDate(back!)}.` : 'Every drill is done.'} Any of them can be played again below.</span>
+          </div>
+        )}
+        <div className="eg-stats">
+          <Stat value={`${learned(classics)}/${classics.length}`} label="learned" />
+          <Stat value={String(due.length)} label="due" warn={due.length > 0} />
+          <Stat value={String(fromGames.length)} label="from your games" />
+        </div>
+      </div>
+
+      <nav className="row eg-jump" aria-label="Sections">
+        {sections.map((s) => {
+          const n = s.items.length;
+          const k = learned(s.items);
+          return (
+            <button key={s.id} className="small chip-btn" onClick={() => jump(s.id)} style={{ '--p': n ? `${(100 * k) / n}%` : '0%' } as CSSProperties}>
+              {s.name} <span className="muted">{n ? `${k}/${n}` : '0'}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <section className="col eg-section" id="eg-games">
+        <SectionHead name="From your games" items={fromGames} learned={learned(fromGames)}>
           {!scan.running && scan.error && (
             <button className="small" onClick={() => void scanGames()}>
               Try again
             </button>
           )}
-        </div>
+        </SectionHead>
         <div className="muted small">
           {scan.running
             ? `Checking your games’ endgames… ${scan.done} of ${scan.total}${scan.found ? ` · ${scan.found} found` : ''}`
-            : 'Your games of the last six months that got down to 7 pieces or fewer, checked against the tablebase. Where you let a win or a draw slip, you get the position to play again.'}
+            : 'Your games of the last six months that got down to 7 pieces or fewer. Where you let a win or a draw slip, the position is here to play again.'}
           {scan.error && <span className="error-text"> {scan.error}</span>}
         </div>
+        {scan.running && <div className="eg-scan" style={{ '--p': scan.total ? `${(100 * scan.done) / scan.total}%` : '0%' } as CSSProperties} />}
         {fromGames.length > 0 ? (
-          <DrillList items={fromGames} now={now} onPlay={setPlaying} />
+          <DrillCards items={fromGames} now={now} onPlay={setPlaying} />
         ) : (
           !scan.running && <div className="muted small">{scan.total ? 'No slips in the games checked.' : 'Nothing yet.'}</div>
         )}
-      </div>
+      </section>
 
-      {ENDGAME_GROUPS.map((g) => (
-        <div key={g} className="panel col" style={{ gap: 8 }}>
-          <h2 style={{ margin: 0 }}>{g}</h2>
-          <DrillList items={ENDGAME_DRILLS.filter((d) => d.group === g).map((d) => fromDrill(d, progress.get(d.id)))} now={now} onPlay={setPlaying} />
-        </div>
+      {groups.map((g) => (
+        <section key={g.id} className="col eg-section" id={g.id}>
+          <SectionHead name={g.name} items={g.items} learned={learned(g.items)} />
+          <DrillCards items={g.items} now={now} onPlay={setPlaying} />
+        </section>
       ))}
     </div>
   );
@@ -164,42 +208,107 @@ function useScan(): ScanState {
   return s;
 }
 
-function DrillList({ items, now, onPlay }: { items: Playable[]; now: number; onPlay: (p: Playable) => void }) {
+/** The position, small (Black's at the bottom when Black is to play). */
+const positions = new Map<string, Chess | null>();
+function Thumb({ fen }: { fen: string }) {
+  let pos = positions.get(fen);
+  if (pos === undefined) {
+    const setup = parseFen(fen);
+    const p = setup.isOk ? Chess.fromSetup(setup.value) : undefined;
+    pos = p?.isOk ? p.value : null;
+    positions.set(fen, pos);
+  }
+  return pos ? <MiniBoard pos={pos} orientation={turnOf(fen)} size="fill" /> : <div className="eg-thumb-empty" />;
+}
+
+/** "White to win", with a dot for the side. */
+function GoalChip({ p }: { p: Pick<Playable, 'fen' | 'goal' | 'mate'> }) {
+  const side = turnOf(p.fen);
   return (
-    <ul className="todo-list">
+    <span className="eg-goal">
+      <i className={`eg-side ${side}`} />
+      {sideName(side)} to {p.goal === 'draw' ? 'draw' : p.mate ? 'mate' : 'win'}
+    </span>
+  );
+}
+
+function Stat({ value, label, warn }: { value: string; label: string; warn?: boolean }) {
+  return (
+    <div className="eg-stat">
+      <b className={warn ? 'warn-text' : undefined}>{value}</b>
+      <span className="muted small">{label}</span>
+    </div>
+  );
+}
+
+function SectionHead({ name, items, learned, children }: { name: string; items: Playable[]; learned: number; children?: ReactNode }) {
+  const n = items.length;
+  return (
+    <div className="eg-section-head">
+      <div className="row" style={{ gap: 8 }}>
+        <h2 style={{ margin: 0 }}>{name}</h2>
+        <span className="spacer" />
+        {n > 0 && <span className="muted small">{learned} of {n} learned</span>}
+        {children}
+      </div>
+      {n > 0 && (
+        <div className="eg-bar-track" role="progressbar" aria-valuemin={0} aria-valuemax={n} aria-valuenow={learned} aria-label={`${name}: ${learned} of ${n} learned`}>
+          <div style={{ width: `${(100 * learned) / n}%` }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The drills, as cards: the position, what to do, and where you are with it: due or new, or how far
+ * along the spacing it is (a pip per clean finish in a row, up to the longest wait) and when it's back.
+ */
+function DrillCards({ items, now, onPlay }: { items: Playable[]; now: number; onPlay: (p: Playable) => void }) {
+  return (
+    <div className="eg-cards">
       {items.map((p) => {
         const pr = p.progress;
-        const status = !pr?.tries ? (p.game ? 'new' : '') : isDue(pr, now) ? 'due' : pr.lastClean ? `✓ next ${fmtDate(pr.due ?? now)}` : `next ${fmtDate(pr.due ?? now)}`;
+        const tried = !!pr?.tries;
+        const due = tried && isDue(pr, now);
+        const fresh = !tried;
+        const hard = ENDGAME_DRILLS.find((d) => d.id === p.id)?.hard;
+        const pips = REVIEW_DAYS.length - 1;
         return (
-          <li key={p.id}>
-            <span className="todo-what">
-              <span>
-                {p.title} {EXTRA[p.id] && <span className="muted small">{EXTRA[p.id]}</span>}
+          <button key={p.id} className={`eg-card${due || (fresh && p.game) ? ' due' : ''}`} onClick={() => onPlay(p)} title={tried ? `${pr!.clean} of ${pr!.tries} clean` : undefined}>
+            <span className="eg-thumb">
+              <Thumb fen={p.fen} />
+            </span>
+            <span className="eg-card-body">
+              <span className="eg-card-title">
+                {p.title}
+                {hard && <span className="eg-tag">Hard</span>}
               </span>
-              <span className="muted small">
-                {goalText(p)}
-                {p.game && <> · you played {p.game.played}</>}
-                {pr?.tries ? ` · ${pr.clean} of ${pr.tries} clean` : ''}
-                {status && (
+              <GoalChip p={p} />
+              {p.game && <span className="muted small">You played {p.game.played}</span>}
+              <span className="eg-status">
+                {due ? (
+                  <span className="badge due">Due</span>
+                ) : fresh ? (
+                  p.game ? <span className="badge due">New</span> : <span className="faint small">Not tried yet</span>
+                ) : (
                   <>
-                    {' '}
-                    · <span className={status === 'due' || status === 'new' ? 'warn-text' : ''}>{status}</span>
+                    <span className="eg-pips" aria-label={`${Math.min(pr!.step, pips)} of ${pips}`}>
+                      {Array.from({ length: pips }, (_, i) => (
+                        <i key={i} className={i < pr!.step ? 'on' : ''} />
+                      ))}
+                    </span>
+                    <span className="muted small">{pr!.lastClean ? 'Back' : 'Slipped · back'} {fmtDate(pr!.due ?? now)}</span>
                   </>
                 )}
               </span>
             </span>
-            <button className={`small ${status === 'due' || status === 'new' ? 'primary' : ''}`} onClick={() => onPlay(p)}>
-              Play
-            </button>
-          </li>
+          </button>
         );
       })}
-    </ul>
+    </div>
   );
 }
-
-/** Hard ones, marked in the list. */
-const EXTRA: Record<string, string> = Object.fromEntries(ENDGAME_DRILLS.filter((d) => d.hard).map((d) => [d.id, '(hard)']));
 
 /* ------------------------------------------------------------------ player */
 
@@ -425,7 +534,7 @@ function Drill({
   // Waiting for the tablebase: your position's answer, or their reply.
   const waiting = playing && !error && (!yourTurn || !tb);
   const yourMoves = line.filter((_, i) => i > 0 && line[i - 1].pos.turn === you).length;
-  const ends = (pos: Chess, hist: Ply[], promoted?: boolean) =>
+  const ends = (pos: Chess, hist: Ply[], promoted?: string) =>
     finished({ pos, you, goal: drill.goal, mateOnly: drill.mate, yourMoves: hist.filter((_, i) => i > 0 && hist[i - 1].pos.turn === you).length, promoted, repeated: repeated(pos, hist) });
 
   const failed = (e: unknown) => {
@@ -509,7 +618,7 @@ function Drill({
         if (!r) return setDemo((d) => d && { ...d, end: '' });
         const ply: Ply = { pos: r.pos, uci: r.uci, san: r.san };
         const all = [...hist, ply];
-        const end = ends(r.pos, all, mine && r.uci.length === 5) ?? (demo.plies.length + 1 >= DEMO_MAX ? '' : undefined);
+        const end = ends(r.pos, all, mine && r.uci.length === 5 ? r.uci : undefined) ?? (demo.plies.length + 1 >= DEMO_MAX ? '' : undefined);
         setDemo((d) => d && { ...d, plies: [...d.plies, ply], end });
       },
       (e) => !off && failed(e),
@@ -640,7 +749,7 @@ function Drill({
     }
     setFlash('good');
     setTimeout(() => setFlash(null), 350);
-    const doneText = finished({ pos: played.pos, you, goal: drill.goal, mateOnly: drill.mate, yourMoves: yourMoves + 1, promoted: uci.length === 5, repeated: repeated(played.pos, next) });
+    const doneText = finished({ pos: played.pos, you, goal: drill.goal, mateOnly: drill.mate, yourMoves: yourMoves + 1, promoted: uci.length === 5 ? uci : undefined, repeated: repeated(played.pos, next) });
     if (doneText) return finish(doneText);
     const kept = j.keepers.length === 1 ? `${played.san}: the only move that keeps it.` : `${played.san} keeps it`;
     setFeedback({

@@ -276,12 +276,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Help of any kind (the analysis board too, before you're done) means it comes back tomorrow. When the other side has several equally good moves, it plays the one that leaves you
   the fewest moves that keep the result, without giving material away (in a draw, every drawing move counts
   as equally good, so the side trying to win doesn't just hand over a piece for a pawn). A win is done at mate, or once you promote, or their king is alone
-  against your queen or rook, with the win intact (a bare king against a bishop, a knight or pawns plays on:
+  against your queen or rook that they can't take, with the win intact (a promotion they can take at once plays on, as does a bare king against a bishop, a knight or pawns:
   the pawn has to queen, and stalemate is never far; a stalemating move says so); a draw once you've held it for 10 moves, it's drawn, or they no longer have enough to mate
   you. When you're winning, a move that brings a position back a third time (or lets their reply do it) is a
   draw, so it's a slip, with the moves that keep the win without repeating; a second time gets a warning. The
   50-move rule counts too, and a slip because of it says so. Your own games join them: those of the last six months that got down to 7 pieces are checked against the
-  tablebase (in the background, one question at a time, and never while you're playing a drill), and where you
+  tablebase (in the background, one question at a time, and never while you're playing a drill; the result can
+  only drop on your own moves, so halving the endgame finds the first slip in a handful of questions, not one per move), and where you
   let a result slip you get the position before that move to play again; what kept it there stays hidden until
   you're done. Each drill comes back spaced (1, 3, 7, 21, 60 days), tomorrow after a slip or help; synced.
   The first time a classic drill is the textbook position; after that it's set up another way, so you learn the
@@ -289,6 +290,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   rook or king elsewhere on its line, and the mates with their pieces anywhere. Each new position is checked with
   the tablebase first (the same result, a move that would let it slip, and the mates far enough from mate), and the
   hint's squares move with it. **Another position** deals a new one; **Textbook position** goes back.
+  The page opens on what's next (its position, what to do, and one button for everything due), with how many
+  you've learned and how many are due; chips jump to each section and fill with its progress, and every drill
+  is a card with its position, the side and the goal (win, draw or mate), and where it is: due, new, or a pip
+  per clean finish in a row and when it's back.
   A drill has its own address (`#/endgames?drill=…`; `?drill=next` plays the next one due): leave it for another
   tab, or let the phone put the page away, and it opens where you were: the same position, your moves and
   what had been said (kept for the session). On a phone a drill is one screen, like a puzzle: a bar on top (‹
@@ -337,7 +342,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   (Lichess's cloud when it has both, else Stockfish to depth 20), and the verdict shows both evaluations.
   Afterwards: what you played in the game (and whether they punished it), with a link to it, and what you
   wrote about the move when you reviewed the game (the three whys and *next time I will…*). The Exercises tab
-  shows why you miss most often, with what to do about it, and how many cards are coming back. Blocks (pick the size before you start — 10 by default, or just one) guard against tilt: your rating stays hidden
+  shows why you miss most often, with what to do about it, and how many cards are coming back. Blocks (pick the size before you start — 10 by default, or just one) guard against tilt: a bar under the
+  block's name has a piece per puzzle (solved, missed, this one, to come) that shares the width, so a block of 40
+  fits a phone as well as one of 3, with the count solved and missed beside it; your rating stays hidden
   until the block ends; three misses in a row, or a quick miss right after a miss, bring up a breather. With Lichess connected they're picked around your
   Lichess puzzle rating and, if you let them, count toward it. Every puzzle is kept in your history with
   the time it took (synced), for the balance of the three. On a phone a block is one screen, like training:

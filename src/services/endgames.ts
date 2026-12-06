@@ -95,35 +95,53 @@ export function reachesTablebase(g: Pick<StoredGame, 'sans'>): boolean {
   return x >= 32 - TB_PIECES;
 }
 
-/** At most this many tablebase questions for one game. */
-const PER_GAME = 40;
-
-/** Where you let the game's endgame slip, if you did (and the tablebase can tell). */
+/**
+ * Where you let the game's endgame slip, if you did (and the tablebase can tell). What you have only
+ * drops on your own moves (theirs can only give something back), so with the game's result worse than
+ * the first endgame position was worth, the move where it dropped is found by halving the stretch of
+ * your moves: a few questions to the tablebase per game, not one per move. (If the last of your moves
+ * still kept it, the result came off the board — on time, say — and there's nothing to practise.)
+ */
 export async function findSlip(g: StoredGame, signal?: AbortSignal): Promise<Slip | undefined> {
   const moves = endgameMoves(g);
   if (!moves.length) return undefined;
   const result = resultOf(g.userScore);
-  const first = await probe(moves[0].fen, signal, { background: true });
+  const ask = (i: number) => probe(moves[i].fen, signal, { background: true });
+  const first = await ask(0);
   const start = outcomeOf(first.category);
   // Got what it was worth (or more): nothing to practise.
   if (!start || !result || !worse(result, start)) return undefined;
-  for (let i = 0; i < Math.min(moves.length, PER_GAME); i++) {
-    const m = moves[i];
-    const tb = i === 0 ? first : await probe(m.fen, signal, { background: true });
-    const had = outcomeOf(tb.category);
-    if (!had || had === 'loss') continue;
-    const played = tb.moves.find((x) => x.uci === m.uci);
-    const left = played && afterMove(played);
-    if (left && worse(left, had)) {
-      const best = tb.moves.filter((x) => {
-        const o = afterMove(x);
-        return o && !worse(o, had);
-      });
-      return { ply: m.ply, fen: m.fen, goal: had, played: m.san, best: best.map((x) => x.san) };
+  const below = (o: Outcome | undefined) => !!o && worse(o, start);
+  const left = (tb: TbAnswer, i: number) => {
+    const played = tb.moves.find((x) => x.uci === moves[i].uci);
+    return played && afterMove(played);
+  };
+  // Between `lo` (you still had the start's worth before your move) and `hi` (your move there left you
+  // less): the drop is in between.
+  let lo = 0;
+  let atLo = first;
+  let hi = moves.length - 1;
+  const last = hi === 0 ? first : await ask(hi);
+  if (below(outcomeOf(last.category))) hi--;
+  else if (!below(left(last, hi))) return undefined;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    const tb = mid === moves.length - 1 ? last : await ask(mid);
+    if (below(outcomeOf(tb.category))) hi = mid - 1;
+    else {
+      lo = mid;
+      atLo = tb;
     }
-    await new Promise((r) => setTimeout(r, 120));
   }
-  return undefined;
+  const had = outcomeOf(atLo.category);
+  const now = left(atLo, lo);
+  if (!had || had === 'loss' || !now || !worse(now, had)) return undefined;
+  const m = moves[lo];
+  const best = atLo.moves.filter((x) => {
+    const o = afterMove(x);
+    return o && !worse(o, had);
+  });
+  return { ply: m.ply, fen: m.fen, goal: had, played: m.san, best: best.map((x) => x.san) };
 }
 
 /** How far back your games are checked, and at most how many in one go. */
