@@ -258,7 +258,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   your weakest moves on demand.
 
 - **Endgames** (on the Exercises tab, also linked from Plan; counts as study) — the endgames worth knowing cold (the basic mates,
-  king and pawn: opposition, key squares, outside passed pawn; queen against a pawn on the seventh; Lucena,
+  king and pawn: opposition, key squares, outside passed pawn; queen against a pawn on the seventh, and holding
+  the draw with a pawn on the a- or c-file (the corner and stalemate; mirrored, the h- and f-file); Lucena,
   Philidor, rook against pawn; Réti's and Saavedra's studies), played against perfect defence: Lichess's tablebase
   knows every position with up to 7 pieces, so a move that lets the win or the draw slip is caught at once, with
   the moves that kept it. A winning move that keeps it says how far it left mate against the fastest ("DTM 18
@@ -272,8 +273,16 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   half-moves to mate, known up to 5 pieces, and to the next capture or pawn move, known up to 7. The best
   of a row is starred: the fastest mate, or the lowest DTZ when there's no DTM, or the longest a lost
   position holds out. "What are DTM and DTZ?" explains them), Stockfish's lines and
-  the move tree; *Back to the drill* carries on where you were.
-  Help of any kind (the analysis board too, before you're done) means it comes back tomorrow. When the other side has several equally good moves, it plays the one that leaves you
+  the move tree; *Back to the drill* carries on where you were. After a slip, **See why** sits beside Take back
+  (on a phone too, not under Help): the board opens on the position before your move, your move marked in the
+  tablebase's list beside the ones that kept it, and *Try again* comes back with it taken back. Once a drill is
+  done, **Go over it** opens the same board. **Try from here** carries the drill on from the analysis board's
+  position, on your move while the goal still holds (before you're done it's help; once done, it's practice and
+  the drill's result stands).
+  Help of any kind (the analysis board too, before you're done) means it comes back tomorrow. The other side
+  defends perfectly: losing, it holds out longest, the longest way to mate (DTM, up to 5 pieces) or else the
+  longest DTZ (Lichess lists a losing side's moves by DTZ, which shies away from every capture and pawn move,
+  its own too, and often has several moves just as long by DTM; all of them are weighed). When the other side has several equally good moves, it plays the one that leaves you
   the fewest moves that keep the result, without giving material away (in a draw, every drawing move counts
   as equally good, so the side trying to win doesn't just hand over a piece for a pawn). A win is done at mate, or once you promote, or their king is alone
   against your queen or rook that they can't take, with the win intact (a promotion they can take at once plays on, as does a bare king against a bishop, a knight or pawns:

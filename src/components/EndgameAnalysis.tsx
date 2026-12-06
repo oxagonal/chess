@@ -9,6 +9,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { DockviewApi } from 'dockview-react';
 import type { Chess } from 'chessops/chess';
+import { makeFen } from 'chessops/fen';
 import { Board } from './Board';
 import { EnginePanel } from './EnginePanel';
 import { EvalBar } from './EvalBar';
@@ -21,6 +22,8 @@ import type { StudioPanelDef } from './Studio';
 import { MoveTree, type NodeTag } from '../lib/moveTree';
 import type { Color } from '../lib/chess';
 import { typingIn } from '../lib/typing';
+import { holds, outcomeOf } from '../lib/endgame';
+import { probe } from '../services/tablebase';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 
 const Studio = lazy(() => import('./Studio').then((m) => ({ default: m.Studio })));
@@ -41,6 +44,7 @@ export function EndgameAnalysis({
   slip,
   backLabel,
   onClose,
+  tryFrom,
 }: {
   /** The drill's name. */
   title: string;
@@ -52,10 +56,18 @@ export function EndgameAnalysis({
   startPly: number;
   /** From your game: the move you played in the start position (marked in the tablebase's list). */
   gameMove?: string;
-  /** The last of `moves` let it slip (shown in red). */
+  /**
+   * The last of `moves` let it slip: shown in red, and the board opens on the position before it, your
+   * move marked in the tablebase's list beside the ones that kept it.
+   */
   slip?: boolean;
   backLabel: string;
   onClose: () => void;
+  /**
+   * Back to the drill from the position on the board (its moves from the start), offered on your
+   * move where the goal still holds.
+   */
+  tryFrom?: { goal: 'win' | 'draw'; onTry: (moves: string[]) => void };
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
   const [layoutVersion, setLayoutVersion] = useState(0);
@@ -72,7 +84,8 @@ export function EndgameAnalysis({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const { tree } = seeded;
-  const [cursor, setCursor] = useState(seeded.last);
+  const slipped = slip && seeded.last !== tree.root ? tree.get(seeded.last) : undefined;
+  const [cursor, setCursor] = useState(slipped?.parent ?? seeded.last);
   const [, setVersion] = useState(0);
   const node = tree.get(cursor);
   const parent = node.parent ? tree.get(node.parent) : undefined;
@@ -113,8 +126,49 @@ export function EndgameAnalysis({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const wrong = slip && seeded.last !== tree.root ? seeded.last : undefined;
+  const wrong = slipped?.id;
   const ply = startPly + node.ply;
+
+  // Try from here: on your move, once the tablebase says the goal still holds (its answer is shared
+  // with the Tablebase panel's, so it's asked once).
+  const yourMove = !!tryFrom && node.pos.turn === orientation && !node.pos.isEnd();
+  const [holding, setHolding] = useState<{ key: string; ok: boolean }>();
+  useEffect(() => {
+    if (!yourMove) return;
+    let off = false;
+    probe(makeFen(node.pos.toSetup())).then(
+      (a) => !off && setHolding({ key: node.key, ok: holds(outcomeOf(a.category), tryFrom!.goal) }),
+      () => undefined,
+    );
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [node.key, yourMove]);
+  const canTry = yourMove && holding?.key === node.key && holding.ok;
+  const pathTo = (id: string) => {
+    const out: string[] = [];
+    for (let n = tree.get(id); n.parent; n = tree.get(n.parent)) out.unshift(n.uci);
+    return out;
+  };
+  const tryButton = tryFrom && (
+    <button
+      className="small primary"
+      disabled={!canTry}
+      onClick={() => tryFrom.onTry(pathTo(cursor))}
+      title={
+        canTry
+          ? `Carry on the drill from this position (it's still a ${tryFrom.goal})`
+          : !yourMove
+            ? 'On a position where it’s your move'
+            : holding?.key === node.key
+              ? `From here it isn't a ${tryFrom.goal} any more`
+              : 'Asking the tablebase…'
+      }
+    >
+      {phone ? '▶ Try' : '▶ Try from here'}
+    </button>
+  );
 
   /* ------------------------------------------------------------ panels */
 
@@ -139,7 +193,7 @@ export function EndgameAnalysis({
     <TablebasePanel
       pos={node.pos}
       before={parent && { pos: parent.pos, uci: node.uci, san: node.san }}
-      mark={cursor === tree.root && gameMove ? { san: gameMove, label: 'your game' } : undefined}
+      mark={slipped && cursor === slipped.parent ? { san: slipped.san, label: 'your move' } : cursor === tree.root && gameMove ? { san: gameMove, label: 'your game' } : undefined}
       onPlay={play}
     />
   );
@@ -182,9 +236,10 @@ export function EndgameAnalysis({
         controls={
           <>
             <button className="small" onClick={onClose} title={backLabel}>
-              ← Back
+              ← {backLabel === 'Try again' ? backLabel : 'Back'}
             </button>
             {navButtons}
+            {tryButton}
             <MoreMenu label="Position">
               <PositionMenuItems pos={node.pos} ply={ply} orientation={orientation} />
             </MoreMenu>
@@ -201,6 +256,7 @@ export function EndgameAnalysis({
       <h1>Analysis board</h1>
       <span className="muted small">{title}</span>
       <span className="spacer" />
+      {tryButton}
       <button className="small ghost" onClick={() => setLayoutVersion((v) => v + 1)} title="Back to the standard arrangement of panels">
         Reset layout
       </button>

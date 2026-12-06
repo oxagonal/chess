@@ -90,6 +90,19 @@ describe('endgame drills', () => {
     };
     // Equal: the same result, as slow. (Ke6 loses quicker.)
     expect(bestReplies(reply).map((m) => m.san)).toEqual(['Kd5', 'Kf5']);
+    // Lichess lists a losing side's moves by DTZ; the defence goes by DTM, the longest way to mate, and
+    // weighs every move that holds out as long (a Lucena: Ra3, Ke6 and Rb2 all mate in 39).
+    const losing = (moves: TbMove[]): TbAnswer => ({ ...reply, moves });
+    const lucena = losing([at(mv('a2a3', 'Ra3', 'win'), 13, 39), at(mv('d7e6', 'Ke6', 'win'), 11, 39), at(mv('a2b2', 'Rb2', 'win'), 5, 39), at(mv('a2a4', 'Ra4', 'win'), 11, 35)]);
+    expect(bestReplies(lucena).map((m) => m.san)).toEqual(['Ra3', 'Ke6', 'Rb2']);
+    // The longest DTZ isn't always the longest way to mate: a pawn that should run, runs.
+    expect(bestReplies(losing([at(mv('e2e1', 'Ke1', 'win'), 15, 21), at(mv('d2d1q', 'd1=Q', 'win'), 1, 41)])).map((m) => m.san)).toEqual(['d1=Q']);
+    // With 6 or 7 pieces (no DTM): the longest DTZ.
+    expect(bestReplies(losing([at(mv('e2e1', 'Ke1', 'win'), 15, null), at(mv('d2d1q', 'd1=Q', 'win'), 1, null)])).map((m) => m.san)).toEqual(['Ke1']);
+    // A move that saves the game beats any that loses; of draws, one only the 50-move rule saves you from first.
+    expect(bestReplies(losing([at(mv('e2e1', 'Ke1', 'win'), 15, 21), at(mv('e2f1', 'Kf1', 'draw'), 0, 0), at(mv('e2f2', 'Kf2', 'blessed-loss'), 3, null)])).map((m) => m.san)).toEqual(['Kf2', 'Kf1']);
+    // Winning, the quickest win.
+    expect(bestReplies(losing([at(mv('a1a2', 'Ra2', 'loss'), -9, -21), at(mv('a1a8', 'Ra8+', 'loss'), -3, -7), at(mv('a1b1', 'Rb1', 'draw'), 0, 0)])).map((m) => m.san)).toEqual(['Ra8+']);
     const answer = (cats: TbMove['category'][]): TbAnswer => ({ ...reply, category: 'win', moves: cats.map((c, i) => mv(`a${i + 1}a8`, `M${i}`, c)) });
     const [d5, f5] = bestReplies(reply);
     // After Kd5 three of your moves keep the win, after Kf5 one.

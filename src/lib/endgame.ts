@@ -147,15 +147,27 @@ export function rankByDistance(moves: readonly TbMove[], o: Outcome): { moves: T
 }
 
 /**
- * The other side's best replies, all equal for the tablebase: the same result, and as quick or as slow.
- * In a draw every drawing move is as good as any other (the tablebase lists captures first, with a
- * distance of 0 the others don't have, but a draw is a draw).
+ * The other side's best replies, all equal: the best result it can get, and then
+ * - losing, the slowest loss: the longest way to mate (DTM) when every move has one (up to 5 pieces),
+ *   else the longest to the next capture or pawn move (DTZ). Lichess lists a losing side's moves by
+ *   DTZ, which shies away from every capture and pawn move, its own too, and often has several moves
+ *   that hold out just as long by DTM: all of them are weighed (pickReply), not just its first;
+ * - winning, the quickest win (the same distances, shortest first);
+ * - in a draw, every drawing move (a draw is a draw; the tablebase lists captures first, with a
+ *   distance of 0 the others don't have), the ones that would win but for the 50-move rule first.
  */
 export function bestReplies(tb: TbAnswer): TbMove[] {
-  const [best] = tb.moves;
-  if (!best) return [];
-  if (best.category === 'draw') return tb.moves.filter((m) => m.category === 'draw');
-  return tb.moves.filter((m) => m.category === best.category && m.dtz === best.dtz && m.dtm === best.dtm);
+  const by = movesByOutcome(tb);
+  if (by.win.length) return fastestOrSlowest(by.win, 'win');
+  if (by.draw.length) return [...by.draw].sort((a, b) => drawOrder(a) - drawOrder(b));
+  return fastestOrSlowest(by.loss, 'loss');
+}
+/** A move that leaves the other side a lost position only the 50-move rule saves is the hardest draw for it. */
+const drawOrder = (m: TbMove) => (m.category === 'blessed-loss' ? 0 : m.category === 'cursed-win' ? 2 : 1);
+function fastestOrSlowest(moves: TbMove[], o: Outcome): TbMove[] {
+  const r = rankByDistance(moves, o);
+  // (No distances to go by: the tablebase's first and those like it.)
+  return r.best.length ? r.best : moves.filter((m) => m.category === moves[0].category && m.dtz === moves[0].dtz && m.dtm === moves[0].dtm);
 }
 
 const VALUE: Record<Role, number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 0 };

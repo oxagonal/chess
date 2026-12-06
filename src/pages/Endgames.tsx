@@ -490,6 +490,8 @@ function Drill({
   // isn't clean. Help counts until you leave the drill, Start again included.
   const slips = useRef(saved?.slips ?? 0);
   const help = useRef(!!saved?.help);
+  // Tried again from the analysis board once the drill was done: practice, not recorded.
+  const practice = useRef(false);
   const ctrl = useRef<AbortController>(undefined);
   const phone = useMediaQuery(PHONE_QUERY);
   const boardSize = useBoardScale('endgames');
@@ -671,6 +673,7 @@ function Drill({
 
   const finish = (text: string, tail?: string) => {
     setOver(true);
+    if (practice.current) return setFeedback({ kind: 'done', text: `${text} (Practice from the analysis board: the drill’s result stands.)` });
     const ok = slips.current === 0 && !help.current && !tail;
     void recordTry(drill.id, ok, drill.progress);
     setFeedback({
@@ -778,8 +781,27 @@ function Drill({
     setFlash(null);
     setError(undefined);
     slips.current = 0;
+    practice.current = false;
     setHelped(help.current);
     setFeedback({ kind: 'info', text: goalText(drill) + '.' });
+  };
+  // From the analysis board: on from the position on its board (your moves there, from the start).
+  const tryFrom = (moves: string[]) => {
+    if (over) practice.current = true;
+    else {
+      help.current = true;
+      setHelped(true);
+    }
+    setLine(replay(start, moves));
+    setSlipped(undefined);
+    setOver(false);
+    setGaveUp(false);
+    setDemo(undefined);
+    setArrow(undefined);
+    setFlash(null);
+    setError(undefined);
+    setFeedback({ kind: 'info', text: `${goalText(drill)}. Your move, from the analysis board’s position.` });
+    setAnalysis(false);
   };
   const showMove = () => {
     const best = tb && keepersOf(tb, drill.goal)[0];
@@ -807,6 +829,7 @@ function Drill({
   const demoDone = !!demo && demo.end !== undefined && demo.at >= demo.plies.length;
   const startPly = (start.fullmoves - 1) * 2 + (start.turn === 'black' ? 1 : 0);
   const waitSecs = error?.retryAt ? Math.max(1, Math.ceil((error.retryAt - Date.now()) / 1000)) : 0;
+  const slippedHere = !!slipped && !over && !demo;
   if (analysis)
     return (
       <EndgameAnalysis
@@ -818,8 +841,13 @@ function Drill({
         orientation={you}
         startPly={startPly}
         gameMove={drill.game?.played}
-        backLabel={over ? 'Back' : 'Back to the drill'}
-        onClose={() => setAnalysis(false)}
+        backLabel={slippedHere ? 'Try again' : over ? 'Back' : 'Back to the drill'}
+        onClose={() => {
+          // After a slip you've seen why: your move again.
+          if (slippedHere) takeBack();
+          setAnalysis(false);
+        }}
+        tryFrom={{ goal: drill.goal, onTry: tryFrom }}
       />
     );
   const boardEl = (
@@ -886,6 +914,20 @@ function Drill({
       </button>
     </>
   );
+  // The analysis board: why a move let it slip (it's not clean already), going over it once it's done,
+  // or help on the way. After a slip or at the end it's beside the main button, not in Help.
+  const analysisUpFront = (slippedHere || over) && !demo;
+  const analysisButton = (
+    <button
+      key="analysis"
+      // (On a phone up front it's the size of the buttons beside it.)
+      className={phone && analysisUpFront ? '' : 'small'}
+      onClick={analyse}
+      title={`Move for both sides, with the tablebase's verdict on every move and Stockfish's lines${over || slippedHere ? '' : " (then it isn't clean)"}`}
+    >
+      {slippedHere ? 'See why' : over ? 'Go over it' : 'Analysis board'}
+    </button>
+  );
   // Help (it isn't clean then): an arrow, the idea in words, the tablebase playing it, the analysis board.
   const helpButtons = [
     playing && (
@@ -903,14 +945,7 @@ function Drill({
         Show me how
       </button>
     ),
-    <button
-      key="analysis"
-      className="small"
-      onClick={analyse}
-      title={`Move for both sides, with the tablebase's verdict on every move and Stockfish's lines${over ? '' : " (then it isn't clean)"}`}
-    >
-      Analysis board
-    </button>,
+    !analysisUpFront && analysisButton,
   ];
   // The rest: stop, from the top, another setup.
   const moreButtons = [
@@ -983,6 +1018,7 @@ function Drill({
                   Start again
                 </button>
               ) : null}
+              {analysisUpFront && analysisButton}
               <span className="spacer" />
               <MoreMenu label="Help" trigger="Help">
                 {helpButtons}
@@ -1030,6 +1066,7 @@ function Drill({
                 Take back
               </button>
             )}
+            {analysisUpFront && analysisButton}
             {helpButtons}
             {moreButtons}
           </div>
