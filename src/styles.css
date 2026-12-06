@@ -804,6 +804,9 @@ table.data tr.current-row td { background: var(--panel2); }
   .session-next.phone {
     position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 5; flex-wrap: nowrap;
     margin: auto -12px 0; padding: 10px 12px; background: var(--bg); border-top: 1px solid var(--border-soft);
+    /* The tab bar can be a little shorter than the room left for it: fill the gap down to it (and
+       behind it), so the lines scrolling by don't show through as a strip under the button. */
+    box-shadow: 0 24px 0 var(--bg);
   }
   .session-next.phone > .primary { flex: 1; justify-content: center; }
 }
