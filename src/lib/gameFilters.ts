@@ -18,9 +18,11 @@ export interface GameFilters {
   prep?: PrepKind;
   /** Reviewed ("Done reviewing") or not yet. */
   review?: 'todo' | 'done';
+  /** The opponent's name, or part of it (searched as you type). */
+  vs?: string;
 }
 
-export const FILTER_KEYS = ['site', 'color', 'tc', 'range', 'prep', 'review'] as const;
+export const FILTER_KEYS = ['site', 'color', 'tc', 'range', 'prep', 'review', 'vs'] as const;
 
 const SITES: GameSource[] = ['lichess', 'chesscom', 'otb'];
 const TIME_CONTROLS = ['bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
@@ -40,6 +42,7 @@ export function readFilters(q: URLSearchParams): GameFilters {
     ),
     prep: oneOf(q.get('prep'), PREP_KINDS),
     review: oneOf(q.get('review'), ['todo', 'done'] as const),
+    vs: q.get('vs')?.trim() || undefined,
   };
   return Object.fromEntries(Object.entries(f).filter(([, v]) => v !== undefined)) as GameFilters;
 }
@@ -55,11 +58,24 @@ export function withFilters(q: URLSearchParams, f: GameFilters): Record<string, 
 export const hasFilters = (f: GameFilters) => FILTER_KEYS.some((k) => f[k] !== undefined);
 
 /** Whether a game passes the filters that need nothing but the game (not the period or the prep). */
-export function passes(g: Pick<StoredGame, 'source' | 'userColor' | 'timeClass' | 'reviewedAt'>, f: GameFilters): boolean {
+export function passes(g: Pick<StoredGame, 'source' | 'userColor' | 'timeClass' | 'reviewedAt' | 'white' | 'black'>, f: GameFilters): boolean {
   return (
     (!f.site || g.source === f.site) &&
     (!f.color || g.userColor === f.color) &&
     (!f.tc || g.timeClass === f.tc) &&
-    (!f.review || (f.review === 'done') === !!g.reviewedAt)
+    (!f.review || (f.review === 'done') === !!g.reviewedAt) &&
+    (!f.vs || nameMatches(g.userColor === 'white' ? g.black : g.white, f.vs))
   );
+}
+
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * A name matches a search when every word of the search is in it, in any order, ignoring case and
+ * accents: "esser" finds Esserman, and "marc esserman" finds an over-the-board "Esserman, Marc".
+ */
+export function nameMatches(name: string | undefined, search: string): boolean {
+  const words = plain(search).split(/[\s,]+/).filter(Boolean);
+  const n = plain(name ?? '');
+  return words.every((w) => n.includes(w));
 }

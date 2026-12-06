@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
@@ -154,6 +154,51 @@ function SyncLine() {
 
 /* ---------------------------------------------------------------- overview */
 
+/** Won, drawn and lost, of these games. */
+function tally(games: StoredGame[]) {
+  return {
+    games: games.length,
+    won: games.filter((g) => g.userScore === 1).length,
+    drawn: games.filter((g) => g.userScore === 0.5).length,
+    lost: games.filter((g) => g.userScore === 0).length,
+  };
+}
+
+/**
+ * The box to search the list for an opponent. What you type goes into the address a moment after you
+ * stop (so a game opened from the list comes back to it), and the box follows the address when it's
+ * changed elsewhere (Clear filters).
+ */
+function PlayerSearch({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
+  const [text, setText] = useState(value ?? '');
+  const wrote = useRef(value);
+  useEffect(() => {
+    if (value === wrote.current) return;
+    wrote.current = value;
+    setText(value ?? '');
+  }, [value]);
+  useEffect(() => {
+    const v = text.trim() || undefined;
+    if (v === wrote.current) return;
+    const t = setTimeout(() => {
+      wrote.current = v;
+      onChange(v);
+    }, 250);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
+  return (
+    <input
+      type="search"
+      className="games-search"
+      placeholder="Search a player…"
+      aria-label="Search your games for an opponent"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+    />
+  );
+}
+
 function GamesOverview({ query }: { query: URLSearchParams }) {
   const games = useGames();
   const graphs = useAllGraphs();
@@ -183,14 +228,16 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
   const filtered = useMemo(() => {
     if (!games) return [];
     const cutoff = rangeCutoff(gameRange);
-    // (the prep outcome and whether it's reviewed pick from these below: the counts beside them are of these)
-    return games.filter((g) => passes(g, { ...f, review: undefined }) && (at === undefined || !!paths?.has(g.id)) && g.playedAt >= cutoff);
+    // (the prep outcome, whether it's reviewed and the player searched for pick from these below: the
+    // counts beside them, and the numbers under the list, are of these)
+    return games.filter((g) => passes(g, { ...f, review: undefined, vs: undefined }) && (at === undefined || !!paths?.has(g.id)) && g.playedAt >= cutoff);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [games, f.site, f.color, f.tc, gameRange, at, paths]);
   // Your prep in just the games listed.
   const results = usePrepResults(filtered, graphs);
   const summary = useMemo(() => summarize(filtered, results), [filtered, results]);
-  const shown = filtered.filter((g) => (!f.prep || results.get(g.id)?.kind === f.prep) && passes(g, { review: f.review }));
+  const shown = filtered.filter((g) => (!f.prep || results.get(g.id)?.kind === f.prep) && passes(g, { review: f.review, vs: f.vs }));
+  const score = f.vs ? tally(shown) : undefined;
   const notReviewed = filtered.filter((g) => !g.reviewedAt).length;
 
   if (!games || !graphs) return at !== undefined ? <PositionSearchProgress /> : <div className="muted">Loading…</div>;
@@ -290,6 +337,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
               <div className="panel">
                 <div className="row">
                   <h2 style={{ margin: 0 }}>Recent games</h2>
+                  <PlayerSearch value={f.vs} onChange={(vs) => setFilter({ vs })} />
                   <span className="spacer" />
                   <select value={f.prep ?? 'all'} onChange={(e) => setFilter({ prep: e.target.value === 'all' ? undefined : (e.target.value as PrepKind) })}>
                     <option value="all">Any prep outcome</option>
@@ -305,7 +353,20 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                     <option value="done">Reviewed ({filtered.length - notReviewed})</option>
                   </select>
                 </div>
-                <div className="recent-games">
+                {score && (
+                  <div className="muted small" style={{ marginTop: 6 }}>
+                    {score.games} game{score.games === 1 ? '' : 's'} against “{f.vs}”
+                    {score.games > 0 && `: ${score.won} won, ${score.drawn} drawn, ${score.lost} lost`}
+                  </div>
+                )}
+                {/* The list scrolls in its box (more coming in as you near the end), so what's under it is near. */}
+                <div
+                  className="recent-games"
+                  onScroll={(e) => {
+                    const el = e.target as HTMLElement;
+                    if (el.scrollTop + el.clientHeight > el.scrollHeight - 300 && shown.length > limit) setLimit(limit + 200);
+                  }}
+                >
                 <TableWrap>
                 <table className="data" style={{ marginTop: 8 }}>
                   <thead>
@@ -384,13 +445,13 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                   </tbody>
                 </table>
                 </TableWrap>
-                {!shown.length && <Empty>No games match these filters.</Empty>}
-                </div>
+                {!shown.length && <Empty>{f.vs ? `No games against “${f.vs}” with these filters.` : 'No games match these filters.'}</Empty>}
                 {shown.length > limit && (
-                  <div style={{ textAlign: 'center', marginTop: 8 }}>
+                  <div style={{ textAlign: 'center', margin: '8px 0' }}>
                     <button onClick={() => setLimit(limit + 200)}>Show more ({shown.length - limit} left)</button>
                   </div>
                 )}
+                </div>
               </div>
 
               <div className="grid3">

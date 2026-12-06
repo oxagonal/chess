@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../db/db';
 import { updateSettings } from '../db/settings';
-import { hasFilters, passes, readFilters, withFilters } from '../lib/gameFilters';
+import { hasFilters, nameMatches, passes, readFilters, withFilters } from '../lib/gameFilters';
 import { gamesToReview, needsReview } from '../lib/toReview';
 import { checkRecentGames, isDue, RECENT_EVERY, RETRY_EVERY, syncSource, syncStatus } from '../services/sync';
 
@@ -25,11 +25,26 @@ describe('the Games list filters, in its address', () => {
   });
 
   it('filters games by site, color, time control and whether they are reviewed', () => {
-    const g = { source: 'chesscom' as const, userColor: 'black' as const, timeClass: 'blitz', reviewedAt: undefined };
+    const g = { source: 'chesscom' as const, userColor: 'black' as const, timeClass: 'blitz', reviewedAt: undefined, white: 'hooligann', black: 'me' };
     expect(passes(g, { color: 'black', site: 'chesscom', tc: 'blitz', review: 'todo' })).toBe(true);
     expect(passes(g, { color: 'white' })).toBe(false);
     expect(passes(g, { review: 'done' })).toBe(false);
     expect(passes({ ...g, reviewedAt: 5 }, { review: 'done' })).toBe(true);
+  });
+
+  it('finds a player by any part of the name, in any order, ignoring case and accents', () => {
+    expect(readFilters(new URLSearchParams('vs=%20Esser%20'))).toEqual({ vs: 'Esser' });
+    expect(readFilters(new URLSearchParams('vs='))).toEqual({});
+    expect(hasFilters({ vs: 'x' })).toBe(true);
+    expect(nameMatches('Esserman, Marc', 'marc esserman')).toBe(true);
+    expect(nameMatches('Esserman, Marc', 'esser')).toBe(true);
+    expect(nameMatches('Réti, Richard', 'reti')).toBe(true);
+    expect(nameMatches('Esserman, Marc', 'marc carlsen')).toBe(false);
+    expect(nameMatches(undefined, 'x')).toBe(false);
+    // The opponent: the other side's name, not yours.
+    const g = { source: 'lichess' as const, userColor: 'black' as const, timeClass: 'blitz', reviewedAt: undefined, white: 'hooligann', black: 'me' };
+    expect(passes(g, { vs: 'HOOLI' })).toBe(true);
+    expect(passes(g, { vs: 'me' })).toBe(false);
   });
 });
 

@@ -251,8 +251,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   opens the builder at that position so you can prepare an answer. One line at the top says when your games
   were last looked for (*Check now*); opening the tab looks by itself (at most every 10 minutes, or a minute
   after a try that failed, which it says), and the accounts are set in Settings. The list's filters (site,
-  color, time control, prep outcome, *Not reviewed*) are kept in its address, so coming back from a game finds
-  them as you left them; a game still to review says *To review*.
+  color, time control, prep outcome, *Not reviewed*, and a search for an opponent: any part of the name, in any
+  order, ignoring case and accents, with your score against them) are kept in its address, so coming back from
+  a game finds them as you left them; a game still to review says *To review*. Recent games scroll inside their
+  box (its header staying on top, more coming in as you near the end), so what's under it is close.
 - **Weakest moves** (on the Repertoire tab) — your learned moves ranked by strength band and, within one, by a blend
   of training accuracy, FSRS recall and difficulty, and slips in real games; *Drill* practices any line or
   your weakest moves on demand.

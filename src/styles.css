@@ -191,6 +191,12 @@ label.check { display: inline-flex; gap: 7px; align-items: center; cursor: point
 table.data { width: 100%; border-collapse: collapse; }
 /* Wide tables scroll inside their panel rather than making the whole page scroll sideways. */
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -18px; padding: 0 18px; }
+/* The Games tab's Recent games: the list scrolls inside its box, its header staying on top. */
+.recent-games { max-height: min(62vh, 620px); overflow-y: auto; margin: 8px -18px 0; padding: 0 18px; border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); }
+.recent-games > .table-wrap { overflow: visible; margin: 0; padding: 0; }
+.recent-games table.data { margin-top: 0 !important; }
+.recent-games thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
+.games-search { flex: 0 1 220px; min-width: 140px; }
 td.line-cell { min-width: 9.5em; }
 table.data th {
   text-align: left; font-weight: 700; color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
@@ -1047,6 +1053,7 @@ details[open] > .ctree-summary::before { transform: rotate(90deg); }
   h1 { font-size: 22px; }
   .panel { padding: 14px; }
   .table-wrap { margin: 0 -14px; padding: 0 14px; }
+  .recent-games { margin: 8px -14px 0; padding: 0 14px; max-height: 58vh; }
   .hide-sm { display: none !important; }
   .show-sm { display: initial; }
   .badge.wrap { white-space: normal; border-radius: 6px; line-height: 1.35; padding: 2px 7px; }
