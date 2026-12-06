@@ -8,7 +8,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import { opposite, type Color } from '../lib/chess';
-import { mateIn, moveEffect, movesByOutcome, outcomeOf, pieceCount, TB_PIECES, type Outcome, type TbAnswer, type TbMove } from '../lib/endgame';
+import { mateIn, moveEffect, movesByOutcome, outcomeOf, pieceCount, rankByDistance, TB_PIECES, type Outcome, type TbAnswer, type TbMove } from '../lib/endgame';
+import { HowCounted } from './HowCounted';
 import { probe, TablebaseError } from '../services/tablebase';
 
 const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
@@ -160,16 +161,30 @@ export function TablebasePanel({
     { o: 'draw', text: 'draws with' },
     { o: 'loss', text: 'loses with' },
   ];
-  const chip = (m: TbMove, o: Outcome) => {
-    const mate = o === 'win' ? mateIn(m.dtm) : undefined;
+  // Each move's distances as Lichess gives them (half-moves after the move), and the best of a row
+  // starred: the fastest win, or the longest a lost position holds out.
+  const chip = (m: TbMove, o: Outcome, best: boolean, by?: 'dtm' | 'dtz') => {
+    const dtm = o !== 'draw' && m.dtm !== null ? Math.abs(m.dtm) : undefined;
+    const dtz = o !== 'draw' && m.dtz !== null ? Math.abs(m.dtz) : undefined;
+    const title = [
+      o === 'win' ? 'Wins' : o === 'draw' ? 'Draws' : 'Loses',
+      best ? (o === 'win' ? (by === 'dtm' ? 'the fastest mate' : 'the lowest DTZ, the sure way to win') : 'holds out longest') : '',
+      dtm !== undefined ? `DTM ${dtm}: mate ${dtm} half-moves after it` : '',
+      dtz !== undefined ? `DTZ ${dtz}: ${dtz} half-moves to the next capture or pawn move` : '',
+    ]
+      .filter(Boolean)
+      .join('. ');
     return (
-      <button key={m.uci} className={`small tb-move ${o}`} onClick={() => onPlay?.(m.uci)} disabled={!onPlay} title={o === 'win' ? 'Wins' : o === 'draw' ? 'Draws' : 'Loses'}>
+      <button key={m.uci} className={`small tb-move ${o}${best ? ' best' : ''}`} onClick={() => onPlay?.(m.uci)} disabled={!onPlay} title={title}>
+        {best && <span className="tb-best">★ </span>}
         {m.san}
-        {mate ? <span className="muted"> · mate in {mate}</span> : null}
+        {dtm !== undefined && <span className="muted tb-dist"> DTM {dtm}</span>}
+        {dtz !== undefined && <span className="muted tb-dist"> DTZ {dtz}</span>}
         {mark?.san === m.san ? <span className="tb-yours"> · {mark.label}</span> : null}
       </button>
     );
   };
+  const hasDistances = !!groups && [...groups.win, ...groups.loss].some((m) => m.dtm !== null || m.dtz !== null);
   return (
     <div className="panel col tb-panel" style={{ gap: 8 }}>
       {lastMove && <div className={`small ${lastMove.good ? 'good-text' : 'bad-text'}`}>{lastMove.text}</div>}
@@ -188,14 +203,31 @@ export function TablebasePanel({
         <div className="tb-moves">
           {rows
             .filter((r) => groups[r.o].length)
-            .map((r) => (
-              <div key={r.o} className="tb-row">
-                <span className={`tb-label ${r.o}`}>
-                  {sideName(side)} {r.text}
-                </span>
-                <span className="tb-list">{groups[r.o].map((m) => chip(m, r.o))}</span>
-              </div>
-            ))}
+            .map((r) => {
+              const ranked = rankByDistance(groups[r.o], r.o);
+              // (One move alone in its row: nothing to tell apart.)
+              const best = ranked.moves.length > 1 ? new Set(ranked.best.map((m) => m.uci)) : new Set<string>();
+              return (
+                <div key={r.o} className="tb-row">
+                  <span className={`tb-label ${r.o}`}>
+                    {sideName(side)} {r.text}
+                  </span>
+                  <span className="tb-list">{ranked.moves.map((m) => chip(m, r.o, best.has(m.uci), ranked.by))}</span>
+                </div>
+              );
+            })}
+        </div>
+      )}
+      {hasDistances && (
+        <div className="how-row">
+          <HowCounted label="What are DTM and DTZ?">
+            Both count half-moves (one side's move) after the move, with best play from both sides. <b>DTM</b>, distance to mate: how
+            far away mate is. The lowest mates fastest; when you're losing, the highest holds out longest. Lichess knows it for 5 pieces or
+            fewer. <b>DTZ</b>, distance to zeroing: how far away the next capture or pawn move is (they restart the 50-move count), on the
+            quickest way that keeps the result. Every position up to 7 pieces has it. It doesn't say how far mate is, but playing the lowest
+            DTZ each move is sure to win before the 50-move rule draws it. ★ marks the best by DTM when every move has one, else by DTZ. Any
+            winning move still wins, and drills count them all as right.
+          </HowCounted>
         </div>
       )}
     </div>

@@ -4,7 +4,7 @@ import { reachesTablebase } from '../services/endgames';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { ENDGAME_DRILLS } from '../data/endgames';
-import { afterTry, bestReplies, finished, HOLD_MOVES, judgeMove, mateIn, materialRisk, moveEffect, movesByOutcome, newProgress, outcomeOf, pickReply, pieceCount, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type TbAnswer, type TbMove } from '../lib/endgame';
+import { afterTry, bestReplies, finished, HOLD_MOVES, judgeMove, mateIn, materialRisk, moveEffect, movesByOutcome, newProgress, outcomeOf, pickReply, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type TbAnswer, type TbMove } from '../lib/endgame';
 import { playSan } from '../lib/chess';
 import { startOfDay } from '../lib/tacticCards';
 
@@ -222,5 +222,28 @@ describe('the tablebase in a game review', () => {
     expect(verdictText(pos, { ...tb, category: 'cursed-win' })).toMatch(/^A draw: Black could mate/);
     expect(effectText('Kd3', tb, 'e3d3')).toEqual({ good: false, text: 'Kd3 let the win slip: it’s a draw now.' });
     expect(effectText('Ra1+', tb, 'a6a1')).toEqual({ good: true, text: 'Ra1+ was the only move that kept the win.' });
+  });
+});
+
+describe('rankByDistance', () => {
+  const mv = (san: string, dtz: number | null, dtm: number | null): TbMove => ({ uci: san, san, category: 'loss', dtz, dtm, checkmate: false, stalemate: false });
+  it('puts the fastest mate first when every winning move has a DTM', () => {
+    const r = rankByDistance([mv('Qd1', -12, -12), mv('Qe4', -10, -10), mv('Qb2+', -12, -12), mv('Qf5', -10, -10)], 'win');
+    expect(r.by).toBe('dtm');
+    expect(r.moves.map((m) => m.san)).toEqual(['Qe4', 'Qf5', 'Qd1', 'Qb2+']);
+    expect(r.best.map((m) => m.san)).toEqual(['Qe4', 'Qf5']);
+  });
+  it('falls back to DTZ when a move has no DTM (6 or 7 pieces)', () => {
+    const r = rankByDistance([mv('b4', -10, null), mv('Rxh1', -2, -26), mv('b3', -4, null)], 'win');
+    expect(r.by).toBe('dtz');
+    expect(r.moves.map((m) => m.san)).toEqual(['Rxh1', 'b3', 'b4']);
+    expect(r.best.map((m) => m.san)).toEqual(['Rxh1']);
+  });
+  it('losing, holds out longest first; a draw keeps its order', () => {
+    const lose = rankByDistance([mv('Ka2', 3, 9), mv('Kb2', 7, 21)], 'loss');
+    expect(lose.best.map((m) => m.san)).toEqual(['Kb2']);
+    const draw = rankByDistance([mv('Ka2', 0, 0), mv('Kb2', 0, 0)], 'draw');
+    expect(draw.moves.map((m) => m.san)).toEqual(['Ka2', 'Kb2']);
+    expect(draw.best).toEqual([]);
   });
 });

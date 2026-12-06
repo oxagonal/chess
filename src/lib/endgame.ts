@@ -129,6 +129,24 @@ export function moveEffect(before: TbAnswer, uci: string): { was: Outcome; now: 
 export const mateIn = (dtm: number | null) => (dtm ? Math.ceil(Math.abs(dtm) / 2) : undefined);
 
 /**
+ * One outcome's moves (movesByOutcome) in order of the tablebase's distances, and the best of them.
+ * DTM, distance to mate: half-moves to mate after the move (Lichess has it for 5 pieces or fewer).
+ * DTZ, distance to zeroing: half-moves to the next capture or pawn move on the quickest way that keeps
+ * the result (every position up to 7 pieces). Winning, the shortest is best (the lowest DTM mates
+ * fastest; the lowest DTZ is the sure way to win before the 50-move rule); losing, the longest holds
+ * out longest. By DTM when every move has one, else by DTZ; a draw is a draw (no order). Ties keep
+ * the tablebase's order.
+ */
+export function rankByDistance(moves: readonly TbMove[], o: Outcome): { moves: TbMove[]; best: TbMove[]; by?: 'dtm' | 'dtz' } {
+  if (o === 'draw' || !moves.length) return { moves: [...moves], best: [] };
+  const by = moves.every((m) => m.dtm !== null) ? 'dtm' : moves.every((m) => m.dtz !== null) ? 'dtz' : undefined;
+  if (!by) return { moves: [...moves], best: [] };
+  const d = (m: TbMove) => Math.abs(m[by] ?? 0);
+  const sorted = [...moves].sort((a, b) => (o === 'win' ? d(a) - d(b) : d(b) - d(a)));
+  return { moves: sorted, best: sorted.filter((m) => d(m) === d(sorted[0])), by };
+}
+
+/**
  * The other side's best replies, all equal for the tablebase: the same result, and as quick or as slow.
  * In a draw every drawing move is as good as any other (the tablebase lists captures first, with a
  * distance of 0 the others don't have, but a draw is a draw).

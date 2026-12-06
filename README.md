@@ -261,7 +261,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   the **Analysis board** takes the drill's position and your moves so far, in the same studio as the game
   review (panes on a computer; on a phone, Stockfish above the board and tabs under it): move for both sides
   and branch off anywhere, with the same Tablebase panel (every legal move sorted into the ones that win, draw
-  and lose, your game's move marked, mate in N where it knows, what the last move did), Stockfish's lines and
+  and lose, your game's move marked, what the last move did, and each winning or losing move's DTM and DTZ:
+  half-moves to mate, known up to 5 pieces, and to the next capture or pawn move, known up to 7. The best
+  of a row is starred: the fastest mate, or the lowest DTZ when there's no DTM, or the longest a lost
+  position holds out. "What are DTM and DTZ?" explains them), Stockfish's lines and
   the move tree; *Back to the drill* carries on where you were.
   Help of any kind (the analysis board too, before you're done) means it comes back tomorrow. When the other side has several equally good moves, it plays the one that leaves you
   the fewest moves that keep the result, without giving material away (in a draw, every drawing move counts
