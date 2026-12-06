@@ -255,8 +255,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   king and pawn: opposition, key squares, outside passed pawn; queen against a pawn on the seventh; Lucena,
   Philidor, rook against pawn; Réti's and Saavedra's studies), played against perfect defence: Lichess's tablebase
   knows every position with up to 7 pieces, so a move that lets the win or the draw slip is caught at once, with
-  the moves that kept it (take it back and try again; a hint, or an arrow for a move, if you need one; or give
-  up and see what kept it). Stuck? **Show me how**: the tablebase plays both sides from where you are, a move at a
+  the moves that kept it. A winning move that keeps it says how far it left mate against the fastest ("DTM 18
+  (the fastest was 14)", in half-moves; DTZ with 6 or 7 pieces, where there's no DTM). After a slip, take it back
+  and try again; a hint, or an arrow for a move, if you need one; or give up and see what kept it. Stuck? **Show me how**: the tablebase plays both sides from where you are, a move at a
   time (pause, step back and forth), with the idea beside it; then try it yourself from there. To see *why*,
   the **Analysis board** takes the drill's position and your moves so far, in the same studio as the game
   review (panes on a computer; on a phone, Stockfish above the board and tabs under it): move for both sides

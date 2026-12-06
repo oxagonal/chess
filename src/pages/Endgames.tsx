@@ -17,7 +17,7 @@ import { EndgameAnalysis } from '../components/EndgameAnalysis';
 import { fmtDate, MoreMenu } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
-import { bestReplies, finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, repetitionAfter, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
+import { bestReplies, finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
 import { chooseReply, onScan, recordTry, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
@@ -570,6 +570,23 @@ function Drill({
     });
   };
 
+  /**
+   * Winning: how far your move left mate (DTM, half-moves), against the fastest of the moves that
+   * win; with 6 or 7 pieces there's no DTM, so DTZ (half-moves to the next capture or pawn move).
+   */
+  const distanceNote = (move: TbMove | undefined, keepers: TbMove[]): string => {
+    if (drill.goal !== 'win' || !move) return '';
+    const r = rankByDistance(keepers, 'win');
+    const d = r.by && move[r.by];
+    if (!r.by || d === null || d === undefined) return '';
+    const mine = Math.abs(d);
+    const best = Math.abs(r.best[0][r.by] ?? 0);
+    const name = r.by === 'dtm' ? 'DTM' : 'DTZ';
+    if (keepers.length === 1) return ` ${name} ${mine}.`;
+    const word = r.by === 'dtm' ? 'fastest' : 'lowest';
+    return mine <= best ? ` ${name} ${mine}, the ${word}.` : ` ${name} ${mine} (the ${word} was ${best}).`;
+  };
+
   const onMove = (uci: string) => {
     if (!tb || waiting || !playing || !yourTurn) return;
     const played = playUci(cur.pos, uci);
@@ -628,7 +645,9 @@ function Drill({
     const kept = j.keepers.length === 1 ? `${played.san}: the only move that keeps it.` : `${played.san} keeps it`;
     setFeedback({
       kind: 'good',
-      text: rep ? `${kept.replace(/\.$/, '')}, but this position has been on the board before. A third time is a draw, so find a way forward.` : j.keepers.length === 1 ? kept : `${kept}.`,
+      text: rep
+        ? `${kept.replace(/\.$/, '')}, but this position has been on the board before. A third time is a draw, so find a way forward.`
+        : `${j.keepers.length === 1 ? kept : `${kept}.`}${distanceNote(j.move, j.keepers)}`,
     });
   };
 
