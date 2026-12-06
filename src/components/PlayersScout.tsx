@@ -47,10 +47,16 @@ export interface ScoutGames {
 
 /** All games we know of a player: downloaded, your over-the-board games against them, pasted PGN. */
 export function usePlayerGames(playerId: string | undefined): ScoutGames | undefined | null {
-  const player = useLiveQuery(async () => (playerId ? ((await db.players.get(playerId)) ?? null) : null), [playerId]);
-  const cached = useLiveQuery(() => (playerId ? db.playerGames.where('playerId').equals(playerId).toArray() : []), [playerId]);
+  // Each answer says which player it's for: when `playerId` changes (the Players tab shown again after
+  // another), a live query goes on returning its last answer until the new one is in, and a player
+  // with an old list of games ([] while the tab wasn't shown) looked like games gone, so the explorer
+  // counted all of them again.
+  const found = useLiveQuery(async () => ({ id: playerId, player: playerId ? ((await db.players.get(playerId)) ?? null) : null }), [playerId]);
+  const stored = useLiveQuery(async () => ({ id: playerId, games: playerId ? await db.playerGames.where('playerId').equals(playerId).toArray() : [] }), [playerId]);
   const myOtb = useLiveQuery(() => db.games.where('source').equals('otb').toArray(), []);
   const { importTimeClasses, loaded } = useSettings();
+  const player = found && found.id === playerId ? found.player : undefined;
+  const cached = stored && stored.id === playerId ? stored.games : undefined;
   return useMemo(() => {
     if (player === null) return null;
     if (!player || !cached || !myOtb || !loaded) return undefined;
