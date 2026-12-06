@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import {
@@ -109,10 +109,28 @@ export function RepertoireSets({ color }: { color: Color }) {
   return <Repertoires color={color} chapters={chapters} collections={collections.filter((c) => c.color === color)} graphs={graphs} countsOf={countsOf} />;
 }
 
-/** A small popover anchored to its button; closes on a click outside or Escape. */
+/**
+ * A small popover anchored to its button; closes on a click outside or Escape. It's moved sideways to
+ * stay on screen (on a phone the button can wrap to either side, and a box lined up with its right
+ * edge went off the left of the screen).
+ */
 function usePopover() {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const pop = open ? box.current?.querySelector<HTMLElement>('.pop-box') : undefined;
+    if (!pop) return;
+    const fit = () => {
+      pop.style.transform = '';
+      const r = pop.getBoundingClientRect();
+      const margin = 12;
+      const shift = r.left < margin ? margin - r.left : r.right > window.innerWidth - margin ? window.innerWidth - margin - r.right : 0;
+      if (shift) pop.style.transform = `translateX(${Math.round(shift)}px)`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
@@ -147,7 +165,11 @@ function NewChapterButton({ color: initial }: { color: Color }) {
         <div className="pop-box col" style={{ gap: 8 }}>
           <input
             autoFocus
-            placeholder="Name, e.g. “Italian”"
+            // (Not "Name": iOS took it for a person's and offered your contact card.)
+            name="chapter-title"
+            autoComplete="off"
+            aria-label="The chapter's title"
+            placeholder="Chapter title, e.g. “Italian”"
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void create()}
