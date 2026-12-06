@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { db, openDb } from '../db/db';
 import { addLine, chapterForNewLine, createRepertoire, deleteMove, deleteRepertoire, deleteUnionMove, loadGraph, mergeChapter, moveLinesTo, setMoveComment, setNoTrain, splitChapter, splitOff } from '../db/repertoire';
 import { loadScopeGraph, repertoireScopeId } from '../db/scopes';
-import { cardIdOf, cardsOf, catchAllName, catchAllOf, chapterConflicts, chapterForLine, chapterGap, chapterHoles, chapterPosition, chapterTerritory, chapterTrunk, entersOtherOpening, matchChapter, migrateCardRows, misfiledLines, nextHole, routeLine, scopeAt, trainable, unionGraph } from '../lib/chapters';
+import { cardIdOf, cardsOf, catchAllName, catchAllOf, chapterConflicts, chapterForLine, chapterGap, chapterHoles, chapterPosition, chapterTerritory, chapterTrunk, entersOtherChapter, entersOtherOpening, holds, lineOwner, matchChapter, migrateCardRows, misfiledLines, nextHole, outranks, routeLine, scopeAt, trainable, unionGraph, type ChapterPart, type ClaimRules } from '../lib/chapters';
 import openings from '../data/openings.json';
 import { buildOpeningIndex } from '../lib/openingNames';
 import { moveId, RepGraph } from '../lib/graph';
@@ -596,5 +596,78 @@ describe('lines that get to another chapter by another move order', () => {
     expect(sg.childrenOf(sg.edge(at, 'Nc3')!.toKey).map((m) => m.san).sort()).toEqual(['dxc4', 'e6']);
     // The note on 4.Nc3 comes along to the Slav's 4.Nc3, which had none.
     expect(sg.edge(at, 'Nc3')!.comment).toBe('Main line');
+  });
+});
+
+describe('transpositions between chapters', () => {
+  const names = buildOpeningIndex(openings as [string, string, string][]);
+  const chapter = (id: string, name: string, lines: string[]) => {
+    const graph = new RepGraph('black', movesFromLines(id, 'black', lines));
+    return { id, name, graph, ...chapterTerritory(graph, names, name)! };
+  };
+  const path = (line: string) => movesFromLines('p', 'black', [line]).map((m) => ({ fromKey: m.fromKey, key: m.toKey, san: m.san }));
+  /** The claim rules the builder uses for a chapter, against the others. */
+  const rules = (self: ChapterPart, others: ChapterPart[]): ClaimRules<ChapterPart> => {
+    const all = [self, ...others];
+    return {
+      goesOn: (k) => self.graph.childrenOf(k).length > 0,
+      goesOnThere: (o, k) => o.graph.childrenOf(k).length > 0,
+      holds: (o, k) => holds(o, k, all),
+      outranks: (o, k) => outranks(self, o, k, names),
+    };
+  };
+  const has = (c: ChapterPart) => (fromKey: string, san: string) => !!c.graph.edge(fromKey, san);
+  // 1.Nf3 Nf6 2.c4 c6 3.d4 d5 4.g3 g6 5.Bg2 is the Slav Indian's 1.d4 Nf6 2.c4 c6 3.Nf3 d5 4.g3 g6 5.Bg2.
+  const zuk = chapter('z', 'Zukertort Opening', ['Nf3 Nf6 c4 c6 d4 d5 g3 g6 Bg2 Bg7 O-O O-O', 'Nf3 d5 g3 Nf6 Bg2 c6']);
+  const slav = chapter('s', 'Slav Indian', ['d4 Nf6 c4 c6 Nf3 d5 g3 g6 Bg2 Bg7 O-O O-O', 'd4 Nf6 c4 c6 Nc3 d5']);
+  // A King's Indian, Fianchetto chapter whose 3...c6 line has got to 4...d5 (its gap: 5.Nf3).
+  const kid = chapter('k', "King's Indian Defense: Fianchetto Variation", ['d4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nf3 d6', 'd4 Nf6 c4 g6 g3 c6 Bg2 d5']);
+
+  it('a less specific chapter (a Zukertort) never takes a Slav Indian’s positions', () => {
+    expect(slav.moves).toHaveLength(4);
+    expect(zuk.moves).toHaveLength(1);
+    const line = path('d4 Nf6 c4 c6 Nf3 d5 g3 g6 Bg2 Bg7 O-O O-O Nbd2');
+    const fresh = chapter('s2', 'Slav Indian', ['d4 Nf6 c4 c6 Nc3 d5']);
+    // Before: asked at 3.Nf3, the Zukertort's 1.Nf3 Nf6 2.c4 c6 3.d4.
+    expect(entersOtherChapter(line, has(fresh), [zuk], fresh.key)?.index).toBe(4);
+    // Now: the Slav Indian is the more specific opening, so its line stays in it.
+    expect(entersOtherChapter(line, has(fresh), [zuk], fresh.key, rules(fresh, [zuk]))).toBeUndefined();
+    // …while the Zukertort's own line into it is still asked about (it belongs in the Slav Indian).
+    expect(entersOtherChapter(path('Nf3 Nf6 c4 c6 d4 d5 g3 g6 Bg2 Bg7 O-O O-O Nbd2'), () => false, [slav], zuk.key, rules(zuk, [slav]))?.index).toBe(4);
+  });
+
+  it('a transposition into another specific chapter is asked about, and the move into it makes no claim of its own', () => {
+    const hit = entersOtherChapter(path('d4 Nf6 c4 g6 g3 c6 Bg2 d5 Nf3 Bg7'), has(kid), [slav, zuk], kid.key, rules(kid, [slav, zuk]));
+    expect([hit?.index, hit?.other.id]).toEqual([8, 's']);
+    // "Continue in Slav Indian": the King's Indian keeps 5.Nf3, its way in.
+    const linked = chapter('k', kid.name, ['d4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nf3 d6', 'd4 Nf6 c4 g6 g3 c6 Bg2 d5 Nf3']);
+    const x = keyAfter('d4 Nf6 c4 c6 Nf3 d5 g3 g6 Bg2'.split(' '));
+    expect(linked.keys.has(x)).toBe(true);
+    // The Slav Indian's lines from there are its own; the King's Indian only has the move in.
+    expect(holds(slav, x, [slav, linked])).toBe(true);
+    expect(holds(linked, x, [slav, linked])).toBe(false);
+    // So a line that gets there another way isn't asked about the King's Indian…
+    expect(entersOtherChapter(path('Nf3 Nf6 c4 c6 g3 d5 Bg2 g6 d4 Bg7'), has(slav), [linked], slav.key, rules(slav, [linked]))).toBeUndefined();
+    // (…though the King's Indian's own 4...d5 position, which it goes on from, is its own.)
+    expect(entersOtherChapter(path('d4 Nf6 c4 c6 g3 d5 Bg2 g6 Nf3'), has(slav), [linked], slav.key, rules(slav, [linked]))?.other.id).toBe('k');
+    // …and going on from 5.Nf3 in the King's Indian is: its lines from there are in the Slav Indian.
+    const on = entersOtherChapter(path('d4 Nf6 c4 g6 g3 c6 Bg2 d5 Nf3 Bf5'), has(linked), [slav], linked.key, rules(linked, [slav]));
+    expect([on?.index, on?.other.id]).toEqual([9, 's']);
+  });
+
+  it('a hole is the chapter’s whose position it is, however the run got there, reached its own way', () => {
+    // The run reached the Slav Indian's 6...O-O by 1.Nf3: 7.b3 isn't answered.
+    const cov = { gaps: [{ path: 'Nf3 Nf6 c4 c6 d4 d5 g3 g6 Bg2 Bg7 O-O O-O'.split(' '), san: 'b3', prob: 0.01 }], unfinished: [], probs: {} };
+    const parts = [zuk, slav, kid];
+    const others = (c: ChapterPart) => parts.filter((p) => p !== c);
+    expect(chapterHoles(slav.graph, cov, names, slav.name, false, others(slav)).map((h) => h.sans.join(' '))).toEqual(['d4 Nf6 c4 c6 Nf3 d5 g3 g6 Bg2 Bg7 O-O O-O b3']);
+    expect(chapterHoles(zuk.graph, cov, names, zuk.name, false, others(zuk))).toEqual([]);
+    expect(chapterHoles(kid.graph, cov, names, kid.name, false, others(kid))).toEqual([]);
+    // Opening it from the Map or Home: the Slav Indian, its own way — even by the King's Indian's 5.Nf3.
+    const linked = chapter('k', kid.name, ['d4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nf3 d6', 'd4 Nf6 c4 g6 g3 c6 Bg2 d5 Nf3']);
+    const chapters = [zuk, slav, linked].map(({ id, name, graph }) => ({ id, name, graph }));
+    expect(lineOwner('d4 Nf6 c4 g6 g3 c6 Bg2 d5 Nf3 Bg7 O-O O-O b3'.split(' '), chapters, names)).toEqual({ id: 's', line: 'd4 Nf6 c4 c6 Nf3 d5 g3 g6 Bg2 Bg7 O-O O-O b3'.split(' ') });
+    // Its gap before that (4...d5, answered now by 5.Nf3's transposition) is the King's Indian's.
+    expect(lineOwner('d4 Nf6 c4 g6 g3 c6 Bg2 d5 Qc2'.split(' '), chapters, names)?.id).toBe('k');
   });
 });

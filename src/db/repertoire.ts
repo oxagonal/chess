@@ -7,7 +7,7 @@ import { easyAllowed, grade, gradeAhead, gradeForAnswer, newCard, Rating, State 
 import { START_KEY, type Color } from '../lib/chess';
 import type { Collection, Repertoire, RepMove, ReviewCard, ReviewSource } from '../lib/types';
 import type { Grade } from 'ts-fsrs';
-import { cardIdOf, catchAllName, chapterOfMoveId, routeLine, sourcesOf, type LineRoute } from '../lib/chapters';
+import { cardIdOf, catchAllName, chapterOfMoveId, lineOwner, routeLine, sourcesOf, type LineRoute } from '../lib/chapters';
 import { loadOpeningIndex } from '../lib/openingNames';
 import { cleanAnnotation, type MoveAnnotation } from '../lib/annotations';
 
@@ -205,10 +205,15 @@ export async function mergeChapter(fromId: string, intoId: string) {
 
 /** Which chapter of a color a line belongs in (see routeLine): one, a tie to choose from, or a new one. */
 export async function routeNewLine(color: Color, sans: readonly string[]): Promise<LineRoute> {
+  const { chapters, names } = await colorChapters(color);
+  return routeLine(sans, chapters, names);
+}
+
+async function colorChapters(color: Color) {
   const [reps, names] = await Promise.all([db.repertoires.where('color').equals(color).toArray(), loadOpeningIndex().catch(() => undefined)]);
   const moves = reps.length ? await db.moves.where('repId').anyOf(reps.map((r) => r.id)).toArray() : [];
   const chapters = reps.map((r) => ({ id: r.id, name: r.name, graph: new RepGraph(color, moves.filter((m) => m.repId === r.id)) }));
-  return routeLine(sans, chapters, names);
+  return { chapters, names };
 }
 
 /**
@@ -229,8 +234,20 @@ export async function chapterForNewLine(color: Color, sans: readonly string[], c
  * adding a move asks or starts the right chapter.
  */
 export async function lineTarget(color: Color, sans: readonly string[]): Promise<string> {
-  const r = await routeNewLine(color, sans);
-  return r.kind === 'one' ? r.id : color;
+  return (await gapTarget(color, sans)).id;
+}
+
+/**
+ * Where to open a gap (or any line) to answer it: the chapter whose own lines the position is in, by
+ * position (lineOwner), and that chapter's own way to it — so a Slav position the coverage run reached
+ * by 1.Nf3 opens in your Slav chapter, by its own moves. Else as lineTarget, along the line as it is.
+ */
+export async function gapTarget(color: Color, sans: readonly string[]): Promise<{ id: string; line: string[] }> {
+  const { chapters, names } = await colorChapters(color);
+  const owner = lineOwner(sans, chapters, names);
+  if (owner) return owner;
+  const r = routeLine(sans, chapters, names);
+  return { id: r.kind === 'one' ? r.id : color, line: [...sans] };
 }
 
 /** Delete a move of a union graph: from every chapter that has it (with what only it led to there). */

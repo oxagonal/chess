@@ -17,7 +17,7 @@ import { readyOf, useMapData, WeightedBar } from './RepertoireMap';
 import type { Color } from '../lib/chess';
 import type { Chapter, Collection } from '../lib/types';
 import { scopeGaps } from './Coverage';
-import { lineTarget } from '../db/repertoire';
+import { gapTarget } from '../db/repertoire';
 import { oneIn } from '../lib/coverage';
 import { formatLine } from '../lib/chess';
 import { cardIdOf } from '../lib/chapters';
@@ -186,7 +186,10 @@ function ColorGlance({ color, chapters, collections, due }: { color: Color; chap
               <button
                 className="chip"
                 title={`${gap.san ? 'No answer' : 'Your move, nothing prepared'} — met ${oneIn(gap.prob)} games. Open it in the builder.`}
-                onClick={async () => navigate(`repertoire/${await lineTarget(color, gap.path)}`, { line: gap.path.join(' ') })}
+                onClick={async () => {
+                  const t = await gapTarget(color, gap.path);
+                  navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
+                }}
               >
                 {formatLine(gap.path)} · {oneIn(gap.prob)}
               </button>

@@ -95,7 +95,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   opening explorer (at *your* rating), the masters database and your own games alongside. Positions are
   merged by FEN, so transpositions are handled automatically — and when a line you add to one chapter goes
   into another chapter's own part of the tree (a transposition, or simply the wrong chapter), the builder
-  asks whether to carry on in that chapter instead, and says so while you're on such a position. Lines
+  asks whether to carry on in that chapter instead, and says so while you're on such a position. Carrying
+  on there, this chapter keeps the line up to the move that transposes (so its gap is answered) and the
+  lines from that position go on in the other chapter. A position belongs to the chapter whose lines go on
+  from it, however it's reached; a chapter with only the move into it doesn't claim it, and a less
+  specific chapter never takes a more specific one's positions (a Zukertort chapter that gets to a Slav
+  Indian position by 1.Nf3 doesn't take the Slav Indian's lines). Gaps go the same way: a gap is the chapter's
+  whose position it is, opened by that chapter's own moves, whatever move order the coverage run found. Lines
   already in a chapter that reach a more specific chapter's opening by another move order (1.Nf3 d5 2.d4
   Nf6 3.c4 c6 in a Zukertort chapter is your Slav's 3.Nf3 Nf6), by position or by the opening's name, get
   a **Move them there** link: what comes after that position joins the other chapter, and this chapter

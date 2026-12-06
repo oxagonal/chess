@@ -5,7 +5,7 @@ import { db } from '../db/db';
 import { addEdges, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, splitOff } from '../db/repertoire';
 import { loadOpeningIndex, nameParts } from '../lib/openingNames';
 import { OpeningName } from '../components/OpeningName';
-import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, entersOtherOpening, keysFrom, misfiledLines, nextHole, scopeAt, sourcesOf, trainable, type ChapterGap, type ChapterScope } from '../lib/chapters';
+import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, entersOtherOpening, holds, keysFrom, misfiledLines, nextHole, outranks, scopeAt, sourcesOf, trainable, type ChapterGap, type ChapterPart, type ChapterScope, type ClaimRules } from '../lib/chapters';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { ChaptersPanel, ChapterSwitcher } from '../components/ChaptersPanel';
 import { repTarget, useSettings, updateSettings } from '../db/settings';
@@ -84,6 +84,7 @@ const toEdges = (l: LineMove[]) => l.map((m) => ({ fromKey: m.fromKey, toKey: m.
 
 /** Another chapter's own part of the tree (chapterTerritory), with the chapter and its graph. */
 type Territory = { chapter: Repertoire; graph: RepGraph; key: string; moves: RepMove[]; keys: Set<string> };
+const partOf = (t: Territory): ChapterPart => ({ id: t.chapter.id, name: t.chapter.name, graph: t.graph, key: t.key, moves: t.moves, keys: t.keys });
 
 /** Where this chapter's lines that belong in another chapter start (misfiledLines). */
 type Misfiled = { territory: Territory; entries: { key: string; path: RepMove[]; after: Set<string> }[] };
@@ -111,11 +112,22 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   const [asking, setAsking] = useState<{ ids: string[]; resolve: (id?: string) => void } | null>(null);
   const askChapter = (ids: string[]) => new Promise<string | undefined>((resolve) => setAsking({ ids, resolve }));
   /** A line about to go into another chapter's own part (see territories): where it goes instead. */
-  const [entering, setEntering] = useState<{ san: string; key: string; other: Territory; resolve: (choice: 'there' | 'here' | 'cancel') => void } | null>(null);
+  const [entering, setEntering] = useState<{
+    san: string;
+    /** The position where the line joins the other chapter: after the move, or before it (`before`). */
+    key: string;
+    before: boolean;
+    /** Carrying on there, this chapter keeps the line up to the move. */
+    keeps: boolean;
+    other: Territory;
+    resolve: (choice: 'there' | 'here' | 'cancel') => void;
+  } | null>(null);
   /** Chapters you said to add into this one anyway (this visit): not asked about again. */
   const addHereAnyway = useRef(new Set<string>());
   const territoriesRef = useRef<Territory[]>([]);
   const ownOpeningRef = useRef<string | undefined>(undefined);
+  /** How this chapter weighs another's claim to a position (see entersOtherChapter). */
+  const claimRef = useRef<{ self?: ChapterPart; rules?: ClaimRules<Territory> }>({});
   /** This chapter's opening by name, and the more specific chapters' (for lines that get there another way). */
   const scopesRef = useRef<{ own?: ChapterScope; others: { id: string; scope: ChapterScope }[] }>({ others: [] });
   /**
@@ -134,17 +146,31 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
         const other = h && others.find((t) => t.chapter.id === h.id);
         return h && other ? { index: h.index, other } : undefined;
       };
-      const hit = entersOtherChapter(path, has, others, ownOpeningRef.current) ?? byName();
+      const { self, rules } = claimRef.current;
+      const hit = entersOtherChapter(path, has, others, ownOpeningRef.current, rules) ?? byName();
       if (hit) {
         const at = path[hit.index];
-        const choice = await new Promise<'there' | 'here' | 'cancel'>((resolve) => setEntering({ san: at.san, key: at.key, other: hit.other, resolve }));
+        // Where the line joins that chapter: the position after the move, or the one before it when
+        // this chapter only has the move into a position whose lines are there.
+        const other = hit.other.graph;
+        const joinAt = other.has(at.key) ? hit.index : other.has(at.fromKey) && !graph.childrenOf(at.fromKey).length ? hit.index - 1 : undefined;
+        // Carrying on there, this chapter keeps the line up to the transposition (the move into the
+        // other chapter's position is its answer or its reply there, so the gap it was is filled) when
+        // the line has come through this chapter's own part.
+        const upTo = joinAt ?? hit.index;
+        const own = ownOpeningRef.current;
+        const keeps = upTo === hit.index && (!own || path.slice(0, upTo).some((m) => m.key === own || !!self?.keys.has(m.key)));
+        const choice = await new Promise<'there' | 'here' | 'cancel'>((resolve) =>
+          setEntering({ san: at.san, key: joinAt === undefined || joinAt < 0 ? at.key : path[joinAt].key, before: upTo < hit.index, keeps, other: hit.other, resolve }),
+        );
         setEntering(null);
         if (choice === 'cancel') return { added: 0, mineAdded: 0 };
         if (choice === 'there') {
-          // The rest of the line goes on in that chapter, from the same position (with the moves to it,
-          // if that chapter doesn't have it yet).
-          const theirs = hit.other.graph.pathTo(at.key)?.map((m) => m.san);
-          const rest = path.slice(theirs ? hit.index + 1 : 0);
+          if (keeps) await addEdges(repId, toEdges(path.slice(0, upTo + 1)), opts);
+          // The rest goes on in that chapter, from the same position (with the moves to it, if that
+          // chapter doesn't have it yet).
+          const theirs = joinAt === undefined ? undefined : joinAt < 0 ? [] : other.pathTo(path[joinAt].key)?.map((m) => m.san);
+          const rest = path.slice(theirs ? (joinAt as number) + 1 : 0);
           if (rest.length) await addEdges(hit.other.chapter.id, toEdges(rest), opts);
           navigate(`repertoire/${hit.other.chapter.id}`, { line: [...(theirs ?? []), ...rest.map((m) => m.san)].join(' ') });
           return { added: 0, mineAdded: 0 };
@@ -201,6 +227,27 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   const chapterOpening = useMemo(() => (graph && rep && !colorMode ? chapterPosition(graph, openingNames, rep.name) : undefined), [graph, openingNames, rep, colorMode]);
   // (Its key, for saveLine: a line that goes on to it belongs here, whatever it passes on the way.)
   ownOpeningRef.current = chapterOpening && chapterOpening.key !== graph?.root ? chapterOpening.key : undefined;
+  // This chapter as transpositions see it, with the others: whose lines a position's are (holds), and
+  // which chapter is the more specific there (outranks). A Zukertort chapter that gets to a Slav position
+  // by 1.Nf3 doesn't take the Slav chapter's lines; a chapter with only the move into another's
+  // position doesn't keep that position's lines.
+  const selfPart = useMemo<ChapterPart | undefined>(() => {
+    if (!graph || !rep || colorMode || !chapterOpening) return undefined;
+    const atStart = chapterOpening.key === graph.root;
+    return { id: rep.id, name: rep.name, graph, key: chapterOpening.key, moves: atStart ? [] : chapterOpening.moves, keys: atStart ? graph.reachableKeys() : keysFrom(graph, chapterOpening.key) };
+  }, [graph, rep, colorMode, chapterOpening]);
+  const otherParts = useMemo(() => territories.map(partOf), [territories]);
+  const allParts = useMemo(() => (selfPart ? [selfPart, ...otherParts] : otherParts), [selfPart, otherParts]);
+  const theirsHere = (t: Territory, key: string) => holds(partOf(t), key, allParts) && !(selfPart && outranks(selfPart, partOf(t), key, openingNames));
+  claimRef.current = {
+    self: selfPart,
+    rules: graph && {
+      goesOn: (k) => graph.childrenOf(k).length > 0,
+      goesOnThere: (t, k) => t.graph.childrenOf(k).length > 0,
+      holds: (t, k) => holds(partOf(t), k, allParts),
+      outranks: (t, k) => !!selfPart && outranks(selfPart, partOf(t), k, openingNames),
+    },
+  };
   // Chapters more specific than this one, by their opening's name: a line saved here that gets to one
   // of their openings another way is asked about (saveLine).
   const ownDepth = rep && catchAllOf(rep.name) === undefined ? (chapterOpening?.moves.length ?? 0) : 0;
@@ -306,6 +353,9 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   // Coverage is of all this color's chapters: a position another chapter has is prepared there.
   const inColor = inRep || (colorGraph?.has(key) ?? false);
   const myTurn = rep ? pos.turn === rep.color : false;
+  // Another chapter whose lines from here are there (not one this chapter is more specific than, nor
+  // one with just the move into it): said under the board, instead of "End of line".
+  const elsewhere = territories.filter((t) => theirsHere(t, key) && !misfiled.some((m) => m.territory === t) && !headsHome(key));
   const cardById = useMemo(() => new Map((cards ?? []).map((c) => [c.id, c])), [cards]);
   const lineInRep = line.map((m) => !!graph?.edge(m.fromKey, m.san));
   const missingUpToCursor = line.slice(0, cursor).some((_, i) => !lineInRep[i]);
@@ -478,8 +528,8 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   const holes = useMemo(() => {
     const cov = freshCoverage ?? (lastCoverage && graph ? withoutFilled(lastCoverage, colorGraph ?? graph) : undefined);
     if (!cov || !graph) return undefined;
-    return { list: chapterHoles(graph, cov, openingNames, rep?.name, colorMode), provisional: !freshCoverage };
-  }, [freshCoverage, lastCoverage, graph, colorGraph, openingNames, rep?.name, colorMode]);
+    return { list: chapterHoles(graph, cov, openingNames, rep?.name, colorMode, otherParts), provisional: !freshCoverage };
+  }, [freshCoverage, lastCoverage, graph, colorGraph, openingNames, rep?.name, colorMode, otherParts]);
   const biggestGap = holes?.list[0];
   /** Holes left to answer down to your goal. */
   const gapsLeft = holes?.list.filter((h) => !h.beyondTarget).length;
@@ -1036,6 +1086,8 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
           other={entering.other}
           theirs={(entering.other.graph.pathTo(entering.key) ?? []).map((m) => m.san)}
           opening={openingNames?.get(entering.key)}
+          before={entering.before}
+          keeps={entering.keeps}
           here={rep.name}
           onChoose={(c) => entering.resolve(c)}
         />
@@ -1173,14 +1225,12 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
               Not in your repertoire yet. Use <b>Add line</b> to save the line up to here{autoAdd ? '' : ' (or turn on Auto-add)'}.
             </div>
           )}
-          {inRep && children.length === 0 && !holeHere && (
+          {inRep && children.length === 0 && !holeHere && !elsewhere.length && (
             <div className="note" style={{ marginBottom: 6 }}>
               {myTurn ? 'No move prepared here yet — play one on the board or press + on a move below.' : 'End of line — press + on the replies you expect.'}
             </div>
           )}
-          {territories
-            .filter((t) => t.keys.has(key) && !misfiled.some((m) => m.territory === t) && !headsHome(key))
-            .map((t) => (
+          {elsewhere.map((t) => (
               <div key={t.chapter.id} className="note" style={{ marginBottom: 6 }}>
                 ↪ This position is part of your “{t.chapter.name}” chapter — its lines from here are there.{' '}
                 <button
@@ -1587,6 +1637,8 @@ function EntersChapter({
   other,
   theirs,
   opening,
+  before,
+  keeps,
   here,
   onChoose,
 }: {
@@ -1596,6 +1648,10 @@ function EntersChapter({
   theirs: string[];
   /** The position's opening name. */
   opening?: string;
+  /** The position is the one before the move (this chapter only has the move into it). */
+  before: boolean;
+  /** Carrying on there, this chapter keeps the line up to the move. */
+  keeps: boolean;
   here: string;
   onChoose: (choice: 'there' | 'here' | 'cancel') => void;
 }) {
@@ -1604,6 +1660,7 @@ function EntersChapter({
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [onChoose]);
+  const where = before ? 'The position before it' : 'The position after it';
   return (
     <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onChoose('cancel')}>
       <div className="panel col choose-chapter" role="dialog" aria-label={`${san} goes into ${other.chapter.name}`} style={{ gap: 10 }}>
@@ -1613,23 +1670,27 @@ function EntersChapter({
         </div>
         {theirs.length || !opening ? (
           <div className="muted small">
-            The position after it belongs to your “{other.chapter.name}” chapter, which has its lines from there (it gets there by{' '}
-            <span className="mono">{formatLine(theirs)}</span>). Keep it in one place?
+            {where} is in your “{other.chapter.name}” chapter, which has its lines from there (it gets there by{' '}
+            <span className="mono">{formatLine(theirs)}</span>). Keep them in one place?
           </div>
         ) : (
           <div className="muted small">
-            The position after it is the {opening}, which your “{other.chapter.name}” chapter is for. Keep it in one place?
+            {where} is the {opening}, which your “{other.chapter.name}” chapter is for. Keep it in one place?
+          </div>
+        )}
+        {keeps && (
+          <div className="muted small">
+            If you continue there, “{here}” keeps the line up to {san}, as its way into “{other.chapter.name}”.
           </div>
         )}
         <button className="primary" onClick={() => onChoose('there')}>
           Continue in “{other.chapter.name}”
         </button>
-        <button onClick={() => onChoose('here')} title="Fine for a transposition you want in both — a move in two chapters is still trained once">
+        <button onClick={() => onChoose('here')} title="Fine for a transposition you want in both. A move in two chapters is still trained once.">
           Add it to “{here}” too
         </button>
-        <div className="row">
+        <div className="row choose-chapter-foot">
           <span className="muted small">Adding it here too won't ask again about “{other.chapter.name}” until you leave this chapter.</span>
-          <span className="spacer" />
           <button className="small ghost" onClick={() => onChoose('cancel')}>
             Cancel
           </button>

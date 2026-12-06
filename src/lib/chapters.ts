@@ -99,24 +99,121 @@ export function keysFrom(graph: RepGraph, key: string): Set<string> {
 }
 
 /**
+ * A chapter as transpositions see it: its graph, its opening (the position and the moves to it, see
+ * chapterPosition) and its own part of the tree from there (chapterTerritory).
+ */
+export interface ChapterPart {
+  id: string;
+  name: string;
+  graph: RepGraph;
+  key: string;
+  moves: readonly unknown[];
+  keys: ReadonlySet<string>;
+}
+
+/** Each chapter's own part (those whose opening is the start position have none). */
+export function chapterParts(chapters: readonly { id: string; name: string; graph: RepGraph }[], names: OpeningIndex | undefined): ChapterPart[] {
+  return chapters.flatMap((c) => {
+    const t = c.graph.size ? chapterTerritory(c.graph, names, c.name) : undefined;
+    return t ? [{ id: c.id, name: c.name, graph: c.graph, ...t }] : [];
+  });
+}
+
+/** How specific a chapter's opening is: the moves to it (none for a catch-all, which takes what's left). */
+const depthOf = (c: { name: string; moves: readonly unknown[] }) => (catchAllOf(c.name) !== undefined ? 0 : c.moves.length);
+
+/**
+ * Whether the lines from a position are this chapter's: it's in the chapter's own part, and the chapter
+ * goes on from it — or no other chapter does. (A chapter that only has the move into a position, while
+ * another has the lines from there, has a transposition into that chapter, not lines of its own.)
+ */
+export function holds(c: ChapterPart, key: string, all: readonly { id: string; graph: RepGraph }[]): boolean {
+  if (!c.keys.has(key)) return false;
+  return c.graph.childrenOf(key).length > 0 || !all.some((o) => o.id !== c.id && o.graph.childrenOf(key).length > 0);
+}
+
+/**
+ * Whether chapter `a` is more specific than `b` at a position `b` has (misfiledLines' rule): a's opening
+ * is deeper, and b's way to the position isn't still in b's own opening by name (unless the name is a's
+ * opening too). A Slav Indian beats a Zukertort Opening on a Slav position that the Zukertort gets to by
+ * 1.Nf3; a King's Indian doesn't take a Slav Indian's position that's still named a Slav Indian.
+ */
+export function outranks(
+  a: { name: string; key: string; moves: readonly unknown[] },
+  b: { name: string; key: string; moves: readonly unknown[]; graph: RepGraph },
+  key: string,
+  names: OpeningIndex | undefined,
+): boolean {
+  if (catchAllOf(a.name) !== undefined || a.moves.length <= depthOf(b)) return false;
+  const theirs = scopeAt(names, b.key, b.name);
+  if (!theirs) return true;
+  const path = b.graph.pathTo(key) ?? [];
+  let n: string | undefined;
+  for (let i = path.length - 1; i >= 0 && !n; i--) n = names?.get(path[i].toKey);
+  if (!n || !inScope(theirs, n)) return true;
+  const mine = scopeAt(names, a.key, a.name);
+  return !!mine && inScope(mine, n);
+}
+
+/**
+ * The chapters whose lines from a position are (see holds), less those another one of them is more
+ * specific than there (outranks). Usually one; none when it's in no chapter's own part.
+ */
+export function ownersOf(key: string, parts: readonly ChapterPart[], names: OpeningIndex | undefined): ChapterPart[] {
+  const holders = parts.filter((p) => holds(p, key, parts));
+  return holders.filter((p) => !holders.some((q) => q !== p && outranks(q, p, key, names)));
+}
+
+/** How this chapter weighs another chapter's claim to a position (see entersOtherChapter). */
+export interface ClaimRules<T> {
+  /** This chapter goes on from the position already. */
+  goesOn(key: string): boolean;
+  /** The other chapter goes on from the position. */
+  goesOnThere(other: T, key: string): boolean;
+  /** The other chapter's lines from the position are there (holds). */
+  holds(other: T, key: string): boolean;
+  /** This chapter is more specific than the other there (outranks). */
+  outranks(other: T, key: string): boolean;
+}
+
+/**
  * Where saving a line (`path`, from the start) into a chapter would go into another chapter's own part
  * of the tree (see chapterTerritory): the first move the chapter doesn't have yet (`has`) that leads
- * from outside that part into it — a transposition, or a line carried on in the wrong chapter.
+ * from outside that part into it — a transposition, or a line carried on in the wrong chapter — or that
+ * goes on from a position whose lines are in the other chapter and not in this one (after this chapter's
+ * move into it, say).
  * A line that goes on to this chapter's own opening (`ownKey`) belongs here: what it passes through on
  * the way (1.d4, which a "Queen's Pawn Game: Other lines" chapter starts at) is shared, not that
- * chapter's — the more specific opening wins.
+ * chapter's — the more specific opening wins. With `rules`, a chapter only claims a position whose
+ * lines are its own (a chapter with just the move into it doesn't), and not where this chapter is more
+ * specific (a Zukertort Opening doesn't take a Slav Indian's positions).
  */
-export function entersOtherChapter<T extends { keys: ReadonlySet<string>; key?: string }>(
+export function entersOtherChapter<T extends { keys: ReadonlySet<string>; key?: string; moves?: readonly unknown[] }>(
   path: readonly { fromKey: string; key: string; san: string }[],
   has: (fromKey: string, san: string) => boolean,
   others: readonly T[],
   ownKey?: string,
+  rules?: ClaimRules<T>,
 ): { index: number; other: T } | undefined {
   const reachesOwn = ownKey === undefined ? -1 : path.findIndex((m) => m.key === ownKey);
   for (let i = 0; i < path.length; i++) {
     const m = path[i];
     if (has(m.fromKey, m.san)) continue;
-    const other = others.find((o) => o.keys.has(m.key) && !o.keys.has(m.fromKey) && !(reachesOwn >= i && o.key !== ownKey));
+    const here = !rules || rules.goesOn(m.fromKey);
+    const claims = others.flatMap((o) => {
+      if (reachesOwn >= i && o.key !== ownKey) return [];
+      // Going on from a position whose lines are there; or into one, from outside its part (or from
+      // a position this chapter doesn't go on from).
+      const at =
+        rules && !here && o.keys.has(m.fromKey) && rules.goesOnThere(o, m.fromKey)
+          ? m.fromKey
+          : o.keys.has(m.key) && (!o.keys.has(m.fromKey) || !here) && (!rules || rules.holds(o, m.key))
+            ? m.key
+            : undefined;
+      return at !== undefined && !rules?.outranks(o, at) ? [o] : [];
+    });
+    // The most specific of them.
+    const other = claims.reduce<T | undefined>((best, o) => (!best || (o.moves?.length ?? 0) > (best.moves?.length ?? 0) ? o : best), undefined);
     if (other) return { index: i, other };
   }
   return undefined;
@@ -491,6 +588,38 @@ export function routeLine(sans: readonly string[], chapters: readonly { id: stri
   return { kind: 'new', name: lineName ? group(lineName) : '' };
 }
 
+/**
+ * The chapter to answer a line in (a gap, a game's position), by position: the furthest position of the
+ * line that's in a chapter's own part, and the chapter whose lines from there are there (ownersOf; the
+ * most specific if there are several) — however the line gets there. `line`: that chapter's own way to
+ * the position, then the rest of the line. Undefined when no chapter has any of it as its own (then
+ * routeLine decides).
+ */
+export function lineOwner(
+  sans: readonly string[],
+  chapters: readonly { id: string; name: string; graph: RepGraph }[],
+  names: OpeningIndex | undefined,
+): { id: string; line: string[] } | undefined {
+  const parts = chapterParts(chapters, names);
+  if (!parts.length) return undefined;
+  const keys: string[] = [];
+  let pos = startPos();
+  for (const san of sans) {
+    const r = playSan(pos, san);
+    if (!r) break;
+    pos = r.pos;
+    keys.push(r.key);
+  }
+  for (let i = keys.length - 1; i >= 0; i--) {
+    const owners = ownersOf(keys[i], parts, names);
+    if (!owners.length) continue;
+    const owner = owners.reduce((a, b) => (b.moves.length > a.moves.length ? b : a));
+    const way = owner.graph.pathTo(keys[i])?.map((m) => m.san) ?? sans.slice(0, i + 1);
+    return { id: owner.id, line: [...way, ...sans.slice(i + 1)] };
+  }
+  return undefined;
+}
+
 /** Whether a line (SANs from the start) stays inside a graph's moves. */
 export function lineInGraph(graph: RepGraph, sans: readonly string[]): boolean {
   let key = graph.root;
@@ -515,18 +644,51 @@ export interface ChapterGap {
 
 /** What a coverage run says about holes: its gaps and unprepared positions, those rarer than the target too. */
 type HoleRun = {
-  gaps: { path: string[]; san: string; prob: number }[];
-  unfinished: { path: string[]; prob: number }[];
-  minorGaps?: { path: string[]; san: string; prob: number }[];
-  minorUnfinished?: { path: string[]; prob: number }[];
+  gaps: { path: string[]; san: string; prob: number; fromKey?: string }[];
+  unfinished: { path: string[]; prob: number; key?: string }[];
+  minorGaps?: { path: string[]; san: string; prob: number; fromKey?: string }[];
+  minorUnfinished?: { path: string[]; prob: number; key?: string }[];
   probs: Record<string, number>;
   threshold?: number;
 };
+
+/** The position after a line (SANs from the start); undefined if a move isn't legal. */
+export function keyAfterLine(sans: readonly string[]): string | undefined {
+  let pos = startPos();
+  let key = START_KEY;
+  for (const san of sans) {
+    const r = playSan(pos, san);
+    if (!r) return undefined;
+    pos = r.pos;
+    key = r.key;
+  }
+  return key;
+}
+
+/**
+ * Where a hole is (the position before the unanswered reply, or the one with nothing prepared) and
+ * which chapters it's for — see chapterHoles — with each chapter's own way to it.
+ */
+export function holeChapter(
+  self: ChapterPart,
+  key: string,
+  others: readonly ChapterPart[],
+  names: OpeningIndex | undefined,
+): string[] | undefined {
+  const all = [self, ...others.filter((o) => o.id !== self.id)];
+  if (!holds(self, key, all)) return undefined;
+  if (all.some((o) => o !== self && holds(o, key, all) && outranks(o, self, key, names))) return undefined;
+  return self.graph.pathTo(key)?.map((m) => m.san);
+}
 
 /**
  * A chapter's holes, from a coverage run of its color (all chapters together, so a reply another
  * chapter answers isn't a hole): the gaps and unprepared positions inside the chapter — those that
  * need an answer (down to your goal) first, then the rarer ones, each lot likeliest first.
+ * By position, however the run got there: a hole is the chapter's when the position is in its own part
+ * (after its opening) and its lines from there are the chapter's — not when a more specific chapter
+ * (`others`) has the position too (see outranks), or the chapter only has the move into it. Each hole
+ * is reached the chapter's own way.
  */
 export function chapterHoles(
   graph: RepGraph,
@@ -535,30 +697,29 @@ export function chapterHoles(
   chapterName?: string,
   /** The graph is all of a color's chapters (not one chapter): every hole in it counts. */
   whole = false,
+  /** The color's other chapters. */
+  others: readonly ChapterPart[] = [],
 ): ChapterGap[] {
   const gaps = [...cov.gaps, ...(cov.minorGaps ?? [])];
   const unfinished = [...cov.unfinished, ...(cov.minorUnfinished ?? [])];
-  // A hole belongs to the chapter when it's under the chapter's opening position — a hole right after
-  // 1.e4 c5 is the business of the chapter whose opening that is, not of every Sicilian chapter.
-  const key = whole ? graph.root : chapterPosition(graph, names, chapterName).key;
-  const under = (sans: readonly string[]) => {
-    if (key === graph.root) return lineInGraph(graph, sans);
-    let k = graph.root;
-    let through = false;
-    for (const san of sans) {
-      const m = graph.edge(k, san);
-      if (!m) return false;
-      k = m.toKey;
-      if (k === key) through = true;
-    }
-    return through;
-  };
+  const opening = chapterPosition(graph, names, chapterName);
+  const key = whole ? graph.root : opening.key;
+  const self: ChapterPart = { id: '', name: chapterName ?? '', graph, key, moves: whole ? [] : opening.moves, keys: key === graph.root ? graph.reachableKeys() : keysFrom(graph, key) };
+  // The chapter's own way to a hole's position (undefined: not its hole). All of a color: every hole,
+  // the run's way.
+  const wayTo = (at: string | undefined, path: string[]) => (whole ? (lineInGraph(graph, path) ? path : undefined) : at === undefined ? undefined : holeChapter(self, at, others, names));
   // Holes that need an answer (the run's gaps, some only because the line is prepared deeper) come
   // before the rarer ones, then by how often they come up.
   const needed = new Set<object>([...cov.gaps, ...cov.unfinished]);
   const holes = [
-    ...gaps.filter((g) => under(g.path)).map((g) => ({ sans: [...g.path, g.san], prob: g.prob, needed: needed.has(g) })),
-    ...unfinished.filter((u) => under(u.path)).map((u) => ({ sans: u.path, prob: u.prob, needed: needed.has(u) })),
+    ...gaps.flatMap((g) => {
+      const way = wayTo(g.fromKey ?? keyAfterLine(g.path), g.path);
+      return way ? [{ sans: [...way, g.san], prob: g.prob, needed: needed.has(g) }] : [];
+    }),
+    ...unfinished.flatMap((u) => {
+      const way = wayTo(u.key ?? keyAfterLine(u.path), u.path);
+      return way ? [{ sans: way, prob: u.prob, needed: needed.has(u) }] : [];
+    }),
   ].sort((a, b) => Number(b.needed) - Number(a.needed) || b.prob - a.prob);
   // "In this opening": as if the opening came up every game.
   const base = key === graph.root ? 1 : cov.probs[key];

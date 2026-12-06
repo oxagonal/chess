@@ -20,14 +20,14 @@ import { colorName, scopeOf, useChaptersAndSets, type Scope } from '../db/scopes
 import { updateSettings, useSettings } from '../db/settings';
 import { learnedTodayCount, loadTrainingData, trainCounts, type TrainCounts, type TrainingData } from '../db/training';
 import { SessionButtons } from '../components/SessionButtons';
-import { lineTarget } from '../db/repertoire';
+import { gapTarget } from '../db/repertoire';
 import { defaultScope, ScopeSelect } from '../components/ScopeSelect';
 import { Empty } from '../components/ui';
 import { HowCounted } from '../components/HowCounted';
 import { TodayResume } from '../components/TodayResume';
 import { choosePhoneTab } from '../components/PhoneStudio';
 import { PHONE_QUERY, useMediaQuery, useNow } from '../hooks';
-import { chapterPosition, sourcesOf } from '../lib/chapters';
+import { chapterParts, chapterPosition, holeChapter, sourcesOf } from '../lib/chapters';
 import { lineEnds, needsPlan } from '../lib/plans';
 import { setPlanStill } from '../db/repertoire';
 import { usePlans } from '../components/PlanBox';
@@ -266,23 +266,34 @@ function MapView({ scopeId, chapters, collections, train }: { scopeId: string; c
 
   const chapter = scope.kind === 'chapter' ? chapters.find((c) => c.id === scope.id) : undefined;
   const subject = scope.kind === 'color' ? colorName(scope.color) : `“${scope.name}”`;
-  // A chapter's gaps are those past where its opening starts (as its "not covered" share counts them).
+  // A chapter's gaps are those past where its opening starts (as its "not covered" share counts them),
+  // by position: a Slav position the run reached by 1.Nf3 is the Slav chapter's gap, not the Zukertort's
+  // (see chapterHoles), reached the chapter's own way.
   const chapterGraph = chapter && graphs.get(chapter.id);
   const under = chapterGraph ? chapterPosition(chapterGraph, names, chapter.name).moves.map((m) => m.san) : undefined;
-  const gaps = scopeGaps(data.gapRun, under);
-  // A line in the builder, on the phone tab that suits it (the explorer, to answer a gap).
+  const parts = chapter
+    ? chapterParts(
+        chapters.filter((c) => c.color === chapter.color && graphs.has(c.id)).map((c) => ({ id: c.id, name: c.name, graph: graphs.get(c.id)! })),
+        names,
+      )
+    : [];
+  const self = chapter && parts.find((p) => p.id === chapter.id);
+  const gaps = scopeGaps(data.gapRun, under, self ? (key) => holeChapter(self, key, parts, names) : undefined);
+  // A line in the builder, on the phone tab that suits it (the explorer, to answer a gap): in the
+  // chapter whose position it is, that chapter's way.
   const openLine = async (sans: string[], tab?: 'explorer' | 'moves') => {
     if (tab) choosePhoneTab('builder', tab);
-    navigate(`repertoire/${await lineTarget(scope.color, sans)}`, { line: sans.join(' ') });
+    const t = await gapTarget(scope.color, sans);
+    navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
   };
   // The builder at the first gap: its Next gap, under the board, takes you through the rest — all of a
   // color's (everything here), or the chapter's.
   const fillGaps = async () => {
     const first = gaps[0];
     if (!first) return;
-    const target = scope.kind === 'chapter' ? scope.id : scope.kind === 'color' ? scope.color : await lineTarget(scope.color, first.path);
+    const t = scope.kind === 'chapter' ? { id: scope.id, line: first.path } : scope.kind === 'color' ? { id: scope.color, line: first.path } : await gapTarget(scope.color, first.path);
     choosePhoneTab('builder', 'explorer');
-    navigate(`repertoire/${target}`, { line: first.path.join(' ') });
+    navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
   };
   const toGaps = () => {
     todo.show('gaps');

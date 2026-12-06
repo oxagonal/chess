@@ -186,14 +186,21 @@ export interface ScopeGap {
 }
 
 /** A run's gaps and unprepared positions, likeliest first — those under `under` (a chapter's opening). */
-export function scopeGaps(run: CoverageResult | undefined, under?: readonly string[]): ScopeGap[] {
+export function scopeGaps(run: CoverageResult | undefined, under?: readonly string[], wayTo?: (key: string) => string[] | undefined): ScopeGap[] {
   if (!run) return [];
+  // A chapter's: by position (`wayTo` gives the chapter's own way to a hole's position, or nothing when
+  // it isn't the chapter's — see chapterHoles); else those along `under`, the run's way.
   const inside = (path: readonly string[]) => !under || (path.length >= under.length && under.every((s, i) => path[i] === s));
+  const way = (key: string, path: string[]) => (wayTo ? wayTo(key) : inside(path) ? path : undefined);
   const out: ScopeGap[] = [
-    ...run.gaps
-      .filter((g) => inside([...g.path, g.san]))
-      .map((g) => ({ key: `${g.fromKey}|${g.san}`, path: [...g.path, g.san], san: g.san, prob: g.prob, boost: g.boost })),
-    ...run.unfinished.filter((u) => inside(u.path)).map((u) => ({ key: u.key, path: u.path, prob: u.prob, boost: u.boost })),
+    ...run.gaps.flatMap((g) => {
+      const w = way(g.fromKey, [...g.path, g.san]);
+      return w ? [{ key: `${g.fromKey}|${g.san}`, path: wayTo ? [...w, g.san] : w, san: g.san, prob: g.prob, boost: g.boost }] : [];
+    }),
+    ...run.unfinished.flatMap((u) => {
+      const w = way(u.key, u.path);
+      return w ? [{ key: u.key, path: w, prob: u.prob, boost: u.boost }] : [];
+    }),
   ];
   return out.sort((a, b) => b.prob - a.prob);
 }
