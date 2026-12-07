@@ -13,6 +13,7 @@ import { isConnectionLost, reloadOnce, reopen } from '../db/idbHealth';
 import {
   SYNC_FORMAT,
   upgradeSyncDoc,
+  withoutDownloads,
   SYNC_TABLES,
   emptySnapshot,
   mergeSync,
@@ -91,6 +92,8 @@ async function readLocal(db: ChessDB): Promise<LocalRead> {
             logIds.set(rowKey(t, row), id);
           } else if (t === 'kv' && raw.key === SETTINGS_KEY) {
             row = { ...raw, value: withoutDeviceSettings(raw.value) };
+          } else if (t === 'players') {
+            row = withoutDownloads(raw);
           }
           snap[t].set(rowKey(t, row), row);
         }
@@ -106,17 +109,26 @@ async function readLocal(db: ChessDB): Promise<LocalRead> {
  */
 async function applyLocal(db: ChessDB, result: MergeResult, read: LocalRead, replace: boolean): Promise<number> {
   let skipped = 0;
+  // A scouted player's games here that aren't theirs any more (deleted, or another account).
+  const stale: [string, 'lichess' | 'chesscom' | 'otb'][] = [];
+  let gone: string[] = [];
   await db.transaction(
     'rw',
-    SYNC_TABLES.map((t) => db.table(t)),
+    [...SYNC_TABLES.map((t) => db.table(t)), db.playerGames],
     async (tx: Transaction) => {
       markQuiet(tx);
       for (const t of SYNC_TABLES) {
         const table = db.table(t);
         if (replace) {
           const settings = t === 'kv' ? await table.get(SETTINGS_KEY) : undefined;
+          const players = t === 'players' ? new Map(((await table.toArray()) as Row[]).map((p) => [p.id as string, p])) : undefined;
           await table.clear();
-          await table.bulkAdd(result.doc.tables[t].rows.map((r) => withDeviceSettings(r, settings)));
+          const rows = result.doc.tables[t].rows;
+          await table.bulkAdd(players ? rows.map((r) => withOwnDownloads(r, players.get(r.id), stale)) : rows.map((r) => withDeviceSettings(r, settings)));
+          if (players) {
+            const kept = new Set(rows.map((r) => r.id as string));
+            gone = [...players.keys()].filter((id) => !kept.has(id));
+          }
           continue;
         }
         const puts = result.puts[t];
@@ -139,15 +151,38 @@ async function applyLocal(db: ChessDB, result: MergeResult, read: LocalRead, rep
         const toDelete: string[] = [];
         keys.forEach((k, i) => {
           if (touched(i)) skipped++;
-          else if (i < puts.length) toPut.push(t === 'kv' ? withDeviceSettings(puts[i], current[i]) : puts[i]);
+          else if (i < puts.length) toPut.push(t === 'kv' ? withDeviceSettings(puts[i], current[i]) : t === 'players' ? withOwnDownloads(puts[i], current[i], stale) : puts[i]);
           else toDelete.push(k);
         });
         await table.bulkPut(toPut);
         await table.bulkDelete(toDelete);
+        if (t === 'players') gone = toDelete;
       }
+      if (gone.length) await db.playerGames.where('playerId').anyOf(gone).delete();
+      for (const [id, source] of stale) await db.playerGames.where('[playerId+source]').equals([id, source]).delete();
     },
   );
   return skipped;
+}
+
+/**
+ * A scouted player from the synced copy, with what this device has downloaded of their games (that
+ * stays on each device, as their games do), less an account changed on another device: its games
+ * here are the old account's (`stale`), as when you change it here (services/players).
+ */
+function withOwnDownloads(row: Row, current: Row | undefined, stale: [string, 'lichess' | 'chesscom' | 'otb'][]): Row {
+  const out = withoutDownloads(row);
+  if (!current) return out;
+  const covered = { ...((current.covered as Row | undefined) ?? {}) };
+  for (const s of ['lichess', 'chesscom'] as const) {
+    if (String(current[s] ?? '').toLowerCase() !== String(row[s] ?? '').toLowerCase()) {
+      stale.push([row.id, s]);
+      delete covered[s];
+    }
+  }
+  const links = (p: Row) => ((p.dbLinks ?? []) as { id: string }[]).map((l) => l.id).sort().join(',');
+  if (links(current) !== links(row)) stale.push([row.id, 'otb']);
+  return Object.keys(covered).length ? { ...out, covered } : out;
 }
 
 export interface SyncReport {
@@ -188,7 +223,10 @@ export async function syncOnce(
     step('Downloading from GitHub');
     const remote = await transport.read();
     if (remote.doc && remote.doc.format > SYNC_FORMAT) throw new Error('Your synced data was saved by a newer version of Tabiya — reload the app to update.');
-    // Saved by an older version: bring it up to date first (e.g. cards from before chapters).
+    // Saved by an older version: bring it up to date first (e.g. cards from before chapters), and save
+    // it in today's form even if nothing else changed (so older versions stop writing to it, and the
+    // scouted players' games come out of the gist).
+    const outdated = !!remote.doc && remote.doc.format < SYNC_FORMAT;
     if (remote.doc) remote.doc = upgradeSyncDoc(remote.doc);
     await pause();
     step('Comparing with this device');
@@ -202,11 +240,12 @@ export async function syncOnce(
       forceLocal: !replace && book.forceLocal,
     });
     let version = remote.version;
-    if (result.remoteChanged.length) {
+    if (result.remoteChanged.length || outdated) {
       try {
         step('Uploading to GitHub');
         await pause();
-        version = await transport.write(result.doc, remote.version, result.remoteChanged);
+        const changed = outdated ? [...new Set([...result.remoteChanged, 'players' as const])] : result.remoteChanged;
+        version = await transport.write(result.doc, remote.version, changed);
       } catch (e) {
         if (e instanceof RemoteChangedError && attempt < 3) continue;
         if (refusedWrite(e)) {

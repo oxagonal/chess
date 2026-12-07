@@ -225,8 +225,9 @@ export class GistTransport implements Transport {
     const entries = Object.entries(manifest.groups ?? {});
     const groups = new Map<string, { json: string; enc: Encoding; files: string[]; h?: string }>();
     if (manifest.format <= SYNC_FORMAT) {
-      // A few at a time.
-      const queue = [...entries];
+      // A few at a time; not the groups of a table that no longer syncs (scouted players' games: tens
+      // of megabytes). Their files are left out of the next save.
+      const queue = entries.filter(([group]) => parseGroup(group).table);
       const worker = async () => {
         for (let e = queue.shift(); e; e = queue.shift()) {
           const [group, { enc, files, h }] = e;
@@ -268,6 +269,7 @@ export class GistTransport implements Transport {
     const entries = Object.entries(manifest.groups ?? {});
     if (!entries.length) return { version, doc: null };
     for (const [group, { enc, files }] of entries) {
+      if (!parseGroup(group).table) continue;
       const parts = await Promise.all(
         files.map((name) => {
           const f = g.files[name];
@@ -301,7 +303,11 @@ export class GistTransport implements Transport {
     const had = new Set([...this.groups.keys()].map(tableOf));
     const rebuild = changed ? new Set(changed.filter(Boolean)) : undefined;
     if (rebuild) for (const t of SYNC_TABLES) if (!had.has(t) && doc.tables[t].rows.length + Object.keys(doc.tables[t].tombs).length > 0) rebuild.add(t);
-    if (rebuild) for (const [group, g] of this.groups) if (!rebuild.has(tableOf(group)!)) groups.set(group, { ...g, h: g.h ?? fingerprint(g.json) });
+    if (rebuild)
+      for (const [group, g] of this.groups) {
+        const t = tableOf(group);
+        if (t && !rebuild.has(t)) groups.set(group, { ...g, h: g.h ?? fingerprint(g.json) });
+      }
     for (const [group, json] of docGroups(doc, rebuild)) {
       const prev = this.groups.get(group);
       if (prev?.json === json) {
@@ -357,9 +363,9 @@ async function fileText(f: GistFile): Promise<string> {
 /**
  * Split into groups of rows (one file each) so that a change re-uploads little: GitHub keeps every
  * version of the gist, and a compressed file can't be stored as a small difference, so each sync adds
- * the whole of every group it changed to the gist's history. Review log and games by month, scouted
- * players' games by player and year, coverage by scope; and a big group (a busy month, your cards, your
- * moves) further split by a hash of each row's key. Plus tombstones.
+ * the whole of every group it changed to the gist's history. Review log and games by month, coverage by
+ * scope; and a big group (a busy month, your cards, your moves) further split by a hash of each row's
+ * key. Plus tombstones.
  */
 export function docGroups(doc: SyncDoc, only?: ReadonlySet<SyncTable>): Map<string, string> {
   const out = new Map<string, string>();
@@ -422,8 +428,6 @@ function shardOf(t: SyncTable, row: Row): string {
   const month = (at: unknown) => new Date(typeof at === 'number' ? at : 0).toISOString().slice(0, 7);
   if (t === 'reviewLog') return `${t}.${month(row.reviewedAt)}`;
   if (t === 'games') return `${t}.${month(row.playedAt)}`;
-  // A scouted player's games by year: downloading their latest games re-uploads only this year's.
-  if (t === 'playerGames') return `${t}.${safe(row.playerId ?? 'none')}.${month(row.playedAt).slice(0, 4)}`;
   // Each coverage run is its scope's row: re-running one re-uploads only that one.
   if (t === 'coverage') return `${t}.${safe(row.repId ?? 'none')}`;
   return t;

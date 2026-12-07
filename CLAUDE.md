@@ -28,4 +28,6 @@ branch: Cloudflare deploys every push to it.
   src/db/db.ts — never edit an existing version.
 - Device sync (src/services/cloudSync.ts, src/lib/syncMerge.ts) relies on every write to a synced table
   going through Dexie, which stamps `modifiedAt`. A new table holding user data must be added to
-  `SYNC_TABLES` (and to the backup's table list in src/services/backup.ts).
+  `SYNC_TABLES` (and to the backup's table list in src/services/backup.ts). The exception is data that
+  can be downloaded again and gets big: scouted players' games (`playerGames`) stay on each device,
+  because 30,000 of one player's games in every sync crashed phones.

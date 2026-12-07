@@ -15,13 +15,22 @@ import type { RepMove } from './types';
 import { mergeSettings } from './settingsMerge';
 import { cardIdOf, migrateCardRows } from './chapters';
 
-export const SYNC_TABLES = ['repertoires', 'moves', 'cards', 'reviewLog', 'games', 'coverage', 'kv', 'players', 'collections', 'puzzleLog', 'activity', 'tacticCards', 'endgames', 'playerGames', 'nicknames'] as const;
+/**
+ * Not scouted players' games (playerGames): tens of thousands of them (one player had 30,000) made
+ * every sync read them all, and phones crashed. Each device downloads its own from Lichess and
+ * Chess.com; what it has downloaded (Player.covered) stays on the device too (services/cloudSync).
+ */
+export const SYNC_TABLES = ['repertoires', 'moves', 'cards', 'reviewLog', 'games', 'coverage', 'kv', 'players', 'collections', 'puzzleLog', 'activity', 'tacticCards', 'endgames', 'nicknames'] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
 export type Row = Record<string, any>;
 
-/** 2: chapters — cards are per position and move (not per repertoire), coverage per color; repertoires (collections) added. */
-export const SYNC_FORMAT = 2;
+/**
+ * 2: chapters — cards are per position and move (not per repertoire), coverage per color; repertoires
+ * (collections) added. 3: scouted players' games no longer sync, nor what's downloaded of them (an
+ * older version of the app reading a copy without them would put them all back).
+ */
+export const SYNC_FORMAT = 3;
 
 /** Tombstones older than this are forgotten (a device that stays offline longer may bring deleted rows back). */
 export const TOMB_TTL_MS = 180 * 86_400_000;
@@ -114,20 +123,33 @@ function rowBirth(table: SyncTable, row: Row): number {
 }
 
 /**
- * A synced copy saved before chapters (format 1), in today's form: cards and review log moved to
- * per-position ids (as the database upgrade does on each device), old per-repertoire coverage runs
- * dropped. Tombstones of the old ids can't match anything any more and are dropped too.
+ * A synced copy saved by an older version, in today's form. Before chapters (format 1): cards and
+ * review log moved to per-position ids (as the database upgrade does on each device), old
+ * per-repertoire coverage runs dropped; tombstones of the old ids can't match anything any more and
+ * are dropped too. Before format 3: scouted players' games and what was downloaded of them dropped.
  */
 export function upgradeSyncDoc(doc: SyncDoc): SyncDoc {
   const tables = { ...doc.tables };
   // A table added since the copy was saved (by an older version of the app) starts empty.
   for (const t of SYNC_TABLES) tables[t] ??= { rows: [], tombs: {} };
+  // What each device has downloaded of a scouted player stays on that device (format 3).
+  if (tables.players.rows.some((r) => 'covered' in r)) tables.players = { ...tables.players, rows: tables.players.rows.map(withoutDownloads) };
   if (doc.format >= SYNC_FORMAT) return { ...doc, tables };
-  const next = migrateCardRows(tables.cards.rows, tables.reviewLog.rows);
-  tables.cards = { rows: next.cards, tombs: {} };
-  tables.reviewLog = { rows: next.logs, tombs: {} };
-  tables.coverage = { rows: [], tombs: {} };
+  if (doc.format < 2) {
+    const next = migrateCardRows(tables.cards.rows, tables.reviewLog.rows);
+    tables.cards = { rows: next.cards, tombs: {} };
+    tables.reviewLog = { rows: next.logs, tombs: {} };
+    tables.coverage = { rows: [], tombs: {} };
+  }
+  delete (tables as Record<string, TableDoc>).playerGames;
   return { ...doc, format: SYNC_FORMAT, tables };
+}
+
+/** A scouted player without what this device has downloaded of their games (that's per device). */
+export function withoutDownloads(row: Row): Row {
+  if (!('covered' in row)) return row;
+  const { covered: _, ...rest } = row;
+  return rest;
 }
 
 function canonical(v: unknown): string {

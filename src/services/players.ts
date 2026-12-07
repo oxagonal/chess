@@ -1,7 +1,7 @@
 /**
  * Players you scout (Builder → Players): saving them, and downloading their online games — since the
- * date chosen for each player, in its time controls — into `playerGames`, which syncs: another device
- * gets them with the rest of your data and only downloads what's newer.
+ * date chosen for each player, in its time controls — into `playerGames`. They don't sync (tens of
+ * thousands of games made every sync too heavy for a phone): each device downloads its own.
  */
 import { db, uid } from '../db/db';
 import { getSettings } from '../db/settings';
@@ -18,7 +18,7 @@ type Online = 'lichess' | 'chesscom';
 
 /**
  * What's been downloaded of a player's account: every game played from `from` to `to` in the time
- * controls `tc` (see Player.covered). Kept on the player, so it syncs with the games.
+ * controls `tc` (see Player.covered). Kept on the player, on this device only, as the games are.
  */
 interface Covered {
   from: number;
@@ -103,7 +103,7 @@ export interface PlayerRefresh {
 /**
  * A scouted player's game keeps its first moves only: the explorer reads 40 plies and the games list
  * shows a few past that (Lichess and Chess.com have the whole game). Their clocks aren't kept either:
- * a player with tens of thousands of games then takes a third of the room, here and in sync.
+ * a player with tens of thousands of games then takes a third of the room.
  */
 export const PLAYER_GAME_PLIES = 60;
 

@@ -5,7 +5,7 @@
  * the moves that would have kept it. Each drill comes back spaced: a clean finish waits longer, a
  * slip brings it back tomorrow. Time here counts as study (endgames) on the Plan tab.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Chess } from 'chessops/chess';
 import { makeFen, parseFen } from 'chessops/fen';
@@ -85,7 +85,12 @@ export function EndgamesPage({ route }: PageProps) {
   useEffect(() => {
     if (nextId !== undefined) replaceHash(nextId ? endgameHref(nextId) : href('endgames'));
   }, [nextId]);
-  const setPlaying = (p: Playable) => navigate('endgames', { drill: p.id });
+  const setPlaying = useCallback((p: Playable) => navigate('endgames', { drill: p.id }), []);
+  // Made again only when your progress changes (not on every step of the check of your games).
+  const groups = useMemo(
+    () => ENDGAME_GROUPS.map((g) => ({ name: g, id: `eg-${g.toLowerCase().replace(/[^a-z]+/g, '-')}`, items: ENDGAME_DRILLS.filter((d) => d.group === g).map((d) => fromDrill(d, progress.get(d.id))) })),
+    [progress],
+  );
   const playing = drillId && drillId !== 'next' ? all.find((p) => p.id === drillId) : undefined;
 
   if (!rows || drillId === 'next') return null;
@@ -108,7 +113,6 @@ export function EndgamesPage({ route }: PageProps) {
     );
 
   const learned = (ps: Playable[]) => ps.filter((p) => (p.progress?.clean ?? 0) > 0).length;
-  const groups = ENDGAME_GROUPS.map((g) => ({ name: g, id: `eg-${g.toLowerCase().replace(/[^a-z]+/g, '-')}`, items: ENDGAME_DRILLS.filter((d) => d.group === g).map((d) => fromDrill(d, progress.get(d.id))) }));
   const classics = groups.flatMap((g) => g.items);
   const up = next();
   // Nothing due or new: when the first comes back.
@@ -306,7 +310,7 @@ function SectionHead({ name, items, learned, children }: { name: string; items: 
  * The drills, as cards: the position, what to do, and where you are with it: due or new, or how far
  * along the spacing it is (a pip per clean finish in a row, up to the longest wait) and when it's back.
  */
-function DrillCards({ items, now, onPlay }: { items: Playable[]; now: number; onPlay: (p: Playable) => void }) {
+const DrillCards = memo(function DrillCards({ items, now, onPlay }: { items: Playable[]; now: number; onPlay: (p: Playable) => void }) {
   return (
     <div className="eg-cards">
       {items.map((p) => {
@@ -349,6 +353,19 @@ function DrillCards({ items, now, onPlay }: { items: Playable[]; now: number; on
         );
       })}
     </div>
+  );
+}, sameCards);
+
+/** The same cards: drawn again only when one of them changed (each write stamps `modifiedAt`). */
+function sameCards(a: { items: Playable[]; now: number; onPlay: unknown }, b: { items: Playable[]; now: number; onPlay: unknown }): boolean {
+  return (
+    a.now === b.now &&
+    a.onPlay === b.onPlay &&
+    a.items.length === b.items.length &&
+    a.items.every((p, i) => {
+      const q = b.items[i];
+      return p.id === q.id && p.fen === q.fen && p.progress?.modifiedAt === q.progress?.modifiedAt && p.progress?.due === q.progress?.due;
+    })
   );
 }
 

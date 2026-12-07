@@ -373,9 +373,9 @@ export interface Player {
   /** …in these time controls (unset = the ones you import for yourself). */
   timeClasses?: TimeClass[];
   /**
-   * What's been downloaded of each online account (synced with the games, so another device only
-   * fetches the rest): every game played from `from` to `to` in the time controls `tc`. Downloads go
-   * newest first and save this as they go, so a stopped one carries on further back next time.
+   * What's been downloaded of each online account on this device (it doesn't sync, as the games
+   * don't): every game played from `from` to `to` in the time controls `tc`. Downloads go newest
+   * first and save this as they go, so a stopped one carries on further back next time.
    * (Older rows have no `to`: everything since `from` up to the newest game downloaded.)
    */
   covered?: Partial<Record<'lichess' | 'chesscom', { from: number; to?: number; tc: TimeClass[] }>>;
@@ -385,8 +385,9 @@ export interface Player {
 }
 
 /**
- * A downloaded game of a scouted player, synced (one file per player), so each device doesn't
- * download them again. `userColor` is the scouted player's color. `id` is `${playerId}|${gameId}`.
+ * A downloaded game of a scouted player, on this device only: each device downloads its own (they
+ * used to sync, and 30,000 of one player's made phones crash). `userColor` is the scouted player's
+ * color. `id` is `${playerId}|${gameId}`.
  */
 export interface PlayerGame extends StoredGame {
   playerId: string;

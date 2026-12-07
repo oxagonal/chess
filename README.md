@@ -428,11 +428,12 @@ no server to run — the data goes to a secret gist in your GitHub account:
 2. Paste it into Settings → Connections → Sync between devices on your computer and press **Connect**.
 3. Do the same on your phone, with the same token (*Copy token for another device* helps).
 
-Repertoires, notes, training progress and history, games, scouted players and their games, coverage results and settings sync — your
-Lichess API token stays on each device. It syncs when the app opens, about 20 seconds after you change
+Repertoires, notes, training progress and history, games, scouted players, coverage results and settings sync — your
+Lichess API token stays on each device, and so do the scouted players' downloaded games: each device downloads its own
+when you open the player (tens of thousands of a player's games made every sync too heavy for a phone). It syncs when the app opens, about 20 seconds after you change
 something (at most every 2 minutes while you keep going), when you switch away from the app, and every minute
 while it's open if another device has synced. GitHub keeps every version of the gist, so big tables are split
-into small files (a busy month of games, your cards, a scouted player's games by year) and a sync uploads only
+into small files (a busy month of games, your cards) and a sync uploads only
 the ones that changed, and reads only the ones that changed (file by file, by their fingerprint in the gist's
 manifest; nothing at all when no other device has synced since). If GitHub ever refuses to save to the gist (it
 grew too big), Tabiya moves your data to a fresh gist by itself, and your other devices follow it; when sync keeps

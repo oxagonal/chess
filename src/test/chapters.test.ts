@@ -441,7 +441,7 @@ describe('moving to chapters', () => {
     doc.tables.reviewLog.rows = logs;
     doc.tables.cards.tombs = { [`r1|${k1}|e4`]: 5 };
     const up = upgradeSyncDoc(doc);
-    expect(up.format).toBe(2);
+    expect(up.format).toBe(3);
     expect(up.tables.cards.rows.map((c) => c.id)).toEqual([`${k1}|Nf3`]);
     expect(up.tables.cards.tombs).toEqual({});
 

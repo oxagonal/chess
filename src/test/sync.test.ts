@@ -10,6 +10,7 @@ import { GistTransport, GitHubError, RemoteChangedError, decode, docGroups, enco
 import { exportBackup, importBackup } from '../services/backup';
 import { markQuiet } from '../db/changes';
 import { mergeSettings, patchSettings } from '../lib/settingsMerge';
+import type { PlayerGame } from '../lib/types';
 
 /** The synced copy, kept in memory (stands in for the gist). */
 class MemoryRemote implements Transport {
@@ -297,20 +298,46 @@ describe('sync between two devices', () => {
     expect(mergeSettings(b, 20, a2, 30).newPerDay).toBe(4);
   });
 
-  it('syncs scouted players, their downloaded games and over-the-board games', async () => {
-    await db.players.add({ id: 'p1', name: 'Anna Smith', lichess: 'anna', covered: { lichess: { from: 0, tc: ['blitz'] } }, createdAt: clock });
+  it('syncs scouted players, not their games: each device downloads its own', async () => {
+    const game = (id: string, source: 'lichess' | 'chesscom'): PlayerGame => ({
+      id: `p1|${id}`,
+      playerId: 'p1',
+      gameId: id,
+      source,
+      account: 'anna',
+      url: '',
+      white: 'anna',
+      black: 'B',
+      userColor: 'white',
+      result: '1-0',
+      timeClass: 'blitz',
+      rated: true,
+      playedAt: clock,
+      sans: ['e4', 'c5'],
+    });
+    await db.players.add({ id: 'p1', name: 'Anna Smith', lichess: 'anna', chesscom: 'anna_c', covered: { lichess: { from: 0, tc: ['blitz'] }, chesscom: { from: 0, tc: ['blitz'] } }, createdAt: clock });
     await db.games.add({ id: 'otb:1', source: 'otb', account: 'otb', url: '', white: 'Me', black: 'Anna Smith', userColor: 'white', result: '1-0', timeClass: 'classical', rated: true, playedAt: clock, sans: ['e4'] });
-    await db.playerGames.add({ id: 'p1|lichess:x', playerId: 'p1', gameId: 'lichess:x', source: 'lichess', account: 'anna', url: '', white: 'anna', black: 'B', userColor: 'white', result: '1-0', timeClass: 'blitz', rated: true, playedAt: clock, sans: ['e4', 'c5'] });
+    await db.playerGames.bulkAdd([game('lichess:x', 'lichess'), game('chesscom:y', 'chesscom')]);
     await sync(db);
+    expect(remote.doc.tables.players.rows[0].covered).toBeUndefined();
+    expect('playerGames' in remote.doc.tables).toBe(false);
     await sync(phone);
+    // The player, but not her games, nor what the computer downloaded of them: the phone downloads its own.
     expect((await phone.players.get('p1'))?.lichess).toBe('anna');
-    // Her games, and what's been downloaded of her account: the phone needn't download them again.
-    expect((await phone.playerGames.get('p1|lichess:x'))?.sans).toEqual(['e4', 'c5']);
-    expect((await phone.players.get('p1'))?.covered?.lichess?.tc).toEqual(['blitz']);
+    expect(await phone.playerGames.count()).toBe(0);
+    expect((await phone.players.get('p1'))?.covered).toBeUndefined();
     expect((await phone.games.get('otb:1'))?.black).toBe('Anna Smith');
+    // Renamed on the phone: the computer keeps what it downloaded, but not the old Lichess account's games.
+    tick();
+    await phone.players.update('p1', { name: 'Anna S.', lichess: 'anna2' });
+    await sync(phone);
+    await sync(db);
+    expect((await db.players.get('p1'))?.name).toBe('Anna S.');
+    expect((await db.playerGames.toArray()).map((g) => g.id)).toEqual(['p1|chesscom:y']);
+    expect((await db.players.get('p1'))?.covered).toEqual({ chesscom: { from: 0, tc: ['blitz'] } });
+    // Deleted on the phone: gone on the computer too, with her games there.
     tick();
     await phone.players.delete('p1');
-    await phone.playerGames.where('playerId').equals('p1').delete();
     await sync(phone);
     await sync(db);
     expect(await db.players.count()).toBe(0);
@@ -391,7 +418,7 @@ describe('sync between two devices', () => {
 
 describe('gist storage', () => {
   /** Just enough of the GitHub gist API (and its raw files, by version). */
-  function fakeGitHub() {
+  function fakeGitHub(initial?: Record<string, string>) {
     const files: Record<string, string> = {};
     let version = 0;
     const uploads: string[][] = [];
@@ -435,12 +462,37 @@ describe('gist storage', () => {
       }
       return new Response('{}', { status: 404 });
     });
-    files[MANIFEST] = JSON.stringify({ app: 'chess-prep', format: 1, groups: {} });
+    Object.assign(files, initial ?? { [MANIFEST]: JSON.stringify({ app: 'chess-prep', format: 1, groups: {} }) });
     commit();
     return { files, uploads, downloads };
   }
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('takes scouted players’ games out of a gist saved before they stopped syncing, without downloading them', async () => {
+    const player = { id: 'p1', name: 'Anna', lichess: 'anna', covered: { lichess: { from: 0, tc: ['blitz'] } }, createdAt: 1, modifiedAt: 1 };
+    const pg = { id: 'p1|lichess:x', playerId: 'p1', gameId: 'lichess:x', source: 'lichess', sans: ['e4'], playedAt: 1, modifiedAt: 1 };
+    const gh = fakeGitHub({
+      [MANIFEST]: JSON.stringify({
+        app: 'chess-prep',
+        format: 2,
+        groups: { players: { enc: 'json', files: ['players.0.txt'] }, 'playerGames.p1.2026': { enc: 'json', files: ['playerGames.p1.2026.0.txt'] } },
+      }),
+      'players.0.txt': JSON.stringify([player]),
+      'playerGames.p1.2026.0.txt': JSON.stringify([pg]),
+    });
+    await syncOnce(db, new GistTransport('token', 'g1'));
+    expect(gh.downloads).not.toContain('playerGames.p1.2026.0.txt');
+    expect(await db.playerGames.count()).toBe(0);
+    expect((await db.players.get('p1'))?.covered).toBeUndefined();
+    // Saved again in today's form: no scouted games, no downloads on the player, and older versions of the app stop at it.
+    expect(gh.files['playerGames.p1.2026.0.txt']).toBeUndefined();
+    const manifest = JSON.parse(gh.files[MANIFEST]);
+    expect(manifest.format).toBe(3);
+    expect(Object.keys(manifest.groups).some((g) => g.startsWith('playerGames'))).toBe(false);
+    const players = JSON.parse(await decode(manifest.groups.players.files.map((f: string) => gh.files[f]).join(''), manifest.groups.players.enc)) as Row[];
+    expect(players.map((p) => [p.id, 'covered' in p])).toEqual([['p1', false]]);
+  });
 
   it('compresses, splits into files, and re-uploads only what changed', async () => {
     const gh = fakeGitHub();
@@ -520,13 +572,6 @@ describe('gist storage', () => {
       { cardId: 'a', reviewedAt: Date.UTC(2026, 1, 5) },
     ];
     expect([...docGroups(doc).keys()]).toEqual(['reviewLog.2026-01', 'reviewLog.2026-02']);
-    // A scouted player's games in files of their own, by year (new games change only this year's).
-    doc.tables.playerGames.rows = [
-      { id: 'p1|a', playerId: 'p1', playedAt: Date.UTC(2026, 3, 1) },
-      { id: 'p2|b', playerId: 'p2', playedAt: Date.UTC(2026, 3, 1) },
-      { id: 'p1|c', playerId: 'p1', playedAt: Date.UTC(2024, 3, 1) },
-    ];
-    expect([...docGroups(doc).keys()].filter((k) => k.startsWith('playerGames')).sort()).toEqual(['playerGames.p1.2024', 'playerGames.p1.2026', 'playerGames.p2.2026']);
     // A busy month of games in pieces (a change re-uploads one), a quiet one whole; each coverage run its own.
     doc.tables.games.rows = [
       ...Array.from({ length: 100 }, (_, i) => ({ id: `g${i}`, playedAt: Date.UTC(2026, 10, 1 + (i % 28)) })),
