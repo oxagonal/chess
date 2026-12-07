@@ -174,9 +174,12 @@ export function onScan(f: (s: ScanState) => void): () => void {
 export async function scanGames(signal?: AbortSignal): Promise<void> {
   if (scan.running) return;
   const since = Date.now() - SCAN_DAYS * 86_400_000;
-  const games = (await db.games.where('playedAt').aboveOrEqual(since).reverse().sortBy('playedAt')).filter((g) => g.userScore !== undefined);
-  const checked = new Set((await db.endgames.toArray()).map((p) => p.id));
-  const todo = games.filter((g) => reachesTablebase(g) && !checked.has(scanId(g.id)) && !checked.has(gameDrillId(g.id)) && endgameMoves(g).length > 0).slice(0, SCAN_MAX);
+  // By their ids first: only the games not checked yet are read (all of them, with their reviews and
+  // analysis, every time the page opened was a lot to hold on a phone).
+  const checked = new Set((await db.endgames.toCollection().primaryKeys()) as string[]);
+  const ids = ((await db.games.where('playedAt').aboveOrEqual(since).primaryKeys()) as string[]).filter((id) => !checked.has(scanId(id)) && !checked.has(gameDrillId(id)));
+  const games = (await db.games.bulkGet(ids)).filter((g): g is StoredGame => !!g && g.userScore !== undefined).sort((a, b) => b.playedAt - a.playedAt);
+  const todo = games.filter((g) => reachesTablebase(g) && endgameMoves(g).length > 0).slice(0, SCAN_MAX);
   set({ done: 0, total: todo.length, found: 0, running: true, error: undefined });
   try {
     for (const g of todo) {

@@ -62,6 +62,32 @@ describe('endgames from your games', () => {
   });
 });
 
+describe('the check of your games', () => {
+  it('reads only the games not checked yet and marks each one checked', async () => {
+    const { scanGames } = await import('../services/endgames');
+    const { gameDrillId, newProgress, scanId } = await import('../lib/endgame');
+    const { db } = await import('../db/db');
+    const now = Date.now();
+    const day = 86_400_000;
+    await db.games.bulkPut([
+      { ...game(0.5), id: 'older', playedAt: now - 2 * day },
+      { ...game(0.5), id: 'newer', playedAt: now - day },
+      { ...game(1), id: 'won', playedAt: now },
+      { ...game(0.5), id: 'checked', playedAt: now },
+    ]);
+    await db.endgames.put(newProgress(scanId('checked'), 'game'));
+    const read = vi.spyOn(db.games, 'bulkGet');
+    await scanGames();
+    expect([...(read.mock.calls[0][0] as string[])].sort()).toEqual(['newer', 'older', 'won']);
+    // A slip in each drawn game (Nf3 let the win go); nothing to practise in the one you won.
+    expect(await db.endgames.get(gameDrillId('newer'))).toMatchObject({ goal: 'win', game: { played: 'Nf3', best: ['d4'] } });
+    expect(await db.endgames.get(gameDrillId('older'))).toBeDefined();
+    expect(await db.endgames.get(scanId('won'))).toBeDefined();
+    expect(await db.endgames.get(gameDrillId('checked'))).toBeUndefined();
+    read.mockRestore();
+  });
+});
+
 describe('the other side in a drill', () => {
   it('plays, of its equal best moves, the one that leaves you the fewest that keep it', async () => {
     const { chooseReply } = await import('../services/endgames');

@@ -1787,6 +1787,10 @@ button.tb-move.best { font-weight: 650; }
 /* The board under the mouse over a move in an engine line. */
 .engine-preview { position: fixed; z-index: 1000; pointer-events: none; border-radius: 4px; overflow: hidden; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55); }
 .mini-board { position: relative; }
+/* Chessground gives every piece a layer of its own (will-change) so a moving piece is smooth. A small
+   board's pieces never move, and a page of them (the Endgames list: ~45 boards, 200+ pieces) made a
+   layer each, more than an iPhone's Safari has memory for: the page crashed. */
+.mini-board piece, .mini-board square { will-change: auto; }
 
 /* ---------- Home: Today ---------- */
 /* The day's list, puzzles first, with one button for the next step (TodayCard). */
