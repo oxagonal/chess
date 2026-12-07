@@ -655,7 +655,7 @@ button.danger-ghost { color: var(--warn); border-color: rgba(214, 160, 60, 0.5);
    (the position small, what to do, and where you are with it). */
 .eg-hero { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 18px; align-items: center; }
 .eg-hero-board, .eg-card { cursor: pointer; font: inherit; color: inherit; text-align: left; white-space: normal; }
-.eg-hero-board { display: block; padding: 0; border: none; background: none; border-radius: 6px; overflow: hidden; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
+.eg-hero-board { display: block; width: 160px; height: 160px; padding: 0; border: none; background: none; border-radius: 6px; overflow: hidden; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); }
 .eg-hero-board:hover:not(:disabled) { background: none; }
 .eg-hero-text { gap: 6px; min-width: 0; }
 .eg-kicker { color: var(--accent); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
@@ -684,8 +684,10 @@ button.danger-ghost { color: var(--warn); border-color: rgba(214, 160, 60, 0.5);
 }
 .eg-card:hover:not(:disabled) { background: var(--panel2); border-color: var(--border); }
 .eg-card.due { border-color: rgba(232, 161, 60, 0.45); }
-.eg-thumb { flex: none; width: 92px; border-radius: 4px; overflow: hidden; }
-.eg-thumb-empty { aspect-ratio: 1; background: var(--panel3); }
+.eg-thumb { flex: none; width: 92px; height: 92px; border-radius: 4px; overflow: hidden; }
+/* A box of its own size, drawn apart from the page (contain): the board is only put in while it's
+   near the screen (Endgames.tsx). */
+.eg-thumb-box { display: block; width: 100%; height: 100%; background: var(--panel3); contain: strict; }
 .eg-card-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .eg-card-title { font-weight: 650; font-size: 14px; line-height: 1.3; }
 .eg-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 10.5px; font-weight: 700; color: var(--bad); border: 1px solid rgba(224, 90, 85, 0.5); vertical-align: 1px; }
@@ -705,7 +707,8 @@ button.danger-ghost { color: var(--warn); border-color: rgba(214, 160, 60, 0.5);
   .eg-jump .chip-btn { flex: none; }
   .eg-section { scroll-margin-top: calc(56px + var(--safe-top)); }
   .eg-cards { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .eg-thumb { width: 68px; }
+  .eg-thumb { width: 68px; height: 68px; }
+  .eg-hero-board { width: 116px; height: 116px; }
 }
 .pp-actions .menu-pop button { color: var(--text); font-size: 14px; }
 .pp-actions .menu-trigger { min-height: 40px; min-width: 44px; padding: 0 12px; font-size: 14px; }

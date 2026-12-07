@@ -76,7 +76,10 @@ export async function recordTry(id: string, clean: boolean, base?: EndgameProgre
 }
 
 /** Your moves in the game in positions the tablebase knows: the position (full FEN) and the move. */
-function endgameMoves(g: StoredGame): { ply: number; fen: string; uci: string; san: string }[] {
+/** What the scan keeps of a game while it goes through it: not its review and analysis. */
+type ScanGame = Pick<StoredGame, 'id' | 'sans' | 'userScore' | 'userColor' | 'white' | 'black' | 'playedAt'>;
+
+function endgameMoves(g: Pick<StoredGame, 'sans' | 'userColor'>): { ply: number; fen: string; uci: string; san: string }[] {
   const out: { ply: number; fen: string; uci: string; san: string }[] = [];
   const pos = Chess.default();
   for (let i = 0; i < g.sans.length; i++) {
@@ -102,7 +105,7 @@ export function reachesTablebase(g: Pick<StoredGame, 'sans'>): boolean {
  * your moves: a few questions to the tablebase per game, not one per move. (If the last of your moves
  * still kept it, the result came off the board — on time, say — and there's nothing to practise.)
  */
-export async function findSlip(g: StoredGame, signal?: AbortSignal): Promise<Slip | undefined> {
+export async function findSlip(g: ScanGame, signal?: AbortSignal): Promise<Slip | undefined> {
   const moves = endgameMoves(g);
   if (!moves.length) return undefined;
   const result = resultOf(g.userScore);
@@ -147,6 +150,59 @@ export async function findSlip(g: StoredGame, signal?: AbortSignal): Promise<Sli
 /** How far back your games are checked, and at most how many in one go. */
 const SCAN_DAYS = 183;
 const SCAN_MAX = 120;
+/**
+ * Games read from the database at a time. Six months of games with their reviews is more than a
+ * phone's Safari can hold at once (the page crashed), and most of them never get to 7 pieces.
+ */
+const SCAN_CHUNK = 40;
+/**
+ * Games already read on this device that never get down to the tablebase (most of them): not read
+ * again. Kept on the device only (it's only to save reading), for the games still in the six months.
+ */
+const NOTHING_KEY = 'endgames.nothingToCheck.v1';
+let nothingToCheck: Set<string> | undefined;
+function nothingSet(): Set<string> {
+  if (!nothingToCheck) {
+    try {
+      nothingToCheck = new Set(JSON.parse(localStorage.getItem(NOTHING_KEY) ?? '[]') as string[]);
+    } catch {
+      nothingToCheck = new Set();
+    }
+  }
+  return nothingToCheck;
+}
+function keepNothing(recent: string[]) {
+  const all = nothingSet();
+  const kept = recent.filter((id) => all.has(id));
+  nothingToCheck = new Set(kept);
+  try {
+    localStorage.setItem(NOTHING_KEY, JSON.stringify(kept));
+  } catch {
+    // Full or not allowed: read again next time.
+  }
+}
+
+/**
+ * Set while the scan reads your games, cleared once it has: still set when the page opens, the reading
+ * was cut off (the app closed, or the page crashed), and the page waits to be asked before it reads
+ * again, rather than crash over and over.
+ */
+const READING_KEY = 'endgames.reading';
+export function scanCutShort(): boolean {
+  try {
+    return !!localStorage.getItem(READING_KEY);
+  } catch {
+    return false;
+  }
+}
+function reading(on: boolean) {
+  try {
+    if (on) localStorage.setItem(READING_KEY, String(Date.now()));
+    else localStorage.removeItem(READING_KEY);
+  } catch {
+    // Not allowed: no guard.
+  }
+}
 
 export interface ScanState {
   done: number;
@@ -173,15 +229,32 @@ export function onScan(f: (s: ScanState) => void): () => void {
 /** Go through your recent games not checked yet (newest first) for endgames you let slip. */
 export async function scanGames(signal?: AbortSignal): Promise<void> {
   if (scan.running) return;
-  const since = Date.now() - SCAN_DAYS * 86_400_000;
-  // By their ids first: only the games not checked yet are read (all of them, with their reviews and
-  // analysis, every time the page opened was a lot to hold on a phone).
-  const checked = new Set((await db.endgames.toCollection().primaryKeys()) as string[]);
-  const ids = ((await db.games.where('playedAt').aboveOrEqual(since).primaryKeys()) as string[]).filter((id) => !checked.has(scanId(id)) && !checked.has(gameDrillId(id)));
-  const games = (await db.games.bulkGet(ids)).filter((g): g is StoredGame => !!g && g.userScore !== undefined).sort((a, b) => b.playedAt - a.playedAt);
-  const todo = games.filter((g) => reachesTablebase(g) && endgameMoves(g).length > 0).slice(0, SCAN_MAX);
-  set({ done: 0, total: todo.length, found: 0, running: true, error: undefined });
+  set({ done: 0, total: 0, found: 0, running: true, error: undefined });
   try {
+    const since = Date.now() - SCAN_DAYS * 86_400_000;
+    // By their ids first (newest first), then a few at a time: only what the check needs is kept.
+    const checked = new Set((await db.endgames.toCollection().primaryKeys()) as string[]);
+    const recent = (await db.games.where('playedAt').aboveOrEqual(since).reverse().primaryKeys()) as string[];
+    const nothing = nothingSet();
+    const ids = recent.filter((id) => !nothing.has(id) && !checked.has(scanId(id)) && !checked.has(gameDrillId(id)));
+    const todo: ScanGame[] = [];
+    if (ids.length) reading(true);
+    for (let i = 0; i < ids.length && todo.length < SCAN_MAX; i += SCAN_CHUNK) {
+      if (signal?.aborted) return;
+      for (const g of await db.games.bulkGet(ids.slice(i, i + SCAN_CHUNK))) {
+        // (A game not over yet is looked at again next time.)
+        if (!g || g.userScore === undefined || todo.length >= SCAN_MAX) continue;
+        if (reachesTablebase(g) && endgameMoves(g).length > 0) {
+          const { id, sans, userScore, userColor, white, black, playedAt } = g;
+          todo.push({ id, sans, userScore, userColor, white, black, playedAt });
+        } else nothing.add(g.id);
+      }
+      // A breath between reads, for the page.
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    keepNothing(recent);
+    reading(false);
+    set({ total: todo.length });
     for (const g of todo) {
       if (signal?.aborted) break;
       const slip = await findSlip(g, signal);
@@ -201,6 +274,7 @@ export async function scanGames(signal?: AbortSignal): Promise<void> {
   } catch (e) {
     if ((e as Error).name !== 'AbortError') set({ error: (e as Error).message });
   } finally {
+    reading(false);
     set({ running: false });
   }
 }

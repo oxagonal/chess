@@ -86,6 +86,31 @@ describe('the check of your games', () => {
     expect(await db.endgames.get(gameDrillId('checked'))).toBeUndefined();
     read.mockRestore();
   });
+
+  it('remembers a check cut off while it read your games, and clears it once one finishes', async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v), removeItem: (k: string) => store.delete(k) });
+    const { scanCutShort, scanGames } = await import('../services/endgames');
+    expect(scanCutShort()).toBe(false);
+    store.set('endgames.reading', '1');
+    expect(scanCutShort()).toBe(true);
+    await scanGames();
+    expect(scanCutShort()).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('reads a game that never gets to the tablebase once', async () => {
+    const { scanGames } = await import('../services/endgames');
+    const { db } = await import('../db/db');
+    await db.games.put({ ...game(0.5), id: 'short', sans: [], playedAt: Date.now() });
+    const read = vi.spyOn(db.games, 'bulkGet');
+    await scanGames();
+    expect(read.mock.calls.flatMap((c) => c[0] as string[])).toEqual(['short']);
+    read.mockClear();
+    await scanGames();
+    expect(read).not.toHaveBeenCalled();
+    read.mockRestore();
+  });
 });
 
 describe('the other side in a drill', () => {

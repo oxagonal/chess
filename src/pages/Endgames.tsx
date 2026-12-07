@@ -5,7 +5,7 @@
  * the moves that would have kept it. Each drill comes back spaced: a clean finish waits longer, a
  * slip brings it back tomorrow. Time here counts as study (endgames) on the Plan tab.
  */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Chess } from 'chessops/chess';
 import { makeFen, parseFen } from 'chessops/fen';
@@ -19,7 +19,7 @@ import { fmtDate, MoreMenu } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
 import { bestReplies, finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
-import { chooseReply, onScan, recordTry, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
+import { chooseReply, onScan, recordTry, scanCutShort, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
@@ -62,10 +62,14 @@ export function EndgamesPage({ route }: PageProps) {
   const now = useNow();
   const drillId = route.query.get('drill') ?? undefined;
   const scan = useScan();
-  // Your new games' endgames are checked whenever you come here (each game once).
+  // Your new games' endgames are checked whenever you come here (each game once), once the page is up;
+  // not on its own if the last check was cut off while it read them.
+  const [held, setHeld] = useState(scanCutShort);
   useEffect(() => {
-    void scanGames();
-  }, []);
+    if (held) return;
+    const t = setTimeout(() => void scanGames(), 800);
+    return () => clearTimeout(t);
+  }, [held]);
   const progress = useMemo(() => new Map((rows ?? []).map((r) => [r.id, r])), [rows]);
   const fromGames = useMemo(
     () => (rows ?? []).filter((r) => r.source === 'game' && r.fen).map(fromGame).filter((x): x is Playable => !!x).sort((a, b) => b.game!.playedAt - a.game!.playedAt),
@@ -172,16 +176,24 @@ export function EndgamesPage({ route }: PageProps) {
 
       <section className="col eg-section" id="eg-games">
         <SectionHead name="From your games" items={fromGames} learned={learned(fromGames)}>
-          {!scan.running && scan.error && (
-            <button className="small" onClick={() => void scanGames()}>
-              Try again
+          {!scan.running && (scan.error || held) && (
+            <button
+              className="small"
+              onClick={() => {
+                setHeld(false);
+                void scanGames();
+              }}
+            >
+              {held ? 'Check them now' : 'Try again'}
             </button>
           )}
         </SectionHead>
         <div className="muted small">
           {scan.running
-            ? `Checking your games’ endgames… ${scan.done} of ${scan.total}${scan.found ? ` · ${scan.found} found` : ''}`
-            : 'Your games of the last six months that got down to 7 pieces or fewer. Where you let a win or a draw slip, the position is here to play again.'}
+            ? `Checking your games’ endgames…${scan.total ? ` ${scan.done} of ${scan.total}` : ''}${scan.found ? ` · ${scan.found} found` : ''}`
+            : held
+              ? 'The last check of your games was cut off before it finished, so it waits for you this time.'
+              : 'Your games of the last six months that got down to 7 pieces or fewer. Where you let a win or a draw slip, the position is here to play again.'}
           {scan.error && <span className="error-text"> {scan.error}</span>}
         </div>
         {scan.running && <div className="eg-scan" style={{ '--p': scan.total ? `${(100 * scan.done) / scan.total}%` : '0%' } as CSSProperties} />}
@@ -208,9 +220,15 @@ function useScan(): ScanState {
   return s;
 }
 
-/** The position, small (Black's at the bottom when Black is to play). */
+/**
+ * The position, small (Black's at the bottom when Black is to play), in a box of its own size (CSS).
+ * Only drawn while it's on or near the screen: the page has 50 and more of them, and every one at
+ * once was more than a phone's Safari could hold (the page crashed).
+ */
 const positions = new Map<string, Chess | null>();
 function Thumb({ fen }: { fen: string }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const near = useNearScreen(box);
   let pos = positions.get(fen);
   if (pos === undefined) {
     const setup = parseFen(fen);
@@ -218,7 +236,31 @@ function Thumb({ fen }: { fen: string }) {
     pos = p?.isOk ? p.value : null;
     positions.set(fen, pos);
   }
-  return pos ? <MiniBoard pos={pos} orientation={turnOf(fen)} size="fill" /> : <div className="eg-thumb-empty" />;
+  return (
+    <span ref={box} className="eg-thumb-box">
+      {near && pos && <MiniBoard pos={pos} orientation={turnOf(fen)} size="fill" />}
+    </span>
+  );
+}
+
+/** Whether the element is within a screen or so of what's shown (in the box that scrolls it). */
+function useNearScreen(ref: RefObject<HTMLElement | null>): boolean {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNear(true);
+      return;
+    }
+    // On a phone the app scrolls inside .app, not the window: the margin has to be the scroller's.
+    let root: HTMLElement | null = el.parentElement;
+    while (root && !/(auto|scroll)/.test(getComputedStyle(root).overflowY)) root = root.parentElement;
+    const io = new IntersectionObserver((es) => setNear(es[es.length - 1].isIntersecting), { root, rootMargin: '600px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return near;
 }
 
 /** "White to win", with a dot for the side. */
