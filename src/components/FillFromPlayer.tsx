@@ -20,21 +20,26 @@ export interface ChapterFill {
   chapter: { id: string; name: string; color: Color; oneInN?: number };
   /** Where the chapter's opening is (for its goal), when it isn't the start of the game. */
   openingKey?: string;
-  /** Where the lines start: the position, its ply and the moves to it. */
-  startKey: string;
-  ply: number;
-  prefix: { san: string; uci: string }[];
+  /** Where the lines can start: the board's position, and the chapter's opening when that's elsewhere. */
+  here: FillStart;
+  whole?: FillStart;
   /** Your moves the chapter has from a position, and whether it has a move. */
   mineAt: (key: string) => readonly { san: string; uci: string; toKey: string }[];
   has: (fromKey: string, san: string) => boolean;
   /** Changes whenever the chapter's moves do. */
   version: unknown;
-  /** Adds the moves (with the line up to the start). */
-  add: (edges: ImportedEdge[]) => Promise<{ added: number; mineAdded: number }>;
-  /** Goes to the end of a line (from the start) on the chapter's board. */
+  /** Adds the moves, with the line up to their start. */
+  add: (prefix: FillStart['prefix'], edges: ImportedEdge[]) => Promise<{ added: number; mineAdded: number }>;
+  /** Goes to the end of a line (from the start of the game) on the chapter's board. */
   go: (sans: string[]) => void;
-  /** Learn the new moves from the start on. */
-  learn: () => void;
+  /** Learn the new moves from a position on. */
+  learn: (atKey: string) => void;
+}
+
+/** A position to fill from, and the moves to it from the start of the game. */
+export interface FillStart {
+  key: string;
+  prefix: { san: string; uci: string; fromKey: string; key: string }[];
 }
 
 const MOVE_BARS = [3, 5, 10, 20, 50];
@@ -53,8 +58,15 @@ const side = (c: Color) => (c === 'white' ? 'White' : 'Black');
  * which replies you prepare for, and what that adds — then learn them.
  */
 export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: ChapterFill; playerId?: string; onClose: () => void }) {
-  const { chapter, startKey } = fill;
+  const { chapter } = fill;
   const color = chapter.color;
+  // The whole chapter (from its opening), or from the position on the board.
+  const [scope, setScope] = useState<'whole' | 'here'>('whole');
+  // (Once added, where they were added from: the chapter's lines part elsewhere now.)
+  const [done, setDone] = useState<{ added: number; mineAdded: number; result: FillResult; start: FillStart }>();
+  const start = done?.start ?? (scope === 'whole' && fill.whole ? fill.whole : fill.here);
+  const { key: startKey, prefix } = start;
+  const prefixKey = prefix.map((m) => m.uci).join(' ');
   const players = useLiveQuery(() => db.players.orderBy('name').toArray(), []);
   const [playerId, setPlayerId] = useState(initial);
   useEffect(() => {
@@ -71,11 +83,12 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
   const yourHere = mine?.get(startKey)?.total ?? 0;
   const [moveMin, setMoveMin] = useState<number>();
   const minMoves = moveMin ?? (theirHere >= 10 ? 10 : ([...MOVE_BARS].reverse().find((b) => b <= theirHere) ?? MOVE_BARS[0]));
+  const settings = useSettings();
   const [source, setSource] = useState<Source>();
-  const from: Source = source ?? (yourHere >= 3 ? 'yours' : 'theirs');
+  // Lichess at your rating once you're connected to it; else your games, if they get here.
+  const from: Source = source ?? (settings.lichessToken ? 'lichess' : yourHere >= 3 ? 'yours' : 'theirs');
   const [replyMin, setReplyMin] = useState({ yours: 2, theirs: 3 });
   // Lichess at your rating: to your coverage goal, or to 1 in N of the games from here.
-  const settings = useSettings();
   const params = lichessParams(settings);
   const pKey = JSON.stringify(params);
   const [toGoal, setToGoal] = useState(true);
@@ -83,7 +96,6 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
   const repN = repTarget(chapter, settings);
   const chapterN = settings.chapterOneInN > 0 && fill.openingKey ? settings.chapterOneInN : 0;
   const lichess = useLichessStats(from === 'lichess' && settings.loaded, pKey);
-  const [done, setDone] = useState<{ added: number; mineAdded: number; result: FillResult }>();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -115,7 +127,7 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
     let all = 1;
     let ofOpening = fill.openingKey === START_KEY ? 1 : undefined;
     let k: string | undefined = START_KEY;
-    for (const m of fill.prefix) {
+    for (const m of prefix) {
       const pos: ReturnType<typeof posFromFen> = k ? posFromFen(k) : undefined;
       if (!pos || !k) break;
       if (k === fill.openingKey) ofOpening = 1;
@@ -142,7 +154,7 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
     return { result, missing, fromHere };
     // (`fill` is new on every render of the chapter; what it reads changes with its version.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, mine, from, startKey, color, minMoves, replyMin, fill.version, lichess.stats, toGoal, oneIn, repN, chapterN]);
+  }, [ready, mine, from, startKey, prefixKey, color, minMoves, replyMin, fill.version, lichess.stats, toGoal, oneIn, repN, chapterN]);
   const missingKey = computed?.missing.join(',') ?? '';
   useEffect(() => {
     if (computed?.missing.length) lichess.request(computed.missing);
@@ -159,7 +171,7 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
   const [peek, setPeek] = useState<string[]>();
   const shown = useMemo(() => {
     let p = posFromFen(startKey);
-    let last = fill.prefix.at(-1)?.uci;
+    let last = prefix.at(-1)?.uci;
     for (const san of peek ?? []) {
       const r = p && playSan(p, san);
       if (!r) break;
@@ -167,17 +179,19 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
       last = r.uci;
     }
     return p && { pos: p, last };
-  }, [startKey, peek, fill.prefix]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startKey, peek, prefixKey]);
   const add = async () => {
     if (!result) return;
     setBusy(true);
     try {
-      setDone({ ...(await fill.add(result.edges)), result });
+      const at = start;
+      setDone({ ...(await fill.add(prefix, result.edges)), result, start: at });
     } finally {
       setBusy(false);
     }
   };
-  const line = (sans: string[]) => compactLine(sans, fill.ply);
+  const line = (sans: string[]) => compactLine(sans, prefix.length);
 
   return createPortal(
     <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -190,8 +204,33 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
           )}
           <div className="col" style={{ gap: 2, minWidth: 0, flex: 1 }}>
             <div className="fill-title">Fill “{chapter.name}” from a player’s games</div>
+            {fill.whole && (
+              <div className="segmented fill-scope" role="radiogroup" aria-label="Where to fill from">
+                {(
+                  [
+                    ['whole', 'Whole chapter', 'From the chapter’s opening: all of its lines'],
+                    ['here', 'From here', 'From the position on the chapter’s board'],
+                  ] as const
+                ).map(([v, label, title]) => (
+                  <button
+                    key={v}
+                    role="radio"
+                    aria-checked={scope === v}
+                    className={`small ${scope === v ? 'active' : ''}`}
+                    title={title}
+                    disabled={!!done}
+                    onClick={() => {
+                      setScope(v);
+                      setPeek(undefined);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="muted small">
-              From {fill.prefix.length ? <span className="mono">{compactLine(fill.prefix.map((m) => m.san))}</span> : 'the start'} · you have {side(color)}
+              From {prefix.length ? <span className="mono">{compactLine(prefix.map((m) => m.san))}</span> : 'the start'} · you have {side(color)}
             </div>
             {peek && (
               <div className="small">
@@ -376,7 +415,7 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
                           · {g.share !== undefined ? `1 in ${Math.round(1 / g.share).toLocaleString()} games from here` : `played ${plural(g.games, 'time')}`} · {name}{' '}
                           {g.theirs ? `was there ${plural(g.theirs, 'time')}` : 'never was'} ·{' '}
                         </span>
-                        <button className="linklike" onClick={() => fill.go(g.sans)} title="Close this and go there in the chapter, to answer it yourself">
+                        <button className="linklike" onClick={() => fill.go([...prefix.map((m) => m.san), ...g.sans])} title="Close this and go there in the chapter, to answer it yourself">
                           go there
                         </button>
                       </li>
@@ -403,7 +442,7 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
 
         <div className="row fill-foot">
           {done?.mineAdded ? (
-            <button className="primary" onClick={fill.learn}>
+            <button className="primary" onClick={() => fill.learn(startKey)}>
               Learn them now
             </button>
           ) : (

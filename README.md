@@ -201,12 +201,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
   games, Players) on this device.
   **Fill from a player's games** (a chapter's ⋯ menu, or *Fill this chapter from {player}'s games…* under the
-  Players tab) fills a chapter from the position on the board: Esserman's Morra, say. A dialog in three boxes:
+  Players tab) fills a chapter: Esserman's Morra, say. By default the **whole chapter**, from its opening (or
+  from where its lines first part, if that's sooner); or **from here**, the position on the board. A dialog in three boxes:
   **1. Your moves**: whose games, and the move they play most in positions they've had at least 3, 5, 10, 20
   or 50 times (10 by default; where the chapter has a move of yours, it keeps yours). **2. Replies to
   prepare for**: the ones *you* meet (played at least N times in your games, the My games tab's period), the
   ones *they* met (at least N times in their games), or the ones **played at your rating** (the Lichess
-  explorer at your bands and time controls), either **to your goal**, as deep as Coverage asks (1 in N of
+  explorer at your bands and time controls; the default once Lichess is connected), either **to your goal**, as deep as Coverage asks (1 in N of
   all your games with that color, or the chapter goal's 1 in N of the games that reach the chapter's
   opening, whichever goes deeper; it also says what that is as a share of the games from here), or to at
   least 1 in 10, 20, 50, 100 or 200 of the games from here. The Lichess positions are looked up as needed

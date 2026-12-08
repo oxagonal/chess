@@ -5,7 +5,7 @@ import { db } from '../db/db';
 import { addEdges, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, splitOff } from '../db/repertoire';
 import { loadOpeningIndex, nameParts } from '../lib/openingNames';
 import { OpeningName } from '../components/OpeningName';
-import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, entersOtherOpening, holds, keysFrom, misfiledLines, nextHole, outranks, scopeAt, sourcesOf, trainable, type ChapterGap, type ChapterPart, type ChapterScope, type ClaimRules } from '../lib/chapters';
+import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPosition, chapterTerritory, chapterTrunk, entersOtherChapter, entersOtherOpening, holds, keysFrom, misfiledLines, nextHole, outranks, scopeAt, sourcesOf, trainable, type ChapterGap, type ChapterPart, type ChapterScope, type ClaimRules } from '../lib/chapters';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { ChaptersPanel, ChapterSwitcher } from '../components/ChaptersPanel';
 import { repTarget, useSettings, updateSettings } from '../db/settings';
@@ -757,6 +757,15 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
       </button>
     </>
   );
+  // Fill the whole chapter from its opening, or from where its lines first part if that's sooner (all of
+  // them go through there).
+  const fillWhole = (() => {
+    if (!filling || !graph || !chapterOpening) return undefined;
+    const { trunk } = chapterTrunk(graph);
+    const moves = chapterOpening.moves.length <= trunk.length ? chapterOpening.moves : trunk;
+    const at = moves.length ? moves[moves.length - 1].toKey : graph.root;
+    return at === key ? undefined : { key: at, prefix: moves.map((m) => ({ san: m.san, uci: m.uci, fromKey: m.fromKey, key: m.toKey })) };
+  })();
   const fillDialog = filling && !colorMode && (
     <FillFromPlayer
       playerId={filling.playerId}
@@ -764,18 +773,19 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
       fill={{
         chapter: rep,
         openingKey: chapterOpening?.key,
-        startKey: key,
-        ply: cursor,
-        prefix: line.slice(0, cursor),
+        here: { key, prefix: line.slice(0, cursor) },
+        whole: fillWhole,
         mineAt: (k) => graph.childrenOf(k).filter((c) => c.mine),
         has: (from, san) => !!graph.edge(from, san),
         version: graph,
-        add: (edges) => addEdges(rep.id, [...toEdges(line.slice(0, cursor)), ...edges]),
+        add: (prefix, edges) => addEdges(rep.id, [...toEdges(prefix), ...edges]),
         go: (sans) => {
           setFilling(null);
-          playMoves(sans);
+          const l = lineFromSans(sans);
+          setLine(l);
+          setCursor(l.length);
         },
-        learn: () => navigate('train', { rep: rep.id, mode: 'learn', at: key, t: String(Date.now()) }),
+        learn: (at) => navigate('train', { rep: rep.id, mode: 'learn', at, t: String(Date.now()) }),
       }}
     />
   );

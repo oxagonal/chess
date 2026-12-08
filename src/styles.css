@@ -1860,6 +1860,7 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 .fill-done .fill-step { background: var(--good); color: #10200a; }
 .fill-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; }
 .fill-sources { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fill-scope { align-self: flex-start; margin: 4px 0 2px; }
 .fill-targets { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .fill-target { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
 .fill-target > input { margin-top: 3px; flex: none; }
