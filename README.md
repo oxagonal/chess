@@ -200,6 +200,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   and shared by every explorer pane, so switching tabs, panes or pages doesn't count them again; games
   that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
   games, Players) on this device.
+  In a chapter, **+ Add {player}'s lines from here** (under the Players tab's table) fills the chapter from
+  that player's games: Esserman's Morra, say. On your move it takes the one they play most (or follows yours
+  where the chapter has one); on the other side's, every reply played in at least 2, 3, 5, 10, 20 or 50 of
+  the games (you pick), so each line ends on your move. It lists the lines first, with how many games
+  reached each, and adds only what the chapter doesn't have; your new moves go to Learn.
 - **Explorer columns** — the explorer's ⚙ picks its columns (games, %, 1 in N, Stockfish eval, result, last
   played; saved with your settings, so they sync). In *My games* and *Players* each move shows when it was
   last played, and 🔍 lists the games behind a move or the position (any move order) on the Games tab.

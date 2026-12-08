@@ -14,6 +14,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { PlayersBar, filterBySource, usePlayerGames, useScoutPlayerId, type ScoutGames, type ScoutSource } from './PlayersScout';
 import { accountsOf, siteName } from '../lib/players';
+import { FillFromPlayer, type ChapterFill } from './FillFromPlayer';
 import { useRecentGames } from '../hooks';
 import { GameRangeSelect } from './GameRangeSelect';
 import { TableWrap, WdlBar, agoLabel, agoShort, fmtDate, shortCount } from './ui';
@@ -210,6 +211,8 @@ interface Props {
   lastSan?: string;
   /** Remembers the tab under this name (per device): each explorer pane keeps its own. */
   remember?: string;
+  /** In a chapter: the Players tab can add lines from a player's games to it. */
+  fill?: ChapterFill;
 }
 
 const TABS: Tab[] = ['lichess', 'masters', 'mine', 'players'];
@@ -236,7 +239,7 @@ function useRememberedTab(name: string | undefined): [Tab, (t: Tab) => void] {
   return [tab, set];
 }
 
-export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, remember }: Props) {
+export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, remember, fill }: Props) {
   const settings = useSettings();
   const cols = new Set(settings.explorerColumns);
   // On your own turn every move you choose is reached as often as the position itself, so it's only useful for replies.
@@ -266,6 +269,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   useEffect(() => setPlayerAs(opposite(color)), [color]);
   const scout = usePlayerGames(tab === 'players' ? playerId : undefined);
   const [playerSource, setPlayerSource] = useState<ScoutSource>('all');
+  const [filling, setFilling] = useState(false);
   const scoutGames = useMemo(() => (scout ? filterBySource(scout.games, playerSource) : undefined), [scout, playerSource]);
   const { ready: scoutReady, counting } = useGrowingIndex(scoutGames, playerAs, playerId && `${playerId}|${playerSource}`, scout?.alts);
   // Their other accounts' games (a speedrun account…), counted apart in their own color.
@@ -614,6 +618,14 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
           Show fewer
         </button>
       )}
+      {tab === 'players' && fill && scout && scoutReady && total > 0 &&
+        (filling ? (
+          <FillFromPlayer index={scoutReady.index} fenKey={fenKey} color={color} name={scout.player.name} as={playerAs} fill={fill} onClose={() => setFilling(false)} />
+        ) : (
+          <button className="small ghost show-all" onClick={() => setFilling(true)} title={`Add the lines from ${scout.player.name}’s games from this position to the chapter`}>
+            + Add {scout.player.name}’s lines from here…
+          </button>
+        ))}
       {data && total > 0 && (
         <div className="row muted small" style={{ marginTop: 6 }}>
           <span>

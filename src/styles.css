@@ -1846,3 +1846,7 @@ button.tb-move.best { font-weight: 650; }
 td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: var(--alt); vertical-align: 2px; }
 .alt-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--alt); vertical-align: 1px; }
 .alt-games { white-space: nowrap; }
+
+/* Explorer → Players, in a chapter: the lines a player's games would add. */
+.fill-player .fill-lines { margin: 0; padding-left: 22px; max-height: 220px; overflow-y: auto; }
+.fill-player .fill-lines li { padding: 1px 0; }

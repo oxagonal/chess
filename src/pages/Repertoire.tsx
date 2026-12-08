@@ -1252,6 +1252,17 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
       onAdd={(san) => play(san, true)}
       onDelete={(id, san) => removeMove(id, san)}
       reachHere={reach.loading ? undefined : reach.prob}
+      fill={
+        colorMode || !graph
+          ? undefined
+          : {
+              ply: cursor,
+              version: graph,
+              mineAt: (k) => graph.childrenOf(k).filter((c) => c.mine),
+              has: (from, san) => !!graph.edge(from, san),
+              add: (edges) => addEdges(repId, [...toEdges(line.slice(0, cursor)), ...edges]),
+            }
+      }
     />
   );
 
