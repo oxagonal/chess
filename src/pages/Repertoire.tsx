@@ -772,6 +772,7 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
       onClose={() => setFilling(null)}
       fill={{
         chapter: rep,
+        oneInN: goalN,
         openingKey: chapterOpening?.key,
         here: { key, prefix: line.slice(0, cursor) },
         whole: fillWhole,

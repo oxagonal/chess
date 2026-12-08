@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { repTarget, useSettings } from '../db/settings';
+import { useSettings } from '../db/settings';
 import { compactLine, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
 import { fillFromGames, type FillResult, type GamesIndex, type ReachGoal } from '../lib/fillFromGames';
 import { edgesForLine } from '../lib/lines';
@@ -18,7 +18,9 @@ import { useGrowingIndex, usePlayerGames } from './PlayersScout';
 
 /** What the chapter gives the dialog. */
 export interface ChapterFill {
-  chapter: { id: string; name: string; color: Color; oneInN?: number };
+  chapter: { id: string; name: string; color: Color };
+  /** The coverage goal the chapter is checked against (1 in N of your games with its color: the color's, as Next gap uses). */
+  oneInN: number;
   /** Where the chapter's opening is (for its goal), when it isn't the start of the game. */
   openingKey?: string;
   /** Where the lines can start: the board's position, and the chapter's opening when that's elsewhere. */
@@ -47,7 +49,7 @@ export interface FillStart {
 
 const MOVE_BARS = [3, 5, 10, 20, 50];
 const REPLY_BARS = [1, 2, 3, 5, 10, 20];
-const ONE_IN_BARS = [10, 20, 50, 100, 200];
+const ONE_IN_BARS = [10, 20, 50, 100, 200, 500];
 const NO_STATS: ReadonlyMap<string, PositionStats> = new Map();
 
 type Source = 'yours' | 'theirs' | 'lichess';
@@ -115,7 +117,7 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
   const pKey = JSON.stringify(params);
   const [toGoal, setToGoal] = useState(true);
   const [oneIn, setOneIn] = useState(20);
-  const repN = repTarget(chapter, settings);
+  const repN = fill.oneInN;
   const chapterN = settings.chapterOneInN > 0 && fill.openingKey ? settings.chapterOneInN : 0;
   const lichess = useLichessStats(from === 'lichess' && settings.loaded, pKey);
   const [busy, setBusy] = useState(false);
