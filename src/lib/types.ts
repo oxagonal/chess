@@ -182,6 +182,8 @@ export interface MoveStat {
   averageRating?: number;
   /** When it was last played here (explorers built from your or a scouted player's games). */
   lastPlayed?: number;
+  /** A scouted player's: how many of the games are from their other accounts. */
+  alt?: number;
 }
 
 export interface PositionStats {
@@ -194,6 +196,8 @@ export interface PositionStats {
   opening?: { eco: string; name: string };
   /** When the position was last reached (explorers built from games). */
   lastPlayed?: number;
+  /** A scouted player's: how many of the games are from their other accounts. */
+  alt?: number;
   /** Masters: the best-known games through the position (fetched with them since plans). */
   topGames?: TopGame[];
 }
@@ -361,6 +365,11 @@ export interface Player {
   name: string;
   lichess?: string;
   chesscom?: string;
+  /**
+   * Their other accounts (a speedrun account, an old one): downloaded too, and shown in their own
+   * color in the explorer.
+   */
+  alts?: Partial<Record<'lichess' | 'chesscom', string[]>>;
   /** Their games added by hand as PGN (tournament bulletins and the like). */
   pgn?: string;
   /** Names in the over-the-board games database that are this player (often several spellings). */
@@ -374,11 +383,12 @@ export interface Player {
   timeClasses?: TimeClass[];
   /**
    * What's been downloaded of each online account on this device (it doesn't sync, as the games
-   * don't): every game played from `from` to `to` in the time controls `tc`. Downloads go newest
-   * first and save this as they go, so a stopped one carries on further back next time.
-   * (Older rows have no `to`: everything since `from` up to the newest game downloaded.)
+   * don't), by `${site}:${username}` (lowercase): every game played from `from` to `to` in the time
+   * controls `tc`. Downloads go newest first and save this as they go, so a stopped one carries on
+   * further back next time. (Older rows have the main accounts under 'lichess' and 'chesscom', and
+   * some have no `to`: everything since `from` up to the newest game downloaded.)
    */
-  covered?: Partial<Record<'lichess' | 'chesscom', { from: number; to?: number; tc: TimeClass[] }>>;
+  covered?: Partial<Record<string, { from: number; to?: number; tc: TimeClass[] }>>;
   createdAt: number;
   /** Set automatically on every write; the newer copy wins when devices sync. */
   modifiedAt?: number;

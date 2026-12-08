@@ -72,11 +72,18 @@ function stillReaches(target: Position): (pos: Position) => boolean {
  * and how those games ended. Used both as an explorer tab and as a probability source for the
  * "1 in N" analysis (what *your* opponents actually play against you).
  */
+/** Which games an index counts (`color`: only those the player had White or Black in), and which are from other accounts. */
+export interface IndexFilter {
+  color?: Color;
+  isAlt?: (g: StoredGame) => boolean;
+}
+
 export class GameStatsIndex {
   // Built for players with tens of thousands of games: positions are found by a 64-bit hash of what
   // their key holds (no FEN strings), in an open-addressing table, and counts live in typed arrays —
   // a fifth of the memory of maps of objects, and faster to build.
   private readonly color?: Color;
+  private readonly isAlt?: (g: StoredGame) => boolean;
   private readonly maxPly: number;
   private cap = 1 << 12;
   private h1 = new Int32Array(this.cap);
@@ -101,11 +108,19 @@ export class GameStatsIndex {
   private mDraws = new Int32Array(1024);
   private mBlack = new Int32Array(1024);
   private mLast = new Float64Array(1024);
+  /** With `isAlt`: games from a scouted player's other accounts, per position and per move. */
+  private alt?: Int32Array;
+  private mAlt?: Int32Array;
   private readonly strings: string[] = [];
   private readonly stringIds = new Map<string, number>();
 
-  constructor(games: readonly StoredGame[] = [], filter?: { color?: Color }, maxPly = EXPLORER_PLIES) {
+  constructor(games: readonly StoredGame[] = [], filter?: IndexFilter, maxPly = EXPLORER_PLIES) {
     this.color = filter?.color;
+    this.isAlt = filter?.isAlt;
+    if (this.isAlt) {
+      this.alt = new Int32Array(this.total.length);
+      this.mAlt = new Int32Array(this.next.length);
+    }
     this.maxPly = maxPly;
     this.add(games);
   }
@@ -114,7 +129,7 @@ export class GameStatsIndex {
    * Built a few hundred games at a time, letting the page carry on in between (a player with tens of
    * thousands of games takes seconds). Stops with an AbortError when `signal` aborts.
    */
-  static async build(games: readonly StoredGame[], filter?: { color?: Color }, opts: { signal?: AbortSignal; onProgress?: (done: number) => void } = {}): Promise<GameStatsIndex> {
+  static async build(games: readonly StoredGame[], filter?: IndexFilter, opts: { signal?: AbortSignal; onProgress?: (done: number) => void } = {}): Promise<GameStatsIndex> {
     const idx = new GameStatsIndex([], filter);
     await idx.addInSlices(games, opts);
     return idx;
@@ -141,6 +156,7 @@ export class GameStatsIndex {
     const b = g.result === '0-1' ? 1 : 0;
     const d = g.result === '1/2-1/2' ? 1 : 0;
     const at = g.playedAt || 0;
+    const a = this.isAlt?.(g) ? 1 : 0;
     const pos = startPos();
     for (let i = 0; i < Math.min(this.maxPly, g.sans.length); i++) {
       const move = parseSan(pos, cleanSan(g.sans[i]));
@@ -152,6 +168,7 @@ export class GameStatsIndex {
       this.black[p] += b;
       this.draws[p] += d;
       if (at > this.last[p]) this.last[p] = at;
+      if (a) this.alt![p]++;
       const uci = this.intern(stdUci(pos, move));
       let m = this.head[p] - 1;
       while (m >= 0 && this.moveUci[m] !== uci) m = this.next[m] - 1;
@@ -162,6 +179,8 @@ export class GameStatsIndex {
       this.mDraws[m] += d;
       // (0 = undated, e.g. pasted PGN without a date)
       if (at > this.mLast[m]) this.mLast[m] = at;
+      // (As the move's games are counted: those with a result.)
+      if (a && w + b + d) this.mAlt![m]++;
       pos.play(move);
     }
   }
@@ -181,12 +200,14 @@ export class GameStatsIndex {
         draws: this.mDraws[m],
         black: this.mBlack[m],
         ...(this.mLast[m] ? { lastPlayed: this.mLast[m] } : {}),
+        ...(this.mAlt?.[m] ? { alt: this.mAlt[m] } : {}),
       });
     }
     // In the order first played (they're chained newest first), then the most played first.
     moves.reverse().sort((a, b) => b.white + b.draws + b.black - (a.white + a.draws + a.black));
     const last = this.last[p];
-    return { total: this.total[p], white: this.white[p], draws: this.draws[p], black: this.black[p], moves, ...(last ? { lastPlayed: last } : {}) };
+    const alt = this.alt?.[p];
+    return { total: this.total[p], white: this.white[p], draws: this.draws[p], black: this.black[p], moves, ...(last ? { lastPlayed: last } : {}), ...(alt ? { alt } : {}) };
   }
 
   get positions(): number {
@@ -246,6 +267,7 @@ export class GameStatsIndex {
     this.black = grown(this.black, n);
     this.last = grown(this.last, n);
     this.head = grown(this.head, n);
+    if (this.alt) this.alt = grown(this.alt, n);
   }
 
   private newMove(p: number, uci: number, san: number): number {
@@ -259,6 +281,7 @@ export class GameStatsIndex {
       this.mDraws = grown(this.mDraws, n);
       this.mBlack = grown(this.mBlack, n);
       this.mLast = grown(this.mLast, n);
+      if (this.mAlt) this.mAlt = grown(this.mAlt, n);
     }
     this.moveUci[m] = uci;
     this.moveSan[m] = san;

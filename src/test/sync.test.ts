@@ -299,12 +299,12 @@ describe('sync between two devices', () => {
   });
 
   it('syncs scouted players, not their games: each device downloads its own', async () => {
-    const game = (id: string, source: 'lichess' | 'chesscom'): PlayerGame => ({
+    const game = (id: string, source: 'lichess' | 'chesscom', account = source === 'lichess' ? 'anna' : 'anna_c'): PlayerGame => ({
       id: `p1|${id}`,
       playerId: 'p1',
       gameId: id,
       source,
-      account: 'anna',
+      account,
       url: '',
       white: 'anna',
       black: 'B',
@@ -327,6 +327,19 @@ describe('sync between two devices', () => {
     expect(await phone.playerGames.count()).toBe(0);
     expect((await phone.players.get('p1'))?.covered).toBeUndefined();
     expect((await phone.games.get('otb:1'))?.black).toBe('Anna Smith');
+    // Another account added on the computer, then taken off on the phone: its games go on the computer.
+    tick();
+    await db.players.update('p1', { alts: { chesscom: ['anna_blitz'] }, covered: { lichess: { from: 0, tc: ['blitz'] }, chesscom: { from: 0, tc: ['blitz'] }, 'chesscom:anna_blitz': { from: 0, tc: ['blitz'] } } });
+    await db.playerGames.add(game('chesscom:z', 'chesscom', 'anna_blitz'));
+    await sync(db);
+    await sync(phone);
+    expect((await phone.players.get('p1'))?.alts).toEqual({ chesscom: ['anna_blitz'] });
+    tick();
+    await phone.players.update('p1', { alts: undefined });
+    await sync(phone);
+    await sync(db);
+    expect((await db.playerGames.toArray()).map((g) => g.id).sort()).toEqual(['p1|chesscom:y', 'p1|lichess:x']);
+    expect(Object.keys((await db.players.get('p1'))?.covered ?? {}).sort()).toEqual(['chesscom', 'lichess']);
     // Renamed on the phone: the computer keeps what it downloaded, but not the old Lichess account's games.
     tick();
     await phone.players.update('p1', { name: 'Anna S.', lichess: 'anna2' });

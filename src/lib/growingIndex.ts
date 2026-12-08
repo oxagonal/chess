@@ -3,7 +3,7 @@
  * you switch the explorer's tabs, panes or pages. A player with 30,000 games takes a while to count:
  * it's done once, and games that download later are counted in on top.
  */
-import { GameStatsIndex } from './mygames';
+import { GameStatsIndex, type IndexFilter } from './mygames';
 import type { Color } from './chess';
 import type { StoredGame } from './types';
 
@@ -32,8 +32,13 @@ export class GrowingIndex {
   private running = false;
   private listeners = new Set<() => void>();
 
-  constructor(private readonly color: Color) {
-    this.index = new GameStatsIndex([], { color });
+  private filter: IndexFilter;
+  /** Names the player's other accounts the count is for. */
+  private altKey = '';
+
+  constructor(color: Color) {
+    this.filter = { color };
+    this.index = new GameStatsIndex([], this.filter);
   }
 
   subscribe = (fn: () => void) => {
@@ -52,13 +57,19 @@ export class GrowingIndex {
     for (const fn of [...this.listeners]) fn();
   }
 
-  /** The player's games as they are now: new ones are counted in; if some went away, it starts over. */
-  feed(games: readonly StoredGame[]) {
+  /**
+   * The player's games as they are now: new ones are counted in; if some went away, or their other
+   * accounts changed (`alts`: which games are from those, and a key naming them), it starts over.
+   */
+  feed(games: readonly StoredGame[], alts?: { key: string; isAlt: (g: StoredGame) => boolean }) {
     const now = new Map(games.map((g) => [g.id, g]));
     let fresh = [...now.values()].filter((g) => !this.ids.has(g.id));
-    if (this.ids.size + fresh.length !== now.size) {
+    const altKey = alts?.key ?? '';
+    if (this.ids.size + fresh.length !== now.size || altKey !== this.altKey) {
       this.stop();
-      this.index = new GameStatsIndex([], { color: this.color });
+      this.altKey = altKey;
+      this.filter = { color: this.filter.color, isAlt: alts?.isAlt };
+      this.index = new GameStatsIndex([], this.filter);
       this.ids = new Set();
       fresh = [...now.values()];
       this.set({});

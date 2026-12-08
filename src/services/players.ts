@@ -10,11 +10,10 @@ import { importChessCom } from '../lib/importers/chesscom';
 import type { TimeClass } from '../lib/importers/common';
 import type { DbLink, GameSource, Player, PlayerGame, StoredGame } from '../lib/types';
 import { bucketGames } from '../lib/gamesdb';
-import { onlineWindow } from '../lib/players';
+import { accountChanges, accountsOf, onlineWindow, siteName, type Account, type Site } from '../lib/players';
 import { getBucket, getManifest } from './gamesdb';
 
-type Accounts = Pick<Player, 'lichess' | 'chesscom' | 'dbLinks' | 'since' | 'timeClasses'>;
-type Online = 'lichess' | 'chesscom';
+type Accounts = Pick<Player, 'lichess' | 'chesscom' | 'alts' | 'dbLinks' | 'since' | 'timeClasses'>;
 
 /**
  * What's been downloaded of a player's account: every game played from `from` to `to` in the time
@@ -26,12 +25,15 @@ interface Covered {
   tc: TimeClass[];
 }
 /** Where it was kept before it synced (this device only). */
-const legacyKey = (playerId: string, source: Online) => `chess-prep:playerCovered:${playerId}:${source}`;
+const legacyKey = (playerId: string, source: Site) => `chess-prep:playerCovered:${playerId}:${source}`;
 
-function getCovered(player: Player, source: Online): Covered | undefined {
-  if (player.covered?.[source]) return player.covered[source];
+function getCovered(player: Player, a: Account): Covered | undefined {
+  if (player.covered?.[a.key]) return player.covered[a.key];
+  if (a.alt) return undefined;
+  // The main account's, kept under the site before there were other accounts.
+  if (player.covered?.[a.site]) return player.covered[a.site];
   try {
-    const raw = localStorage.getItem(legacyKey(player.id, source));
+    const raw = localStorage.getItem(legacyKey(player.id, a.site));
     return raw ? (JSON.parse(raw) as Covered) : undefined;
   } catch {
     return undefined;
@@ -39,7 +41,7 @@ function getCovered(player: Player, source: Online): Covered | undefined {
 }
 
 /** Once it's on the player. */
-function forgetLegacy(playerId: string, source: Online) {
+function forgetLegacy(playerId: string, source: Site) {
   try {
     localStorage.removeItem(legacyKey(playerId, source));
   } catch {
@@ -54,6 +56,7 @@ export async function savePlayer(input: {
   name: string;
   lichess?: string;
   chesscom?: string;
+  alts?: Player['alts'];
   pgn?: string;
   dbLinks?: DbLink[];
   since?: string;
@@ -65,27 +68,43 @@ export async function savePlayer(input: {
     name: input.name.trim(),
     lichess: clean(input.lichess),
     chesscom: clean(input.chesscom),
+    alts: cleanAlts(input.alts),
     pgn: clean(input.pgn),
     dbLinks: input.dbLinks?.length ? input.dbLinks : undefined,
     since: input.since ?? old?.since,
     timeClasses: input.timeClasses?.length ? input.timeClasses : old?.timeClasses,
-    ...(old?.covered ? { covered: { ...old.covered } } : {}),
     createdAt: old?.createdAt ?? Date.now(),
   };
   const linkKey = (p?: Player) => (p?.dbLinks ?? []).map((l) => l.id).sort().join(',');
+  // An account taken off (or a changed username, a different account): its games go.
+  const changes = old ? accountChanges(old, player, old.covered) : undefined;
+  if (changes?.covered) player.covered = changes.covered;
   await db.transaction('rw', db.players, db.playerGames, async () => {
-    // A changed username means a different account: drop the old account's games.
-    for (const source of ['lichess', 'chesscom'] as const) {
-      if (old && (old[source] ?? '').toLowerCase() !== (player[source] ?? '').toLowerCase()) {
-        await db.playerGames.where('[playerId+source]').equals([player.id, source]).delete();
-        if (player.covered) delete player.covered[source];
-      }
-    }
+    for (const g of changes?.gone ?? []) await dropAccountGames(player.id, g.site, g.accounts);
     // Different database names linked: download their games afresh.
     if (old && linkKey(old) !== linkKey(player)) await db.playerGames.where('[playerId+source]').equals([player.id, 'otb']).delete();
     await db.players.put(player);
   });
   return player;
+}
+
+function cleanAlts(alts: Player['alts']): Player['alts'] {
+  const out: NonNullable<Player['alts']> = {};
+  for (const [site, names] of Object.entries(alts ?? {}) as [Site, string[]][]) {
+    const kept = [...new Set(names.map((n) => n.trim()).filter(Boolean))];
+    if (kept.length) out[site] = kept;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** A player's downloaded games from these accounts (lowercase usernames) of a site. */
+export async function dropAccountGames(playerId: string, site: Site, accounts: string[]) {
+  const gone = new Set(accounts);
+  await db.playerGames
+    .where('[playerId+source]')
+    .equals([playerId, site])
+    .filter((g) => gone.has(g.account))
+    .delete();
 }
 
 export async function deletePlayer(id: string) {
@@ -110,6 +129,9 @@ export const PLAYER_GAME_PLIES = 60;
 /** What a download is doing, for its progress line. */
 export interface PlayerProgress {
   source: GameSource;
+  /** An online download: the account (`alt`: one of their other accounts). */
+  username?: string;
+  alt?: boolean;
   /** 'new': games since the last download; 'older': going back in time, newest first; 'db': the games database. */
   pass: 'new' | 'older' | 'db';
   /** Games received so far in this pass. */
@@ -147,20 +169,24 @@ export async function refreshPlayerGames(
     added += rows.length;
     opts.onSaved?.(added);
   };
-  for (const source of ['lichess', 'chesscom'] as const) {
-    const username = player[source];
-    if (!username) continue;
+  for (const acct of accountsOf(player)) {
+    const { site: source, username } = acct;
     const started = Date.now();
-    let c = await startingCover(player, source, want);
+    let c = await startingCover(player, acct, want);
     /** Save games and what's now covered together (a page closed in between can't claim more). */
     const save = async (games: StoredGame[], next: Covered) => {
       const rows = toRows(games);
       await db.transaction('rw', db.players, db.playerGames, async () => {
         if (rows.length) await db.playerGames.bulkPut(rows);
         const p = await db.players.get(player.id);
-        if (p) await db.players.update(player.id, { covered: { ...(p.covered ?? {}), [source]: next } });
+        // (Gone if the account was taken off the player meanwhile.)
+        if (p && accountsOf(p).some((a) => a.key === acct.key)) {
+          const covered = { ...(p.covered ?? {}), [acct.key]: next };
+          if (!acct.alt) delete covered[source];
+          await db.players.update(player.id, { covered });
+        }
       });
-      forgetLegacy(player.id, source);
+      if (!acct.alt) forgetLegacy(player.id, source);
       added += rows.length;
       c = next;
       if (rows.length) opts.onSaved?.(added);
@@ -199,11 +225,11 @@ export async function refreshPlayerGames(
           pending.push(...games);
           received += games.length;
           if (kind === 'older' && games.length) reached = Math.min(reached ?? Infinity, ...games.map((g) => g.playedAt));
-          opts.onProgress?.({ source, pass: kind, games: received, reached });
+          opts.onProgress?.({ source, username, alt: acct.alt, pass: kind, games: received, reached });
           if (pending.length >= SAVE_EVERY || Date.now() - savedAt >= SAVE_MS) await flush();
         },
       };
-      opts.onProgress?.({ source, pass: kind, games: 0 });
+      opts.onProgress?.({ source, username, alt: acct.alt, pass: kind, games: 0 });
       try {
         if (source === 'lichess') await importLichess({ ...common, token: settings.lichessToken || undefined });
         else await importChessCom(common);
@@ -220,7 +246,7 @@ export async function refreshPlayerGames(
       await save([], c ? { ...c, from: want.since } : { from: want.since, to: started, tc });
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e;
-      errors.push(`${source === 'lichess' ? 'Lichess' : 'Chess.com'}: ${(e as Error).message}`);
+      errors.push(`${siteName(source)}${acct.alt ? ` ${username}` : ''}: ${(e as Error).message}`);
     }
   }
   if (player.dbLinks?.length) {
@@ -238,14 +264,14 @@ export async function refreshPlayerGames(
  * What's already downloaded of the account, as far as it still counts: nothing if the time controls
  * now include more, or the window starts after everything downloaded.
  */
-async function startingCover(player: Player, source: Online, want: { since: number; timeClasses: TimeClass[] }): Promise<Covered | undefined> {
+async function startingCover(player: Player, a: Account, want: { since: number; timeClasses: TimeClass[] }): Promise<Covered | undefined> {
   const row = (await db.players.get(player.id)) ?? player;
-  const c = getCovered(row, source);
+  const c = getCovered(row, a);
   if (!c || want.timeClasses.some((t) => !c.tc.includes(t))) return undefined;
   let to = c.to;
   if (to === undefined) {
     // Saved before downloads went newest first: everything since `from` up to the newest game here.
-    const cached = await db.playerGames.where('[playerId+source]').equals([player.id, source]).toArray();
+    const cached = await db.playerGames.where('[playerId+source]').equals([player.id, a.site]).filter((g) => g.account === a.account).toArray();
     to = cached.reduce((m, g) => Math.max(m, g.playedAt), c.from);
   }
   if (want.since > to) return undefined;
@@ -253,7 +279,7 @@ async function startingCover(player: Player, source: Online, want: { since: numb
 }
 
 /** A player you can download games for: an online account or a games-database link. */
-export const hasSources = (p: Player) => !!(p.lichess || p.chesscom || p.dbLinks?.length);
+export const hasSources = (p: Player) => !!(accountsOf(p).length || p.dbLinks?.length);
 
 // ---- Downloads in the background ------------------------------------------------------------------
 // One player at a time (Lichess asks for one download at a time), queued, and not tied to the page
@@ -341,8 +367,8 @@ export async function resumePlayerDownloads() {
   const settings = await getSettings();
   for (const p of await db.players.toArray()) {
     const want = onlineWindow(p, settings.importTimeClasses);
-    const unfinished = (['lichess', 'chesscom'] as const).some((s) => {
-      const c = p[s] ? p.covered?.[s] : undefined;
+    const unfinished = accountsOf(p).some((a) => {
+      const c = getCovered(p, a);
       return !!c && c.from > want.since && want.timeClasses.every((t) => c.tc.includes(t));
     });
     if (unfinished) downloadPlayerGames(p.id);

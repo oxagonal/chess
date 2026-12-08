@@ -25,6 +25,8 @@ import {
   type Snapshot,
   type SyncTable,
 } from '../lib/syncMerge';
+import { accountChanges, type Site } from '../lib/players';
+import type { Player } from '../lib/types';
 import { GistMovedError, GistTransport, GitHubError, RemoteChangedError, createSyncGist, findSyncGist, gitHubLogin, refusedWrite, type Transport } from './gist';
 
 interface SyncConfig {
@@ -110,7 +112,7 @@ async function readLocal(db: ChessDB): Promise<LocalRead> {
 async function applyLocal(db: ChessDB, result: MergeResult, read: LocalRead, replace: boolean): Promise<number> {
   let skipped = 0;
   // A scouted player's games here that aren't theirs any more (deleted, or another account).
-  const stale: [string, 'lichess' | 'chesscom' | 'otb'][] = [];
+  const stale: Stale[] = [];
   let gone: string[] = [];
   await db.transaction(
     'rw',
@@ -159,7 +161,10 @@ async function applyLocal(db: ChessDB, result: MergeResult, read: LocalRead, rep
         if (t === 'players') gone = toDelete;
       }
       if (gone.length) await db.playerGames.where('playerId').anyOf(gone).delete();
-      for (const [id, source] of stale) await db.playerGames.where('[playerId+source]').equals([id, source]).delete();
+      for (const { id, source, accounts } of stale) {
+        const games = db.playerGames.where('[playerId+source]').equals([id, source]);
+        await (accounts ? games.filter((g) => accounts.includes(g.account)) : games).delete();
+      }
     },
   );
   return skipped;
@@ -170,19 +175,21 @@ async function applyLocal(db: ChessDB, result: MergeResult, read: LocalRead, rep
  * stays on each device, as their games do), less an account changed on another device: its games
  * here are the old account's (`stale`), as when you change it here (services/players).
  */
-function withOwnDownloads(row: Row, current: Row | undefined, stale: [string, 'lichess' | 'chesscom' | 'otb'][]): Row {
+function withOwnDownloads(row: Row, current: Row | undefined, stale: Stale[]): Row {
   const out = withoutDownloads(row);
   if (!current) return out;
-  const covered = { ...((current.covered as Row | undefined) ?? {}) };
-  for (const s of ['lichess', 'chesscom'] as const) {
-    if (String(current[s] ?? '').toLowerCase() !== String(row[s] ?? '').toLowerCase()) {
-      stale.push([row.id, s]);
-      delete covered[s];
-    }
-  }
+  const { gone, covered } = accountChanges(current as Player, row as Player, (current as Player).covered);
+  for (const g of gone) stale.push({ id: row.id, source: g.site, accounts: g.accounts });
   const links = (p: Row) => ((p.dbLinks ?? []) as { id: string }[]).map((l) => l.id).sort().join(',');
-  if (links(current) !== links(row)) stale.push([row.id, 'otb']);
-  return Object.keys(covered).length ? { ...out, covered } : out;
+  if (links(current) !== links(row)) stale.push({ id: row.id, source: 'otb' });
+  return covered ? { ...out, covered } : out;
+}
+
+/** A scouted player's downloaded games that aren't theirs any more: those of `accounts`, or all from `source`. */
+interface Stale {
+  id: string;
+  source: Site | 'otb';
+  accounts?: string[];
 }
 
 export interface SyncReport {

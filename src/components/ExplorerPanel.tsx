@@ -12,7 +12,8 @@ import { EQUAL_MARGIN, QUIET_MOVES } from '../lib/sharp';
 import { holdingAfter } from '../services/sharpness';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { PlayersBar, filterBySource, usePlayerGames, useScoutPlayerId, type ScoutSource } from './PlayersScout';
+import { PlayersBar, filterBySource, usePlayerGames, useScoutPlayerId, type ScoutGames, type ScoutSource } from './PlayersScout';
+import { accountsOf, siteName } from '../lib/players';
 import { useRecentGames } from '../hooks';
 import { GameRangeSelect } from './GameRangeSelect';
 import { TableWrap, WdlBar, agoLabel, agoShort, fmtDate, shortCount } from './ui';
@@ -266,7 +267,15 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   const scout = usePlayerGames(tab === 'players' ? playerId : undefined);
   const [playerSource, setPlayerSource] = useState<ScoutSource>('all');
   const scoutGames = useMemo(() => (scout ? filterBySource(scout.games, playerSource) : undefined), [scout, playerSource]);
-  const { ready: scoutReady, counting } = useGrowingIndex(scoutGames, playerAs, playerId && `${playerId}|${playerSource}`);
+  const { ready: scoutReady, counting } = useGrowingIndex(scoutGames, playerAs, playerId && `${playerId}|${playerSource}`, scout?.alts);
+  // Their other accounts' games (a speedrun account…), counted apart in their own color.
+  const altNames =
+    tab === 'players' && scout?.alts && playerSource !== 'otb'
+      ? accountsOf(scout.player)
+          .filter((a) => a.alt)
+          .map((a) => `${siteName(a.site)} ${a.username}`)
+          .join(', ')
+      : '';
   const params: ExplorerParams | undefined = tab === 'lichess' ? lichessParams(settings) : tab === 'masters' ? MASTERS : undefined;
   const paramsKey = params ? paramsLabel(params) : tab;
 
@@ -517,8 +526,17 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
                     )}
                   </td>
                   {cols.has('games') && (
-                    <td className="num" title={stat ? `${n.toLocaleString()} games` : undefined}>
-                      {stat ? shortCount(n) : '—'}
+                    <td className="num nowrap" title={stat ? `${n.toLocaleString()} games${altNames && stat.alt ? `: ${stat.alt.toLocaleString()} from ${altNames}` : ''}` : undefined}>
+                      {!stat ? (
+                        '—'
+                      ) : altNames && stat.alt ? (
+                        <>
+                          {n > stat.alt && <>{shortCount(n - stat.alt)} </>}
+                          <span className="alt-count">{shortCount(stat.alt)}</span>
+                        </>
+                      ) : (
+                        shortCount(n)
+                      )}
                     </td>
                   )}
                   {cols.has('share') && <td className="num">{stat && total ? ((n / total) * 100).toFixed(1) : '—'}</td>}
@@ -600,6 +618,16 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         <div className="row muted small" style={{ marginTop: 6 }}>
           <span>
             {total.toLocaleString()} games
+            {altNames && data.alt ? (
+              <>
+                {' · '}
+                <span className="alt-count">{data.alt.toLocaleString()}</span> from {altNames}
+              </>
+            ) : altNames ? (
+              ` · none from ${altNames}`
+            ) : (
+              ''
+            )}
             {fromGames && data.lastPlayed ? ` · last reached ${agoLabel(data.lastPlayed)}` : ''}
             {data.opening ? ` · ${data.opening.eco} ${data.opening.name}` : ''}
           </span>
@@ -688,10 +716,12 @@ function useUsualMoves(color: Color) {
  * shared and kept (see growingIndex), so switching tabs, panes or pages doesn't count again; it starts
  * over when games go (a narrower period).
  */
-function useGrowingIndex(games: StoredGame[] | undefined, color: Color, key: string | undefined): IndexState {
+function useGrowingIndex(games: StoredGame[] | undefined, color: Color, key: string | undefined, alts?: ScoutGames['alts']): IndexState {
   const shared = useMemo(() => (key ? growingIndex(`${key}|${color}`, color) : undefined), [key, color]);
   useEffect(() => {
-    if (shared && games) shared.feed(games);
+    if (shared && games) shared.feed(games, alts);
+    // (`alts` comes with `games`.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shared, games]);
   return useSyncExternalStore(shared?.subscribe ?? noSubscribe, () => shared?.state ?? NO_INDEX);
 }

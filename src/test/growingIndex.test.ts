@@ -85,6 +85,24 @@ describe('growing index (a scouted player\'s games, counted once)', () => {
     expect(ready.index.get(START_KEY)).toEqual(new GameStatsIndex(games(100, 5000), { color: 'white' }).get(START_KEY));
   });
 
+  it('counts the games from their other accounts apart, and starts over when those change', async () => {
+    const all = games(300).map((g, i) => (i % 3 ? g : { ...g, account: 'speed' }));
+    const alts = { key: 'lichess:speed', isAlt: (g: StoredGame) => g.account === 'speed' };
+    const g = new GrowingIndex('white');
+    g.feed(all, alts);
+    const first = await settled(g);
+    const at = first.index.get(START_KEY)!;
+    const white = all.filter((x) => x.userColor === 'white');
+    expect(at.total).toBe(white.length);
+    expect(at.alt).toBe(white.filter((x) => x.account === 'speed').length);
+    const e4 = at.moves.find((m) => m.san === 'e4')!;
+    expect(e4.alt).toBe(white.filter((x) => x.account === 'speed' && x.sans[0] === 'e4').length);
+    // Without other accounts: counted again, with none apart.
+    g.feed(all);
+    const again = await settled(g, first);
+    expect(again.index.get(START_KEY)!.alt).toBeUndefined();
+  });
+
   it('is shared by key, and keeps the ones in use when it drops the oldest', () => {
     const a = growingIndex('p1|all|white', 'white');
     expect(growingIndex('p1|all|white', 'white')).toBe(a);

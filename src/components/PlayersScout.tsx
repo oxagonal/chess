@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { deletePlayer, downloadPlayerGames, getDownloads, hasSources, isDownloading, onDownloads, savePlayer, stopDownloads, type PlayerProgress } from '../services/players';
-import { defaultPlayerSince, inWindow, onlineWindow, otbGamesVs, pgnGamesOf } from '../lib/players';
+import { accountsOf, defaultPlayerSince, inWindow, onlineWindow, otbGamesVs, parseAccounts, pgnGamesOf, siteName, type Account } from '../lib/players';
 import { useSettings } from '../db/settings';
 import { TIME_CLASSES, type TimeClass } from '../lib/importers/common';
 import { readPgnGames, sameName, similarNames } from '../lib/otb';
@@ -40,9 +40,24 @@ export interface ScoutGames {
   player: Player;
   /** Every known game, `userColor` = the player's color. */
   games: StoredGame[];
-  /** online = downloaded from Lichess / Chess.com, db = from the over-the-board database, otb = yours vs them, pgn = pasted. */
-  counts: { online: number; db: number; otb: number; pgn: number };
+  /**
+   * online = downloaded from Lichess / Chess.com (alt: of those, from their other accounts), db = from
+   * the over-the-board database, otb = yours vs them, pgn = pasted.
+   */
+  counts: { online: number; alt: number; db: number; otb: number; pgn: number };
   newest?: number;
+  /** With other accounts: which games are from them (counted apart in the explorer), and a key naming them. */
+  alts?: { key: string; isAlt: (g: StoredGame) => boolean };
+}
+
+/** Which of a player's games are from their other accounts. */
+export function altsOf(player: Player): ScoutGames['alts'] {
+  const keys = accountsOf(player)
+    .filter((a) => a.alt)
+    .map((a) => a.key);
+  if (!keys.length) return undefined;
+  const set = new Set(keys);
+  return { key: keys.join(','), isAlt: (g) => g.source !== 'otb' && set.has(`${g.source}:${g.account}`) };
 }
 
 /** All games we know of a player: downloaded, your over-the-board games against them, pasted PGN. */
@@ -67,11 +82,13 @@ export function usePlayerGames(playerId: string | undefined): ScoutGames | undef
     const otb = otbGamesVs(player, myOtb);
     const pgn = pgnGamesOf(player).games;
     const newest = online.reduce((m, g) => Math.max(m, g.playedAt), 0) || undefined;
+    const alts = altsOf(player);
     return {
       player,
       games: [...online, ...fromDb, ...otb, ...pgn],
-      counts: { online: online.length, db: fromDb.length, otb: otb.length, pgn: pgn.length },
+      counts: { online: online.length, alt: alts ? online.filter(alts.isAlt).length : 0, db: fromDb.length, otb: otb.length, pgn: pgn.length },
       newest,
+      alts,
     };
   }, [player, cached, myOtb, importTimeClasses, loaded]);
 }
@@ -154,7 +171,9 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
   const errors = cur && !cur.running ? cur.errors : [];
   const otbCount = c ? c.db + c.otb + c.pgn : 0;
   const total = c ? c.online + otbCount : 0;
-  const accounts = p ? [p.lichess && `Lichess ${p.lichess}`, p.chesscom && `Chess.com ${p.chesscom}`].filter(Boolean).join(', ') : '';
+  const all = p ? accountsOf(p) : [];
+  const accounts = all.filter((a) => !a.alt).map(accountLabel).join(', ');
+  const alts = all.filter((a) => a.alt);
   return (
     <div className="col scout-bar" style={{ gap: 8 }}>
       <div className="row" style={{ gap: 6 }}>
@@ -214,9 +233,18 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
           <>
             <div>
               <b>Online:</b>{' '}
-              {accounts ? (
+              {all.length ? (
                 <>
-                  {c.online} game{c.online === 1 ? '' : 's'} from {accounts} ({windowLabel(p)})
+                  {c.online} game{c.online === 1 ? '' : 's'} from {accounts || 'their other accounts'} ({windowLabel(p)})
+                  {alts.length > 0 && (
+                    <>
+                      {' · '}
+                      <span className="alt-games">
+                        <span className="alt-dot" aria-hidden /> {accounts ? `${c.alt.toLocaleString()} of them from ` : ''}
+                        {alts.map(accountLabel).join(', ')}
+                      </span>
+                    </>
+                  )}
                   {scout?.newest ? ` · latest ${timeAgo(scout.newest)}` : ''}{' '}
                   <button className="linklike" onClick={() => setEditing(p)}>
                     change
@@ -278,7 +306,7 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
               <button className="linklike" onClick={() => setEditing(p)}>
                 add a Lichess or Chess.com username
               </button>
-              {(p.lichess || p.chesscom) && ' (none found in the time controls chosen in Settings)'}
+              {all.length > 0 && ' (none found in the time controls chosen in Settings)'}
             </li>
           </ul>
         </div>
@@ -296,6 +324,10 @@ function PlayerEditor({ player, onDone }: { player?: Player; onDone: (saved?: Pl
   const [name, setName] = useState(player?.name ?? '');
   const [lichess, setLichess] = useState(player?.lichess ?? '');
   const [chesscom, setChesscom] = useState(player?.chesscom ?? '');
+  // Their other accounts, as typed (commas between).
+  const [altLichess, setAltLichess] = useState((player?.alts?.lichess ?? []).join(', '));
+  const [altChesscom, setAltChesscom] = useState((player?.alts?.chesscom ?? []).join(', '));
+  const anyAccount = !!(lichess.trim() || chesscom.trim() || altLichess.trim() || altChesscom.trim());
   const [pgn, setPgn] = useState(player?.pgn ?? '');
   const [busy, setBusy] = useState(false);
   const [links, setLinks] = useState<DbLink[]>(player?.dbLinks ?? []);
@@ -326,9 +358,10 @@ function PlayerEditor({ player, onDone }: { player?: Player; onDone: (saved?: Pl
     onDone(
       await savePlayer({
         id: player?.id,
-        name: name.trim() || lichess.trim() || chesscom.trim(),
+        name: name.trim() || lichess.trim() || chesscom.trim() || parseAccounts(`${altLichess} ${altChesscom}`)[0],
         lichess,
         chesscom,
+        alts: { lichess: parseAccounts(altLichess), chesscom: parseAccounts(altChesscom) },
         pgn,
         dbLinks: links,
         since,
@@ -380,7 +413,22 @@ function PlayerEditor({ player, onDone }: { player?: Player; onDone: (saved?: Pl
           <input value={chesscom} onChange={(e) => setChesscom(e.target.value)} autoCapitalize="off" autoCorrect="off" spellCheck={false} />
         </label>
       </div>
-      {(lichess.trim() || chesscom.trim()) && (
+      <div className="row">
+        <label className="field" style={{ flex: '1 1 140px' }}>
+          <span>Other Lichess accounts</span>
+          <input value={altLichess} onChange={(e) => setAltLichess(e.target.value)} placeholder="A speedrun account…" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+        </label>
+        <label className="field" style={{ flex: '1 1 140px' }}>
+          <span>Other Chess.com accounts</span>
+          <input value={altChesscom} onChange={(e) => setAltChesscom(e.target.value)} placeholder="A speedrun account…" autoCapitalize="off" autoCorrect="off" spellCheck={false} />
+        </label>
+      </div>
+      {(altLichess.trim() || altChesscom.trim()) && (
+        <div className="muted small" style={{ marginTop: -4 }}>
+          <span className="alt-dot" aria-hidden /> Their games from these show in their own color in the explorer. Commas between several.
+        </div>
+      )}
+      {anyAccount && (
         <div className="col player-window" style={{ gap: 6 }}>
           <div className="row" style={{ alignItems: 'flex-end' }}>
             <label className="field">
@@ -417,7 +465,7 @@ function PlayerEditor({ player, onDone }: { player?: Player; onDone: (saved?: Pl
       </label>
       {pgnInfo && <div className="muted small">{pgnInfo}</div>}
       <div className="row">
-        <button className="primary small" disabled={busy || !(name.trim() || lichess.trim() || chesscom.trim())} onClick={save}>
+        <button className="primary small" disabled={busy || !(name.trim() || anyAccount)} onClick={save}>
           {player ? 'Save' : 'Add player'}
         </button>
         <button className="ghost small" onClick={() => onDone()}>
@@ -428,10 +476,12 @@ function PlayerEditor({ player, onDone }: { player?: Player; onDone: (saved?: Pl
   );
 }
 
+const accountLabel = (a: Account) => `${siteName(a.site)} ${a.username}`;
+
 /** "Downloading Marc’s Lichess games, newest first: 12,400 so far, back to Mar 3, 2021." */
 function progressText(name: string, x: PlayerProgress | undefined): string {
   if (!x) return `Downloading ${name}’s games…`;
-  const site = x.source === 'lichess' ? 'Lichess' : x.source === 'chesscom' ? 'Chess.com' : 'games database';
+  const site = x.source === 'otb' ? 'games database' : `${siteName(x.source)}${x.alt ? ` ${x.username}` : ''}`;
   const n = x.games.toLocaleString();
   if (x.pass === 'db') return `Downloading ${name}’s games from the games database: ${n} so far.`;
   if (x.pass === 'new') return `Looking for ${name}’s new ${site} games${x.games ? `: ${n} so far` : '…'}`;

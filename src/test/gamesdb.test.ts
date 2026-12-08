@@ -207,13 +207,46 @@ describe("a scouted player's online games", () => {
     expect(rows.length).toBe(1200);
     // Kept lean: no clocks, the first 30 moves.
     expect(rows.every((r) => !r.clocks && r.sans.length <= 60)).toBe(true);
-    const covered = (await db.players.get(p.id))!.covered!.lichess!;
+    const covered = (await db.players.get(p.id))!.covered!['lichess:x']!;
     expect(covered).toMatchObject({ from: day('2026-06-01') - 1199 * 86_400_000, to: day('2026-06-01') });
     // Next time: newer games, then the rest further back.
     await refreshPlayerGames((await db.players.get(p.id))!);
     expect(asked[1].newestFirst).toBe(false);
     expect(asked[2]).toEqual({ since: 0, until: covered.from - 1, newestFirst: true });
-    expect((await db.players.get(p.id))!.covered!.lichess!.from).toBe(0);
+    expect((await db.players.get(p.id))!.covered!['lichess:x']!.from).toBe(0);
+  });
+
+  it('downloads their other accounts too, and drops an account’s games when it’s taken off', async () => {
+    const day = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
+    const game = (user: string, n: number) =>
+      JSON.stringify({ id: `${user}${n}`, rated: true, variant: 'standard', speed: 'blitz', createdAt: day('2026-06-01') - n * 86_400_000, status: 'mate', winner: 'white', moves: 'e4 e5 Nf3', players: { white: { user: { id: user, name: user } }, black: { user: { id: 'y', name: 'Y' } } } });
+    const users: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      const user = new URL(url).pathname.split('/').pop()!;
+      users.push(user);
+      return new Response([0, 1, 2].map((n) => game(user.toLowerCase(), n)).join('\n'));
+    });
+    let p = await savePlayer({ name: 'Danya', lichess: 'Danya', alts: { lichess: ['DanyaSpeed', ' ', 'danya'] }, since: '', timeClasses: ['blitz'] });
+    // The main account once, not again as another account.
+    expect(p.alts).toEqual({ lichess: ['DanyaSpeed', 'danya'] });
+    await refreshPlayerGames(p);
+    expect([...new Set(users)]).toEqual(['Danya', 'DanyaSpeed']);
+    const rows = await db.playerGames.where('playerId').equals(p.id).toArray();
+    expect(rows.map((r) => r.account).sort()).toEqual(['danya', 'danya', 'danya', 'danyaspeed', 'danyaspeed', 'danyaspeed']);
+    expect(Object.keys((await db.players.get(p.id))!.covered!).sort()).toEqual(['lichess:danya', 'lichess:danyaspeed']);
+    // The other account taken off: its games and what was downloaded of it go; the main account's stay.
+    p = await savePlayer({ ...(await db.players.get(p.id))!, alts: undefined });
+    expect((await db.playerGames.where('playerId').equals(p.id).toArray()).map((r) => r.account)).toEqual(['danya', 'danya', 'danya']);
+    expect(Object.keys((await db.players.get(p.id))!.covered!)).toEqual(['lichess:danya']);
+  });
+
+  it('carries on from what an older version downloaded of the main account', async () => {
+    const p = await savePlayer({ name: 'X', lichess: 'x', since: '', timeClasses: ['blitz'] });
+    await db.players.update(p.id, { covered: { lichess: { from: 0, to: Date.now() - 86_400_000, tc: ['blitz'] } } });
+    await refreshPlayerGames((await db.players.get(p.id))!);
+    // Only newer games, and it's kept under the account from now on.
+    expect(asked.map((a) => a.newestFirst)).toEqual([false]);
+    expect(Object.keys((await db.players.get(p.id))!.covered!)).toEqual(['lichess:x']);
   });
 
   it('shows only the games in the chosen period and time controls', () => {

@@ -19,6 +19,8 @@
   --good: #74b95a;
   --mine: #8fd177;
   --theirs: #93b9e8;
+  /* A scouted player's other accounts (a speedrun account…) in the explorer. */
+  --alt: #b79cf2;
   --radius: 12px;
   --radius-sm: 8px;
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset, 0 6px 20px rgba(0, 0, 0, 0.25);
@@ -1837,3 +1839,10 @@ button.tb-move.best { font-weight: 650; }
   .settings-jump .chip-btn { flex: none; }
   .settings-page > .panel { scroll-margin-top: calc(56px + var(--safe-top)); }
 }
+
+/* A scouted player's games from their other accounts. */
+.alt-count { color: var(--alt); font-weight: 600; }
+/* In the explorer's Games column: a dot, so "300 ●40" reads as two counts. */
+td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; background: var(--alt); vertical-align: 2px; }
+.alt-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--alt); vertical-align: 1px; }
+.alt-games { white-space: nowrap; }

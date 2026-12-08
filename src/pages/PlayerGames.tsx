@@ -97,7 +97,15 @@ export function PlayerGames({ query }: { query: URLSearchParams }) {
                             {g.userScore === 1 ? 'Won' : g.userScore === 0 ? 'Lost' : g.userScore === 0.5 ? 'Draw' : g.result}
                           </span>
                         </td>
-                        <td className="small muted hide-sm">{where(g)}</td>
+                        <td className="small muted hide-sm">
+                          {scout.alts?.isAlt(g) ? (
+                            <>
+                              <span className="alt-dot" aria-hidden /> {where(g, true)}
+                            </>
+                          ) : (
+                            where(g)
+                          )}
+                        </td>
                         <td className="small mono hide-sm line-cell">{formatLine(g.sans.slice(0, Math.min(g.sans.length, Math.max(path.length + 2, 8))))}…</td>
                         <td className="small muted nowrap">{open.label}</td>
                       </tr>
@@ -118,9 +126,11 @@ export function PlayerGames({ query }: { query: URLSearchParams }) {
   );
 }
 
-function where(g: StoredGame): string {
-  if (g.source === 'lichess') return `Lichess · ${g.timeClass}`;
-  if (g.source === 'chesscom') return `Chess.com · ${g.timeClass}`;
+/** "Lichess · blitz"; from one of their other accounts, "Lichess DanyaSpeed · blitz". */
+function where(g: StoredGame, alt = false): string {
+  const acct = alt ? ` ${g.account}` : '';
+  if (g.source === 'lichess') return `Lichess${acct} · ${g.timeClass}`;
+  if (g.source === 'chesscom') return `Chess.com${acct} · ${g.timeClass}`;
   return g.event || 'Over the board';
 }
 
