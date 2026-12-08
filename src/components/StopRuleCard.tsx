@@ -134,7 +134,7 @@ export function StopRuleCard() {
           {error && <div className="error small">{error}</div>}
           <ol className="small stop-steps">
             <li>
-              In the Shortcuts app, go to <b>Automation</b>, tap <b>+</b> and pick <b>App</b>. Choose <b>Chess.com</b>, tick <b>Is Opened</b>{' '}
+              In the Shortcuts app, go to <b>Automation</b>, tap <b>+</b> and pick <b>App</b>. Choose <b>Chess.com</b>, check <b>Is Opened</b>{' '}
               and <b>Run Immediately</b>, then tap Next and <b>New Blank Automation</b>.
             </li>
             <li>

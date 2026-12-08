@@ -29,7 +29,7 @@ describe('endgames from your games', () => {
   it('finds the first of your moves that let the result slip, with what kept it', async () => {
     const { findSlip } = await import('../services/endgames');
     expect(await findSlip(game(0.5))).toMatchObject({ ply: 2, goal: 'win', played: 'Nf3', best: ['d4'] });
-    // You won anyway: nothing to practise.
+    // You won anyway: nothing to practice.
     expect(await findSlip(game(1))).toBeUndefined();
   });
 
@@ -79,7 +79,7 @@ describe('the check of your games', () => {
     const read = vi.spyOn(db.games, 'bulkGet');
     await scanGames();
     expect([...(read.mock.calls[0][0] as string[])].sort()).toEqual(['newer', 'older', 'won']);
-    // A slip in each drawn game (Nf3 let the win go); nothing to practise in the one you won.
+    // A slip in each drawn game (Nf3 let the win go); nothing to practice in the one you won.
     expect(await db.endgames.get(gameDrillId('newer'))).toMatchObject({ goal: 'win', game: { played: 'Nf3', best: ['d4'] } });
     expect(await db.endgames.get(gameDrillId('older'))).toBeDefined();
     expect(await db.endgames.get(scanId('won'))).toBeDefined();

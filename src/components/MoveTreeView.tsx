@@ -4,7 +4,7 @@ import type { MoveTree, TreeNode } from '../lib/moveTree';
 
 /**
  * A move tree as running notation, like a Lichess study: the first choice straight through, every
- * other move in ( … ) where it branches off. Moves are coloured by where they came from — the game
+ * other move in ( … ) where it branches off. Moves are colored by where they came from — the game
  * before the puzzle (dim), the solution (green), yours, or explored afterwards (italic). Click one to
  * go there.
  */

@@ -178,7 +178,7 @@ export function sameAnswer(tree: MoveTree, answerId: string, scope: 'piece' | 'a
 }
 
 export interface WrittenGrade {
-  /** Your written lines contain the solution: every move of yours right, their best defence considered. */
+  /** Your written lines contain the solution: every move of yours right, their best defense considered. */
   win: boolean;
   /** Where it went wrong: the position, and the solution's move there. */
   wrongAt?: { nodeId: string; expected: string; yours: boolean };

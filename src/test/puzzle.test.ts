@@ -112,7 +112,7 @@ describe('writing a puzzle solution', () => {
     expect(all.added.length).toBe(5);
     expect(all.skipped).toEqual(['Rxb7']);
   });
-  it('is right when your lines contain the solution, their best defence included', () => {
+  it('is right when your lines contain the solution, their best defense included', () => {
     expect(gradeWritten(write([['e2e4', 'e7e5', 'g1f3'], ['e2e4', 'c7c5', 'g1f3']]), 'root', solution)).toEqual({ win: true });
     // Their move wasn't considered.
     expect(gradeWritten(write([['e2e4', 'c7c5', 'g1f3']]), 'root', solution)).toEqual({ win: false, wrongAt: { nodeId: 'root e2e4', expected: 'e7e5', yours: false } });

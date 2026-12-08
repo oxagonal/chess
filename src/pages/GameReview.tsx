@@ -163,8 +163,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   }, [replay]);
 
   // What the Stockfish box finds in the game's positions is kept with the game, where it searched deeper
-  // than the computer review (or there isn't one): the move list's evaluations, the judgements and your
-  // mistakes then match what it shows — and fill in as you go through a game you haven't analysed.
+  // than the computer review (or there isn't one): the move list's evaluations, the judgments and your
+  // mistakes then match what it shows — and fill in as you go through a game you haven't analyzed.
   const gameId = game?.id;
   useEffect(() => {
     if (!gameId || !replay) return;

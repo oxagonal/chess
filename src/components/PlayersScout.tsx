@@ -448,7 +448,7 @@ function windowLabel(p: Player): string {
   return `${when} · ${tc}`;
 }
 
-/** Search the over-the-board games database and tick the names that are this player. */
+/** Search the over-the-board games database and check the names that are this player. */
 function DbLinker({ name, links, onChange }: { name: string; links: DbLink[]; onChange: (l: DbLink[]) => void }) {
   const [query, setQuery] = useState(name);
   const [edited, setEdited] = useState(false);
@@ -476,7 +476,7 @@ function DbLinker({ name, links, onChange }: { name: string; links: DbLink[]; on
         if (stale) return;
         setResults(found);
         setError(null);
-        // First search for a player with no links: tick the spellings that are clearly the same name.
+        // First search for a player with no links: check the spellings that are clearly the same name.
         if (!linksRef.current.length && !preselected) {
           const same = found.filter(([n]) => sameName(n, name));
           if (same.length) {
@@ -537,11 +537,11 @@ function DbLinker({ name, links, onChange }: { name: string; links: DbLink[]; on
       {links.length > 0 && (
         <div className="small" style={{ color: 'var(--good)' }}>
           ✓ {links.length === 1 ? links[0].name : `${links.length} names`} linked · {total} game{total === 1 ? '' : 's'}
-          {preselected && ' — the spellings matching the name are ticked; untick any that are someone else.'}
+          {preselected && ' — the spellings matching the name are checked; uncheck any that are someone else.'}
         </div>
       )}
       <div className="muted small">
-        From Lumbra’s Gigabase (13 million over-the-board games). Tick every spelling of this player’s name.
+        From Lumbra’s Gigabase (13 million over-the-board games). Check every spelling of this player’s name.
       </div>
     </div>
   );

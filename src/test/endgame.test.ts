@@ -69,7 +69,7 @@ describe('endgame drills', () => {
   it('a bare king is the end of a win only against a queen or rook', () => {
     // Their king alone against your rook: a basic mate from here.
     expect(finished({ pos: pos('4k3/8/8/8/8/8/8/R3K3 b - - 0 1'), you: 'white', goal: 'win', yourMoves: 2 })).toMatch(/basic mate/);
-    // A bishop and pawns against a cornered king isn't (the a-pawn's bishop is the wrong colour, and
+    // A bishop and pawns against a cornered king isn't (the a-pawn's bishop is the wrong color, and
     // stalemate is one careless move away: Kc3 here).
     expect(finished({ pos: pos('8/8/8/3b4/2k5/1p6/p7/K7 w - - 1 57'), you: 'black', goal: 'win', yourMoves: 1 })).toBeUndefined();
     // Nor is king and pawn against king: the pawn still has to queen.
@@ -90,7 +90,7 @@ describe('endgame drills', () => {
     };
     // Equal: the same result, as slow. (Ke6 loses quicker.)
     expect(bestReplies(reply).map((m) => m.san)).toEqual(['Kd5', 'Kf5']);
-    // Lichess lists a losing side's moves by DTZ; the defence goes by DTM, the longest way to mate, and
+    // Lichess lists a losing side's moves by DTZ; the defense goes by DTM, the longest way to mate, and
     // weighs every move that holds out as long (a Lucena: Ra3, Ke6 and Rb2 all mate in 39).
     const losing = (moves: TbMove[]): TbAnswer => ({ ...reply, moves });
     const lucena = losing([at(mv('a2a3', 'Ra3', 'win'), 13, 39), at(mv('d7e6', 'Ke6', 'win'), 11, 39), at(mv('a2b2', 'Rb2', 'win'), 5, 39), at(mv('a2a4', 'Ra4', 'win'), 11, 35)]);

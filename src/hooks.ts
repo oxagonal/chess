@@ -89,7 +89,7 @@ export function startOfToday(): number {
   return d.getTime();
 }
 
-/** How many new cards were introduced today (learn sessions), to honour the daily limit. */
+/** How many new cards were introduced today (learn sessions), to honor the daily limit. */
 export function useLearnedToday() {
   return useLiveQuery(async () => {
     const logs = await db.reviewLog.where('reviewedAt').aboveOrEqual(startOfToday()).toArray();

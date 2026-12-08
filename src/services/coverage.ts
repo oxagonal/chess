@@ -99,7 +99,7 @@ export async function compareTargets(
 
 /**
  * The runs going on now, one per scope: asked again while one runs (the builder, the Map, the
- * background updater), you get the same run — unless it was cancelled. With how far each has got.
+ * background updater), you get the same run — unless it was canceled. With how far each has got.
  */
 const inFlight = new Map<string, { promise: Promise<CoverageResult>; signal?: AbortSignal; queried: number }>();
 const runListeners = new Set<() => void>();

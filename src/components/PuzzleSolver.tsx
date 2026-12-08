@@ -367,7 +367,7 @@ export function PuzzleSolver({
       addSolution();
       setFeedback({
         kind: 'good',
-        text: betterMove ? <>✓ That's it.</> : <>✓ Right — your lines have the solution, their best defence included.</>,
+        text: betterMove ? <>✓ That's it.</> : <>✓ Right — your lines have the solution, their best defense included.</>,
       });
       flashFor('good');
       return finish(true);
@@ -827,7 +827,7 @@ export function PuzzleSolver({
               {info && !notice && <div className="small muted">{info}</div>}
     </>
   );
-  // Take back: always in its place while you write (greyed out on a move that isn't yours to take back),
+  // Take back: always in its place while you write (grayed out on a move that isn't yours to take back),
   // so the row doesn't jump; Backspace does it too.
   const takeBack = mode === 'write' && phase === 'solve' && (
     <button className="take-back" disabled={!hasMine} onClick={() => nav.current.takeBack()} title="Take back this move and what follows (Backspace)">

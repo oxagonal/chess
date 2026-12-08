@@ -1,5 +1,5 @@
 /**
- * Endgame practice against perfect defence: Lichess's tablebase knows the result of every position
+ * Endgame practice against perfect defense: Lichess's tablebase knows the result of every position
  * with up to 7 pieces, and of every move from it — so a move that lets a win (or a draw) slip is
  * caught on the spot, and the other side always defends as well as it can. Drills are the classic
  * endgames (data/endgames) and positions from your own games where you let one slip; each comes
@@ -351,7 +351,7 @@ export interface EndgameProgress {
   modifiedAt?: number;
 }
 
-/** A game whose endgame has been checked (nothing to practise, or its drill made): `scan:${gameId}`. */
+/** A game whose endgame has been checked (nothing to practice, or its drill made): `scan:${gameId}`. */
 export const scanId = (gameId: string) => `scan:${gameId}`;
 export const gameDrillId = (gameId: string) => `g:${gameId}`;
 

@@ -61,7 +61,7 @@ export interface Moment {
 const wrote = (t: MomentThought | undefined) => !!t && !!(t.note || t.wrong || t.works || t.next || t.reason || t.skipped);
 
 /**
- * The game's moments: the ones you picked or wrote about, then your biggest swings (any judgement)
+ * The game's moments: the ones you picked or wrote about, then your biggest swings (any judgment)
  * until there are three — leaving out ones you took out. In game order.
  */
 export function pickMoments(review: GameReview | undefined, you: Color, thinking: Record<string, MomentThought> = {}): Moment[] {

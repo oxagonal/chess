@@ -1030,7 +1030,7 @@ function Session({ setup }: { setup: SessionSetup }) {
       flash={looking ? undefined : flash}
     />
   );
-  // Always there (greyed out before the first move), so nothing under the board moves when it's played.
+  // Always there (grayed out before the first move), so nothing under the board moves when it's played.
   const navBar = (
     <div className="row train-nav">
       <button className="small" onClick={() => setView(0)} disabled={!idx || view === 0} title="Start of the line" aria-label="Start of the line">

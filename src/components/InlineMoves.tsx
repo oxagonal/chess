@@ -39,7 +39,7 @@ export function InlineMoves({
   onSelect: (path: LineStep[]) => void;
   /** Right-click / long-press handlers for a saved move (to annotate it); `ply` = its place from the start. */
   menuFor: (m: RepMove, ply: number) => Record<string, unknown>;
-  /** Moves left out of training (greyed out): ones marked not to train and the lines after them. */
+  /** Moves left out of training (grayed out): ones marked not to train and the lines after them. */
   untrained?: ReadonlySet<string>;
 }) {
   const box = useRef<HTMLDivElement>(null);

@@ -16,7 +16,7 @@ export type MissReason = NonNullable<PuzzleAttempt['reason']>;
 
 export const MISS_REASONS: { key: MissReason; label: string; tip: string }[] = [
   { key: 'unseen', label: "Didn't see the move", tip: 'Before anything else, look at every check, capture and threat — yours first.' },
-  { key: 'defence', label: 'Missed their defence', tip: "Before you commit, look for their checks, captures and threats at each step — their best reply, not the one you hope for." },
+  { key: 'defence', label: 'Missed their defense', tip: "Before you commit, look for their checks, captures and threats at each step — their best reply, not the one you hope for." },
   { key: 'calc', label: 'Miscalculated', tip: 'One move at a time: picture each position you reach before going on, and write the line down to the end.' },
   { key: 'short', label: "Didn't calculate far enough", tip: "Don't stop at a capture or a check: go on until nothing hangs and they have no checks, captures or threats left, then judge the position." },
   { key: 'eval', label: 'Misjudged the end', tip: "At the end of the line, count the material and look for their counterplay before calling it winning." },

@@ -217,7 +217,7 @@ export interface AnalysisStatus {
 /**
  * The best `multiPv` lines in position `key`. Calls `onUpdate` as results arrive: Lichess's cloud
  * analysis first (if it has the position), then Stockfish's, deepening until `depth` (0 = unlimited,
- * until cancelled) — a deeper cloud result is kept until the engine catches up. Returns a function
+ * until canceled) — a deeper cloud result is kept until the engine catches up. Returns a function
  * that cancels the search.
  */
 export function analysePosition(key: string, depth: number, multiPv: number, report: (lines: EngineLine[], status: AnalysisStatus) => void): () => void {
@@ -340,7 +340,7 @@ export function cloudMoveEvals(key: string, ucis: string[], onUpdate: (evals: Ma
         onUpdate(new Map(out));
       }
     } catch {
-      /* cancelled */
+      /* canceled */
     }
   })();
   return () => ctrl.abort();

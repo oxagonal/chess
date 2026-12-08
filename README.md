@@ -7,7 +7,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   game you haven't reviewed, then the one before it, until you've done the day's number, 3 unless you change
   it in Settings), then the opening moves that are due
   (new moves only once those are done, so a backlog doesn't grow), and an endgame when one is due. Each step
-  says how big it is and ticks itself off once it's done (a block's worth of puzzles today, the day's
+  says how big it is and checks itself off once it's done (a block's worth of puzzles today, the day's
   game reviews, nothing due), and the button goes to the next one. Something you started and left (a training
   session, a puzzle block, an endgame drill) turns its step into Resume, and the end of each step offers the
   next one on the list: a puzzle block's main button is the next thing today, not more puzzles. The
@@ -55,10 +55,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   behind with a button to it, and your week's plan: slots with a day, time, third and the exact task (today's
   have a Start button to that third, and removing one asks first). A ring
   shows the time by third and part (tactics orange; playing and reviewing in blues; openings, endgames,
-  positional play and other in violets), with white ticks where each third would end if they were even. Each
-  third is labelled on the chart beside its slices (under the ring on a phone): its time against its target and
-  its parts. A coloured square stands for a slice, so a third made of parts (your games, study) is labelled by
-  name and its parts carry the colours. Your games show how many of them you've reviewed (the goal
+  positional play and other in violets), with white tick marks where each third would end if they were even. Each
+  third is labeled on the chart beside its slices (under the ring on a phone): its time against its target and
+  its parts. A colored square stands for a slice, so a third made of parts (your games, study) is labeled by
+  name and its parts carry the colors. Your games show how many of them you've reviewed (the goal
   is all of them), a link to the latest one that isn't, and a warning once 3 are waiting. Under it, what your
   reviews say: the *Work on* tags on the last 30 days' games, counted, and the study topic most of them point
   to (opening prep and traps: openings; endgames; king safety, positional misunderstandings, converting and
@@ -76,7 +76,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   when to stop*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) looks at
   your games every minute while you're playing (every 10 seconds once one more loss would hit your rule, with a
   heads-up right then, before you press New game) and sends a notification the moment your rule says stop,
-  then after every game past it (on an iPhone, from Tabiya on the Home Screen). Daily games don't count towards a
+  then after every game past it (on an iPhone, from Tabiya on the Home Screen). Daily games don't count toward a
   session. It asks Chess.com for your games as they are right now: the plain address is served from a copy
   that can be 3–4 minutes old, long enough to start the next game before a notice arrives; asked fresh, a
   game shows up about 10 seconds after it ends. It can't quietly stop: each look books the next one before it starts, it reads only the newest end
@@ -194,7 +194,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   (your over-the-board games against them, plus any PGN you paste), or find them by name in the
   **over-the-board games database** (13 million games from Lumbra's Gigabase, exported and deployed as a
   separate static site — see `gamesdb/SPEC.md`), and see what they play in the position you're on.
-  A player's games are counted once while Tabiya is open (the last four player, colour and source choices are kept)
+  A player's games are counted once while Tabiya is open (the last four player, color and source choices are kept)
   and shared by every explorer pane, so switching tabs, panes or pages doesn't count them again; games
   that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
   games, Players) on this device.
@@ -262,7 +262,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
 - **Endgames** (on the Exercises tab, also linked from Plan; counts as study) — the endgames worth knowing cold (the basic mates,
   king and pawn: opposition, key squares, outside passed pawn; queen against a pawn on the seventh, and holding
   the draw with a pawn on the a- or c-file (the corner and stalemate; mirrored, the h- and f-file); Lucena,
-  Philidor, rook against pawn; Réti's and Saavedra's studies), played against perfect defence: Lichess's tablebase
+  Philidor, rook against pawn; Réti's and Saavedra's studies), played against perfect defense: Lichess's tablebase
   knows every position with up to 7 pieces, so a move that lets the win or the draw slip is caught at once, with
   the moves that kept it. A winning move that keeps it says how far it left mate against the fastest ("DTM 18
   (the fastest was 14)", in half-moves; DTZ with 6 or 7 pieces, where there's no DTM). After a slip, take it back
@@ -336,7 +336,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   the board: find the rest and it's a soft pass (✓~), a wrong move a miss. Unchecking "Write the line first"
   gives move-by-move solving. Afterwards the puzzle is a small study: the game from move 1 with the players'
   names, titles and ratings, Stockfish, any move you like. After a miss: one tap for why (didn't see the
-  move · missed their defence · miscalculated · didn't calculate far enough · misjudged the end · rushed), then you replay the solution
+  move · missed their defense · miscalculated · didn't calculate far enough · misjudged the end · rushed), then you replay the solution
   yourself — your moves, their replies played for you, a hint arrow when you go wrong — before the next
   puzzle; doing it sticks better than watching it. The missed puzzle then comes back to solve again cold,
   spaced (the next day, then 3, 7 and 30 days), mixed into your blocks and never rated; solved twice in a
@@ -446,7 +446,7 @@ data** apply to every device.
 
 | Source | Notes |
 | --- | --- |
-| **Lichess games at your rating** (default) | `explorer.lichess.org` — needs **Settings → Connections → Connect Lichess** (Lichess requires a login for the explorer since 2026; no permissions are requested). Filtered by rating band(s) and time controls. Requests are serialised, cached for 30 days in IndexedDB, and back off for a minute on HTTP 429, per Lichess API etiquette. |
+| **Lichess games at your rating** (default) | `explorer.lichess.org` — needs **Settings → Connections → Connect Lichess** (Lichess requires a login for the explorer since 2026; no permissions are requested). Filtered by rating band(s) and time controls. Requests are serialized, cached for 30 days in IndexedDB, and back off for a minute on HTTP 429, per Lichess API etiquette. |
 | **Your own opponents** | Built from your imported Lichess + Chess.com games — what people actually play against *you*. Small samples are noisy, but it's very personal. |
 | **Masters** | Lichess masters database. |
 

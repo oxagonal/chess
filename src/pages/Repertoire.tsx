@@ -667,7 +667,7 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   const annotate = (m: RepMove | undefined, ply: number) =>
     m && !zen ? annotateProps((x, y) => setNoteTarget({ id: sourcesOf(m)[0], sources: sourcesOf(m), moveId: m.id, san: m.san, ply, x, y })) : {};
   // A saved move as written in the notation: its symbols after it, colored like Lichess.
-  // (A move left out of training — and the line after it — is greyed out, symbols' colors and all.)
+  // (A move left out of training — and the line after it — is grayed out, symbols' colors and all.)
   const shown = (m: RepMove) => ({
     san: sanWithGlyphs(m.san, m.glyphs),
     className: `${glyphClass(moveGlyph(m))} ${untrained.has(m.id) ? 'no-train' : ''} ${m.deeper ? 'deeper' : ''} ${m.plan?.trim() ? 'has-plan' : ''}`,
@@ -1045,7 +1045,7 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
               const s = e && !zen ? shown(e) : undefined;
               return {
                 san: s?.san ?? m.san,
-                // Only moves you've played that aren't saved stand out (grey, italic).
+                // Only moves you've played that aren't saved stand out (gray, italic).
                 className: e ? s?.className : 'out',
                 title: e ? s?.title : 'Not in your repertoire yet',
                 comment: zen ? undefined : e?.comment || undefined,
@@ -1805,7 +1805,7 @@ function RepAnnotationMenu({ target, onClose, onDelete }: { target: RepAnnotatio
 }
 
 /**
- * Split a chapter by hand: this move — and, ticked, other moves from the same position (a few rare
+ * Split a chapter by hand: this move — and, checked, other moves from the same position (a few rare
  * replies, say, to keep together) — and everything after them go to a new chapter (named after the
  * opening) or an existing one; the moves leading there come along so it starts from move 1.
  */
@@ -1814,7 +1814,7 @@ function SplitOffForm({ move, onDone }: { move: RepMove; onDone: () => void }) {
   const [open, setOpen] = useState(false);
   const chapter = useLiveQuery(() => db.repertoires.get(chapterId), [chapterId]);
   const others = useLiveQuery(async () => (chapter ? (await db.repertoires.where('color').equals(chapter.color).toArray()).filter((c) => c.id !== chapterId) : []), [chapter]);
-  // null until you type one: the suggested name, which follows the moves ticked.
+  // null until you type one: the suggested name, which follows the moves checked.
   const [name, setName] = useState<string | null>(null);
   const [into, setInto] = useState('new');
   const [keepCopy, setKeepCopy] = useState(false);

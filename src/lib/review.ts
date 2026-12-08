@@ -130,7 +130,7 @@ export interface LiveEval extends Score {
 
 /**
  * The computer review with what the live engine found as you went through the game: in each position,
- * whichever looked deeper — so the move list, the judgements and the mistakes match the Stockfish box
+ * whichever looked deeper — so the move list, the judgments and the mistakes match the Stockfish box
  * once it has gone further than the review did. Without a computer review, just the live evaluations
  * (positions you haven't looked at stay empty). `positions`: the game's positions (moves + 1).
  */

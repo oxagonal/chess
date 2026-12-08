@@ -72,8 +72,8 @@ interface Plan {
 const keptOf = (p: Plan) => reachable(p.graph, (m) => (p.trimmed.has(m.id) || p.locked.has(m.id)) && !p.removed.has(m.id));
 
 /**
- * Positions where the import gives you more than one move, with every option (unticked ones too, so
- * you can tick them back) — as long as the moves you've kept still reach the position.
+ * Positions where the import gives you more than one move, with every option (unchecked ones too, so
+ * you can check them back) — as long as the moves you've kept still reach the position.
  */
 function choicesOf(p: Plan): Choice[] {
   const base = reachable(p.graph, (m) => p.trimmed.has(m.id) || p.locked.has(m.id));
@@ -648,7 +648,7 @@ function ChooseStep({ plans, setPlans, onBack, onNext }: { plans: Plan[]; setPla
             {elsewhere.length ? (
               <>
                 <b className="warn-text">Your other prep plays {elsewhere.map((e) => e.san).join(' / ')} here</b> (blue) — keep the study's move as
-                well (you'll know both), or untick it to stay with yours:
+                well (you'll know both), or uncheck it to stay with yours:
               </>
             ) : (
               <>The study gives you {options.length} moves here. Keep the ones you'll play:</>
@@ -709,7 +709,7 @@ function ChooseStep({ plans, setPlans, onBack, onNext }: { plans: Plan[]; setPla
               {keptCount === 0 ? 'Keep only yours, next' : keptCount === options.length ? (elsewhere.length ? 'Keep both, next' : 'Keep all, next') : `Keep ${keptCount}, next`}
             </button>
           </div>
-          <div className="muted small">Unticking a move drops everything that only it leads to (other positions to choose in update to match).</div>
+          <div className="muted small">Unchecking a move drops everything that only it leads to (other positions to choose in update to match).</div>
         </div>
       </div>
       <div className="row">
@@ -718,7 +718,7 @@ function ChooseStep({ plans, setPlans, onBack, onNext }: { plans: Plan[]; setPla
         </button>
         <span className="spacer" />
         <button className="ghost" onClick={onNext}>
-          Skip the rest — keep what's ticked
+          Skip the rest — keep what's checked
         </button>
       </div>
     </div>

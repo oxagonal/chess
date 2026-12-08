@@ -1,5 +1,5 @@
 /**
- * The endgames every player should be able to win or hold, to practise against perfect defence (the
+ * The endgames every player should be able to win or hold, to practice against perfect defense (the
  * Endgames page, lib/endgame). Each was checked against Lichess's tablebase: the goal is what the side
  * to move gets with best play, and most leave only a move or two that keep it. You play the side to move.
  * After the first time a drill is set up differently (`vary`, lib/endgameVariants), so titles and hints
@@ -61,7 +61,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     goal: 'win',
     mate: true,
     hard: true,
-    hint: 'Mate only comes in a corner of the bishop’s color. Drive the king to the edge, then walk it along to the right corner — the knight covers the squares the bishop can’t (the W manoeuvre). You have 50 moves.',
+    hint: 'Mate only comes in a corner of the bishop’s color. Drive the king to the edge, then walk it along to the right corner — the knight covers the squares the bishop can’t (the W maneuver). You have 50 moves.',
     vary: { random: { minDtm: 41 } },
   },
   {
@@ -115,7 +115,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     title: 'Outside passed pawn',
     fen: '8/5k2/8/p7/8/5K2/7P/8 w - - 0 1',
     goal: 'draw',
-    hint: 'Their {a}-pawn is far from your king. Start towards it now: there’s no time to lose.',
+    hint: 'Their {a}-pawn is far from your king. Start toward it now: there’s no time to lose.',
     vary: { mirror: true, flip: true, slide: { f3: ['e3'], f7: ['e7', 'g7', 'f6'] } },
   },
   {
@@ -134,7 +134,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
     fen: '8/8/1KP5/3r4/8/8/8/k7 w - - 0 1',
     goal: 'win',
     hard: true,
-    hint: 'Push the pawn and walk your king towards their rook to end the checks. When it’s time to promote, look for their stalemate trick first.',
+    hint: 'Push the pawn and walk your king toward their rook to end the checks. When it’s time to promote, look for their stalemate trick first.',
     vary: { mirror: true, flip: true },
   },
   {
@@ -185,7 +185,7 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
   {
     id: 'philidor',
     group: 'Rook endings',
-    title: 'Philidor: third-rank defence',
+    title: 'Philidor: third-rank defense',
     fen: '4k3/8/8/3PK3/8/8/7r/R7 b - - 0 1',
     goal: 'draw',
     hint: 'Put your rook on your third rank and keep their king off it. Once the pawn steps forward, go behind it and check from far away.',

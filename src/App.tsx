@@ -32,7 +32,7 @@ interface Tab {
 }
 
 /**
- * Top-level tabs. To add a feature area (e.g. an engine-powered "Review" tab for analysing games),
+ * Top-level tabs. To add a feature area (e.g. an engine-powered "Review" tab for analyzing games),
  * create a page component under src/pages and register it here.
  */
 const TABS: Tab[] = [

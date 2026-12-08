@@ -3,7 +3,7 @@ const NOT_TYPING = new Set(['checkbox', 'radio', 'button', 'submit', 'reset', 'c
 
 /**
  * Whether a key press at `target` is typing (in a text field, a dropdown, or editable text), so the
- * page's shortcuts (← → through the moves) should leave it alone. A ticked checkbox keeps focus, but
+ * page's shortcuts (← → through the moves) should leave it alone. A checked checkbox keeps focus, but
  * the arrows aren't doing anything there, so it doesn't count.
  */
 export function typingIn(target: EventTarget | null): boolean {

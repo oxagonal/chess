@@ -110,7 +110,7 @@ function Balance({
       {tooMuchOpenings(totals) && (
         <div className="note warn-note">
           ⚠ Openings took <b>{Math.round(openingsShare * 100)}%</b> of your training {when}. Studer keeps them to a third at most — most opening
-          work comes out of analysing your own games, and tactics and your games move the needle more.
+          work comes out of analyzing your own games, and tactics and your games move the needle more.
         </div>
       )}
       {period !== 'last' && (
@@ -185,7 +185,7 @@ interface Part {
 }
 /**
  * A hue per third, a shade per part: tactics orange, your games blue, study violet (checked for the
- * dark panel: lightness, contrast and neighbouring slices told apart).
+ * dark panel: lightness, contrast and neighboring slices told apart).
  */
 const PART_COLOR: Record<string, string> = {
   tactics: '#dc831e',
@@ -211,7 +211,7 @@ const SIDE_LABELS_MIN = 560;
 
 /**
  * The period's training as a ring: tactics, your games (playing, reviewing) and study (openings,
- * endgames, positional play, other), each slice its share of the time. Each third is labelled on the
+ * endgames, positional play, other), each slice its share of the time. Each third is labeled on the
  * chart, beside its slices (under the ring on a narrow screen): its time against its target, its
  * parts, and what to do about it. The ticks on the ring are where each third would end if they were
  * even (or as planned today). Pointing at a slice or a label picks it out.
@@ -397,7 +397,7 @@ function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { tot
         style={beside && p ? { left: p.left, top: p.top, width: callW } : beside ? { visibility: 'hidden', width: callW } : undefined}
       >
         <div className="pd-call-head" {...hover(t)}>
-          {/* A swatch is a slice: a third of several parts is named here, its parts below carry the colours. */}
+          {/* A swatch is a slice: a third of several parts is named here, its parts below carry the colors. */}
           {shown.length === 0 && <span className="pd-swatch" style={{ background: own[0].color }} />}
           <b>{THIRD_LABEL[t]}</b>
           <span className="nowrap">
@@ -504,7 +504,7 @@ function NextAction({ third, focus, toReview }: { third: Third; focus: StudyTopi
     </a>
   ) : focus === 'endgames' ? (
     <a className="btn small primary" href={nextEndgameHref()}>
-      Practise endgames
+      Practice endgames
     </a>
   ) : (
     <span className="muted small">Study {TOPIC_LABEL[focus].toLowerCase()} — then log the time below</span>

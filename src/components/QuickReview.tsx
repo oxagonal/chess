@@ -42,7 +42,7 @@ export interface MomentChip {
 
 /**
  * Noël Studer's quick review of a game: where your opening knowledge ended, three moments with three
- * whys each (3×3), a takeaway, done — within a few minutes for a fast game. Each step ticks itself off
+ * whys each (3×3), a takeaway, done — within a few minutes for a fast game. Each step checks itself off
  * as you do it.
  */
 export function QuickReview({

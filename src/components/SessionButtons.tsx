@@ -12,7 +12,7 @@ export function startSession(rep: string, mode: 'review' | 'learn', extra?: numb
 
 /**
  * Review and Learn for a scope (`rep`: 'all', a color, `set:<id>` or a chapter). `due`, `unlearned`:
- * its counts (db/training); `fresh`: the new moves today's limit still allows. Learn is never greyed
+ * its counts (db/training); `fresh`: the new moves today's limit still allows. Learn is never grayed
  * out: past the limit it learns another batch anyway, and with every move learned it opens the
  * builder to add more. `compact`: only the buttons that do something, smaller (a chapter's row).
  */

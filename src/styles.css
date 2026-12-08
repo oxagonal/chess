@@ -29,8 +29,8 @@
 html, body, #root { height: 100%; }
 body {
   margin: 0;
-  /* A faint green glow at the top left — below the top bar, so the very top is the app's one colour
-     (the theme colour iOS paints its status bar with). */
+  /* A faint green glow at the top left — below the top bar, so the very top is the app's one color
+     (the theme color iOS paints its status bar with). */
   background: radial-gradient(1200px 600px at 10% -10%, #1d2419 0%, transparent 60%) 0 56px / 100% 100% no-repeat, var(--bg);
   background-attachment: fixed;
   color: var(--text);
@@ -1372,7 +1372,7 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
 .ml-time.black .ml-time-bar { background: #5f5a55; }
 /* Material balance beside a player (Lichess-style): the pieces they're up, then +points. */
 .material { display: inline-flex; align-items: center; gap: 6px; }
-/* Outline symbols in grey, overlapping a little within a group, like Lichess. */
+/* Outline symbols in gray, overlapping a little within a group, like Lichess. */
 .mat-pieces {
   color: var(--muted); font-size: 19px; line-height: 1; letter-spacing: -4px; padding-right: 4px;
   font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif; font-variant-emoji: text;
@@ -1392,7 +1392,7 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
    smaller than elsewhere. */
 .memory-status { margin-top: 8px; }
 .menu-note { padding: 6px 11px 4px; border-top: 1px solid var(--border-soft); margin-top: 3px; }
-/* The current move stays readable when it isn't saved yet (grey italic elsewhere). */
+/* The current move stays readable when it isn't saved yet (gray italic elsewhere). */
 .line .mv.current.out, .ml-move.current.out, .iv-move.current.out { color: #fff; }
 @media (max-width: 700px) {
   .main:has(> .phone-studio) { padding: calc(6px + var(--studio-top, 0px)) 0 calc(62px + env(safe-area-inset-bottom)); }

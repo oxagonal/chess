@@ -68,7 +68,7 @@ describe('endgames due', () => {
     const game = { id: 'g', opponent: 'x', playedAt: now - DAY, you: 'white' as const, ply: 80, played: 'Kd3', best: ['Ra1+'] };
     expect(endgameDue({ ...newProgress('g:a', 'game'), fen: '8/8/8/8/8/8/8/8 w - - 0 1', goal: 'win', game }, now)).toBe(true);
     expect(endgameDue({ ...newProgress('g:a', 'game'), fen: '8/8/8/8/8/8/8/8 w - - 0 1', goal: 'win', game, tries: 1, due: now + DAY }, now)).toBe(false);
-    // A game checked with nothing to practise.
+    // A game checked with nothing to practice.
     expect(endgameDue(newProgress('scan:a', 'game'), now)).toBe(false);
   });
 });

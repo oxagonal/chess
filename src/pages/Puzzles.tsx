@@ -232,7 +232,7 @@ function PuzzleHome() {
               {waiting ? 'Continue' : due ? 'Start' : 'New puzzles'}
             </a>
             {egDue > 0 && (
-              <a className="btn" href={nextEndgameHref()} title="The next endgame that's due, against perfect defence">
+              <a className="btn" href={nextEndgameHref()} title="The next endgame that's due, against perfect defense">
                 Endgame ({egDue} due)
               </a>
             )}
@@ -299,7 +299,7 @@ function PuzzleHome() {
         <a className="pz-mode" href={href('endgames')}>
           <span className="pz-mode-text">
             <b>Endgames</b>
-            <span className="muted small">Win or hold against perfect defence (counts as study).</span>
+            <span className="muted small">Win or hold against perfect defense (counts as study).</span>
           </span>
           {endgames && <ModeCount due={endgames.due} later={endgames.due ? '' : `${endgames.done} of ${ENDGAME_DRILLS.length} done`} />}
         </a>

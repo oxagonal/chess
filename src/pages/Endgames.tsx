@@ -1,6 +1,6 @@
 /**
  * Endgames (the study third): the endgames every player should be able to win or hold, and those from
- * your own games where you let one slip, played against perfect defence — Lichess's tablebase knows
+ * your own games where you let one slip, played against perfect defense — Lichess's tablebase knows
  * every position with up to 7 pieces, so a move that lets the result slip is caught at once, with
  * the moves that would have kept it. Each drill comes back spaced: a clean finish waits longer, a
  * slip brings it back tomorrow. Time here counts as study (endgames) on the Plan tab.
@@ -129,7 +129,7 @@ export function EndgamesPage({ route }: PageProps) {
       <div className="col" style={{ gap: 4 }}>
         <h1 style={{ margin: 0 }}>Endgames</h1>
         <p className="muted small" style={{ margin: 0 }}>
-          Played against perfect defence from Lichess’s tablebase, so a move that lets the win or the draw slip is caught at once. Each one comes back
+          Played against perfect defense from Lichess’s tablebase, so a move that lets the win or the draw slip is caught at once. Each one comes back
           later, and sooner if you slipped. Time here counts as study on the <a href={href('plan')}>Plan</a> tab.
         </p>
       </div>
@@ -147,7 +147,7 @@ export function EndgamesPage({ route }: PageProps) {
               {up.game && <span className="muted small">You played {up.game.played} there.</span>}
               <div className="row eg-hero-actions">
                 <button className="primary" onClick={() => setPlaying(up)}>
-                  {due.length > 1 ? `Practise ${due.length} due` : 'Play'}
+                  {due.length > 1 ? `Practice ${due.length} due` : 'Play'}
                 </button>
               </div>
             </div>
@@ -638,7 +638,7 @@ function Drill({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fen, playing, yourTurn, attempt]);
 
-  // Their turn: the tablebase's best defence (of equally good moves, the hardest for you), after a moment.
+  // Their turn: the tablebase's best defense (of equally good moves, the hardest for you), after a moment.
   useEffect(() => {
     if (!playing || yourTurn) return;
     let off = false;
@@ -663,7 +663,7 @@ function Drill({
   }, [fen, playing, yourTurn, attempt]);
 
   // Watching: the next move, asked ahead of the one on the board — yours the tablebase's best that keeps
-  // the goal, theirs its best defence — until the drill would be done.
+  // the goal, theirs its best defense — until the drill would be done.
   useEffect(() => {
     if (!demo || demo.end !== undefined || analysis) return;
     let off = false;
@@ -673,7 +673,7 @@ function Drill({
       (a) => {
         if (off) return;
         const mine = pos.turn === you;
-        // Theirs: the best defence that doesn't give material away (in a draw, any drawing move is best).
+        // Theirs: the best defense that doesn't give material away (in a draw, any drawing move is best).
         const m = mine ? (keepersOf(a, drill.goal)[0] ?? a.moves[0]) : (safestFirst(pos, bestReplies(a))[0] ?? a.moves[0]);
         const r = m && playUci(pos, m.uci);
         if (!r) return setDemo((d) => d && { ...d, end: '' });

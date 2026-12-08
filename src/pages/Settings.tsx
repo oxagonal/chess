@@ -207,7 +207,7 @@ export function SettingsPage() {
               onChange={(e) => set({ gameReviewsPerDay: Math.max(1, Number(e.target.value) || 1) })}
               style={{ width: 100 }}
             />
-            <small className="muted field-hint">Then Today ticks game review off.</small>
+            <small className="muted field-hint">Then Today checks game review off.</small>
           </label>
           <label className="field">
             <span>Target retention</span>

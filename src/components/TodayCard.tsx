@@ -2,7 +2,7 @@
  * Today: the day's training as one list with one button, puzzles first (tactics are where most
  * points are won and lost), then reviewing your games (the latest you haven't reviewed, until none
  * are left), then the opening moves that are due, then an endgame if one is due. Each step says how
- * big it is, ticks itself off once it's done, and the end of each one offers the next (TodayNext), so
+ * big it is, checks itself off once it's done, and the end of each one offers the next (TodayNext), so
  * a day's work is a single path rather than a hunt through the tabs.
  */
 import { useLiveQuery } from 'dexie-react-hooks';

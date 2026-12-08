@@ -88,7 +88,7 @@ export function playUci(pos: Position, uci: string): PlayedMove | undefined {
   return playMove(pos, move);
 }
 
-/** Canonical SAN of a move given in SAN (normalises check markers etc). */
+/** Canonical SAN of a move given in SAN (normalizes check markers etc). */
 export function normalizeSan(pos: Position, san: string): string | undefined {
   return playSan(pos, san)?.san;
 }

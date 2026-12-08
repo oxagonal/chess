@@ -19,7 +19,7 @@ export interface DepthProfile {
   maxMoves: number;
   /** Number of lines (end positions). */
   lines: number;
-  /** Your moves you'd have to memorise (positions where it's your turn). */
+  /** Your moves you'd have to memorize (positions where it's your turn). */
   myMoves: number;
   /** Share of games covered by those lines (the rest leave via individually rare moves). */
   mass: number;

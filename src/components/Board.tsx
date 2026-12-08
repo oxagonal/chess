@@ -39,7 +39,7 @@ export interface Arrow {
 export interface SquareLabel {
   square: string;
   text: string;
-  /** Its background (a CSS colour). */
+  /** Its background (a CSS color). */
   color?: string;
 }
 

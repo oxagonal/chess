@@ -230,7 +230,7 @@ const KIND_RANK: Record<PrepKind, number> = {
 };
 
 /**
- * Analyse one game against every repertoire for the color you played; the deepest match wins. With
+ * Analyze one game against every repertoire for the color you played; the deepest match wins. With
  * `rejoins`, also the times it came back into that prep later (one game's review: it needs the game
  * worked out to move 40, which lists of games don't).
  */

@@ -107,7 +107,7 @@ export async function completeLichessLogin(): Promise<void> {
   window.history.replaceState(null, '', url.pathname + (pending?.returnTo ?? '#/settings'));
 
   if (error) {
-    setStatus({ error: error === 'access_denied' ? 'Lichess connection cancelled.' : `Lichess login failed (${error}).` });
+    setStatus({ error: error === 'access_denied' ? 'Lichess connection canceled.' : `Lichess login failed (${error}).` });
     return;
   }
   if (!pending || pending.state !== url.searchParams.get('state')) {

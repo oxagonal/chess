@@ -39,7 +39,7 @@ import { probe } from './tablebase';
 const REPLY_CHOICES = 6;
 
 /**
- * The other side's reply in a drill: the tablebase's best defence and, of equally good moves, the one
+ * The other side's reply in a drill: the tablebase's best defense and, of equally good moves, the one
  * that leaves you the fewest moves keeping the goal, and doesn't end the drill (`ends`) if another
  * doesn't. Also the tablebase's answer for the position it leaves you (when known).
  */
@@ -103,7 +103,7 @@ export function reachesTablebase(g: Pick<StoredGame, 'sans'>): boolean {
  * drops on your own moves (theirs can only give something back), so with the game's result worse than
  * the first endgame position was worth, the move where it dropped is found by halving the stretch of
  * your moves: a few questions to the tablebase per game, not one per move. (If the last of your moves
- * still kept it, the result came off the board — on time, say — and there's nothing to practise.)
+ * still kept it, the result came off the board — on time, say — and there's nothing to practice.)
  */
 export async function findSlip(g: ScanGame, signal?: AbortSignal): Promise<Slip | undefined> {
   const moves = endgameMoves(g);
@@ -112,7 +112,7 @@ export async function findSlip(g: ScanGame, signal?: AbortSignal): Promise<Slip 
   const ask = (i: number) => probe(moves[i].fen, signal, { background: true });
   const first = await ask(0);
   const start = outcomeOf(first.category);
-  // Got what it was worth (or more): nothing to practise.
+  // Got what it was worth (or more): nothing to practice.
   if (!start || !result || !worse(result, start)) return undefined;
   const below = (o: Outcome | undefined) => !!o && worse(o, start);
   const left = (tb: TbAnswer, i: number) => {

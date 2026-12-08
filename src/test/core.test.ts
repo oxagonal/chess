@@ -11,7 +11,7 @@ import type { StoredGame } from '../lib/types';
 import { newCard, grade, isDue, Rating, State } from '../lib/srs';
 
 describe('chess helpers', () => {
-  it('normalises en passant: no ep square unless a capture is legal', () => {
+  it('normalizes en passant: no ep square unless a capture is legal', () => {
     const r = playSan(startPos(), 'e4')!;
     expect(r.key).toBe('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -');
     // 1.e4 d5 2.e5 f5 → ep on f6 is legal
