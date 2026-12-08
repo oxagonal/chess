@@ -211,7 +211,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   all your games with that color, or the chapter goal's 1 in N of the games that reach the chapter's
   opening, whichever goes deeper; it also says what that is as a share of the games from here), or to at
   least 1 in 10, 20, 50, 100 or 200 of the games from here. The Lichess positions are looked up as needed
-  (cached, and shown as they come in). A reply goes in only when the player has answered it, so each line
+  (cached, and shown as they come in). **Also answer the chapter's gaps** (on by default): the gaps Next gap
+  goes through get the player's answer too, with the replies on the way to them, however rare (some gaps
+  count only because a line is sharp or marked to go deeper, which the goal's numbers alone don't show). A reply goes in only when the player has answered it, so each line
   ends on your move. **3. What gets added**: the lines (tap one to see its end on the dialog's board) and,
   under *Left for you*, the common replies the player hasn't answered often enough, each with *go there*.
   It adds only what the chapter doesn't have; then *Learn them now* trains just those new moves.

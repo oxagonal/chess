@@ -148,5 +148,18 @@ describe('fill a chapter from a player’s games', () => {
       expect(r.gaps).toEqual([{ sans: ['d5'], games: 1, theirs: 0, share: 0.01 }]);
     });
   });
+
+  it('follows the way to the chapter’s gaps, however rare, and answers them', () => {
+    const start = keyAfter(MORRA);
+    const nf6 = keyAfter(`${MORRA} Nf6 e5`);
+    // No reply is played 100 times: nothing, unless it's on the way to a gap (…Nf6 e5 Nd5).
+    expect(fillFromGames(base({ replies: { index: his, min: 100 } })).lines).toEqual([]);
+    const along = (k: string) => (k === start ? [{ san: 'Nf6', uci: 'g8f6' }] : k === nf6 ? [{ san: 'Nd5', uci: 'f6d5' }] : []);
+    const r = fillFromGames(base({ replies: { index: his, min: 100 }, along }));
+    expect(r.lines.map((l) => l.sans.join(' '))).toEqual(['Nf6 e5 Nd5 cxd4']);
+    // …also when the replies' games never had the move (3...d5: you met it, he didn't): left for you.
+    const toD5 = fillFromGames(base({ replies: { index: his, min: 100 }, along: (k) => (k === start ? [{ san: 'd5', uci: 'd7d5' }] : []) }));
+    expect(toD5.gaps).toEqual([{ sans: ['d5'], games: 0, theirs: 0 }]);
+  });
 });
 

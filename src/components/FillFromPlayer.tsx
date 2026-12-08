@@ -5,6 +5,7 @@ import { db } from '../db/db';
 import { repTarget, useSettings } from '../db/settings';
 import { compactLine, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
 import { fillFromGames, type FillResult, type GamesIndex, type ReachGoal } from '../lib/fillFromGames';
+import { edgesForLine } from '../lib/lines';
 import { GameStatsIndex } from '../lib/mygames';
 import type { ImportedEdge } from '../lib/pgn';
 import { moveGames, type PositionStats } from '../lib/types';
@@ -23,6 +24,8 @@ export interface ChapterFill {
   /** Where the lines can start: the board's position, and the chapter's opening when that's elsewhere. */
   here: FillStart;
   whole?: FillStart;
+  /** The gaps Coverage lists for the chapter (the ones Next gap goes through), as lines from the start of the game. */
+  gaps?: readonly string[][];
   /** Your moves the chapter has from a position, and whether it has a move. */
   mineAt: (key: string) => readonly { san: string; uci: string; toKey: string }[];
   has: (fromKey: string, san: string) => boolean;
@@ -67,6 +70,25 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
   const start = done?.start ?? (scope === 'whole' && fill.whole ? fill.whole : fill.here);
   const { key: startKey, prefix } = start;
   const prefixKey = prefix.map((m) => m.uci).join(' ');
+  // The chapter's gaps below the start, and the replies on the way to them (followed however rare).
+  const [withGaps, setWithGaps] = useState(true);
+  const gapsKey = (fill.gaps ?? []).map((g) => g.join(' ')).join('|');
+  const { gapCount, along } = useMemo(() => {
+    const at = new Map<string, { san: string; uci: string }[]>();
+    let n = 0;
+    for (const sans of fill.gaps ?? []) {
+      if (sans.length <= prefix.length || !prefix.every((m, i) => sans[i] === m.san)) continue;
+      n++;
+      edgesForLine(sans)?.forEach((e, i) => {
+        if (i < prefix.length || turnOfKey(e.fromKey) === color) return;
+        const list = at.get(e.fromKey) ?? [];
+        if (!list.some((x) => x.uci === e.uci)) at.set(e.fromKey, [...list, { san: e.san, uci: e.uci }]);
+      });
+    }
+    return { gapCount: n, along: (k: string) => at.get(k) ?? [] };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gapsKey, prefixKey, color]);
+  const toGaps = withGaps && gapCount ? along : undefined;
   const players = useLiveQuery(() => db.players.orderBy('name').toArray(), []);
   const [playerId, setPlayerId] = useState(initial);
   useEffect(() => {
@@ -110,7 +132,7 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
       const replies = from === 'yours' ? mine : ready.index;
       if (!replies) return undefined;
       return {
-        result: fillFromGames({ startKey, color, moves: { index: ready.index, min: minMoves }, replies: { index: replies, min: replyMin[from] }, mineAt: fill.mineAt, has: fill.has }),
+        result: fillFromGames({ startKey, color, moves: { index: ready.index, min: minMoves }, replies: { index: replies, min: replyMin[from] }, along: toGaps, mineAt: fill.mineAt, has: fill.has }),
         missing: [],
       };
     }
@@ -150,11 +172,11 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
     const known = goal.filter((g) => g.startShare).map((g) => g.share / g.startShare!);
     const fromHere = known.length ? Math.min(...known) : undefined;
     const goals = toGoal ? goal : [{ share: 1 / oneIn }];
-    const result = fillFromGames({ startKey, color, moves: { index: ready.index, min: minMoves }, replies: { index, goals }, mineAt: fill.mineAt, has: fill.has });
+    const result = fillFromGames({ startKey, color, moves: { index: ready.index, min: minMoves }, replies: { index, goals }, along: toGaps, mineAt: fill.mineAt, has: fill.has });
     return { result, missing, fromHere };
     // (`fill` is new on every render of the chapter; what it reads changes with its version.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, mine, from, startKey, prefixKey, color, minMoves, replyMin, fill.version, lichess.stats, toGoal, oneIn, repN, chapterN]);
+  }, [ready, mine, from, startKey, prefixKey, color, minMoves, replyMin, fill.version, lichess.stats, toGoal, oneIn, repN, chapterN, toGaps]);
   const missingKey = computed?.missing.join(',') ?? '';
   useEffect(() => {
     if (computed?.missing.length) lichess.request(computed.missing);
@@ -357,6 +379,18 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
                   <Bars values={REPLY_BARS} value={replyMin[from]} onChange={(n) => setReplyMin({ ...replyMin, [from]: n })} label="Times a reply was played" />
                   <span>times {from === 'yours' ? 'against you' : `against ${name}`}</span>
                 </div>
+              )}
+              {gapCount > 0 && (
+                <label className="fill-target">
+                  <input type="checkbox" checked={withGaps} onChange={(e) => setWithGaps(e.target.checked)} />
+                  <span>
+                    <b>Also answer the chapter’s {plural(gapCount, 'gap')}</b>
+                    <span className="muted small">
+                      {' '}
+                      (the ones Next gap goes through), even rare ones that count because a line is sharp or marked to go deeper.
+                    </span>
+                  </span>
+                </label>
               )}
             </section>
 

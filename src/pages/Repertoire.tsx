@@ -775,6 +775,7 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
         openingKey: chapterOpening?.key,
         here: { key, prefix: line.slice(0, cursor) },
         whole: fillWhole,
+        gaps: holes?.list.filter((h) => !h.beyondTarget).map((h) => h.sans),
         mineAt: (k) => graph.childrenOf(k).filter((c) => c.mine),
         has: (from, san) => !!graph.edge(from, san),
         version: graph,

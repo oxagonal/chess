@@ -10,7 +10,7 @@
  * there's an answer to it, so every line ends on your move; the rest are listed as left for you.
  */
 import { posFromFen, playUci, turnOfKey, type Color } from './chess';
-import { moveGames, type PositionStats } from './types';
+import { moveGames, type MoveStat, type PositionStats } from './types';
 import type { ImportedEdge } from './pgn';
 
 /** Games counted by position (lib/mygames). */
@@ -29,6 +29,12 @@ export interface FillOptions {
   replies: { index: GamesIndex; min?: number; goals?: ReachGoal[] };
   /** Your moves the chapter already has from a position. */
   mineAt: (key: string) => readonly { san: string; uci: string; toKey: string }[];
+  /**
+   * Replies to follow from a position whatever the numbers say: those on the way to the gaps Coverage
+   * lists for the chapter (some needed only because a line is sharp or marked to go deeper), so each gap
+   * gets the player's answer if they have one.
+   */
+  along?: (key: string) => readonly { san: string; uci: string }[];
   /** Whether the chapter already has this move (only new moves are counted and listed). */
   has?: (fromKey: string, san: string) => boolean;
   /** How many moves deep to go at most. */
@@ -148,10 +154,14 @@ export function fillFromGames(opts: FillOptions): FillResult {
     const stats = opts.replies.index.get(key);
     const pos = posFromFen(key);
     let went = false;
-    for (const m of stats?.moves ?? []) {
+    const toGaps = opts.along?.(key) ?? [];
+    const listed: readonly MoveStat[] = stats?.moves ?? [];
+    const unlisted = toGaps.filter((g) => !listed.some((m) => m.uci === g.uci)).map((g): MoveStat => ({ san: g.san, uci: g.uci, white: 0, draws: 0, black: 0 }));
+    for (const m of [...listed, ...unlisted]) {
       const n = moveGames(m);
-      const after = goals ? scale(reach, stats!.total > 0 ? n / stats!.total : 0) : reach;
-      if (goals ? !n || !meets(after) : n < minReplies) continue;
+      const after = goals ? scale(reach, stats && stats.total > 0 ? n / stats.total : 0) : reach;
+      const toGap = toGaps.some((g) => g.uci === m.uci);
+      if (!toGap && (goals ? !n || !meets(after) : n < minReplies)) continue;
       const next = pos && playUci(pos, m.uci);
       if (!next) continue;
       if (!seen.has(next.key) && !answers(next.key).length) {
