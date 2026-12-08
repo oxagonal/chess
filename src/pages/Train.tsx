@@ -219,15 +219,21 @@ function SessionLoader({
           queue.push(...orderCards(pool, graph, cov?.probs));
           continue;
         }
-        // The same cards the due and new counts everywhere are taken from.
-        const pool = trainedCards(rep, graph, colorCards, s, runs).filter((c) => (mode === 'review' ? isDue(c, now) : isNew(c)));
+        // The same cards the due and new counts everywhere are taken from — from a position on (`at`:
+        // the line to it and everything after it), or all of them.
+        let pool = trainedCards(rep, graph, colorCards, s, runs).filter((c) => (mode === 'review' ? isDue(c, now) : isNew(c)));
+        if (at) {
+          const ids = movesForLine(graph, at);
+          pool = pool.filter((c) => ids.has(c.id));
+        }
         if (s.trainOnlyLikely && !cov) notes.push(`No Coverage run for ${colorName(rep.color)} yet, so all of “${rep.name}” is included.`);
         queue.push(...orderCards(pool, graph, cov?.probs));
       }
       let finalQueue = queue;
       if (mode === 'learn') {
-        // extra: a batch on top of the daily limit, when you ask for more.
-        const left = extra ?? Math.max(0, s.newPerDay - (await learnedTodayCount()));
+        // extra: a batch on top of the daily limit, when you ask for more. Learning from a position you
+        // picked: a batch, even when today's are done.
+        const left = extra ?? (at ? s.newPerDay : Math.max(0, s.newPerDay - (await learnedTodayCount())));
         finalQueue = queue.slice(0, left);
       }
       if (!cancelled)

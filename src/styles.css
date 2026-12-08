@@ -207,6 +207,7 @@ table.data th {
 table.data th.num { text-align: right; }
 table.data td { padding: 8px 10px; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
 table.data tbody tr:last-child td { border-bottom: none; }
+table.data tfoot tr.ex-total td { border-top: 1px solid var(--border); border-bottom: none; background: var(--panel2); font-weight: 600; }
 table.data tbody tr { transition: background .1s; }
 table.data tbody tr:hover td { background: rgba(255, 255, 255, 0.025); }
 table.data tr.clickable { cursor: pointer; }
@@ -1847,6 +1848,33 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 .alt-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--alt); vertical-align: 1px; }
 .alt-games { white-space: nowrap; }
 
-/* Explorer → Players, in a chapter: the lines a player's games would add. */
-.fill-player .fill-lines { margin: 0; padding-left: 22px; max-height: 220px; overflow-y: auto; }
-.fill-player .fill-lines li { padding: 1px 0; }
+/* Fill a chapter from a player's games: a dialog of numbered boxes. */
+.fill-dialog { width: min(620px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; gap: 12px; }
+.fill-head { display: flex; gap: 12px; align-items: flex-start; }
+.fill-board { flex: 0 0 auto; width: 112px; height: 112px; border-radius: 6px; overflow: hidden; }
+.fill-title { font-weight: 650; font-size: 16px; }
+.fill-box { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel2); }
+.fill-box-head { display: flex; align-items: center; gap: 8px; font-weight: 650; }
+.fill-step { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--panel3); color: var(--muted); font-size: 12px; font-weight: 700; }
+.fill-done { border-color: var(--good); }
+.fill-done .fill-step { background: var(--good); color: #10200a; }
+.fill-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; }
+.fill-sources { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.fill-targets { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.fill-target { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; }
+.fill-target > input { margin-top: 3px; flex: none; }
+.fill-source { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; height: auto; white-space: normal; }
+.fill-source.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.fill-lines { margin: 0; padding-left: 24px; max-height: 220px; overflow-y: auto; }
+.fill-lines li { padding: 2px 0; }
+.fill-lines li.peeked > .linklike { font-weight: 700; }
+.fill-gaps summary { cursor: pointer; color: var(--warn); }
+.fill-gaps .fill-lines { margin-top: 6px; }
+.fill-foot { justify-content: flex-end; gap: 8px; }
+@media (max-width: 560px) {
+  .fill-board { width: 84px; height: 84px; }
+  .fill-sources { grid-template-columns: 1fr; }
+}
+.fill-lines .linklike { font-family: ui-monospace, 'Cascadia Mono', SFMono-Regular, Menlo, Consolas, monospace; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+/* Train from here ▾ (the Moves pane): a blue button that opens its menu. */
+.menu-trigger.train-here { font-size: 12px; letter-spacing: normal; }

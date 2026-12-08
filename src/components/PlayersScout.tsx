@@ -12,6 +12,7 @@ import type { DbLink, Player, StoredGame } from '../lib/types';
 import type { NameEntry } from '../lib/gamesdb';
 import { searchPlayers } from '../services/gamesdb';
 import { MoreMenu, fmtDate, timeAgo } from './ui';
+import { growingIndex, type IndexState } from '../lib/growingIndex';
 
 const STORE_KEY = 'chess-prep:scoutPlayer';
 
@@ -597,3 +598,21 @@ function DbLinker({ name, links, onChange }: { name: string; links: DbLink[]; on
   );
 }
 
+
+/**
+ * An explorer of `games` with `color`, counted a slice at a time (a scouted player can have tens of
+ * thousands of games) and topped up with just the new ones while a download brings more. The count is
+ * shared and kept (see growingIndex), so switching tabs, panes or pages doesn't count again; it starts
+ * over when games go (a narrower period).
+ */
+export function useGrowingIndex(games: StoredGame[] | undefined, color: Color, key: string | undefined, alts?: ScoutGames['alts']): IndexState {
+  const shared = useMemo(() => (key ? growingIndex(`${key}|${color}`, color) : undefined), [key, color]);
+  useEffect(() => {
+    if (shared && games) shared.feed(games, alts);
+    // (`alts` comes with `games`.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared, games]);
+  return useSyncExternalStore(shared?.subscribe ?? noSubscribe, () => shared?.state ?? NO_INDEX);
+}
+const NO_INDEX: IndexState = {};
+const noSubscribe = () => () => undefined;

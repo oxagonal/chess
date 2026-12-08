@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Color } from '../lib/chess';
 import { moveNumberPrefix } from '../lib/chess';
 
@@ -157,9 +157,41 @@ export function TableWrap({ children }: { children: ReactNode }) {
 }
 
 /** A "⋯" button (or `trigger`, e.g. "Help") that opens a small menu of less-used actions. */
-export function MoreMenu({ children, label = 'More actions', trigger = '⋯' }: { children: ReactNode; label?: string; trigger?: ReactNode }) {
+export function MoreMenu({ children, label = 'More actions', trigger = '⋯', triggerClass }: { children: ReactNode; label?: string; trigger?: ReactNode; triggerClass?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = pop.current;
+    if (!open || !el) return;
+    Object.assign(el.style, { position: '', top: '', bottom: '', left: '', right: '' });
+    // It hangs from the button's right edge; near the left of a narrow screen that would push it
+    // off-screen, so it hangs from the left edge instead.
+    if (el.getBoundingClientRect().left < 8) Object.assign(el.style, { left: '0', right: 'auto' });
+    // Inside something that scrolls (the move list's toolbar on a phone) it would be cut off: pin it to
+    // the screen there instead, below the button (or above, if there's no room), until something scrolls.
+    const r = el.getBoundingClientRect();
+    let clipped = false;
+    for (let a = el.parentElement; a && a !== document.body && !clipped; a = a.parentElement) {
+      const cs = getComputedStyle(a);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const b = a.getBoundingClientRect();
+      clipped = r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1;
+    }
+    if (!clipped || !ref.current) return;
+    const t = ref.current.getBoundingClientRect();
+    const room = t.bottom + 6 + r.height <= window.innerHeight - 8 || t.top - 6 - r.height < 8;
+    const top = room ? t.bottom + 6 : t.top - 6 - r.height;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - r.width - 8));
+    Object.assign(el.style, { position: 'fixed', top: `${top}px`, bottom: 'auto', left: `${left}px`, right: 'auto' });
+    const close = () => setOpen(false);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const outside = (e: Event) => {
@@ -175,11 +207,11 @@ export function MoreMenu({ children, label = 'More actions', trigger = '⋯' }: 
   }, [open]);
   return (
     <div className="menu" ref={ref}>
-      <button className="small menu-trigger" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button className={`small menu-trigger ${triggerClass ?? ''}`} aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>
         {trigger}
       </button>
       {open && (
-        <div className="menu-pop" role="menu" onClick={() => setOpen(false)}>
+        <div className="menu-pop" role="menu" ref={pop} onClick={() => setOpen(false)}>
           {children}
         </div>
       )}

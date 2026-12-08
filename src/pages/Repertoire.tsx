@@ -40,6 +40,8 @@ import { sharpProvider } from '../services/sharpness';
 import type { AppSettings } from '../db/settings';
 import { type CoverageResult, type PositionStats, type RepMove, type Repertoire } from '../lib/types';
 import { isDue, isNew } from '../lib/srs';
+import { movesForLine } from '../lib/insights';
+import { FillFromPlayer } from '../components/FillFromPlayer';
 import { RepGraph } from '../lib/graph';
 import { confetti } from '../components/Confetti';
 import { typingIn } from '../lib/typing';
@@ -110,6 +112,8 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   const loading = colorMode ? colorData.loading : chapterData.loading;
   /** Browsing a color: when two chapters fit a new line equally well, you pick (undefined: cancelled). */
   const [asking, setAsking] = useState<{ ids: string[]; resolve: (id?: string) => void } | null>(null);
+  /** Fill from a player's games: open (with a player picked, from the explorer), or closed. */
+  const [filling, setFilling] = useState<{ playerId?: string } | null>(null);
   const askChapter = (ids: string[]) => new Promise<string | undefined>((resolve) => setAsking({ ids, resolve }));
   /** A line about to go into another chapter's own part (see territories): where it goes instead. */
   const [entering, setEntering] = useState<{
@@ -661,6 +665,17 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   const zen = !!memory;
   const dueCount = (cards ?? []).filter((c) => isDue(c)).length;
   const newCount = (cards ?? []).filter(isNew).length;
+  // The same, from this position on (the line to it and everything after it): Train from here.
+  const branchCounts = (() => {
+    if (!cards) return { learn: 0, review: 0, all: 0 };
+    const ids = new Set<string>();
+    for (const id of movesForLine(graph, key)) {
+      const m = graph.byId.get(id);
+      if (m) ids.add(cardIdOf(m));
+    }
+    const here = cards.filter((c) => ids.has(c.id));
+    return { learn: here.filter(isNew).length, review: here.filter((c) => isDue(c)).length, all: here.length };
+  })();
   const nav = settings.builderNav === 'inline' ? 'inline' : 'scoresheet';
   // Right-click (long-press on touch) a saved move to annotate it: symbols and a note, like a Lichess
   // study. Not in Play from memory. `ply` is the move's place from the start (for its move number).
@@ -719,6 +734,9 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
   // The chapter itself (not when browsing all of a color's chapters).
   const chapterActions = !colorMode && (
     <>
+      <button onClick={() => setFilling({})} title="Copy a player's moves and the replies worth preparing into this chapter, from this position">
+        Fill from a player’s games…
+      </button>
       <button
         onClick={() => {
           const n = prompt('Rename chapter', rep.name);
@@ -739,8 +757,31 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
       </button>
     </>
   );
+  const fillDialog = filling && !colorMode && (
+    <FillFromPlayer
+      playerId={filling.playerId}
+      onClose={() => setFilling(null)}
+      fill={{
+        chapter: rep,
+        openingKey: chapterOpening?.key,
+        startKey: key,
+        ply: cursor,
+        prefix: line.slice(0, cursor),
+        mineAt: (k) => graph.childrenOf(k).filter((c) => c.mine),
+        has: (from, san) => !!graph.edge(from, san),
+        version: graph,
+        add: (edges) => addEdges(rep.id, [...toEdges(line.slice(0, cursor)), ...edges]),
+        go: (sans) => {
+          setFilling(null);
+          playMoves(sans);
+        },
+        learn: () => navigate('train', { rep: rep.id, mode: 'learn', at: key, t: String(Date.now()) }),
+      }}
+    />
+  );
   const header = (
     <div className="builder-head">
+      {fillDialog}
       {cheer && (
         <div className="cheer-toast" role="status" onClick={() => setCheer(undefined)}>
           <span aria-hidden>🎉</span> {cheer}
@@ -958,22 +999,18 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
                 </button>
               ) : (
                 // Not from a training session: it would leave the session.
-                !onDone && (
-                  <button
-                    className="small blue"
-                    disabled={!inRep || (cursor === 0 && graph.size === 0)}
-                    onClick={() => navigate('train', { rep: rep.id, mode: 'drill', at: key, t: String(Date.now()) })}
-                    title={
-                      inRep
-                        ? cursor === 0
-                          ? 'Train your whole repertoire now (learned and new moves, ignoring due dates)'
-                          : 'Train this line and everything after it now (learned and new moves, ignoring due dates)'
-                        : 'Add this line to your repertoire first'
-                    }
-                  >
-                    Train this line
+                !onDone &&
+                (!inRep || (cursor === 0 && graph.size === 0) ? (
+                  <button className="small blue" disabled title="Add this line to your repertoire first">
+                    Train from here
                   </button>
-                )
+                ) : (
+                  <TrainFromHere
+                    whole={cursor === 0}
+                    counts={branchCounts}
+                    go={(mode) => navigate('train', { rep: rep.id, mode, at: key, t: String(Date.now()) })}
+                  />
+                ))
               )}
             </span>
             {/* On a phone the bottom row has Next gap (or Continue) instead. */}
@@ -1252,17 +1289,7 @@ export function Builder({ repId, initialLine, initialAt, onDone }: { repId: stri
       onAdd={(san) => play(san, true)}
       onDelete={(id, san) => removeMove(id, san)}
       reachHere={reach.loading ? undefined : reach.prob}
-      fill={
-        colorMode || !graph
-          ? undefined
-          : {
-              ply: cursor,
-              version: graph,
-              mineAt: (k) => graph.childrenOf(k).filter((c) => c.mine),
-              has: (from, san) => !!graph.edge(from, san),
-              add: (edges) => addEdges(repId, [...toEdges(line.slice(0, cursor)), ...edges]),
-            }
-      }
+      onFill={colorMode ? undefined : (playerId) => setFilling({ playerId })}
     />
   );
 
@@ -1712,6 +1739,24 @@ function EntersChapter({
 }
 
 /** `id`: the chapter move to read; `sources`: every chapter move it stands for (all get the change). */
+/** Train from here: learn the new moves, review the due ones, or go over all of it, from this position on. */
+function TrainFromHere({ whole, counts, go }: { whole: boolean; counts: { learn: number; review: number; all: number }; go: (mode: 'learn' | 'review' | 'drill') => void }) {
+  const what = whole ? 'in this chapter' : 'from here';
+  return (
+    <MoreMenu label={whole ? 'Train this chapter' : 'Train this line and everything after it'} triggerClass="blue train-here" trigger={`Train ${whole ? 'chapter' : 'from here'} ▾`}>
+      <button disabled={!counts.learn} onClick={() => go('learn')}>
+        Learn the new moves {what} <span className="badge new">{counts.learn}</span>
+      </button>
+      <button disabled={!counts.review} onClick={() => go('review')}>
+        Review the due ones {what} <span className="badge due">{counts.review}</span>
+      </button>
+      <button disabled={!counts.all} onClick={() => go('drill')} title="Learned and new moves, ignoring due dates">
+        Go over every move {what} <span className="badge">{counts.all}</span>
+      </button>
+    </MoreMenu>
+  );
+}
+
 /** Two chapters fit a new line equally well: which one it goes in. */
 function ChooseChapter({ ids, onPick }: { ids: string[]; onPick: (id?: string) => void }) {
   const chapters = useLiveQuery(async () => (await db.repertoires.bulkGet(ids)).filter((c): c is Repertoire => !!c), [ids.join()]);

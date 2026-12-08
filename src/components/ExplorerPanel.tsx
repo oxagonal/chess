@@ -1,20 +1,18 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { updateSettings, useSettings, type ExplorerColumn } from '../db/settings';
 import { ConnectLichessButton } from './LichessConnect';
 import { fetchExplorer, onExplorerStatus, paramsLabel, type ExplorerParams } from '../services/explorer';
 import { lichessParams, MASTERS } from '../services/coverage';
 import { GameStatsIndex } from '../lib/mygames';
-import { growingIndex, type IndexState } from '../lib/growingIndex';
-import { moveGames, type MoveStat, type PositionStats, type StoredGame } from '../lib/types';
+import { moveGames, type MoveStat, type PositionStats } from '../lib/types';
 import { opposite, playUci, posFromFen, turnOfKey, type Color } from '../lib/chess';
 import { EQUAL_MARGIN, QUIET_MOVES } from '../lib/sharp';
 import { holdingAfter } from '../services/sharpness';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { PlayersBar, filterBySource, usePlayerGames, useScoutPlayerId, type ScoutGames, type ScoutSource } from './PlayersScout';
+import { PlayersBar, filterBySource, useGrowingIndex, usePlayerGames, useScoutPlayerId, type ScoutSource } from './PlayersScout';
 import { accountsOf, siteName } from '../lib/players';
-import { FillFromPlayer, type ChapterFill } from './FillFromPlayer';
 import { useRecentGames } from '../hooks';
 import { GameRangeSelect } from './GameRangeSelect';
 import { TableWrap, WdlBar, agoLabel, agoShort, fmtDate, shortCount } from './ui';
@@ -211,8 +209,8 @@ interface Props {
   lastSan?: string;
   /** Remembers the tab under this name (per device): each explorer pane keeps its own. */
   remember?: string;
-  /** In a chapter: the Players tab can add lines from a player's games to it. */
-  fill?: ChapterFill;
+  /** In a chapter: the Players tab offers to fill it from the player's games (opens that, with them picked). */
+  onFill?: (playerId: string) => void;
 }
 
 const TABS: Tab[] = ['lichess', 'masters', 'mine', 'players'];
@@ -239,7 +237,7 @@ function useRememberedTab(name: string | undefined): [Tab, (t: Tab) => void] {
   return [tab, set];
 }
 
-export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, remember, fill }: Props) {
+export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, remember, onFill }: Props) {
   const settings = useSettings();
   const cols = new Set(settings.explorerColumns);
   // On your own turn every move you choose is reached as often as the position itself, so it's only useful for replies.
@@ -269,7 +267,6 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   useEffect(() => setPlayerAs(opposite(color)), [color]);
   const scout = usePlayerGames(tab === 'players' ? playerId : undefined);
   const [playerSource, setPlayerSource] = useState<ScoutSource>('all');
-  const [filling, setFilling] = useState(false);
   const scoutGames = useMemo(() => (scout ? filterBySource(scout.games, playerSource) : undefined), [scout, playerSource]);
   const { ready: scoutReady, counting } = useGrowingIndex(scoutGames, playerAs, playerId && `${playerId}|${playerSource}`, scout?.alts);
   // Their other accounts' games (a speedrun account…), counted apart in their own color.
@@ -605,6 +602,52 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
               );
             })}
           </tbody>
+          {data && total > 0 && (
+            // All the games here, as Lichess shows under its moves.
+            <tfoot>
+              <tr className="ex-total">
+                <td title="Every game that reached this position">
+                  <b>Σ</b>
+                </td>
+                {cols.has('games') && (
+                  <td className="num nowrap" title={`${total.toLocaleString()} games${altNames && data.alt ? `: ${data.alt.toLocaleString()} from ${altNames}` : ''}`}>
+                    {altNames && data.alt ? (
+                      <>
+                        {total > data.alt && <>{shortCount(total - data.alt)} </>}
+                        <span className="alt-count">{shortCount(data.alt)}</span>
+                      </>
+                    ) : (
+                      shortCount(total)
+                    )}
+                  </td>
+                )}
+                {cols.has('share') && <td className="num">100</td>}
+                {showReach && (
+                  <td className="num" title={reachHere ? `This position: ${oneIn(reachHere)} games` : undefined}>
+                    {reachHere ? oneInShort(reachHere) : '—'}
+                  </td>
+                )}
+                {showEval && <td />}
+                {cols.has('result') && (
+                  <td className="result">
+                    <WdlBar white={data.white} draws={data.draws} black={data.black} />
+                  </td>
+                )}
+                {showLast && (
+                  <td className="small nowrap" title={data.lastPlayed ? fmtDate(data.lastPlayed) : undefined}>
+                    {data.lastPlayed ? (
+                      <>
+                        <span className="hide-sm">{agoLabel(data.lastPlayed)}</span>
+                        <span className="show-sm">{agoShort(data.lastPlayed)}</span>
+                      </>
+                    ) : null}
+                  </td>
+                )}
+                {showPrepared && <td />}
+                <td />
+              </tr>
+            </tfoot>
+          )}
         </table>
         </TableWrap>
       )}
@@ -618,14 +661,11 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
           Show fewer
         </button>
       )}
-      {tab === 'players' && fill && scout && scoutReady && total > 0 &&
-        (filling ? (
-          <FillFromPlayer index={scoutReady.index} fenKey={fenKey} color={color} name={scout.player.name} as={playerAs} fill={fill} onClose={() => setFilling(false)} />
-        ) : (
-          <button className="small ghost show-all" onClick={() => setFilling(true)} title={`Add the lines from ${scout.player.name}’s games from this position to the chapter`}>
-            + Add {scout.player.name}’s lines from here…
-          </button>
-        ))}
+      {tab === 'players' && onFill && scout && (
+        <button className="small ghost show-all" onClick={() => onFill(scout.player.id)} title={`Copy ${scout.player.name}’s moves and the replies worth preparing into this chapter, from this position`}>
+          Fill this chapter from {scout.player.name}’s games…
+        </button>
+      )}
       {data && total > 0 && (
         <div className="row muted small" style={{ marginTop: 6 }}>
           <span>
@@ -722,20 +762,3 @@ function useUsualMoves(color: Color) {
   }, [color]);
 }
 
-/**
- * An explorer of `games` with `color`, counted a slice at a time (a scouted player can have tens of
- * thousands of games) and topped up with just the new ones while a download brings more. The count is
- * shared and kept (see growingIndex), so switching tabs, panes or pages doesn't count again; it starts
- * over when games go (a narrower period).
- */
-function useGrowingIndex(games: StoredGame[] | undefined, color: Color, key: string | undefined, alts?: ScoutGames['alts']): IndexState {
-  const shared = useMemo(() => (key ? growingIndex(`${key}|${color}`, color) : undefined), [key, color]);
-  useEffect(() => {
-    if (shared && games) shared.feed(games, alts);
-    // (`alts` comes with `games`.)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shared, games]);
-  return useSyncExternalStore(shared?.subscribe ?? noSubscribe, () => shared?.state ?? NO_INDEX);
-}
-const NO_INDEX: IndexState = {};
-const noSubscribe = () => () => undefined;

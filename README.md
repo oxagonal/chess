@@ -200,13 +200,23 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   and shared by every explorer pane, so switching tabs, panes or pages doesn't count them again; games
   that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
   games, Players) on this device.
-  In a chapter, **+ Add {player}'s lines from here** (under the Players tab's table) fills the chapter from
-  that player's games: Esserman's Morra, say. On your move it takes the one they play most (or follows yours
-  where the chapter has one); on the other side's, every reply played in at least 2, 3, 5, 10, 20 or 50 of
-  the games (you pick), so each line ends on your move. It lists the lines first, with how many games
-  reached each, and adds only what the chapter doesn't have; your new moves go to Learn.
+  **Fill from a player's games** (a chapter's ⋯ menu, or *Fill this chapter from {player}'s games…* under the
+  Players tab) fills a chapter from the position on the board: Esserman's Morra, say. A dialog in three boxes:
+  **1. Your moves**: whose games, and the move they play most in positions they've had at least 3, 5, 10, 20
+  or 50 times (10 by default; where the chapter has a move of yours, it keeps yours). **2. Replies to
+  prepare for**: the ones *you* meet (played at least N times in your games, the My games tab's period), the
+  ones *they* met (at least N times in their games), or the ones **played at your rating** (the Lichess
+  explorer at your bands and time controls), either **to your goal**, as deep as Coverage asks (1 in N of
+  all your games with that color, or the chapter goal's 1 in N of the games that reach the chapter's
+  opening, whichever goes deeper; it also says what that is as a share of the games from here), or to at
+  least 1 in 10, 20, 50, 100 or 200 of the games from here. The Lichess positions are looked up as needed
+  (cached, and shown as they come in). A reply goes in only when the player has answered it, so each line
+  ends on your move. **3. What gets added**: the lines (tap one to see its end on the dialog's board) and,
+  under *Left for you*, the common replies the player hasn't answered often enough, each with *go there*.
+  It adds only what the chapter doesn't have; then *Learn them now* trains just those new moves.
 - **Explorer columns** — the explorer's ⚙ picks its columns (games, %, 1 in N, Stockfish eval, result, last
-  played; saved with your settings, so they sync). In *My games* and *Players* each move shows when it was
+  played; saved with your settings, so they sync). A **Σ** row under the moves totals the position, as
+  Lichess does: every game that reached it, and their results. In *My games* and *Players* each move shows when it was
   last played, and 🔍 lists the games behind a move or the position (any move order) on the Games tab.
   Badges: ⚡ on a reply after which only one or two of your moves hold (a sharp line), and ↻ on your usual
   move — what you answer their last move with elsewhere (…Bg4 → h3), else a move you play in several
@@ -221,6 +231,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   transposed lines share them, and go into PGN exports as "[Plan] …" comments (and come back on import).
 - **Spaced repetition** — every one of your moves is a card scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs),
   trained from the Repertoire tab (everything, a color, a repertoire or a chapter's row: Review, Learn, Drill).
+  In a chapter, **Train from here ▾** (above the moves) trains one branch: learn its new moves, review its
+  due ones, or go over every move from the position on the board, each with its count.
   *Learn* shows new lines and then has you replay them from memory; *Review* plays each due position out
   from the starting position to the end of the branch (opponent moves are played for you; your other moves you
   play, ungraded) and grades only the due moves. A move on the way you haven't learned yet is taught right
