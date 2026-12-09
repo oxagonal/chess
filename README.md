@@ -42,7 +42,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   ⋯ menu to edit, split, merge, import into, export, rename or delete it; plus New chapter, Import, Open all
   (a color's chapters as one tree in the builder) and your repertoires. Chapters are grouped by first move, then
   opening: White's by the move you play, Black's by the opening's own first move, so a Slav you reach by
-  1.c4 c6 2.d4 d5 or 1.Nf3 sits under *vs 1.d4* with the rest of your Slavs. *Details*, on demand: your lines
+  1.c4 c6 2.d4 d5 or 1.Nf3 sits under *vs 1.d4* with the rest of your Slavs. A chapter named for an opening
+  goes with it (a "Jobava London" under the Rapport-Jobava System, however many other openings its lines meet). *Details*, on demand: your lines
   counted one each (how many you know well, whatever how often they come up), *In your games*, how the coverage
   numbers come about, the positions worth knowing cold, and your lines as a tree with accuracy, recall and
   slips in games. How well you know something is always the same strength bands.
@@ -206,7 +207,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Players tab) fills a chapter: Esserman's Morra, say. By default the **whole chapter**, from its opening (or
   from where its lines first part, if that's sooner); or **from here**, the position on the board. A dialog in three boxes:
   **1. Your moves**: whose games, and the move they play most in positions they've had at least 3, 5, 10, 20
-  or 50 times (10 by default; where the chapter has a move of yours, it keeps yours). **2. Replies to
+  or 50 times (10 by default; where you already have a move, in this chapter or another, it keeps yours). A line
+  that gets into another chapter's lines stops there: a reply into one isn't added, and the player's move into
+  one ends the line (*into your "Catalan" chapter*). A chapter that parts on the opponent's move before its
+  opening (a Jobava London: 1.d4, then 1...d5 or 1...Nf6) is filled from there *against the replies it's for*,
+  not every first move of Black's. **2. Replies to
   prepare for**: the ones *you* meet (played at least N times in your games, the My games tab's period), the
   ones *they* met (at least N times in their games), or the ones **played at your rating** (the Lichess
   explorer at your bands and time controls; the default once Lichess is connected), either **to your goal**, as deep as Coverage asks (the color's goal, 1 in N of
@@ -219,6 +224,15 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   ends on your move. **3. What gets added**: the lines (tap one to see its end on the dialog's board) and,
   under *Left for you*, the common replies the player hasn't answered often enough, each with *go there*.
   It adds only what the chapter doesn't have; then *Learn them now* trains just those new moves.
+- **Your choices** — positions where you play more than one move: a chapter's alternatives, or a different move
+  in each of two chapters (after filling one from a player's games, say). *Your choices N* on a chapter (or
+  *Go through them* where the hub says chapters disagree) opens the builder of all the color's chapters with a
+  panel over the moves that goes through them one at a time, likeliest first: each move with the chapters
+  it's in, whether you've learned it, when it was added, its note and plan, and how many moves only it leads
+  to. The board, explorers, Stockfish and coverage are all on the position. **Drop** a move (with the lines only
+  it leads to), or keep them and say **how often you play each**: evenly, or 1 in 3, 5, 10 or 20 of your games
+  there (a surprise weapon). That's also in a move's menu in the builder (*How often you play it here*), and a
+  move you play less than your others is underlined dotted.
 - **Explorer columns** — the explorer's ⚙ picks its columns (games, %, 1 in N, Stockfish eval, result, last
   played; saved with your settings, so they sync). A **Σ** row under the moves totals the position, as
   Lichess does: every game that reached it, and their results. In *My games* and *Players* each move shows when it was
@@ -262,7 +276,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   prepared, and the positions worth knowing cold. A color's run measures each of its chapters too (another
   chapter's answer to a move counts); a repertoire has its own. Each chapter also covers the positions in
   at least 1 in 20 of its own games — the games that reach its opening — so a rare opening still gets
-  prepared properly (Goal → change, on the Repertoire tab; 0 turns it off). Sharp lines, where one rare move can
+  prepared properly (Goal → change, on the Repertoire tab; 0 turns it off). Where you have several moves, your
+  games there are split between them evenly unless you say how often you play each (Your choices): a 1.d4
+  you play 1 game in 10 counts for that much, and so do the lines it transposes into. Sharp lines, where one rare move can
   lose on the spot (the engine finds them, or you mark a move ⚡ in the builder), go 3× deeper than the
   target by default; the same place sets that (no, 2×, 3×, 5× or 10×). It keeps itself up to date: when your
   chapters change (on this device or another) or its settings do, it runs again in the background, so

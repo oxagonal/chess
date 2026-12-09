@@ -9,7 +9,7 @@
  */
 import { playUci, posFromFen, turnOfKey, type Color } from './chess';
 import type { RepGraph } from './graph';
-import { reachProbabilities, deeperFactor, type SharpProvider } from './coverage';
+import { reachProbabilities, deeperFactor, myShares, type SharpProvider } from './coverage';
 import { moveGames, type PositionStats } from './types';
 
 export interface MemoryStep {
@@ -63,8 +63,9 @@ export async function nextMemoryTarget(opts: {
     if (turnOfKey(key) === color) {
       const mine = graph.childrenOf(key).filter((m) => m.mine);
       if (!mine.length) return { path, prob: p };
-      for (const m of mine) {
-        const r = await explore(m.toKey, [...path, { san: m.san, uci: m.uci, fromKey: key, key: m.toKey }], p / mine.length, m.deeper ? DEEP : bk);
+      const shares = myShares(mine);
+      for (const [i, m] of mine.entries()) {
+        const r = await explore(m.toKey, [...path, { san: m.san, uci: m.uci, fromKey: key, key: m.toKey }], p * shares[i], m.deeper ? DEEP : bk);
         if (r) return r;
       }
       return undefined;

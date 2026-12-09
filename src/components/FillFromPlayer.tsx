@@ -28,9 +28,12 @@ export interface ChapterFill {
   whole?: FillStart;
   /** The gaps Coverage lists for the chapter (the ones Next gap goes through), as lines from the start of the game. */
   gaps?: readonly string[][];
-  /** Your moves the chapter has from a position, and whether it has a move. */
-  mineAt: (key: string) => readonly { san: string; uci: string; toKey: string }[];
+  /** Your moves in a position (this chapter's and your other chapters'), with how often you play each there. */
+  mineAt: (key: string) => readonly { san: string; uci: string; toKey: string; share?: number }[];
+  /** Whether the chapter has a move. */
   has: (fromKey: string, san: string) => boolean;
+  /** The chapter whose lines from a position are there and not in this one (see FillOptions.elsewhere). */
+  elsewhere?: (key: string) => string | undefined;
   /** Changes whenever the chapter's moves do. */
   version: unknown;
   /** Adds the moves, with the line up to their start. */
@@ -45,6 +48,12 @@ export interface ChapterFill {
 export interface FillStart {
   key: string;
   prefix: { san: string; uci: string; fromKey: string; key: string }[];
+  /**
+   * The whole chapter, when it parts on the opponent's move before its opening: the chapter's replies
+   * there (what it's for), and which other replies would leave it (see FillOptions.leaves).
+   */
+  only?: readonly string[];
+  leaves?: (fromKey: string, toKey: string) => boolean;
 }
 
 const MOVE_BARS = [3, 5, 10, 20, 50];
@@ -135,7 +144,7 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
       const replies = from === 'yours' ? mine : ready.index;
       if (!replies) return undefined;
       return {
-        result: fillFromGames({ startKey, color, moves: { index: ready.index, min: minMoves }, replies: { index: replies, min: replyMin[from] }, along: toGaps, mineAt: fill.mineAt, has: fill.has }),
+        result: fillFromGames({ startKey, color, moves: { index: ready.index, min: minMoves }, replies: { index: replies, min: replyMin[from] }, along: toGaps, mineAt: fill.mineAt, has: fill.has, elsewhere: fill.elsewhere, leaves: start.leaves }),
         missing: [],
       };
     }
@@ -157,7 +166,10 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
       if (!pos || !k) break;
       if (k === fill.openingKey) ofOpening = 1;
       let f: number;
-      if (turnOfKey(k) === color) f = 1 / Math.max(1, fill.mineAt(k).length);
+      if (turnOfKey(k) === color) {
+        const mine = fill.mineAt(k);
+        f = mine.find((x) => x.uci === m.uci)?.share ?? 1 / Math.max(1, mine.length);
+      }
       else {
         const st = index.get(k);
         const n = st?.moves.find((x) => x.uci === m.uci);
@@ -175,11 +187,11 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
     const known = goal.filter((g) => g.startShare).map((g) => g.share / g.startShare!);
     const fromHere = known.length ? Math.min(...known) : undefined;
     const goals = toGoal ? goal : [{ share: 1 / oneIn }];
-    const result = fillFromGames({ startKey, color, moves: { index: ready.index, min: minMoves }, replies: { index, goals }, along: toGaps, mineAt: fill.mineAt, has: fill.has });
+    const result = fillFromGames({ startKey, color, moves: { index: ready.index, min: minMoves }, replies: { index, goals }, along: toGaps, mineAt: fill.mineAt, has: fill.has, elsewhere: fill.elsewhere, leaves: start.leaves });
     return { result, missing, fromHere };
     // (`fill` is new on every render of the chapter; what it reads changes with its version.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, mine, from, startKey, prefixKey, color, minMoves, replyMin, fill.version, lichess.stats, toGoal, oneIn, repN, chapterN, toGaps]);
+  }, [ready, mine, from, startKey, prefixKey, !!start.leaves, color, minMoves, replyMin, fill.version, lichess.stats, toGoal, oneIn, repN, chapterN, toGaps]);
   const missingKey = computed?.missing.join(',') ?? '';
   useEffect(() => {
     if (computed?.missing.length) lichess.request(computed.missing);
@@ -235,7 +247,7 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
               <div className="segmented fill-scope" role="radiogroup" aria-label="Where to fill from">
                 {(
                   [
-                    ['whole', 'Whole chapter', 'From the chapter’s opening: all of its lines'],
+                    ['whole', 'Whole chapter', fill.whole.only ? 'From where the chapter’s lines part, against the replies it’s for' : 'From the chapter’s opening: all of its lines'],
                     ['here', 'From here', 'From the position on the chapter’s board'],
                   ] as const
                 ).map(([v, label, title]) => (
@@ -257,7 +269,14 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
               </div>
             )}
             <div className="muted small">
-              From {prefix.length ? <span className="mono">{compactLine(prefix.map((m) => m.san))}</span> : 'the start'} · you have {side(color)}
+              From {prefix.length ? <span className="mono">{compactLine(prefix.map((m) => m.san))}</span> : 'the start'}
+              {start.only?.length ? (
+                <>
+                  {' '}
+                  against <span className="mono">{start.only.map((san) => compactLine([san], prefix.length)).join(' or ')}</span>
+                </>
+              ) : null}{' '}
+              · you have {side(color)}
             </div>
             {peek && (
               <div className="small">
@@ -426,6 +445,7 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
                           {line(l.sans)}
                         </button>
                         {l.games !== undefined && <span className="muted"> · {plural(l.games, `of ${name}’s games`, `of ${name}’s games`)}</span>}
+                        {l.into && <span className="muted"> · into your “{l.into}” chapter</span>}
                       </li>
                     ))}
                   </ol>

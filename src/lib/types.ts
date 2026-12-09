@@ -46,6 +46,12 @@ export interface RepMove {
    */
   deeper?: boolean;
   /**
+   * How often you play this move here, where you have other moves too: a share of your games in the
+   * position (0.1 = 1 in 10) — a surprise weapon, a setup you're phasing out. Unset, your moves there
+   * split what's left evenly (see myShares). Coverage, Play from memory and the fill dialog go by it.
+   */
+  share?: number;
+  /**
    * The plan from the position after this move: what you're aiming for once the moves run out (pawn
    * breaks, where the pieces go, typical tactics). Written at a line's end, or where lines share it.
    */

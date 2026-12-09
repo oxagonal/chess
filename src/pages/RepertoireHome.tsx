@@ -348,7 +348,7 @@ function Repertoires({
                     {ids.length ? ids.map((id) => <span key={id} className="chip">{name(id)}</span>) : <span>No chapters</span>}
                   </div>
                   <Counts {...countsOf(ids)} />
-                  {conflicts.length > 0 && <Conflicts conflicts={conflicts} name={name} />}
+                  {conflicts.length > 0 && <Conflicts conflicts={conflicts} name={name} color={set.color} />}
                 </div>
                 <div className="list-buttons">
                   <a className="btn small" href={href('train', { rep: repertoireScopeId(set.id), mode: 'review' })}>
@@ -379,13 +379,16 @@ function Repertoires({
 }
 
 /** Positions where the repertoire's chapters give you different moves. */
-function Conflicts({ conflicts, name }: { conflicts: ChapterConflict[]; name: (id: string) => string }) {
+function Conflicts({ conflicts, name, color }: { conflicts: ChapterConflict[]; name: (id: string) => string; color: Color }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="conflicts">
       <button className="ghost small conflicts-toggle" onClick={() => setOpen(!open)} aria-expanded={open}>
         ⚠ Chapters disagree in {conflicts.length} position{conflicts.length === 1 ? '' : 's'} {open ? '▴' : '▾'}
-      </button>
+      </button>{' '}
+      <a className="small" href={href(`repertoire/${color}`, { choices: 'all' })} title="One position at a time, with the board, the explorers and Stockfish: keep the moves you'll play">
+        Go through them
+      </a>
       {open && (
         <ul className="conflicts-list">
           {conflicts.slice(0, 12).map((c) => (

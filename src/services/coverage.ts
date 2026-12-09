@@ -210,18 +210,19 @@ async function prefetchFor(s: AppSettings, graph: RepGraph): Promise<void> {
 /**
  * Chance that a game reaches the end of `line`, if you always play your moves and opponents
  * choose with database frequencies. Your own moves count as certain unless the repertoire offers
- * several at that position (then they are split evenly, matching the coverage analysis).
+ * several at that position (then each counts as often as you play it, see myShares — matching the
+ * coverage analysis).
  */
 export async function reachAlongLine(
   line: { fromKey: string; san: string }[],
   color: Color,
   provider: StatsProvider,
-  myOptions: (fromKey: string, san: string) => number = () => 1,
+  myShare: (fromKey: string, san: string) => number = () => 1,
 ): Promise<number> {
   let p = 1;
   for (const m of line) {
     if (turnOfKey(m.fromKey) === color) {
-      p /= Math.max(1, myOptions(m.fromKey, m.san));
+      p *= myShare(m.fromKey, m.san);
       continue;
     }
     const stats = await provider(m.fromKey);

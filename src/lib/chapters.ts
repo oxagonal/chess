@@ -11,7 +11,7 @@
 import { playSan, START_KEY, startPos, turnOfKey, type Color } from './chess';
 import { RepGraph } from './graph';
 import type { RepMove } from './types';
-import { nameParts, type OpeningIndex } from './openingNames';
+import { familyByName, nameParts, type OpeningIndex } from './openingNames';
 
 /**
  * The moves that are trained: without the ones marked not to train, and without whatever can only be
@@ -54,6 +54,7 @@ export function unionGraph(color: Color, moves: readonly RepMove[], scopeId: str
     if (m.comment && !u.comment?.split('\n').includes(m.comment)) u.comment = u.comment ? `${u.comment}\n${m.comment}` : m.comment;
     if (!u.glyphs?.length && m.glyphs?.length) u.glyphs = m.glyphs;
     if (!u.plan?.trim() && m.plan?.trim()) u.plan = m.plan;
+    if (u.share === undefined && m.share !== undefined) u.share = m.share;
     if (m.planStill) u.planStill = true;
     u.createdAt = Math.min(u.createdAt, m.createdAt);
   }
@@ -317,8 +318,12 @@ export function chapterPosition(graph: RepGraph, names: OpeningIndex | undefined
   // A catch-all ("Italian Game: Other lines") is anchored at its opening, whatever its lines are.
   if (chapterName && catchAllOf(chapterName)) chapterName = catchAllOf(chapterName);
   // The chapter's opening: its own name when that's an opening it has (chapters made by splitting
-  // are named that way); else the variation most of its lines end up in, if most do; else the opening.
+  // are named that way); else the variation most of its lines end up in, if most do; else the opening
+  // its name points to, or the one most of them end in.
   let match: (n: string) => boolean = () => false;
+  const families = new Map<string, number>();
+  for (const x of named) families.set(nameParts(x.n).family, (families.get(nameParts(x.n).family) ?? 0) + 1);
+  const byName = chapterName ? familyByName(chapterName, families) : undefined;
   if (chapterName && named.some((x) => group(x.n) === chapterName)) match = (n) => group(n) === chapterName;
   else if (chapterName && named.some((x) => nameParts(x.n).family === chapterName)) match = (n) => nameParts(n).family === chapterName;
   else {
@@ -344,7 +349,9 @@ export function chapterPosition(graph: RepGraph, names: OpeningIndex | undefined
     const variation = top(ends.map(group));
     if (variation.share >= 0.6) match = (n) => group(n) === variation.value;
     else {
-      const family = top(ends.map((n) => nameParts(n).family)).value;
+      // The opening the chapter's name points to ("Jobava London": the Rapport-Jobava System, whatever
+      // else it meets), else the one most of its lines end in.
+      const family = byName ?? top(ends.map((n) => nameParts(n).family)).value;
       match = (n) => nameParts(n).family === family;
     }
   }

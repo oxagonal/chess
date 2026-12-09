@@ -90,6 +90,33 @@ export function nameParts(name: string): { family: string; variation?: string } 
   return { family: family.trim(), variation: variation?.trim() || undefined };
 }
 
+/** Words that don't say which opening a name is ("Defense", "Opening", "Variation" …). */
+const GENERIC = new Set(['defense', 'defence', 'opening', 'game', 'gambit', 'attack', 'system', 'variation', 'line', 'lines', 'other', 'main', 'accepted', 'declined', 'with', 'the', 'and', 'for', 'white', 'black', 'deferred', 'reversed']);
+const wordsOf = (s: string) => s.toLowerCase().split(/[^\p{L}]+/u).filter((w) => w.length >= 4 && !GENERIC.has(w));
+
+/**
+ * The opening family a chapter's own name points to, among those its positions are named for:
+ * "Jobava London" → "Rapport-Jobava System", "My Sicilian" → "Sicilian Defense". The family most of
+ * whose telling words are in the name (a Slav Defense chapter isn't a Semi-Slav), then the one with
+ * more of them, then the one more of the chapter's positions are named for.
+ */
+export function familyByName(chapterName: string, families: ReadonlyMap<string, number>): string | undefined {
+  // Named for it outright ("Semi-Slav Defense Accepted", "Catalan Opening: Closed"): the longest such.
+  const exact = [...families.keys()].filter((f) => chapterName === f || [': ', ', ', ' — '].some((sep) => chapterName.startsWith(f + sep)));
+  if (exact.length) return exact.sort((a, b) => b.length - a.length)[0];
+  const mine = new Set(wordsOf(chapterName));
+  let best: string | undefined;
+  let rank = [0, 0, 0];
+  for (const [family, n] of families) {
+    const w = wordsOf(family);
+    const hit = w.filter((x) => mine.has(x)).length;
+    if (!hit) continue;
+    const r = [hit / w.length, hit, n];
+    if (r[0] > rank[0] || (r[0] === rank[0] && (r[1] > rank[1] || (r[1] === rank[1] && r[2] > rank[2])))) [best, rank] = [family, r];
+  }
+  return best;
+}
+
 export interface OpeningAlong {
   /** The book's name of the furthest named position on the way (`ply`: how many moves in). */
   book?: { name: string; eco?: string; ply: number };

@@ -87,7 +87,7 @@ describe('fill a chapter from a player’s games', () => {
       base({
         replies: { index: his, min: 1 },
         mineAt: (k) => (k === after ? [{ san: 'Bc4', uci: bc4.uci, toKey: bc4.toKey }] : []),
-        has: (from, san) => from === keyAfter(MORRA) && san === 'Nf6',
+        has: (from, san) => (from === keyAfter(MORRA) && san === 'Nf6') || (from === after && san === 'Bc4'),
       }),
     );
     // Your 6.Bc4, not his usual 6.Nf3 (one game of his went that way).

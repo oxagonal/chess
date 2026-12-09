@@ -286,6 +286,20 @@ export async function setDeeper(move: { fromKey: string; san: string }, on: bool
   });
 }
 
+/**
+ * How often you play a move of yours where you have others too (see RepMove.share), or `undefined`
+ * for an even split — in every chapter that has it (it's the same move).
+ */
+export async function setShare(move: { fromKey: string; san: string }, share: number | undefined) {
+  await db.transaction('rw', [db.moves, db.repertoires], async () => {
+    const moves = await db.moves.where('fromKey').equals(move.fromKey).filter((m) => m.san === move.san && m.mine).toArray();
+    await db.moves.bulkPut(moves.map(({ share: _s, ...m }) => (share !== undefined ? { ...m, share } : m)));
+    // How often positions come up changes: the chapters' coverage runs are out of date.
+    const now = Date.now();
+    for (const repId of new Set(moves.map((m) => m.repId))) await db.repertoires.update(repId, { updatedAt: now });
+  });
+}
+
 export async function renameRepertoire(id: string, name: string) {
   await db.repertoires.update(id, { name, updatedAt: Date.now() });
 }

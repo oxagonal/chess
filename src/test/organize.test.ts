@@ -88,3 +88,26 @@ describe('organizing chapters', () => {
     expect(organize(w.chapters, w.graphs, names, 'white')[0].firstMove).toBe('1.Nf3');
   });
 });
+
+describe('a chapter named for its opening', () => {
+  it('goes with the opening its name points to, whatever else its lines meet', () => {
+    const { chapters, graphs } = make([
+      {
+        name: 'Jobava London',
+        color: 'white',
+        lines: ['d4 d5 Nc3 Nf6 Bf4 e6 e3', 'd4 Nf6 Nc3 d5 Bf4 c5 e3', 'd4 Nf6 Nc3 g6 e4 d6 Be3', 'd4 Nf6 Nc3 e6 e4 d5 e5', 'd4 Nf6 Nc3 c5 d5 d6 e4', 'd4 e6 c4 Nf6 Nc3', 'd4 f5 Nc3 Nf6 Bg5'],
+      },
+    ]);
+    const fam = organize(chapters, graphs, names, 'white')[0].families[0];
+    expect(fam.family).toBe('Rapport-Jobava System');
+    expect(fam.eco).toBe('D01');
+  });
+});
+
+describe("a chapter's opening, named another way", () => {
+  it('is where its name points when its lines go every way', async () => {
+    const { chapterPosition } = await import('../lib/chapters');
+    const g = new RepGraph('white', movesFromLines('j', 'white', ['d4 d5 Nc3 Nf6 Bf4 e6 e3', 'd4 Nf6 Nc3 d5 Bf4 c5 e3', 'd4 Nf6 Nc3 g6 e4 d6 Be3', 'd4 Nf6 Nc3 e6 e4 d5 e5', 'd4 Nf6 Nc3 c5 d5 d6 e4', 'd4 e6 c4 Nf6 Nc3', 'd4 f5 Nc3 Nf6 Bg5']));
+    expect(chapterPosition(g, names, 'Jobava London').moves.map((m) => m.san).join(' ')).toBe('d4 d5 Nc3 Nf6 Bf4');
+  });
+});

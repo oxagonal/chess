@@ -185,13 +185,15 @@ export async function reachProbabilities(graph: RepGraph, provider: StatsProvide
         }
         continue;
       }
-      // Several prepared moves: assume you pick between them evenly (or, for an import, play each).
-      for (const m of kids) {
-        add(m.toKey, opts.pickAll ? p : p / kids.length);
+      // Several prepared moves: you pick between them evenly, or as often as you've said you play each
+      // (or, for an import, play each).
+      const shares = myShares(kids);
+      kids.forEach((m, i) => {
+        add(m.toKey, opts.pickAll ? p : p * shares[i]);
         raise(m.toKey, m.deeper ? DEEP : manual);
         raiseChapter(m.toKey, ofChapter);
         if (inStretch !== undefined) extend(m.toKey, inStretch);
-      }
+      });
       continue;
     }
 
@@ -275,10 +277,13 @@ export async function computeCoverage(graph: RepGraph, provider: StatsProvider, 
     const childRare = (k: string) => rare.get(k) ?? 0;
     const evenly = (f: (k: string) => number) => kids.reduce((a, m) => a + f(m.toKey), 0) / kids.length;
     if (graph.isMyTurn(key)) {
+      // As often as you play each move (as the forward pass split them).
+      const shares = myShares(kids);
+      const yours = (f: (k: string) => number) => kids.reduce((a, m, i) => a + f(m.toKey) * shares[i], 0);
       if (!kids.length) cover.set(key, isGameOver(key) ? 1 : 0);
       else {
-        cover.set(key, evenly(childCover));
-        rare.set(key, evenly(childRare));
+        cover.set(key, yours(childCover));
+        rare.set(key, yours(childRare));
       }
       continue;
     }
@@ -346,6 +351,35 @@ interface Edge {
   toKey: string;
   /** A move marked "prepare deeper" (see DEEPER). */
   deeper?: boolean;
+  /** Your move: how often you play it here (see RepMove.share). */
+  share?: number;
+}
+
+/**
+ * How often you play each of your moves in a position, as shares of your games there (they add up to
+ * 1): a move's own share where you've set one, the rest split evenly between the others. If the
+ * shares set leave nothing for the others (or every move has one), they all count in proportion, a
+ * move without one as if it had the smallest share set.
+ */
+export function myShares(moves: readonly { share?: number }[]): number[] {
+  if (moves.length <= 1) return moves.map(() => 1);
+  const own = moves.map((m) => (m.share !== undefined && m.share > 0 && m.share < 1 ? m.share : undefined));
+  const set = own.filter((x): x is number => x !== undefined);
+  if (!set.length) return moves.map(() => 1 / moves.length);
+  const fixed = set.reduce((a, x) => a + x, 0);
+  const free = moves.length - set.length;
+  if (free && fixed < 1) return own.map((x) => x ?? (1 - fixed) / free);
+  const least = Math.min(...set);
+  const weights = own.map((x) => x ?? least);
+  const total = weights.reduce((a, x) => a + x, 0);
+  return weights.map((w) => w / total);
+}
+
+/** How often you play `san` in `key` (see myShares): 1 if it's not one of your saved moves there (a move you're trying out). */
+export function myShareOf(graph: RepGraph, key: string, san: string): number {
+  const mine = graph.childrenOf(key).filter((m) => m.mine && !m.noTrain);
+  const i = mine.findIndex((m) => m.san === san);
+  return i < 0 ? 1 : myShares(mine)[i];
 }
 
 /** How many sub-threshold holes a run keeps (the likeliest). */

@@ -9,7 +9,7 @@ import type { Color } from './chess';
 import type { RepGraph } from './graph';
 import type { Chapter } from './types';
 import { linePaths } from './map';
-import { nameParts, type OpeningIndex } from './openingNames';
+import { familyByName, nameParts, type OpeningIndex } from './openingNames';
 import { catchAllOf } from './chapters';
 
 export const SEVERAL_OPENINGS = 'Several openings';
@@ -77,6 +77,20 @@ export function chapterInfo(chapter: Chapter, graph: RepGraph, names: OpeningInd
     const eco = named.filter((n) => n.family === family).reduce((a, n) => (n.eco < a ? n.eco : a), '~');
     return { firstMove: label(lines.map((l) => home(family, l))), family, eco, short: short(family) };
   }
+  // A chapter named for an opening it has goes with it, whatever else its lines get into (a Jobava
+  // London that meets 1...e6 or 1...g6 is still the Rapport-Jobava System).
+  const families = new Map<string, number>();
+  const ecoOf = new Map<string, string>();
+  for (const k of graph.reachableKeys()) {
+    const n = names.get(k);
+    if (!n) continue;
+    const f = nameParts(n).family;
+    families.set(f, (families.get(f) ?? 0) + 1);
+    const e = names.eco.get(k);
+    if (e && e < (ecoOf.get(f) ?? '~')) ecoOf.set(f, e);
+  }
+  const byName = familyByName(chapter.name, families);
+  if (byName) return { firstMove: label(lines.map((l) => home(byName, l))), family: byName, eco: ecoOf.get(byName) ?? '~', short: short(byName) };
   const fam = majority(named.map((n) => n.family))!;
   if (fam.share < MAJORITY) return { firstMove, family: SEVERAL_OPENINGS, eco: '~', short: chapter.name };
   const eco = named.filter((n) => n.family === fam.value).reduce((a, n) => (n.eco < a ? n.eco : a), '~');

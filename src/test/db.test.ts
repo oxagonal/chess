@@ -134,8 +134,8 @@ describe('reach along a line', () => {
     };
     const p = await reachAlongLine(line, 'white', async (k) => db[k]);
     expect(p).toBeCloseTo(0.4 * 0.5);
-    // two prepared moves on move 1 → split evenly
-    expect(await reachAlongLine(line, 'white', async (k) => db[k], (k) => (k === line[0].fromKey ? 2 : 1))).toBeCloseTo(0.1);
+    // 1.e4 played in half your games (two prepared moves on move 1, split evenly)
+    expect(await reachAlongLine(line, 'white', async (k) => db[k], (k) => (k === line[0].fromKey ? 0.5 : 1))).toBeCloseTo(0.1);
     // as Black, White's 1.e4 has no data here → 0
     expect(await reachAlongLine(line, 'black', async (k) => db[k])).toBe(0);
   });
