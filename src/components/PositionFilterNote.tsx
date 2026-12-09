@@ -27,12 +27,12 @@ export function PositionFilterNote({ path, move, count, clearHref, whose }: { pa
 }
 
 /** While the games behind an explorer's 🔍 are loaded and searched: what's happening, and how far along. */
-export function PositionSearchProgress({ done, total, whose = 'your' }: { done?: number; total?: number; whose?: string }) {
+export function PositionSearchProgress({ done, total, whose = 'your', loading }: { done?: number; total?: number; whose?: string; loading?: boolean }) {
   return (
     <div className="panel col search-progress" role="status" aria-live="polite">
       <div className="row">
         <span className="spinner" aria-hidden="true" />
-        <b>{total ? `Finding ${whose} games that reached this position…` : `Loading ${whose} games…`}</b>
+        <b>{total && !loading ? `Finding ${whose} games that reached this position…` : `Loading ${whose} games…`}</b>
       </div>
       {!!total && (
         <>

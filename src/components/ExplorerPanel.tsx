@@ -11,7 +11,7 @@ import { EQUAL_MARGIN, QUIET_MOVES } from '../lib/sharp';
 import { holdingAfter } from '../services/sharpness';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { PlayersBar, filterBySource, useGrowingIndex, usePlayerGames, useScoutPlayerId, type ScoutSource } from './PlayersScout';
+import { PlayersBar, filterBySource, useGrowingIndex, useHeldGames, usePlayerGames, useScoutPlayerId, type ScoutSource } from './PlayersScout';
 import { accountsOf, siteName } from '../lib/players';
 import { useRecentGames } from '../hooks';
 import { GameRangeSelect } from './GameRangeSelect';
@@ -266,6 +266,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   const [playerAs, setPlayerAs] = useState<Color>(opposite(color));
   useEffect(() => setPlayerAs(opposite(color)), [color]);
   const scout = usePlayerGames(tab === 'players' ? playerId : undefined);
+  const { loading: reading } = useHeldGames(tab === 'players' ? playerId : undefined);
   const [playerSource, setPlayerSource] = useState<ScoutSource>('all');
   const scoutGames = useMemo(() => (scout ? filterBySource(scout.games, playerSource) : undefined), [scout, playerSource]);
   const { ready: scoutReady, counting } = useGrowingIndex(scoutGames, playerAs, playerId && `${playerId}|${playerSource}`, scout?.alts);
@@ -437,6 +438,11 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         </div>
       )}
       {notes}
+      {tab === 'players' && reading && (
+        <div className="muted small">
+          Loading their games: {reading.done.toLocaleString()} of {reading.total.toLocaleString()}…
+        </div>
+      )}
       {tab === 'players' && counting && (
         <div className="muted small">
           Counting {scout ? `${scout.player.name}’s` : 'their'} games: {counting.done.toLocaleString()} of {counting.total.toLocaleString()}…

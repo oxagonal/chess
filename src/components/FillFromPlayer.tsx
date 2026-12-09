@@ -14,7 +14,7 @@ import { fetchExplorer, onExplorerStatus, paramsLabel, type ExplorerParams } fro
 import { lichessParams } from '../services/coverage';
 import { ConnectLichessButton } from './LichessConnect';
 import { MiniBoard } from './MiniBoard';
-import { useGrowingIndex, usePlayerGames } from './PlayersScout';
+import { useGrowingIndex, useHeldGames, usePlayerGames } from './PlayersScout';
 
 /** What the chapter gives the dialog. */
 export interface ChapterFill {
@@ -98,6 +98,7 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
   }, [players, playerId]);
   // Their games with your side's color, counted once and shared with the explorer.
   const scout = usePlayerGames(playerId);
+  const { loading } = useHeldGames(playerId);
   const { ready, counting } = useGrowingIndex(scout?.games, color, playerId && `${playerId}|all`, scout?.alts);
   // Your games with this color (the My games tab's period).
   const myGames = useRecentGames('opponentRange');
@@ -189,6 +190,8 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
   const result = from === 'lichess' && (!settings.loaded || computed?.missing.length) ? undefined : computed?.result;
 
   const name = scout?.player.name ?? 'They';
+  const picked = players?.find((p) => p.id === playerId)?.name;
+  const whose = picked ? `${picked}’s` : 'their';
   // Once added, what was added (the chapter has it all now).
   const shownResult = done?.result ?? result;
   // The board shows the start, or the end of a line you tapped.
@@ -294,7 +297,9 @@ export function FillFromPlayer({ fill, playerId: initial, onClose }: { fill: Cha
                 </select>
               </label>
               <div className="muted small">
-                {counting
+                {loading
+                  ? `Loading ${whose} games: ${loading.done.toLocaleString()} of ${loading.total.toLocaleString()}…`
+                  : counting
                   ? `Counting ${name}’s games: ${counting.done.toLocaleString()} of ${counting.total.toLocaleString()}…`
                   : ready
                     ? `${name} has ${plural(theirHere, 'game')} as ${side(color)} from here.`

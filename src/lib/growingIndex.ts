@@ -19,6 +19,12 @@ const SLICE = 250;
 const SHOW_COUNTING = 1000;
 /** How many indexes are kept (a player as White and as Black, another player…). */
 export const KEEP_INDEXES = 4;
+/**
+ * Positions the kept indexes may hold between them, beyond those an explorer is showing (each takes
+ * about 100 bytes). A player with 150,000 games has well over a million as one color: on a phone,
+ * keeping both colors as well as another player's was too much.
+ */
+export const KEEP_POSITIONS = 1_500_000;
 
 export class GrowingIndex {
   state: IndexState = {};
@@ -45,11 +51,17 @@ export class GrowingIndex {
     this.listeners.add(fn);
     return () => {
       this.listeners.delete(fn);
+      if (!this.watched) prune();
     };
   };
 
   get watched() {
     return this.listeners.size > 0;
+  }
+
+  /** Positions counted so far (what the index's size goes by). */
+  get positions() {
+    return this.index.positions;
   }
 
   private set(s: IndexState) {
@@ -62,16 +74,26 @@ export class GrowingIndex {
    * accounts changed (`alts`: which games are from those, and a key naming them), it starts over.
    */
   feed(games: readonly StoredGame[], alts?: { key: string; isAlt: (g: StoredGame) => boolean }) {
-    const now = new Map(games.map((g) => [g.id, g]));
-    let fresh = [...now.values()].filter((g) => !this.ids.has(g.id));
+    // (Fed again after every batch a download saves, with all of a big player's games: nothing
+    // bigger than a set of their ids is made.)
+    const seen = new Set<string>();
+    let fresh: StoredGame[] = [];
+    let known = 0;
+    for (const g of games) {
+      if (seen.has(g.id)) continue;
+      seen.add(g.id);
+      if (this.ids.has(g.id)) known++;
+      else fresh.push(g);
+    }
     const altKey = alts?.key ?? '';
-    if (this.ids.size + fresh.length !== now.size || altKey !== this.altKey) {
+    if (known !== this.ids.size || altKey !== this.altKey) {
       this.stop();
       this.altKey = altKey;
       this.filter = { color: this.filter.color, isAlt: alts?.isAlt };
       this.index = new GameStatsIndex([], this.filter);
       this.ids = new Set();
-      fresh = [...now.values()];
+      seen.clear();
+      fresh = games.filter((g) => !seen.has(g.id) && !!seen.add(g.id));
       this.set({});
     }
     if (!fresh.length) return;
@@ -118,13 +140,24 @@ export function growingIndex(key: string, color: Color): GrowingIndex {
   if (g) kept.delete(key);
   else g = new GrowingIndex(color);
   kept.set(key, g);
+  prune(g);
+  return g;
+}
+
+/**
+ * Drops the least recently used indexes no explorer is showing, while more than KEEP_INDEXES are
+ * kept or they hold more than KEEP_POSITIONS positions between them.
+ */
+function prune(wanted?: GrowingIndex) {
+  let positions = 0;
+  for (const g of kept.values()) positions += g.positions;
   for (const [k, old] of kept) {
-    if (kept.size <= KEEP_INDEXES) break;
-    if (old === g || old.watched) continue;
+    if (kept.size <= KEEP_INDEXES && positions <= KEEP_POSITIONS) break;
+    if (old === wanted || old.watched) continue;
+    positions -= old.positions;
     old.stop();
     kept.delete(k);
   }
-  return g;
 }
 
 /** For tests. */

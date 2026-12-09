@@ -27,6 +27,7 @@ import {
 } from '../lib/syncMerge';
 import { accountChanges, type Site } from '../lib/players';
 import type { Player } from '../lib/types';
+import { notePlayerGamesGone } from './scoutGames';
 import { GistMovedError, GistTransport, GitHubError, RemoteChangedError, createSyncGist, findSyncGist, gitHubLogin, refusedWrite, type Transport } from './gist';
 
 interface SyncConfig {
@@ -167,6 +168,7 @@ async function applyLocal(db: ChessDB, result: MergeResult, read: LocalRead, rep
       }
     },
   );
+  for (const id of new Set([...gone, ...stale.map((s) => s.id)])) notePlayerGamesGone(id);
   return skipped;
 }
 

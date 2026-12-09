@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { filterBySource, usePlayerGames, type ScoutSource } from '../components/PlayersScout';
+import { filterBySource, useHeldGames, usePlayerGames, type ScoutSource } from '../components/PlayersScout';
 import { ColorPill, Empty, TableWrap, fmtDate } from '../components/ui';
 import { formatLine, type Color } from '../lib/chess';
 import type { StoredGame } from '../lib/types';
@@ -22,6 +22,7 @@ export function PlayerGames({ query }: { query: URLSearchParams }) {
   const at = query.get('at') ?? undefined;
   const move = query.get('move') ?? undefined;
   const scout = usePlayerGames(id);
+  const { loading } = useHeldGames(id);
   const [limit, setLimit] = useState(100);
 
   // Their games with the color and source picked, newest first; then (searched a slice at a time,
@@ -44,6 +45,7 @@ export function PlayerGames({ query }: { query: URLSearchParams }) {
   if (scout === null) return <Empty>That player isn't saved any more. <a href={href('games')}>Your games</a></Empty>;
   if (!scout || !list) {
     const whose = scout ? `${scout.player.name}’s` : 'their';
+    if (loading) return <PositionSearchProgress loading done={loading.done} total={loading.total} whose={whose} />;
     return <PositionSearchProgress done={search.done} total={at === undefined || !pool ? undefined : search.total} whose={whose} />;
   }
   const p = scout.player;

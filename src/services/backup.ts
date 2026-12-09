@@ -1,6 +1,7 @@
 import { db } from '../db/db';
 import { noteLocalDataReplaced } from './cloudSync';
 import { migrateCardRows } from '../lib/chapters';
+import { notePlayerGamesGone } from './scoutGames';
 
 /** The Lichess login is a credential: kept out of backup files, and kept on this device across restores. */
 const CREDENTIALS = ['lichessToken', 'lichessAccount', 'lichessScopes'] as const;
@@ -19,10 +20,18 @@ const TABLES = ['repertoires', 'moves', 'cards', 'reviewLog', 'games', 'coverage
 /** 2: chapters (cards per position and move, repertoires as collections). Version 1 files are upgraded on restore. */
 const BACKUP_VERSION = 2;
 
+/**
+ * Not in the file: scouted players' downloaded games. They download again (a player can have
+ * 150,000, too many to put in a file on a phone), so the players go without what was downloaded of
+ * them. Older files that have them still restore them.
+ */
+const NOT_EXPORTED: readonly string[] = ['playerGames'];
+
 export async function exportBackup(): Promise<string> {
   const out: Record<string, unknown> = { app: 'chess-prep', version: BACKUP_VERSION, exportedAt: new Date().toISOString() };
-  for (const t of TABLES) out[t] = await db.table(t).toArray();
+  for (const t of TABLES) if (!NOT_EXPORTED.includes(t)) out[t] = await db.table(t).toArray();
   out.kv = (out.kv as KvRow[]).map(withoutCredentials);
+  out.players = (out.players as Record<string, unknown>[]).map(({ covered: _covered, ...p }) => p);
   return JSON.stringify(out);
 }
 
@@ -54,6 +63,7 @@ export async function importBackup(json: string): Promise<void> {
     // With sync on, the backup becomes what every device has.
     await noteLocalDataReplaced();
   });
+  notePlayerGamesGone();
 }
 
 export async function wipeEverything(): Promise<void> {
@@ -63,6 +73,7 @@ export async function wipeEverything(): Promise<void> {
     await db.playerGames.clear();
     await noteLocalDataReplaced();
   });
+  notePlayerGamesGone();
 }
 
 export function download(filename: string, text: string, type = 'application/json') {

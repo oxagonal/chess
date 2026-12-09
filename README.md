@@ -196,9 +196,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   (your over-the-board games against them, plus any PGN you paste), or find them by name in the
   **over-the-board games database** (13 million games from Lumbra's Gigabase, exported and deployed as a
   separate static site — see `gamesdb/SPEC.md`), and see what they play in the position you're on.
-  A player's games are counted once while Tabiya is open (the last four player, color and source choices are kept)
-  and shared by every explorer pane, so switching tabs, panes or pages doesn't count them again; games
-  that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
+  A player's games are read once while Tabiya is open, keeping only what the explorer and their games list
+  need, and a download adds the games it saves instead of reading them all again (a player with 150,000
+  games used to crash phones). They're counted once too (the last four player, color and source choices
+  are kept, fewer for players with that many games) and shared by every explorer pane, so switching tabs,
+  panes or pages doesn't count them again; games that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
   games, Players) on this device.
   **Fill from a player's games** (a chapter's ⋯ menu, or *Fill this chapter from {player}'s games…* under the
   Players tab) fills a chapter: Esserman's Morra, say. By default the **whole chapter**, from its opening (or
@@ -393,7 +395,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
 
 All data lives in your browser (IndexedDB). Nothing is uploaded anywhere unless you turn on sync, and then
 only to your own GitHub gist; usernames are only sent to lichess.org / chess.com to download your games.
-Use **Settings → Export backup** to keep a copy.
+Use **Settings → Export backup** to keep a copy. Scouted players' downloaded games aren't in it: after a
+restore they download again.
 
 ## Running it
 

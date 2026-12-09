@@ -12,6 +12,7 @@ import type { DbLink, GameSource, Player, PlayerGame, StoredGame } from '../lib/
 import { bucketGames } from '../lib/gamesdb';
 import { accountChanges, accountsOf, onlineWindow, siteName, type Account, type Site } from '../lib/players';
 import { getBucket, getManifest } from './gamesdb';
+import { notePlayerGamesGone, noteSavedPlayerGames } from './scoutGames';
 
 type Accounts = Pick<Player, 'lichess' | 'chesscom' | 'alts' | 'dbLinks' | 'since' | 'timeClasses'>;
 
@@ -85,6 +86,7 @@ export async function savePlayer(input: {
     if (old && linkKey(old) !== linkKey(player)) await db.playerGames.where('[playerId+source]').equals([player.id, 'otb']).delete();
     await db.players.put(player);
   });
+  if (changes?.gone?.length || (old && linkKey(old) !== linkKey(player))) notePlayerGamesGone(player.id);
   return player;
 }
 
@@ -112,6 +114,7 @@ export async function deletePlayer(id: string) {
     await db.playerGames.where('playerId').equals(id).delete();
     await db.players.delete(id);
   });
+  notePlayerGamesGone(id);
 }
 
 export interface PlayerRefresh {
@@ -166,6 +169,7 @@ export async function refreshPlayerGames(
   const store = async (games: StoredGame[]) => {
     const rows = toRows(games);
     await db.playerGames.bulkPut(rows);
+    noteSavedPlayerGames(player.id, rows);
     added += rows.length;
     opts.onSaved?.(added);
   };
@@ -186,6 +190,7 @@ export async function refreshPlayerGames(
           await db.players.update(player.id, { covered });
         }
       });
+      if (rows.length) noteSavedPlayerGames(player.id, rows);
       if (!acct.alt) forgetLegacy(player.id, source);
       added += rows.length;
       c = next;
@@ -381,6 +386,7 @@ async function refreshDbGames(player: Player, links: DbLink[], store: (g: Stored
   const cached = await db.playerGames.where('[playerId+source]').equals([player.id, 'otb']).toArray();
   if (cached.some((g) => g.account !== `lgb:${release}`)) {
     await db.playerGames.where('[playerId+source]').equals([player.id, 'otb']).delete();
+    notePlayerGamesGone(player.id);
     cached.length = 0;
   }
   const have = new Set(cached.map((g) => g.gameId.split(':')[1]));

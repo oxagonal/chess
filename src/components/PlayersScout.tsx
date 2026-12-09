@@ -13,6 +13,7 @@ import type { NameEntry } from '../lib/gamesdb';
 import { searchPlayers } from '../services/gamesdb';
 import { MoreMenu, fmtDate, timeAgo } from './ui';
 import { growingIndex, type IndexState } from '../lib/growingIndex';
+import { scoutGamesStore, type HeldGames } from '../services/scoutGames';
 
 const STORE_KEY = 'chess-prep:scoutPlayer';
 
@@ -64,15 +65,14 @@ export function altsOf(player: Player): ScoutGames['alts'] {
 /** All games we know of a player: downloaded, your over-the-board games against them, pasted PGN. */
 export function usePlayerGames(playerId: string | undefined): ScoutGames | undefined | null {
   // Each answer says which player it's for: when `playerId` changes (the Players tab shown again after
-  // another), a live query goes on returning its last answer until the new one is in, and a player
-  // with an old list of games ([] while the tab wasn't shown) looked like games gone, so the explorer
-  // counted all of them again.
+  // another), a live query goes on returning its last answer until the new one is in.
   const found = useLiveQuery(async () => ({ id: playerId, player: playerId ? ((await db.players.get(playerId)) ?? null) : null }), [playerId]);
-  const stored = useLiveQuery(async () => ({ id: playerId, games: playerId ? await db.playerGames.where('playerId').equals(playerId).toArray() : [] }), [playerId]);
+  // Their downloaded games: held once for every explorer and page (see scoutGames), not read again
+  // whenever a download saves more.
+  const cached = useHeldGames(playerId).games as StoredGame[] | undefined;
   const myOtb = useLiveQuery(() => db.games.where('source').equals('otb').toArray(), []);
   const { importTimeClasses, loaded } = useSettings();
   const player = found && found.id === playerId ? found.player : undefined;
-  const cached = stored && stored.id === playerId ? stored.games : undefined;
   return useMemo(() => {
     if (player === null) return null;
     if (!player || !cached || !myOtb || !loaded) return undefined;
@@ -92,6 +92,12 @@ export function usePlayerGames(playerId: string | undefined): ScoutGames | undef
       alts,
     };
   }, [player, cached, myOtb, importTimeClasses, loaded]);
+}
+
+/** A player's downloaded games as held in memory, and how far reading them has got. */
+export function useHeldGames(playerId: string | undefined): HeldGames {
+  const store = useMemo(() => scoutGamesStore(playerId), [playerId]);
+  return useSyncExternalStore(store.subscribe, store.get);
 }
 
 /** Which of a player's games to show: everything, their online games, or over-the-board ones (yours vs them + PGN). */
