@@ -2,10 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
-import { addEdges, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, setShare, splitOff } from '../db/repertoire';
+import { addEdges, addMoveNotes, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setMoveComment, setNoTrain, setShare, splitOff } from '../db/repertoire';
 import { loadOpeningIndex, nameParts } from '../lib/openingNames';
 import { OpeningName } from '../components/OpeningName';
-import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPosition, chapterTerritory, chapterTrunk, entersOtherChapter, entersOtherOpening, holds, keysFrom, misfiledLines, nextHole, outranks, inScope, scopeAt, sourcesOf, trainable, type ChapterGap, type ChapterPart, type ChapterScope, type ClaimRules } from '../lib/chapters';
+import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, entersOtherOpening, holds, keysFrom, misfiledLines, nextHole, outranks, scopeAt, sourcesOf, trainable, type ChapterGap, type ChapterPart, type ChapterScope, type ClaimRules } from '../lib/chapters';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { ChaptersPanel, ChapterSwitcher } from '../components/ChaptersPanel';
 import { repTarget, useSettings, updateSettings } from '../db/settings';
@@ -18,7 +18,7 @@ const Studio = lazy(() => import('../components/Studio').then((m) => ({ default:
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
 import { Board } from '../components/Board';
 import { MaterialBalance } from '../components/MaterialBalance';
-import { PhoneStudio } from '../components/PhoneStudio';
+import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { EvalBar } from '../components/EvalBar';
 import { PositionMenuItems, PositionTools } from '../components/PositionTools';
 import { RepertoireHub } from './MapPage';
@@ -41,8 +41,9 @@ import type { AppSettings } from '../db/settings';
 import { type CoverageResult, type PositionStats, type RepMove, type Repertoire } from '../lib/types';
 import { isDue, isNew } from '../lib/srs';
 import { movesForLine } from '../lib/insights';
-import { FillFromPlayer, type FillStart } from '../components/FillFromPlayer';
 import { ChoicesReview } from '../components/ChoicesReview';
+import { BuildSession } from '../components/BuildSession';
+import { mergeNote, type PastedLine } from '../lib/pasteLine';
 import { choicePositions, evenSplit, shareChange } from '../lib/choices';
 import { RepGraph } from '../lib/graph';
 import { confetti } from '../components/Confetti';
@@ -51,7 +52,17 @@ import { typingIn } from '../lib/typing';
 export function RepertoirePage({ route }: PageProps) {
   const id = route.path[1];
   // Keyed by chapter: switching chapters starts the builder afresh at the line it was opened with.
-  if (id) return <Builder key={id} repId={id} initialLine={route.query.get('line') ?? ''} initialAt={route.query.get('at') ?? undefined} choices={route.query.get('choices') ?? undefined} />;
+  if (id)
+    return (
+      <Builder
+        key={id}
+        repId={id}
+        initialLine={route.query.get('line') ?? ''}
+        initialAt={route.query.get('at') ?? undefined}
+        choices={route.query.get('choices') ?? undefined}
+        build={route.query.get('build') === '1'}
+      />
+    );
   return <RepertoireHub route={route} />;
 }
 
@@ -96,9 +107,24 @@ type Misfiled = { territory: Territory; entries: { key: string; path: RepMove[];
 /**
  * The repertoire builder. `onDone`: opened from a training session (Edit line) — shows "Continue
  * training" instead of the links that would leave the session. `choices` (all of a color's chapters):
- * go through your choices (ChoicesReview), a chapter's (its id) or all of them ('all').
+ * go through your choices (ChoicesReview), a chapter's (its id) or all of them ('all'). `build`: go
+ * through the gaps one by one (BuildSession).
  */
-export function Builder({ repId, initialLine, initialAt, onDone, choices }: { repId: string; initialLine: string; initialAt?: string; onDone?: () => void; choices?: string }) {
+export function Builder({
+  repId,
+  initialLine,
+  initialAt,
+  onDone,
+  choices,
+  build,
+}: {
+  repId: string;
+  initialLine: string;
+  initialAt?: string;
+  onDone?: () => void;
+  choices?: string;
+  build?: boolean;
+}) {
   // Building your repertoire: the study third (the Plan tab) — not when opened from a training session, which counts already.
   useActivityClock(onDone ? undefined : { third: 'study', topic: 'openings', what: 'builder' });
   // `repId` is a chapter — or 'white' / 'black': all of that color's chapters as one tree, like a
@@ -115,10 +141,10 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
   const loading = colorMode ? colorData.loading : chapterData.loading;
   /** Browsing a color: when two chapters fit a new line equally well, you pick (undefined: cancelled). */
   const [asking, setAsking] = useState<{ ids: string[]; resolve: (id?: string) => void } | null>(null);
-  /** Fill from a player's games: open (with a player picked, from the explorer), or closed. */
-  const [filling, setFilling] = useState<{ playerId?: string } | null>(null);
   /** Going through your choices (all of a color's chapters): those touching a chapter, or all of them. */
   const [reviewing, setReviewing] = useState<{ chapter?: string } | null>(() => (colorMode && choices ? { chapter: choices === 'all' ? undefined : choices } : null));
+  /** Building gap by gap (BuildSession): a move you play at the gap is saved. */
+  const [building, setBuilding] = useState(() => !!build && !onDone);
   const askChapter = (ids: string[]) => new Promise<string | undefined>((resolve) => setAsking({ ids, resolve }));
   /** A line about to go into another chapter's own part (see territories): where it goes instead. */
   const [entering, setEntering] = useState<{
@@ -349,9 +375,12 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
     const sans = line.map((m) => m.san).join(' ');
     const at = cursor < line.length ? String(cursor) : undefined;
     lastInitial.current = `${sans}@${at ?? ''}`; // (already there: no re-sync)
-    const t = setTimeout(() => replaceHash(href(`repertoire/${repId}`, { line: sans || undefined, at, choices: reviewing ? (reviewing.chapter ?? 'all') : undefined })), 300);
+    const t = setTimeout(
+      () => replaceHash(href(`repertoire/${repId}`, { line: sans || undefined, at, choices: reviewing ? (reviewing.chapter ?? 'all') : undefined, build: building ? '1' : undefined })),
+      300,
+    );
     return () => clearTimeout(t);
-  }, [line, cursor, repId, onDone, reviewing]);
+  }, [line, cursor, repId, onDone, reviewing, building]);
 
   const key = cursor === 0 ? START_KEY : line[cursor - 1].key;
   const pos = useMemo(() => posFromFen(key)!, [key]);
@@ -378,7 +407,8 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
       setLine([...line.slice(0, cursor), item]);
       setCursor(cursor + 1);
     }
-    if ((add || autoAdd) && graph) {
+    // (Building: the move you play at the gap is your answer to it.)
+    if ((add || autoAdd || (building && !!holeHere && !memory)) && graph) {
       // Adding requires the whole path to be in the repertoire, so add any missing earlier moves too.
       const path = [...line.slice(0, cursor), item];
       await saveLine(path);
@@ -589,14 +619,14 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
 
   /* ---- Next gap: from hole to hole, without leaving the tab you're answering them in ---- */
   // The hole you last went to (its line and its position), to see when you've answered it.
-  const [gapAt, setGapAt] = useState<{ line: string; key: string }>();
+  const [gapAt, setGapAt] = useState<{ line: string; key: string; gap?: ChapterGap }>();
   // The holes you've gone past without answering: Next gap tries the others first.
   const passedGaps = useRef(new Set<string>());
   const goToHole = (h: ChapterGap) => {
     const l = lineFromSans(h.sans);
     setLine(l);
     setCursor(l.length);
-    setGapAt({ line: h.sans.join(' '), key: l.length ? l[l.length - 1].key : START_KEY });
+    setGapAt({ line: h.sans.join(' '), key: l.length ? l[l.length - 1].key : START_KEY, gap: h });
   };
   const hereLine = line
     .slice(0, cursor)
@@ -616,6 +646,50 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
   const answered = !!gapAt && !!graph?.childrenOf(gapAt.key).some((m) => m.mine);
   // The hole you're on, if you're on one (what the explorer and the moves say about it).
   const holeHere = holes?.list.find((h) => h.sans.join(' ') === hereLine);
+  // Building: a gap you come to (from the address, or by moving) is the one you're answering.
+  useEffect(() => {
+    if (building && holeHere && gapAt?.line !== hereLine) setGapAt({ line: hereLine, key, gap: holeHere });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [building, holeHere, hereLine]);
+  // The gaps you've answered while building, and your move at the one you're on.
+  const [answeredGaps, setAnsweredGaps] = useState(() => new Set<string>());
+  useEffect(() => {
+    if (building && answered && gapAt && !answeredGaps.has(gapAt.line)) setAnsweredGaps(new Set([...answeredGaps, gapAt.line]));
+  }, [building, answered, gapAt, answeredGaps]);
+  const gapAnswer = (() => {
+    if (!building || !gapAt || !graph) return undefined;
+    const mine = graph.childrenOf(gapAt.key).filter((m) => m.mine);
+    const next = line.find((m) => m.fromKey === gapAt.key);
+    return mine.find((m) => m.san === next?.san) ?? [...mine].sort((a, b) => b.createdAt - a.createdAt)[0];
+  })();
+  // On a phone its panel is over the explorer: that tab, when building starts.
+  useEffect(() => {
+    if (building && phone) choosePhoneTab('builder', 'explorer');
+  }, [building, phone]);
+  const startBuilding = () => {
+    setReviewing(null);
+    setBuilding(true);
+    if (!holeHere) nextGap();
+  };
+  // A line pasted from your course: its moves (from the start), then its notes and symbols on them.
+  const addPasted = async (p: PastedLine) => {
+    if (!rep || !graph) return '';
+    const known = colorGraph ?? graph;
+    const moves = p.moves.map(({ san, uci, fromKey, key: k }) => ({ san, uci, fromKey, key: k }));
+    const path = [...line.slice(0, p.start), ...moves];
+    const fresh = p.moves.filter((m) => !known.edge(m.fromKey, m.san));
+    const { added } = await saveLine(path);
+    // The introduction goes on your move from where you are (the gap), else on the first new move.
+    const leadOn = p.lead ? (p.moves.find((m) => m.fromKey === key) ?? fresh[0] ?? p.moves[0]) : undefined;
+    const noted = await addMoveNotes(
+      rep.color,
+      p.moves.map((m) => ({ fromKey: m.fromKey, san: m.san, glyphs: m.glyphs, note: m === leadOn ? mergeNote(p.lead, m.note) : m.note })),
+    );
+    // The board stays where it is when the line goes through it (step on with →), else goes to its end.
+    setLine(path);
+    if (!(cursor <= path.length && (cursor === 0 ? true : path[cursor - 1].key === key))) setCursor(path.length);
+    return added || noted ? `Added ${plural(added, 'move')}${noted ? `, with notes or symbols on ${noted}` : ''}.` : 'Nothing new: you have all of it.';
+  };
 
   const addLineToRep = async () => {
     const { added } = await saveLine(line.slice(0, cursor));
@@ -756,9 +830,6 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
   // The chapter itself (not when browsing all of a color's chapters).
   const chapterActions = !colorMode && (
     <>
-      <button onClick={() => setFilling({})} title="Copy a player's moves and the replies worth preparing into this chapter, from this position">
-        Fill from a player’s games…
-      </button>
       <button
         onClick={() => {
           const n = prompt('Rename chapter', rep.name);
@@ -779,69 +850,14 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
       </button>
     </>
   );
-  // Fill the whole chapter from its opening, or from where its lines first part if that's sooner (all of
-  // them go through there). A chapter that parts on the opponent's move before its opening (a Jobava
-  // London: 1.d4, then 1...d5 or 1...Nf6 before 2.Nc3) is for those replies: there the fill adds
-  // another only if it stays in the chapter's opening (by name), not every first move of Black's.
-  const fillWhole = ((): FillStart | undefined => {
-    if (!filling || !graph || !chapterOpening) return undefined;
-    const { trunk, key: branch } = chapterTrunk(graph);
-    const moves = chapterOpening.moves.length <= trunk.length ? chapterOpening.moves : trunk;
-    const at = moves.length ? moves[moves.length - 1].toKey : graph.root;
-    const entries = chapterOpening.moves.length > trunk.length && at === branch && !graph.isMyTurn(branch) ? graph.childrenOf(branch) : [];
-    if (at === key && !entries.length) return undefined;
-    const prefix = moves.map((m) => ({ san: m.san, uci: m.uci, fromKey: m.fromKey, key: m.toKey }));
-    if (!entries.length) return { key: at, prefix };
-    const scope = scopeAt(openingNames, chapterOpening.key, rep.name);
-    return {
-      key: at,
-      prefix,
-      only: entries.map((e) => e.san),
-      leaves: (from, to) => {
-        if (from !== branch) return false;
-        const name = openingNames?.get(to);
-        return !(scope && name && inScope(scope, name));
-      },
-    };
-  })();
-  const fillDialog = filling && !colorMode && (
-    <FillFromPlayer
-      playerId={filling.playerId}
-      onClose={() => setFilling(null)}
-      fill={{
-        chapter: rep,
-        oneInN: goalN,
-        openingKey: chapterOpening?.key,
-        here: { key, prefix: line.slice(0, cursor) },
-        whole: fillWhole,
-        gaps: holes?.list.filter((h) => !h.beyondTarget).map((h) => h.sans),
-        // Your moves there: this chapter's and your other chapters' (where your Catalan chapter answers
-        // a position, the fill follows that, not the player's move), with how often you play each.
-        mineAt: (k) => {
-          const by = new Map<string, RepMove>();
-          for (const c of [...graph.childrenOf(k), ...(colorGraph?.childrenOf(k) ?? [])]) if (c.mine && !c.noTrain && !by.has(c.san)) by.set(c.san, c);
-          return [...by.values()].map((c) => ({ san: c.san, uci: c.uci, toKey: c.toKey, share: myShareOf(colorGraph ?? graph, k, c.san) }));
-        },
-        has: (from, san) => !!graph.edge(from, san),
-        // A position whose lines are another chapter's, where this one doesn't go on: the lines stop
-        // there (that chapter has them), as the builder says under the board.
-        elsewhere: (k) => (graph.childrenOf(k).length ? undefined : territories.find((t) => theirsHere(t, k))?.chapter.name),
-        version: graph,
-        add: (prefix, edges) => addEdges(rep.id, [...toEdges(prefix), ...edges]),
-        go: (sans) => {
-          setFilling(null);
-          const l = lineFromSans(sans);
-          setLine(l);
-          setCursor(l.length);
-        },
-        learn: (at) => navigate('train', { rep: rep.id, mode: 'learn', at, t: String(Date.now()) }),
-      }}
-    />
-  );
   // In a chapter, the review opens in the builder of all the color's chapters (where the other
   // chapters' moves are on the board too), starting with this chapter's positions.
   const choicesTitle = `Positions where you play more than one move${colorMode ? '' : ' (here, or this chapter and another)'}: keep the ones you'll play, drop the rest, or say how often you play each`;
-  const reviewChoices = () => (colorMode ? setReviewing({}) : navigate(`repertoire/${rep.color}`, { choices: rep.id }));
+  const reviewChoices = () => {
+    setBuilding(false);
+    if (colorMode) setReviewing({});
+    else navigate(`repertoire/${rep.color}`, { choices: rep.id });
+  };
   const choicesPanel = reviewing && colorMode && (
     <ChoicesReview
       graph={graph}
@@ -858,9 +874,34 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
       onClose={() => setReviewing(null)}
     />
   );
+  const buildTitle = 'Go through your gaps one at a time, likeliest first: look each up in your course, check it with the explorers and Stockfish, and play your move';
+  const buildPanel = building && !zen && (
+    <BuildSession
+      chapter={rep.name}
+      gap={gapAt?.gap}
+      onGap={!!gapAt && key === gapAt.key}
+      gapsLeft={gapsLeft}
+      gapsError={live.error}
+      goal={`1 in ${goalN.toLocaleString()}`}
+      answered={answeredGaps.size}
+      answer={gapAnswer}
+      pos={pos}
+      ply={cursor}
+      line={line.slice(0, cursor).map((m) => m.san)}
+      isNew={(fromKey, san) => !(colorGraph ?? graph).edge(fromKey, san)}
+      onPaste={addPasted}
+      onNote={async (m, text) => {
+        for (const id of sourcesOf(m)) await setMoveComment(id, text);
+      }}
+      onNext={nextGap}
+      onBack={() => {
+        if (gapAt?.gap) goToHole(gapAt.gap);
+      }}
+      onClose={() => setBuilding(false)}
+    />
+  );
   const header = (
     <div className="builder-head">
-      {fillDialog}
       {cheer && (
         <div className="cheer-toast" role="status" onClick={() => setCheer(undefined)}>
           <span aria-hidden>🎉</span> {cheer}
@@ -906,6 +947,11 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
                 Review <span className="badge due">{dueCount}</span>
               </button>
               <button onClick={() => openScope(rep.id)}>Overview: gaps, weak moves</button>
+              {!building && !zen && graph.size > 0 && (
+                <button onClick={startBuilding} title={buildTitle}>
+                  Build: gap by gap
+                </button>
+              )}
               {choicesLeft > 0 && !reviewing && (
                 <button onClick={reviewChoices} title={choicesTitle}>
                   Your choices <span className="badge choices">{choicesLeft}</span>
@@ -935,6 +981,11 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
           <a className="btn small" href={scopeHref(rep.id)} title="How well you know this, its gaps and your weakest moves (the Repertoire tab's overview)">
             Overview
           </a>
+          {!building && !zen && graph.size > 0 && (
+            <button className="small" onClick={startBuilding} title={buildTitle}>
+              Build
+            </button>
+          )}
           {choicesLeft > 0 && !reviewing && (
             <button className="small" onClick={reviewChoices} title={choicesTitle}>
               Your choices <span className="badge choices">{choicesLeft}</span>
@@ -1119,7 +1170,7 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
       </div>
       {!zen && <OpeningName keys={[START_KEY, ...line.slice(0, cursor).map((m) => m.key)]} />}
       {/* (On a phone the tab scrolls to the current move, so there the note goes under the moves, by it.) */}
-      {!zen && !phone && gapNote('moves')}
+      {!zen && !phone && !building && gapNote('moves')}
       {!zen &&
         // Lines of another chapter filed here: which, and a button to move them there.
         misfiled
@@ -1345,7 +1396,7 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
       })}
       notes={
         <>
-          {holeHere && gapNote('explorer')}
+          {holeHere && !(building && phone) && gapNote('explorer')}
           {!inRep && !holeHere && (
             <div className="note" style={{ marginBottom: 6 }}>
               Not in your repertoire yet. Use <b>Add line</b> to save the line up to here{autoAdd ? '' : ' (or turn on Auto-add)'}.
@@ -1378,7 +1429,6 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
       onAdd={(san) => play(san, true)}
       onDelete={(id, san) => removeMove(id, san)}
       reachHere={reach.loading ? undefined : reach.prob}
-      onFill={colorMode ? undefined : (playerId) => setFilling({ playerId })}
     />
   );
 
@@ -1401,7 +1451,18 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
             ? [{ id: 'memory', label: 'Play from memory', content: <>{memoryPanel}{movesPanel}</> }]
             : [
                 { id: 'moves', label: 'Moves', content: <>{choicesPanel}{movesPanel}</> },
-                { id: 'explorer', label: 'Explorer', content: explorerIn('builder') },
+                // (Building: its panel goes over the explorer, where you answer gaps on a phone. Every
+                // tab stays mounted, so it's in this one only.)
+                {
+                  id: 'explorer',
+                  label: 'Explorer',
+                  content: (
+                    <>
+                      {buildPanel}
+                      {explorerIn('builder')}
+                    </>
+                  ),
+                },
                 // (Chapters: the switcher on the chapter's name, at the top.)
                 // How often games reach this position, on the tab itself: no need to open it to see.
                 { id: 'coverage', label: 'Coverage', mark: reachMark, content: coverageBox },
@@ -1428,6 +1489,7 @@ export function Builder({ repId, initialLine, initialAt, onDone, choices }: { re
       title: 'Moves',
       render: () => (
         <>
+          {buildPanel}
           {choicesPanel}
           {memoryPanel}
           {movesPanel}

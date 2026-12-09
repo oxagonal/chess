@@ -1,6 +1,6 @@
 /**
  * Your choices: the positions where you play more than one move (in one chapter, or a different move
- * in each of two chapters — after filling a chapter from a player's games, say), to go through one by
+ * in each of two chapters, which reach the same position), to go through one by
  * one as the import wizard does: keep the ones you'll play, drop the rest, or keep several and say how
  * often you play each (RepMove.share). Pure: no database.
  */

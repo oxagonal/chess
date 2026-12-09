@@ -34,9 +34,11 @@ export const SideEvalBar = createContext(false);
 
 const tabKey = (page: string) => `chess-prep:phoneTab:${page}`;
 
+const TAB_EVENT = 'chess-prep:phoneTab';
+
 /**
  * Open a page's PhoneStudio on one of its tabs next time it shows (a game opened to review it, the
- * builder's Explorer to answer gaps).
+ * builder's Explorer to answer gaps), or now if it's showing.
  */
 export function choosePhoneTab(page: string, id: string) {
   try {
@@ -44,6 +46,7 @@ export function choosePhoneTab(page: string, id: string) {
   } catch {
     /* storage unavailable: it opens on the tab it would anyway */
   }
+  window.dispatchEvent(new CustomEvent(TAB_EVENT, { detail: { page, id } }));
 }
 
 export function PhoneStudio({
@@ -98,6 +101,14 @@ export function PhoneStudio({
       return '';
     }
   });
+  useEffect(() => {
+    const onChoose = (e: Event) => {
+      const d = (e as CustomEvent<{ page: string; id: string }>).detail;
+      if (d?.page === page) setChosen(d.id);
+    };
+    window.addEventListener(TAB_EVENT, onChoose);
+    return () => window.removeEventListener(TAB_EVENT, onChoose);
+  }, [page]);
   const active = tabs.find((t) => t.id === chosen) ?? tabs[0];
   const pane = useRef<HTMLDivElement>(null);
   const choose = (id: string) => {

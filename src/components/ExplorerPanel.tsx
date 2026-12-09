@@ -209,8 +209,6 @@ interface Props {
   lastSan?: string;
   /** Remembers the tab under this name (per device): each explorer pane keeps its own. */
   remember?: string;
-  /** In a chapter: the Players tab offers to fill it from the player's games (opens that, with them picked). */
-  onFill?: (playerId: string) => void;
 }
 
 const TABS: Tab[] = ['lichess', 'masters', 'mine', 'players'];
@@ -237,7 +235,7 @@ function useRememberedTab(name: string | undefined): [Tab, (t: Tab) => void] {
   return [tab, set];
 }
 
-export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, remember, onFill }: Props) {
+export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, remember }: Props) {
   const settings = useSettings();
   const cols = new Set(settings.explorerColumns);
   // On your own turn every move you choose is reached as often as the position itself, so it's only useful for replies.
@@ -665,11 +663,6 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
       {showAll && rows.length > TOP_ROWS && (
         <button className="small ghost show-all" onClick={() => setShowAll(false)}>
           Show fewer
-        </button>
-      )}
-      {tab === 'players' && onFill && scout && (
-        <button className="small ghost show-all" onClick={() => onFill(scout.player.id)} title={`Copy ${scout.player.name}’s moves and the replies worth preparing into this chapter, from this position`}>
-          Fill this chapter from {scout.player.name}’s games…
         </button>
       )}
       {data && total > 0 && (

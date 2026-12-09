@@ -23,7 +23,7 @@ export function lichessAnalysisUrl(fen: string, orientation: Color): string {
 export const CHESSABLE_EXPLORER = 'https://www.chessable.com/explorer/';
 
 /** Copy text: the clipboard API where allowed, else select the shown text and use the copy command. */
-async function copyText(text: string, shown: HTMLElement | null): Promise<boolean> {
+export async function copyText(text: string, shown: HTMLElement | null): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;

@@ -20,7 +20,7 @@ const added = (at: number) => {
 
 /**
  * Your choices, one position at a time: where you play more than one move (a chapter's alternatives,
- * or a different move in each of two chapters — after filling one from a player's games, say), each
+ * or a different move in each of two chapters, which reach the same position), each
  * move with the chapters it's in, whether you've learned it, when it was added and its notes. Keep
  * the ones you'll play, drop the rest (with the lines only they lead to), or keep several and say how
  * often you play each. It sits in the builder of all a color's chapters, so the board, the explorers,

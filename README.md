@@ -29,7 +29,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   than the target that leave your lines before they reach your target depth, which stay outside your prep
   even with every gap filled; games that reach your target depth count as your lines), with your goal ("Goal 1 in
   200 games", to change) and the Coverage run's button. *To do*, in one card: the gaps (each says when you've met
-  it in your games; *Fill these* opens the builder at the first, and its Next gap takes you through the rest),
+  it in your games; *Fill these* opens the builder at the first and goes through them one at a time, see Build),
   your weakest moves (*Drill them*) and the line ends without a plan — a few of each, with Show all (on a phone,
   one of them open at a time). *In your games* (in Details): does your prep
   pay off? Your games of the Games tab's period, each sorted into the chapter it was played in: your score, how
@@ -203,29 +203,22 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   are kept, fewer for players with that many games) and shared by every explorer pane, so switching tabs,
   panes or pages doesn't count them again; games that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
   games, Players) on this device.
-  **Fill from a player's games** (a chapter's ⋯ menu, or *Fill this chapter from {player}'s games…* under the
-  Players tab) fills a chapter: Esserman's Morra, say. By default the **whole chapter**, from its opening (or
-  from where its lines first part, if that's sooner); or **from here**, the position on the board. A dialog in three boxes:
-  **1. Your moves**: whose games, and the move they play most in positions they've had at least 3, 5, 10, 20
-  or 50 times (10 by default; where you already have a move, in this chapter or another, it keeps yours). A line
-  that gets into another chapter's lines stops there: a reply into one isn't added, and the player's move into
-  one ends the line (*into your "Catalan" chapter*). A chapter that parts on the opponent's move before its
-  opening (a Jobava London: 1.d4, then 1...d5 or 1...Nf6) is filled from there *against the replies it's for*,
-  not every first move of Black's. **2. Replies to
-  prepare for**: the ones *you* meet (played at least N times in your games, the My games tab's period), the
-  ones *they* met (at least N times in their games), or the ones **played at your rating** (the Lichess
-  explorer at your bands and time controls; the default once Lichess is connected), either **to your goal**, as deep as Coverage asks (the color's goal, 1 in N of
-  all your games with that color, or the chapter goal's 1 in N of the games that reach the chapter's
-  opening, whichever goes deeper; it also says what that is as a share of the games from here), or to at
-  least 1 in 10, 20, 50, 100, 200 or 500 of the games from here. The Lichess positions are looked up as needed
-  (cached, and shown as they come in). **Also answer the chapter's gaps** (on by default): the gaps Next gap
-  goes through get the player's answer too, with the replies on the way to them, however rare (some gaps
-  count only because a line is sharp or marked to go deeper, which the goal's numbers alone don't show). A reply goes in only when the player has answered it, so each line
-  ends on your move. **3. What gets added**: the lines (tap one to see its end on the dialog's board) and,
-  under *Left for you*, the common replies the player hasn't answered often enough, each with *go there*.
-  It adds only what the chapter doesn't have; then *Learn them now* trains just those new moves.
+- **Build** — a chapter (or all of a color's) gap by gap, the way a strong player builds a repertoire: your
+  course is the skeleton, and the explorers, Stockfish and your own judgment fill it in. *Build* in the builder's
+  header (or *Fill these* under the hub's gaps) opens a panel over the moves at the likeliest position you have
+  no answer for: how often it comes up, then **Chessable ↗** (copies the position's FEN and opens Chessable's
+  explorer in one tab that each lookup reuses, where the browser allows: paste the FEN into its box to find the
+  position in your courses). Check it against the explorers and the engine, then play your move on the board:
+  at the gap it's saved, without Auto-add. A note box takes why (your course's idea, or your own), and *Next
+  gap* goes on; *Skip for now* leaves one for later. **Paste a line from your course**: select the moves and
+  notes there, copy, and paste. It reads the moves (with their numbers, from the start or from a move of the
+  line on the board; figurines, 0-0, "9. ... Be7", a PGN's comments and $n symbols too), the symbols after them
+  (!, ?!, ±, +=) and each note, which runs until the next move's number at the start of a line or a sentence
+  ("the move 9.Nd5 is best" stays in the note). A preview shows it as a book would; *Add* saves the line into
+  the chapter it belongs in and the notes on its moves (in every chapter with the move, after any note already
+  there; your own symbols stay). It counts the gaps left and those you've answered.
 - **Your choices** — positions where you play more than one move: a chapter's alternatives, or a different move
-  in each of two chapters (after filling one from a player's games, say). *Your choices N* on a chapter (or
+  in each of two chapters (two chapters reaching the same position, say). *Your choices N* on a chapter (or
   *Go through them* where the hub says chapters disagree) opens the builder of all the color's chapters with a
   panel over the moves that goes through them one at a time, likeliest first: each move with the chapters
   it's in, whether you've learned it, when it was added, its note and plan, and how many moves only it leads

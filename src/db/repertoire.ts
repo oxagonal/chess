@@ -10,6 +10,7 @@ import type { Grade } from 'ts-fsrs';
 import { cardIdOf, catchAllName, chapterOfMoveId, lineOwner, routeLine, sourcesOf, type LineRoute } from '../lib/chapters';
 import { loadOpeningIndex } from '../lib/openingNames';
 import { cleanAnnotation, type MoveAnnotation } from '../lib/annotations';
+import { mergeGlyphs, mergeNote } from '../lib/pasteLine';
 
 export async function createRepertoire(name: string, color: Color): Promise<Repertoire> {
   const now = Date.now();
@@ -450,6 +451,31 @@ export async function setPlanStill(ids: readonly string[], still: boolean) {
 export async function setMoveAnnotation(id: string, a: MoveAnnotation | undefined) {
   const clean = cleanAnnotation(a);
   await db.moves.update(id, { comment: clean?.comment, glyphs: clean?.glyphs });
+}
+
+/**
+ * Notes and symbols for moves (a line pasted from a course): on every chapter of the color that has
+ * the move, after any note already there (mergeNote, mergeGlyphs). How many moves got something.
+ */
+export async function addMoveNotes(color: Color, notes: readonly { fromKey: string; san: string; note?: string; glyphs?: string[] }[]): Promise<number> {
+  const chapters = new Set((await db.repertoires.where('color').equals(color).toArray()).map((r) => r.id));
+  let changed = 0;
+  await db.transaction('rw', db.moves, async () => {
+    for (const n of notes) {
+      if (!n.note?.trim() && !n.glyphs?.length) continue;
+      const copies = (await db.moves.where('fromKey').equals(n.fromKey).toArray()).filter((m) => m.san === n.san && chapters.has(m.repId));
+      let any = false;
+      for (const m of copies) {
+        const comment = mergeNote(m.comment, n.note);
+        const glyphs = mergeGlyphs(m.glyphs, n.glyphs);
+        if (comment === (m.comment?.trim() || undefined) && (glyphs ?? []).join() === (m.glyphs ?? []).join()) continue;
+        await db.moves.update(m.id, { comment, glyphs });
+        any = true;
+      }
+      if (any) changed++;
+    }
+  });
+  return changed;
 }
 
 export async function importPgn(repId: string, pgn: string) {
