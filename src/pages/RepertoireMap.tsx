@@ -485,6 +485,7 @@ function ChapterStrips({
   const strip = ({ chapter, lines, weights, ready, uncovered, uncoveredWeight, rare, rareWeight, games }: ChapterMap, label: string) => {
     const sum = weights.reduce((a, w) => a + w, 0) + uncoveredWeight + rareWeight || 1;
     const length = games !== undefined && longest > 0 ? { width: `${(100 * games) / longest}%` } : undefined;
+    const segs = lines.length + (uncovered > 0 && gaps ? 1 : 0) + (rare > 0 && gaps ? 1 : 0);
     const dueCount = lines.filter((l) => l.due).length;
     const fresh = lines.some((l) => l.strength === 'new');
     const opening = openings.get(chapter.id) ?? '';
@@ -517,7 +518,9 @@ function ChapterStrips({
         {lines.length === 0 ? (
           <div className="muted small">No lines yet — add moves in the builder.</div>
         ) : (
-          <div className="strip" role="list" style={length}>
+          // Each line at least 6px wide while they fit; with many lines (a filled-in chapter) they share
+          // the row instead of pushing the page sideways.
+          <div className="strip" role="list" style={{ ...length, minWidth: `min(100%, ${segs * 8 - 2}px)`, ['--segs' as string]: segs }}>
             {lines.map((line, i) => (
               <button
                 key={line.id}
