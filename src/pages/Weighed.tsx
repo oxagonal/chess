@@ -271,7 +271,7 @@ export function QualityFacts({ c }: { c: ChapterWeighed }) {
       )}
       {recall && (
         <div title={`Your reviews of its moves over the last ${RECALL_DAYS} days: how many you got right (not Again)`}>
-          <dt>Recalled</dt>
+          <dt>Reviews right</dt>
           <dd>
             {recall.right} of {recall.n}
           </dd>
@@ -346,9 +346,10 @@ export function MovesGivingUp({ w, scope, onOpen }: { w: WeighedData; scope: Sco
           rarer than your goal; small samples are pulled toward the average. The average is everyone's result from the same position. <b>Engine</b>:
           your moves in positions that come up at least as often as your goal, checked with Lichess's cloud analysis against its best move (a tenth of a
           pawn counts as equal, and +5 counts the same as +7). Mark a move <i>on purpose</i> when you play it for practical chances, and it stops
-          being pointed out. <b>To know</b>: your moves that come up that often, and how many you've learned. <b>Recalled</b>: how many of your reviews of
-          its moves over the last {RECALL_DAYS} days you got right (the reviews are spaced so you'd get about {Math.round(settings.requestRetention * 10)} in 10
-          right).
+          being pointed out. <b>Learned</b>: of your moves that come up that often, how many you've learned; <b>open</b>: their replies that
+          come up that often with no answer of yours yet. <b>Reviews right</b>: of your reviews of its moves over the last {RECALL_DAYS} days, how
+          many you got right (anything but Again; the reviews are spaced so you'd get about {Math.round(settings.requestRetention * 10)} in 10
+          right, so a lot fewer means the chapter isn't sticking).
         </HowCounted>
       </div>
     </div>

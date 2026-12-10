@@ -783,22 +783,33 @@ button.linklike.how-link:hover, button.linklike.how-link[aria-expanded='true'] {
 .wdl-legend { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 12.5px; }
 .wdl-legend > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .wdl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
-/* A table: one line a row — name, games, the bar — every bar the same width, in one column. */
+/* A table: one line a row — name, games, the bar — every bar the same width, in one column. Columns are
+   in px, not em: the header row's smaller font would make em columns narrower there than below. */
 .rt { display: flex; flex-direction: column; }
-.rt-row { display: grid; grid-template-columns: minmax(0, 1fr) 3.2em clamp(120px, 40%, 300px); column-gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.rt-row { display: grid; grid-template-columns: minmax(0, 1fr) 48px clamp(120px, 40%, 300px); column-gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border-soft); }
 .rt-head { padding: 0 0 6px; border-top: none; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); align-items: end; }
 .rt-head h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-head .rt-bar-head { text-align: center; letter-spacing: .04em; white-space: nowrap; }
 .rt .num { text-align: right; font-variant-numeric: tabular-nums; }
 .rt-row:not(.rt-head) .num { font-weight: 650; }
 .rt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+/* With the evaluation coming out, in a column of its own. */
+.rt.with-out .rt-row { grid-template-columns: minmax(0, 1fr) 48px 64px clamp(100px, 36%, 300px); }
+.rt-out { text-align: center; white-space: nowrap; font-size: 12.5px; }
+.rt-head .rt-out { font-size: inherit; }
+/* Inside a chapter's card: smaller. */
+.rt.compact .rt-row { grid-template-columns: minmax(0, 1fr) 40px 52px clamp(80px, 36%, 220px); column-gap: 6px; padding: 4px 0; font-size: 13px; }
+.rt.compact .rt-head { padding: 0 0 3px; font-size: 10px; letter-spacing: .03em; }
+.rt.compact .results-bar { height: 18px; line-height: 18px; font-size: 11px; }
+.rt-name .forgot { color: #f1a7a5; }
 @media (max-width: 640px) {
   .rt-head .rt-bar-head { font-size: 10px; letter-spacing: .02em; }
+  .rt.with-out:not(.compact) .rt-row { grid-template-columns: minmax(0, 1fr) 44px 58px clamp(96px, 32%, 300px); column-gap: 10px; }
 }
-/* A card per chapter: its position on a small board beside its name, games and facts; the rest under
-   them (beside the board where there's room, the card's full width on a phone). */
+/* A card per chapter: its position on a small board beside its name, results and facts; under them,
+   the card's full width, how its prep ended (a small table), its moves at your level, what stands out. */
 .chapter-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 10px; }
-.chapter-card { display: grid; grid-template-columns: 112px minmax(0, 1fr); grid-template-areas: 'board head' 'board rest'; grid-template-rows: auto 1fr; gap: 7px 12px; padding: 10px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.02); min-width: 0; align-content: start; }
+.chapter-card { display: grid; grid-template-columns: 112px minmax(0, 1fr); grid-template-areas: 'board head' 'rest rest'; gap: 10px 12px; padding: 10px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.02); min-width: 0; align-content: start; }
 .cc-board { grid-area: board; width: 112px; height: 112px; padding: 0; border: none; background: none; border-radius: 3px; overflow: hidden; cursor: pointer; }
 span.cc-board { cursor: default; }
 .cc-head { grid-area: head; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
@@ -813,9 +824,8 @@ button.linklike.cc-name { color: var(--text); font-weight: 650; }
 .cc-facts > div { display: flex; flex-direction: column; gap: 1px; }
 .cc-facts dt { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); }
 .cc-facts dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cc-exits b { color: var(--text); font-weight: 600; }
 @media (max-width: 640px) {
-  .chapter-card { grid-template-columns: 92px minmax(0, 1fr); grid-template-areas: 'board head' 'rest rest'; grid-template-rows: auto auto; gap: 8px 10px; }
+  .chapter-card { grid-template-columns: 92px minmax(0, 1fr); gap: 8px 10px; }
   .cc-board { width: 92px; height: 92px; }
 }
 .score-row .results-bar { height: 18px; line-height: 18px; font-size: 11px; margin: 4px 0 2px; }

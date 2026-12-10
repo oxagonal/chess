@@ -114,6 +114,7 @@ export function PrepPayoff({
     for (const c of chapters) if (scope.chapterIds.includes(c.id) && graphs?.get(c.id)?.size) by.set(c.id, []);
     for (const g of inScope) by.set(g.chapterId, [...(by.get(g.chapterId) ?? []), g]);
     const order = (id?: string) => (id ? chapters.findIndex((c) => c.id === id) : -1);
+    const rank = (s?: PrepStats) => ({ bad: 0, warn: 1, good: 2 })[(s && verdictOf(s)?.tone) || 'good'];
     return [...by]
       .map(([id, games]) => {
         const chapter = chapters.find((c) => c.id === id);
@@ -129,9 +130,12 @@ export function PrepPayoff({
           lastMove: at?.moves.at(-1)?.uci,
         };
       })
-      .sort((a, b) => b.games.length - a.games.length || order(a.id) - order(b.id));
+      // What needs work first (you forgot it, you come out worse), then the rest by games played.
+      .sort((a, b) => rank(a.stats) - rank(b.stats) || b.games.length - a.games.length || order(a.id) - order(b.id));
   }, [inScope, chapters, scope, graphs, names, version]);
-  const exits = useMemo(() => (inScope ? exitGroups(inScope) : []), [inScope]);
+  // The places to work on: those still open in your lines (not the ones you've answered since).
+  const exits = useMemo(() => (inScope ? exitGroups(inScope.filter((g) => !g.answeredSince)) : []), [inScope]);
+  const answered = inScope?.filter((g) => g.answeredSince).length ?? 0;
   const title = (
     <div className="row">
       <h2 style={{ margin: 0 }}>In your games</h2>
@@ -197,7 +201,7 @@ export function PrepPayoff({
       <div className="col" style={{ gap: 6 }}>
         <h3 style={{ margin: 0 }}>Where they leave your lines</h3>
         {!exits.length ? (
-          <div className="muted small">Every game stayed in your prep to the end.</div>
+          <div className="muted small">{answered ? "You've answered every place your games left your lines." : 'Every game stayed in your prep to the end.'}</div>
         ) : (
           <>
             <ul className="todo-list">
@@ -211,6 +215,11 @@ export function PrepPayoff({
               </button>
             )}
           </>
+        )}
+        {answered > 0 && exits.length > 0 && (
+          <div className="muted small">
+            Not listed: {answered} game{answered === 1 ? '' : 's'} that left your lines where you've added your answer since.
+          </div>
         )}
       </div>
 
@@ -226,25 +235,22 @@ export function PrepPayoff({
             </button>
           </span>
         )}
-        <HowCounted label="What do the colors mean?">
-          The bars are your games in the explorer's colors, with how many in each part: White's wins in white, draws in gray, Black's wins
-          in black (so your wins are the white part in a White chapter, the black part in a Black one). Evaluations are White's, as on Lichess and Chess.com and
-          everywhere else in the app: + is good for White, − good for Black. The shading says how it is for you: green when you're clearly
-          better (0.4 or more), red when you're clearly worse, none when it's about level. Each is taken where the game left your prep (after
-          the move that left it, or at the end of your line), from the game's review, else Lichess's cloud analysis, else Stockfish when you ask.
+        <HowCounted label="How is this counted?">
+          <b>Prep ended</b>: how each game left your lines. <i>You forgot</i>: you played something else where you had a move (you don't know
+          it yet). <i>They left</i>: your opponent played a move your lines had no answer to. <i>Line ended</i>: the game went on past your
+          line's last move. <i>In book</i>: the game ended still in your lines. Each game is checked against your lines as they were when you
+          played it, so answering a move after the game doesn't turn that game into one where you forgot; the places you've answered since
+          are left out of the list to work on. <b>The bars</b> are your games in the explorer's colors, with how many in each part: White's
+          wins in white, draws in gray, Black's wins in black (so your wins are the white part in a White chapter, the black part in a Black
+          one). <b>Out at</b>: the evaluation where the game left your prep (after the move that left it, or at the end of your line), from
+          the game's review, else Lichess's cloud analysis, else Stockfish when you ask. It's White's, as on Lichess and Chess.com and
+          everywhere else in the app (+ good for White, − good for Black), shaded green when you're clearly better (0.4 or more) and red
+          when you're clearly worse: red where they left your lines means they knew more than you there.
         </HowCounted>
       </div>
     </div>
   );
 }
-
-/** How each way of leaving your prep reads as a row. */
-const EXIT_ROW: Record<Exit, string> = {
-  'you-deviated': 'You forgot your move',
-  'opponent-deviated': 'They left your lines',
-  'end-of-prep': 'Your line ended',
-  'still-in-book': 'In book to the end',
-};
 
 /** The bar's parts in the explorer's order (White's wins, draws, Black's wins), each in your terms. */
 const PARTS: Record<Color, readonly (readonly ['white' | 'draw' | 'black', keyof Wdl])[]> = {
@@ -298,17 +304,27 @@ interface ResultsRow {
   title?: string;
   wdl: Wdl;
   games: number;
+  /** The evaluation coming out (with `out`). */
+  out?: ReactNode;
 }
 
-/** Rows of games with their results: one line each, the bars lined up in one column. */
-function ResultsTable({ head, rows, color }: { head: string; rows: ResultsRow[]; color: Color }) {
+/**
+ * Rows of games with their results: one line each, the bars lined up in one column. `out`: a column
+ * for the evaluation coming out. `compact`: smaller, inside a chapter's card.
+ */
+function ResultsTable({ head, rows, color, out = false, compact = false }: { head: string; rows: ResultsRow[]; color: Color; out?: boolean; compact?: boolean }) {
   return (
-    <div className="rt" role="table" aria-label={head}>
+    <div className={`rt${out ? ' with-out' : ''}${compact ? ' compact' : ''}`} role="table" aria-label={head}>
       <div className="rt-row rt-head" role="row">
         <h3 role="columnheader">{head}</h3>
         <span role="columnheader" className="num">
           Games
         </span>
+        {out && (
+          <span role="columnheader" className="rt-out">
+            Out at
+          </span>
+        )}
         <span role="columnheader" className="rt-bar-head">
           {barHead(color)}
         </span>
@@ -321,6 +337,11 @@ function ResultsTable({ head, rows, color }: { head: string; rows: ResultsRow[];
           <span className="num" role="cell">
             {r.games.toLocaleString()}
           </span>
+          {out && (
+            <span className="rt-out" role="cell">
+              {r.out}
+            </span>
+          )}
           <span role="cell">
             <ResultsBar wdl={r.wdl} color={color} />
           </span>
@@ -330,12 +351,16 @@ function ResultsTable({ head, rows, color }: { head: string; rows: ResultsRow[];
   );
 }
 
-/** How each way of leaving your prep reads on a chapter's card, after its number of games. */
+/** Each way of leaving your prep, in a few words, and its evaluation coming out (none for in book to the end). */
+const outCell = (s: PrepStats, k: Exit, color: Color): ReactNode =>
+  k === 'still-in-book' ? '' : s.evalByKind[k] !== undefined ? <EvalText cp={s.evalByKind[k]!} color={color} /> : <span className="muted">—</span>;
+
+/** How each way of leaving your prep reads on a chapter's card. */
 const EXIT_SHORT: Record<Exit, string> = {
-  'you-deviated': 'you forgot',
-  'opponent-deviated': 'they left your lines',
-  'end-of-prep': 'your line ended',
-  'still-in-book': 'in book to the end',
+  'you-deviated': 'You forgot',
+  'opponent-deviated': 'They left',
+  'end-of-prep': 'Line ended',
+  'still-in-book': 'In book',
 };
 
 /**
@@ -401,10 +426,6 @@ function ChapterCard({
               <dd>move {Math.ceil(s.avgBookPlies / 2) || 1}</dd>
             </div>
             <div>
-              <dt>Out at</dt>
-              <dd>{s.avgEval !== undefined ? <EvalText cp={s.avgEval} color={color} /> : <span className="muted">—</span>}</dd>
-            </div>
-            <div>
               <dt>Last</dt>
               <dd>{agoShort(Math.max(...games.map((g) => g.game.playedAt)))}</dd>
             </div>
@@ -413,14 +434,20 @@ function ChapterCard({
       </div>
       <div className="cc-rest">
         {s && (
-          <div className="small muted cc-exits">
-            {EXITS.filter((k) => s.byKind[k]).map((k, i) => (
-              <span key={k} title={kindHint(k)}>
-                {i > 0 && ' · '}
-                <b>{s.byKind[k]}</b> {EXIT_SHORT[k]}
-              </span>
-            ))}
-          </div>
+          <ResultsTable
+            compact
+            out
+            head="Prep ended"
+            color={color}
+            rows={EXITS.filter((k) => s.byKind[k]).map((k) => ({
+              key: k,
+              name: <span className={k === 'you-deviated' ? 'forgot' : undefined}>{EXIT_SHORT[k]}</span>,
+              title: kindHint(k),
+              games: s.byKind[k],
+              wdl: s.wdlByKind[k],
+              out: outCell(s, k, color),
+            }))}
+          />
         )}
         {w && <QualityFacts c={w} />}
         {v && <div className={`payoff-verdict small ${v.tone}`}>{v.text}</div>}
@@ -451,9 +478,17 @@ function Summary({ s, color, children }: { s: PrepStats; color: Color; children?
         {children}
       </div>
       <ResultsTable
-        head="How they left"
+        head="Prep ended"
         color={color}
-        rows={EXITS.filter((k) => s.byKind[k]).map((k) => ({ key: k, name: EXIT_ROW[k], title: kindHint(k), games: s.byKind[k], wdl: s.wdlByKind[k] }))}
+        out
+        rows={EXITS.filter((k) => s.byKind[k]).map((k) => ({
+          key: k,
+          name: <span className={k === 'you-deviated' ? 'forgot' : undefined}>{EXIT_SHORT[k]}</span>,
+          title: kindHint(k),
+          games: s.byKind[k],
+          wdl: s.wdlByKind[k],
+          out: outCell(s, k, color),
+        }))}
       />
     </div>
   );

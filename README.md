@@ -50,16 +50,21 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
     worth knowing cold, commonest first; and how it's measured (where opponents' moves come from, comparing
     targets).
   - *In games*: does your prep pay off? Your games of the Games tab's period, each sorted into the chapter it
-    was played in: how they went (a bar in the explorer's colors and order, White's wins · draws · Black's
-    wins, with the number of games in each part; counts, not a score), how long your prep lasts, how it ended
-    (you forgot your move, they left your lines, your line ran out, or in book to the end, a table of its own) and the evaluation as you came out (from the game's review, else Lichess's cloud
-    analysis, else Stockfish when you ask). Evaluations are White's, as everywhere in the app and on Lichess
-    and Chess.com (−0.7 is Black better), shaded green when that's good for you and red when it's bad. Then a
-    card per chapter, with games or not: its position on a small board, its games and how they went, how
-    long the prep lasts, the evaluation coming out, when you last played it, how its games left it, its
-    moves at your level (below) and what stands out ("you forgot your prep in 4 of 11 games", "opponents
-    leave your lines early"). Then the places your games leave your lines with one thing to do each (Drill,
-    Answer, Extend) and, for one chapter, its latest games; then the moves that give up the most (below).
+    was played in, two things: how they went (a bar in the explorer's colors and order, White's wins ·
+    draws · Black's wins, with the number of games in each part; counts, not a score) and how your prep
+    ended (you forgot your move: you don't know it yet; they left your lines; your line ended; or in book to
+    the end), each with its games, how they went and the evaluation as you came out (from the game's
+    review, else Lichess's cloud analysis, else Stockfish when you ask). Evaluations are White's, as
+    everywhere in the app and on Lichess and Chess.com (−0.7 is Black better), shaded green when that's
+    good for you and red when it's bad (red where they left your lines: they knew more there). Each game
+    is checked against your lines as they were when you played it (each move keeps the date it was added),
+    so adding your answer after a game doesn't turn it into one where you forgot your move. Then a card per
+    chapter, with games or not, what needs work first: its position on a small board, its games and how
+    they went, how long the prep lasts, when you last played it, how its prep ended (the same small table),
+    its moves at your level (below) and what stands out ("you forgot your prep in 4 of 11 games",
+    "opponents leave your lines early"). Then the places your games leave your lines that you haven't
+    answered yet, with one thing to do each (Drill, Answer, Extend) and, for one chapter, its latest games;
+    then the moves that give up the most (below).
 - **Plan tab: the 1/3 rule** (Noël Studer) — training time split evenly between tactics, your games (playing
   and reviewing them) and study (one topic at a time; openings at most a third — a warning says when they take
   more). Time is recorded as you use the app (training, the builder, game review, puzzles — only while it's on
@@ -254,7 +259,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   expected score at your level from where it starts, against the average from there (in whole percentage
   points); how many of your moves give up 0.4 or more by the engine (and how many you play on purpose); how
   many moves there are to know and how many you've learned; and how many of your reviews of it over the last
-  90 days you got right. The same for the whole color above the cards. Under them, the moves that give up the
+  90 days you got right (*Reviews right*). The same for the whole color above the cards. Under them, the moves that give up the
   most (how much times how often), each with *On purpose?* and a link to the position.
 - **Explorer columns** — the explorer's ⚙ picks its columns (games, %, 1 in N, Stockfish eval, result, score
   at your level, moves to know, last played; saved with your settings, so they sync; columns added since you

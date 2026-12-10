@@ -5,7 +5,7 @@
 import { playSan, posFromFen, START_KEY, turnOfKey, type Color } from './chess';
 import type { Position } from 'chessops/chess';
 import type { RepGraph } from './graph';
-import type { StoredGame } from './types';
+import type { RepMove, StoredGame } from './types';
 
 export type PrepKind =
   | 'no-repertoire' // you have no repertoire for this color
@@ -119,18 +119,26 @@ function extend(r: Replay, n: number): void {
 
 type Exit = { kind: 'you-deviated' | 'opponent-deviated' | 'end-of-prep'; ply: number; key: string; played: string; playedUci: string; expected?: string[] };
 
-/** Follow the game in prep from ply `from` until it leaves (undefined: it never does). */
-function followFrom(graph: RepGraph, r: Replay, from: number): Exit | undefined {
+/** Whether a move was in your lines at a time (added by then); every move, without one. */
+const addedBy = (asOf: number | undefined) => (m: RepMove) => asOf === undefined || (m.createdAt ?? 0) <= asOf;
+
+/**
+ * Follow the game in prep from ply `from` until it leaves (undefined: it never does). `asOf`: your
+ * lines as they were then — the moves added by that time — rather than as they are now.
+ */
+function followFrom(graph: RepGraph, r: Replay, from: number, asOf?: number): Exit | undefined {
   const { keys, played } = r;
+  const then = addedBy(asOf);
   for (let i = from; ; i++) {
     extend(r, i + 1);
     if (i >= played.length) break;
     const key = keys[i];
-    const edges = graph.childrenOf(key);
+    const edges = asOf === undefined ? graph.childrenOf(key) : graph.childrenOf(key).filter(then);
     const base = { ply: i, key, played: played[i].san, playedUci: played[i].uci };
     if (!edges.length) return { kind: 'end-of-prep', ...base };
     // A move into a position your prep reaches another way is still in book (a transposition).
-    if (edges.some((e) => e.san === played[i].san) || graph.has(keys[i + 1])) continue;
+    const next = keys[i + 1];
+    if (edges.some((e) => e.san === played[i].san) || (graph.has(next) && (asOf === undefined || graph.parentsOf(next).some(then)))) continue;
     if (turnOfKey(key) === graph.color) return { kind: 'you-deviated', ...base, expected: edges.filter((e) => e.mine).map((e) => e.san) };
     return { kind: 'opponent-deviated', ...base };
   }
@@ -181,12 +189,12 @@ function resultsFor(graph: RepGraph): Map<string, Omit<PrepResult, 'gameId'>> {
   return m;
 }
 
-function analyzeAgainst(game: StoredGame, graph: RepGraph): Omit<PrepResult, 'gameId'> {
+function analyzeAgainst(game: StoredGame, graph: RepGraph, asOf?: number): Omit<PrepResult, 'gameId'> {
   const cache = resultsFor(graph);
-  const key = `${game.id}|${game.userColor}|${game.sans.length}|${game.sans[game.sans.length - 1] ?? ''}`;
+  const key = `${game.id}|${game.userColor}|${game.sans.length}|${game.sans[game.sans.length - 1] ?? ''}${asOf === undefined ? '' : `|@${asOf}`}`;
   const known = cache.get(key);
   if (known) return known;
-  const r = analyzeFresh(game, graph);
+  const r = analyzeFresh(game, graph, asOf);
   cache.set(key, r);
   return r;
 }
@@ -211,9 +219,9 @@ export function gameKeys(game: Pick<StoredGame, 'id' | 'sans'>, upTo = PREP_PLIE
   return { keys: r.keys, played: r.played };
 }
 
-function analyzeFresh(game: StoredGame, graph: RepGraph): Omit<PrepResult, 'gameId'> {
+function analyzeFresh(game: StoredGame, graph: RepGraph, asOf?: number): Omit<PrepResult, 'gameId'> {
   const r = replayOf(game);
-  const exit = followFrom(graph, r, 0);
+  const exit = followFrom(graph, r, 0, asOf);
   if (!exit) return { kind: 'still-in-book', bookPlies: Math.min(game.sans.length, r.played.length) };
   const base = { bookPlies: exit.ply, ply: exit.ply, key: exit.key, played: exit.played, playedUci: exit.playedUci };
   if (exit.kind === 'you-deviated') return exit.ply <= 1 ? { kind: 'other-opening', ...base, expected: exit.expected } : { kind: 'you-deviated', ...base, expected: exit.expected };
@@ -232,15 +240,19 @@ const KIND_RANK: Record<PrepKind, number> = {
 /**
  * Analyze one game against every repertoire for the color you played; the deepest match wins. With
  * `rejoins`, also the times it came back into that prep later (one game's review: it needs the game
- * worked out to move 40, which lists of games don't).
+ * worked out to move 40, which lists of games don't). With `asPlayed`, against your lines as they were
+ * when the game was played (the moves added by then): a line you added after the game — the answer to
+ * the move that took you out of your prep — doesn't make it look as if you forgot it.
  */
-export function analyzeGame(game: StoredGame, reps: readonly RepWithGraph[], opts?: { rejoins?: boolean }): PrepResult {
-  const candidates = reps.filter((r) => r.rep.color === game.userColor && r.graph.size > 0);
+export function analyzeGame(game: StoredGame, reps: readonly RepWithGraph[], opts?: { rejoins?: boolean; asPlayed?: boolean }): PrepResult {
+  const asOf = opts?.asPlayed && game.playedAt > 0 ? game.playedAt : undefined;
+  const then = addedBy(asOf);
+  const candidates = reps.filter((r) => r.rep.color === game.userColor && r.graph.size > 0 && (asOf === undefined || r.graph.childrenOf(r.graph.root).some(then)));
   if (!candidates.length) return { gameId: game.id, kind: 'no-repertoire', bookPlies: 0 };
   let best: PrepResult | undefined;
   let bestGraph: RepGraph | undefined;
   for (const { rep, graph } of candidates) {
-    const r: PrepResult = { gameId: game.id, repId: rep.id, ...analyzeAgainst(game, graph) };
+    const r: PrepResult = { gameId: game.id, repId: rep.id, ...analyzeAgainst(game, graph, asOf) };
     if (!best || r.bookPlies > best.bookPlies || (r.bookPlies === best.bookPlies && KIND_RANK[r.kind] > KIND_RANK[best.kind])) {
       best = r;
       bestGraph = graph;

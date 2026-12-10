@@ -50,6 +50,11 @@ export interface PrepGame {
   outKey?: string;
   /** Its index in the game (a review's evals[outIndex]). */
   outIndex?: number;
+  /**
+   * Your lines have it now: you've answered the move that took you out (with a move of yours after it)
+   * or taken the line that ended further, since the game. It still counts as it was then.
+   */
+  answeredSince?: boolean;
 }
 
 /**
@@ -79,11 +84,16 @@ export function chapterOf(keys: readonly string[], depth: number, chapters: read
   return reached[0]?.id;
 }
 
-/** Your games in your prep: how each left it and the chapter it was in (games in other openings left out). */
+/**
+ * Your games in your prep: how each left it and the chapter it was in (games in other openings, and
+ * games from before you had lines for that color, left out). Each against your lines as they were when
+ * it was played: answering the move that took you out after the game doesn't turn it into one where you
+ * forgot your move (it's marked answered since, instead).
+ */
 export function prepGames(games: readonly StoredGame[], colorGraphs: readonly RepWithGraph[], chapters: readonly (ChapterRef & { color: Color })[]): PrepGame[] {
   const out: PrepGame[] = [];
   for (const game of games) {
-    const r = analyzeGame(game, colorGraphs);
+    const r = analyzeGame(game, colorGraphs, { asPlayed: true });
     if (r.kind === 'no-repertoire' || r.kind === 'other-opening') continue;
     const kind = r.kind;
     const ended = kind === 'still-in-book';
@@ -92,6 +102,15 @@ export function prepGames(games: readonly StoredGame[], colorGraphs: readonly Re
     if (keys.length <= at) continue; // a move that doesn't replay
     const mine = chapters.filter((c) => c.color === game.userColor);
     const outIndex = ended ? undefined : kind === 'end-of-prep' ? at : at + 1;
+    // Is it still open in your lines as they are now?
+    const now = colorGraphs.filter((c) => c.rep.color === game.userColor).map((c) => c.graph);
+    const answeredSince =
+      kind === 'opponent-deviated'
+        ? now.some((g) => {
+            const e = r.played ? g.edge(keys[at], r.played) : undefined;
+            return !!e && g.childrenOf(e.toKey).length > 0;
+          })
+        : kind === 'end-of-prep' && now.some((g) => g.childrenOf(keys[at]).length > 0);
     out.push({
       game,
       kind,
@@ -102,6 +121,7 @@ export function prepGames(games: readonly StoredGame[], colorGraphs: readonly Re
       ...(ended ? {} : { played: r.played }),
       ...(r.expected ? { expected: r.expected } : {}),
       ...(outIndex !== undefined && keys[outIndex] ? { outKey: keys[outIndex], outIndex } : {}),
+      ...(answeredSince ? { answeredSince: true } : {}),
     });
   }
   return out;
@@ -167,6 +187,8 @@ export interface PrepStats {
   avgBookPlies: number;
   /** Average evaluation (centipawns, your side, clipped) where they left it — of the games evaluated. */
   avgEval?: number;
+  /** The same by how the game left your prep (none for a way with no game evaluated). */
+  evalByKind: Partial<Record<Exit, number>>;
   evaluated: number;
   /** Games that need an evaluation (all but those that ended in book). */
   toEvaluate: number;
@@ -190,6 +212,7 @@ export function prepStats(games: readonly PrepGame[], evalOf: EvalOf): PrepStats
   let toEvaluate = 0;
   let worse = 0;
   let better = 0;
+  const kindEval = Object.fromEntries(EXITS.map((k) => [k, { sum: 0, n: 0 }])) as Record<Exit, { sum: number; n: number }>;
   for (const g of games) {
     const pts = g.game.userScore ?? 0;
     points += pts;
@@ -205,6 +228,8 @@ export function prepStats(games: readonly PrepGame[], evalOf: EvalOf): PrepStats
     const cp = yourCp(s, g.game.userColor);
     evalSum += cp;
     evaluated++;
+    kindEval[g.kind].sum += cp;
+    kindEval[g.kind].n++;
     if (cp <= -CLEAR) worse++;
     if (cp >= CLEAR) better++;
   }
@@ -217,6 +242,7 @@ export function prepStats(games: readonly PrepGame[], evalOf: EvalOf): PrepStats
     pointsByKind,
     avgBookPlies: games.length ? plies / games.length : 0,
     ...(evaluated ? { avgEval: evalSum / evaluated } : {}),
+    evalByKind: Object.fromEntries(EXITS.filter((k) => kindEval[k].n).map((k) => [k, kindEval[k].sum / kindEval[k].n])),
     evaluated,
     toEvaluate,
     worse,
