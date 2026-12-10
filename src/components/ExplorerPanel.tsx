@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { updateSettings, useSettings, type ExplorerColumn } from '../db/settings';
+import { EXPLORER_COLUMNS_VERSION, updateSettings, useSettings, type ExplorerColumn } from '../db/settings';
 import { ConnectLichessButton } from './LichessConnect';
 import { fetchExplorer, onExplorerStatus, paramsLabel, type ExplorerParams } from '../services/explorer';
 import { lichessParams, MASTERS } from '../services/coverage';
@@ -19,6 +19,9 @@ import { TableWrap, WdlBar, agoLabel, agoShort, fmtDate, shortCount } from './ui
 import { oneIn, oneInShort } from '../lib/coverage';
 import { cloudMoveEvals, engineLinesFor, evalScore, formatEval, onEngineLines, type EngineLine, type MoveEval } from '../services/engine';
 import { href } from '../router';
+import type { RepGraph } from '../lib/graph';
+import type { RepMove } from '../lib/types';
+import { pctScore, scoreHint, useWeights } from './Weigh';
 
 type Tab = 'lichess' | 'masters' | 'mine' | 'players';
 
@@ -33,6 +36,8 @@ export interface SavedMove {
   extras?: ReactNode;
   /** How much of what follows the move is prepared (builder) — its own column, shown if chosen in ⚙. */
   prepared?: ReactNode;
+  /** You play it on purpose though the engine prefers another move (its evaluation isn't marked down). */
+  onPurpose?: boolean;
 }
 
 const TOP_ROWS = 12;
@@ -50,6 +55,12 @@ const COLUMNS: { id: ExplorerColumn; label: string; hint: string; where?: string
   { id: 'reach', label: '1 in N', hint: "How often you reach the position after the opponent's move", where: "opponent's moves" },
   { id: 'eval', label: 'Stockfish', hint: "Evaluation after the move: Lichess's cloud analysis, and the Stockfish box's lines" },
   { id: 'result', label: 'Result', hint: 'White wins · draws · Black wins' },
+  {
+    id: 'score',
+    label: 'Score',
+    hint: 'Your expected score with the move at your level (Lichess at your rating): through your lines after it, for moves you have',
+  },
+  { id: 'learn', label: 'To know', hint: 'Your moves under a move you have, to your coverage goal', where: 'builder' },
   { id: 'last', label: 'Last played', hint: 'When the move was last played', where: 'My games, Players' },
   {
     id: 'prepared',
@@ -148,7 +159,7 @@ function ColumnsMenu({ value }: { value: ExplorerColumn[] }) {
     else next.add(id);
     const cols = COLUMNS.map((c) => c.id).filter((c) => next.has(c));
     setLocal(cols);
-    void updateSettings({ explorerColumns: cols });
+    void updateSettings({ explorerColumns: cols, explorerColumnsVersion: EXPLORER_COLUMNS_VERSION });
   };
   return (
     <>
@@ -209,6 +220,11 @@ interface Props {
   lastSan?: string;
   /** Remembers the tab under this name (per device): each explorer pane keeps its own. */
   remember?: string;
+  /**
+   * Your lines (all of the color's chapters), your coverage goal and what you've learned: the Score
+   * column follows your lines after the moves you have, and To know counts your moves under them.
+   */
+  weigh?: { graph: RepGraph; threshold: number; isLearned?: (m: RepMove) => boolean };
 }
 
 const TABS: Tab[] = ['lichess', 'masters', 'mine', 'players'];
@@ -235,7 +251,7 @@ function useRememberedTab(name: string | undefined): [Tab, (t: Tab) => void] {
   return [tab, set];
 }
 
-export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, remember }: Props) {
+export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, remember, weigh }: Props) {
   const settings = useSettings();
   const cols = new Set(settings.explorerColumns);
   // On your own turn every move you choose is reached as often as the position itself, so it's only useful for replies.
@@ -322,6 +338,20 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   const hiddenCount = rows.length - visibleRows.length;
 
   const rowUci = (r: (typeof rows)[number]) => r.stat?.uci ?? r.rep?.uci;
+  // Score and To know: each move at your level, through your lines after the ones you have.
+  const showScore = cols.has('score');
+  const showLearn = cols.has('learn') && !!weigh && saved.length > 0;
+  const { weights, loading: weighing } = useWeights({
+    graph: weigh?.graph,
+    fenKey,
+    sans: visibleRows.map((r) => r.san),
+    color,
+    reach: reachHere,
+    threshold: weigh?.threshold ?? 1 / 300,
+    isLearned: weigh?.isLearned,
+    enabled: showScore || showLearn,
+  });
+  const level = paramsLabel(lichessParams(settings));
   const evalMoves = [...new Set(rows.filter((r, i) => i < MAX_EVAL_MOVES || r.rep).map(rowUci).filter((u): u is string => !!u))];
   // Your turn: a move you already play in other positions, as good as the best here (your usual move) —
   // its evaluation is fetched for that even when the Eval column is hidden.
@@ -477,6 +507,16 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
                 </th>
               )}
               {cols.has('result') && <th className="result">Result</th>}
+              {showScore && (
+                <th className="num" title={`Your expected score with the move against ${level}: through your lines after it, for moves you have (bold)`}>
+                  Score
+                </th>
+              )}
+              {showLearn && (
+                <th className="num nowrap" title="Your moves under a move you have that come up at least as often as your goal (as if you always played it)">
+                  To know
+                </th>
+              )}
               {showLast && (
                 <th className="nowrap" title="When the move was last played">
                   <span className="hide-sm">Last played</span>
@@ -567,11 +607,42 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
                           : 'Not evaluated (no cloud analysis; the Stockfish box covers its best lines)'
                       }
                     >
-                      {ev ? <span className={`evalbox ${grade || (evalScore(ev) >= 0 ? 'white' : 'black')}`}>{formatEval(ev)}</span> : <span className="muted">—</span>}
+                      {ev ? (
+                        <>
+                          <span className={`evalbox ${(rep?.onPurpose && grade !== 'best' ? '' : grade) || (evalScore(ev) >= 0 ? 'white' : 'black')}`}>{formatEval(ev)}</span>
+                          {rep?.onPurpose && grade !== 'best' && (
+                            <span className="move-badge on-purpose" title="You play it on purpose though the engine prefers another move">
+                              ◎
+                            </span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
                     </td>
                   )}
                   {cols.has('result') && (
                     <td className="result">{stat ? <WdlBar white={stat.white} draws={stat.draws} black={stat.black} /> : <span className="muted small">not in database</span>}</td>
+                  )}
+                  {showScore && (
+                    <td className="num" title={weights.get(san)?.score !== undefined ? scoreHint(weights.get(san)!, level) : undefined}>
+                      {(() => {
+                        const w = weights.get(san);
+                        if (w?.score === undefined) return <span className="muted">{weighing ? '…' : '—'}</span>;
+                        return w.lines ? <b>{pctScore(w.score)}</b> : pctScore(w.score);
+                      })()}
+                    </td>
+                  )}
+                  {showLearn && (
+                    <td
+                      className="num"
+                      title={(() => {
+                        const l = weights.get(san)?.lines;
+                        return l ? `${l.know} of your moves to know under it (${l.learned} learned)${l.open ? `; ${l.open} replies still to answer` : ''}` : undefined;
+                      })()}
+                    >
+                      {weights.get(san)?.lines ? weights.get(san)!.lines!.know : <span className="muted">{rep && weighing ? '…' : '—'}</span>}
+                    </td>
                   )}
                   {showLast && (
                     <td className="small nowrap" title={stat?.lastPlayed ? fmtDate(stat.lastPlayed) : undefined}>
@@ -637,6 +708,8 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
                     <WdlBar white={data.white} draws={data.draws} black={data.black} />
                   </td>
                 )}
+                {showScore && <td />}
+                {showLearn && <td />}
                 {showLast && (
                   <td className="small nowrap" title={data.lastPlayed ? fmtDate(data.lastPlayed) : undefined}>
                     {data.lastPlayed ? (

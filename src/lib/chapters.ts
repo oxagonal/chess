@@ -56,6 +56,7 @@ export function unionGraph(color: Color, moves: readonly RepMove[], scopeId: str
     if (!u.plan?.trim() && m.plan?.trim()) u.plan = m.plan;
     if (u.share === undefined && m.share !== undefined) u.share = m.share;
     if (m.planStill) u.planStill = true;
+    if (m.onPurpose) u.onPurpose = true;
     u.createdAt = Math.min(u.createdAt, m.createdAt);
   }
   return new RepGraph(color, [...by.values()]);

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { patchSettings } from '../lib/settingsMerge';
@@ -10,7 +11,10 @@ import type { GameRange } from '../lib/gameRange';
 import type { Repertoire } from '../lib/types';
 
 /** Columns the explorer table can show (chosen with its ⚙ button). */
-export type ExplorerColumn = 'games' | 'share' | 'reach' | 'result' | 'eval' | 'last' | 'prepared';
+export type ExplorerColumn = 'games' | 'share' | 'reach' | 'result' | 'score' | 'learn' | 'eval' | 'last' | 'prepared';
+/** Columns added since you may have chosen yours: shown once, until you choose again (see getSettings). */
+const NEW_COLUMNS: { since: number; ids: ExplorerColumn[] }[] = [{ since: 2, ids: ['score', 'learn'] }];
+export const EXPLORER_COLUMNS_VERSION = 2;
 
 export interface AppSettings {
   lichessUsername: string;
@@ -116,6 +120,8 @@ export interface AppSettings {
   opponentRange: GameRange;
   /** Explorer table: which columns are shown (synced with your other settings). */
   explorerColumns: ExplorerColumn[];
+  /** Which explorer columns there were when you last chose yours (newer ones are shown until you choose again). */
+  explorerColumnsVersion?: number;
   /** Game review: "work on" tags you've added yourself (offered after the built-in ones). */
   workOnTags: string[];
   /**
@@ -216,7 +222,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   builderNav: 'scoresheet',
   gameRange: '1m',
   opponentRange: '1y',
-  explorerColumns: ['games', 'share', 'reach', 'result', 'last'],
+  explorerColumns: ['games', 'share', 'reach', 'result', 'score', 'learn', 'last'],
   workOnTags: [],
   chapterOneInN: 20,
   deeperFactor: DEEPER,
@@ -250,7 +256,13 @@ export function repTarget(rep: Pick<Repertoire, 'oneInN'> | undefined, s: Pick<A
 
 export async function getSettings(): Promise<AppSettings> {
   const row = await db.kv.get(KEY);
-  const s = { ...DEFAULT_SETTINGS, ...((row?.value as Partial<AppSettings>) ?? {}) };
+  const stored = (row?.value as Partial<AppSettings>) ?? {};
+  const s = { ...DEFAULT_SETTINGS, ...stored };
+  // Columns added since you chose yours: shown (you can untick them).
+  if (stored.explorerColumns) {
+    const add = NEW_COLUMNS.filter((c) => (stored.explorerColumnsVersion ?? 1) < c.since).flatMap((c) => c.ids);
+    if (add.length) s.explorerColumns = [...new Set([...stored.explorerColumns, ...add])];
+  }
   // 1 in 200 is the shallowest depth on offer.
   s.oneInN = Math.min(ONE_IN_N_MAX, Math.max(ONE_IN_N_MIN, s.oneInN));
   return s;
@@ -268,5 +280,7 @@ export async function updateSettings(patch: Partial<AppSettings>): Promise<void>
 /** Live settings. `loaded` is false until the first read completes. */
 export function useSettings(): AppSettings & { loaded: boolean } {
   const s = useLiveQuery(getSettings, []);
-  return s ? { ...s, loaded: true } : { ...DEFAULT_SETTINGS, loaded: false };
+  // The same object until the settings change: what's worked out from them (a scope, its union graph)
+  // isn't worked out again on every render.
+  return useMemo(() => (s ? { ...s, loaded: true } : { ...DEFAULT_SETTINGS, loaded: false }), [s]);
 }

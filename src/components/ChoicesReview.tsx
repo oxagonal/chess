@@ -8,6 +8,12 @@ import { sanWithGlyphs } from '../lib/annotations';
 import { isNew } from '../lib/srs';
 import type { RepGraph } from '../lib/graph';
 import type { RepMove, ReviewCard } from '../lib/types';
+import type { Color } from '../lib/chess';
+import { useSettings } from '../db/settings';
+import { lichessParams } from '../services/coverage';
+import { paramsLabel } from '../services/explorer';
+import { HowCounted } from './HowCounted';
+import { useWeights, useYourResults, WeighLine } from './Weigh';
 
 /** The choices for how often you play a move, as in its menu (1 in N of your games there). */
 const HOW_OFTEN = [3, 5, 10, 20];
@@ -31,6 +37,7 @@ export function ChoicesReview({
   chapterName,
   chapter,
   probs,
+  threshold,
   cardOf,
   boardKey,
   show,
@@ -43,6 +50,8 @@ export function ChoicesReview({
   chapter?: string;
   /** How often each position comes up (the color's coverage run): the likeliest first. */
   probs?: Readonly<Record<string, number>>;
+  /** Your coverage goal (1 in N games), for what there is to know under each move. */
+  threshold: number;
   cardOf: (m: RepMove) => ReviewCard | undefined;
   /** The position on the board. */
   boardKey: string;
@@ -136,6 +145,24 @@ export function ChoicesReview({
     </div>
   );
   const prob = cur ? probs?.[cur.key] : undefined;
+  // Each move weighed against the others: at your level, by the engine, to learn, in your games.
+  const color: Color = graph.color;
+  const settings = useSettings();
+  const { weights, loading, error } = useWeights({
+    graph,
+    fenKey: cur?.key ?? '',
+    sans: moves.map((m) => m.san),
+    color,
+    reach: prob,
+    threshold,
+    isLearned: (m) => {
+      const c = cardOf(m);
+      return !!c && !isNew(c);
+    },
+    enabled: !!cur,
+  });
+  const yours = useYourResults(color, cur?.key ?? '');
+  const level = paramsLabel(lichessParams(settings));
 
   return (
     <div className="panel choices-panel" ref={box}>
@@ -237,6 +264,7 @@ export function ChoicesReview({
                     {card ? (isNew(card) ? 'not learned yet' : 'learned') : ''} · added {added(m.createdAt)}
                     {after > 0 && ` · ${plural(after, 'move')} after it`}
                   </div>
+                  <WeighLine move={m} weight={weights.get(m.san)} you={yours?.get(m.san)} loading={loading} params={level} />
                   {m.comment?.trim() && <div className="small choice-note">{m.comment}</div>}
                   {m.plan?.trim() && (
                     <div className="small choice-note">
@@ -247,6 +275,19 @@ export function ChoicesReview({
               );
             })}
           </ul>
+          {error && <div className="muted small">{error}</div>}
+          <div className="how-row">
+            <HowCounted label="How are these weighed?">
+              <b>At your level</b>: your expected score with the move against {level} (Settings → rating and speeds). For your own moves it follows your
+              lines after it: your moves as often as you play each, their replies as often as the database has them, and the database's result where your
+              lines end or get rarer than your goal. A result from few games is pulled toward the position's average, so a move tried four times can't
+              look like a sure win. <b>Engine</b>: how much the move gives up against the engine's best here, by Lichess's cloud analysis (a tenth of a
+              pawn counts as equal; +5 and +7 count the same). A gambit or a practical choice can be worth it: mark it <i>on purpose</i> and it stops
+              being pointed out. <b>To know</b>: your moves under it that come up in at least 1 in your goal's games, as if you always played it here, and
+              how many of them you've learned; <i>open</i> counts the replies still without an answer. <b>Your games</b>: how you've scored with it here
+              (the My games tab's period).
+            </HowCounted>
+          </div>
           <div className="row">
             <button className="small ghost" disabled={!history.some((k) => list.some((c) => c.key === k))} onClick={() => {
               const h = [...history];

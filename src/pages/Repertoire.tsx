@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
-import { addEdges, addMoveNotes, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, setShare, splitOff } from '../db/repertoire';
+import { addEdges, addMoveNotes, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, setOnPurpose, setShare, splitOff } from '../db/repertoire';
 import { loadOpeningIndex, nameParts } from '../lib/openingNames';
 import { OpeningName } from '../components/OpeningName';
 import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, entersOtherOpening, holds, keysFrom, misfiledLines, nextHole, outranks, scopeAt, sourcesOf, trainable, type ChapterGap, type ChapterPart, type ChapterScope, type ClaimRules } from '../lib/chapters';
@@ -837,6 +837,7 @@ export function Builder({
       chapterName={(id) => allChapters?.find((c) => c.id === id)?.name ?? 'another chapter'}
       chapter={reviewing.chapter}
       probs={navProbs}
+      threshold={1 / goalN}
       cardOf={(m) => cardById.get(cardIdOf(m))}
       boardKey={key}
       show={(sans) => {
@@ -1347,6 +1348,7 @@ export function Builder({
           san: c.san,
           uci: c.uci,
           mine: c.mine,
+          onPurpose: c.onPurpose,
           prepared:
             prepared !== undefined && childProb !== undefined && childProb >= 1 / goalN ? (
               <span className="small" style={{ color: coverColor(prepared) }} title="Prepared from the position after this move">
@@ -1392,6 +1394,16 @@ export function Builder({
       onAdd={(san) => play(san, true)}
       onDelete={(id, san) => removeMove(id, san)}
       reachHere={reach.loading ? undefined : reach.prob}
+      weigh={
+        colorGraph && {
+          graph: colorGraph,
+          threshold: 1 / goalN,
+          isLearned: (m) => {
+            const c = cardById.get(cardIdOf(m));
+            return !!c && c.state !== 0;
+          },
+        }
+      }
     />
   );
 
@@ -1940,6 +1952,22 @@ function RepAnnotationMenu({ target, onClose, onDelete }: { target: RepAnnotatio
             </button>
           )}
           {move.mine && !move.noTrain && <ShareChoice move={move} />}
+          {move.mine && (
+            <button
+              className="small ghost no-train-toggle"
+              title={
+                move.onPurpose
+                  ? 'Point it out again when the engine prefers another move'
+                  : 'You play it knowing the engine prefers another move (practical chances, a line you know better, a gambit that scores at your level): the evaluation it gives up stops being pointed out'
+              }
+              onClick={() => {
+                void setOnPurpose(move, !move.onPurpose);
+                onClose();
+              }}
+            >
+              {move.onPurpose ? '↺ Not on purpose after all' : '◎ I play this on purpose (the engine prefers another move)'}
+            </button>
+          )}
           <button
             className="small ghost no-train-toggle"
             title={

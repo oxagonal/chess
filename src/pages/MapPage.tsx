@@ -43,6 +43,7 @@ import { ChapterSection, Readiness, ReadinessDetails, runScopeOf, useMapData, ty
 import { CoverageDetails, CoverageRunBar, scopeGaps, type ScopeGap } from './Coverage';
 import { TrainingDetails, useScopeInsights, type ScopeInsights } from './Insights';
 import { metInGames, PrepPayoff, usePrepGames } from './PrepPayoff';
+import { LinesWeighed } from './Weighed';
 
 const SCOPE_KEY = 'chess-prep:mapScope';
 const DETAILS_KEY = 'chess-prep:mapDetails';
@@ -381,7 +382,7 @@ function MapView({ scopeId, chapters, collections, train }: { scopeId: string; c
       {sets}
 
       <button className="map-details-toggle ghost" aria-expanded={details} onClick={toggleDetails}>
-        {details ? '▾' : '▸'} Details: how ready, games, coverage, training
+        {details ? '▾' : '▸'} Details: how ready, games, coverage, your lines weighed, training
       </button>
       {details && (
         <>
@@ -403,6 +404,9 @@ function MapView({ scopeId, chapters, collections, train }: { scopeId: string; c
             ) : (
               <div className="muted">Loading…</div>
             )}
+          </Section>
+          <Section title="Your lines, weighed">
+            <LinesWeighed data={data} scope={scope} chapters={chapters} graph={insights?.graph} prepGames={prepGames} onOpen={openLine} />
           </Section>
           <Section title="Training">{insights ? <TrainingDetails scopeId={scopeId} data={insights} /> : <div className="muted">Loading…</div>}</Section>
         </>

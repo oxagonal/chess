@@ -45,7 +45,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   1.c4 c6 2.d4 d5 or 1.Nf3 sits under *vs 1.d4* with the rest of your Slavs. A chapter named for an opening
   goes with it (a "Jobava London" under the Rapport-Jobava System, however many other openings its lines meet). *Details*, on demand: your lines
   counted one each (how many you know well, whatever how often they come up), *In your games*, how the coverage
-  numbers come about, the positions worth knowing cold, and your lines as a tree with accuracy, recall and
+  numbers come about, the positions worth knowing cold, *Your lines, weighed* (score at your level, evaluation
+  given up, moves to know and recall, per chapter), and your lines as a tree with accuracy, recall and
   slips in games. How well you know something is always the same strength bands.
 - **Plan tab: the 1/3 rule** (Noël Studer) — training time split evenly between tactics, your games (playing
   and reviewing them) and study (one topic at a time; openings at most a third — a warning says when they take
@@ -225,8 +226,26 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   it leads to), or keep them and say **how often you play each**: evenly, or 1 in 3, 5, 10 or 20 of your games
   there (a surprise weapon). That's also in a move's menu in the builder (*How often you play it here*), and a
   move you play less than your others is underlined dotted.
-- **Explorer columns** — the explorer's ⚙ picks its columns (games, %, 1 in N, Stockfish eval, result, last
-  played; saved with your settings, so they sync). A **Σ** row under the moves totals the position, as
+- **Weighing your moves** — under each move in *Your choices*, four things side by side, so you compare down
+  the list instead of trusting one grade: **At your level**, your expected score with it against Lichess
+  players at your rating, following your lines after it (your moves as often as you play each, their replies
+  as often as the database has them, its results where your lines end or get rarer than your goal; a result
+  from few games is pulled toward the position's average); **Engine**, how much it gives up against the best
+  move by Lichess's cloud analysis (a tenth of a pawn counts as equal, +5 the same as +7); **To know**, your
+  moves under it down to your goal, how many you've learned and the replies still open; and **Your games**
+  with it. A gambit can score well at your level and give up a pawn, a sound line can take twice the moves to
+  know: mark a move **on purpose** (there, in the list below, or in its menu in the builder: *I play this on
+  purpose*) and the evaluation it gives up stops being pointed out (◎ in the explorer). The explorer has the
+  same as columns: **Score** (bold where it follows your lines) and **To know**. The idea comes from
+  Chessbook's repertoire statistics (effectiveness, soundness, learnability), kept as tradeoffs.
+- **Your lines, weighed** (the Repertoire tab's *Details*) — per chapter: your expected score at your level
+  from where it starts, against the average from there; how many of your moves give up 0.4 or more by the
+  engine (and how many you play on purpose); how many moves there are to know and how many you've learned;
+  your recall in reviews over the last 90 days; and your score in your games in it. Then the moves that give
+  up the most (how much times how often), each with *On purpose?* and a link to the position.
+- **Explorer columns** — the explorer's ⚙ picks its columns (games, %, 1 in N, Stockfish eval, result, score
+  at your level, moves to know, last played; saved with your settings, so they sync; columns added since you
+  last chose show once, until you choose again). A **Σ** row under the moves totals the position, as
   Lichess does: every game that reached it, and their results. In *My games* and *Players* each move shows when it was
   last played, and 🔍 lists the games behind a move or the position (any move order) on the Games tab.
   Badges: ⚡ on a reply after which only one or two of your moves hold (a sharp line), and ↻ on your usual

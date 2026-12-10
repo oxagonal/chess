@@ -52,6 +52,11 @@ export interface RepMove {
    */
   share?: number;
   /**
+   * You play this move knowing the engine prefers another (for practical chances, a line you know
+   * better, a gambit that scores at your level): the evaluation it gives up isn't pointed out.
+   */
+  onPurpose?: boolean;
+  /**
    * The plan from the position after this move: what you're aiming for once the moves run out (pawn
    * breaks, where the pieces go, typical tactics). Written at a line's end, or where lines share it.
    */

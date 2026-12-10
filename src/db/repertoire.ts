@@ -301,6 +301,21 @@ export async function setShare(move: { fromKey: string; san: string }, share: nu
   });
 }
 
+/**
+ * Mark a move of yours as played on purpose though the engine prefers another (see RepMove.onPurpose),
+ * or not, in every chapter that has it (it's the same move). Nothing else changes, so coverage stays.
+ */
+export async function setOnPurpose(move: { fromKey: string; san: string }, on: boolean) {
+  await db.moves
+    .where('fromKey')
+    .equals(move.fromKey)
+    .filter((m) => m.san === move.san && m.mine)
+    .modify((m) => {
+      if (on) m.onPurpose = true;
+      else delete m.onPurpose;
+    });
+}
+
 export async function renameRepertoire(id: string, name: string) {
   await db.repertoires.update(id, { name, updatedAt: Date.now() });
 }

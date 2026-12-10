@@ -897,6 +897,7 @@ table.data tr.current-row td { background: var(--panel2); }
 .move-badge { display: inline-flex; align-items: center; justify-content: center; margin-left: 5px; width: 17px; height: 17px; border-radius: 50%; font-size: 10.5px; font-weight: 800; vertical-align: 1px; cursor: help; }
 .move-badge.sharp { background: rgba(232, 161, 60, 0.18); color: var(--warn); }
 .move-badge.usual { background: rgba(147, 185, 232, 0.18); color: var(--theirs); }
+.move-badge.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good); }
 .ml-move.deeper::after, .ml-side .mv.deeper::after, .iv-move.deeper::after { content: '⚡'; font-size: 0.8em; margin-left: 2px; }
 .ml-move.current.no-train, .iv-move.current.no-train { opacity: 0.7; }
 .no-train-toggle { align-self: flex-start; padding-left: 0; color: var(--muted); }
@@ -1061,6 +1062,18 @@ details[open] > .ctree-summary::before { transform: rotate(90deg); }
 .choice-head select { max-width: 7.5em; }
 .choice-meta { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .choice-note { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A move weighed (Your choices): four things side by side, the same for each move, to compare down the list. */
+.weigh { margin-top: 5px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 2px 12px; }
+.weigh-cell { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.weigh-cell:has(.on-purpose-ask, .on-purpose) { white-space: normal; }
+.weigh-loss { color: var(--warn); }
+button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good); }
+.on-purpose-ask.compact { min-height: 0; padding: 0 6px; font-size: 12px; line-height: 1.5; }
+/* Your lines, weighed (Repertoire → Details). */
+.weighed-sub { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; }
+.todo-list li.weighed-move { flex-wrap: wrap; gap: 2px 8px; line-height: 1.6; }
+.todo-list li.weighed-move > button.linklike { flex: 0 1 auto; text-align: left; }
+.weighed .payoff-row-head { flex-wrap: wrap; }
 .badge.choices { background: var(--warn); color: #1a1a1a; }
 
 /* ---------- game review ---------- */
