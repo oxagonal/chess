@@ -1,0 +1,440 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { PageProps } from '../App';
+import { db } from '../db/db';
+import { saveStudy, updateModelGame, useModelGame } from '../db/modelGames';
+import { Board, type Arrow } from '../components/Board';
+import { useBoardScale } from '../components/BoardGrip';
+import { modelGamesHref } from '../components/ModelGames';
+import { Empty } from '../components/ui';
+import { PHONE_QUERY, useActivityClock, useMediaQuery } from '../hooks';
+import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
+import { RepGraph } from '../lib/graph';
+import {
+  countGuesses,
+  followLines,
+  gameUcis,
+  guessAt,
+  isYourPly,
+  lichessGameUrl,
+  positionAt,
+  resultLabel,
+  reveal,
+  studyStart,
+  type Marks,
+  type ModelGame,
+} from '../lib/modelGames';
+import { typingIn } from '../lib/typing';
+import type { Repertoire, RepMove } from '../lib/types';
+import { scopeHref } from '../router';
+
+/** "Carlsen, Magnus" → "Carlsen" (the masters database writes surname first). */
+const shortName = (name: string) => name.split(',')[0].trim() || name;
+const colorName = (c: ModelGame['color']) => (c === 'white' ? 'White' : 'Black');
+
+/** #/model/<id>: playing a model game through, guessing your side's moves. */
+export function ModelGamePage({ route }: PageProps) {
+  const id = route.path[1];
+  const game = useModelGame(id);
+  const chapterId = game?.chapterId;
+  // The chapter's lines: where the game leaves them, and whether a line of yours ends there.
+  const chapter = useLiveQuery(async () => {
+    if (!chapterId) return undefined;
+    const rep = await db.repertoires.get(chapterId);
+    const moves = rep ? await db.moves.where('repId').equals(rep.id).toArray() : [];
+    return { chapterId, rep, moves };
+  }, [chapterId]);
+  const graph = useMemo(() => (chapter?.rep ? new RepGraph(chapter.rep.color, chapter.moves) : undefined), [chapter]);
+  if (game === null)
+    return (
+      <Empty>
+        This model game isn't here any more. <a href={scopeHref()}>Back to your repertoire</a>
+      </Empty>
+    );
+  if (!game || chapter?.chapterId !== game.chapterId) return <div className="muted">Loading…</div>;
+  return <Study key={game.id} game={game} rep={chapter.rep} graph={graph} />;
+}
+
+type Feedback = { kind: 'good' | 'bad' | 'hint' | 'info'; text: ReactNode } | null;
+
+function Study({ game, rep, graph }: { game: ModelGame; rep?: Repertoire; graph?: RepGraph }) {
+  useActivityClock({ third: 'study', topic: 'openings', what: 'model-game', refId: game.id });
+  const sans = game.sans;
+  const len = sans.length;
+  const follow = useMemo(() => (graph ? followLines(graph, sans) : { inLines: 0 }), [graph, sans]);
+  // Guessing starts past the opening you know: the branch it was found from and your lines.
+  const [start] = useState(() => studyStart(game, follow.inLines));
+  const ucis = useMemo(() => gameUcis(sans), [sans]);
+  const [ply, setPly] = useState(start);
+  const [marks, setMarks] = useState<Marks>({});
+  // A move of yours the game played, shown with an arrow (after a wrong guess, or Show the move) and then made.
+  const [shown, setShown] = useState<number | null>(null);
+  const [view, setView] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState<Feedback>(() =>
+    start > 0 ? { kind: 'info', text: <>The opening is played for you, up to {compactLine([sans[start - 1]], start - 1)}.</> } : null,
+  );
+  const [flash, setFlash] = useState<'good' | 'bad' | 'hint' | null>(null);
+  const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const flashFor = (f: 'good' | 'bad' | 'hint') => {
+    clearTimeout(flashTimer.current);
+    setFlash(f);
+    flashTimer.current = setTimeout(() => setFlash(null), 600);
+  };
+  useEffect(() => () => clearTimeout(flashTimer.current), []);
+
+  const done = ply >= len;
+  const yours = !done && isYourPly(ply, game.color);
+  const looking = view !== null;
+  const pos = useMemo(() => positionAt(sans, ply), [sans, ply]);
+  const viewPos = useMemo(() => (view === null ? undefined : positionAt(sans, view)), [sans, view]);
+  const counts = countGuesses(marks);
+  const you = shortName(game.color === 'white' ? game.white : game.black);
+
+  // The other side's moves play by themselves, and so does a move of yours once it's been shown. Not
+  // while you look back.
+  useEffect(() => {
+    if (done || looking || (yours && shown !== ply)) return;
+    const t = setTimeout(
+      () => {
+        setPly(ply + 1);
+        setShown(null);
+      },
+      yours ? 1300 : ply === start ? 450 : 650,
+    );
+    return () => clearTimeout(t);
+  }, [ply, yours, shown, done, looking, start]);
+
+  const moveLabel = (p: number) => compactLine([sans[p]], p);
+  const onMove = (uci: string) => {
+    if (!yours || shown !== null || looking) return;
+    const r = playUci(pos, uci);
+    if (!r) return;
+    const g = guessAt(game, ply, r.san, marks);
+    setMarks(g.marks);
+    if (g.right) {
+      flashFor('good');
+      setFeedback({ kind: 'good', text: <b>✓ {moveLabel(ply)}</b> });
+      setPly(ply + 1);
+    } else {
+      flashFor('bad');
+      setShown(ply);
+      setFeedback({
+        kind: 'bad',
+        text: (
+          <>
+            <b>✗ {r.san}.</b> The game went <b>{moveLabel(ply)}</b>.
+          </>
+        ),
+      });
+    }
+  };
+  const showMove = () => {
+    if (!yours || shown !== null || looking) return;
+    setMarks((m) => reveal(m, ply));
+    setShown(ply);
+    flashFor('hint');
+    setFeedback({
+      kind: 'hint',
+      text: (
+        <>
+          The game went <b>{moveLabel(ply)}</b>.
+        </>
+      ),
+    });
+  };
+  const skipToEnd = () => {
+    setView(null);
+    setShown(null);
+    setPly(len);
+  };
+
+  // The end: when you studied it and how many moves you guessed (once; the plan is saved with Save).
+  const savedRef = useRef(false);
+  useEffect(() => {
+    if (!done || savedRef.current) return;
+    savedRef.current = true;
+    const c = countGuesses(marks);
+    if (c.total) void updateModelGame(game.id, { studiedAt: Date.now(), guesses: c });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+
+  // Looking back through the moves: read-only; stepping forward to where you are takes you back to play.
+  const stepBack = useCallback(() => setView((v) => Math.max(0, (v ?? ply) - 1)), [ply]);
+  const stepForward = useCallback(() => setView((v) => (v === null || v + 1 >= ply ? null : v + 1)), [ply]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        stepBack();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        stepForward();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [stepBack, stepForward]);
+
+  const phone = useMediaQuery(PHONE_QUERY);
+  const boardSize = useBoardScale('model');
+  const movesRef = useRef<HTMLDivElement>(null);
+  // The phone's one-row move strip keeps the latest move in view (looking back: the one you're at).
+  useEffect(() => {
+    const el = movesRef.current;
+    if (!el) return;
+    const at = view ? (el.children[view - 1] as HTMLElement | undefined) : undefined;
+    el.scrollLeft = view === null ? el.scrollWidth : at ? Math.max(0, at.offsetLeft + at.offsetWidth - el.clientWidth + 6) : 0;
+  }, [ply, phone, view]);
+
+  const arrows: Arrow[] = shown !== null && !looking && ucis[shown] ? [{ uci: ucis[shown], brush: 'green' }] : [];
+  const board = (
+    <Board
+      pos={viewPos ?? pos}
+      orientation={game.color}
+      interactive={yours && shown === null && !looking}
+      lastMove={(view ?? ply) > 0 ? ucis[(view ?? ply) - 1] : undefined}
+      onMove={onMove}
+      arrows={arrows}
+      flash={looking ? undefined : flash}
+    />
+  );
+
+  const back = modelGamesHref(game.chapterId);
+  const result = resultLabel(game.result);
+  const players = (short: boolean) => (
+    <>
+      <span className={`keep-case ${game.color === 'white' ? 'mg-you' : ''}`}>{short ? shortName(game.white) : game.white}</span>
+      {!short && game.whiteElo ? <span className="mg-elo"> {game.whiteElo}</span> : null} –{' '}
+      <span className={`keep-case ${game.color === 'black' ? 'mg-you' : ''}`}>{short ? shortName(game.black) : game.black}</span>
+      {!short && game.blackElo ? <span className="mg-elo"> {game.blackElo}</span> : null}
+    </>
+  );
+  const resultChip = <span className={`mg-result ${game.winner === game.color ? 'won' : game.winner ? 'lost' : ''}`}>{result}</span>;
+
+  // The moves so far: yours green when guessed, red when missed; the opening played for you dimmed.
+  const moveList = ply ? (
+    sans.slice(0, ply).map((san, i) => {
+      const n = moveNumberPrefix(i);
+      const cls = [i < start ? 'mg-book' : '', marks[i] === 'right' ? 'mg-right' : marks[i] === 'missed' ? 'mg-missed' : '', view !== null && i >= view ? 'line-later' : '']
+        .filter(Boolean)
+        .join(' ');
+      return (
+        <span key={i} className={cls || undefined} onClick={() => setView(i + 1 >= ply ? null : i + 1)}>
+          {i ? ' ' : ''}
+          {n ? `${n} ` : ''}
+          {san}
+        </span>
+      );
+    })
+  ) : (
+    <span className="muted">Starting position</span>
+  );
+
+  const navBar = (
+    <div className="row train-nav">
+      <button className="small" onClick={() => setView(0)} disabled={!ply || view === 0} title="Start of the game" aria-label="Start of the game">
+        ⏮
+      </button>
+      <button className="small" onClick={stepBack} disabled={!ply || view === 0} title="Back (←)" aria-label="Back">
+        ◀
+      </button>
+      <button className="small" onClick={stepForward} disabled={!looking} title="Forward (→)" aria-label="Forward">
+        ▶
+      </button>
+      <button className="small" onClick={() => setView(null)} disabled={!looking} title="Back to where you are" aria-label="Back to where you are">
+        ⏭
+      </button>
+      {looking && <span className="muted small">Looking back. ▶ or ⏭ to carry on.</span>}
+    </div>
+  );
+  const phoneNav = (
+    <span className="tp-nav">
+      <button className="small" onClick={stepBack} disabled={!ply || view === 0} aria-label="Back">
+        ◀
+      </button>
+      <button className="small" onClick={stepForward} disabled={!looking} aria-label="Forward">
+        ▶
+      </button>
+      {looking && (
+        <button className="small" onClick={() => setView(null)} aria-label="Back to where you are">
+          ⏭
+        </button>
+      )}
+    </span>
+  );
+
+  const feedbackBox = (
+    <div className={`feedback ${feedback?.kind ?? ''}`}>
+      {phone && looking && <div className="muted small">Looking back. ▶ or ⏭ to carry on.</div>}
+      {feedback && <div style={{ marginBottom: 4 }}>{feedback.text}</div>}
+      {yours && shown === null && !looking && (
+        <>
+          <b>
+            Your move: what did <span className="keep-case">{you}</span> play?
+          </b>
+          {!counts.total && <div className="muted small">Say the idea behind it to yourself, then make the move.</div>}
+        </>
+      )}
+      {!yours && !done && !feedback && <span className="muted">…</span>}
+    </div>
+  );
+  const end = done && <EndOfGame game={game} guesses={counts} follow={follow} back={back} chapterName={rep?.name} />;
+  const actions = (
+    <div className="row train-actions">
+      {done ? (
+        <a className="btn primary" href={back}>
+          Back to the chapter
+        </a>
+      ) : (
+        <>
+          <button onClick={showMove} disabled={!yours || shown !== null || looking}>
+            Show the move
+          </button>
+          <button className="small" onClick={skipToEnd} title="Play the rest of the game without guessing">
+            Skip to end
+          </button>
+        </>
+      )}
+      <span className="spacer" />
+      <span className="muted small nowrap" title="Your side's moves: guessed right · missed">
+        ✓ {counts.right} · ✗ {counts.total - counts.right}
+      </span>
+      {phone && !done && (
+        <a className="btn small" href={back}>
+          End
+        </a>
+      )}
+    </div>
+  );
+
+  if (phone)
+    return (
+      <div className={`train-phone mg-phone ${done ? 'mg-done' : ''}`}>
+        <div className="tp-status">
+          <div className="row">
+            <b className="mg-title">{players(true)}</b>
+            <span className="spacer" />
+            {resultChip}
+            {game.year ? <span className="muted small">{game.year}</span> : null}
+          </div>
+        </div>
+        <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+          {board}
+        </div>
+        {boardSize.grip}
+        <div className="tp-line">
+          <h3>Game</h3>
+          <div className="mono tp-moves" ref={movesRef}>
+            {moveList}
+          </div>
+          {phoneNav}
+        </div>
+        <div className="tp-info">{end || feedbackBox}</div>
+        {actions}
+      </div>
+    );
+
+  return (
+    <div className="board-layout">
+      <div className="board-col col">
+        {board}
+        {navBar}
+      </div>
+      <div className="col">
+        <div className="panel">
+          <div className="row">
+            <h2 style={{ margin: 0, flex: '1 1 0', minWidth: 0 }}>{players(false)}</h2>
+            <a className="btn small" href={back}>
+              End
+            </a>
+          </div>
+          <div className="mg-meta" style={{ marginTop: 6 }}>
+            {resultChip}
+            {game.year ? <span>{game.year}</span> : null}
+            <span>Model game{rep ? ` for ${rep.name}` : ''}</span>
+            <span>You guess {colorName(game.color)}'s moves</span>
+          </div>
+        </div>
+        <div className="panel">
+          <h3>Moves</h3>
+          <div className="mono mg-moves">{moveList}</div>
+        </div>
+        {end || feedbackBox}
+        {actions}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The end of the game: how many moves you guessed, the plan in a sentence (kept with the game, and,
+ * when the game went to the end of one of your lines, on that line's end too), and the game on Lichess
+ * for the engine check.
+ */
+function EndOfGame({
+  game,
+  guesses,
+  follow,
+  back,
+  chapterName,
+}: {
+  game: ModelGame;
+  guesses: { right: number; total: number };
+  follow: { inLines: number; lineEnd?: RepMove };
+  back: string;
+  chapterName?: string;
+}) {
+  const lineEnd = follow.lineEnd;
+  const [plan, setPlan] = useState(game.plan ?? '');
+  // On by default where your line has no plan yet (a line end without one is on your to-do list).
+  const [toLine, setToLine] = useState(() => !!lineEnd && !lineEnd.plan?.trim());
+  const [saved, setSaved] = useState(false);
+  const save = async () => {
+    await saveStudy(game.id, { plan, guesses, lineEnd: toLine && lineEnd ? lineEnd.id : undefined });
+    setSaved(true);
+  };
+  const where = lineEnd ? compactLine([lineEnd.san], follow.inLines - 1) : '';
+  return (
+    <div className="feedback mg-end">
+      <div>
+        <b>Game over: {resultLabel(game.result)}.</b>{' '}
+        {guesses.total ? `You guessed ${guesses.right} of ${guesses.total} of ${colorName(game.color)}'s moves.` : ''}
+      </div>
+      <label className="field">
+        <span>The plan in a sentence</span>
+        <textarea
+          rows={2}
+          value={plan}
+          placeholder="When they … , aim for … (pawn breaks, where the pieces go, what to attack)"
+          onChange={(e) => {
+            setPlan(e.target.value);
+            setSaved(false);
+          }}
+          onKeyDown={(e) => e.stopPropagation()}
+        />
+      </label>
+      {lineEnd && (
+        <label className="check small">
+          <input type="checkbox" checked={toLine} onChange={(e) => (setToLine(e.target.checked), setSaved(false))} />
+          <span>
+            Also make it the plan at the end of your line <span className="muted">(after {where}{lineEnd.plan?.trim() ? ', after the plan it has' : ''})</span>
+          </span>
+        </label>
+      )}
+      <div className="row">
+        <button className="primary small" onClick={() => void save()} disabled={saved}>
+          {saved ? 'Saved ✓' : 'Save'}
+        </button>
+        <a className="small" href={lichessGameUrl(game)} target="_blank" rel="noreferrer" title="Check the game with the engine">
+          Analyze on Lichess
+        </a>
+        {saved && (
+          <a className="small" href={back}>
+            Back to {chapterName ?? 'the chapter'}
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}

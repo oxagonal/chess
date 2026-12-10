@@ -4,6 +4,7 @@ import { migrateCardRows } from '../lib/chapters';
 import { trackChanges } from './changes';
 import type { TacticCard } from '../lib/tacticCards';
 import type { EndgameProgress } from '../lib/endgame';
+import type { ModelGame } from '../lib/modelGames';
 
 export interface ExplorerCacheRow {
   key: string;
@@ -52,6 +53,7 @@ export type ChessDB = Dexie & {
   tacticCards: EntityTable<TacticCard, 'id'>;
   endgames: EntityTable<EndgameProgress, 'id'>;
   nicknames: EntityTable<OpeningNickname, 'id'>;
+  modelGames: EntityTable<ModelGame, 'id'>;
 };
 
 export function openDb(name = 'chess-prep'): ChessDB {
@@ -108,6 +110,8 @@ export function openDb(name = 'chess-prep'): ChessDB {
   db.version(9).stores({ endgames: 'id, due' });
   // Your own names for openings, by position.
   db.version(10).stores({ nicknames: 'id' });
+  // Model games: master games kept with a chapter, to play through guessing your side's moves.
+  db.version(11).stores({ modelGames: 'id, chapterId' });
   trackChanges(db);
   return db;
 }

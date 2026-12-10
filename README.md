@@ -288,6 +288,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   front, and at a line's end you say the plan to yourself before "Show the plan" (the line waits for
   Continue; ⚙ Recall plans turns it off) — or write one if it has none. Plans are found by position, so
   transposed lines share them, and go into PGN exports as "[Plan] …" comments (and come back on import).
+- **Model games** (a chapter on the Repertoire tab) — a few master games kept with a chapter, about one per main
+  branch of its opening: you forget lines, but a whole game sticks. *Find model games* lists master games from
+  where the chapter's lines first branch (Lichess masters database, so it needs your Lichess account), your side's
+  wins first, then by your side's rating, with *Specialist* on a player who keeps coming back to the line. *Study*
+  plays one through: the other side's moves play by themselves and you guess your side's (a wrong guess shows the
+  game's move and goes on). At the end you write the plan in a sentence, which can also go on the end of your line
+  the game reached, and *Analyze on Lichess* is there for the engine check. Not drilled move by move.
 - **Spaced repetition** — every one of your moves is a card scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs),
   trained from the Repertoire tab (everything, a color, a repertoire or a chapter's row: Review, Learn, Drill).
   In a chapter, **Train from here ▾** (above the moves) trains one branch: learn its new moves, review its
@@ -548,6 +555,7 @@ src/
     trainer.ts      plans each training line (what to auto-play, what to ask)
     coverage.ts     "1 in N" reach-probability analysis
     prep.ts         compares games with repertoires (forgot prep / they left your prep / end of prep)
+    modelGames.ts   model games: a chapter's main branches, choosing master games, guessing a game's moves
     insights.ts     mastery scores per move and per line
     mygames.ts      opening explorer built from your games
     importers/      Lichess NDJSON + Chess.com archive parsers/downloaders

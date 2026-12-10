@@ -20,7 +20,7 @@ import { cardIdOf, migrateCardRows } from './chapters';
  * every sync read them all, and phones crashed. Each device downloads its own from Lichess and
  * Chess.com; what it has downloaded (Player.covered) stays on the device too (services/cloudSync).
  */
-export const SYNC_TABLES = ['repertoires', 'moves', 'cards', 'reviewLog', 'games', 'coverage', 'kv', 'players', 'collections', 'puzzleLog', 'activity', 'tacticCards', 'endgames', 'nicknames'] as const;
+export const SYNC_TABLES = ['repertoires', 'moves', 'cards', 'reviewLog', 'games', 'coverage', 'kv', 'players', 'collections', 'puzzleLog', 'activity', 'tacticCards', 'endgames', 'nicknames', 'modelGames'] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
 export type Row = Record<string, any>;
@@ -96,6 +96,8 @@ export function rowVersion(table: SyncTable, row: Row): number {
       return row.startedAt ?? 0;
     case 'activity':
       return row.start ?? 0;
+    case 'modelGames':
+      return row.createdAt ?? 0;
     default:
       return 0;
   }
@@ -114,6 +116,7 @@ function rowBirth(table: SyncTable, row: Row): number {
     case 'players':
     case 'collections':
     case 'tacticCards':
+    case 'modelGames':
       return row.createdAt ?? rowVersion(table, row);
     case 'reviewLog':
       return row.reviewedAt ?? 0;
@@ -321,8 +324,8 @@ export function mergeSync({ local, remote, base, now, forceLocal }: MergeInput):
 
 /**
  * Moves cut off from their chapter's start position, moves of chapters that are gone, cards no chapter
- * has as your move any more, and coverage runs of scopes that are gone. (The review log is history
- * shared by every chapter with the move, so it stays.)
+ * has as your move any more, coverage runs of scopes that are gone, and model games of chapters that are
+ * gone. (The review log is history shared by every chapter with the move, so it stays.)
  */
 function danglingRows(merged: Snapshot, local: Snapshot, remote: Snapshot): [SyncTable, string][] {
   const out: [SyncTable, string][] = [];
@@ -347,6 +350,8 @@ function danglingRows(merged: Snapshot, local: Snapshot, remote: Snapshot): [Syn
   for (const k of merged.cards.keys()) if (!known.has(k)) out.push(['cards', k]);
   const scopes = new Set(['white', 'black', ...reps.keys(), ...[...merged.collections.keys()].map((id) => `set:${id}`)]);
   for (const [k, c] of merged.coverage) if (!scopes.has(c.repId)) out.push(['coverage', k]);
+  // Model games of chapters that are gone.
+  for (const [k, g] of merged.modelGames) if (!reps.has(g.chapterId)) out.push(['modelGames', k]);
   return out;
 }
 
