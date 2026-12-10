@@ -122,8 +122,15 @@ export function RepertoireHub({ route }: PageProps) {
             <GamesInbox chapters={chapters}>
               {(prepGames, rows) => (
                 <>
-                  {/* What your games say to do (all your chapters), then today's reviews: the overview's top. */}
-                  {shown === 'overview' && <FromYourGames games={prepGames} rows={rows} chapters={chapters} />}
+                  {/* What your games say to do (all your chapters; on a chapter's page, its own), then today's reviews: the overview's top. */}
+                  {shown === 'overview' && (
+                    <FromYourGames
+                      games={chapter ? prepGames?.filter((g) => g.chapterId === chapter.id) : prepGames}
+                      rows={chapter ? rows?.filter((x) => x.chapterId === chapter.id) : rows}
+                      chapters={chapters}
+                      inChapter={!!chapter}
+                    />
+                  )}
                   <TodayPanel train={train} bothColors={bothColors} />
                   <div className="row map-scope">
                     <ScopeSelect value={scopeId} onChange={(id) => openScope(id)} chapters={chapters} collections={collections} />

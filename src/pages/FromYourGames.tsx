@@ -54,7 +54,18 @@ export function useInboxRows(games: PrepGame[] | undefined): InboxRow[] | undefi
   }, [games, logs]);
 }
 
-export function FromYourGames({ games, rows, chapters }: { games?: PrepGame[]; rows?: InboxRow[]; chapters: Chapter[] }) {
+export function FromYourGames({
+  games,
+  rows,
+  chapters,
+  inChapter = false,
+}: {
+  games?: PrepGame[];
+  rows?: InboxRow[];
+  chapters: Chapter[];
+  /** One chapter's page: its games only. */
+  inChapter?: boolean;
+}) {
   const settings = useSettings();
   const [all, setAll] = useState(false);
   const shown = rows ? (all ? rows : rows.slice(0, FEW)) : [];
@@ -98,7 +109,11 @@ export function FromYourGames({ games, rows, chapters }: { games?: PrepGame[]; r
         </a>
       </div>
       {!games.length ? (
-        <div className="muted small">No games in your lines in the Games tab's period yet. Your games show up here once they're downloaded.</div>
+        <div className="muted small">
+          {inChapter
+            ? "No games in this chapter in the Games tab's period yet."
+            : "No games in your lines in the Games tab's period yet. Your games show up here once they're downloaded."}
+        </div>
       ) : !rows.length ? (
         <div className="muted small">Nothing to fix: every place your recent games left your lines is answered.</div>
       ) : (

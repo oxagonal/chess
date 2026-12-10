@@ -3,7 +3,7 @@ import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
 import { unionGraph } from '../lib/chapters';
 import { keysAlong } from '../lib/pgn';
-import { depthCheck, exitGroups, fmtPawns, inboxRows, lossesAfterTheOpening, openIn, prepGames, prepStats, verdictOf, wdlText, yourCp } from '../lib/prepPayoff';
+import { depthCheck, exitGroups, revisits, fmtPawns, inboxRows, lossesAfterTheOpening, openIn, prepGames, prepStats, verdictOf, wdlText, yourCp } from '../lib/prepPayoff';
 import type { RepMove, StoredGame } from '../lib/types';
 
 let n = 0;
@@ -164,6 +164,28 @@ describe('prep payoff', () => {
     // White's view: +0.2 (fine for Black), +1.5 (clearly worse), none, and a win (not counted).
     const evals = [{ cp: 20 }, { cp: 150 }, undefined, { cp: -300 }];
     expect(lossesAfterTheOpening(pg, (g) => evals[pg.indexOf(g)])).toEqual({ losses: 2, fine: 1 });
+  });
+
+  it('points to the model game after a loss you came out of the opening fine from', () => {
+    const pg = prepGames(
+      [
+        game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 f3 e5', 0, { playedAt: 100 }),
+        game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 f3 e6', 0, { playedAt: 200 }),
+        game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 g6', 0, { playedAt: 300 }),
+        game('e4 c5 b3 Nc6', 1, { playedAt: 400 }),
+      ],
+      colorGraphs,
+      chapters,
+    );
+    // White's view: +0.2 and −0.1 (fine for Black), +1.5 (clearly worse: the opening's fault), a win.
+    const evals = [{ cp: 20 }, { cp: -10 }, { cp: 150 }, { cp: -300 }];
+    const evalOf = (g: (typeof pg)[number]) => evals[pg.indexOf(g)];
+    // The latest fine loss in the Najdorf; nothing in the catch-all (a win).
+    expect(revisits(pg, evalOf, () => undefined, 0).map((r) => [r.chapterId, r.game.game.playedAt, r.cp])).toEqual([['naj', 200, 10]]);
+    // Gone over since: nothing; before it: still there. Too long ago: nothing.
+    expect(revisits(pg, evalOf, () => 250, 0)).toEqual([]);
+    expect(revisits(pg, evalOf, () => 150, 0)).toHaveLength(1);
+    expect(revisits(pg, evalOf, () => undefined, 201)).toEqual([]);
   });
 
   it('says when a chapter goes far deeper than its games', () => {

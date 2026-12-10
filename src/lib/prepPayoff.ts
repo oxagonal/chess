@@ -348,6 +348,34 @@ export function depthCheck(graph: RepGraph, games: readonly PrepGame[]): DepthCh
   return { lineMove, leaveMove, games: left.length, tooDeep: left.length >= DEPTH_MIN_GAMES && lineMove - leaveMove >= DEEP_GAP };
 }
 
+/** A loss you came out of the opening fine from: worth going back over the chapter's model game (Toth). */
+export interface Revisit {
+  chapterId: string;
+  /** The latest such loss in the chapter. */
+  game: PrepGame;
+  /** The evaluation where it left your prep, your side (centipawns). */
+  cp: number;
+}
+
+/**
+ * Chapters to go back over a model game in: those with a loss since `since` you came out of the opening
+ * level or better from (it was lost later, in the middlegame a model game shows), newest first — unless
+ * you've gone over one of its model games since (`studiedAt`: the latest, per chapter).
+ */
+export function revisits(games: readonly PrepGame[], evalOf: EvalOf, studiedAt: (chapterId: string) => number | undefined, since: number): Revisit[] {
+  const by = new Map<string, Revisit>();
+  for (const g of games) {
+    if (g.game.userScore !== 0 || !g.chapterId || g.game.playedAt < since) continue;
+    const s = evalOf(g);
+    if (!s) continue;
+    const cp = yourCp(s, g.game.userColor);
+    if (cp <= -CLEAR / 2) continue;
+    const had = by.get(g.chapterId);
+    if (!had || had.game.game.playedAt < g.game.playedAt) by.set(g.chapterId, { chapterId: g.chapterId, game: g, cp });
+  }
+  return [...by.values()].filter((r) => (studiedAt(r.chapterId) ?? 0) < r.game.game.playedAt).sort((a, b) => b.game.game.playedAt - a.game.game.playedAt);
+}
+
 /** One place to deal with, from your games. */
 export interface InboxRow extends ExitGroup {
   color: Color;
