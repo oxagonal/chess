@@ -1,20 +1,22 @@
 /**
  * The Repertoire tab's "In games" view: does your prep pay off? For the scope's chapters, from your
- * games (the Games tab's period): how many you played in each and how many you won, drew and lost (a
- * bar with the number of games in each part, lined up in a table as on Chessstalker),
- * how long your prep lasted, how it ended (you forgot it, they left it, your line ran out) and the
- * evaluation as you came out. Evaluations are White's, as everywhere (−0.7: Black better), shaded green
- * when that's good for you and red when it's bad. With what stands out, and the places your games
- * leave your lines, each with one thing to do.
+ * games (the Games tab's period): how many you played and how they went (a bar in the explorer's
+ * colors, White's wins · draws · Black's wins, with the number of games in each part), how long your
+ * prep lasted, how it ended (you forgot it, they left it, your line ran out) and the evaluation as you
+ * came out. Evaluations are White's, as everywhere (−0.7: Black better), shaded green when that's good
+ * for you and red when it's bad. A card per chapter with all of that, its position on a small board
+ * and its moves at your level (Weighed: score against the average, the engine's check, how much to
+ * know, recall), then the places your games leave your lines, each with one thing to do.
  */
 import { useMemo, useState, type ReactNode } from 'react';
 import { useAllGraphs, useChapterGraphs, useRecentGames } from '../hooks';
+import { MiniBoard } from '../components/MiniBoard';
 import { useSettings } from '../db/settings';
 import { colorName, type Scope } from '../db/scopes';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { GameRangeSelect } from '../components/GameRangeSelect';
 import { catchAllOf, chapterPosition } from '../lib/chapters';
-import { formatLine, type Color } from '../lib/chess';
+import { formatLine, posFromFen, startPos, type Color } from '../lib/chess';
 import { rangeLabel } from '../lib/gameRange';
 import {
   EXIT_LABEL,
@@ -41,6 +43,7 @@ import { knownEval, requestLocalEvals, usePrepEvals } from '../services/prepEval
 import { href, navigate, openScope } from '../router';
 import { agoShort, fmtDate } from '../components/ui';
 import { HowCounted } from '../components/HowCounted';
+import { LevelText, QualityFacts, type ChapterWeighed, type WeighedData } from './Weighed';
 
 const FEW = 5;
 
@@ -81,7 +84,20 @@ export function metInGames(games: readonly PrepGame[] | undefined, color: Chapte
 export const prepInScope = (all: readonly PrepGame[], scope: Scope) =>
   all.filter((g) => g.game.userColor === scope.color && (g.chapterId ? scope.chapterIds.includes(g.chapterId) : scope.kind === 'color'));
 
-export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; chapters: Chapter[]; all: PrepGame[] | undefined; onOpen: (sans: string[]) => void }) {
+export function PrepPayoff({
+  scope,
+  chapters,
+  all,
+  weighed,
+  onOpen,
+}: {
+  scope: Scope;
+  chapters: Chapter[];
+  all: PrepGame[] | undefined;
+  /** The chapters' moves at your level, for their cards. */
+  weighed?: WeighedData;
+  onOpen: (sans: string[]) => void;
+}) {
   const { gameRange } = useSettings();
   const [allExits, setAllExits] = useState(false);
   const inScope = useMemo(() => all && prepInScope(all, scope), [all, scope]);
@@ -89,20 +105,33 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
   const keys = useMemo(() => [...new Set((inScope ?? []).filter((g) => g.outKey && !ownEval(g)).map((g) => g.outKey!))], [inScope]);
   const { version, pending } = usePrepEvals(keys);
   const stats = useMemo(() => (inScope ? prepStats(inScope, evalOf) : undefined), [inScope, version]);
+  const graphs = useChapterGraphs();
+  const names = useOpeningIndex();
+  // A card for each of the scope's chapters (with games or not), and for the games that left before any.
   const byChapter = useMemo(() => {
     if (!inScope) return [];
     const by = new Map<string | undefined, PrepGame[]>();
+    for (const c of chapters) if (scope.chapterIds.includes(c.id) && graphs?.get(c.id)?.size) by.set(c.id, []);
     for (const g of inScope) by.set(g.chapterId, [...(by.get(g.chapterId) ?? []), g]);
-    return [...by].map(([id, games]) => ({ id, chapter: chapters.find((c) => c.id === id), games, stats: prepStats(games, evalOf) })).sort((a, b) => b.games.length - a.games.length);
-  }, [inScope, chapters, version]);
+    const order = (id?: string) => (id ? chapters.findIndex((c) => c.id === id) : -1);
+    return [...by]
+      .map(([id, games]) => {
+        const chapter = chapters.find((c) => c.id === id);
+        const graph = id ? graphs?.get(id) : undefined;
+        // The position that defines the chapter's opening (its board on the card).
+        const at = chapter && graph?.size ? chapterPosition(graph, names, chapter.name) : undefined;
+        return {
+          id,
+          chapter,
+          games,
+          stats: games.length ? prepStats(games, evalOf) : undefined,
+          pos: (at && posFromFen(at.key)) ?? startPos(),
+          lastMove: at?.moves.at(-1)?.uci,
+        };
+      })
+      .sort((a, b) => b.games.length - a.games.length || order(a.id) - order(b.id));
+  }, [inScope, chapters, scope, graphs, names, version]);
   const exits = useMemo(() => (inScope ? exitGroups(inScope) : []), [inScope]);
-  // What stands out in each chapter, worst first (above the table, as Chessstalker puts leaks and strengths).
-  const TONE = { bad: 0, warn: 1, good: 2 } as const;
-  const flags = byChapter
-    .map(({ id, chapter, stats: s }) => ({ id, name: chapter?.name ?? 'Before any chapter', v: verdictOf(s) }))
-    .filter((f): f is { id: string | undefined; name: string; v: NonNullable<ReturnType<typeof verdictOf>> } => !!f.v)
-    .sort((a, b) => TONE[a.v.tone] - TONE[b.v.tone]);
-
   const title = (
     <div className="row">
       <h2 style={{ margin: 0 }}>In your games</h2>
@@ -111,70 +140,59 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
     </div>
   );
   if (!inScope || !stats) return <div className="panel col view-panel results">{title}<div className="muted small">…</div></div>;
+  const one = scope.kind === 'chapter';
+  const cards = !one && byChapter.length > 0 && (
+    <div className="col" style={{ gap: 6 }}>
+      <h3 style={{ margin: 0 }}>By chapter</h3>
+      <div className="chapter-cards">
+        {byChapter.map((c) => (
+          <ChapterCard key={c.id ?? 'none'} {...c} color={scope.color} weighed={c.id ? weighed?.byChapter.get(c.id) : undefined} />
+        ))}
+      </div>
+    </div>
+  );
+  // The scope's moves at your level: the whole color's score, or one chapter's facts as on its card.
+  const ownWeighed = one && scope.chapterIds[0] ? weighed?.byChapter.get(scope.chapterIds[0]) : undefined;
+  const level = weighed && !weighed.waiting && (
+    <>
+      {ownWeighed ? (
+        <QualityFacts c={ownWeighed} />
+      ) : (
+        !one && (
+          <div className="small">
+            All your {colorName(scope.color)} chapters: <LevelText w={weighed.overall} /> at your level
+          </div>
+        )
+      )}
+      {weighed.noData && <div className="muted small">Some positions have no results at your level yet (is your Lichess account connected?).</div>}
+    </>
+  );
   if (!inScope.length)
     return (
-      <div className="panel col view-panel results" style={{ gap: 8 }}>
+      <div className="panel col view-panel results" style={{ gap: 12 }}>
         {title}
         <div className="muted small">
           No {colorName(scope.color)} games in these lines {rangeLabel(gameRange).toLowerCase()}. Sync your games on the <a href={href('games')}>Games</a> tab,
           or pick a longer period.
         </div>
+        {level}
+        {cards}
       </div>
     );
 
   const unknown = keys.filter((k) => knownEval(k) === null);
-  const one = scope.kind === 'chapter';
   const verdict = one ? verdictOf(stats) : undefined;
   const shownExits = allExits ? exits : exits.slice(0, FEW);
 
   return (
     <div className="panel col payoff view-panel results" style={{ gap: 12 }} id="map-games">
       {title}
-      <Summary s={stats} color={scope.color} />
+      <Summary s={stats} color={scope.color}>
+        {level}
+      </Summary>
       {verdict && <div className={`payoff-verdict ${verdict.tone}`}>{verdict.text}.</div>}
 
-      {!one && flags.length > 0 && (
-        <div className="col" style={{ gap: 6 }}>
-          <h3 style={{ margin: 0 }}>Stands out</h3>
-          <ul className="todo-list stands-out">
-            {flags.map(({ id, name, v }) => (
-              <li key={id ?? 'none'}>
-                <span className={`todo-dot ${v.tone}`} aria-hidden />
-                <span className="todo-what">
-                  <b>{name}</b>
-                  <span className={`payoff-verdict small ${v.tone}`}>{v.text}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {!one && (
-        <ResultsTable
-          head="By chapter"
-          extra={['Prep to', 'Out at', 'Last']}
-          rows={byChapter.map(({ id, chapter, games, stats: s }) => ({
-            key: id ?? 'none',
-            name: chapter ? (
-              <button className="linklike payoff-name" onClick={() => openScope(chapter.id)} title="Open this chapter here: how long your prep lasts, where its games leave your lines">
-                {chapter.name}
-              </button>
-            ) : (
-              <span className="payoff-name" title="Games that left your prep on move 1, or in moves several chapters share before any one of them starts">
-                Before any chapter
-              </span>
-            ),
-            games: games.length,
-            wdl: s.wdl,
-            extra: [
-              `move ${Math.ceil(s.avgBookPlies / 2) || 1}`,
-              s.avgEval !== undefined ? <EvalText cp={s.avgEval} color={scope.color} /> : <span className="muted">—</span>,
-              agoShort(Math.max(...games.map((g) => g.game.playedAt))),
-            ],
-          }))}
-        />
-      )}
+      {cards}
 
       <div className="col" style={{ gap: 6 }}>
         <h3 style={{ margin: 0 }}>Where they leave your lines</h3>
@@ -209,7 +227,8 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
           </span>
         )}
         <HowCounted label="What do the colors mean?">
-          The bars are your games, with how many in each part: won in green, drawn in gray, lost in red. Evaluations are White's, as on Lichess and Chess.com and
+          The bars are your games in the explorer's colors, with how many in each part: White's wins in white, draws in gray, Black's wins
+          in black (so your wins are the white part in a White chapter, the black part in a Black one). Evaluations are White's, as on Lichess and Chess.com and
           everywhere else in the app: + is good for White, − good for Black. The shading says how it is for you: green when you're clearly
           better (0.4 or more), red when you're clearly worse, none when it's about level. Each is taken where the game left your prep (after
           the move that left it, or at the end of your line), from the game's review, else Lichess's cloud analysis, else Stockfish when you ask.
@@ -227,37 +246,43 @@ const EXIT_ROW: Record<Exit, string> = {
   'still-in-book': 'In book to the end',
 };
 
+/** The bar's parts in the explorer's order (White's wins, draws, Black's wins), each in your terms. */
+const PARTS: Record<Color, readonly (readonly ['white' | 'draw' | 'black', keyof Wdl])[]> = {
+  white: [['white', 'won'], ['draw', 'drawn'], ['black', 'lost']],
+  black: [['white', 'lost'], ['draw', 'drawn'], ['black', 'won']],
+};
+
 /**
- * Your games won · drawn · lost as one bar with the number of games in each part (as Chessstalker
- * shows them, but counts rather than percentages): deep green, a light draw, wine — validated for
- * color blindness on the panel, the numbers inside doing the rest. A part too narrow for its number
- * leaves it to the tooltip. `big`: the scope's own bar.
+ * Your games as one bar in the explorer's colors and order: White's wins in white, draws in gray,
+ * Black's wins in black (your wins are the white part in a White chapter, the black part in a Black
+ * one), with the number of games inside each part. A part too narrow for its number leaves it to the
+ * tooltip. `big`: the scope's own bar.
  */
-export function ResultsBar({ wdl, big = false }: { wdl: Wdl; big?: boolean }) {
+export function ResultsBar({ wdl, color, big = false }: { wdl: Wdl; color: Color; big?: boolean }) {
   const n = wdl.won + wdl.drawn + wdl.lost || 1;
-  const parts = (['won', 'drawn', 'lost'] as const).filter((k) => wdl[k] > 0);
   return (
     <span className={`results-bar${big ? ' big' : ''}`} role="img" aria-label={wdlText(wdl)} title={`Won ${wdl.won} · drawn ${wdl.drawn} · lost ${wdl.lost}`}>
-      {parts.map((k) => {
-        const share = wdl[k] / n;
-        const fits = share >= 0.06 * String(wdl[k]).length + 0.02;
-        return (
-          <span key={k} className={k} style={{ flexGrow: wdl[k] }}>
-            {fits ? wdl[k] : ''}
-          </span>
-        );
-      })}
+      {PARTS[color]
+        .filter(([, k]) => wdl[k] > 0)
+        .map(([part, k]) => {
+          const fits = wdl[k] / n >= 0.06 * String(wdl[k]).length + 0.02;
+          return (
+            <span key={part} className={part} style={{ flexGrow: wdl[k] }}>
+              {fits ? wdl[k] : ''}
+            </span>
+          );
+        })}
     </span>
   );
 }
 
-/** What the bar's colors are: won, drawn, lost. */
-export function WdlKey() {
+/** What the bar's colors are, in your terms: won, drawn, lost (lost, drawn, won for Black). */
+export function WdlKey({ color }: { color: Color }) {
   return (
     <span className="wdl-legend">
-      {(['won', 'drawn', 'lost'] as const).map((k) => (
-        <span key={k}>
-          <span className={`wdl-dot ${k}`} />
+      {PARTS[color].map(([part, k]) => (
+        <span key={part}>
+          <span className={`wdl-dot ${part}`} />
           {k}
         </span>
       ))}
@@ -265,36 +290,27 @@ export function WdlKey() {
   );
 }
 
+const barHead = (color: Color) => PARTS[color].map(([, k]) => k[0].toUpperCase() + k.slice(1)).join(' · ');
+
 interface ResultsRow {
   key: string;
   name: ReactNode;
   title?: string;
   wdl: Wdl;
   games: number;
-  /** More cells, shown where there's room (not on a phone): one per `extra` heading. */
-  extra?: ReactNode[];
 }
 
-/**
- * Rows of games with their results: one line each, the bars lined up in one column (a table, the
- * layout Chessstalker uses). `extra`: more columns' headings, shown where there's room.
- */
-function ResultsTable({ head, rows, extra = [] }: { head: string; rows: ResultsRow[]; extra?: string[] }) {
-  const cols = `minmax(0, 1fr) 3.2em${extra.map(() => ' 4.6em').join('')} var(--rt-bar)`;
+/** Rows of games with their results: one line each, the bars lined up in one column. */
+function ResultsTable({ head, rows, color }: { head: string; rows: ResultsRow[]; color: Color }) {
   return (
-    <div className={`rt${extra.length ? ' has-extra' : ''}`} role="table" aria-label={head} style={{ ['--rt-cols' as string]: cols }}>
+    <div className="rt" role="table" aria-label={head}>
       <div className="rt-row rt-head" role="row">
         <h3 role="columnheader">{head}</h3>
         <span role="columnheader" className="num">
           Games
         </span>
-        {extra.map((h) => (
-          <span key={h} role="columnheader" className="rt-extra">
-            {h}
-          </span>
-        ))}
         <span role="columnheader" className="rt-bar-head">
-          Won · Drawn · Lost
+          {barHead(color)}
         </span>
       </div>
       {rows.map((r) => (
@@ -305,13 +321,8 @@ function ResultsTable({ head, rows, extra = [] }: { head: string; rows: ResultsR
           <span className="num" role="cell">
             {r.games.toLocaleString()}
           </span>
-          {r.extra?.map((c, i) => (
-            <span key={i} role="cell" className="rt-extra small">
-              {c}
-            </span>
-          ))}
           <span role="cell">
-            <ResultsBar wdl={r.wdl} />
+            <ResultsBar wdl={r.wdl} color={color} />
           </span>
         </div>
       ))}
@@ -319,26 +330,129 @@ function ResultsTable({ head, rows, extra = [] }: { head: string; rows: ResultsR
   );
 }
 
+/** How each way of leaving your prep reads on a chapter's card, after its number of games. */
+const EXIT_SHORT: Record<Exit, string> = {
+  'you-deviated': 'you forgot',
+  'opponent-deviated': 'they left your lines',
+  'end-of-prep': 'your line ended',
+  'still-in-book': 'in book to the end',
+};
+
+/**
+ * Everything about a chapter on one card: its position on a small board, its games and how they went,
+ * how long the prep lasts, the evaluation coming out of it, when you last played it, how the games left
+ * it, its moves at your level (score against the average, the engine's check, how much to know,
+ * recall), and what stands out.
+ */
+function ChapterCard({
+  chapter,
+  games,
+  stats: s,
+  pos,
+  lastMove,
+  color,
+  weighed: w,
+}: {
+  chapter?: Chapter;
+  games: PrepGame[];
+  stats?: PrepStats;
+  pos: ReturnType<typeof startPos>;
+  lastMove?: string;
+  color: Color;
+  weighed?: ChapterWeighed;
+}) {
+  const { gameRange } = useSettings();
+  const v = s && verdictOf(s);
+  const open = chapter ? () => openScope(chapter.id) : undefined;
+  const tip = chapter ? 'Open this chapter here: how long your prep lasts, where its games leave your lines' : undefined;
+  return (
+    <div className="chapter-card">
+      {open ? (
+        <button className="cc-board" onClick={open} title={tip} aria-label={`Open ${chapter!.name}`}>
+          <MiniBoard pos={pos} orientation={color} lastMove={lastMove} size="fill" />
+        </button>
+      ) : (
+        <span className="cc-board">
+          <MiniBoard pos={pos} orientation={color} size="fill" />
+        </span>
+      )}
+      <div className="cc-head">
+        <div className="cc-title">
+          {open ? (
+            <button className="linklike cc-name" onClick={open} title={tip}>
+              {chapter!.name}
+            </button>
+          ) : (
+            <span className="cc-name" title="Games that left your prep on move 1, or in moves several chapters share before any one of them starts">
+              Before any chapter
+            </span>
+          )}
+          {games.length > 0 && (
+            <span className="cc-games">
+              <b>{games.length}</b> game{games.length === 1 ? '' : 's'}
+            </span>
+          )}
+        </div>
+        {s ? <ResultsBar wdl={s.wdl} color={color} /> : <span className="muted small">No games in it {rangeLabel(gameRange).toLowerCase()}</span>}
+        {s && (
+          <dl className="cc-facts">
+            <div>
+              <dt>Prep to</dt>
+              <dd>move {Math.ceil(s.avgBookPlies / 2) || 1}</dd>
+            </div>
+            <div>
+              <dt>Out at</dt>
+              <dd>{s.avgEval !== undefined ? <EvalText cp={s.avgEval} color={color} /> : <span className="muted">—</span>}</dd>
+            </div>
+            <div>
+              <dt>Last</dt>
+              <dd>{agoShort(Math.max(...games.map((g) => g.game.playedAt)))}</dd>
+            </div>
+          </dl>
+        )}
+      </div>
+      <div className="cc-rest">
+        {s && (
+          <div className="small muted cc-exits">
+            {EXITS.filter((k) => s.byKind[k]).map((k, i) => (
+              <span key={k} title={kindHint(k)}>
+                {i > 0 && ' · '}
+                <b>{s.byKind[k]}</b> {EXIT_SHORT[k]}
+              </span>
+            ))}
+          </div>
+        )}
+        {w && <QualityFacts c={w} />}
+        {v && <div className={`payoff-verdict small ${v.tone}`}>{v.text}</div>}
+      </div>
+    </div>
+  );
+}
+
 /** The scope's games: won, drawn and lost; how long the prep lasts; how the games left it. */
-function Summary({ s, color }: { s: PrepStats; color: Color }) {
+function Summary({ s, color, children }: { s: PrepStats; color: Color; children?: ReactNode }) {
   return (
     <div className="col" style={{ gap: 14 }}>
       <div className="col" style={{ gap: 6 }}>
-        <ResultsBar wdl={s.wdl} big />
-        <WdlKey />
+        <ResultsBar wdl={s.wdl} color={color} big />
+        <WdlKey color={color} />
       </div>
-      <div className="small">
-        Your prep lasts to move <b>{Math.ceil(s.avgBookPlies / 2) || 1}</b> on average
-        {s.avgEval !== undefined ? (
-          <>
-            , and you come out of it at <EvalText cp={s.avgEval} color={color} /> on average
-            {s.worse ? ` (clearly worse in ${s.worse})` : ''}
-          </>
-        ) : null}
-        .
+      <div className="col" style={{ gap: 4 }}>
+        <div className="small">
+          Your prep lasts to move <b>{Math.ceil(s.avgBookPlies / 2) || 1}</b> on average
+          {s.avgEval !== undefined ? (
+            <>
+              , and you come out of it at <EvalText cp={s.avgEval} color={color} /> on average
+              {s.worse ? ` (clearly worse in ${s.worse})` : ''}
+            </>
+          ) : null}
+          .
+        </div>
+        {children}
       </div>
       <ResultsTable
         head="How they left"
+        color={color}
         rows={EXITS.filter((k) => s.byKind[k]).map((k) => ({ key: k, name: EXIT_ROW[k], title: kindHint(k), games: s.byKind[k], wdl: s.wdlByKind[k] }))}
       />
     </div>

@@ -205,7 +205,7 @@ export function Scorecard({ data, games, gaps, onView }: { data: MapData; games?
             `no games in these lines (${rangeLabel(gameRange).toLowerCase()})`
           )
         }
-        bar={!!stats?.games && <ResultsBar wdl={stats.wdl} />}
+        bar={!!stats?.games && <ResultsBar wdl={stats.wdl} color={data.scope?.color ?? 'white'} />}
         note={
           stats?.games ? (
             <>

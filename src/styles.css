@@ -769,69 +769,60 @@ button.linklike.how-link:hover, button.linklike.how-link[aria-expanded='true'] {
   .map-runbar-when { display: none; }
   .map-runbar-run { justify-content: flex-end; }
 }
-/* Repertoire → In your games: how your prep does, per chapter. */
-.payoff-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; color: var(--muted); font-size: 14.5px; }
-.payoff-head > span:last-child { flex: 1 1 260px; }
-.payoff-head b { color: var(--text); }
-.payoff-num { font-size: 32px; font-weight: 750; line-height: 1; color: var(--text); font-variant-numeric: tabular-nums; }
-.payoff-bar { display: flex; gap: 2px; height: 6px; width: 110px; flex: none; border-radius: 3px; overflow: hidden; }
-.payoff-bar.wide { width: 100%; height: 8px; border-radius: 4px; }
-.payoff-seg { min-width: 3px; }
-.payoff-seg.you-deviated, .payoff-swatch.you-deviated { background: var(--bad); }
-.payoff-seg.opponent-deviated, .payoff-swatch.opponent-deviated { background: var(--warn); }
-.payoff-seg.end-of-prep, .payoff-swatch.end-of-prep { background: var(--accent2); }
-.payoff-seg.still-in-book, .payoff-swatch.still-in-book { background: var(--good); }
-.payoff-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
-.payoff-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); }
-.payoff-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
-/* Your games won · drawn · lost: a bar with the number of games in each part, lined up in a table
-   (the layout Chessstalker uses), in the --r-* colors above. */
+/* Your games as a bar in the explorer's colors and order (White's wins · draws · Black's wins), the
+   number of games inside each part, in the --r-* colors above. */
 .results-bar { display: flex; gap: 2px; height: 22px; width: 100%; min-width: 60px; border-radius: 4px; overflow: hidden; font-size: 11.5px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
 .results-bar.big { height: 28px; line-height: 28px; font-size: 13px; border-radius: 5px; }
 .results-bar > span { min-width: 4px; text-align: center; overflow: hidden; white-space: nowrap; }
-.results-bar .won, .wdl-dot.won { background: var(--r-won); color: var(--r-won-ink); }
-.results-bar .drawn, .wdl-dot.drawn { background: var(--r-drawn); color: var(--r-drawn-ink); }
-.results-bar .lost, .wdl-dot.lost { background: var(--r-lost); color: var(--r-lost-ink); }
+.results-bar .white, .wdl-dot.white { background: var(--r-white); color: var(--r-white-ink); }
+.results-bar .draw, .wdl-dot.draw { background: var(--r-draw); color: var(--r-draw-ink); }
+/* Black's part is close to the panel: a faint edge shows where it ends. */
+.results-bar .black, .wdl-dot.black { background: var(--r-black); color: var(--r-black-ink); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13); }
+.results-bar .black { border-radius: 0 4px 4px 0; }
+.results-bar .black:first-child { border-radius: 4px; }
 .wdl-legend { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 12.5px; }
 .wdl-legend > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .wdl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
-/* The tables: one line a row — name, games, (on wider screens: prep length, eval, last played), the
-   bar — every bar the same width, in one column. */
-.rt { display: flex; flex-direction: column; --rt-bar: clamp(120px, 40%, 300px); }
-.rt-row { display: grid; grid-template-columns: var(--rt-cols); column-gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+/* A table: one line a row — name, games, the bar — every bar the same width, in one column. */
+.rt { display: flex; flex-direction: column; }
+.rt-row { display: grid; grid-template-columns: minmax(0, 1fr) 3.2em clamp(120px, 40%, 300px); column-gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border-soft); }
 .rt-head { padding: 0 0 6px; border-top: none; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); align-items: end; }
 .rt-head h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-head .rt-bar-head { text-align: center; letter-spacing: .04em; white-space: nowrap; }
 .rt .num { text-align: right; font-variant-numeric: tabular-nums; }
 .rt-row:not(.rt-head) .num { font-weight: 650; }
-.rt-extra { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
-.rt-head .rt-extra { color: inherit; }
 .rt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.rt-name > * { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* A phone: name, games, the bar (the chapter's own page has the rest). */
 @media (max-width: 640px) {
-  .rt.has-extra .rt-row { grid-template-columns: minmax(0, 1fr) 3.2em var(--rt-bar); }
-  .rt-extra { display: none; }
   .rt-head .rt-bar-head { font-size: 10px; letter-spacing: .02em; }
 }
-.stands-out li { align-items: flex-start; }
-.stands-out .todo-dot { margin-top: 5px; }
-.stands-out .todo-what b { font-weight: 600; }
-.todo-dot.bad { background: var(--bad); }
-.todo-dot.warn { background: var(--warn); }
-.todo-dot.good { background: var(--good); }
+/* A card per chapter: its position on a small board beside its name, games and facts; the rest under
+   them (beside the board where there's room, the card's full width on a phone). */
+.chapter-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 10px; }
+.chapter-card { display: grid; grid-template-columns: 112px minmax(0, 1fr); grid-template-areas: 'board head' 'board rest'; grid-template-rows: auto 1fr; gap: 7px 12px; padding: 10px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.02); min-width: 0; align-content: start; }
+.cc-board { grid-area: board; width: 112px; height: 112px; padding: 0; border: none; background: none; border-radius: 3px; overflow: hidden; cursor: pointer; }
+span.cc-board { cursor: default; }
+.cc-head { grid-area: head; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.cc-rest { grid-area: rest; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.cc-rest:empty { display: none; }
+.cc-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.cc-name { font-weight: 650; font-size: 14.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+button.linklike.cc-name { color: var(--text); font-weight: 650; }
+.cc-games { margin-left: auto; color: var(--muted); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cc-games b { color: var(--text); }
+.cc-facts { display: flex; gap: 4px 16px; flex-wrap: wrap; margin: 0; font-size: 12.5px; }
+.cc-facts > div { display: flex; flex-direction: column; gap: 1px; }
+.cc-facts dt { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); }
+.cc-facts dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cc-exits b { color: var(--text); font-weight: 600; }
+@media (max-width: 640px) {
+  .chapter-card { grid-template-columns: 92px minmax(0, 1fr); grid-template-areas: 'board head' 'rest rest'; grid-template-rows: auto auto; gap: 8px 10px; }
+  .cc-board { width: 92px; height: 92px; }
+}
 .score-row .results-bar { height: 18px; line-height: 18px; font-size: 11px; margin: 4px 0 2px; }
 /* An evaluation (White's view), shaded for you. */
 .eval-chip { display: inline-block; padding: 0 5px; border-radius: 4px; font-variant-numeric: tabular-nums; color: var(--text); background: var(--panel2); }
 .eval-chip.good { background: color-mix(in srgb, var(--good) 30%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 65%, transparent); }
 .eval-chip.bad { background: color-mix(in srgb, var(--bad) 28%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 65%, transparent); }
-.payoff-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.payoff-list li { display: flex; flex-direction: column; gap: 3px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
-.payoff-list li:first-child { border-top: none; padding-top: 0; }
-.payoff-row-head, .payoff-row-sub { gap: 8px; flex-wrap: nowrap; }
-.payoff-row-head b { font-variant-numeric: tabular-nums; }
-.payoff-name { font-weight: 600; text-align: left; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
-button.linklike.payoff-name { color: var(--text); font-weight: 600; }
 .payoff-verdict { color: var(--muted); }
 .payoff-verdict.bad { color: #f1a7a5; }
 .payoff-verdict.warn { color: var(--warn); }
@@ -1116,11 +1107,8 @@ details[open] > .ctree-summary::before { transform: rotate(90deg); }
 button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good); }
 .on-purpose-ask.compact { min-height: 0; padding: 0 6px; font-size: 12px; line-height: 1.5; }
 /* Your lines, weighed (Repertoire → Details). */
-.weighed-sub { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 2px; }
 .todo-list li.weighed-move { flex-wrap: wrap; gap: 2px 8px; line-height: 1.6; }
 .todo-list li.weighed-move > button.linklike { flex: 0 1 auto; text-align: left; }
-.weighed .payoff-row-head { flex-wrap: wrap; }
-.weighed-sub b:not([class]) { color: var(--text); }
 .badge.choices { background: var(--warn); color: #1a1a1a; }
 
 /* ---------- game review ---------- */
@@ -1943,12 +1931,12 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 /* Each view has a color of its own (its tab, its icon, the top of its panels) — never a data color's
    job: memory green, coverage blue, results violet. */
 :root { --v-memory: #3fae52; --v-coverage: #338ced; --v-results: #d05ea8; }
-/* Won · drawn · lost: green, gray, red, as Lichess's Insights colors results (validated for color
-   blindness on the panel; the gray is the neutral middle), the number of games inside each part. */
+/* Games' results in the explorer's colors (.wdl): White's wins, draws, Black's wins — light, mid and
+   dark, told apart by lightness alone, the number of games inside each part. */
 :root {
-  --r-won: #68ad50; --r-won-ink: #0b1608;
-  --r-drawn: #5f5c59; --r-drawn-ink: #f2f0ee;
-  --r-lost: #e2625c; --r-lost-ink: #220806;
+  --r-white: #eceae6; --r-white-ink: #2a2826;
+  --r-draw: #8a8784; --r-draw-ink: #141312;
+  --r-black: #2f2d2a; --r-black-ink: #e6e3df;
 }
 /* (Validated as a set on --panel. As text they're mixed toward the text color, to read at small sizes.) */
 .memory { --vc: var(--v-memory); }

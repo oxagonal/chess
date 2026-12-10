@@ -41,6 +41,8 @@ import { deeperFactor, oneIn } from '../lib/coverage';
 import { STRENGTH_LABEL, strengthOf } from '../lib/map';
 import { weakestMoves } from '../lib/insights';
 import type { Chapter, Collection, GapBoost } from '../lib/types';
+import type { RepGraph } from '../lib/graph';
+import type { PrepGame } from '../lib/prepPayoff';
 import { href, navigate, openScope, replaceHash } from '../router';
 import { ChapterMenu, ChapterPanelView, RepertoireActions, RepertoireSets, type ChapterPanel } from './RepertoireHome';
 import { ImportWizard } from '../components/ImportWizard';
@@ -48,7 +50,7 @@ import { ChapterSection, CoverageHeadline, MemoryHeadline, runScopeOf, useMapDat
 import { CoverageDetails, CoverageRunBar, scopeGaps, type ScopeGap } from './Coverage';
 import { TrainingDetails, useScopeInsights, type ScopeInsights } from './Insights';
 import { metInGames, PrepPayoff, prepInScope, usePrepGames } from './PrepPayoff';
-import { LinesWeighed } from './Weighed';
+import { MovesGivingUp, useLinesWeighed } from './Weighed';
 import { DueForecast, isView, Scorecard, StrengthHistory, ViewTabs, type ViewKind } from './RepertoireViews';
 
 const SCOPE_KEY = 'chess-prep:mapScope';
@@ -461,14 +463,34 @@ function MapView({
         </>
       )}
 
-      {view === 'results' && (
-        <>
-          <PrepPayoff scope={scope} chapters={chapters} all={prepGames} onOpen={openLine} />
-          <Section title="Your moves at your level" className="weighed-panel">
-            <LinesWeighed data={data} scope={scope} chapters={chapters} graph={insights?.graph} prepGames={prepGames} onOpen={openLine} />
-          </Section>
-        </>
-      )}
+      {view === 'results' && <InGames data={data} scope={scope} chapters={chapters} graph={insights?.graph} prepGames={prepGames} onOpen={openLine} />}
+    </>
+  );
+}
+
+/** The In games view: your games and each chapter's card (with its moves at your level), then the moves that give up the most. */
+function InGames({
+  data,
+  scope,
+  chapters,
+  graph,
+  prepGames,
+  onOpen,
+}: {
+  data: MapData;
+  scope: Scope;
+  chapters: Chapter[];
+  graph?: RepGraph;
+  prepGames?: PrepGame[];
+  onOpen: (sans: string[], tab?: 'explorer' | 'moves') => void;
+}) {
+  const weighed = useLinesWeighed({ data, scope, chapters, graph });
+  return (
+    <>
+      <PrepPayoff scope={scope} chapters={chapters} all={prepGames} weighed={weighed} onOpen={onOpen} />
+      <Section title="Moves that give up the most" className="weighed-panel">
+        <MovesGivingUp w={weighed} scope={scope} onOpen={onOpen} />
+      </Section>
     </>
   );
 }
