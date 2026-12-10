@@ -21,6 +21,23 @@ const LOCAL_DEPTH = 14;
 export const LOCAL_PER_RUN = 60;
 
 type Lines = EngineCacheRow['lines'];
+
+/**
+ * What a kept answer says a position is worth (White's view, the best line's): undefined when nothing
+ * is kept or it's too old, null when the cloud had nothing (lately).
+ */
+export function cachedEval(row: EngineCacheRow | undefined, now = Date.now()): { cp?: number; mate?: number } | null | undefined {
+  if (!row) return undefined;
+  const age = now - row.fetchedAt;
+  if (row.lines.length) return age < MAX_AGE ? { cp: row.lines[0].cp, mate: row.lines[0].mate } : undefined;
+  if (row.top) return age < MAX_AGE ? row.top : undefined;
+  return row.top === null && age < UNKNOWN_MAX_AGE ? null : undefined;
+}
+
+/** Keep what the cloud said about a position it had too few lines of for a sharpness check (null: nothing). */
+export async function keepTop(key: string, top: { cp?: number; mate?: number } | null) {
+  await db.engineCache.update(key, { top, fetchedAt: Date.now() }).catch(() => {});
+}
 const memory = new Map<string, Lines | null>();
 
 export function legalCount(key: string): number {

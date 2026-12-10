@@ -62,7 +62,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
     draws · Black's wins, with the number of games in each part; counts, not a score) and how your prep
     ended (you forgot your move: you don't know it yet; they left your lines; your line ended; or in book to
     the end), each with its games, how they went and the evaluation as you came out (from the game's
-    review, else Lichess's cloud analysis, else Stockfish when you ask). Evaluations are White's, as
+    review, else Lichess's cloud analysis, else Stockfish when you ask; a position looked up is kept on the
+    device, so it's asked about once, not on every visit, and nothing extra syncs). Evaluations are White's, as
     everywhere in the app and on Lichess and Chess.com (−0.7 is Black better), shaded green when that's
     good for you and red when it's bad (red where they left your lines: they knew more there). Each game
     is checked against your lines as they were when you played it (each move keeps the date it was added),

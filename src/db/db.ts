@@ -19,6 +19,11 @@ export interface EngineCacheRow {
   /** Each line's first move and evaluation (White's point of view). */
   lines: { uci: string; cp?: number; mate?: number }[];
   depth: number;
+  /**
+   * Where the cloud had fewer lines than `lines` needs: its best one's evaluation, for the Repertoire
+   * tab (services/prepEvals); null: the cloud had nothing. Kept on this device only, like the rest.
+   */
+  top?: { cp?: number; mate?: number } | null;
 }
 
 export interface KvRow {
