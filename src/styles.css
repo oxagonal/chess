@@ -785,7 +785,7 @@ button.linklike.how-link:hover, button.linklike.how-link[aria-expanded='true'] {
 .payoff-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); }
 .payoff-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
 /* Your games won · drawn · lost: a bar with the number of games in each part, lined up in a table
-   (the layout Chessstalker uses), in the view's pink (--r-* above). */
+   (the layout Chessstalker uses), in the --r-* colors above. */
 .results-bar { display: flex; gap: 2px; height: 22px; width: 100%; min-width: 60px; border-radius: 4px; overflow: hidden; font-size: 11.5px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
 .results-bar.big { height: 28px; line-height: 28px; font-size: 13px; border-radius: 5px; }
 .results-bar > span { min-width: 4px; text-align: center; overflow: hidden; white-space: nowrap; }
@@ -795,22 +795,31 @@ button.linklike.how-link:hover, button.linklike.how-link[aria-expanded='true'] {
 .wdl-legend { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 12.5px; }
 .wdl-legend > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .wdl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
-/* The tables: name, games, the bar — every bar the same width, in one column. */
-.rt { display: flex; flex-direction: column; }
-.rt-row { display: grid; grid-template-columns: minmax(0, 1fr) 3.2em clamp(120px, 40%, 300px); column-gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border-soft); }
-.rt-head { padding: 0 0 5px; border-top: none; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); }
+/* The tables: one line a row — name, games, (on wider screens: prep length, eval, last played), the
+   bar — every bar the same width, in one column. */
+.rt { display: flex; flex-direction: column; --rt-bar: clamp(120px, 40%, 300px); }
+.rt-row { display: grid; grid-template-columns: var(--rt-cols); column-gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border-soft); }
+.rt-head { padding: 0 0 6px; border-top: none; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); align-items: end; }
+.rt-head h3 { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-head .rt-bar-head { text-align: center; letter-spacing: .04em; white-space: nowrap; }
 .rt .num { text-align: right; font-variant-numeric: tabular-nums; }
 .rt-row:not(.rt-head) .num { font-weight: 650; }
-.rt-title { margin: 0 0 2px; }
+.rt-extra { white-space: nowrap; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+.rt-head .rt-extra { color: inherit; }
 .rt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .rt-name > * { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rt-sub { grid-column: 1 / -1; margin-top: 3px; }
-.rt-sub .payoff-verdict { color: inherit; }
-.rt-sub .payoff-verdict.warn { color: var(--warn); }
-.rt-sub .payoff-verdict.good { color: var(--good); }
-.rt-sub .payoff-verdict.bad { color: #f1a7a5; }
-@media (max-width: 420px) { .rt-head .rt-bar-head { font-size: 10px; letter-spacing: .02em; } }
+/* A phone: name, games, the bar (the chapter's own page has the rest). */
+@media (max-width: 640px) {
+  .rt.has-extra .rt-row { grid-template-columns: minmax(0, 1fr) 3.2em var(--rt-bar); }
+  .rt-extra { display: none; }
+  .rt-head .rt-bar-head { font-size: 10px; letter-spacing: .02em; }
+}
+.stands-out li { align-items: flex-start; }
+.stands-out .todo-dot { margin-top: 5px; }
+.stands-out .todo-what b { font-weight: 600; }
+.todo-dot.bad { background: var(--bad); }
+.todo-dot.warn { background: var(--warn); }
+.todo-dot.good { background: var(--good); }
 .score-row .results-bar { height: 18px; line-height: 18px; font-size: 11px; margin: 4px 0 2px; }
 /* An evaluation (White's view), shaded for you. */
 .eval-chip { display: inline-block; padding: 0 5px; border-radius: 4px; font-variant-numeric: tabular-nums; color: var(--text); background: var(--panel2); }
@@ -1934,12 +1943,12 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 /* Each view has a color of its own (its tab, its icon, the top of its panels) — never a data color's
    job: memory green, coverage blue, results violet. */
 :root { --v-memory: #3fae52; --v-coverage: #338ced; --v-results: #d05ea8; }
-/* Won · drawn · lost, in the In games view's pink: one hue, light to dark (validated as an ordinal
-   ramp on the panel), the number of games inside each part. */
+/* Won · drawn · lost: green, gray, red, as Lichess's Insights colors results (validated for color
+   blindness on the panel; the gray is the neutral middle), the number of games inside each part. */
 :root {
-  --r-won: #f0a3d3; --r-won-ink: #2a1022;
-  --r-drawn: #c66aa3; --r-drawn-ink: #1d0b17;
-  --r-lost: #7d3d66; --r-lost-ink: #f6e9f1;
+  --r-won: #68ad50; --r-won-ink: #0b1608;
+  --r-drawn: #5f5c59; --r-drawn-ink: #f2f0ee;
+  --r-lost: #e2625c; --r-lost-ink: #220806;
 }
 /* (Validated as a set on --panel. As text they're mixed toward the text color, to read at small sizes.) */
 .memory { --vc: var(--v-memory); }

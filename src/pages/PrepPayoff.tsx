@@ -96,6 +96,12 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
     return [...by].map(([id, games]) => ({ id, chapter: chapters.find((c) => c.id === id), games, stats: prepStats(games, evalOf) })).sort((a, b) => b.games.length - a.games.length);
   }, [inScope, chapters, version]);
   const exits = useMemo(() => (inScope ? exitGroups(inScope) : []), [inScope]);
+  // What stands out in each chapter, worst first (above the table, as Chessstalker puts leaks and strengths).
+  const TONE = { bad: 0, warn: 1, good: 2 } as const;
+  const flags = byChapter
+    .map(({ id, chapter, stats: s }) => ({ id, name: chapter?.name ?? 'Before any chapter', v: verdictOf(s) }))
+    .filter((f): f is { id: string | undefined; name: string; v: NonNullable<ReturnType<typeof verdictOf>> } => !!f.v)
+    .sort((a, b) => TONE[a.v.tone] - TONE[b.v.tone]);
 
   const title = (
     <div className="row">
@@ -127,48 +133,46 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
       <Summary s={stats} color={scope.color} />
       {verdict && <div className={`payoff-verdict ${verdict.tone}`}>{verdict.text}.</div>}
 
+      {!one && flags.length > 0 && (
+        <div className="col" style={{ gap: 6 }}>
+          <h3 style={{ margin: 0 }}>Stands out</h3>
+          <ul className="todo-list stands-out">
+            {flags.map(({ id, name, v }) => (
+              <li key={id ?? 'none'}>
+                <span className={`todo-dot ${v.tone}`} aria-hidden />
+                <span className="todo-what">
+                  <b>{name}</b>
+                  <span className={`payoff-verdict small ${v.tone}`}>{v.text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {!one && (
         <ResultsTable
           head="By chapter"
-          rows={byChapter.map(({ id, chapter, games, stats: s }) => {
-            const v = verdictOf(s);
-            const last = Math.max(...games.map((g) => g.game.playedAt));
-            const ago = agoShort(last);
-            return {
-              key: id ?? 'none',
-              name: chapter ? (
-                <button className="linklike payoff-name" onClick={() => openScope(chapter.id)} title="Open this chapter here: where its games leave your lines">
-                  {chapter.name}
-                </button>
-              ) : (
-                <span className="payoff-name" title="Games that left your prep on move 1, or in moves several chapters share before any one of them starts">
-                  Before any chapter
-                </span>
-              ),
-              games: games.length,
-              wdl: s.wdl,
-              sub: (
-                <>
-                  prep lasts to move {Math.ceil(s.avgBookPlies / 2) || 1}
-                  {s.byKind['you-deviated'] > 0 && (
-                    <>
-                      {' '}
-                      · <b className="warn-text">you forgot it in {s.byKind['you-deviated']}</b>
-                    </>
-                  )}
-                  {s.avgEval !== undefined && (
-                    <>
-                      {' '}
-                      · out at <EvalText cp={s.avgEval} color={scope.color} />
-                    </>
-                  )}
-                  {' · '}
-                  {ago === 'today' ? 'played today' : `last played ${ago} ago`}
-                  {v && v.act !== 'drill' && <span className={`payoff-verdict ${v.tone}`}> · {v.text}</span>}
-                </>
-              ),
-            };
-          })}
+          extra={['Prep to', 'Out at', 'Last']}
+          rows={byChapter.map(({ id, chapter, games, stats: s }) => ({
+            key: id ?? 'none',
+            name: chapter ? (
+              <button className="linklike payoff-name" onClick={() => openScope(chapter.id)} title="Open this chapter here: how long your prep lasts, where its games leave your lines">
+                {chapter.name}
+              </button>
+            ) : (
+              <span className="payoff-name" title="Games that left your prep on move 1, or in moves several chapters share before any one of them starts">
+                Before any chapter
+              </span>
+            ),
+            games: games.length,
+            wdl: s.wdl,
+            extra: [
+              `move ${Math.ceil(s.avgBookPlies / 2) || 1}`,
+              s.avgEval !== undefined ? <EvalText cp={s.avgEval} color={scope.color} /> : <span className="muted">—</span>,
+              agoShort(Math.max(...games.map((g) => g.game.playedAt))),
+            ],
+          }))}
         />
       )}
 
@@ -205,7 +209,7 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
           </span>
         )}
         <HowCounted label="What do the colors mean?">
-          The bars are your games, with how many in each part: won in green, drawn in light gray, lost in red. Evaluations are White's, as on Lichess and Chess.com and
+          The bars are your games, with how many in each part: won in green, drawn in gray, lost in red. Evaluations are White's, as on Lichess and Chess.com and
           everywhere else in the app: + is good for White, − good for Black. The shading says how it is for you: green when you're clearly
           better (0.4 or more), red when you're clearly worse, none when it's about level. Each is taken where the game left your prep (after
           the move that left it, or at the end of your line), from the game's review, else Lichess's cloud analysis, else Stockfish when you ask.
@@ -267,20 +271,28 @@ interface ResultsRow {
   title?: string;
   wdl: Wdl;
   games: number;
-  /** A line under it: how long the prep lasts, the evaluation, what stands out. */
-  sub?: ReactNode;
+  /** More cells, shown where there's room (not on a phone): one per `extra` heading. */
+  extra?: ReactNode[];
 }
 
-/** Rows of games with their results, the bars lined up in one column (a table, as on Chessstalker). */
-function ResultsTable({ head, rows }: { head: string; rows: ResultsRow[] }) {
+/**
+ * Rows of games with their results: one line each, the bars lined up in one column (a table, the
+ * layout Chessstalker uses). `extra`: more columns' headings, shown where there's room.
+ */
+function ResultsTable({ head, rows, extra = [] }: { head: string; rows: ResultsRow[]; extra?: string[] }) {
+  const cols = `minmax(0, 1fr) 3.2em${extra.map(() => ' 4.6em').join('')} var(--rt-bar)`;
   return (
-    <div className="rt" role="table" aria-label={head}>
-      <h3 className="rt-title">{head}</h3>
+    <div className={`rt${extra.length ? ' has-extra' : ''}`} role="table" aria-label={head} style={{ ['--rt-cols' as string]: cols }}>
       <div className="rt-row rt-head" role="row">
-        <span role="columnheader" />
+        <h3 role="columnheader">{head}</h3>
         <span role="columnheader" className="num">
           Games
         </span>
+        {extra.map((h) => (
+          <span key={h} role="columnheader" className="rt-extra">
+            {h}
+          </span>
+        ))}
         <span role="columnheader" className="rt-bar-head">
           Won · Drawn · Lost
         </span>
@@ -293,10 +305,14 @@ function ResultsTable({ head, rows }: { head: string; rows: ResultsRow[] }) {
           <span className="num" role="cell">
             {r.games.toLocaleString()}
           </span>
+          {r.extra?.map((c, i) => (
+            <span key={i} role="cell" className="rt-extra small">
+              {c}
+            </span>
+          ))}
           <span role="cell">
             <ResultsBar wdl={r.wdl} />
           </span>
-          {r.sub && <div className="rt-sub muted small">{r.sub}</div>}
         </div>
       ))}
     </div>
@@ -307,13 +323,7 @@ function ResultsTable({ head, rows }: { head: string; rows: ResultsRow[] }) {
 function Summary({ s, color }: { s: PrepStats; color: Color }) {
   return (
     <div className="col" style={{ gap: 14 }}>
-      <div className="col" style={{ gap: 8 }}>
-        <div className="payoff-head">
-          <span className="payoff-num">{s.games}</span>
-          <span>
-            game{s.games === 1 ? '' : 's'} in your lines: <b>{s.wdl.won}</b> won, <b>{s.wdl.drawn}</b> drawn, <b>{s.wdl.lost}</b> lost
-          </span>
-        </div>
+      <div className="col" style={{ gap: 6 }}>
         <ResultsBar wdl={s.wdl} big />
         <WdlKey />
       </div>
@@ -328,7 +338,7 @@ function Summary({ s, color }: { s: PrepStats; color: Color }) {
         .
       </div>
       <ResultsTable
-        head="How they left your prep"
+        head="How they left"
         rows={EXITS.filter((k) => s.byKind[k]).map((k) => ({ key: k, name: EXIT_ROW[k], title: kindHint(k), games: s.byKind[k], wdl: s.wdlByKind[k] }))}
       />
     </div>
