@@ -3,7 +3,7 @@ import { keyOf, playSan, playUci, posFromFen, START_KEY, startPos, formatLine, k
 import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
 import { graphToPgn, pgnToEdges, tokenizeMoveText } from '../lib/pgn';
-import { metFirst, newMovesQuiz, planLine, orderCards } from '../lib/trainer';
+import { filterByProbability, metFirst, newMovesQuiz, planLine, orderCards, trainsAt } from '../lib/trainer';
 import { isSharp, movesThatHold } from '../lib/sharp';
 import { puzzleTilt, tiltCheck } from '../lib/tilt';
 import { behind, behindTargets, gameDurationMs, periodBounds, planTotals, tooMuchOpenings, weekStart } from '../lib/plan';
@@ -251,6 +251,34 @@ describe('trainer planning', () => {
     // A drill of a move you never learned teaches it too; Learn is unchanged.
     expect(planLine(lg, bb5, new Set([bb5.id]), 'review', { teach: new Set([bb5.id]) })[4].kind).toBe('show');
     expect(planLine(lg, bb5, new Set([bb5.id]), 'learn', { teach: new Set([bb5.id]) }).map((s) => s.kind)).toEqual(['auto', 'auto', 'auto', 'auto', 'show']);
+  });
+
+  it('with only common positions trained, a review line stops before a rarer reply instead of the end of the branch', () => {
+    const lm = movesFromLines('r', 'white', ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O']);
+    const lg = new RepGraph('white', lm);
+    const nf3 = lm.find((m) => m.san === 'Nf3')!;
+    const a6 = lm.find((m) => m.san === 'a6')!;
+    const bb5 = lm.find((m) => m.san === 'Bb5')!;
+    // Common down to 3...Nc6 4.Bb5; after 4...a6 your positions are rarer than the goal.
+    const run = { probs: { [nf3.fromKey]: 0.5, [bb5.fromKey]: 0.3 }, threshold: 0.01 };
+    const steps = planLine(lg, nf3, new Set([nf3.id]), 'review', { within: trainsAt(run) });
+    expect(steps.map((s) => s.move.san)).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5']);
+    // A position from your games is trained however rare: the line goes on through it (to the next rare one).
+    const met = new Set([a6.toKey]);
+    expect(planLine(lg, nf3, new Set([nf3.id]), 'review', { within: trainsAt(run, met) }).map((s) => s.move.san)).toEqual([
+      'e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4',
+    ]);
+    // Without the limit, to the end of the branch, as before.
+    expect(planLine(lg, nf3, new Set([nf3.id]), 'review').at(-1)!.move).toBe(lm.find((m) => m.san === 'O-O'));
+  });
+
+  it('only trains cards as common as the goal, or from positions your games reached', () => {
+    const card = (fromKey: string) => ({ id: `${fromKey}|x`, fromKey }) as unknown as Parameters<typeof filterByProbability>[0][number];
+    const cards = [card('common'), card('rare'), card('rare-but-played'), card('deeper')];
+    const probs = { common: 0.02, rare: 0.001, 'rare-but-played': 0.001, deeper: 0.004 };
+    const kept = (met?: Set<string>) => filterByProbability(cards, probs, 0.01, { deeper: 3 }, met).map((c) => c.fromKey);
+    expect(kept()).toEqual(['common', 'deeper']);
+    expect(kept(new Set(['rare-but-played']))).toEqual(['common', 'rare-but-played', 'deeper']);
   });
 
   it('with lead-in, asks your earlier moves from the starting position too', () => {

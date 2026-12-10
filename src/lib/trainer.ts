@@ -96,10 +96,15 @@ export interface PlanOptions {
    * shown, then replayed from memory at the line's end, like Learn — instead of asked cold.
    */
   teach?: ReadonlySet<string>;
+  /**
+   * Review: the positions you train (Only train positions as common as your goal: trainsAt). Carrying
+   * on down the branch stops before a reply into a position rarer than that.
+   */
+  within?: (key: string) => boolean;
 }
 
 export function planLine(graph: RepGraph, target: RepMove, pending: ReadonlySet<string>, mode: TrainMode, opts: PlanOptions = {}): PlannedStep[] {
-  const { leadIn = false, via, seen, teach } = opts;
+  const { leadIn = false, via, seen, teach, within } = opts;
   const prefix = via ?? graph.pathTo(target.fromKey);
   if (!prefix) return [];
   const line: RepMove[] = [...prefix, target];
@@ -167,6 +172,8 @@ export function planLine(graph: RepGraph, target: RepMove, pending: ReadonlySet<
       ? (seen && kids.find((m) => m.mine && fresh(m))) || kids.find((m) => m.mine)
       : (seen && kids.find(fresh)) || kids[0];
     if (!next) break;
+    // Only common enough positions: the line ends with your last move before a rarer one.
+    if (within && !graph.isMyTurn(key) && !within(next.toKey)) break;
     line.push(next);
     onLine.add(next.toKey);
     key = next.toKey;
@@ -244,9 +251,28 @@ export function metFirst(cards: ReviewCard[], met: ReadonlySet<string>): ReviewC
  * Keep only cards whose position is reached at least `threshold` of the time — `boost` times less
  * often where the line is prepared deeper (see coverage DEEPER).
  */
-export function filterByProbability(cards: ReviewCard[], probs: Record<string, number> | undefined, threshold: number, boost?: Record<string, number>): ReviewCard[] {
+/**
+ * "Only train positions as common as your goal": a position is trained when its coverage run says it
+ * comes up at least as often as the goal (deeper where it's prepared deeper: boost), or when it came
+ * up in your own games (`met`), however rare it is in the database — what your games show you need.
+ */
+export function trainsAt(
+  run: { probs: Record<string, number>; threshold: number; boost?: Record<string, number> },
+  met?: ReadonlySet<string>,
+): (key: string) => boolean {
+  return (key) => (run.probs[key] ?? 0) * (run.boost?.[key] ?? 1) >= run.threshold || !!met?.has(key);
+}
+
+export function filterByProbability(
+  cards: ReviewCard[],
+  probs: Record<string, number> | undefined,
+  threshold: number,
+  boost?: Record<string, number>,
+  met?: ReadonlySet<string>,
+): ReviewCard[] {
   if (!probs || threshold <= 0) return cards;
-  return cards.filter((c) => (probs[c.fromKey] ?? 0) * (boost?.[c.fromKey] ?? 1) >= threshold);
+  const trained = trainsAt({ probs, threshold, boost }, met);
+  return cards.filter((c) => trained(c.fromKey));
 }
 
 /**

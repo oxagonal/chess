@@ -19,37 +19,19 @@ import { PHONE_QUERY, useActivityClock, useCards, useLearnedToday, useMediaQuery
 import { LineCard } from '../components/LineCard';
 import { mapLine } from '../lib/map';
 import { colorName, loadScopeGraph, scopeIdsFor, useChaptersAndSets, type Scope } from '../db/scopes';
-import { coverageFor, learnedTodayCount, loadScopeCounts, trainedCards } from '../db/training';
+import { coverageFor, learnedTodayCount, loadScopeCounts, metPositions, trainedCards } from '../db/training';
 import { EXTRA_BATCH, startSession } from '../components/SessionButtons';
 import { cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
 import { href, navigate, previousHash, replaceHash, scopeHref } from '../router';
-import { compactLine, formatLine, moveNumberPrefix, playUci, startPos } from '../lib/chess';
+import { compactLine, formatLine, moveNumberPrefix, playUci, startPos, type Color } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
-import { asQuiz, metFirst, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, type PlannedStep, type StepKind } from '../lib/trainer';
+import { asQuiz, metFirst, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, trainsAt, type PlannedStep, type StepKind } from '../lib/trainer';
 import { Builder } from './Repertoire';
 import { computeInsights, movesForLine, movesUnder, weakestMoves } from '../lib/insights';
 import { formatInterval, isDue, isNew, Rating, type Grade } from '../lib/srs';
 import type { RepMove, ReviewCard } from '../lib/types';
 import { typingIn } from '../lib/typing';
-import { rangeCutoff } from '../lib/gameRange';
-import { gameKeys } from '../lib/prep';
 import { dropTrainSession, loadTrainSession, saveTrainSession, sessionSummary, type SavedTrainSession, type SessionMode } from '../services/trainSession';
-
-/** How far into a game Learn looks for positions you've met (opening moves). */
-const MET_PLIES = 40;
-/** At most this many of your newest games (per session) are looked through. */
-const MET_GAMES = 400;
-
-/** Positions reached in your recent games (Settings > games range) where you had the given colors. */
-async function positionsFromGames(colors: Set<string>, s: AppSettings): Promise<Set<string>> {
-  const cutoff = rangeCutoff(s.gameRange);
-  const games = (await db.games.where('playedAt').aboveOrEqual(cutoff).reverse().toArray())
-    .filter((g) => colors.has(g.userColor))
-    .slice(0, MET_GAMES);
-  const met = new Set<string>();
-  for (const g of games) for (const k of gameKeys(g, MET_PLIES).keys.slice(0, MET_PLIES + 1)) met.add(k);
-  return met;
-}
 
 /** Where a session goes back to: the Repertoire tab's overview of what it trained ('all': as you left it). */
 const mapHref = (rep: string) => scopeHref(rep === 'all' ? undefined : rep);
@@ -134,6 +116,11 @@ interface SessionSetup {
   probs: Map<string, Record<string, number>>;
   /** Your moves never learned (card ids = scope move ids): a review or drill line teaches them where it meets them. */
   unlearned: Set<string>;
+  /**
+   * Reviews with "Only train positions as common as your goal" on: each scope's trained positions
+   * (trainsAt). Lines stop before a rarer one instead of running on to the end of the branch.
+   */
+  within: Map<string, (key: string) => boolean>;
   /** Where you were, when this session's address was opened before (left for another tab, Back, a reload). */
   resume?: SavedTrainSession;
 }
@@ -173,6 +160,15 @@ function SessionLoader({
       const unlearned = new Set<string>();
       const now = Date.now();
       const runs = await db.coverage.toArray();
+      // Positions from your games: Learn takes their moves first; with only likely positions trained,
+      // they're trained however rare they are in the database.
+      const met = s.trainOnlyLikely || mode === 'learn' ? await metPositions(s) : undefined;
+      const metFor = (color: Color) => (s.trainOnlyLikely ? met?.[color] : undefined);
+      const within = new Map<string, (key: string) => boolean>();
+      const limit = (scope: Scope) => {
+        const cov = s.trainOnlyLikely && mode === 'review' ? coverageFor(scope, runs) : undefined;
+        if (cov) within.set(scope.id, trainsAt(cov, metFor(scope.color)));
+      };
       const resume = loadTrainSession(t);
       if (resume && resume.mode === mode) {
         // Carry on: the same queue, in the same order, with the cards as they are now.
@@ -183,6 +179,7 @@ function SessionLoader({
           graphs.set(loaded.scope.id, loaded.graph);
           const cov = coverageFor(loaded.scope, runs);
           if (cov) probs.set(loaded.scope.id, cov.probs);
+          limit(loaded.scope);
         }
         const cards = (await db.cards.bulkGet(resume.queue)).filter((c): c is ReviewCard => !!c);
         if (!cancelled)
@@ -198,6 +195,7 @@ function SessionLoader({
             notes: resume.notes,
             probs,
             unlearned: new Set(resume.teach),
+            within,
             resume,
           });
         return;
@@ -212,9 +210,13 @@ function SessionLoader({
         graphs.set(rep.id, graph);
         const colorCards = await db.cards.where('color').equals(rep.color).toArray();
         const cards = cardsOf(graph, colorCards);
-        for (const c of cards) if (isNew(c)) unlearned.add(c.id);
+        // A review line teaches the moves you never learned that it meets: only those you train (a
+        // drill, of a line you chose, teaches every one).
+        const teachable = mode === 'review' ? trainedCards(rep, graph, colorCards, s, runs, metFor(rep.color)) : cards;
+        for (const c of teachable) if (isNew(c)) unlearned.add(c.id);
         const cov = coverageFor(rep, runs);
         if (cov) probs.set(rep.id, cov.probs);
+        limit(rep);
         if (mode === 'drill') {
           // Drilling a chosen line or move takes every move in it, learned or not (drilling one counts as
           // learning it); the weakest-moves drill only has learned moves to choose from.
@@ -239,7 +241,7 @@ function SessionLoader({
         }
         // The same cards the due and new counts everywhere are taken from — from a position on (`at`:
         // the line to it and everything after it), or all of them.
-        let pool = trainedCards(rep, graph, colorCards, s, runs).filter((c) => (mode === 'review' ? isDue(c, now) : isNew(c)));
+        let pool = trainedCards(rep, graph, colorCards, s, runs, metFor(rep.color)).filter((c) => (mode === 'review' ? isDue(c, now) : isNew(c)));
         if (at) {
           const ids = movesForLine(graph, at);
           pool = pool.filter((c) => ids.has(c.id));
@@ -252,10 +254,11 @@ function SessionLoader({
         // extra: a batch on top of the daily limit, when you ask for more. Learning from a position you
         // picked: a batch, even when today's are done.
         const left = extra ?? (at ? s.newPerDay : Math.max(0, s.newPerDay - (await learnedTodayCount())));
-        finalQueue = metFirst(queue, await positionsFromGames(new Set(reps.map((r) => r.color)), s)).slice(0, left);
+        const fromGames = new Set(reps.flatMap((r) => [...(met?.[r.color] ?? [])]));
+        finalQueue = metFirst(queue, fromGames).slice(0, left);
       }
       if (!cancelled)
-        setSetup({ mode, repParam, t, address, reps: new Map(reps.map((r) => [r.id, r])), graphs, queue: finalQueue, settings: s, notes, probs, unlearned });
+        setSetup({ mode, repParam, t, address, reps: new Map(reps.map((r) => [r.id, r])), graphs, queue: finalQueue, settings: s, notes, probs, unlearned, within });
     })();
     return () => {
       cancelled = true;
@@ -534,7 +537,13 @@ function Session({ setup }: { setup: SessionSetup }) {
       // Review and drills: every line is played from move 1 (your earlier moves too) to the end of the
       // branch — with Skip repeats, minus what you've already played this session. Learn: only the new
       // moves are asked; the moves you already know are played for you.
-      const steps = planLine(graph, move, pending, learn ? 'learn' : 'review', { leadIn: !learn, via: orders[index], seen, teach: learn ? undefined : teachRef.current });
+      const steps = planLine(graph, move, pending, learn ? 'learn' : 'review', {
+        leadIn: !learn,
+        via: orders[index],
+        seen,
+        teach: learn ? undefined : teachRef.current,
+        within: setup.within.get(scopeId),
+      });
       if (!steps.some((s) => s.kind === 'quiz' || s.kind === 'show')) {
         pending.delete(card.id);
         continue;
@@ -584,7 +593,7 @@ function Session({ setup }: { setup: SessionSetup }) {
     }
     setLine(null);
     setFinished(true);
-  }, [mode, queue, setup.probs, scopeIdOf]);
+  }, [mode, queue, setup.probs, setup.within, scopeIdOf]);
 
   // The first line — unless you're back in a session, where you are already.
   const resumedRef = useRef(!!resumed || finished);

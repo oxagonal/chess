@@ -1,5 +1,7 @@
 import { db } from './db';
 import { getSettings, type AppSettings } from './settings';
+import { rangeCutoff } from '../lib/gameRange';
+import { gameKeys } from '../lib/prep';
 import { COLORS, scopeIdsFor, scopeOf, trainingGraph, type Scope } from './scopes';
 import { cardsOf } from '../lib/chapters';
 import { filterByProbability } from '../lib/trainer';
@@ -21,7 +23,7 @@ export function coverageFor(scope: Pick<Scope, 'id' | 'color'>, runs: readonly C
  * The cards Learn and Review take in a scope: your moves in its training graph — so not a move left
  * out with "Don't train this move" (its card, your progress, is kept) or one only reached through
  * such a move — and, with "only train likely positions" on and a coverage run, the common enough
- * ones. Every count of what's due or new comes from here as well, so none of them promises a review
+ * ones (and those from your games: `met`, see metPositions). Every count of what's due or new comes from here as well, so none of them promises a review
  * that the session then doesn't have.
  */
 export function trainedCards(
@@ -30,10 +32,39 @@ export function trainedCards(
   cards: readonly ReviewCard[],
   settings: Pick<AppSettings, 'trainOnlyLikely'>,
   runs: readonly CoverageResult[] | undefined,
+  met?: ReadonlySet<string>,
 ): ReviewCard[] {
   const mine = cardsOf(graph, cards).filter((c) => c.color === scope.color);
   const cov = settings.trainOnlyLikely ? coverageFor(scope, runs) : undefined;
-  return cov ? filterByProbability(mine, cov.probs, cov.threshold, cov.boost) : mine;
+  return cov ? filterByProbability(mine, cov.probs, cov.threshold, cov.boost, met) : mine;
+}
+
+/** How far into each game its positions count (40 plies: move 20), and how many of your newest games per color. */
+export const MET_PLIES = 40;
+export const MET_GAMES = 400;
+
+let metKept: { sig: string; met: Record<Color, ReadonlySet<string>> } | undefined;
+
+/**
+ * The positions reached in your recent games (Settings > games range), by the color you had: the
+ * first MET_PLIES plies of your newest MET_GAMES games of each color. Worked out again only when
+ * your games change.
+ */
+export async function metPositions(settings: Pick<AppSettings, 'gameRange'>): Promise<Record<Color, ReadonlySet<string>>> {
+  const recent = () => db.games.where('playedAt').aboveOrEqual(rangeCutoff(settings.gameRange));
+  const [count, newest] = await Promise.all([recent().count(), db.games.orderBy('playedAt').last()]);
+  const sig = `${JSON.stringify(settings.gameRange)}|${count}|${newest?.id ?? ''}|${newest?.sans.length ?? 0}`;
+  if (metKept?.sig === sig) return metKept.met;
+  const met: Record<Color, Set<string>> = { white: new Set(), black: new Set() };
+  const taken: Record<Color, number> = { white: 0, black: 0 };
+  for (const g of await recent().reverse().toArray()) {
+    const color = g.userColor;
+    if ((color !== 'white' && color !== 'black') || taken[color] >= MET_GAMES) continue;
+    taken[color]++;
+    for (const k of gameKeys(g, MET_PLIES).keys.slice(0, MET_PLIES + 1)) met[color].add(k);
+  }
+  metKept = { sig, met };
+  return met;
 }
 
 export interface TrainCounts {
@@ -48,6 +79,8 @@ export interface TrainingData {
   cards: readonly ReviewCard[];
   settings: Pick<AppSettings, 'trainOnlyLikely' | 'scopeTargets'>;
   runs: readonly CoverageResult[] | undefined;
+  /** Positions from your games (metPositions), when only likely positions are trained. */
+  met?: Record<Color, ReadonlySet<string>>;
 }
 
 /** Due and new moves of a Train link's scope ('all' is both colors; `chapterIds` narrows it). */
@@ -57,7 +90,7 @@ export function trainCounts(param: string, data: TrainingData, now = Date.now(),
     let scope = scopeOf(id, data.chapters, data.collections, data.settings);
     if (!scope) continue;
     if (chapterIds) scope = { ...scope, chapterIds: scope.chapterIds.filter((c) => chapterIds.includes(c)) };
-    for (const c of trainedCards(scope, trainingGraph(scope, data.moves), data.cards, data.settings, data.runs)) {
+    for (const c of trainedCards(scope, trainingGraph(scope, data.moves), data.cards, data.settings, data.runs, data.met?.[scope.color])) {
       if (isDue(c, now)) counts.due++;
       else if (isNew(c)) counts.fresh++;
     }
@@ -75,7 +108,8 @@ export async function loadTrainingData(): Promise<TrainingData> {
     db.cards.toArray(),
     db.coverage.toArray(),
   ]);
-  return { settings, chapters, collections, moves, cards, runs };
+  const met = settings.trainOnlyLikely ? await metPositions(settings) : undefined;
+  return { settings, chapters, collections, moves, cards, runs, met };
 }
 
 /** Moves learned today (first answered today): what the daily new-move limit counts. */

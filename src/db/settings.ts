@@ -56,7 +56,10 @@ export interface AppSettings {
   gameReviewsPerDay: number;
   requestRetention: number;
   maxIntervalDays: number;
-  /** Only review cards whose position is reached at least once in N games (needs a coverage run). */
+  /**
+   * Only train positions reached at least once in N games (the coverage goal; needs a coverage run),
+   * or that came up in your games; review lines stop there too. Rarer moves stay in your file.
+   */
   trainOnlyLikely: boolean;
   autoPlayDelayMs: number;
   /** Trainer: go straight to the next line instead of waiting for Continue (still waits after a miss). */
@@ -193,7 +196,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   gameReviewsPerDay: 3,
   requestRetention: 0.9,
   maxIntervalDays: 365,
-  trainOnlyLikely: false,
+  // On by default: drill what comes up, and keep the rest as reference (Solon, Studer, Toth).
+  trainOnlyLikely: true,
   autoPlayDelayMs: 350,
   // On by default: a review of 13 due moves took about a quarter fewer taps (no Continue after a clean
   // line, no replaying moves you've just played). Settings only store what you changed, so this

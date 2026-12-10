@@ -322,7 +322,9 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
           instant ones on well-known moves Easy. When more than {BACKLOG} moves are due, Learn waits until you've caught up: a few
           minutes of reviews a day keeps what you know, and new moves on top of a pile only make it bigger.{' '}
           <b>Only train positions as common as your goal</b> leaves rarer positions out of Learn and
-          Review, for each color or repertoire with a Coverage run. Single moves you don't want trained at all: right-click them in the
+          Review, and a review line stops before one instead of going on to the end of the branch. Positions from your own
+          games are trained however rare they are. The rarer moves stay in your file, and their progress is kept for when
+          they come back (a deeper goal, or a game that reaches them). Single moves you don't want trained at all: right-click them in the
           builder.
         </HowCounted>
       </div>

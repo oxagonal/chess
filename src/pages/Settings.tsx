@@ -243,7 +243,7 @@ export function SettingsPage() {
         </div>
         <label className="check">
           <input type="checkbox" checked={s.trainOnlyLikely} onChange={(e) => set({ trainOnlyLikely: e.target.checked })} />
-          Only train positions I'll meet at least as often as each repertoire's coverage target (uses its last Coverage run)
+          Only train positions as common as my coverage goal, or that came up in my games (rarer moves stay in my file, untrained)
         </label>
         <label className="check" title="Training, puzzles and the builder on a phone: Continue, Show move, Check, Next, and the builder's move arrows">
           <input type="checkbox" checked={s.thumbRight} onChange={(e) => set({ thumbRight: e.target.checked })} />
