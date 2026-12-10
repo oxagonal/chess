@@ -404,7 +404,7 @@ function EndOfGame({
       <label className="field">
         <span>The plan in a sentence</span>
         <textarea
-          rows={2}
+          rows={4}
           value={plan}
           placeholder="When they … , aim for … (pawn breaks, where the pieces go, what to attack)"
           onChange={(e) => {
