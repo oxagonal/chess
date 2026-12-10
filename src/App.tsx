@@ -11,6 +11,7 @@ import { useRoute, href, scopeHref, type Route } from './router';
 import { HomePage } from './pages/Home';
 import { RepertoirePage } from './pages/Repertoire';
 import { TrainPage } from './pages/Train';
+import { ModelGamePage } from './pages/ModelGame';
 import { PuzzlesPage } from './pages/Puzzles';
 import { GamesPage } from './pages/Games';
 import { PlanPage } from './pages/Plan';
@@ -43,6 +44,8 @@ const TABS: Tab[] = [
   { path: 'puzzles', label: 'Exercises', page: PuzzlesPage },
   // Training sessions (#/train?mode=…) are started from the Repertoire tab.
   { path: 'train', label: 'Train', page: TrainPage, under: 'repertoire' },
+  // Playing a chapter's model game through (#/model/<id>), opened from the Repertoire tab.
+  { path: 'model', label: 'Model game', page: ModelGamePage, under: 'repertoire' },
   { path: 'games', label: 'Games', page: GamesPage },
   // Your training time against the 1/3 rule, and your week's plan.
   { path: 'plan', label: 'Plan', page: PlanPage },

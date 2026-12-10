@@ -236,6 +236,49 @@ export async function explorerCacheSize(): Promise<number> {
   return db.explorerCache.count();
 }
 
+/**
+ * One game of the Lichess masters database, as PGN (to keep it as a model game): in the same queue as
+ * the explorer's requests, with the same Lichess token.
+ */
+export async function masterGamePgn(id: string, signal?: AbortSignal): Promise<string> {
+  return enqueue(async () => {
+    const { lichessToken } = await getSettings();
+    if (!lichessToken) throw new LichessLoginRequired();
+    const url = `https://explorer.lichess.org/masters/pgn/${encodeURIComponent(id)}`;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+      const ctrl = new AbortController();
+      const cancel = () => ctrl.abort();
+      signal?.addEventListener('abort', cancel);
+      const timer = setTimeout(cancel, TIMEOUT_MS);
+      let res: Response;
+      try {
+        res = await fetch(url, { signal: ctrl.signal, headers: { Authorization: `Bearer ${lichessToken}` } });
+      } catch (e) {
+        if (signal?.aborted) throw e;
+        continue; // timed out or dropped: try again
+      } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', cancel);
+      }
+      if (res.status === 429) {
+        waitingUntil = Date.now() + 60_000;
+        emit();
+        await sleep(60_000, signal).finally(() => {
+          waitingUntil = undefined;
+          emit();
+        });
+        continue;
+      }
+      if (res.status === 401 || res.status === 403) throw new LichessLoginRequired(true);
+      if (res.status === 404) throw new Error('That game is not in the masters database.');
+      if (!res.ok) throw new Error(`The masters database returned HTTP ${res.status}`);
+      return res.text();
+    }
+    throw new Error('Lichess is not answering. Try again in a few minutes.');
+  }, 'high');
+}
+
 /** The best-known master games through a position (for plans: how strong players went on from here). */
 export async function masterGames(key: string, signal?: AbortSignal): Promise<TopGame[]> {
   const masters: ExplorerParams = { db: 'masters', speeds: [], ratings: [] };

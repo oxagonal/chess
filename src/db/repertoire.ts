@@ -11,6 +11,7 @@ import { cardIdOf, catchAllName, chapterOfMoveId, lineOwner, routeLine, sourcesO
 import { loadOpeningIndex } from '../lib/openingNames';
 import { cleanAnnotation, type MoveAnnotation } from '../lib/annotations';
 import { mergeGlyphs, mergeNote } from '../lib/pasteLine';
+import { chapterFollowed, inChapter, type ModelGame } from '../lib/modelGames';
 
 export async function createRepertoire(name: string, color: Color): Promise<Repertoire> {
   const now = Date.now();
@@ -46,19 +47,23 @@ export async function deleteCollection(id: string) {
  */
 export async function splitChapter(chapterId: string, parts: { name: string; moveIds: string[] }[], opts: { keepOriginal?: boolean } = {}): Promise<string[]> {
   const ids: string[] = [];
-  await db.transaction('rw', [db.repertoires, db.moves, db.cards, db.coverage, db.collections], async () => {
+  await db.transaction('rw', [db.repertoires, db.moves, db.cards, db.coverage, db.collections, db.modelGames], async () => {
     const chapter = await db.repertoires.get(chapterId);
     if (!chapter) throw new Error('Chapter not found');
     const moves = new Map((await db.moves.where('repId').equals(chapterId).toArray()).map((m) => [m.id, m]));
     const now = Date.now();
+    const graphs: { id: string; graph: RepGraph }[] = [];
     for (const [i, part] of parts.entries()) {
       const id = uid();
       ids.push(id);
       await db.repertoires.add({ id, name: part.name.trim() || `${chapter.name} ${i + 1}`, color: chapter.color, createdAt: now, updatedAt: now, ...(chapter.oneInN ? { oneInN: chapter.oneInN } : {}) });
       const copies = part.moveIds.map((mid) => moves.get(mid)).filter((m): m is RepMove => !!m);
       await db.moves.bulkAdd(copies.map(({ modifiedAt: _m, ...m }) => ({ ...m, id: moveId(id, m.fromKey, m.san), repId: id })));
+      graphs.push({ id, graph: new RepGraph(chapter.color, copies) });
     }
     if (opts.keepOriginal) return;
+    // Its model games go with the new chapter whose lines each follows longest.
+    await moveModelGames(chapterId, (g) => chapterFollowed(g.sans, graphs));
     await db.moves.where('repId').equals(chapterId).delete();
     await pruneCards([...moves.values()]);
     await db.coverage.delete(chapterId);
@@ -177,7 +182,7 @@ export async function moveLinesTo(fromId: string, intoId: string, atKey: string,
  */
 export async function mergeChapter(fromId: string, intoId: string) {
   if (fromId === intoId) return;
-  await db.transaction('rw', [db.repertoires, db.moves, db.cards, db.coverage, db.collections], async () => {
+  await db.transaction('rw', [db.repertoires, db.moves, db.cards, db.coverage, db.collections, db.modelGames], async () => {
     const [from, into] = await Promise.all([db.repertoires.get(fromId), db.repertoires.get(intoId)]);
     if (!from || !into) throw new Error('Chapter not found');
     if (from.color !== into.color) throw new Error("Chapters of different colors can't be merged");
@@ -194,6 +199,7 @@ export async function mergeChapter(fromId: string, intoId: string) {
     await db.moves.bulkAdd(add);
     await db.moves.where('repId').equals(fromId).delete();
     await db.coverage.delete(fromId);
+    await moveModelGames(fromId, () => intoId);
     await db.repertoires.delete(fromId);
     await db.repertoires.update(intoId, { updatedAt: Date.now() });
     await db.collections
@@ -333,11 +339,12 @@ export async function setRepertoireTarget(id: string, oneInN: number) {
  * stays (it's history, and other chapters' cards share it).
  */
 export async function deleteRepertoire(id: string) {
-  await db.transaction('rw', [db.repertoires, db.moves, db.cards, db.coverage, db.collections], async () => {
+  await db.transaction('rw', [db.repertoires, db.moves, db.cards, db.coverage, db.collections, db.modelGames], async () => {
     const moves = await db.moves.where('repId').equals(id).toArray();
     await db.moves.where('repId').equals(id).delete();
     await pruneCards(moves);
     await db.coverage.delete(id);
+    await db.modelGames.where('chapterId').equals(id).delete();
     await db.repertoires.delete(id);
     // Out of the repertoires that had it.
     await db.collections
@@ -346,6 +353,24 @@ export async function deleteRepertoire(id: string) {
         c.chapterIds = c.chapterIds.filter((x) => x !== id);
       });
   });
+}
+
+/**
+ * A chapter's model games, to the chapter `to` picks for each (merging, splitting), with what you wrote
+ * about them; a game the target already has keeps the target's copy, taking a plan only this one has.
+ * (In a transaction with db.modelGames.)
+ */
+async function moveModelGames(fromId: string, to: (g: ModelGame) => string | undefined) {
+  const games = await db.modelGames.where('chapterId').equals(fromId).toArray();
+  for (const g of games) {
+    const target = to(g);
+    if (!target || target === fromId) continue;
+    const moved = inChapter(g, target);
+    const there = await db.modelGames.get(moved.id);
+    if (!there) await db.modelGames.add(moved);
+    else if (!there.plan && moved.plan) await db.modelGames.update(there.id, { plan: moved.plan });
+  }
+  await db.modelGames.where('chapterId').equals(fromId).delete();
 }
 
 /** After moves were deleted: drop the cards of those moves that no chapter has any more. */

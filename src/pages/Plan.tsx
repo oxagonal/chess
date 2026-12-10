@@ -692,6 +692,7 @@ const WHAT: Record<string, string> = {
   'train-learn': 'Learning openings',
   'train-drill': 'Opening drill',
   builder: 'Building your repertoire',
+  'model-game': 'Model game',
   review: 'Game review',
   puzzles: 'Puzzles',
   log: 'Logged',
