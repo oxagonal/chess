@@ -29,7 +29,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   than the target that leave your lines before they reach your target depth, which stay outside your prep
   even with every gap filled; games that reach your target depth count as your lines), with your goal ("Goal 1 in
   200 games", to change) and the Coverage run's button. *To do*, in one card: the gaps (each says when you've met
-  it in your games; *Fill these* opens the builder at the first and goes through them one at a time, see Build),
+  it in your games; *Fill these* opens the builder at the first, and its Next gap takes you through the rest),
   your weakest moves (*Drill them*) and the line ends without a plan — a few of each, with Show all (on a phone,
   one of them open at a time). *In your games* (in Details): does your prep
   pay off? Your games of the Games tab's period, each sorted into the chapter it was played in: your score, how
@@ -203,26 +203,19 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   are kept, fewer for players with that many games) and shared by every explorer pane, so switching tabs,
   panes or pages doesn't count them again; games that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
   games, Players) on this device.
-- **Build** — a chapter (or all of a color's) gap by gap, the way a strong player builds a repertoire: your
-  course is the skeleton, and the explorers, Stockfish and your own judgment fill it in. *Build* in the builder's
-  header (or *Fill these* under the hub's gaps) opens a panel over the moves at the likeliest position you have
-  no answer for: how often it comes up, then **Chessable ↗** (copies the position's FEN and opens Chessable's
-  explorer in one tab that each lookup reuses, where the browser allows: paste the FEN into its box to find the
-  position in your courses). Check it against the explorers and the engine, then play your move on the board:
-  at the gap it's saved, without Auto-add. A note box takes why (your course's idea, or your own), and *Next
-  gap* goes on; *Skip for now* leaves one for later. **Paste a line from your course**: select the moves and
-  notes there, copy, and paste. It reads the moves (with their numbers, from the start or from a move of the
-  line on the board; figurines, 0-0, "9. ... Be7", a PGN's comments and $n symbols too), the symbols after them
-  (!, ?!, ±, +=) and each note, which runs until the next move's number at the start of a line or a sentence
-  ("the move 9.Nd5 is best" stays in the note). Chessable copies a line's move numbers and notes but not its
-  moves ("3." on a line of its own, then the note): then the notes go on the board's line by their numbers (a
-  note under White's number with no "3…" after it is on Black's move; the last one is on the move of the
-  chapter's side), and if the course's line goes further than the board's, it says how many notes wait for
-  their moves: play them on the board and they go on too. Moves run together in a note ("with3.Nc3",
-  "1.Nf3Nf62.g3") are spaced out, and the side lines a note mentions (3...Bf5, 3...Bg4 4.Ne5) are links that
-  show them on the board, to check and add if you want them. A preview shows it all as a book would; *Add*
-  saves the line into the chapter it belongs in and the notes on its moves (in every chapter with the move,
-  after any note already there; your own symbols stay). It counts the gaps left and those you've answered.
+- **Paste from your course** — *Paste* in the builder's header (on a phone, *Paste from your course* in the
+  menu) opens a box over the moves: select a line and its notes in your course, copy, and paste. It reads the
+  moves (with their numbers, from the start or from a move of the line on the board; figurines, 0-0, "9. ...
+  Be7", a PGN's comments and $n symbols too), the symbols after them (!, ?!, ±, +=) and each note, which runs
+  until the next move's number at the start of a line or a sentence ("the move 9.Nd5 is best" stays in the
+  note). Chessable copies a line's move numbers and notes but not its moves ("3." on a line of its own, then the
+  note): then the notes go on the board's line by their numbers (a note under White's number with no "3…" after
+  it is on Black's move; the last one is on the move of the chapter's side), and if the course's line goes
+  further than the board's, it says how many notes wait for their moves: play them on the board and they go on
+  too. Moves run together in a note ("with3.Nc3", "1.Nf3Nf62.g3") are spaced out, and the side lines a note
+  mentions (3...Bf5, 3...Bg4 4.Ne5) are links that show them on the board, to check and add if you want them.
+  A preview shows it all as a book would; *Add* saves the line into the chapter it belongs in and the notes on
+  its moves (in every chapter with the move, after any note already there; your own symbols stay).
 - **Your choices** — positions where you play more than one move: a chapter's alternatives, or a different move
   in each of two chapters (two chapters reaching the same position, say). *Your choices N* on a chapter (or
   *Go through them* where the hub says chapters disagree) opens the builder of all the color's chapters with a

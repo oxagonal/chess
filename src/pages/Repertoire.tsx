@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
-import { addEdges, addMoveNotes, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setMoveComment, setNoTrain, setShare, splitOff } from '../db/repertoire';
+import { addEdges, addMoveNotes, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, setShare, splitOff } from '../db/repertoire';
 import { loadOpeningIndex, nameParts } from '../lib/openingNames';
 import { OpeningName } from '../components/OpeningName';
 import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, entersOtherOpening, holds, keysFrom, misfiledLines, nextHole, outranks, scopeAt, sourcesOf, trainable, type ChapterGap, type ChapterPart, type ChapterScope, type ClaimRules } from '../lib/chapters';
@@ -42,7 +42,7 @@ import { type CoverageResult, type PositionStats, type RepMove, type Repertoire 
 import { isDue, isNew } from '../lib/srs';
 import { movesForLine } from '../lib/insights';
 import { ChoicesReview } from '../components/ChoicesReview';
-import { BuildSession } from '../components/BuildSession';
+import { PastePanel } from '../components/PastePanel';
 import type { PastedLine } from '../lib/pasteLine';
 import { choicePositions, evenSplit, shareChange } from '../lib/choices';
 import { RepGraph } from '../lib/graph';
@@ -60,7 +60,6 @@ export function RepertoirePage({ route }: PageProps) {
         initialLine={route.query.get('line') ?? ''}
         initialAt={route.query.get('at') ?? undefined}
         choices={route.query.get('choices') ?? undefined}
-        build={route.query.get('build') === '1'}
       />
     );
   return <RepertoireHub route={route} />;
@@ -107,8 +106,7 @@ type Misfiled = { territory: Territory; entries: { key: string; path: RepMove[];
 /**
  * The repertoire builder. `onDone`: opened from a training session (Edit line) — shows "Continue
  * training" instead of the links that would leave the session. `choices` (all of a color's chapters):
- * go through your choices (ChoicesReview), a chapter's (its id) or all of them ('all'). `build`: go
- * through the gaps one by one (BuildSession).
+ * go through your choices (ChoicesReview), a chapter's (its id) or all of them ('all').
  */
 export function Builder({
   repId,
@@ -116,14 +114,12 @@ export function Builder({
   initialAt,
   onDone,
   choices,
-  build,
 }: {
   repId: string;
   initialLine: string;
   initialAt?: string;
   onDone?: () => void;
   choices?: string;
-  build?: boolean;
 }) {
   // Building your repertoire: the study third (the Plan tab) — not when opened from a training session, which counts already.
   useActivityClock(onDone ? undefined : { third: 'study', topic: 'openings', what: 'builder' });
@@ -143,8 +139,8 @@ export function Builder({
   const [asking, setAsking] = useState<{ ids: string[]; resolve: (id?: string) => void } | null>(null);
   /** Going through your choices (all of a color's chapters): those touching a chapter, or all of them. */
   const [reviewing, setReviewing] = useState<{ chapter?: string } | null>(() => (colorMode && choices ? { chapter: choices === 'all' ? undefined : choices } : null));
-  /** Building gap by gap (BuildSession): a move you play at the gap is saved. */
-  const [building, setBuilding] = useState(() => !!build && !onDone);
+  /** Pasting a line from your course (PastePanel), over the moves. */
+  const [pasting, setPasting] = useState(false);
   const askChapter = (ids: string[]) => new Promise<string | undefined>((resolve) => setAsking({ ids, resolve }));
   /** A line about to go into another chapter's own part (see territories): where it goes instead. */
   const [entering, setEntering] = useState<{
@@ -376,11 +372,11 @@ export function Builder({
     const at = cursor < line.length ? String(cursor) : undefined;
     lastInitial.current = `${sans}@${at ?? ''}`; // (already there: no re-sync)
     const t = setTimeout(
-      () => replaceHash(href(`repertoire/${repId}`, { line: sans || undefined, at, choices: reviewing ? (reviewing.chapter ?? 'all') : undefined, build: building ? '1' : undefined })),
+      () => replaceHash(href(`repertoire/${repId}`, { line: sans || undefined, at, choices: reviewing ? (reviewing.chapter ?? 'all') : undefined })),
       300,
     );
     return () => clearTimeout(t);
-  }, [line, cursor, repId, onDone, reviewing, building]);
+  }, [line, cursor, repId, onDone, reviewing]);
 
   const key = cursor === 0 ? START_KEY : line[cursor - 1].key;
   const pos = useMemo(() => posFromFen(key)!, [key]);
@@ -407,8 +403,7 @@ export function Builder({
       setLine([...line.slice(0, cursor), item]);
       setCursor(cursor + 1);
     }
-    // (Building: the move you play at the gap is your answer to it.)
-    if ((add || autoAdd || (building && !!holeHere && !memory)) && graph) {
+    if ((add || autoAdd) && graph) {
       // Adding requires the whole path to be in the repertoire, so add any missing earlier moves too.
       const path = [...line.slice(0, cursor), item];
       await saveLine(path);
@@ -619,14 +614,14 @@ export function Builder({
 
   /* ---- Next gap: from hole to hole, without leaving the tab you're answering them in ---- */
   // The hole you last went to (its line and its position), to see when you've answered it.
-  const [gapAt, setGapAt] = useState<{ line: string; key: string; gap?: ChapterGap }>();
+  const [gapAt, setGapAt] = useState<{ line: string; key: string }>();
   // The holes you've gone past without answering: Next gap tries the others first.
   const passedGaps = useRef(new Set<string>());
   const goToHole = (h: ChapterGap) => {
     const l = lineFromSans(h.sans);
     setLine(l);
     setCursor(l.length);
-    setGapAt({ line: h.sans.join(' '), key: l.length ? l[l.length - 1].key : START_KEY, gap: h });
+    setGapAt({ line: h.sans.join(' '), key: l.length ? l[l.length - 1].key : START_KEY });
   };
   const hereLine = line
     .slice(0, cursor)
@@ -646,31 +641,10 @@ export function Builder({
   const answered = !!gapAt && !!graph?.childrenOf(gapAt.key).some((m) => m.mine);
   // The hole you're on, if you're on one (what the explorer and the moves say about it).
   const holeHere = holes?.list.find((h) => h.sans.join(' ') === hereLine);
-  // Building: a gap you come to (from the address, or by moving) is the one you're answering.
+  // On a phone the paste panel is over the moves: that tab, when you open it.
   useEffect(() => {
-    if (building && holeHere && gapAt?.line !== hereLine) setGapAt({ line: hereLine, key, gap: holeHere });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [building, holeHere, hereLine]);
-  // The gaps you've answered while building, and your move at the one you're on.
-  const [answeredGaps, setAnsweredGaps] = useState(() => new Set<string>());
-  useEffect(() => {
-    if (building && answered && gapAt && !answeredGaps.has(gapAt.line)) setAnsweredGaps(new Set([...answeredGaps, gapAt.line]));
-  }, [building, answered, gapAt, answeredGaps]);
-  const gapAnswer = (() => {
-    if (!building || !gapAt || !graph) return undefined;
-    const mine = graph.childrenOf(gapAt.key).filter((m) => m.mine);
-    const next = line.find((m) => m.fromKey === gapAt.key);
-    return mine.find((m) => m.san === next?.san) ?? [...mine].sort((a, b) => b.createdAt - a.createdAt)[0];
-  })();
-  // On a phone its panel is over the explorer: that tab, when building starts.
-  useEffect(() => {
-    if (building && phone) choosePhoneTab('builder', 'explorer');
-  }, [building, phone]);
-  const startBuilding = () => {
-    setReviewing(null);
-    setBuilding(true);
-    if (!holeHere) nextGap();
-  };
+    if (pasting && phone) choosePhoneTab('builder', 'moves');
+  }, [pasting, phone]);
   // A line pasted from your course: its moves (from the start), then its notes and symbols on them.
   // (`before`: the board's line when you pasted, whose first `p.start` moves come before it.)
   const addPasted = async (p: PastedLine, before: string[]) => {
@@ -854,7 +828,6 @@ export function Builder({
   // chapters' moves are on the board too), starting with this chapter's positions.
   const choicesTitle = `Positions where you play more than one move${colorMode ? '' : ' (here, or this chapter and another)'}: keep the ones you'll play, drop the rest, or say how often you play each`;
   const reviewChoices = () => {
-    setBuilding(false);
     if (colorMode) setReviewing({});
     else navigate(`repertoire/${rep.color}`, { choices: rep.id });
   };
@@ -874,18 +847,9 @@ export function Builder({
       onClose={() => setReviewing(null)}
     />
   );
-  const buildTitle = 'Go through your gaps one at a time, likeliest first: look each up in your course, check it with the explorers and Stockfish, and play your move';
-  const buildPanel = building && !zen && (
-    <BuildSession
-      chapter={rep.name}
-      gap={gapAt?.gap}
-      onGap={!!gapAt && key === gapAt.key}
-      gapsLeft={gapsLeft}
-      gapsError={live.error}
-      goal={`1 in ${goalN.toLocaleString()}`}
-      answered={answeredGaps.size}
-      answer={gapAnswer}
-      pos={pos}
+  const pasteTitle = 'Paste a line copied from your course, with its notes: they go on its moves (from Chessable, which copies the notes but not the moves, on the board’s line by their move numbers)';
+  const pastePanel = pasting && !zen && (
+    <PastePanel
       ply={cursor}
       line={line.map((m) => m.san)}
       color={rep.color}
@@ -896,14 +860,7 @@ export function Builder({
         setCursor(l.length);
       }}
       onPaste={addPasted}
-      onNote={async (m, text) => {
-        for (const id of sourcesOf(m)) await setMoveComment(id, text);
-      }}
-      onNext={nextGap}
-      onBack={() => {
-        if (gapAt?.gap) goToHole(gapAt.gap);
-      }}
-      onClose={() => setBuilding(false)}
+      onClose={() => setPasting(false)}
     />
   );
   const header = (
@@ -953,9 +910,9 @@ export function Builder({
                 Review <span className="badge due">{dueCount}</span>
               </button>
               <button onClick={() => openScope(rep.id)}>Overview: gaps, weak moves</button>
-              {!building && !zen && graph.size > 0 && (
-                <button onClick={startBuilding} title={buildTitle}>
-                  Build: gap by gap
+              {!pasting && !zen && (
+                <button onClick={() => setPasting(true)} title={pasteTitle}>
+                  Paste from your course
                 </button>
               )}
               {choicesLeft > 0 && !reviewing && (
@@ -987,9 +944,9 @@ export function Builder({
           <a className="btn small" href={scopeHref(rep.id)} title="How well you know this, its gaps and your weakest moves (the Repertoire tab's overview)">
             Overview
           </a>
-          {!building && !zen && graph.size > 0 && (
-            <button className="small" onClick={startBuilding} title={buildTitle}>
-              Build
+          {!pasting && !zen && (
+            <button className="small" onClick={() => setPasting(true)} title={pasteTitle}>
+              Paste
             </button>
           )}
           {choicesLeft > 0 && !reviewing && (
@@ -1176,7 +1133,7 @@ export function Builder({
       </div>
       {!zen && <OpeningName keys={[START_KEY, ...line.slice(0, cursor).map((m) => m.key)]} />}
       {/* (On a phone the tab scrolls to the current move, so there the note goes under the moves, by it.) */}
-      {!zen && !phone && !building && gapNote('moves')}
+      {!zen && !phone && gapNote('moves')}
       {!zen &&
         // Lines of another chapter filed here: which, and a button to move them there.
         misfiled
@@ -1402,7 +1359,7 @@ export function Builder({
       })}
       notes={
         <>
-          {holeHere && !(building && phone) && gapNote('explorer')}
+          {holeHere && gapNote('explorer')}
           {!inRep && !holeHere && (
             <div className="note" style={{ marginBottom: 6 }}>
               Not in your repertoire yet. Use <b>Add line</b> to save the line up to here{autoAdd ? '' : ' (or turn on Auto-add)'}.
@@ -1456,19 +1413,18 @@ export function Builder({
           zen
             ? [{ id: 'memory', label: 'Play from memory', content: <>{memoryPanel}{movesPanel}</> }]
             : [
-                { id: 'moves', label: 'Moves', content: <>{choicesPanel}{movesPanel}</> },
-                // (Building: its panel goes over the explorer, where you answer gaps on a phone. Every
-                // tab stays mounted, so it's in this one only.)
                 {
-                  id: 'explorer',
-                  label: 'Explorer',
+                  id: 'moves',
+                  label: 'Moves',
                   content: (
                     <>
-                      {buildPanel}
-                      {explorerIn('builder')}
+                      {pastePanel}
+                      {choicesPanel}
+                      {movesPanel}
                     </>
                   ),
                 },
+                { id: 'explorer', label: 'Explorer', content: explorerIn('builder') },
                 // (Chapters: the switcher on the chapter's name, at the top.)
                 // How often games reach this position, on the tab itself: no need to open it to see.
                 { id: 'coverage', label: 'Coverage', mark: reachMark, content: coverageBox },
@@ -1495,7 +1451,7 @@ export function Builder({
       title: 'Moves',
       render: () => (
         <>
-          {buildPanel}
+          {pastePanel}
           {choicesPanel}
           {memoryPanel}
           {movesPanel}

@@ -286,14 +286,14 @@ function MapView({ scopeId, chapters, collections, train }: { scopeId: string; c
     const t = await gapTarget(scope.color, sans);
     navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
   };
-  // The builder at the first gap, building (BuildSession): gap by gap through the rest — all of a
+  // The builder at the first gap: its Next gap, under the board, takes you through the rest — all of a
   // color's (everything here), or the chapter's.
   const fillGaps = async () => {
     const first = gaps[0];
     if (!first) return;
     const t = scope.kind === 'chapter' ? { id: scope.id, line: first.path } : scope.kind === 'color' ? { id: scope.color, line: first.path } : await gapTarget(scope.color, first.path);
     choosePhoneTab('builder', 'explorer');
-    navigate(`repertoire/${t.id}`, { line: t.line.join(' '), build: '1' });
+    navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
   };
   const toGaps = () => {
     todo.show('gaps');
@@ -528,7 +528,7 @@ function GapsTodo({ todo, data, gaps, met, onOpen, onFill }: { todo: Todo; data:
       action={
         run &&
         gaps.length > 0 && (
-          <button className="small primary" onClick={onFill} title="Opens the builder at the first gap and goes through them one at a time: look each up in your course, check it, play your move">
+          <button className="small primary" onClick={onFill} title="Opens the builder at the first gap; Next gap, under the board, takes you on to the others">
             Fill these
           </button>
         )

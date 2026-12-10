@@ -1047,16 +1047,9 @@ details[open] > .ctree-summary::before { transform: rotate(90deg); }
 /* Your choices (ChoicesReview): over the moves, one position at a time. */
 .choices-panel { display: flex; flex-direction: column; gap: 6px; border-color: #5c4a26; background: linear-gradient(180deg, rgba(217,164,74,0.08), transparent 60%), var(--panel); }
 .choices-scope { align-self: flex-start; flex-wrap: wrap; }
-/* Building gap by gap (BuildSession): over the moves. */
-.build-panel { display: flex; flex-direction: column; gap: 6px; border-color: #2f5a3c; background: linear-gradient(180deg, rgba(92,184,120,0.08), transparent 60%), var(--panel); }
-.build-chapter { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.build-step { display: flex; flex-direction: column; gap: 6px; }
-.build-how { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
-.build-how .btn { vertical-align: baseline; }
-.build-note, .build-paste textarea { min-height: 0; font-size: 13px; line-height: 1.4; }
-.build-paste summary { cursor: pointer; color: var(--muted); }
-.build-paste[open] summary { margin-bottom: 6px; }
-.build-paste .row { margin-top: 6px; }
+/* Paste from your course (PastePanel): over the moves. */
+.paste-panel { display: flex; flex-direction: column; gap: 6px; border-color: #2f5a3c; background: linear-gradient(180deg, rgba(92,184,120,0.08), transparent 60%), var(--panel); }
+.paste-panel textarea { min-height: 0; font-size: 13px; line-height: 1.4; }
 .paste-preview { margin-top: 6px; max-height: 180px; overflow-y: auto; border: 1px solid var(--border-soft); border-radius: 6px; padding: 2px 8px; }
 .paste-preview p { margin: 4px 0; }
 .paste-note { color: var(--muted); font-style: italic; white-space: pre-wrap; }
@@ -1246,10 +1239,10 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
 /* Panels drop their own box inside the studio: the pane is the box. */
 .studio-inner > .panel, .studio-inner > .memory-panel { border: none; box-shadow: none; border-radius: 0; background: transparent; margin: 0; }
 /* Your choices over the moves: up to about half the pane, scrolling on its own; the moves take the rest. */
-.studio-inner:has(> .choices-panel), .studio-inner:has(> .build-panel) { display: flex; flex-direction: column; }
-.studio-inner > .choices-panel, .studio-inner > .build-panel { border-bottom: 1px solid var(--border-soft); flex: 0 1 auto; max-height: 58%; overflow-y: auto; }
-.studio-inner > .build-panel { max-height: 72%; }
-.studio-inner:has(> .choices-panel) > .moves-panel, .studio-inner:has(> .build-panel) > .moves-panel { height: auto; flex: 1 1 0; min-height: 120px; }
+.studio-inner:has(> .choices-panel), .studio-inner:has(> .paste-panel) { display: flex; flex-direction: column; }
+.studio-inner > .choices-panel, .studio-inner > .paste-panel { border-bottom: 1px solid var(--border-soft); flex: 0 1 auto; max-height: 58%; overflow-y: auto; }
+.studio-inner > .paste-panel { max-height: 72%; }
+.studio-inner:has(> .choices-panel) > .moves-panel, .studio-inner:has(> .paste-panel) > .moves-panel { height: auto; flex: 1 1 0; min-height: 120px; }
 .studio-inner > .moves-panel { height: 100%; display: flex; flex-direction: column; }
 .studio-inner > .moves-panel .moves-body { flex: 1; min-height: 0; overflow-y: auto; }
 .studio-inner > .explorer thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }
@@ -1456,7 +1449,7 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
   .ps-tab[hidden] { display: none; }
   /* Inside a tab, panels drop their boxes: the tab is the box. */
   .ps-tab > .panel, .ps-tab > .memory-panel { border: none; box-shadow: none; background: transparent; border-radius: 0; padding: 6px 0; margin: 0; }
-  .ps-tab > .choices-panel, .ps-tab > .build-panel { border-bottom: 1px solid var(--border-soft); padding-bottom: 10px; }
+  .ps-tab > .choices-panel, .ps-tab > .paste-panel { border-bottom: 1px solid var(--border-soft); padding-bottom: 10px; }
   .ps-tab > .panel + .panel { border-top: 1px solid var(--border-soft); }
   .ps-tab > .position-tools { padding: 4px 0 6px; }
   /* The tab already says what it is. */
