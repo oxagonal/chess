@@ -1,5 +1,5 @@
 /**
- * Your moves at your level (the Repertoire tab's Results): per chapter, how you'd score with your choices at
+ * Your moves at your level (the Repertoire tab's In games view): per chapter, how you'd score with your choices at
  * your level against the database's average from where the chapter starts, the moves the engine says
  * give up the most (each one you can mark as played on purpose), how much there is to know and how
  * much you've learned, how well you actually recall it, and how it's gone in your games. Tradeoffs side
@@ -17,7 +17,7 @@ import { cardIdOf, chapterPosition } from '../lib/chapters';
 import { formatLine, moveNumberPrefix, START_KEY } from '../lib/chess';
 import { oneIn } from '../lib/coverage';
 import type { RepGraph } from '../lib/graph';
-import type { PrepGame } from '../lib/prepPayoff';
+import { wdlOf, wdlText, type PrepGame } from '../lib/prepPayoff';
 import { isNew } from '../lib/srs';
 import { givenUp, NOTABLE_LOSS, recallRate, scoreFor, shrink, weighFrom, yourCommonMoves, type Weighed, type YourMoveAt } from '../lib/tradeoffs';
 import type { Chapter, CoverageResult, RepMove } from '../lib/types';
@@ -144,12 +144,12 @@ export function LinesWeighed({
     if (!logs) return undefined;
     const ids = new Set([...g.byId.values()].filter((m) => m.mine).map(cardIdOf));
     const mine = logs.filter((l) => ids.has(l.cardId));
-    return mine.length >= 10 ? { rate: recallRate(mine)!, n: mine.length } : undefined;
+    return mine.length >= 10 ? { right: Math.round(recallRate(mine)! * mine.length), n: mine.length } : undefined;
   };
   const gamesOf = (id: string) => {
     const games = prepGames?.filter((g) => g.chapterId === id && g.game.userColor === color);
     if (!games?.length) return undefined;
-    return { n: games.length, score: games.reduce((a, g) => a + (g.game.userScore ?? 0), 0) / games.length };
+    return { n: games.length, wdl: wdlOf(games) };
   };
 
   // The moves that give up the most, across the scope: how much, times how often (each once).
@@ -180,14 +180,15 @@ export function LinesWeighed({
   // Against the average from the same position: an arrow and a word as well as a color.
   const diff = (w?: Walked) => {
     if (w?.score === undefined || w.average === undefined) return null;
-    const d = (w.score - w.average) * 100;
-    return Math.abs(d) < 0.5 ? (
+    // In whole percentage points: "0.7 above" read like an evaluation.
+    const d = Math.round(w.score * 100) - Math.round(w.average * 100);
+    return d === 0 ? (
       <span className="muted"> · about the average ({pctScore(w.average)})</span>
     ) : (
       <>
         {' '}
         <b className={`delta ${d > 0 ? 'up' : 'down'}`}>
-          {d > 0 ? '▲' : '▼'} {Math.abs(d).toFixed(1)} {d > 0 ? 'above' : 'below'}
+          {d > 0 ? '▲' : '▼'} {Math.abs(d)}% {d > 0 ? 'above' : 'below'}
         </b>
         <span className="muted"> the average of {pctScore(w.average)}</span>
       </>
@@ -276,13 +277,13 @@ export function LinesWeighed({
                   )}
                 </span>
                 {recall && (
-                  <span title={`Answers right (not Again) in your reviews of its moves, the last ${RECALL_DAYS} days: ${recall.n} reviews`}>
-                    Recall <b>{Math.round(recall.rate * 100)}%</b>
+                  <span title={`Answers right (not Again) in your reviews of its moves, the last ${RECALL_DAYS} days`}>
+                    Recalled <b>{recall.right}</b> of {recall.n} reviews
                   </span>
                 )}
                 {games && (
-                  <span title="Your score in your games played in it (In your games, above)">
-                    Your games <b>{pctScore(games.score)}</b> in {games.n}
+                  <span title="Your games played in it (In your games, above)">
+                    Your games <b>{games.n}</b>: {wdlText(games.wdl)}
                   </span>
                 )}
               </div>
@@ -322,13 +323,14 @@ export function LinesWeighed({
       <div className="how-row">
         <HowCounted>
           Side by side on purpose, not one grade: a line can score well at your level and give up evaluation (a gambit), or be sound and take
-          twice the moves to know. <b>At your level</b>: your expected score against {level}, from where each chapter starts, following your lines (your
+          twice the moves to know. <b>At your level</b>: the score you'd expect (wins plus half the draws, as in the explorer) against {level}, from where each chapter starts, following your lines (your
           moves as often as you play each, their replies as often as the database has them) and the database's result where your lines end or get
           rarer than your goal; small samples are pulled toward the average. The average is everyone's result from the same position. <b>Engine</b>:
           your moves in positions that come up at least as often as your goal, checked with Lichess's cloud analysis against its best move (a tenth of a
           pawn counts as equal, and +5 counts the same as +7). Mark a move <i>on purpose</i> when you play it for practical chances, and it stops
-          being pointed out. <b>To know</b>: your moves that come up that often, and how many you've learned. <b>Recall</b>: how often you got its
-          moves right in reviews over the last {RECALL_DAYS} days (the reviews aim for {Math.round(settings.requestRetention * 100)}%).
+          being pointed out. <b>To know</b>: your moves that come up that often, and how many you've learned. <b>Recalled</b>: how many of your reviews of
+          its moves over the last {RECALL_DAYS} days you got right (the reviews are spaced so you'd get about {Math.round(settings.requestRetention * 10)} in 10
+          right). <b>Your games</b>: won, drawn and lost in it.
         </HowCounted>
       </div>
     </div>

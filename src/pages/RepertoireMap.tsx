@@ -423,7 +423,7 @@ export function MemoryHeadline({ data, subject, children }: { data: MapData; sub
           <span className="readiness-of"> / {lines.length}</span>
         </span>
         <span className="readiness-text">
-          lines known well ({pct(lines.length ? well / lines.length : 0)})
+          lines known well
           {week !== undefined && week !== 0 && <Delta n={week} what="this week" title="Lines known well now, against a week ago" />}
         </span>
       </div>

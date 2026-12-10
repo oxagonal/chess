@@ -3,7 +3,7 @@
  * each with a view of its own and one row on the overview that leads to it:
  *   memory    how well you know your lines (strength bands, the last four weeks, reviews coming up);
  *   coverage  how much of your games stay in your lines to your goal (the gaps);
- *   results   how your lines do in your games, and how they'd do at your level.
+ *   results   ("In games") how your lines do in your games, and how they'd do at your level.
  * Each row: what it measures, one number with what it's out of, a bar, and a line on what stands out.
  */
 import { useMemo, useState, type ReactNode } from 'react';
@@ -11,11 +11,11 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { STRENGTH_LABEL, strengthCounts, strengthHistory, type MapLine, type Strength } from '../lib/map';
-import { EXIT_LABEL, EXITS, prepStats, verdictOf, pctOf, type PrepGame } from '../lib/prepPayoff';
+import { prepStats, verdictOf, type PrepGame } from '../lib/prepPayoff';
 import { rangeLabel } from '../lib/gameRange';
 import type { Color } from '../lib/chess';
 import type { ReviewCard } from '../lib/types';
-import { evalOf } from './PrepPayoff';
+import { evalOf, ResultsBar } from './PrepPayoff';
 import { ORDER, WELL, useWeekGain, Delta, type MapData } from './RepertoireMap';
 
 export type ViewKind = 'overview' | 'memory' | 'coverage' | 'results';
@@ -23,7 +23,7 @@ export const VIEWS: { id: ViewKind; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'memory', label: 'Memory' },
   { id: 'coverage', label: 'Coverage' },
-  { id: 'results', label: 'Results' },
+  { id: 'results', label: 'In games' },
 ];
 export const isView = (v: string | null | undefined): v is ViewKind => VIEWS.some((x) => x.id === v);
 
@@ -49,7 +49,7 @@ const ICON: Record<Exclude<ViewKind, 'overview'>, ReactNode> = {
   ),
 };
 
-/** Overview · Memory · Coverage · Results, under the scope picker. */
+/** Overview · Memory · Coverage · In games, under the scope picker. */
 export function ViewTabs({ view, onChange }: { view: ViewKind; onChange: (v: ViewKind) => void }) {
   return (
     <div className="view-tabs" role="tablist" aria-label="View">
@@ -129,7 +129,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 const DAY = 86_400_000;
 
 /**
- * The overview's three rows — Memory, Coverage, Results — each leading to its view. `games`: the
+ * The overview's three rows — Memory, Coverage, In games — each leading to its view. `games`: the
  * scope's games in your lines (the Games tab's period); `gaps`: how many gaps the coverage run found.
  */
 export function Scorecard({ data, games, gaps, onView }: { data: MapData; games?: PrepGame[]; gaps?: number; onView: (v: ViewKind) => void }) {
@@ -195,18 +195,28 @@ export function Scorecard({ data, games, gaps, onView }: { data: MapData; games?
       />
       <ScoreRow
         kind="results"
-        value={stats?.games ? pctOf(stats.points / stats.games) : '—'}
-        text={stats?.games ? `your score in ${stats.games} game${stats.games === 1 ? '' : 's'}` : `no games in these lines (${rangeLabel(gameRange).toLowerCase()})`}
-        bar={
-          !!stats?.games && (
-            <MiniBar segs={EXITS.map((k) => ({ cls: `payoff-seg ${k}`, grow: stats.byKind[k], title: `${EXIT_LABEL[k]}: ${stats.byKind[k]}` }))} />
+        value={stats?.games ? String(stats.games) : '—'}
+        text={
+          stats?.games ? (
+            <>
+              game{stats.games === 1 ? '' : 's'}: <b>{stats.wdl.won}</b> won, <b>{stats.wdl.drawn}</b> drawn, <b>{stats.wdl.lost}</b> lost
+            </>
+          ) : (
+            `no games in these lines (${rangeLabel(gameRange).toLowerCase()})`
           )
         }
+        bar={!!stats?.games && <ResultsBar wdl={stats.wdl} />}
         note={
           stats?.games ? (
             <>
               Prep lasts to move {Math.ceil(stats.avgBookPlies / 2) || 1} on average
-              {verdict && <span className={`verdict-inline ${verdict.tone}`}> · {verdict.text}</span>}
+              {stats.byKind['you-deviated'] > 0 && (
+                <>
+                  {' '}
+                  · you forgot it in <b className="warn-text">{stats.byKind['you-deviated']}</b>
+                </>
+              )}
+              {verdict && verdict.act !== 'drill' && <span className={`verdict-inline ${verdict.tone}`}> · {verdict.text}</span>}
             </>
           ) : undefined
         }

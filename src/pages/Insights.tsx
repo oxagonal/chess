@@ -22,7 +22,6 @@ import { Stat } from '../components/ui';
 import { navigate } from '../router';
 import { WeightedBar } from './RepertoireMap';
 
-const pct = (x: number | undefined) => (x === undefined ? '—' : `${Math.round(x * 100)}%`);
 
 export interface ScopeInsights {
   graph: RepGraph;
@@ -91,7 +90,8 @@ function lineStrengths(graph: RepGraph, line: LineInsight, cardById: ReadonlyMap
 }
 
 /**
- * The Memory view's details: how your training goes (accuracy, recall, moves learned, slips in your
+ * The Memory view's details: how your training goes (as counts: right first time, moves you'd recall
+ * now, moves learned, slips in your
  * games), and every line as a tree with its moves by strength — to drill or open one.
  */
 export function TrainingDetails({ scopeId, data }: { scopeId: string; data: ScopeInsights }) {
@@ -101,8 +101,16 @@ export function TrainingDetails({ scopeId, data }: { scopeId: string; data: Scop
   return (
     <div className="col" style={{ gap: 12 }}>
       <div className="grid4">
-        <Stat value={pct(insights.recentAccuracy)} label="Right in training (30 days)" hint={`${insights.recentAttempts} training attempts in the last 30 days`} />
-        <Stat value={pct(t.recall)} label="Chance you'd recall a move now" hint="Average chance you'd remember each learned move today (FSRS)" />
+        <Stat
+          value={insights.recentAccuracy !== undefined ? `${Math.round(insights.recentAccuracy * insights.recentAttempts)}/${insights.recentAttempts}` : '—'}
+          label="Right first time in training (30 days)"
+          hint="Training attempts in the last 30 days, and how many you got right first time"
+        />
+        <Stat
+          value={t.recall !== undefined && t.learned ? `≈${Math.round(t.recall * t.learned)}/${t.learned}` : '—'}
+          label="Learned moves you'd recall now"
+          hint="Adds up each learned move's chance you'd remember it today (FSRS)"
+        />
         <Stat value={`${t.learned}/${t.moves}`} label="Moves learned" />
         <Stat
           value={t.gameSlips}
@@ -160,8 +168,8 @@ function LineRow({
           <span className="lt-bar" title={`${line.learned}/${line.moves} learned`}>
             <WeightedBar s={s} slim />
           </span>
-          <span className="lt-stats small muted" title="Right in training (30 days) · chance you'd recall a move now">
-            {pct(line.accuracy)} · {pct(line.recall)}
+          <span className="lt-stats small muted" title="Right first time in training (30 days), of its attempts">
+            {line.accuracy !== undefined && line.attempts ? `${Math.round(line.accuracy * line.attempts)}/${line.attempts} right` : 'not trained yet'}
             {line.gameSlips ? <b className="warn-text"> · forgot {line.gameSlips}×</b> : null}
           </span>
           <span className="list-actions">

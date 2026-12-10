@@ -1,8 +1,11 @@
 /**
- * The Repertoire tab's "In your games": does your prep pay off? For the scope's chapters, from your
- * games (the Games tab's period): how many you played in each, your score, how long your prep lasted,
- * how it ended (you forgot it, they left it, your line ran out) and the evaluation as you came out —
- * with what stands out, and the places your games leave your lines, each with one thing to do.
+ * The Repertoire tab's "In games" view: does your prep pay off? For the scope's chapters, from your
+ * games (the Games tab's period): how many you played in each and how many you won, drew and lost (a
+ * bar shaped like the explorer's, in the colors Lichess's Insights gives results: green, gray, red),
+ * how long your prep lasted, how it ended (you forgot it, they left it, your line ran out) and the
+ * evaluation as you came out. Evaluations are White's, as everywhere (−0.7: Black better), shaded green
+ * when that's good for you and red when it's bad. With what stands out, and the places your games
+ * leave your lines, each with one thing to do.
  */
 import { useMemo, useState } from 'react';
 import { useAllGraphs, useChapterGraphs, useRecentGames } from '../hooks';
@@ -11,7 +14,7 @@ import { colorName, type Scope } from '../db/scopes';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { GameRangeSelect } from '../components/GameRangeSelect';
 import { catchAllOf, chapterPosition } from '../lib/chapters';
-import { formatLine } from '../lib/chess';
+import { formatLine, type Color } from '../lib/chess';
 import { rangeLabel } from '../lib/gameRange';
 import {
   EXIT_LABEL,
@@ -19,10 +22,11 @@ import {
   exitGroups,
   fmtPawns,
   ownEval,
-  pctOf,
   prepGames,
   prepStats,
   verdictOf,
+  wdlOf,
+  wdlText,
   yourCp,
   CLEAR,
   type ChapterRef,
@@ -30,6 +34,7 @@ import {
   type ExitGroup,
   type PrepGame,
   type PrepStats,
+  type Wdl,
 } from '../lib/prepPayoff';
 import type { Chapter } from '../lib/types';
 import { knownEval, requestLocalEvals, usePrepEvals } from '../services/prepEvals';
@@ -119,7 +124,7 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
   return (
     <div className="panel col payoff view-panel results" style={{ gap: 12 }} id="map-games">
       {title}
-      <Summary s={stats} />
+      <Summary s={stats} color={scope.color} />
       {verdict && <div className={`payoff-verdict ${verdict.tone}`}>{verdict.text}.</div>}
 
       {!one && (
@@ -138,26 +143,28 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
                       Before any chapter
                     </span>
                   )}
+                  <span className="spacer" />
                   <span className="muted small">
                     {games.length} game{games.length === 1 ? '' : 's'}
                   </span>
-                  <span className="spacer" />
-                  <b title="Your score">{pctOf(s.points / s.games)}</b>
                 </div>
-                <div className="row payoff-row-sub">
-                  <span className="muted small">
-                    prep to move {Math.ceil(s.avgBookPlies / 2) || 1}
-                    {s.avgEval !== undefined && (
-                      <>
-                        {' '}
-                        · out at <EvalText cp={s.avgEval} />
-                      </>
-                    )}
-                  </span>
-                  <span className="spacer" />
-                  <ExitBar s={s} />
+                <ResultsBar wdl={s.wdl} counts />
+                <div className="muted small payoff-row-sub">
+                  prep lasts to move {Math.ceil(s.avgBookPlies / 2) || 1}
+                  {s.byKind['you-deviated'] > 0 && (
+                    <>
+                      {' '}
+                      · <b className="warn-text">you forgot it in {s.byKind['you-deviated']}</b>
+                    </>
+                  )}
+                  {s.avgEval !== undefined && (
+                    <>
+                      {' '}
+                      · out at <EvalText cp={s.avgEval} color={scope.color} />
+                    </>
+                  )}
                 </div>
-                {v && <div className={`payoff-verdict small ${v.tone}`}>{v.text}</div>}
+                {v && v.act !== 'drill' && <div className={`payoff-verdict small ${v.tone}`}>{v.text}</div>}
               </li>
             );
           })}
@@ -196,40 +203,91 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
             </button>
           </span>
         )}
-        <HowCounted label="Where does the evaluation come from?">
-          From your side, as the game left your prep (after the move that left it, or at the end of your line): from the game's review, else
-          Lichess's cloud analysis, else Stockfish when you ask.
+        <HowCounted label="What do the colors mean?">
+          The bars are your games: won in green, drawn in gray, lost in red. Evaluations are White's, as on Lichess and Chess.com and
+          everywhere else in the app: + is good for White, − good for Black. The shading says how it is for you: green when you're clearly
+          better (0.4 or more), red when you're clearly worse, none when it's about level. Each is taken where the game left your prep (after
+          the move that left it, or at the end of your line), from the game's review, else Lichess's cloud analysis, else Stockfish when you ask.
         </HowCounted>
       </div>
     </div>
   );
 }
 
-/** The scope in two sentences. */
-function Summary({ s }: { s: PrepStats }) {
-  return (
-    <div className="col" style={{ gap: 6 }}>
-      <div className="payoff-head">
-        <span className="payoff-num">{pctOf(s.points / s.games)}</span>
-        <span>
-          your score in {s.games} game{s.games === 1 ? '' : 's'}. Your prep lasts to move {Math.ceil(s.avgBookPlies / 2) || 1} on average
-          {s.avgEval !== undefined ? (
-            <>
-              , and you come out of it at <EvalText cp={s.avgEval} />
-              {s.worse ? ` (clearly worse in ${s.worse})` : ''}
-            </>
-          ) : null}
-          .
-        </span>
+/** How each way of leaving your prep reads as a row. */
+const EXIT_ROW: Record<Exit, string> = {
+  'you-deviated': 'You forgot your move',
+  'opponent-deviated': 'They left your lines',
+  'end-of-prep': 'Your line ended',
+  'still-in-book': 'In book to the end',
+};
+
+/**
+ * Your games won · drawn · lost, shaped like the explorer's bar and colored as Lichess's Insights
+ * colors your results (green, gray, red). `counts`: the number of games in each part instead of its
+ * percentage (for a handful of games, where 33% means 1); `words`: "8 won, 2 drawn, 3 lost" after it.
+ */
+export function ResultsBar({ wdl, counts = false, words = false }: { wdl: Wdl; counts?: boolean; words?: boolean }) {
+  const n = wdl.won + wdl.drawn + wdl.lost || 1;
+  const seg = (k: keyof Wdl) => {
+    const x = (wdl[k] / n) * 100;
+    // An empty part isn't drawn (it would still take a gap at the end).
+    if (!wdl[k]) return null;
+    return (
+      <div key={k} className={k} style={{ width: `${x}%` }}>
+        {x >= 12 ? (counts ? wdl[k] : `${Math.round(x)}%`) : ''}
       </div>
-      <ExitBar s={s} wide />
-      <div className="payoff-legend small">
-        {EXITS.filter((k) => s.byKind[k]).map((k) => (
-          <span key={k} title={kindHint(k)}>
-            <span className={`payoff-swatch ${k}`} /> {EXIT_LABEL[k]} <b>{s.byKind[k]}</b>
-            <span className="muted"> · scored {pctOf(s.pointsByKind[k] / s.byKind[k])}</span>
+    );
+  };
+  return (
+    <span className="results-bar">
+      <span className="wdl yours" role="img" aria-label={wdlText(wdl)} title={`Won ${wdl.won} · drawn ${wdl.drawn} · lost ${wdl.lost}`}>
+        {seg('won')}
+        {seg('drawn')}
+        {seg('lost')}
+      </span>
+      {words && <span className="small">{wdlText(wdl)}</span>}
+    </span>
+  );
+}
+
+/** The scope's games: won, drawn and lost; how long the prep lasts; how the games left it. */
+function Summary({ s, color }: { s: PrepStats; color: Color }) {
+  return (
+    <div className="col" style={{ gap: 12 }}>
+      <div className="col" style={{ gap: 6 }}>
+        <div className="payoff-head">
+          <span className="payoff-num">{s.games}</span>
+          <span>
+            game{s.games === 1 ? '' : 's'}: <b>{s.wdl.won}</b> won, <b>{s.wdl.drawn}</b> drawn, <b>{s.wdl.lost}</b> lost
           </span>
-        ))}
+        </div>
+        <ResultsBar wdl={s.wdl} />
+      </div>
+      <div className="small">
+        Your prep lasts to move <b>{Math.ceil(s.avgBookPlies / 2) || 1}</b> on average
+        {s.avgEval !== undefined ? (
+          <>
+            , and you come out of it at <EvalText cp={s.avgEval} color={color} /> on average
+            {s.worse ? ` (clearly worse in ${s.worse})` : ''}
+          </>
+        ) : null}
+        .
+      </div>
+      <div className="col" style={{ gap: 4 }}>
+        <h3 style={{ margin: 0 }}>How they left your prep</h3>
+        <ul className="exit-rows">
+          {EXITS.filter((k) => s.byKind[k]).map((k) => (
+            <li key={k} title={kindHint(k)}>
+              <span className={`payoff-swatch ${k}`} />
+              <span className="exit-name">{EXIT_ROW[k]}</span>
+              <span className="exit-n">
+                <b>{s.byKind[k]}</b> game{s.byKind[k] === 1 ? '' : 's'}
+              </span>
+              <ResultsBar wdl={s.wdlByKind[k]} counts />
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );
@@ -248,19 +306,18 @@ function kindHint(k: Exit): string {
   }
 }
 
-/** How the games left your prep, as one bar. */
-export function ExitBar({ s, wide = false }: { s: PrepStats; wide?: boolean }) {
+/**
+ * An evaluation as everywhere else (White's: −0.7 is Black better), shaded for you: green when you're
+ * clearly better, red when clearly worse. `cp` is from your side; `color` is yours.
+ */
+function EvalText({ cp, color }: { cp: number; color: Color }) {
+  const tone = cp <= -CLEAR / 2 ? 'bad' : cp >= CLEAR / 2 ? 'good' : 'level';
+  const how = tone === 'good' ? 'good for you' : tone === 'bad' ? 'bad for you' : 'about level';
   return (
-    <div className={`payoff-bar ${wide ? 'wide' : ''}`} aria-hidden="true">
-      {EXITS.filter((k) => s.byKind[k]).map((k) => (
-        <span key={k} className={`payoff-seg ${k}`} style={{ flexGrow: s.byKind[k] }} title={`${EXIT_LABEL[k]}: ${s.byKind[k]}`} />
-      ))}
-    </div>
+    <b className={`eval-chip ${tone}`} title={`White's view, as on Lichess (+ White better, − Black better): ${how}`}>
+      {fmtPawns(color === 'white' ? cp : -cp)}
+    </b>
   );
-}
-
-function EvalText({ cp }: { cp: number }) {
-  return <b className={cp <= -CLEAR / 2 ? 'warn-text' : cp >= CLEAR / 2 ? 'good-text' : ''}>{fmtPawns(cp)}</b>;
 }
 
 /** One place games leave your lines: what happened there, and what to do. */
@@ -283,11 +340,11 @@ function ExitItem({ x, scope, chapters, onOpen }: { x: ExitGroup; scope: Scope; 
       <span className="todo-what">
         <span className="mono small">{line}</span>
         <span className="muted small">
-          {what} · <a href={gamesHref}>{n} game{n === 1 ? '' : 's'}</a> · {pctOf(x.points / n)}
+          {what} · <a href={gamesHref}>{n} game{n === 1 ? '' : 's'}</a> ({wdlText(wdlOf(x.games))})
           {avg !== undefined && (
             <>
               {' '}
-              · out at <EvalText cp={avg} />
+              · out at <EvalText cp={avg} color={scope.color} />
             </>
           )}
           {chapter ? ` · ${chapter.name}` : ''}
@@ -336,7 +393,7 @@ function RecentGames({ games }: { games: PrepGame[] }) {
                   {e && (
                     <>
                       {' '}
-                      · out at <EvalText cp={yourCp(e, g.game.userColor)} />
+                      · out at <EvalText cp={yourCp(e, g.game.userColor)} color={g.game.userColor} />
                     </>
                   )}
                 </span>

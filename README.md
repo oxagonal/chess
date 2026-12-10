@@ -26,8 +26,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   The page remembers where you'd scrolled, for when you come back from the builder or a session.
   - *Overview*: three rows, each with one number, a bar and what stands out, leading to its view — **Memory**
     (how many of your lines you know well, the change this week), **Coverage** (how much of your games stay in
-    your lines to your goal, how many gaps) and **Results** (your score in your games, how long your prep
-    lasts). Then *To do*: the gaps (each says when you've met it in your games; *Fill these* opens the builder
+    your lines to your goal, how many gaps) and **In games** (your games won, drawn and lost as a bar like the
+    explorer's, how long your prep lasts, how often you forgot it). Then *To do*: the gaps (each says when you've met it in your games; *Fill these* opens the builder
     at the first, and its Next gap takes you through the rest), your weakest moves (*Drill them*) and the line
     ends without a plan — a few of each, with Show all. Then your chapters, each with one block per line colored
     by how well you know its weakest move (strongest first; faded with an outline when due; tap one for its
@@ -41,20 +41,23 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
     tree in the builder; Open in builder on a chapter) and your repertoires.
   - *Memory*: your lines by strength (not learned, missed last time, learning, growing, solid), each line
     counting once; the last four weeks as columns of the same colors (tap a day for its numbers); reviews due
-    over the next two weeks; how your training goes (right in training, chance you'd recall a move now, moves
-    learned, slips in your games); and your lines as a tree, each with its moves by strength, to drill or open.
+    over the next two weeks; how your training goes, as counts rather than percentages (right first time in
+    training, learned moves you'd recall now, moves learned, slips in your games); and your lines as a tree, each with its moves by strength, to drill or open.
   - *Coverage*: where your games go, as one bar — your lines by strength, the gaps (games that leave them
     while still more common than your goal) and the *rare sidelines* (opponent moves rarer than the goal that
     leave your lines before they reach its depth, which stay outside your prep even with every gap filled) —
     with your goal ("Goal 1 in 200 games", to change) and the Coverage run's button; every gap; the positions
     worth knowing cold, commonest first; and how it's measured (where opponents' moves come from, comparing
     targets).
-  - *Results*: *In your games* — does your prep pay off? Your games of the Games tab's period, each sorted into
-    the chapter it was played in: your score, how long your prep lasts, how it ended (you forgot your move,
-    they left your lines, your line ran out, or in book to the end, with your score for each) and the
-    evaluation as you came out (from the game's review, else Lichess's cloud analysis, else Stockfish when you
-    ask) — per chapter, with what stands out ("you forgot your prep in 4 of 11 games", "opponents leave your
-    lines early"), the places your games leave your lines with one thing to do each (Drill, Answer, Extend)
+  - *In games*: does your prep pay off? Your games of the Games tab's period, each sorted into the chapter it
+    was played in: how many you won, drew and lost (a bar shaped like the explorer's, colored as Lichess's
+    Insights colors results: green, gray, red; counts, not a score), how long your prep lasts, how it ended
+    (you forgot your move, they left your lines, your line ran out, or in book to the end, each a row with its
+    own won/drawn/lost) and the evaluation as you came out (from the game's review, else Lichess's cloud
+    analysis, else Stockfish when you ask). Evaluations are White's, as everywhere in the app and on Lichess
+    and Chess.com (−0.7 is Black better), shaded green when that's good for you and red when it's bad. Per
+    chapter, with what stands out ("you forgot your prep in 4 of 11 games", "opponents leave your lines
+    early"), the places your games leave your lines with one thing to do each (Drill, Answer, Extend)
     and, for one chapter, its latest games. Then *Your moves at your level* (below).
 - **Plan tab: the 1/3 rule** (Noël Studer) — training time split evenly between tactics, your games (playing
   and reviewing them) and study (one topic at a time; openings at most a third — a warning says when they take
@@ -246,10 +249,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   purpose*) and the evaluation it gives up stops being pointed out (◎ in the explorer). The explorer has the
   same as columns: **Score** (bold where it follows your lines) and **To know**. The idea comes from
   Chessbook's repertoire statistics (effectiveness, soundness, learnability), kept as tradeoffs.
-- **Your moves at your level** (the Repertoire tab's *Results*) — per chapter: your expected score at your level
-  from where it starts, against the average from there; how many of your moves give up 0.4 or more by the
-  engine (and how many you play on purpose); how many moves there are to know and how many you've learned;
-  your recall in reviews over the last 90 days; and your score in your games in it. Then the moves that give
+- **Your moves at your level** (the Repertoire tab's *In games*) — per chapter: your expected score at your
+  level from where it starts, against the average from there (in whole percentage points); how many of your
+  moves give up 0.4 or more by the engine (and how many you play on purpose); how many moves there are to know
+  and how many you've learned; how many of your reviews of it over the last 90 days you got right; and your
+  games in it, won, drawn and lost. Then the moves that give
   up the most (how much times how often), each with *On purpose?* and a link to the position.
 - **Explorer columns** — the explorer's ⚙ picks its columns (games, %, 1 in N, Stockfish eval, result, score
   at your level, moves to know, last played; saved with your settings, so they sync; columns added since you

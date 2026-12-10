@@ -3,7 +3,7 @@ import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
 import { unionGraph } from '../lib/chapters';
 import { keysAlong } from '../lib/pgn';
-import { exitGroups, fmtPawns, prepGames, prepStats, verdictOf, yourCp } from '../lib/prepPayoff';
+import { exitGroups, fmtPawns, prepGames, prepStats, verdictOf, wdlText, yourCp } from '../lib/prepPayoff';
 import type { StoredGame } from '../lib/types';
 
 let n = 0;
@@ -71,7 +71,9 @@ describe('prep payoff', () => {
     const pg = prepGames(games, colorGraphs, chapters);
     // White's view: +0.8 after 5.f3 is −0.8 for you.
     const s = prepStats(pg, (g) => (g.kind === 'opponent-deviated' ? { cp: 80 } : { cp: -20 }));
-    expect(s).toMatchObject({ games: 4, points: 1, evaluated: 4, worse: 2, better: 0 });
+    expect(s).toMatchObject({ games: 4, points: 1, evaluated: 4, worse: 2, better: 0, wdl: { won: 1, drawn: 0, lost: 3 } });
+    expect(s.wdlByKind['you-deviated']).toEqual({ won: 1, drawn: 0, lost: 1 });
+    expect(wdlText(s.wdl)).toBe('1 won, 3 lost');
     expect(s.avgEval).toBeCloseTo((-80 - 80 + 20 + 20) / 4);
     expect(s.byKind['you-deviated']).toBe(2);
     expect(verdictOf(s)).toMatchObject({ tone: 'bad', act: 'drill' });

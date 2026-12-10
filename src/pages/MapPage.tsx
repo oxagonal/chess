@@ -3,7 +3,7 @@
  * or one chapter), short enough to take in on a phone —
  *   today       what's due and new across all your chapters, with the one Review / Learn;
  *   then four views of the scope (RepertoireViews), one at a time:
- *   overview    three rows — memory, coverage, results — each leading to its view; to do (a few gaps
+ *   overview    three rows — memory, coverage, in games — each leading to its view; to do (a few gaps
  *               to fill, weakest moves to drill and plans to write); the chapters, each as a strip of
  *               its lines with its training buttons and a ⋯ menu (edit, drill, split, merge, import,
  *               export, rename, delete);
@@ -11,7 +11,8 @@
  *               lines as a tree;
  *   coverage    where your games go, the goal and the run, the gaps, the positions to know, how it's
  *               measured;
- *   results     how your prep does in your games, and your moves weighed at your level.
+ *   results     ("In games") how your prep does in your games (won, drawn, lost; evaluations White's,
+ *               shaded for you), and your moves weighed at your level.
  * Plus making chapters (new, imported) and your repertoires (sets of chapters). Each explanation waits
  * behind a small "How is this counted?" link. It took over the Map tab, and before it the Coverage,
  * Insights and Train tabs (their old addresses lead here).
@@ -298,7 +299,7 @@ function MapView({
   const insights = useScopeInsights(scopeId);
   const [panel, setPanel] = useState<ChapterPanel>(null);
   const todo = useTodo();
-  // Your games in your lines (the Games tab's period): what Results is about, and which gaps you've met.
+  // Your games in your lines (the Games tab's period): what In games is about, and which gaps you've met.
   const prepGames = usePrepGames(chapters);
   const { scope, maps, graphs, names } = data;
   const scopeKey = scope ? `${scope.id}|${scope.chapterIds.join()}` : '';

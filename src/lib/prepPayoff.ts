@@ -127,10 +127,39 @@ export function ownEval(g: PrepGame): Score | undefined {
 
 export type EvalOf = (g: PrepGame) => Score | undefined;
 
+/** Games won, drawn and lost (from your side). */
+export interface Wdl {
+  won: number;
+  drawn: number;
+  lost: number;
+}
+
+/** Won, drawn and lost in these games (a game without a result counts as none). */
+export function wdlOf(games: readonly { game: { userScore?: number } }[]): Wdl {
+  const r: Wdl = { won: 0, drawn: 0, lost: 0 };
+  for (const g of games) addResult(r, g.game.userScore);
+  return r;
+}
+
+function addResult(r: Wdl, score: number | undefined) {
+  if (score === 1) r.won++;
+  else if (score === 0.5) r.drawn++;
+  else if (score === 0) r.lost++;
+}
+
+/** "8 won, 2 drawn, 3 lost" (the ones with none left out; "no results" when all are). */
+export function wdlText(r: Wdl): string {
+  const parts = [r.won && `${r.won} won`, r.drawn && `${r.drawn} drawn`, r.lost && `${r.lost} lost`].filter(Boolean);
+  return parts.length ? parts.join(', ') : 'no results';
+}
+
 export interface PrepStats {
   games: number;
   /** Your points (1 a win, ½ a draw). */
   points: number;
+  /** Won, drawn and lost: all of them, and by how the game left your prep. */
+  wdl: Wdl;
+  wdlByKind: Record<Exit, Wdl>;
   byKind: Record<Exit, number>;
   /** Points by how the game left your prep. */
   pointsByKind: Record<Exit, number>;
@@ -152,6 +181,8 @@ export const CLEAR = 70;
 export function prepStats(games: readonly PrepGame[], evalOf: EvalOf): PrepStats {
   const byKind = Object.fromEntries(EXITS.map((k) => [k, 0])) as Record<Exit, number>;
   const pointsByKind = { ...byKind };
+  const wdl: Wdl = { won: 0, drawn: 0, lost: 0 };
+  const wdlByKind = Object.fromEntries(EXITS.map((k) => [k, { won: 0, drawn: 0, lost: 0 }])) as Record<Exit, Wdl>;
   let points = 0;
   let plies = 0;
   let evalSum = 0;
@@ -162,6 +193,8 @@ export function prepStats(games: readonly PrepGame[], evalOf: EvalOf): PrepStats
   for (const g of games) {
     const pts = g.game.userScore ?? 0;
     points += pts;
+    addResult(wdl, g.game.userScore);
+    addResult(wdlByKind[g.kind], g.game.userScore);
     byKind[g.kind]++;
     pointsByKind[g.kind] += pts;
     plies += g.bookPlies;
@@ -178,6 +211,8 @@ export function prepStats(games: readonly PrepGame[], evalOf: EvalOf): PrepStats
   return {
     games: games.length,
     points,
+    wdl,
+    wdlByKind,
     byKind,
     pointsByKind,
     avgBookPlies: games.length ? plies / games.length : 0,
@@ -245,11 +280,11 @@ export function verdictOf(s: PrepStats): Verdict | undefined {
   const forgot = s.byKind['you-deviated'];
   if (forgot >= 2 && forgot / s.games >= 0.25) return { tone: 'bad', text: `You forgot your prep in ${forgot} of ${s.games} games`, act: 'drill' };
   if (s.avgEval !== undefined && s.evaluated >= 3 && s.avgEval <= -50)
-    return { tone: 'bad', text: `You come out of your prep worse: ${fmtPawns(s.avgEval)} on average`, act: 'ends' };
+    return { tone: 'bad', text: 'You come out of your prep clearly worse on average', act: 'ends' };
   const left = s.byKind['opponent-deviated'];
   if (left / s.games >= 0.5 && s.avgBookPlies < 12) return { tone: 'warn', text: `Opponents leave your lines early, by move ${Math.ceil(s.avgBookPlies / 2) + 1} on average`, act: 'exits' };
-  if (s.points / s.games >= 0.6 && (s.avgEval === undefined || s.avgEval >= 0)) return { tone: 'good', text: `Working: you score ${pctOf(s.points / s.games)}`, act: 'exits' };
-  if (s.points / s.games < 0.4) return { tone: 'warn', text: `You score ${pctOf(s.points / s.games)} here`, act: 'exits' };
+  if (s.points / s.games >= 0.6 && (s.avgEval === undefined || s.avgEval >= 0)) return { tone: 'good', text: `Working: ${wdlText(s.wdl)}`, act: 'exits' };
+  if (s.points / s.games < 0.4) return { tone: 'warn', text: `More losses than wins here: ${wdlText(s.wdl)}`, act: 'exits' };
   return undefined;
 }
 
