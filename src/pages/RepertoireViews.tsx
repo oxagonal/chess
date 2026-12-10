@@ -73,6 +73,36 @@ export function ViewTabs({ view, onChange }: { view: ViewKind; onChange: (v: Vie
   );
 }
 
+/**
+ * The overview's way into the other views: one line, each a link with its icon — what's behind them
+ * (how well you know your lines, how much of your games they cover, how they do in your games).
+ */
+export function DetailLinks({ onView }: { onView: (v: ViewKind) => void }) {
+  const what: Record<Exclude<ViewKind, 'overview'>, string> = {
+    memory: 'how well you know each line',
+    coverage: 'how much of your games they cover',
+    results: 'results and how your prep ends',
+  };
+  return (
+    <div className="panel col detail-links" role="navigation" aria-label="Details">
+      <h2 style={{ margin: 0 }}>Details</h2>
+      {VIEWS.filter((v) => v.id !== 'overview').map((v) => (
+        <button key={v.id} className={`detail-link ${v.id}`} onClick={() => onView(v.id)}>
+          <span className="view-tab-icon" aria-hidden>
+            {ICON[v.id as Exclude<ViewKind, 'overview'>]}
+          </span>
+          <span className="detail-link-text">
+            <b>{v.label}</b> <span className="muted small">{what[v.id as Exclude<ViewKind, 'overview'>]}</span>
+          </span>
+          <span className="detail-link-go" aria-hidden>
+            ›
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** A thin bar of segments (spans, so it can sit inside a button). */
 function MiniBar({ segs }: { segs: { cls: string; grow: number; title: string }[] }) {
   return (

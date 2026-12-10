@@ -737,6 +737,43 @@ button.danger-ghost { color: var(--warn); border-color: rgba(214, 160, 60, 0.5);
 .todo-list li { display: flex; align-items: center; gap: 8px; padding: 5px 0; border-top: 1px solid var(--border-soft); }
 .todo-list li:first-child { border-top: none; padding-top: 0; }
 .todo-list li > button { flex: none; }
+/* From your games: the top of the Repertoire tab. A row per place a recent game left your lines: its
+   board, what happened, how it goes at your level, and one button. */
+.inbox { gap: 10px; }
+.inbox-head { gap: 8px; }
+.inbox-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.inbox-item { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border-soft); }
+.inbox-item:first-child { border-top: none; padding-top: 2px; }
+.inbox-board { width: 76px; height: 76px; border-radius: 3px; overflow: hidden; display: block; }
+.inbox-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; line-height: 1.35; }
+.inbox-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-what { font-size: 14.5px; }
+.inbox-act { align-self: center; }
+.inbox-losses { padding: 8px 10px; border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.04); color: var(--muted); line-height: 1.45; }
+.inbox-losses b { color: var(--text); }
+@media (max-width: 640px) {
+  .inbox-item { grid-template-columns: 60px minmax(0, 1fr); column-gap: 10px; }
+  .inbox-board { width: 60px; height: 60px; grid-row: span 2; align-self: start; margin-top: 4px; }
+  .inbox-act { grid-column: 2; justify-self: start; }
+}
+/* A chapter's status under its name, after its opening: what your games left open in it. */
+.map-row-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.map-row-status { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.ch-status { font-size: 12px; font-weight: 650; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.ch-status.bad { background: rgba(224, 90, 85, 0.16); color: #f1a7a5; }
+.ch-status.warn { background: rgba(232, 161, 60, 0.16); color: #f0c27f; }
+.ch-status.ok { color: var(--muted); font-weight: 500; padding-left: 0; }
+.common-gaps { gap: 8px; }
+.common-gaps h2 { font-size: 15px; }
+.backlog-note { margin-top: 4px; color: #f0c27f; }
+.depth-note { border-left: 3px solid #f0c27f; line-height: 1.45; }
+/* Details: the way into Memory, Coverage and In games. */
+.detail-links { gap: 2px; }
+.detail-links h2 { margin-bottom: 6px !important; }
+button.detail-link { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 4px; border: none; border-top: 1px solid var(--border-soft); border-radius: 0; background: none; font-weight: 500; }
+button.detail-link:hover:not(:disabled) { background: rgba(255, 255, 255, 0.03); }
+.detail-link-text { flex: 1; min-width: 0; white-space: normal; line-height: 1.35; }
+.detail-link-go { color: var(--faint); font-size: 18px; }
 .todo-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .todo-what .str-swatch { width: 9px; height: 9px; }
 .todo-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

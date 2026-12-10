@@ -49,9 +49,11 @@ import { ImportWizard } from '../components/ImportWizard';
 import { ChapterSection, CoverageHeadline, MemoryHeadline, runScopeOf, useMapData, type MapData } from './RepertoireMap';
 import { CoverageDetails, CoverageRunBar, scopeGaps, type ScopeGap } from './Coverage';
 import { TrainingDetails, useScopeInsights, type ScopeInsights } from './Insights';
-import { metInGames, PrepPayoff, prepInScope, usePrepGames } from './PrepPayoff';
-import { MovesGivingUp, useLinesWeighed } from './Weighed';
-import { DueForecast, isView, Scorecard, StrengthHistory, ViewTabs, type ViewKind } from './RepertoireViews';
+import { DepthNote, metInGames, PrepPayoff, usePrepGames } from './PrepPayoff';
+import { openIn, type InboxRow } from '../lib/prepPayoff';
+import { barTitle, LinesBelowBar, useLinesWeighed } from './Weighed';
+import { DetailLinks, DueForecast, isView, StrengthHistory, ViewTabs, type ViewKind } from './RepertoireViews';
+import { FromYourGames, useInboxRows } from './FromYourGames';
 
 const SCOPE_KEY = 'chess-prep:mapScope';
 const VIEW_KEY = 'chess-prep:mapView';
@@ -117,14 +119,30 @@ export function RepertoireHub({ route }: PageProps) {
       ) : (
         <MapTraining>
           {(train) => (
-            <>
-              <TodayPanel train={train} bothColors={bothColors} />
-              <div className="row map-scope">
-                <ScopeSelect value={scopeId} onChange={(id) => openScope(id)} chapters={chapters} collections={collections} />
-              </div>
-              <MapView key={scopeId} scopeId={scopeId} chapters={chapters} collections={collections} train={train} view={shown} onView={changeView} />
-              <KeepScroll scopeId={scopeId} />
-            </>
+            <GamesInbox chapters={chapters}>
+              {(prepGames, rows) => (
+                <>
+                  {/* What your games say to do (all your chapters), then today's reviews: the overview's top. */}
+                  {shown === 'overview' && <FromYourGames games={prepGames} rows={rows} chapters={chapters} />}
+                  <TodayPanel train={train} bothColors={bothColors} />
+                  <div className="row map-scope">
+                    <ScopeSelect value={scopeId} onChange={(id) => openScope(id)} chapters={chapters} collections={collections} />
+                  </div>
+                  <MapView
+                    key={scopeId}
+                    scopeId={scopeId}
+                    chapters={chapters}
+                    collections={collections}
+                    train={train}
+                    view={shown}
+                    onView={changeView}
+                    prepGames={prepGames}
+                    rows={rows}
+                  />
+                  <KeepScroll scopeId={scopeId} />
+                </>
+              )}
+            </GamesInbox>
           )}
         </MapTraining>
       )}
@@ -207,6 +225,15 @@ function KeepScroll({ scopeId }: { scopeId: string }) {
   return null;
 }
 
+/* ---------------------------------------------------------- from your games */
+
+/** Your games in your lines (the Games tab's period), and the places they left open. */
+function GamesInbox({ chapters, children }: { chapters: Chapter[]; children: (games: PrepGame[] | undefined, rows: InboxRow[] | undefined) => ReactNode }) {
+  const games = usePrepGames(chapters);
+  const rows = useInboxRows(games);
+  return <>{children(games, rows)}</>;
+}
+
 /* -------------------------------------------------------------------- today */
 
 /**
@@ -216,20 +243,29 @@ function KeepScroll({ scopeId }: { scopeId: string }) {
 interface Training {
   data?: TrainingData;
   now: number;
-  /** New moves today's limit still allows. */
+  /** New moves today's limit still allows (none while reviews have piled up: see BACKLOG). */
   newLeft: number;
+  /** Reviews have piled up past BACKLOG: catch up before learning anything new. */
+  backlog: boolean;
   learnedToday?: number;
   countsOf: (scopeId: string, chapterIds?: readonly string[]) => TrainCounts | undefined;
 }
+
+/**
+ * More moves due than this (about ten minutes of reviewing) and Learn waits: keep reviews to a few
+ * minutes a day, and when they pile up, add nothing new until you've caught up (Nate Solon's rule).
+ */
+const BACKLOG = 60;
 
 function MapTraining({ children }: { children: (t: Training) => ReactNode }) {
   const settings = useSettings();
   const now = useNow();
   const data = useLiveQuery(() => loadTrainingData(), []);
   const learnedToday = useLiveQuery(learnedTodayCount, [now]);
-  const newLeft = Math.max(0, settings.newPerDay - (learnedToday ?? 0));
   const countsOf = (scopeId: string, chapterIds?: readonly string[]) => (data ? trainCounts(scopeId, data, now, chapterIds) : undefined);
-  return <>{children({ data, now, newLeft, learnedToday, countsOf })}</>;
+  const backlog = (countsOf('all')?.due ?? 0) > BACKLOG;
+  const newLeft = backlog ? 0 : Math.max(0, settings.newPerDay - (learnedToday ?? 0));
+  return <>{children({ data, now, newLeft, backlog, learnedToday, countsOf })}</>;
 }
 
 /**
@@ -255,6 +291,9 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
           <>
             <b>{all.due}</b> due · <b>{Math.min(train.newLeft, all.fresh)}</b> new of {settings.newPerDay} a day · <b>{train.learnedToday ?? 0}</b> learned
             today
+            {train.backlog && all.fresh > 0 && (
+              <div className="backlog-note">Over {BACKLOG} reviews are waiting: catch up on them before learning new moves.</div>
+            )}
           </>
         ) : (
           '…'
@@ -267,11 +306,14 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
       </label>
       <div className="how-row">
         <HowCounted label="How do Learn and Review work?">
-          <b>Learn</b> shows you new moves line by line, then has you replay them from memory; moves you already know are played for you.{' '}
+          <b>Learn</b> shows you new moves line by line, then has you replay them from memory; moves you already know are played for you.
+          Moves from positions you've reached in your own games (in your games range) come first.{' '}
           <b>Review</b> quizzes moves that are due: you play the whole line from move 1 to the end of the branch, so you meet them as they
           arise in a game, and a move on the way you haven't learned yet is taught right there. <b>Drill</b> (on a chapter's row, or your
           weakest moves) practices whenever you like. Scheduling uses FSRS; the answer timer (⚙ in a session) makes slow answers Hard and
-          instant ones on well-known moves Easy. <b>Only train positions as common as your goal</b> leaves rarer positions out of Learn and
+          instant ones on well-known moves Easy. When more than {BACKLOG} moves are due, Learn waits until you've caught up: a few
+          minutes of reviews a day keeps what you know, and new moves on top of a pile only make it bigger.{' '}
+          <b>Only train positions as common as your goal</b> leaves rarer positions out of Learn and
           Review, for each color or repertoire with a Coverage run. Single moves you don't want trained at all: right-click them in the
           builder.
         </HowCounted>
@@ -289,6 +331,8 @@ function MapView({
   train,
   view,
   onView,
+  prepGames,
+  rows,
 }: {
   scopeId: string;
   chapters: Chapter[];
@@ -296,20 +340,16 @@ function MapView({
   train: Training;
   view: ViewKind;
   onView: (v: ViewKind) => void;
+  /** Your games in your lines (the Games tab's period): what In games is about, and which gaps you've met. */
+  prepGames?: PrepGame[];
+  /** The places they left open (From your games): each chapter's status. */
+  rows?: InboxRow[];
 }) {
   const data = useMapData(scopeId, chapters, collections);
   const insights = useScopeInsights(scopeId);
   const [panel, setPanel] = useState<ChapterPanel>(null);
   const todo = useTodo();
-  // Your games in your lines (the Games tab's period): what In games is about, and which gaps you've met.
-  const prepGames = usePrepGames(chapters);
   const { scope, maps, graphs, names } = data;
-  const scopeKey = scope ? `${scope.id}|${scope.chapterIds.join()}` : '';
-  const scopeGames = useMemo(
-    () => (prepGames && scope ? prepInScope(prepGames, scope) : undefined),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [prepGames, scopeKey],
-  );
   const scopeCards = useMemo(() => (insights ? [...insights.cardById.values()] : undefined), [insights]);
   if (!scope || !maps || !graphs) return <div className="muted">Loading…</div>;
 
@@ -329,6 +369,7 @@ function MapView({
   const self = chapter && parts.find((p) => p.id === chapter.id);
   const gaps = scopeGaps(data.gapRun, under, self ? (key) => holeChapter(self, key, parts, names) : undefined);
   const met = metInGames(prepGames, scope.color);
+  const chapterGames = chapter && prepGames?.filter((g) => g.chapterId === chapter.id);
   // A line in the builder, on the phone tab that suits it (the explorer, to answer a gap): in the
   // chapter whose position it is, that chapter's way.
   const openLine = async (sans: string[], tab?: 'explorer' | 'moves') => {
@@ -350,10 +391,39 @@ function MapView({
     setTimeout(() => document.getElementById('map-gaps')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   };
 
-  const chapters_ = (
+  // A chapter's status from your games: places to answer, moves to drill — or ✓ when they left nothing open.
+  const gamesIn = (id: string) => prepGames?.filter((g) => g.chapterId === id).length ?? 0;
+  const status = (ch: Chapter) => {
+    if (!rows) return null;
+    const { answer, drill } = openIn(rows, ch.id);
+    const n = gamesIn(ch.id);
+    if (!answer && !drill)
+      return n ? (
+        <span className="ch-status ok" title={`Nothing open from your ${n} recent game${n === 1 ? '' : 's'} in it`}>
+          ✓ {n} game{n === 1 ? '' : 's'}
+        </span>
+      ) : null;
+    return (
+      <>
+        {drill > 0 && (
+          <span className="ch-status bad" title="Places your recent games show you forgot your move: drill them (From your games, above)">
+            {drill} to drill
+          </span>
+        )}
+        {answer > 0 && (
+          <span className="ch-status warn" title="Places your recent games left your lines with no answer yet (From your games, above)">
+            {answer} to answer
+          </span>
+        )}
+      </>
+    );
+  };
+  const chapterList = (plain: boolean) => (
     <>
       <ChapterSection
         data={data}
+        plain={plain}
+        status={plain ? status : undefined}
         actions={(ch) => {
           const c = train.countsOf(ch.id);
           // A chapter with no moves yet only has its menu.
@@ -389,6 +459,8 @@ function MapView({
       <ChapterPanelView panel={panel} onClose={() => setPanel(null)} />
     </>
   );
+  // The overview lists chapters plainly; one chapter shows its lines (by strength), as before.
+  const chapters_ = chapterList(scope.kind !== 'chapter');
   // Your repertoires: sets of this color's chapters.
   const sets = <RepertoireSets color={scope.color} />;
 
@@ -406,20 +478,14 @@ function MapView({
   const loading = <div className="muted">Loading…</div>;
   return (
     <>
-      <ViewTabs view={view} onChange={onView} />
+      {view !== 'overview' && <ViewTabs view={view} onChange={onView} />}
 
       {view === 'overview' && (
         <>
-          <Scorecard data={data} games={scopeGames} gaps={data.gapRun ? gaps.length : undefined} onView={onView} />
-          <div className="panel col map-todo" role="region" aria-label="To do">
-            <h2 className="todo-heading">To do</h2>
-            <div className="todo-groups">
-              <GapsTodo todo={todo} data={data} gaps={gaps} met={met} onOpen={(sans) => openLine(sans, 'explorer')} onFill={fillGaps} />
-              <WeakTodo todo={todo} scopeId={scopeId} insights={insights} />
-              <PlansTodo todo={todo} scope={scope} insights={insights} probs={data.gapRun?.probs} onOpen={(sans) => openLine(sans, 'moves')} />
-            </div>
-          </div>
+          {chapter && chapterGraph && chapterGames && <DepthNote graph={chapterGraph} games={chapterGames} />}
           {chapters_}
+          <CommonGaps gaps={gaps} run={!!data.gapRun} onOpen={(sans) => openLine(sans, 'explorer')} onAll={() => onView('coverage')} />
+          <DetailLinks onView={onView} />
           {sets}
         </>
       )}
@@ -429,6 +495,13 @@ function MapView({
           <MemoryHeadline data={data} subject={subject}>
             <StrengthHistory lines={data.allLines} color={scope.color} today={data.today} />
           </MemoryHeadline>
+          <div className="panel col map-todo" role="region" aria-label="To do">
+            <div className="todo-groups">
+              <WeakTodo todo={todo} scopeId={scopeId} insights={insights} />
+              <PlansTodo todo={todo} scope={scope} insights={insights} probs={data.gapRun?.probs} onOpen={(sans) => openLine(sans, 'moves')} />
+            </div>
+          </div>
+          {chapterList(false)}
           <Section title="Coming up">{scopeCards ? <DueForecast cards={scopeCards} today={data.today} /> : loading}</Section>
           <Section title="Your training">{insights ? <TrainingDetails scopeId={scopeId} data={insights} /> : loading}</Section>
         </>
@@ -488,8 +561,8 @@ function InGames({
   return (
     <>
       <PrepPayoff scope={scope} chapters={chapters} all={prepGames} weighed={weighed} onOpen={onOpen} />
-      <Section title="Moves that give up the most" className="weighed-panel">
-        <MovesGivingUp w={weighed} scope={scope} onOpen={onOpen} />
+      <Section title={barTitle(scope.color)} className="weighed-panel">
+        <LinesBelowBar w={weighed} scope={scope} onOpen={onOpen} />
       </Section>
     </>
   );
@@ -597,6 +670,43 @@ const boostHint = (deep: number): Record<GapBoost, string> => ({
   sharp: "Rarer than your goal, but only one or two of your moves hold after it: a sharp line, prepared until it's quiet",
   chapter: 'Rarer than your overall goal, but common within its chapter: each chapter covers at least 1 in N of its own games (Goal → change)',
 });
+
+/**
+ * On the overview, after the chapters: the two commonest positions at your level your lines don't
+ * answer yet (rare ones you can work out at the board), and a way to all of them.
+ */
+function CommonGaps({ gaps, run, onOpen, onAll }: { gaps: ScopeGap[]; run: boolean; onOpen: (sans: string[]) => void; onAll: () => void }) {
+  if (!run || !gaps.length) return null;
+  return (
+    <div className="panel col common-gaps" role="region" aria-label="Common gaps">
+      <div className="row">
+        <h2 style={{ margin: 0 }}>Common at your level, no answer yet</h2>
+      </div>
+      <ul className="todo-list">
+        {gaps.slice(0, 2).map((g) => (
+          <li key={g.key}>
+            <span className="todo-what">
+              <span className="mono small todo-line" title={g.path.length ? formatLine(g.path) : undefined}>
+                {lineTail(g.path)}
+              </span>
+              <span className="muted small">
+                {g.san ? 'no answer' : 'your move'} · {oneIn(g.prob)} games
+              </span>
+            </span>
+            <button className="small" onClick={() => onOpen(g.path)}>
+              Add a move
+            </button>
+          </li>
+        ))}
+      </ul>
+      {gaps.length > 2 && (
+        <button className="linklike small" onClick={onAll}>
+          All {gaps.length} gaps
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** The common positions your lines don't answer, likeliest first — each opens where to add the move; Fill these, the first. */
 function GapsTodo({

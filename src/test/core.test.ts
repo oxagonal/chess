@@ -3,7 +3,7 @@ import { keyOf, playSan, playUci, posFromFen, START_KEY, startPos, formatLine, k
 import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
 import { graphToPgn, pgnToEdges, tokenizeMoveText } from '../lib/pgn';
-import { newMovesQuiz, planLine, orderCards } from '../lib/trainer';
+import { metFirst, newMovesQuiz, planLine, orderCards } from '../lib/trainer';
 import { isSharp, movesThatHold } from '../lib/sharp';
 import { puzzleTilt, tiltCheck } from '../lib/tilt';
 import { behind, behindTargets, gameDurationMs, periodBounds, planTotals, tooMuchOpenings, weekStart } from '../lib/plan';
@@ -331,6 +331,15 @@ describe('trainer planning', () => {
     const bb5 = byLine(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5']);
     const byProb = orderCards(cards, g, { [bb5.fromKey]: 1 });
     expect(byProb[0].san).toBe('Bb5');
+  });
+
+  it('puts moves from positions met in your games first, keeping each group in order', () => {
+    const cards = orderCards(g.myMoves().map((m) => newCard({ id: m.id, color: 'white', fromKey: m.fromKey, san: m.san })), g);
+    const bb5 = byLine(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5']);
+    const met = metFirst(cards, new Set([bb5.fromKey]));
+    expect(met[0].san).toBe('Bb5');
+    expect(met.slice(1).map((c) => c.id)).toEqual(cards.filter((c) => c.fromKey !== bb5.fromKey).map((c) => c.id));
+    expect(metFirst(cards, new Set())).toBe(cards);
   });
 });
 

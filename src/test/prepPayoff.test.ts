@@ -3,7 +3,7 @@ import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
 import { unionGraph } from '../lib/chapters';
 import { keysAlong } from '../lib/pgn';
-import { exitGroups, fmtPawns, prepGames, prepStats, verdictOf, wdlText, yourCp } from '../lib/prepPayoff';
+import { depthCheck, exitGroups, fmtPawns, inboxRows, lossesAfterTheOpening, openIn, prepGames, prepStats, verdictOf, wdlText, yourCp } from '../lib/prepPayoff';
 import type { RepMove, StoredGame } from '../lib/types';
 
 let n = 0;
@@ -110,5 +110,72 @@ describe('prep payoff', () => {
     // Games from before you had any lines for that color are left out.
     const blank = [{ rep: { id: 'black', name: 'Black', color: 'black' as const }, graph: unionGraph('black', later.map((m) => ({ ...m, createdAt: 1_000 }))) }];
     expect(prepGames([game('e4 c5 Nf3 d6', 0, { playedAt: 500 })], blank, refs)).toEqual([]);
+  });
+
+  it('counts a move you forgot as dealt with once you make the move you played your own', () => {
+    // You played 5...g6 instead of 5...a6; since the game, 5...g6 is one of your moves too.
+    const later = movesFromLines('naj', 'black', ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6']).map((m) => ({ ...m, createdAt: 1_000 }));
+    const naj2 = [...najdorf, ...later.filter((m) => !najdorf.some((x) => x.id === m.id))];
+    const graphs = [{ rep: { id: 'black', name: 'Black', color: 'black' as const }, graph: unionGraph('black', [...naj2, ...other]) }];
+    const refs = [{ ...chapters[0], graph: new RepGraph('black', naj2) }, chapters[1]];
+    const [g] = prepGames([game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3', 0, { playedAt: 500 })], graphs, refs);
+    expect(g).toMatchObject({ kind: 'you-deviated', played: 'g6', expected: ['a6'], answeredSince: true });
+  });
+
+  it('lists the places still open from your games, newest first', () => {
+    const pg = prepGames(
+      [
+        game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 f3 e5', 0, { playedAt: 100 }), // they left (6.f3)
+        game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 g6', 0, { playedAt: 300 }), // you forgot 4...Nf6
+        game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 f3 e6', 1, { playedAt: 200 }), // they left (6.f3) again
+        game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5', 1, { playedAt: 400 }), // line ended
+      ],
+      colorGraphs,
+      chapters,
+    );
+    const rows = inboxRows(pg, () => false);
+    expect(rows.map((x) => [x.kind, x.games.length, x.color])).toEqual([
+      ['end-of-prep', 1, 'black'],
+      ['you-deviated', 1, 'black'],
+      ['opponent-deviated', 2, 'black'],
+    ]);
+    expect(openIn(rows, 'naj')).toEqual({ answer: 2, drill: 1 });
+    // Reviewed your move right since the game: the place you forgot is dealt with.
+    const ids: string[][] = [];
+    const after = inboxRows(pg, (cardIds, since) => {
+      ids.push(cardIds);
+      return since === 300;
+    });
+    expect(after.map((x) => x.kind)).toEqual(['end-of-prep', 'opponent-deviated']);
+    expect(ids).toEqual([[`${keyAfter('e4 c5 Nf3 d6 d4 cxd4 Nxd4')}|Nf6`]]);
+  });
+
+  it('tells losses you came out of the opening fine from ones you came out of worse', () => {
+    const pg = prepGames(
+      [
+        game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 f3 e5', 0),
+        game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 f3 e6', 0),
+        game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 g6', 0),
+        game('e4 c5 b3 Nc6', 1),
+      ],
+      colorGraphs,
+      chapters,
+    );
+    // White's view: +0.2 (fine for Black), +1.5 (clearly worse), none, and a win (not counted).
+    const evals = [{ cp: 20 }, { cp: 150 }, undefined, { cp: -300 }];
+    expect(lossesAfterTheOpening(pg, (g) => evals[pg.indexOf(g)])).toEqual({ losses: 2, fine: 1 });
+  });
+
+  it('says when a chapter goes far deeper than its games', () => {
+    const deep = before(movesFromLines('naj', 'black', ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O O-O-O Nbd7 g4 b5 g5 b4']));
+    const deepChapters = [{ ...chapters[0], graph: new RepGraph('black', deep) }, chapters[1]];
+    const graphs = [{ ...colorGraphs[0], graph: unionGraph('black', [...deep, ...other]) }];
+    const left = (k: number) => prepGames(Array.from({ length: k }, () => game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 f3 e5', 0)), graphs, deepChapters);
+    // Lines to move 12; the games leave on move 5 (5.f3).
+    expect(depthCheck(deepChapters[0].graph, left(5))).toEqual({ lineMove: 12, leaveMove: 5, games: 5, tooDeep: true });
+    // Too few games to say so.
+    expect(depthCheck(deepChapters[0].graph, left(4))?.tooDeep).toBe(false);
+    // Games that reached the end of a line don't count as leaving it.
+    expect(depthCheck(deepChapters[0].graph, prepGames([game('e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O O-O-O Nbd7 g4 b5 g5 b4 Ne2', 1)], graphs, deepChapters))).toBeUndefined();
   });
 });

@@ -229,6 +229,18 @@ export function orderCards(cards: ReviewCard[], graph: RepGraph, probs?: Record<
 }
 
 /**
+ * Learn order: moves from positions you've reached in your own games come first (Solon: learn what
+ * comes up), each group keeping its order. `met`: position keys from your recent games.
+ */
+export function metFirst(cards: ReviewCard[], met: ReadonlySet<string>): ReviewCard[] {
+  if (!met.size) return cards;
+  const first: ReviewCard[] = [];
+  const rest: ReviewCard[] = [];
+  for (const c of cards) (met.has(c.fromKey) ? first : rest).push(c);
+  return [...first, ...rest];
+}
+
+/**
  * Keep only cards whose position is reached at least `threshold` of the time — `boost` times less
  * often where the line is prepared deeper (see coverage DEEPER).
  */

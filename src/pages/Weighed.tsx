@@ -1,8 +1,8 @@
 /**
  * Your moves at your level (on the chapter cards of the Repertoire tab's In games view): per chapter,
  * how you'd score with your choices at your level against the database's average from where the
- * chapter starts, the moves the engine says give up the most (each one you can mark as played on
- * purpose), how much there is to know and how much you've learned, and how well you actually recall
+ * chapter starts, the lines that end below the engine's bar (END_BAR; each one you can mark as played
+ * on purpose), how much there is to know and how much you've learned, and how well you actually recall
  * it. Tradeoffs side by side, not a grade: see lib/tradeoffs.
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -18,17 +18,43 @@ import { formatLine, moveNumberPrefix, START_KEY } from '../lib/chess';
 import { oneIn } from '../lib/coverage';
 import type { RepGraph } from '../lib/graph';
 import { isNew } from '../lib/srs';
-import { givenUp, NOTABLE_LOSS, recallRate, scoreFor, shrink, weighFrom, yourCommonMoves, type Weighed, type YourMoveAt } from '../lib/tradeoffs';
+import {
+  belowBar,
+  END_BAR,
+  endsBelowBar,
+  recallRate,
+  scoreFor,
+  shrink,
+  weighFrom,
+  yourCommonEnds,
+  yourCommonMoves,
+  type LineEndAt,
+  type Weighed,
+  type YourMoveAt,
+} from '../lib/tradeoffs';
 import type { Chapter, CoverageResult, RepMove } from '../lib/types';
 import { lichessParams } from '../services/coverage';
 import { paramsLabel } from '../services/explorer';
-import { knownLoss, prefetchResults, resultsLookup, useMoveLosses } from '../services/tradeoffs';
+import { prefetchResults, resultsLookup } from '../services/tradeoffs';
+import { knownEval, requestLocalEvals, usePrepEvals } from '../services/prepEvals';
+import { fmtPawns, yourCp } from '../lib/prepPayoff';
+import type { Color } from '../lib/chess';
 import type { MapData } from './RepertoireMap';
 
 /** Recall is counted over this many days of reviews. */
 const RECALL_DAYS = 90;
-/** The moves that give up the most: this many shown, the rest on demand. */
+/** The lines that end below the bar: this many shown, the rest on demand. */
 const FEW = 5;
+
+/** The bar, in words (see END_BAR). */
+export const barRule = (color: Color) =>
+  color === 'white' ? 'with White a line should end at least equal (not −0.3 or worse)' : 'with Black a line should end no worse than about +1 for White';
+
+/** Your centipawns as the engine shows them (White's view): +1.2, −0.4. */
+const whiteView = (cp: number, color: Color) => fmtPawns(color === 'white' ? cp : -cp);
+
+/** What the list of lines below the bar is called. */
+export const barTitle = (color: Color) => (color === 'white' ? 'Lines that end worse than equal' : 'Lines that end at +1 for White or more');
 
 interface Row {
   chapter: Chapter;
@@ -40,6 +66,8 @@ interface Row {
   threshold: number;
   /** Your moves in it that come up that often, likeliest first. */
   moves: YourMoveAt[];
+  /** Where its lines end, at positions that come up that often. */
+  ends: LineEndAt[];
 }
 
 export interface Walked {
@@ -51,14 +79,15 @@ export interface Walked {
 
 /** One chapter's side of the tradeoffs: score at your level, the engine's check, how much to know, recall. */
 export interface ChapterWeighed {
+  color: Color;
   walked?: Walked;
-  engine: ReturnType<typeof givenUp>;
+  engine: ReturnType<typeof endsBelowBar>;
   /** Your moves in it that come up at least as often as its goal. */
   moves: number;
   recall?: { right: number; n: number };
 }
 
-type Flagged = YourMoveAt & { loss: number; chapter: Chapter };
+type Flagged = LineEndAt & { cp: number; chapter: Chapter };
 
 export interface WeighedData {
   /** No coverage run yet (nothing to weigh against); it updates by itself. */
@@ -68,10 +97,12 @@ export interface WeighedData {
   overall?: Walked;
   /** Some positions have no results at your level yet. */
   noData: boolean;
-  /** The moves that give up the most, across the scope: how much, times how often (each once). */
+  /** The line ends below the bar (END_BAR), across the scope: how far below, times how often (each once). */
   flagged: Flagged[];
-  /** Moves still to check with the engine. */
+  /** Line ends still to look up. */
   pending: number;
+  /** Line ends Lichess's cloud has no evaluation for (Stockfish can check them). */
+  unknown: string[];
 }
 
 /**
@@ -98,21 +129,35 @@ export function useLinesWeighed({ data, scope, chapters, graph }: { data: MapDat
         const reach = run.probs[anchor];
         const own = settings.chapterOneInN > 0 && reach ? reach / settings.chapterOneInN : Infinity;
         const threshold = Math.min(run.threshold, own);
-        return { chapter, graph: g, anchor, reach, threshold, moves: yourCommonMoves(g, run.probs, threshold, anchor) };
+        return {
+          chapter,
+          graph: g,
+          anchor,
+          reach,
+          threshold,
+          moves: yourCommonMoves(g, run.probs, threshold, anchor),
+          ends: yourCommonEnds(g, run.probs, threshold, anchor),
+        };
       });
   }, [run, data.graphs, data.names, chapters, scope, settings.chapterOneInN]);
 
-  // Every move checked with the engine, likeliest first (each once: chapters share positions).
-  const toCheck = useMemo(() => {
-    const seen = new Set<string>();
-    return rows
-      .flatMap((r) => r.moves)
-      .sort((a, b) => b.prob - a.prob)
-      .filter((m) => !seen.has(`${m.move.fromKey}#${m.move.uci}`) && !!seen.add(`${m.move.fromKey}#${m.move.uci}`))
-      .map((m) => ({ fromKey: m.move.fromKey, uci: m.move.uci }));
-  }, [rows]);
-  const { pending, version } = useMoveLosses(toCheck);
-  const lossAt = (m: YourMoveAt) => knownLoss(m.move.fromKey, m.move.uci);
+  // Every line end looked up (Lichess's cloud), likeliest first (each once: chapters share positions).
+  const toCheck = useMemo(
+    () => [
+      ...new Set(
+        rows
+          .flatMap((r) => r.ends)
+          .sort((a, b) => b.prob - a.prob)
+          .map((e) => e.key),
+      ),
+    ],
+    [rows],
+  );
+  const { pending, version } = usePrepEvals(toCheck);
+  const cpAt = (key: string) => {
+    const s = knownEval(key);
+    return s ? yourCp(s, color) : s;
+  };
 
   // The walks through each chapter's lines (and the whole scope's): from the explorer's cache, mostly.
   const [walked, setWalked] = useState<{ sig: string; by: Map<string, Walked>; noData: boolean }>();
@@ -160,24 +205,35 @@ export function useLinesWeighed({ data, scope, chapters, graph }: { data: MapDat
     return new Map<string, ChapterWeighed>(
       rows.map((r) => [
         r.chapter.id,
-        { walked: by?.get(r.chapter.id), engine: givenUp(r.moves.map((m) => ({ ...m, loss: lossAt(m) }))), moves: r.moves.length, recall: recallOf(r.graph) },
+        {
+          color,
+          walked: by?.get(r.chapter.id),
+          engine: endsBelowBar(
+            r.ends.map((e) => ({ ...e, cp: cpAt(e.key) })),
+            color,
+          ),
+          moves: r.moves.length,
+          recall: recallOf(r.graph),
+        },
       ]),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, by, version, logs]);
 
-  const flagged = useMemo(() => {
+  const { flagged, unknown } = useMemo(() => {
     const seen = new Set<string>();
     const out: Flagged[] = [];
+    const unknown: string[] = [];
     for (const r of rows)
-      for (const m of r.moves) {
-        const loss = lossAt(m);
-        const id = `${m.move.fromKey}#${m.move.san}`;
-        if (loss === undefined || loss === null || loss < NOTABLE_LOSS || seen.has(id)) continue;
-        seen.add(id);
-        out.push({ ...m, loss, chapter: r.chapter });
+      for (const e of r.ends) {
+        if (seen.has(e.key)) continue;
+        seen.add(e.key);
+        const cp = cpAt(e.key);
+        if (cp === null) unknown.push(e.key);
+        if (belowBar(cp, color)) out.push({ ...e, cp, chapter: r.chapter });
       }
-    return out.sort((a, b) => b.loss * b.prob - a.loss * a.prob);
+    const under = (f: Flagged) => (END_BAR[color] - f.cp) * f.prob;
+    return { flagged: out.sort((a, b) => under(b) - under(a)), unknown };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, version]);
 
@@ -188,6 +244,7 @@ export function useLinesWeighed({ data, scope, chapters, graph }: { data: MapDat
     noData: !!walked?.noData,
     flagged,
     pending,
+    unknown,
   };
 }
 
@@ -246,13 +303,19 @@ export function QualityFacts({ c }: { c: ChapterWeighed }) {
           )}
         </dd>
       </div>
-      <div title="Your moves that come up at least as often as your goal, checked with Lichess's cloud analysis: those giving up 0.4 or more against the engine's best">
+      <div title={`Where your lines end (after your move), at positions that come up at least as often as your goal, checked with Lichess's cloud analysis: ${barRule(c.color)}`}>
         <dt>Engine</dt>
         <dd>
-          {engine.notable ? (
-            <b className="warn-text">{engine.notable === 1 ? `! 1 move gives up ${(engine.worst / 100).toFixed(1)}` : `! ${engine.notable} give up 0.4+`}</b>
+          {engine.below ? (
+            <b className="warn-text">
+              {engine.below === 1 ? `! 1 line ends at ${whiteView(engine.worst, c.color)}` : `! ${engine.below} lines end ${c.color === 'white' ? 'below equal' : 'past +1'}`}
+            </b>
           ) : engine.checked ? (
             <b className="good-text">✓ sound</b>
+          ) : !engine.total ? (
+            <span className="muted">—</span>
+          ) : engine.unknown >= engine.total ? (
+            <span className="muted">not in the cloud</span>
           ) : (
             <span className="muted">checking…</span>
           )}
@@ -281,46 +344,54 @@ export function QualityFacts({ c }: { c: ChapterWeighed }) {
   );
 }
 
-/** The moves that give up the most across the scope (each can be marked as played on purpose), and how it's all counted. */
-export function MovesGivingUp({ w, scope, onOpen }: { w: WeighedData; scope: Scope; onOpen: (sans: string[], tab?: 'explorer' | 'moves') => void }) {
+/** The line ends below the bar across the scope (each can be marked as played on purpose), and how it's all counted. */
+export function LinesBelowBar({ w, scope, onOpen }: { w: WeighedData; scope: Scope; onOpen: (sans: string[], tab?: 'explorer' | 'moves') => void }) {
   const settings = useSettings();
   const [showAll, setShowAll] = useState(false);
   const [showPurpose, setShowPurpose] = useState(false);
   const level = paramsLabel(lichessParams(settings));
   if (w.waiting) return <div className="muted small">Waiting for a coverage run of your {colorName(scope.color)} chapters (it updates by itself).</div>;
-  const { flagged, pending } = w;
-  const notPurpose = flagged.filter((m) => !m.move.onPurpose);
-  const purpose = flagged.filter((m) => m.move.onPurpose);
+  const { flagged, pending, unknown } = w;
+  const color = scope.color;
+  const notPurpose = flagged.filter((e) => !e.purpose);
+  const purpose = flagged.filter((e) => e.purpose);
   const one = scope.kind === 'chapter';
 
-  const moveRow = (m: Flagged) => (
-    <li key={`${m.move.fromKey}#${m.move.san}`} className="weighed-move">
-      <button className="linklike mono" title="Open the position, with the explorer, where you play it" onClick={() => onOpen(m.path, 'explorer')}>
-        {m.path.length > 4 ? '… ' : ''}
-        {m.path.length ? `${formatLine(m.path.slice(-4), m.path.length - Math.min(4, m.path.length))} ` : ''}
-        <b>
-          {moveNumberPrefix(m.path.length, true)} {m.move.san}
-        </b>
-      </button>
-      <span className="muted small">
-        {' '}
-        gives up {(m.loss / 100).toFixed(1)} · comes up {m.prob >= 1 / 1.05 ? 'every game' : `in ${oneIn(m.prob)} games`}
-        {!one && ` · ${m.chapter.name}`}
-      </span>{' '}
-      <OnPurposeToggle move={m.move} compact />
-    </li>
-  );
+  const endRow = (e: Flagged) => {
+    const before = e.path.slice(0, -1);
+    return (
+      <li key={e.key} className="weighed-move">
+        <button className="linklike mono" title="Open the line in the builder" onClick={() => onOpen(e.path, 'moves')}>
+          {before.length > 4 ? '… ' : ''}
+          {before.length ? `${formatLine(before.slice(-4), before.length - Math.min(4, before.length))} ` : ''}
+          <b>
+            {moveNumberPrefix(before.length, true)} {e.last.san}
+          </b>
+        </button>
+        <span className="muted small">
+          {' '}
+          ends at <b>{whiteView(e.cp, color)}</b> · comes up {e.prob >= 1 / 1.05 ? 'every game' : `in ${oneIn(e.prob)} games`}
+          {!one && ` · ${e.chapter.name}`}
+        </span>{' '}
+        <OnPurposeToggle move={e.purpose ?? e.last} compact />
+      </li>
+    );
+  };
 
   return (
     <div className="col weighed" style={{ gap: 10 }}>
       {!notPurpose.length ? (
         <div className="muted small">
-          {pending ? `Checking your moves with Lichess's cloud analysis: ${pending.toLocaleString()} to go…` : 'None of your moves gives up 0.4 or more, by the engine.'}
+          {pending
+            ? `Checking where your lines end with Lichess's cloud analysis: ${pending.toLocaleString()} to go…`
+            : color === 'white'
+              ? 'All your common lines end equal or better, by the engine.'
+              : 'None of your common lines ends at +1 for White or more, by the engine.'}
           {purpose.length > 0 && ` (${purpose.length} you play on purpose.)`}
         </div>
       ) : (
         <>
-          <ul className="todo-list">{(showAll ? notPurpose : notPurpose.slice(0, FEW)).map(moveRow)}</ul>
+          <ul className="todo-list">{(showAll ? notPurpose : notPurpose.slice(0, FEW)).map(endRow)}</ul>
           <div className="row" style={{ gap: 12 }}>
             {notPurpose.length > FEW && (
               <button className="linklike small" onClick={() => setShowAll(!showAll)}>
@@ -331,12 +402,17 @@ export function MovesGivingUp({ w, scope, onOpen }: { w: WeighedData; scope: Sco
           </div>
         </>
       )}
+      {!pending && unknown.length > 0 && (
+        <button className="linklike small" style={{ alignSelf: 'flex-start' }} onClick={() => requestLocalEvals(unknown)}>
+          {unknown.length} line end{unknown.length === 1 ? '' : 's'} not in Lichess's cloud: check {unknown.length === 1 ? 'it' : 'them'} with Stockfish
+        </button>
+      )}
       {purpose.length > 0 && notPurpose.length > 0 && (
         <button className="linklike small" style={{ alignSelf: 'flex-start' }} onClick={() => setShowPurpose(!showPurpose)}>
           {showPurpose ? 'Hide' : 'Show'} the {purpose.length} you play on purpose
         </button>
       )}
-      {showPurpose && notPurpose.length > 0 && <ul className="todo-list">{purpose.map(moveRow)}</ul>}
+      {showPurpose && notPurpose.length > 0 && <ul className="todo-list">{purpose.map(endRow)}</ul>}
 
       <div className="how-row">
         <HowCounted>
@@ -344,9 +420,10 @@ export function MovesGivingUp({ w, scope, onOpen }: { w: WeighedData; scope: Sco
           twice the moves to know. <b>At your level</b>: the score you'd expect (wins plus half the draws, as in the explorer) against {level}, from where each chapter starts, following your lines (your
           moves as often as you play each, their replies as often as the database has them) and the database's result where your lines end or get
           rarer than your goal; small samples are pulled toward the average. The average is everyone's result from the same position. <b>Engine</b>:
-          your moves in positions that come up at least as often as your goal, checked with Lichess's cloud analysis against its best move (a tenth of a
-          pawn counts as equal, and +5 counts the same as +7). Mark a move <i>on purpose</i> when you play it for practical chances, and it stops
-          being pointed out. <b>Learned</b>: of your moves that come up that often, how many you've learned; <b>open</b>: their replies that
+          where your lines end (after your move), at positions that come up at least as often as your goal, checked with Lichess's cloud
+          analysis (+5 counts the same as +4). The bar is a rule of thumb from an FM: with White a line should end at least equal (not −0.3
+          or worse); with Black, no worse than about +1 for White. Mark a line's move <i>on purpose</i> when you play it for practical
+          chances (a gambit, say): every line through it stops being pointed out. <b>Learned</b>: of your moves that come up that often, how many you've learned; <b>open</b>: their replies that
           come up that often with no answer of yours yet. <b>Reviews right</b>: of your reviews of its moves over the last {RECALL_DAYS} days, how
           many you got right (anything but Again; the reviews are spaced so you'd get about {Math.round(settings.requestRetention * 10)} in 10
           right, so a lot fewer means the chapter isn't sticking).

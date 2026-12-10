@@ -31,7 +31,7 @@ import {
 import { clocksAt, formatClock, formatMoveTime, moveTimes } from '../lib/clocks';
 import { MaterialBalance } from '../components/MaterialBalance';
 import { Board, type Arrow } from '../components/Board';
-import { PhoneStudio } from '../components/PhoneStudio';
+import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { EvalBar } from '../components/EvalBar';
 import { PositionMenuItems, PositionTools } from '../components/PositionTools';
 import { MoveNote } from '../components/MoveNote';
@@ -1011,7 +1011,11 @@ function PrepActions({ game, r, graph }: { game: StoredGame; r: PrepResult; grap
   const pathToDev = r.ply !== undefined ? game.sans.slice(0, r.ply) : [];
   // Open it where it belongs: the chapter whose opening the line goes through, or all your chapters
   // of the color when that's unclear (adding a move there asks, or starts the right chapter).
-  const open = async (sans: string[]) => navigate(`repertoire/${await lineTarget(game.userColor, sans)}`, { line: sans.join(' ') });
+  // (On a phone, the studio opens on the explorer: what's played there, to choose your move.)
+  const open = async (sans: string[]) => {
+    choosePhoneTab('builder', 'explorer');
+    navigate(`repertoire/${await lineTarget(game.userColor, sans)}`, { line: sans.join(' ') });
+  };
   const chapter = !!graph;
   return (
     <div className="row" style={{ marginTop: 8 }}>
@@ -1029,10 +1033,15 @@ function PrepActions({ game, r, graph }: { game: StoredGame; r: PrepResult; grap
       )}
       {r.kind === 'opponent-deviated' && chapter && (
         <button className="primary small" onClick={() => void open([...pathToDev, r.played!])}>
-          Prepare an answer to {r.played}
+          Add your answer to {r.played}
         </button>
       )}
-      {(r.kind === 'end-of-prep' || r.kind === 'you-deviated') && chapter && (
+      {r.kind === 'end-of-prep' && chapter && (
+        <button className="primary small" onClick={() => void open(pathToDev.length ? pathToDev : game.sans.slice(0, r.bookPlies))}>
+          Add the next move
+        </button>
+      )}
+      {r.kind === 'you-deviated' && chapter && (
         <button className="small" onClick={() => void open(pathToDev)}>
           Open position in repertoire
         </button>

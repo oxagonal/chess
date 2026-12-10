@@ -51,8 +51,9 @@ export interface PrepGame {
   /** Its index in the game (a review's evals[outIndex]). */
   outIndex?: number;
   /**
-   * Your lines have it now: you've answered the move that took you out (with a move of yours after it)
-   * or taken the line that ended further, since the game. It still counts as it was then.
+   * Your lines have it now: you've answered the move that took you out (with a move of yours after it),
+   * taken the line that ended further, or made the move you played instead of yours one of your own,
+   * since the game. It still counts as it was then.
    */
   answeredSince?: boolean;
 }
@@ -110,7 +111,9 @@ export function prepGames(games: readonly StoredGame[], colorGraphs: readonly Re
             const e = r.played ? g.edge(keys[at], r.played) : undefined;
             return !!e && g.childrenOf(e.toKey).length > 0;
           })
-        : kind === 'end-of-prep' && now.some((g) => g.childrenOf(keys[at]).length > 0);
+        : kind === 'end-of-prep'
+          ? now.some((g) => g.childrenOf(keys[at]).length > 0)
+          : kind === 'you-deviated' && !!r.played && now.some((g) => !!g.edge(keys[at], r.played!)?.mine);
     out.push({
       game,
       kind,
@@ -288,6 +291,89 @@ export function exitGroups(games: readonly PrepGame[]): ExitGroup[] {
     by.set(id, grp);
   }
   return [...by.values()].sort((a, b) => b.games.length - a.games.length || b.lastPlayedAt - a.lastPlayedAt);
+}
+
+/**
+ * Is it the opening that loses your games? Of your losses with an evaluation where they left your prep,
+ * how many you came out of level or better (not clearly worse: above −CLEAR/2 for you) — lost later on.
+ */
+export function lossesAfterTheOpening(games: readonly PrepGame[], evalOf: EvalOf): { losses: number; fine: number } {
+  let losses = 0;
+  let fine = 0;
+  for (const g of games) {
+    if (g.game.userScore !== 0) continue;
+    const s = evalOf(g);
+    if (!s) continue;
+    losses++;
+    if (yourCp(s, g.game.userColor) > -CLEAR / 2) fine++;
+  }
+  return { losses, fine };
+}
+
+/** A chapter's depth against your games: how far its lines go, and where its games leave them. */
+export interface DepthCheck {
+  /** The move its lines end on (the middle line end). */
+  lineMove: number;
+  /** The move its games leave them on (the middle game, of those that left a line that went on). */
+  leaveMove: number;
+  /** Games that left a line that went on (one side played something else). */
+  games: number;
+  /** Its lines go DEEP_GAP+ moves past where its games leave them (with DEPTH_MIN_GAMES+ games): worth saying. */
+  tooDeep: boolean;
+}
+
+export const DEEP_GAP = 5;
+export const DEPTH_MIN_GAMES = 5;
+
+/** The middle value (the lower one of an even count). */
+function median(xs: readonly number[]): number {
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.floor((s.length - 1) / 2)];
+}
+
+/**
+ * How deep a chapter's lines go against where its games leave them. Learning lines far past where your
+ * games go is time the early moves your opponents actually play would pay back better (Solon, Studer).
+ */
+export function depthCheck(graph: RepGraph, games: readonly PrepGame[]): DepthCheck | undefined {
+  const depths = graph.depths();
+  const ends = graph
+    .leaves()
+    .map((k) => depths.get(k) ?? 0)
+    .filter((d) => d > 0);
+  const left = games.filter((g) => g.kind === 'opponent-deviated' || g.kind === 'you-deviated').map((g) => g.bookPlies + 1);
+  if (!ends.length || !left.length) return undefined;
+  const lineMove = Math.ceil(median(ends) / 2);
+  const leaveMove = Math.ceil(median(left) / 2);
+  return { lineMove, leaveMove, games: left.length, tooDeep: left.length >= DEPTH_MIN_GAMES && lineMove - leaveMove >= DEEP_GAP };
+}
+
+/** One place to deal with, from your games. */
+export interface InboxRow extends ExitGroup {
+  color: Color;
+}
+
+/**
+ * The places your games left your lines that are still open, newest first: not answered since (see
+ * PrepGame.answeredSince), and — where you forgot your move — not reviewed right since the last game.
+ */
+export function inboxRows(games: readonly PrepGame[], reviewedRight: (cardIds: string[], after: number) => boolean): InboxRow[] {
+  return exitGroups(games.filter((g) => !g.answeredSince))
+    .filter((x) => x.kind !== 'you-deviated' || !reviewedRight((x.expected ?? []).map((san) => `${x.key}|${san}`), x.lastPlayedAt))
+    .map((x) => ({ ...x, color: x.games[0].game.userColor }))
+    .sort((a, b) => b.lastPlayedAt - a.lastPlayedAt || b.games.length - a.games.length);
+}
+
+/** What's open in a chapter, from your games: places to answer, moves to drill. */
+export function openIn(rows: readonly InboxRow[], chapterId: string): { answer: number; drill: number } {
+  let answer = 0;
+  let drill = 0;
+  for (const x of rows) {
+    if (x.chapterId !== chapterId) continue;
+    if (x.kind === 'you-deviated') drill++;
+    else answer++;
+  }
+  return { answer, drill };
 }
 
 /** What a chapter's numbers say, in a few words (undefined: too few games, or nothing stands out). */

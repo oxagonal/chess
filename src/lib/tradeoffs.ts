@@ -245,26 +245,72 @@ function reachableFrom(graph: RepGraph, from: string): Set<string> {
 }
 
 /**
- * Evaluation given up in some lines: how many of your moves were checked, how many give up at least
- * NOTABLE_LOSS (`notable`, the most any of them gives up: `worst`), and how many of those you play on
- * purpose (counted apart, not in `notable`).
+ * The engine's bar for where your lines end, an FM's rule of thumb: with White a line should end at
+ * least level (not below −0.3 for you); with Black, no worse than about +1 for White. Your centipawns.
  */
-export function givenUp(moves: readonly (YourMoveAt & { loss?: number | null })[]): { notable: number; worst: number; onPurpose: number; checked: number } {
-  let notable = 0;
+export const END_BAR: Record<Color, number> = { white: -30, black: -100 };
+
+/** The end of one of your lines (after your move: their turn, nothing of theirs after it). */
+export interface LineEndAt {
+  key: string;
+  /** How often it comes up (the coverage run's). */
+  prob: number;
+  /** The way there. */
+  path: string[];
+  /** Your move into it. */
+  last: RepMove;
+  /** Your move on the way marked as played on purpose (a gambit, practical chances), the last one if several. */
+  purpose?: RepMove;
+}
+
+/**
+ * Where your lines end (after your move), under `from` when given, at positions that come up at least as
+ * often as `threshold`: likeliest first. Ends on your move are gaps, not ends (counted as open).
+ */
+export function yourCommonEnds(graph: RepGraph, probs: Readonly<Record<string, number>>, threshold: number, from?: string): LineEndAt[] {
+  const keys = from ? reachableFrom(graph, from) : graph.reachableKeys();
+  const out: LineEndAt[] = [];
+  for (const key of keys) {
+    if (graph.isMyTurn(key) || graph.childrenOf(key).length) continue;
+    const p = probs[key] ?? 0;
+    if (p < threshold * (1 - 1e-9)) continue;
+    const path = graph.pathTo(key);
+    const last = path?.at(-1);
+    if (!path || !last?.mine) continue;
+    out.push({ key, prob: p, path: path.map((m) => m.san), last, purpose: [...path].reverse().find((m) => m.mine && m.onPurpose) });
+  }
+  return out.sort((a, b) => b.prob - a.prob || a.path.length - b.path.length);
+}
+
+/** A line end checked against END_BAR: `cp` your centipawns there (undefined: not looked up yet; null: no evaluation). */
+export const belowBar = (cp: number | null | undefined, color: Color): cp is number => cp !== undefined && cp !== null && cp < END_BAR[color];
+
+/**
+ * Line ends against the bar (END_BAR): how many there are and were checked, how many fall below it
+ * (the lowest for you: `worst`), how many of those you play on purpose (counted apart, not in
+ * `below`), and how many have no evaluation to check.
+ */
+export function endsBelowBar(
+  ends: readonly (LineEndAt & { cp?: number | null })[],
+  color: Color,
+): { below: number; worst: number; onPurpose: number; checked: number; unknown: number; total: number } {
+  let below = 0;
   let worst = 0;
   let onPurpose = 0;
   let checked = 0;
-  for (const m of moves) {
-    if (m.loss === undefined || m.loss === null) continue;
+  let unknown = 0;
+  for (const e of ends) {
+    if (e.cp === null) unknown++;
+    if (e.cp === undefined || e.cp === null) continue;
     checked++;
-    if (m.loss < NOTABLE_LOSS) continue;
-    if (m.move.onPurpose) onPurpose++;
+    if (!belowBar(e.cp, color)) continue;
+    if (e.purpose) onPurpose++;
     else {
-      notable++;
-      worst = Math.max(worst, m.loss);
+      below++;
+      worst = Math.min(worst, e.cp);
     }
   }
-  return { notable, worst, onPurpose, checked };
+  return { below, worst, onPurpose, checked, unknown, total: ends.length };
 }
 
 /** Share of answers right (anything but Again) among reviews, from a review log. */

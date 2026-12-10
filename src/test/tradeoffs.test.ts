@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RepGraph } from '../lib/graph';
 import { edgesForLine, movesFromLines } from '../lib/lines';
-import { givenUp, lossOf, moveScore, recallRate, scoreFor, shrink, weighFrom, yourCommonMoves } from '../lib/tradeoffs';
+import { endsBelowBar, lossOf, moveScore, recallRate, scoreFor, shrink, weighFrom, yourCommonEnds, yourCommonMoves } from '../lib/tradeoffs';
 import type { PositionStats } from '../lib/types';
 
 const k = (line: string) => edgesForLine(line.split(' '))!.at(-1)!.toKey;
@@ -95,19 +95,31 @@ describe('evaluation given up', () => {
     expect(lossOf([{ uci: 'a', mate: 3 }, { uci: 'b', cp: 900 }], 'b', 'white')).toBe(0);
   });
 
-  it('counts the moves that give up a lot, apart from those you play on purpose', () => {
-    const graph = new RepGraph('white', movesFromLines('w', 'white', ['e4 e5 Nf3', 'e4 c5 c3']));
-    const at = (san: string, prob: number, loss?: number, onPurpose = false) => ({
-      move: { ...[...graph.byId.values()].find((m) => m.san === san)!, onPurpose },
-      prob,
-      path: [],
-      loss,
+  it('checks where your lines end against the bar: level with White, within +1 with Black', () => {
+    const graph = new RepGraph('white', movesFromLines('w', 'white', ['e4 e5 Nf3', 'e4 c5 c3', 'e4 c5 Nf3 d6']));
+    const probs = { [k('e4 e5 Nf3')]: 0.5, [k('e4 c5 c3')]: 0.3, [k('e4 c5 Nf3 d6')]: 0.2 };
+    // Line ends after your move only (1.e4 c5 2.Nf3 d6 waits for an answer: a gap, not an end).
+    const ends = yourCommonEnds(graph, probs, 1 / 100);
+    expect(ends.map((e) => e.path.join(' '))).toEqual(['e4 e5 Nf3', 'e4 c5 c3']);
+    expect(yourCommonEnds(graph, probs, 0.4).map((e) => e.last.san)).toEqual(['Nf3']);
+    // With White, −0.3 for you is below the bar; with Black, −1.0 for you (+1 for White) is.
+    const at = (cp: number | null | undefined, purpose = false) => ({ ...ends[0], cp, purpose: purpose ? ends[0].last : undefined });
+    expect(endsBelowBar([at(20), at(-20), at(-40), at(-90, true), at(null), at(undefined)], 'white')).toEqual({
+      below: 1,
+      worst: -40,
+      onPurpose: 1,
+      checked: 4,
+      unknown: 1,
+      total: 6,
     });
-    const g = givenUp([at('e4', 1, 0), at('Nf3', 0.5, 60), at('c3', 0.3, 80, true), at('Nf3', 0.1)]);
-    expect(g.checked).toBe(3);
-    expect(g.notable).toBe(1);
-    expect(g.onPurpose).toBe(1);
-    expect(g.worst).toBe(60);
+    expect(endsBelowBar([at(-40), at(-90), at(-120)], 'black')).toMatchObject({ below: 1, worst: -120, checked: 3 });
+  });
+
+  it('counts a line through a move you play on purpose as on purpose', () => {
+    const moves = movesFromLines('w', 'white', ['e4 e5 f4 exf4 Nf3']).map((m) => (m.san === 'f4' ? { ...m, onPurpose: true } : m));
+    const graph = new RepGraph('white', moves);
+    const [end] = yourCommonEnds(graph, { [k('e4 e5 f4 exf4 Nf3')]: 0.1 }, 1 / 100);
+    expect(end.purpose?.san).toBe('f4');
   });
 
   it('lists your moves where they come up often enough, likeliest first', () => {

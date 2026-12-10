@@ -17,8 +17,10 @@ import { useOpeningIndex } from '../components/ChapterTree';
 import { GameRangeSelect } from '../components/GameRangeSelect';
 import { catchAllOf, chapterPosition } from '../lib/chapters';
 import { formatLine, posFromFen, startPos, type Color } from '../lib/chess';
+import type { RepGraph } from '../lib/graph';
 import { rangeLabel } from '../lib/gameRange';
 import {
+  depthCheck,
   EXIT_LABEL,
   EXITS,
   exitGroups,
@@ -32,6 +34,7 @@ import {
   yourCp,
   CLEAR,
   type ChapterRef,
+  type DepthCheck,
   type Exit,
   type ExitGroup,
   type PrepGame,
@@ -128,6 +131,7 @@ export function PrepPayoff({
           stats: games.length ? prepStats(games, evalOf) : undefined,
           pos: (at && posFromFen(at.key)) ?? startPos(),
           lastMove: at?.moves.at(-1)?.uci,
+          depth: graph?.size && games.length ? depthCheck(graph, games) : undefined,
         };
       })
       // What needs work first (you forgot it, you come out worse), then the rest by games played.
@@ -377,6 +381,7 @@ function ChapterCard({
   lastMove,
   color,
   weighed: w,
+  depth,
 }: {
   chapter?: Chapter;
   games: PrepGame[];
@@ -385,6 +390,7 @@ function ChapterCard({
   lastMove?: string;
   color: Color;
   weighed?: ChapterWeighed;
+  depth?: DepthCheck;
 }) {
   const { gameRange } = useSettings();
   const v = s && verdictOf(s);
@@ -425,6 +431,12 @@ function ChapterCard({
               <dt>Prep to</dt>
               <dd>move {Math.ceil(s.avgBookPlies / 2) || 1}</dd>
             </div>
+            {depth && (
+              <div title="Where the chapter's lines end (the middle one)">
+                <dt>Lines to</dt>
+                <dd>move {depth.lineMove}</dd>
+              </div>
+            )}
             <div>
               <dt>Last</dt>
               <dd>{agoShort(Math.max(...games.map((g) => g.game.playedAt)))}</dd>
@@ -451,7 +463,22 @@ function ChapterCard({
         )}
         {w && <QualityFacts c={w} />}
         {v && <div className={`payoff-verdict small ${v.tone}`}>{v.text}</div>}
+        {depth?.tooDeep && <div className="payoff-verdict small warn">{depthText(depth)}</div>}
       </div>
+    </div>
+  );
+}
+
+const depthText = (d: DepthCheck) =>
+  `Your lines go to about move ${d.lineMove}, but your games leave them around move ${d.leaveMove}. What they play early is worth more than going deeper.`;
+
+/** A chapter's lines go far past where its games leave them (see depthCheck): said on its page. */
+export function DepthNote({ graph, games }: { graph: RepGraph; games: readonly PrepGame[] }) {
+  const d = useMemo(() => depthCheck(graph, games), [graph, games]);
+  if (!d?.tooDeep) return null;
+  return (
+    <div className="panel depth-note small">
+      {depthText(d)} <span className="muted">(The middle of {d.games} games that left your lines.)</span>
     </div>
   );
 }

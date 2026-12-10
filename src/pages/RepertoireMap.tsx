@@ -330,7 +330,7 @@ const wellOf = (lines: readonly MapLine[]) => lines.filter((l) => WELL.includes(
  * its weakest move (tap one for the line), strongest first — with how many are known well; by opening,
  * or the ones that need work first. One chapter: just its strip, as "Lines".
  */
-export function ChapterSection({ data, actions, groupExtra }: { data: MapData } & StripExtras) {
+export function ChapterSection({ data, actions, groupExtra, status, plain = false }: { data: MapData; plain?: boolean } & StripExtras) {
   const [order, setOrder] = useState<'opening' | 'weakest' | 'strongest'>('opening');
   const phone = useMediaQuery(PHONE_QUERY);
   const { maps, graphs, scope } = data;
@@ -353,7 +353,7 @@ export function ChapterSection({ data, actions, groupExtra }: { data: MapData } 
       <div className="row chapters-head">
         <h2 style={{ margin: 0 }}>{one ? 'Lines' : 'Chapters'}</h2>
         <span className="spacer" />
-        {!one && phone && (
+        {!one && !plain && phone && (
           // (A phone: one control, on the heading's line.)
           <select className="small chapters-order" value={order} onChange={(e) => setOrder(e.target.value as typeof order)} aria-label="Order">
             {ORDERS.map(([k, label]) => (
@@ -363,7 +363,7 @@ export function ChapterSection({ data, actions, groupExtra }: { data: MapData } 
             ))}
           </select>
         )}
-        {!one && !phone && (
+        {!one && !plain && !phone && (
           <div className="seg" role="group" aria-label="Order">
             {ORDERS.map(([k, label]) => (
               <button key={k} className={`small ${order === k ? 'active' : ''}`} onClick={() => setOrder(k)}>
@@ -380,8 +380,11 @@ export function ChapterSection({ data, actions, groupExtra }: { data: MapData } 
         allGraphs={graphs}
         actions={actions}
         groupExtra={groupExtra}
+        status={status}
         one={one}
+        plain={plain}
       />
+      {!plain && (
       <div className="how-row strip-key">
         <span className="small muted strip-legend">
           {ORDER.map((k) => (
@@ -399,6 +402,7 @@ export function ChapterSection({ data, actions, groupExtra }: { data: MapData } 
           Growing). {one ? '' : 'Tap a chapter’s name for its own overview.'}
         </HowCounted>
       </div>
+      )}
     </>
   );
 }
@@ -481,6 +485,8 @@ type Open = { chapter: Chapter; line: MapLine; index: number; rect: DOMRect; pin
 interface StripExtras {
   actions?: (chapter: Chapter) => ReactNode;
   groupExtra?: (chapterIds: string[]) => ReactNode;
+  /** A word or two on the chapter, beside its name (what your games left open in it). */
+  status?: (chapter: Chapter) => ReactNode;
 }
 
 /** Each chapter as a strip of its lines; given `graphs`, grouped by first move and opening. */
@@ -491,7 +497,9 @@ function ChapterStrips({
   allGraphs,
   actions,
   groupExtra,
+  status,
   one = false,
+  plain = false,
 }: {
   maps: ChapterMap[];
   color: Color;
@@ -499,6 +507,8 @@ function ChapterStrips({
   allGraphs?: ReadonlyMap<string, RepGraph>;
   /** The scope is this one chapter: its name isn't a link to itself. */
   one?: boolean;
+  /** Just the names, with their status and buttons: no strips of lines. */
+  plain?: boolean;
 } & StripExtras) {
   const names = useOpeningIndex();
   const [open, setOpen] = useState<Open | null>(null);
@@ -548,6 +558,7 @@ function ChapterStrips({
               {label}
             </a>
           )}
+          {status && !plain && <span className="map-row-status">{status(chapter)}</span>}
           <span className="spacer" />
           {actions
             ? actions(chapter)
@@ -557,8 +568,16 @@ function ChapterStrips({
                 </button>
               )}
         </div>
-        {opening && <div className="map-row-line">{opening}</div>}
-        {lines.length === 0 ? (
+        {plain && status ? (
+          // The plain list: the opening, then what your games left open in it, on one line under the name.
+          <div className="map-row-line map-row-sub">
+            {opening && <span>{opening}</span>}
+            <span className="map-row-status">{status(chapter)}</span>
+          </div>
+        ) : (
+          opening && <div className="map-row-line">{opening}</div>
+        )}
+        {plain ? null : lines.length === 0 ? (
           <div className="muted small">No lines yet — add moves in the builder.</div>
         ) : (
           <div className="map-row-strength">
@@ -604,7 +623,12 @@ function ChapterStrips({
           storageKey="map"
           summary={(ids) => {
             const lines = ids.flatMap((id) => byId.get(id)?.lines ?? []);
-            return (
+            return plain ? (
+              <>
+                <span className="spacer" />
+                {groupExtra?.(ids)}
+              </>
+            ) : (
               <>
                 <WeightedBar s={shares(lines, lines.map(() => 1))} slim />
                 <span className="map-row-count" title={`${wellOf(lines)} of ${lines.length} lines known well`}>

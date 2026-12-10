@@ -25,13 +25,31 @@ import { cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
 import { href, navigate, previousHash, replaceHash, scopeHref } from '../router';
 import { compactLine, formatLine, moveNumberPrefix, playUci, startPos } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
-import { asQuiz, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, type PlannedStep, type StepKind } from '../lib/trainer';
+import { asQuiz, metFirst, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, type PlannedStep, type StepKind } from '../lib/trainer';
 import { Builder } from './Repertoire';
 import { computeInsights, movesForLine, movesUnder, weakestMoves } from '../lib/insights';
 import { formatInterval, isDue, isNew, Rating, type Grade } from '../lib/srs';
 import type { RepMove, ReviewCard } from '../lib/types';
 import { typingIn } from '../lib/typing';
+import { rangeCutoff } from '../lib/gameRange';
+import { gameKeys } from '../lib/prep';
 import { dropTrainSession, loadTrainSession, saveTrainSession, sessionSummary, type SavedTrainSession, type SessionMode } from '../services/trainSession';
+
+/** How far into a game Learn looks for positions you've met (opening moves). */
+const MET_PLIES = 40;
+/** At most this many of your newest games (per session) are looked through. */
+const MET_GAMES = 400;
+
+/** Positions reached in your recent games (Settings > games range) where you had the given colors. */
+async function positionsFromGames(colors: Set<string>, s: AppSettings): Promise<Set<string>> {
+  const cutoff = rangeCutoff(s.gameRange);
+  const games = (await db.games.where('playedAt').aboveOrEqual(cutoff).reverse().toArray())
+    .filter((g) => colors.has(g.userColor))
+    .slice(0, MET_GAMES);
+  const met = new Set<string>();
+  for (const g of games) for (const k of gameKeys(g, MET_PLIES).keys.slice(0, MET_PLIES + 1)) met.add(k);
+  return met;
+}
 
 /** Where a session goes back to: the Repertoire tab's overview of what it trained ('all': as you left it). */
 const mapHref = (rep: string) => scopeHref(rep === 'all' ? undefined : rep);
@@ -234,7 +252,7 @@ function SessionLoader({
         // extra: a batch on top of the daily limit, when you ask for more. Learning from a position you
         // picked: a batch, even when today's are done.
         const left = extra ?? (at ? s.newPerDay : Math.max(0, s.newPerDay - (await learnedTodayCount())));
-        finalQueue = queue.slice(0, left);
+        finalQueue = metFirst(queue, await positionsFromGames(new Set(reps.map((r) => r.color)), s)).slice(0, left);
       }
       if (!cancelled)
         setSetup({ mode, repParam, t, address, reps: new Map(reps.map((r) => [r.id, r])), graphs, queue: finalQueue, settings: s, notes, probs, unlearned });

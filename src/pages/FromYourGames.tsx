@@ -1,0 +1,219 @@
+/**
+ * The top of the Repertoire tab: what your recent games say to do, one place at a time (the "one move
+ * rule": after a game, add the first move you'd play differently, with a note). Each place a game left
+ * your lines that you haven't dealt with since, newest first, games at the same place together:
+ *   they played a move you have no answer to   → Add a move (the studio, at that position)
+ *   you played something other than your move  → Drill (until you've reviewed it right since)
+ *   your line ended                            → Add a move
+ * With, where Lichess has enough games, how players at your level score from there against how you did.
+ * Under the list, one line on whether the opening is what loses your games.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/db';
+import { useSettings } from '../db/settings';
+import { colorName } from '../db/scopes';
+import { gapTarget } from '../db/repertoire';
+import { MiniBoard } from '../components/MiniBoard';
+import { HowCounted } from '../components/HowCounted';
+import { choosePhoneTab } from '../components/PhoneStudio';
+import { agoShort } from '../components/ui';
+import { moveNumberPrefix, playSan, posFromFen, type Color } from '../lib/chess';
+import { inboxRows, lossesAfterTheOpening, ownEval, type InboxRow, type PrepGame } from '../lib/prepPayoff';
+import { scoreFor } from '../lib/tradeoffs';
+import type { Chapter, PositionStats } from '../lib/types';
+import { usePrepEvals } from '../services/prepEvals';
+import { resultsLookup } from '../services/tradeoffs';
+import { href, navigate } from '../router';
+import { evalOf } from './PrepPayoff';
+
+/** Rows shown before "Show all" (a phone screen's worth, with today's reviews in sight under them). */
+const FEW = 3;
+/** Lichess games at your level a position needs before its score is worth showing. */
+const LEVEL_MIN = 20;
+/** Evaluated losses before the line on the opening says anything. */
+const LOSSES_MIN = 5;
+
+/** Open the studio at a line (in the chapter whose position it is), on the explorer to choose a move. */
+async function openAt(color: Color, sans: string[]) {
+  choosePhoneTab('builder', 'explorer');
+  const t = await gapTarget(color, sans);
+  navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
+}
+
+/** The open places from your games (inboxRows), with your reviews since the oldest of them. */
+export function useInboxRows(games: PrepGame[] | undefined): InboxRow[] | undefined {
+  // Your reviews since the oldest game here: a move you forgot, reviewed right since, is dealt with.
+  const since = useMemo(() => Math.min(Infinity, ...(games ?? []).map((g) => g.game.playedAt)), [games]);
+  const logs = useLiveQuery(() => (Number.isFinite(since) ? db.reviewLog.where('reviewedAt').above(since).toArray() : []), [since]);
+  return useMemo(() => {
+    if (!games || !logs) return undefined;
+    const right = new Map<string, number>();
+    for (const l of logs) if (l.source !== 'game' && l.rating > 1) right.set(l.cardId, Math.max(right.get(l.cardId) ?? 0, l.reviewedAt));
+    return inboxRows(games, (ids, after) => ids.some((id) => (right.get(id) ?? 0) > after));
+  }, [games, logs]);
+}
+
+export function FromYourGames({ games, rows, chapters }: { games?: PrepGame[]; rows?: InboxRow[]; chapters: Chapter[] }) {
+  const settings = useSettings();
+  const [all, setAll] = useState(false);
+  const shown = rows ? (all ? rows : rows.slice(0, FEW)) : [];
+
+  // How players at your level score from each shown place (from the explorer's cache, a few lookups beyond).
+  const [level, setLevel] = useState<Map<string, PositionStats>>(new Map());
+  const levelKeys = shown.map((x) => x.games[0].outKey ?? x.key);
+  const sig = levelKeys.join('|');
+  useEffect(() => {
+    if (!settings.loaded || !levelKeys.length) return;
+    const ctrl = new AbortController();
+    const lookup = resultsLookup(settings, { budget: 8, priority: 'low', signal: ctrl.signal });
+    (async () => {
+      const out = new Map<string, PositionStats>();
+      for (const k of new Set(levelKeys)) {
+        const s = await lookup(k).catch(() => undefined);
+        if (s) out.set(k, s);
+        if (ctrl.signal.aborted) return;
+      }
+      setLevel(out);
+    })();
+    return () => ctrl.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, settings.loaded]);
+
+  // Evaluations where your games left your prep (for the line on losses): the games' own, else looked up.
+  const evalKeys = useMemo(() => [...new Set((games ?? []).filter((g) => g.game.userScore === 0 && g.outKey && !ownEval(g)).map((g) => g.outKey!))], [games]);
+  const { version } = usePrepEvals(evalKeys);
+  const losses = useMemo(() => (games ? lossesAfterTheOpening(games, evalOf) : undefined), [games, version]);
+
+  if (!games || !rows) return null;
+  const nameOf = (id?: string) => (id ? chapters.find((c) => c.id === id)?.name : undefined) ?? 'Before any chapter';
+  return (
+    <div className="panel col inbox" role="region" aria-label="From your games">
+      <div className="row inbox-head">
+        <h2 style={{ margin: 0 }}>From your games</h2>
+        {rows.length > 0 && <span className="badge due">{rows.length}</span>}
+        <span className="spacer" />
+        <a className="small muted" href={href('games')}>
+          Games
+        </a>
+      </div>
+      {!games.length ? (
+        <div className="muted small">No games in your lines in the Games tab's period yet. Your games show up here once they're downloaded.</div>
+      ) : !rows.length ? (
+        <div className="muted small">Nothing to fix: every place your recent games left your lines is answered.</div>
+      ) : (
+        <ul className="inbox-list">
+          {shown.map((x) => (
+            <InboxItem key={`${x.kind}|${x.key}|${x.played ?? ''}`} x={x} chapter={nameOf(x.chapterId)} level={level.get(x.games[0].outKey ?? x.key)} />
+          ))}
+        </ul>
+      )}
+      {rows.length > FEW && (
+        <button className="linklike small" onClick={() => setAll(!all)}>
+          {all ? 'Show fewer' : `Show all ${rows.length}`}
+        </button>
+      )}
+      {losses && losses.losses >= LOSSES_MIN && (
+        <div className="inbox-losses small">
+          {losses.fine / losses.losses >= 0.5 ? (
+            <>
+              In <b>{losses.fine}</b> of your {losses.losses} losses you came out of the opening level or better. Those were lost later: tactics and
+              going over your games will help more than new lines.
+            </>
+          ) : (
+            <>
+              In <b>{losses.losses - losses.fine}</b> of your {losses.losses} losses you came out of the opening clearly worse. The places above are
+              worth the time.
+            </>
+          )}
+        </div>
+      )}
+      <div className="how-row">
+        <HowCounted label="How does this list work?">
+          After each game, add the first move you'd play differently, with a note on why: that's how lines stick. Each row is the first place
+          one of your recent games (the Games tab's period) left your lines, newest first; games that left at the same place share a row.{' '}
+          <b>They played</b> a move you have no answer to: <b>Add a move</b> opens the studio there, with the explorer. <b>You played</b>{' '}
+          something other than your move: <b>Drill</b> practices it. <b>Your line ended</b>: add the next move. A row goes away once you've
+          added the move, made the move you played your own, or reviewed your move right since. Each game is checked against your lines as
+          they were when you played it. "At your level" is how players at your rating on Lichess score from there, next to how you did. The
+          line on losses counts the losses with an evaluation where they left your prep: level or better means not clearly worse (−0.35 or
+          better for you).
+        </HowCounted>
+      </div>
+    </div>
+  );
+}
+
+function InboxItem({ x, chapter, level }: { x: InboxRow; chapter: string; level?: PositionStats }) {
+  const n = x.games.length;
+  const first = x.games[0];
+  const at = posFromFen(x.key);
+  // The board: after their move where they left (what you answer), else the position where it happened.
+  const after = x.kind === 'opponent-deviated' && at && x.played ? playSan(at, x.played) : undefined;
+  const pos = after?.pos ?? at;
+  const ply = x.path.length;
+  const move = (san?: string) => (san ? `${moveNumberPrefix(ply, true)}${san}` : '');
+  const opp = first.game.userColor === 'white' ? first.game.black : first.game.white;
+  const what =
+    x.kind === 'opponent-deviated' ? (
+      <>
+        They played <b>{move(x.played)}</b>. You have no answer yet.
+      </>
+    ) : x.kind === 'you-deviated' ? (
+      <>
+        You played <b>{move(x.played)}</b>. Your move here is <b>{x.expected?.join(' or ') || '?'}</b>.
+      </>
+    ) : (
+      <>Your line ends here{x.path.length ? <>, after <b>{`${moveNumberPrefix(ply - 1, true)}${x.path[ply - 1]}`}</b></> : null}.</>
+    );
+  const score = level && level.total >= LEVEL_MIN ? scoreFor(level, x.color) : undefined;
+  const points = x.games.reduce((a, g) => a + (g.game.userScore ?? 0), 0);
+  const gamesLink =
+    n === 1 ? (
+      <a href={href(`games/${encodeURIComponent(first.game.id)}`, { ply: String(ply) })}>vs {opp}</a>
+    ) : (
+      <a href={href('games', { at: x.key, ...(x.played ? { move: x.played } : {}), color: x.color })}>{n} games</a>
+    );
+  return (
+    <li className="inbox-item">
+      {pos && (
+        <span className="inbox-board">
+          <MiniBoard pos={pos} orientation={x.color} lastMove={after?.uci} size="fill" />
+        </span>
+      )}
+      <span className="inbox-text">
+        <span className="inbox-meta small muted">
+          {chapter} · {gamesLink} · {agoShort(x.lastPlayedAt)}
+        </span>
+        <span className="inbox-what">{what}</span>
+        {score !== undefined && (
+          <span className="small muted">
+            At your level {colorName(x.color)} scores {Math.round(score * 100)}% from here. You scored {fmtPoints(points)} of {n}.
+          </span>
+        )}
+      </span>
+      <span className="inbox-act">
+        {x.kind === 'you-deviated' ? (
+          <button
+            className="small"
+            title="Practice the line through this position now"
+            onClick={() => navigate('train', { rep: x.chapterId ?? x.color, mode: 'drill', at: x.key, t: String(Date.now()) })}
+          >
+            Drill
+          </button>
+        ) : (
+          <button
+            className="small primary"
+            title="Open the studio here and add your move, with a note on why"
+            onClick={() => openAt(x.color, x.kind === 'opponent-deviated' && x.played ? [...x.path, x.played] : x.path)}
+          >
+            Add a move
+          </button>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** Points as "1", "1.5", "0". */
+const fmtPoints = (p: number) => (Number.isInteger(p) ? String(p) : p.toFixed(1));
