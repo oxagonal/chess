@@ -784,29 +784,38 @@ button.linklike.how-link:hover, button.linklike.how-link[aria-expanded='true'] {
 .payoff-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; }
 .payoff-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); }
 .payoff-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
-/* Your games won · drawn · lost: one thin bar in Lichess Insights' result colors (validated for color
-   blindness on the panel; the gray is the neutral middle), the numbers beside it in text. */
-.results-bar { display: flex; gap: 2px; height: 6px; width: 100%; min-width: 60px; border-radius: 3px; overflow: hidden; }
-.results-bar.big { height: 10px; border-radius: 5px; }
-.results-bar > span { min-width: 3px; }
-.results-bar .won, .wdl-dot.won { background: #68ad50; }
-.results-bar .drawn, .wdl-dot.drawn { background: #5f5c59; }
-.results-bar .lost, .wdl-dot.lost { background: #e2625c; }
-.wdl-legend { display: inline-flex; flex-wrap: wrap; gap: 2px 12px; color: var(--muted); }
-.wdl-legend > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.wdl-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
-.wdl-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
-.payoff-row-sub .wdl-legend { display: inline; }
-.payoff-row-sub .wdl-legend > span { display: inline; margin-right: 8px; }
-.payoff-row-sub .wdl-legend > span:last-child { margin-right: 0; }
-.payoff-row-sub .wdl-dot { margin-right: 4px; vertical-align: 0; }
-.payoff-list.compact li { gap: 4px; padding: 6px 0; }
-.score-row .results-bar { height: 8px; border-radius: 4px; margin: 3px 0 1px; }
-.score-row .wdl-legend { font-size: 12.5px; }
+/* Your games won · drawn · lost: a bar with the number of games in each part, lined up in a table
+   (the layout Chessstalker uses), in the view's pink (--r-* above). */
+.results-bar { display: flex; gap: 2px; height: 22px; width: 100%; min-width: 60px; border-radius: 4px; overflow: hidden; font-size: 11.5px; font-weight: 700; line-height: 22px; font-variant-numeric: tabular-nums; }
+.results-bar.big { height: 28px; line-height: 28px; font-size: 13px; border-radius: 5px; }
+.results-bar > span { min-width: 4px; text-align: center; overflow: hidden; white-space: nowrap; }
+.results-bar .won, .wdl-dot.won { background: var(--r-won); color: var(--r-won-ink); }
+.results-bar .drawn, .wdl-dot.drawn { background: var(--r-drawn); color: var(--r-drawn-ink); }
+.results-bar .lost, .wdl-dot.lost { background: var(--r-lost); color: var(--r-lost-ink); }
+.wdl-legend { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; color: var(--muted); font-size: 12.5px; }
+.wdl-legend > span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.wdl-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+/* The tables: name, games, the bar — every bar the same width, in one column. */
+.rt { display: flex; flex-direction: column; }
+.rt-row { display: grid; grid-template-columns: minmax(0, 1fr) 3.2em clamp(120px, 40%, 300px); column-gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--border-soft); }
+.rt-head { padding: 0 0 5px; border-top: none; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); }
+.rt-head .rt-bar-head { text-align: center; letter-spacing: .04em; white-space: nowrap; }
+.rt .num { text-align: right; font-variant-numeric: tabular-nums; }
+.rt-row:not(.rt-head) .num { font-weight: 650; }
+.rt-title { margin: 0 0 2px; }
+.rt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.rt-name > * { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-sub { grid-column: 1 / -1; margin-top: 3px; }
+.rt-sub .payoff-verdict { color: inherit; }
+.rt-sub .payoff-verdict.warn { color: var(--warn); }
+.rt-sub .payoff-verdict.good { color: var(--good); }
+.rt-sub .payoff-verdict.bad { color: #f1a7a5; }
+@media (max-width: 420px) { .rt-head .rt-bar-head { font-size: 10px; letter-spacing: .02em; } }
+.score-row .results-bar { height: 18px; line-height: 18px; font-size: 11px; margin: 4px 0 2px; }
 /* An evaluation (White's view), shaded for you. */
 .eval-chip { display: inline-block; padding: 0 5px; border-radius: 4px; font-variant-numeric: tabular-nums; color: var(--text); background: var(--panel2); }
-.eval-chip.good { background: color-mix(in srgb, #68ad50 30%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #68ad50 60%, transparent); }
-.eval-chip.bad { background: color-mix(in srgb, #e2625c 28%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, #e2625c 60%, transparent); }
+.eval-chip.good { background: color-mix(in srgb, var(--good) 30%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--good) 65%, transparent); }
+.eval-chip.bad { background: color-mix(in srgb, var(--bad) 28%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 65%, transparent); }
 .payoff-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .payoff-list li { display: flex; flex-direction: column; gap: 3px; padding: 8px 0; border-top: 1px solid var(--border-soft); }
 .payoff-list li:first-child { border-top: none; padding-top: 0; }
@@ -1925,6 +1934,13 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 /* Each view has a color of its own (its tab, its icon, the top of its panels) — never a data color's
    job: memory green, coverage blue, results violet. */
 :root { --v-memory: #3fae52; --v-coverage: #338ced; --v-results: #d05ea8; }
+/* Won · drawn · lost, in the In games view's pink: one hue, light to dark (validated as an ordinal
+   ramp on the panel), the number of games inside each part. */
+:root {
+  --r-won: #f0a3d3; --r-won-ink: #2a1022;
+  --r-drawn: #c66aa3; --r-drawn-ink: #1d0b17;
+  --r-lost: #7d3d66; --r-lost-ink: #f6e9f1;
+}
 /* (Validated as a set on --panel. As text they're mixed toward the text color, to read at small sizes.) */
 .memory { --vc: var(--v-memory); }
 .coverage { --vc: var(--v-coverage); }

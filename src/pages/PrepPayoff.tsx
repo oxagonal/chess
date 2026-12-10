@@ -1,13 +1,13 @@
 /**
  * The Repertoire tab's "In games" view: does your prep pay off? For the scope's chapters, from your
  * games (the Games tab's period): how many you played in each and how many you won, drew and lost (a
- * bar shaped like the explorer's, in the colors Lichess's Insights gives results: green, gray, red),
+ * bar with the number of games in each part, lined up in a table as on Chessstalker),
  * how long your prep lasted, how it ended (you forgot it, they left it, your line ran out) and the
  * evaluation as you came out. Evaluations are White's, as everywhere (−0.7: Black better), shaded green
  * when that's good for you and red when it's bad. With what stands out, and the places your games
  * leave your lines, each with one thing to do.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useAllGraphs, useChapterGraphs, useRecentGames } from '../hooks';
 import { useSettings } from '../db/settings';
 import { colorName, type Scope } from '../db/scopes';
@@ -39,7 +39,7 @@ import {
 import type { Chapter } from '../lib/types';
 import { knownEval, requestLocalEvals, usePrepEvals } from '../services/prepEvals';
 import { href, navigate, openScope } from '../router';
-import { fmtDate } from '../components/ui';
+import { agoShort, fmtDate } from '../components/ui';
 import { HowCounted } from '../components/HowCounted';
 
 const FEW = 5;
@@ -128,33 +128,27 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
       {verdict && <div className={`payoff-verdict ${verdict.tone}`}>{verdict.text}.</div>}
 
       {!one && (
-        <div className="col" style={{ gap: 6 }}>
-        <h3 style={{ margin: 0 }}>By chapter</h3>
-        <ul className="payoff-list">
-          {byChapter.map(({ id, chapter, games, stats: s }) => {
+        <ResultsTable
+          head="By chapter"
+          rows={byChapter.map(({ id, chapter, games, stats: s }) => {
             const v = verdictOf(s);
-            return (
-              <li key={id ?? 'none'}>
-                <div className="row payoff-row-head">
-                  {chapter ? (
-                    <button className="linklike payoff-name" onClick={() => openScope(chapter.id)} title="Open this chapter here: where its games leave your lines">
-                      {chapter.name}
-                    </button>
-                  ) : (
-                    <span className="payoff-name" title="Games that left your prep on move 1, or in moves several chapters share before any one of them starts">
-                      Before any chapter
-                    </span>
-                  )}
-                  <span className="spacer" />
-                  <span className="muted small">
-                    {games.length} game{games.length === 1 ? '' : 's'}
-                  </span>
-                </div>
-                <ResultsBar wdl={s.wdl} />
-                <span className="small">
-                  <WdlLegend wdl={s.wdl} />
+            const last = Math.max(...games.map((g) => g.game.playedAt));
+            const ago = agoShort(last);
+            return {
+              key: id ?? 'none',
+              name: chapter ? (
+                <button className="linklike payoff-name" onClick={() => openScope(chapter.id)} title="Open this chapter here: where its games leave your lines">
+                  {chapter.name}
+                </button>
+              ) : (
+                <span className="payoff-name" title="Games that left your prep on move 1, or in moves several chapters share before any one of them starts">
+                  Before any chapter
                 </span>
-                <div className="muted small payoff-row-sub">
+              ),
+              games: games.length,
+              wdl: s.wdl,
+              sub: (
+                <>
                   prep lasts to move {Math.ceil(s.avgBookPlies / 2) || 1}
                   {s.byKind['you-deviated'] > 0 && (
                     <>
@@ -168,13 +162,14 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
                       · out at <EvalText cp={s.avgEval} color={scope.color} />
                     </>
                   )}
-                </div>
-                {v && v.act !== 'drill' && <div className={`payoff-verdict small ${v.tone}`}>{v.text}</div>}
-              </li>
-            );
+                  {' · '}
+                  {ago === 'today' ? 'played today' : `last played ${ago} ago`}
+                  {v && v.act !== 'drill' && <span className={`payoff-verdict ${v.tone}`}> · {v.text}</span>}
+                </>
+              ),
+            };
           })}
-        </ul>
-        </div>
+        />
       )}
 
       <div className="col" style={{ gap: 6 }}>
@@ -210,7 +205,7 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
           </span>
         )}
         <HowCounted label="What do the colors mean?">
-          The bars are your games: won in green, drawn in gray, lost in red. Evaluations are White's, as on Lichess and Chess.com and
+          The bars are your games, with how many in each part: won in green, drawn in light gray, lost in red. Evaluations are White's, as on Lichess and Chess.com and
           everywhere else in the app: + is good for White, − good for Black. The shading says how it is for you: green when you're clearly
           better (0.4 or more), red when you're clearly worse, none when it's about level. Each is taken where the game left your prep (after
           the move that left it, or at the end of your line), from the game's review, else Lichess's cloud analysis, else Stockfish when you ask.
@@ -229,36 +224,82 @@ const EXIT_ROW: Record<Exit, string> = {
 };
 
 /**
- * Your games won · drawn · lost as one thin bar (colored as Lichess's Insights colors results: green,
- * gray, red), the numbers beside it in plain text rather than printed on the colors. `big`: the
- * scope's own bar, a little taller.
+ * Your games won · drawn · lost as one bar with the number of games in each part (as Chessstalker
+ * shows them, but counts rather than percentages): deep green, a light draw, wine — validated for
+ * color blindness on the panel, the numbers inside doing the rest. A part too narrow for its number
+ * leaves it to the tooltip. `big`: the scope's own bar.
  */
 export function ResultsBar({ wdl, big = false }: { wdl: Wdl; big?: boolean }) {
+  const n = wdl.won + wdl.drawn + wdl.lost || 1;
   const parts = (['won', 'drawn', 'lost'] as const).filter((k) => wdl[k] > 0);
   return (
     <span className={`results-bar${big ? ' big' : ''}`} role="img" aria-label={wdlText(wdl)} title={`Won ${wdl.won} · drawn ${wdl.drawn} · lost ${wdl.lost}`}>
-      {parts.map((k) => (
-        <span key={k} className={k} style={{ flexGrow: wdl[k] }} />
+      {parts.map((k) => {
+        const share = wdl[k] / n;
+        const fits = share >= 0.06 * String(wdl[k]).length + 0.02;
+        return (
+          <span key={k} className={k} style={{ flexGrow: wdl[k] }}>
+            {fits ? wdl[k] : ''}
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
+/** What the bar's colors are: won, drawn, lost. */
+export function WdlKey() {
+  return (
+    <span className="wdl-legend">
+      {(['won', 'drawn', 'lost'] as const).map((k) => (
+        <span key={k}>
+          <span className={`wdl-dot ${k}`} />
+          {k}
+        </span>
       ))}
     </span>
   );
 }
 
-/** "4 won · 2 drawn · 1 lost", each with its color's dot (the ones with none left out). */
-export function WdlLegend({ wdl, pct = false }: { wdl: Wdl; pct?: boolean }) {
-  const n = wdl.won + wdl.drawn + wdl.lost;
-  const parts = (['won', 'drawn', 'lost'] as const).filter((k) => wdl[k] > 0);
-  if (!parts.length) return <span className="wdl-legend muted">no results</span>;
+interface ResultsRow {
+  key: string;
+  name: ReactNode;
+  title?: string;
+  wdl: Wdl;
+  games: number;
+  /** A line under it: how long the prep lasts, the evaluation, what stands out. */
+  sub?: ReactNode;
+}
+
+/** Rows of games with their results, the bars lined up in one column (a table, as on Chessstalker). */
+function ResultsTable({ head, rows }: { head: string; rows: ResultsRow[] }) {
   return (
-    <span className="wdl-legend">
-      {parts.map((k) => (
-        <span key={k}>
-          <span className={`wdl-dot ${k}`} />
-          <b>{wdl[k]}</b> {k}
-          {pct && n > 0 && <span className="muted"> ({Math.round((wdl[k] / n) * 100)}%)</span>}
+    <div className="rt" role="table" aria-label={head}>
+      <h3 className="rt-title">{head}</h3>
+      <div className="rt-row rt-head" role="row">
+        <span role="columnheader" />
+        <span role="columnheader" className="num">
+          Games
         </span>
+        <span role="columnheader" className="rt-bar-head">
+          Won · Drawn · Lost
+        </span>
+      </div>
+      {rows.map((r) => (
+        <div className="rt-row" role="row" key={r.key} title={r.title}>
+          <span className="rt-name" role="cell">
+            {r.name}
+          </span>
+          <span className="num" role="cell">
+            {r.games.toLocaleString()}
+          </span>
+          <span role="cell">
+            <ResultsBar wdl={r.wdl} />
+          </span>
+          {r.sub && <div className="rt-sub muted small">{r.sub}</div>}
+        </div>
       ))}
-    </span>
+    </div>
   );
 }
 
@@ -269,10 +310,12 @@ function Summary({ s, color }: { s: PrepStats; color: Color }) {
       <div className="col" style={{ gap: 8 }}>
         <div className="payoff-head">
           <span className="payoff-num">{s.games}</span>
-          <span>game{s.games === 1 ? '' : 's'} in your lines</span>
+          <span>
+            game{s.games === 1 ? '' : 's'} in your lines: <b>{s.wdl.won}</b> won, <b>{s.wdl.drawn}</b> drawn, <b>{s.wdl.lost}</b> lost
+          </span>
         </div>
         <ResultsBar wdl={s.wdl} big />
-        <WdlLegend wdl={s.wdl} pct />
+        <WdlKey />
       </div>
       <div className="small">
         Your prep lasts to move <b>{Math.ceil(s.avgBookPlies / 2) || 1}</b> on average
@@ -284,26 +327,10 @@ function Summary({ s, color }: { s: PrepStats; color: Color }) {
         ) : null}
         .
       </div>
-      <div className="col" style={{ gap: 6 }}>
-        <h3 style={{ margin: 0 }}>How they left your prep</h3>
-        <ul className="payoff-list compact">
-          {EXITS.filter((k) => s.byKind[k]).map((k) => (
-            <li key={k} title={kindHint(k)}>
-              <div className="row payoff-row-head">
-                <span className="payoff-name">{EXIT_ROW[k]}</span>
-                <span className="spacer" />
-                <span className="muted small">
-                  {s.byKind[k]} game{s.byKind[k] === 1 ? '' : 's'}
-                </span>
-              </div>
-              <ResultsBar wdl={s.wdlByKind[k]} />
-              <span className="small">
-                <WdlLegend wdl={s.wdlByKind[k]} />
-              </span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <ResultsTable
+        head="How they left your prep"
+        rows={EXITS.filter((k) => s.byKind[k]).map((k) => ({ key: k, name: EXIT_ROW[k], title: kindHint(k), games: s.byKind[k], wdl: s.wdlByKind[k] }))}
+      />
     </div>
   );
 }

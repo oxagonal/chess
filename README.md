@@ -50,10 +50,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
     worth knowing cold, commonest first; and how it's measured (where opponents' moves come from, comparing
     targets).
   - *In games*: does your prep pay off? Your games of the Games tab's period, each sorted into the chapter it
-    was played in: how many you won, drew and lost (a bar shaped like the explorer's, colored as Lichess's
-    Insights colors results: green, gray, red; counts, not a score), how long your prep lasts, how it ended
-    (you forgot your move, they left your lines, your line ran out, or in book to the end, each a row with its
-    own won/drawn/lost) and the evaluation as you came out (from the game's review, else Lichess's cloud
+    was played in: how many you won, drew and lost (a bar with the number of games in each part, every bar
+    lined up in one column of a table, as Chessstalker shows them; counts, not a score), how long your prep lasts, how it ended
+    (you forgot your move, they left your lines, your line ran out, or in book to the end, a table of its own) and the evaluation as you came out (from the game's review, else Lichess's cloud
     analysis, else Stockfish when you ask). Evaluations are White's, as everywhere in the app and on Lichess
     and Chess.com (−0.7 is Black better), shaded green when that's good for you and red when it's bad. Per
     chapter, with what stands out ("you forgot your prep in 4 of 11 games", "opponents leave your lines
