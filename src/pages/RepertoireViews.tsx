@@ -15,7 +15,7 @@ import { prepStats, verdictOf, type PrepGame } from '../lib/prepPayoff';
 import { rangeLabel } from '../lib/gameRange';
 import type { Color } from '../lib/chess';
 import type { ReviewCard } from '../lib/types';
-import { evalOf, ResultsBar } from './PrepPayoff';
+import { evalOf, ResultsBar, WdlLegend } from './PrepPayoff';
 import { ORDER, WELL, useWeekGain, Delta, type MapData } from './RepertoireMap';
 
 export type ViewKind = 'overview' | 'memory' | 'coverage' | 'results';
@@ -196,16 +196,15 @@ export function Scorecard({ data, games, gaps, onView }: { data: MapData; games?
       <ScoreRow
         kind="results"
         value={stats?.games ? String(stats.games) : '—'}
-        text={
-          stats?.games ? (
+        text={stats?.games ? `game${stats.games === 1 ? '' : 's'} in your lines` : `no games in these lines (${rangeLabel(gameRange).toLowerCase()})`}
+        bar={
+          !!stats?.games && (
             <>
-              game{stats.games === 1 ? '' : 's'}: <b>{stats.wdl.won}</b> won, <b>{stats.wdl.drawn}</b> drawn, <b>{stats.wdl.lost}</b> lost
+              <ResultsBar wdl={stats.wdl} />
+              <WdlLegend wdl={stats.wdl} />
             </>
-          ) : (
-            `no games in these lines (${rangeLabel(gameRange).toLowerCase()})`
           )
         }
-        bar={!!stats?.games && <ResultsBar wdl={stats.wdl} />}
         note={
           stats?.games ? (
             <>

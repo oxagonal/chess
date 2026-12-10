@@ -128,6 +128,8 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
       {verdict && <div className={`payoff-verdict ${verdict.tone}`}>{verdict.text}.</div>}
 
       {!one && (
+        <div className="col" style={{ gap: 6 }}>
+        <h3 style={{ margin: 0 }}>By chapter</h3>
         <ul className="payoff-list">
           {byChapter.map(({ id, chapter, games, stats: s }) => {
             const v = verdictOf(s);
@@ -148,7 +150,10 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
                     {games.length} game{games.length === 1 ? '' : 's'}
                   </span>
                 </div>
-                <ResultsBar wdl={s.wdl} counts />
+                <ResultsBar wdl={s.wdl} />
+                <span className="small">
+                  <WdlLegend wdl={s.wdl} />
+                </span>
                 <div className="muted small payoff-row-sub">
                   prep lasts to move {Math.ceil(s.avgBookPlies / 2) || 1}
                   {s.byKind['you-deviated'] > 0 && (
@@ -169,6 +174,7 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
             );
           })}
         </ul>
+        </div>
       )}
 
       <div className="col" style={{ gap: 6 }}>
@@ -223,30 +229,35 @@ const EXIT_ROW: Record<Exit, string> = {
 };
 
 /**
- * Your games won · drawn · lost, shaped like the explorer's bar and colored as Lichess's Insights
- * colors your results (green, gray, red). `counts`: the number of games in each part instead of its
- * percentage (for a handful of games, where 33% means 1); `words`: "8 won, 2 drawn, 3 lost" after it.
+ * Your games won · drawn · lost as one thin bar (colored as Lichess's Insights colors results: green,
+ * gray, red), the numbers beside it in plain text rather than printed on the colors. `big`: the
+ * scope's own bar, a little taller.
  */
-export function ResultsBar({ wdl, counts = false, words = false }: { wdl: Wdl; counts?: boolean; words?: boolean }) {
-  const n = wdl.won + wdl.drawn + wdl.lost || 1;
-  const seg = (k: keyof Wdl) => {
-    const x = (wdl[k] / n) * 100;
-    // An empty part isn't drawn (it would still take a gap at the end).
-    if (!wdl[k]) return null;
-    return (
-      <div key={k} className={k} style={{ width: `${x}%` }}>
-        {x >= 12 ? (counts ? wdl[k] : `${Math.round(x)}%`) : ''}
-      </div>
-    );
-  };
+export function ResultsBar({ wdl, big = false }: { wdl: Wdl; big?: boolean }) {
+  const parts = (['won', 'drawn', 'lost'] as const).filter((k) => wdl[k] > 0);
   return (
-    <span className="results-bar">
-      <span className="wdl yours" role="img" aria-label={wdlText(wdl)} title={`Won ${wdl.won} · drawn ${wdl.drawn} · lost ${wdl.lost}`}>
-        {seg('won')}
-        {seg('drawn')}
-        {seg('lost')}
-      </span>
-      {words && <span className="small">{wdlText(wdl)}</span>}
+    <span className={`results-bar${big ? ' big' : ''}`} role="img" aria-label={wdlText(wdl)} title={`Won ${wdl.won} · drawn ${wdl.drawn} · lost ${wdl.lost}`}>
+      {parts.map((k) => (
+        <span key={k} className={k} style={{ flexGrow: wdl[k] }} />
+      ))}
+    </span>
+  );
+}
+
+/** "4 won · 2 drawn · 1 lost", each with its color's dot (the ones with none left out). */
+export function WdlLegend({ wdl, pct = false }: { wdl: Wdl; pct?: boolean }) {
+  const n = wdl.won + wdl.drawn + wdl.lost;
+  const parts = (['won', 'drawn', 'lost'] as const).filter((k) => wdl[k] > 0);
+  if (!parts.length) return <span className="wdl-legend muted">no results</span>;
+  return (
+    <span className="wdl-legend">
+      {parts.map((k) => (
+        <span key={k}>
+          <span className={`wdl-dot ${k}`} />
+          <b>{wdl[k]}</b> {k}
+          {pct && n > 0 && <span className="muted"> ({Math.round((wdl[k] / n) * 100)}%)</span>}
+        </span>
+      ))}
     </span>
   );
 }
@@ -254,15 +265,14 @@ export function ResultsBar({ wdl, counts = false, words = false }: { wdl: Wdl; c
 /** The scope's games: won, drawn and lost; how long the prep lasts; how the games left it. */
 function Summary({ s, color }: { s: PrepStats; color: Color }) {
   return (
-    <div className="col" style={{ gap: 12 }}>
-      <div className="col" style={{ gap: 6 }}>
+    <div className="col" style={{ gap: 14 }}>
+      <div className="col" style={{ gap: 8 }}>
         <div className="payoff-head">
           <span className="payoff-num">{s.games}</span>
-          <span>
-            game{s.games === 1 ? '' : 's'}: <b>{s.wdl.won}</b> won, <b>{s.wdl.drawn}</b> drawn, <b>{s.wdl.lost}</b> lost
-          </span>
+          <span>game{s.games === 1 ? '' : 's'} in your lines</span>
         </div>
-        <ResultsBar wdl={s.wdl} />
+        <ResultsBar wdl={s.wdl} big />
+        <WdlLegend wdl={s.wdl} pct />
       </div>
       <div className="small">
         Your prep lasts to move <b>{Math.ceil(s.avgBookPlies / 2) || 1}</b> on average
@@ -274,17 +284,22 @@ function Summary({ s, color }: { s: PrepStats; color: Color }) {
         ) : null}
         .
       </div>
-      <div className="col" style={{ gap: 4 }}>
+      <div className="col" style={{ gap: 6 }}>
         <h3 style={{ margin: 0 }}>How they left your prep</h3>
-        <ul className="exit-rows">
+        <ul className="payoff-list compact">
           {EXITS.filter((k) => s.byKind[k]).map((k) => (
             <li key={k} title={kindHint(k)}>
-              <span className={`payoff-swatch ${k}`} />
-              <span className="exit-name">{EXIT_ROW[k]}</span>
-              <span className="exit-n">
-                <b>{s.byKind[k]}</b> game{s.byKind[k] === 1 ? '' : 's'}
+              <div className="row payoff-row-head">
+                <span className="payoff-name">{EXIT_ROW[k]}</span>
+                <span className="spacer" />
+                <span className="muted small">
+                  {s.byKind[k]} game{s.byKind[k] === 1 ? '' : 's'}
+                </span>
+              </div>
+              <ResultsBar wdl={s.wdlByKind[k]} />
+              <span className="small">
+                <WdlLegend wdl={s.wdlByKind[k]} />
               </span>
-              <ResultsBar wdl={s.wdlByKind[k]} counts />
             </li>
           ))}
         </ul>

@@ -283,8 +283,8 @@ export function verdictOf(s: PrepStats): Verdict | undefined {
     return { tone: 'bad', text: 'You come out of your prep clearly worse on average', act: 'ends' };
   const left = s.byKind['opponent-deviated'];
   if (left / s.games >= 0.5 && s.avgBookPlies < 12) return { tone: 'warn', text: `Opponents leave your lines early, by move ${Math.ceil(s.avgBookPlies / 2) + 1} on average`, act: 'exits' };
-  if (s.points / s.games >= 0.6 && (s.avgEval === undefined || s.avgEval >= 0)) return { tone: 'good', text: `Working: ${wdlText(s.wdl)}`, act: 'exits' };
-  if (s.points / s.games < 0.4) return { tone: 'warn', text: `More losses than wins here: ${wdlText(s.wdl)}`, act: 'exits' };
+  if (s.points / s.games >= 0.6 && (s.avgEval === undefined || s.avgEval >= 0)) return { tone: 'good', text: 'Working: more wins than losses', act: 'exits' };
+  if (s.points / s.games < 0.4) return { tone: 'warn', text: 'More losses than wins here', act: 'exits' };
   return undefined;
 }
 
