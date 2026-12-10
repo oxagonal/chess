@@ -11,9 +11,11 @@ import type { GameRange } from '../lib/gameRange';
 import type { Repertoire } from '../lib/types';
 
 /** Columns the explorer table can show (chosen with its ⚙ button). */
-export type ExplorerColumn = 'games' | 'share' | 'reach' | 'result' | 'score' | 'learn' | 'eval' | 'last' | 'prepared';
+export type ExplorerColumn = 'games' | 'share' | 'reach' | 'result' | 'learn' | 'eval' | 'last' | 'prepared';
 /** Columns added since you may have chosen yours: shown once, until you choose again (see getSettings). */
-const NEW_COLUMNS: { since: number; ids: ExplorerColumn[] }[] = [{ since: 2, ids: ['score', 'learn'] }];
+const NEW_COLUMNS: { since: number; ids: ExplorerColumn[] }[] = [{ since: 2, ids: ['learn'] }];
+/** Columns no longer offered (Score: the Result bar says the same), dropped from what you chose. */
+const RETIRED_COLUMNS = ['score'];
 export const EXPLORER_COLUMNS_VERSION = 2;
 
 export interface AppSettings {
@@ -222,7 +224,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   builderNav: 'scoresheet',
   gameRange: '1m',
   opponentRange: '1y',
-  explorerColumns: ['games', 'share', 'reach', 'result', 'score', 'learn', 'last'],
+  explorerColumns: ['games', 'share', 'reach', 'result', 'learn', 'last'],
   workOnTags: [],
   chapterOneInN: 20,
   deeperFactor: DEEPER,
@@ -262,6 +264,7 @@ export async function getSettings(): Promise<AppSettings> {
   if (stored.explorerColumns) {
     const add = NEW_COLUMNS.filter((c) => (stored.explorerColumnsVersion ?? 1) < c.since).flatMap((c) => c.ids);
     if (add.length) s.explorerColumns = [...new Set([...stored.explorerColumns, ...add])];
+    s.explorerColumns = s.explorerColumns.filter((c) => !RETIRED_COLUMNS.includes(c));
   }
   // 1 in 200 is the shallowest depth on offer.
   s.oneInN = Math.min(ONE_IN_N_MAX, Math.max(ONE_IN_N_MIN, s.oneInN));

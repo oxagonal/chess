@@ -1438,8 +1438,9 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
    that pushes them off the edge of a narrow pane. */
 .studio-inner > .explorer td.result, .studio-inner > .explorer th.result { width: 100%; }
 .studio-inner > .explorer .wdl { min-width: 36px; container-type: inline-size; }
-/* Too narrow for the percentages to fit: just the bar (the tooltip still has them). */
-@container (max-width: 110px) { .wdl > div { font-size: 0; } }
+/* A narrow bar keeps the numbers of its big parts (a quarter or more); a tiny one has none. */
+@container (max-width: 110px) { .wdl > div[data-size='s'] { font-size: 0; } }
+@container (max-width: 64px) { .wdl > div { font-size: 0; } }
 .studio-inner > .explorer { padding-top: 6px; }
 
 /* Notes on the line you're on, under their move (scoresheet). */

@@ -21,7 +21,7 @@ import { cloudMoveEvals, engineLinesFor, evalScore, formatEval, onEngineLines, t
 import { href } from '../router';
 import type { RepGraph } from '../lib/graph';
 import type { RepMove } from '../lib/types';
-import { pctScore, scoreHint, useWeights } from './Weigh';
+import { useWeights } from './Weigh';
 
 type Tab = 'lichess' | 'masters' | 'mine' | 'players';
 
@@ -55,11 +55,6 @@ const COLUMNS: { id: ExplorerColumn; label: string; hint: string; where?: string
   { id: 'reach', label: '1 in N', hint: "How often you reach the position after the opponent's move", where: "opponent's moves" },
   { id: 'eval', label: 'Stockfish', hint: "Evaluation after the move: Lichess's cloud analysis, and the Stockfish box's lines" },
   { id: 'result', label: 'Result', hint: 'White wins · draws · Black wins' },
-  {
-    id: 'score',
-    label: 'Score',
-    hint: 'Your expected score with the move at your level (Lichess at your rating): through your lines after it, for moves you have',
-  },
   { id: 'learn', label: 'To know', hint: 'Your moves under a move you have, to your coverage goal', where: 'builder' },
   { id: 'last', label: 'Last played', hint: 'When the move was last played', where: 'My games, Players' },
   {
@@ -221,8 +216,8 @@ interface Props {
   /** Remembers the tab under this name (per device): each explorer pane keeps its own. */
   remember?: string;
   /**
-   * Your lines (all of the color's chapters), your coverage goal and what you've learned: the Score
-   * column follows your lines after the moves you have, and To know counts your moves under them.
+   * Your lines (all of the color's chapters), your coverage goal and what you've learned: To know
+   * counts your moves under the moves you have.
    */
   weigh?: { graph: RepGraph; threshold: number; isLearned?: (m: RepMove) => boolean };
 }
@@ -338,8 +333,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   const hiddenCount = rows.length - visibleRows.length;
 
   const rowUci = (r: (typeof rows)[number]) => r.stat?.uci ?? r.rep?.uci;
-  // Score and To know: each move at your level, through your lines after the ones you have.
-  const showScore = cols.has('score');
+  // To know: your moves under the ones you have, to your goal.
   const showLearn = cols.has('learn') && !!weigh && saved.length > 0;
   const { weights, loading: weighing } = useWeights({
     graph: weigh?.graph,
@@ -349,9 +343,8 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
     reach: reachHere,
     threshold: weigh?.threshold ?? 1 / 300,
     isLearned: weigh?.isLearned,
-    enabled: showScore || showLearn,
+    enabled: showLearn,
   });
-  const level = paramsLabel(lichessParams(settings));
   const evalMoves = [...new Set(rows.filter((r, i) => i < MAX_EVAL_MOVES || r.rep).map(rowUci).filter((u): u is string => !!u))];
   // Your turn: a move you already play in other positions, as good as the best here (your usual move) —
   // its evaluation is fetched for that even when the Eval column is hidden.
@@ -507,11 +500,6 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
                 </th>
               )}
               {cols.has('result') && <th className="result">Result</th>}
-              {showScore && (
-                <th className="num" title={`Your expected score with the move against ${level}: through your lines after it, for moves you have (bold)`}>
-                  Score
-                </th>
-              )}
               {showLearn && (
                 <th className="num nowrap" title="Your moves under a move you have that come up at least as often as your goal (as if you always played it)">
                   To know
@@ -624,15 +612,6 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
                   {cols.has('result') && (
                     <td className="result">{stat ? <WdlBar white={stat.white} draws={stat.draws} black={stat.black} /> : <span className="muted small">not in database</span>}</td>
                   )}
-                  {showScore && (
-                    <td className="num" title={weights.get(san)?.score !== undefined ? scoreHint(weights.get(san)!, level) : undefined}>
-                      {(() => {
-                        const w = weights.get(san);
-                        if (w?.score === undefined) return <span className="muted">{weighing ? '…' : '—'}</span>;
-                        return w.lines ? <b>{pctScore(w.score)}</b> : pctScore(w.score);
-                      })()}
-                    </td>
-                  )}
                   {showLearn && (
                     <td
                       className="num"
@@ -708,7 +687,6 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
                     <WdlBar white={data.white} draws={data.draws} black={data.black} />
                   </td>
                 )}
-                {showScore && <td />}
                 {showLearn && <td />}
                 {showLast && (
                   <td className="small nowrap" title={data.lastPlayed ? fmtDate(data.lastPlayed) : undefined}>

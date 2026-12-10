@@ -21,11 +21,13 @@ export function WdlBar({ white, draws, black }: { white: number; draws: number; 
   const d = (draws / total) * 100;
   const b = (black / total) * 100;
   const label = (x: number) => (x >= 12 ? `${Math.round(x)}%` : '');
+  // In a narrow bar (a phone's explorer) only the big parts keep their number (styles.css).
+  const size = (x: number) => (x >= 25 ? 'l' : 's');
   return (
     <div className="wdl" title={`White ${w.toFixed(0)}% · Draw ${d.toFixed(0)}% · Black ${b.toFixed(0)}%`}>
-      <div className="w" style={{ width: `${w}%` }}>{label(w)}</div>
-      <div className="d" style={{ width: `${d}%` }}>{label(d)}</div>
-      <div className="b" style={{ width: `${b}%` }}>{label(b)}</div>
+      <div className="w" data-size={size(w)} style={{ width: `${w}%` }}>{label(w)}</div>
+      <div className="d" data-size={size(d)} style={{ width: `${d}%` }}>{label(d)}</div>
+      <div className="b" data-size={size(b)} style={{ width: `${b}%` }}>{label(b)}</div>
     </div>
   );
 }

@@ -262,8 +262,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   moves under it down to your goal, how many you've learned and the replies still open; and **Your games**
   with it. A gambit can score well at your level and give up a pawn, a sound line can take twice the moves to
   know: mark a move **on purpose** (there, in the list below, or in its menu in the builder: *I play this on
-  purpose*) and the evaluation it gives up stops being pointed out (◎ in the explorer). The explorer has the
-  same as columns: **Score** (bold where it follows your lines) and **To know**. The idea comes from
+  purpose*) and the evaluation it gives up stops being pointed out (◎ in the explorer). The explorer has
+  **To know** as a column (its Result bar already shows how each move scores). The idea comes from
   Chessbook's repertoire statistics (effectiveness, soundness, learnability), kept as tradeoffs.
 - **Your moves at your level** (on the chapter cards of the Repertoire tab's *In games*) — per chapter: your
   expected score at your level from where it starts, against the average from there (in whole percentage
