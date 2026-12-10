@@ -97,8 +97,8 @@ export interface PlanOptions {
    */
   teach?: ReadonlySet<string>;
   /**
-   * Review: the positions you train (Only train positions as common as your goal: trainsAt). Carrying
-   * on down the branch stops before a reply into a position rarer than that.
+   * Review: the positions the line may go on into (common enough, from your games, or where you've
+   * learned your move: see Train). Carrying on down the branch stops before a reply into another.
    */
   within?: (key: string) => boolean;
 }
@@ -252,9 +252,10 @@ export function metFirst(cards: ReviewCard[], met: ReadonlySet<string>): ReviewC
  * often where the line is prepared deeper (see coverage DEEPER).
  */
 /**
- * "Only train positions as common as your goal": a position is trained when its coverage run says it
- * comes up at least as often as the goal (deeper where it's prepared deeper: boost), or when it came
- * up in your own games (`met`), however rare it is in the database — what your games show you need.
+ * "Only learn new moves as common as your goal": a position's new moves are learned when its coverage
+ * run says it comes up at least as often as the goal (deeper where it's prepared deeper: boost), or
+ * when it came up in your own games (`met`), however rare it is in the database — what your games
+ * show you need. (Moves you've learned keep coming up either way: db/training trainedCards.)
  */
 export function trainsAt(
   run: { probs: Record<string, number>; threshold: number; boost?: Record<string, number> },

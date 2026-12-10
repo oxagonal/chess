@@ -243,7 +243,7 @@ export function SettingsPage() {
         </div>
         <label className="check">
           <input type="checkbox" checked={s.trainOnlyLikely} onChange={(e) => set({ trainOnlyLikely: e.target.checked })} />
-          Only train positions as common as my coverage goal, or that came up in my games (rarer moves stay in my file, untrained)
+          Only learn new moves in positions as common as my coverage goal, or that came up in my games (moves I've learned keep coming up)
         </label>
         <label className="check" title="Training, puzzles and the builder on a phone: Continue, Show move, Check, Next, and the builder's move arrows">
           <input type="checkbox" checked={s.thumbRight} onChange={(e) => set({ thumbRight: e.target.checked })} />

@@ -30,9 +30,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
     or, where you forgot your move, once you've reviewed it right since the game. Under it, when you have
     5+ losses with an evaluation: how many you came out of the opening level or better from ("Those were
     lost later: tactics and going over your games will help more than new lines").
-  - *Today*: what's due, what's new within your daily limit, Review / Learn all of it, and "only train positions as common as your goal" (on by
-    default: positions rarer than your coverage goal stay in your file but aren't trained, unless one came up in
-    your own games; review lines stop before them too). When more than 60 moves are due, Learn waits until you've caught up (Solon: stop adding when
+  - *Today*: what's due, what's new within your daily limit, Review / Learn all of it, and "only learn new moves as common as your goal" (on by
+    default: new moves in positions rarer than your coverage goal stay in your file but aren't learned, unless your
+    own games reached them; moves you've already learned keep coming up in reviews however rare, and a review line
+    stops before a rare position whose move you haven't learned). When more than 60 moves are due, Learn waits until you've caught up (Solon: stop adding when
     reviews pile up). Learn takes moves from positions you've reached in your own games first.
   - *Chapters*: a plain list, grouped by first move and then opening, each with its Review / Learn buttons,
     a ⋯ menu, and one status from your games: *N to drill* (places you forgot your move), *N to answer*
@@ -308,8 +309,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   due ones, or go over every move from the position on the board, each with its count.
   *Learn* shows new lines and then has you replay them from memory; *Review* plays each due position out
   from the starting position to the end of the branch (opponent moves are played for you; your other moves you
-  play, ungraded) and grades only the due moves; with *only train positions as common as your goal* on (the
-  default), the line stops before a position rarer than your goal that your games haven't reached. A move on the way you haven't learned yet is taught right
+  play, ungraded) and grades only the due moves; with *only learn new moves as common as your goal* on (the
+  default), the line stops before a position rarer than your goal whose move you haven't learned (unless your
+  games reached it). A move on the way you haven't learned yet is taught right
   there — shown with an arrow, then replayed from memory once the line ends, like Learn. A wrong move snaps back and you retry **right there** — the line never restarts. A
   second miss shows the answer as an arrow. Another move you have there, or one that transposes into your
   repertoire (1.d4 g6 2.e4 when you have 1.e4 g6 2.d4), isn't a miss: it says so, and you play the move

@@ -160,14 +160,20 @@ function SessionLoader({
       const unlearned = new Set<string>();
       const now = Date.now();
       const runs = await db.coverage.toArray();
-      // Positions from your games: Learn takes their moves first; with only likely positions trained,
-      // they're trained however rare they are in the database.
+      // Positions from your games: Learn takes their moves first; with only common new moves learned,
+      // theirs are learned however rare they are in the database.
       const met = s.trainOnlyLikely || mode === 'learn' ? await metPositions(s) : undefined;
       const metFor = (color: Color) => (s.trainOnlyLikely ? met?.[color] : undefined);
       const within = new Map<string, (key: string) => boolean>();
-      const limit = (scope: Scope) => {
+      // Reviews: a line goes on through positions common enough, from your games, or where you've
+      // learned your move, and stops before a rare one where you haven't.
+      const limit = async (scope: Scope, graph: RepGraph) => {
         const cov = s.trainOnlyLikely && mode === 'review' ? coverageFor(scope, runs) : undefined;
-        if (cov) within.set(scope.id, trainsAt(cov, metFor(scope.color)));
+        if (!cov) return;
+        const common = trainsAt(cov, metFor(scope.color));
+        const colorCards = await db.cards.where('color').equals(scope.color).toArray();
+        const known = new Set(cardsOf(graph, colorCards).filter((c) => !isNew(c)).map((c) => c.fromKey));
+        within.set(scope.id, (key) => common(key) || known.has(key));
       };
       const resume = loadTrainSession(t);
       if (resume && resume.mode === mode) {
@@ -179,7 +185,7 @@ function SessionLoader({
           graphs.set(loaded.scope.id, loaded.graph);
           const cov = coverageFor(loaded.scope, runs);
           if (cov) probs.set(loaded.scope.id, cov.probs);
-          limit(loaded.scope);
+          await limit(loaded.scope, loaded.graph);
         }
         const cards = (await db.cards.bulkGet(resume.queue)).filter((c): c is ReviewCard => !!c);
         if (!cancelled)
@@ -210,13 +216,13 @@ function SessionLoader({
         graphs.set(rep.id, graph);
         const colorCards = await db.cards.where('color').equals(rep.color).toArray();
         const cards = cardsOf(graph, colorCards);
-        // A review line teaches the moves you never learned that it meets: only those you train (a
+        // A review line teaches the moves you never learned that it meets: only those you'd learn (a
         // drill, of a line you chose, teaches every one).
         const teachable = mode === 'review' ? trainedCards(rep, graph, colorCards, s, runs, metFor(rep.color)) : cards;
         for (const c of teachable) if (isNew(c)) unlearned.add(c.id);
         const cov = coverageFor(rep, runs);
         if (cov) probs.set(rep.id, cov.probs);
-        limit(rep);
+        await limit(rep, graph);
         if (mode === 'drill') {
           // Drilling a chosen line or move takes every move in it, learned or not (drilling one counts as
           // learning it); the weakest-moves drill only has learned moves to choose from.

@@ -54,29 +54,31 @@ describe('due counts match what a review trains', () => {
     expect(await reviewQueue()).toEqual(['c5']);
   });
 
-  it('leaves out positions rarer than the coverage target when only likely ones are trained', async () => {
+  it('learns new moves only as common as the coverage goal, and keeps reviewing what you know', async () => {
     const rep = await createRepertoire('Sicilian', 'black');
     await addLine(rep.id, ['e4', 'c5', 'Nf3', 'd6']);
     await db.cards.toCollection().modify({ state: 2, due: Date.now() - 60_000 });
     const keyOf = async (san: string) => (await db.cards.toArray()).find((c) => c.san === san)!.fromKey;
     const run = { repId: 'black', threshold: 0.1, probs: { [await keyOf('c5')]: 0.9, [await keyOf('d6')]: 0.01 } } as unknown as CoverageResult;
     await db.coverage.put(run);
-    // On by default; off, everything is trained.
-    expect(await loadDueCount()).toBe(1);
-    await updateSettings({ trainOnlyLikely: false });
+    // On by default. Both moves are learned: both stay in reviews, the rare one too.
     expect(await loadDueCount()).toBe(2);
-    await updateSettings({ trainOnlyLikely: true });
-    expect(await loadDueCount()).toBe(1);
-    expect((await loadTrainCounts()).all.due).toBe(1);
-    expect(await reviewQueue()).toEqual(['c5']);
+    expect(await reviewQueue()).toEqual(['c5', 'd6']);
 
-    // One of your games went 1.e4 c5 2.Nf3: 2...d6 is trained after all, however rare it is.
+    // A new move in the rare position isn't learned; with the setting off, it is.
+    const d6 = (await db.cards.toArray()).find((c) => c.san === 'd6')!;
+    await db.cards.update(d6.id, { state: 0, reps: 0 });
+    expect((await loadTrainCounts()).black).toEqual({ due: 1, fresh: 0 });
+    await updateSettings({ trainOnlyLikely: false });
+    expect((await loadTrainCounts()).black).toEqual({ due: 1, fresh: 1 });
+    await updateSettings({ trainOnlyLikely: true });
+
+    // One of your games went 1.e4 c5 2.Nf3: 2...d6 is learned after all, however rare it is.
     await db.games.put({
       id: 'lichess:g1', source: 'lichess', account: 'me', url: '', white: 'Opp', black: 'me', userColor: 'black', result: '1/2-1/2',
       userScore: 0.5, timeClass: 'blitz', rated: true, playedAt: Date.now() - 86_400_000, sans: ['e4', 'c5', 'Nf3', 'Nc6'],
     } as unknown as Parameters<typeof db.games.put>[0]);
-    expect(await loadDueCount()).toBe(2);
-    expect((await loadTrainCounts()).black.due).toBe(2);
+    expect((await loadTrainCounts()).black).toEqual({ due: 1, fresh: 1 });
   });
 });
 

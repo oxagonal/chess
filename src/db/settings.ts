@@ -57,8 +57,9 @@ export interface AppSettings {
   requestRetention: number;
   maxIntervalDays: number;
   /**
-   * Only train positions reached at least once in N games (the coverage goal; needs a coverage run),
-   * or that came up in your games; review lines stop there too. Rarer moves stay in your file.
+   * Only learn new moves in positions reached at least once in N games (the coverage goal; needs a
+   * coverage run), or that came up in your games. Moves you've learned keep coming up in reviews;
+   * review lines stop before a rarer position whose move you haven't learned.
    */
   trainOnlyLikely: boolean;
   autoPlayDelayMs: number;
@@ -196,7 +197,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   gameReviewsPerDay: 3,
   requestRetention: 0.9,
   maxIntervalDays: 365,
-  // On by default: drill what comes up, and keep the rest as reference (Solon, Studer, Toth).
+  // On by default: learn what comes up, and keep the rest as reference (Solon, Studer, Toth).
   trainOnlyLikely: true,
   autoPlayDelayMs: 350,
   // On by default: a review of 13 due moves took about a quarter fewer taps (no Continue after a clean

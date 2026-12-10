@@ -4,7 +4,7 @@ import { rangeCutoff } from '../lib/gameRange';
 import { gameKeys } from '../lib/prep';
 import { COLORS, scopeIdsFor, scopeOf, trainingGraph, type Scope } from './scopes';
 import { cardsOf } from '../lib/chapters';
-import { filterByProbability } from '../lib/trainer';
+import { trainsAt } from '../lib/trainer';
 import { isDue, isNew } from '../lib/srs';
 import type { Color } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
@@ -22,9 +22,10 @@ export function coverageFor(scope: Pick<Scope, 'id' | 'color'>, runs: readonly C
 /**
  * The cards Learn and Review take in a scope: your moves in its training graph — so not a move left
  * out with "Don't train this move" (its card, your progress, is kept) or one only reached through
- * such a move — and, with "only train likely positions" on and a coverage run, the common enough
- * ones (and those from your games: `met`, see metPositions). Every count of what's due or new comes from here as well, so none of them promises a review
- * that the session then doesn't have.
+ * such a move. With "only learn new moves as common as your goal" on and a coverage run, new moves
+ * only in positions common enough (or from your games: `met`, see metPositions); moves you've
+ * learned stay, however rare. Every count of what's due or new comes from here as well, so none of
+ * them promises a review that the session then doesn't have.
  */
 export function trainedCards(
   scope: Pick<Scope, 'id' | 'color'>,
@@ -36,7 +37,9 @@ export function trainedCards(
 ): ReviewCard[] {
   const mine = cardsOf(graph, cards).filter((c) => c.color === scope.color);
   const cov = settings.trainOnlyLikely ? coverageFor(scope, runs) : undefined;
-  return cov ? filterByProbability(mine, cov.probs, cov.threshold, cov.boost, met) : mine;
+  if (!cov || cov.threshold <= 0) return mine;
+  const common = trainsAt(cov, met);
+  return mine.filter((c) => !isNew(c) || common(c.fromKey));
 }
 
 /** How far into each game its positions count (40 plies: move 20), and how many of your newest games per color. */

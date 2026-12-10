@@ -307,10 +307,10 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
           '…'
         )}
       </div>
-      {/* Stop at your coverage goal: a move 1 in 100,000 games deep isn't worth reviewing. */}
-      <label className="check" title="Needs a Coverage run for the color or repertoire; without one, everything is trained">
+      {/* Learn to your coverage goal: a move 1 in 100,000 games deep isn't worth learning (what you know stays). */}
+      <label className="check" title="Needs a Coverage run for the color or repertoire; without one, every new move is learned">
         <input type="checkbox" checked={settings.trainOnlyLikely} onChange={(e) => updateSettings({ trainOnlyLikely: e.target.checked })} />
-        <span className="small">Only train positions as common as your goal</span>
+        <span className="small">Only learn new moves as common as your goal</span>
       </label>
       <div className="how-row">
         <HowCounted label="How do Learn and Review work?">
@@ -321,10 +321,10 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
           weakest moves) practices whenever you like. Scheduling uses FSRS; the answer timer (⚙ in a session) makes slow answers Hard and
           instant ones on well-known moves Easy. When more than {BACKLOG} moves are due, Learn waits until you've caught up: a few
           minutes of reviews a day keeps what you know, and new moves on top of a pile only make it bigger.{' '}
-          <b>Only train positions as common as your goal</b> leaves rarer positions out of Learn and
-          Review, and a review line stops before one instead of going on to the end of the branch. Positions from your own
-          games are trained however rare they are. The rarer moves stay in your file, and their progress is kept for when
-          they come back (a deeper goal, or a game that reaches them). Single moves you don't want trained at all: right-click them in the
+          <b>Only learn new moves as common as your goal</b> leaves new moves in rarer positions out of Learn, unless your own
+          games reached them. Moves you've already learned keep coming up in Review however rare they are. A review line
+          goes on as far as you know your moves and stops before a rare position whose move you haven't learned. The rarer
+          moves stay in your file. Single moves you don't want trained at all: right-click them in the
           builder.
         </HowCounted>
       </div>
