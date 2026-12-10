@@ -1,5 +1,5 @@
 /**
- * Your lines, weighed (the Repertoire tab's Details): per chapter, how you'd score with your choices at
+ * Your moves at your level (the Repertoire tab's Results): per chapter, how you'd score with your choices at
  * your level against the database's average from where the chapter starts, the moves the engine says
  * give up the most (each one you can mark as played on purpose), how much there is to know and how
  * much you've learned, how well you actually recall it, and how it's gone in your games. Tradeoffs side
@@ -177,13 +177,20 @@ export function LinesWeighed({
 
   const overall = by?.get('*');
   const one = scope.kind === 'chapter';
+  // Against the average from the same position: an arrow and a word as well as a color.
   const diff = (w?: Walked) => {
     if (w?.score === undefined || w.average === undefined) return null;
     const d = (w.score - w.average) * 100;
     return Math.abs(d) < 0.5 ? (
       <span className="muted"> · about the average ({pctScore(w.average)})</span>
     ) : (
-      <span className="muted">{` · ${Math.abs(d).toFixed(1)} ${d > 0 ? 'above' : 'below'} the average of ${pctScore(w.average)}`}</span>
+      <>
+        {' '}
+        <b className={`delta ${d > 0 ? 'up' : 'down'}`}>
+          {d > 0 ? '▲' : '▼'} {Math.abs(d).toFixed(1)} {d > 0 ? 'above' : 'below'}
+        </b>
+        <span className="muted"> the average of {pctScore(w.average)}</span>
+      </>
     );
   };
 
@@ -244,26 +251,38 @@ export function LinesWeighed({
               </div>
               <div className="muted small weighed-sub">
                 <span title="Your moves checked with Lichess's cloud analysis: those giving up 0.4 or more against the engine's best">
-                  Engine:{' '}
-                  {engine.notable
-                    ? `${engine.notable} move${engine.notable === 1 ? '' : 's'} give${engine.notable === 1 ? 's' : ''} up 0.4 or more${engine.worst >= 50 ? ` (the most: ${(engine.worst / 100).toFixed(1)})` : ''}`
-                    : engine.checked
-                      ? 'nothing gives up much'
-                      : 'checking…'}
+                  Engine{' '}
+                  {engine.notable ? (
+                    <b className="warn-text">
+                      ! {engine.notable} move{engine.notable === 1 ? '' : 's'} give{engine.notable === 1 ? 's' : ''} up 0.4 or more
+                      {engine.worst >= 50 ? ` (the most: ${(engine.worst / 100).toFixed(1)})` : ''}
+                    </b>
+                  ) : engine.checked ? (
+                    <b className="good-text">✓ nothing gives up much</b>
+                  ) : (
+                    'checking…'
+                  )}
                   {engine.onPurpose > 0 && `, ${engine.onPurpose} on purpose`}
                   {engine.checked > 0 && engine.checked < r.moves.length && ` (${engine.checked} of ${r.moves.length} checked)`}
                 </span>
                 <span title="Your moves in it that come up at least as often as its goal, and how many you've learned; open: replies still without an answer">
-                  To know: {w?.weighed ? `${w.weighed.know} (${w.weighed.learned} learned${w.weighed.open ? `, ${w.weighed.open} open` : ''})` : '…'}
+                  To know{' '}
+                  {w?.weighed ? (
+                    <>
+                      <b>{w.weighed.know}</b> ({w.weighed.learned} learned{w.weighed.open ? `, ${w.weighed.open} open` : ''})
+                    </>
+                  ) : (
+                    '…'
+                  )}
                 </span>
                 {recall && (
                   <span title={`Answers right (not Again) in your reviews of its moves, the last ${RECALL_DAYS} days: ${recall.n} reviews`}>
-                    Recall: {Math.round(recall.rate * 100)}%
+                    Recall <b>{Math.round(recall.rate * 100)}%</b>
                   </span>
                 )}
                 {games && (
                   <span title="Your score in your games played in it (In your games, above)">
-                    Your games: {pctScore(games.score)} in {games.n}
+                    Your games <b>{pctScore(games.score)}</b> in {games.n}
                   </span>
                 )}
               </div>

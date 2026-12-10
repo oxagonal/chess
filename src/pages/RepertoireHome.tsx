@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import {
@@ -32,14 +32,20 @@ import { SuggestChapters } from '../components/SuggestChapters';
  */
 
 /** The tab's buttons: what chapters are, every chapter of a color in the builder, a new chapter, importing. */
-export function RepertoireActions({ color, onImport }: { color: Color; onImport: () => void }) {
+export function RepertoireActions({ color, chapter, onImport }: { color: Color; chapter?: Chapter; onImport: () => void }) {
   return (
     <>
       <HelpButton />
       <span className="spacer" />
-      <a className="btn primary" href={href(`repertoire/${color}`)} title={`Every ${colorName(color)} chapter as one tree, in the studio — new moves go into the chapter they belong to`}>
-        Open all {colorName(color)}
-      </a>
+      {chapter ? (
+        <a className="btn primary" href={href(`repertoire/${chapter.id}`)} title={`“${chapter.name}” in the studio`}>
+          Open in builder
+        </a>
+      ) : (
+        <a className="btn primary" href={href(`repertoire/${color}`)} title={`Every ${colorName(color)} chapter as one tree, in the studio — new moves go into the chapter they belong to`}>
+          Open all {colorName(color)}
+        </a>
+      )}
       <NewChapterButton color={color} />
       <button onClick={onImport} title="Import a Lichess study (yours too, private or unlisted) or a PGN">
         Import
@@ -51,10 +57,11 @@ export function RepertoireActions({ color, onImport }: { color: Color; onImport:
 /** A panel a chapter's ⋯ menu opens: splitting it, merging it, importing into it. */
 export type ChapterPanel = { kind: 'split' | 'merge' | 'import'; id: string } | null;
 
-/** A chapter's ⋯ menu. */
-export function ChapterMenu({ chapter: r, onPanel }: { chapter: Chapter; onPanel: (p: ChapterPanel) => void }) {
+/** A chapter's ⋯ menu; `children` go first (a page's own items for it). */
+export function ChapterMenu({ chapter: r, onPanel, children }: { chapter: Chapter; onPanel: (p: ChapterPanel) => void; children?: ReactNode }) {
   return (
     <MoreMenu label="Chapter">
+      {children}
       <button onClick={() => onPanel({ kind: 'split', id: r.id })}>Split into chapters…</button>
       <button onClick={() => onPanel({ kind: 'merge', id: r.id })}>Merge into…</button>
       <button onClick={() => onPanel({ kind: 'import', id: r.id })}>Import PGN or study…</button>

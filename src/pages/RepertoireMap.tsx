@@ -13,12 +13,12 @@ import { LineCard } from '../components/LineCard';
 import { HowCounted } from '../components/HowCounted';
 import { ChapterTree, useOpeningIndex } from '../components/ChapterTree';
 import type { RepGraph } from '../lib/graph';
-import { href, navigate, scopeHref } from '../router';
+import { navigate, scopeHref } from '../router';
 
 /** Known well: the next review is a week or more away. */
-const WELL: Strength[] = ['growing', 'solid'];
+export const WELL: Strength[] = ['growing', 'solid'];
 /** Strongest first, for bars and the legend. */
-const ORDER: Strength[] = ['solid', 'growing', 'learning', 'lapsed', 'new'];
+export const ORDER: Strength[] = ['solid', 'growing', 'learning', 'lapsed', 'new'];
 
 interface ChapterMap {
   chapter: Chapter;
@@ -201,7 +201,7 @@ export { readyOf, shares, WeightedBar };
 export type MapData = ReturnType<typeof useMapData>;
 
 /** Lines known well now, against a week ago. */
-function useWeekGain(data: MapData): number | undefined {
+export function useWeekGain(data: MapData): number | undefined {
   const settings = useSettings();
   const color = data.scope?.color ?? 'white';
   const logs = useLiveQuery(() => db.reviewLog.where('color').equals(color).toArray(), [color]);
@@ -224,7 +224,7 @@ function ReadinessHow({ data, onGaps }: { data: MapData; onGaps?: () => void }) 
       {uncovered && uncovered.share > 0 && (
         <>
           {' '}
-          <b>Not covered</b>: games that leave your lines while still common (1 in {uncovered.oneInN} or more)
+          <b>Gaps</b>: games that leave your lines while still common (1 in {uncovered.oneInN} or more)
           {onGaps && (
             <>
               {', '}
@@ -254,31 +254,38 @@ function ReadinessHow({ data, onGaps }: { data: MapData; onGaps?: () => void }) 
 }
 
 /**
- * A scope at a glance, weighted by how often things come up: how much of your games go down lines you
- * know well, as one bar — your lines by strength, then the games they don't cover and the rare
- * sidelines — with what's in it. `subject` names the scope in the headline ("Black", "“Najdorf”");
- * `onGaps` jumps to the list of gaps; `children` go at the bottom (the coverage run's bar). How it's
- * counted waits behind a link; the same lines counted one each are in the overview's Details.
+ * The Coverage view's headline: how much of your games stay in your lines to your goal, as one bar
+ * weighted by how often things come up — your lines by strength, then the games that leave them while
+ * still common (the gaps) and those that leave by rare sidelines. `onGaps` jumps to the list of gaps;
+ * `children` go at the bottom (the coverage run's bar).
  */
-export function Readiness({ data, subject, onGaps, children }: { data: MapData; subject: string; onGaps?: () => void; children?: ReactNode }) {
+export function CoverageHeadline({ data, subject, onGaps, children }: { data: MapData; subject: string; onGaps?: () => void; children?: ReactNode }) {
   const { allLines, cov, overall, uncovered } = data;
-  const week = useWeekGain(data);
+  const covered = uncovered ? clamp01(1 - uncovered.share - (uncovered.rare ?? 0)) : undefined;
   // Only what's in the bar: a band at 0% has nothing to point to.
   const shown = ORDER.filter((s) => overall[s] >= 0.005);
   return (
-    <div className="panel readiness">
-      <div className="readiness-head">
-        <span className="readiness-num">{allLines.length ? pct(readyOf(overall)) : '—'}</span>
-        <span className="readiness-text">
-          {cov ? `of your ${subject} games go down lines you know well` : `of your ${subject} lines you know well`}
-          {week !== undefined && week !== 0 && (
-            <b className={`readiness-week ${week > 0 ? 'good-text' : 'warn-text'}`} title="Lines known well now, against a week ago">
-              {' '}
-              {week > 0 ? `+${week}` : week} this week
-            </b>
-          )}
-        </span>
-      </div>
+    <div className="panel readiness view-panel coverage">
+      <div className="view-eyebrow">Where your {subject} games go</div>
+      {covered !== undefined ? (
+        <div className="readiness-head">
+          <span className="readiness-num">{pct(covered)}</span>
+          <span className="readiness-text">
+            stay in your lines to your goal
+            {allLines.length > 0 && (
+              <>
+                {' '}
+                · <b>{pct(readyOf(overall))}</b> in lines you know well
+              </>
+            )}
+          </span>
+        </div>
+      ) : (
+        <div className="readiness-text">
+          {cov ? 'Run Coverage to see' : 'Run Coverage (below) to see'} how much of your games your lines cover: it looks up how often each
+          position comes up at your level.
+        </div>
+      )}
       <WeightedBar s={overall} uncovered={uncovered} />
       <div className="readiness-legend">
         {shown.map((s) => (
@@ -291,10 +298,10 @@ export function Readiness({ data, subject, onGaps, children }: { data: MapData; 
             <span className="str-swatch str-uncovered" />{' '}
             {onGaps ? (
               <button className="linklike" onClick={onGaps} title="To the gaps">
-                Not covered
+                Gaps
               </button>
             ) : (
-              'Not covered'
+              'Gaps'
             )}{' '}
             <b>{pct(uncovered.share)}</b>
           </span>
@@ -315,60 +322,54 @@ export function Readiness({ data, subject, onGaps, children }: { data: MapData; 
   );
 }
 
-/** For the overview's Details: the same lines counted one each, and how the bar is counted. */
-export function ReadinessDetails({ data, onGaps }: { data: MapData; onGaps?: () => void }) {
-  const { allLines, cov } = data;
-  return (
-    <div className="col" style={{ gap: 10 }}>
-      {/* (Without a Coverage run the bar already counts each line the same.) */}
-      {cov && allLines.length > 0 && <ByLine lines={allLines} />}
-      <div className="muted small">
-        <ReadinessHow data={data} onGaps={onGaps} />
-      </div>
-    </div>
-  );
-}
+/** Lines known well, of how many. */
+const wellOf = (lines: readonly MapLine[]) => lines.filter((l) => WELL.includes(l.strength)).length;
 
 /**
- * The scope's chapters, each as a strip of its lines — as wide as they come up in your games, colored
- * by how well you know each line's weakest move (hover or tap one for the details); by opening, or
- * weakest / strongest first. One chapter: just its strip, as "Lines".
+ * The scope's chapters, each as a strip of its lines — one block per line, colored by how well you know
+ * its weakest move (tap one for the line), strongest first — with how many are known well; by opening,
+ * or the ones that need work first. One chapter: just its strip, as "Lines".
  */
 export function ChapterSection({ data, actions, groupExtra }: { data: MapData } & StripExtras) {
   const [order, setOrder] = useState<'opening' | 'weakest' | 'strongest'>('opening');
   const phone = useMediaQuery(PHONE_QUERY);
-  const { maps, graphs, cov, uncovered, scope } = data;
+  const { maps, graphs, scope } = data;
   if (!maps || !scope) return null;
   const one = scope.kind === 'chapter';
-  const sorted = [...maps].sort((a, b) => (a.lines.length ? 0 : 1) - (b.lines.length ? 0 : 1) || (order === 'weakest' ? a.ready - b.ready : b.ready - a.ready));
+  const share = (m: ChapterMap) => (m.lines.length ? wellOf(m.lines) / m.lines.length : 0);
+  const lapsed = (m: ChapterMap) => m.lines.filter((l) => l.strength === 'lapsed').length;
+  const sorted = [...maps].sort(
+    (a, b) =>
+      (a.lines.length ? 0 : 1) - (b.lines.length ? 0 : 1) ||
+      (order === 'weakest' ? share(a) - share(b) || lapsed(b) - lapsed(a) : order === 'strongest' ? share(b) - share(a) : 0),
+  );
+  const ORDERS = [
+    ['opening', 'By opening'],
+    ['weakest', 'Needs work first'],
+    ['strongest', 'Strongest first'],
+  ] as const;
   return (
     <>
       <div className="row chapters-head">
         <h2 style={{ margin: 0 }}>{one ? 'Lines' : 'Chapters'}</h2>
-        <HowCounted label="What do they show?">
-          Each strip is {one ? 'the chapter’s' : 'a chapter’s'} lines, colored by how well you know each one's weakest move
-          {cov ? ', each as wide as it comes up in your games' : ''}. Hollow: due for review. Tap one for its position.
-        </HowCounted>
         <span className="spacer" />
         {!one && phone && (
           // (A phone: one control, on the heading's line.)
           <select className="small chapters-order" value={order} onChange={(e) => setOrder(e.target.value as typeof order)} aria-label="Order">
-            <option value="opening">By opening</option>
-            <option value="weakest">Weakest first</option>
-            <option value="strongest">Strongest first</option>
+            {ORDERS.map(([k, label]) => (
+              <option key={k} value={k}>
+                {label}
+              </option>
+            ))}
           </select>
         )}
         {!one && !phone && (
           <div className="seg" role="group" aria-label="Order">
-            <button className={`small ${order === 'opening' ? 'active' : ''}`} onClick={() => setOrder('opening')}>
-              By opening
-            </button>
-            <button className={`small ${order === 'weakest' ? 'active' : ''}`} onClick={() => setOrder('weakest')}>
-              Weakest first
-            </button>
-            <button className={`small ${order === 'strongest' ? 'active' : ''}`} onClick={() => setOrder('strongest')}>
-              Strongest first
-            </button>
+            {ORDERS.map(([k, label]) => (
+              <button key={k} className={`small ${order === k ? 'active' : ''}`} onClick={() => setOrder(k)}>
+                {label}
+              </button>
+            ))}
           </div>
         )}
       </div>
@@ -377,27 +378,54 @@ export function ChapterSection({ data, actions, groupExtra }: { data: MapData } 
         color={scope.color}
         graphs={order === 'opening' && !one ? graphs : undefined}
         allGraphs={graphs}
-        gaps={uncovered}
         actions={actions}
         groupExtra={groupExtra}
+        one={one}
       />
+      <div className="how-row strip-key">
+        <span className="small muted strip-legend">
+          {ORDER.map((k) => (
+            <span key={k} title={STRENGTH_HINT[k]}>
+              <span className={`str-swatch str-${k}`} /> {STRENGTH_LABEL[k]}
+            </span>
+          ))}
+          <span title="Due for review: faded, with an outline">
+            <span className="str-swatch str-growing due" /> Due
+          </span>
+        </span>
+        <HowCounted label="What do the blocks show?">
+          Each block is one of {one ? 'the chapter’s' : 'a chapter’s'} lines, colored by how well you know its weakest move, strongest first;
+          a faded one with an outline is due for review. Tap one to see the line and practice it. The number is how many of the lines you know well (Solid or
+          Growing). {one ? '' : 'Tap a chapter’s name for its own overview.'}
+        </HowCounted>
+      </div>
     </>
   );
 }
 
-/** Your lines by strength, each line counting once: how many you know, whatever how often they come up. */
-function ByLine({ lines }: { lines: readonly MapLine[] }) {
+/**
+ * The Memory view's headline: your lines by strength, each line counting once (how many you know,
+ * whatever how often they come up), with the change over the last week. `children`: the history.
+ */
+export function MemoryHeadline({ data, subject, children }: { data: MapData; subject: string; children?: ReactNode }) {
+  const lines = data.allLines;
+  const week = useWeekGain(data);
   const counts = Object.fromEntries(STRENGTHS.map((k) => [k, 0])) as Record<Strength, number>;
   for (const l of lines) counts[l.strength]++;
   const s = shares(lines, lines.map(() => 1));
   const well = WELL.reduce((a, k) => a + counts[k], 0);
   return (
-    <div className="col by-line" style={{ gap: 6 }}>
-      <div className="small">
-        <b>
-          {well} of {lines.length}
-        </b>{' '}
-        <span className="muted">lines known well ({pct(well / lines.length)}), each line counting the same</span>
+    <div className="panel readiness view-panel memory">
+      <div className="view-eyebrow">How well you know your {subject} lines</div>
+      <div className="readiness-head">
+        <span className="readiness-num">
+          {well}
+          <span className="readiness-of"> / {lines.length}</span>
+        </span>
+        <span className="readiness-text">
+          lines known well ({pct(lines.length ? well / lines.length : 0)})
+          {week !== undefined && week !== 0 && <Delta n={week} what="this week" title="Lines known well now, against a week ago" />}
+        </span>
       </div>
       <WeightedBar s={s} />
       <div className="readiness-legend">
@@ -407,7 +435,25 @@ function ByLine({ lines }: { lines: readonly MapLine[] }) {
           </span>
         ))}
       </div>
+      {children}
+      <div className="how-row">
+        <HowCounted label="What do the colors mean?">
+          A line is as strong as its weakest move. <b>Solid</b>: its next review is a month or more away. <b>Growing</b>: 1–4 weeks.{' '}
+          <b>Learning</b>: under a week. <b>Missed</b>: a move on it was wrong the last time it came up. <b>Not learned</b>: a move on it
+          hasn't been learned yet. Known well means Solid or Growing.
+        </HowCounted>
+      </div>
     </div>
+  );
+}
+
+/** A change, with an arrow and a word as well as its color: "▲ 3 this week". */
+export function Delta({ n, what, title }: { n: number; what: string; title?: string }) {
+  return (
+    <b className={`delta ${n > 0 ? 'up' : 'down'}`} title={title}>
+      {' '}
+      {n > 0 ? '▲' : '▼'} {Math.abs(n)} {what}
+    </b>
   );
 }
 
@@ -443,16 +489,16 @@ function ChapterStrips({
   color,
   graphs,
   allGraphs,
-  gaps,
   actions,
   groupExtra,
+  one = false,
 }: {
   maps: ChapterMap[];
   color: Color;
   graphs?: ReadonlyMap<string, RepGraph>;
   allGraphs?: ReadonlyMap<string, RepGraph>;
-  /** The coverage run behind the not-covered shares (its target, and whose gaps to link to). */
-  gaps?: Uncovered;
+  /** The scope is this one chapter: its name isn't a link to itself. */
+  one?: boolean;
 } & StripExtras) {
   const names = useOpeningIndex();
   const [open, setOpen] = useState<Open | null>(null);
@@ -480,33 +526,29 @@ function ChapterStrips({
     // (`maps` is re-sorted on every render: keyed by its chapters instead.)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [maps.map((m) => `${m.chapter.id}|${m.chapter.name}`).join(), allGraphs, names]);
-  // Each strip is as long as its chapter is common: the most common one fills the row.
-  const longest = Math.max(0, ...maps.map((m) => m.games ?? 0));
-  const strip = ({ chapter, lines, weights, ready, uncovered, uncoveredWeight, rare, rareWeight, games }: ChapterMap, label: string) => {
-    const sum = weights.reduce((a, w) => a + w, 0) + uncoveredWeight + rareWeight || 1;
-    const length = games !== undefined && longest > 0 ? { width: `${(100 * games) / longest}%` } : undefined;
-    const segs = lines.length + (uncovered > 0 && gaps ? 1 : 0) + (rare > 0 && gaps ? 1 : 0);
+  const rank = (s: Strength) => ORDER.indexOf(s);
+  const strip = ({ chapter, lines }: ChapterMap, label: string) => {
     const dueCount = lines.filter((l) => l.due).length;
     const fresh = lines.some((l) => l.strength === 'new');
     const opening = openings.get(chapter.id) ?? '';
+    const well = wellOf(lines);
+    // Strongest first, so the strip reads like a bar (each block still its own line).
+    const blocks = lines.map((line, i) => ({ line, i })).sort((a, b) => rank(a.line.strength) - rank(b.line.strength) || a.i - b.i);
     const practice = () =>
       navigate('train', { rep: chapter.id, mode: dueCount ? 'review' : fresh ? 'learn' : 'drill', t: String(Date.now()) });
     return (
       <div key={chapter.id} className="map-row">
         <div className="map-row-head">
-          <a className="map-row-name" href={href(`repertoire/${chapter.id}`)} title={chapter.name}>
-            {label}
-          </a>
-          {opening && <span className="map-row-line">{opening}</span>}
-          <span className="spacer" />
-          {lines.length > 0 && (
-            <span
-              className="map-row-ready"
-              title={`Share of this chapter's games that go down lines you know well (weighted by how often they come up)${uncovered ? ` — ${pct(uncovered)} of them leave its lines while still common` : ''}${rare ? `${uncovered ? ',' : ' —'} ${pct(rare)} by rare sidelines` : ''}`}
-            >
-              {pct(ready)}
+          {one ? (
+            <span className="map-row-name" title={chapter.name}>
+              {label}
             </span>
+          ) : (
+            <a className="map-row-name" href={scopeHref(chapter.id)} title={`${chapter.name}: its own overview`}>
+              {label}
+            </a>
           )}
+          <span className="spacer" />
           {actions
             ? actions(chapter)
             : lines.length > 0 && (
@@ -515,52 +557,36 @@ function ChapterStrips({
                 </button>
               )}
         </div>
+        {opening && <div className="map-row-line">{opening}</div>}
         {lines.length === 0 ? (
           <div className="muted small">No lines yet — add moves in the builder.</div>
         ) : (
-          // Each line at least 6px wide while they fit; with many lines (a filled-in chapter) they share
-          // the row instead of pushing the page sideways.
-          <div className="strip" role="list" style={{ ...length, minWidth: `min(100%, ${segs * 8 - 2}px)`, ['--segs' as string]: segs }}>
-            {lines.map((line, i) => (
-              <button
-                key={line.id}
-                role="listitem"
-                className={`strip-seg str-${line.strength} ${line.due ? 'due' : ''} ${open?.line.id === line.id ? 'open' : ''}`}
-                style={{ flexGrow: weights[i] / sum }}
-                aria-label={`Line ${i + 1}: ${formatLine(line.path.map((m) => m.san))} — ${STRENGTH_LABEL[line.strength]}${line.due ? ', due' : ''}`}
-                onMouseEnter={(e) => {
-                  keep();
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  setOpen((o) => (o?.pinned ? o : { chapter, line, index: i, rect, pinned: false }));
-                }}
-                onMouseLeave={leave}
-                onFocus={(e) => setOpen({ chapter, line, index: i, rect: e.currentTarget.getBoundingClientRect(), pinned: false })}
-                onBlur={leave}
-                onClick={(e) => {
-                  const rect = e.currentTarget.getBoundingClientRect();
-                  setOpen((o) => (o?.pinned && o.line.id === line.id ? null : { chapter, line, index: i, rect, pinned: true }));
-                }}
-              />
-            ))}
-            {uncovered > 0 && gaps && (
-              <a
-                role="listitem"
-                className="strip-seg str-uncovered"
-                style={{ flexGrow: uncoveredWeight / sum }}
-                href={scopeHref(chapter.id)}
-                title={`Not covered: ${pct(uncovered)} of this chapter's games — ${uncoveredHint(gaps)}. Open the chapter's overview for its gaps.`}
-                aria-label={`Not covered: ${pct(uncovered)} of this chapter's games`}
-              />
-            )}
-            {rare > 0 && gaps && (
-              <span
-                role="listitem"
-                className="strip-seg str-rare"
-                style={{ flexGrow: rareWeight / sum }}
-                title={`Rare sidelines: ${pct(rare)} of this chapter's games — ${rareHint(gaps)}`}
-                aria-label={`Rare sidelines: ${pct(rare)} of this chapter's games`}
-              />
-            )}
+          <div className="map-row-strength">
+            <div className="strip" role="list" style={{ ['--segs' as string]: lines.length }}>
+              {blocks.map(({ line, i }) => (
+                <button
+                  key={line.id}
+                  role="listitem"
+                  className={`strip-seg str-${line.strength} ${line.due ? 'due' : ''} ${open?.line.id === line.id ? 'open' : ''}`}
+                  aria-label={`Line ${i + 1}: ${formatLine(line.path.map((m) => m.san))} — ${STRENGTH_LABEL[line.strength]}${line.due ? ', due' : ''}`}
+                  onMouseEnter={(e) => {
+                    keep();
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setOpen((o) => (o?.pinned ? o : { chapter, line, index: i, rect, pinned: false }));
+                  }}
+                  onMouseLeave={leave}
+                  onFocus={(e) => setOpen({ chapter, line, index: i, rect: e.currentTarget.getBoundingClientRect(), pinned: false })}
+                  onBlur={leave}
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    setOpen((o) => (o?.pinned && o.line.id === line.id ? null : { chapter, line, index: i, rect, pinned: true }));
+                  }}
+                />
+              ))}
+            </div>
+            <span className="map-row-count" title={`${well} of ${lines.length} lines known well`}>
+              <b>{well}</b>/{lines.length}
+            </span>
           </div>
         )}
       </div>
@@ -577,12 +603,13 @@ function ChapterStrips({
           graphs={graphs}
           storageKey="map"
           summary={(ids) => {
-            const ms = ids.map((id) => byId.get(id)).filter((m): m is ChapterMap => !!m);
-            const { s, uncovered, rare } = chapterShares(ms);
+            const lines = ids.flatMap((id) => byId.get(id)?.lines ?? []);
             return (
               <>
-                <WeightedBar s={s} slim uncovered={gaps && (uncovered || rare) ? { ...gaps, share: uncovered, rare } : undefined} />
-                <span className="map-row-ready">{pct(readyOf(s))}</span>
+                <WeightedBar s={shares(lines, lines.map(() => 1))} slim />
+                <span className="map-row-count" title={`${wellOf(lines)} of ${lines.length} lines known well`}>
+                  <b>{wellOf(lines)}</b>/{lines.length}
+                </span>
                 {groupExtra?.(ids)}
               </>
             );

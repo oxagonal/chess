@@ -205,6 +205,9 @@ export function scopeGaps(run: CoverageResult | undefined, under?: readonly stri
   return out.sort((a, b) => b.prob - a.prob);
 }
 
+/** Positions to know shown before "Show all". */
+const FEW_POSITIONS = 8;
+
 /** The targets compared (plus the scope's own). */
 const COMPARE = [100, 200, 300, 500, 1000];
 
@@ -331,6 +334,7 @@ export function CoverageDetails({
   onOpen: (sans: string[]) => void;
 }) {
   const settings = useSettings();
+  const [allPositions, setAllPositions] = useState(false);
   const positions = useMemo(() => (run ? likelyPositions(graph, run).filter((p) => graph.has(p.key)) : []), [graph, run]);
   const myPositions = positions.filter((p) => p.myTurn);
   const mine = run ? repertoireDepth(graph, run) : undefined;
@@ -339,6 +343,70 @@ export function CoverageDetails({
 
   return (
     <div className="col" style={{ gap: 12 }}>
+      {run && (
+        <>
+          <div className="grid4">
+            <Stat value={myPositions.length} label="Your moves to know" hint={`Your-turn positions reached at least 1 in ${n} games`} />
+            <Stat
+              value={`${mine?.lines ?? 0} + ${open}`}
+              label="Lines done + open"
+              hint={`Done: your lines that end at a position reached at least 1 in ${n} games. Open: gaps and unprepared positions — each becomes at least one more line once you prepare it.`}
+            />
+            <Stat
+              value={mine && mine.lines ? `${mine.avgMoves.toFixed(1)} moves` : '—'}
+              label="Your average line length"
+              hint={`Your finished lines (reached at least 1 in ${n} games), weighted by how often you reach them. Longest: ${mine ? Math.ceil(mine.maxMoves) : 0} moves.`}
+            />
+            <Stat
+              value={covered ? `${(myPositions.length / (covered * 100)).toFixed(2)}` : '—'}
+              label="Moves per 1% covered"
+              hint={`Efficiency: your ${myPositions.length} moves at positions reached at least 1 in ${n} games, divided by the ${pct(covered ?? 0, 0)} of games they keep in your prep. Lower is better — lines where opponents' replies are concentrated buy more coverage per move.`}
+            />
+          </div>
+          <div className="muted small">
+            {fmtDate(run.computedAt)} · {run.paramsLabel} · {run.queried} positions looked up
+            {run.noData.length ? ` · ${run.noData.length} with no database games` : ''}
+          </div>
+          <p className="muted small" style={{ margin: 0 }}>
+            The {myPositions.length} positions where it's your move at least 1 in {n} games, commonest first; “covered” is the share of the games reaching it that your lines
+            keep in your prep from there. To train only these, turn on “Only train positions…” in Today, at the top of this page.
+          </p>
+          <ul className="todo-list">
+            {(allPositions ? myPositions : myPositions.slice(0, FEW_POSITIONS)).map((p) => {
+              const c = run.coverage?.[p.key];
+              return (
+                <li key={p.key}>
+                  <span className="todo-what">
+                    <span className="mono small todo-line" title={p.path.length ? formatLine(p.path) : undefined}>
+                      {p.path.length ? formatLine(p.path) : 'Start'}
+                    </span>
+                    <span className="muted small">
+                      {p.prob >= 1 / 1.05 ? 'every game' : `${oneIn(p.prob)} games`}
+                      {c !== undefined && (
+                        <>
+                          {' '}
+                          · <b className={c < 0.5 ? 'warn-text' : undefined}>{pct(c, 0)}</b> covered
+                        </>
+                      )}
+                    </span>
+                  </span>
+                  <button className="small" onClick={() => onOpen(p.path)}>
+                    Open
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {myPositions.length > FEW_POSITIONS && (
+            <div className="how-row">
+              <button className="linklike small" onClick={() => setAllPositions(!allPositions)}>
+                {allPositions ? 'Show fewer' : `Show all ${myPositions.length}`}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      <h3 style={{ margin: '6px 0 0' }}>How it's measured</h3>
       <p className="muted small" style={{ margin: 0 }}>
         Assuming you always play your prepared moves and opponents answer like the players below, how often does each position show up?
         Anything you'll meet in at least <b>1 in {n}</b> games is worth knowing — and opponent moves that common which your lines don't
@@ -372,64 +440,6 @@ export function CoverageDetails({
         )}
       </div>
       <TargetComparison scopeId={runScopeId} />
-      {run && (
-        <>
-          <div className="grid3">
-            <Stat value={myPositions.length} label="Your moves to know" hint={`Your-turn positions reached at least 1 in ${n} games`} />
-            <Stat
-              value={`${mine?.lines ?? 0} + ${open}`}
-              label="Lines done + open"
-              hint={`Done: your lines that end at a position reached at least 1 in ${n} games. Open: gaps and unprepared positions — each becomes at least one more line once you prepare it.`}
-            />
-            <Stat
-              value={mine && mine.lines ? `${mine.avgMoves.toFixed(1)} moves` : '—'}
-              label="Your average line length"
-              hint={`Your finished lines (reached at least 1 in ${n} games), weighted by how often you reach them. Longest: ${mine ? Math.ceil(mine.maxMoves) : 0} moves.`}
-            />
-            <Stat
-              value={covered ? `${(myPositions.length / (covered * 100)).toFixed(2)}` : '—'}
-              label="Moves per 1% covered"
-              hint={`Efficiency: your ${myPositions.length} moves at positions reached at least 1 in ${n} games, divided by the ${pct(covered ?? 0, 0)} of games they keep in your prep. Lower is better — lines where opponents' replies are concentrated buy more coverage per move.`}
-            />
-          </div>
-          <div className="muted small">
-            {fmtDate(run.computedAt)} · {run.paramsLabel} · {run.queried} positions looked up
-            {run.noData.length ? ` · ${run.noData.length} with no database games` : ''}
-          </div>
-          <h3 style={{ margin: 0 }}>Positions to know ({myPositions.length})</h3>
-          <p className="muted small" style={{ margin: 0 }}>
-            Your move in each, at least 1 in {n} games. To train only these, turn on “Only train positions…” in Today, at the top of this page.
-          </p>
-          <TableWrap>
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>Your move after</th>
-                  <th className="num">How often</th>
-                  <th className="num" title="Of the games reaching it, the share your lines cover from there">
-                    Covered
-                  </th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {myPositions.map((p) => (
-                  <tr key={p.key}>
-                    <td className="mono small line-cell">{p.path.length ? formatLine(p.path) : 'Start'}</td>
-                    <td className="num">{oneIn(p.prob)}</td>
-                    <td className="num">{run.coverage?.[p.key] !== undefined ? pct(run.coverage[p.key], 0) : '—'}</td>
-                    <td>
-                      <button className="small" onClick={() => onOpen(p.path)}>
-                        Open
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </TableWrap>
-        </>
-      )}
     </div>
   );
 }

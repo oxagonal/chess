@@ -19,35 +19,43 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Caro-Kann and an Italian for one tournament) that you can train, measure and check — it says where its
   chapters give you different moves in the same position. Train all of a color, a repertoire or one chapter.
 - **Repertoire tab** — all your opening stuff in one place: your chapters, training them and where you
-  stand, for all of a color, a repertoire or one chapter, organized by the questions it answers. It's kept short (about
-  2½ phone screens): each explanation sits behind a small "How is this counted?" link that opens in place, and
-  the page remembers where you'd scrolled, for when you come back from the builder or a session.
-  *Today*, across everything: what's due, what's new within your
-  daily limit, what you learned today, Review / Learn all of it, and "only train likely positions". *How ready am I?* One bar of all your games: your lines by how well you know their weakest move
-  (not learned, missed last time, learning, growing, solid), the games your lines don't cover (they leave
-  them while still more common than your coverage target), and the *rare sidelines* (opponent moves rarer
-  than the target that leave your lines before they reach your target depth, which stay outside your prep
-  even with every gap filled; games that reach your target depth count as your lines), with your goal ("Goal 1 in
-  200 games", to change) and the Coverage run's button. *To do*, in one card: the gaps (each says when you've met
-  it in your games; *Fill these* opens the builder at the first, and its Next gap takes you through the rest),
-  your weakest moves (*Drill them*) and the line ends without a plan — a few of each, with Show all (on a phone,
-  one of them open at a time). *In your games* (in Details): does your prep
-  pay off? Your games of the Games tab's period, each sorted into the chapter it was played in: your score, how
-  long your prep lasts, how it ended (you forgot your move, they left your lines, your line ran out, or in book
-  to the end, with your score for each) and the evaluation as you came out (from the game's review, else
-  Lichess's cloud analysis, else Stockfish when you ask) — per chapter, with what stands out ("you forgot your
-  prep in 4 of 11 games", "opponents leave your lines early"), the places your games leave your lines with one
-  thing to do each (Drill, Answer, Extend) and, for one chapter, its latest games. *Where?* Each chapter as a strip of its lines, as wide as they come up
-  (hover a line for its position and status, and practice it), with its Review / Learn / Drill buttons and a
-  ⋯ menu to edit, split, merge, import into, export, rename or delete it; plus New chapter, Import, Open all
-  (a color's chapters as one tree in the builder) and your repertoires. Chapters are grouped by first move, then
-  opening: White's by the move you play, Black's by the opening's own first move, so a Slav you reach by
-  1.c4 c6 2.d4 d5 or 1.Nf3 sits under *vs 1.d4* with the rest of your Slavs. A chapter named for an opening
-  goes with it (a "Jobava London" under the Rapport-Jobava System, however many other openings its lines meet). *Details*, on demand: your lines
-  counted one each (how many you know well, whatever how often they come up), *In your games*, how the coverage
-  numbers come about, the positions worth knowing cold, *Your lines, weighed* (score at your level, evaluation
-  given up, moves to know and recall, per chapter), and your lines as a tree with accuracy, recall and
-  slips in games. How well you know something is always the same strength bands.
+  stand, for all of a color, a repertoire or one chapter. *Today*, across everything, comes first: what's due,
+  what's new within your daily limit, what you learned today, Review / Learn all of it, and "only train likely
+  positions". Under the scope picker, four views, one at a time (the one you used last comes back, and it's in
+  the address): each answers one question, and each explanation sits behind a small "How is this counted?" link.
+  The page remembers where you'd scrolled, for when you come back from the builder or a session.
+  - *Overview*: three rows, each with one number, a bar and what stands out, leading to its view — **Memory**
+    (how many of your lines you know well, the change this week), **Coverage** (how much of your games stay in
+    your lines to your goal, how many gaps) and **Results** (your score in your games, how long your prep
+    lasts). Then *To do*: the gaps (each says when you've met it in your games; *Fill these* opens the builder
+    at the first, and its Next gap takes you through the rest), your weakest moves (*Drill them*) and the line
+    ends without a plan — a few of each, with Show all. Then your chapters, each with one block per line colored
+    by how well you know its weakest move (strongest first; faded with an outline when due; tap one for its
+    position, to practice it), how many lines it has known well, its Review / Learn buttons (Drill when
+    there's nothing due or new) and a ⋯ menu to edit it in the builder, drill it, split, merge, import into,
+    export, rename or delete it. A chapter's name opens its own overview. Chapters are grouped by first move,
+    then opening (or sorted, needs work first): White's by the move you play, Black's by the opening's own
+    first move, so a Slav you reach by 1.c4 c6 2.d4 d5 or 1.Nf3 sits under *vs 1.d4* with the rest of your
+    Slavs; a chapter named for an opening goes with it (a "Jobava London" under the Rapport-Jobava System,
+    however many other openings its lines meet). Plus New chapter, Import, Open all (a color's chapters as one
+    tree in the builder; Open in builder on a chapter) and your repertoires.
+  - *Memory*: your lines by strength (not learned, missed last time, learning, growing, solid), each line
+    counting once; the last four weeks as columns of the same colors (tap a day for its numbers); reviews due
+    over the next two weeks; how your training goes (right in training, chance you'd recall a move now, moves
+    learned, slips in your games); and your lines as a tree, each with its moves by strength, to drill or open.
+  - *Coverage*: where your games go, as one bar — your lines by strength, the gaps (games that leave them
+    while still more common than your goal) and the *rare sidelines* (opponent moves rarer than the goal that
+    leave your lines before they reach its depth, which stay outside your prep even with every gap filled) —
+    with your goal ("Goal 1 in 200 games", to change) and the Coverage run's button; every gap; the positions
+    worth knowing cold, commonest first; and how it's measured (where opponents' moves come from, comparing
+    targets).
+  - *Results*: *In your games* — does your prep pay off? Your games of the Games tab's period, each sorted into
+    the chapter it was played in: your score, how long your prep lasts, how it ended (you forgot your move,
+    they left your lines, your line ran out, or in book to the end, with your score for each) and the
+    evaluation as you came out (from the game's review, else Lichess's cloud analysis, else Stockfish when you
+    ask) — per chapter, with what stands out ("you forgot your prep in 4 of 11 games", "opponents leave your
+    lines early"), the places your games leave your lines with one thing to do each (Drill, Answer, Extend)
+    and, for one chapter, its latest games. Then *Your moves at your level* (below).
 - **Plan tab: the 1/3 rule** (Noël Studer) — training time split evenly between tactics, your games (playing
   and reviewing them) and study (one topic at a time; openings at most a third — a warning says when they take
   more). Time is recorded as you use the app (training, the builder, game review, puzzles — only while it's on
@@ -238,7 +246,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   purpose*) and the evaluation it gives up stops being pointed out (◎ in the explorer). The explorer has the
   same as columns: **Score** (bold where it follows your lines) and **To know**. The idea comes from
   Chessbook's repertoire statistics (effectiveness, soundness, learnability), kept as tradeoffs.
-- **Your lines, weighed** (the Repertoire tab's *Details*) — per chapter: your expected score at your level
+- **Your moves at your level** (the Repertoire tab's *Results*) — per chapter: your expected score at your level
   from where it starts, against the average from there; how many of your moves give up 0.4 or more by the
   engine (and how many you play on purpose); how many moves there are to know and how many you've learned;
   your recall in reviews over the last 90 days; and your score in your games in it. Then the moves that give

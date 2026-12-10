@@ -18,7 +18,7 @@ import { STRENGTHS, strengthOf, type Strength } from '../lib/map';
 import { formatLine } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
 import type { ReviewCard } from '../lib/types';
-import { Stat, TableWrap } from '../components/ui';
+import { Stat } from '../components/ui';
 import { navigate } from '../router';
 import { WeightedBar } from './RepertoireMap';
 
@@ -90,47 +90,37 @@ function lineStrengths(graph: RepGraph, line: LineInsight, cardById: ReadonlyMap
   return out;
 }
 
-/** The Map's training details: totals, and every line as a tree with its moves by strength. */
+/**
+ * The Memory view's details: how your training goes (accuracy, recall, moves learned, slips in your
+ * games), and every line as a tree with its moves by strength — to drill or open one.
+ */
 export function TrainingDetails({ scopeId, data }: { scopeId: string; data: ScopeInsights }) {
   const { gameRange } = useSettings();
   const { insights, graph } = data;
   const t = insights.total;
   return (
     <div className="col" style={{ gap: 12 }}>
-      <div className="grid3">
-        <Stat value={pct(insights.recentAccuracy)} label="Accuracy (30 days)" hint={`${insights.recentAttempts} training attempts in the last 30 days`} />
-        <Stat value={pct(t.recall)} label="Recall now" hint="Average chance you'd remember each learned move today (FSRS)" />
+      <div className="grid4">
+        <Stat value={pct(insights.recentAccuracy)} label="Right in training (30 days)" hint={`${insights.recentAttempts} training attempts in the last 30 days`} />
+        <Stat value={pct(t.recall)} label="Chance you'd recall a move now" hint="Average chance you'd remember each learned move today (FSRS)" />
         <Stat value={`${t.learned}/${t.moves}`} label="Moves learned" />
-        <Stat value={t.gameSlips} label="Forgot prep in games" hint={`Times you played something other than your prepared move in real games (${rangeLabel(gameRange).toLowerCase()})`} />
-        <Stat value={t.surprises} label="They left your prep" hint={`Games where your opponent played a move your repertoire has no answer to (${rangeLabel(gameRange).toLowerCase()})`} />
+        <Stat
+          value={t.gameSlips}
+          label="Forgot in your games"
+          hint={`Times you played something other than your prepared move in real games (${rangeLabel(gameRange).toLowerCase()})`}
+        />
       </div>
-      <div className="row small">
-        <span>Games counted for forgotten prep and where they left it</span>
+      <div className="row small muted">
+        <span>Games counted</span>
         <GameRangeSelect count={data.recentGames} />
       </div>
       <h3 style={{ margin: 0 }}>Lines</h3>
       {!t.learned && <div className="note">Learn some moves first — accuracy and recall appear once you've trained them.</div>}
-      <TableWrap>
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Line</th>
-              <th title="Your moves in it, by strength (as on the map)">Moves</th>
-              <th className="num hide-sm">Accuracy</th>
-              <th className="num hide-sm">Recall</th>
-              <th className="num hide-sm" title="Times you played something other than your prepared move here in real games">
-                Forgot in games
-              </th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {insights.lines.map((l) => (
-              <LineRow key={l.id} line={l} depth={0} scopeId={scopeId} data={data} graph={graph} defaultOpen />
-            ))}
-          </tbody>
-        </table>
-      </TableWrap>
+      <ul className="lt-list">
+        {insights.lines.map((l) => (
+          <LineRow key={l.id} line={l} depth={0} scopeId={scopeId} data={data} graph={graph} defaultOpen />
+        ))}
+      </ul>
     </div>
   );
 }
@@ -156,28 +146,25 @@ function LineRow({
   const s = useMemo(() => lineStrengths(graph, line, data.cardById), [graph, line, data.cardById]);
   return (
     <>
-      <tr>
-        <td className="line-cell" style={{ paddingLeft: 4 + depth * 14 }}>
-          <span className="row" style={{ gap: 4, flexWrap: 'nowrap' }}>
-            <button className="ghost small" style={{ visibility: hasKids ? 'visible' : 'hidden', width: 22 }} onClick={() => setOpen(!open)}>
-              {open ? '▾' : '▸'}
-            </button>
-            <span className="mono small" style={{ cursor: hasKids ? 'pointer' : undefined }} onClick={() => hasKids && setOpen(!open)}>
-              {formatLine(sans, line.prefix.length)}
-              {line.transposes && <span className="muted"> (transposes)</span>}
-            </span>
+      <li className="lt-row" style={{ ['--depth' as string]: depth }}>
+        <span className="lt-main">
+          <button className="ghost small lt-caret" style={{ visibility: hasKids ? 'visible' : 'hidden' }} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={open ? 'Fold' : 'Unfold'}>
+            {open ? '▾' : '▸'}
+          </button>
+          <span className="mono small lt-line" style={{ cursor: hasKids ? 'pointer' : undefined }} onClick={() => hasKids && setOpen(!open)}>
+            {formatLine(sans, line.prefix.length)}
+            {line.transposes && <span className="muted"> (transposes)</span>}
           </span>
-        </td>
-        <td>
-          <span className="row" style={{ gap: 6, flexWrap: 'nowrap' }} title={`${line.learned}/${line.moves} learned`}>
+        </span>
+        <span className="lt-side">
+          <span className="lt-bar" title={`${line.learned}/${line.moves} learned`}>
             <WeightedBar s={s} slim />
           </span>
-        </td>
-        <td className="num hide-sm">{pct(line.accuracy)}</td>
-        <td className="num hide-sm">{pct(line.recall)}</td>
-        <td className="num hide-sm">{line.gameSlips || ''}</td>
-        <td>
-          <div className="list-actions">
+          <span className="lt-stats small muted" title="Right in training (30 days) · chance you'd recall a move now">
+            {pct(line.accuracy)} · {pct(line.recall)}
+            {line.gameSlips ? <b className="warn-text"> · forgot {line.gameSlips}×</b> : null}
+          </span>
+          <span className="list-actions">
             <button
               className="small"
               onClick={() => navigate('train', { rep: scopeId, mode: 'drill', under: line.id, t: String(Date.now()) })}
@@ -188,9 +175,9 @@ function LineRow({
             <button className="small" onClick={() => navigate(`repertoire/${data.chapterFor(line.id)}`, { line: [...line.prefix, ...sans].join(' ') })}>
               Open
             </button>
-          </div>
-        </td>
-      </tr>
+          </span>
+        </span>
+      </li>
       {open && line.children.map((c) => <LineRow key={c.id} line={c} depth={depth + 1} scopeId={scopeId} data={data} graph={graph} />)}
     </>
   );

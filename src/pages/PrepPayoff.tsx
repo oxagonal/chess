@@ -58,7 +58,7 @@ export function usePrepGames(chapters: Chapter[]): PrepGame[] | undefined {
 }
 
 /** A game's evaluation where it left your prep: its own (review), else what was looked up. */
-const evalOf = (g: PrepGame) => ownEval(g) ?? (g.outKey ? (knownEval(g.outKey) ?? undefined) : undefined);
+export const evalOf = (g: PrepGame) => ownEval(g) ?? (g.outKey ? (knownEval(g.outKey) ?? undefined) : undefined);
 
 /** How often your games met each gap (`fromKey|san`, or a position where your line ends on your move). */
 export function metInGames(games: readonly PrepGame[] | undefined, color: Chapter['color']): Map<string, number> {
@@ -72,16 +72,14 @@ export function metInGames(games: readonly PrepGame[] | undefined, color: Chapte
   return out;
 }
 
+/** The games of a scope: its color's, in its chapters (and, for a whole color, those that left before any chapter). */
+export const prepInScope = (all: readonly PrepGame[], scope: Scope) =>
+  all.filter((g) => g.game.userColor === scope.color && (g.chapterId ? scope.chapterIds.includes(g.chapterId) : scope.kind === 'color'));
+
 export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; chapters: Chapter[]; all: PrepGame[] | undefined; onOpen: (sans: string[]) => void }) {
   const { gameRange } = useSettings();
   const [allExits, setAllExits] = useState(false);
-  const inScope = useMemo(
-    () =>
-      all?.filter(
-        (g) => g.game.userColor === scope.color && (g.chapterId ? scope.chapterIds.includes(g.chapterId) : scope.kind === 'color'),
-      ),
-    [all, scope],
-  );
+  const inScope = useMemo(() => all && prepInScope(all, scope), [all, scope]);
   // The positions to look up: those without the game's own evaluation.
   const keys = useMemo(() => [...new Set((inScope ?? []).filter((g) => g.outKey && !ownEval(g)).map((g) => g.outKey!))], [inScope]);
   const { version, pending } = usePrepEvals(keys);
@@ -101,10 +99,10 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
       <GameRangeSelect count={inScope?.length} />
     </div>
   );
-  if (!inScope || !stats) return <div className="panel col">{title}<div className="muted small">…</div></div>;
+  if (!inScope || !stats) return <div className="panel col view-panel results">{title}<div className="muted small">…</div></div>;
   if (!inScope.length)
     return (
-      <div className="panel col" style={{ gap: 8 }}>
+      <div className="panel col view-panel results" style={{ gap: 8 }}>
         {title}
         <div className="muted small">
           No {colorName(scope.color)} games in these lines {rangeLabel(gameRange).toLowerCase()}. Sync your games on the <a href={href('games')}>Games</a> tab,
@@ -119,7 +117,7 @@ export function PrepPayoff({ scope, chapters, all, onOpen }: { scope: Scope; cha
   const shownExits = allExits ? exits : exits.slice(0, FEW);
 
   return (
-    <div className="panel col payoff" style={{ gap: 12 }} id="map-games">
+    <div className="panel col payoff view-panel results" style={{ gap: 12 }} id="map-games">
       {title}
       <Summary s={stats} />
       {verdict && <div className={`payoff-verdict ${verdict.tone}`}>{verdict.text}.</div>}
@@ -251,7 +249,7 @@ function kindHint(k: Exit): string {
 }
 
 /** How the games left your prep, as one bar. */
-function ExitBar({ s, wide = false }: { s: PrepStats; wide?: boolean }) {
+export function ExitBar({ s, wide = false }: { s: PrepStats; wide?: boolean }) {
   return (
     <div className={`payoff-bar ${wide ? 'wide' : ''}`} aria-hidden="true">
       {EXITS.filter((k) => s.byKind[k]).map((k) => (
