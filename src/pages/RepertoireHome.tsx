@@ -22,7 +22,7 @@ import type { Chapter, Collection, ReviewCard } from '../lib/types';
 import type { RepGraph } from '../lib/graph';
 import { ColorPill, MoreMenu } from '../components/ui';
 import { download } from '../services/backup';
-import { href, navigate, openScope } from '../router';
+import { href, openScope } from '../router';
 import { SuggestChapters } from '../components/SuggestChapters';
 
 /**
@@ -161,7 +161,8 @@ function NewChapterButton({ color: initial }: { color: Color }) {
     const rep = await createRepertoire(name || (color === 'white' ? 'New White chapter' : 'New Black chapter'), color);
     setName('');
     setOpen(false);
-    navigate(`repertoire/${rep.id}`);
+    // Its page, not the builder: a new opening starts with a few model games (see ModelGamesPanel).
+    openScope(rep.id);
   };
   return (
     <div className="pop-anchor" ref={box}>

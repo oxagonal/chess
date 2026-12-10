@@ -7,6 +7,7 @@ import { planCover, plansByKey, type PlanRef } from '../lib/plans';
 import type { RepMove, TopGame } from '../lib/types';
 import { masterGames } from '../services/explorer';
 import { sourcesOf } from '../lib/chapters';
+import { lichessGameUrl } from '../lib/modelGames';
 
 /** Every plan in a color's chapters, by position (transposed lines share them). */
 export function usePlans(color: Color | undefined): Map<string, PlanRef> | undefined {
@@ -216,7 +217,7 @@ export function MasterGames({ fenKey, max = 5 }: { fenKey: string; max?: number 
         <ul>
           {games.slice(0, max).map((g) => (
             <li key={g.id}>
-              <a href={`https://lichess.org/${g.id}`} target="_blank" rel="noreferrer">
+              <a href={lichessGameUrl({ gameId: g.id, color: 'white' })} target="_blank" rel="noreferrer">
                 <span className="keep-case">{g.white.name}</span> – <span className="keep-case">{g.black.name}</span>
               </a>{' '}
               <span className="muted">

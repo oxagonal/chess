@@ -50,6 +50,7 @@ import { ChapterSection, CoverageHeadline, MemoryHeadline, runScopeOf, useMapDat
 import { CoverageDetails, CoverageRunBar, scopeGaps, type ScopeGap } from './Coverage';
 import { TrainingDetails, useScopeInsights, type ScopeInsights } from './Insights';
 import { DepthNote, metInGames, PrepPayoff, usePrepGames } from './PrepPayoff';
+import { ModelGamesPanel } from '../components/ModelGames';
 import { openIn, type InboxRow } from '../lib/prepPayoff';
 import { barTitle, LinesBelowBar, useLinesWeighed } from './Weighed';
 import { DetailLinks, DueForecast, isView, StrengthHistory, ViewTabs, type ViewKind } from './RepertoireViews';
@@ -474,6 +475,7 @@ function MapView({
   if (!data.allLines.length)
     return (
       <>
+        {chapter && <ModelGamesPanel chapter={chapter} />}
         <Empty>
           No lines here yet — add moves in the <a href={href(`repertoire/${scope.kind === 'repertoire' ? scope.color : scope.id}`)}>builder</a>.
         </Empty>
@@ -490,6 +492,7 @@ function MapView({
       {view === 'overview' && (
         <>
           {chapter && chapterGraph && chapterGames && <DepthNote graph={chapterGraph} games={chapterGames} />}
+          {chapter && <ModelGamesPanel chapter={chapter} />}
           {chapters_}
           <CommonGaps gaps={gaps} run={!!data.gapRun} onOpen={(sans) => openLine(sans, 'explorer')} onAll={() => onView('coverage')} />
           <DetailLinks onView={onView} />

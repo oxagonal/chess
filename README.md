@@ -38,8 +38,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
     (places they left your lines) or ✓ with its number of games. Black's chapters go by the opening's own
     first move, so a Slav you reach by 1.c4 c6 2.d4 d5 sits under *vs 1.d4* with the rest of your Slavs; a
     chapter named for an opening goes with it. Plus New chapter, Import and Open all. A chapter's name opens
-    its own page, with its lines by strength and, when its lines go far deeper than its games (5+ moves, 5+
-    games that left them), a note: "Your lines go to about move 14, but your games leave them around move 6."
+    its own page: its own places from your games, its model games (below), its lines by strength and, when
+    its lines go far deeper than its games (5+ moves, 5+ games that left them), a note: "Your lines go to
+    about move 14, but your games leave them around move 6."
   - *Common at your level, no answer yet*: the two commonest gaps, each with *Add a move*, and *All N gaps*.
   - *Details*: links to three views, each answering one question, each explanation behind a small "How is
     this counted?" link (the view is in the address, and Back returns to the page). The page remembers where
@@ -294,7 +295,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   wins first, then by your side's rating, with *Specialist* on a player who keeps coming back to the line. *Study*
   plays one through: the other side's moves play by themselves and you guess your side's (a wrong guess shows the
   game's move and goes on). At the end you write the plan in a sentence, which can also go on the end of your line
-  the game reached, and *Analyze on Lichess* is there for the engine check. Not drilled move by move.
+  the game reached, and *Analyze on Lichess* is there for the engine check. Not drilled move by move. A new
+  chapter opens on its page, where the model games come first (Andras Toth: start an opening with a few model
+  games, then the lines). After a recent loss you came out of the opening level or better from, *From your
+  games* points back to the chapter's model game (the one studied longest ago, until you go over one), or to
+  finding one.
 - **Spaced repetition** — every one of your moves is a card scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs),
   trained from the Repertoire tab (everything, a color, a repertoire or a chapter's row: Review, Learn, Drill).
   In a chapter, **Train from here ▾** (above the moves) trains one branch: learn its new moves, review its

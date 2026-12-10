@@ -742,6 +742,7 @@ button.danger-ghost { color: var(--warn); border-color: rgba(214, 160, 60, 0.5);
 .inbox { gap: 10px; }
 .inbox-head { gap: 8px; }
 .inbox-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.inbox-revisit { border-top: 1px solid var(--border-soft); padding-top: 2px; }
 .inbox-item { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border-soft); }
 .inbox-item:first-child { border-top: none; padding-top: 2px; }
 .inbox-board { width: 76px; height: 76px; border-radius: 3px; overflow: hidden; display: block; }

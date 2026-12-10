@@ -6,7 +6,8 @@
  *   you played something other than your move  → Drill (until you've reviewed it right since)
  *   your line ended                            → Add a move
  * With, where Lichess has enough games, how players at your level score from there against how you did.
- * Under the list, one line on whether the opening is what loses your games.
+ * Then, after a loss you came out of the opening fine from, going back over one of the chapter's model
+ * games (Toth); and one line on whether the opening is what loses your games.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -19,12 +20,15 @@ import { HowCounted } from '../components/HowCounted';
 import { choosePhoneTab } from '../components/PhoneStudio';
 import { agoShort } from '../components/ui';
 import { moveNumberPrefix, playSan, posFromFen, type Color } from '../lib/chess';
-import { inboxRows, lossesAfterTheOpening, ownEval, type InboxRow, type PrepGame } from '../lib/prepPayoff';
+import { fmtPawns, inboxRows, lossesAfterTheOpening, ownEval, revisits, type InboxRow, type PrepGame, type Revisit } from '../lib/prepPayoff';
+import { useModelGames } from '../db/modelGames';
+import { modelGameHref } from '../components/ModelGames';
+import type { ModelGame } from '../lib/modelGames';
 import { scoreFor } from '../lib/tradeoffs';
 import type { Chapter, PositionStats } from '../lib/types';
 import { usePrepEvals } from '../services/prepEvals';
 import { resultsLookup } from '../services/tradeoffs';
-import { href, navigate } from '../router';
+import { href, navigate, openScope } from '../router';
 import { evalOf } from './PrepPayoff';
 
 /** Rows shown before "Show all" (a phone screen's worth, with today's reviews in sight under them). */
@@ -33,6 +37,9 @@ const FEW = 3;
 const LEVEL_MIN = 20;
 /** Evaluated losses before the line on the opening says anything. */
 const LOSSES_MIN = 5;
+/** Losses this recent point back to a model game; at most this many chapters at a time. */
+const REVISIT_DAYS = 30;
+const REVISIT_MAX = 2;
 
 /** Open the studio at a line (in the chapter whose position it is), on the explorer to choose a move. */
 async function openAt(color: Color, sans: string[]) {
@@ -95,6 +102,18 @@ export function FromYourGames({
   const evalKeys = useMemo(() => [...new Set((games ?? []).filter((g) => g.game.userScore === 0 && g.outKey && !ownEval(g)).map((g) => g.outKey!))], [games]);
   const { version } = usePrepEvals(evalKeys);
   const losses = useMemo(() => (games ? lossesAfterTheOpening(games, evalOf) : undefined), [games, version]);
+  // Chapters to go back over a model game in: a recent loss you came out of the opening fine from.
+  const models = useModelGames();
+  const revisit = useMemo(() => {
+    if (!games || !models) return [];
+    const studied = new Map<string, number>();
+    for (const m of models) studied.set(m.chapterId, Math.max(studied.get(m.chapterId) ?? 0, m.studiedAt ?? 0));
+    return revisits(games, evalOf, (id) => studied.get(id) || undefined, Date.now() - REVISIT_DAYS * 86_400_000).slice(0, REVISIT_MAX);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [games, models, version]);
+  // The model game to go back over in a chapter: the one studied longest ago (or never).
+  const modelFor = (chapterId: string) =>
+    models?.filter((m) => m.chapterId === chapterId).sort((a, b) => (a.studiedAt ?? 0) - (b.studiedAt ?? 0))[0];
 
   if (!games || !rows) return null;
   const nameOf = (id?: string) => (id ? chapters.find((c) => c.id === id)?.name : undefined) ?? 'Before any chapter';
@@ -128,6 +147,13 @@ export function FromYourGames({
           {all ? 'Show fewer' : `Show all ${rows.length}`}
         </button>
       )}
+      {revisit.length > 0 && (
+        <ul className="inbox-list inbox-revisit">
+          {revisit.map((r) => (
+            <RevisitItem key={r.chapterId} r={r} chapter={nameOf(r.chapterId)} model={modelFor(r.chapterId)} />
+          ))}
+        </ul>
+      )}
       {losses && losses.losses >= LOSSES_MIN && (
         <div className="inbox-losses small">
           {losses.fine / losses.losses >= 0.5 ? (
@@ -152,7 +178,8 @@ export function FromYourGames({
           added the move, made the move you played your own, or reviewed your move right since. Each game is checked against your lines as
           they were when you played it. "At your level" is how players at your rating on Lichess score from there, next to how you did. The
           line on losses counts the losses with an evaluation where they left your prep: level or better means not clearly worse (−0.35 or
-          better for you).
+          better for you). After such a loss in the last {REVISIT_DAYS} days, the chapter's model game comes up to go back over (one you
+          studied longest ago), until you have; with none yet, Find model games.
         </HowCounted>
       </div>
     </div>
@@ -223,6 +250,57 @@ function InboxItem({ x, chapter, level }: { x: InboxRow; chapter: string; level?
             onClick={() => openAt(x.color, x.kind === 'opponent-deviated' && x.played ? [...x.path, x.played] : x.path)}
           >
             Add a move
+          </button>
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** A recent loss you came out of the opening fine from: go back over the chapter's model game (or find one). */
+function RevisitItem({ r, chapter, model }: { r: Revisit; chapter: string; model?: ModelGame }) {
+  const g = r.game.game;
+  const pos = r.game.outKey ? posFromFen(r.game.outKey) : undefined;
+  const opp = g.userColor === 'white' ? g.black : g.white;
+  const find = () => {
+    openScope(r.chapterId);
+    setTimeout(() => document.getElementById('model-games')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+  };
+  return (
+    <li className="inbox-item">
+      {pos && (
+        <span className="inbox-board">
+          <MiniBoard pos={pos} orientation={g.userColor} size="fill" />
+        </span>
+      )}
+      <span className="inbox-text">
+        <span className="inbox-meta small muted">
+          {chapter} · <a href={href(`games/${encodeURIComponent(g.id)}`)}>vs {opp}</a> · {agoShort(g.playedAt)}
+        </span>
+        <span className="inbox-what">
+          You lost after coming out of the opening at <b>{fmtPawns(g.userColor === 'white' ? r.cp : -r.cp)}</b>.{' '}
+          {model ? (
+            <>
+              Go back over your model game,{' '}
+              <b>
+                <span className="keep-case">{model.white}</span> – <span className="keep-case">{model.black}</span>
+              </b>
+              .
+            </>
+          ) : (
+            'A model game shows how strong players go on from here.'
+          )}
+        </span>
+        {model?.plan && <span className="small muted">Your plan: {model.plan}</span>}
+      </span>
+      <span className="inbox-act">
+        {model ? (
+          <a className="btn small" href={modelGameHref(model.id)} title="Play it through again, guessing your side's moves">
+            Go over it
+          </a>
+        ) : (
+          <button className="small" onClick={find} title="Master games in this chapter's main lines, won by your side">
+            Find one
           </button>
         )}
       </span>
