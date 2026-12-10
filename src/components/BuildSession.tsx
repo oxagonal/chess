@@ -2,16 +2,20 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Position } from 'chessops/chess';
 import { sanWithGlyphs } from '../lib/annotations';
 import type { ChapterGap } from '../lib/chapters';
-import { formatLine, moveNumberPrefix } from '../lib/chess';
+import { compactLine, formatLine, moveNumberPrefix, type Color } from '../lib/chess';
 import { oneIn } from '../lib/coverage';
-import { readPastedLine, type PastedLine } from '../lib/pasteLine';
+import { linesInNote, mergeNote, readPastedLine, type PastedLine } from '../lib/pasteLine';
 import type { RepMove } from '../lib/types';
 import { CHESSABLE_EXPLORER, copyText, fullFen } from './PositionTools';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-/** The pasted line as a book writes it: moves with their numbers, each note after its move. */
-function PastedPreview({ p }: { p: PastedLine }) {
+/**
+ * The pasted line as a book writes it: moves with their numbers, each note after its move, and the
+ * side lines a note mentions (a tap shows one on the board). `before`: your line's moves before it.
+ */
+function PastedPreview({ p, before, show }: { p: PastedLine; before: string[]; show: (sans: string[]) => void }) {
+  const main = [...before, ...p.moves.map((m) => m.san)];
   return (
     <div className="paste-preview small">
       {p.lead && <p className="paste-note">{p.lead}</p>}
@@ -19,6 +23,7 @@ function PastedPreview({ p }: { p: PastedLine }) {
         {p.moves.map((m, i) => {
           const ply = p.start + i;
           const num = moveNumberPrefix(ply, i === 0 || !!p.moves[i - 1].note);
+          const sides = linesInNote(m.note, main);
           return (
             <span key={i}>
               <b className="paste-move">
@@ -26,6 +31,15 @@ function PastedPreview({ p }: { p: PastedLine }) {
                 {sanWithGlyphs(m.san, m.glyphs)}
               </b>{' '}
               {m.note && <span className="paste-note">{m.note} </span>}
+              {sides.length > 0 && (
+                <span className="paste-sides">
+                  {sides.map((l) => (
+                    <button key={`${l.start}:${l.sans.join(' ')}`} className="linklike" title="Show this side line on the board" onClick={() => show([...main.slice(0, l.start), ...l.sans])}>
+                      {compactLine(l.sans, l.start)}
+                    </button>
+                  ))}{' '}
+                </span>
+              )}
             </span>
           );
         })}
@@ -52,7 +66,9 @@ export function BuildSession({
   pos,
   ply,
   line,
+  color,
   isNew,
+  show,
   onPaste,
   onNote,
   onNext,
@@ -75,14 +91,19 @@ export function BuildSession({
   answered: number;
   /** Your move at the gap, once you've played it. */
   answer?: RepMove;
-  /** The board's position, and how many moves led to it (its line). */
+  /** The board's position, and how many moves of its line led to it. */
   pos: Position;
   ply: number;
+  /** The board's line (all of it, past where you are too). */
   line: string[];
+  /** Whose lines these are. */
+  color: Color;
   /** A move your lines don't have yet. */
   isNew: (fromKey: string, san: string) => boolean;
-  /** Add a pasted line (from the start of `line` to its first move): says what it added. */
-  onPaste: (p: PastedLine) => Promise<string>;
+  /** A line on the board (a side line a pasted note mentions). */
+  show: (sans: string[]) => void;
+  /** Add a pasted line (its first moves are `before`'s first `p.start`): says what it added. */
+  onPaste: (p: PastedLine, before: string[]) => Promise<string>;
   onNote: (m: RepMove, note: string) => Promise<void>;
   onNext: () => void;
   onBack: () => void;
@@ -94,9 +115,31 @@ export function BuildSession({
   const [text, setText] = useState('');
   const [said, setSaid] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const pasted = useMemo(() => (text.trim() ? readPastedLine(text, line) : undefined), [text, line]);
+  // The board's line when you pasted (what the paste goes on): kept while you look at a side line,
+  // taken on when you play the line further (to put the notes on the moves Chessable leaves out).
+  const [ref, setRef] = useState<{ line: string[]; at: number }>();
+  const extends_ = !!ref && line.length > ref.line.length && ref.line.every((s, i) => line[i] === s);
+  useEffect(() => {
+    if (extends_) setRef({ line, at: ref!.at });
+  }, [extends_, line, ref]);
+  const typed = (v: string) => {
+    if (!v.trim()) setRef(undefined);
+    else if (!ref) setRef({ line, at: ply });
+    setText(v);
+  };
+  const base = ref ?? { line, at: ply };
+  const pasted = useMemo(() => (text.trim() ? readPastedLine(text, base.line, base.at, color) : undefined), [text, base.line, base.at, color]);
   const fresh = pasted?.moves.filter((m) => isNew(m.fromKey, m.san)).length ?? 0;
   const notes = pasted ? pasted.moves.filter((m) => m.note).length + (pasted.lead ? 1 : 0) : 0;
+  const missing = pasted?.byNumber?.missing ?? 0;
+  // An introduction goes on your move from where you were (the gap), else the first new move, else the last.
+  const withLead = (p: PastedLine): PastedLine => {
+    if (!p.lead) return p;
+    const i = p.moves.findIndex((_, j) => p.start + j === base.at);
+    const on = i >= 0 ? i : p.moves.findIndex((m) => isNew(m.fromKey, m.san));
+    const at = on >= 0 ? on : p.moves.length - 1;
+    return { ...p, lead: undefined, moves: p.moves.map((m, j) => (j === at ? { ...m, note: mergeNote(p.lead, m.note) } : m)) };
+  };
   // Your note on your move at the gap: as saved, and as you type it (saved when you leave the box).
   const [note, setNote] = useState(answer?.comment ?? '');
   useEffect(() => setNote(answer?.comment ?? ''), [answer?.id, answer?.comment]);
@@ -107,8 +150,9 @@ export function BuildSession({
     if (!pasted?.moves.length) return;
     setBusy(true);
     try {
-      setSaid(await onPaste(pasted));
-      setText('');
+      setSaid(await onPaste(withLead(pasted), base.line));
+      // (Notes still to go on stay, for when you've played their moves.)
+      if (!missing) typed('');
     } finally {
       setBusy(false);
     }
@@ -220,26 +264,41 @@ export function BuildSession({
         <textarea
           rows={3}
           value={text}
-          placeholder="Select the moves and notes in your course, copy them, and paste here: 9.Nd5 Be7 10.Bxf6…"
-          onChange={(e) => setText(e.target.value)}
+          placeholder="Select the line and its notes in your course, copy, and paste here"
+          onChange={(e) => typed(e.target.value)}
         />
+        {pasted?.byNumber && (
+          <div className="muted small">
+            Chessable copies the notes but not the moves, so the notes go on the board's line by their move numbers. Check they're on the right moves.
+            {missing > 0 && (
+              <>
+                {' '}
+                <b className="warn-text">
+                  {plural(missing, 'note')} {missing === 1 ? 'is' : 'are'} for moves past the board's line (your course's goes to move {Math.floor((pasted.byNumber.length - 1) / 2) + 1}).
+                </b>{' '}
+                Play the rest of the line on the board and they go on too.
+              </>
+            )}
+          </div>
+        )}
         {pasted &&
           (pasted.moves.length ? (
             <>
-              <PastedPreview p={pasted} />
+              <PastedPreview p={pasted} before={base.line.slice(0, pasted.start)} show={show} />
               <div className="row">
-                <button className="primary small" disabled={busy} onClick={() => void add()}>
-                  {fresh ? `Add ${plural(fresh, 'new move')}` : 'Add'}
-                  {notes ? ` and ${plural(notes, 'note')}` : ''}
+                <button className="primary small" disabled={busy || (!notes && !fresh)} onClick={() => void add()}>
+                  {fresh ? `Add ${plural(fresh, 'new move')}${notes ? ` and ${plural(notes, 'note')}` : ''}` : notes ? `Add ${plural(notes, 'note')}` : 'Nothing new'}
                 </button>
-                <button className="small ghost" onClick={() => setText('')}>
+                <button className="small ghost" onClick={() => typed('')}>
                   Clear
                 </button>
                 <span className="muted small">
-                  {pasted.start === line.length ? 'From the board’s position.' : pasted.start === 0 ? 'From the start.' : `From move ${moveNumberPrefix(pasted.start, true)}`}
+                  {pasted.byNumber ? '' : pasted.start === base.at ? 'From the board’s position.' : pasted.start === 0 ? 'From the start.' : `From move ${moveNumberPrefix(pasted.start, true)}`}
                 </span>
               </div>
             </>
+          ) : pasted.byNumber ? (
+            <div className="muted small">Play the course's line on the board first: the notes go on its moves.</div>
           ) : (
             <div className="muted small">No moves found. Copy the moves with their numbers (9.Nd5, 9...Be7), from the start or from a move of the line on the board.</div>
           ))}

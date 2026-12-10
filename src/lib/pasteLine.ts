@@ -5,11 +5,14 @@
  *
  * Once a note starts, the text is the note until a move number that carries the line on (the next
  * move's number) at the start of a line or a sentence: "the move 9.Nd5 is best" stays in the note.
+ *
+ * Chessable copies a line's move numbers and notes but not its moves ("3." on a line of its own, then
+ * the note): those notes go on the moves of your line by their numbers (readNumbered).
  * Pure: no DOM, no database.
  */
 import type { Chess } from 'chessops/chess';
 import { glyphsFromNags, moveGlyph, POSITION_GLYPHS, sortGlyphs, toggleGlyph } from './annotations';
-import { playSan, START_KEY, startPos } from './chess';
+import { playSan, START_KEY, startPos, type Color } from './chess';
 
 export interface PastedMove {
   san: string;
@@ -26,6 +29,11 @@ export interface PastedLine {
   moves: PastedMove[];
   /** Text before the first move (an introduction to the line). */
   lead?: string;
+  /**
+   * Notes by move number without the moves (Chessable's copy): the moves are your line's. `length`:
+   * how many moves the course's line has; `missing`: notes for moves past the end of your line.
+   */
+  byNumber?: { length: number; missing: number };
 }
 
 const FIGURINES: Record<string, string> = { '♔': 'K', '♚': 'K', '♕': 'Q', '♛': 'Q', '♖': 'R', '♜': 'R', '♗': 'B', '♝': 'B', '♘': 'N', '♞': 'N', '♙': '', '♟': '' };
@@ -67,8 +75,8 @@ const RESULTS = new Set(['1-0', '0-1', '1/2-1/2', '½-½', '*']);
 
 interface Token {
   text: string;
-  /** A line break before it. */
-  nl: boolean;
+  /** A line break before it (2: a blank line, a new paragraph). */
+  nl: number;
 }
 
 function tokenize(text: string): Token[] {
@@ -80,7 +88,7 @@ function tokenize(text: string): Token[] {
     .replace(/…/g, '...')
     .replace(/([(){}])/g, ' $1 ');
   const out: Token[] = [];
-  for (const m of clean.matchAll(/(\s*)(\S+)/g)) out.push({ text: m[2], nl: m[1].includes('\n') });
+  for (const m of clean.matchAll(/(\s*)(\S+)/g)) out.push({ text: m[2], nl: Math.min(2, m[1].split('\n').length - 1) });
   // "9. ... Be7": one move number.
   for (let i = 0; i + 1 < out.length; i++) {
     if (/^\d+\.$/.test(out[i].text) && /^\.{2,3}$/.test(out[i + 1].text)) {
@@ -124,15 +132,11 @@ function joinWords(parts: Token[]): string | undefined {
   let s = '';
   for (const p of parts) {
     if (!s) s = p.text;
-    else if (p.nl) s += `\n${p.text}`;
+    else if (p.nl) s += `${p.nl > 1 ? '\n\n' : '\n'}${p.text}`;
     else if (s.endsWith('(') || p.text === ')' || /^[,.;:!?]/.test(p.text)) s += p.text;
     else s += ` ${p.text}`;
   }
-  const t = s
-    .replace(/[ \t]+/g, ' ')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-  return t || undefined;
+  return tidyNote(s);
 }
 
 /** Read the words as moves from `start` (at `ply` from the standard start). */
@@ -251,20 +255,185 @@ function readFrom(tokens: Token[], start: Chess, startKey: string, startPly: num
   };
 }
 
-/**
- * Read pasted text as a line. `line`: the moves to where you are (from the start). The pasted moves
- * start where their first move number says (1. from the start, 9... after White's 9th move) along
- * `line`, or with no number from where you are — whichever reads the most moves.
- */
-export function readPastedLine(text: string, line: readonly string[]): PastedLine {
-  const tokens = tokenize(text);
-  // The positions along your line.
-  const positions: { pos: Chess; key: string }[] = [{ pos: startPos(), key: START_KEY }];
+/** The positions along a line (from the start), and the moves to them. */
+function positionsOf(line: readonly string[]) {
+  const positions: { pos: Chess; key: string; move?: PastedMove }[] = [{ pos: startPos(), key: START_KEY }];
   for (const san of line) {
-    const r = playSan(positions[positions.length - 1].pos, san);
+    const last = positions[positions.length - 1];
+    const r = playSan(last.pos, san);
     if (!r) break;
-    positions.push({ pos: r.pos, key: r.key });
+    positions.push({ pos: r.pos, key: r.key, move: { san: r.san, uci: r.uci, fromKey: last.key, key: r.key } });
   }
+  return positions;
+}
+
+const SAN_AT = /(?:O-O-O|O-O|[NBRQK][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=?[NBRQ])?)[+#]?(?:!!|!\?|\?!|\?\?|!|\?)?/y;
+const NUMBER_AT = /\d{1,3}\.(?:\.\.)?/y;
+
+/** Moves run together, as Chessable copies them ("1.Nf3Nf62.g3g6"): spaced out ("1.Nf3 Nf6 2.g3 g6"). */
+function spaceMoves(word: string): string | undefined {
+  const [, core, end] = /^(.*?)([.,;:)]*)$/.exec(word)!;
+  const parts: string[] = [];
+  let num = '';
+  for (let i = 0; i < core.length; ) {
+    NUMBER_AT.lastIndex = i;
+    const n = NUMBER_AT.exec(core);
+    if (n && !num) {
+      num = n[0];
+      i += n[0].length;
+      continue;
+    }
+    SAN_AT.lastIndex = i;
+    const m = SAN_AT.exec(core);
+    if (!m) return undefined;
+    parts.push(num + m[0]);
+    num = '';
+    i += m[0].length;
+  }
+  return parts.length && !num ? parts.join(' ') + end : undefined;
+}
+
+/**
+ * A note as it should read: paragraphs kept, spaces evened out, a move run into the word before it
+ * ("with3.Nc3") or into the next move ("1.Nf3Nf62.g3") spaced, and a [link](address) written out.
+ */
+export function tidyNote(text: string | undefined): string | undefined {
+  if (!text) return undefined;
+  const paragraphs = text
+    .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '$1 ($2)')
+    .replace(/…/g, '...')
+    .replace(/\u00a0/g, ' ')
+    .split(/\n\s*\n/)
+    .map((p) =>
+      p
+        .split(/\s+/)
+        .filter(Boolean)
+        .map((w) => {
+          const whole = spaceMoves(w);
+          if (whole) return whole;
+          // A word, then moves: "with3.Nc3", "here.3...Bf5".
+          const glued = /^(.*?[a-z,;:.!?)\]])(\d{1,3}\.(?:\.\.)?(?:[NBRQK][a-h1-8x]|O-O|[a-h][1-8x]).*)$/.exec(w);
+          const moves = glued && spaceMoves(glued[2]);
+          return glued && moves ? `${glued[1]} ${moves}` : w;
+        })
+        .join(' '),
+    )
+    .filter(Boolean);
+  return paragraphs.join('\n\n') || undefined;
+}
+
+/** A side line a note mentions: from the line's position after `start` moves. */
+export interface NoteLine {
+  start: number;
+  sans: string[];
+}
+
+/**
+ * The side lines a note mentions, by their move numbers ("3...Bf5 is a mistake, and 3...Bg4 is met
+ * by 4.Ne5"): each from the position of `line` at its number, carrying on where a later number does
+ * ("4.Ne5" after "3...Bg4"). The line's own moves aren't side lines.
+ */
+export function linesInNote(note: string | undefined, line: readonly string[]): NoteLine[] {
+  if (!note) return [];
+  const positions = positionsOf(line);
+  const tokens = tokenize(note);
+  const found: NoteLine[] = [];
+  let cur: { start: number; sans: string[]; pos: Chess; ply: number } | undefined;
+  let running = false;
+  const push = (r: NonNullable<ReturnType<typeof moveOf>>) => {
+    cur!.sans.push(r.played.san);
+    cur!.pos = r.played.pos;
+    cur!.ply++;
+    running = true;
+  };
+  for (let i = 0; i < tokens.length; i++) {
+    const w = tokens[i].text;
+    const num = numberOf(w);
+    if (num) {
+      const word = num.rest || tokens[i + 1]?.text;
+      let r = word && cur && cur.ply === num.ply ? moveOf(cur.pos, word) : undefined;
+      if (!r && word) {
+        if (cur) found.push(cur);
+        cur = undefined;
+        const at = positions[num.ply];
+        r = at && moveOf(at.pos, word);
+        if (r) cur = { start: num.ply, sans: [], pos: at.pos, ply: num.ply };
+      }
+      if (r && cur) {
+        push(r);
+        if (!num.rest) i++;
+      } else running = false;
+      continue;
+    }
+    const r = running && cur ? moveOf(cur.pos, w) : undefined;
+    if (r) push(r);
+    else running = false;
+  }
+  if (cur) found.push(cur);
+  const seen = new Set<string>();
+  const out: NoteLine[] = [];
+  for (const f of found) {
+    let { start } = f;
+    const sans = [...f.sans];
+    while (sans.length && sans[0] === line[start]) {
+      sans.shift();
+      start++;
+    }
+    const id = `${start}|${sans.join(' ')}`;
+    if (!sans.length || seen.has(id)) continue;
+    seen.add(id);
+    out.push({ start, sans });
+  }
+  return out;
+}
+
+const MARKER = /^\s*(\d{1,3})\s*(\.\.\.|…|\.)\s*$/;
+
+/**
+ * Chessable's copy: each move number on a line of its own ("3." White's, "3…" Black's), then the note
+ * after that move, but not the moves. White's number covers Black's move too when no "3…" follows (a
+ * note there is on Black's move); the last one's note is on the move of the side whose line it is
+ * (`color`: a course's lines end on its side's move). Undefined if the text isn't written so.
+ */
+function readNumbered(text: string, color: Color): { notes: Map<number, string>; lead?: string; length: number } | undefined {
+  const rows = text.replace(/\r/g, '').split('\n');
+  const marks: { row: number; n: number; black: boolean }[] = [];
+  rows.forEach((r, row) => {
+    const m = MARKER.exec(r);
+    if (m) marks.push({ row, n: Number(m[1]), black: m[2] !== '.' });
+  });
+  if (marks.length < 2) return undefined;
+  const plyOf = (m: { n: number; black: boolean }) => 2 * (m.n - 1) + (m.black ? 1 : 0);
+  if (marks.some((m, i) => i > 0 && plyOf(m) <= plyOf(marks[i - 1]))) return undefined;
+  const notes = new Map<number, string>();
+  let length = 0;
+  marks.forEach((m, i) => {
+    const next = marks[i + 1];
+    const ply = m.black ? plyOf(m) : next ? (next.n === m.n && next.black ? plyOf(m) : plyOf(m) + 1) : plyOf(m) + (color === 'black' ? 1 : 0);
+    length = Math.max(length, ply + 1);
+    const note = tidyNote(rows.slice(m.row + 1, next ? next.row : rows.length).join('\n'));
+    if (note) notes.set(ply, note);
+  });
+  return { notes, lead: tidyNote(rows.slice(0, marks[0].row).join('\n')), length };
+}
+
+/**
+ * Read pasted text as a line. `line`: your line (from the start), and `at` how far along it you are.
+ * The pasted moves start where their first move number says (1. from the start, 9... after White's
+ * 9th move) along it, or with no number from where you are — whichever reads the most moves. Notes
+ * by number without the moves (Chessable's copy) go on `line`'s moves; `color`: whose line it is.
+ */
+export function readPastedLine(text: string, line: readonly string[], at = line.length, color: Color = 'white'): PastedLine {
+  const numbered = readNumbered(text, color);
+  if (numbered) {
+    const along = positionsOf(line.slice(0, numbered.length));
+    const moves = along.slice(1).map((p, i) => ({ ...p.move!, ...(numbered.notes.has(i) ? { note: numbered.notes.get(i) } : {}) }));
+    const missing = [...numbered.notes.keys()].filter((ply) => ply >= moves.length).length;
+    return { start: 0, moves, ...(numbered.lead ? { lead: numbered.lead } : {}), byNumber: { length: numbered.length, missing } };
+  }
+  const tokens = tokenize(text);
+  // The positions along your line, to where you are.
+  const positions = positionsOf(line.slice(0, at));
   const here = positions.length - 1;
   const starts = new Set<number>();
   for (const t of tokens) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { mergeGlyphs, mergeNote, readPastedLine } from '../lib/pasteLine';
+import { readFileSync } from 'node:fs';
+import { linesInNote, mergeGlyphs, mergeNote, readPastedLine, tidyNote } from '../lib/pasteLine';
 
 const sans = (r: ReturnType<typeof readPastedLine>) => r.moves.map((m) => m.san);
 
@@ -96,5 +97,55 @@ describe('merging into what a move has', () => {
     expect(mergeGlyphs(['?!'], ['!', '±'])).toEqual(['?!', '±']);
     expect(mergeGlyphs(['∞'], ['±', 'N'])).toEqual(['∞', 'N']);
     expect(mergeGlyphs(undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe("Chessable's copy: move numbers and notes, no moves", () => {
+  // (Laid out as Chessable copies a line: made-up notes, and made-up moves for the line.)
+  const copy = readFileSync(new URL('./fixtures/chessableCopy.txt', import.meta.url), 'utf8');
+  const line = 'd4 d5 c4 c6 Nf3 Nf6 g3 g6 Bg2 Bg7 O-O O-O Ne5 Nfd7 Nc3 Nxe5 dxe5 dxc4 Qxd8 Rxd8 Bg5 Re8 Ne4 Nd7 Bf4'.split(' ');
+
+  it('puts each note on its move, by number', () => {
+    const r = readPastedLine(copy, line, 4, 'white');
+    expect(r.byNumber).toEqual({ length: 25, missing: 0 });
+    expect(r.start).toBe(0);
+    expect(sans(r)).toEqual(line);
+    const noted = r.moves.flatMap((m, i) => (m.note ? [`${i}:${m.san}`] : []));
+    expect(noted).toEqual(['3:c6', '4:Nf3', '5:Nf6', '6:g3', '7:g6', '11:O-O', '12:Ne5', '13:Nfd7', '14:Nc3', '15:Nxe5', '17:dxc4', '22:Ne4', '24:Bf4']);
+    expect(r.moves[3].note).toBe("Black keeps the bishop's diagonal open. A solid choice.\n\nSecond paragraph of the note.");
+    expect(r.moves[5].note).toBe('The usual moves are 3...Nf6 and 3...e6 here. 3...Bf5 is a slip, and 3...Bg4 runs into 4.Ne5.');
+    expect(r.moves[11].note).toBe('The same position comes from 1.Nf3 Nf6 2.g3 g6 3.Bg2 Bg7 4.O-O O-O 5.d4 d5 6.c4 c6 as well.');
+    expect(r.moves[24].note).toBe('Still a small edge. A model game is linked here (https://example.com/game/1) for later.');
+  });
+
+  it("says which notes are past the end of the board's line", () => {
+    const r = readPastedLine(copy, line.slice(0, 12), 12, 'white');
+    expect(r.moves).toHaveLength(12);
+    expect(r.byNumber).toEqual({ length: 25, missing: 7 });
+  });
+
+  it("puts the last note on Black's move in a Black line", () => {
+    const r = readPastedLine('1.\n2.\nThe Slav.\n3.\nIts point.', ['d4', 'd5', 'c4', 'c6', 'Nf3', 'Nf6'], 6, 'black');
+    expect(r.byNumber?.length).toBe(6);
+    expect(r.moves[3].note).toBe('The Slav.');
+    expect(r.moves[5].note).toBe('Its point.');
+  });
+
+  it('finds the side lines a note mentions', () => {
+    const r = readPastedLine(copy, line, 4, 'white');
+    const at = (i: number) => linesInNote(r.moves[i].note, line).map((l) => `${l.start}:${l.sans.join(' ')}`);
+    expect(at(4)).toEqual(['4:Nc3']);
+    expect(at(5)).toEqual(['5:e6', '5:Bf5', '5:Bg4 Ne5']);
+    expect(at(7)).toEqual([]);
+    expect(at(11)).toEqual(['0:Nf3 Nf6 g3 g6 Bg2 Bg7 O-O O-O d4 d5 c4 c6']);
+    expect(at(12)).toEqual(['12:cxd5', '12:Qb3']);
+    expect(at(13)).toEqual(['13:Be6', '13:dxc4']);
+  });
+});
+
+describe('tidyNote', () => {
+  it('spaces moves run together and keeps paragraphs', () => {
+    expect(tidyNote('with3.Nc3 or\n3...e6.  Then\n\n  more')).toBe('with 3.Nc3 or 3...e6. Then\n\nmore');
+    expect(tidyNote('since 1999. In the 1990s, a g1-knight')).toBe('since 1999. In the 1990s, a g1-knight');
   });
 });

@@ -214,9 +214,15 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   notes there, copy, and paste. It reads the moves (with their numbers, from the start or from a move of the
   line on the board; figurines, 0-0, "9. ... Be7", a PGN's comments and $n symbols too), the symbols after them
   (!, ?!, ±, +=) and each note, which runs until the next move's number at the start of a line or a sentence
-  ("the move 9.Nd5 is best" stays in the note). A preview shows it as a book would; *Add* saves the line into
-  the chapter it belongs in and the notes on its moves (in every chapter with the move, after any note already
-  there; your own symbols stay). It counts the gaps left and those you've answered.
+  ("the move 9.Nd5 is best" stays in the note). Chessable copies a line's move numbers and notes but not its
+  moves ("3." on a line of its own, then the note): then the notes go on the board's line by their numbers (a
+  note under White's number with no "3…" after it is on Black's move; the last one is on the move of the
+  chapter's side), and if the course's line goes further than the board's, it says how many notes wait for
+  their moves: play them on the board and they go on too. Moves run together in a note ("with3.Nc3",
+  "1.Nf3Nf62.g3") are spaced out, and the side lines a note mentions (3...Bf5, 3...Bg4 4.Ne5) are links that
+  show them on the board, to check and add if you want them. A preview shows it all as a book would; *Add*
+  saves the line into the chapter it belongs in and the notes on its moves (in every chapter with the move,
+  after any note already there; your own symbols stay). It counts the gaps left and those you've answered.
 - **Your choices** — positions where you play more than one move: a chapter's alternatives, or a different move
   in each of two chapters (two chapters reaching the same position, say). *Your choices N* on a chapter (or
   *Go through them* where the hub says chapters disagree) opens the builder of all the color's chapters with a

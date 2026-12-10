@@ -43,7 +43,7 @@ import { isDue, isNew } from '../lib/srs';
 import { movesForLine } from '../lib/insights';
 import { ChoicesReview } from '../components/ChoicesReview';
 import { BuildSession } from '../components/BuildSession';
-import { mergeNote, type PastedLine } from '../lib/pasteLine';
+import type { PastedLine } from '../lib/pasteLine';
 import { choicePositions, evenSplit, shareChange } from '../lib/choices';
 import { RepGraph } from '../lib/graph';
 import { confetti } from '../components/Confetti';
@@ -672,22 +672,22 @@ export function Builder({
     if (!holeHere) nextGap();
   };
   // A line pasted from your course: its moves (from the start), then its notes and symbols on them.
-  const addPasted = async (p: PastedLine) => {
+  // (`before`: the board's line when you pasted, whose first `p.start` moves come before it.)
+  const addPasted = async (p: PastedLine, before: string[]) => {
     if (!rep || !graph) return '';
-    const known = colorGraph ?? graph;
     const moves = p.moves.map(({ san, uci, fromKey, key: k }) => ({ san, uci, fromKey, key: k }));
-    const path = [...line.slice(0, p.start), ...moves];
-    const fresh = p.moves.filter((m) => !known.edge(m.fromKey, m.san));
+    const path = [...lineFromSans(before.slice(0, p.start)), ...moves];
     const { added } = await saveLine(path);
-    // The introduction goes on your move from where you are (the gap), else on the first new move.
-    const leadOn = p.lead ? (p.moves.find((m) => m.fromKey === key) ?? fresh[0] ?? p.moves[0]) : undefined;
     const noted = await addMoveNotes(
       rep.color,
-      p.moves.map((m) => ({ fromKey: m.fromKey, san: m.san, glyphs: m.glyphs, note: m === leadOn ? mergeNote(p.lead, m.note) : m.note })),
+      p.moves.map((m) => ({ fromKey: m.fromKey, san: m.san, glyphs: m.glyphs, note: m.note })),
     );
-    // The board stays where it is when the line goes through it (step on with →), else goes to its end.
-    setLine(path);
-    if (!(cursor <= path.length && (cursor === 0 ? true : path[cursor - 1].key === key))) setCursor(path.length);
+    // The board keeps its line when the pasted one is part of it; else it shows the pasted line, where
+    // you are if that's on it, else at its end.
+    if (!path.every((m, i) => line[i]?.san === m.san)) {
+      setLine(path);
+      if (!(cursor <= path.length && (cursor === 0 || path[cursor - 1].key === key))) setCursor(path.length);
+    }
     return added || noted ? `Added ${plural(added, 'move')}${noted ? `, with notes or symbols on ${noted}` : ''}.` : 'Nothing new: you have all of it.';
   };
 
@@ -887,8 +887,14 @@ export function Builder({
       answer={gapAnswer}
       pos={pos}
       ply={cursor}
-      line={line.slice(0, cursor).map((m) => m.san)}
+      line={line.map((m) => m.san)}
+      color={rep.color}
       isNew={(fromKey, san) => !(colorGraph ?? graph).edge(fromKey, san)}
+      show={(sans) => {
+        const l = lineFromSans(sans);
+        setLine(l);
+        setCursor(l.length);
+      }}
       onPaste={addPasted}
       onNote={async (m, text) => {
         for (const id of sourcesOf(m)) await setMoveComment(id, text);

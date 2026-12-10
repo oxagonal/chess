@@ -1,0 +1,35 @@
+1.
+2.
+Black keeps the bishop's diagonal open. A solid choice.
+
+ Second paragraph of the note.
+3.
+The knight goes out first.
+
+ Also possible is3.Nc3 here. We go with3.Nf3 for this setup.
+3…
+The usual moves are3...Nf6 and3...e6 here.3...Bf5 is a slip, and3...Bg4 runs into4.Ne5.
+4.
+The fianchetto setup.
+4…
+Black copies the 4. g3 idea.
+5.
+6.
+The same position comes from 1.Nf3Nf62.g3g63.Bg2Bg74.O-OO-O5.d4d56.c4c6 as well.
+7.
+A rarer try.7.cxd5 is the old main move and7.Qb3 the modern one. Black can meet7.Ne5 too.
+7…
+Less common than7...Be6 or7...dxc4.
+8.
+Develops with pressure.
+8…
+Black wants ...Ne4 next.
+9.
+Some counterplay for Black.
+10.
+11.
+12.
+A small edge for White.
+12…
+13.
+Still a small edge. A model game is linked [here](https://example.com/game/1) for later.
