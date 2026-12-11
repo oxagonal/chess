@@ -4,7 +4,7 @@
  * Pure — the games come from the database (imported from Lichess / Chess.com).
  */
 import type { StoredGame } from './types';
-import { DEFAULT_STOP_RULE, sessionIndexes, stopCheck, type SessionGame, type StopRule } from './stopRule';
+import { DEFAULT_STOP_RULE, SESSION_GAP, sessionIndexes, stopCheck, type SessionGame, type StopRule } from './stopRule';
 
 export { SESSION_GAP, STILL_PLAYING } from './stopRule';
 
@@ -56,4 +56,44 @@ export function puzzleTilt(attempts: readonly { win: boolean; ms: number }[]): s
   const n = attempts.length;
   if (streak >= 2 && attempts[n - 1].ms < PUZZLE_RUSH_MS) return `a quick miss (${Math.round(attempts[n - 1].ms / 1000)} s) right after a miss — rushing to win it back`;
   return undefined;
+}
+
+/** A playing session gone by (games less than SESSION_GAP apart), oldest game first. */
+export interface PastSession {
+  games: StoredGame[];
+  /** Your stop rule said stop after this game (its index), and why; more games followed it. */
+  stopAfter?: number;
+  reasons?: string[];
+  /** The speed most of its games were, and your rating at it from the first of them to the last (as stored). */
+  speed: string;
+  ratingFrom?: number;
+  ratingTo?: number;
+}
+
+/** Your online games' sessions, oldest first, each with where your stop rule would have said stop. */
+export function pastSessions(games: readonly StoredGame[], rule: StopRule): PastSession[] {
+  const online = games.filter(liveOnline).sort((a, b) => a.playedAt - b.playedAt);
+  const groups: StoredGame[][] = [];
+  for (const g of online) {
+    const last = groups.at(-1);
+    if (last && g.playedAt - last[last.length - 1].playedAt < SESSION_GAP) last.push(g);
+    else groups.push([g]);
+  }
+  return groups.map((list) => {
+    const counts = new Map<string, number>();
+    for (const g of list) counts.set(g.timeClass, (counts.get(g.timeClass) ?? 0) + 1);
+    const speed = [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+    const rated = list.map(asSessionGame).filter((g) => g.speed === speed && g.rating !== undefined);
+    const out: PastSession = { games: list, speed };
+    if (rated.length >= 2) {
+      out.ratingFrom = rated[0].rating;
+      out.ratingTo = rated[rated.length - 1].rating;
+    }
+    // The rule as it would have stood after each game (the session so far), up to the second-to-last.
+    for (let i = 0; i < list.length - 1; i++) {
+      const check = stopCheck(list.slice(0, i + 1).map(asSessionGame), rule, list[i].playedAt);
+      if (check.reasons.length) return { ...out, stopAfter: i, reasons: check.reasons };
+    }
+    return out;
+  });
 }

@@ -5,8 +5,8 @@ import { movesFromLines } from '../lib/lines';
 import { graphToPgn, pgnToEdges, tokenizeMoveText } from '../lib/pgn';
 import { filterByProbability, metFirst, newMovesQuiz, planLine, orderCards, trainsAt } from '../lib/trainer';
 import { isSharp, movesThatHold } from '../lib/sharp';
-import { puzzleTilt, tiltCheck } from '../lib/tilt';
-import { behind, behindTargets, gameDurationMs, periodBounds, planTotals, tooMuchOpenings, weekStart } from '../lib/plan';
+import { pastSessions, puzzleTilt, tiltCheck } from '../lib/tilt';
+import { addDays, behind, behindTargets, dayFill, dayKind, dayTargets, gameDurationMs, periodBounds, planTotals, tooMuchOpenings, weekStart } from '../lib/plan';
 import type { StoredGame } from '../lib/types';
 import { newCard, grade, isDue, Rating, State } from '../lib/srs';
 
@@ -430,6 +430,17 @@ describe('tilt', () => {
     expect(tiltCheck([game(5, 0, 'timeout', 'chesscom')], now)!.reasons).toEqual(['you just lost on time']);
     expect(tiltCheck([game(5, 0, 'timeout', 'otb')], now)).toBeUndefined();
   });
+  it('past sessions: games less than 45 minutes apart, with where the stop rule would have said stop', () => {
+    const rule = { games: 0, losses: 3, drop: 0, onTime: false };
+    // Oldest first: W W L L L (stop here) W L, then a new session an hour later.
+    const old = [200, 190, 180, 170, 160, 150, 140].map((m, i) => game(m, [1, 1, 0, 0, 0, 1, 0][i]));
+    const [first, second] = pastSessions([...old, game(60, 1)], rule);
+    expect(first.games.map((g) => g.id)).toEqual(['g200', 'g190', 'g180', 'g170', 'g160', 'g150', 'g140']);
+    expect([first.stopAfter, first.reasons]).toEqual([4, ["you've lost 3 in a row"]]);
+    // A session that ended when the rule said stop (or never reached it) has no line.
+    expect(second.stopAfter).toBeUndefined();
+    expect(pastSessions(old.slice(0, 5), rule)[0].stopAfter).toBeUndefined();
+  });
   it('a long session is a reason too', () => {
     const games = Array.from({ length: 10 }, (_, i) => game(5 + i * 10, i % 2));
     expect(tiltCheck(games, now)!.reasons).toEqual(["that's 10 games"]);
@@ -488,6 +499,30 @@ describe('the 1/3 plan', () => {
     const totals = planTotals([act('tactics', 40, t), act('study', 10, t, { topic: 'openings' })], [], b.from, b.to, []);
     // Planned today: 45 min tactics, 30 min study — study is further behind.
     expect(behindTargets(totals, { tactics: 45 * MIN, games: 0, study: 30 * MIN })).toBe('study');
+  });
+  it('openings: time in the builder is building them, the rest training them', () => {
+    const t = 1_000_000;
+    const totals = planTotals([act('study', 30, t, { topic: 'openings', what: 'train-review' }), act('study', 20, t, { topic: 'openings', what: 'builder' })], [], t - 1, t + 1, []);
+    expect([totals.topics.openings, totals.build]).toEqual([50 * MIN, 20 * MIN]);
+  });
+  it("a day's plan: its slots in your week, else a seventh of your weekly time, a third each", () => {
+    const slots = [{ day: 0, third: 'tactics' as const, minutes: 45 }, { day: 0, third: 'study' as const, minutes: 30 }];
+    expect(dayTargets(slots, 420, 0)).toEqual({ by: { tactics: 45 * MIN, games: 0, study: 30 * MIN }, total: 75 * MIN, planned: true });
+    expect(dayTargets(slots, 420, 2)).toEqual({ by: { tactics: 20 * MIN, games: 20 * MIN, study: 20 * MIN }, total: 60 * MIN, planned: false });
+    // Days go midnight to midnight, also across a clock change.
+    const d = new Date(2026, 2, 7, 15).getTime();
+    expect(new Date(addDays(d, 2)).toDateString()).toBe(new Date(2026, 2, 9).toDateString());
+  });
+  it("the year view: a day's square is its time up to its plan, colored by what the time went to", () => {
+    const even = { tactics: 20 * MIN, games: 20 * MIN, study: 20 * MIN };
+    // Split like the plan (a little more tactics is fine), or taken over by one third.
+    expect(dayKind({ tactics: 25 * MIN, games: 20 * MIN, study: 15 * MIN }, even)).toBe('even');
+    expect(dayKind({ tactics: 20 * MIN, games: 6 * 60 * MIN, study: 0 }, even)).toBe('games');
+    expect(dayKind({ tactics: 0, games: 0, study: 0 }, even)).toBeUndefined();
+    // A tactics-only day you planned as one is split like your plan.
+    expect(dayKind({ tactics: 40 * MIN, games: 0, study: 0 }, { tactics: 45 * MIN, games: 0, study: 0 })).toBe('even');
+    // More than the plan doesn't make a bigger square.
+    expect([dayFill(30 * MIN, 60 * MIN), dayFill(6 * 60 * MIN, 60 * MIN), dayFill(0, 60 * MIN)]).toEqual([0.5, 1, 0]);
   });
   it('counts the games you reviewed, and lists the rest newest first', () => {
     const g = (id: string, playedAt: number, reviewedAt?: number) => ({ id, source: 'lichess', playedAt, timeClass: 'blitz', sans: [], reviewedAt }) as unknown as StoredGame;

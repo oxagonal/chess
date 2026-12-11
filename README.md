@@ -86,7 +86,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   behind with a button to it, and your week's plan: slots with a day, time, third and the exact task (today's
   have a Start button to that third, and removing one asks first). A ring
   shows the time by third and part (tactics orange; playing and reviewing in blues; openings, endgames,
-  positional play and other in violets), with white tick marks where each third would end if they were even. Each
+  positional play and other in violets; openings split into *train*, solid, and *build*, the time in the builder,
+  striped), with white tick marks where each third would end if they were even. Each
   third is labeled on the chart beside its slices (under the ring on a phone): its time against its target and
   its parts. A colored square stands for a slice, so a third made of parts (your games, study) is labeled by
   name and its parts carry the colors. Your games show how many of them you've reviewed (the goal
@@ -98,6 +99,15 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   rating per speed, and your sessions checked against your stop rule: where it said stop, whether you kept
   playing, and how you scored in the games after "stop" against the ones before (weeks with nothing at all fold
   into one line, and the weekly average starts at the first week with anything recorded). The stop rule comes first.
+  *Your days*, under the ring, zooms Year / Month / Day. **Month**: a small ring a day (its time split by third,
+  the time in the middle, bold once it reached that day's plan; a dot under a day with games not reviewed).
+  **Year** (half a year on a phone, a year where there's room): a square a day, as big as its time against its
+  plan (more doesn't make it bigger: showing up counts, not grinding) and colored by what the time went to —
+  near-white when it was split like your plan, else the third that took over (a day of only playing is blue);
+  tap one for its numbers and *Open day*. **Day**: the big ring for that day, your playing sessions (games less
+  than 45 minutes apart) as strips of squares — won green, drew gray, lost dark, ✓ once reviewed, each opening its
+  review — with the score, the rating from the first game to the last, and a line where your stop rule would have
+  said stop (and how the games after it went), then the time recorded that day (✕ deletes one).
 - **Stop rule** (Plan tab) — pick it before you play: stop after so many games, losses in a row, rating points
   down, or a loss on time. Games less than 45 minutes apart count as one session. Home tells you when you hit
   it, and your phone can too: an iPhone/iPad Shortcut runs when you open Chess.com, asks `/api/stop` about your

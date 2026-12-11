@@ -2128,3 +2128,49 @@ button.lt-caret { width: 24px; flex: none; padding: 2px 0; }
 @media (max-width: 360px) {
   .view-tab-icon { display: none; }
 }
+
+/* Your days (Plan): a ring a day (month), a square a day (year), a day's playing sessions. */
+.your-days .dd-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px 2px; max-width: 460px; }
+.dd-dow { text-align: center; font-size: 11px; color: var(--muted); }
+.dd-day { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 1px; padding: 3px 0; min-height: 0; border: 0; border-radius: var(--radius-sm); background: none; color: inherit; font: inherit; }
+button.dd-day { cursor: pointer; }
+button.dd-day:hover:not(:disabled) { background: var(--panel2); }
+.dd-day.today { background: var(--panel2); box-shadow: inset 0 0 0 1px var(--border); }
+.dd-ring { width: 40px; height: 40px; max-width: 100%; display: block; }
+.day-ring { width: 100%; height: 100%; display: block; }
+.day-ring text { font-size: 9.5px; font-weight: 500; fill: var(--muted); }
+.day-ring text.done { font-weight: 700; fill: var(--text); }
+.dd-dot { width: 5px; height: 5px; border-radius: 50%; }
+.dd-dot.on { background: var(--text); opacity: 0.85; }
+.dd-n { font-size: 11px; color: var(--muted); }
+.dd-day.future .dd-n { opacity: 0.5; }
+.dd-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.dd-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
+.dd-legend i.sq { border-radius: 2px; }
+.dy-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 13px); }
+.dy-cell { width: 13px; height: 13px; min-height: 0; padding: 0; border: 0; border-radius: 3px; background: none; display: grid; place-items: center; }
+button.dy-cell { cursor: pointer; }
+.dy-cell b { display: block; border-radius: 2px; }
+.dy-cell i { width: 3px; height: 3px; border-radius: 1px; background: var(--panel3); }
+.dy-cell.picked { box-shadow: inset 0 0 0 1px var(--text); }
+.dy-months { position: relative; height: 14px; font-size: 11px; color: var(--muted); }
+.dy-months span { position: absolute; top: 0; }
+.dy-picked { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--panel2); }
+.dy-sizes { display: inline-flex; align-items: center; gap: 3px; }
+.dy-sizes b { display: inline-block; border-radius: 2px; background: var(--muted); }
+.gs-session { padding: 10px 0; border-top: 1px solid var(--border); }
+.gs-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.gs-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 8px; }
+.gs-item { display: inline-flex; align-items: center; gap: 4px; }
+.gsq { width: 22px; height: 22px; border-radius: 4px; display: inline-grid; place-items: center; font-size: 13px; font-weight: 700; line-height: 1; text-decoration: none; }
+.gsq.w { background: #74b95a; color: #10200b; }
+.gsq.d { background: #6b6864; color: #f1eeea; }
+.gsq.l { background: var(--panel3); box-shadow: inset 0 0 0 1px #5d5852; color: #cfcac4; }
+a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decoration: none; }
+.gs-stop { display: inline-block; width: 2px; height: 26px; border-radius: 1px; background: var(--warn); }
+.gs-stopnote { margin-top: 6px; color: var(--warn); }
+.gs-key { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+.gs-key .gsq { width: 12px; height: 12px; margin-right: 4px; vertical-align: -2px; }
+.gs-key .gs-stop { height: 12px; margin-right: 4px; vertical-align: -2px; }
+.dd-recorded summary { cursor: pointer; color: var(--muted); }
+.dd-recorded[open] summary { margin-bottom: 6px; }

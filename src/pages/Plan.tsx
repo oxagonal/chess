@@ -10,16 +10,16 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, uid } from '../db/db';
 import { updateSettings, useSettings, type PlanSlot } from '../db/settings';
 import { useNow } from '../hooks';
-import { behind, behindTargets, fmtDuration, minutes, periodBounds, planTotals, SPEEDS, THIRD_LABEL, THIRDS, tooMuchOpenings, TOPIC_LABEL, weekStart, type PlanTotals } from '../lib/plan';
+import { behind, behindTargets, fmtDuration, periodBounds, planTotals, SPEEDS, THIRD_LABEL, THIRDS, tooMuchOpenings, TOPIC_LABEL, weekStart, type PlanTotals } from '../lib/plan';
 import type { Activity, StudyTopic, Third } from '../lib/types';
 import { focusFromTags } from '../lib/takeaways';
-import { deleteActivity, logActivity } from '../services/activity';
+import { logActivity } from '../services/activity';
 import { href } from '../router';
-import { fmtDate } from '../components/ui';
 import { StopRuleCard } from '../components/StopRuleCard';
 import { LookBack } from '../components/LookBack';
 import { useToday, type TodayId } from '../components/TodayCard';
 import { nextEndgameHref, startPuzzlesHref } from '../services/exercises';
+import { YourDays } from './PlanDays';
 
 type Period = 'today' | 'week' | 'last' | '30d';
 const PERIODS: [Period, string][] = [
@@ -65,11 +65,11 @@ export function PlanPage() {
         </div>
       </div>
       <Balance totals={totals} target={target} thirdTargets={thirdTargets} planned={!!planned} focus={settings.studyFocus} period={period} />
+      <YourDays now={now} donut={(p) => <PlanDonut {...p} focus={settings.studyFocus} />} />
       {(period === 'week' || period === 'today') && <WeekPlan slots={settings.planSlots} activities={activities} now={now} onlyToday={period === 'today'} />}
       <StopRuleCard />
       <LookBack />
       <LogTime focus={settings.studyFocus} />
-      <Recent activities={activities} />
       <PlanSettings />
     </div>
   );
@@ -182,7 +182,13 @@ interface Part {
   label: string;
   ms: number;
   color: string;
+  /** Striped (in the ring and its swatch): building your openings, beside training them. */
+  striped?: boolean;
 }
+
+/** The ring's stripes, and a swatch's. */
+const STRIPES_ID = 'pd-stripes';
+const stripes = (color: string) => `repeating-linear-gradient(45deg, ${color} 0 3px, var(--panel) 3px 5px)`;
 /**
  * A hue per third, a shade per part: tactics orange, your games blue, study violet (checked for the
  * dark panel: lightness, contrast and neighboring slices told apart).
@@ -216,7 +222,7 @@ const SIDE_LABELS_MIN = 560;
  * parts, and what to do about it. The ticks on the ring are where each third would end if they were
  * even (or as planned today). Pointing at a slice or a label picks it out.
  */
-function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { totals: PlanTotals; target: number; thirdTargets: Record<Third, number>; planned: boolean; focus: StudyTopic; when: string }) {
+export function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { totals: PlanTotals; target: number; thirdTargets: Record<Third, number>; planned: boolean; focus: StudyTopic; when: string }) {
   const [hot, setHot] = useState<string | undefined>();
   const box = useRef<HTMLDivElement>(null);
   const calls = useRef<Partial<Record<Third, HTMLDivElement | null>>>({});
@@ -240,9 +246,18 @@ function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { tot
     { id: 'tactics', third: 'tactics', label: 'Tactics', ms: totals.by.tactics },
     { id: 'playing', third: 'games', label: 'Playing', ms: totals.playing },
     { id: 'reviewing', third: 'games', label: 'Reviewing', ms: totals.reviewing },
-    ...TOPICS.map((x): Omit<Part, 'color'> => ({ id: x, third: 'study', label: TOPIC_LABEL[x], ms: totals.topics[x] })),
+    // Openings: training them (Learn, Review, Drill, model games), and building them in the builder.
+    ...TOPICS.flatMap((x): Omit<Part, 'color'>[] =>
+      x === 'openings'
+        ? [
+            { id: 'openings', third: 'study', label: 'Openings: train', ms: totals.topics.openings - totals.build },
+            { id: 'build', third: 'study', label: 'Openings: build', ms: totals.build, striped: true },
+          ]
+        : [{ id: x, third: 'study', label: TOPIC_LABEL[x], ms: totals.topics[x] }],
+    ),
   ];
-  const parts: Part[] = raw.map((x) => ({ ...x, color: PART_COLOR[x.id] }));
+  const parts: Part[] = raw.map((x) => ({ ...x, color: PART_COLOR[x.id] ?? PART_COLOR.openings }));
+  const fill = (x: Part) => (x.striped ? `url(#${STRIPES_ID})` : x.color);
   const sum = parts.reduce((t, x) => t + x.ms, 0);
   const isOn = (x: Part) => hot === x.id || hot === x.third;
   const { R, r } = RING;
@@ -345,15 +360,21 @@ function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { tot
 
   const ring = (
     <g transform={beside ? `translate(${cx} ${cy})` : undefined}>
+      <defs>
+        <pattern id={STRIPES_ID} patternUnits="userSpaceOnUse" width={5} height={5} patternTransform="rotate(45)">
+          <rect width={5} height={5} fill={PART_COLOR.openings} />
+          <line x1={0} y1={0} x2={0} y2={5} stroke="var(--panel)" strokeWidth={2} />
+        </pattern>
+      </defs>
       {!slices.length && <circle r={(R + r) / 2} fill="none" stroke="var(--panel3)" strokeWidth={R - r} />}
       {slices.length === 1 && (
-        <circle className={`pd-slice ${isOn(slices[0]) ? 'on' : ''}`} r={(R + r) / 2} fill="none" stroke={slices[0].color} strokeWidth={R - r} {...hover(slices[0].id)}>
+        <circle className={`pd-slice ${isOn(slices[0]) ? 'on' : ''}`} r={(R + r) / 2} fill="none" stroke={fill(slices[0])} strokeWidth={R - r} {...hover(slices[0].id)}>
           <title>{`${slices[0].label}: ${fmtDuration(slices[0].ms)}`}</title>
         </circle>
       )}
       {slices.length > 1 &&
         slices.map((x) => (
-          <path key={x.id} className={`pd-slice ${isOn(x) ? 'on' : ''}`} d={arcPath(x.a0, x.a1, R, r)} fill={x.color} stroke="var(--panel)" strokeWidth={2} strokeLinejoin="round" {...hover(x.id)}>
+          <path key={x.id} className={`pd-slice ${isOn(x) ? 'on' : ''}`} d={arcPath(x.a0, x.a1, R, r)} fill={fill(x)} stroke="var(--panel)" strokeWidth={2} strokeLinejoin="round" {...hover(x.id)}>
             <title>{`${x.label}: ${fmtDuration(x.ms)} (${share(x.ms)})`}</title>
           </path>
         ))}
@@ -408,7 +429,7 @@ function PlanDonut({ totals, target, thirdTargets, planned, focus, when }: { tot
           <ul className="pd-parts">
             {shown.map((x) => (
               <li key={x.id} className={hot === x.id ? 'on' : ''} {...hover(x.id)}>
-                <span className="pd-swatch" style={{ background: x.color }} />
+                <span className="pd-swatch" style={{ background: x.striped ? stripes(x.color) : x.color }} />
                 {x.label} {fmtDuration(x.ms)}
                 {x.id === 'reviewing' && totals.by.games > 0 && <span className="muted">({Math.round((100 * totals.reviewing) / totals.by.games)}%)</span>}
                 {x.id === focus && <span className="muted">(your focus)</span>}
@@ -683,43 +704,6 @@ function LogTime({ focus }: { focus: StudyTopic }) {
           {saved ? '✓ Logged' : 'Log'}
         </button>
       </div>
-    </div>
-  );
-}
-
-const WHAT: Record<string, string> = {
-  'train-review': 'Opening review',
-  'train-learn': 'Learning openings',
-  'train-drill': 'Opening drill',
-  builder: 'Building your repertoire',
-  'model-game': 'Model game',
-  review: 'Game review',
-  puzzles: 'Puzzles',
-  log: 'Logged',
-};
-
-function Recent({ activities }: { activities: Activity[] }) {
-  const rows = [...activities].sort((a, b) => b.start - a.start).slice(0, 20);
-  if (!rows.length) return null;
-  return (
-    <div className="panel col" style={{ gap: 6 }}>
-      <h2 style={{ margin: 0 }}>Time recorded</h2>
-      <ul className="plan-recent">
-        {rows.map((a) => (
-          <li key={a.id}>
-            <span className="muted small nowrap">
-              {fmtDate(a.start)} {a.manual ? '' : new Date(a.start).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
-            </span>
-            <span className={`plan-chip ${a.third}`}>{a.third === 'study' && a.topic ? TOPIC_LABEL[a.topic] : THIRD_LABEL[a.third]}</span>
-            <span className="small">{a.note ?? WHAT[a.what] ?? a.what}</span>
-            <span className="spacer" />
-            <span className="small nowrap">{minutes(a.ms) || '<1'} min</span>
-            <button className="small ghost" aria-label="Delete" title="Delete this time" onClick={() => void deleteActivity(a.id)}>
-              ✕
-            </button>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }

@@ -4,6 +4,7 @@
  * from what the app recorded (services/activity), what you logged and the games you played. Pure.
  */
 import type { Activity, StoredGame, StudyTopic, Third } from './types';
+import type { PlanSlot } from '../db/settings';
 
 export const THIRDS: Third[] = ['tactics', 'games', 'study'];
 export const THIRD_LABEL: Record<Third, string> = { tactics: 'Tactics', games: 'Your games', study: 'Study' };
@@ -48,6 +49,8 @@ export interface PlanTotals {
   reviewing: number;
   /** Study, by topic. */
   topics: Record<StudyTopic, number>;
+  /** Openings in the builder ("build"; part of topics.openings — the rest is training them). */
+  build: number;
   /** How many games were played (of the counted speeds). */
   gamesPlayed: number;
   /** How many of those you've reviewed ("Done reviewing" in the game review). */
@@ -56,35 +59,122 @@ export interface PlanTotals {
   toReview: string[];
 }
 
+export function emptyTotals(): PlanTotals {
+  return {
+    by: { tactics: 0, games: 0, study: 0 },
+    total: 0,
+    playing: 0,
+    reviewing: 0,
+    topics: { openings: 0, endgames: 0, positional: 0, other: 0 },
+    build: 0,
+    gamesPlayed: 0,
+    gamesReviewed: 0,
+    toReview: [],
+  };
+}
+
+/** Add time recorded in the app or logged by hand. */
+export function addActivity(t: PlanTotals, a: Activity): void {
+  t.by[a.third] += a.ms;
+  t.total += a.ms;
+  if (a.third === 'study') {
+    const topic = a.topic ?? 'other';
+    t.topics[topic] += a.ms;
+    if (topic === 'openings' && a.what === 'builder') t.build += a.ms;
+  }
+  if (a.third === 'games') {
+    if (a.what === 'review') t.reviewing += a.ms;
+    else t.playing += a.ms;
+  }
+}
+
+/**
+ * Add a game you played: games of the given speeds count as play (not over the board ones). Add them
+ * oldest first; finishTotals puts the ones to review newest first.
+ */
+export function addGame(t: PlanTotals, g: StoredGame, speeds: readonly string[]): void {
+  if (g.source === 'otb' || !speeds.includes(g.timeClass)) return;
+  const ms = gameDurationMs(g);
+  t.by.games += ms;
+  t.playing += ms;
+  t.total += ms;
+  t.gamesPlayed++;
+  if (g.reviewedAt) t.gamesReviewed++;
+  else t.toReview.push(g.id);
+}
+
+export function finishTotals(t: PlanTotals): PlanTotals {
+  t.toReview.reverse();
+  return t;
+}
+
 /** Totals for activities and games between `from` and `to` (games of the given speeds count as play). */
 export function planTotals(activities: readonly Activity[], games: readonly StoredGame[], from: number, to: number, speeds: readonly string[]): PlanTotals {
-  const by: Record<Third, number> = { tactics: 0, games: 0, study: 0 };
-  const topics: Record<StudyTopic, number> = { openings: 0, endgames: 0, positional: 0, other: 0 };
-  let playing = 0;
-  let reviewing = 0;
-  for (const a of activities) {
-    if (a.start < from || a.start >= to) continue;
-    by[a.third] += a.ms;
-    if (a.third === 'study') topics[a.topic ?? 'other'] += a.ms;
-    if (a.third === 'games') {
-      if (a.what === 'review') reviewing += a.ms;
-      else playing += a.ms;
-    }
+  const t = emptyTotals();
+  for (const a of activities) if (a.start >= from && a.start < to) addActivity(t, a);
+  const inRange = games.filter((g) => g.playedAt >= from && g.playedAt < to).sort((a, b) => a.playedAt - b.playedAt);
+  for (const g of inRange) addGame(t, g, speeds);
+  return finishTotals(t);
+}
+
+/** Midnight (local time) of the day `t` is in. */
+export function dayStart(t: number): number {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+/** The midnight `n` days after the one `t` is in (days can be 23 or 25 hours long). */
+export function addDays(t: number, n: number): number {
+  const d = new Date(dayStart(t));
+  d.setDate(d.getDate() + n);
+  return d.getTime();
+}
+
+/** Monday 0 … Sunday 6. */
+export const weekday = (t: number) => (new Date(t).getDay() + 6) % 7;
+
+export interface DayTargets {
+  by: Record<Third, number>;
+  total: number;
+  /** From your week plan's slots for that weekday (else a day's share of your weekly hours, a third each). */
+  planned: boolean;
+}
+
+/** What a day of the week asks for: its slots in your week plan, else a seventh of your weekly time. */
+export function dayTargets(slots: readonly Pick<PlanSlot, 'day' | 'third' | 'minutes'>[], weeklyMinutes: number, day: number): DayTargets {
+  const own = slots.filter((x) => x.day === day);
+  if (own.length) {
+    const by = { tactics: 0, games: 0, study: 0 } as Record<Third, number>;
+    for (const x of own) by[x.third] += x.minutes * MIN;
+    return { by, total: by.tactics + by.games + by.study, planned: true };
   }
-  let gamesPlayed = 0;
-  let gamesReviewed = 0;
-  const toReview: { id: string; at: number }[] = [];
-  for (const g of games) {
-    if (g.source === 'otb' || g.playedAt < from || g.playedAt >= to || !speeds.includes(g.timeClass)) continue;
-    const ms = gameDurationMs(g);
-    by.games += ms;
-    playing += ms;
-    gamesPlayed++;
-    if (g.reviewedAt) gamesReviewed++;
-    else toReview.push({ id: g.id, at: g.playedAt });
-  }
-  toReview.sort((a, b) => b.at - a.at);
-  return { by, total: by.tactics + by.games + by.study, playing, reviewing, topics, gamesPlayed, gamesReviewed, toReview: toReview.map((x) => x.id) };
+  const total = (weeklyMinutes * MIN) / 7;
+  return { by: { tactics: total / 3, games: total / 3, study: total / 3 }, total, planned: false };
+}
+
+/** How much of a day's time can go beyond its thirds' planned shares and still count as split like the plan. */
+export const EVEN_SLACK = 0.2;
+
+/**
+ * What a day's training went to (the year view's color): 'even' when it was split about like the plan
+ * (no more than EVEN_SLACK of it beyond a third's planned share), else the third that took the most
+ * beyond its share. Undefined: no training.
+ */
+export function dayKind(by: Record<Third, number>, targets: Record<Third, number>): Third | 'even' | undefined {
+  const total = by.tactics + by.games + by.study;
+  if (total <= 0) return undefined;
+  const planned = targets.tactics + targets.games + targets.study;
+  const over = THIRDS.map((t) => [t, by[t] - (planned > 0 ? targets[t] / planned : 1 / 3) * total] as const);
+  const beyond = over.reduce((s, [, x]) => s + Math.max(0, x), 0);
+  if (beyond <= EVEN_SLACK * total) return 'even';
+  return over.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
+
+/** How full a day's square is (the year view's size): its time against its plan, at most 1. */
+export function dayFill(total: number, target: number): number {
+  if (total <= 0) return 0;
+  return Math.min(1, total / (target > 0 ? target : 60 * MIN));
 }
 
 /** The third furthest behind its share of the target (or of what's been done, with no target). */
