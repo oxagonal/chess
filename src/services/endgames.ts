@@ -37,6 +37,11 @@ import { probe } from './tablebase';
 
 /** At most this many of the other side's equal best replies are weighed. */
 const REPLY_CHOICES = 6;
+/**
+ * Weighing them (a question to the tablebase each, one at a time) stops after this long: on a slow
+ * connection six questions took 16 seconds, and the drill looked frozen. The best weighed so far will do.
+ */
+export const WEIGH_MS = 1200;
 
 /**
  * The other side's reply in a drill: the tablebase's best defense and, of equally good moves, the one
@@ -49,6 +54,7 @@ export async function chooseReply(
   ends: (after: Chess) => boolean,
   signal?: AbortSignal,
 ): Promise<{ move: TbMove; after?: TbAnswer } | undefined> {
+  const started = Date.now();
   const tb = await probe(makeFen(pos.toSetup()), signal);
   // (Weighed: the ones that don't give material away, in a draw there can be dozens.)
   const tied = safestFirst(pos, bestReplies(tb)).slice(0, REPLY_CHOICES);
@@ -57,12 +63,17 @@ export async function chooseReply(
     const r = playUci(pos, move.uci);
     if (!r) continue;
     let after: TbAnswer | undefined;
-    // (One question at a time; once one fails, the moves weighed so far will do.)
-    if (tied.length > 1)
-      after = await probe(makeFen(r.pos.toSetup()), signal).catch((e) => {
-        if ((e as Error).name === 'AbortError') throw e;
-        return undefined;
-      });
+    // (One question at a time, for WEIGH_MS at most; once one fails or time's up, the moves weighed so
+    // far will do. A question cut short still gets its answer kept for later.)
+    const left = WEIGH_MS - (Date.now() - started);
+    if (tied.length > 1 && left > 0)
+      after = await Promise.race([
+        probe(makeFen(r.pos.toSetup()), signal).catch((e) => {
+          if ((e as Error).name === 'AbortError') throw e;
+          return undefined;
+        }),
+        new Promise<undefined>((done) => setTimeout(() => done(undefined), left)),
+      ]);
     options.push({ move, after, ends: ends(r.pos), risk: materialRisk(pos, move.uci) });
     if (tied.length > 1 && !after) break;
   }

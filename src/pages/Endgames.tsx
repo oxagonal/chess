@@ -41,6 +41,8 @@ interface Playable {
 }
 
 const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
+/** Waiting this long for the tablebase's answer, the drill says it's slow. */
+const SLOW_MS = 5000;
 const turnOf = (fen: string): Color => (fen.split(' ')[1] === 'b' ? 'black' : 'white');
 const goalText = (p: Pick<Playable, 'fen' | 'goal'>) => `${sideName(turnOf(p.fen))} to play and ${p.goal}`;
 
@@ -594,6 +596,14 @@ function Drill({
   const playing = !over && !slipped && !demo && !analysis;
   // Waiting for the tablebase: your position's answer, or their reply.
   const waiting = playing && !error && (!yourTurn || !tb);
+  // Waiting this long for the tablebase: say it's slow, so the drill doesn't look frozen.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!waiting) return;
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(t);
+  }, [waiting, fen]);
   const yourMoves = line.filter((_, i) => i > 0 && line[i - 1].pos.turn === you).length;
   const ends = (pos: Chess, hist: Ply[], promoted?: string) =>
     finished({ pos, you, goal: drill.goal, mateOnly: drill.mate, yourMoves: hist.filter((_, i) => i > 0 && hist[i - 1].pos.turn === you).length, promoted, repeated: repeated(pos, hist) });
@@ -947,7 +957,10 @@ function Drill({
     </div>
   );
   const waitingEl = (waiting || (demo && !error && demo.end === undefined && demo.at >= demo.plies.length)) && (
-    <div className="muted small">{yourTurn || demo ? 'Asking Lichess’s tablebase…' : '…'}</div>
+    <div className="muted small">
+      {yourTurn || demo ? 'Asking Lichess’s tablebase…' : `${sideName(you === 'white' ? 'black' : 'white')} is replying (asking Lichess’s tablebase)…`}
+      {slow && ' It’s slow to answer right now.'}
+    </div>
   );
   const lineEl = sans.length > 0 && <div className="mono small">{formatLine(sans, startPly)}</div>;
   const hintEl = hint && drill.hint && <div className="note small">{drill.hint}</div>;

@@ -10,9 +10,12 @@ import type { StoredGame } from '../lib/types';
 vi.mock('../lib/endgame', async (orig) => ({ ...(await orig<typeof import('../lib/endgame')>()), TB_PIECES: 32 }));
 const answers = new Map<string, TbAnswer>();
 let asked = 0;
+/** A slow tablebase: each answer takes this long (ms). */
+let delay = 0;
 vi.mock('../services/tablebase', () => ({
   probe: async (fen: string) => {
     asked++;
+    if (delay) await new Promise((r) => setTimeout(r, delay));
     return (answers.get(fen) ?? answers.get(fen.split(' ').slice(0, 2).join(' ')))!;
   },
 }));
@@ -130,5 +133,19 @@ describe('the other side in a drill', () => {
     expect(r?.after?.moves.map((m) => m.san)).toEqual(['Kf7', 'Kd6']);
     // A move that would end the drill (here: Kf5) only if nothing else is as good.
     expect((await chooseReply(pos, 'draw', (p) => key(p) === after('e5f5')))?.move.san).toBe('Kd4');
+
+    // A slow tablebase: weighing stops after a moment, and the best weighed so far is played (the
+    // drill looked frozen for 16 seconds weighing six replies one by one).
+    const { WEIGH_MS } = await import('../services/endgames');
+    delay = 500;
+    try {
+      const t0 = Date.now();
+      const slow = await chooseReply(pos, 'draw', () => false);
+      expect(Date.now() - t0).toBeLessThan(WEIGH_MS + 400);
+      expect(slow?.move.san).toBe('Kd5');
+      expect(slow?.after).toBeDefined();
+    } finally {
+      delay = 0;
+    }
   });
 });
