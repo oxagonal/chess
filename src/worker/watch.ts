@@ -6,7 +6,7 @@
  * stop, then again after each game you play past it. The phone check only runs
  * when you open the Chess.com app; this catches the games you play without leaving it.
  */
-import { pointsLost, reasonsSentence, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
+import { pointsLost, reasonsSentence, sinceText, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
 import { makeVapid, sendPush, type PushSub, type Vapid } from './push';
 import { loadDoc, runCheck, type Fetcher } from './stop';
 
@@ -64,22 +64,29 @@ export interface Message {
 }
 
 /**
- * Whether to tell you now: when the rule first says stop in a session, and after each game you
- * play past that — never twice for the same game.
+ * Whether to tell you now: when the rule says stop, and after each game you play past that (with the
+ * running total since) — never twice for the same game. A stop is known by the game it came after
+ * (`session`: its time), and lasts COOL_OFF, a win or a new session included.
  */
 export function decide(check: StopCheck, prev: Told | undefined): { message?: Omit<Message, 'at'>; next?: Told } {
-  const n = check.session.length;
-  if (!check.reasons.length || !n) return {};
-  const session = check.session[n - 1].at;
-  if (prev && prev.session === session) {
-    if (n <= prev.told) return {};
-    const past = n - prev.stopAt;
+  const s = check.stopped;
+  if (!s) return {};
+  const past = s.since.length;
+  if (prev && prev.session === s.at) {
+    if (past <= prev.told) return {};
+    const tally = sinceText(s);
     return {
-      message: { title: past === 1 ? 'One game past your stop' : `${past} games past your stop`, body: `${reasonsSentence(check.reasons)} Close the app: you said you'd stop.` },
-      next: { ...prev, told: n },
+      message: {
+        title: past === 1 ? 'One game past your stop' : `${past} games past your stop`,
+        body: `Since you were going to stop: ${tally}. Close the app: you said you'd stop.`,
+      },
+      next: { ...prev, told: past },
     };
   }
-  return { message: { title: 'Time to stop', body: `${reasonsSentence(check.reasons)} That's where you said you'd stop.` }, next: { session, stopAt: n, told: n } };
+  return {
+    message: { title: 'Time to stop', body: `${reasonsSentence(s.reasons)} That's where you said you'd stop. It stays stop for the next 2 hours.` },
+    next: { session: s.at, stopAt: s.at, told: past },
+  };
 }
 
 /**

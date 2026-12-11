@@ -109,15 +109,18 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   review — with the score, the rating from the first game to the last, and a line where your stop rule would have
   said stop (and how the games after it went), then the time recorded that day (✕ deletes one).
 - **Stop rule** (Plan tab) — pick it before you play: stop after so many games, losses in a row, rating points
-  down, or a loss on time. Games less than 45 minutes apart count as one session. Home tells you when you hit
-  it, and your phone can too: an iPhone/iPad Shortcut runs when you open Chess.com, asks `/api/stop` about your
+  down, or a loss on time. Games less than 45 minutes apart count as one session. Once it says stop, it keeps
+  saying so for two hours: a win after it (which ends a losing streak) or a break that starts a new session
+  doesn't undo it, and it says how many games you've played since, how they went and how long it holds.
+  Home tells you when you hit it, and your phone can too: an iPhone/iPad Shortcut runs when you open Chess.com, asks `/api/stop` about your
   latest Chess.com and Lichess games, and sends you back to the Home Screen if it says STOP. With device sync
   on, the rule lives in a private gist that Tabiya keeps up to date, so you only ever change it in Tabiya.
   That check only runs when you open the app, so for the games you play without leaving it there's *Notify me
   when to stop*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) looks at
   your games every minute while you're playing (every 10 seconds once one more loss would hit your rule, with a
   heads-up right then, before you press New game) and sends a notification the moment your rule says stop,
-  then after every game past it (on an iPhone, from Tabiya on the Home Screen). Daily games don't count toward a
+  then after every game past it with the running total since (won 4, lost 8 and 40 points down; on an iPhone,
+  from Tabiya on the Home Screen). Daily games don't count toward a
   session. It asks Chess.com for your games as they are right now: the plain address is served from a copy
   that can be 3–4 minutes old, long enough to start the next game before a notice arrives; asked fresh, a
   game shows up about 10 seconds after it ends. It can't quietly stop: each look books the next one before it starts, it reads only the newest end

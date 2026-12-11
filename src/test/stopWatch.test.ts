@@ -2,13 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decide, oneFromStop, StopWatch, FAST_MS, type WatchInfo, type WatchStorage } from '../worker/watch';
 import { newestGames, tailText } from '../worker/stop';
 import { makeVapid, vapidJwt } from '../worker/push';
-import type { StopCheck } from '../lib/stopRule';
+import { COOL_OFF, stopCheck, type SessionGame } from '../lib/stopRule';
 
 const MIN = 60_000;
-const check = (n: number, reasons: string[], first = 1000): StopCheck => ({
-  reasons,
-  session: Array.from({ length: n }, (_, i) => ({ at: first + (n - 1 - i) * 10 * MIN, score: 0, lostOnTime: false })),
-});
 
 function memoryStorage(): WatchStorage & { data: Map<string, unknown>; alarm?: number } {
   const data = new Map<string, unknown>();
@@ -26,17 +22,29 @@ function memoryStorage(): WatchStorage & { data: Map<string, unknown>; alarm?: n
 }
 
 describe('stop watcher', () => {
-  it('tells you when the rule first says stop, then after each game past it — never twice for one game', () => {
-    expect(decide(check(2, []), undefined)).toEqual({});
-    const first = decide(check(3, ["you've lost 3 in a row"]), undefined);
+  it('tells you when the rule says stop, then after each game past it with the running total; a win does not undo it', () => {
+    const rule = { games: 0, losses: 3, drop: 0, onTime: false };
+    const t0 = 10 * 3600_000;
+    const g = (i: number, score: number, rating: number): SessionGame => ({ at: t0 + i * 10 * MIN, score, lostOnTime: false, rating, speed: 'blitz' });
+    // Won, then lost 3 in a row.
+    const games = [g(0, 1, 2144), g(1, 0, 2150), g(2, 0, 2143), g(3, 0, 2136)];
+    const at = (n: number) => stopCheck(games.slice(0, n), rule, t0 + (n - 1) * 10 * MIN + MIN);
+    expect(decide(at(3), undefined)).toEqual({});
+    const first = decide(at(4), undefined);
     expect(first.message?.title).toBe('Time to stop');
-    expect(first.message?.body).toMatch(/You've lost 3 in a row/);
-    expect(decide(check(3, ["you've lost 3 in a row"]), first.next)).toEqual({});
-    const past = decide(check(4, ["you've lost 4 in a row"]), first.next);
+    expect(first.message?.body).toMatch(/You've lost 3 in a row.*2 hours/);
+    expect(decide(at(4), first.next)).toEqual({});
+    // A win after the stop: still past it, with the tally.
+    games.push(g(4, 1, 2143));
+    const past = decide(at(5), first.next);
     expect(past.message?.title).toBe('One game past your stop');
-    expect(decide(check(6, ['x']), past.next).message?.title).toBe('3 games past your stop');
-    // A new session: the first stop again.
-    expect(decide(check(3, ['x'], 9_000_000), past.next).message?.title).toBe('Time to stop');
+    expect(past.message?.body).toMatch(/won 1, lost 0 and 7 points up/);
+    games.push(g(5, 0, 2136), g(6, 0, 2129));
+    const more = decide(at(7), past.next);
+    expect(more.message?.title).toBe('3 games past your stop');
+    expect(more.message?.body).toMatch(/won 1, lost 2/);
+    // Two hours after the stop: nothing more to say.
+    expect(decide(stopCheck(games, rule, t0 + 30 * MIN + COOL_OFF + MIN), more.next)).toEqual({});
   });
 
   it('knows when you are one game from your stop', () => {

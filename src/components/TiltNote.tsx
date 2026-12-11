@@ -6,7 +6,7 @@ import { href } from '../router';
 import { tiltCheck } from '../lib/tilt';
 import { checkRecentGames } from '../services/sync';
 import { useSettings } from '../db/settings';
-import { normalRule, reasonsSentence } from '../lib/stopRule';
+import { normalRule } from '../lib/stopRule';
 
 const DISMISSED_KEY = 'chess-prep:tiltDismissed';
 
@@ -28,11 +28,11 @@ export function TiltNote() {
   });
   const rule = normalRule(useSettings().stopRule);
   const tilt = recent && tiltCheck(recent, now, rule);
-  if (!tilt || dismissed === tilt.session[0].id) return null;
+  if (!tilt || dismissed === tilt.latest.id) return null;
   const close = () => {
-    setDismissed(tilt.session[0].id);
+    setDismissed(tilt.latest.id);
     try {
-      sessionStorage.setItem(DISMISSED_KEY, tilt.session[0].id);
+      sessionStorage.setItem(DISMISSED_KEY, tilt.latest.id);
     } catch {
       /* not remembered: it just shows again */
     }
@@ -43,7 +43,7 @@ export function TiltNote() {
         ☕
       </span>
       <span className="small">
-        <b>Time to stop.</b> {reasonsSentence(tilt.reasons)} That's where you said you'd stop, so maybe review a game instead.
+        <b>Time to stop.</b> {tilt.words} Maybe review a game instead.
       </span>
       <span className="spacer" />
       <button className="small ghost" aria-label="Close" onClick={close}>

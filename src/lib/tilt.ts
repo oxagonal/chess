@@ -4,15 +4,19 @@
  * Pure — the games come from the database (imported from Lichess / Chess.com).
  */
 import type { StoredGame } from './types';
-import { DEFAULT_STOP_RULE, SESSION_GAP, sessionIndexes, stopCheck, type SessionGame, type StopRule } from './stopRule';
+import { DEFAULT_STOP_RULE, SESSION_GAP, sessionIndexes, stopCheck, stopWords, type SessionGame, type StopRule } from './stopRule';
 
 export { SESSION_GAP, STILL_PLAYING } from './stopRule';
 
 export interface Tilt {
-  /** The session's games, newest first. */
+  /** The session's games, newest first (empty: not playing now, but the rule still says stop). */
   session: StoredGame[];
   /** Why it's time for a break, in words. */
   reasons: string[];
+  /** All of it as sentences: why, the games since the rule said stop, and for how much longer. */
+  words: string;
+  /** Your latest game (a note closed stays closed until the next one). */
+  latest: StoredGame;
 }
 
 /** Lost on time (Lichess "outoftime", Chess.com "timeout"). */
@@ -37,7 +41,8 @@ export function tiltCheck(games: readonly StoredGame[], now = Date.now(), rule: 
   const check = stopCheck(online.map(asSessionGame), rule, now);
   if (!check.reasons.length) return undefined;
   const idx = sessionIndexes(online.map((g) => ({ at: g.playedAt })), now);
-  return { session: idx.map((i) => online[i]), reasons: check.reasons };
+  const latest = online.reduce((a, b) => (b.playedAt > a.playedAt ? b : a));
+  return { session: idx.map((i) => online[i]), reasons: check.reasons, words: stopWords(check, now), latest };
 }
 
 /** Puzzles: misses in a row that call for a breather. */

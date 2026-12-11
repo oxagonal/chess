@@ -5,7 +5,7 @@
  * date: `?rule=<github user>/<gist id>`), or from the link itself (`?cc=&li=&games=&losses=&drop=&ontime=`).
  * Runs on Cloudflare (worker/index.ts); `fetcher` is swappable for tests.
  */
-import { normalRule, pointsLost, reasonsSentence, ruleText, sessionText, STOP_FILE, stopCheck, stopText, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
+import { normalRule, pointsLost, ruleText, sessionText, STOP_FILE, stopCheck, stopText, stopWords, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
 
 const UA = 'Tabiya stop check (+https://chess.oxagon.workers.dev)';
 /** How far back to look: a session ends after STILL_PLAYING without a game, and sessions run long. */
@@ -90,14 +90,14 @@ export async function handleStop(url: URL, now = Date.now(), fetcher: Fetcher = 
       headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },
     });
   }
-  if (page) return new Response(stopPage(check, rule, failed), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
-  return text(stopText(check, rule) + (failed.length ? ` (Couldn't reach ${failed.join(' or ')}.)` : ''));
+  if (page) return new Response(stopPage(check, rule, failed, now), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  return text(stopText(check, rule, now) + (failed.length ? ` (Couldn't reach ${failed.join(' or ')}.)` : ''));
 }
 
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** The answer as a page: stop or not, why, this session's games and your rule. */
-export function stopPage(c: StopCheck, rule: StopRule, failed: string[] = []): string {
+export function stopPage(c: StopCheck, rule: StopRule, failed: string[] = [], now = Date.now()): string {
   const stop = c.reasons.length > 0;
   // Oldest first, like a scoresheet: a dot per game.
   const dots = [...c.session]
@@ -127,7 +127,7 @@ h1 { margin: 0 0 12px; font-size: 26px; letter-spacing: -0.02em; color: ${stop ?
 a.btn { display: inline-block; margin-top: 16px; padding: 10px 18px; border-radius: 10px; background: #34312c; color: var(--text); font-weight: 600; text-decoration: none; }
 </style></head><body><main class="card">
 <h1>${stop ? 'Time to stop' : esc(sessionText(c, rule))}</h1>
-${stop ? `<p class="why">${esc(reasonsSentence(c.reasons))} That's where you said you'd stop.</p>` : ''}
+${stop ? `<p class="why">${esc(stopWords(c, now))}</p>` : ''}
 ${c.session.length ? `<div class="dots" aria-label="This session's games">${dots}</div>` : ''}
 ${meta ? `<p class="meta">${esc(meta)}</p>` : ''}
 ${failed.length ? `<p class="meta">Couldn't reach ${esc(failed.join(' or '))} just now.</p>` : ''}

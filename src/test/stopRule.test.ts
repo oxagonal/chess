@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_STOP_RULE, ruleText, stopCheck, stopText, type SessionGame } from '../lib/stopRule';
+import { COOL_OFF, DEFAULT_STOP_RULE, ruleText, stopCheck, stopText, type SessionGame } from '../lib/stopRule';
 import { chesscomGames, handleStop } from '../worker/stop';
 
 const now = Date.UTC(2026, 10, 25, 20, 0);
@@ -13,16 +13,35 @@ describe('the stop rule', () => {
     const session = [g(3, 0, 1955), g(10, 0, 1963), g(17, 1, 1971), g(24, 1, 1990), g(31, 0, 2000)];
     const c = stopCheck(session, rule, now);
     expect(c.reasons).toEqual(["you've lost 2 in a row", "you're down 45 points", "that's 5 games"]);
-    expect(stopText(c, rule)).toBe("STOP. You've lost 2 in a row, you're down 45 points and that's 5 games. That's where you said you'd stop.");
+    expect(stopText(c, rule, now)).toBe(
+      "STOP. You've lost 2 in a row, you're down 45 points and that's 5 games. That's where you said you'd stop. It stays stop for another 1 h 57 min.",
+    );
     // One game in: carry on.
-    expect(stopText(stopCheck([g(3, 1, 2008)], rule, now), rule)).toBe('OK. 1 of 5 games so far.');
-    // An hour and a half without a game: a fresh session.
-    expect(stopText(stopCheck(session.map((x) => ({ ...x, at: x.at - 120 * min })), rule, now), rule)).toBe('OK. No games yet.');
+    expect(stopText(stopCheck([g(3, 1, 2008)], rule, now), rule, now)).toBe('OK. 1 of 5 games so far.');
+    // Two hours since the rule said stop: a fresh start.
+    expect(stopText(stopCheck(session.map((x) => ({ ...x, at: x.at - 120 * min })), rule, now), rule, now)).toBe('OK. No games yet.');
     expect(ruleText(rule)).toBe('stop after 5 games, 2 losses in a row, 40 points down or a loss on time');
     // 0 turns a part off.
     expect(stopCheck(session, { games: 0, losses: 0, drop: 0, onTime: false }, now).reasons).toEqual([]);
     // Points at the speed you're playing now only.
     expect(stopCheck([g(3, 0, 1500, { speed: 'rapid' }), g(10, 0, 2000)], { ...rule, losses: 0 }, now).reasons).toEqual([]);
+  });
+  it('once it says stop, it keeps saying so for two hours: a win, or a break and a new session, does not undo it', () => {
+    const rule = { games: 0, losses: 3, drop: 0, onTime: false };
+    // Oldest last: won, then lost 3 in a row (stop), then won one and lost two more.
+    const played = [g(5, 0, 2122), g(15, 0, 2129), g(25, 1, 2136), g(35, 0, 2129), g(45, 0, 2136), g(55, 0, 2143), g(65, 1, 2150)];
+    const c = stopCheck(played, rule, now);
+    expect(c.stopped?.at).toBe(now - 35 * min);
+    expect(c.stopped?.since.length).toBe(3);
+    // The streak is 2 now, but it's still stop, with the running total since.
+    expect(stopText(c, rule, now)).toBe(
+      "STOP. Your rule said stop 35 min ago (you've lost 3 in a row). That's where you said you'd stop. 3 games since: won 1, lost 2 and 7 points down. It stays stop for another 1 h 25 min.",
+    );
+    // An hour's break (a new session) still within the two hours: still stop.
+    const later = played.map((x) => ({ ...x, at: x.at - 60 * min }));
+    expect(stopCheck(later, rule, now).reasons.length).toBe(1);
+    // Past two hours: OK again.
+    expect(stopCheck(played, rule, now - 35 * min + COOL_OFF + min).reasons).toEqual([]);
   });
   it('Tabiya’s defaults are the old tilt flag: 3 losses in a row, a loss on time, 10 games', () => {
     expect(DEFAULT_STOP_RULE).toEqual({ games: 10, losses: 3, drop: 0, onTime: true });
@@ -60,7 +79,7 @@ describe('the phone check (/api/stop)', () => {
     const rule = { chesscom: 'MyName', games: 5, losses: 2, drop: 0, onTime: true };
     const f = fetcher({ 'gist.githubusercontent.com/me/0123456789abcdef0123/raw/tabiya-stop-rule.json': rule, 'api.chess.com/pub/player/myname/games/2026/11': ccArchive });
     const res = await handleStop(new URL('https://x/api/stop?rule=me/0123456789abcdef0123'), now, f);
-    expect(await res.text()).toBe("STOP. You've lost 2 in a row and you just lost on time. That's where you said you'd stop.");
+    expect(await res.text()).toBe("STOP. You've lost 2 in a row and you just lost on time. That's where you said you'd stop. It stays stop for another 1 h 52 min.");
     // Your limit raised to 3 losses in a row (and no loss-on-time rule): still fine.
     const f2 = fetcher({ 'gist.githubusercontent.com': { ...rule, losses: 3, onTime: false }, 'api.chess.com': ccArchive });
     expect(await (await handleStop(new URL('https://x/api/stop?rule=me/0123456789abcdef0123'), now, f2)).text()).toBe('OK. 3 of 5 games so far.');
