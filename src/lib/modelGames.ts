@@ -258,6 +258,49 @@ export function followLines(graph: RepGraph, sans: readonly string[]): GameInLin
   return { inLines, last, ...(lineEnd ? { lineEnd } : {}) };
 }
 
+/** Where a game leaves your lines on a move of yours: the game played something else where you have a move. */
+export interface YourMoveLeft {
+  /** The ply (0 = White's first move) and the position before it. */
+  ply: number;
+  key: string;
+  /** What the game played, and your move(s) there. */
+  played: string;
+  yours: string[];
+  /** The position after your (first) move there: where games that play it are found. */
+  next: string;
+}
+
+/**
+ * Does a game follow your lines (your moves wherever you have one)? Undefined when it does: it plays
+ * your moves as far as your lines go, leaving them only on the other side's move or where a line of
+ * yours ends (a transposition back into them counts). Else where it played something else instead.
+ */
+export function leavesOnYourMove(graph: RepGraph, sans: readonly string[]): YourMoveLeft | undefined {
+  // The game's positions (keys[i]: before ply i) and its moves as played.
+  const keys = [graph.root];
+  const played: string[] = [];
+  let pos = startPos();
+  for (const san of sans) {
+    const r = playSan(pos, san);
+    if (!r) break;
+    played.push(r.san);
+    keys.push(r.key);
+    pos = r.pos;
+  }
+  const inLines = (k: string) => graph.has(k) && k !== graph.root;
+  for (let ply = 0; ply < played.length; ply++) {
+    const key = keys[ply];
+    if (graph.edge(key, played[ply]) || inLines(keys[ply + 1])) continue;
+    const yours = graph.isMyTurn(key) ? graph.childrenOf(key).filter((m) => m.mine) : [];
+    if (!yours.length) return undefined;
+    // Another move order that gets back into your lines later counts as playing them.
+    const back = keys.findIndex((k, i) => i > ply + 1 && inLines(k));
+    if (back < 0) return { ply, key, played: played[ply], yours: yours.map((m) => m.san), next: yours[0].toKey };
+    ply = back - 1;
+  }
+  return undefined;
+}
+
 /** Of several chapters, the one whose lines the game follows longest (the first on a tie; undefined if none). */
 export function chapterFollowed(sans: readonly string[], chapters: readonly { id: string; graph: RepGraph }[]): string | undefined {
   let best: { id: string; n: number } | undefined;

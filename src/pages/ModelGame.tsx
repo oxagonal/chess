@@ -10,12 +10,14 @@ import { Empty } from '../components/ui';
 import { PHONE_QUERY, useActivityClock, useMediaQuery } from '../hooks';
 import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
 import { RepGraph } from '../lib/graph';
+import { trainable } from '../lib/chapters';
 import {
   countGuesses,
   followLines,
   gameUcis,
   guessAt,
   isYourPly,
+  leavesOnYourMove,
   lichessGameUrl,
   positionAt,
   resultLabel,
@@ -45,6 +47,8 @@ export function ModelGamePage({ route }: PageProps) {
     return { chapterId, rep, moves };
   }, [chapterId]);
   const graph = useMemo(() => (chapter?.rep ? new RepGraph(chapter.rep.color, chapter.moves) : undefined), [chapter]);
+  // The trained lines (not the moves kept as examples of what not to play): where the game stops playing your moves.
+  const trained = useMemo(() => (chapter?.rep ? new RepGraph(chapter.rep.color, trainable(chapter.rep.color, chapter.moves)) : undefined), [chapter]);
   if (game === null)
     return (
       <Empty>
@@ -52,16 +56,18 @@ export function ModelGamePage({ route }: PageProps) {
       </Empty>
     );
   if (!game || chapter?.chapterId !== game.chapterId) return <div className="muted">Loading…</div>;
-  return <Study key={game.id} game={game} rep={chapter.rep} graph={graph} />;
+  return <Study key={game.id} game={game} rep={chapter.rep} graph={graph} trained={trained} />;
 }
 
 type Feedback = { kind: 'good' | 'bad' | 'hint' | 'info'; text: ReactNode } | null;
 
-function Study({ game, rep, graph }: { game: ModelGame; rep?: Repertoire; graph?: RepGraph }) {
+function Study({ game, rep, graph, trained }: { game: ModelGame; rep?: Repertoire; graph?: RepGraph; trained?: RepGraph }) {
   useActivityClock({ third: 'study', topic: 'openings', what: 'model-game', refId: game.id });
   const sans = game.sans;
   const len = sans.length;
   const follow = useMemo(() => (graph ? followLines(graph, sans) : { inLines: 0 }), [graph, sans]);
+  // Where the game stops playing your moves (a game kept before they were checked, or your lines changed since).
+  const off = useMemo(() => (trained ? leavesOnYourMove(trained, sans) : undefined), [trained, sans]);
   // Guessing starts past the opening you know: the branch it was found from and your lines.
   const [start] = useState(() => studyStart(game, follow.inLines));
   const ucis = useMemo(() => gameUcis(sans), [sans]);
@@ -273,6 +279,11 @@ function Study({ game, rep, graph }: { game: ModelGame; rep?: Repertoire; graph?
           <b>
             Your move: what did <span className="keep-case">{you}</span> play?
           </b>
+          {off?.ply === ply && (
+            <div className="small warn-text">
+              Your lines play {off.yours.map((x) => compactLine([x], ply)).join(' or ')} here, so from this move on the game isn't your line.
+            </div>
+          )}
           {!counts.total && <div className="muted small">Say the idea behind it to yourself, then make the move.</div>}
         </>
       )}

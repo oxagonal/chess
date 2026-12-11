@@ -20,6 +20,7 @@ import {
   inChapter,
   isSpecialist,
   isYourPly,
+  leavesOnYourMove,
   modelGameFromPgn,
   modelGameId,
   rankGames,
@@ -171,6 +172,20 @@ describe('a game and your lines', () => {
     // A game that stops in the middle of a line: not a line end either.
     expect(followLines(g, split('e4 e5 Nf3')).lineEnd).toBeUndefined();
     expect(followLines(g, split('d4 d5'))).toEqual({ inLines: 0, last: undefined });
+  });
+
+  it("a model game has to play your moves: one that leaves your lines on a move of yours doesn't follow them", () => {
+    // Your lines: 8.dxe5 in the King's Indian; the master played 8.d5.
+    const kid = graphOf('white', ['d4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nc3 d6 Nf3 Nc6 O-O e5 dxe5 dxe5', 'd4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nc3 d6 Nf3 c5 d5']);
+    const off = leavesOnYourMove(kid, split('d4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nc3 d6 Nf3 Nc6 O-O e5 d5 Ne7 e4'))!;
+    expect([off.ply, off.played, off.yours]).toEqual([14, 'd5', ['dxe5']]);
+    // Where games that play your move are found: the position after it.
+    expect(off.next).toBe(keyAfter(split('d4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nc3 d6 Nf3 Nc6 O-O e5 dxe5')));
+    // Following them to their end, or leaving on the other side's move (8...Qe7), is fine.
+    expect(leavesOnYourMove(kid, split('d4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nc3 d6 Nf3 Nc6 O-O e5 dxe5 dxe5 Qxd8 Rxd8 Bg5'))).toBeUndefined();
+    expect(leavesOnYourMove(kid, split('d4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nc3 d6 Nf3 Nc6 O-O e5 dxe5 Qe7'))).toBeUndefined();
+    // Another move order into your lines counts as playing them.
+    expect(leavesOnYourMove(kid, split('d4 Nf6 c4 g6 Nc3 Bg7 g3 O-O Bg2 d6 Nf3 Nc6 O-O e5 dxe5'))).toBeUndefined();
   });
 
   it('a move order that gets back into your lines counts as in them', () => {

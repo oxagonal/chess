@@ -9,17 +9,21 @@ import {
   chapterBranches,
   gamesForBranch,
   isSpecialist,
+  leavesOnYourMove,
   lichessGameUrl,
+  modelGameFromPgn,
+  rankGames,
   resultLabel,
   specialists,
   yourSide,
   type Branch,
   type ModelGame,
+  type YourMoveLeft,
 } from '../lib/modelGames';
-import type { Color } from '../lib/chess';
+import { compactLine, type Color } from '../lib/chess';
 import type { Chapter, TopGame } from '../lib/types';
 import { masterGames } from '../services/explorer';
-import { attachModelGame } from '../services/modelGames';
+import { attachModelGame, gamePgn } from '../services/modelGames';
 import { href, scopeHref } from '../router';
 import { HowCounted } from './HowCounted';
 import { MoreMenu, agoLabel } from './ui';
@@ -53,9 +57,20 @@ const resultOf = (winner?: Color) => (winner === 'white' ? '1–0' : winner === 
  * year, result, branch, when you last studied it and the plan you wrote, and Study; plus "Find model
  * games", which finds master games for the chapter's main branches.
  */
+/** A chapter's trained lines (not the moves kept as examples of what not to play). */
+function useTrainedGraph(chapter: Pick<Chapter, 'id' | 'color'>): { graph?: RepGraph; loading: boolean } {
+  const { graph: full, loading } = useRepGraph(chapter.id);
+  const graph = useMemo(() => (full ? new RepGraph(chapter.color, trainable(chapter.color, [...full.byId.values()])) : undefined), [full, chapter.color]);
+  return { graph, loading };
+}
+
+/** "8.d5", "8.dxe5 or 8.Nd5": moves at one ply. */
+const movesAt = (sans: readonly string[], ply: number) => sans.map((x) => compactLine([x], ply)).join(' or ');
+
 export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
   const all = useModelGames();
   const games = useMemo(() => all?.filter((g) => g.chapterId === chapter.id), [all, chapter.id]);
+  const { graph } = useTrainedGraph(chapter);
   const [finding, setFinding] = useState(false);
   useEffect(() => setFinding(false), [chapter.id]);
   if (!games) return null;
@@ -68,7 +83,8 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
           strong player, ideally a specialist who plays the line again and again. Play it through guessing your side's moves and saying the
           idea behind each, check it with an engine, then write the plan in a sentence. When one of your games in this opening goes wrong
           after the opening, go back to one. The games come from the Lichess masters database, at the first places your lines branch: your
-          side's wins first, then the strongest players.
+          side's wins first, then the strongest players. Only games that play your moves wherever you have one are offered (each is
+          checked move by move); where most of them leave your line, games are looked up again after your move there.
         </HowCounted>
         <span className="spacer" />
         {games.length > 0 && !finding && (
@@ -88,7 +104,7 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
       {games.length > 0 && (
         <div className="mg-list">
           {games.map((g) => (
-            <ModelGameRow key={g.id} game={g} />
+            <ModelGameRow key={g.id} game={g} off={graph ? leavesOnYourMove(graph, g.sans) : undefined} />
           ))}
         </div>
       )}
@@ -97,7 +113,7 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
   );
 }
 
-function ModelGameRow({ game }: { game: ModelGame }) {
+function ModelGameRow({ game, off }: { game: ModelGame; off?: YourMoveLeft }) {
   const g = game;
   const remove = () => {
     if (confirm(`Remove ${g.white} – ${g.black} from this chapter's model games?`)) void removeModelGame(g.id);
@@ -118,6 +134,12 @@ function ModelGameRow({ game }: { game: ModelGame }) {
           </span>
         </div>
         {g.plan && <div className="mg-plan">{g.plan}</div>}
+        {off && (
+          <div className="mg-off small">
+            Leaves your lines on your move: the game went <b>{compactLine([off.played], off.ply)}</b>, you play <b>{movesAt(off.yours, off.ply)}</b>.
+            Remove it (⋯) and find one that follows your moves.
+          </div>
+        )}
       </div>
       <div className="mg-buttons">
         <a className={`btn small ${g.studiedAt ? '' : 'primary'}`} href={modelGameHref(g.id)}>
@@ -134,7 +156,13 @@ function ModelGameRow({ game }: { game: ModelGame }) {
   );
 }
 
-type Found = TopGame[] | { error: string; login: boolean };
+/** A branch's games so far: the ones that play your moves, how many were checked, and whether it's done. */
+type Found = { games: TopGame[]; checked: number; done: boolean } | { error: string; login: boolean };
+
+/** Games offered per branch, at most this many checked against your lines, from at most this many positions. */
+const PER_BRANCH = 5;
+const MAX_CHECKS = 15;
+const LOOKUPS = 3;
 
 /**
  * Master games for each of the chapter's main branches (Lichess masters database), your side's wins
@@ -142,32 +170,61 @@ type Found = TopGame[] | { error: string; login: boolean };
  * Add downloads the game and keeps it with the chapter.
  */
 export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; kept: readonly ModelGame[]; onClose: () => void }) {
-  const { graph: full, loading } = useRepGraph(chapter.id);
+  const { graph, loading } = useTrainedGraph(chapter);
   const names = useOpeningIndex();
-  // The trained lines (not the examples of what not to play).
   const branches = useMemo(() => {
-    if (!full || !names) return undefined;
-    const graph = new RepGraph(chapter.color, trainable(chapter.color, [...full.byId.values()]));
+    if (!graph || !names) return undefined;
     const pos = chapterPosition(graph, names, chapter.name);
     return chapterBranches(graph, { key: pos.key, sans: pos.moves.map((m) => m.san) });
-  }, [full, names, chapter.color, chapter.name]);
+  }, [graph, names, chapter.name]);
   const [found, setFound] = useState<Map<string, Found>>(new Map());
   const [attempt, setAttempt] = useState(0);
   const branchKeys = branches?.map((b) => b.key).join(',');
   useEffect(() => {
-    if (!branches?.length) return;
+    if (!branches?.length || !graph) return;
     const ctrl = new AbortController();
     setFound(new Map());
     void (async () => {
+      // Each game is checked once (a game found for two branches is offered under the first).
+      const seen = new Set<string>();
       for (const b of branches) {
+        const games: TopGame[] = [];
+        let checked = 0;
+        const update = (done: boolean) => setFound((f) => new Map(f).set(b.key, { games: [...games], checked, done }));
         try {
-          const games = await masterGames(b.key, ctrl.signal);
-          if (ctrl.signal.aborted) return;
-          setFound((f) => new Map(f).set(b.key, games));
+          update(false);
+          // The master games through the branch, checked move by move against your lines: only the ones
+          // that play your moves wherever you have one. Where most of them leave your line, look again
+          // after your move there.
+          const looked = new Set<string>();
+          const left = new Map<string, number>();
+          let at: string | undefined = b.key;
+          for (let round = 0; at && round < LOOKUPS && games.length < PER_BRANCH && checked < MAX_CHECKS; round++) {
+            looked.add(at);
+            const top = rankGames(await masterGames(at, ctrl.signal), chapter.color);
+            for (const g of top) {
+              if (games.length >= PER_BRANCH || checked >= MAX_CHECKS) break;
+              if (seen.has(g.id)) continue;
+              seen.add(g.id);
+              checked++;
+              const read = modelGameFromPgn(await gamePgn(g.id, ctrl.signal));
+              if (ctrl.signal.aborted) return;
+              const off = read ? leavesOnYourMove(graph, read.sans) : undefined;
+              if (read && !off) games.push(g);
+              if (off) left.set(off.next, (left.get(off.next) ?? 0) + 1);
+              update(false);
+            }
+            at = [...left]
+              .sort((x, y) => y[1] - x[1])
+              .map(([k]) => k)
+              .find((k) => !looked.has(k));
+          }
+          update(true);
         } catch (e) {
           if (ctrl.signal.aborted) return;
           const login = (e as Error).name === 'LichessLoginRequired';
-          setFound((f) => new Map(f).set(b.key, { error: (e as Error).message, login }));
+          if (games.length && !login) update(true);
+          else setFound((f) => new Map(f).set(b.key, { error: (e as Error).message, login }));
           // Without a Lichess account none of them can load.
           if (login) return;
         }
@@ -179,9 +236,9 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
 
   const [adding, setAdding] = useState<Map<string, 'busy' | { error: string; login: boolean }>>(new Map());
   const keptIds = new Set(kept.map((g) => g.gameId));
-  const loaded = [...found.values()].filter((f): f is TopGame[] => Array.isArray(f)).flat();
+  const loaded = [...found.values()].flatMap((f) => ('games' in f ? f.games : []));
   const spec = specialists([...loaded, ...kept.map((g) => ({ id: g.gameId, white: { name: g.white }, black: { name: g.black } }))], chapter.color);
-  const login = [...found.values(), ...adding.values()].some((f) => typeof f === 'object' && !Array.isArray(f) && f.login);
+  const login = [...found.values(), ...adding.values()].some((f) => typeof f === 'object' && 'login' in f && f.login);
 
   const add = async (g: TopGame, b: Branch) => {
     setAdding((m) => new Map(m).set(g.id, 'busy'));
@@ -232,14 +289,14 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
       {head}
       {branches.map((b) => {
         const f = found.get(b.key);
-        const games = Array.isArray(f) ? gamesForBranch(f, chapter.color, shown) : [];
+        const games = f && 'games' in f ? gamesForBranch(f.games, chapter.color, shown, PER_BRANCH) : [];
         for (const g of games) shown.add(g.id);
         return (
           <div key={b.key} className="mg-branch">
             <div className="mg-branch-name mono">{branchLabel(b)}</div>
             {!f ? (
               <div className="muted small">…</div>
-            ) : !Array.isArray(f) ? (
+            ) : !('games' in f) ? (
               <div className="row small">
                 <span className="muted">Couldn't load these games.</span>
                 <button className="linklike small" onClick={() => setAttempt((n) => n + 1)}>
@@ -247,9 +304,11 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
                 </button>
               </div>
             ) : !games.length ? (
-              <div className="muted small">No master games from here.</div>
+              <div className="muted small">
+                {f.done ? 'No master games from here play your moves.' : `Checking master games against your lines… (${f.checked})`}
+              </div>
             ) : (
-              games.map((g) => {
+              [...games.map((g) => {
                 const state = adding.get(g.id);
                 const mine = yourSide(g, chapter.color);
                 const specialist = isSpecialist(spec, mine.name);
@@ -280,7 +339,12 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
                     )}
                   </div>
                 );
-              })
+              }),
+              !f.done && (
+                <div key="more" className="muted small">
+                  Checking more against your lines…
+                </div>
+              )]
             )}
           </div>
         );

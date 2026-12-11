@@ -885,6 +885,7 @@ button.linklike.cc-name { color: var(--text); font-weight: 650; }
 .mg-result { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--muted); }
 .mg-result.won { color: var(--good); }
 .mg-result.lost { color: #f1a7a5; }
+.mg-off { color: var(--warn); margin-top: 3px; }
 .mg-plan { font-size: 13px; white-space: pre-wrap; border-left: 3px solid var(--accent-strong); padding: 1px 0 1px 9px; margin-top: 3px; }
 .mg-buttons { flex: none; display: flex; align-items: center; gap: 6px; }
 .mg-finder { display: flex; flex-direction: column; gap: 12px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
