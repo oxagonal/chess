@@ -306,11 +306,14 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   branch of its opening: you forget lines, but a whole game sticks. *Find model games* lists master games from
   where the chapter's lines first branch (Lichess masters database, so it needs your Lichess account), your side's
   wins first, then by your side's rating, with *Specialist* on a player who keeps coming back to the line. Only
-  games that play your moves wherever you have one are offered: each is checked move by move (another move
-  order back into your lines is fine; leaving them on the other side's move, or where a line of yours ends, is
-  too), and where most of them leave your line, games are looked up again after your move there. A game kept
-  before that, or since your lines changed, says where it leaves them (and the study page says so at that
-  move). *Study*
+  games that play your moves wherever you have one, in any of your chapters of that color, are offered: each is
+  checked move by move (another move order back into your lines is fine; leaving them on the other side's
+  move, or where a line of yours ends, is too, but a game that gets back into them has to play your moves from
+  there). And a chapter's games stay in its opening: one that turns into another chapter's lines (a Closed
+  Sicilian that becomes an Open one with 3.Nf3 and 4.d4) is a model game for that chapter instead. Where most
+  of them leave your line, games are looked up again after your move there. A game kept before that, or since
+  your lines changed, says where it leaves them or which chapter it belongs with (*Move it there*), and the
+  study page says so at that move; on a phone it also shows the opening moves played for you. *Study*
   plays one through: the other side's moves play by themselves and you guess your side's (a wrong guess shows the
   game's move and goes on). At the end you write the plan in a sentence, which can also go on the end of your line
   the game reached, and *Analyze on Lichess* is there for the engine check. Not drilled move by move. A new

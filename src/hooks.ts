@@ -42,6 +42,19 @@ export function useAllGraphs(): RepWithGraph[] | undefined {
   }, [reps, moves]);
 }
 
+/**
+ * All your chapters of one color as one graph of trained moves: your move in a position, whichever
+ * chapter has it (a game can transpose from one chapter's opening into another's).
+ */
+export function useColorGraph(color: Repertoire['color'] | undefined): RepGraph | undefined {
+  const moves = useLiveQuery(async () => {
+    if (!color) return undefined;
+    const ids = await db.repertoires.where('color').equals(color).primaryKeys();
+    return db.moves.where('repId').anyOf(ids).toArray();
+  }, [color]);
+  return useMemo(() => (color && moves ? unionGraph(color, trainable(color, moves)) : undefined), [color, moves]);
+}
+
 /** Each chapter's own graph, by chapter id (for per-chapter counts; cardsOf gives its cards). */
 export function useChapterGraphs(): Map<string, RepGraph> | undefined {
   const reps = useLiveQuery(() => db.repertoires.toArray(), []);

@@ -273,7 +273,8 @@ export interface YourMoveLeft {
 /**
  * Does a game follow your lines (your moves wherever you have one)? Undefined when it does: it plays
  * your moves as far as your lines go, leaving them only on the other side's move or where a line of
- * yours ends (a transposition back into them counts). Else where it played something else instead.
+ * yours ends. Getting back into them later (a transposition) counts, and from there it has to play
+ * your moves again. Else where it played something else instead.
  */
 export function leavesOnYourMove(graph: RepGraph, sans: readonly string[]): YourMoveLeft | undefined {
   // The game's positions (keys[i]: before ply i) and its moves as played.
@@ -291,12 +292,33 @@ export function leavesOnYourMove(graph: RepGraph, sans: readonly string[]): Your
   for (let ply = 0; ply < played.length; ply++) {
     const key = keys[ply];
     if (graph.edge(key, played[ply]) || inLines(keys[ply + 1])) continue;
-    const yours = graph.isMyTurn(key) ? graph.childrenOf(key).filter((m) => m.mine) : [];
-    if (!yours.length) return undefined;
-    // Another move order that gets back into your lines later counts as playing them.
+    // Out of your lines. Getting back into them later (another move order, or a transposition into
+    // another opening of yours) counts as playing them, from there on.
     const back = keys.findIndex((k, i) => i > ply + 1 && inLines(k));
-    if (back < 0) return { ply, key, played: played[ply], yours: yours.map((m) => m.san), next: yours[0].toKey };
-    ply = back - 1;
+    if (back >= 0) {
+      ply = back - 1;
+      continue;
+    }
+    const yours = graph.isMyTurn(key) ? graph.childrenOf(key).filter((m) => m.mine) : [];
+    return yours.length ? { ply, key, played: played[ply], yours: yours.map((m) => m.san), next: yours[0].toKey } : undefined;
+  }
+  return undefined;
+}
+
+/**
+ * A game that goes into another chapter's lines — a position one of them has and this chapter
+ * doesn't (a Closed Sicilian that turns into an Open one with 3.Nf3 and 4.d4) — is a model game for
+ * that chapter, not this one. Its id, or undefined.
+ */
+export function intoOtherChapter(sans: readonly string[], own: RepGraph, others: readonly { id: string; graph: RepGraph }[]): string | undefined {
+  let pos = startPos();
+  for (const san of sans) {
+    const r = playSan(pos, san);
+    if (!r) break;
+    pos = r.pos;
+    if (own.has(r.key)) continue;
+    const other = others.find((c) => c.graph.has(r.key) && r.key !== c.graph.root);
+    if (other) return other.id;
   }
   return undefined;
 }

@@ -7,10 +7,9 @@ import { Board, type Arrow } from '../components/Board';
 import { useBoardScale } from '../components/BoardGrip';
 import { modelGamesHref } from '../components/ModelGames';
 import { Empty } from '../components/ui';
-import { PHONE_QUERY, useActivityClock, useMediaQuery } from '../hooks';
+import { PHONE_QUERY, useActivityClock, useColorGraph, useMediaQuery } from '../hooks';
 import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
 import { RepGraph } from '../lib/graph';
-import { trainable } from '../lib/chapters';
 import {
   countGuesses,
   followLines,
@@ -47,29 +46,31 @@ export function ModelGamePage({ route }: PageProps) {
     return { chapterId, rep, moves };
   }, [chapterId]);
   const graph = useMemo(() => (chapter?.rep ? new RepGraph(chapter.rep.color, chapter.moves) : undefined), [chapter]);
-  // The trained lines (not the moves kept as examples of what not to play): where the game stops playing your moves.
-  const trained = useMemo(() => (chapter?.rep ? new RepGraph(chapter.rep.color, trainable(chapter.rep.color, chapter.moves)) : undefined), [chapter]);
+  // Your moves in every chapter of this color (trained ones): a game can transpose into another
+  // chapter's opening, and where it stops playing your moves is what counts.
+  const allLines = useColorGraph(game?.color);
   if (game === null)
     return (
       <Empty>
         This model game isn't here any more. <a href={scopeHref()}>Back to your repertoire</a>
       </Empty>
     );
-  if (!game || chapter?.chapterId !== game.chapterId) return <div className="muted">Loading…</div>;
-  return <Study key={game.id} game={game} rep={chapter.rep} graph={graph} trained={trained} />;
+  if (!game || chapter?.chapterId !== game.chapterId || !allLines) return <div className="muted">Loading…</div>;
+  return <Study key={game.id} game={game} rep={chapter.rep} graph={graph} allLines={allLines} />;
 }
 
 type Feedback = { kind: 'good' | 'bad' | 'hint' | 'info'; text: ReactNode } | null;
 
-function Study({ game, rep, graph, trained }: { game: ModelGame; rep?: Repertoire; graph?: RepGraph; trained?: RepGraph }) {
+function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoire; graph?: RepGraph; allLines: RepGraph }) {
   useActivityClock({ third: 'study', topic: 'openings', what: 'model-game', refId: game.id });
   const sans = game.sans;
   const len = sans.length;
   const follow = useMemo(() => (graph ? followLines(graph, sans) : { inLines: 0 }), [graph, sans]);
   // Where the game stops playing your moves (a game kept before they were checked, or your lines changed since).
-  const off = useMemo(() => (trained ? leavesOnYourMove(trained, sans) : undefined), [trained, sans]);
-  // Guessing starts past the opening you know: the branch it was found from and your lines.
-  const [start] = useState(() => studyStart(game, follow.inLines));
+  const off = useMemo(() => leavesOnYourMove(allLines, sans), [allLines, sans]);
+  // Guessing starts past the opening you know: the branch it was found from and your lines (any
+  // chapter's, after a transposition).
+  const [start] = useState(() => studyStart(game, Math.max(follow.inLines, followLines(allLines, sans).inLines)));
   const ucis = useMemo(() => gameUcis(sans), [sans]);
   const [ply, setPly] = useState(start);
   const [marks, setMarks] = useState<Marks>({});
@@ -341,7 +342,15 @@ function Study({ game, rep, graph, trained }: { game: ModelGame; rep?: Repertoir
           </div>
           {phoneNav}
         </div>
-        <div className="tp-info">{end || feedbackBox}</div>
+        <div className="tp-info">
+          {/* The moves played for you, whole: the one-row strip above shows only the latest. */}
+          {!end && start > 0 && (
+            <div className="mono small muted mg-opening">
+              {compactLine(sans.slice(0, start), 0)}
+            </div>
+          )}
+          {end || feedbackBox}
+        </div>
         {actions}
       </div>
     );

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useRepGraph } from '../hooks';
-import { removeModelGame, useModelGames } from '../db/modelGames';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useChapterGraphs, useColorGraph, useRepGraph } from '../hooks';
+import { db } from '../db/db';
+import { addModelGame, removeModelGame, useModelGames } from '../db/modelGames';
 import { RepGraph } from '../lib/graph';
 import { chapterPosition, trainable } from '../lib/chapters';
 import {
@@ -8,6 +10,8 @@ import {
   branchTail,
   chapterBranches,
   gamesForBranch,
+  inChapter,
+  intoOtherChapter,
   isSpecialist,
   leavesOnYourMove,
   lichessGameUrl,
@@ -64,13 +68,33 @@ function useTrainedGraph(chapter: Pick<Chapter, 'id' | 'color'>): { graph?: RepG
   return { graph, loading };
 }
 
+/** Your other chapters of this color, with their trained lines: a chapter's model games stay in its own opening. */
+function useOtherChapters(chapter: Pick<Chapter, 'id' | 'color'>): { id: string; name: string; graph: RepGraph }[] | undefined {
+  const graphs = useChapterGraphs();
+  const reps = useLiveQuery(() => db.repertoires.where('color').equals(chapter.color).toArray(), [chapter.color]);
+  return useMemo(
+    () =>
+      graphs && reps
+        ? reps.flatMap((r) => {
+            const graph = graphs.get(r.id);
+            return r.id !== chapter.id && graph ? [{ id: r.id, name: r.name, graph }] : [];
+          })
+        : undefined,
+    [graphs, reps, chapter.id],
+  );
+}
+
 /** "8.d5", "8.dxe5 or 8.Nd5": moves at one ply. */
 const movesAt = (sans: readonly string[], ply: number) => sans.map((x) => compactLine([x], ply)).join(' or ');
 
 export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
   const all = useModelGames();
   const games = useMemo(() => all?.filter((g) => g.chapterId === chapter.id), [all, chapter.id]);
-  const { graph } = useTrainedGraph(chapter);
+  // Your moves in every chapter of this color (a game can transpose into another chapter's opening),
+  // this chapter's own lines, and your other chapters'.
+  const yours = useColorGraph(chapter.color);
+  const { graph: own } = useTrainedGraph(chapter);
+  const others = useOtherChapters(chapter);
   const [finding, setFinding] = useState(false);
   useEffect(() => setFinding(false), [chapter.id]);
   if (!games) return null;
@@ -83,8 +107,9 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
           strong player, ideally a specialist who plays the line again and again. Play it through guessing your side's moves and saying the
           idea behind each, check it with an engine, then write the plan in a sentence. When one of your games in this opening goes wrong
           after the opening, go back to one. The games come from the Lichess masters database, at the first places your lines branch: your
-          side's wins first, then the strongest players. Only games that play your moves wherever you have one are offered (each is
-          checked move by move); where most of them leave your line, games are looked up again after your move there.
+          side's wins first, then the strongest players. Only games that play your moves wherever you have one (in any of your
+          chapters) and stay in this chapter's opening are offered, each checked move by move: a game that turns into another chapter's
+          lines is a model game for that one. Where most of them leave your line, games are looked up again after your move there.
         </HowCounted>
         <span className="spacer" />
         {games.length > 0 && !finding && (
@@ -104,7 +129,12 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
       {games.length > 0 && (
         <div className="mg-list">
           {games.map((g) => (
-            <ModelGameRow key={g.id} game={g} off={graph ? leavesOnYourMove(graph, g.sans) : undefined} />
+            <ModelGameRow
+              key={g.id}
+              game={g}
+              off={yours ? leavesOnYourMove(yours, g.sans) : undefined}
+              other={own && others ? others.find((c) => c.id === intoOtherChapter(g.sans, own, others)) : undefined}
+            />
           ))}
         </div>
       )}
@@ -113,8 +143,13 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
   );
 }
 
-function ModelGameRow({ game, off }: { game: ModelGame; off?: YourMoveLeft }) {
+function ModelGameRow({ game, off, other }: { game: ModelGame; off?: YourMoveLeft; other?: { id: string; name: string } }) {
   const g = game;
+  const moveThere = async () => {
+    if (!other) return;
+    await addModelGame(inChapter(g, other.id));
+    await removeModelGame(g.id);
+  };
   const remove = () => {
     if (confirm(`Remove ${g.white} – ${g.black} from this chapter's model games?`)) void removeModelGame(g.id);
   };
@@ -134,6 +169,16 @@ function ModelGameRow({ game, off }: { game: ModelGame; off?: YourMoveLeft }) {
           </span>
         </div>
         {g.plan && <div className="mg-plan">{g.plan}</div>}
+        {other && (
+          <div className="mg-off small">
+            It turns into your <b>{other.name}</b> chapter's lines, so it's a model game for that chapter.{' '}
+            {!off && (
+              <button className="linklike small" onClick={() => void moveThere()}>
+                Move it there
+              </button>
+            )}
+          </div>
+        )}
         {off && (
           <div className="mg-off small">
             Leaves your lines on your move: the game went <b>{compactLine([off.played], off.ply)}</b>, you play <b>{movesAt(off.yours, off.ply)}</b>.
@@ -171,6 +216,11 @@ const LOOKUPS = 3;
  */
 export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; kept: readonly ModelGame[]; onClose: () => void }) {
   const { graph, loading } = useTrainedGraph(chapter);
+  // Games are checked against your moves in every chapter of this color (a Closed Sicilian game that
+  // turns into an Open one has to play your Open Sicilian moves too).
+  const yours = useColorGraph(chapter.color);
+  // …and kept to this chapter's opening: one that turns into another chapter's lines is that chapter's.
+  const others = useOtherChapters(chapter);
   const names = useOpeningIndex();
   const branches = useMemo(() => {
     if (!graph || !names) return undefined;
@@ -181,7 +231,7 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
   const [attempt, setAttempt] = useState(0);
   const branchKeys = branches?.map((b) => b.key).join(',');
   useEffect(() => {
-    if (!branches?.length || !graph) return;
+    if (!branches?.length || !yours || !others || !graph) return;
     const ctrl = new AbortController();
     setFound(new Map());
     void (async () => {
@@ -209,8 +259,9 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
               checked++;
               const read = modelGameFromPgn(await gamePgn(g.id, ctrl.signal));
               if (ctrl.signal.aborted) return;
-              const off = read ? leavesOnYourMove(graph, read.sans) : undefined;
-              if (read && !off) games.push(g);
+              const elsewhere = read ? intoOtherChapter(read.sans, graph, others) : undefined;
+              const off = read && !elsewhere ? leavesOnYourMove(yours, read.sans) : undefined;
+              if (read && !elsewhere && !off) games.push(g);
               if (off) left.set(off.next, (left.get(off.next) ?? 0) + 1);
               update(false);
             }
@@ -232,7 +283,7 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
     })();
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branchKeys, attempt]);
+  }, [branchKeys, attempt, !!yours && !!others && !!graph]);
 
   const [adding, setAdding] = useState<Map<string, 'busy' | { error: string; login: boolean }>>(new Map());
   const keptIds = new Set(kept.map((g) => g.gameId));

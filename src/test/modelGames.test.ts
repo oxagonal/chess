@@ -18,6 +18,7 @@ import {
   gamesForBranch,
   guessAt,
   inChapter,
+  intoOtherChapter,
   isSpecialist,
   isYourPly,
   leavesOnYourMove,
@@ -186,6 +187,19 @@ describe('a game and your lines', () => {
     expect(leavesOnYourMove(kid, split('d4 Nf6 c4 g6 g3 Bg7 Bg2 O-O Nc3 d6 Nf3 Nc6 O-O e5 dxe5 Qe7'))).toBeUndefined();
     // Another move order into your lines counts as playing them.
     expect(leavesOnYourMove(kid, split('d4 Nf6 c4 g6 Nc3 Bg7 g3 O-O Bg2 d6 Nf3 Nc6 O-O e5 dxe5'))).toBeUndefined();
+  });
+
+  it("a Closed Sicilian game that turns into your Open Sicilian chapter's lines belongs with that chapter", () => {
+    const closed = graphOf('black', ['e4 c5 Nc3 e6 g3 d5']);
+    const fourKnights = graphOf('black', ['e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Nf6']);
+    // Paravyan–Carlsen: 3.Nf3 and 4.d4 make it an Open Sicilian; 5.Nxd4 is your Four Knights position.
+    const game = split('e4 c5 Nc3 e6 Nf3 Nc6 d4 cxd4 Nxd4 Qc7 Be2');
+    expect(intoOtherChapter(game, closed, [{ id: 'fk', graph: fourKnights }])).toBe('fk');
+    expect(intoOtherChapter(split('e4 c5 Nc3 e6 g3 d5 exd5 exd5 Bg2'), closed, [{ id: 'fk', graph: fourKnights }])).toBeUndefined();
+    // And there it doesn't play your move: 5...Qc7, where your lines (any chapter's) play 5...Nf6.
+    const all = graphOf('black', ['e4 c5 Nc3 e6 g3 d5', 'e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Nf6']);
+    const off = leavesOnYourMove(all, game)!;
+    expect([off.ply, off.played, off.yours]).toEqual([9, 'Qc7', ['Nf6']]);
   });
 
   it('a move order that gets back into your lines counts as in them', () => {
