@@ -119,8 +119,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   when to stop*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) looks at
   your games every minute while you're playing (every 10 seconds once one more loss would hit your rule, with a
   heads-up right then, before you press New game) and sends a notification the moment your rule says stop,
-  then after every game past it with the running total since (won 4, lost 8 and 40 points down; on an iPhone,
-  from Tabiya on the Home Screen). Daily games don't count toward a
+  then, if you keep playing, the running total since (won 4, lost 8 and 40 points down) at most every half
+  hour, not after every game; the rule saying stop again within those two hours is the same stop (on an
+  iPhone, from Tabiya on the Home Screen). Daily games don't count toward a
   session. It asks Chess.com for your games as they are right now: the plain address is served from a copy
   that can be 3–4 minutes old, long enough to start the next game before a notice arrives; asked fresh, a
   game shows up about 10 seconds after it ends. It can't quietly stop: each look books the next one before it starts, it reads only the newest end

@@ -6,7 +6,7 @@
  * stop, then again after each game you play past it. The phone check only runs
  * when you open the Chess.com app; this catches the games you play without leaving it.
  */
-import { pointsLost, reasonsSentence, sinceText, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
+import { COOL_OFF, pointsLost, reasonsSentence, sinceText, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
 import { makeVapid, sendPush, type PushSub, type Vapid } from './push';
 import { loadDoc, runCheck, type Fetcher } from './stop';
 
@@ -49,13 +49,17 @@ export interface WatchInfo {
 /** The middle one. */
 const median = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
-/** What it last told you, in a session (the session is known by its first game's time). */
+/** What it last told you about a stop (known by the time of the game the rule said stop after). */
 export interface Told {
   session: number;
-  /** Games in the session when the rule first said stop, and when it last told you. */
   stopAt: number;
+  /** Games past the stop when it last told you, and when that was. */
   told: number;
+  lastAt?: number;
 }
+
+/** After "Time to stop", the running total at most this often (while you keep playing): not after every game. */
+export const REMIND_MS = 30 * 60_000;
 
 export interface Message {
   title: string;
@@ -64,28 +68,29 @@ export interface Message {
 }
 
 /**
- * Whether to tell you now: when the rule says stop, and after each game you play past that (with the
- * running total since) — never twice for the same game. A stop is known by the game it came after
- * (`session`: its time), and lasts COOL_OFF, a win or a new session included.
+ * Whether to tell you now: once when the rule says stop, then, if you keep playing, the running total
+ * since at most every REMIND_MS (after a game: the total has moved) — not after every game. A stop is
+ * known by the game it came after (`session`: its time) and lasts COOL_OFF; the rule saying stop again
+ * in that time is the same stop, not a new "Time to stop".
  */
-export function decide(check: StopCheck, prev: Told | undefined): { message?: Omit<Message, 'at'>; next?: Told } {
+export function decide(check: StopCheck, prev: Told | undefined, now: number): { message?: Omit<Message, 'at'>; next?: Told } {
   const s = check.stopped;
   if (!s) return {};
   const past = s.since.length;
-  if (prev && prev.session === s.at) {
-    if (past <= prev.told) return {};
+  if (prev && Math.abs(s.at - prev.session) < COOL_OFF) {
+    if (!past || (s.at === prev.session && past <= prev.told) || now - (prev.lastAt ?? 0) < REMIND_MS) return {};
     const tally = sinceText(s);
     return {
       message: {
         title: past === 1 ? 'One game past your stop' : `${past} games past your stop`,
         body: `Since you were going to stop: ${tally}. Close the app: you said you'd stop.`,
       },
-      next: { ...prev, told: past },
+      next: { ...prev, session: s.at, told: past, lastAt: now },
     };
   }
   return {
     message: { title: 'Time to stop', body: `${reasonsSentence(s.reasons)} That's where you said you'd stop. It stays stop for the next 2 hours.` },
-    next: { session: s.at, stopAt: s.at, told: past },
+    next: { session: s.at, stopAt: s.at, told: past, lastAt: now },
   };
 }
 
@@ -210,7 +215,7 @@ export class StopWatch {
           if (gone(status)) return this.lost(now);
           if (status >= 200 && status < 300) await this.s.put('warned', session);
         }
-        const d = decide(run.check, await this.s.get<Told>('told'));
+        const d = decide(run.check, await this.s.get<Told>('told'), now);
         if (d.message) {
           const status = await this.push(d.message, now);
           if (gone(status)) return this.lost(now);
