@@ -7,7 +7,7 @@ import { lineTarget, markForgotten } from '../db/repertoire';
 import { sourcesOf } from '../lib/chapters';
 import { useAllGraphs, useGames, useNow, usePositionSearch } from '../hooks';
 import { checkRecentGames, onSyncActivity, stopSyncs, syncActivity, syncSource, syncStatus, type SyncResult } from '../services/sync';
-import { analyzeGame, gameKeys, summarize, PREP_LABEL, type PrepKind, type PrepResult, type RepWithGraph } from '../lib/prep';
+import { analyzeAsPlayed, gameKeys, summarize, PREP_LABEL, type PrepKind, type PrepResult, type RepWithGraph } from '../lib/prep';
 import { openingAlong, openingLabel } from '../lib/openingNames';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { useNicknames } from '../db/nicknames';
@@ -57,7 +57,7 @@ function usePrepResults(games: StoredGame[] | undefined, graphs: RepWithGraph[] 
   return useMemo(() => {
     const out = new Map<string, PrepResult>();
     if (!games || !graphs) return out;
-    for (const g of games) out.set(g.id, analyzeGame(g, graphs));
+    for (const g of games) out.set(g.id, analyzeAsPlayed(g, graphs));
     return out;
   }, [games, graphs]);
 }

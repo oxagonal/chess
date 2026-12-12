@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
-import { analyzeGame } from '../lib/prep';
+import { addedSince, analyzeAsPlayed, analyzeGame } from '../lib/prep';
 import type { StoredGame } from '../lib/types';
 
 const game = (sans: string, color: 'white' | 'black' = 'black'): StoredGame =>
@@ -47,5 +47,31 @@ describe('replaying games', () => {
     });
     // A move that doesn't replay stops it there.
     expect(gameKeys({ id: 'bad', sans: ['e4', 'd5', 'Ke3'] }).keys).toHaveLength(3);
+  });
+});
+
+describe('a game checked against your lines as they were when you played it', () => {
+  // Before the game you had 4.Bd2 Be7; after it (they took on d2 and you played Nxd2) you added 5.Qxd2.
+  const before = movesFromLines('r', 'white', ['d4 Nf6 c4 e6 g3 Bb4+ Bd2 Be7']).map((m) => ({ ...m, createdAt: 0 }));
+  const after = movesFromLines('r', 'white', ['d4 Nf6 c4 e6 g3 Bb4+ Bd2 Bxd2+ Qxd2'])
+    .filter((m) => !before.some((b) => b.id === m.id))
+    .map((m) => ({ ...m, createdAt: 1_000 }));
+  const graph = new RepGraph('white', [...before, ...after]);
+  const reps = [{ rep: { id: 'white', name: 'White', color: 'white' as const }, graph }];
+  const played = { ...game('d4 Nf6 c4 e6 g3 Bb4+ Bd2 Bxd2+ Nxd2 O-O', 'white'), playedAt: 500 };
+
+  it("isn't forgot prep when the answer was added after the game: they left your lines, and you've added it since", () => {
+    // Against your lines now it looks forgotten…
+    expect(analyzeGame(played, reps)).toMatchObject({ kind: 'you-deviated', played: 'Nxd2', expected: ['Qxd2'] });
+    // …but when you played it, 4...Bxd2+ wasn't in them.
+    const r = analyzeAsPlayed(played, reps);
+    expect(r).toMatchObject({ kind: 'opponent-deviated', played: 'Bxd2+', ply: 7 });
+    expect(addedSince(played, graph, r)).toMatchObject({ ply: 8, moves: ['Qxd2'], played: 'Nxd2' });
+  });
+
+  it('a game from before you had lines for it at all is checked against your lines now', () => {
+    const newer = new RepGraph('white', [...before, ...after].map((m) => ({ ...m, createdAt: 1_000 })));
+    const r = analyzeAsPlayed(played, [{ rep: { id: 'white', name: 'White', color: 'white' as const }, graph: newer }]);
+    expect(r).toMatchObject({ kind: 'you-deviated', played: 'Nxd2' });
   });
 });

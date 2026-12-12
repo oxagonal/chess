@@ -9,7 +9,7 @@ import { sourcesOf } from '../lib/chapters';
 import { saveAnnotation, saveLines } from '../db/annotations';
 import { uid } from '../db/db';
 import { PHONE_QUERY, useActivityClock, useAllGraphs, useMediaQuery } from '../hooks';
-import { analyzeGame, PREP_LABEL, type PrepResult } from '../lib/prep';
+import { addedSince, analyzeAsPlayed, PREP_LABEL, type AddedSince, type PrepResult } from '../lib/prep';
 import type { RepGraph } from '../lib/graph';
 import { keyOf, moveNumberPrefix, opposite, playSan, playUci, startPos } from '../lib/chess';
 import { biggestSwingsFor, formatEvalShort, JUDGEMENT_GLYPH, swings, withLiveEvals, type LiveEval } from '../lib/review';
@@ -127,7 +127,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   // computer review are saved, which happens as you go.
   const movesKey = game ? `${game.id}|${game.userColor}|${game.sans.join(' ')}` : '';
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const result = useMemo(() => (game && graphs ? analyzeGame(game, graphs, { rejoins: true }) : undefined), [movesKey, graphs]);
+  // Against your lines as they were when you played it: a move you've added since (the answer to the
+  // move that took you out of your prep) isn't one you forgot.
+  const result = useMemo(() => (game && graphs ? analyzeAsPlayed(game, graphs, { rejoins: true }) : undefined), [movesKey, graphs]);
   const replay = useMemo(() => {
     if (!game) return undefined;
     let pos: Chess = startPos();
@@ -236,6 +238,19 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     setSel(null);
   };
   const graph = r.repId ? graphs.find((x) => x.rep.id === r.repId)?.graph : undefined;
+  // Where it left your lines, the move you've added there since the game.
+  const since = graph ? addedSince(game, graph, r) : undefined;
+  const sinceText = since && (
+    <>
+      You've added <b>{since.moves.map((m) => moveNumber(since.ply) + m).join(' or ')}</b> since
+      {since.played && !since.moves.includes(since.played) ? (
+        <>
+          ; in the game you played <b>{since.played}</b>
+        </>
+      ) : null}
+      .
+    </>
+  );
 
   // Saved side lines (each leaves the game after `from` moves); the one the board is in, replayed.
   const lines = (localLines ?? game.lines ?? []).filter((l) => l.from <= last);
@@ -566,10 +581,11 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           )}
           {r.kind === 'opponent-deviated' && (
             <>
-              On move {moveNumber(devPly!)} {opp} played <b>{r.played}</b>, which your repertoire doesn't cover.
+              On move {moveNumber(devPly!)} {opp} played <b>{r.played}</b>, which your repertoire didn't cover then.
             </>
           )}
           {r.kind === 'end-of-prep' && <>You stayed in book for {Math.ceil(r.bookPlies / 2)} moves until your prepared line ended.</>}
+          {sinceText && <div style={{ marginTop: 4 }}>{sinceText}</div>}
           {r.kind === 'still-in-book' && <>The whole game stayed inside your repertoire.</>}
           {r.kind === 'other-opening' && <>You chose an opening that isn't in your repertoire ({r.played}).</>}
           {r.kind === 'no-repertoire' && (
@@ -598,7 +614,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
             </button>
           </div>
         ))}
-        <PrepActions game={game} r={r} graph={graph} />
+        <PrepActions game={game} r={r} graph={graph} since={since} />
       </div>
       {r.kind === 'you-deviated' &&
         r.key &&
@@ -620,7 +636,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
         </>
       ) : r.kind === 'opponent-deviated' ? (
         <>
-          {opp} played <b>{r.played}</b>, which your prep doesn't cover
+          {opp} played <b>{r.played}</b>, which your prep didn't cover then
         </>
       ) : r.kind === 'end-of-prep' ? (
         <>your prep ran out after {Math.ceil(r.bookPlies / 2)} moves</>
@@ -635,7 +651,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       );
     const detail = (
       <>
-        <PrepActions game={game} r={r} graph={graph} />
+        {sinceText && <div className="small">{sinceText}</div>}
+        <PrepActions game={game} r={r} graph={graph} since={since} />
         {r.kind === 'you-deviated' &&
           r.key &&
           graph
@@ -1006,7 +1023,7 @@ function moveNumber(ply: number): string {
   return `${Math.floor(ply / 2) + 1}${ply % 2 ? '…' : '.'}`;
 }
 
-function PrepActions({ game, r, graph }: { game: StoredGame; r: PrepResult; graph: RepGraph | undefined }) {
+function PrepActions({ game, r, graph, since }: { game: StoredGame; r: PrepResult; graph: RepGraph | undefined; since?: AddedSince }) {
   // The game's own moves to where it left your prep (its move order, not the repertoire's).
   const pathToDev = r.ply !== undefined ? game.sans.slice(0, r.ply) : [];
   // Open it where it belongs: the chapter whose opening the line goes through, or all your chapters
@@ -1031,12 +1048,17 @@ function PrepActions({ game, r, graph }: { game: StoredGame; r: PrepResult; grap
           Drill this move now
         </button>
       )}
-      {r.kind === 'opponent-deviated' && chapter && (
+      {since && r.repId && (
+        <button className="primary small" onClick={() => navigate('train', { rep: r.repId, mode: 'drill', at: since.key, t: String(Date.now()) })}>
+          Drill {since.moves.join(' / ')}
+        </button>
+      )}
+      {r.kind === 'opponent-deviated' && chapter && !since && (
         <button className="primary small" onClick={() => void open([...pathToDev, r.played!])}>
           Add your answer to {r.played}
         </button>
       )}
-      {r.kind === 'end-of-prep' && chapter && (
+      {r.kind === 'end-of-prep' && chapter && !since && (
         <button className="primary small" onClick={() => void open(pathToDev.length ? pathToDev : game.sans.slice(0, r.bookPlies))}>
           Add the next move
         </button>

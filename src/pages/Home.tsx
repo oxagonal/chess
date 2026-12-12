@@ -7,7 +7,7 @@ import { db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { useAllGraphs, useCards, useNow, useRecentGames, useRepertoires, startOfToday } from '../hooks';
 import { GameRangeSelect } from '../components/GameRangeSelect';
-import { analyzeGame, summarize } from '../lib/prep';
+import { analyzeAsPlayed, summarize } from '../lib/prep';
 import { isMature, isNew } from '../lib/srs';
 import { loadTrainCounts, type TrainCounts } from '../db/training';
 import { Stat } from '../components/ui';
@@ -37,7 +37,7 @@ export function HomePage() {
 
   const recent = useMemo(() => {
     if (!games || !graphs) return undefined;
-    const results = new Map(games.map((g) => [g.id, analyzeGame(g, graphs)]));
+    const results = new Map(games.map((g) => [g.id, analyzeAsPlayed(g, graphs)]));
     return summarize(games, results);
   }, [games, graphs]);
 

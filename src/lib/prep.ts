@@ -265,6 +265,42 @@ export function analyzeGame(game: StoredGame, reps: readonly RepWithGraph[], opt
   return best!;
 }
 
+/**
+ * A game against your lines as they were when you played it (analyzeGame's asPlayed), so a move you
+ * added afterwards — the answer to the move that took you out of your prep — isn't "forgot prep". A
+ * game from before your repertoire covered its opening at all is checked against your lines now.
+ */
+export function analyzeAsPlayed(game: StoredGame, reps: readonly RepWithGraph[], opts: { rejoins?: boolean } = {}): PrepResult {
+  const then = analyzeGame(game, reps, { ...opts, asPlayed: true });
+  return then.kind === 'no-repertoire' ? analyzeGame(game, reps, opts) : then;
+}
+
+/** Your move added to your lines since a game, where the game left them. */
+export interface AddedSince {
+  /** The ply of that move of yours, the position before it, your move(s) there now, and what you played. */
+  ply: number;
+  key: string;
+  moves: string[];
+  played?: string;
+}
+
+/**
+ * Where a game left your lines (they played something you had no answer to, or your line ended):
+ * the move of yours you've added there since the game, if you have.
+ */
+export function addedSince(game: StoredGame, graph: RepGraph, r: PrepResult): AddedSince | undefined {
+  if (r.ply === undefined || (r.kind !== 'opponent-deviated' && r.kind !== 'end-of-prep')) return undefined;
+  const yours = (ply: number) => (ply % 2 === 0) === (game.userColor === 'white');
+  const ply = yours(r.ply) ? r.ply : r.ply + 1;
+  const rep = replayOf(game);
+  extend(rep, ply + 1);
+  const key = rep.keys[ply];
+  if (!key) return undefined;
+  const added = graph.childrenOf(key).filter((m) => m.mine && (m.createdAt ?? 0) > game.playedAt);
+  if (!added.length) return undefined;
+  return { ply, key, moves: added.map((m) => m.san), played: rep.played[ply]?.san };
+}
+
 export interface ForgottenGroup {
   repId: string;
   key: string;

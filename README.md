@@ -366,9 +366,12 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
 - **Games** — downloads your Lichess and Chess.com games (incrementally), and takes **over-the-board games** you
   enter (play the moves on a board, or paste PGN — a multi-game PGN is matched to your name) and checks each one against your
   repertoires: where *you* left your prep ("forgot prep"), where *they* did ("they left your prep": gaps), or
-  where the line simply ended. Each game's review says so with one button: *Drill this move now* where you forgot it, *Add your
+  where the line simply ended, against your lines as they were when you played it (a game from before you had
+  lines for that opening is checked against your lines now): an answer you added after the game doesn't make it
+  "forgot prep". Each game's review says so with one button: *Drill this move now* where you forgot it, *Add your
   answer to* their move (the builder at that position, with the explorer open), or *Add the next move* where
-  your line ended. One line at the top says when your games
+  your line ended; once you've added it, the review says so ("You've added 8.Qxd2 since; in the game you played
+  Nxd2") and the button drills it. One line at the top says when your games
   were last looked for (*Check now*); opening the tab looks by itself (at most every 10 minutes, or a minute
   after a try that failed, which it says), and the accounts are set in Settings. The list's filters (site,
   color, time control, prep outcome, *Not reviewed*, and a search for an opponent: any part of the name, in any

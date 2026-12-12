@@ -13,7 +13,7 @@ import { useSettings } from '../db/settings';
 import { rangeLabel } from '../lib/gameRange';
 import { GameRangeSelect } from '../components/GameRangeSelect';
 import { computeInsights, movesUnder, type Insights, type LineInsight } from '../lib/insights';
-import { analyzeGame } from '../lib/prep';
+import { analyzeAsPlayed } from '../lib/prep';
 import { STRENGTHS, strengthOf, type Strength } from '../lib/map';
 import { formatLine } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
@@ -52,7 +52,7 @@ export function useScopeInsights(scopeId: string): ScopeInsights | undefined {
     const surprises = new Map<string, number>();
     if (!recentGames || !allGraphs || !graph) return { slips, surprises };
     for (const g of recentGames) {
-      const r = analyzeGame(g, allGraphs);
+      const r = analyzeAsPlayed(g, allGraphs);
       if (r.repId !== color || !r.key) continue;
       if (r.kind === 'you-deviated') {
         for (const m of graph.childrenOf(r.key)) if (m.mine) slips.set(m.id, (slips.get(m.id) ?? 0) + 1);
