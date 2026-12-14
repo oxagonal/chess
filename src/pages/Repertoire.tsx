@@ -866,11 +866,7 @@ export function Builder({
   );
   const header = (
     <div className="builder-head">
-      {cheer && (
-        <div className="cheer-toast" role="status" onClick={() => setCheer(undefined)}>
-          <span aria-hidden>🎉</span> {cheer}
-        </div>
-      )}
+      {cheer && <CheerToast text={cheer} onClose={() => setCheer(undefined)} />}
       <ChapterSwitcher chapter={rep} line={line.slice(0, cursor).map((m) => m.san)} />
       <ColorPill color={rep.color} />
       {/* (Under the board, Next gap's place says so too, when it's there.) */}
@@ -2182,6 +2178,50 @@ function SplitOffForm({ move, onDone }: { move: RepMove; onDone: () => void }) {
           {keepCopy ? 'Copy' : 'Move'}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** Swiped up this far (px), the toast goes. */
+const SWIPE_AWAY = 30;
+
+/** "🎉 … is done": closes with ✕, a tap, swiping it up, or by itself after a few seconds. */
+function CheerToast({ text, onClose }: { text: string; onClose: () => void }) {
+  const start = useRef<number | null>(null);
+  const [dy, setDy] = useState(0);
+  const up = Math.min(0, dy);
+  return (
+    <div
+      className="cheer-toast"
+      role="status"
+      style={up ? { transform: `translate(-50%, ${up}px)`, opacity: Math.max(0.2, 1 + up / 120), animation: 'none' } : undefined}
+      onClick={onClose}
+      onTouchStart={(e) => {
+        start.current = e.touches[0].clientY;
+      }}
+      onTouchMove={(e) => {
+        if (start.current !== null) setDy(e.touches[0].clientY - start.current);
+      }}
+      onTouchEnd={() => {
+        if (dy < -SWIPE_AWAY) onClose();
+        start.current = null;
+        setDy(0);
+      }}
+    >
+      <span className="cheer-text">
+        <span aria-hidden>🎉</span> {text}
+      </span>
+      <button
+        className="cheer-close ghost"
+        aria-label="Close"
+        title="Close"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
+      >
+        ✕
+      </button>
     </div>
   );
 }
