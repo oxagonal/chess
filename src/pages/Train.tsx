@@ -23,7 +23,7 @@ import { coverageFor, learnedTodayCount, loadScopeCounts, metPositions, trainedC
 import { EXTRA_BATCH, startSession } from '../components/SessionButtons';
 import { cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
 import { href, navigate, previousHash, replaceHash, scopeHref } from '../router';
-import { compactLine, formatLine, moveNumberPrefix, playUci, startPos, type Color } from '../lib/chess';
+import { compactLine, formatLine, moveNumberPrefix, playUci, startPos } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
 import { asQuiz, metFirst, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, trainsAt, type PlannedStep, type StepKind } from '../lib/trainer';
 import { Builder } from './Repertoire';
@@ -160,17 +160,17 @@ function SessionLoader({
       const unlearned = new Set<string>();
       const now = Date.now();
       const runs = await db.coverage.toArray();
-      // Positions from your games: Learn takes their moves first; with only common new moves learned,
-      // theirs are learned however rare they are in the database.
-      const met = s.trainOnlyLikely || mode === 'learn' ? await metPositions(s) : undefined;
-      const metFor = (color: Color) => (s.trainOnlyLikely ? met?.[color] : undefined);
+      // Positions from your games: Learn takes their moves first. (A move you added after a game, in a
+      // position rarer than your goal, stays in your file without being trained: the one-move rule is
+      // about adding it, not drilling it.)
+      const met = mode === 'learn' ? await metPositions(s) : undefined;
       const within = new Map<string, (key: string) => boolean>();
-      // Reviews: a line goes on through positions common enough, from your games, or where you've
+      // Reviews: a line goes on through positions common enough, or where you've
       // learned your move, and stops before a rare one where you haven't.
       const limit = async (scope: Scope, graph: RepGraph) => {
         const cov = s.trainOnlyLikely && mode === 'review' ? coverageFor(scope, runs) : undefined;
         if (!cov) return;
-        const common = trainsAt(cov, metFor(scope.color));
+        const common = trainsAt(cov);
         const colorCards = await db.cards.where('color').equals(scope.color).toArray();
         const known = new Set(cardsOf(graph, colorCards).filter((c) => !isNew(c)).map((c) => c.fromKey));
         within.set(scope.id, (key) => common(key) || known.has(key));
@@ -218,7 +218,7 @@ function SessionLoader({
         const cards = cardsOf(graph, colorCards);
         // A review line teaches the moves you never learned that it meets: only those you'd learn (a
         // drill, of a line you chose, teaches every one).
-        const teachable = mode === 'review' ? trainedCards(rep, graph, colorCards, s, runs, metFor(rep.color)) : cards;
+        const teachable = mode === 'review' ? trainedCards(rep, graph, colorCards, s, runs) : cards;
         for (const c of teachable) if (isNew(c)) unlearned.add(c.id);
         const cov = coverageFor(rep, runs);
         if (cov) probs.set(rep.id, cov.probs);
@@ -247,7 +247,7 @@ function SessionLoader({
         }
         // The same cards the due and new counts everywhere are taken from — from a position on (`at`:
         // the line to it and everything after it), or all of them.
-        let pool = trainedCards(rep, graph, colorCards, s, runs, metFor(rep.color)).filter((c) => (mode === 'review' ? isDue(c, now) : isNew(c)));
+        let pool = trainedCards(rep, graph, colorCards, s, runs).filter((c) => (mode === 'review' ? isDue(c, now) : isNew(c)));
         if (at) {
           const ids = movesForLine(graph, at);
           pool = pool.filter((c) => ids.has(c.id));

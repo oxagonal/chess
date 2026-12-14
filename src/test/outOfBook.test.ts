@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { RepGraph } from '../lib/graph';
+import { movesFromLines } from '../lib/lines';
+import { keyOf, playUci, posFromFen } from '../lib/chess';
+import { pickWeighted, rareReplies, readText, verdictOf } from '../lib/outOfBook';
+import type { MoveStat, PositionStats } from '../lib/types';
+
+describe('out of book', () => {
+  it('writes the five-factor read and the plan as a note', () => {
+    expect(readText({ Material: 'even', Center: 'them', 'King safety': 'you' }, ' hit the center with ...c5 ')).toBe(
+      'Material even · King safety you · Center them. Plan: hit the center with ...c5',
+    );
+    expect(readText({}, '')).toBe('');
+  });
+
+  it('a move within half a pawn of the best is good; within 1.2 playable; more a mistake', () => {
+    expect([verdictOf(0), verdictOf(50), verdictOf(51), verdictOf(120), verdictOf(300)]).toEqual(['good', 'good', 'playable', 'playable', 'mistake']);
+  });
+
+  it('finds the rare replies your lines have no answer to, rarer than your goal', () => {
+    // Your Sicilian: 1.e4 c5 2.Nf3 d6. After 1.e4 c5, what else White plays at your rating.
+    const graph = new RepGraph('black', movesFromLines('r', 'black', ['e4 c5 Nf3 d6', 'e4 c5 c3 Nf6']));
+    // The position after 1.e4 c5 (White to move).
+    const key = graph.childrenOf(graph.childrenOf(graph.root)[0].toKey)[0].toKey;
+    const m = (san: string, uci: string, games: number): MoveStat => ({ san, uci, white: games, draws: 0, black: 0 });
+    const stats: PositionStats = {
+      total: 10_000,
+      white: 10_000,
+      draws: 0,
+      black: 0,
+      moves: [m('Nf3', 'g1f3', 6000), m('c3', 'c2c3', 1500), m('Nc3', 'b1c3', 1200), m('b4', 'b2b4', 300), m('Qh5', 'd1h5', 40), m('a4', 'a2a4', 5)],
+    };
+    const pos = posFromFen(key)!;
+    const after = (uci: string) => {
+      const r = playUci(pos, uci);
+      return r ? keyOf(r.pos) : undefined;
+    };
+    // The position comes up in 40% of games; goal 1 in 200.
+    const found = rareReplies(stats, graph, key, 0.4, 200, after).map((x) => x.move.san);
+    // Nf3 and c3 are yours; Nc3 is a main reply (12%); a4 is too rare to be a real move; b4 (3%) and
+    // Qh5 (0.4%) are rare replies: 1 in 83 and 1 in 625 overall — only Qh5 is rarer than your goal.
+    expect(found).toEqual(['Qh5']);
+    expect(rareReplies(stats, graph, key, 0.1, 200, after).map((x) => x.move.san)).toEqual(['b4', 'Qh5']);
+  });
+
+  it('picks in proportion to weight', () => {
+    const items = ['a', 'b', 'c'];
+    const w = (x: string) => ({ a: 1, b: 2, c: 1 })[x]!;
+    expect([pickWeighted(items, w, 0), pickWeighted(items, w, 0.3), pickWeighted(items, w, 0.6), pickWeighted(items, w, 0.99)]).toEqual(['a', 'b', 'b', 'c']);
+  });
+});

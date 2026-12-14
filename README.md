@@ -31,8 +31,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
     5+ losses with an evaluation: how many you came out of the opening level or better from ("Those were
     lost later: tactics and going over your games will help more than new lines").
   - *Today*: what's due, what's new within your daily limit, Review / Learn all of it, and "only learn new moves as common as your goal" (on by
-    default: new moves in positions rarer than your coverage goal stay in your file but aren't learned, unless your
-    own games reached them; moves you've already learned keep coming up in reviews however rare, and a review line
+    default: new moves in positions rarer than your coverage goal stay in your file but aren't learned, the ones
+    you add after a game included (the one-move rule is about adding them); moves you've already learned keep coming up in reviews however rare, and a review line
     stops before a rare position whose move you haven't learned). When more than 60 moves are due, Learn waits until you've caught up (Solon: stop adding when
     reviews pile up). Learn takes moves from positions you've reached in your own games first.
   - *Chapters*: a plain list, grouped by first move and then opening, each with its Review / Learn buttons,
@@ -332,8 +332,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   *Learn* shows new lines and then has you replay them from memory; *Review* plays each due position out
   from the starting position to the end of the branch (opponent moves are played for you; your other moves you
   play, ungraded) and grades only the due moves; with *only learn new moves as common as your goal* on (the
-  default), the line stops before a position rarer than your goal whose move you haven't learned (unless your
-  games reached it). A move on the way you haven't learned yet is taught right
+  default), the line stops before a position rarer than your goal whose move you haven't learned. A move on the way you haven't learned yet is taught right
   there — shown with an arrow, then replayed from memory once the line ends, like Learn. A wrong move snaps back and you retry **right there** — the line never restarts. A
   second miss shows the answer as an arrow. Another move you have there, or one that transposes into your
   repertoire (1.d4 g6 2.e4 when you have 1.e4 g6 2.d4), isn't a miss: it says so, and you play the move
@@ -382,6 +381,17 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   of training accuracy, FSRS recall and difficulty, and slips in real games; *Drill* practices any line or
   your weakest moves on demand.
 
+- **Out of book** (on the Exercises tab; counts as study, openings) — every game leaves book, and most rare
+  sidelines are worse moves you can work out at the board instead of memorizing. Five positions a set from your
+  own openings, right after an opponent's rare reply your lines don't have (Lichess games at your rating: at
+  least 20 games, at most 6% of the position's, rarer overall than your goal). Read it by five factors
+  (Advice Cabinet's: material, king safety, piece activity, center, pawn structure; tap who has the better of
+  each), then play a move: within half a pawn of the engine's best (Lichess's cloud, else Stockfish in the
+  browser) is good, within 1.2 playable. Nothing goes into your file and nothing is scheduled. In game review,
+  where a game left your lines on their move (or your line ended), **Work it out** does the same with that
+  position: the five factors, your plan in a sentence, then the engine's best moves, and *Add … to your file*
+  (the engine's move or yours) with the read as its note. Learn only takes it if the position is as common as
+  your goal, so a rare one stays in your file without being drilled (the one-move rule is about adding it).
 - **Endgames** (on the Exercises tab, also linked from Plan; counts as study) — the endgames worth knowing cold (the basic mates,
   king and pawn: opposition, key squares, outside passed pawn; queen against a pawn on the seventh, and holding
   the draw with a pawn on the a- or c-file (the corner and stalemate; mirrored, the h- and f-file); Lucena,

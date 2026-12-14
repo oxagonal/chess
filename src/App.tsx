@@ -16,6 +16,7 @@ import { PuzzlesPage } from './pages/Puzzles';
 import { GamesPage } from './pages/Games';
 import { PlanPage } from './pages/Plan';
 import { EndgamesPage } from './pages/Endgames';
+import { OutOfBookPage } from './pages/OutOfBook';
 import { SettingsPage } from './pages/Settings';
 import { SyncIndicator } from './components/SyncPanel';
 import { NAV_ICONS } from './components/icons';
@@ -51,6 +52,8 @@ const TABS: Tab[] = [
   { path: 'plan', label: 'Plan', page: PlanPage },
   // Endgame practice against the tablebase (counts as study): one of the Exercises (also opened from the Plan tab).
   { path: 'endgames', label: 'Endgames', page: EndgamesPage, under: 'puzzles' },
+  // Reading positions after an opponent's rare reply in your openings, checked by the engine: one of the Exercises.
+  { path: 'outofbook', label: 'Out of book', page: OutOfBookPage, under: 'puzzles' },
   { path: 'settings', label: 'Settings', page: SettingsPage },
 ];
 

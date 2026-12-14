@@ -193,7 +193,7 @@ function scaled(s: Record<Strength, number>, by: number): Record<Strength, numbe
 const uncoveredHint = (u: Pick<Uncovered, 'oneInN'>) =>
   `games that leave your lines while still common — at an opponent move you have no answer to, or a position with no move of yours, met at least 1 in ${u.oneInN} games`;
 const rareHint = (u: Pick<Uncovered, 'oneInN'>) =>
-  `games where the opponent leaves your lines with a move rarer than 1 in ${u.oneInN} before they reach your target depth — beyond your target, so they stay outside your prep even with every gap filled (games that reach your target depth count as your lines)`;
+  `games where the opponent leaves your lines with a move rarer than 1 in ${u.oneInN} before they reach your target depth. That's normal, not a hole to fill: every game leaves book, and most rare moves are worse ones you work out at the board (Exercises → Out of book practices that)`;
 
 /** Share known well (growing or solid), weighted. */
 export { readyOf, shares, WeightedBar };
@@ -241,8 +241,8 @@ function ReadinessHow({ data, onGaps }: { data: MapData; onGaps?: () => void }) 
           {' '}
           {uncovered.rare !== undefined ? (
             <>
-              <b>Rare sidelines</b>: opponent moves rarer than that, before your lines reach your goal's depth. They stay out even with every
-              gap filled.
+              <b>Rare sidelines</b>: opponent moves rarer than that, before your lines reach your goal's depth. That's normal: work them out
+              at the board rather than learning them (Exercises → Out of book practices that).
             </>
           ) : (
             <>Run Coverage again to also see the rare sidelines (opponent moves rarer than your goal).</>

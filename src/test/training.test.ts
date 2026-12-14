@@ -73,12 +73,13 @@ describe('due counts match what a review trains', () => {
     expect((await loadTrainCounts()).black).toEqual({ due: 1, fresh: 1 });
     await updateSettings({ trainOnlyLikely: true });
 
-    // One of your games went 1.e4 c5 2.Nf3: 2...d6 is learned after all, however rare it is.
+    // A game of yours reaching it doesn't change that: a move you add after a game (the one-move rule)
+    // stays in your file without being drilled.
     await db.games.put({
       id: 'lichess:g1', source: 'lichess', account: 'me', url: '', white: 'Opp', black: 'me', userColor: 'black', result: '1/2-1/2',
       userScore: 0.5, timeClass: 'blitz', rated: true, playedAt: Date.now() - 86_400_000, sans: ['e4', 'c5', 'Nf3', 'Nc6'],
     } as unknown as Parameters<typeof db.games.put>[0]);
-    expect((await loadTrainCounts()).black).toEqual({ due: 1, fresh: 1 });
+    expect((await loadTrainCounts()).black).toEqual({ due: 1, fresh: 0 });
   });
 });
 

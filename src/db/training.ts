@@ -23,7 +23,7 @@ export function coverageFor(scope: Pick<Scope, 'id' | 'color'>, runs: readonly C
  * The cards Learn and Review take in a scope: your moves in its training graph — so not a move left
  * out with "Don't train this move" (its card, your progress, is kept) or one only reached through
  * such a move. With "only learn new moves as common as your goal" on and a coverage run, new moves
- * only in positions common enough (or from your games: `met`, see metPositions); moves you've
+ * only in positions common enough; moves you've
  * learned stay, however rare. Every count of what's due or new comes from here as well, so none of
  * them promises a review that the session then doesn't have.
  */
@@ -93,7 +93,7 @@ export function trainCounts(param: string, data: TrainingData, now = Date.now(),
     let scope = scopeOf(id, data.chapters, data.collections, data.settings);
     if (!scope) continue;
     if (chapterIds) scope = { ...scope, chapterIds: scope.chapterIds.filter((c) => chapterIds.includes(c)) };
-    for (const c of trainedCards(scope, trainingGraph(scope, data.moves), data.cards, data.settings, data.runs, data.met?.[scope.color])) {
+    for (const c of trainedCards(scope, trainingGraph(scope, data.moves), data.cards, data.settings, data.runs)) {
       if (isDue(c, now)) counts.due++;
       else if (isNew(c)) counts.fresh++;
     }
@@ -111,8 +111,7 @@ export async function loadTrainingData(): Promise<TrainingData> {
     db.cards.toArray(),
     db.coverage.toArray(),
   ]);
-  const met = settings.trainOnlyLikely ? await metPositions(settings) : undefined;
-  return { settings, chapters, collections, moves, cards, runs, met };
+  return { settings, chapters, collections, moves, cards, runs };
 }
 
 /** Moves learned today (first answered today): what the daily new-move limit counts. */

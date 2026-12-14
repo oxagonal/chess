@@ -321,8 +321,8 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
           weakest moves) practices whenever you like. Scheduling uses FSRS; the answer timer (⚙ in a session) makes slow answers Hard and
           instant ones on well-known moves Easy. When more than {BACKLOG} moves are due, Learn waits until you've caught up: a few
           minutes of reviews a day keeps what you know, and new moves on top of a pile only make it bigger.{' '}
-          <b>Only learn new moves as common as your goal</b> leaves new moves in rarer positions out of Learn, unless your own
-          games reached them. Moves you've already learned keep coming up in Review however rare they are. A review line
+          <b>Only learn new moves as common as your goal</b> leaves new moves in rarer positions out of Learn, also the ones
+          you add after a game (the one-move rule: in your file, not drilled). Moves you've already learned keep coming up in Review however rare they are. A review line
           goes on as far as you know your moves and stops before a rare position whose move you haven't learned. The rarer
           moves stay in your file. Single moves you don't want trained at all: right-click them in the
           builder.

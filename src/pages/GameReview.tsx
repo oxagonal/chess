@@ -10,6 +10,7 @@ import { saveAnnotation, saveLines } from '../db/annotations';
 import { uid } from '../db/db';
 import { PHONE_QUERY, useActivityClock, useAllGraphs, useMediaQuery } from '../hooks';
 import { addedSince, analyzeAsPlayed, PREP_LABEL, type AddedSince, type PrepResult } from '../lib/prep';
+import { WorkItOut } from '../components/WorkItOut';
 import type { RepGraph } from '../lib/graph';
 import { keyOf, moveNumberPrefix, opposite, playSan, playUci, startPos } from '../lib/chess';
 import { biggestSwingsFor, formatEvalShort, JUDGEMENT_GLYPH, swings, withLiveEvals, type LiveEval } from '../lib/review';
@@ -240,6 +241,24 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const graph = r.repId ? graphs.find((x) => x.rep.id === r.repId)?.graph : undefined;
   // Where it left your lines, the move you've added there since the game.
   const since = graph ? addedSince(game, graph, r) : undefined;
+  // Where they took you out of your lines (or your line ended): your move there, to work out.
+  const outPly =
+    r.ply !== undefined && (r.kind === 'opponent-deviated' || r.kind === 'end-of-prep') && !since
+      ? (r.ply % 2 === 0) === (game.userColor === 'white')
+        ? r.ply
+        : r.ply + 1
+      : undefined;
+  const workItOut = outPly !== undefined && outPly < replay.positions.length && (
+    <WorkItOut
+      key={`${game.id}|${outPly}`}
+      color={game.userColor}
+      pos={replay.positions[outPly]}
+      fenKey={keyOf(replay.positions[outPly])}
+      path={game.sans.slice(0, outPly)}
+      played={replay.sans[outPly]}
+      onOpen={() => goTo(outPly)}
+    />
+  );
   const sinceText = since && (
     <>
       You've added <b>{since.moves.map((m) => moveNumber(since.ply) + m).join(' or ')}</b> since
@@ -615,6 +634,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           </div>
         ))}
         <PrepActions game={game} r={r} graph={graph} since={since} />
+        {workItOut && <div style={{ marginTop: 8 }}>{workItOut}</div>}
       </div>
       {r.kind === 'you-deviated' &&
         r.key &&
@@ -653,6 +673,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       <>
         {sinceText && <div className="small">{sinceText}</div>}
         <PrepActions game={game} r={r} graph={graph} since={since} />
+        {workItOut && <div style={{ marginTop: 8 }}>{workItOut}</div>}
         {r.kind === 'you-deviated' &&
           r.key &&
           graph
@@ -692,7 +713,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       sans={replay.sans}
       prep={prepSummary()}
       prepPly={prepEndPly}
-      atPrep={!inLine && prepEndPly !== undefined && cur === prepEndPly}
+      atPrep={!inLine && prepEndPly !== undefined && (cur === prepEndPly || cur === outPly)}
       moments={
         doneReview
           ? moments.map((m) => ({
@@ -885,7 +906,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     // ran out) — so instead of a tab it pops up over the Review tab (the quick review's first step)
     // when the board gets there. A game opens there, so not over the other tabs: they'd be hidden.
     const prepPly = prepEndPly;
-    const atPrep = !inLine && prepPly !== undefined && cur === prepPly;
+    // (Also on your move after it: Work it out shows that position.)
+    const atPrep = !inLine && prepPly !== undefined && (cur === prepPly || cur === outPly);
     // Closed for this visit: coming back to the move shows it again.
     if (prepClosed && !atPrep) setPrepClosed(false);
     // At one of the moments (or in a line tried from it): its three whys pop up.

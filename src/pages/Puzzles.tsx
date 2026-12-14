@@ -296,6 +296,13 @@ function PuzzleHome() {
           </span>
           <span className="pz-mode-go">›</span>
         </a>
+        <a className="pz-mode" href={href('outofbook')}>
+          <span className="pz-mode-text">
+            <b>Out of book</b>
+            <span className="muted small">Your openings after a rare reply you have no line for: read it by five factors, then find a sound move.</span>
+          </span>
+          <span className="pz-mode-go">›</span>
+        </a>
         <a className="pz-mode" href={href('endgames')}>
           <span className="pz-mode-text">
             <b>Endgames</b>
