@@ -409,6 +409,37 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   position: the five factors, your plan in a sentence, then the engine's best moves, and *Add … to your file*
   (the engine's move or yours) with the read as its note. Learn only takes it if the position is as common as
   your goal, so a rare one stays in your file without being drilled (the one-move rule is about adding it).
+- **Endgames: learn a small core, then play real ones** (from a look at how Naroditsky, Solon, Studer, Toth and the
+  classic endgame authors say to study them: read, solve, then play it out against resistance with a clock).
+  The classics marked **Core** are the ones you can't play without (the basic mates, opposition and key squares, queen
+  against a pawn on the seventh, Lucena, Philidor, Vancura, short side / long side, rook against pawn); once they're
+  all learned the page says so, and review gaps grow past two months (1, 3, 7, 21, 60, 150, 365 days) so theory is
+  kept up, not drilled forever. A drill you've played before asks first: **what's the result** (a win or a draw for
+  the side to move; the card and the title don't give it away) and, for a classic, **which method** (pick it out of
+  three, the same kind of endgame first). A wrong answer means it comes back tomorrow, but you play it out anyway.
+  Once a drill has 2 clean finishes in a row it's played **against a clock** (a minute plus 3 seconds a move, 2½
+  minutes for the long ones, 4 for practical ones; it runs only on your move; out of time, play on, but it comes back
+  tomorrow; can be turned off). **Trade or not** drills ask whether to go into a pawn ending (one where trading rooks
+  wins, one where it throws the win away). **Practical endgames** (more than 7 pieces) are played against Stockfish at
+  the strength you choose (about 2000 by default, 1400 to 3000) and judged by the result, not move by move: converted
+  once it's clearly won (+5 for two of its replies) or down to 7 pieces with the tablebase saying it's won; held after
+  20 moves about level; slipped once the edge is gone (under +0.8 for three replies) or it's lost; Show a move
+  (Stockfish's best), the idea, or Take back count as help. They come from your games the computer has reviewed
+  (in the background or by you): an endgame (pieces worth 20 or less, both sides) where you were clearly winning
+  (+2.5) and didn't win, from the move where it stopped being simple (under +1.2), or one about level that you lost.
+  The tablebase check of your games also catches positions you **resigned** that it says you could hold, and **draws
+  agreed** in won ones (a game lost on time isn't one). A position from your game says how long you had on your clock
+  there, and after the try asks **what went wrong and what the plan is**: your note is shown before you play it next
+  time. **Your positions**: add one from a video, a book or a lesson (*+ Add a position*): paste a FEN, a Lichess
+  analysis link or a PGN from the position, or set it up on a board (pick a piece, tap squares); say what the side
+  to move should get (with 7 pieces or fewer the tablebase checks it); a name, the video's link (its time shows on the
+  card) and the idea in your words (shown as the hint); and the moves shown, if you like: you guess your side's moves
+  through them first, then play it out. With 7 pieces or fewer it's a tablebase drill, with more a practical one.
+  Edit or delete it from the drill. **Do endgames decide your games?** At the bottom, from your last 300 reviewed
+  games of three months: how many got to an endgame, how often the move that cost you most came in the endgame, and
+  how many clearly winning endgames you won, with a button to make endgames your study focus when they cost you
+  points (Studer and Solon: a personal decision, by whether your games are decided there). Time on your own games'
+  endgames counts as reviewing your games on the Plan tab; the rest is study.
 - **Endgames** (on the Exercises tab, also linked from Plan; counts as study) — the endgames worth knowing cold (the basic mates,
   king and pawn: opposition, key squares, outside passed pawn; queen against a pawn on the seventh, and holding
   the draw with a pawn on the a- or c-file (the corner and stalemate; mirrored, the h- and f-file); Lucena,
@@ -447,7 +478,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   read a few dozen at a time, and one that never gets to 7 pieces is remembered on the device and not read again; if a check is cut
   off while it reads, the next one waits for you to tap Check them now), and where you
   let a result slip you get the position before that move to play again; what kept it there stays hidden until
-  you're done. Each drill comes back spaced (1, 3, 7, 21, 60 days), tomorrow after a slip or help; synced.
+  you're done. Each drill comes back spaced (1, 3, 7, 21, 60, 150, 365 days), tomorrow after a slip or help; synced.
   The first time a classic drill is the textbook position; after that it's set up another way, so you learn the
   idea and not one position: mirrored, moved along the files, with the colors swapped (you play Black), or with a
   rook or king elsewhere on its line, and the mates with their pieces anywhere. Each new position is checked with

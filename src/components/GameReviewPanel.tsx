@@ -7,6 +7,7 @@ import { biggestSwingsFor, formatEvalShort, JUDGEMENT_GLYPH, missedTactics, swin
 import type { StoredGame } from '../lib/types';
 import { evaluatePosition } from '../services/engine';
 import { holdForReview } from '../services/backgroundReview';
+import { checkPracticalGame } from '../services/endgames';
 
 const DEPTHS = [10, 12, 14, 16];
 /** The depth a review runs at by itself: 12, or the one you last picked (on this device). */
@@ -98,6 +99,8 @@ export function useComputerReview(game: StoredGame | undefined | null, positions
         if ((i + 1) % SAVE_EVERY === 0 && i + 1 < total) await save(false);
       }
       await save(evals.length >= total);
+      // A practical endgame you didn't convert or hold becomes a drill (Endgames).
+      if (evals.length >= total) void checkPracticalGame(game.id);
     } finally {
       if (run.current === token) {
         run.current = null;

@@ -235,6 +235,8 @@ export function useCurrentExercise(): CurrentExercise | undefined {
 /** Due to play again, or a slip from your games you haven't played yet. */
 export function endgameDue(p: EndgameProgress, now: number): boolean {
   if (p.source === 'game') return !!p.fen && !!p.game && (!p.tries || isDue(p, now));
+  // One you added: new ones are due at once.
+  if (p.source === 'custom') return !!p.fen && (!p.tries || isDue(p, now));
   return isDue(p, now) && ENDGAME_DRILLS.some((d) => d.id === p.id);
 }
 

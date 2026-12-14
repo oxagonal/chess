@@ -329,15 +329,60 @@ export function repetitionAfter(after: Position, before: readonly Position[]): R
   return times === 2 ? { kind: 'second' } : undefined;
 }
 
+/** A position you added yourself (from a video, a book, a lesson): what it is and where it's from. */
+export interface CustomEndgame {
+  title: string;
+  /** The idea, in your words (shown as the hint). */
+  idea?: string;
+  /** Where it's from: a video (with its time), a page. */
+  url?: string;
+  /** The moves shown there (SAN, from the position): guessed through before you play it. */
+  line?: string[];
+  addedAt: number;
+}
+
+/** How a position from your game went wrong. */
+export type GameSlipKind =
+  /** A move let the result slip (the tablebase, 7 pieces or fewer). */
+  | 'slip'
+  /** You resigned a position the tablebase says you could hold (or win). */
+  | 'resigned'
+  /** You agreed a draw in a position the tablebase says you were winning. */
+  | 'agreed'
+  /** Clearly winning (more than 7 pieces) and you didn't win: from where the win stopped being simple. */
+  | 'conversion'
+  /** About level (more than 7 pieces) and you lost: from where it went wrong. */
+  | 'hold';
+
 /** Your record with a drill, synced: when it comes back, and how it went. */
 export interface EndgameProgress {
-  /** A drill's id (data/endgames), or `g:${gameId}` for a position from one of your games. */
+  /**
+   * A drill's id (data/endgames); `g:${gameId}` for a position from one of your games (`p:${gameId}`
+   * with more than 7 pieces); `c:${id}` for one you added.
+   */
   id: string;
-  source: 'set' | 'game';
-  /** A game's drill: the position (with its clocks), the goal, and the game. */
+  source: 'set' | 'game' | 'custom';
+  /** A game's or your own drill: the position (with its clocks), the goal, and the game. */
   fen?: string;
   goal?: 'win' | 'draw';
-  game?: { id: string; opponent: string; playedAt: number; you: Color; ply: number; played: string; best: string[] };
+  game?: {
+    id: string;
+    opponent: string;
+    playedAt: number;
+    you: Color;
+    ply: number;
+    played: string;
+    best: string[];
+    kind?: GameSlipKind;
+    /** Your clock there (seconds), when the game had clocks. */
+    clock?: number;
+  };
+  /** More than 7 pieces: played against a weaker Stockfish and judged by the result, not the tablebase. */
+  practical?: boolean;
+  /** A position you added. */
+  custom?: CustomEndgame;
+  /** Your note after a try (what went wrong in the game, the plan): shown next time. */
+  note?: string;
   tries: number;
   /** Finished without a slip (or help). */
   clean: number;
@@ -354,9 +399,82 @@ export interface EndgameProgress {
 /** A game whose endgame has been checked (nothing to practice, or its drill made): `scan:${gameId}`. */
 export const scanId = (gameId: string) => `scan:${gameId}`;
 export const gameDrillId = (gameId: string) => `g:${gameId}`;
+/** A game checked for endgames with more than 7 pieces you didn't convert or hold (from its computer review). */
+export const practicalScanId = (gameId: string) => `pscan:${gameId}`;
+export const practicalDrillId = (gameId: string) => `p:${gameId}`;
+export const customDrillId = (id: string) => `c:${id}`;
+/** A row that's a drill to play (not a note that a game was checked). */
+export const isDrillRow = (p: EndgameProgress) => !!p.fen && (p.source === 'custom' || !!p.game);
 
-/** Days until a drill comes back, by clean finishes in a row. */
-export const REVIEW_DAYS = [1, 3, 7, 21, 60];
+/**
+ * Days until a drill comes back, by clean finishes in a row. Past two months the gaps keep growing:
+ * the classics are learned once and kept up now and then (Müller: "you learn it once and you profit
+ * for a lifetime"), not drilled forever.
+ */
+export const REVIEW_DAYS = [1, 3, 7, 21, 60, 150, 365];
+
+/* -------------------------------------------------------------- the clock */
+
+/** A drill's clock: seconds to start with, and added after each of your moves. */
+export interface DrillClock {
+  base: number;
+  inc: number;
+}
+/** Clean finishes in a row before a drill is played against the clock (first learn it, then do it in time). */
+export const TIMED_AFTER = 2;
+export const timedNow = (p: Pick<EndgameProgress, 'streak'> | undefined) => (p?.streak ?? 0) >= TIMED_AFTER;
+/** About a blitz game's endgame: a minute for most, more for the long mates and the practical ones. */
+export function clockFor(d: { practical?: boolean; hard?: boolean }): DrillClock {
+  if (d.practical) return { base: 240, inc: 3 };
+  return d.hard ? { base: 150, inc: 3 } : { base: 60, inc: 3 };
+}
+/** "1:05" */
+export function fmtClock(ms: number): string {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/* ------------------------------------------------- practical endgames */
+
+/**
+ * A practical endgame (more than 7 pieces) is judged by its result, not move by move (Nate Solon: an
+ * engine's "best" isn't the point; getting there is). Against a weaker Stockfish, with the engine's
+ * evaluation after each of its replies (yours, in centipawns; a mate counts as ±10000):
+ * - win: done once it's clearly decided (WON_CP for two replies running) or the tablebase (7 pieces
+ *   or fewer) says it's won; slipped once the edge is gone (under GONE_CP for three) or it's lost;
+ * - draw: held once you've kept it level for HELD_MOVES moves or the tablebase says it's held; slipped
+ *   once it's clearly lost (LOST_CP for two replies running).
+ */
+export const PRACTICAL = { WON_CP: 500, GONE_CP: 80, LOST_CP: -300, HELD_MOVES: 20, LEVEL_CP: -150 } as const;
+export type PracticalVerdict = { result: 'done' | 'slipped'; why: string };
+
+export function practicalVerdict(evals: readonly number[], goal: 'win' | 'draw', yourMoves: number): PracticalVerdict | undefined {
+  const last = (n: number) => (evals.length >= n ? evals.slice(-n) : undefined);
+  const pawns = (cp: number) => (Math.abs(cp) >= 10_000 ? 'a forced mate' : `${cp >= 0 ? '+' : '−'}${(Math.abs(cp) / 100).toFixed(1)}`);
+  const lost = last(2)?.every((e) => e <= PRACTICAL.LOST_CP);
+  if (goal === 'win') {
+    if (last(2)?.every((e) => e >= PRACTICAL.WON_CP)) return { result: 'done', why: `It's clearly won now (${pawns(evals[evals.length - 1])}).` };
+    if (lost) return { result: 'slipped', why: `It's turned around: ${pawns(evals[evals.length - 1])} for you now.` };
+    if (last(3)?.every((e) => e < PRACTICAL.GONE_CP)) return { result: 'slipped', why: `The win is gone (${pawns(evals[evals.length - 1])}): it's about level now.` };
+    return undefined;
+  }
+  if (lost) return { result: 'slipped', why: `It's lost now (${pawns(evals[evals.length - 1])} for you).` };
+  if (yourMoves >= PRACTICAL.HELD_MOVES && (evals[evals.length - 1] ?? 0) >= PRACTICAL.LEVEL_CP) return { result: 'done', why: `You held it for ${PRACTICAL.HELD_MOVES} moves.` };
+  return undefined;
+}
+
+/** What the tablebase's verdict (once it's down to 7 pieces) means for a practical endgame. */
+export function practicalByTablebase(o: Outcome | undefined, goal: 'win' | 'draw'): PracticalVerdict | undefined {
+  if (!o) return undefined;
+  if (holds(o, goal)) return { result: 'done', why: goal === 'win' ? 'Down to 7 pieces, and the tablebase says it’s a win: converted.' : 'Down to 7 pieces, and the tablebase says you hold it.' };
+  return { result: 'slipped', why: `Down to 7 pieces, and the tablebase says it’s ${o === 'loss' ? 'lost' : 'only a draw'}.` };
+}
+
+/** The engine's evaluation (White's view) as yours: centipawns, a mate as ±10000. */
+export function evalFor(e: { cp?: number; mate?: number }, you: Color): number {
+  const white = e.mate !== undefined ? (e.mate > 0 ? 10_000 : -10_000) : (e.cp ?? 0);
+  return you === 'white' ? white : -white;
+}
 const DAY = 86_400_000;
 
 /** After a try: a clean finish waits longer each time; a slip brings it back tomorrow. */
@@ -390,6 +508,7 @@ export interface Slip {
   goal: 'win' | 'draw';
   played: string;
   best: string[];
+  kind?: GameSlipKind;
 }
 
 /** Your score as an outcome. */

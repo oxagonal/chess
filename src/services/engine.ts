@@ -91,7 +91,12 @@ interface Job {
   multiPv: number;
   depth: number;
   onUpdate: (lines: EngineLine[], depth: number) => void;
-  resolve: (lines: EngineLine[]) => void;
+  /** With the move it chose (`bestmove`: with a strength limit, not always its best line's first). */
+  resolve: (lines: EngineLine[], bestmove?: string) => void;
+  /** Play at about this rating (UCI_LimitStrength): an opponent, not an analyst. */
+  elo?: number;
+  /** Search this long (ms) instead of to a depth. */
+  movetime?: number;
   /**
    * A one-off search whose answer something waits on (is this move good?): it runs to its depth —
    * the Stockfish box asking about a position doesn't cut it short; the box's search waits instead.
@@ -148,7 +153,8 @@ class Stockfish {
       job.onUpdate(this.sorted(job), depth);
     } else if (line.startsWith('bestmove')) {
       this.current = undefined;
-      job.resolve(this.sorted(job));
+      const best = /^bestmove (\S+)/.exec(line)?.[1];
+      job.resolve(this.sorted(job), best && best !== '(none)' ? best : undefined);
       const next = this.waiting.shift();
       if (next) this.run(next);
     }
@@ -159,11 +165,14 @@ class Stockfish {
     this.current = { ...job, lines: new Map(), whiteToMove: job.fen.split(' ')[1] !== 'b' };
     w.postMessage('ucinewgame');
     w.postMessage(`setoption name MultiPV value ${Math.max(1, job.multiPv)}`);
+    // (Set every time: the same worker plays full strength for everything else.)
+    w.postMessage(`setoption name UCI_LimitStrength value ${job.elo ? 'true' : 'false'}`);
+    if (job.elo) w.postMessage(`setoption name UCI_Elo value ${Math.round(job.elo)}`);
     w.postMessage(`position fen ${job.fen}`);
     // depth 0 = unlimited: search until stopped (the position changes or the box closes).
     // (searchmoves takes every word after it, so it goes last.)
     const only = job.searchMoves?.length ? ` searchmoves ${job.searchMoves.join(' ')}` : '';
-    w.postMessage(job.depth > 0 ? `go depth ${job.depth}${only}` : `go infinite${only}`);
+    w.postMessage(job.movetime ? `go movetime ${job.movetime}${only}` : job.depth > 0 ? `go depth ${job.depth}${only}` : `go infinite${only}`);
   }
 
   async analyse(job: Job) {
@@ -386,6 +395,42 @@ export function evaluatePosition(fen: string, depth: number, multiPv = 1): Promi
       })
       .catch(() => resolve(undefined));
   }).finally(() => reviewEngine.releaseWhenIdle(30_000));
+}
+
+/* ------------------------------------------------ an opponent to play */
+
+/**
+ * Stockfish as an opponent in a practical endgame (more than 7 pieces): its own engine, playing at
+ * about `elo` (UCI_LimitStrength; Stockfish allows 1320 and up). A full-strength engine plays
+ * inhumanly and, once lost, throws material away; a weaker one fights like a club player. Resolves
+ * its move and its evaluation of the position (White's view), or undefined if the position is over.
+ */
+const playEngine = new Stockfish();
+export const OPPONENT_ELO = { min: 1320, max: 3190 };
+export function opponentMove(fen: string, elo: number, movetime = 700): Promise<{ uci: string; eval?: MoveEval } | undefined> {
+  return new Promise<{ uci: string; eval?: MoveEval } | undefined>((resolve) => {
+    playEngine
+      .analyse({
+        fen,
+        multiPv: 1,
+        depth: 0,
+        movetime,
+        elo: Math.max(OPPONENT_ELO.min, Math.min(OPPONENT_ELO.max, elo)),
+        keep: true,
+        onUpdate: () => {},
+        resolve: (lines, best) => resolve(best ? { uci: best, eval: lines[0]?.eval } : undefined),
+      })
+      .catch(() => resolve(undefined));
+  }).finally(() => playEngine.releaseWhenIdle(30_000));
+}
+
+/** Full strength, for a practical endgame's "Show a move" and its verdict: the best move and the evaluation (White's view). */
+export function bestMoveFor(fen: string, movetime = 900): Promise<{ uci: string; eval?: MoveEval } | undefined> {
+  return new Promise<{ uci: string; eval?: MoveEval } | undefined>((resolve) => {
+    playEngine
+      .analyse({ fen, multiPv: 1, depth: 0, movetime, keep: true, onUpdate: () => {}, resolve: (lines, best) => resolve(best ? { uci: best, eval: lines[0]?.eval } : undefined) })
+      .catch(() => resolve(undefined));
+  }).finally(() => playEngine.releaseWhenIdle(30_000));
 }
 
 /** Lichess's win-chance curve: 0–100 for White. Mates count as 0 or 100. */

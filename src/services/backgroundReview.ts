@@ -16,6 +16,7 @@ import type { Score } from '../lib/review';
 import type { StoredGame } from '../lib/types';
 import { evaluatePosition } from './engine';
 import { addGameCards } from './tactics';
+import { checkPracticalGame } from './endgames';
 
 /** Quick: enough to tell the swings and the missed chances in a blitz game. */
 const DEPTH = 10;
@@ -146,7 +147,10 @@ export function startBackgroundReview() {
         const game = todo[0];
         set({ gameId: game.id, left: todo.length });
         const done = await analyzeGame(game);
-        if (done) await puzzlesIfPicked(game.id, s.trainingSpeeds);
+        if (done) {
+          await puzzlesIfPicked(game.id, s.trainingSpeeds);
+          await checkPracticalGame(game.id);
+        }
         else await sleep(3000);
       } catch {
         await sleep(IDLE_MS);

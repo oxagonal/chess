@@ -63,6 +63,18 @@ describe('endgames from your games', () => {
     expect(await findSlip(game(0))).toBeUndefined();
     answers.set('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w', tb('win', [mv('d2d4', 'd4', 'loss'), mv('g1f3', 'Nf3', 'draw')]));
   });
+
+  it('a game you resigned (or agreed drawn) where the tablebase says you could hold it: from its last position', async () => {
+    const { findSlip } = await import('../services/endgames');
+    // Your moves kept the win; then you resigned on your move after 2…Nc6 (and the last position is still a win).
+    answers.set('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w', tb('win', [mv('d2d4', 'd4', 'loss'), mv('g1f3', 'Nf3', 'loss')]));
+    answers.set('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w', tb('win', [mv('f1b5', 'Bb5', 'loss'), mv('d2d3', 'd3', 'draw')]));
+    expect(await findSlip({ ...game(0), termination: 'resigned' })).toMatchObject({ ply: 4, goal: 'win', kind: 'resigned', played: 'resigned', best: ['Bb5'] });
+    expect(await findSlip({ ...game(0.5), termination: 'agreed' })).toMatchObject({ kind: 'agreed', goal: 'win' });
+    // Lost on time: the result came off the board, nothing to practice.
+    expect(await findSlip({ ...game(0), termination: 'outoftime' })).toBeUndefined();
+    answers.set('rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w', tb('win', [mv('d2d4', 'd4', 'loss'), mv('g1f3', 'Nf3', 'draw')]));
+  });
 });
 
 describe('the check of your games', () => {
@@ -81,12 +93,17 @@ describe('the check of your games', () => {
     await db.endgames.put(newProgress(scanId('checked'), 'game'));
     const read = vi.spyOn(db.games, 'bulkGet');
     await scanGames();
-    expect([...(read.mock.calls[0][0] as string[])].sort()).toEqual(['newer', 'older', 'won']);
+    // (The checked one is read once more, for endgames with more than 7 pieces: it has no computer review, so no tablebase questions.)
+    expect([...(read.mock.calls[0][0] as string[])].sort()).toEqual(['checked', 'newer', 'older', 'won']);
     // A slip in each drawn game (Nf3 let the win go); nothing to practice in the one you won.
     expect(await db.endgames.get(gameDrillId('newer'))).toMatchObject({ goal: 'win', game: { played: 'Nf3', best: ['d4'] } });
     expect(await db.endgames.get(gameDrillId('older'))).toBeDefined();
     expect(await db.endgames.get(scanId('won'))).toBeDefined();
     expect(await db.endgames.get(gameDrillId('checked'))).toBeUndefined();
+    // Read again, nothing: each game is read once.
+    read.mockClear();
+    await scanGames();
+    expect(read.mock.calls.flatMap((c) => c[0] as string[])).toEqual([]);
     read.mockRestore();
   });
 

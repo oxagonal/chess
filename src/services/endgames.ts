@@ -6,7 +6,7 @@
 import { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import { parseSan } from 'chessops/san';
-import { db } from '../db/db';
+import { db, uid } from '../db/db';
 import { playUci, stdUci } from '../lib/chess';
 import {
   afterTry,
@@ -31,6 +31,10 @@ import {
   type TbMove,
 } from '../lib/endgame';
 import { randomVariant, type Variant } from '../lib/endgameVariants';
+import { clockAt, endedBy, findPractical } from '../lib/endgameGames';
+import type { CustomEndgame } from '../lib/endgame';
+import { customDrillId, practicalDrillId, practicalScanId } from '../lib/endgame';
+import { parseFen } from 'chessops/fen';
 import type { EndgameDrill } from '../data/endgames';
 import type { StoredGame } from '../lib/types';
 import { probe } from './tablebase';
@@ -86,9 +90,8 @@ export async function recordTry(id: string, clean: boolean, base?: EndgameProgre
   await db.endgames.put(afterTry(p, clean, Date.now()));
 }
 
-/** Your moves in the game in positions the tablebase knows: the position (full FEN) and the move. */
 /** What the scan keeps of a game while it goes through it: not its review and analysis. */
-type ScanGame = Pick<StoredGame, 'id' | 'sans' | 'userScore' | 'userColor' | 'white' | 'black' | 'playedAt'>;
+type ScanGame = Pick<StoredGame, 'id' | 'sans' | 'userScore' | 'userColor' | 'white' | 'black' | 'playedAt' | 'termination' | 'clocks'>;
 
 function endgameMoves(g: Pick<StoredGame, 'sans' | 'userColor'>): { ply: number; fen: string; uci: string; san: string }[] {
   const out: { ply: number; fen: string; uci: string; san: string }[] = [];
@@ -137,7 +140,7 @@ export async function findSlip(g: ScanGame, signal?: AbortSignal): Promise<Slip 
   let hi = moves.length - 1;
   const last = hi === 0 ? first : await ask(hi);
   if (below(outcomeOf(last.category))) hi--;
-  else if (!below(left(last, hi))) return undefined;
+  else if (!below(left(last, hi))) return endedEarly(g, moves, hi, last, signal);
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
     const tb = mid === moves.length - 1 ? last : await ask(mid);
@@ -155,7 +158,35 @@ export async function findSlip(g: ScanGame, signal?: AbortSignal): Promise<Slip 
     const o = afterMove(x);
     return o && !worse(o, had);
   });
-  return { ply: m.ply, fen: m.fen, goal: had, played: m.san, best: best.map((x) => x.san) };
+  return { ply: m.ply, fen: m.fen, goal: had, played: m.san, best: best.map((x) => x.san), kind: 'slip' };
+}
+
+/**
+ * Your moves kept it to the end, but the result didn't: you resigned a position you could hold (or
+ * win), or a draw was agreed in one you were winning. The position to play out: the game's last one
+ * if it's your move there (it usually is when you resign), else the one before your last move.
+ */
+async function endedEarly(g: ScanGame, moves: ReturnType<typeof endgameMoves>, hi: number, last: TbAnswer, signal?: AbortSignal): Promise<Slip | undefined> {
+  const kind = endedBy(g.termination);
+  const result = resultOf(g.userScore);
+  if (!kind || !result) return undefined;
+  const pos = Chess.default();
+  for (const san of g.sans) {
+    const m = parseSan(pos, san.replace(/[!?]+$/, ''));
+    if (!m) return undefined;
+    pos.play(m);
+  }
+  const played = kind === 'resigned' ? 'resigned' : 'agreed a draw';
+  if (pos.turn === g.userColor && !pos.isEnd() && pieceCount(pos) <= TB_PIECES) {
+    const fen = makeFen(pos.toSetup());
+    const tb = await probe(fen, signal, { background: true });
+    const o = outcomeOf(tb.category);
+    if (!o || o === 'loss' || !worse(result, o)) return undefined;
+    return { ply: g.sans.length, fen, goal: o, played, best: keepersOf(tb, o).map((x) => x.san), kind };
+  }
+  const o = outcomeOf(last.category);
+  if (!o || o === 'loss' || !worse(result, o)) return undefined;
+  return { ply: moves[hi].ply, fen: moves[hi].fen, goal: o, played, best: keepersOf(last, o).map((x) => x.san), kind };
 }
 
 /** How far back your games are checked, and at most how many in one go. */
@@ -171,23 +202,32 @@ const SCAN_CHUNK = 40;
  * again. Kept on the device only (it's only to save reading), for the games still in the six months.
  */
 const NOTHING_KEY = 'endgames.nothingToCheck.v1';
-let nothingToCheck: Set<string> | undefined;
-function nothingSet(): Set<string> {
-  if (!nothingToCheck) {
+/**
+ * Games read for practical endgames (more than 7 pieces) with nothing to check yet: no computer review
+ * when they were read (checkPracticalGame looks again once one is done). Device only, like NOTHING_KEY.
+ */
+const NO_REVIEW_KEY = 'endgames.noReviewYet.v1';
+const localSets = new Map<string, Set<string>>();
+function localSet(key: string): Set<string> {
+  let set = localSets.get(key);
+  if (!set) {
     try {
-      nothingToCheck = new Set(JSON.parse(localStorage.getItem(NOTHING_KEY) ?? '[]') as string[]);
+      set = new Set(JSON.parse(localStorage.getItem(key) ?? '[]') as string[]);
     } catch {
-      nothingToCheck = new Set();
+      set = new Set();
     }
+    localSets.set(key, set);
   }
-  return nothingToCheck;
+  return set;
 }
-function keepNothing(recent: string[]) {
-  const all = nothingSet();
+const nothingSet = () => localSet(NOTHING_KEY);
+/** Keep the set to the games still in the six months. */
+function keepLocal(key: string, recent: string[]) {
+  const all = localSet(key);
   const kept = recent.filter((id) => all.has(id));
-  nothingToCheck = new Set(kept);
+  localSets.set(key, new Set(kept));
   try {
-    localStorage.setItem(NOTHING_KEY, JSON.stringify(kept));
+    localStorage.setItem(key, JSON.stringify(kept));
   } catch {
     // Full or not allowed: read again next time.
   }
@@ -247,23 +287,34 @@ export async function scanGames(signal?: AbortSignal): Promise<void> {
     const checked = new Set((await db.endgames.toCollection().primaryKeys()) as string[]);
     const recent = (await db.games.where('playedAt').aboveOrEqual(since).reverse().primaryKeys()) as string[];
     const nothing = nothingSet();
-    const ids = recent.filter((id) => !nothing.has(id) && !checked.has(scanId(id)) && !checked.has(gameDrillId(id)));
+    const noReview = localSet(NO_REVIEW_KEY);
+    const needsTb = (id: string) => !nothing.has(id) && !checked.has(scanId(id)) && !checked.has(gameDrillId(id));
+    const needsPractical = (id: string) => !noReview.has(id) && !checked.has(practicalScanId(id)) && !checked.has(practicalDrillId(id));
+    const ids = recent.filter((id) => needsTb(id) || needsPractical(id));
     const todo: ScanGame[] = [];
     if (ids.length) reading(true);
     for (let i = 0; i < ids.length && todo.length < SCAN_MAX; i += SCAN_CHUNK) {
       if (signal?.aborted) return;
       for (const g of await db.games.bulkGet(ids.slice(i, i + SCAN_CHUNK))) {
         // (A game not over yet is looked at again next time.)
-        if (!g || g.userScore === undefined || todo.length >= SCAN_MAX) continue;
+        if (!g || g.userScore === undefined) continue;
+        // More than 7 pieces, from its computer review (no questions to ask: done here).
+        if (needsPractical(g.id)) {
+          if (analyzedFully(g)) {
+            if (await putPractical(g)) set({ found: scan.found + 1 });
+          } else noReview.add(g.id);
+        }
+        if (!needsTb(g.id) || todo.length >= SCAN_MAX) continue;
         if (reachesTablebase(g) && endgameMoves(g).length > 0) {
-          const { id, sans, userScore, userColor, white, black, playedAt } = g;
-          todo.push({ id, sans, userScore, userColor, white, black, playedAt });
+          const { id, sans, userScore, userColor, white, black, playedAt, termination, clocks } = g;
+          todo.push({ id, sans, userScore, userColor, white, black, playedAt, termination, clocks });
         } else nothing.add(g.id);
       }
       // A breath between reads, for the page.
       await new Promise((r) => setTimeout(r, 0));
     }
-    keepNothing(recent);
+    keepLocal(NOTHING_KEY, recent);
+    keepLocal(NO_REVIEW_KEY, recent);
     reading(false);
     set({ total: todo.length });
     for (const g of todo) {
@@ -275,7 +326,17 @@ export async function scanGames(signal?: AbortSignal): Promise<void> {
           ...newProgress(gameDrillId(g.id), 'game'),
           fen: slip.fen,
           goal: slip.goal,
-          game: { id: g.id, opponent, playedAt: g.playedAt, you: g.userColor, ply: slip.ply, played: slip.played, best: slip.best },
+          game: {
+            id: g.id,
+            opponent,
+            playedAt: g.playedAt,
+            you: g.userColor,
+            ply: slip.ply,
+            played: slip.played,
+            best: slip.best,
+            kind: slip.kind,
+            ...(clockAt(g.clocks, slip.ply) !== undefined ? { clock: clockAt(g.clocks, slip.ply) } : {}),
+          },
           due: Date.now(),
         });
         set({ found: scan.found + 1 });
@@ -288,6 +349,106 @@ export async function scanGames(signal?: AbortSignal): Promise<void> {
     reading(false);
     set({ running: false });
   }
+}
+
+/** A computer review that went through the whole game. */
+const analyzedFully = (g: StoredGame) => !!g.review?.evals?.length && g.review.complete !== false;
+
+/**
+ * A game's practical endgame (more than 7 pieces) you didn't convert or hold, from its computer review,
+ * as a drill (`p:`); else a note that it was checked (`pscan:`). True if it made a drill.
+ */
+async function putPractical(g: StoredGame): Promise<boolean> {
+  const find = findPractical(g);
+  if (!find) {
+    await db.endgames.put(newProgress(practicalScanId(g.id), 'game'));
+    return false;
+  }
+  const opponent = g.userColor === 'white' ? g.black : g.white;
+  const clock = clockAt(g.clocks, find.ply);
+  await db.endgames.put({
+    ...newProgress(practicalDrillId(g.id), 'game'),
+    fen: find.fen,
+    goal: find.goal,
+    practical: true,
+    game: {
+      id: g.id,
+      opponent,
+      playedAt: g.playedAt,
+      you: g.userColor,
+      ply: find.ply,
+      played: find.played,
+      best: find.best ? [find.best] : [],
+      kind: find.kind,
+      ...(clock !== undefined ? { clock } : {}),
+    },
+    due: Date.now(),
+  });
+  return true;
+}
+
+/**
+ * Once a game's computer review is done (in the background, or you went through it): look for a
+ * practical endgame in it you didn't convert or hold. Only games of the last six months, once each.
+ */
+export async function checkPracticalGame(gameId: string): Promise<void> {
+  try {
+    const [done, drill] = await Promise.all([db.endgames.get(practicalScanId(gameId)), db.endgames.get(practicalDrillId(gameId))]);
+    if (done || drill) return;
+    const g = await db.games.get(gameId);
+    if (!g || g.userScore === undefined || !analyzedFully(g) || g.playedAt < Date.now() - SCAN_DAYS * 86_400_000) return;
+    localSet(NO_REVIEW_KEY).delete(gameId);
+    await putPractical(g);
+  } catch {
+    // Next time.
+  }
+}
+
+/* ----------------------------------------------------- your own positions */
+
+export interface CustomInput extends Omit<CustomEndgame, 'addedAt'> {
+  fen: string;
+  goal: 'win' | 'draw';
+}
+
+/** Pieces in a FEN (kings included), or undefined if it isn't one. */
+export function piecesIn(fen: string): number | undefined {
+  const setup = parseFen(fen);
+  return setup.isOk ? setup.value.board.occupied.size() : undefined;
+}
+
+/**
+ * Save a position you added (from a video, a book): due at once. With 7 pieces or fewer it's played
+ * against the tablebase; with more, against a weaker Stockfish (practical). Editing one keeps its record.
+ */
+export async function saveCustomEndgame(input: CustomInput, id?: string): Promise<string> {
+  const old = id ? await db.endgames.get(id) : undefined;
+  const key = old?.id ?? customDrillId(uid());
+  const pieces = piecesIn(input.fen) ?? 0;
+  const { fen, goal, ...info } = input;
+  const custom: CustomEndgame = { ...info, addedAt: old?.custom?.addedAt ?? Date.now() };
+  const changed = !old || old.fen !== fen || old.goal !== goal;
+  await db.endgames.put({
+    ...(old ?? newProgress(key, 'custom')),
+    source: 'custom',
+    fen,
+    goal,
+    practical: pieces > TB_PIECES,
+    custom,
+    // A new position (or a changed one) starts again.
+    ...(changed ? { tries: 0, clean: 0, streak: 0, step: 0, due: Date.now(), lastAt: undefined, lastClean: undefined } : {}),
+  });
+  return key;
+}
+
+export async function deleteEndgame(id: string): Promise<void> {
+  await db.endgames.delete(id);
+}
+
+/** Your note on a drill (what went wrong, the plan), kept with it. */
+export async function saveEndgameNote(id: string, note: string): Promise<void> {
+  const p = await db.endgames.get(id);
+  if (p) await db.endgames.put({ ...p, note: note.trim() || undefined });
 }
 
 /**

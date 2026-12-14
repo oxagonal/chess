@@ -10,16 +10,23 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Chess } from 'chessops/chess';
 import { makeFen, parseFen } from 'chessops/fen';
 import { db } from '../db/db';
+import { updateSettings, useSettings } from '../db/settings';
+import { AddEndgame } from '../components/AddEndgame';
+import { PracticalDrill } from '../components/PracticalDrill';
+import { AskFirst, ClockFace, DrillNote, LineQuiz, useDrillClock } from '../components/EndgameParts';
+import { endgameStats, endgamesMatter, fmtSeconds } from '../lib/endgameGames';
+import { videoTime } from '../lib/endgameInput';
+import type { StoredGame } from '../lib/types';
 import { PHONE_QUERY, useActivityClock, useMediaQuery, useNow } from '../hooks';
 import { Board } from '../components/Board';
 import { useBoardScale } from '../components/BoardGrip';
 import { EndgameAnalysis } from '../components/EndgameAnalysis';
 import { MiniBoard } from '../components/MiniBoard';
 import { fmtDate, MoreMenu } from '../components/ui';
-import { ENDGAME_DRILLS, ENDGAME_GROUPS, type EndgameDrill } from '../data/endgames';
+import { ENDGAME_DRILLS, ENDGAME_GROUPS, methodChoices, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
-import { bestReplies, finished, isDue, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
-import { chooseReply, onScan, recordTry, scanCutShort, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
+import { bestReplies, clockFor, finished, isDue, timedNow, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
+import { chooseReply, onScan, recordTry, saveEndgameNote, scanCutShort, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
@@ -27,7 +34,7 @@ import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../service
 import { TodayNext } from '../components/TodayCard';
 import type { PageProps } from '../App';
 
-/** A drill to play: a classic one, or a position from your game. */
+/** A drill to play: a classic one, a position from your game, or one you added. */
 interface Playable {
   id: string;
   title: string;
@@ -38,6 +45,15 @@ interface Playable {
   /** From your game: what you played there, and what kept it. */
   game?: NonNullable<EndgameProgress['game']>;
   progress?: EndgameProgress;
+  /** More than 7 pieces: against Stockfish, judged by the result. */
+  practical?: boolean;
+  /** One you added: where it's from, and the moves shown there. */
+  custom?: EndgameProgress['custom'];
+  /** A classic: its kind, its method (asked before you play it again), whether it's core. */
+  group?: string;
+  method?: string;
+  core?: boolean;
+  hard?: boolean;
 }
 
 const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
@@ -47,22 +63,37 @@ const turnOf = (fen: string): Color => (fen.split(' ')[1] === 'b' ? 'black' : 'w
 const goalText = (p: Pick<Playable, 'fen' | 'goal'>) => `${sideName(turnOf(p.fen))} to play and ${p.goal}`;
 
 function fromDrill(d: EndgameDrill, progress?: EndgameProgress): Playable {
-  return { id: d.id, title: plainText(d.title), fen: d.fen, goal: d.goal, mate: d.mate, hint: plainText(d.hint), progress };
+  return { id: d.id, title: plainText(d.title), fen: d.fen, goal: d.goal, mate: d.mate, hint: plainText(d.hint), progress, group: d.group, method: d.method, core: d.core, hard: d.hard };
 }
 function fromGame(p: EndgameProgress): Playable | undefined {
   if (!p.fen || !p.goal || !p.game) return undefined;
-  return { id: p.id, title: `Against ${p.game.opponent}, ${fmtDate(p.game.playedAt)}`, fen: p.fen, goal: p.goal, game: p.game, progress: p };
+  return { id: p.id, title: `Against ${p.game.opponent}, ${fmtDate(p.game.playedAt)}`, fen: p.fen, goal: p.goal, game: p.game, progress: p, practical: p.practical };
 }
+function fromCustom(p: EndgameProgress): Playable | undefined {
+  if (!p.fen || !p.goal || !p.custom) return undefined;
+  return { id: p.id, title: p.custom.title, fen: p.fen, goal: p.goal, hint: p.custom.idea, custom: p.custom, progress: p, practical: p.practical };
+}
+
+/** What happened in your game there, in a few words (the card's tag). */
+const KIND_TAG: Record<NonNullable<NonNullable<EndgameProgress['game']>['kind']>, string> = {
+  slip: 'Slipped',
+  resigned: 'Resigned too soon',
+  agreed: 'Drawn too soon',
+  conversion: 'Not converted',
+  hold: 'Not held',
+};
 
 /**
  * The list, or a drill: #/endgames?drill=<id> plays it, picking it up where you were if you'd left it
- * (services/exercises keeps its moves for the session); ?drill=next plays the next one due.
+ * (services/exercises keeps its moves for the session); ?drill=next plays the next one due; ?add=1
+ * adds a position of your own, ?edit=<id> changes one.
  */
 export function EndgamesPage({ route }: PageProps) {
-  useActivityClock({ third: 'study', topic: 'endgames', what: 'endgames' });
   const rows = useLiveQuery(() => db.endgames.toArray(), []);
   const now = useNow();
   const drillId = route.query.get('drill') ?? undefined;
+  const adding = route.query.get('add') === '1';
+  const editId = route.query.get('edit') ?? undefined;
   const scan = useScan();
   // Your new games' endgames are checked whenever you come here (each game once), once the page is up;
   // not on its own if the last check was cut off while it read them.
@@ -77,10 +108,14 @@ export function EndgamesPage({ route }: PageProps) {
     () => (rows ?? []).filter((r) => r.source === 'game' && r.fen).map(fromGame).filter((x): x is Playable => !!x).sort((a, b) => b.game!.playedAt - a.game!.playedAt),
     [rows],
   );
-  const all = useMemo(() => [...fromGames, ...ENDGAME_DRILLS.map((d) => fromDrill(d, progress.get(d.id)))], [fromGames, progress]);
-  // Next: what's due (your games' first), then the classics you haven't done, in order.
-  const due = all.filter((p) => isDue(p.progress, now) || (p.game && !p.progress?.tries));
-  const fresh = all.filter((p) => !p.game && !p.progress?.tries);
+  const yours = useMemo(
+    () => (rows ?? []).filter((r) => r.source === 'custom').map(fromCustom).filter((x): x is Playable => !!x).sort((a, b) => (b.custom?.addedAt ?? 0) - (a.custom?.addedAt ?? 0)),
+    [rows],
+  );
+  const all = useMemo(() => [...fromGames, ...yours, ...ENDGAME_DRILLS.map((d) => fromDrill(d, progress.get(d.id)))], [fromGames, yours, progress]);
+  // Next: what's due (your games' first, then yours), then the classics you haven't done, in order.
+  const due = all.filter((p) => isDue(p.progress, now) || ((p.game || p.custom) && !p.progress?.tries));
+  const fresh = all.filter((p) => !p.game && !p.custom && !p.progress?.tries);
   const next = (skip?: string) => [...due, ...fresh].find((p) => p.id !== skip);
   // "The next one": its own address in its place (the list if there's none).
   const nextId = rows && drillId === 'next' ? (next()?.id ?? '') : undefined;
@@ -94,45 +129,69 @@ export function EndgamesPage({ route }: PageProps) {
     [progress],
   );
   const playing = drillId && drillId !== 'next' ? all.find((p) => p.id === drillId) : undefined;
+  // Time here is study (endgames); going over your own games' endgames is part of reviewing your games.
+  useActivityClock(playing?.game ? { third: 'games', what: 'review', refId: playing.game.id } : { third: 'study', topic: 'endgames', what: 'endgames' });
 
   if (!rows || drillId === 'next') return null;
-  if (playing)
+  if (adding || editId)
     return (
-      <Player
-        key={playing.id}
-        drill={playing}
-        onBack={() => {
-          // Left on purpose: nothing to pick up again.
-          keepDrill(null);
-          navigate('endgames');
-        }}
-        onNext={() => {
-          const n = next(playing.id);
-          if (n) replaceHash(endgameHref(n.id));
-        }}
-        hasNext={!!next(playing.id)}
+      <AddEndgame
+        key={editId ?? 'new'}
+        editing={editId ? progress.get(editId) : undefined}
+        onDone={(id) => (id && !editId ? replaceHash(endgameHref(id)) : navigate('endgames'))}
       />
     );
+  if (playing) {
+    const back = () => {
+      // Left on purpose: nothing to pick up again.
+      keepDrill(null);
+      navigate('endgames');
+    };
+    const onNext = () => {
+      const n = next(playing.id);
+      if (n) replaceHash(endgameHref(n.id));
+    };
+    if (playing.practical)
+      return (
+        <PracticalDrill
+          key={playing.id}
+          drill={{ ...playing, url: playing.custom?.url, line: playing.custom?.line, editHref: playing.custom ? href('endgames', { edit: playing.id }) : undefined }}
+          onBack={back}
+          onNext={onNext}
+          hasNext={!!next(playing.id)}
+        />
+      );
+    return <Player key={playing.id} drill={playing} onBack={back} onNext={onNext} hasNext={!!next(playing.id)} />;
+  }
 
   const learned = (ps: Playable[]) => ps.filter((p) => (p.progress?.clean ?? 0) > 0).length;
   const classics = groups.flatMap((g) => g.items);
+  const core = classics.filter((p) => p.core);
+  const coreDone = core.length > 0 && learned(core) === core.length;
   const up = next();
   // Nothing due or new: when the first comes back.
   const back = up ? undefined : Math.min(...all.map((p) => p.progress?.due ?? Infinity));
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const sections = [{ name: 'From your games', id: 'eg-games', items: fromGames }, ...groups];
+  const sections = [{ name: 'From your games', id: 'eg-games', items: fromGames }, { name: 'Your positions', id: 'eg-yours', items: yours }, ...groups];
+  const upDue = !!up && (isDue(up.progress, now) || ((up.game || up.custom) && !up.progress?.tries));
   return (
     <div className="col endgames-page" style={{ gap: 14 }}>
-      <div>
+      <div className="row">
         <a className="btn small ghost" href={href('puzzles')}>
           ‹ Exercises
+        </a>
+        <span className="spacer" />
+        <a className="btn small" href={href('endgames', { add: '1' })}>
+          + Add a position
         </a>
       </div>
       <div className="col" style={{ gap: 4 }}>
         <h1 style={{ margin: 0 }}>Endgames</h1>
         <p className="muted small" style={{ margin: 0 }}>
-          Played against perfect defense from Lichess’s tablebase, so a move that lets the win or the draw slip is caught at once. Each one comes back
-          later, and sooner if you slipped. Time here counts as study on the <a href={href('plan')}>Plan</a> tab.
+          Learn a short core of positions until you can play them cold, then spend your endgame time on real ones: from your own games, and positions
+          you add. With 7 pieces or fewer you play against perfect defense from Lichess’s tablebase; with more, against Stockfish at your chosen
+          strength, judged by the result. Each comes back later, sooner if it went wrong. Time here counts as study on the{' '}
+          <a href={href('plan')}>Plan</a> tab (your games’ endgames count as reviewing your games).
         </p>
       </div>
 
@@ -143,10 +202,12 @@ export function EndgamesPage({ route }: PageProps) {
               <Thumb fen={up.fen} />
             </button>
             <div className="col eg-hero-text">
-              <span className="eg-kicker">{isDue(up.progress, now) || (up.game && !up.progress?.tries) ? (up.game ? 'Up next · from your game' : 'Up next · due again') : 'Up next · new'}</span>
-              <h2 style={{ margin: 0 }}>{up.title}</h2>
+              <span className="eg-kicker">
+                {upDue ? (up.game ? 'Up next · from your game' : up.custom ? 'Up next · your position' : 'Up next · due again') : 'Up next · new'}
+              </span>
+              <h2 style={{ margin: 0 }}>{up.progress?.tries && up.group ? `${up.group}: what’s the result?` : up.title}</h2>
               <GoalChip p={up} />
-              {up.game && <span className="muted small">You played {up.game.played} there.</span>}
+              {up.game && <span className="muted small">{up.game.kind && up.game.kind !== 'slip' ? KIND_TAG[up.game.kind] : `You played ${up.game.played} there`}.</span>}
               <div className="row eg-hero-actions">
                 <button className="primary" onClick={() => setPlaying(up)}>
                   {due.length > 1 ? `Practice ${due.length} due` : 'Play'}
@@ -162,11 +223,17 @@ export function EndgamesPage({ route }: PageProps) {
           </div>
         )}
         <div className="eg-stats">
-          <Stat value={`${learned(classics)}/${classics.length}`} label="learned" />
+          <Stat value={`${learned(core)}/${core.length}`} label="core learned" />
           <Stat value={String(due.length)} label="due" warn={due.length > 0} />
           <Stat value={String(fromGames.length)} label="from your games" />
         </div>
       </div>
+      {coreDone && (
+        <div className="note small">
+          <b>Core done.</b> You know the positions you can’t play without; from here they only come back now and then (the gaps grow to a year). Put
+          your endgame time into practical endgames: the ones from your games, and positions you add.
+        </div>
+      )}
 
       <nav className="row eg-jump" aria-label="Sections">
         {sections.map((s) => {
@@ -199,24 +266,132 @@ export function EndgamesPage({ route }: PageProps) {
             ? `Checking your games’ endgames…${scan.total ? ` ${scan.done} of ${scan.total}` : ''}${scan.found ? ` · ${scan.found} found` : ''}`
             : held
               ? 'The last check of your games was cut off before it finished, so it waits for you this time.'
-              : 'Your games of the last six months that got down to 7 pieces or fewer. Where you let a win or a draw slip, the position is here to play again.'}
+              : 'From your games of the last six months: with 7 pieces or fewer, where the tablebase says you let a win or a draw slip (or resigned, or agreed a draw, too soon); with more, from games the computer has reviewed, where you were clearly winning and didn’t win, or level and lost.'}
           {scan.error && <span className="error-text"> {scan.error}</span>}
         </div>
         {scan.running && <div className="eg-scan" style={{ '--p': scan.total ? `${(100 * scan.done) / scan.total}%` : '0%' } as CSSProperties} />}
         {fromGames.length > 0 ? (
           <DrillCards items={fromGames} now={now} onPlay={setPlaying} />
         ) : (
-          !scan.running && <div className="muted small">{scan.total ? 'No slips in the games checked.' : 'Nothing yet.'}</div>
+          !scan.running && <div className="muted small">{scan.total ? 'Nothing to practice in the games checked.' : 'Nothing yet.'}</div>
         )}
+      </section>
+
+      <section className="col eg-section" id="eg-yours">
+        <SectionHead name="Your positions" items={yours} learned={learned(yours)}>
+          <a className="btn small" href={href('endgames', { add: '1' })}>
+            + Add
+          </a>
+        </SectionHead>
+        <div className="muted small">
+          Positions from videos, books and lessons: paste a FEN or a Lichess link, or set one up, with the idea in your words and the moves shown
+          (you guess your side’s before you play it out).
+        </div>
+        {yours.length > 0 && <DrillCards items={yours} now={now} onPlay={setPlaying} />}
       </section>
 
       {groups.map((g) => (
         <section key={g.id} className="col eg-section" id={g.id}>
           <SectionHead name={g.name} items={g.items} learned={learned(g.items)} />
+          {g.name === 'Trade or not' && <div className="muted small">Whether to go into a pawn ending (or out of one): count it out before you trade.</div>}
           <DrillCards items={g.items} now={now} onPlay={setPlaying} />
         </section>
       ))}
+
+      <EndgameStatsPanel />
+      <EndgameSettings />
     </div>
+  );
+}
+
+/** Do endgames decide your games? From your games with a computer review (the last 300 of three months). */
+function EndgameStatsPanel() {
+  const settings = useSettings();
+  // Once when the page opens (not live: the background review writes to your games every few seconds).
+  const [stats, setStats] = useState<ReturnType<typeof endgameStats>>();
+  useEffect(() => {
+    let off = false;
+    void (async () => {
+      const since = Date.now() - 90 * 86_400_000;
+      const games: Pick<StoredGame, 'sans' | 'userColor' | 'userScore' | 'review'>[] = [];
+      // One at a time, the newest 1500 at most, keeping only what's needed: reviews are big (a phone
+      // can't hold months of them at once).
+      await db.games
+        .where('playedAt')
+        .aboveOrEqual(since)
+        .reverse()
+        .limit(1500)
+        .until(() => games.length >= 300)
+        .each((g) => {
+          if (g.review?.evals?.length && g.review.complete !== false) games.push({ sans: g.sans, userColor: g.userColor, userScore: g.userScore, review: { ...g.review, best: [], lines: undefined, second: undefined } });
+        });
+      if (!off) setStats(endgameStats(games));
+    })();
+    return () => {
+      off = true;
+    };
+  }, []);
+  if (!stats || stats.analyzed < 10) return null;
+  const dropped = stats.decided + stats.decidedBefore;
+  const matter = endgamesMatter(stats);
+  return (
+    <section className="col eg-section panel" id="eg-stats" style={{ gap: 6 }}>
+      <h2 style={{ margin: 0 }}>Do endgames decide your games?</h2>
+      <div className="small">
+        Of your last {stats.analyzed} games the computer reviewed, {stats.reached} got to an endgame.
+        {dropped > 0 && (
+          <>
+            {' '}
+            In the {dropped} you didn’t win where one move cost you the most, it came in the endgame in <b>{stats.decided}</b> (
+            {Math.round((100 * stats.decided) / dropped)}%).
+          </>
+        )}
+        {stats.winning > 0 && (
+          <>
+            {' '}
+            You won <b>{stats.converted}</b> of the {stats.winning} endgames where you were clearly winning.
+          </>
+        )}
+      </div>
+      <div className="muted small">
+        The middlegame always shows the bigger swings, so a small share here is normal (Nate Solon). Studer and Solon both say: study endgames if
+        your own games are decided in them.
+      </div>
+      {matter && settings.studyFocus !== 'endgames' && (
+        <div className="row" style={{ gap: 8 }}>
+          <span className="small">Endgames cost you points: they’re a good study focus.</span>
+          <button className="small primary" onClick={() => void updateSettings({ studyFocus: 'endgames' })}>
+            Make endgames my study focus
+          </button>
+        </div>
+      )}
+      {settings.studyFocus === 'endgames' && <div className="muted small">Endgames are your study focus (Plan tab).</div>}
+    </section>
+  );
+}
+
+/** The clock and the practical opponent's strength. */
+function EndgameSettings() {
+  const s = useSettings();
+  if (!s.loaded) return null;
+  return (
+    <section className="col eg-section" id="eg-settings" style={{ gap: 6 }}>
+      <h2 style={{ margin: 0 }}>Settings</h2>
+      <label className="check small">
+        <input type="checkbox" checked={s.endgameClock} onChange={(e) => void updateSettings({ endgameClock: e.target.checked })} />
+        Play drills I know against a clock (after 2 clean finishes in a row: a minute plus 3 seconds a move, more for the long ones)
+      </label>
+      <label className="field small" style={{ maxWidth: 360 }}>
+        <span>Stockfish’s strength in practical endgames (more than 7 pieces)</span>
+        <select value={s.endgameElo} onChange={(e) => void updateSettings({ endgameElo: Number(e.target.value) })}>
+          {[1400, 1600, 1800, 2000, 2200, 2400, 2700, 3000].map((e) => (
+            <option key={e} value={e}>
+              About {e}
+            </option>
+          ))}
+        </select>
+      </label>
+    </section>
   );
 }
 
@@ -269,13 +444,16 @@ function useNearScreen(ref: RefObject<HTMLElement | null>): boolean {
   return near;
 }
 
-/** "White to win", with a dot for the side. */
-function GoalChip({ p }: { p: Pick<Playable, 'fen' | 'goal' | 'mate'> }) {
+/**
+ * "White to win", with a dot for the side; once you've played it, only "White to play": the result is
+ * yours to say before you move.
+ */
+function GoalChip({ p }: { p: Pick<Playable, 'fen' | 'goal' | 'mate' | 'progress'> }) {
   const side = turnOf(p.fen);
   return (
     <span className="eg-goal">
       <i className={`eg-side ${side}`} />
-      {sideName(side)} to {p.goal === 'draw' ? 'draw' : p.mate ? 'mate' : 'win'}
+      {p.progress?.tries ? `${sideName(side)} to play` : `${sideName(side)} to ${p.goal === 'draw' ? 'draw' : p.mate ? 'mate' : 'win'}`}
     </span>
   );
 }
@@ -320,8 +498,8 @@ const DrillCards = memo(function DrillCards({ items, now, onPlay }: { items: Pla
         const tried = !!pr?.tries;
         const due = tried && isDue(pr, now);
         const fresh = !tried;
-        const hard = ENDGAME_DRILLS.find((d) => d.id === p.id)?.hard;
         const pips = REVIEW_DAYS.length - 1;
+        const time = videoTime(p.custom?.url);
         return (
           <button key={p.id} className={`eg-card${due || (fresh && p.game) ? ' due' : ''}`} onClick={() => onPlay(p)} title={tried ? `${pr!.clean} of ${pr!.tries} clean` : undefined}>
             <span className="eg-thumb">
@@ -330,10 +508,18 @@ const DrillCards = memo(function DrillCards({ items, now, onPlay }: { items: Pla
             <span className="eg-card-body">
               <span className="eg-card-title">
                 {p.title}
-                {hard && <span className="eg-tag">Hard</span>}
+                {p.core && <span className="eg-tag core">Core</span>}
+                {p.hard && <span className="eg-tag">Hard</span>}
+                {p.practical && <span className="eg-tag practical" title="More than 7 pieces: against Stockfish, judged by the result">Practical</span>}
               </span>
               <GoalChip p={p} />
-              {p.game && <span className="muted small">You played {p.game.played}</span>}
+              {p.game && <span className="muted small">{p.game.kind && p.game.kind !== 'slip' ? KIND_TAG[p.game.kind] : `You played ${p.game.played}`}</span>}
+              {p.custom && (
+                <span className="muted small">
+                  {p.custom.line?.length ? `${p.custom.line.length} moves shown` : 'Your position'}
+                  {time ? ` · video at ${time}` : ''}
+                </span>
+              )}
               <span className="eg-status">
                 {due ? (
                   <span className="badge due">Due</span>
@@ -366,7 +552,7 @@ function sameCards(a: { items: Playable[]; now: number; onPlay: unknown }, b: { 
     a.items.length === b.items.length &&
     a.items.every((p, i) => {
       const q = b.items[i];
-      return p.id === q.id && p.fen === q.fen && p.progress?.modifiedAt === q.progress?.modifiedAt && p.progress?.due === q.progress?.due;
+      return p.id === q.id && p.fen === q.fen && p.title === q.title && p.progress?.modifiedAt === q.progress?.modifiedAt && p.progress?.due === q.progress?.due && p.progress?.tries === q.progress?.tries;
     })
   );
 }
@@ -428,6 +614,8 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
     keptVariant ? { fen: keptVariant.fen, title: keptVariant.variant?.title ?? drill.title, hint: keptVariant.variant?.hint ?? drill.hint ?? '' } : undefined,
   );
   const [asked, setAsked] = useState(0);
+  // A position you added with the moves shown: guess through them first (not when picking up where you were).
+  const [quizDone, setQuizDone] = useState(!drill.custom?.line?.length || !!saved);
   const last = useRef<string>(undefined);
   useEffect(() => {
     if (!classic || !wantVariant) return;
@@ -478,6 +666,8 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
         <div className="panel">This position can’t be played here: it isn’t one the tablebase knows (7 pieces or fewer, a legal position not yet over).</div>
       </div>
     );
+  if (!quizDone)
+    return <LineQuiz start={start} line={drill.custom!.line!} title={drill.title} onDone={() => setQuizDone(true)} onSkip={() => setQuizDone(true)} />;
   return (
     <Drill
       key={shown.fen}
@@ -530,6 +720,14 @@ function Drill({
 }) {
   // You play the side to move in the drill's position.
   const you = start.turn;
+  const settings = useSettings();
+  // Played before (and not picked up where you were): say the result, and for a classic the method,
+  // before your first move.
+  const [asked, setAsked] = useState(() => !!saved || !(drill.progress?.tries ?? 0));
+  const [choices] = useState(() => {
+    const d = ENDGAME_DRILLS.find((x) => x.id === drill.id);
+    return d ? { right: d.method, choices: methodChoices(d) } : undefined;
+  });
   const [line, setLine] = useState<Ply[]>(() => (saved ? replay(start, saved.moves) : [{ pos: start }]));
   // The tablebase's answer for a position you're to move in.
   const [answer, setAnswer] = useState<{ fen: string; tb: TbAnswer }>();
@@ -593,9 +791,18 @@ function Drill({
   const fen = useMemo(() => makeFen(cur.pos.toSetup()), [cur]);
   const tb = answer?.fen === fen ? answer.tb : undefined;
   const yourTurn = cur.pos.turn === you;
-  const playing = !over && !slipped && !demo && !analysis;
+  const playing = asked && !over && !slipped && !demo && !analysis;
   // Waiting for the tablebase: your position's answer, or their reply.
   const waiting = playing && !error && (!yourTurn || !tb);
+  // Against the clock once you know it (2 clean in a row); a drill picked up again isn't timed.
+  const late = useRef(false);
+  const clock = useDrillClock(settings.endgameClock && timedNow(drill.progress) && !saved, playing && !waiting && yourTurn, clockFor({ hard: drill.hard }));
+  useEffect(() => {
+    if (!clock.out || over) return;
+    late.current = true;
+    setFeedback({ kind: 'bad', text: 'Out of time. Play on, but it comes back tomorrow.' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clock.out]);
   // Waiting this long for the tablebase: say it's slow, so the drill doesn't look frozen.
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -743,11 +950,20 @@ function Drill({
   const finish = (text: string, tail?: string) => {
     setOver(true);
     if (practice.current) return setFeedback({ kind: 'done', text: `${text} (Practice from the analysis board: the drill’s result stands.)` });
-    const ok = slips.current === 0 && !help.current && !tail;
+    const ok = slips.current === 0 && !help.current && !tail && !late.current;
     void recordTry(drill.id, ok, drill.progress);
     setFeedback({
       kind: 'done',
-      text: `${text} ${tail ?? (ok ? 'Clean. It comes back in a while to make sure it sticks.' : slips.current ? 'You slipped on the way, so it comes back tomorrow.' : 'You had help, so it comes back tomorrow.')}`,
+      text: `${text} ${
+        tail ??
+        (ok
+          ? 'Clean. It comes back in a while to make sure it sticks.'
+          : slips.current
+            ? 'You slipped on the way (or got the result wrong first), so it comes back tomorrow.'
+            : late.current
+              ? 'You ran out of time, so it comes back tomorrow.'
+              : 'You had help, so it comes back tomorrow.')
+      }`,
     });
   };
 
@@ -776,6 +992,7 @@ function Drill({
     const next = [...line, { pos: played.pos, uci: played.uci, san: played.san }];
     setLine(next);
     setArrow(undefined);
+    clock.add();
     if (!j.ok) {
       slips.current++;
       setFlash('bad');
@@ -850,6 +1067,8 @@ function Drill({
     setFlash(null);
     setError(undefined);
     slips.current = 0;
+    late.current = false;
+    clock.reset();
     practice.current = false;
     setHelped(help.current);
     setFeedback({ kind: 'info', text: goalText(drill) + '.' });
@@ -932,12 +1151,44 @@ function Drill({
   );
   const gameNote = drill.game && (
     <>
-      In the game you played <b>{drill.game.played}</b> here
+      {drill.game.kind === 'resigned' ? (
+        <>In the game you resigned here</>
+      ) : drill.game.kind === 'agreed' ? (
+        <>In the game a draw was agreed here</>
+      ) : (
+        <>
+          In the game you played <b>{drill.game.played}</b> here
+        </>
+      )}
+      {drill.game.clock !== undefined ? <>, with {fmtSeconds(drill.game.clock)} on your clock</> : null}
       {revealed && drill.game.best.length ? <>; what kept it: {drill.game.best.slice(0, 4).join(', ')}{drill.game.best.length > 4 ? '…' : ''}</> : null}
       . <a href={href(`games/${encodeURIComponent(drill.game.id)}`, { ply: String(drill.game.ply) })}>Open the game</a>
     </>
   );
-  const feedbackEl = demo ? (
+  const askEl = !asked && (
+    <AskFirst
+      side={you}
+      goal={drill.goal}
+      method={choices}
+      onDone={(a) => {
+        if (!a.ok) slips.current++;
+        setAsked(true);
+        setFeedback({ kind: a.ok ? 'good' : 'bad', text: `${a.text} ${goalText(drill)}.` });
+      }}
+    />
+  );
+  const noteEl = asked && drill.progress?.note && !over && <div className="note small">Your note from last time: {drill.progress.note}</div>;
+  const writeNoteEl = over && !demo && drill.game && (
+    <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />
+  );
+  const sourceEl = drill.custom?.url && (
+    <a href={drill.custom.url} target="_blank" rel="noreferrer">
+      Where it’s from{videoTime(drill.custom.url) ? ` (${videoTime(drill.custom.url)})` : ''}
+    </a>
+  );
+  // Until you've said the result: the kind of endgame, not its name (names give the method away).
+  const titleShown = asked ? drill.title : drill.group ? `${drill.group}: what’s the result?` : 'What’s the result?';
+  const feedbackEl = !asked ? askEl : demo ? (
     <div className="feedback">
       {demoDone
         ? `${demo.end || 'That’s the idea.'} Now try it yourself.`
@@ -1039,6 +1290,11 @@ function Drill({
         Textbook position
       </button>
     ),
+    drill.custom && (
+      <a key="edit" className="btn small ghost" href={href('endgames', { edit: drill.id })}>
+        Edit the position
+      </a>
+    ),
   ];
 
   // Phones: one screen, like a puzzle: a bar on top (the way back, the drill, Next), the board as big
@@ -1052,7 +1308,8 @@ function Drill({
             <button className="btn small ghost" onClick={onBack} title="Back to the endgames">
               ‹ Endgames
             </button>
-            <b className="eg-title">{drill.title}</b>
+            <b className="eg-title">{titleShown}</b>
+            <ClockFace clock={clock} running={playing && !waiting && yourTurn} />
             {hasNext && (
               <button className="small" onClick={onNext}>
                 Next ▸
@@ -1070,8 +1327,11 @@ function Drill({
               {waitingEl}
               {lineEl}
               {hintEl}
-              {gameNote && <div className="muted small">{gameNote}</div>}
+              {noteEl}
+              {asked && gameNote && <div className="muted small">{gameNote}</div>}
+              {sourceEl && <div className="small">{sourceEl}</div>}
               {helpedEl}
+              {writeNoteEl}
               {over && !demo && <TodayNext after="endgame" className="small" />}
             </div>
             <div className="pp-actions">
@@ -1111,6 +1371,7 @@ function Drill({
             ‹ Endgames
           </button>
           <span className="spacer" />
+          <ClockFace clock={clock} running={playing && !waiting && yourTurn} />
           {hasNext && (
             <button className={`small ${over ? 'primary' : ''}`} onClick={onNext}>
               Next ▸
@@ -1118,15 +1379,19 @@ function Drill({
           )}
         </div>
         <div className="panel col" style={{ gap: 8 }}>
-          <h2 style={{ margin: 0 }}>{drill.title}</h2>
-          <div className="muted small">
-            {goalText(drill)}. The other side defends perfectly.{gameNote && <> {gameNote}</>}
-          </div>
+          <h2 style={{ margin: 0 }}>{titleShown}</h2>
+          {asked && (
+            <div className="muted small">
+              {goalText(drill)}. The other side defends perfectly.{gameNote && <> {gameNote}</>}
+              {sourceEl && <> {sourceEl}</>}
+            </div>
+          )}
           {feedbackEl}
           {errorEl}
           {waitingEl}
           {lineEl}
           {hintEl}
+          {noteEl}
           {demo && (
             <div className="row" style={{ gap: 6 }}>
               {demoButtons}
@@ -1143,6 +1408,7 @@ function Drill({
             {moreButtons}
           </div>
           {helpedEl}
+          {writeNoteEl}
         </div>
         {over && !demo && <TodayNext after="endgame" className="small" />}
       </div>

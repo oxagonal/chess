@@ -1,0 +1,442 @@
+/**
+ * A practical endgame: more pieces than the tablebase knows, played against Stockfish at your chosen
+ * strength (a club player who fights back, not an engine that plays inhumanly or throws material away
+ * once lost) and judged by the result, not move by move (lib/endgame practicalVerdict): converted once
+ * it's clearly won or the tablebase confirms it at 7 pieces; held after 20 moves level; slipped once the
+ * edge is gone (or it's lost). From your games' endgames you didn't convert or hold (Solon: replay them
+ * against a strong engine until you can) and positions you added. Help (a move shown, the idea, a move
+ * taken back) means it comes back tomorrow, like any drill.
+ */
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Chess } from 'chessops/chess';
+import { makeFen, parseFen } from 'chessops/fen';
+import { Board } from './Board';
+import { useBoardScale } from './BoardGrip';
+import { EndgameAnalysis } from './EndgameAnalysis';
+import { AskFirst, ClockFace, DrillNote, LineQuiz, useDrillClock } from './EndgameParts';
+import { MoreMenu } from './ui';
+import { TodayNext } from './TodayCard';
+import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
+import { clockFor, evalFor, outcomeOf, practicalByTablebase, practicalVerdict, TB_PIECES, timedNow, type EndgameProgress, type PracticalVerdict } from '../lib/endgame';
+import { fmtSeconds } from '../lib/endgameGames';
+import { useSettings } from '../db/settings';
+import { PHONE_QUERY, useMediaQuery } from '../hooks';
+import { href } from '../router';
+import { bestMoveFor, opponentMove } from '../services/engine';
+import { recordTry, saveEndgameNote } from '../services/endgames';
+import { holdForReview } from '../services/backgroundReview';
+import { probe } from '../services/tablebase';
+
+export interface PracticalProps {
+  drill: {
+    id: string;
+    title: string;
+    fen: string;
+    goal: 'win' | 'draw';
+    hint?: string;
+    game?: EndgameProgress['game'];
+    progress?: EndgameProgress;
+    url?: string;
+    /** One you added: the moves shown with it (guessed through first). */
+    line?: string[];
+    /** One you added: change it. */
+    editHref?: string;
+  };
+  onBack: () => void;
+  onNext: () => void;
+  hasNext: boolean;
+}
+
+interface Ply {
+  pos: Chess;
+  uci?: string;
+  san?: string;
+}
+
+const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
+const startOf = (fen: string): Chess | undefined => {
+  const s = parseFen(fen);
+  if (!s.isOk) return undefined;
+  const p = Chess.fromSetup(s.value);
+  return p.isOk && !p.value.isEnd() ? p.value : undefined;
+};
+
+/** How the board itself ended it, if it did: mate, stalemate, not enough to mate, a third repetition, 50 moves. */
+function boardEnd(pos: Chess, hist: Ply[], you: Color, goal: 'win' | 'draw'): PracticalVerdict | undefined {
+  if (pos.isCheckmate()) return pos.turn === you ? { result: 'slipped', why: 'Checkmate: you’re mated.' } : { result: 'done', why: 'Checkmate.' };
+  const drawn = pos.isStalemate()
+    ? 'Stalemate'
+    : pos.isInsufficientMaterial()
+      ? 'Not enough material left to mate'
+      : hist.filter((p) => keyOf(p.pos) === keyOf(pos)).length >= 3
+        ? 'The same position a third time'
+        : pos.halfmoves >= 100
+          ? 'Fifty moves without a capture or a pawn move'
+          : undefined;
+  if (!drawn) return undefined;
+  return goal === 'draw' ? { result: 'done', why: `${drawn}: drawn. You held it.` } : { result: 'slipped', why: `${drawn}: it’s a draw, and the win is gone.` };
+}
+
+export function PracticalDrill({ drill, onBack, onNext, hasNext }: PracticalProps) {
+  const settings = useSettings();
+  const start = useMemo(() => startOf(drill.fen), [drill.fen]);
+  const phone = useMediaQuery(PHONE_QUERY);
+  const boardSize = useBoardScale('endgames');
+  // (While you play, the background review of your games waits: one Stockfish at a time is enough.)
+  useEffect(() => holdForReview(), []);
+  const [quizDone, setQuizDone] = useState(!drill.line?.length);
+  if (!start)
+    return (
+      <div className="col" style={{ gap: 10 }}>
+        <button className="small ghost" onClick={onBack}>
+          ‹ Endgames
+        </button>
+        <div className="panel">This position can’t be played: it isn’t a legal position that’s still going.</div>
+      </div>
+    );
+  if (!quizDone) return <LineQuiz start={start} line={drill.line!} title={drill.title} onDone={() => setQuizDone(true)} onSkip={() => setQuizDone(true)} />;
+  return <Practical key={drill.fen} start={start} drill={drill} elo={settings.endgameElo} timedOn={settings.endgameClock} phone={phone} boardSize={boardSize} onBack={onBack} onNext={onNext} hasNext={hasNext} />;
+}
+
+function Practical({
+  start,
+  drill,
+  elo,
+  timedOn,
+  phone,
+  boardSize,
+  onBack,
+  onNext,
+  hasNext,
+}: PracticalProps & { start: Chess; elo: number; timedOn: boolean; phone: boolean; boardSize: ReturnType<typeof useBoardScale> }) {
+  const you = start.turn;
+  const goalText = `${sideName(you)} to play and ${drill.goal}`;
+  const reviewing = (drill.progress?.tries ?? 0) > 0;
+  const [asked, setAsked] = useState(!reviewing);
+  const [line, setLine] = useState<Ply[]>([{ pos: start }]);
+  const [evals, setEvals] = useState<number[]>([]);
+  const [verdict, setVerdict] = useState<PracticalVerdict>();
+  const [feedback, setFeedback] = useState<{ kind: 'info' | 'good' | 'bad' | 'done'; text: string }>({ kind: 'info', text: `${goalText}. Stockfish plays the other side at about ${elo}.` });
+  const [thinking, setThinking] = useState(false);
+  const [arrow, setArrow] = useState<string>();
+  const [hint, setHint] = useState(false);
+  const [helped, setHelped] = useState(false);
+  const [analysis, setAnalysis] = useState(false);
+  const [error, setError] = useState<string>();
+  const wrongAnswer = useRef(false);
+  const late = useRef(false);
+  const cur = line[line.length - 1];
+  const yourTurn = cur.pos.turn === you;
+  const over = !!verdict;
+  const playing = asked && !over && !analysis;
+  const timed = timedOn && timedNow(drill.progress);
+  const clock = useDrillClock(timed, playing && yourTurn && !thinking, clockFor({ practical: true }));
+  const yourMoves = line.filter((_, i) => i > 0 && line[i - 1].pos.turn === you).length;
+  const startPly = (start.fullmoves - 1) * 2 + (start.turn === 'black' ? 1 : 0);
+
+  useEffect(() => {
+    if (clock.out && !over) {
+      late.current = true;
+      setFeedback({ kind: 'bad', text: 'Out of time. Play on, but it comes back tomorrow.' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clock.out]);
+
+  const finish = (v: PracticalVerdict, opts: { gaveUp?: boolean } = {}) => {
+    setVerdict(v);
+    setThinking(false);
+    const clean = v.result === 'done' && !helped && !wrongAnswer.current && !late.current && !opts.gaveUp;
+    void recordTry(drill.id, clean, drill.progress);
+    const tail = clean
+      ? 'Clean: it comes back in a while.'
+      : v.result === 'done'
+        ? `${helped ? 'You had help' : late.current ? 'You ran out of time' : 'You got the result wrong first'}, so it comes back tomorrow.`
+        : 'It comes back tomorrow.';
+    setFeedback({ kind: v.result === 'done' ? 'done' : 'bad', text: `${v.why} ${tail}` });
+  };
+
+  // After a move: did the board, or the tablebase (7 pieces or fewer, on your move), settle it?
+  const settle = async (pos: Chess, hist: Ply[]): Promise<boolean> => {
+    const b = boardEnd(pos, hist, you, drill.goal);
+    if (b) {
+      finish(b);
+      return true;
+    }
+    if (pos.turn === you && pos.board.occupied.size() <= TB_PIECES) {
+      try {
+        const tb = await probe(makeFen(pos.toSetup()));
+        const v = practicalByTablebase(outcomeOf(tb.category), drill.goal);
+        if (v) {
+          finish(v);
+          return true;
+        }
+      } catch {
+        // The tablebase didn't answer: play on.
+      }
+    }
+    return false;
+  };
+
+  // Their move: Stockfish at your chosen strength. Its evaluation of the position you left it is the
+  // verdict's measure.
+  useEffect(() => {
+    if (!playing || yourTurn) return;
+    let off = false;
+    setThinking(true);
+    const fen = makeFen(cur.pos.toSetup());
+    opponentMove(fen, elo).then(async (r) => {
+      if (off) return;
+      if (!r) {
+        setThinking(false);
+        return setError('Stockfish didn’t answer. Try again.');
+      }
+      const nextEvals = r.eval ? [...evals, evalFor(r.eval, you)] : evals;
+      setEvals(nextEvals);
+      const v = practicalVerdict(nextEvals, drill.goal, yourMoves);
+      if (v) return finish(v);
+      const played = playUci(cur.pos, r.uci);
+      if (!played) {
+        setThinking(false);
+        return setError('Stockfish’s move didn’t fit the board.');
+      }
+      const after = [...line, { pos: played.pos, uci: played.uci, san: played.san }];
+      setLine(after);
+      setThinking(false);
+      if (!(await settle(played.pos, after))) setFeedback({ kind: 'info', text: `${played.san}. Your move.` });
+    });
+    return () => {
+      off = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [line.length, playing, yourTurn, error]);
+
+  const onMove = async (uci: string) => {
+    if (!playing || !yourTurn || thinking) return;
+    const played = playUci(cur.pos, uci);
+    if (!played) return;
+    clock.add();
+    setArrow(undefined);
+    const after = [...line, { pos: played.pos, uci: played.uci, san: played.san }];
+    setLine(after);
+    setFeedback({ kind: 'info', text: `${played.san}. Stockfish is thinking…` });
+    await settle(played.pos, after);
+  };
+  const showMove = async () => {
+    setHelped(true);
+    const r = await bestMoveFor(makeFen(cur.pos.toSetup()));
+    if (r) setArrow(r.uci);
+  };
+  const takeBack = () => {
+    // Back to your last move (and their reply).
+    let i = line.length - 1;
+    while (i > 0 && line[i - 1].pos.turn !== you) i--;
+    if (i <= 0) return;
+    setHelped(true);
+    const kept = line.slice(0, i);
+    setLine(kept);
+    // One evaluation per reply of theirs: keep those to the moves still on the board.
+    setEvals(evals.slice(0, kept.filter((_, j) => j > 0 && kept[j - 1].pos.turn === you).length));
+    setArrow(undefined);
+    setFeedback({ kind: 'info', text: 'Taken back (it won’t count as clean). Your move.' });
+  };
+  const restart = () => {
+    setLine([{ pos: start }]);
+    setEvals([]);
+    setVerdict(undefined);
+    setArrow(undefined);
+    setError(undefined);
+    late.current = false;
+    clock.reset();
+    setFeedback({ kind: 'info', text: `${goalText}. From the start again.` });
+  };
+  const giveUp = () => finish({ result: 'slipped', why: 'Given up.' }, { gaveUp: true });
+
+  if (analysis)
+    return (
+      <EndgameAnalysis
+        title={drill.title}
+        start={start}
+        moves={line.slice(1).map((p) => ({ uci: p.uci!, tag: 'mine' as const }))}
+        slip={false}
+        orientation={you}
+        startPly={startPly}
+        gameMove={drill.game?.played}
+        backLabel="Back"
+        onClose={() => setAnalysis(false)}
+      />
+    );
+
+  const sans = line.slice(1).map((p) => p.san!);
+  const fromGame = drill.game && (
+    <>
+      {drill.game.kind === 'hold' ? 'It was about level here and you lost the game' : 'You were clearly winning here and didn’t win the game'}
+      {drill.game.clock !== undefined ? <> (you had {fmtSeconds(drill.game.clock)} on your clock)</> : null}. You played <b>{drill.game.played}</b>
+      {over && drill.game.best[0] ? <>; Stockfish preferred {drill.game.best[0]}</> : null}.{' '}
+      <a href={href(`games/${encodeURIComponent(drill.game.id)}`, { ply: String(drill.game.ply) })}>Open the game</a>
+    </>
+  );
+  const boardEl = (
+    <Board pos={cur.pos} orientation={you} interactive={playing && yourTurn && !thinking} lastMove={cur.uci} onMove={(u) => void onMove(u)} arrows={arrow ? [{ uci: arrow, brush: 'green' }] : undefined} />
+  );
+  const lastEval = evals[evals.length - 1];
+  const info = (
+    <>
+      {!asked ? (
+        <AskFirst
+          side={you}
+          goal={drill.goal}
+          onDone={(a) => {
+            wrongAnswer.current = !a.ok;
+            setAsked(true);
+            setFeedback({ kind: a.ok ? 'good' : 'bad', text: `${a.text} Stockfish plays the other side at about ${elo}.` });
+          }}
+        />
+      ) : (
+        <div className={`feedback ${feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : ''}`}>{feedback.text}</div>
+      )}
+      {error && (
+        <div className="error small row" style={{ gap: 8 }}>
+          <span>{error}</span>
+          <button className="small" onClick={() => setError(undefined)}>
+            Try again
+          </button>
+        </div>
+      )}
+      {thinking && !over && <div className="muted small">Stockfish is thinking…</div>}
+      {sans.length > 0 && <div className="mono small">{formatLine(sans, startPly)}</div>}
+      {over && lastEval !== undefined && Math.abs(lastEval) < 10_000 && <div className="muted small">Stockfish’s last evaluation: {lastEval >= 0 ? '+' : '−'}{(Math.abs(lastEval) / 100).toFixed(1)} for you.</div>}
+      {hint && drill.hint && <div className="note small">{drill.hint}</div>}
+      {drill.progress?.note && asked && <div className="note small">Your note: {drill.progress.note}</div>}
+      {helped && !over && <div className="muted small">With help, this try won’t count as clean.</div>}
+      {over && drill.game && (
+        <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />
+      )}
+      {over && <TodayNext after="endgame" className="small" />}
+    </>
+  );
+  const helpButtons = [
+    playing && yourTurn && (
+      <button key="move" className="small" onClick={() => void showMove()} disabled={thinking} title="Stockfish’s best move here (then it isn’t clean)">
+        Show a move
+      </button>
+    ),
+    drill.hint && !hint && (
+      <button key="hint" className="small" onClick={() => setHint(true)}>
+        Hint
+      </button>
+    ),
+    playing && yourMoves > 0 && (
+      <button key="back" className="small" onClick={takeBack} disabled={thinking} title="Take your last move back (then it isn’t clean)">
+        Take back
+      </button>
+    ),
+  ];
+  const moreButtons = [
+    playing && (
+      <button key="give-up" className="small ghost" onClick={giveUp}>
+        Give up
+      </button>
+    ),
+    <button key="restart" className="small ghost" onClick={restart}>
+      Start again
+    </button>,
+    drill.editHref && (
+      <a key="edit" className="btn small ghost" href={drill.editHref}>
+        Edit the position
+      </a>
+    ),
+  ];
+  const goOver = over && (
+    <button key="over" className={phone ? '' : 'small'} onClick={() => setAnalysis(true)}>
+      Go over it
+    </button>
+  );
+
+  if (phone)
+    return (
+      <div className="col puzzles phone endgame-drill">
+        <div className="pz-live">
+          <div className="row pz-toolbar eg-bar">
+            <button className="btn small ghost" onClick={onBack}>
+              ‹ Endgames
+            </button>
+            <b className="eg-title">{drill.title}</b>
+            <ClockFace clock={clock} running={playing && yourTurn} />
+            {hasNext && (
+              <button className="small" onClick={onNext}>
+                Next ▸
+              </button>
+            )}
+          </div>
+          <div className="puzzle-phone endgame-phone">
+            <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+              {boardEl}
+            </div>
+            {boardSize.grip}
+            <div className="pp-info">
+              {info}
+              {fromGame && <div className="muted small">{fromGame}</div>}
+            </div>
+            <div className="pp-actions">
+              {over && hasNext ? (
+                <button className="primary" onClick={onNext}>
+                  Next ▸
+                </button>
+              ) : over ? (
+                <button className="primary" onClick={restart}>
+                  Start again
+                </button>
+              ) : null}
+              {goOver}
+              <span className="spacer" />
+              <MoreMenu label="Help" trigger="Help">
+                {helpButtons}
+              </MoreMenu>
+              <MoreMenu label="More">{moreButtons}</MoreMenu>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+
+  return (
+    <div className="board-layout endgame-layout">
+      <div className="board-col col">{boardEl}</div>
+      <div className="col endgame-side" style={{ gap: 10 }}>
+        <div className="row">
+          <button className="small ghost" onClick={onBack}>
+            ‹ Endgames
+          </button>
+          <span className="spacer" />
+          <ClockFace clock={clock} running={playing && yourTurn} />
+          {hasNext && (
+            <button className={`small ${over ? 'primary' : ''}`} onClick={onNext}>
+              Next ▸
+            </button>
+          )}
+        </div>
+        <div className="panel col" style={{ gap: 8 }}>
+          <h2 style={{ margin: 0 }}>{drill.title}</h2>
+          <div className="muted small">
+            {goalText}, against Stockfish at about {elo}. Judged by the result: {drill.goal === 'win' ? 'get it clearly won (or down to a tablebase win)' : `hold it level for ${20} moves`}.
+            {fromGame && <> {fromGame}</>}
+            {drill.url && (
+              <>
+                {' '}
+                <a href={drill.url} target="_blank" rel="noreferrer">
+                  Where it’s from
+                </a>
+              </>
+            )}
+          </div>
+          {info}
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {goOver}
+            {helpButtons}
+            {moreButtons}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
