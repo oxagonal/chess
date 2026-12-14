@@ -1856,6 +1856,9 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 .lookback-target { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); opacity: .55; border-radius: 1px; }
 .plan-slots, .plan-recent { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .plan-slots li, .plan-recent li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border-soft); flex-wrap: wrap; }
+/* The remove button stays at the top right however the row wraps. */
+.plan-slots li { position: relative; padding-right: 34px; }
+.plan-slot-x { position: absolute; right: 0; top: 4px; }
 .plan-slots li:first-child, .plan-recent li:first-child { border-top: none; }
 .plan-slots li.today .plan-slot-when { color: var(--accent); }
 .plan-slots li.done { opacity: 0.75; }
@@ -2191,3 +2194,17 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
 .oob-layout { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 14px; align-items: start; }
 .oob-board { width: 100%; max-width: 520px; }
 @media (max-width: 760px) { .oob-layout { grid-template-columns: 1fr; } }
+/* A game picked to review (lib/gamePicks): a ring around its square. */
+.gsq.picked { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gs-key .gsq.picked { background: transparent; outline-offset: 0; }
+/* The Plan tab: the look back starts below the plan. */
+.plan-back { flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 14px; border-top: 1px solid var(--border-soft); }
+.plan-unplanned { flex-wrap: wrap; gap: 8px; }
+/* Your games (ReviewPicks): sessions and their picks. */
+.review-picks .rp-session { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--border-soft); }
+.rp-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.rp-pick { display: flex; align-items: center; gap: 8px; }
+.rp-pick .rp-text { flex: 1; min-width: 0; }
+.rp-pick.done .rp-text { opacity: 0.6; }
+.rp-mark { width: 16px; text-align: center; font-weight: 700; color: var(--muted); }
+.rp-pick.done .rp-mark { color: var(--accent); }

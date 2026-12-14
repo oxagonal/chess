@@ -6,6 +6,7 @@ import { engineLine } from '../services/tactics';
 import { biggestSwingsFor, formatEvalShort, JUDGEMENT_GLYPH, missedTactics, swings, winChanceOf, type GameReview, type MissedTactic, type Score, type Swing } from '../lib/review';
 import type { StoredGame } from '../lib/types';
 import { evaluatePosition } from '../services/engine';
+import { holdForReview } from '../services/backgroundReview';
 
 const DEPTHS = [10, 12, 14, 16];
 /** The depth a review runs at by itself: 12, or the one you last picked (on this device). */
@@ -114,6 +115,8 @@ export function useComputerReview(game: StoredGame | undefined | null, positions
   }, [id, needed, paused]);
   // Leaving the game stops it (saved as far as it got).
   useEffect(() => () => void (run.current && (run.current.cancelled = true)), [id]);
+  // While a game's review is open, the background review of your games steps aside (same Stockfish).
+  useEffect(() => holdForReview(), []);
 
   return {
     progress,

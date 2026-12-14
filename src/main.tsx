@@ -9,6 +9,7 @@ import { completeLichessLogin } from './services/lichessAuth';
 import { startAutoSync } from './services/cloudSync';
 import { creditPracticedMoves } from './services/practiceCredit';
 import { startAutoCoverage } from './services/autoCoverage';
+import { startBackgroundReview } from './services/backgroundReview';
 import { lowerChapterGoal } from './services/chapterGoal';
 import { recoverGameReviews } from './services/recoverReviews';
 import { resumePlayerDownloads } from './services/players';
@@ -33,6 +34,8 @@ void startAutoSync()
   .finally(() => {
     startAutoCoverage();
     void resumePlayerDownloads().catch(() => {});
+    // And analyze your recent games, to pick the ones worth reviewing.
+    startBackgroundReview();
   });
 
 createRoot(document.getElementById('root')!).render(

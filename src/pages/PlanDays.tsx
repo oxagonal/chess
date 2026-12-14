@@ -1,12 +1,14 @@
 /**
  * Your days (the Plan tab): your training day by day, at three zooms.
  * - Month: each day's ring (its time split by third, like the big ring) with its time in the middle,
- *   bold once it reached that day's plan, and a dot under a day with games you haven't reviewed.
+ *   bold once it reached that day's plan, and a dot under a day with picked games (lib/gamePicks) you
+ *   haven't reviewed.
  * - Year: a square a day. Its size is the day's time against its plan (more doesn't make it bigger:
  *   showing up counts, not grinding); its color is what the time went to — near-white when it was
  *   split like your plan (the three colors mixed), else the third that took over.
- * - Day: the big ring for that day, your playing sessions as strips of games (✓ reviewed; a line where
- *   your stop rule would have said stop), and the time recorded, which you can delete.
+ * - Day: the big ring for that day, your playing sessions as strips of games (✓ reviewed, a ring around
+ *   the ones picked to review; a line where your stop rule would have said stop), and the time
+ *   recorded, which you can delete.
  * Games are read one by one (a year of them isn't held in memory at once).
  */
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -17,6 +19,7 @@ import {
   addActivity,
   addDays,
   addGame,
+  addPick,
   dayFill,
   dayKind,
   dayStart,
@@ -32,6 +35,7 @@ import {
   weekStart,
   type PlanTotals,
 } from '../lib/plan';
+import { pickStream, sessionPicks } from '../lib/gamePicks';
 import { pastSessions, type PastSession } from '../lib/tilt';
 import type { Activity, StoredGame, Third } from '../lib/types';
 import { deleteActivity } from '../services/activity';
@@ -84,7 +88,12 @@ function useDays(from: number, to: number, speeds: readonly string[]): Map<numbe
       return d;
     };
     await db.activity.where('start').between(from, to, true, false).each((a) => addActivity(at(a.start), a));
-    await db.games.where('playedAt').between(from, to, true, false).each((g) => addGame(at(g.playedAt), g, speeds));
+    const picks = pickStream(speeds, (p) => addPick(at(p.game.playedAt), p.game));
+    await db.games.where('playedAt').between(from, to, true, false).each((g) => {
+      addGame(at(g.playedAt), g, speeds);
+      picks.add(g);
+    });
+    picks.done();
     for (const d of days.values()) finishTotals(d);
     return days;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -261,7 +270,7 @@ function MonthView({ month, onMonth, now, onDay }: { month: number; onMonth: (t:
             {THIRD_LABEL[t]}
           </span>
         ))}
-        <span>• games not reviewed</span>
+        <span>• picked games not reviewed</span>
       </div>
       <div className="muted small">Each day's ring is how its time was split; the time in the middle turns bold once it reached that day's plan.</div>
     </>
@@ -429,6 +438,10 @@ function DayView({ day, onDay, now, donut }: { day: number; onDay: (t: number) =
             </span>
             <span>✓ reviewed</span>
             <span>
+              <i className="gsq picked" />
+              picked to review
+            </span>
+            <span>
               <i className="gs-stop" /> your stop rule said stop
             </span>
           </div>
@@ -452,6 +465,7 @@ function SessionRow({ session }: { session: PastSession }) {
   const after = stopAfter !== undefined ? games.slice(stopAfter + 1) : [];
   const delta = ratingFrom !== undefined && ratingTo !== undefined ? ratingTo - ratingFrom : undefined;
   const speeds = [...new Set(games.map((g) => SPEED_LABEL[g.timeClass] ?? g.timeClass))];
+  const picked = new Map(sessionPicks(games).map((p) => [p.game.id, p.why]));
   return (
     <div className="gs-session">
       <div className="gs-head">
@@ -479,9 +493,9 @@ function SessionRow({ session }: { session: PastSession }) {
             <span key={g.id} className="gs-item">
               <a
                 href={href(`games/${encodeURIComponent(g.id)}`)}
-                className={`gsq ${r}`}
-                title={`${word} against ${opp}${oppElo ? ` (${oppElo})` : ''} · ${g.reviewedAt ? 'reviewed' : 'not reviewed yet'}`}
-                aria-label={`${word} against ${opp}, ${g.reviewedAt ? 'reviewed' : 'not reviewed'}`}
+                className={`gsq ${r} ${picked.has(g.id) ? 'picked' : ''}`}
+                title={`${word} against ${opp}${oppElo ? ` (${oppElo})` : ''} · ${picked.has(g.id) ? `picked to review: ${picked.get(g.id)} · ` : ''}${g.reviewedAt ? 'reviewed' : 'not reviewed yet'}`}
+                aria-label={`${word} against ${opp}${picked.has(g.id) ? ', picked to review' : ''}, ${g.reviewedAt ? 'reviewed' : 'not reviewed'}`}
               >
                 {g.reviewedAt ? '✓' : ''}
               </a>

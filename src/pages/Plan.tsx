@@ -1,11 +1,12 @@
 /**
- * The Plan tab: your training time against Noël Studer's 1/3 rule — tactics, your games (playing and
- * reviewing them) and study (one topic at a time, openings at most a third) — for this week, last week
- * or the last 30 days; what to do next; your weekly plan (Studer: write down the day, the time, the
- * third and the exact task beforehand); and time logged by hand for what happens away from the app.
- * Time in the app is recorded as you use it (services/activity).
+ * The Plan tab, planning first: today's slots from your week plan (Studer: write down the day, the
+ * time, the third and the exact task beforehand), your games (the next session by your stop rule, then
+ * the 2–3 games from each session worth reviewing) and the stop rule. Then how it went: your training
+ * time against Noël Studer's 1/3 rule (tactics, your games, study; openings at most a third) for
+ * today, this week, last week or the last 30 days, your days, the weekly look back, and time logged by
+ * hand for what happens away from the app. Time in the app is recorded as you use it (services/activity).
  */
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, uid } from '../db/db';
 import { updateSettings, useSettings, type PlanSlot } from '../db/settings';
@@ -20,6 +21,9 @@ import { LookBack } from '../components/LookBack';
 import { useToday, type TodayId } from '../components/TodayCard';
 import { nextEndgameHref, startPuzzlesHref } from '../services/exercises';
 import { YourDays } from './PlanDays';
+import { ReviewPicks } from '../components/ReviewPicks';
+import { toReviewTab } from '../components/NextGameToReview';
+import { PICKS_PER_SESSION } from '../lib/gamePicks';
 
 type Period = 'today' | 'week' | 'last' | '30d';
 const PERIODS: [Period, string][] = [
@@ -39,7 +43,11 @@ export function PlanPage() {
   const { from, to, days } = periodBounds(period, now);
   const activities = useLiveQuery(() => db.activity.where('start').between(from, to, true, false).toArray(), [from, to]);
   const games = useLiveQuery(() => db.games.where('playedAt').between(from, to, true, false).toArray(), [from, to]);
-  if (!settings.loaded || !activities || !games) return <div className="muted">Loading…</div>;
+  // This week, for the plan at the top (whatever period the look back below shows).
+  const week = weekStart(now);
+  const weekActivities = useLiveQuery(() => db.activity.where('start').between(week, week + 7 * DAY_MS, true, false).toArray(), [week]);
+  const weekGames = useLiveQuery(() => db.games.where('playedAt').between(week, week + 7 * DAY_MS, true, false).toArray(), [week]);
+  if (!settings.loaded || !activities || !games || !weekActivities || !weekGames) return <div className="muted">Loading…</div>;
 
   const totals = planTotals(activities, games, from, to, settings.trainingSpeeds);
   // Today: what your week plan has for today, by third — else a day's share of your weekly hours.
@@ -51,10 +59,24 @@ export function PlanPage() {
     THIRDS.map((t) => [t, planned ? planned.filter((x) => x.third === t).reduce((m, x) => m + x.minutes * 60_000, 0) : target / 3]),
   ) as Record<Third, number>;
 
+  // With nothing planned for today: the third furthest behind this week, to do next.
+  const weekTotals = planTotals(weekActivities, weekGames, week, week + 7 * DAY_MS, settings.trainingSpeeds);
+  const weekNext = behind(weekTotals, settings.weeklyMinutes * 60_000);
+
   return (
     <div className="col plan-page" style={{ gap: 14 }}>
-      <div className="row">
-        <h1 style={{ margin: 0 }}>Plan</h1>
+      <h1 style={{ margin: 0 }}>Plan</h1>
+      <WeekPlan
+        slots={settings.planSlots}
+        activities={weekActivities}
+        now={now}
+        unplanned={<NextAction third={weekNext} focus={settings.studyFocus} toReview={weekTotals.toReview} />}
+        unplannedThird={weekNext}
+      />
+      <ReviewPicks />
+      <StopRuleCard />
+      <div className="row plan-back">
+        <h2 style={{ margin: 0 }}>How it went</h2>
         <span className="spacer" />
         <div className="segmented" role="group" aria-label="Period">
           {PERIODS.map(([p, label]) => (
@@ -66,8 +88,6 @@ export function PlanPage() {
       </div>
       <Balance totals={totals} target={target} thirdTargets={thirdTargets} planned={!!planned} focus={settings.studyFocus} period={period} />
       <YourDays now={now} donut={(p) => <PlanDonut {...p} focus={settings.studyFocus} />} />
-      {(period === 'week' || period === 'today') && <WeekPlan slots={settings.planSlots} activities={activities} now={now} onlyToday={period === 'today'} />}
-      <StopRuleCard />
       <LookBack />
       <LogTime focus={settings.studyFocus} />
       <PlanSettings />
@@ -101,10 +121,10 @@ function Balance({
     <div className="panel col" style={{ gap: 12 }}>
       <div className="muted small">{planned ? 'Your time against what you planned for today in your week.' : 'A third each: tactics, your games and study.'}</div>
       <PlanDonut totals={totals} target={target} thirdTargets={thirdTargets} planned={planned} focus={focus} when={when} />
-      {totals.toReview.length >= UNREVIEWED_WARN && (
+      {totals.toReview.length > UNREVIEWED_WARN && (
         <div className="note warn-note">
-          ⚠ <b>{totals.toReview.length} games</b> {when} aren't reviewed yet. Review them before you play more — every game is a lesson, and
-          the quick review takes a few minutes.
+          ⚠ <b>{totals.toReview.length} picked games</b> {when} aren't reviewed yet. Review them before you play more: the quick review
+          takes about 5 minutes each.
         </div>
       )}
       {tooMuchOpenings(totals) && (
@@ -474,30 +494,35 @@ export function PlanDonut({ totals, target, thirdTargets, planned, focus, when }
   );
 }
 
-/** Games not reviewed yet (this period) that bring up a warning. */
-const UNREVIEWED_WARN = 3;
+/** More picked games than one session's waiting to be reviewed (this period) bring up a warning. */
+const UNREVIEWED_WARN = PICKS_PER_SESSION;
 
 const reviewHref = (id: string) => href(`games/${encodeURIComponent(id)}`);
 
-/** How many of the period's games you've reviewed — the goal is all of them — and the next one to do. */
+/**
+ * How many of the period's picked games you've reviewed (2–3 a session worth it, lib/gamePicks; the
+ * goal is all of those, not every game) and the next one to do.
+ */
 function ReviewedGames({ totals, when }: { totals: PlanTotals; when: string }) {
-  const { gamesPlayed, gamesReviewed, toReview } = totals;
+  const { gamesPlayed, picked, toReview } = totals;
   if (!gamesPlayed) return <div>No training games {when}.</div>;
+  const played = `${gamesPlayed} game${gamesPlayed === 1 ? '' : 's'} played`;
+  if (!picked) return <div className="plan-reviewed">{played}, none picked to review</div>;
   return (
     <div className="plan-reviewed">
       {toReview.length ? (
         <>
           <b>
-            {gamesReviewed} of {gamesPlayed}
+            {picked - toReview.length} of {picked}
           </b>{' '}
-          game{gamesPlayed === 1 ? '' : 's'} reviewed ·{' '}
-          <a href={reviewHref(toReview[0])} title="Your latest game that isn't reviewed yet">
+          picked reviewed ({played}) ·{' '}
+          <a href={reviewHref(toReview[0])} onClick={toReviewTab} title="Your latest picked game that isn't reviewed yet">
             review the latest →
           </a>
         </>
       ) : (
         <b className="good-text">
-          ✓ Every game reviewed ({gamesPlayed})
+          ✓ All {picked} picked reviewed ({played})
         </b>
       )}
     </div>
@@ -513,11 +538,11 @@ function NextAction({ third, focus, toReview }: { third: Third; focus: StudyTopi
     );
   if (third === 'games')
     return toReview.length ? (
-      <a className="btn small primary" href={reviewHref(toReview[0])}>
-        Review your latest game
+      <a className="btn small primary" href={reviewHref(toReview[0])} onClick={toReviewTab}>
+        Review your latest pick
       </a>
     ) : (
-      <span className="muted small">Every game reviewed — play a training game, then review it</span>
+      <span className="muted small">Nothing picked left to review: play a session, then review its picks</span>
     );
   return focus === 'openings' ? (
     <a className="btn small primary" href={href('repertoire')}>
@@ -534,8 +559,27 @@ function NextAction({ third, focus, toReview }: { third: Third; focus: StudyTopi
 
 /* --------------------------------------------------------------- week plan */
 
-function WeekPlan({ slots, activities, now, onlyToday = false }: { slots: PlanSlot[]; activities: Activity[]; now: number; onlyToday?: boolean }) {
+/**
+ * Today's slots from your week plan, each started in a tap (Whole week shows and edits all of them).
+ * `unplanned`: what to do when nothing is planned for today (the third furthest behind this week).
+ */
+function WeekPlan({
+  slots,
+  activities,
+  now,
+  unplanned,
+  unplannedThird,
+}: {
+  slots: PlanSlot[];
+  /** This week's. */
+  activities: Activity[];
+  now: number;
+  unplanned?: ReactNode;
+  unplannedThird?: Third;
+}) {
   const [adding, setAdding] = useState(false);
+  const [whole, setWhole] = useState(false);
+  const onlyToday = !whole;
   const w = weekStart(now);
   const today = Math.floor((now - w) / DAY_MS);
   // A slot is done when that day has about as much time in its third (games played count too).
@@ -559,24 +603,33 @@ function WeekPlan({ slots, activities, now, onlyToday = false }: { slots: PlanSl
   };
   const planned = (onlyToday ? sorted : slots).reduce((s, x) => s + x.minutes, 0);
   return (
-    <div className="panel col" style={{ gap: 8 }}>
-      <div className="row">
-        <h2 style={{ margin: 0 }}>{onlyToday ? `Today — ${DAYS[today]}` : 'Your week'}</h2>
+    <div className="panel col plan-today" style={{ gap: 8 }}>
+      <div className="row" style={{ flexWrap: 'wrap' }}>
+        <h2 style={{ margin: 0 }}>{onlyToday ? `Today, ${DAYS[today]}` : 'Your week'}</h2>
         <span className="muted small">
           {planned ? `${planned} min planned` : onlyToday ? 'Nothing planned for today' : 'Plan the days, times, thirds and exact tasks beforehand'}
         </span>
         <span className="spacer" />
-        {!adding && (
-          <button className="small" onClick={() => setAdding(true)}>
-            + Add a slot
-          </button>
-        )}
+        <button className="small ghost" onClick={() => setWhole(!whole)}>
+          {whole ? 'Just today' : 'Whole week'}
+        </button>
       </div>
       {adding && <SlotForm onDone={() => setAdding(false)} slots={slots} defaultDay={onlyToday ? today : 0} />}
       {!sorted.length && !adding && onlyToday && (
-        <p className="muted small" style={{ margin: 0 }}>
-          Add a slot for today here, or plan your whole week (This week). Without one, today's target is a seventh of your weekly hours.
-        </p>
+        <>
+          {unplanned && unplannedThird && (
+            <div className="row plan-unplanned">
+              <span className="small">
+                Furthest behind this week: <b>{THIRD_LABEL[unplannedThird]}</b>
+              </span>
+              <span className="spacer" />
+              {unplanned}
+            </div>
+          )}
+          <p className="muted small" style={{ margin: 0 }}>
+            Add a slot for today, or plan your whole week: the day, the time, the third and the exact task.
+          </p>
+        </>
       )}
       {!sorted.length && !adding && !onlyToday && (
         <p className="muted small" style={{ margin: 0 }}>
@@ -603,13 +656,20 @@ function WeekPlan({ slots, activities, now, onlyToday = false }: { slots: PlanSl
                     Start
                   </a>
                 )}
-                <button className="small ghost" aria-label="Remove" title="Remove this slot" onClick={() => remove(s)}>
+                <button className="small ghost plan-slot-x" aria-label="Remove" title="Remove this slot" onClick={() => remove(s)}>
                   ✕
                 </button>
               </li>
             );
           })}
         </ul>
+      )}
+      {!adding && (
+        <div>
+          <button className="small" onClick={() => setAdding(true)}>
+            + Add a slot
+          </button>
+        </div>
       )}
     </div>
   );

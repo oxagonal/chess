@@ -5,6 +5,7 @@
  */
 import type { Activity, StoredGame, StudyTopic, Third } from './types';
 import type { PlanSlot } from '../db/settings';
+import { pickStream } from './gamePicks';
 
 export const THIRDS: Third[] = ['tactics', 'games', 'study'];
 export const THIRD_LABEL: Record<Third, string> = { tactics: 'Tactics', games: 'Your games', study: 'Study' };
@@ -55,7 +56,9 @@ export interface PlanTotals {
   gamesPlayed: number;
   /** How many of those you've reviewed ("Done reviewing" in the game review). */
   gamesReviewed: number;
-  /** The ones still to review, newest first. */
+  /** How many were picked as worth reviewing (lib/gamePicks: 2–3 a session; the rest count as looked at). */
+  picked: number;
+  /** The picked ones still to review, newest first. */
   toReview: string[];
 }
 
@@ -69,6 +72,7 @@ export function emptyTotals(): PlanTotals {
     build: 0,
     gamesPlayed: 0,
     gamesReviewed: 0,
+    picked: 0,
     toReview: [],
   };
 }
@@ -88,10 +92,7 @@ export function addActivity(t: PlanTotals, a: Activity): void {
   }
 }
 
-/**
- * Add a game you played: games of the given speeds count as play (not over the board ones). Add them
- * oldest first; finishTotals puts the ones to review newest first.
- */
+/** Add a game you played: games of the given speeds count as play (not over the board ones). */
 export function addGame(t: PlanTotals, g: StoredGame, speeds: readonly string[]): void {
   if (g.source === 'otb' || !speeds.includes(g.timeClass)) return;
   const ms = gameDurationMs(g);
@@ -100,7 +101,12 @@ export function addGame(t: PlanTotals, g: StoredGame, speeds: readonly string[])
   t.total += ms;
   t.gamesPlayed++;
   if (g.reviewedAt) t.gamesReviewed++;
-  else t.toReview.push(g.id);
+}
+
+/** Add a game picked as worth reviewing (lib/gamePicks). Add them oldest first; finishTotals puts the ones to review newest first. */
+export function addPick(t: PlanTotals, g: StoredGame): void {
+  t.picked++;
+  if (!g.reviewedAt) t.toReview.push(g.id);
 }
 
 export function finishTotals(t: PlanTotals): PlanTotals {
@@ -113,7 +119,12 @@ export function planTotals(activities: readonly Activity[], games: readonly Stor
   const t = emptyTotals();
   for (const a of activities) if (a.start >= from && a.start < to) addActivity(t, a);
   const inRange = games.filter((g) => g.playedAt >= from && g.playedAt < to).sort((a, b) => a.playedAt - b.playedAt);
-  for (const g of inRange) addGame(t, g, speeds);
+  const picks = pickStream(speeds, (p) => addPick(t, p.game));
+  for (const g of inRange) {
+    addGame(t, g, speeds);
+    picks.add(g);
+  }
+  picks.done();
   return finishTotals(t);
 }
 

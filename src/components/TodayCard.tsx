@@ -104,9 +104,9 @@ export function useToday(): TodayStep[] | undefined {
       done: puzzlesDone,
     });
 
-  // 2. Game review, before openings: your latest game you haven't reviewed yet, then the one before
-  // it (in the Games tab's period, at the speeds you train at), until you've done today's number of
-  // reviews (Settings) or none are left.
+  // 2. Game review, before openings: of the games picked from your recent sessions as worth reviewing,
+  // the latest you haven't reviewed, until you've done today's number of reviews (Settings) or none
+  // are left. (Not every game: the rest count as looked at.)
   const g = toReview[0];
   const perDay = Math.max(1, settings.gameReviewsPerDay);
   const reviewsDone = data.reviewedToday >= perDay;
@@ -114,10 +114,10 @@ export function useToday(): TodayStep[] | undefined {
     id: 'game',
     title: 'Game review',
     detail: !g
-      ? 'Every game is reviewed'
+      ? 'Nothing picked to review'
       : reviewsDone
         ? [`${data.reviewedToday} done today`, `${toReview.length} to review`].join(' · ')
-        : [`Latest unreviewed: ${gameVs(g)}`, `${data.reviewedToday} of ${perDay} today`, toReview.length > 1 ? `${toReview.length} to review` : '']
+        : [`Picked: ${gameVs(g)}`, `${data.reviewedToday} of ${perDay} today`, toReview.length > 1 ? `${toReview.length} picked` : '']
             .filter(Boolean)
             .join(' · '),
     action: !g ? 'Games' : reviewsDone ? 'Another game' : 'Review',

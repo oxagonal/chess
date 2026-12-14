@@ -209,6 +209,10 @@ export function SettingsPage() {
             />
             <small className="muted field-hint">Then Today checks game review off.</small>
           </label>
+          <label className="check" title="Stockfish goes through your last two days' games while the app is open, so the 2–3 games worth reviewing from each session are picked for you. It steps aside while you review a game.">
+            <input type="checkbox" checked={s.autoAnalyze} onChange={(e) => set({ autoAnalyze: e.target.checked })} />
+            Analyze my new games in the background (to pick the ones worth reviewing)
+          </label>
           <label className="field">
             <span>Target retention</span>
             <select value={s.requestRetention} onChange={(e) => set({ requestRetention: Number(e.target.value) })}>

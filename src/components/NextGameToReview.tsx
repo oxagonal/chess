@@ -1,22 +1,23 @@
 /**
- * Which game to review next (lib/toReview): the newest game you haven't reviewed yet. Offered once
- * you're done with one ("Done reviewing"), and ready for Home and a count on the Games tab.
+ * Which game to review next (lib/gamePicks): of the games picked from your recent sessions as worth
+ * reviewing (and your over-the-board games), the newest you haven't reviewed yet. Offered once you're
+ * done with one ("Done reviewing"), and ready for Home and a count on the Games tab.
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { rangeCutoff, rangeLabel } from '../lib/gameRange';
-import { gamesToReview } from '../lib/toReview';
+import { reviewQueue } from '../lib/gamePicks';
 import type { StoredGame } from '../lib/types';
 import { href, navigate } from '../router';
 import { choosePhoneTab } from './PhoneStudio';
 
-/** Your games still to review, newest first (undefined while loading); `except`: the game you're on. */
+/** The games still to review, newest first (undefined while loading); `except`: the game you're on. */
 export function useGamesToReview(except?: string): StoredGame[] | undefined {
   const s = useSettings();
   const speeds = s.trainingSpeeds.join(',');
   return useLiveQuery(
-    async () => (s.loaded ? gamesToReview(await db.games.where('playedAt').aboveOrEqual(rangeCutoff(s.gameRange)).toArray(), s.trainingSpeeds, rangeCutoff(s.gameRange), except) : undefined),
+    async () => (s.loaded ? reviewQueue(await db.games.where('playedAt').aboveOrEqual(rangeCutoff(s.gameRange)).toArray(), s.trainingSpeeds, rangeCutoff(s.gameRange), Date.now(), except) : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [s.loaded, s.gameRange, speeds, except],
   );

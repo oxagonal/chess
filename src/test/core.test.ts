@@ -484,8 +484,8 @@ describe('the 1/3 plan', () => {
     );
     expect(totals.by).toEqual({ tactics: 30 * MIN, games: 30 * MIN, study: 60 * MIN });
     expect([totals.playing, totals.reviewing, totals.gamesPlayed]).toEqual([20 * MIN, 10 * MIN, 1]);
-    // The rapid game counts and isn't reviewed yet; the bullet one isn't training.
-    expect([totals.gamesReviewed, totals.toReview]).toEqual([0, ['r1']]);
+    // The rapid game counts and isn't reviewed yet (nor picked to review: nothing stood out); the bullet one isn't training.
+    expect([totals.gamesReviewed, totals.picked, totals.toReview]).toEqual([0, 0, []]);
     expect(totals.topics.openings).toBe(60 * MIN);
     // Openings: half of 2 hours — more than Studer's third.
     expect(tooMuchOpenings(totals)).toBe(true);
@@ -524,9 +524,11 @@ describe('the 1/3 plan', () => {
     // More than the plan doesn't make a bigger square.
     expect([dayFill(30 * MIN, 60 * MIN), dayFill(6 * 60 * MIN, 60 * MIN), dayFill(0, 60 * MIN)]).toEqual([0.5, 1, 0]);
   });
-  it('counts the games you reviewed, and lists the rest newest first', () => {
-    const g = (id: string, playedAt: number, reviewedAt?: number) => ({ id, source: 'lichess', playedAt, timeClass: 'blitz', sans: [], reviewedAt }) as unknown as StoredGame;
+  it('counts the games you reviewed, and lists the picked ones left newest first', () => {
+    // Losses on time are picked (lib/gamePicks), without a computer review.
+    const g = (id: string, playedAt: number, reviewedAt?: number) =>
+      ({ id, source: 'lichess', playedAt, timeClass: 'blitz', sans: [], reviewedAt, userScore: 0, termination: 'outoftime' }) as unknown as StoredGame;
     const totals = planTotals([], [g('a', 10, 50), g('b', 20), g('c', 30), g('otb', 25)].map((x, i) => (i === 3 ? { ...x, source: 'otb' } : x)), 0, 100, ['blitz']);
-    expect([totals.gamesPlayed, totals.gamesReviewed, totals.toReview]).toEqual([3, 1, ['c', 'b']]);
+    expect([totals.gamesPlayed, totals.gamesReviewed, totals.picked, totals.toReview]).toEqual([3, 1, 3, ['c', 'b']]);
   });
 });

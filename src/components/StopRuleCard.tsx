@@ -77,7 +77,7 @@ export function StopRuleCard() {
   };
 
   return (
-    <div className="panel col stop-rule" style={{ gap: 10 }}>
+    <div className="panel col stop-rule" id="stop-rule" style={{ gap: 10 }}>
       <h3 style={{ margin: 0 }}>Stop rule</h3>
       <div className="row" style={{ gap: '8px 18px', flexWrap: 'wrap' }}>
         {num('games', 'Stop after', 'games', 'Games in one session (0 = no limit)')}

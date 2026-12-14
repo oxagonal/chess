@@ -54,6 +54,8 @@ export interface AppSettings {
   newPerDay: number;
   /** Game reviews a day: the Today list ticks game review off after this many (a backlog doesn't keep it open). */
   gameReviewsPerDay: number;
+  /** Analyze your recent games in the background (services/backgroundReview), to pick the ones worth reviewing. */
+  autoAnalyze: boolean;
   requestRetention: number;
   maxIntervalDays: number;
   /**
@@ -195,6 +197,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   scopeTargets: {},
   newPerDay: 15,
   gameReviewsPerDay: 3,
+  autoAnalyze: true,
   requestRetention: 0.9,
   maxIntervalDays: 365,
   // On by default: learn what comes up, and keep the rest as reference (Solon, Studer, Toth).
