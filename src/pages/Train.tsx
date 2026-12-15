@@ -469,8 +469,8 @@ function Session({ setup }: { setup: SessionSetup }) {
   // Phones: the board's size, chosen with the grip under it (like the builder's).
   const boardSize = useBoardScale('train');
   const [showOptions, setShowOptions] = useState(false);
-  const skipRepeatsRef = useRef(false);
-  skipRepeatsRef.current = live.trainSkipRepeats;
+  const askRef = useRef<'all' | 'skip' | 'due'>('skip');
+  askRef.current = live.trainMoves;
   const untilRightRef = useRef(false);
   untilRightRef.current = live.trainRepeatUntilRight;
   // Positions you missed (by card), with the moves to them — they come back at the end of the session
@@ -528,7 +528,8 @@ function Session({ setup }: { setup: SessionSetup }) {
       const orders = ordersFor(moveOrders(graph, move.fromKey, setup.probs.get(scopeId), 16), move).slice(0, 8);
       let index = orders.length ? card.reps % orders.length : 0;
       const learn = mode === 'learn';
-      const seen = !learn && skipRepeatsRef.current ? seenRef.current : undefined;
+      const seen = !learn && askRef.current === 'skip' ? seenRef.current : undefined;
+      const dueOnly = !learn && askRef.current === 'due';
       if (seen && orders.length > 1) {
         // Skip repeats: take the move order with the most of your moves not yet played this session
         // (ties keep the rotation), e.g. into the Four Knights via 2.Nc3 once 2.Nf3 has been played.
@@ -541,12 +542,14 @@ function Session({ setup }: { setup: SessionSetup }) {
         index = best;
       }
       // Review and drills: every line is played from move 1 (your earlier moves too) to the end of the
-      // branch — with Skip repeats, minus what you've already played this session. Learn: only the new
-      // moves are asked; the moves you already know are played for you.
+      // branch — with Skip repeats, minus what you've already played this session; with Due only, just
+      // the due moves (the rest is played for you). Learn: only the new moves are asked; the moves you
+      // already know are played for you.
       const steps = planLine(graph, move, pending, learn ? 'learn' : 'review', {
-        leadIn: !learn,
+        leadIn: !learn && !dueOnly,
         via: orders[index],
         seen,
+        dueOnly,
         teach: learn ? undefined : teachRef.current,
         within: setup.within.get(scopeId),
       });
@@ -1021,12 +1024,36 @@ function Session({ setup }: { setup: SessionSetup }) {
           <b>Auto-advance.</b> Next line without Continue. Stops after a miss, for your note.
         </span>
       </label>
-      <label className="check">
-        <input type="checkbox" checked={live.trainSkipRepeats} onChange={(e) => updateSettings({ trainSkipRepeats: e.target.checked })} />
-        <span>
-          <b>Skip repeats.</b> Moves you've played this session are played for you. Due moves are always asked.
+      <div className="col train-moves" style={{ gap: 6 }}>
+        <div className="segmented" role="group" aria-label="Moves you play">
+          {(
+            [
+              ['all', 'All moves'],
+              ['skip', 'Skip repeats'],
+              ['due', 'Due only'],
+            ] as const
+          ).map(([v, label]) => (
+            <button key={v} className={`small ${live.trainMoves === v ? 'active' : ''}`} onClick={() => updateSettings({ trainMoves: v })}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="small">
+          {live.trainMoves === 'all' ? (
+            <>
+              <b>All moves.</b> You play every move of yours in the line, from move 1 to the end of the branch.
+            </>
+          ) : live.trainMoves === 'skip' ? (
+            <>
+              <b>Skip repeats.</b> Moves you've played this session are played for you. Due moves are always asked.
+            </>
+          ) : (
+            <>
+              <b>Due only.</b> Only the due moves are asked: the rest of the line plays itself, quickly, up to them. To get through a pile.
+            </>
+          )}
         </span>
-      </label>
+      </div>
       <label className="check">
         <input type="checkbox" checked={live.trainRepeatUntilRight} onChange={(e) => updateSettings({ trainRepeatUntilRight: e.target.checked })} />
         <span>

@@ -74,8 +74,15 @@ export interface AppSettings {
   /**
    * Trainer "Skip repeats": moves you've already played in this session are played for you, the
    * move order with the most new positions is chosen, and lines carry on into what you haven't played.
+   * (Kept for settings saved before trainMoves; trainMoves is what the trainer reads.)
    */
   trainSkipRepeats: boolean;
+  /**
+   * Which of your moves a review asks: 'all' (every one, from move 1, to the end of the branch),
+   * 'skip' (Skip repeats, above) or 'due' (only the due ones: the rest of the line is played for you,
+   * quickly, and it stops after the last due move: to get through a pile).
+   */
+  trainMoves: 'all' | 'skip' | 'due';
   /**
    * Trainer: at the end of a session (learn, review or drill) the positions you missed come back (random order); with
    * this on, again and again until you get every one of them right in a row.
@@ -215,6 +222,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   // reaches everyone who never set them.
   trainAutoNext: true,
   trainSkipRepeats: true,
+  trainMoves: 'skip',
   trainRepeatUntilRight: false,
   trainAnswerSeconds: 10,
   puzzleRated: true,
@@ -275,6 +283,8 @@ export async function getSettings(): Promise<AppSettings> {
   const row = await db.kv.get(KEY);
   const stored = (row?.value as Partial<AppSettings>) ?? {};
   const s = { ...DEFAULT_SETTINGS, ...stored };
+  // Saved before there were three choices: Skip repeats on or off.
+  if (!stored.trainMoves && stored.trainSkipRepeats !== undefined) s.trainMoves = stored.trainSkipRepeats ? 'skip' : 'all';
   // Columns added since you chose yours: shown (you can untick them).
   if (stored.explorerColumns) {
     const add = NEW_COLUMNS.filter((c) => (stored.explorerColumnsVersion ?? 1) < c.since).flatMap((c) => c.ids);

@@ -92,6 +92,11 @@ export interface PlanOptions {
    */
   seen?: ReadonlySet<string>;
   /**
+   * "Due only": only the moves being trained are asked. Everything else, your moves included, is
+   * played for you (quickly), and the line stops after the last one asked: to get through a pile.
+   */
+  dueOnly?: boolean;
+  /**
    * Review: your moves you never learned (move ids). Met in the line, they're taught right there —
    * shown, then replayed from memory at the line's end, like Learn — instead of asked cold.
    */
@@ -104,7 +109,7 @@ export interface PlanOptions {
 }
 
 export function planLine(graph: RepGraph, target: RepMove, pending: ReadonlySet<string>, mode: TrainMode, opts: PlanOptions = {}): PlannedStep[] {
-  const { leadIn = false, via, seen, teach, within } = opts;
+  const { leadIn = false, via, seen, teach, within, dueOnly = false } = opts;
   const prefix = via ?? graph.pathTo(target.fromKey);
   if (!prefix) return [];
   const line: RepMove[] = [...prefix, target];
@@ -165,7 +170,8 @@ export function planLine(graph: RepGraph, target: RepMove, pending: ReadonlySet<
   // Review: then carry on down the branch to its end, like a game would — your (first) move on your
   // turn, the first saved reply on theirs; with Skip repeats, the way into moves you haven't played
   // yet this session. Learn stops here: the rest is moves you already know.
-  for (let guard = 0; guard < 400 && mode === 'review'; guard++) {
+  // ("Due only" stops here too: the rest would be moves that aren't due.)
+  for (let guard = 0; guard < 400 && mode === 'review' && !dueOnly; guard++) {
     const kids = graph.childrenOf(key).filter((m) => !onLine.has(m.toKey));
     const fresh = (m: RepMove) => (m.mine && !seen?.has(m.id)) || freshBelow(m.toKey, new Set(onLine));
     const next = graph.isMyTurn(key)
@@ -183,7 +189,7 @@ export function planLine(graph: RepGraph, target: RepMove, pending: ReadonlySet<
   const asked = new Set<string>();
   return line.map((move, i) => {
     // Review: a move you never learned is taught where you meet it (even one being drilled).
-    if (mode === 'review' && move.mine && teach?.has(move.id) && !asked.has(move.id)) {
+    if (mode === 'review' && !dueOnly && move.mine && teach?.has(move.id) && !asked.has(move.id)) {
       asked.add(move.id);
       return { move, kind: 'show' };
     }
@@ -191,8 +197,8 @@ export function planLine(graph: RepGraph, target: RepMove, pending: ReadonlySet<
       asked.add(move.id);
       return { move, kind: mode === 'learn' ? 'show' : 'quiz' };
     }
-    // Learn: moves you already know are played for you, never asked.
-    if (mode === 'learn') return { move, kind: 'auto' };
+    // Learn, and "Due only": the moves not being trained are played for you, never asked.
+    if (mode === 'learn' || dueOnly) return { move, kind: 'auto' };
     // Skip repeats: a known move you've already played this session is played for you.
     if (move.mine && seen?.has(move.id)) return { move, kind: 'auto' };
     // Your moves after the one being trained: you play them, ungraded.

@@ -192,5 +192,11 @@ describe('training options by default', () => {
     await updateSettings({ trainAutoNext: false });
     s = await getSettings();
     expect([s.trainAutoNext, s.trainSkipRepeats]).toEqual([false, true]);
+    expect(s.trainMoves).toBe('skip');
+    // Skip repeats turned off before there were three choices: all moves.
+    await updateSettings({ trainSkipRepeats: false });
+    expect((await getSettings()).trainMoves).toBe('all');
+    await updateSettings({ trainMoves: 'due' });
+    expect((await getSettings()).trainMoves).toBe('due');
   });
 });

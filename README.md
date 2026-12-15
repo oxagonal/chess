@@ -359,7 +359,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   moves you play at once — in the first quarter of the time, 2 s at most — that are already in regular reviews
   and that you didn't miss last time; never right after a miss or while a move is still being learned.
   By default a session goes straight on to the next line (it still stops after a miss, for your note) and
-  plays the moves you've already played in it for you (⚙ Auto-advance, Skip repeats). It keeps your place:
+  plays the moves you've already played in it for you (⚙ Auto-advance, Skip repeats). Which of your moves a
+  review asks is a three-way choice in ⚙: **All moves** (every one, from move 1 to the end of the branch),
+  **Skip repeats** (the default), or **Due only**: only the due moves are asked, the rest of the line plays
+  itself quickly up to them, and the line stops after the last due move in its branch (several due in one
+  branch come in one line), to get through a pile. It keeps your place:
   leave it for another tab, press Back or reload, and its address picks it up where you were (End asks first
   in the middle of a line). On a phone ◀ ▶ sit at the end of the line strip, and ⚙ opens in the board's
   place. At the end, how it went in one line ("32 moves, missed e4", a miss on the way to a due move counts

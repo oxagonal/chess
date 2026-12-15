@@ -221,6 +221,18 @@ describe('trainer planning', () => {
     expect(steps.map((s) => s.kind)).toEqual(['auto', 'auto', 'quiz', 'auto', 'practice']);
   });
 
+  it('"Due only" asks just the due moves: the rest is played for you, and the line stops after the last due one', () => {
+    const lm = movesFromLines('r', 'white', ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4']);
+    const lg = new RepGraph('white', lm);
+    const nf3 = lm.find((m) => m.san === 'Nf3')!;
+    const bb5 = lm.find((m) => m.san === 'Bb5')!;
+    const steps = planLine(lg, nf3, new Set([nf3.id]), 'review', { dueOnly: true, teach: new Set([bb5.id]) });
+    expect(steps.map((s) => s.move.san)).toEqual(['e4', 'e5', 'Nf3']);
+    expect(steps.map((s) => s.kind)).toEqual(['auto', 'auto', 'quiz']);
+    // Two due in the branch: both asked in one line, nothing else.
+    expect(planLine(lg, nf3, new Set([nf3.id, bb5.id]), 'review', { dueOnly: true }).map((s) => s.kind)).toEqual(['auto', 'auto', 'quiz', 'auto', 'quiz']);
+  });
+
   it('learn asks only the new moves: known moves are played for you and the line stops after the last new one', () => {
     // Bb5 is new; e4 and Nf3 are already learned, and the line would otherwise go on past Bb5.
     const lm = movesFromLines('r', 'white', ['e4 e5 Nf3 Nc6 Bb5 a6 Ba4']);
