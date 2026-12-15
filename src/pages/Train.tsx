@@ -604,6 +604,17 @@ function Session({ setup }: { setup: SessionSetup }) {
     setFinished(true);
   }, [mode, queue, setup.probs, setup.within, scopeIdOf]);
 
+  // Switching which moves are asked (All / Skip repeats / Due only) takes effect at once on a line you
+  // haven't played a move in yet: it's planned again (the same card, the new way).
+  const askedMode = useRef(live.trainMoves);
+  useEffect(() => {
+    if (askedMode.current === live.trainMoves) return;
+    askedMode.current = live.trainMoves;
+    if (!live.loaded || mode === 'learn' || !line || line.repeat) return;
+    if (line.steps.slice(0, idx).every((st) => st.kind === 'auto')) nextLine();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.trainMoves]);
+
   // The first line — unless you're back in a session, where you are already. Once your trainer options
   // are read (before that they're the defaults, and the first line would ignore Due only, say).
   const resumedRef = useRef(!!resumed || finished);
@@ -1082,7 +1093,7 @@ function Session({ setup }: { setup: SessionSetup }) {
           <b>Answer timer.</b> Seconds per move (0 = off). In time is Good, slower Hard, at once Easy on a move you know well.
         </span>
       </label>
-      <div className="muted small">Changes apply from the next line.</div>
+      <div className="muted small">Changes apply from the next line (which moves are asked: at once, if you haven’t played a move in this line yet).</div>
     </div>
   );
   const looking = viewed !== undefined;

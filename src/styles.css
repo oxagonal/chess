@@ -2234,3 +2234,6 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
 .setup-piece-img { position: relative; width: 34px; height: 34px; display: block; }
 .setup-piece-img piece { position: absolute; inset: 0; width: 100%; height: 100%; background-size: cover; }
 .setup-piece.erase { font-size: 18px; color: var(--muted); }
+/* The trainer's "which moves are asked": three equal buttons across the panel. */
+.train-moves .segmented { display: flex; }
+.train-moves .segmented button { flex: 1; padding-left: 6px; padding-right: 6px; }
