@@ -135,9 +135,10 @@ export function PhoneStudio({
   /**
    * Typing in the popup: the keyboard takes half the screen, and a phone's browser keeps the page its
    * size and scrolls it up to show the box (the board half off the top, the move buttons and tab bar
-   * above the keyboard). So, like a messaging app, the screen becomes just what you need: the box and
-   * its question docked above the keyboard, and the board as big as the rest of the visible screen
-   * allows; everything else (Stockfish, the tabs, the move buttons, the tab bar) goes until you're done.
+   * above the keyboard). So the screen becomes just what you need: the box and its question at the top,
+   * where the keyboard can never cover what you type, and the board under it as big as the rest of the
+   * screen above the keyboard allows; everything else (Stockfish, the tabs, the move buttons, the tab
+   * bar) goes until you're done.
    */
   const typing = popupShown && typingIn;
   useVisibleViewport(typing);
@@ -162,7 +163,9 @@ export function PhoneStudio({
     const others = () => ([...el.children] as HTMLElement[]).filter((k) => !k.classList.contains('ps-board-row') && (typing || !k.classList.contains('ps-pane')));
     const measure = () => {
       const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
-      let taken = gap * (el.children.length - 1) + paneMin;
+      // (Gaps only between the rows on screen: typing hides most of them.)
+      const rows = [...el.children].filter((k) => getComputedStyle(k).display !== 'none').length;
+      let taken = gap * (rows - 1) + paneMin;
       for (const k of others()) {
         const st = getComputedStyle(k);
         taken += k.getBoundingClientRect().height + parseFloat(st.marginTop) + parseFloat(st.marginBottom);
@@ -186,7 +189,8 @@ export function PhoneStudio({
   // With Stockfish on, the bar goes beside the board whenever the board leaves room for it; then the
   // strip's head row goes and the board may take its height (still leaving the bar its room).
   const side = !typing && !!(dims && evalBar && engine && dims.lines && Math.min(dims.width, dims.left) * shown <= dims.width - SIDE_BAR);
-  const fit = dims && Math.max(180, Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / shown) : Math.min(dims.width, dims.left)));
+  // (Typing, the board may be smaller than usual: it's what's left above the keyboard.)
+  const fit = dims && Math.max(typing ? 120 : 180, Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / shown) : Math.min(dims.width, dims.left)));
   const room = dims && fit ? dims.width - fit * shown : 0;
   const saveScale = (v: number) => {
     try {
@@ -288,27 +292,40 @@ export function PhoneStudio({
   );
 }
 
+/** Of a phone's screen, the share above its keyboard (iPhone portrait, with the bar over the keyboard), when the browser doesn't say. */
+const ABOVE_KEYBOARD = 0.55;
+
 /**
  * While on, the part of the screen you can see (the visual viewport: above the keyboard, wherever the
  * browser has scrolled the page to) as CSS variables, --vv-top and --vv-h, for a layout fixed to it.
  * Phone browsers keep the page its full size when the keyboard opens (Safari can't be told otherwise),
- * so this is how to fit what's above the keyboard.
+ * so this is how to fit what's above the keyboard. Some iPhones don't report the keyboard at all (the
+ * visible height stays the whole screen): then a touch screen counts on the usual share above it. Read
+ * on every change and a few times a second too (the events don't always come).
  */
 function useVisibleViewport(on: boolean) {
   useEffect(() => {
     const vv = window.visualViewport;
     const root = document.documentElement.style;
-    if (!on || !vv) return;
+    if (!on) return;
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    // The screen's height before the keyboard (when you start typing it isn't up yet).
+    const full = Math.max(window.innerHeight, vv?.height ?? 0);
     const set = () => {
-      root.setProperty('--vv-top', `${vv.offsetTop}px`);
-      root.setProperty('--vv-h', `${vv.height}px`);
+      const seen = vv?.height ?? window.innerHeight;
+      // (A keyboard that's up takes at least a sixth of the screen.)
+      const h = seen < full * 0.85 || !touch ? seen : Math.round(full * ABOVE_KEYBOARD);
+      root.setProperty('--vv-top', `${vv?.offsetTop ?? 0}px`);
+      root.setProperty('--vv-h', `${h}px`);
     };
     set();
-    vv.addEventListener('resize', set);
-    vv.addEventListener('scroll', set);
+    vv?.addEventListener('resize', set);
+    vv?.addEventListener('scroll', set);
+    const every = setInterval(set, 250);
     return () => {
-      vv.removeEventListener('resize', set);
-      vv.removeEventListener('scroll', set);
+      clearInterval(every);
+      vv?.removeEventListener('resize', set);
+      vv?.removeEventListener('scroll', set);
       root.removeProperty('--vv-top');
       root.removeProperty('--vv-h');
     };
