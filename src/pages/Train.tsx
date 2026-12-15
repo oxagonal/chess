@@ -604,11 +604,12 @@ function Session({ setup }: { setup: SessionSetup }) {
     setFinished(true);
   }, [mode, queue, setup.probs, setup.within, scopeIdOf]);
 
-  // The first line — unless you're back in a session, where you are already.
+  // The first line — unless you're back in a session, where you are already. Once your trainer options
+  // are read (before that they're the defaults, and the first line would ignore Due only, say).
   const resumedRef = useRef(!!resumed || finished);
   useEffect(() => {
-    if (!resumedRef.current) nextLine();
-  }, [nextLine]);
+    if (!resumedRef.current && live.loaded) nextLine();
+  }, [nextLine, live.loaded]);
 
   // The move you last missed — its note opens for reading/editing once the answer is revealed.
   const [noteMove, setNoteMove] = useState<{ id: string; san: string } | undefined>(restored.lineSaved?.noteMove);
