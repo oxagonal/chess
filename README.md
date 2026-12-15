@@ -212,7 +212,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   in the scoresheet, and each *Next time I will…* heads the game's takeaways, with a box under them for the
   overall lesson. The better move a moment asks about stays the one you opened it with (and is kept with your
   answers), even when a deeper search prefers another. On a phone the questions come one at a time (the
-  keyboard's return key goes on to the next), with a smaller board while you answer. *Done reviewing* is the
+  keyboard's return key goes on to the next). While you type, the screen above the keyboard holds just the
+  board, as big as fits, and the question with its box and Next docked above the keyboard, like a messaging
+  app; Stockfish, the tabs, the move buttons and the tab bar come back when the keyboard goes. *Done reviewing* is the
   quick review's last step (and the last moment's), and then it offers the **next game to review**: your newest
   picked game not reviewed yet (see Game picks; of the Games tab's period) or over-the-board game, which opens
   on the Review tab on a phone.

@@ -60,7 +60,6 @@ export function PhoneStudio({
   popup,
   popupTabs,
   popupBoardScale,
-  typingBoardScale,
   evalBar,
   engine,
   className = '',
@@ -81,12 +80,10 @@ export function PhoneStudio({
   /** The tabs the popup shows over (by id); without it, all of them. */
   popupTabs?: string[];
   /**
-   * While the popup shows, the board is at most this share of its size (room for what's in it), and
-   * while you type in it at most `typingBoardScale` (a phone's keyboard takes half the screen). The
-   * size chosen with the grip stays as it was.
+   * While the popup shows, the board is at most this share of its size (room for what's in it). The
+   * size chosen with the grip stays as it was. While you type in it, see `typing` below.
    */
   popupBoardScale?: number;
-  typingBoardScale?: number;
   /** An evaluation bar, shown on the board's left when there's room beside it. */
   evalBar?: ReactNode;
   /** Stockfish, at the top like Chess.com's (it switches itself on and off there). */
@@ -135,12 +132,20 @@ export function PhoneStudio({
   useEffect(() => {
     if (!popupShown) setTypingIn(false);
   }, [popupShown]);
+  /**
+   * Typing in the popup: the keyboard takes half the screen, and a phone's browser keeps the page its
+   * size and scrolls it up to show the box (the board half off the top, the move buttons and tab bar
+   * above the keyboard). So, like a messaging app, the screen becomes just what you need: the box and
+   * its question docked above the keyboard, and the board as big as the rest of the visible screen
+   * allows; everything else (Stockfish, the tabs, the move buttons, the tab bar) goes until you're done.
+   */
   const typing = popupShown && typingIn;
+  useVisibleViewport(typing);
   const isField = (el: EventTarget | null) => el instanceof HTMLElement && el.matches('textarea, input:not([type=checkbox]):not([type=radio]), [contenteditable]');
   // (from one box to another in it is still typing)
   const blurred = (e: FocusEvent) => isField(e.target) && !(isField(e.relatedTarget) && e.currentTarget.contains(e.relatedTarget as Node)) && setTypingIn(false);
   // The board's size for now: the one chosen, or smaller while the popup needs the room.
-  const shown = Math.min(scale, (typing && typingBoardScale) || (popupShown && popupBoardScale) || 1);
+  const shown = typing ? 1 : Math.min(scale, (popupShown && popupBoardScale) || 1);
   const root = useRef<HTMLDivElement>(null);
   const boardBox = useRef<HTMLDivElement>(null);
   // The largest board that fits: the screen's width, or the height left once every other row (header,
@@ -149,11 +154,12 @@ export function PhoneStudio({
   // shown now, so dropping that row (a bigger board) can't flip the choice of bar back.
   const [dims, setDims] = useState<{ left: number; width: number; lines: boolean; headRow: number } | undefined>();
   const headRow = useRef(30);
-  const paneMin = tabs.length > 1 ? 140 : 150;
+  // (Typing: the box takes the height it needs, measured like the rows around the board.)
+  const paneMin = typing ? 0 : tabs.length > 1 ? 140 : 150;
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    const others = () => ([...el.children] as HTMLElement[]).filter((k) => !k.classList.contains('ps-board-row') && !k.classList.contains('ps-pane'));
+    const others = () => ([...el.children] as HTMLElement[]).filter((k) => !k.classList.contains('ps-board-row') && (typing || !k.classList.contains('ps-pane')));
     const measure = () => {
       const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
       let taken = gap * (el.children.length - 1) + paneMin;
@@ -165,7 +171,8 @@ export function PhoneStudio({
       const lines = !!strip?.querySelector(':scope > .engine-lines');
       const head = strip?.querySelector<HTMLElement>(':scope > .engine-top-head');
       if (head && lines) headRow.current = head.getBoundingClientRect().height + (parseFloat(getComputedStyle(strip!).rowGap) || 0);
-      const left = Math.floor(el.clientHeight - taken - (lines && !head ? headRow.current : 0));
+      const pad = parseFloat(getComputedStyle(el).paddingTop) + parseFloat(getComputedStyle(el).paddingBottom);
+      const left = Math.floor(el.clientHeight - pad - taken - (lines && !head ? headRow.current : 0));
       const width = el.clientWidth;
       const row = headRow.current;
       setDims((d) => (d && d.left === left && d.width === width && d.lines === lines && d.headRow === row ? d : { left, width, lines, headRow: row }));
@@ -175,10 +182,10 @@ export function PhoneStudio({
     for (const k of others()) ro.observe(k);
     measure();
     return () => ro.disconnect();
-  }, [paneMin, !!head, !!engine, !!top, !!bottom]);
+  }, [paneMin, typing, !!head, !!engine, !!top, !!bottom]);
   // With Stockfish on, the bar goes beside the board whenever the board leaves room for it; then the
   // strip's head row goes and the board may take its height (still leaving the bar its room).
-  const side = !!(dims && evalBar && engine && dims.lines && Math.min(dims.width, dims.left) * shown <= dims.width - SIDE_BAR);
+  const side = !typing && !!(dims && evalBar && engine && dims.lines && Math.min(dims.width, dims.left) * shown <= dims.width - SIDE_BAR);
   const fit = dims && Math.max(180, Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / shown) : Math.min(dims.width, dims.left)));
   const room = dims && fit ? dims.width - fit * shown : 0;
   const saveScale = (v: number) => {
@@ -223,7 +230,7 @@ export function PhoneStudio({
   return (
     <div
       ref={root}
-      className={`phone-studio ${tabs.length > 1 ? '' : 'one-tab'} ${className}`}
+      className={`phone-studio ${tabs.length > 1 ? '' : 'one-tab'} ${typing ? 'typing' : ''} ${className}`}
       style={{ '--ps-scale': shown, ...(fit ? { '--ps-fit': `${fit}px` } : {}) } as CSSProperties}
     >
       {head && <div className="ps-head">{head}</div>}
@@ -279,4 +286,31 @@ export function PhoneStudio({
       <div className="ps-controls">{controls}</div>
     </div>
   );
+}
+
+/**
+ * While on, the part of the screen you can see (the visual viewport: above the keyboard, wherever the
+ * browser has scrolled the page to) as CSS variables, --vv-top and --vv-h, for a layout fixed to it.
+ * Phone browsers keep the page its full size when the keyboard opens (Safari can't be told otherwise),
+ * so this is how to fit what's above the keyboard.
+ */
+function useVisibleViewport(on: boolean) {
+  useEffect(() => {
+    const vv = window.visualViewport;
+    const root = document.documentElement.style;
+    if (!on || !vv) return;
+    const set = () => {
+      root.setProperty('--vv-top', `${vv.offsetTop}px`);
+      root.setProperty('--vv-h', `${vv.height}px`);
+    };
+    set();
+    vv.addEventListener('resize', set);
+    vv.addEventListener('scroll', set);
+    return () => {
+      vv.removeEventListener('resize', set);
+      vv.removeEventListener('scroll', set);
+      root.removeProperty('--vv-top');
+      root.removeProperty('--vv-h');
+    };
+  }, [on]);
 }

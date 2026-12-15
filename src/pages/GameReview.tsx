@@ -62,9 +62,8 @@ import { gamesListHref } from './gamesPlace';
 
 const Studio = lazy(() => import('../components/Studio').then((m) => ({ default: m.Studio })));
 
-/** Phones: the board's size (a share of the largest) while a moment's three whys are open, and while you type in them. */
+/** Phones: the board's size (a share of the largest) while a moment's three whys are open (typing in them, see PhoneStudio). */
 const WHYS_BOARD = 0.8;
-const WHYS_TYPING_BOARD = 0.55;
 
 /** The Stockfish box's evaluations are kept with the game from this depth on (shallower ones say little). */
 const LIVE_MIN_DEPTH = 12;
@@ -964,7 +963,6 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           // Answering takes room: a smaller board while a moment is open, smaller still while you type
           // (the keyboard takes half the screen). The size you chose comes back after.
           popupBoardScale={whysCard ? WHYS_BOARD : undefined}
-          typingBoardScale={whysCard ? WHYS_TYPING_BOARD : undefined}
           controls={
             <>
               <a className="btn small ps-back" href={gamesListHref()} title="Back to your games">

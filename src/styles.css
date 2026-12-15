@@ -1631,6 +1631,20 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
   .ps-popup .whys-head { padding-right: 34px; min-height: 30px; }
   .ps-popup .movenote { margin-top: 6px; }
   .ps-popup-close { position: absolute; top: 8px; right: 8px; z-index: 1; }
+  /* Typing in the popup (PhoneStudio `typing`): the visible screen above the keyboard (--vv-top,
+     --vv-h, from the visual viewport) holds just the board, as big as fits, and the box with its
+     question docked at the bottom, above the keyboard. The rest waits behind it. */
+  .phone-studio.typing {
+    position: fixed; z-index: 50; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100dvh);
+    margin: 0; padding: calc(var(--safe-top) + 6px) 0 6px; background: var(--bg); justify-content: flex-end;
+  }
+  .phone-studio.typing > :not(.ps-board-row):not(.ps-pane) { display: none; }
+  .phone-studio.typing > .ps-board-row { flex: 1 1 0; min-height: 0; align-items: center; }
+  .phone-studio.typing .ps-evalbar { display: none; }
+  .phone-studio.typing > .ps-pane { flex: none; }
+  .phone-studio.typing .ps-tab { display: none; }
+  .phone-studio.typing .ps-popup { position: relative; top: auto; left: auto; right: auto; max-height: none; margin: 0 8px; box-shadow: none; }
+  .phone-studio.typing .ps-popup-body { overflow: visible; }
   /* A menu in the bottom row opens upwards. */
   .ps-controls .menu-pop { top: auto; bottom: calc(100% + 6px); }
   /* The move buttons: one row of wide tap targets under your thumb. */
