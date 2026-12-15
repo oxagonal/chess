@@ -58,7 +58,7 @@ export interface AppSettings {
   autoAnalyze: boolean;
   /** Endgame drills you know (2 clean in a row) are played against a clock (lib/endgame clockFor). */
   endgameClock: boolean;
-  /** The rating Stockfish plays at in practical endgames (more than 7 pieces). */
+  /** How Stockfish plays in practical endgames (more than 7 pieces): about this rating, or its best (BEST_DEFENSE). */
   endgameElo: number;
   requestRetention: number;
   maxIntervalDays: number;
@@ -203,7 +203,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   gameReviewsPerDay: 3,
   autoAnalyze: true,
   endgameClock: true,
-  endgameElo: 2000,
+  // The most testing defense: Stockfish's best move every time.
+  endgameElo: 3200,
   requestRetention: 0.9,
   maxIntervalDays: 365,
   // On by default: learn what comes up, and keep the rest as reference (Solon, Studer, Toth).

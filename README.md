@@ -420,8 +420,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Once a drill has 2 clean finishes in a row it's played **against a clock** (a minute plus 3 seconds a move, 2½
   minutes for the long ones, 4 for practical ones; it runs only on your move; out of time, play on, but it comes back
   tomorrow; can be turned off). **Trade or not** drills ask whether to go into a pawn ending (one where trading rooks
-  wins, one where it throws the win away). **Practical endgames** (more than 7 pieces) are played against Stockfish at
-  the strength you choose (about 2000 by default, 1400 to 3000) and judged by the result, not move by move: converted
+  wins, one where it throws the win away). **Practical endgames** (more than 7 pieces) are played against Stockfish, by
+  default its best moves (the most testing defense); or at about 1400 to 2400, where it plays one of its top four
+  moves no more than a little worse than its best (never a hung piece or a skipped recapture, and its best once
+  the position is decided), not Stockfish's own strength limit, which now and then hangs a rook. Judged by the result, not move by move: converted
   once it's clearly won (+5 for two of its replies) or down to 7 pieces with the tablebase saying it's won; held after
   20 moves about level; slipped once the edge is gone (under +0.8 for three replies) or it's lost; Show a move
   (Stockfish's best), the idea, or Take back count as help. They come from your games the computer has reviewed

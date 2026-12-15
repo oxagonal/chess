@@ -17,7 +17,7 @@ import { AskFirst, ClockFace, DrillNote, LineQuiz, useDrillClock } from './Endga
 import { MoreMenu } from './ui';
 import { TodayNext } from './TodayCard';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
-import { clockFor, evalFor, outcomeOf, practicalByTablebase, practicalVerdict, TB_PIECES, timedNow, type EndgameProgress, type PracticalVerdict } from '../lib/endgame';
+import { clockFor, evalFor, opponentText, outcomeOf, practicalByTablebase, practicalVerdict, TB_PIECES, timedNow, type EndgameProgress, type PracticalVerdict } from '../lib/endgame';
 import { fmtSeconds } from '../lib/endgameGames';
 import { useSettings } from '../db/settings';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
@@ -116,7 +116,7 @@ function Practical({
   const [line, setLine] = useState<Ply[]>([{ pos: start }]);
   const [evals, setEvals] = useState<number[]>([]);
   const [verdict, setVerdict] = useState<PracticalVerdict>();
-  const [feedback, setFeedback] = useState<{ kind: 'info' | 'good' | 'bad' | 'done'; text: string }>({ kind: 'info', text: `${goalText}. Stockfish plays the other side at about ${elo}.` });
+  const [feedback, setFeedback] = useState<{ kind: 'info' | 'good' | 'bad' | 'done'; text: string }>({ kind: 'info', text: `${goalText}. ${opponentText(elo)}.` });
   const [thinking, setThinking] = useState(false);
   const [arrow, setArrow] = useState<string>();
   const [hint, setHint] = useState(false);
@@ -288,7 +288,7 @@ function Practical({
           onDone={(a) => {
             wrongAnswer.current = !a.ok;
             setAsked(true);
-            setFeedback({ kind: a.ok ? 'good' : 'bad', text: `${a.text} Stockfish plays the other side at about ${elo}.` });
+            setFeedback({ kind: a.ok ? 'good' : 'bad', text: `${a.text} ${opponentText(elo)}.` });
           }}
         />
       ) : (
@@ -418,7 +418,7 @@ function Practical({
         <div className="panel col" style={{ gap: 8 }}>
           <h2 style={{ margin: 0 }}>{drill.title}</h2>
           <div className="muted small">
-            {goalText}, against Stockfish at about {elo}. Judged by the result: {drill.goal === 'win' ? 'get it clearly won (or down to a tablebase win)' : `hold it level for ${20} moves`}.
+            {goalText}. {opponentText(elo)}. Judged by the result: {drill.goal === 'win' ? 'get it clearly won (or down to a tablebase win)' : `hold it level for ${20} moves`}.
             {fromGame && <> {fromGame}</>}
             {drill.url && (
               <>

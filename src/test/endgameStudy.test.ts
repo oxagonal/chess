@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CORE_DRILLS, ENDGAME_DRILLS, methodChoices } from '../data/endgames';
-import { afterTry, clockFor, fmtClock, newProgress, practicalByTablebase, practicalVerdict, REVIEW_DAYS, timedNow, evalFor } from '../lib/endgame';
+import { afterTry, BEST_DEFENSE, clockFor, fmtClock, moverScore, newProgress, pickOpponentMove, practicalByTablebase, practicalVerdict, REVIEW_DAYS, slipMargin, timedNow, evalFor } from '../lib/endgame';
 import { clockAt, endedBy, endgameStats, endgamesMatter, findPractical, fmtSeconds } from '../lib/endgameGames';
 import { normalizeFen, parseLine, parsePositionInput, positionOf, videoTime } from '../lib/endgameInput';
 
@@ -31,6 +31,30 @@ describe('practical endgames: judged by the result', () => {
     expect(practicalByTablebase('draw', 'draw')?.result).toBe('done');
     expect(practicalByTablebase('loss', 'draw')?.why).toMatch(/lost/);
     expect([evalFor({ cp: 120 }, 'black'), evalFor({ mate: -3 }, 'black'), evalFor({ mate: 2 }, 'white')]).toEqual([-120, 10_000, 10_000]);
+  });
+});
+
+describe('the opponent in a practical endgame', () => {
+  // Black to move: recapture the rook (−0.4 for Black, i.e. White +0.4), a small slip, or leave the rook (lost).
+  const cands = [
+    { uci: 'b6a5', eval: { cp: 40 } },
+    { uci: 'g1f2', eval: { cp: 120 } },
+    { uci: 'b6b5', eval: { cp: 900 } },
+  ];
+  it('at its best, the most testing move every time', () => {
+    for (const r of [0, 0.5, 0.99]) expect(pickOpponentMove(cands, 'black', BEST_DEFENSE, () => r)?.uci).toBe('b6a5');
+  });
+  it('weaker, small slips now and then, but never a hung rook', () => {
+    expect(slipMargin(2000)).toBe(112.5);
+    const picks = new Set<string>();
+    for (let i = 0; i < 50; i++) picks.add(pickOpponentMove(cands, 'black', 2000, () => (i % 10) / 10)!.uci);
+    expect([...picks].sort()).toEqual(['b6a5', 'g1f2']);
+    expect(pickOpponentMove(cands, 'black', 1400, () => 0.99)?.uci).toBe('g1f2');
+  });
+  it('scores mates for the side to move: quicker mates and slower defeats are better', () => {
+    expect(moverScore({ mate: 3 }, 'white')).toBeGreaterThan(moverScore({ mate: 8 }, 'white'));
+    expect(moverScore({ mate: 8 }, 'black')).toBeGreaterThan(moverScore({ mate: 3 }, 'black'));
+    expect(moverScore({ cp: 150 }, 'black')).toBe(-150);
   });
 });
 

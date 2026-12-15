@@ -7,6 +7,9 @@
  *
  * Scores are reported from White's point of view, like every chess site.
  */
+import { BEST_DEFENSE, materialRisk, materialTaken, pickOpponentMove } from '../lib/endgame';
+import { Chess } from 'chessops/chess';
+import { parseFen } from 'chessops/fen';
 import { playUci, posFromFen } from '../lib/chess';
 
 export interface MoveEval {
@@ -93,8 +96,6 @@ interface Job {
   onUpdate: (lines: EngineLine[], depth: number) => void;
   /** With the move it chose (`bestmove`: with a strength limit, not always its best line's first). */
   resolve: (lines: EngineLine[], bestmove?: string) => void;
-  /** Play at about this rating (UCI_LimitStrength): an opponent, not an analyst. */
-  elo?: number;
   /** Search this long (ms) instead of to a depth. */
   movetime?: number;
   /**
@@ -165,9 +166,6 @@ class Stockfish {
     this.current = { ...job, lines: new Map(), whiteToMove: job.fen.split(' ')[1] !== 'b' };
     w.postMessage('ucinewgame');
     w.postMessage(`setoption name MultiPV value ${Math.max(1, job.multiPv)}`);
-    // (Set every time: the same worker plays full strength for everything else.)
-    w.postMessage(`setoption name UCI_LimitStrength value ${job.elo ? 'true' : 'false'}`);
-    if (job.elo) w.postMessage(`setoption name UCI_Elo value ${Math.round(job.elo)}`);
     w.postMessage(`position fen ${job.fen}`);
     // depth 0 = unlimited: search until stopped (the position changes or the box closes).
     // (searchmoves takes every word after it, so it goes last.)
@@ -400,25 +398,37 @@ export function evaluatePosition(fen: string, depth: number, multiPv = 1): Promi
 /* ------------------------------------------------ an opponent to play */
 
 /**
- * Stockfish as an opponent in a practical endgame (more than 7 pieces): its own engine, playing at
- * about `elo` (UCI_LimitStrength; Stockfish allows 1320 and up). A full-strength engine plays
- * inhumanly and, once lost, throws material away; a weaker one fights like a club player. Resolves
- * its move and its evaluation of the position (White's view), or undefined if the position is over.
+ * Stockfish as an opponent in a practical endgame (more than 7 pieces), on its own engine, always at
+ * full strength: at the most testing setting it plays its best move; weaker, one of its top four no
+ * more than a little worse (lib/endgame pickOpponentMove). Resolves its move and its evaluation of the
+ * position (its best line's, White's view), or undefined if the position is over.
  */
 const playEngine = new Stockfish();
-export const OPPONENT_ELO = { min: 1320, max: 3190 };
-export function opponentMove(fen: string, elo: number, movetime = 700): Promise<{ uci: string; eval?: MoveEval } | undefined> {
+function positionFromFen(fen: string): Chess | undefined {
+  const s = parseFen(fen);
+  const p = s.isOk ? Chess.fromSetup(s.value) : undefined;
+  return p?.isOk ? p.value : undefined;
+}
+export function opponentMove(fen: string, elo: number, movetime = 800): Promise<{ uci: string; eval?: MoveEval } | undefined> {
+  const mover = fen.split(' ')[1] === 'b' ? 'black' : 'white';
   return new Promise<{ uci: string; eval?: MoveEval } | undefined>((resolve) => {
     playEngine
       .analyse({
         fen,
-        multiPv: 1,
+        multiPv: elo >= BEST_DEFENSE ? 1 : 4,
         depth: 0,
         movetime,
-        elo: Math.max(OPPONENT_ELO.min, Math.min(OPPONENT_ELO.max, elo)),
         keep: true,
         onUpdate: () => {},
-        resolve: (lines, best) => resolve(best ? { uci: best, eval: lines[0]?.eval } : undefined),
+        resolve: (lines, best) => {
+          const pos = positionFromFen(fen);
+          const cands = lines
+            .filter((l) => l.moves[0])
+            .map((l) => ({ uci: l.moves[0], eval: l.eval, ...(pos ? { takes: materialTaken(pos, l.moves[0]), risk: materialRisk(pos, l.moves[0]) } : {}) }));
+          const pick = pickOpponentMove(cands, mover, elo);
+          const uci = pick?.uci ?? best;
+          resolve(uci ? { uci, eval: lines[0]?.eval } : undefined);
+        },
       })
       .catch(() => resolve(undefined));
   }).finally(() => playEngine.releaseWhenIdle(30_000));

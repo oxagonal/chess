@@ -25,7 +25,7 @@ import { MiniBoard } from '../components/MiniBoard';
 import { fmtDate, MoreMenu } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, methodChoices, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
-import { bestReplies, clockFor, finished, isDue, timedNow, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
+import { BEST_DEFENSE, bestReplies, clockFor, finished, isDue, timedNow, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
 import { chooseReply, onScan, recordTry, saveEndgameNote, scanCutShort, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
@@ -382,11 +382,12 @@ function EndgameSettings() {
         Play drills I know against a clock (after 2 clean finishes in a row: a minute plus 3 seconds a move, more for the long ones)
       </label>
       <label className="field small" style={{ maxWidth: 360 }}>
-        <span>Stockfish’s strength in practical endgames (more than 7 pieces)</span>
-        <select value={s.endgameElo} onChange={(e) => void updateSettings({ endgameElo: Number(e.target.value) })}>
-          {[1400, 1600, 1800, 2000, 2200, 2400, 2700, 3000].map((e) => (
+        <span>How Stockfish defends in practical endgames (more than 7 pieces)</span>
+        <select value={s.endgameElo >= BEST_DEFENSE ? BEST_DEFENSE : s.endgameElo} onChange={(e) => void updateSettings({ endgameElo: Number(e.target.value) })}>
+          <option value={BEST_DEFENSE}>Its best moves (the most testing)</option>
+          {[2400, 2200, 2000, 1800, 1600, 1400].map((e) => (
             <option key={e} value={e}>
-              About {e}
+              About {e} (small slips, never a hung piece)
             </option>
           ))}
         </select>

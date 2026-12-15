@@ -205,6 +205,15 @@ export function materialRisk(pos: Position, uci: string): number {
   return Math.max(0, lose - took);
 }
 
+/** Material a move takes (pawns; en passant a pawn). */
+export function materialTaken(pos: Position, uci: string): number {
+  const move = parseUci(uci);
+  if (!move || !('from' in move)) return 0;
+  const taken = pos.board.get(move.to);
+  if (taken) return VALUE[taken.role];
+  return pos.board.pawn.has(move.from) && pos.epSquare === move.to ? 1 : 0;
+}
+
 /** Moves in order of how little material they give away (the tablebase's order otherwise). */
 export function safestFirst(pos: Position, moves: TbMove[]): TbMove[] {
   return moves
@@ -468,6 +477,60 @@ export function practicalByTablebase(o: Outcome | undefined, goal: 'win' | 'draw
   if (!o) return undefined;
   if (holds(o, goal)) return { result: 'done', why: goal === 'win' ? 'Down to 7 pieces, and the tablebase says it’s a win: converted.' : 'Down to 7 pieces, and the tablebase says you hold it.' };
   return { result: 'slipped', why: `Down to 7 pieces, and the tablebase says it’s ${o === 'loss' ? 'lost' : 'only a draw'}.` };
+}
+
+/* ------------------------------------------- the opponent in a practical endgame */
+
+/** The opponent's setting for the most testing defense: Stockfish's best move, every time. */
+export const BEST_DEFENSE = 3200;
+
+/** The opponent in words. */
+export const opponentText = (elo: number) => (elo >= BEST_DEFENSE ? 'Stockfish defends as well as it can' : `Stockfish plays the other side at about ${elo}`);
+
+/** A move Stockfish looked at, with its evaluation (White's view). */
+export interface Candidate {
+  uci: string;
+  eval: { cp?: number; mate?: number };
+  /** Material it takes, and material it leaves en prise (materialRisk), in pawns. */
+  takes?: number;
+  risk?: number;
+}
+
+/** Past this (centipawns, either way) a position is decided: the side to move plays its best, the hardest to beat (or the best defense). */
+export const DECIDED_CP = 300;
+
+/** An evaluation for the side that plays the move: centipawns; a mate ±10000, a quicker mate better, a slower defeat better. */
+export function moverScore(e: Candidate['eval'], mover: Color): number {
+  const s = e.mate !== undefined ? (e.mate > 0 ? 10_000 - e.mate : -10_000 - e.mate) : (e.cp ?? 0);
+  return mover === 'white' ? s : -s;
+}
+
+/** How much worse than Stockfish's best a weaker opponent's move may be (centipawns): small slips, never a hung piece. */
+export function slipMargin(elo: number): number {
+  if (elo >= BEST_DEFENSE) return 0;
+  return Math.max(30, Math.min(200, (2900 - elo) / 8));
+}
+
+/**
+ * The opponent's move: at full strength, Stockfish's best (the most testing defense). Weaker, one of
+ * its top moves no more than slipMargin worse than the best, the best most of the time (65% at about
+ * 2000), and only while the position is still in the balance (decided, it plays its best: a losing
+ * side fights hardest) and never a piece left hanging or a recapture skipped: a club player's
+ * inaccuracies, not Stockfish's own strength limit, which now and then plays a random move and hangs a
+ * rook no 2000 player would.
+ */
+export function pickOpponentMove(cands: readonly Candidate[], mover: Color, elo: number, rnd: () => number = Math.random): Candidate | undefined {
+  if (!cands.length) return undefined;
+  const top = cands[0];
+  const best = moverScore(top.eval, mover);
+  if (Math.abs(best) > DECIDED_CP) return top;
+  const margin = slipMargin(elo);
+  const close = cands
+    .slice(1)
+    .filter((c) => best - moverScore(c.eval, mover) <= margin && (c.risk ?? 0) <= (top.risk ?? 0) && (c.takes ?? 0) >= (top.takes ?? 0) - 1);
+  const pBest = Math.max(0.35, Math.min(0.95, 0.35 + (elo - 1400) / 2000));
+  if (!close.length || elo >= BEST_DEFENSE || rnd() < pBest) return cands[0];
+  return close[Math.min(close.length - 1, Math.floor(rnd() * close.length))];
 }
 
 /** The engine's evaluation (White's view) as yours: centipawns, a mate as ±10000. */

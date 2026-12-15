@@ -67,6 +67,8 @@ describe('a game checked against your lines as they were when you played it', ()
     const r = analyzeAsPlayed(played, reps);
     expect(r).toMatchObject({ kind: 'opponent-deviated', played: 'Bxd2+', ply: 7 });
     expect(addedSince(played, graph, r)).toMatchObject({ ply: 8, moves: ['Qxd2'], played: 'Nxd2' });
+    // And the line you added there since isn't the game "coming back into your prep".
+    expect(analyzeAsPlayed(played, reps, { rejoins: true }).rejoins).toBeUndefined();
   });
 
   it('a game from before you had lines for it at all is checked against your lines now', () => {

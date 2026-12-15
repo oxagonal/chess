@@ -145,15 +145,21 @@ function followFrom(graph: RepGraph, r: Replay, from: number, asOf?: number): Ex
   return undefined;
 }
 
-/** After the game left prep at `exitPly`: each time it comes back (to a position with prep to follow). */
-function rejoinsAfter(graph: RepGraph, r: Replay, exitPly: number): Rejoin[] {
+/**
+ * After the game left prep at `exitPly`: each time it comes back (to a position with prep to follow).
+ * `asOf`: against your lines as they were then, like the rest of the check, so the line you added
+ * after the game, where it left them, doesn't look like the game coming back into them.
+ */
+function rejoinsAfter(graph: RepGraph, r: Replay, exitPly: number, asOf?: number): Rejoin[] {
   extend(r, PREP_PLIES);
   const { keys, played } = r;
+  const then = addedBy(asOf);
   const out: Rejoin[] = [];
   for (let i = exitPly + 1; i <= played.length - 1; i++) {
     const key = keys[i];
-    if (!graph.has(key) || !graph.childrenOf(key).length) continue;
-    const exit = followFrom(graph, r, i);
+    const known = graph.has(key) && (asOf === undefined || key === graph.root || graph.parentsOf(key).some(then));
+    if (!known || !graph.childrenOf(key).filter(then).length) continue;
+    const exit = followFrom(graph, r, i, asOf);
     const { kind, ply, played: san, expected } = exit ?? ({} as Partial<Exit>);
     out.push({ ply: i - 1, key, inBook: (exit ? exit.ply : played.length) - i, ...(exit ? { left: { kind: kind!, ply: ply!, key: exit.key, played: san!, ...(expected ? { expected } : {}) } } : {}) });
     if (!exit) break;
@@ -259,7 +265,7 @@ export function analyzeGame(game: StoredGame, reps: readonly RepWithGraph[], opt
     }
   }
   if (opts?.rejoins && best!.ply !== undefined && best!.kind !== 'still-in-book') {
-    const rejoins = rejoinsAfter(bestGraph!, replayOf(game), best!.ply);
+    const rejoins = rejoinsAfter(bestGraph!, replayOf(game), best!.ply, asOf);
     if (rejoins.length) return { ...best!, rejoins };
   }
   return best!;
