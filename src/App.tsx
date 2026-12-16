@@ -147,7 +147,9 @@ export function App() {
   const counts = useLiveQuery(async () => {
     const cards = await db.tacticCards.where('due').belowOrEqual(now).filter((c) => !c.retired).toArray();
     const endgames = await db.endgames.filter((p) => endgameDue(p, now)).count();
-    return { puzzles: cards.filter((c) => c.source !== 'game').length, mistakes: cards.filter((c) => c.source === 'game').length, endgames };
+    // Your plans for pawn structures due for recall (Study's Positional).
+    const notes = await db.structureNotes.where('due').belowOrEqual(now).count();
+    return { puzzles: cards.filter((c) => c.source !== 'game').length, mistakes: cards.filter((c) => c.source === 'game').length, endgames, notes };
   }, [now]);
   const moved = movedTo(route);
   useEffect(() => {
@@ -188,7 +190,7 @@ export function App() {
         <nav className="nav row" style={{ flexWrap: 'nowrap' }}>
           {TABS.filter((t) => !t.under).map((t) =>
             t.path === 'study' ? (
-              <StudyMenu key="study" active={t === shownTab} counts={{ openings: due ?? 0, positional: 0, endgames: counts?.endgames ?? 0 }} hrefOf={partHref} current={here} />
+              <StudyMenu key="study" active={t === shownTab} counts={{ openings: due ?? 0, positional: counts?.notes ?? 0, endgames: counts?.endgames ?? 0 }} hrefOf={partHref} current={here} />
             ) : (
               <a key={t.path} href={tabHref(t)} className={t === shownTab ? 'active' : ''} aria-current={t === shownTab ? 'page' : undefined}>
                 <span className="nav-icon">{NAV_ICONS[t.path]}</span>

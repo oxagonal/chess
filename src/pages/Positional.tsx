@@ -19,6 +19,7 @@ import { fmtDate } from '../components/ui';
 import { href } from '../router';
 import { VideoFinder } from '../components/VideoFinder';
 import { StructureSearch } from '../components/StructureSearch';
+import { NoteEditor, RecallNotes } from '../components/StructureNotebook';
 import { keyOf } from '../lib/chess';
 
 /** Read once per game per visit to the app (a game's moves don't change). */
@@ -107,6 +108,7 @@ export function PositionalPage(_: PageProps) {
           central square does), so structures that only look alike stay apart.
         </p>
       </div>
+      <RecallNotes />
       {read.total > 0 && read.done < read.total && (
         <div className="muted small">
           Reading your games: {read.done.toLocaleString()} of {read.total.toLocaleString()}…
@@ -171,6 +173,8 @@ export function PositionalPage(_: PageProps) {
                       No standard name or plans for this exact structure: what strong players did in it is below.
                     </p>
                   )}
+                  <div className="struct-label">Your plan{plans ? ', in your own words' : ''}</div>
+                  <NoteEditor color={you} structure={g.key} fenKey={keyOf(pos)} />
                   <div className="struct-label">Strong games with these pawns</div>
                   <StructureSearch structure={g.key} pos={pos} you={you} />
                   <div className="struct-label">Videos</div>

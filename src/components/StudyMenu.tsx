@@ -134,6 +134,7 @@ export function StudyPage() {
   const now = useNow(60_000);
   const due = useLiveQuery(() => loadDueCount(now), [now]);
   const endgames = useLiveQuery(() => db.endgames.filter((p) => endgameDue(p, now)).count(), [now]);
+  const notes = useLiveQuery(() => db.structureNotes.where('due').belowOrEqual(now).count(), [now]);
   return (
     <div className="col study-page" style={{ gap: 14 }}>
       <div className="col" style={{ gap: 4 }}>
@@ -143,7 +144,7 @@ export function StudyPage() {
         </p>
       </div>
       <div className="panel">
-        <PartList counts={{ openings: due ?? 0, positional: 0, endgames: endgames ?? 0 }} hrefOf={(_, start) => start} />
+        <PartList counts={{ openings: due ?? 0, positional: notes ?? 0, endgames: endgames ?? 0 }} hrefOf={(_, start) => start} />
       </div>
     </div>
   );

@@ -426,6 +426,28 @@ export interface PlayerGame extends StoredGame {
 }
 
 
+/**
+ * Your own plan for a pawn structure (Positional's notebook), in your words, and when to recall it:
+ * one per structure (lib/structureKey) and color.
+ */
+export interface StructureNote {
+  /** `${color}|${structure key}`. */
+  id: string;
+  color: 'white' | 'black';
+  key: string;
+  plan: string;
+  /** A position with the structure, for its diagram (a position key). */
+  fenKey?: string;
+  createdAt: number;
+  /** When to recall it next (epoch ms). */
+  due: number;
+  /** Days to the next recall after the last good one. */
+  interval: number;
+  lastReviewed?: number;
+  /** Set on every write (for sync). */
+  modifiedAt?: number;
+}
+
 /** Your own name for a position (an opening's nickname, e.g. "Naroditsky Variation"), by its position key. */
 export interface OpeningNickname {
   id: string;
