@@ -1,8 +1,8 @@
 /**
- * Positional play (Study): the pawn structures your games reach, read between moves 8 and 20, each with
- * its plans for both sides and your games with it. Read on this device from your games (nothing extra
- * syncs). Structures with no name yet are counted here; the finder that groups them by their exact pawns
- * comes next, then reference games from any opening with the same structure.
+ * Positional play (Study): the pawn structures your games reach (lib/structureKey: exact central pawns,
+ * flank pawns by file), grouped for each of your colors, each with your games and, where the structure
+ * has a name (lib/structures), its plans for both sides. Read on this device from your games (nothing
+ * extra syncs). Reference games from any opening with the same structure come with the games database.
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { Position } from 'chessops/chess';
@@ -12,13 +12,14 @@ import { useActivityClock, useRecentGames } from '../hooks';
 import { useSettings } from '../db/settings';
 import { rangeLabel } from '../lib/gameRange';
 import { playSan, startPos, type Color } from '../lib/chess';
-import { gameStructure, holderText, pawnsOnly, STRUCTURES, yourPlans, type GameStructure, type StructureId } from '../lib/structures';
+import { holderText, pawnsOnly, structureOf, STRUCTURES, yourPlans } from '../lib/structures';
+import { describeStructure, gameStructures, groupByStructure, type HeldStructure } from '../lib/structureKey';
 import type { StoredGame } from '../lib/types';
 import { fmtDate } from '../components/ui';
 import { href } from '../router';
 
 /** Read once per game per visit to the app (a game's moves don't change). */
-const readCache = new Map<string, GameStructure | null>();
+const readCache = new Map<string, HeldStructure | null>();
 
 /** Your games' structures, read a slice at a time so the page stays responsive. */
 function useStructures(games: readonly StoredGame[] | undefined) {
@@ -32,7 +33,7 @@ function useStructures(games: readonly StoredGame[] | undefined) {
       const end = Math.min(games.length, i + 60);
       for (; i < end; i++) {
         const g = games[i];
-        if (!readCache.has(g.id)) readCache.set(g.id, gameStructure(g.sans) ?? null);
+        if (!readCache.has(g.id)) readCache.set(g.id, gameStructures(g.sans).main ?? null);
       }
       setDone(i);
       if (i < games.length) setTimeout(step, 0);
@@ -46,10 +47,12 @@ function useStructures(games: readonly StoredGame[] | undefined) {
 }
 
 interface Group {
-  id: StructureId;
-  holder?: Color;
-  /** Your games with it (newest first), each with the ply it first appears at. */
-  games: { game: StoredGame; s: GameStructure }[];
+  key: string;
+  you: Color;
+  /** Your games with it (newest first), each with the ply it first holds at. */
+  games: { game: StoredGame; s: HeldStructure }[];
+  /** Rarer structures within a small difference, folded in. */
+  merged: number;
 }
 
 function positionAt(sans: readonly string[], ply: number): Position {
@@ -68,23 +71,25 @@ export function PositionalPage(_: PageProps) {
   const games = useRecentGames();
   const read = useStructures(games);
   const [open, setOpen] = useState<string>();
-  const { groups, unnamed } = useMemo(() => {
-    const by = new Map<string, Group>();
-    let unnamed = 0;
-    for (const game of games ?? []) {
+  const { groups, rare } = useMemo(() => {
+    // By exact structure (lib/structureKey), apart for each of your colors (the plans aren't the same):
+    // a structure with a few of your games is a group; rarer ones join a near one, else count as rare.
+    const read = (games ?? []).flatMap((game) => {
       const s = readCache.get(game.id);
-      if (s === undefined) continue;
-      if (!s) {
-        unnamed++;
-        continue;
-      }
-      // Grouped by structure and by who has it as seen from you (you with the IQP vs against it).
-      const k = `${s.id}|${s.holder ? (s.holder === game.userColor ? 'you' : 'them') : ''}`;
-      const g = by.get(k) ?? { id: s.id, holder: s.holder, games: [] };
-      g.games.push({ game, s });
-      by.set(k, g);
+      return s ? [{ key: s.key, item: { game, s } }] : [];
+    });
+    const min = Math.max(3, Math.round(read.length * 0.002));
+    const out: Group[] = [];
+    let rare = 0;
+    for (const you of ['white', 'black'] as Color[]) {
+      const g = groupByStructure(
+        read.filter((x) => x.item.game.userColor === you),
+        min,
+      );
+      for (const x of g.groups) out.push({ key: x.key, you, games: x.items.sort((a, b) => b.game.playedAt - a.game.playedAt), merged: x.merged.length });
+      rare += g.rare.length;
     }
-    return { groups: [...by.entries()].sort((a, b) => b[1].games.length - a[1].games.length), unnamed };
+    return { groups: out.sort((a, b) => b.games.length - a.games.length), rare };
     // `read.done` re-reads the cache as it fills.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [games, read.done]);
@@ -95,7 +100,8 @@ export function PositionalPage(_: PageProps) {
         <h1 style={{ margin: 0 }}>Positional</h1>
         <p className="muted" style={{ margin: 0 }}>
           The pawn structures your games reach from move 7 to move 20 ({rangeLabel(settings.gameRange).toLowerCase()}, as on the Games tab), with the plans
-          for both sides. The pawns tell you the plan more reliably than any one position.
+          for both sides where they have a name. Grouped by their exact pawns (a3 or h3 don't matter; a missing pawn or a pawn on another
+          central square does), so structures that only look alike stay apart.
         </p>
       </div>
       {read.total > 0 && read.done < read.total && (
@@ -105,25 +111,31 @@ export function PositionalPage(_: PageProps) {
       )}
       {games && !games.length && <div className="muted">No games in this period yet.</div>}
       <div className="col struct-list" style={{ gap: 10 }}>
-        {groups.map(([k, g]) => {
-          const info = STRUCTURES[g.id];
+        {groups.map((g) => {
+          const k = `${g.you}|${g.key}`;
           const first = g.games[0];
-          const you = first.game.userColor;
+          const you = g.you;
+          const pos = positionAt(first.game.sans, first.s.ply);
+          // A named structure (lib/structures) when the position is one: its name and plans.
+          const named = structureOf(pos);
+          const info = named && STRUCTURES[named.id];
           const score = g.games.reduce((t, x) => t + (x.game.userScore ?? 0.5), 0);
-          const plans = yourPlans(g, you);
-          const whose = holderText(g, you);
+          const plans = named ? yourPlans(named, you) : undefined;
+          const whose = named ? holderText(named, you) : undefined;
           const isOpen = open === k;
           return (
             <div key={k} className={`panel struct-card ${isOpen ? 'open' : ''}`}>
               <button className="struct-head" onClick={() => setOpen(isOpen ? undefined : k)} aria-expanded={isOpen}>
                 <span className="struct-board">
-                  <MiniBoard pos={pawnsOnly(positionAt(first.game.sans, first.s.ply))} orientation={you} size={96} />
+                  <MiniBoard pos={pawnsOnly(pos)} orientation={you} size={96} />
                 </span>
                 <span className="struct-text">
-                  <b>{info.name}</b>
-                  <span className="muted small">{info.shape}</span>
+                  <b>{info ? info.name : describeStructure(g.key)}</b>
+                  {info && <span className="muted small">{describeStructure(g.key)}</span>}
                   <span className="small">
-                    {g.games.length} game{g.games.length === 1 ? '' : 's'} · you scored {Math.round((100 * score) / g.games.length)}%{whose ? ` · ${whose}` : ''}
+                    As {you === 'white' ? 'White' : 'Black'} · {g.games.length} game{g.games.length === 1 ? '' : 's'} · you scored {Math.round((100 * score) / g.games.length)}%
+                    {whose ? ` · ${whose}` : ''}
+                    {g.merged ? ` · with ${g.merged} near variant${g.merged === 1 ? '' : 's'}` : ''}
                   </span>
                 </span>
                 <span className="struct-go" aria-hidden>
@@ -132,24 +144,31 @@ export function PositionalPage(_: PageProps) {
               </button>
               {isOpen && (
                 <div className="struct-body">
-                  <div className="struct-plans">
-                    <div>
-                      <div className="struct-label">Your plans</div>
-                      <ul>
-                        {plans.yours.map((p) => (
-                          <li key={p}>{p}</li>
-                        ))}
-                      </ul>
+                  {plans ? (
+                    <div className="struct-plans">
+                      <div>
+                        <div className="struct-label">Your plans</div>
+                        <ul>
+                          {plans.yours.map((p) => (
+                            <li key={p}>{p}</li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <div className="struct-label">What your opponent aims for</div>
+                        <ul>
+                          {plans.theirs.map((p) => (
+                            <li key={p}>{p}</li>
+                          ))}
+                        </ul>
+                      </div>
                     </div>
-                    <div>
-                      <div className="struct-label">What your opponent aims for</div>
-                      <ul>
-                        {plans.theirs.map((p) => (
-                          <li key={p}>{p}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  </div>
+                  ) : (
+                    <p className="muted small" style={{ margin: '8px 0 0' }}>
+                      No standard name or plans for this exact structure. Master games with the same pawns, from any opening, and what strong
+                      players did next in them, come with the over-the-board database’s next update.
+                    </p>
+                  )}
                   <div className="struct-label">Your games with it</div>
                   <div className="struct-games">
                     {g.games.slice(0, 8).map(({ game, s }) => (
@@ -157,7 +176,7 @@ export function PositionalPage(_: PageProps) {
                         <span className={`res ${game.userScore === 1 ? 'win' : game.userScore === 0 ? 'loss' : 'draw'}`}>
                           {game.userScore === 1 ? 'Won' : game.userScore === 0 ? 'Lost' : 'Drew'}
                         </span>{' '}
-                        vs {game.userColor === 'white' ? game.black : game.white} · {fmtDate(game.playedAt)} · move {Math.ceil(s.ply / 2)}
+                        vs {game.userColor === 'white' ? game.black : game.white} · {fmtDate(game.playedAt)} · from move {Math.ceil(s.ply / 2)}
                       </a>
                     ))}
                   </div>
@@ -167,10 +186,9 @@ export function PositionalPage(_: PageProps) {
           );
         })}
       </div>
-      {unnamed > 0 && read.done >= read.total && (
-        <div className="note small">
-          {unnamed} of your games reached structures without a name here (like the Sicilian Four Knights with e5 against c6–d5–e6, which only looks
-          like a French). Grouping them by their exact pawns, with plans from master games that reached the same structure, is being built next.
+      {rare > 0 && read.done >= read.total && (
+        <div className="muted small">
+          {rare} of your games reached structures that came up only once or twice here (normal: about a third of games do).
         </div>
       )}
     </div>

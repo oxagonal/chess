@@ -498,13 +498,21 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   points (Studer and Solon: a personal decision, by whether your games are decided there). Time on your own games'
   endgames counts as reviewing your games on the Plan tab; the rest is study.
 - **Positional** (Study → Positional; counts as study, positional play) — the pawn structures your games
-  reach from move 7 to move 20 (the Games tab's period), read on this device: the named ones (isolated
-  queen's pawn, hanging pawns, Carlsbad both ways, Caro-Kann/Slav, French chain, Stonewall, Maróczy,
-  Hedgehog, Dragon, Scheveningen, the Boleslavsky hole, the closed King's Indian center, Benoni, the
-  Italian/Ruy center, symmetrical, open center; `src/lib/structures.ts`), each with a pawns-only diagram, how
-  many of your games and how you scored, which side has it ("you are the side with the isolated pawn"), the
-  plans for you and for your opponent (short summaries in our own words), and your games with it, opened at
-  that move. Games whose structure has no name yet are counted; grouping them by their exact pawns is next.
+  reach (the Games tab's period), found in your games rather than from a list and grouped by their exact
+  pawns (`src/lib/structureKey.ts`): the d- and e-pawns on their squares, the c- and f-pawns once they've
+  advanced or meet an enemy pawn, the flank files by how many pawns each has. So a3, h3 or ...h6 don't make
+  a new structure, but a missing pawn does (after ...bxc6 the b-file is empty and a c-pawn appears), and
+  structures that only look alike stay apart (e5 against c6–d5–e6 with no White d-pawn is not a French). A
+  structure counts in a game once it has held for 6 plies from move 6 on; a game's own is the first from
+  move 8 on. A structure with at least three of your games (or 0.2% of them) is a group, for each of your
+  colors; a rarer one joins a group that's only a pawn or two different, else it counts as rare (about a
+  third of games are). Each group: a pawns-only diagram, what it is in words ("White e5 (no d-pawn) against
+  Black d5–e6 (no b-pawn)"), as which color, your games and score, and those games opened where it starts.
+  Where the position is a named structure (isolated queen's pawn, hanging pawns, Carlsbad both ways,
+  Caro-Kann/Slav, French chain, Stonewall, Maróczy, Hedgehog, Dragon, Scheveningen, the Boleslavsky hole, the
+  closed King's Indian center, Benoni, the Italian/Ruy center, symmetrical, open center; `src/lib/structures.ts`)
+  it has its name, which side has it, and the plans for you and your opponent (short summaries in our own
+  words). Master games with the same pawns from any opening come with the games database's next update.
 - **Endgames** (Study → Endgames, also linked from Plan; counts as study) — the endgames worth knowing cold (the basic mates,
   king and pawn: opposition, key squares, outside passed pawn; queen against a pawn on the seventh, and holding
   the draw with a pawn on the a- or c-file (the corner and stalemate; mirrored, the h- and f-file); Lucena,
