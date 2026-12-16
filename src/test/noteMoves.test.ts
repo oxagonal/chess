@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Position } from 'chessops/chess';
 import { playSan, startPos } from '../lib/chess';
-import { noteSegments } from '../lib/noteMoves';
+import { noteLines, noteSegments } from '../lib/noteMoves';
 
 const after = (sans: string) => {
   const ps: Position[] = [startPos()];
@@ -63,5 +63,33 @@ describe('variations in brackets', () => {
     // Words in brackets inside a variation don't close it.
     const inside = noteSegments('Bxc6 dxc6 (bxc6 (a mistake) d4) O-O', ctx).filter((s) => s.move);
     expect(inside.map((s) => s.move!.line.join(' '))).toEqual(['Bxc6', 'Bxc6 dxc6', 'Bxc6 bxc6', 'Bxc6 bxc6 d4', 'Bxc6 dxc6 O-O']);
+  });
+});
+
+describe('Chessable’s way: numbers going back in the line, and turning a note into lines', () => {
+  // A made-up note on 3...a6: the Berlin instead, with two tries for White written one after the other.
+  const text = 'The Berlin: 3...Nf6 4.O-O Nxe4 4.d3 Bc5 5.c3 is slower and quieter.';
+
+  it('reads a move number that goes back as instead of the move there, with or without the game’s numbers', () => {
+    for (const c of [ctx, { bases: ctx.bases }]) {
+      const segs = noteSegments(text, c).filter((s) => s.move);
+      expect(segs.map((s) => s.move!.line.join(' '))).toEqual(['Nf6', 'Nf6 O-O', 'Nf6 O-O Nxe4', 'Nf6 d3', 'Nf6 d3 Bc5', 'Nf6 d3 Bc5 c3']);
+    }
+  });
+
+  it('turns the note into moves with the words after each as its comment, and keeps the words before', () => {
+    const { lead, edges } = noteLines(noteSegments(text, ctx));
+    expect(lead).toBe('The Berlin:');
+    expect(edges.map((e) => e.san)).toEqual(['Nf6', 'O-O', 'Nxe4', 'd3', 'Bc5', 'c3']);
+    expect(edges.find((e) => e.san === 'c3')?.comment).toBe('is slower and quieter.');
+    expect(edges.find((e) => e.san === 'Nxe4')?.comment).toBeUndefined();
+    // The tries start where they branch: both from the position after 3...Nf6.
+    const o = edges.find((e) => e.san === 'O-O')!;
+    const d3 = edges.find((e) => e.san === 'd3')!;
+    expect(o.fromKey).toBe(d3.fromKey);
+    // Brackets work the same.
+    const br = noteLines(noteSegments('Bxc6 dxc6 (bxc6 d4) O-O wins a pawn back.', ctx));
+    expect(br.edges.map((e) => e.san)).toEqual(['Bxc6', 'dxc6', 'bxc6', 'd4', 'O-O']);
+    expect(br.edges.find((e) => e.san === 'O-O')?.comment).toBe('wins a pawn back.');
   });
 });

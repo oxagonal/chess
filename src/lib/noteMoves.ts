@@ -9,9 +9,13 @@
  *  3. the note's own positions (after the move it's about, then before it: "better was Qh3").
  * As many moves of a run are taken as are legal; the rest stay words. A comma ends a run (a list of moves
  * is separate ideas: "Nc3, Bd3, Nf3"), and a new line starts again from the note's positions.
+ * Brackets after a move are a variation instead of it. Without brackets, as Chessable writes them, a move
+ * number that goes back in the line is one too: "3.dxc5 Qa5+ 3...dxc5 4.Qxd8+ Kxd8 4.Nc3" (3...dxc5 instead
+ * of 3...Qa5+, 4.Nc3 instead of 4.Qxd8+): the line's moves are numbered from its first numbered move.
  */
 import type { Position } from 'chessops/chess';
-import { playSan } from './chess';
+import { keyOf, playSan } from './chess';
+import type { ImportedEdge } from './pgn';
 
 export interface NoteMove {
   /** As written ("Qxe3+", "20.Rad1"). */
@@ -34,6 +38,8 @@ export type NoteSegment = { text: string; move?: undefined } | { text: string; m
 export interface NoteContext {
   /** The note's own positions, in the order to try (e.g. after the move it's about, then before it). */
   bases: Position[];
+  /** The plies before each of `bases` (its move number), when known. */
+  basePlies?: (number | undefined)[];
   /** The game's positions by ply (positions[i]: before the i-th move), for numbered moves. */
   game?: readonly Position[];
 }
@@ -73,8 +79,11 @@ interface Line {
   from: Position;
   line: string[];
   positions: Position[];
+  /** The plies played before `from` (so positions[k] is after startPly + k), when known. */
+  startPly?: number;
 }
-const lineFrom = (p: Position): Line => ({ from: p, line: [], positions: [p] });
+const lineFrom = (p: Position, startPly?: number): Line => ({ from: p, line: [], positions: [p], startPly });
+const plyOf = (n: { n: number; black: boolean }) => (n.n - 1) * 2 + (n.black ? 1 : 0);
 const posOf = (l: Line) => l.positions[l.positions.length - 1];
 
 /** The note as words and moves. */
@@ -124,7 +133,7 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
       // "(" in front of a move: a variation, instead of the line's last move.
       if (tok.lead.includes('(')) {
         stack.push(cont);
-        if (cont && cont.line.length) cont = { from: cont.from, line: cont.line.slice(0, -1), positions: cont.positions.slice(0, -1) };
+        if (cont && cont.line.length) cont = { from: cont.from, line: cont.line.slice(0, -1), positions: cont.positions.slice(0, -1), startPly: cont.startPly };
         running = false;
       }
       if (!tok.move) {
@@ -135,19 +144,30 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
       const number = tok.number ?? pending;
       pending = undefined;
       const san = san0(tok.move);
-      const fits = (l: Line) => (!number || (posOf(l).turn === 'black') === number.black) && !!playSan(posOf(l), san);
-      let start: Line | undefined;
-      if (running) start = cont && fits(cont) ? cont : undefined;
-      else {
-        const tries: Line[] = [];
-        if (cont) tries.push(cont);
+      // A move number must match where the line is (when it's known), else at least whose move it is.
+      const fits = (l: Line) =>
+        (!number || (l.startPly !== undefined ? l.startPly + l.line.length === plyOf(number) : (posOf(l).turn === 'black') === number.black)) &&
+        !!playSan(posOf(l), san);
+      // A numbered move going back in the line: instead of the move there (Chessable's way of writing it).
+      const back = (l: Line | undefined): Line | undefined => {
+        if (!l || !number || l.startPly === undefined) return undefined;
+        const k = plyOf(number) - l.startPly;
+        return k >= 0 && k < l.positions.length - 1 ? { from: l.from, line: l.line.slice(0, k), positions: l.positions.slice(0, k + 1), startPly: l.startPly } : undefined;
+      };
+      const tries: Line[] = [];
+      if (cont) tries.push(cont);
+      const earlier = back(cont);
+      if (earlier) tries.push(earlier);
+      if (!running) {
         if (number && ctx.game) {
-          const p = ctx.game[(number.n - 1) * 2 + (number.black ? 1 : 0)];
-          if (p) tries.push(lineFrom(p));
+          const p = ctx.game[plyOf(number)];
+          if (p) tries.push(lineFrom(p, plyOf(number)));
         }
-        for (const b of ctx.bases) tries.push(lineFrom(b));
-        start = tries.find(fits);
+        ctx.bases.forEach((b, k) => tries.push(lineFrom(b, ctx.basePlies?.[k])));
       }
+      let start = tries.find(fits);
+      // Its number tells where the line is, if nothing did yet.
+      if (start && number && start.startPly === undefined) start = { ...start, startPly: plyOf(number) - start.line.length };
       const played = start && playSan(posOf(start), san);
       if (!start || !played) {
         pushText(part);
@@ -159,11 +179,44 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
       pushText(tok.lead);
       out.push({ text: tok.core, move: { text: tok.core, san: played.san, uci: played.uci, pos: played.pos, before: posOf(start), line, from: start.from, depth: stack.length } });
       pushText(tok.tail);
-      cont = { from: start.from, line, positions: [...start.positions, played.pos] };
+      cont = { from: start.from, line, positions: [...start.positions, played.pos], startPly: start.startPly };
       // A comma or the end of a sentence ends the run (the next move may start from elsewhere).
       running = !/[,.;:]/.test(tok.tail);
       close(tok);
     }
   }
   return out;
+}
+
+/**
+ * A note's moves as lines to add to a chapter (Turn into lines): each move as an edge, with the words after
+ * it (up to the next move) as its comment, the way the note wrote them; and the words before the first move,
+ * which stay the note of the move it's on.
+ */
+export function noteLines(segs: readonly NoteSegment[]): { lead: string; edges: ImportedEdge[] } {
+  const clean = (t: string) =>
+    t
+      .replace(/\s+/g, ' ')
+      .replace(/^[\s)\],;:]+/, '')
+      .replace(/[\s([]+$/, '')
+      .trim();
+  const firstMove = segs.findIndex((s) => s.move);
+  const lead = clean(segs.slice(0, firstMove < 0 ? segs.length : firstMove).map((s) => s.text).join(''));
+  const byKey = new Map<string, ImportedEdge>();
+  segs.forEach((s, i) => {
+    if (!s.move) return;
+    let after = '';
+    for (let j = i + 1; j < segs.length && !segs[j].move; j++) after += segs[j].text;
+    const comment = clean(after);
+    const fromKey = keyOf(s.move.before);
+    const k = `${fromKey}|${s.move.san}`;
+    const had = byKey.get(k);
+    const words = /[A-Za-z]/.test(comment) ? comment : undefined;
+    if (had) {
+      if (words && !had.comment?.includes(words)) had.comment = had.comment ? `${had.comment} ${words}` : words;
+      return;
+    }
+    byKey.set(k, { fromKey, toKey: keyOf(s.move.pos), san: s.move.san, uci: s.move.uci, ...(words ? { comment: words } : {}) });
+  });
+  return { lead, edges: [...byKey.values()] };
 }

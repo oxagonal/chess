@@ -36,6 +36,7 @@ import { PANE_ICONS } from '../components/paneIcons';
 import { VideoFinder } from '../components/VideoFinder';
 import { SimilarGames } from '../components/SimilarGames';
 import { NoteText } from '../components/NoteText';
+import { linesInNote, turnNoteIntoLines } from '../db/noteLines';
 import type { NoteContext } from '../lib/noteMoves';
 import { EvalBar } from '../components/EvalBar';
 import { PositionMenuItems } from '../components/PositionTools';
@@ -2105,6 +2106,24 @@ function RepAnnotationMenu({ target, onClose, onDelete }: { target: RepAnnotatio
           >
             {move.deeper ? '↺ Prepare to the usual goal again' : '⚡ Sharp line: prepare deeper from here'}
           </button>
+          {(() => {
+            // The note's moves (a course's side note) as side lines of the chapter, with their words as comments.
+            const found = linesInNote(move);
+            return (
+              found && (
+                <button
+                  className="small ghost no-train-toggle"
+                  title="Add the moves written in this note to the chapter as side lines, each with the words after it as its comment; the note keeps the words before its first move. Your moves in them start out of training."
+                  onClick={() => {
+                    if (!window.confirm(`Add the ${found.edges.length} moves in this note to the chapter as side lines (not trained), with the words after each as its comment? The note keeps only "${found.lead || '(nothing)'}".`)) return;
+                    void turnNoteIntoLines(move).then(onClose);
+                  }}
+                >
+                  ↳ Turn the note's moves into lines ({found.edges.length})
+                </button>
+              )
+            );
+          })()}
           <SplitOffForm move={move} onDone={onClose} />
           {onDelete && (
             <button

@@ -419,6 +419,14 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   position; in a game review, click it to show it on the board (*From your note: … ✕* goes back); elsewhere, tap
   it to keep the small board open. Moves in a variation are a shade lighter. Click the words of a note to edit
   it. In the review's answers, its scoresheet, the builder's notes (scoresheet and inline) and a move's note box.
+  Chessable's way of writing side lines works too, without brackets: a move number that goes back in the line is
+  a try instead of the move there ("3.dxc5 Qa5+ 3...dxc5 4.Qxd8+ Kxd8 4.Nc3": 3...dxc5 instead of 3...Qa5+, 4.Nc3
+  instead of 4.Qxd8+), counted from the line's first numbered move.
+- **Turn a note into lines** — in the builder, a move whose note has moves in it (a course's side note pasted in,
+  say) has *↳ Turn the note's moves into lines* in its right-click menu: the note's moves become side lines of
+  the chapter, each with the words after it as its comment, the way the note wrote them, and the note keeps the
+  words before its first move (`src/db/noteLines.ts`). Your moves in the new lines start out of training, as a
+  course's side notes do; turn any of them back on from its menu.
 - **Table or List** — each explorer pane has two views, switched at the top (remembered per pane):
   *Table*, the moves played here, or *List*, the games. In *My games* and *Players*, *List* shows every game that reached the
   position (any move order), newest first, with the date, players and ratings, result (yours in color), time
