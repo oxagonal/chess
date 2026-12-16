@@ -20,6 +20,25 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // If the app doesn't start (a script error before anything is drawn), say so instead of a blank page.
+      (function () {
+        var errors = [];
+        window.addEventListener('error', function (e) { errors.push((e.error && e.error.stack) || e.message || String(e)); });
+        window.addEventListener('unhandledrejection', function (e) { var r = e.reason; errors.push((r && r.stack) || String(r)); });
+        setTimeout(function () {
+          var root = document.getElementById('root');
+          if (!root || root.childNodes.length) return;
+          root.innerHTML =
+            '<div style="max-width:640px;margin:40px auto;padding:16px;font:15px/1.5 Inter,system-ui,sans-serif;color:#e8e6e1">' +
+            '<h2 style="margin:0 0 8px">Tabiya didn\'t start</h2>' +
+            '<p style="margin:0 0 12px;color:#a9a49b">Your data is safe on this device. Try reloading. If it keeps happening, send a screenshot of this.</p>' +
+            '<button onclick="location.reload()" style="padding:8px 14px;border-radius:8px;border:0;background:#6aa84f;color:#111;font-weight:600">Reload</button>' +
+            '<pre id="boot-errors" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#c9c5bd;margin-top:14px"></pre></div>';
+          document.getElementById('boot-errors').textContent = errors.join('\n\n') || 'No error was reported: the app may still be loading, or stuck.';
+        }, 12000);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

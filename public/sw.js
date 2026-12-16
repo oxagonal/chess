@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached so training works without a connection.
 // Your data already lives in IndexedDB on the device; Lichess/Chess.com requests are never cached here.
-const CACHE = 'chess-prep-v1';
+const CACHE = 'chess-prep-v2';
 // The stop watcher's id on this phone (written by the app): what to ask when a push comes in.
 const PUSH_CACHE = 'tabiya-push';
 

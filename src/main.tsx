@@ -5,6 +5,7 @@ import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
 import './styles.css';
 import { App } from './App';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { completeLichessLogin } from './services/lichessAuth';
 import { startAutoSync } from './services/cloudSync';
 import { creditPracticedMoves } from './services/practiceCredit';
@@ -40,6 +41,8 @@ void startAutoSync()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ErrorBoundary whole>
+      <App />
+    </ErrorBoundary>
   </StrictMode>,
 );

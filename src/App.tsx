@@ -23,6 +23,7 @@ import { PositionalPage } from './pages/Positional';
 import { LinesMapPage } from './pages/LinesMapPage';
 import { StudyMenu, StudyPage, STUDY_PARTS, studyPartOf } from './components/StudyMenu';
 import { SyncIndicator } from './components/SyncPanel';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { NAV_ICONS } from './components/icons';
 
 export interface PageProps {
@@ -202,7 +203,10 @@ export function App() {
         <span className="spacer" />
         <SyncIndicator />
       </header>
-      <main className="main">{!moved && <Page route={route} />}</main>
+      <main className="main">
+        {/* A page that breaks shows the error, and the tab bar still works (a new page starts clean). */}
+        <ErrorBoundary key={route.path[0] ?? ''}>{!moved && <Page route={route} />}</ErrorBoundary>
+      </main>
     </div>
   );
 }
