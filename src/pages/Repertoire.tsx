@@ -32,7 +32,7 @@ import { glyphClass, glyphName, moveGlyph, sanWithGlyphs } from '../lib/annotati
 import { MoveList, revealInBox, type SideLine } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { ColorPill, Empty, LineView, MoreMenu } from '../components/ui';
-import { href, navigate, openScope, replaceHash, scopeHref } from '../router';
+import { backTarget, href, navigate, openScope, pageName, pageOf, replaceHash, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
 import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
 import { deeperFactor, myShareOf, myShares, oneIn, oneInShort, pct } from '../lib/coverage';
@@ -867,9 +867,24 @@ export function Builder({
       onClose={() => setPasting(false)}
     />
   );
+  // On a phone the builder is full screen (no tab bar, like the Lichess app's analysis board): ‹ goes back
+  // to the page you came from (not another chapter of the builder), else the Repertoire tab.
+  const isBuilder = (h: string) => /^repertoire\/./.test(pageOf(h));
+  const backTo = phone ? backTarget(isBuilder) : undefined;
+  const backButton = phone && !onDone && (
+    <button
+      className="small ghost back-btn"
+      onClick={() => (backTo ? (window.location.hash = backTo) : navigate('repertoire'))}
+      title={`Back to ${backTo ? pageName(backTo) : 'Repertoire'}`}
+      aria-label={`Back to ${backTo ? pageName(backTo) : 'Repertoire'}`}
+    >
+      ‹
+    </button>
+  );
   const header = (
     <div className="builder-head">
       {cheer && <CheerToast text={cheer} onClose={() => setCheer(undefined)} />}
+      {backButton}
       <ChapterSwitcher chapter={rep} line={line.slice(0, cursor).map((m) => m.san)} />
       <ColorPill color={rep.color} />
       {/* (Under the board, Next gap's place says so too, when it's there.) */}

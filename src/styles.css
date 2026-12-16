@@ -1625,6 +1625,12 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .line .mv.current.out, .ml-move.current.out, .iv-move.current.out { color: #fff; }
 @media (max-width: 700px) {
   .main:has(> .phone-studio) { padding: calc(6px + var(--studio-top, 0px)) 0 calc(62px + env(safe-area-inset-bottom)); }
+  /* The builder is full screen, like the Lichess app's analysis board: no tab bar (‹ in its header goes
+     back to the page you came from), and its room goes to the board and the tabs under it. */
+  body:has(.phone-studio.builder-phone) .topbar .nav { display: none !important; }
+  .main:has(> .phone-studio.builder-phone) { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .phone-studio.builder-phone { height: calc(100dvh - var(--safe-top) - 6px - var(--studio-top, 0px) - 6px - env(safe-area-inset-bottom)); }
+  .phone-studio .builder-head > .back-btn { flex: none; min-width: 30px; padding: 0 6px; font-size: 22px; line-height: 1; margin-left: -4px; color: var(--text); }
   .phone-studio {
     height: calc(100dvh - var(--safe-top) - 6px - var(--studio-top, 0px) - 62px - env(safe-area-inset-bottom));
     display: flex; flex-direction: column; gap: 5px; container-type: size; font-size: 13px;

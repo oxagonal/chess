@@ -137,7 +137,8 @@ function ColumnsMenu({ value, top, marked }: { value: ExplorerColumn[]; top?: Re
     const p = pop.current;
     if (!b || !p) return;
     const nav = document.querySelector('.topbar .nav');
-    const bottom = nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : window.innerHeight;
+    // (Not when it's hidden: the builder on a phone is full screen.)
+    const bottom = nav && nav.getClientRects().length && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top : window.innerHeight;
     const { offsetWidth: w, offsetHeight: h } = p;
     const below = b.bottom + 6;
     const top = below + h <= bottom - 8 ? below : Math.max(8, b.top - 6 - h);

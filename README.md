@@ -231,6 +231,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   copied, to paste into its FEN box (its address can't take a position) — and the FEN with a Copy button.
 - **Stockfish's lines**: click a line to play its first move, or a move in it to play the line up to there. With a
   mouse, pointing at a move in a line shows a small board with the position after it, turned like yours.
+- **On a phone** the builder is full screen, like the Lichess app's analysis board: no tab bar at the bottom;
+  **‹** at the top left goes back to the page you came from (not another chapter you went through in the
+  builder), or to the Repertoire tab when you opened it straight.
 - **On a phone** the builder and the game review work like the Lichess and Chess.com apps: Stockfish sits
   at the top (switch it on or off there — phones keep their own engine settings, e.g. fewer lines), the
   board stays on screen, the moves, explorer, computer review and the rest are tabs under it (each

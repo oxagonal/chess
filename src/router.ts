@@ -20,10 +20,54 @@ const REPLACED = 'chess-prep:route-replaced';
  */
 let previous = '';
 let current = typeof window === 'undefined' ? '' : window.location.hash;
+
+/** A page's address without its query: "#/games?x=1" → "games". */
+export const pageOf = (hash: string) => hash.replace(/^#\/?/, '').split('?')[0];
+
+/**
+ * The pages you came through, oldest first (each as you left it, query and all): where a page's own
+ * back button goes (the full-screen builder on a phone). Kept for the tab's life (sessionStorage), so a
+ * reload doesn't forget it.
+ */
+const TRAIL_KEY = 'chess-prep:trail';
+let trail: string[] = [];
+try {
+  trail = typeof sessionStorage === 'undefined' ? [] : (JSON.parse(sessionStorage.getItem(TRAIL_KEY) ?? '[]') as string[]);
+} catch {
+  trail = [];
+}
+function leave(from: string, to: string) {
+  if (pageOf(from) === pageOf(to)) return;
+  trail = [...trail.filter((h) => pageOf(h) !== pageOf(from)), from].slice(-30);
+  try {
+    sessionStorage.setItem(TRAIL_KEY, JSON.stringify(trail));
+  } catch {
+    /* not remembered across a reload */
+  }
+}
+/** The last page you were on that `skip` doesn't rule out (e.g. other chapters of the builder). */
+export function backTarget(skip: (hash: string) => boolean): string | undefined {
+  for (let i = trail.length - 1; i >= 0; i--) if (!skip(trail[i]) && pageOf(trail[i]) !== pageOf(current)) return trail[i];
+  return undefined;
+}
+
+/** What a page is called, for a back button ("Back to Games"). */
+export function pageName(hash: string): string {
+  const [top, sub] = pageOf(hash).split('/');
+  if (!top) return 'Home';
+  if (top === 'repertoire') return sub ? 'the chapter' : 'Repertoire';
+  if (top === 'games') return sub && sub !== 'new' ? 'the game' : 'Games';
+  if (top === 'puzzles') return 'Exercises';
+  if (top === 'train') return 'training';
+  if (top === 'model') return 'the model game';
+  return top[0].toUpperCase() + top.slice(1);
+}
+
 if (typeof window !== 'undefined') {
   window.addEventListener('hashchange', () => {
     previous = current;
     current = window.location.hash;
+    leave(previous, current);
   });
   window.addEventListener(REPLACED, () => {
     current = window.location.hash;
