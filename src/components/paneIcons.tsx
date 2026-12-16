@@ -70,7 +70,7 @@ export const PANE_ICONS: Record<string, ReactNode> = {
   ),
 };
 
-export const SOURCE_ICONS: Record<'lichess' | 'masters' | 'mine' | 'players', ReactNode> = {
+export const SOURCE_ICONS: Record<'lichess' | 'masters' | 'otb' | 'mine' | 'players', ReactNode> = {
   // Online games: a globe.
   lichess: (
     <Svg w={1.9}>
@@ -83,6 +83,15 @@ export const SOURCE_ICONS: Record<'lichess' | 'masters' | 'mine' | 'players', Re
     <Svg w={1.9}>
       <path d="M4 17.5 3 7.5l5 4 4-6 4 6 5-4-1 10z" />
       <path d="M4.5 20.5h15" />
+    </Svg>
+  ),
+  // Over-the-board games: a chess clock.
+  otb: (
+    <Svg w={1.9}>
+      <rect x="3" y="8.5" width="18" height="11" rx="2.5" />
+      <circle cx="8.5" cy="14" r="2.6" />
+      <circle cx="15.5" cy="14" r="2.6" />
+      <path d="M7 8.5V6.5h3v2M14 8.5V6.5h3v2" />
     </Svg>
   ),
   // Your games: you.

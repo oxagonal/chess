@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { DEFAULT_SETTINGS, EXPLORER_COLUMNS_VERSION, updateSettings, useSettings, type ExplorerColumn } from '../db/settings';
 import { ConnectLichessButton } from './LichessConnect';
 import { fetchExplorer, onExplorerStatus, paramsLabel, type ExplorerParams } from '../services/explorer';
+import { getOtbManifest, otbMoves } from '../services/otbExplorer';
+import { statsOf } from '../lib/otbExplorer';
+import { OtbFilterBar } from './OtbFilterBar';
 import { lichessParams, MASTERS } from '../services/coverage';
 import { GameStatsIndex } from '../lib/mygames';
 import { moveGames, type MoveStat, type PositionStats, type TopGame } from '../lib/types';
@@ -26,7 +29,7 @@ import type { RepGraph } from '../lib/graph';
 import type { RepMove } from '../lib/types';
 import { useWeights } from './Weigh';
 
-type Tab = 'lichess' | 'masters' | 'mine' | 'players';
+type Tab = 'lichess' | 'masters' | 'otb' | 'mine' | 'players';
 
 /** A move saved in your repertoire at this position. */
 export interface SavedMove {
@@ -229,11 +232,12 @@ interface Props {
   weigh?: { graph: RepGraph; threshold: number; isLearned?: (m: RepMove) => boolean };
 }
 
-const TABS: Tab[] = ['lichess', 'masters', 'mine', 'players'];
+const TABS: Tab[] = ['lichess', 'masters', 'otb', 'mine', 'players'];
 /** The sources, as the strip at the top shows them (the short names on a narrow pane). */
 const SOURCES: { id: Tab; label: string; short: string; title?: string }[] = [
   { id: 'lichess', label: 'Lichess', short: 'Lichess' },
   { id: 'masters', label: 'Masters', short: 'Masters', title: 'Over-the-board games between masters (Lichess’s masters database)' },
+  { id: 'otb', label: 'OTB', short: 'OTB', title: 'Over-the-board games of every level (Lumbra’s Gigabase), by rating, years and time control' },
   { id: 'mine', label: 'My games', short: 'Mine', title: 'Your own games with this color' },
   { id: 'players', label: 'Players', short: 'Players', title: 'A player you’re preparing for' },
 ];
@@ -333,6 +337,9 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   // finishing in the background doesn't reload another tab.
   const counted = tab === 'mine' ? mine : tab === 'players' ? scoutReady : undefined;
 
+  // OTB: the counts are filtered here, so a change of filter doesn't fetch again.
+  const otbFilterKey = JSON.stringify(settings.otbFilter);
+  const [otbGames, setOtbGames] = useState<number>();
   useEffect(() => {
     setError(undefined);
     setNeedsLogin(false);
@@ -340,6 +347,26 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
       setData((tab === 'mine' ? mine : scoutReady?.index)?.get(fenKey));
       setLoading(false);
       return;
+    }
+    if (tab === 'otb') {
+      if (!settings.loaded) return;
+      let off = false;
+      setLoading(true);
+      getOtbManifest()
+        .then((m) => {
+          if (!off) setOtbGames(m.games);
+          return otbMoves(fenKey);
+        })
+        .then((moves) => !off && setData(statsOf(fenKey, moves, settings.otbFilter)))
+        .catch((e: Error) => {
+          if (off) return;
+          setData(undefined);
+          setError(e.message);
+        })
+        .finally(() => !off && setLoading(false));
+      return () => {
+        off = true;
+      };
     }
     if (!settings.loaded || !params) return;
     const ctrl = new AbortController();
@@ -357,7 +384,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
       .finally(() => setLoading(false));
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fenKey, tab, paramsKey, counted, settings.loaded, settings.lichessToken]);
+  }, [fenKey, tab, paramsKey, counted, settings.loaded, settings.lichessToken, tab === 'otb' ? otbFilterKey : '']);
 
   const total = data?.total ?? 0;
   // Database moves in popularity order, with your saved moves merged in; saved moves the database
@@ -537,7 +564,8 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
           onSource={setPlayerSource}
           scout={scout}
         />}
-      {waitUntil && <div className="note">Lichess rate limit — pausing about a minute before the next lookup.</div>}
+      {tab === 'otb' && <OtbFilterBar games={otbGames} />}
+      {waitUntil && tab !== 'otb' && <div className="note">Lichess rate limit — pausing about a minute before the next lookup.</div>}
       {error && (
         <div className="error row" style={{ alignItems: 'center', gap: 10 }}>
           <span style={{ flex: 1 }}>{error}</span>
@@ -808,7 +836,11 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         </>
       )}
       {view === 'games' &&
-        (tab === 'mine' ? (
+        (tab === 'otb' ? (
+          <div className="muted small">
+            The over-the-board tab counts moves, not games. For strong games with this pawn structure, from any opening, see Positional.
+          </div>
+        ) : tab === 'mine' ? (
           <LocalGames fenKey={fenKey} games={myGames} orientation={color} onPlay={onPlay} mine />
         ) : tab === 'players' ? (
           scoutReady ? (

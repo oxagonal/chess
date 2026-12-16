@@ -1449,9 +1449,10 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
    On a narrow pane the strip drops its icons and shortens My games to Mine, and the view keeps its icons. */
 .panel.explorer { container: explorer / inline-size; }
 .ex-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
-.src-tabs { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 2px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 10px; }
+.src-tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; padding: 2px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 10px; }
 button.src-tab {
-  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 30px; padding: 3px 4px; border: none; border-radius: 8px;
+  /* Each as wide as its name, the rest shared out: five fit on a phone without cutting "Lichess" short. */
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 30px; padding: 3px 4px; border: none; border-radius: 8px;
   background: transparent; color: var(--muted); font-size: 13px; font-weight: 650; white-space: nowrap;
 }
 button.src-tab:hover:not(:disabled) { background: var(--panel2); color: var(--text); }
@@ -1463,6 +1464,14 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .s-lichess { --sc: #cfc9bf; }
 .s-masters { --sc: #e2b13c; }
 .s-mine { --sc: var(--accent); }
+.s-otb { --sc: #6fa8dc; }
+/* OTB: Rating · Years · Time, each a short checklist. */
+.otb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.otb-pick { position: relative; }
+.otb-pick > button { min-height: 28px; padding: 3px 9px; white-space: nowrap; }
+.otb-pick > button.set { box-shadow: inset 0 -2px 0 var(--sc, #6fa8dc); }
+.otb-pop { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; gap: 6px; min-width: 150px; padding: 8px 10px; background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); }
+.otb-of { margin-left: auto; }
 .s-players { --sc: var(--alt); }
 .ex-view { flex: none; display: inline-flex; gap: 2px; padding: 2px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 10px; }
 .ex-view button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 3px 8px; border: none; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 650; }

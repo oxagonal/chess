@@ -389,11 +389,19 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Badges: ⚡ on a reply after which only one or two of your moves hold (a sharp line), and ↻ on your usual
   move — what you answer their last move with elsewhere (…Bg4 → h3), else a move you play in several
   other positions — when it's about as good as the best here.
-- **The explorer's top row** — the sources (Lichess, Masters, My games, Players) as one strip with an icon
+- **The explorer's top row** — the sources (Lichess, Masters, OTB, My games, Players) as one strip with an icon
   and color each, *Table* / *List* beside it, and ⚙ for the columns, which of your games count (My games;
   the period also shows in the Σ row, and ⚙ gets a dot when it's not the usual year) and the Lichess pool.
-  On a narrow pane the strip drops its icons and says *Mine*. *Players* is one row: the player, their color,
+  On a narrow pane the strip drops its icons and says *Mine*, each tab as wide as its name. *Players* is one row: the player, their color,
   which of their games, ⓘ for where the games come from, and ⋯.
+- **OTB** — over-the-board games of every level, from Lumbra's Gigabase, counted position by position (up to
+  move 15, positions with 3 games or more), with a row of filters under the strip: *Rating* (the two
+  players' average: under 1800, 1800–1999, 2000–2199, 2200–2399, 2400–2599, 2600+ or unrated), *Years* and
+  *Time* (classical, rapid, blitz), each a short checklist, none ticked meaning all. The filters are applied
+  in the app, so changing them doesn't fetch anything again. The counts are a static site of their own,
+  built on your computer from the Gigabase download and deployed to Cloudflare (`gamesdb/POSITIONS.md`);
+  until then the tab says it isn't set up yet. The same export files strong games (both players 2200+) by
+  their pawn structure, for position search in Positional.
 - **Table or List** — each explorer pane has two views, switched at the top (remembered per pane):
   *Table*, the moves played here, or *List*, the games. In *My games* and *Players*, *List* shows every game that reached the
   position (any move order), newest first, with the date, players and ratings, result (yours in color), time
@@ -754,6 +762,7 @@ data** apply to every device.
 | **Lichess games at your rating** (default) | `explorer.lichess.org` — needs **Settings → Connections → Connect Lichess** (Lichess requires a login for the explorer since 2026; no permissions are requested). Filtered by rating band(s) and time controls. Requests go one at a time, per Lichess API etiquette, with a gap between them learned from its answers: after an HTTP 429 the whole queue waits the full minute Lichess asks for (even across a reload), then goes slower (the gap doubled, never back below a quarter above the gap that was refused), and narrows again slowly while requests go through; the gap is kept on the device, so the next visit starts at a pace Lichess took (`src/lib/pacer.ts`). Answers are cached in IndexedDB: what's on screen is refreshed after 30 days, while background work (coverage runs, depth checks) uses a cached position up to six months old. |
 | **Your own opponents** | Built from your imported Lichess + Chess.com games — what people actually play against *you*. Small samples are noisy, but it's very personal. |
 | **Masters** | Lichess masters database. |
+| **OTB** | Lumbra's Gigabase (over-the-board games, CC BY-NC 4.0), exported by `gamesdb/positions.ts` into `https://otbpositions.oxagon.workers.dev`: each position's moves by rating band, years and time control, filtered in the app. Files are fetched once per release and the last few are kept in memory. |
 
 Chess.com doesn't publish an opening-explorer API, so Chess.com ratings are converted to the
 equivalent Lichess rating (approximate formula in `src/lib/ratings.ts`) to pick explorer bands. You can
