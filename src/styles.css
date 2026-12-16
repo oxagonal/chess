@@ -2418,6 +2418,19 @@ button.struct-head:hover { background: var(--panel2); }
 .struct-plans ul { margin: 4px 0 10px; padding-left: 18px; line-height: 1.45; }
 .struct-label { font-size: 11.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
 .struct-games { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+/* Position search: what strong players did next, and their games. */
+.ss { margin-top: 4px; }
+.ss-ideas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 16px; }
+.ss-ideas { display: flex; flex-direction: column; gap: 4px; }
+.ss-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.ss-chip { padding: 2px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border-soft); white-space: nowrap; }
+.ss-game { border-radius: 8px; }
+.ss-game.open { background: var(--panel2); }
+.ss-game-head { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; padding: 5px 8px; background: transparent; border: none; border-radius: 8px; }
+.ss-game-head:hover { background: var(--panel2); }
+.ss-names { font-weight: 650; color: var(--text); }
+.ss-game-body { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 8px 10px; align-items: flex-start; }
+.ss-next { flex: 1; min-width: 180px; line-height: 1.6; }
 a.struct-game { color: var(--text); padding: 3px 0; }
 a.struct-game .res.win { color: var(--good); }
 a.struct-game .res.loss { color: var(--bad); }

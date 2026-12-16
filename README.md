@@ -569,7 +569,14 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Caro-Kann/Slav, French chain, Stonewall, Maróczy, Hedgehog, Dragon, Scheveningen, the Boleslavsky hole, the
   closed King's Indian center, Benoni, the Italian/Ruy center, symmetrical, open center; `src/lib/structures.ts`)
   it has its name, which side has it, and the plans for you and your opponent (short summaries in our own
-  words). Master games with the same pawns from any opening come with the games database's next update.
+  words). **Strong games with these pawns** (position search): games between two 2200+ players from Lumbra's
+  Gigabase that held the same structure, from any opening (the structure index, `gamesdb/POSITIONS.md`),
+  with near variants (a flank pawn more or less, a c- or f-pawn on another square) after the exact ones. They're
+  ordered by how many of your pieces stand on the same squares, then the same material, then the ratings
+  (`src/lib/structureSearch.ts`). Above them, what each side did in the next 8 moves of those games: the pawn
+  moves (the breaks and levers) and the squares the pieces went to, each with how many games and the score of
+  the side that played it. Tap a game for its position at the structure and the moves after it. Each card
+  also lists YouTube videos about the position (Settings → YouTube videos).
 - **Endgames** (Study → Endgames, also linked from Plan; counts as study) — the endgames worth knowing cold (the basic mates,
   king and pawn: opposition, key squares, outside passed pawn; queen against a pawn on the seventh, and holding
   the draw with a pawn on the a- or c-file (the corner and stalemate; mirrored, the h- and f-file); Lucena,

@@ -18,6 +18,7 @@ import type { StoredGame } from '../lib/types';
 import { fmtDate } from '../components/ui';
 import { href } from '../router';
 import { VideoFinder } from '../components/VideoFinder';
+import { StructureSearch } from '../components/StructureSearch';
 import { keyOf } from '../lib/chess';
 
 /** Read once per game per visit to the app (a game's moves don't change). */
@@ -167,10 +168,11 @@ export function PositionalPage(_: PageProps) {
                     </div>
                   ) : (
                     <p className="muted small" style={{ margin: '8px 0 0' }}>
-                      No standard name or plans for this exact structure. Master games with the same pawns, from any opening, and what strong
-                      players did next in them, come with the over-the-board database’s next update.
+                      No standard name or plans for this exact structure: what strong players did in it is below.
                     </p>
                   )}
+                  <div className="struct-label">Strong games with these pawns</div>
+                  <StructureSearch structure={g.key} pos={pos} you={you} />
                   <div className="struct-label">Videos</div>
                   <VideoFinder fenKey={keyOf(pos)} sans={first.game.sans.slice(0, first.s.ply)} structureLabel={info?.name} limit={5} />
                   <div className="struct-label">Your games with it</div>
