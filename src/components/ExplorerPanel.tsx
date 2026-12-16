@@ -226,9 +226,30 @@ interface Props {
 }
 
 const TABS: Tab[] = ['lichess', 'masters', 'mine', 'players'];
-/** Whether the games under the explorer's moves are shown (remembered on this device). */
-const GAMES_OPEN_KEY = 'chess-prep:explorerGames';
 const tabKey = (name: string) => `chess-prep:explorerTab:${name}`;
+/** Each pane's view: the moves played here, or the games. */
+type View = 'moves' | 'games';
+const viewKey = (name: string) => `chess-prep:explorerView:${name}`;
+
+/** The view this pane was left on. */
+function useRememberedView(name: string | undefined): [View, (v: View) => void] {
+  const [view, setView] = useState<View>(() => {
+    try {
+      return name && localStorage.getItem(viewKey(name)) === 'games' ? 'games' : 'moves';
+    } catch {
+      return 'moves';
+    }
+  });
+  const set = (v: View) => {
+    setView(v);
+    try {
+      if (name) localStorage.setItem(viewKey(name), v);
+    } catch {
+      /* private mode: just not remembered */
+    }
+  };
+  return [view, set];
+}
 
 /** The tab this pane was left on. */
 function useRememberedTab(name: string | undefined): [Tab, (t: Tab) => void] {
@@ -257,6 +278,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   // On your own turn every move you choose is reached as often as the position itself, so it's only useful for replies.
   const showReach = cols.has('reach') && reachHere !== undefined && turnOfKey(fenKey) !== color;
   const [tab, setTab] = useRememberedTab(remember);
+  const [view, setView] = useRememberedView(remember);
   // Your games and a scouted player's: when each move was last played, and a link to those games.
   const fromGames = tab === 'mine' || tab === 'players';
   const showLast = cols.has('last') && fromGames;
@@ -409,24 +431,6 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         ? href('games', { player: playerId, as: playerAs, src: playerSource === 'all' ? undefined : playerSource, at: fenKey, move: san })
         : undefined;
   const whose = tab === 'mine' ? 'your games' : `${scout?.player.name ?? 'their'} games`;
-  // The games here, under the moves (shown or hidden, remembered).
-  const [gamesOpen, setGamesOpen] = useState(() => {
-    try {
-      return localStorage.getItem(GAMES_OPEN_KEY) !== '0';
-    } catch {
-      return true;
-    }
-  });
-  const toggleGames = () => {
-    setGamesOpen((o) => {
-      try {
-        localStorage.setItem(GAMES_OPEN_KEY, o ? '0' : '1');
-      } catch {
-        // Not remembered.
-      }
-      return !o;
-    });
-  };
   const myGames = useMemo(() => games?.filter((g) => g.userColor === color), [games, color]);
   const theirGames = useMemo(() => scoutGames?.filter((g) => g.userColor === playerAs), [scoutGames, playerAs]);
   // A Lichess position read before the explorer was asked for its example games: asked again, fresh, when you want them.
@@ -441,6 +445,12 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   };
   const sampleHere = sample?.key === fenKey ? sample : undefined;
   const hasSamples = !!data && (data.topGames !== undefined || data.recentGames !== undefined);
+  // The Games view on a position read before then: ask for its games straight away.
+  const askNow = view === 'games' && (tab === 'lichess' || tab === 'masters') && !!data && total > 0 && !hasSamples && !sampleHere;
+  useEffect(() => {
+    if (askNow) askGames();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [askNow, fenKey]);
   const search = (san?: string) => {
     const to = gamesHref(san);
     return (
@@ -454,7 +464,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   return (
     <div className="panel explorer">
       {title && <h3>{title}</h3>}
-      <div className="tabs">
+      <div className="tabs ex-tabs">
         <button
           className={tab === 'lichess' ? 'active' : ''}
           onClick={() => setTab('lichess')}
@@ -471,10 +481,19 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         <button className={tab === 'players' ? 'active' : ''} onClick={() => setTab('players')}>
           Players
         </button>
-        <span className="spacer" />
-        {/* The rating bands and speeds are in the Lichess tab's tooltip, to keep this row to one line. */}
+        {/* The rating bands and speeds are in the Lichess tab's tooltip, to keep this row short. On a narrow pane these go to a second line. */}
+        <div className="ex-tools">
         {tab === 'mine' && <GameRangeSelect setting="opponentRange" />}
-        <ColumnsMenu value={settings.explorerColumns} />
+        <div className="segmented ex-view" role="group" aria-label="Show">
+          <button className={view === 'moves' ? 'active' : ''} onClick={() => setView('moves')} title="The moves played here">
+            Moves
+          </button>
+          <button className={view === 'games' ? 'active' : ''} onClick={() => setView('games')} title="The games through this position, with the moves after it">
+            Games
+          </button>
+        </div>
+        {view === 'moves' && <ColumnsMenu value={settings.explorerColumns} />}
+        </div>
       </div>
       {tab === 'players' && <PlayersBar
           playerId={playerId}
@@ -495,7 +514,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
           {needsLogin && <ConnectLichessButton />}
         </div>
       )}
-      {notes}
+      {view === 'moves' && notes}
       {tab === 'players' && reading && (
         <div className="muted small">
           Loading their games: {reading.done.toLocaleString()} of {reading.total.toLocaleString()}…
@@ -506,6 +525,8 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
           Counting {scout ? `${scout.player.name}’s` : 'their'} games: {counting.done.toLocaleString()} of {counting.total.toLocaleString()}…
         </div>
       )}
+      {view === 'moves' && (
+        <>
       {loading && !data && !saved.length && <div className="muted">Loading…</div>}
       {!loading && !error && !rows.length && !(tab === 'players' && !scoutReady) && (
         <div className="muted">
@@ -753,22 +774,26 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
           Show fewer
         </button>
       )}
-      {(fromGames || (data && total > 0)) && (
-        <div className="ex-games-wrap">
-          <button className="ex-games-head small ghost" onClick={toggleGames} aria-expanded={gamesOpen}>
-            {gamesOpen ? '▾' : '▸'} Games{tab === 'lichess' || tab === 'masters' ? (tab === 'masters' ? ': the highest rated' : ': the highest rated and the most recent') : ` here, newest first`}
-          </button>
-          {gamesOpen &&
-            (tab === 'mine' ? (
-              <LocalGames fenKey={fenKey} games={myGames} orientation={color} onPlay={onPlay} mine />
-            ) : tab === 'players' ? (
-              scoutReady ? (
-                <LocalGames fenKey={fenKey} games={theirGames} orientation={color} onPlay={onPlay} mine={false} />
-              ) : (
-                <div className="muted small">Choose a player first.</div>
-              )
-            ) : hasSamples ? (
-              <SampleGames fenKey={fenKey} db={tab === 'masters' ? 'masters' : 'lichess'} top={data!.topGames} recent={data!.recentGames} orientation={color} onPlay={onPlay} ply={ply} />
+        </>
+      )}
+      {view === 'games' &&
+        (tab === 'mine' ? (
+          <LocalGames fenKey={fenKey} games={myGames} orientation={color} onPlay={onPlay} mine />
+        ) : tab === 'players' ? (
+          scoutReady ? (
+            <LocalGames fenKey={fenKey} games={theirGames} orientation={color} onPlay={onPlay} mine={false} />
+          ) : null
+        ) : loading && !data ? (
+          <div className="muted">Loading…</div>
+        ) : !data || !total ? (
+          !error && <div className="muted">No games in this position.</div>
+        ) : (
+          <>
+            <div className="muted small ex-games-about">
+              {tab === 'masters' ? 'The highest rated master games here.' : 'Example games here: the highest rated and the most recent (Lichess gives four of each).'}
+            </div>
+            {hasSamples ? (
+              <SampleGames fenKey={fenKey} db={tab === 'masters' ? 'masters' : 'lichess'} top={data.topGames} recent={data.recentGames} orientation={color} onPlay={onPlay} ply={ply} />
             ) : sampleHere && !sampleHere.busy && !sampleHere.error ? (
               <SampleGames fenKey={fenKey} db={tab === 'masters' ? 'masters' : 'lichess'} top={sampleHere.top} recent={sampleHere.recent} orientation={color} onPlay={onPlay} ply={ply} />
             ) : (
@@ -784,9 +809,9 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
                   </>
                 )}
               </div>
-            ))}
-        </div>
-      )}
+            )}
+          </>
+        ))}
       {data && total > 0 && (
         <div className="row muted small" style={{ marginTop: 6 }}>
           <span>

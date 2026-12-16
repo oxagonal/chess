@@ -70,6 +70,17 @@ function movesFrom(sans: readonly string[], key: string): { sans: string[]; ply:
 
 function GamesTable({ fenKey, rows, orientation, onPlay, searching, empty, ply }: { fenKey: string; rows: Row[] | undefined; orientation: Color; onPlay?: (san: string) => void; searching?: { done: number; total: number }; empty: string; ply?: number }) {
   const [shown, setShown] = useState(FIRST);
+  // Only the games with this reply (kept per position).
+  const [only, setOnly] = useState<{ key: string; san: string }>();
+  const pick = only?.key === fenKey ? only.san : undefined;
+  const replies = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const r of rows ?? []) {
+      const san = r.sans?.[0] ?? r.reply;
+      if (san) n.set(san, (n.get(san) ?? 0) + 1);
+    }
+    return [...n].sort((a, b) => b[1] - a[1]);
+  }, [rows]);
   const [loaded, setLoaded] = useState<Record<string, { sans: string[]; ply: number } | 'busy' | 'failed'>>({});
   const [preview, setPreview] = useState<{ pos: Position; uci?: string; x: number; y: number }>();
   const start = useMemo(() => posFromFen(fenKey), [fenKey]);
@@ -78,6 +89,7 @@ function GamesTable({ fenKey, rows, orientation, onPlay, searching, empty, ply }
   const plyHere = (n?: number) => n ?? (ply !== undefined && ply % 2 === sideOffset ? ply : sideOffset);
   if (!rows) return <div className="muted small">{searching && searching.total ? `Looking through ${searching.done.toLocaleString()} of ${searching.total.toLocaleString()} games…` : 'Looking…'}</div>;
   if (!rows.length) return <div className="muted small">{empty}</div>;
+  const list = pick ? rows.filter((r) => (r.sans?.[0] ?? r.reply) === pick) : rows;
   const hover = (e: ReactPointerEvent<HTMLElement>, pos: Position, uci?: string) => {
     if (e.pointerType !== 'mouse') return;
     const r = e.currentTarget.getBoundingClientRect();
@@ -95,9 +107,21 @@ function GamesTable({ fenKey, rows, orientation, onPlay, searching, empty, ply }
   };
   return (
     <div className="ex-games">
+      {replies.length > 1 && (
+        <div className="ex-g-filter" role="group" aria-label="Reply">
+          <button className={`chip ${!pick ? 'active' : ''}`} onClick={() => setOnly(undefined)}>
+            All <span className="muted">{rows.length}</span>
+          </button>
+          {replies.map(([san, n]) => (
+            <button key={san} className={`chip ${pick === san ? 'active' : ''}`} onClick={() => setOnly(pick === san ? undefined : { key: fenKey, san })}>
+              {san} <span className="muted">{n}</span>
+            </button>
+          ))}
+        </div>
+      )}
       <table className="ex-games-table">
         <tbody>
-          {rows.slice(0, shown).map((row) => {
+          {list.slice(0, shown).map((row) => {
             const got = loaded[row.key];
             const fetched = typeof got === 'object' ? got : undefined;
             const sans = row.sans ?? fetched?.sans;
@@ -175,9 +199,9 @@ function GamesTable({ fenKey, rows, orientation, onPlay, searching, empty, ply }
           })}
         </tbody>
       </table>
-      {rows.length > shown && (
+      {list.length > shown && (
         <button className="small ghost show-all" onClick={() => setShown((n) => n + 20)}>
-          Show more ({rows.length - shown} more)
+          Show more ({list.length - shown} more)
         </button>
       )}
       {preview &&

@@ -2255,8 +2255,17 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
 .train-moves .segmented { display: flex; }
 .train-moves .segmented button { flex: 1; padding-left: 6px; padding-right: 6px; }
 /* The explorer's games list (ExplorerGames): under the moves. */
-.ex-games-wrap { margin-top: 8px; border-top: 1px solid var(--border-soft); padding-top: 4px; }
-.ex-games-head { padding: 2px 4px; font-weight: 650; color: var(--muted); }
+/* The explorer's tab row: the sources, then (on a second line when the pane is narrow) the range, the Moves / Games switch and the columns. */
+.tabs.ex-tabs { flex-wrap: wrap; overflow: visible; row-gap: 0; }
+.ex-tools { margin-left: auto; display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.tabs .ex-view { flex: none; }
+.tabs .ex-view button { padding: 2px 9px; min-height: 0; font-size: 12px; font-weight: 600; border-bottom: none; background: var(--bg2); }
+.tabs .ex-view button.active { background: var(--accent-strong); color: #fff; }
+.ex-games-about { margin: -4px 0 6px; }
+.ex-g-filter { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.ex-g-filter .chip { background: var(--panel2); border-radius: 999px; padding: 1px 9px; font-weight: 600; }
+.ex-g-filter button.chip.active, .ex-g-filter button.chip.active:hover:not(:disabled) { background: var(--accent2); color: #fff; }
+.ex-g-filter .chip.active .muted { color: rgba(255, 255, 255, 0.8); }
 .ex-games-table { width: 100%; border-collapse: collapse; }
 .ex-games-table td { padding: 4px 4px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
 .ex-games-table tr:last-child td { border-bottom: none; }

@@ -174,7 +174,7 @@ export async function fetchExplorer(p: ExplorerParams, key: string, signal?: Abo
     const fen = `${key} 0 1`;
     const url =
       p.db === 'masters'
-        ? `https://explorer.lichess.org/masters?${new URLSearchParams({ fen, moves: '40', topGames: '8' })}`
+        ? `https://explorer.lichess.org/masters?${new URLSearchParams({ fen, moves: '40', topGames: '15' })}`
         : `https://explorer.lichess.org/lichess?${new URLSearchParams({
             variant: 'standard',
             fen,
