@@ -2411,3 +2411,7 @@ a.struct-game { color: var(--text); padding: 3px 0; }
 a.struct-game .res.win { color: var(--good); }
 a.struct-game .res.loss { color: var(--bad); }
 a.struct-game .res.draw { color: var(--muted); }
+/* Stockfish's marks on the builder's line: the same colors as your own symbols, a touch lighter (yours win where you set one). */
+.auto-judged { opacity: .92; }
+.judge-toggle { font-weight: 800; color: var(--muted); min-width: 30px; }
+.judge-toggle.on { color: #eba63b; }

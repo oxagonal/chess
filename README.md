@@ -342,6 +342,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   recent; up to 15 master games), with the move played here; *moves ▸* loads the rest. Chips above the list
   keep only the games with one reply. Point at any move for its board, as in Stockfish's lines; click the
   first one to play it.
+- **?! ? ?? on your lines** — the builder marks the inaccuracies, mistakes and blunders on the line you're
+  on, the way Lichess marks a game: how much of the mover's winning chances a move gives up against the best
+  move (the same curve and thresholds as the computer review), from Lichess's cloud analysis of each
+  position along the line (asked nearest the board first, a little apart, kept for the visit; the Stockfish
+  box's lines where it has looked). Point at a mark for the evaluations and the best move. Your own symbols
+  win, moves marked *on purpose* aren't marked, positions the cloud doesn't know get none, and nothing shows
+  while you play from memory. Off and on: **?!** beside Scoresheet / Inline (⋯ on a phone).
 - **Plans at line ends** — what you're aiming for once the moves run out (pawn breaks, where the pieces go,
   the typical tactic). At the end of a line the builder asks for one under the moves (with the master games
   from there, for ideas); a plan written earlier on the line covers the ends within 5 moves of it, and one

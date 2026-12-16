@@ -27,6 +27,7 @@ export function InlineMoves({
   onSelect,
   menuFor,
   untrained,
+  autoMark,
 }: {
   graph: RepGraph;
   /** The line you're on, from the starting position. */
@@ -41,6 +42,8 @@ export function InlineMoves({
   menuFor: (m: RepMove, ply: number) => Record<string, unknown>;
   /** Moves left out of training (grayed out): ones marked not to train and the lines after them. */
   untrained?: ReadonlySet<string>;
+  /** An automatic mark for a saved move (Stockfish's ?!, ?, ??): added after its own symbols when it has none. */
+  autoMark?: (m: RepMove) => { glyph: string; title: string } | undefined;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -57,16 +60,18 @@ export function InlineMoves({
 
   const moveEl = (san: string, ply: number, numbered: boolean, onClick: () => void, cls: string, edge?: RepMove) => {
     const prefix = moveNumberPrefix(ply, numbered);
+    const auto = edge && !moveGlyph(edge) ? autoMark?.(edge) : undefined;
     return (
       <span key={key()} className="iv-tok">
         {prefix && <span className="num">{prefix}</span>}
         <span
-          className={`iv-move ${cls} ${glyphClass(moveGlyph(edge))} ${edge && (edge.noTrain || untrained?.has(edge.id)) ? 'no-train' : ''} ${edge?.deeper ? 'deeper' : ''}`}
-          title={edge?.glyphs?.map(glyphName).join(' · ') || undefined}
+          className={`iv-move ${cls} ${glyphClass(moveGlyph(edge) ?? auto?.glyph)} ${auto ? 'auto-judged' : ''} ${edge && (edge.noTrain || untrained?.has(edge.id)) ? 'no-train' : ''} ${edge?.deeper ? 'deeper' : ''}`}
+          title={[...(edge?.glyphs?.map(glyphName) ?? []), auto?.title].filter(Boolean).join(' · ') || undefined}
           onClick={onClick}
           {...(edge ? menuFor(edge, ply) : {})}
         >
           {edge ? sanWithGlyphs(san, edge.glyphs) : san}
+          {auto?.glyph}
         </span>
       </span>
     );

@@ -29,6 +29,9 @@ import { PlanBox } from '../components/PlanBox';
 import { annotateProps } from '../components/NotePopover';
 import { AnnotationMenu, type AnnotationTarget } from '../components/AnnotationMenu';
 import { glyphClass, glyphName, moveGlyph, sanWithGlyphs } from '../lib/annotations';
+import { formatEvalShort, JUDGEMENT_GLYPH } from '../lib/review';
+import { judgeLine } from '../lib/judgeLine';
+import { useLineEvals } from '../services/lineEvals';
 import { MoveList, revealInBox, type SideLine } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { ColorPill, Empty, LineView, MoreMenu } from '../components/ui';
@@ -461,6 +464,21 @@ export function Builder({
     }
     return out;
   }, [line, graph, memory, orderKids]);
+  // Stockfish's marks on the line (?!, ?, ??): how much of the mover's chances each move gives up against
+  // the best move, from Lichess's cloud analysis of each position along it (not while playing from memory).
+  const judgeOn = settings.builderJudge && !memory;
+  const lineKeys = useMemo(() => (display.length ? [display[0].fromKey, ...display.map((m) => m.key)] : []), [display]);
+  const lineEvals = useLineEvals(lineKeys, cursor, judgeOn);
+  const judged = judgeOn ? judgeLine(lineEvals, display.map((m) => m.uci), (posFromFen(lineKeys[0] ?? START_KEY)?.turn ?? 'white') === 'white') : [];
+  const autoMark = (i: number, edge?: RepMove) => {
+    const j = judged[i];
+    if (!j || (edge && (moveGlyph(edge) || edge.onPurpose))) return undefined;
+    const from = display[i] && posFromFen(display[i].fromKey);
+    const bestSan = j.before.best && from ? playUci(from, j.before.best)?.san : undefined;
+    const glyph = JUDGEMENT_GLYPH[j.judgement];
+    const label = j.judgement === 'inaccuracy' ? 'An inaccuracy' : j.judgement === 'mistake' ? 'A mistake' : 'A blunder';
+    return { glyph, title: `${label}, by Lichess's cloud analysis (${formatEvalShort(j.before)} → ${formatEvalShort(j.after)}${bestSan ? `; best was ${bestSan}` : ''})` };
+  };
   const goTo = (plies: number) => {
     if (plies > line.length) setLine(display.slice(0, plies));
     setCursor(plies);
@@ -962,6 +980,9 @@ export function Builder({
           <button onClick={() => updateSettings({ builderNav: nav === 'inline' ? 'scoresheet' : 'inline' })}>
             {nav === 'inline' ? 'Show moves as a scoresheet' : 'Show moves inline'}
           </button>
+          <button onClick={() => updateSettings({ builderJudge: !settings.builderJudge })} title="Inaccuracies, mistakes and blunders on the line's moves, from Lichess's cloud analysis">
+            ?! ? ?? marks: <b>{settings.builderJudge ? 'on' : 'off'}</b>
+          </button>
           <button onClick={() => updateSettings({ builderPhoneMaterial: !settings.builderPhoneMaterial })}>
             {settings.builderPhoneMaterial ? 'Hide the material count' : 'Show the material count by the board'}
           </button>
@@ -1166,6 +1187,15 @@ export function Builder({
               )}
             </span>
             {!phone && (
+              <>
+              <button
+                className={`small ghost judge-toggle ${settings.builderJudge ? 'on' : ''}`}
+                aria-pressed={settings.builderJudge}
+                onClick={() => updateSettings({ builderJudge: !settings.builderJudge })}
+                title={settings.builderJudge ? 'Inaccuracies, mistakes and blunders marked from Lichess’s cloud analysis (click to hide)' : 'Mark inaccuracies, mistakes and blunders from Lichess’s cloud analysis'}
+              >
+                ?!
+              </button>
               <span className="seg" title="How to show the moves · right-click a move to annotate it (symbols and a note)">
                 <button className={`small ${nav === 'scoresheet' ? 'active' : ''}`} onClick={() => updateSettings({ builderNav: 'scoresheet' })}>
                   Scoresheet
@@ -1174,6 +1204,7 @@ export function Builder({
                   Inline
                 </button>
               </span>
+              </>
             )}
           </>
         )}
@@ -1231,11 +1262,12 @@ export function Builder({
               const e = graph.edge(m.fromKey, m.san);
               // The line you're on shows its symbols and notes (not in Play from memory: they'd give it away).
               const s = e && !zen ? shown(e) : undefined;
+              const auto = zen ? undefined : autoMark(i, e);
               return {
-                san: s?.san ?? m.san,
+                san: (s?.san ?? m.san) + (auto?.glyph ?? ''),
                 // Only moves you've played that aren't saved stand out (gray, italic).
-                className: e ? s?.className : 'out',
-                title: e ? s?.title : 'Not in your repertoire yet',
+                className: `${e ? (s?.className ?? '') : 'out'} ${auto ? `${glyphClass(auto.glyph)} auto-judged` : ''}`,
+                title: [e ? s?.title : 'Not in your repertoire yet', auto?.title].filter(Boolean).join(' · ') || undefined,
                 comment: zen ? undefined : e?.comment || undefined,
                 menu: annotate(e, i),
               };
@@ -1256,6 +1288,10 @@ export function Builder({
             }}
             menuFor={annotate}
             untrained={untrained}
+            autoMark={(edge) => {
+              const i = display.findIndex((m) => m.fromKey === edge.fromKey && m.san === edge.san);
+              return i < 0 ? undefined : autoMark(i, edge);
+            }}
           />
         )}
         {!zen && phone && gapNote('moves')}

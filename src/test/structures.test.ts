@@ -42,3 +42,19 @@ describe('pawn structures', () => {
     expect([...p.board].every(([, piece]) => piece.role === 'pawn' || piece.role === 'king')).toBe(true);
   });
 });
+
+describe('marking a line’s moves', () => {
+  it('marks the moves that give up winning chances, from the mover’s side', async () => {
+    const { judgeLine } = await import('../lib/judgeLine');
+    // Start 0.0; White's move keeps it; Black's move drops to +3.0 (a blunder for Black); White then drops to 0.0 (a blunder for White).
+    const evals = [{ cp: 0, best: 'e2e4' }, { cp: 20, best: 'e7e5' }, { cp: 300 }, { cp: 0 }];
+    const marks = judgeLine(evals, ['e2e4', 'f7f6', 'd2d4'], true);
+    expect(marks[0]).toBeUndefined();
+    expect(marks[1]?.judgement).toBe('blunder');
+    expect(marks[2]?.judgement).toBe('blunder');
+    // The engine's own move is never marked.
+    expect(judgeLine([{ cp: 50, best: 'g1f3' }, { cp: -60 }], ['g1f3'], true)[0]).toBeUndefined();
+    // Unknown positions: no mark.
+    expect(judgeLine([undefined, { cp: 0 }], ['e2e4'], true)[0]).toBeUndefined();
+  });
+});

@@ -130,6 +130,8 @@ export interface AppSettings {
   phoneEngineLines: number;
   /** Builder moves panel: a scoresheet with side lines, or inline notation (one block of text) — like a Lichess study. */
   builderNav: 'scoresheet' | 'inline';
+  /** Builder: mark the line's inaccuracies, mistakes and blunders (?!, ?, ??) from Lichess's cloud analysis. */
+  builderJudge: boolean;
   /** Which of your games count everywhere (Games, Insights, Home, "My games" explorer, coverage from your opponents). */
   gameRange: GameRange;
   /**
@@ -245,6 +247,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   phoneEngineDepth: 18,
   phoneEngineLines: 2,
   builderNav: 'scoresheet',
+  builderJudge: true,
   gameRange: '1m',
   opponentRange: '1y',
   explorerColumns: ['games', 'share', 'reach', 'result', 'learn', 'last'],
