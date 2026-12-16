@@ -20,6 +20,7 @@ import { Board } from '../components/Board';
 import { MaterialBalance } from '../components/MaterialBalance';
 import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { PANE_ICONS } from '../components/paneIcons';
+import { VideoFinder } from '../components/VideoFinder';
 import { EvalBar } from '../components/EvalBar';
 import { PositionMenuItems } from '../components/PositionTools';
 import { RepertoireHub } from './MapPage';
@@ -1554,6 +1555,8 @@ export function Builder({
       ),
     },
     { type: 'explorer', title: 'Explorer', multiple: true, render: (api) => (zen ? hidden : explorerIn(`builder:${api.id}`)) },
+    // YouTube videos about the position (from the channels in Settings), added from the + menu.
+    { type: 'videos', title: 'Videos', render: () => (zen ? hidden : <div className="videos-pane"><VideoFinder fenKey={key} sans={line.slice(0, cursor).map((m) => m.san)} limit={12} /></div>) },
     {
       type: 'chapters',
       title: 'Chapters',

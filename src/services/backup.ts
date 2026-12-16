@@ -2,9 +2,10 @@ import { db } from '../db/db';
 import { noteLocalDataReplaced } from './cloudSync';
 import { migrateCardRows } from '../lib/chapters';
 import { notePlayerGamesGone } from './scoutGames';
+import { clearIndex } from './youtube';
 
-/** The Lichess login is a credential: kept out of backup files, and kept on this device across restores. */
-const CREDENTIALS = ['lichessToken', 'lichessAccount', 'lichessScopes'] as const;
+/** The Lichess login and the YouTube key are credentials: kept out of backup files, and kept on this device across restores. */
+const CREDENTIALS = ['lichessToken', 'lichessAccount', 'lichessScopes', 'youtubeApiKey'] as const;
 const SETTINGS_KEY = 'settings';
 
 type KvRow = { key: string; value: unknown };
@@ -74,6 +75,8 @@ export async function wipeEverything(): Promise<void> {
     await noteLocalDataReplaced();
   });
   notePlayerGamesGone();
+  // The video index lives in a database of its own (services/youtube).
+  await clearIndex().catch(() => undefined);
 }
 
 export function download(filename: string, text: string, type = 'application/json') {

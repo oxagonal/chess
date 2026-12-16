@@ -17,6 +17,8 @@ import { describeStructure, gameStructures, groupByStructure, type HeldStructure
 import type { StoredGame } from '../lib/types';
 import { fmtDate } from '../components/ui';
 import { href } from '../router';
+import { VideoFinder } from '../components/VideoFinder';
+import { keyOf } from '../lib/chess';
 
 /** Read once per game per visit to the app (a game's moves don't change). */
 const readCache = new Map<string, HeldStructure | null>();
@@ -169,6 +171,8 @@ export function PositionalPage(_: PageProps) {
                       players did next in them, come with the over-the-board database’s next update.
                     </p>
                   )}
+                  <div className="struct-label">Videos</div>
+                  <VideoFinder fenKey={keyOf(pos)} sans={first.game.sans.slice(0, first.s.ply)} structureLabel={info?.name} limit={5} />
                   <div className="struct-label">Your games with it</div>
                   <div className="struct-games">
                     {g.games.slice(0, 8).map(({ game, s }) => (

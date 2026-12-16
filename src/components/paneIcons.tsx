@@ -55,6 +55,13 @@ export const PANE_ICONS: Record<string, ReactNode> = {
       <path d="M21 5.5h-6a3 3 0 0 0-3 3V20a2.5 2.5 0 0 1 2.5-2.5H21z" />
     </Svg>
   ),
+  // A play button.
+  videos: (
+    <Svg w={1.9}>
+      <rect x="3" y="5.5" width="18" height="13" rx="3" />
+      <path d="m10 9.5 5 2.5-5 2.5z" fill="currentColor" />
+    </Svg>
+  ),
   tablebase: (
     <Svg w={1.9}>
       <ellipse cx="12" cy="6" rx="7.5" ry="2.8" />
