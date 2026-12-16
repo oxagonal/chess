@@ -7,6 +7,7 @@ import { playUci, posFromFen } from '../lib/chess';
 import type { MoveStat, PositionStats, TopGame } from '../lib/types';
 import { getSettings } from '../db/settings';
 import { LichessLoginRequired } from './lichessAuth';
+import { paceLimited, paceOk, startPace, type Pace } from '../lib/pacer';
 
 export interface ExplorerParams {
   db: 'lichess' | 'masters';
@@ -14,8 +15,65 @@ export interface ExplorerParams {
   ratings: number[];
 }
 
+/** What's on screen is refreshed after a month. */
 const MAX_AGE = 30 * 24 * 3600 * 1000;
-const SPACING_MS = 60;
+/**
+ * Background work (coverage runs, depth checks, results lookups: the `low` queue, which makes nearly all
+ * the requests) takes a cached position up to six months old: how often a move is played at your rating
+ * barely changes in that time, and every request saved is one less toward Lichess's rate limit.
+ */
+const BACKGROUND_MAX_AGE = 180 * 24 * 3600 * 1000;
+/** The gap between requests, learned from Lichess's 429s (lib/pacer) and kept on this device. */
+const PACE_KEY = 'chess-prep:explorerPace';
+let pace: Pace = (() => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(PACE_KEY) ?? 'null') as { gap?: number; floor?: number } | null;
+    return startPace(saved?.gap, saved?.floor);
+  } catch {
+    return startPace();
+  }
+})();
+function setPace(next: Pace) {
+  const changed = next.gap !== pace.gap || next.floor !== pace.floor;
+  pace = next;
+  if (!changed) return;
+  try {
+    localStorage.setItem(PACE_KEY, JSON.stringify({ gap: pace.gap, floor: pace.floor }));
+  } catch {
+    /* not kept for next time */
+  }
+}
+/** A request went out since the last gap (answers from the cache don't wait). */
+let sent = false;
+/** The gap now (for Settings and tests). */
+export const explorerGap = () => pace.gap;
+/**
+ * Lichess said 429: the whole queue waits the full minute it asks for (kept on the device, so a reload
+ * doesn't ask again sooner), and goes slower after. The request that met it may give up waiting (its page
+ * closed); the queue doesn't.
+ */
+const WAIT_KEY = 'chess-prep:explorerWaitUntil';
+async function limited(signal?: AbortSignal) {
+  setPace(paceLimited(pace));
+  waitingUntil = Date.now() + 60_000;
+  try {
+    localStorage.setItem(WAIT_KEY, String(waitingUntil));
+  } catch {
+    /* (a reload in the next minute would ask sooner) */
+  }
+  emit();
+  await sleep(60_000, signal);
+}
+/** Before the next request: what's left of a minute's wait, if any. */
+async function waitOutLimit() {
+  const left = (waitingUntil ?? 0) - Date.now();
+  if (left > 0) await sleep(left);
+  if (waitingUntil !== undefined) {
+    waitingUntil = undefined;
+    emit();
+  }
+}
+
 /** A request that hasn't answered by then is dropped and retried — one stuck request would hold up the whole queue. */
 const TIMEOUT_MS = 20_000;
 
@@ -31,7 +89,15 @@ function cacheKey(p: ExplorerParams, key: string): string {
 
 type Listener = (s: { waitingUntil?: number; inFlight: number }) => void;
 const listeners = new Set<Listener>();
-let waitingUntil: number | undefined;
+/** The end of a minute's wait after a 429 (from before a reload too). */
+let waitingUntil: number | undefined = (() => {
+  try {
+    const t = Number(localStorage.getItem('chess-prep:explorerWaitUntil'));
+    return t > Date.now() ? t : undefined;
+  } catch {
+    return undefined;
+  }
+})();
 let inFlight = 0;
 export function onExplorerStatus(fn: Listener): () => void {
   listeners.add(fn);
@@ -61,8 +127,10 @@ async function pump() {
     for (;;) {
       const next = queues.high.shift() ?? queues.low.shift();
       if (!next) break;
+      await waitOutLimit();
       await next();
-      await sleep(SPACING_MS);
+      if (sent) await sleep(pace.gap);
+      sent = false;
     }
   } finally {
     pumping = false;
@@ -139,14 +207,14 @@ function normalize(key: string, raw: RawResponse): PositionStats {
  */
 const memo = new Map<string, { fetchedAt: number; data: PositionStats }>();
 
-export async function getCachedExplorer(p: ExplorerParams, key: string): Promise<PositionStats | undefined> {
+export async function getCachedExplorer(p: ExplorerParams, key: string, maxAge = MAX_AGE): Promise<PositionStats | undefined> {
   const k = cacheKey(p, key);
   let row = memo.get(k);
   if (!row) {
     const r = await db.explorerCache.get(k);
     if (r) memo.set(k, (row = { fetchedAt: r.fetchedAt, data: r.data }));
   }
-  return row && Date.now() - row.fetchedAt < MAX_AGE ? row.data : undefined;
+  return row && Date.now() - row.fetchedAt < maxAge ? row.data : undefined;
 }
 
 /** Read many positions from the cache at once (one IndexedDB request), ahead of a coverage run. */
@@ -161,11 +229,12 @@ export async function prefetchExplorer(p: ExplorerParams, keys: Iterable<string>
  * `fresh`: skip the cache (e.g. a masters position cached before its top games were fetched with it).
  */
 export async function fetchExplorer(p: ExplorerParams, key: string, signal?: AbortSignal, priority: Priority = 'high', fresh = false): Promise<PositionStats> {
-  const cached = fresh ? undefined : await getCachedExplorer(p, key);
+  const maxAge = priority === 'low' ? BACKGROUND_MAX_AGE : MAX_AGE;
+  const cached = fresh ? undefined : await getCachedExplorer(p, key, maxAge);
   if (cached) return cached;
   return enqueue(async () => {
     // Another caller may have filled the cache while we waited in the queue.
-    const again = fresh ? undefined : await getCachedExplorer(p, key);
+    const again = fresh ? undefined : await getCachedExplorer(p, key, maxAge);
     if (again) return again;
     // Since 2026 the explorer refuses anonymous requests; any Lichess token (no scopes) works.
     const { lichessToken } = await getSettings();
@@ -200,6 +269,7 @@ export async function fetchExplorer(p: ExplorerParams, key: string, signal?: Abo
         ctrl.abort();
       }, TIMEOUT_MS);
       try {
+        sent = true;
         res = await fetch(url, { signal: ctrl.signal, headers });
       } catch (e) {
         if (timedOut && !signal?.aborted) continue; // try again
@@ -211,14 +281,10 @@ export async function fetchExplorer(p: ExplorerParams, key: string, signal?: Abo
         emit();
       }
       if (res.status === 429) {
-        waitingUntil = Date.now() + 60_000;
-        emit();
-        await sleep(60_000, signal).finally(() => {
-          waitingUntil = undefined;
-          emit();
-        });
+        await limited(signal);
         continue;
       }
+      setPace(paceOk(pace));
       if (res.status === 401 || res.status === 403) throw new LichessLoginRequired(true);
       if (!res.ok) throw new Error(`Opening explorer returned HTTP ${res.status}`);
       const data = normalize(key, (await res.json()) as RawResponse);
@@ -257,6 +323,7 @@ export async function masterGamePgn(id: string, signal?: AbortSignal): Promise<s
       const timer = setTimeout(cancel, TIMEOUT_MS);
       let res: Response;
       try {
+        sent = true;
         res = await fetch(url, { signal: ctrl.signal, headers: { Authorization: `Bearer ${lichessToken}` } });
       } catch (e) {
         if (signal?.aborted) throw e;
@@ -266,14 +333,10 @@ export async function masterGamePgn(id: string, signal?: AbortSignal): Promise<s
         signal?.removeEventListener('abort', cancel);
       }
       if (res.status === 429) {
-        waitingUntil = Date.now() + 60_000;
-        emit();
-        await sleep(60_000, signal).finally(() => {
-          waitingUntil = undefined;
-          emit();
-        });
+        await limited(signal);
         continue;
       }
+      setPace(paceOk(pace));
       if (res.status === 401 || res.status === 403) throw new LichessLoginRequired(true);
       if (res.status === 404) throw new Error('That game is not in the masters database.');
       if (!res.ok) throw new Error(`The masters database returned HTTP ${res.status}`);
@@ -305,11 +368,16 @@ export function sampleGamePgn(db: 'masters' | 'lichess', id: string, signal?: Ab
         ? masterGamePgn(id, signal)
         : enqueue(async () => {
             const { lichessToken } = await getSettings();
+            sent = true;
             const res = await fetch(`https://lichess.org/game/export/${encodeURIComponent(id)}?moves=true&tags=true&clocks=false&evals=false&opening=false`, {
               signal,
               headers: { Accept: 'application/x-chess-pgn', ...(lichessToken ? { Authorization: `Bearer ${lichessToken}` } : {}) },
             });
-            if (res.status === 429) throw new Error('Lichess asked to slow down: try again in a minute.');
+            if (res.status === 429) {
+              // (The whole queue waits the minute Lichess asks for, then this one says so.)
+              await limited(signal);
+              throw new Error('Lichess asked to slow down: try again.');
+            }
             if (!res.ok) throw new Error(`Lichess returned HTTP ${res.status}`);
             return res.text();
           }, 'high');

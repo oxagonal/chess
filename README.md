@@ -662,7 +662,7 @@ data** apply to every device.
 
 | Source | Notes |
 | --- | --- |
-| **Lichess games at your rating** (default) | `explorer.lichess.org` — needs **Settings → Connections → Connect Lichess** (Lichess requires a login for the explorer since 2026; no permissions are requested). Filtered by rating band(s) and time controls. Requests are serialized, cached for 30 days in IndexedDB, and back off for a minute on HTTP 429, per Lichess API etiquette. |
+| **Lichess games at your rating** (default) | `explorer.lichess.org` — needs **Settings → Connections → Connect Lichess** (Lichess requires a login for the explorer since 2026; no permissions are requested). Filtered by rating band(s) and time controls. Requests go one at a time, per Lichess API etiquette, with a gap between them learned from its answers: after an HTTP 429 the whole queue waits the full minute Lichess asks for (even across a reload), then goes slower (the gap doubled, never back below a quarter above the gap that was refused), and narrows again slowly while requests go through; the gap is kept on the device, so the next visit starts at a pace Lichess took (`src/lib/pacer.ts`). Answers are cached in IndexedDB: what's on screen is refreshed after 30 days, while background work (coverage runs, depth checks) uses a cached position up to six months old. |
 | **Your own opponents** | Built from your imported Lichess + Chess.com games — what people actually play against *you*. Small samples are noisy, but it's very personal. |
 | **Masters** | Lichess masters database. |
 
