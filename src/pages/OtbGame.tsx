@@ -7,7 +7,7 @@ import { PositionTools } from '../components/PositionTools';
 import { LineView } from '../components/ui';
 import { href, navigate } from '../router';
 import { playSan, playUci, startPos, type Color } from '../lib/chess';
-import { draftFromPgn, draftOf, isoDay, makeOtbGame, readPgnGames, sideOf, type OtbDraft, type PgnGame } from '../lib/otb';
+import { atDayAndTime, clockTime, draftFromPgn, draftOf, isoDay, makeOtbGame, readPgnGames, sideOf, type OtbDraft, type PgnGame } from '../lib/otb';
 import type { TimeClass } from '../lib/importers/common';
 import type { StoredGame } from '../lib/types';
 import { typingIn } from '../lib/typing';
@@ -282,14 +282,12 @@ export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; in
           <div className="row">
             <label className="field">
               <span>Date</span>
-              <input
-                type="date"
-                value={isoDay(draft.playedAt)}
-                onChange={(e) => {
-                  const [y, m, d] = e.target.value.split('-').map(Number);
-                  if (y) set({ playedAt: new Date(y, m - 1, d, 12).getTime() });
-                }}
-              />
+              <input type="date" value={isoDay(draft.playedAt)} onChange={(e) => e.target.value && set({ playedAt: atDayAndTime(draft.playedAt, e.target.value) })} />
+            </label>
+            {/* When it was played: the games list goes newest first, so a game entered later can take its real place (a new game starts at the time you began entering it). */}
+            <label className="field" style={{ width: 110 }} title="When the game was played (it starts at the time you began entering it)">
+              <span>Time</span>
+              <input type="time" value={clockTime(draft.playedAt)} onChange={(e) => e.target.value && set({ playedAt: atDayAndTime(draft.playedAt, undefined, e.target.value) })} />
             </label>
             <label className="field">
               <span>Time control</span>

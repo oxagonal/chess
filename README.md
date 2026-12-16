@@ -403,7 +403,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Home's "lines you know well" bars and the Repertoire tab stay current. Optionally restrict training to positions
   above the threshold.
 - **Games** — downloads your Lichess and Chess.com games (incrementally), and takes **over-the-board games** you
-  enter (play the moves on a board, or paste PGN — a multi-game PGN is matched to your name) and checks each one against your
+  enter (play the moves on a board, or paste PGN — a multi-game PGN is matched to your name; its date and time
+  start at when you began entering it, and *Edit game* changes them, so a game entered later sits in its real place
+  in the list, newest first) and checks each one against your
   repertoires: where *you* left your prep ("forgot prep"), where *they* did ("they left your prep": gaps), or
   where the line simply ended, against your lines as they were when you played it (a game from before you had
   lines for that opening is checked against your lines now): an answer you added after the game doesn't make it

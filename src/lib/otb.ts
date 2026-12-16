@@ -68,6 +68,26 @@ export function isoDay(ts: number): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
+/** The time of day of `ts`, as a time box shows it ("14:05"). */
+export function clockTime(ts: number): string {
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/**
+ * `ts` moved to another day ("2026-12-15") and/or time ("09:30"), each in local time, keeping the other part:
+ * a game entered later can say when it was really played, so the games list has it in its place.
+ */
+export function atDayAndTime(ts: number, day?: string, time?: string): number {
+  const d = new Date(ts);
+  const [y, m, dd] = (day ?? isoDay(ts)).split('-').map(Number);
+  const [h, min] = (time ?? clockTime(ts)).split(':').map(Number);
+  if (!y || !m || !dd || Number.isNaN(h) || Number.isNaN(min)) return ts;
+  d.setFullYear(y, m - 1, dd);
+  d.setHours(h, min, 0, 0);
+  return d.getTime();
+}
+
 /** Everything needed to save an over-the-board game. */
 export interface OtbDraft {
   /** Set when editing an existing game. */

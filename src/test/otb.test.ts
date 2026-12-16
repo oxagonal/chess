@@ -175,3 +175,22 @@ describe('player games and downloads', () => {
     expect(await db.playerGames.count()).toBe(0);
   });
 });
+
+describe('when an over-the-board game was played', () => {
+  it('moves a game to another day or time, keeping the other part', async () => {
+    const { atDayAndTime, clockTime } = await import('../lib/otb');
+    const entered = new Date(2026, 11, 16, 21, 40).getTime(); // entered at 21:40
+    expect(clockTime(entered)).toBe('21:40');
+    // Played earlier that day.
+    const earlier = atDayAndTime(entered, undefined, '09:15');
+    expect(new Date(earlier).getHours()).toBe(9);
+    expect(new Date(earlier).getDate()).toBe(16);
+    expect(earlier).toBeLessThan(entered);
+    // Another day, same time.
+    const yesterday = atDayAndTime(earlier, '2026-12-15');
+    expect(new Date(yesterday).getDate()).toBe(15);
+    expect(clockTime(yesterday)).toBe('09:15');
+    // Junk leaves it alone.
+    expect(atDayAndTime(entered, '', 'xx')).toBe(entered);
+  });
+});
