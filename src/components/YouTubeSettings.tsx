@@ -82,8 +82,8 @@ export function YouTubeSettings() {
         </ol>
         <p className="muted small">
           Google gives each project 10,000 units a day, free. Indexing a channel takes about 2 units per 50 videos (a channel with 2,000
-          videos: about 80), each update after that a few units per channel, and a YouTube search 100. The key syncs with your other
-          settings; restricted this way it only works from this site.
+          videos: about 80), each update after that a few units per channel, and a YouTube search 100. The key stays on this device (it
+          isn't synced or put in backups: paste it on each device you use); restricted this way it only works from this site.
         </p>
       </details>
 
@@ -97,9 +97,11 @@ export function YouTubeSettings() {
           key={s.youtubeApiKey}
           placeholder="AIza…"
           onBlur={(e) => e.target.value.trim() !== s.youtubeApiKey && updateSettings({ youtubeApiKey: e.target.value.trim() })}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
           style={{ maxWidth: 360 }}
         />
       </label>
+      <div className="muted small">{s.youtubeApiKey ? 'Key saved on this device.' : 'Paste the key, then press Enter or tap outside the box to save it.'}</div>
 
       <h3>Channels</h3>
       {channels.length ? (

@@ -29,7 +29,7 @@ const SECTIONS: [string, string][] = [
   ['set-rating', 'Rating'],
   ['set-training', 'Training'],
   ['set-engine', 'Engine'],
-  ['set-videos', 'Videos'],
+  ['set-videos', 'YouTube'],
   ['set-data', 'Data'],
   ['set-about', 'About'],
 ];
