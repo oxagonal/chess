@@ -2128,6 +2128,7 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 .k-stockfish { --kc: var(--warn); }
 .k-board, .k-chapters, .k-tablebase { --kc: var(--muted); }
 .k-videos { --kc: #e05a4f; }
+.k-similar { --kc: #6fa8dc; }
 .videos-pane { padding: 8px 10px; }
 /* Games' results in the explorer's colors (.wdl): White's wins, draws, Black's wins — light, mid and
    dark, told apart by lightness alone, the number of games inside each part. */

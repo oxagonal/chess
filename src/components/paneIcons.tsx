@@ -55,6 +55,13 @@ export const PANE_ICONS: Record<string, ReactNode> = {
       <path d="M21 5.5h-6a3 3 0 0 0-3 3V20a2.5 2.5 0 0 1 2.5-2.5H21z" />
     </Svg>
   ),
+  // Two boards, one behind the other.
+  similar: (
+    <Svg w={1.9}>
+      <rect x="8" y="3.5" width="12.5" height="12.5" rx="1.5" />
+      <path d="M16 20.5H5a1.5 1.5 0 0 1-1.5-1.5V8M11 7v3h3V7M14 10v3h3v-3" />
+    </Svg>
+  ),
   // A play button.
   videos: (
     <Svg w={1.9}>

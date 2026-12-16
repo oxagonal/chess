@@ -584,7 +584,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   ordered by how many of your pieces stand on the same squares, then the same material, then the ratings
   (`src/lib/structureSearch.ts`). Above them, what each side did in the next 8 moves of those games: the pawn
   moves (the breaks and levers) and the squares the pieces went to, each with how many games and the score of
-  the side that played it. Tap a game for its position at the structure and the moves after it. Each card
+  the side that played it. Tap a game for its position at the structure and the moves after it. The same
+  search runs on any position in the builder's *Similar games* pane (on a computer, add it from a pane's **+**).
+  Each card
   also lists YouTube videos about the position (Settings → YouTube videos). **Your plan** (the notebook): write
   the plan for a structure in your own words on its card (for each color you meet it as; saved when you click
   away, synced). A plan comes back to recall at the top of the page, *Recall your plans*: the structure's pawns,
