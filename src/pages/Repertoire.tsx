@@ -1524,6 +1524,19 @@ export function Builder({
                 // (Chapters: the switcher on the chapter's name, at the top.)
                 // How often games reach this position, on the tab itself: no need to open it to see.
                 { id: 'coverage', label: 'Coverage', kind: 'coverage', icon: PANE_ICONS.coverage, mark: reachMark, content: coverageBox },
+                // YouTube videos about the position (and Danya's speedrun games): only worked out while it's open.
+                {
+                  id: 'videos',
+                  label: 'Videos',
+                  kind: 'videos',
+                  icon: PANE_ICONS.videos,
+                  lazy: true,
+                  content: (
+                    <div className="videos-pane">
+                      <VideoFinder fenKey={key} sans={line.slice(0, cursor).map((m) => m.san)} limit={10} />
+                    </div>
+                  ),
+                },
               ]
         }
         // The arrows, then Next gap (from any tab), or Continue when opened from a training session.

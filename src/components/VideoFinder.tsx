@@ -74,8 +74,9 @@ function IndexItem({ hit, game }: { hit: VideoHit; game?: IndexGame }) {
   const v = hit.video;
   const start = hit.start ?? 0;
   return (
-    <li className="vf-item vf-run">
-      <Thumb video={v} start={start} />
+    <li className={`vf-item vf-run ${v.thumb ? '' : 'no-thumb'}`}>
+      {/* (A video not in your index yet has no picture: no empty box for it.) */}
+      {v.thumb && <Thumb video={v} start={start} />}
       <div className="vf-body">
         <a className="vf-title" href={watchUrl(v.id, start)} target="_blank" rel="noreferrer">
           {v.title}

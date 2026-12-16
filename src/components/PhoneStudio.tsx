@@ -11,6 +11,8 @@ export interface PhoneTab {
   icon?: ReactNode;
   kind?: string;
   content: ReactNode;
+  /** Drawn only while it's the tab shown (heavy content, like the video finder, that shouldn't run behind the others). */
+  lazy?: boolean;
 }
 
 /**
@@ -281,7 +283,7 @@ export function PhoneStudio({
       <div className="ps-pane" ref={pane}>
         {tabs.map((t) => (
           <div key={t.id} data-tab={t.id} role="tabpanel" className="ps-tab" hidden={t !== active}>
-            {t.content}
+            {(!t.lazy || t === active) && t.content}
           </div>
         ))}
         {popupShown && (

@@ -290,7 +290,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   panes or pages doesn't count them again; games that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
   games, Players) on this device.
 - **YouTube videos** (Settings → YouTube videos) — videos about the position on the board, in the builder's
-  *Videos* pane (on a computer, add it from a pane's **+**) and on each structure's card in Positional, from
+  *Videos* pane (on a computer, add it from a pane's **+**; on a phone, the *Videos* tab, worked out only while it's open) and on each structure's card in Positional, from
   YouTube channels you choose, read with YouTube's official Data API v3 and an API key of your own (free:
   you make it in Google Cloud and restrict it to this site's address and the YouTube Data API; Settings has
   the steps). The key stays on the device you paste it on, like the Lichess login: it isn't synced or put

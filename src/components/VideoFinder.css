@@ -4,6 +4,7 @@
 .vf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .vf-item { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: start; }
 .vf-run { border-left: 3px solid var(--alt); padding-left: 8px; }
+.vf-item.no-thumb { grid-template-columns: minmax(0, 1fr); }
 .vf-thumb-link { position: relative; display: block; line-height: 0; }
 .vf-thumb { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); background: var(--panel2); display: block; }
 .vf-length {
