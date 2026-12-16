@@ -24,6 +24,9 @@ branch: Cloudflare deploys every push to it.
 
 ## Things to keep in mind
 
+- Evaluations are always written from White's side, everywhere (+ White is better, − Black is better), never
+  from the player's side, even in text like "You were clearly better (−2.6)" for Black.
+
 - All user data lives in the browser (IndexedDB). Schema changes need a new `db.version(n)` in
   src/db/db.ts — never edit an existing version.
 - Device sync (src/services/cloudSync.ts, src/lib/syncMerge.ts) relies on every write to a synced table

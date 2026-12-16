@@ -16,7 +16,9 @@ describe('practical endgames: judged by the result', () => {
     // (Three under the bar in a row: two isn't enough.)
     expect(practicalVerdict([300, 60, 50], 'win', 3)).toBeUndefined();
     expect(practicalVerdict([300, 60, 150], 'win', 3)).toBeUndefined();
-    expect(practicalVerdict([100, -400, -500], 'win', 3)?.why).toMatch(/turned around/);
+    expect(practicalVerdict([100, -400, -500], 'win', 3)?.why).toBe('It’s turned against you (−5.0).'.replace('’', "'"));
+    // From White's side, like every evaluation: the same verdict as Black reads +5.0.
+    expect(practicalVerdict([100, -400, -500], 'win', 3, 'black')?.why).toBe("It's turned against you (+5.0).");
     expect(practicalVerdict([300, 10_000, 10_000], 'win', 3)?.why).toMatch(/forced mate/);
   });
   it('a draw is held after 20 moves about level, slips once clearly lost', () => {

@@ -457,19 +457,27 @@ export function fmtClock(ms: number): string {
 export const PRACTICAL = { WON_CP: 500, GONE_CP: 80, LOST_CP: -300, HELD_MOVES: 20, LEVEL_CP: -150 } as const;
 export type PracticalVerdict = { result: 'done' | 'slipped'; why: string };
 
-export function practicalVerdict(evals: readonly number[], goal: 'win' | 'draw', yourMoves: number): PracticalVerdict | undefined {
+export function practicalVerdict(evals: readonly number[], goal: 'win' | 'draw', yourMoves: number, you: Color = 'white'): PracticalVerdict | undefined {
   const last = (n: number) => (evals.length >= n ? evals.slice(-n) : undefined);
-  const pawns = (cp: number) => (Math.abs(cp) >= 10_000 ? 'a forced mate' : `${cp >= 0 ? '+' : '−'}${(Math.abs(cp) / 100).toFixed(1)}`);
+  // (Written from White's side, like every evaluation here: yours, turned round when you're Black.)
+  const pawns = (cp: number) => (Math.abs(cp) >= 10_000 ? 'a forced mate' : whiteSide(you === 'white' ? cp : -cp));
+  const now = () => pawns(evals[evals.length - 1]);
   const lost = last(2)?.every((e) => e <= PRACTICAL.LOST_CP);
   if (goal === 'win') {
-    if (last(2)?.every((e) => e >= PRACTICAL.WON_CP)) return { result: 'done', why: `It's clearly won now (${pawns(evals[evals.length - 1])}).` };
-    if (lost) return { result: 'slipped', why: `It's turned around: ${pawns(evals[evals.length - 1])} for you now.` };
-    if (last(3)?.every((e) => e < PRACTICAL.GONE_CP)) return { result: 'slipped', why: `The win is gone (${pawns(evals[evals.length - 1])}): it's about level now.` };
+    if (last(2)?.every((e) => e >= PRACTICAL.WON_CP)) return { result: 'done', why: `It's clearly won now (${now()}).` };
+    if (lost) return { result: 'slipped', why: `It's turned against you (${now()}).` };
+    if (last(3)?.every((e) => e < PRACTICAL.GONE_CP)) return { result: 'slipped', why: `The win is gone (${now()}): it's about level now.` };
     return undefined;
   }
-  if (lost) return { result: 'slipped', why: `It's lost now (${pawns(evals[evals.length - 1])} for you).` };
+  if (lost) return { result: 'slipped', why: `It's lost now (${now()}).` };
   if (yourMoves >= PRACTICAL.HELD_MOVES && (evals[evals.length - 1] ?? 0) >= PRACTICAL.LEVEL_CP) return { result: 'done', why: `You held it for ${PRACTICAL.HELD_MOVES} moves.` };
   return undefined;
+}
+
+/** Centipawns from White's side as pawns: "+1.2" (White is better), "−0.4" (Black is), "0.0". */
+export function whiteSide(cp: number): string {
+  const v = Math.round(cp / 10) / 10;
+  return `${v > 0 ? '+' : v < 0 ? '−' : ''}${Math.abs(v).toFixed(1)}`;
 }
 
 /** What the tablebase's verdict (once it's down to 7 pieces) means for a practical endgame. */

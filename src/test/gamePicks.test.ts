@@ -29,12 +29,15 @@ function game(id: string, playedAt: number, userScore: 0 | 0.5 | 1, cps: (number
 describe('picking the games worth reviewing', () => {
   it('a loss after being clearly better counts most', () => {
     const r = pickReason(game('a', 0, 0, [20, 30, 250, 260, -400, -420]));
-    expect(r?.why).toBe('You were +2.6 and lost');
+    expect(r?.why).toBe('You were clearly better (+2.6) and lost');
+    // Written from White's side: as Black, better is minus.
+    const black = { ...game('b', 0, 0, [-20, -30, -250, -260, 400, 420]), userColor: 'black' as const };
+    expect(pickReason(black)?.why).toBe('You were clearly better (−2.6) and lost');
     expect(r!.score).toBeGreaterThan(100);
   });
   it('a loss on time, a draw from a win, a won game despite a big swing', () => {
     expect(pickReason(game('t', 0, 0, [], { termination: 'outoftime' } as Partial<StoredGame>))?.why).toBe('Lost on time');
-    expect(pickReason(game('d', 0, 0.5, [0, 400, 420, 0, 0]))?.why).toBe('You were +4.2 and drew');
+    expect(pickReason(game('d', 0, 0.5, [0, 400, 420, 0, 0]))?.why).toBe('You were winning (+4.2) and drew');
     // White blunders on move 2 (ply 2) and wins anyway.
     const won = pickReason(game('w', 0, 1, [0, 10, 600, -300, -280, 900]));
     expect(won?.why).toMatch(/^Won despite a big swing at 2\./);

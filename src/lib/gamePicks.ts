@@ -6,7 +6,7 @@
  * looked at. Pure.
  */
 import type { Color } from './chess';
-import { biggestSwingsFor, winChanceOf, type Score } from './review';
+import { biggestSwingsFor, formatEvalShort, winChanceOf, type Score } from './review';
 import { SESSION_GAP } from './stopRule';
 import { liveOnline, lostOnTime } from './tilt';
 import type { StoredGame } from './types';
@@ -29,12 +29,8 @@ export interface GamePick {
 /** Your win chance (0–100) in a position, from the engine's evaluation (White's view). */
 const yourChance = (s: Score, color: Color) => (color === 'white' ? winChanceOf(s) : 100 - winChanceOf(s));
 
-/** "+2.4", or "winning" for a mate. */
-function evalText(s: Score, color: Color): string {
-  if (s.mate !== undefined) return 'winning';
-  const cp = (color === 'white' ? 1 : -1) * (s.cp ?? 0);
-  return `${cp >= 0 ? '+' : '−'}${(Math.abs(cp) / 100).toFixed(1)}`;
-}
+/** "+2.4" / "−2.4", from White's side like every evaluation here; a mate as "#3" / "#−3". */
+const evalText = (s: Score) => formatEvalShort(s);
 
 const moveLabel = (game: StoredGame, ply: number) => `${Math.floor(ply / 2) + 1}${ply % 2 ? '…' : '.'}${game.sans[ply] ?? ''}`;
 
@@ -60,8 +56,8 @@ export function pickReason(game: StoredGame): { score: number; why: string } | u
         peakAt = i;
       }
     });
-    if (peakAt >= 0 && result === 0 && peak >= 70) reasons.push({ score: 60 + peak, why: `You were ${evalText(r.evals[peakAt]!, color)} and lost` });
-    if (peakAt >= 0 && result === 0.5 && peak >= 80) reasons.push({ score: 30 + peak / 2, why: `You were ${evalText(r.evals[peakAt]!, color)} and drew` });
+    if (peakAt >= 0 && result === 0 && peak >= 70) reasons.push({ score: 60 + peak, why: `You were clearly better (${evalText(r.evals[peakAt]!)}) and lost` });
+    if (peakAt >= 0 && result === 0.5 && peak >= 80) reasons.push({ score: 30 + peak / 2, why: `You were winning (${evalText(r.evals[peakAt]!)}) and drew` });
     const swing = biggestSwingsFor(r, color, 1)[0];
     if (swing && swing.loss >= 20) {
       const won = result === 1;

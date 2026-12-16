@@ -17,7 +17,7 @@ import { AskFirst, ClockFace, DrillNote, LineQuiz, useDrillClock } from './Endga
 import { MoreMenu } from './ui';
 import { TodayNext } from './TodayCard';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
-import { clockFor, evalFor, opponentText, outcomeOf, practicalByTablebase, practicalVerdict, TB_PIECES, timedNow, type EndgameProgress, type PracticalVerdict } from '../lib/endgame';
+import { clockFor, evalFor, opponentText, whiteSide, outcomeOf, practicalByTablebase, practicalVerdict, TB_PIECES, timedNow, type EndgameProgress, type PracticalVerdict } from '../lib/endgame';
 import { fmtSeconds } from '../lib/endgameGames';
 import { useSettings } from '../db/settings';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
@@ -192,7 +192,7 @@ function Practical({
       }
       const nextEvals = r.eval ? [...evals, evalFor(r.eval, you)] : evals;
       setEvals(nextEvals);
-      const v = practicalVerdict(nextEvals, drill.goal, yourMoves);
+      const v = practicalVerdict(nextEvals, drill.goal, yourMoves, you);
       if (v) return finish(v);
       const played = playUci(cur.pos, r.uci);
       if (!played) {
@@ -304,7 +304,7 @@ function Practical({
       )}
       {thinking && !over && <div className="muted small">Stockfish is thinking…</div>}
       {sans.length > 0 && <div className="mono small">{formatLine(sans, startPly)}</div>}
-      {over && lastEval !== undefined && Math.abs(lastEval) < 10_000 && <div className="muted small">Stockfish’s last evaluation: {lastEval >= 0 ? '+' : '−'}{(Math.abs(lastEval) / 100).toFixed(1)} for you.</div>}
+      {over && lastEval !== undefined && Math.abs(lastEval) < 10_000 && <div className="muted small">Stockfish’s last evaluation: {whiteSide(you === 'white' ? lastEval : -lastEval)}.</div>}
       {hint && drill.hint && <div className="note small">{drill.hint}</div>}
       {drill.progress?.note && asked && <div className="note small">Your note: {drill.progress.note}</div>}
       {helped && !over && <div className="muted small">With help, this try won’t count as clean.</div>}

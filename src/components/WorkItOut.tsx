@@ -12,6 +12,7 @@ import { addLine, gapTarget, setMoveComment } from '../db/repertoire';
 import { playUci, type Color } from '../lib/chess';
 import { FACTORS, forYou, readText, type Read, type Side } from '../lib/outOfBook';
 import { evalScore, type EngineLine } from '../services/engine';
+import { formatEvalShort } from '../lib/review';
 import { bestMoves } from '../services/outOfBook';
 import { navigate } from '../router';
 
@@ -41,16 +42,17 @@ export function FactorRead({ read, onChange }: { read: Read; onChange: (r: Read)
   );
 }
 
-/** An engine line's first move and evaluation, from your side ("+1.0", "#3"). */
+/**
+ * An engine line's first move and evaluation: `score` from your side (to compare moves), `text` the
+ * way every evaluation is written here, from White's side (+ White is better, − Black is better).
+ */
 export function engineMoves(pos: Chess, lines: readonly EngineLine[], color: Color): { uci: string; san: string; score: number; text: string }[] {
   return lines.flatMap((l) => {
     const uci = l.moves[0];
     const r = uci ? playUci(pos, uci) : undefined;
     if (!r) return [];
     const score = forYou(evalScore(l.eval), color);
-    const mate = l.eval.mate !== undefined ? (color === 'white' ? l.eval.mate : -l.eval.mate) : undefined;
-    const text = mate !== undefined ? `#${mate}` : `${score > 0 ? '+' : score < 0 ? '−' : ''}${(Math.abs(score) / 100).toFixed(1)}`;
-    return [{ uci, san: r.san, score, text }];
+    return [{ uci, san: r.san, score, text: formatEvalShort(l.eval) }];
   });
 }
 
