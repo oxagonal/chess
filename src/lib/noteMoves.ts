@@ -12,9 +12,12 @@
  * Brackets after a move are a variation instead of it. Without brackets, as Chessable writes them, a move
  * number that goes back in the line is one too: "3.dxc5 Qa5+ 3...dxc5 4.Qxd8+ Kxd8 4.Nc3" (3...dxc5 instead
  * of 3...Qa5+, 4.Nc3 instead of 4.Qxd8+): the line's moves are numbered from its first numbered move.
+ * A reply left out ("Rf8 Rxf8. Then Qxh7": Kxf8 isn't written) is filled in when it's clear: the move written
+ * is the same side's again, and only one reply makes it legal, or only one takes back on the square just
+ * taken on.
  */
 import type { Position } from 'chessops/chess';
-import { keyOf, playSan } from './chess';
+import { keyOf, legalMoves, playSan } from './chess';
 import type { ImportedEdge } from './pgn';
 
 export interface NoteMove {
@@ -31,6 +34,8 @@ export interface NoteMove {
   from: Position;
   /** How many brackets deep (0: the note's line, 1: a variation in it…). */
   depth: number;
+  /** The whole line in the note this move is part of (its moves after it too), from `from`: to step through. */
+  full: string[];
 }
 
 export type NoteSegment = { text: string; move?: undefined } | { text: string; move: NoteMove };
@@ -154,8 +159,20 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
         const k = plyOf(number) - l.startPly;
         return k >= 0 && k < l.positions.length - 1 ? { from: l.from, line: l.line.slice(0, k), positions: l.positions.slice(0, k + 1), startPly: l.startPly } : undefined;
       };
+      // A reply left out (the forced recapture, usually): only when just one reply fits, or one takes back.
+      const skipped = (l: Line | undefined): Line | undefined => {
+        if (!l || !l.line.length || playSan(posOf(l), san)) return undefined;
+        const fitting = legalMoves(posOf(l)).filter((r) => playSan(r.pos, san));
+        const takenOn = l.line[l.line.length - 1].match(/x([a-h][1-8])/)?.[1];
+        const pick = fitting.length === 1 ? fitting : fitting.filter((r) => takenOn && r.san.includes(`x${takenOn}`));
+        if (pick.length !== 1) return undefined;
+        const r = pick[0];
+        return { from: l.from, line: [...l.line, r.san], positions: [...l.positions, r.pos], startPly: l.startPly };
+      };
       const tries: Line[] = [];
       if (cont) tries.push(cont);
+      const filled = skipped(cont);
+      if (filled) tries.push(filled);
       const earlier = back(cont);
       if (earlier) tries.push(earlier);
       if (!running) {
@@ -177,7 +194,7 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
       }
       const line = [...start.line, played.san];
       pushText(tok.lead);
-      out.push({ text: tok.core, move: { text: tok.core, san: played.san, uci: played.uci, pos: played.pos, before: posOf(start), line, from: start.from, depth: stack.length } });
+      out.push({ text: tok.core, move: { text: tok.core, san: played.san, uci: played.uci, pos: played.pos, before: posOf(start), line, from: start.from, depth: stack.length, full: line } });
       pushText(tok.tail);
       cont = { from: start.from, line, positions: [...start.positions, played.pos], startPly: start.startPly };
       // A comma or the end of a sentence ends the run (the next move may start from elsewhere).
@@ -185,6 +202,12 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
       close(tok);
     }
   }
+  // Each move's whole line: the longest one in the note that goes through it, on its own level (a move of the
+  // note's line goes on along the line, not into a variation in brackets).
+  const moves = out.filter((s): s is { text: string; move: NoteMove } => !!s.move).map((s) => s.move);
+  for (const m of moves)
+    for (const n of moves)
+      if (n.from === m.from && n.depth === m.depth && n.line.length > m.full.length && m.line.every((san, k) => n.line[k] === san)) m.full = n.line;
   return out;
 }
 
@@ -219,4 +242,28 @@ export function noteLines(segs: readonly NoteSegment[]): { lead: string; edges: 
     byKey.set(k, { fromKey, toKey: keyOf(s.move.pos), san: s.move.san, uci: s.move.uci, ...(words ? { comment: words } : {}) });
   });
   return { lead, edges: [...byKey.values()] };
+}
+
+/** A note's line to step through on a board (← →): its positions, and where you are in it (at: moves played). */
+export interface NoteLineView {
+  from: Position;
+  sans: string[];
+  ucis: string[];
+  positions: Position[];
+  at: number;
+}
+
+/** The whole line of a move clicked in a note, at that move. */
+export function noteLineView(m: NoteMove): NoteLineView {
+  const positions = [m.from];
+  const ucis: string[] = [];
+  const sans: string[] = [];
+  for (const san of m.full) {
+    const r = playSan(positions[positions.length - 1], san);
+    if (!r) break;
+    positions.push(r.pos);
+    ucis.push(r.uci);
+    sans.push(r.san);
+  }
+  return { from: m.from, sans, ucis, positions, at: Math.min(m.line.length, sans.length) };
 }

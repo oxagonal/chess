@@ -2067,6 +2067,9 @@ button.tb-move.best { font-weight: 650; }
 .note-move:hover, .note-move.on { background: rgba(111, 168, 220, 0.16); }
 .note-move.side { font-weight: 550; opacity: 0.82; }
 .engine-preview.pinned { pointer-events: auto; cursor: pointer; }
+.note-preview-line { padding: 4px 6px; background: var(--panel2); line-height: 1.4; }
+.note-preview-line .on { font-weight: 750; color: var(--blue, #6fa8dc); }
+.note-preview-line .later { opacity: 0.55; }
 .note-back { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--blue, #6fa8dc); }
 .note-view { cursor: text; white-space: pre-wrap; }
 .mini-board { position: relative; }

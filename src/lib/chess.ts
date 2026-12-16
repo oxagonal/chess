@@ -71,6 +71,19 @@ function playMove(pos: Position, move: Move): PlayedMove {
   return { san, uci, pos: next, key: keyOf(next) };
 }
 
+/** Every legal move in a position, played (promotions to each piece). */
+export function legalMoves(pos: Position): PlayedMove[] {
+  const out: PlayedMove[] = [];
+  for (const [from, dests] of pos.allDests()) {
+    const pawn = pos.board.get(from)?.role === 'pawn';
+    for (const to of dests) {
+      const last = to >> 3 === 0 || to >> 3 === 7;
+      for (const promotion of pawn && last ? (['queen', 'knight', 'rook', 'bishop'] as const) : [undefined]) out.push(playMove(pos, promotion ? { from, to, promotion } : { from, to }));
+    }
+  }
+  return out;
+}
+
 /** Play a SAN move (tolerant of missing/extra check markers and annotations). */
 export function playSan(pos: Position, san: string): PlayedMove | undefined {
   const cleaned = san.replace(/[!?]+$/g, '').replace(/^\d+\.+/, '').trim();

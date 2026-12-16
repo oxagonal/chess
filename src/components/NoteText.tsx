@@ -3,17 +3,40 @@
  * show it on the board (where the page can), or to keep the small board open (a phone, or no board to
  * show it on). Moves in brackets (a variation) are a shade lighter, as in a book.
  */
-import { Fragment, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Fragment, useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Color } from '../lib/chess';
-import { noteSegments, type NoteContext, type NoteMove } from '../lib/noteMoves';
+import { noteLineView, noteSegments, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
 import { MiniBoard } from './MiniBoard';
 
 const PREVIEW = 180;
 
 export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx: NoteContext; orientation: Color; onShow?: (m: NoteMove) => void }) {
   const segs = useMemo(() => noteSegments(text, ctx), [text, ctx]);
-  const [preview, setPreview] = useState<{ m: NoteMove; x: number; y: number; pinned?: boolean }>();
+  // Pointed at: the move's position. Kept open (a tap, or a click where there's no board to show it on): its
+  // whole line, stepped through with ← → (the page's own board doesn't move meanwhile), Esc closes it.
+  const [preview, setPreview] = useState<{ m: NoteMove; x: number; y: number; pinned?: boolean; view?: NoteLineView }>();
+  useEffect(() => {
+    if (!preview?.pinned) return;
+    const keys = (e: KeyboardEvent) => {
+      const step = (d: number | 'start' | 'end') =>
+        setPreview((p) => {
+          if (!p?.view) return p;
+          const at = d === 'start' ? 0 : d === 'end' ? p.view.sans.length : Math.max(0, Math.min(p.view.sans.length, p.view.at + d));
+          return { ...p, view: { ...p.view, at } };
+        });
+      if (e.key === 'ArrowLeft') step(-1);
+      else if (e.key === 'ArrowRight') step(1);
+      else if (e.key === 'Home') step('start');
+      else if (e.key === 'End') step('end');
+      else if (e.key === 'Escape') setPreview(undefined);
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown', keys, true);
+    return () => window.removeEventListener('keydown', keys, true);
+  }, [preview?.pinned]);
   const at = (el: Element) => {
     const r = el.getBoundingClientRect();
     const x = Math.min(Math.max(4, r.left + r.width / 2 - PREVIEW / 2), window.innerWidth - PREVIEW - 4);
@@ -44,7 +67,7 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
                 return;
               }
               const el = e.currentTarget;
-              setPreview((p) => (p?.pinned && p.m === s.move ? undefined : { m: s.move!, ...at(el), pinned: true }));
+              setPreview((p) => (p?.pinned && p.m === s.move ? undefined : { m: s.move!, ...at(el), pinned: true, view: noteLineView(s.move!) }));
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && onShow) {
@@ -62,7 +85,21 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
       {preview &&
         createPortal(
           <div className={`engine-preview ${preview.pinned ? 'pinned' : ''}`} style={{ left: preview.x, top: preview.y }} onClick={() => setPreview(undefined)}>
-            <MiniBoard pos={preview.m.pos} orientation={orientation} lastMove={preview.m.uci} size={PREVIEW} />
+            {preview.view ? (
+              <>
+                <MiniBoard pos={preview.view.positions[preview.view.at]} orientation={orientation} lastMove={preview.view.ucis[preview.view.at - 1]} size={PREVIEW} />
+                <div className="note-preview-line small" style={{ width: PREVIEW }}>
+                  {preview.view.sans.map((san, k) => (
+                    <span key={k} className={k === preview.view!.at - 1 ? 'on' : k >= preview.view!.at ? 'later' : ''}>
+                      {san}{' '}
+                    </span>
+                  ))}
+                  <span className="muted">· ← →</span>
+                </div>
+              </>
+            ) : (
+              <MiniBoard pos={preview.m.pos} orientation={orientation} lastMove={preview.m.uci} size={PREVIEW} />
+            )}
           </div>,
           document.body,
         )}

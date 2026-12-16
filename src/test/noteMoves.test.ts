@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Position } from 'chessops/chess';
-import { playSan, startPos } from '../lib/chess';
+import { playSan, posFromFen, startPos } from '../lib/chess';
 import { noteLines, noteSegments } from '../lib/noteMoves';
 
 const after = (sans: string) => {
@@ -91,5 +91,26 @@ describe('Chessable’s way: numbers going back in the line, and turning a note 
     const br = noteLines(noteSegments('Bxc6 dxc6 (bxc6 d4) O-O wins a pawn back.', ctx));
     expect(br.edges.map((e) => e.san)).toEqual(['Bxc6', 'dxc6', 'bxc6', 'd4', 'O-O']);
     expect(br.edges.find((e) => e.san === 'O-O')?.comment).toBe('wins a pawn back.');
+  });
+});
+
+describe('a reply left out', () => {
+  it('fills in the recapture when the next move written is the same side’s again', () => {
+    // After 4...Nf6 (made-up): "Bxc6 still. Then d4" leaves out ...dxc6 or ...bxc6: two recaptures, so no guess.
+    expect(moves('Bxc6 still. Then d4.')).toEqual(['Bxc6', 'd4']);
+    const unclear = noteSegments('Bxc6 still. Then d4.', ctx).filter((s) => s.move);
+    expect(unclear[1].move!.line).toEqual(['d4']);
+    // A forced recapture: after Rxf8+ only Kxf8 is legal, so "Then Qxh7" goes on after it.
+    const forced = posFromFen('5rk1/6pp/8/8/8/3Q4/8/5RK1 w - - 0 1')!;
+    const segs = noteSegments('Rxf8+ is simple. Then Qxh7 wins.', { bases: [forced] }).filter((s) => s.move);
+    expect(segs.map((s) => s.move!.line.join(' '))).toEqual(['Rxf8+', 'Rxf8+ Kxf8 Qxh7']);
+  });
+});
+
+describe('stepping through a note’s line', () => {
+  it('knows the whole line each move is part of', () => {
+    const segs = noteSegments('Bxc6 dxc6 (bxc6 d4) O-O and Black is fine.', ctx).filter((s) => s.move);
+    expect(segs[0].move!.full).toEqual(['Bxc6', 'dxc6', 'O-O']);
+    expect(segs[2].move!.full).toEqual(['Bxc6', 'bxc6', 'd4']);
   });
 });

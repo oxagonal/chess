@@ -37,7 +37,7 @@ import { EvalBar } from '../components/EvalBar';
 import { PositionMenuItems, PositionTools } from '../components/PositionTools';
 import { MoveNote } from '../components/MoveNote';
 import { NoteText } from '../components/NoteText';
-import type { NoteContext, NoteMove } from '../lib/noteMoves';
+import { noteLineView, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
 import { MoveList, type SideNode } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { effectText, tablebaseFrom, TablebasePanel, useTablebaseAlong, verdictText } from '../components/TablebasePanel';
@@ -108,8 +108,10 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const [layoutVersion, setLayoutVersion] = useState(0);
   /** Where the board is in a side line (`at` = moves into it), or null when it's on the game itself. */
   const [sel, setSel] = useState<{ id: string; at: number } | null>(left?.sel ?? null);
-  // A move from your notes shown on the board (not a move of the game), until you go to another move.
-  const [noteView, setNoteView] = useState<NoteMove>();
+  // A line from your notes shown on the board (not the game's moves): ← → step through it, Esc (or going to
+  // another move) goes back to the game.
+  const [noteView, setNoteView] = useState<NoteLineView>();
+  const showNote = (m: NoteMove) => setNoteView(noteLineView(m));
   useEffect(() => setNoteView(undefined), [cursor, sel]);
   /** Where each move's note reads its moves from (after the move, before it, the game by move numbers). */
   const noteCtxs = useRef<{ of?: unknown; byPly: Map<number, NoteContext> }>({ byPly: new Map() });
@@ -121,7 +123,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   useEffect(() => {
     if (localLines && JSON.stringify(game?.lines ?? []) === JSON.stringify(localLines)) setLocalLines(null);
   }, [game?.lines, localLines]);
-  const nav = useRef({ back: () => {}, forward: () => {}, start: () => {}, end: () => {} });
+  const nav = useRef({ back: () => {}, forward: () => {}, start: () => {}, end: () => {}, escape: () => false as boolean });
   const closeMenu = useCallback(() => setMenu(null), []);
   /**
    * Each moment's better move as it was when you first opened it: a deeper search finding another
@@ -163,6 +165,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       else if (e.key === 'ArrowRight') nav.current.forward();
       else if (e.key === 'Home') nav.current.start();
       else if (e.key === 'End') nav.current.end();
+      else if (e.key === 'Escape' && nav.current.escape()) {
+        /* back to the game from a note's line */
+      }
       else if (e.key === 'x' || e.key === 'X') setFlipped((f) => !f);
       else return;
       e.preventDefault();
@@ -354,12 +359,23 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     const played = move.uci ? playUci(pos, move.uci) : move.san ? playSan(pos, move.san) : undefined;
     if (played) playLine([played.san]);
   };
-  nav.current = {
-    back: () => (inLine ? setSel({ id: selLine.id, at: at - 1 }) : goTo(cur - 1)),
-    forward: () => (inLine ? at < selLine.sans.length && setSel({ id: selLine.id, at: at + 1 }) : goTo(cur + 1)),
-    start: () => goTo(0),
-    end: () => goTo(last),
-  };
+  // A note's line on the board: the arrows step through it (back past its first move: the game again).
+  const stepNote = (to: number) => setNoteView((v) => (v ? (to < 0 ? undefined : { ...v, at: Math.min(v.sans.length, to) }) : v));
+  nav.current = noteView
+    ? {
+        back: () => stepNote(noteView.at - 1),
+        forward: () => stepNote(noteView.at + 1),
+        start: () => stepNote(0),
+        end: () => stepNote(noteView.sans.length),
+        escape: () => (setNoteView(undefined), true),
+      }
+    : {
+        back: () => (inLine ? setSel({ id: selLine.id, at: at - 1 }) : goTo(cur - 1)),
+        forward: () => (inLine ? at < selLine.sans.length && setSel({ id: selLine.id, at: at + 1 }) : goTo(cur + 1)),
+        start: () => goTo(0),
+        end: () => goTo(last),
+        escape: () => false,
+      };
   const key = keyOf(pos);
   const opp = game.userColor === 'white' ? game.black : game.white;
   // The line to the board's position (through a side line you're trying), and the game's opening.
@@ -460,8 +476,12 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       <MaterialBalance pos={pos} color={color} />
       <span className="spacer" />
       {noteView && color !== orientation && (
-        <button className="small note-back" title={`From your note: ${noteView.line.join(' ')}. Back to the game`} onClick={() => setNoteView(undefined)}>
-          From your note: {noteView.line.join(' ')} ✕
+        <button
+          className="small note-back"
+          title={`From your note: ${noteView.sans.join(' ')}. ← → step through it; Esc or ✕: back to the game`}
+          onClick={() => setNoteView(undefined)}
+        >
+          From your note: {noteView.sans.slice(0, noteView.at).join(' ') || 'its start'} ✕
         </button>
       )}
       {shownClocks[color] !== undefined && <span className="strip-clock">{formatClock(shownClocks[color]!)}</span>}
@@ -472,10 +492,10 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
 
   const board = (
     <Board
-      pos={noteView?.pos ?? pos}
+      pos={noteView ? noteView.positions[noteView.at] : pos}
       orientation={orientation}
       interactive={!noteView}
-      lastMove={noteView ? noteView.uci : lastMove}
+      lastMove={noteView ? noteView.ucis[noteView.at - 1] : lastMove}
       onMove={(uci) => play({ uci })}
       arrows={noteView ? [] : arrows}
     />
@@ -489,7 +509,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   };
   /** A note under a move, its moves as links that show on the board. */
   const noteText = (i: number, text: string | undefined) =>
-    text ? <NoteText text={text} ctx={noteCtx(i)} orientation={orientation} onShow={setNoteView} /> : undefined;
+    text ? <NoteText text={text} ctx={noteCtx(i)} orientation={orientation} onShow={showNote} /> : undefined;
   const navButtons = (
     <>
       <button onClick={() => goTo(0)} title="Start (Home)" aria-label="Start">
@@ -749,7 +769,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       stepped={phone}
       positions={replay.positions}
       orientation={orientation}
-      onShowMove={setNoteView}
+      onShowMove={showNote}
     />
   );
   const quick = (

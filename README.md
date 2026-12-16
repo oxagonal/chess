@@ -421,7 +421,12 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   it. In the review's answers, its scoresheet, the builder's notes (scoresheet and inline) and a move's note box.
   Chessable's way of writing side lines works too, without brackets: a move number that goes back in the line is
   a try instead of the move there ("3.dxc5 Qa5+ 3...dxc5 4.Qxd8+ Kxd8 4.Nc3": 3...dxc5 instead of 3...Qa5+, 4.Nc3
-  instead of 4.Qxd8+), counted from the line's first numbered move.
+  instead of 4.Qxd8+), counted from the line's first numbered move. A reply you leave out is filled in when it's
+  clear ("Rf8 still Rxf8. And now Qxh7": Kxf8 isn't written): the move written is the same side's again, and only
+  one reply makes it legal, or only one takes back on the square just taken on; otherwise nothing is guessed.
+  Clicked, a note's whole line steps with ← → (and ◀ ▶) on the review's board, back past its first move to the
+  game; Esc goes back too. Elsewhere, the small board kept open steps through the line with ← →, the line under
+  it, without moving the page's own board.
 - **Turn a note into lines** — in the builder, a move whose note has moves in it (a course's side note pasted in,
   say) has *↳ Turn the note's moves into lines* in its right-click menu: the note's moves become side lines of
   the chapter, each with the words after it as its comment, the way the note wrote them, and the note keeps the
