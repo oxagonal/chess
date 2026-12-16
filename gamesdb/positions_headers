@@ -1,0 +1,10 @@
+# Copied into positions-dist/ by gamesdb/positions.ts. The app (another origin) fetches these files.
+/*
+  Access-Control-Allow-Origin: *
+/manifest.json
+  Cache-Control: no-cache
+# The app adds ?r=<release> to these URLs, so they can be cached for good.
+/p/*
+  Cache-Control: public, max-age=31536000, immutable
+/s/*
+  Cache-Control: public, max-age=31536000, immutable

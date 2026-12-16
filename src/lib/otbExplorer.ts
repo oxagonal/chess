@@ -6,11 +6,16 @@
  * time control that has games), and how the app reads it back with your filters.
  */
 import { playUci, posFromFen } from './chess';
+import { structureFamily } from './structureKey';
 import type { MoveStat, PositionStats } from './types';
 
 export const OTB_EXPLORER_FORMAT = 1;
-/** Files the positions are spread over (a static site holds at most 20,000). */
-export const SHARDS = 16384;
+/** Files the positions are spread over (a static site holds at most 20,000, the structure files included). */
+export const SHARDS = 8192;
+/** Files the structure index is spread over (by the part of a structure that never changes in a group). */
+export const STRUCTURE_FILES = 4096;
+/** Games in the structure index: both players rated this or more. */
+export const STRUCTURE_MIN_ELO = 2200;
 /** Positions this deep at most (plies). */
 export const MAX_PLY = 30;
 /** Positions with fewer games than this are left out. */
@@ -63,9 +68,8 @@ export function cellParts(cell: number): { rating: number; year: number; time: n
   return { rating: Math.floor(rest / YEAR_BANDS.length), year: rest % YEAR_BANDS.length, time };
 }
 
-/** A position's fingerprint: 64-bit FNV-1a of its key (board, side, castling, en passant), as 16 hex digits. */
-export function positionHash(key: string): string {
-  // Two 32-bit halves (no BigInt: fast in the browser and in the exporter alike).
+/** A key's 64-bit fingerprint (FNV-1a), as two 32-bit halves (no BigInt: fast in the browser and in the exporter alike). */
+export function hashParts(key: string): [number, number] {
   let h1 = 0x811c9dc5;
   let h2 = 0xcbf29ce4;
   for (let i = 0; i < key.length; i++) {
@@ -73,11 +77,23 @@ export function positionHash(key: string): string {
     h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
     h2 = Math.imul(h2 ^ c ^ (h1 >>> 7), 0x01000193) >>> 0;
   }
-  return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+  return [h1, h2];
 }
-/** The file a position is in. */
+export const hexOf = (h1: number, h2: number) => h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0');
+/** A position's fingerprint: of its key (board, side, castling, en passant), as 16 hex digits. */
+export function positionHash(key: string): string {
+  const [h1, h2] = hashParts(key);
+  return hexOf(h1, h2);
+}
+/** The file a position is in (by its fingerprint's first 20 bits). */
 export function shardOf(hash: string): number {
   return parseInt(hash.slice(0, 5), 16) % SHARDS;
+}
+/** The same from the fingerprint's first half. */
+export const shardOfParts = (h1: number) => (h1 >>> 12) % SHARDS;
+/** The structure file a pawn structure (lib/structureKey) is in: near structures share one. */
+export function structureFileOf(key: string): number {
+  return hashParts(structureFamily(key))[0] % STRUCTURE_FILES;
 }
 
 /** A move in a stored position: its UCI and its counts, flattened as [cell, white wins, draws, black wins, …]. */
@@ -85,6 +101,18 @@ export type StoredMove = [uci: string, counts: number[]];
 export interface PositionShard {
   v: number;
   p: Record<string, StoredMove[]>;
+}
+
+/**
+ * A strong game in the structure index, at the main structure it reached (lib/structureKey): the structure,
+ * the players and their ratings, the date (20240500), the result (1 White won, 2 Black won, 3 drawn), the
+ * ply the structure held from, the event and the moves (lib/gamesdb's encoding, up to its 60 plies).
+ */
+export type StructureGame = [key: string, white: string, black: string, whiteElo: number, blackElo: number, date: number, result: 1 | 2 | 3, ply: number, event: string, mv: string];
+export interface StructureFile {
+  v: number;
+  /** By structure, then the strongest games first. */
+  g: StructureGame[];
 }
 
 export interface OtbExplorerManifest {
@@ -97,6 +125,10 @@ export interface OtbExplorerManifest {
   positions: number;
   shards: number;
   maxPly: number;
+  minGames: number;
+  structureGames: number;
+  structureFiles: number;
+  structureMinElo: number;
   builtAt: string;
 }
 

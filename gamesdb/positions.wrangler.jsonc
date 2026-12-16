@@ -1,0 +1,10 @@
+// The over-the-board opening explorer and structure index: a static site of its own
+// (https://otbpositions.oxagon.workers.dev). Built on your computer by gamesdb/positions.ts into
+// ./positions-dist (see POSITIONS.md), then, from this folder: npx wrangler deploy -c positions.wrangler.jsonc
+{
+  "name": "otbpositions",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./positions-dist"
+  }
+}

@@ -12,3 +12,6 @@ public/engine
 
 # Temporary git worktrees made by Claude Code sessions
 .claude/worktrees/
+
+# Built by gamesdb/positions.ts on your computer; deployed to Cloudflare, never committed
+gamesdb/positions-dist
