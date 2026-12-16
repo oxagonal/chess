@@ -409,6 +409,16 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   built on your computer from the Gigabase download and deployed to Cloudflare (`gamesdb/POSITIONS.md`);
   until then the tab says it isn't set up yet. The same export files strong games (both players 2200+) by
   their pawn structure, for position search in Positional.
+- **Moves in your notes are links** — write moves in a note the way you'd say them ("I expected Bxc6 dxc6
+  (bxc6 d4 exd4) O-O and Black is fine"): nothing to mark. When the note isn't being edited, the moves that are
+  legal from the note's position show as links (`src/lib/noteMoves.ts`): a run of moves is played from where
+  the note's line left off, else from after the move the note is on, else from before it (another try there);
+  a move number ("20.Rad1", "19...Nc6") also finds that move of the game. Brackets after a move are a
+  variation instead of it, nested as deep as you like, and the line goes on after them; brackets around words
+  stay words; a comma ends a run (a list of separate ideas) and a new line starts over. Point at a move for its
+  position; in a game review, click it to show it on the board (*From your note: … ✕* goes back); elsewhere, tap
+  it to keep the small board open. Moves in a variation are a shade lighter. Click the words of a note to edit
+  it. In the review's answers, its scoresheet, the builder's notes (scoresheet and inline) and a move's note box.
 - **Table or List** — each explorer pane has two views, switched at the top (remembered per pane):
   *Table*, the moves played here, or *List*, the games. In *My games* and *Players*, *List* shows every game that reached the
   position (any move order), newest first, with the date, players and ratings, result (yours in color), time

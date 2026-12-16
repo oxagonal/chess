@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { setMoveComment } from '../db/repertoire';
+import { opposite, posFromFen } from '../lib/chess';
+import type { NoteContext } from '../lib/noteMoves';
+import { NoteText } from './NoteText';
 
 /**
  * View and edit the note on a repertoire move. Reads the latest note from the database, saves when
@@ -28,7 +31,17 @@ export function MoveNote({
   /** A slim box inside a line of moves (the builder), without the panel and heading. */
   inline?: boolean;
 }) {
-  const stored = useLiveQuery(async () => (await db.moves.get(id))?.comment ?? '', [id]);
+  const row = useLiveQuery(async () => (await db.moves.get(id)) ?? null, [id]);
+  const stored = row === undefined ? undefined : (row?.comment ?? '');
+  // Moves written in the note read from after this move (or before it, for another try): links to their position.
+  const ctx = useMemo((): NoteContext | undefined => {
+    const before = row && posFromFen(row.fromKey);
+    const after = row && posFromFen(row.toKey);
+    return before && after ? { bases: [after, before] } : undefined;
+  }, [row?.fromKey, row?.toKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const side = row ? (row.mine ? posFromFen(row.fromKey)?.turn : posFromFen(row.fromKey) && opposite(posFromFen(row.fromKey)!.turn)) : undefined;
+  // Read with its moves as links; a click on the words to write.
+  const [editing, setEditing] = useState(false);
   const [text, setText] = useState<string | undefined>();
   const [saved, setSaved] = useState(false);
   const dirty = text !== undefined && text !== stored;
@@ -97,16 +110,33 @@ export function MoveNote({
           No note yet — write down why <b className="keep-case">{san}</b> is the move (the idea, the plan, the trap), so it sticks next time.
         </div>
       )}
-      <textarea
-        rows={compact ? 2 : 3}
-        value={text ?? stored}
-        autoFocus={autoFocus ?? (prompt && !stored)}
-        placeholder={asking ? `Why ${san}? The idea, the plan, the trap…` : `Note on ${san}`}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={save}
-        onKeyDown={keys}
-        style={{ marginTop: 6 }}
-      />
+      {!editing && ctx && (text ?? stored).trim() ? (
+        <div
+          className="movenote-view note-view"
+          role="textbox"
+          tabIndex={0}
+          title="Click the words to edit; the moves show their position"
+          onClick={() => setEditing(true)}
+          onKeyDown={(e) => e.key === 'Enter' && setEditing(true)}
+          style={{ marginTop: 6 }}
+        >
+          <NoteText text={text ?? stored} ctx={ctx} orientation={side ?? 'white'} />
+        </div>
+      ) : (
+        <textarea
+          rows={compact ? 2 : 3}
+          value={text ?? stored}
+          autoFocus={editing || (autoFocus ?? (prompt && !stored))}
+          placeholder={asking ? `Why ${san}? The idea, the plan, the trap…` : `Note on ${san}`}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => {
+            void save();
+            setEditing(false);
+          }}
+          onKeyDown={keys}
+          style={{ marginTop: 6 }}
+        />
+      )}
     </div>
   );
 }

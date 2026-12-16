@@ -14,6 +14,19 @@ import { byName, cardIdOf, cardsOf } from '../lib/chapters';
 import { colorName, useChaptersAndSets, useScopeGraph } from '../db/scopes';
 import type { StudioPanelDef } from '../components/Studio';
 // The studio (dockview) loads only when the desktop builder opens it — phones never download it.
+
+/** Where a saved move's note reads its moves from (after the move, then before it), worked out once per move. */
+const noteCtxCache = new Map<string, NoteContext | null>();
+function noteCtxOf(m: { fromKey: string; toKey: string }): NoteContext | undefined {
+  const k = `${m.fromKey}|${m.toKey}`;
+  if (!noteCtxCache.has(k)) {
+    const before = posFromFen(m.fromKey);
+    const after = posFromFen(m.toKey);
+    noteCtxCache.set(k, before && after ? { bases: [after, before] } : null);
+  }
+  return noteCtxCache.get(k) ?? undefined;
+}
+
 const Studio = lazy(() => import('../components/Studio').then((m) => ({ default: m.Studio })));
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
 import { Board } from '../components/Board';
@@ -22,6 +35,8 @@ import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { PANE_ICONS } from '../components/paneIcons';
 import { VideoFinder } from '../components/VideoFinder';
 import { SimilarGames } from '../components/SimilarGames';
+import { NoteText } from '../components/NoteText';
+import type { NoteContext } from '../lib/noteMoves';
 import { EvalBar } from '../components/EvalBar';
 import { PositionMenuItems } from '../components/PositionTools';
 import { RepertoireHub } from './MapPage';
@@ -744,6 +759,11 @@ export function Builder({
   if (!rep || !graph) return <Empty>Repertoire not found. <a href={href('repertoire')}>Back to list</a></Empty>;
 
   const orientation: Color = flipped ? (rep.color === 'white' ? 'black' : 'white') : rep.color;
+  /** A move's note with its moves as links (point at one for its position, tap to keep it open). */
+  const noteOf = (text: string, m: { fromKey: string; toKey: string }) => {
+    const ctx = noteCtxOf(m);
+    return ctx ? <NoteText text={text} ctx={ctx} orientation={orientation} /> : text;
+  };
   const prob = coverage?.probs[key];
   // Play from memory is "zen mode": just the board and the line — no explorer, arrows, notes,
   // engine or stats. If you can't find the move without the explorer, you don't really know it.
@@ -1274,7 +1294,7 @@ export function Builder({
                 // Only moves you've played that aren't saved stand out (gray, italic).
                 className: `${e ? (s?.className ?? '') : 'out'} ${auto ? `${glyphClass(auto.glyph)} auto-judged` : ''}`,
                 title: [e ? s?.title : 'Not in your repertoire yet', auto?.title].filter(Boolean).join(' · ') || undefined,
-                comment: zen ? undefined : e?.comment || undefined,
+                comment: zen || !e?.comment ? undefined : noteOf(e.comment, e),
                 menu: annotate(e, i),
               };
             })}
@@ -1293,6 +1313,7 @@ export function Builder({
               setCursor(path.length);
             }}
             menuFor={annotate}
+            renderNote={noteOf}
             untrained={untrained}
             autoMark={(edge) => {
               const i = display.findIndex((m) => m.fromKey === edge.fromKey && m.san === edge.san);

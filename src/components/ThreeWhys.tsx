@@ -4,14 +4,17 @@
  * shown under the move in the scoresheet. Skip a moment whose better move you can't see the point of
  * yet (a wrong lesson is worse than none), or swap it for another.
  */
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Chess } from 'chessops/chess';
 import { db } from '../db/db';
-import { moveNumberPrefix, playUci } from '../lib/chess';
+import { moveNumberPrefix, playSan, playUci } from '../lib/chess';
 import { formatMoveTime } from '../lib/clocks';
 import { formatEvalShort, JUDGEMENT_GLYPH, type Score } from '../lib/review';
 import type { Moment, MomentThought } from '../lib/threeWhys';
 import type { StoredGame } from '../lib/types';
+import type { Position } from 'chessops/chess';
+import type { NoteMove } from '../lib/noteMoves';
+import { NoteBox } from './NoteText';
 
 /** Save one answer (in a transaction: two boxes left in quick succession mustn't undo each other). */
 export async function saveThought(gameId: string, ply: number, patch: Partial<MomentThought>) {
@@ -44,6 +47,9 @@ export function ThreeWhys({
   onNext,
   finish,
   stepped = false,
+  positions,
+  orientation = 'white',
+  onShowMove,
 }: {
   game: StoredGame;
   m: Moment;
@@ -64,6 +70,10 @@ export function ThreeWhys({
   finish?: ReactNode;
   /** One question at a time, with Next under your thumb (a phone, where the keyboard takes half the screen). */
   stepped?: boolean;
+  /** The game's positions (for moves written with their number in an answer), the board's side, and showing an answer's move on the board. */
+  positions?: readonly Position[];
+  orientation?: 'white' | 'black';
+  onShowMove?: (m: NoteMove) => void;
 }) {
   const t = game.thinking?.[String(m.ply)] ?? {};
   // The evaluations beside the better move stay as they were too (a deeper search's go with its own move).
@@ -112,6 +122,11 @@ export function ThreeWhys({
     };
   }, [flush]);
   const edit = (f: Field, v: string) => setDrafts((d) => ({ ...d, [f]: v }));
+  // Moves in an answer: from after your move, or before it (the better move), or by their number in the game.
+  const noteCtx = useMemo(() => {
+    const after = playSan(pos, played)?.pos;
+    return { bases: after ? [after, pos] : [pos], game: positions };
+  }, [pos, played, positions]);
 
   // One question at a time: the first one not answered yet.
   const [step, setStep] = useState(() => Math.max(0, FIELDS.findIndex((f) => !(t[f] ?? '').trim())));
@@ -244,15 +259,16 @@ export function ThreeWhys({
       {head}
       {skipped ||
         questions.map((q) => (
-          <textarea
+          <NoteBox
             key={q.field}
             className="whys-box"
-            rows={1}
             placeholder={q.text}
-            aria-label={q.text}
             value={drafts[q.field]}
-            onChange={(e) => edit(q.field, e.target.value)}
+            onChange={(v) => edit(q.field, v)}
             onBlur={flush}
+            ctx={noteCtx}
+            orientation={orientation}
+            onShow={onShowMove}
           />
         ))}
       <div className="row small whys-foot">

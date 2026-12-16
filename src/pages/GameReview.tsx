@@ -36,6 +36,8 @@ import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { EvalBar } from '../components/EvalBar';
 import { PositionMenuItems, PositionTools } from '../components/PositionTools';
 import { MoveNote } from '../components/MoveNote';
+import { NoteText } from '../components/NoteText';
+import type { NoteContext, NoteMove } from '../lib/noteMoves';
 import { MoveList, type SideNode } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { effectText, tablebaseFrom, TablebasePanel, useTablebaseAlong, verdictText } from '../components/TablebasePanel';
@@ -106,6 +108,11 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const [layoutVersion, setLayoutVersion] = useState(0);
   /** Where the board is in a side line (`at` = moves into it), or null when it's on the game itself. */
   const [sel, setSel] = useState<{ id: string; at: number } | null>(left?.sel ?? null);
+  // A move from your notes shown on the board (not a move of the game), until you go to another move.
+  const [noteView, setNoteView] = useState<NoteMove>();
+  useEffect(() => setNoteView(undefined), [cursor, sel]);
+  /** Where each move's note reads its moves from (after the move, before it, the game by move numbers). */
+  const noteCtxs = useRef<{ of?: unknown; byPly: Map<number, NoteContext> }>({ byPly: new Map() });
   useEffect(() => {
     reviewPlaces.set(place, { cursor, flipped, sel });
   }, [place, cursor, flipped, sel]);
@@ -452,13 +459,37 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       {/* Like Lichess: the pieces each side is up, and +points for the side ahead. */}
       <MaterialBalance pos={pos} color={color} />
       <span className="spacer" />
+      {noteView && color !== orientation && (
+        <button className="small note-back" title={`From your note: ${noteView.line.join(' ')}. Back to the game`} onClick={() => setNoteView(undefined)}>
+          From your note: {noteView.line.join(' ')} ✕
+        </button>
+      )}
       {shownClocks[color] !== undefined && <span className="strip-clock">{formatClock(shownClocks[color]!)}</span>}
     </div>
   );
 
   /* ------------------------------------------------------------ panels */
 
-  const board = <Board pos={pos} orientation={orientation} interactive lastMove={lastMove} onMove={(uci) => play({ uci })} arrows={arrows} />;
+  const board = (
+    <Board
+      pos={noteView?.pos ?? pos}
+      orientation={orientation}
+      interactive={!noteView}
+      lastMove={noteView ? noteView.uci : lastMove}
+      onMove={(uci) => play({ uci })}
+      arrows={noteView ? [] : arrows}
+    />
+  );
+  const noteCtx = (i: number): NoteContext => {
+    const c = noteCtxs.current;
+    if (c.of !== replay) noteCtxs.current = { of: replay, byPly: new Map() };
+    let ctx = noteCtxs.current.byPly.get(i);
+    if (!ctx) noteCtxs.current.byPly.set(i, (ctx = { bases: [replay.positions[i + 1], replay.positions[i]].filter(Boolean), game: replay.positions }));
+    return ctx;
+  };
+  /** A note under a move, its moves as links that show on the board. */
+  const noteText = (i: number, text: string | undefined) =>
+    text ? <NoteText text={text} ctx={noteCtx(i)} orientation={orientation} onShow={setNoteView} /> : undefined;
   const navButtons = (
     <>
       <button onClick={() => goTo(0)} title="Start (Home)" aria-label="Start">
@@ -546,7 +577,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
               ].join(' '),
               title: titles.join(' · ') || undefined,
               // Your note, and what you wrote here in Think first (why you played it, why it's wrong, why the better move works).
-              comment: [a?.comment, thoughtText(game.thinking?.[String(i)], san, bestSanAt(i))].filter(Boolean).join('\n') || undefined,
+              comment: noteText(i, [a?.comment, thoughtText(game.thinking?.[String(i)], san, bestSanAt(i))].filter(Boolean).join('\n') || undefined),
               extra: evalAfter(i),
               aside: timeAside(i),
               notice: tbNotice(i),
@@ -716,6 +747,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       onNext={goTo}
       finish={finish}
       stepped={phone}
+      positions={replay.positions}
+      orientation={orientation}
+      onShowMove={setNoteView}
     />
   );
   const quick = (

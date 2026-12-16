@@ -26,8 +26,8 @@ export interface ListMove {
   title?: string;
   /** Has a note (shown as a dot). */
   note?: boolean;
-  /** The note's text, shown under the move's row (the line you're on shows its notes). */
-  comment?: string;
+  /** The note's text, shown under the move's row (the line you're on shows its notes); its moves may be links (NoteText). */
+  comment?: ReactNode;
   /** Something the app has to say about the move (e.g. what the tablebase says), under its row before the note. */
   notice?: ReactNode;
   /** Right-click / long-press handlers (e.g. to annotate it). */

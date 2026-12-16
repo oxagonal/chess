@@ -1966,6 +1966,9 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 /* The 3×3 review at a moment: one line about the move, then the three whys and next time. */
 .whys { gap: 6px; margin-top: 6px; }
 .whys-box { width: 100%; box-sizing: border-box; font-size: 13px; line-height: 1.4; resize: vertical; min-height: 34px; field-sizing: content; }
+/* An answer or a move's note being read (its moves as links): looks like the box, click the words to write. */
+.movenote-view { padding: 7px 10px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--bg2); font-size: 13.5px; line-height: 1.45; }
+.whys-box.note-view { padding: 7px 10px; border: 1px solid var(--border-soft); border-radius: 8px; background: var(--bg2); resize: none; }
 .whys-foot { gap: 10px; flex-wrap: wrap; }
 /* On a phone, one question at a time: the question, its box, and the questions as numbers to go back to. */
 .whys-q { font-weight: 650; }
@@ -2058,6 +2061,14 @@ button.tb-move.best { font-weight: 650; }
 
 /* The board under the mouse over a move in an engine line. */
 .engine-preview { position: fixed; z-index: 1000; pointer-events: none; border-radius: 4px; overflow: hidden; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55); }
+/* A move written in a note: a link to its position (lighter in a variation, in brackets). */
+.note-text { white-space: pre-wrap; }
+.note-move { color: var(--blue, #6fa8dc); font-weight: 650; cursor: pointer; border-radius: 3px; }
+.note-move:hover, .note-move.on { background: rgba(111, 168, 220, 0.16); }
+.note-move.side { font-weight: 550; opacity: 0.82; }
+.engine-preview.pinned { pointer-events: auto; cursor: pointer; }
+.note-back { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--blue, #6fa8dc); }
+.note-view { cursor: text; white-space: pre-wrap; }
 .mini-board { position: relative; }
 /* Chessground gives every piece a layer of its own (will-change) so a moving piece is smooth. A small
    board's pieces never move, and a page of them (the Endgames list: ~45 boards, 200+ pieces) made a
