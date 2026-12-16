@@ -53,6 +53,7 @@ import { DepthNote, metInGames, PrepPayoff, usePrepGames } from './PrepPayoff';
 import { ModelGamesPanel } from '../components/ModelGames';
 import { openIn, type InboxRow } from '../lib/prepPayoff';
 import { barTitle, LinesBelowBar, useLinesWeighed } from './Weighed';
+import { RepertoireSunburst } from '../components/RepertoireSunburst';
 import { DetailLinks, DueForecast, isView, StrengthHistory, ViewTabs, type ViewKind } from './RepertoireViews';
 import { FromYourGames, useInboxRows } from './FromYourGames';
 
@@ -559,6 +560,15 @@ function MapView({
       )}
 
       {view === 'results' && <InGames data={data} scope={scope} chapters={chapters} graph={insights?.graph} prepGames={prepGames} onOpen={openLine} />}
+
+      {view === 'tree' &&
+        (insights ? (
+          <div className="panel col tree-view" style={{ gap: 8 }}>
+            <RepertoireSunburst graph={insights.graph} prob={data.gapRun ? (k: string) => data.gapRun!.probs[k] : undefined} onOpen={(sans) => openLine(sans, 'moves')} />
+          </div>
+        ) : (
+          loading
+        ))}
     </>
   );
 }

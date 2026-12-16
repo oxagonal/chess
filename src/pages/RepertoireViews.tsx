@@ -18,12 +18,13 @@ import type { ReviewCard } from '../lib/types';
 import { evalOf, ResultsBar } from './PrepPayoff';
 import { ORDER, WELL, useWeekGain, Delta, type MapData } from './RepertoireMap';
 
-export type ViewKind = 'overview' | 'memory' | 'coverage' | 'results';
+export type ViewKind = 'overview' | 'memory' | 'coverage' | 'results' | 'tree';
 export const VIEWS: { id: ViewKind; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'memory', label: 'Memory' },
   { id: 'coverage', label: 'Coverage' },
   { id: 'results', label: 'In games' },
+  { id: 'tree', label: 'Tree' },
 ];
 export const isView = (v: string | null | undefined): v is ViewKind => VIEWS.some((x) => x.id === v);
 
@@ -45,6 +46,14 @@ const ICON: Record<Exclude<ViewKind, 'overview'>, ReactNode> = {
   results: (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round">
       <path d="M5.5 19.5v-6M12 19.5V5M18.5 19.5v-9.5" />
+    </svg>
+  ),
+  // Rings out from the middle: the sunburst.
+  tree: (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+      <circle cx="12" cy="12" r="2.6" />
+      <path d="M12 6.2a5.8 5.8 0 0 1 5.8 5.8M6.2 12A5.8 5.8 0 0 1 12 6.2" />
+      <path d="M12 2.5a9.5 9.5 0 0 1 9.5 9.5M2.5 12A9.5 9.5 0 0 1 9 3M15 21a9.5 9.5 0 0 1-12.4-7.5" />
     </svg>
   ),
 };
@@ -82,6 +91,7 @@ export function DetailLinks({ onView }: { onView: (v: ViewKind) => void }) {
     memory: 'how well you know each line',
     coverage: 'how much of your games they cover',
     results: 'results and how your prep ends',
+    tree: 'your lines as rings, with the transpositions',
   };
   return (
     <div className="panel col detail-links" role="navigation" aria-label="Details">
