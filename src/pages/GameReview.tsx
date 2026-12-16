@@ -129,7 +129,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   // eslint-disable-next-line react-hooks/exhaustive-deps
   // Against your lines as they were when you played it: a move you've added since (the answer to the
   // move that took you out of your prep) isn't one you forgot.
-  const result = useMemo(() => (game && graphs ? analyzeAsPlayed(game, graphs, { rejoins: true }) : undefined), [movesKey, graphs]);
+  const result = useMemo(() => (game && graphs ? analyzeAsPlayed(game, graphs, { rejoins: true }) : undefined), [movesKey, graphs, game?.prepOnPurpose]);
   const replay = useMemo(() => {
     if (!game) return undefined;
     let pos: Chess = startPos();
@@ -590,7 +590,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const prepOutcome = (popup = false) => (
     <>
       <div className={`feedback ${r.kind === 'you-deviated' ? 'bad' : r.kind === 'opponent-deviated' ? 'hint' : 'good'}`}>
-        <b>{PREP_LABEL[r.kind]}</b>
+        <b>{r.onPurpose ? 'On purpose' : PREP_LABEL[r.kind]}</b>
         <div style={{ marginTop: 4 }}>
           {r.kind === 'you-deviated' && (
             <>
@@ -605,7 +605,14 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           {r.kind === 'end-of-prep' && <>You stayed in book for {Math.ceil(r.bookPlies / 2)} moves until your prepared line ended.</>}
           {sinceText && <div style={{ marginTop: 4 }}>{sinceText}</div>}
           {r.kind === 'still-in-book' && <>The whole game stayed inside your repertoire.</>}
-          {r.kind === 'other-opening' && <>You chose an opening that isn't in your repertoire ({r.played}).</>}
+          {r.kind === 'other-opening' &&
+            (r.onPurpose ? (
+              <>
+                On move {moveNumber(devPly!)} you played <b>{r.played}</b> on purpose (your repertoire says <b>{r.expected?.join(' or ')}</b>): trying another opening, not forgotten prep.
+              </>
+            ) : (
+              <>You chose an opening that isn't in your repertoire ({r.played}).</>
+            ))}
           {r.kind === 'no-repertoire' && (
             <>
               You have no {game.userColor} repertoire yet. <a href={href('repertoire')}>Create one</a>.
@@ -662,7 +669,13 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       ) : r.kind === 'still-in-book' ? (
         <>the whole game stayed in your prep</>
       ) : r.kind === 'other-opening' ? (
-        <>an opening that isn't in your repertoire ({r.played})</>
+        r.onPurpose ? (
+          <>
+            you played <b>{r.played}</b> on purpose instead of <b>{r.expected?.join(' or ')}</b>
+          </>
+        ) : (
+          <>an opening that isn't in your repertoire ({r.played})</>
+        )
       ) : (
         <>
           no {game.userColor} repertoire yet — <a href={href('repertoire')}>create one</a>
@@ -681,7 +694,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
             .map((m) => <MoveNote key={m.id} id={sourcesOf(m)[0]} san={m.san} label="(your prep)" compact prompt autoFocus={false} />)}
       </>
     );
-    return { label: PREP_LABEL[r.kind], tone, text: <>{text}{r.rejoins?.length ? ' — then it transposed back into your prep' : ''}</>, detail };
+    return { label: r.onPurpose ? 'On purpose' : PREP_LABEL[r.kind], tone, text: <>{text}{r.rejoins?.length ? ' — then it transposed back into your prep' : ''}</>, detail };
   };
   // The three whys at the moment the board is at.
   const notDone = moments.filter((m) => m.ply !== activeMoment?.ply && !isDone(game.thinking?.[String(m.ply)]));
@@ -1086,6 +1099,20 @@ function PrepActions({ game, r, graph, since }: { game: StoredGame; r: PrepResul
       {r.kind === 'you-deviated' && chapter && (
         <button className="small" onClick={() => void open(pathToDev)}>
           Open position in repertoire
+        </button>
+      )}
+      {r.kind === 'you-deviated' && (
+        <button
+          className="small ghost"
+          title="You were trying another opening: count it as a different opening, not forgotten prep (no drill, not in the Forgot prep counts)"
+          onClick={() => void db.games.update(game.id, { prepOnPurpose: true })}
+        >
+          I played it on purpose
+        </button>
+      )}
+      {r.onPurpose && (
+        <button className="small ghost" title="Count it as forgotten prep after all" onClick={() => void db.games.update(game.id, { prepOnPurpose: false })}>
+          No, I forgot it
         </button>
       )}
     </div>

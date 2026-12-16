@@ -154,6 +154,8 @@ export interface StoredGame {
   termination?: string;
   /** Set once forgotten-prep penalties from this game were applied to review cards. */
   prepApplied?: boolean;
+  /** You left your prep on purpose (trying another opening): a different opening, not forgotten prep. */
+  prepOnPurpose?: boolean;
   /** Computer review (Stockfish eval of every position), once run. */
   review?: GameReview;
   /**

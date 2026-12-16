@@ -77,3 +77,19 @@ describe('a game checked against your lines as they were when you played it', ()
     expect(r).toMatchObject({ kind: 'you-deviated', played: 'Nxd2' });
   });
 });
+
+describe('leaving your prep on purpose', () => {
+  // White: the Italian by 2.Nf3; the game tried the Vienna (2.Nc3).
+  const graph = new RepGraph('white', movesFromLines('w', 'white', ['e4 e5 Nf3 Nc6 Bc4 Bc5']));
+  const reps = [{ rep: { id: 'white', name: 'White', color: 'white' as const }, graph }];
+
+  it('is a different opening, not forgotten prep, once the game is marked so', () => {
+    // Played after the lines were written.
+    const vienna = { ...game('e4 e5 Nc3 Nf6 f4', 'white'), playedAt: Date.now() + 86_400_000 };
+    expect(analyzeAsPlayed(vienna, reps)).toMatchObject({ kind: 'you-deviated', played: 'Nc3', expected: ['Nf3'] });
+    const marked = { ...vienna, prepOnPurpose: true };
+    expect(analyzeAsPlayed(marked, reps)).toMatchObject({ kind: 'other-opening', onPurpose: true, played: 'Nc3', expected: ['Nf3'] });
+    // An opponent leaving your prep isn't changed by it.
+    expect(analyzeAsPlayed({ ...game('e4 d5 exd5', 'white'), playedAt: vienna.playedAt, prepOnPurpose: true }, reps).kind).toBe('opponent-deviated');
+  });
+});

@@ -502,7 +502,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   "forgot prep". Each game's review says so with one button: *Drill this move now* where you forgot it, *Add your
   answer to* their move (the builder at that position, with the explorer open), or *Add the next move* where
   your line ended; once you've added it, the review says so ("You've added 8.Qxd2 since; in the game you played
-  Nxd2") and the button drills it. One line at the top says when your games
+  Nxd2") and the button drills it. Tried another opening on purpose (a Vienna instead of your 2.Nf3)? *I played
+  it on purpose* marks the game so: it counts as a different opening, not forgotten prep (no drill, not in the
+  Forgot prep counts or the prep payoff), and *No, I forgot it* undoes it. One line at the top says when your games
   were last looked for (*Check now*); opening the tab looks by itself (at most every 10 minutes, or a minute
   after a try that failed, which it says), and the accounts are set in Settings. The list's filters (site,
   color, time control, prep outcome, *Not reviewed*, and a search for an opponent: any part of the name, in any

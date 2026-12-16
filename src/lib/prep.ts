@@ -29,6 +29,8 @@ export interface PrepResult {
   playedUci?: string;
   /** Your prepared move(s) at `key` (for you-deviated). */
   expected?: string[];
+  /** You left your prep here on purpose (the game is marked so): counted as a different opening. */
+  onPurpose?: boolean;
   /**
    * Times the game came back into your prep after leaving it (usually by transposition): from the
    * move that brought it back to where it left again — or the end of the game.
@@ -278,7 +280,9 @@ export function analyzeGame(game: StoredGame, reps: readonly RepWithGraph[], opt
  */
 export function analyzeAsPlayed(game: StoredGame, reps: readonly RepWithGraph[], opts: { rejoins?: boolean } = {}): PrepResult {
   const then = analyzeGame(game, reps, { ...opts, asPlayed: true });
-  return then.kind === 'no-repertoire' ? analyzeGame(game, reps, opts) : then;
+  const r = then.kind === 'no-repertoire' ? analyzeGame(game, reps, opts) : then;
+  // Trying another opening on purpose isn't forgetting your prep: a different opening (no drill, not in the forgotten counts).
+  return game.prepOnPurpose && r.kind === 'you-deviated' ? { ...r, kind: 'other-opening', onPurpose: true } : r;
 }
 
 /** Your move added to your lines since a game, where the game left them. */
