@@ -54,6 +54,25 @@ export function engineMoves(pos: Chess, lines: readonly EngineLine[], color: Col
   });
 }
 
+/**
+ * Add your move in a position to your file, in the chapter whose lines lead there, with `note` as its
+ * comment. 'chosen': no one chapter has it, so the builder opens there to choose (adding asks, or
+ * starts the right chapter).
+ */
+export async function addToFile(color: Color, path: readonly string[], fenKey: string, san: string, note?: string): Promise<'added' | 'chosen'> {
+  const target = await gapTarget(color, path);
+  if (target.id === 'white' || target.id === 'black') {
+    navigate(`repertoire/${target.id}`, { line: [...target.line, san].join(' ') });
+    return 'chosen';
+  }
+  await addLine(target.id, [...target.line, san]);
+  if (note) {
+    const m = await db.moves.where('[repId+fromKey]').equals([target.id, fenKey]).filter((x) => x.san === san).first();
+    if (m) await setMoveComment(m.id, note);
+  }
+  return 'added';
+}
+
 export function WorkItOut({
   color,
   pos,
@@ -100,19 +119,7 @@ export function WorkItOut({
   const add = async (san: string) => {
     setError(undefined);
     try {
-      const target = await gapTarget(color, path);
-      // No one chapter for it: the builder there, to choose (adding asks, or starts the right chapter).
-      if (target.id === 'white' || target.id === 'black') {
-        navigate(`repertoire/${target.id}`, { line: [...target.line, san].join(' ') });
-        return;
-      }
-      await addLine(target.id, [...target.line, san]);
-      const note = readText(read, plan);
-      if (note) {
-        const m = await db.moves.where('[repId+fromKey]').equals([target.id, fenKey]).filter((x) => x.san === san).first();
-        if (m) await setMoveComment(m.id, note);
-      }
-      setAdded(san);
+      if ((await addToFile(color, path, fenKey, san, readText(read, plan))) === 'added') setAdded(san);
     } catch (e) {
       setError((e as Error).message);
     }

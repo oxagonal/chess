@@ -2,14 +2,16 @@
  * Out of book (Exercises): positions from your own openings right after an opponent's rare reply — a
  * move your lines don't have, rarer than your goal (Lichess games at your rating). Read it by the
  * five factors (lib/outOfBook), then play a move: within half a pawn of the engine's best is good.
- * Five a set; nothing goes into your file and nothing is scheduled. Counts as study (openings).
+ * Five a set; nothing is scheduled. After each, a move can go into your file if you want it there
+ * (the engine's best when yours wasn't, or yours), with your read as its note: the one-move rule.
+ * A rare position's move isn't drilled (Learn takes moves as common as your goal). Counts as study (openings).
  */
 import { useEffect, useMemo, useState } from 'react';
 import { Board, type Arrow } from '../components/Board';
-import { engineMoves, FactorRead } from '../components/WorkItOut';
+import { addToFile, engineMoves, FactorRead } from '../components/WorkItOut';
 import { useActivityClock } from '../hooks';
 import { compactLine, playUci, posFromFen } from '../lib/chess';
-import { forYou, verdictOf, type Read, type Verdict } from '../lib/outOfBook';
+import { forYou, readText, verdictOf, type Read, type Verdict } from '../lib/outOfBook';
 import type { EngineLine } from '../services/engine';
 import { bestMoves, findOutOfBook, moveScore, type OutOfBookPosition } from '../services/outOfBook';
 import { href } from '../router';
@@ -36,6 +38,10 @@ export function OutOfBookPage() {
   const [read, setRead] = useState<Read>({});
   const [answer, setAnswer] = useState<Answer | 'checking'>();
   const [attempt, setAttempt] = useState(0);
+  // Moves you added to your file this set (this position's, once added), and why one couldn't be.
+  const [addedCount, setAddedCount] = useState(0);
+  const [added, setAdded] = useState<string>();
+  const [addError, setAddError] = useState<string>();
 
   // A position for this round, and the engine's best moves for it (asked at once, so they're ready).
   useEffect(() => {
@@ -45,6 +51,8 @@ export function OutOfBookPage() {
     setLines(undefined);
     setRead({});
     setAnswer(undefined);
+    setAdded(undefined);
+    setAddError(undefined);
     void findOutOfBook(c.signal).then((p) => {
       if (c.signal.aborted) return;
       setCur(p ?? 'none');
@@ -77,6 +85,20 @@ export function OutOfBookPage() {
   const arrows: Arrow[] = answer && answer !== 'checking' ? [{ uci: answer.uci, brush: answer.verdict === 'mistake' ? 'red' : answer.verdict === 'good' ? 'green' : 'yellow' }, ...(shown[0] && shown[0].uci !== answer.uci ? [{ uci: shown[0].uci, brush: 'blue' as const }] : [])] : [];
   const lineText = p ? compactLine(p.sans, 0) : '';
   const good = results.filter((v) => v === 'good').length;
+  const add = async (san: string) => {
+    if (!p) return;
+    setAddError(undefined);
+    try {
+      if ((await addToFile(p.color, p.sans, p.key, san, readText(read, ''))) === 'added') {
+        setAdded(san);
+        setAddedCount((n) => n + 1);
+      }
+    } catch (e) {
+      setAddError((e as Error).message);
+    }
+  };
+  // What's offered: the engine's best when yours wasn't good (and yours too, if it was playable), else yours.
+  const offers = answer && answer !== 'checking' ? (answer.verdict === 'good' ? [answer.san] : [shown[0]?.san, answer.verdict === 'playable' ? answer.san : undefined].filter((x): x is string => !!x && x !== undefined)) : [];
 
   return (
     <div className="col oob-page" style={{ gap: 12 }}>
@@ -94,14 +116,17 @@ export function OutOfBookPage() {
             {good} of {SET} good
           </h2>
           <div className="muted small">
-            {results.filter((v) => v === 'playable').length} playable, {results.filter((v) => v === 'mistake').length} mistakes. Nothing was added to your file:
-            these are for reading positions, not for learning lines.
+            {results.filter((v) => v === 'playable').length} playable, {results.filter((v) => v === 'mistake').length} mistakes.{' '}
+            {addedCount
+              ? `${addedCount} added to your file (a rare position's move stays there without being drilled).`
+              : 'Nothing was added to your file.'}
           </div>
           <div className="row" style={{ gap: 8 }}>
             <button
               className="primary"
               onClick={() => {
                 setResults([]);
+                setAddedCount(0);
                 setRound(0);
               }}
             >
@@ -160,11 +185,20 @@ export function OutOfBookPage() {
                       ))}
                     </div>
                   )}
-                  <div style={{ marginTop: 8 }}>
+                  <div className="row" style={{ marginTop: 8, gap: 6, flexWrap: 'wrap' }}>
                     <button className="primary small" onClick={() => setRound((r) => r + 1)}>
                       {round + 1 >= SET ? 'See how it went' : 'Next'}
                     </button>
+                    {!added &&
+                      [...new Set(offers)].map((san, i) => (
+                        <button key={san} className="small" onClick={() => void add(san)} title="Into the chapter whose lines lead here, with your read as its note">
+                          Add {san}
+                          {i === 0 && answer.verdict !== 'good' ? ' (the best)' : answer.verdict !== 'good' ? ' (yours)' : ''} to your file
+                        </button>
+                      ))}
                   </div>
+                  {added && <div className="good-text small" style={{ marginTop: 6 }}>✓ {added} is in your file{readText(read, '') ? ', with your read as its note' : ''}.</div>}
+                  {addError && <div className="warn-text small" style={{ marginTop: 6 }}>{addError}</div>}
                 </div>
               )}
             </div>
