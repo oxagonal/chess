@@ -1,0 +1,334 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useSettings } from '../db/settings';
+import { useNicknames } from '../db/nicknames';
+import { keyFromFen, playSan, posFromFen, startPos, START_KEY } from '../lib/chess';
+import { STRUCTURES, structureOf } from '../lib/structures';
+import type { OpeningIndex } from '../lib/openingNames';
+import { buildBook, matchVideos, prepareVideos, splitName, watchUrl, type OpeningBook, type VideoHit, type VideoIndex } from '../lib/videoMatch';
+import { formatTimestamp } from '../lib/videoText';
+import { indexVersion, maybeUpdateIndex, searchYouTube, videoDb, YouTubeError, type VideoRow } from '../services/youtube';
+import { speedrunHits, type SpeedrunHit } from '../services/speedruns';
+import { useOpeningIndex } from './ChapterTree';
+import { fmtDate } from './ui';
+import { href } from '../router';
+import './VideoFinder.css';
+
+export interface VideoFinderProps {
+  /** The position on the board: its key (the FEN's first four fields) or its FEN. */
+  fenKey: string;
+  /** The line's moves from the start, up to the board's position. */
+  sans: readonly string[];
+  /** Opening names along the line, shallow to deep; worked out from the moves when left out. */
+  openingNames?: readonly string[];
+  /** The pawn structure's name; read from the position when left out. */
+  structureLabel?: string;
+  /** How many videos to list (20 by default). */
+  limit?: number;
+}
+
+// ───────────────────────── what's matched against ─────────────────────────
+
+let prepared: { version: number; index: Promise<VideoIndex> } | undefined;
+
+/** The index's videos made ready to match, read again whenever they change. */
+function useVideoIndex(): VideoIndex | undefined {
+  const version = useLiveQuery(() => indexVersion(), []);
+  const [index, setIndex] = useState<{ version: number; index: VideoIndex }>();
+  useEffect(() => {
+    if (version === undefined) return;
+    if (!prepared || prepared.version !== version) prepared = { version, index: videoDb.videos.toArray().then((rows) => prepareVideos(rows)) };
+    let off = false;
+    const mine = prepared;
+    void mine.index.then((i) => !off && setIndex({ version: mine.version, index: i }));
+    return () => {
+      off = true;
+    };
+  }, [version]);
+  return index?.index;
+}
+
+const books = new WeakMap<OpeningIndex, OpeningBook>();
+/** How telling each opening name is, from the whole book of names (worked out once). */
+function bookOf(index: OpeningIndex): OpeningBook {
+  let b = books.get(index);
+  if (!b) {
+    b = buildBook(new Set(index.values()));
+    books.set(index, b);
+  }
+  return b;
+}
+
+/** Every name along the line, shallow to deep: the book's (Lichess's) and your own. */
+export function namesAlong(sans: readonly string[], index: OpeningIndex | undefined, nicknames?: ReadonlyMap<string, string>): string[] {
+  const out: string[] = [];
+  const add = (n: string | undefined) => n && !out.includes(n) && out.push(n);
+  let pos = startPos();
+  const keys = [START_KEY];
+  for (const san of sans) {
+    const next = playSan(pos, san);
+    if (!next) break;
+    pos = next.pos;
+    keys.push(next.key);
+  }
+  for (const k of keys) {
+    add(index?.get(k));
+    add(nicknames?.get(k));
+  }
+  return out;
+}
+
+function useSpeedrunHits(fenKey: string): SpeedrunHit[] | undefined {
+  const { youtubeSeries, loaded } = useSettings();
+  const version = useLiveQuery(() => indexVersion(), []);
+  const [hits, setHits] = useState<{ key: string; hits: SpeedrunHit[] }>();
+  const key = `${fenKey}|${version}|${JSON.stringify(youtubeSeries)}`;
+  useEffect(() => {
+    if (!loaded || version === undefined) return;
+    if (!youtubeSeries.length) {
+      setHits({ key, hits: [] });
+      return;
+    }
+    let off = false;
+    speedrunHits(fenKey, youtubeSeries)
+      .then((h) => !off && setHits({ key, hits: h }))
+      .catch(() => !off && setHits({ key, hits: [] }));
+    return () => {
+      off = true;
+    };
+  }, [key, loaded, version, fenKey, youtubeSeries]);
+  return hits?.key === key ? hits.hits : undefined;
+}
+
+// ───────────────────────── the list ─────────────────────────
+
+const LEVEL_WORDS = { high: 'Very likely', medium: 'Likely', low: 'Maybe' } as const;
+/** Start a little before the estimated time, so you land before the game begins. */
+const LEAD = 15;
+
+function Thumb({ video, start }: { video: VideoRow | VideoHit['video']; start?: number }) {
+  return (
+    <a className="vf-thumb-link" href={watchUrl(video.id, start)} target="_blank" rel="noreferrer" tabIndex={-1} aria-hidden="true">
+      {video.thumb ? <img className="vf-thumb" src={video.thumb} alt="" loading="lazy" /> : <div className="vf-thumb" />}
+      {video.durationSec > 0 && <span className="vf-length">{formatTimestamp(video.durationSec)}</span>}
+    </a>
+  );
+}
+
+function RunItem({ hit }: { hit: SpeedrunHit }) {
+  const { video, link, game, ply } = hit;
+  const at = Math.max(0, link.offset - LEAD);
+  const opponent = game.userColor === 'white' ? game.black : game.white;
+  const oppElo = game.userColor === 'white' ? game.blackElo : game.whiteElo;
+  const move = `${Math.floor((ply - 1) / 2) + 1}${ply % 2 ? '.' : '...'}`;
+  const how =
+    link.method === 'link'
+      ? 'the description links this game'
+      : link.method === 'chapter'
+        ? 'a chapter of the video marks this game'
+        : link.method === 'live'
+          ? 'the game was played while the stream was live'
+          : `lined up from the games’ times and the videos’ lengths; ${link.spread <= 60 ? 'the time is close' : `the time may be off by ${Math.max(1, Math.round(link.spread / 60))} min`}`;
+  return (
+    <li className="vf-item vf-run">
+      <Thumb video={video} start={at} />
+      <div className="vf-body">
+        <a className="vf-title" href={watchUrl(video.id, at)} target="_blank" rel="noreferrer">
+          {video.title}
+        </a>
+        <div className="vf-meta">
+          {video.channelTitle ? `${video.channelTitle} · ` : ''}
+          {fmtDate(video.publishedAt)} · game {link.index + 1} of the video, from {link.method === 'alignment' ? 'about ' : ''}
+          {formatTimestamp(link.offset)}
+        </div>
+        <div className="vf-why">
+          {hit.series.name}: vs {opponent}
+          {oppElo ? ` (${oppElo})` : ''}, {game.result}, reaches this position at move {move} ·{' '}
+          <span className={`vf-level vf-${link.level}`}>{LEVEL_WORDS[link.level]}</span> ({Math.round(link.confidence * 100)}%): {how}.{' '}
+          <a href={game.url} target="_blank" rel="noreferrer">
+            The game
+          </a>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function VideoItem({ hit }: { hit: VideoHit }) {
+  const v = hit.video;
+  return (
+    <li className="vf-item">
+      <Thumb video={v} start={hit.start} />
+      <div className="vf-body">
+        <a className="vf-title" href={watchUrl(v.id, hit.start)} target="_blank" rel="noreferrer">
+          {v.title}
+        </a>
+        <div className="vf-meta">
+          {v.channelTitle ? `${v.channelTitle} · ` : ''}
+          {fmtDate(v.publishedAt)}
+          {hit.chapter ? ` · from ${formatTimestamp(hit.chapter.start)}` : ''}
+        </div>
+        <div className="vf-why">{hit.why}</div>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * YouTube videos about the position on the board, from the channels in Settings: first the speedrun
+ * games that reach it (at the time in their video), then videos whose chapters, titles or
+ * descriptions name its opening (the more specific, the higher), each with why it matched.
+ */
+export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, structureLabel, limit = 20 }: VideoFinderProps) {
+  const s = useSettings();
+  const openings = useOpeningIndex();
+  const nicknames = useNicknames();
+  const videos = useVideoIndex();
+  const key = fenKey.split(' ').length > 4 ? keyFromFen(fenKey) : fenKey;
+  // By their contents: a new array with the same moves doesn't match everything again.
+  const sansKey = sansIn.join(' ');
+  const namesKey = namesIn?.join('\n');
+  const sans = useMemo(() => (sansKey ? sansKey.split(' ') : []), [sansKey]);
+  const openingNames = useMemo(() => namesKey?.split('\n').filter(Boolean), [namesKey]);
+  const names = useMemo(() => openingNames ?? namesAlong(sans, openings, nicknames), [openingNames, sans, openings, nicknames]);
+  const structure = useMemo(() => {
+    if (structureLabel !== undefined) return structureLabel;
+    const pos = posFromFen(key);
+    const st = pos && structureOf(pos);
+    return st ? STRUCTURES[st.id].name : undefined;
+  }, [structureLabel, key]);
+  const book = useMemo(() => (openings ? bookOf(openings) : undefined), [openings]);
+  const hits = useMemo(
+    () => (videos && (names.length || sans.length) ? matchVideos(videos, { openingNames: names, sans, structureLabel: structure }, book, { limit }) : []),
+    [videos, names, sans, structure, book, limit],
+  );
+  const runs = useSpeedrunHits(key);
+  const [search, setSearch] = useState<{ q: string; hits?: VideoHit[]; error?: string; busy?: boolean }>();
+  useEffect(() => {
+    void maybeUpdateIndex();
+  }, []);
+  useEffect(() => setSearch(undefined), [key]);
+
+  if (!s.loaded) return null;
+  if (!s.youtubeApiKey || !s.youtubeChannels.length)
+    return (
+      <div className="vf muted small">
+        To find YouTube videos about this position, add your YouTube API key and a few channels in{' '}
+        <a href={href('settings')}>Settings → YouTube videos</a>.
+      </div>
+    );
+
+  const deepest = names.length ? names[names.length - 1] : undefined;
+  const runSearch = async () => {
+    if (!deepest) return;
+    const { family, vars } = splitName(deepest);
+    const q = `${[family, ...vars].join(' ')} chess`;
+    setSearch({ q, busy: true });
+    try {
+      const found = await searchYouTube(q, { key: s.youtubeApiKey });
+      const matched = matchVideos(prepareVideos(found), { openingNames: names, sans, structureLabel: structure }, book, { limit: 15 });
+      const seen = new Set(matched.map((h) => h.video.id));
+      const rest = found.filter((v) => !seen.has(v.id)).map((v): VideoHit => ({ video: v, score: 0, why: `From YouTube’s search for “${q}”.` }));
+      setSearch({ q, hits: [...matched, ...rest] });
+    } catch (e) {
+      setSearch({ q, error: e instanceof YouTubeError ? e.message : (e as Error).message });
+    }
+  };
+
+  return (
+    <div className="vf">
+      {!!runs?.length && (
+        <section>
+          <h3>In speedrun games</h3>
+          <ul className="vf-list">
+            {runs.map((h) => (
+              <RunItem key={`${h.series.id}|${h.game.id}`} hit={h} />
+            ))}
+          </ul>
+        </section>
+      )}
+      <section>
+        <h3>Videos about this opening</h3>
+        {!videos ? (
+          <div className="muted small">Reading the video index…</div>
+        ) : !videos.videos.length ? (
+          <div className="muted small">
+            The video index is empty: <a href={href('settings')}>update it in Settings</a>.
+          </div>
+        ) : hits.length ? (
+          <ul className="vf-list">
+            {hits.map((h) => (
+              <VideoItem key={h.video.id} hit={h} />
+            ))}
+          </ul>
+        ) : (
+          <div className="muted small">
+            None of the {videos.videos.length} videos in the index{deepest ? ` names ${deepest}` : ' matches this line'}.
+          </div>
+        )}
+      </section>
+      {deepest && (
+        <section>
+          {!search ? (
+            <button className="small ghost" onClick={() => void runSearch()} title="YouTube's search costs 100 units of your daily 10,000">
+              Search all of YouTube for it (100 units)
+            </button>
+          ) : search.busy && !search.hits && !search.error ? (
+            <div className="muted small">Searching YouTube for “{search.q}”…</div>
+          ) : search.error ? (
+            <div className="note bad">{search.error}</div>
+          ) : (
+            <>
+              <h3>From YouTube’s search</h3>
+              <ul className="vf-list">
+                {(search.hits ?? []).map((h) => (
+                  <VideoItem key={h.video.id} hit={h} />
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** The finder for a line of moves (worked out to its position), e.g. for a page that has only the moves. */
+export function VideoFinderForLine({ sans, limit }: { sans: readonly string[]; limit?: number }) {
+  const { key, played } = useMemo(() => {
+    let pos = startPos();
+    let k = START_KEY;
+    const ok: string[] = [];
+    for (const san of sans) {
+      const next = playSan(pos, san);
+      if (!next) break;
+      pos = next.pos;
+      k = next.key;
+      ok.push(next.san);
+    }
+    return { key: k, played: ok };
+  }, [sans]);
+  return <VideoFinder fenKey={key} sans={played} limit={limit} />;
+}
+
+/** Type a line ("1.e4 c5 2.Nf3 d6 3.d4") and see what the finder gives for it: for trying it out. */
+export function VideoFinderDemo() {
+  const [text, setText] = useState('1.e4 c5 2.Nf3 Nc6 3.d4 cxd4 4.Nxd4 Nf6 5.Nc3 e6');
+  const sans = useMemo(
+    () =>
+      text
+        .replace(/\d+\s*\.(\.\.)?/g, ' ')
+        .split(/\s+/)
+        .filter(Boolean),
+    [text],
+  );
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <label className="field">
+        <span>A line to find videos for</span>
+        <input value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} />
+      </label>
+      <VideoFinderForLine sans={sans} limit={10} />
+    </div>
+  );
+}
