@@ -15,3 +15,6 @@ public/engine
 
 # Built by gamesdb/positions.ts on your computer; deployed to Cloudflare, never committed
 gamesdb/positions-dist
+
+# Your Lumbra download (Scid or PGN files): never committed (see gamesdb/SPEC.md)
+database/
