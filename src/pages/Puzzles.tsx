@@ -8,7 +8,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { ENDGAME_DRILLS } from '../data/endgames';
 import { updateSettings, useSettings } from '../db/settings';
 import { useChaptersAndSets } from '../db/scopes';
 import { useOpeningIndex } from '../components/ChapterTree';
@@ -23,8 +22,8 @@ import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puz
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
-import { BETTER_MOVE_OK_LOSS, cardId, gameMistakes, isDueCard, missedCard, MISS_REASONS, needsLine, needsUpgrade, reviewed, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
-import { addGameCards, holdsUp, judgeAgainstBest, prepareGameCard, pruneGameCards } from '../services/tactics';
+import { BETTER_MOVE_OK_LOSS, cardId, isDueCard, missedCard, MISS_REASONS, needsLine, needsUpgrade, reviewed, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
+import { holdsUp, judgeAgainstBest, prepareGameCard, pruneGameCards } from '../services/tactics';
 import { formatEvalShort } from '../lib/review';
 import { WHY_REASONS } from '../lib/threeWhys';
 import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
@@ -38,11 +37,9 @@ import {
   blockActive,
   blockInProgress,
   blockOver,
-  endgameDue,
   getBlock,
   keepBlockState,
   MODE_LABEL,
-  nextEndgameHref,
   PUZZLE_MODES,
   setBlock,
   useBlock,
@@ -82,19 +79,27 @@ export function PuzzlesPage({ route }: PageProps) {
  * unless one is under way. A finished block's summary isn't shown again.
  */
 function SessionPage({ mode, start }: { mode: PuzzleMode; start: boolean }) {
+  return <PuzzleSessionPage mode={mode} start={start} page="puzzles" back={{ href: href('puzzles'), label: 'Tactics' }} />;
+}
+
+/**
+ * A block of puzzles on its own screen. Tactics (#/puzzles?go=…) and your games' mistakes on the
+ * Games tab (#/mistakes) both use it, each with its own address and way back.
+ */
+export function PuzzleSessionPage({ mode, start, page, back: to }: { mode: PuzzleMode; start: boolean; page: string; back: { href: string; label: string } }) {
   useState(() => {
     const b = getBlock();
     if (start && b && (blockOver(b) || b.mode !== mode)) setBlock(null, true);
   });
   // (Then the address is the block's own, the one to come back to.)
   useEffect(() => {
-    if (start) replaceHash(href('puzzles', { go: mode }));
-  }, [start, mode]);
+    if (start) replaceHash(page === 'puzzles' ? href('puzzles', { go: mode }) : href(page));
+  }, [start, mode, page]);
   const settings = useSettings();
   const phone = useMediaQuery(PHONE_QUERY);
   const back = (
-    <a className="btn small ghost" href={href('puzzles')} title="Back to Exercises (your block is kept)">
-      ‹ Exercises
+    <a className="btn small ghost" href={to.href} title={`Back to ${to.label} (your block is kept)`}>
+      ‹ {to.label}
     </a>
   );
   return (
@@ -143,23 +148,7 @@ function PuzzleHome() {
   }, []);
   const from = weekStart(now);
   const week = useLiveQuery(() => db.activity.where('start').aboveOrEqual(from).toArray(), [from]);
-  // Games you've reviewed whose mistakes aren't here yet (reviewed before this, or the computer review came later).
-  const unadded = useLiveQuery(async () => {
-    const reviewed = await db.games.where('playedAt').aboveOrEqual(Date.now() - 90 * DAY).filter((g) => !!g.reviewedAt).toArray();
-    const have = new Set((await db.tacticCards.where('id').startsWith('g:').primaryKeys()).map((id) => String(id).slice(2, String(id).lastIndexOf(':'))));
-    return reviewed.filter((g) => !have.has(g.id) && gameMistakes(g).length > 0);
-  }, []);
-  const [adding, setAdding] = useState<{ done: number; total: number }>();
   const openings = useOpeningAngles();
-  // Endgame drills due (and new ones from your games), and how many of the classics you've done.
-  const endgames = useLiveQuery(async () => {
-    const rows = await db.endgames.toArray();
-    const t = Date.now();
-    return {
-      due: rows.filter((p) => endgameDue(p, t)).length,
-      done: ENDGAME_DRILLS.filter((d) => rows.some((p) => p.id === d.id && p.clean > 0)).length,
-    };
-  }, [now]);
   if (!cards) return null;
 
   const count = (source: TacticCard['source']) => {
@@ -171,10 +160,10 @@ function PuzzleHome() {
       nextAt: coming.length ? Math.min(...coming) : undefined,
     };
   };
-  const games = count('game');
+  // (Your games' mistakes are on the Games tab now: Tactics is puzzles.)
   const missed = count('puzzle');
-  const due = games.due + missed.due;
-  const upcoming = cards.filter((c) => !c.retired && c.due > now);
+  const due = missed.due;
+  const upcoming = cards.filter((c) => c.source === 'puzzle' && !c.retired && c.due > now);
   const nextAt = upcoming.length ? Math.min(...upcoming.map((c) => c.due)) : undefined;
   const nextCount = nextAt === undefined ? 0 : upcoming.filter((c) => startOfDay(c.due) === startOfDay(nextAt)).length;
   const later = (n: number) => (n ? `${n} more this week` : '');
@@ -187,18 +176,6 @@ function PuzzleHome() {
   const target = (slots.length ? slots.reduce((t, x) => t + x.minutes, 0) : settings.weeklyMinutes / 3) * 60_000;
   const spent = (week ?? []).filter((a) => a.third === 'tactics').reduce((t, a) => t + a.ms, 0);
 
-  const addMistakes = async () => {
-    const list = unadded ?? [];
-    setAdding({ done: 0, total: list.length });
-    for (const [i, g] of list.entries()) {
-      await addGameCards(g).catch(() => 0);
-      setAdding({ done: i + 1, total: list.length });
-    }
-    setAdding(undefined);
-  };
-
-  // Endgames due count here too, with a button of their own (puzzles first: tactics are the third that's behind).
-  const egDue = endgames?.due ?? 0;
   const nextPuzzles = nextAt !== undefined ? `the next ${nextCount === 1 ? 'one comes' : `${nextCount} come`} back ${whenLabel(nextAt, now)}` : '';
   return (
     <div className="col puzzles-home" style={{ gap: 14 }}>
@@ -206,24 +183,16 @@ function PuzzleHome() {
         <div className="row">
           <div className="col" style={{ gap: 4 }}>
             <h1 style={{ margin: 0 }}>
-              {waiting && b
-                ? `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done`
-                : due
-                  ? `${due} to solve again`
-                  : egDue
-                    ? `${egDue} endgame${egDue === 1 ? '' : 's'} due`
-                    : 'Nothing to solve again today'}
+              {waiting && b ? `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done` : due ? `${due} to solve again` : 'Nothing to solve again today'}
             </h1>
             <p className="muted" style={{ margin: 0 }}>
               {waiting
                 ? 'Your block is waiting where you left it.'
                 : due
-                  ? `${[games.due && `${games.due} from your games`, missed.due && `${missed.due} you missed`].filter(Boolean).join(' · ')}, mixed in with new puzzles.`
-                  : egDue
-                    ? `No puzzles to solve again${nextPuzzles ? `: ${nextPuzzles}` : ' today'}. New puzzles, or the endgame.`
-                    : nextPuzzles
-                      ? `${nextPuzzles[0].toUpperCase()}${nextPuzzles.slice(1)}. Time for new puzzles.`
-                      : 'Puzzles you miss, and the mistakes from games you review, come back here to solve again.'}
+                  ? `Puzzles you missed, mixed in with new ones.`
+                  : nextPuzzles
+                    ? `${nextPuzzles[0].toUpperCase()}${nextPuzzles.slice(1)}. Time for new puzzles.`
+                    : 'Puzzles you miss come back here to solve again. (Your games’ mistakes are on the Games tab.)'}
             </p>
           </div>
           <span className="spacer" />
@@ -231,11 +200,6 @@ function PuzzleHome() {
             <a className="btn primary" href={href('puzzles', { go: waiting && b ? b.mode : 'all' })}>
               {waiting ? 'Continue' : due ? 'Start' : 'New puzzles'}
             </a>
-            {egDue > 0 && (
-              <a className="btn" href={nextEndgameHref()} title="The next endgame that's due, against perfect defense">
-                Endgame ({egDue} due)
-              </a>
-            )}
           </div>
         </div>
         <div className="pz-week" title="While Tabiya's puzzles are on screen. Your target is a third of your weekly hours, or your plan's tactics slots (Plan tab).">
@@ -261,28 +225,6 @@ function PuzzleHome() {
       <ConnectionNote connected={!!settings.lichessToken} canRead={hasScope(settings, 'puzzle:read')} />
 
       <div className="panel pz-modes">
-        <ModeRow href={href('puzzles', { go: 'games' })} due={games.due} later={later(games.soon)} nextAt={games.nextAt} now={now}>
-          <b>Your game mistakes</b>
-          <span className="muted small">The move you missed, or how they could have punished your blunder, then a better move. All of them at once.</span>
-        </ModeRow>
-        {!!unadded?.length && (
-          <div className="pz-mode-extra small">
-            {adding ? (
-              <span className="muted">
-                Adding the mistakes… {adding.done} of {adding.total} games
-              </span>
-            ) : (
-              <>
-                <span className="muted">
-                  {unadded.length} game{unadded.length === 1 ? '' : 's'} you reviewed {unadded.length === 1 ? 'has' : 'have'} mistakes that aren't here yet.
-                </span>{' '}
-                <button className="linklike small" onClick={() => void addMistakes()}>
-                  Add them
-                </button>
-              </>
-            )}
-          </div>
-        )}
         <ModeRow href={href('puzzles', { go: 'missed' })} due={missed.due} later={later(missed.soon)} nextAt={missed.nextAt} now={now}>
           <b>Puzzles you missed</b>
           <span className="muted small">Solved again from scratch, after 1, 3, 7 and 30 days, until you get one twice in a row.</span>
@@ -295,20 +237,6 @@ function PuzzleHome() {
             </span>
           </span>
           <span className="pz-mode-go">›</span>
-        </a>
-        <a className="pz-mode" href={href('outofbook')}>
-          <span className="pz-mode-text">
-            <b>Out of book</b>
-            <span className="muted small">Your openings after a rare reply you have no line for: read it by five factors, then find a sound move.</span>
-          </span>
-          <span className="pz-mode-go">›</span>
-        </a>
-        <a className="pz-mode" href={href('endgames')}>
-          <span className="pz-mode-text">
-            <b>Endgames</b>
-            <span className="muted small">Win or hold against perfect defense (counts as study).</span>
-          </span>
-          {endgames && <ModeCount due={endgames.due} later={endgames.due ? '' : `${endgames.done} of ${ENDGAME_DRILLS.length} done`} />}
         </a>
       </div>
 
@@ -690,7 +618,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   // puzzle (or only them, or none).
   const due = useLiveQuery(
     async () =>
-      mode === 'new' ? [] : (await db.tacticCards.where('due').belowOrEqual(Date.now()).toArray()).filter((c) => isDueCard(c, Date.now()) && (mode === 'all' || (c.source === 'game') === (mode === 'games'))),
+      mode === 'new' ? [] : (await db.tacticCards.where('due').belowOrEqual(Date.now()).toArray()).filter((c) => isDueCard(c, Date.now()) && (c.source === 'game') === (mode === 'games')),
     [mode],
   );
   // (Picked up again: the cards already done in this block, and whether the last one was a card.)
@@ -864,12 +792,12 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
           <b>You’ve done every puzzle Lichess sends for this.</b>
           <span className="muted small">
             {hasScope(settings, 'puzzle:read')
-              ? 'Pick another theme or difficulty on the Exercises page for new ones.'
-              : 'Without Lichess connected it sends the same puzzles each time, picked around 1500. Connect Lichess on the Exercises page, or pick another theme or difficulty there, for new ones.'}
+              ? 'Pick another theme or difficulty on the Tactics page for new ones.'
+              : 'Without Lichess connected it sends the same puzzles each time, picked around 1500. Connect Lichess on the Tactics page, or pick another theme or difficulty there, for new ones.'}
           </span>
           <div className="row">
             <a className="btn primary small" href={href('puzzles')}>
-              Back to Exercises
+              Back to Tactics
             </a>
             <button className="small ghost" onClick={allowRepeats}>
               Play them again
@@ -997,8 +925,8 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
         <button className="primary" onClick={onAnother}>
           Another puzzle
         </button>
-        <a className="btn ghost" href={href('puzzles')}>
-          Back to Exercises
+        <a className="btn ghost" href={href(b.mode === 'games' ? 'games' : 'puzzles')}>
+          Back to {b.mode === 'games' ? 'Games' : 'Tactics'}
         </a>
       </>
     );
@@ -1024,7 +952,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
   const games = b.mode === 'games';
   // The difficulty only picks new puzzles from Lichess: nothing to say about a run of cards.
   const fresh = b.attempts.some((a) => !a.card);
-  // After the break: the next thing on today's list (not more puzzles), else back to the Exercises.
+  // After the break: the next thing on today's list (not more puzzles), else back to Tactics (or Games, for your games' mistakes).
   const actions = (
     <>
       {nextToday ? (
@@ -1032,8 +960,8 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           Next: {nextToday.title} →
         </a>
       ) : (
-        <a className="btn primary" href={href('puzzles')} style={nextToday === undefined ? { visibility: 'hidden' } : undefined}>
-          Back to Exercises
+        <a className="btn primary" href={href(games ? 'games' : 'puzzles')} style={nextToday === undefined ? { visibility: 'hidden' } : undefined}>
+          Back to {games ? 'Games' : 'Tactics'}
         </a>
       )}
       {!games && (

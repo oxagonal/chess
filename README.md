@@ -10,9 +10,14 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   says how big it is and checks itself off once it's done (a block's worth of puzzles today, the day's
   game reviews, nothing due), and the button goes to the next one. Something you started and left (a training
   session, a puzzle block, an endgame drill) turns its step into Resume, and the end of each step offers the
-  next one on the list: a puzzle block's main button is the next thing today, not more puzzles. The
-  Repertoire and Exercises tabs also take you back to what you left; the Exercises tab's badge counts the
-  endgames that are due as well as the puzzles.
+  next one on the list: a puzzle block's main button is the next thing today, not more puzzles.
+- **The tabs follow the 1/3 rule** (tactics · your games · study): **Home · Study · Tactics · Games · Plan ·
+  Settings**. *Study* opens a menu of its parts, each a page of its own: **Openings** (your repertoire:
+  chapters, the builder, training, model games, Out of book), **Positional** (the pawn structures your games
+  reach and their plans) and **Endgames**; each shows what's due in it, and the Study tab the total. *Tactics*
+  is puzzles and the ones you missed. *Games* is your games, their reviews and their mistakes to solve again.
+  Each tab, and each part of Study, takes you back to where you were in it; old addresses (#/repertoire,
+  #/puzzles, #/endgames) still work.
 - **Chapters and repertoires** — your openings are *chapters* (one color's move tree from move 1, e.g.
   "Italian" or "Caro-Kann, Exchange"). Training progress belongs to positions, not chapters: a move that's in
   several chapters is one card, learned once. A *repertoire* is a saved set of chapters (say an Exchange
@@ -202,7 +207,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   game got down to 7 pieces (and who wins from there), then every move that changed the result ("Kd3 let
   the win slip: it's a draw now"), asked one position at a time in the background. "Done reviewing" turns your mistakes — the crucial
   swings, the missed tactics, your blunders they let you off, and the moves you marked ? or ?? yourself —
-  into puzzles that come back spaced (see Exercises).
+  into puzzles that come back spaced (on the Games tab, *Your mistakes*).
   **3×3** (after Noël Studer, part of the quick review): the moments of a game — every mistake and blunder of
   yours (a cleaner game makes up three with its biggest inaccuracies), or a move you pick because something
   felt wrong (take one out with *Not this moment*) — and three whys at
@@ -426,7 +431,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   of training accuracy, FSRS recall and difficulty, and slips in real games; *Drill* practices any line or
   your weakest moves on demand.
 
-- **Out of book** (on the Exercises tab; counts as study, openings) — every game leaves book, and most rare
+- **Out of book** (Study → Openings, at the bottom of its overview; counts as study, openings) — every game leaves book, and most rare
   sidelines are worse moves you can work out at the board instead of memorizing. Five positions a set from your
   own openings, right after an opponent's rare reply your lines don't have (Lichess games at your rating: at
   least 20 games, at most 6% of the position's, rarer overall than your goal). Read it by five factors
@@ -474,7 +479,15 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   how many clearly winning endgames you won, with a button to make endgames your study focus when they cost you
   points (Studer and Solon: a personal decision, by whether your games are decided there). Time on your own games'
   endgames counts as reviewing your games on the Plan tab; the rest is study.
-- **Endgames** (on the Exercises tab, also linked from Plan; counts as study) — the endgames worth knowing cold (the basic mates,
+- **Positional** (Study → Positional; counts as study, positional play) — the pawn structures your games
+  reach from move 7 to move 20 (the Games tab's period), read on this device: the named ones (isolated
+  queen's pawn, hanging pawns, Carlsbad both ways, Caro-Kann/Slav, French chain, Stonewall, Maróczy,
+  Hedgehog, Dragon, Scheveningen, the Boleslavsky hole, the closed King's Indian center, Benoni, the
+  Italian/Ruy center, symmetrical, open center; `src/lib/structures.ts`), each with a pawns-only diagram, how
+  many of your games and how you scored, which side has it ("you are the side with the isolated pawn"), the
+  plans for you and for your opponent (short summaries in our own words), and your games with it, opened at
+  that move. Games whose structure has no name yet are counted; grouping them by their exact pawns is next.
+- **Endgames** (Study → Endgames, also linked from Plan; counts as study) — the endgames worth knowing cold (the basic mates,
   king and pawn: opposition, key squares, outside passed pawn; queen against a pawn on the seventh, and holding
   the draw with a pawn on the a- or c-file (the corner and stalemate; mirrored, the h- and f-file); Lucena,
   Philidor, rook against pawn; Réti's and Saavedra's studies), played against perfect defense: Lichess's tablebase
@@ -527,13 +540,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   what had been said (kept for the session). On a phone a drill is one screen, like a puzzle: a bar on top (‹
   Endgames, the drill, Next), the board, a box with what's happening, and at the bottom Take back or Next,
   **Help** (Show a move, Hint, Show me how, Analysis board) and ⋯ (Give up, Start again, Another position).
-- **Exercises** (puzzles and endgames) — puzzles are the tactics third of the 1/3 rule (openings · games and their review · tactics). The
-  Exercises tab opens on its home: how many positions you have to solve again today (also on the tab), and a
-  block in one tap — today's mix (what's due, every other puzzle, and new ones), or only your games'
-  mistakes, only puzzles you missed, or only new puzzles; this week's tactics time against its share of your
-  week; your settings and history. Games you reviewed whose mistakes aren't there yet can be added from it.
-  Endgames that are due count there too, with a button of their own; a kind with nothing due today says when
-  the next one comes back. A block keeps your place: leave it for another tab (or reload) and its address
+- **Tactics** (puzzles) — the tactics third of the 1/3 rule (tactics · your games and their review · study). The
+  Tactics tab opens on its home: how many positions you have to solve again today (also on the tab), and a
+  block in one tap — today's mix (the puzzles you missed that are due, and new ones), only puzzles you
+  missed, or only new puzzles; this week's tactics time against its share of your week; your settings and
+  history. Your games' mistakes are on the Games tab (*Your mistakes*: how many are due, *Solve them*, and the
+  reviewed games whose mistakes aren't cards yet); a kind with nothing due today says when the next one comes
+  back. A block keeps your place: leave it for another tab (or reload) and its address
   (`#/puzzles?go=…`) opens it on the same puzzle, with the line you'd written and the time on it. Puzzles
   already in your history aren't dealt again (without Lichess connected, Lichess sends the same ones each
   time: further ones are asked for, and if you've done them all it says so).
@@ -560,7 +573,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   kinds. Only real mistakes count: a move that cost at least a mistake's worth of win chance (two pawns given
   back at +9 changes nothing), wasn't the engine's own move and wasn't made in a position already lost (about
   −2.3 or worse with best play, where every move loses), or one you marked ? yourself. *Your game
-  mistakes* on the Exercises tab gives you all that are due in one go, without the blocks' breathers. A missed tactic — one move stood out (above the second best), or you were clearly better — asks
+  mistakes* on the Games tab gives you all that are due in one go (time there counts as reviewing your games), without the blocks' breathers. A missed tactic — one move stood out (above the second best), or you were clearly better — asks
   "what should you have played?": the engine's move or any other that Stockfish says holds up; the line
   goes on, as on Lichess, while your next move is the only good one, so a check that only works with its
   follow-up (25...Qb1+ 26.Kh2 Qf5) asks for both, whether or not it wins material. A blunder
@@ -569,7 +582,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   better move has to be no worse than an inaccuracy next to Stockfish's pick, judged side by side in one search
   (Lichess's cloud when it has both, else Stockfish to depth 20), and the verdict shows both evaluations.
   Afterwards: what you played in the game (and whether they punished it), with a link to it, and what you
-  wrote about the move when you reviewed the game (the three whys and *next time I will…*). The Exercises tab
+  wrote about the move when you reviewed the game (the three whys and *next time I will…*). The Tactics tab
   shows why you miss most often, with what to do about it, and how many cards are coming back. Blocks (pick the size before you start — 10 by default, or just one) guard against tilt: a bar under the
   block's name has a piece per puzzle (solved, missed, this one, to come) that shares the width, so a block of 40
   fits a phone as well as one of 3, with the count solved and missed beside it; your rating stays hidden

@@ -262,7 +262,7 @@ export function TargetComparison({ scopeId }: { scopeId: string }) {
       <p className="muted small" style={{ margin: 0 }}>
         What a run at each target would say about your lines as they are now. A deeper target turns rare sidelines into gaps to fill,
         and every gap is at least one more move to know. Rare sidelines aren't a hole to fill: every game leaves book, and most rare
-        moves are worse ones you can work out at the board (Exercises → Out of book practices that). The deepest may look up more
+        moves are worse ones you can work out at the board (Out of book, on the Openings page, practices that). The deepest may look up more
         positions first.
       </p>
       {error && <div className="error">{error}</div>}

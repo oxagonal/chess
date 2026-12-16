@@ -15,6 +15,7 @@ import { formatLine } from '../lib/chess';
 import type { GameSource, StoredGame } from '../lib/types';
 import { MoveNote } from '../components/MoveNote';
 import { ColorPill, Empty, Stat, TableWrap, fmtDate, timeAgo } from '../components/ui';
+import { GameMistakesCard } from '../components/GameMistakesCard';
 import { href, navigate, replaceHash } from '../router';
 import { rangeCutoff } from '../lib/gameRange';
 import { hasFilters, passes, readFilters, withFilters, type GameFilters } from '../lib/gameFilters';
@@ -291,6 +292,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
         </div>
         <SyncLine />
       </div>
+      <GameMistakesCard />
       {games.length === 0 ? (
         <Empty>
           No games yet. Once your Lichess or Chess.com username is in <a href={href('settings')}>Settings</a>, they download here, or{' '}

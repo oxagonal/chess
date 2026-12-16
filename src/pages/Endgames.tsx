@@ -177,9 +177,6 @@ export function EndgamesPage({ route }: PageProps) {
   return (
     <div className="col endgames-page" style={{ gap: 14 }}>
       <div className="row">
-        <a className="btn small ghost" href={href('puzzles')}>
-          ‹ Exercises
-        </a>
         <span className="spacer" />
         <a className="btn small" href={href('endgames', { add: '1' })}>
           + Add a position

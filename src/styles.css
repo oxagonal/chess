@@ -2362,3 +2362,52 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
 /* A line between groups in a menu. */
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--border-soft); }
 .ex-flag.auto-flag { border-left-color: var(--accent); margin: 0 0 4px; }
+
+/* Study in the tab bar: a menu of its parts (Openings, Positional, Endgames), under the tab on a computer,
+   above the bar on a phone. Each part has its color: Openings green, Positional gold, Endgames blue. */
+.k-openings { --kc: var(--accent); }
+.k-positional { --kc: #e2b13c; }
+.k-endgames { --kc: var(--v-coverage); }
+.study-item { position: relative; display: inline-flex; }
+.study-item > a { flex: 1; }
+.study-pop {
+  position: fixed; z-index: 60; width: 320px; padding: 4px;
+  background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+}
+.study-parts { display: flex; flex-direction: column; gap: 2px; }
+a.study-part { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 9px; color: var(--text); text-decoration: none; }
+a.study-part:hover { background: var(--panel3); }
+a.study-part.current { background: var(--panel3); box-shadow: inset 3px 0 0 var(--kc); }
+.study-part-icon { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: color-mix(in srgb, var(--kc) 80%, var(--text)); background: color-mix(in srgb, var(--kc) 18%, var(--panel)); }
+.study-part-icon svg { width: 19px; height: 19px; }
+.study-part-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.3; }
+.study-page .panel { padding: 6px; }
+@media (max-width: 700px) {
+  .topbar .nav > .study-item { display: flex; }
+  .topbar .nav > .study-item > a { width: 100%; }
+  .study-pop.above-bar { top: auto; left: 8px; right: 8px; width: auto; bottom: calc(66px + env(safe-area-inset-bottom)); }
+}
+
+/* Games: your games' mistakes to solve again. */
+.game-mistakes { padding: 12px 14px; }
+
+/* Openings overview: the way into Out of book. */
+a.oob-link { align-items: center; gap: 12px; color: var(--text); text-decoration: none; }
+a.oob-link:hover { background: var(--panel2); }
+
+/* Positional: a card per structure (pawns-only diagram, name, your games), opening to its plans. */
+.struct-card { padding: 0; overflow: hidden; }
+button.struct-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; background: none; border: none; border-radius: 0; text-align: left; color: var(--text); font-weight: 400; }
+button.struct-head:hover { background: var(--panel2); }
+.struct-board { flex: none; border-radius: 4px; overflow: hidden; }
+.struct-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.35; }
+.struct-go { color: var(--muted); }
+.struct-body { padding: 4px 14px 14px; border-top: 1px solid var(--border-soft); }
+.struct-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 18px; }
+.struct-plans ul { margin: 4px 0 10px; padding-left: 18px; line-height: 1.45; }
+.struct-label { font-size: 11.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-top: 8px; }
+.struct-games { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
+a.struct-game { color: var(--text); padding: 3px 0; }
+a.struct-game .res.win { color: var(--good); }
+a.struct-game .res.loss { color: var(--bad); }
+a.struct-game .res.draw { color: var(--muted); }

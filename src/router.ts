@@ -57,7 +57,8 @@ export function pageName(hash: string): string {
   if (!top) return 'Home';
   if (top === 'repertoire') return sub ? 'the chapter' : 'Repertoire';
   if (top === 'games') return sub && sub !== 'new' ? 'the game' : 'Games';
-  if (top === 'puzzles') return 'Exercises';
+  if (top === 'puzzles') return 'Tactics';
+  if (top === 'mistakes') return 'your mistakes';
   if (top === 'train') return 'training';
   if (top === 'model') return 'the model game';
   return top[0].toUpperCase() + top.slice(1);

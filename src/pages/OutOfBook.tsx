@@ -1,5 +1,5 @@
 /**
- * Out of book (Exercises): positions from your own openings right after an opponent's rare reply — a
+ * Out of book (Study → Openings): positions from your own openings right after an opponent's rare reply — a
  * move your lines don't have, rarer than your goal (Lichess games at your rating). Read it by the
  * five factors (lib/outOfBook), then play a move: within half a pawn of the engine's best is good.
  * Five a set; nothing is scheduled. After each, a move can go into your file if you want it there
@@ -140,8 +140,8 @@ export function OutOfBookPage() {
   return (
     <div className="col oob-page" style={{ gap: 12 }}>
       <div className="row">
-        <a className="btn small" href={href('puzzles')}>
-          ‹ Exercises
+        <a className="btn small" href={href('repertoire')}>
+          ‹ Openings
         </a>
         <h1 style={{ margin: 0, fontSize: 20 }}>Out of book</h1>
         <span className="spacer" />
@@ -167,8 +167,8 @@ export function OutOfBookPage() {
               >
                 Another five
               </button>
-              <a className="btn" href={href('puzzles')}>
-                Back to Exercises
+              <a className="btn" href={href('repertoire')}>
+                Back to Openings
               </a>
             </div>
           </div>

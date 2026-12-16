@@ -498,6 +498,16 @@ function MapView({
           {chapters_}
           <CommonGaps gaps={gaps} run={!!data.gapRun} onOpen={(sans) => openLine(sans, 'explorer')} onAll={() => onView('coverage')} />
           <DetailLinks onView={onView} />
+          {/* Practice for where your lines end: an openings exercise, so it lives here. */}
+          <a className="panel row oob-link" href={href('outofbook')}>
+            <span className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+              <b>Out of book</b>
+              <span className="muted small">Your openings right after a rare reply you have no line for: read it by five factors, then find a sound move.</span>
+            </span>
+            <span className="detail-link-go" aria-hidden>
+              ›
+            </span>
+          </a>
           {sets}
         </>
       )}
