@@ -18,6 +18,7 @@ import { AboutPanel } from '../components/AboutPanel';
 import { useSyncStatus } from '../services/cloudSync';
 import { AnswerTimerInput } from '../components/AnswerTimerInput';
 import { AppBadgeSetting } from '../components/AppBadgeSetting';
+import { YouTubeSettings } from '../components/YouTubeSettings';
 
 const SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
 
@@ -28,6 +29,7 @@ const SECTIONS: [string, string][] = [
   ['set-rating', 'Rating'],
   ['set-training', 'Training'],
   ['set-engine', 'Engine'],
+  ['set-videos', 'Videos'],
   ['set-data', 'Data'],
   ['set-about', 'About'],
 ];
@@ -288,6 +290,8 @@ export function SettingsPage() {
           move you see. Higher depth is more accurate but slower, especially on a phone.
         </p>
       </div>
+
+      <YouTubeSettings />
 
       <div className="panel col" id="set-data">
         <h2>Data</h2>

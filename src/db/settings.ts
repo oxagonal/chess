@@ -171,6 +171,29 @@ export interface AppSettings {
   stopRule: StopRule;
   /** The secret gist the phone check reads your stop rule from (in your GitHub account, via sync). */
   stopGist?: string;
+  /**
+   * Your YouTube Data API key, for the video finder (made in Google Cloud and restricted to this
+   * site's address and the YouTube Data API). Syncs with the rest: it only works from this site.
+   */
+  youtubeApiKey: string;
+  /** The YouTube channels the video finder looks in: handles (@GMNaroditsky) or channel ids. */
+  youtubeChannels: string[];
+  /** Speedrun series: which of a channel's videos, and the account their games are played on. */
+  youtubeSeries: SpeedrunSeries[];
+}
+
+/** A speedrun series on YouTube, and the Lichess or Chess.com account its games are played on. */
+export interface SpeedrunSeries {
+  id: string;
+  name: string;
+  /** The channel (as in youtubeChannels). */
+  channel: string;
+  /** Words every video of the series has in its title ("speedrun"), or a playlist's address. */
+  match: string;
+  site: 'lichess' | 'chesscom';
+  account: string;
+  /** The account is used only for the series: its games are lined up with the videos by their times. */
+  dedicated: boolean;
 }
 
 /** A slot in your weekly plan: a day, a time, a third and the exact task (Studer: plan it beforehand). */
@@ -259,6 +282,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   planSlots: [],
   stopRule: DEFAULT_STOP_RULE,
   trainingSpeeds: ['blitz', 'rapid', 'classical'],
+  youtubeApiKey: '',
+  youtubeChannels: [],
+  youtubeSeries: [],
 };
 
 const KEY = 'settings';

@@ -289,6 +289,53 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   are kept, fewer for players with that many games) and shared by every explorer pane, so switching tabs,
   panes or pages doesn't count them again; games that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
   games, Players) on this device.
+- **YouTube videos** (Settings → YouTube videos, and the `VideoFinder` panel) — videos about the position on
+  the board, from YouTube channels you choose, read with YouTube's official Data API v3 and an API key of
+  your own (free: you make it in Google Cloud and restrict it to this site's address and the YouTube Data
+  API; Settings has the steps). Nothing is downloaded or scraped from YouTube: the videos play there.
+  The index keeps each video's title, a shortened description, tags, chapters (the timestamps in its
+  description, "12:30 Sicilian Four Knights"), length and the game links in its description, on each device
+  in a database of its own (`tabiya-videos`, never synced and not in backups). An update asks only for the
+  uploads since last time (a channel's list of uploads costs 1 unit per 50 videos, their details 1 more, of
+  the 10,000 a day Google gives a project), asks again about videos older than 25 days and drops what's
+  older than 30 (YouTube's rule), stays under 9,000 units a day and carries on the next day where it
+  stopped. It runs by itself once a day while the finder is shown, or with *Update the index now*;
+  Settings shows the last update and the units used today.
+  Videos are matched by the opening names along the line (Lichess's, family, variation and sub-variation,
+  and your own names): a chapter or title that names the exact variation ranks first, and a chapter's link
+  starts at its time; videos on the whole opening come lower, and one about another line of the family or
+  another opening counts for little or nothing ("Sicilian Dragon" for a Najdorf, "Four Knights Game" for a
+  Sicilian Four Knights, "King's Indian Attack" for a King's Indian). Spellings are evened out (Grünfeld,
+  Gruenfeld; Defence, Defense; King's, Kings; 4 Knights), and how telling a name is comes from the whole
+  book of names ("Najdorf" alone is a Sicilian, "Four Knights" alone could be three openings). Numbered
+  moves in a title or chapter count for it when they're this line's (up to the board's move counts most)
+  and against it when they're another line's (6.Bg5 for a 6.Be3 Najdorf); the pawn structure's name
+  counts too. Lectures on many openings, Shorts and long streams without a chapter on it rank lower. Each
+  video says why it matched. A search of all of YouTube (100 units) is an extra you press for, and its
+  results aren't kept.
+- **Speedrun games in their videos** — many speedrunners play their series on a public Lichess or
+  Chess.com account, but the videos come out when they come out, not after each sitting. A series in
+  Settings is a channel's videos (the words their titles share, or a playlist) and the account; its games
+  download like a scouted player's (Builder → Players), and the games that reach the position on the
+  board come first in the finder, each with its video at the time the game starts. A game linked in a
+  video's description is in that video (at the timestamp on the link's line, if any), and so is one whose
+  opponent a chapter names. For an account used only for the series, the rest are lined up by their
+  times (`src/lib/speedrunAlign.ts`): the videos in order (by episode number when most have one), the
+  games in order, each video taking a run of consecutive games played before it came out (a live
+  stream's recording: while it ran) whose time adds up to the video's length. Each game's time is
+  worked out from when the next one started (Lichess) or the last one ended (Chess.com), pauses
+  included, as a recording has them; a long gap starts a new sitting. Every way of cutting the games into
+  runs gets a cost (the time not fitting the video's length, a run starting or ending mid-sitting, games
+  left out, a video with no games, "Game 1, Game 2…" chapters not matching the count), and a forward and
+  backward pass over all of them gives each game the chance it's in each video, not only one best
+  guess. Where in the video comes from the games before it in its run (or the nearest game whose place is
+  known), the video's cuts spread evenly. Each link says how sure it is (very likely, likely, maybe) and
+  how far off the time may be. On made-up series (sittings of 5–12 blitz games, some cut into two
+  videos, a few games left out, videos edited down to 80–100%), 99% of games land in the right video and
+  80% within a minute and a half; where every sitting is cut into two videos, 94%, with the links near
+  the cut marked less sure; of over 3,000 links it gave 95% or more, across harder mixes too, one was
+  wrong. Games on an account used for other things too are only linked by the description or the
+  chapters.
 - **Paste from your course** — *Paste* in the builder's header (on a phone, *Paste from your course* in the
   menu) opens a box over the moves: select a line and its notes in your course, copy, and paste. It reads the
   moves (with their numbers, from the start or from a move of the line on the board; figurines, 0-0, "9. ...
@@ -625,7 +672,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
 
 All data lives in your browser (IndexedDB). Nothing is uploaded anywhere unless you turn on sync, and then
 only to your own GitHub gist; usernames are only sent to lichess.org / chess.com to download your games.
-Use **Settings → Export backup** to keep a copy. Scouted players' downloaded games aren't in it: after a
+With a YouTube API key, the finder asks googleapis.com about the channels you list (and searches when you
+ask). Use **Settings → Export backup** to keep a copy. Scouted players' downloaded games aren't in it: after a
 restore they download again.
 
 ## Running it
@@ -726,9 +774,13 @@ src/
     mygames.ts      opening explorer built from your games
     importers/      Lichess NDJSON + Chess.com archive parsers/downloaders
     syncMerge.ts    merges two copies of the database row by row (device sync)
+    videoText.ts    a YouTube video's duration, chapters, game links and episode number
+    videoMatch.ts   which videos are about a line: opening names, moves, pawn structure
+    speedrunAlign.ts  which speedrun video a game is in, and where (links, then lining up the times)
   db/             Dexie (IndexedDB) schema, settings, repertoire mutations, change stamps for sync
   services/       network + persistence glue: explorer cache, game sync, coverage runner, backup,
-                  device sync (cloudSync.ts) over a GitHub gist (gist.ts)
+                  device sync (cloudSync.ts) over a GitHub gist (gist.ts), the YouTube index
+                  (youtube.ts, its own database, never synced) and speedrun series (speedruns.ts)
   components/     chessground Board, explorer panel, small UI pieces
   pages/          one component per tab
   worker/         the phone stop check (/api/stop), run on Cloudflare by worker/index.ts
