@@ -2254,3 +2254,28 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
 /* The trainer's "which moves are asked": three equal buttons across the panel. */
 .train-moves .segmented { display: flex; }
 .train-moves .segmented button { flex: 1; padding-left: 6px; padding-right: 6px; }
+/* The explorer's games list (ExplorerGames): under the moves. */
+.ex-games-wrap { margin-top: 8px; border-top: 1px solid var(--border-soft); padding-top: 4px; }
+.ex-games-head { padding: 2px 4px; font-weight: 650; color: var(--muted); }
+.ex-games-table { width: 100%; border-collapse: collapse; }
+.ex-games-table td { padding: 4px 4px; border-bottom: 1px solid var(--border-soft); vertical-align: top; }
+.ex-games-table tr:last-child td { border-bottom: none; }
+.ex-g-result { font-weight: 700; font-size: 12px; white-space: nowrap; color: var(--muted); }
+.ex-g-result.win { color: var(--good); }
+.ex-g-result.loss { color: var(--bad); }
+.ex-g-players { min-width: 0; }
+.ex-g-moves { line-height: 1.5; color: var(--muted); }
+.ex-g-move { cursor: default; border-radius: 3px; padding: 0 1px; }
+.ex-g-move:hover { background: var(--panel3, #2c2a27); }
+.ex-g-move.first { font-weight: 700; cursor: pointer; color: var(--text); }
+.ex-g-open { width: 1%; }
+@media (max-width: 700px) {
+  .ex-games-table, .ex-games-table tbody, .ex-games-table tr { display: block; }
+  .ex-games-table tr { display: grid; grid-template-columns: auto 1fr auto; gap: 0 6px; padding: 4px 0; border-bottom: 1px solid var(--border-soft); }
+  .ex-games-table td { border: none; padding: 1px 2px; }
+  .ex-g-moves { grid-column: 1 / -1; }
+  .ex-g-when { grid-column: 3; grid-row: 1; text-align: right; }
+  .ex-g-players { grid-column: 2; grid-row: 1; }
+  .ex-g-open { display: none; }
+}
+.link-btn { background: none; border: none; box-shadow: none; padding: 0; min-height: 0; color: var(--accent2); cursor: pointer; font: inherit; }

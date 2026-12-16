@@ -93,8 +93,20 @@ interface RawResponse {
   black: number;
   moves: RawMove[];
   opening?: { eco: string; name: string } | null;
-  topGames?: { id: string; white: { name: string; rating?: number }; black: { name: string; rating?: number }; winner?: 'white' | 'black' | null; year?: number }[];
+  topGames?: RawGame[];
+  recentGames?: RawGame[];
 }
+type RawGame = { id: string; white: { name: string; rating?: number }; black: { name: string; rating?: number }; winner?: 'white' | 'black' | null; year?: number; month?: string; uci?: string; speed?: string };
+const gameOf = (g: RawGame) => ({
+  id: g.id,
+  white: { name: g.white.name, rating: g.white.rating },
+  black: { name: g.black.name, rating: g.black.rating },
+  winner: g.winner ?? undefined,
+  year: g.year,
+  ...(g.month ? { month: g.month } : {}),
+  ...(g.uci ? { uci: g.uci } : {}),
+  ...(g.speed ? { speed: g.speed } : {}),
+});
 
 function normalize(key: string, raw: RawResponse): PositionStats {
   const pos = posFromFen(key);
@@ -116,17 +128,8 @@ function normalize(key: string, raw: RawResponse): PositionStats {
     black: raw.black,
     moves,
     opening: raw.opening ?? undefined,
-    ...(raw.topGames
-      ? {
-          topGames: raw.topGames.map((g) => ({
-            id: g.id,
-            white: { name: g.white.name, rating: g.white.rating },
-            black: { name: g.black.name, rating: g.black.rating },
-            winner: g.winner ?? undefined,
-            year: g.year,
-          })),
-        }
-      : {}),
+    ...(raw.topGames ? { topGames: raw.topGames.map(gameOf) } : {}),
+    ...(raw.recentGames ? { recentGames: raw.recentGames.map(gameOf) } : {}),
   };
 }
 
@@ -178,8 +181,9 @@ export async function fetchExplorer(p: ExplorerParams, key: string, signal?: Abo
             speeds: p.speeds.join(','),
             ratings: p.ratings.join(','),
             moves: '40',
-            topGames: '0',
-            recentGames: '0',
+            // A few example games, for the games under the moves (the most the explorer gives).
+            topGames: '4',
+            recentGames: '4',
           })}`;
     for (let attempt = 0; attempt < 4; attempt++) {
       if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -285,4 +289,32 @@ export async function masterGames(key: string, signal?: AbortSignal): Promise<To
   let data = await fetchExplorer(masters, key, signal);
   if (data.topGames === undefined) data = await fetchExplorer(masters, key, signal, 'high', true);
   return data.topGames ?? [];
+}
+
+/**
+ * An example game's moves (the explorer's top and recent games come without them): a masters game's
+ * from the masters database, a Lichess game's from Lichess's game export. Kept for the session.
+ */
+const samplePgns = new Map<string, Promise<string>>();
+export function sampleGamePgn(db: 'masters' | 'lichess', id: string, signal?: AbortSignal): Promise<string> {
+  const key = `${db}|${id}`;
+  let p = samplePgns.get(key);
+  if (!p) {
+    p =
+      db === 'masters'
+        ? masterGamePgn(id, signal)
+        : enqueue(async () => {
+            const { lichessToken } = await getSettings();
+            const res = await fetch(`https://lichess.org/game/export/${encodeURIComponent(id)}?moves=true&tags=true&clocks=false&evals=false&opening=false`, {
+              signal,
+              headers: { Accept: 'application/x-chess-pgn', ...(lichessToken ? { Authorization: `Bearer ${lichessToken}` } : {}) },
+            });
+            if (res.status === 429) throw new Error('Lichess asked to slow down: try again in a minute.');
+            if (!res.ok) throw new Error(`Lichess returned HTTP ${res.status}`);
+            return res.text();
+          }, 'high');
+    samplePgns.set(key, p);
+    p.catch(() => samplePgns.delete(key));
+  }
+  return p;
 }

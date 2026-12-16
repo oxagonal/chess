@@ -318,6 +318,12 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Badges: ⚡ on a reply after which only one or two of your moves hold (a sharp line), and ↻ on your usual
   move — what you answer their last move with elsewhere (…Bg4 → h3), else a move you play in several
   other positions — when it's about as good as the best here.
+- **Games under the explorer's moves** (shown or hidden with *▾ Games*, remembered on the device): in *My
+  games* and *Players*, every game that reached the position (any move order), newest first, with the date,
+  players and ratings, result (yours in color), time control, the move played here and the moves after it,
+  and ↗ to open one of your games at that move. In *Lichess* and *Masters*, the explorer's example games (the
+  highest rated, and Lichess's most recent), with the move played here; *moves ▸* loads the rest. Point at
+  any move for its board, as in Stockfish's lines; click the first one to play it.
 - **Plans at line ends** — what you're aiming for once the moves run out (pawn breaks, where the pieces go,
   the typical tactic). At the end of a line the builder asks for one under the moves (with the master games
   from there, for ideas); a plan written earlier on the line covers the ends within 5 moves of it, and one

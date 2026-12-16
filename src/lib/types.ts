@@ -211,15 +211,23 @@ export interface PositionStats {
   alt?: number;
   /** Masters: the best-known games through the position (fetched with them since plans). */
   topGames?: TopGame[];
+  /** The Lichess database's most recent games here (the masters database has none). */
+  recentGames?: TopGame[];
 }
 
-/** A master game through a position (Lichess masters database). */
+/** A game through a position the explorer sends as an example (its top games: the highest rated). */
 export interface TopGame {
   id: string;
   white: { name: string; rating?: number };
   black: { name: string; rating?: number };
   winner?: 'white' | 'black';
   year?: number;
+  /** "2024-05". */
+  month?: string;
+  /** The move played from this position (UCI). */
+  uci?: string;
+  /** Lichess games: bullet, blitz, rapid… */
+  speed?: string;
 }
 
 export function moveGames(m: MoveStat): number {

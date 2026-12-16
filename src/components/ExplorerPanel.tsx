@@ -5,7 +5,7 @@ import { ConnectLichessButton } from './LichessConnect';
 import { fetchExplorer, onExplorerStatus, paramsLabel, type ExplorerParams } from '../services/explorer';
 import { lichessParams, MASTERS } from '../services/coverage';
 import { GameStatsIndex } from '../lib/mygames';
-import { moveGames, type MoveStat, type PositionStats } from '../lib/types';
+import { moveGames, type MoveStat, type PositionStats, type TopGame } from '../lib/types';
 import { opposite, playUci, posFromFen, turnOfKey, type Color } from '../lib/chess';
 import { EQUAL_MARGIN, QUIET_MOVES } from '../lib/sharp';
 import { holdingAfter } from '../services/sharpness';
@@ -19,6 +19,7 @@ import { TableWrap, WdlBar, agoLabel, agoShort, fmtDate, shortCount } from './ui
 import { oneIn, oneInShort } from '../lib/coverage';
 import { cloudMoveEvals, engineLinesFor, evalScore, formatEval, onEngineLines, type EngineLine, type MoveEval } from '../services/engine';
 import { href } from '../router';
+import { LocalGames, SampleGames } from './ExplorerGames';
 import type { RepGraph } from '../lib/graph';
 import type { RepMove } from '../lib/types';
 import { useWeights } from './Weigh';
@@ -213,6 +214,8 @@ interface Props {
   reachHere?: number;
   /** The move that led here (for "your usual answer" to it). */
   lastSan?: string;
+  /** Moves made to reach the board's position (move numbers in the games under the moves). */
+  ply?: number;
   /** Remembers the tab under this name (per device): each explorer pane keeps its own. */
   remember?: string;
   /**
@@ -223,6 +226,8 @@ interface Props {
 }
 
 const TABS: Tab[] = ['lichess', 'masters', 'mine', 'players'];
+/** Whether the games under the explorer's moves are shown (remembered on this device). */
+const GAMES_OPEN_KEY = 'chess-prep:explorerGames';
 const tabKey = (name: string) => `chess-prep:explorerTab:${name}`;
 
 /** The tab this pane was left on. */
@@ -246,7 +251,7 @@ function useRememberedTab(name: string | undefined): [Tab, (t: Tab) => void] {
   return [tab, set];
 }
 
-export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, remember, weigh }: Props) {
+export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, ply, remember, weigh }: Props) {
   const settings = useSettings();
   const cols = new Set(settings.explorerColumns);
   // On your own turn every move you choose is reached as often as the position itself, so it's only useful for replies.
@@ -404,6 +409,38 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         ? href('games', { player: playerId, as: playerAs, src: playerSource === 'all' ? undefined : playerSource, at: fenKey, move: san })
         : undefined;
   const whose = tab === 'mine' ? 'your games' : `${scout?.player.name ?? 'their'} games`;
+  // The games here, under the moves (shown or hidden, remembered).
+  const [gamesOpen, setGamesOpen] = useState(() => {
+    try {
+      return localStorage.getItem(GAMES_OPEN_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const toggleGames = () => {
+    setGamesOpen((o) => {
+      try {
+        localStorage.setItem(GAMES_OPEN_KEY, o ? '0' : '1');
+      } catch {
+        // Not remembered.
+      }
+      return !o;
+    });
+  };
+  const myGames = useMemo(() => games?.filter((g) => g.userColor === color), [games, color]);
+  const theirGames = useMemo(() => scoutGames?.filter((g) => g.userColor === playerAs), [scoutGames, playerAs]);
+  // A Lichess position read before the explorer was asked for its example games: asked again, fresh, when you want them.
+  const [sample, setSample] = useState<{ key: string; top?: TopGame[]; recent?: TopGame[]; busy?: boolean; error?: string }>();
+  const askGames = () => {
+    if (!params) return;
+    setSample({ key: fenKey, busy: true });
+    fetchExplorer(params, fenKey, undefined, 'high', true).then(
+      (d) => setSample({ key: fenKey, top: d.topGames ?? [], recent: d.recentGames ?? [] }),
+      (e: Error) => setSample({ key: fenKey, error: e.message }),
+    );
+  };
+  const sampleHere = sample?.key === fenKey ? sample : undefined;
+  const hasSamples = !!data && (data.topGames !== undefined || data.recentGames !== undefined);
   const search = (san?: string) => {
     const to = gamesHref(san);
     return (
@@ -715,6 +752,40 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         <button className="small ghost show-all" onClick={() => setShowAll(false)}>
           Show fewer
         </button>
+      )}
+      {(fromGames || (data && total > 0)) && (
+        <div className="ex-games-wrap">
+          <button className="ex-games-head small ghost" onClick={toggleGames} aria-expanded={gamesOpen}>
+            {gamesOpen ? '▾' : '▸'} Games{tab === 'lichess' || tab === 'masters' ? (tab === 'masters' ? ': the highest rated' : ': the highest rated and the most recent') : ` here, newest first`}
+          </button>
+          {gamesOpen &&
+            (tab === 'mine' ? (
+              <LocalGames fenKey={fenKey} games={myGames} orientation={color} onPlay={onPlay} mine />
+            ) : tab === 'players' ? (
+              scoutReady ? (
+                <LocalGames fenKey={fenKey} games={theirGames} orientation={color} onPlay={onPlay} mine={false} />
+              ) : (
+                <div className="muted small">Choose a player first.</div>
+              )
+            ) : hasSamples ? (
+              <SampleGames fenKey={fenKey} db={tab === 'masters' ? 'masters' : 'lichess'} top={data!.topGames} recent={data!.recentGames} orientation={color} onPlay={onPlay} ply={ply} />
+            ) : sampleHere && !sampleHere.busy && !sampleHere.error ? (
+              <SampleGames fenKey={fenKey} db={tab === 'masters' ? 'masters' : 'lichess'} top={sampleHere.top} recent={sampleHere.recent} orientation={color} onPlay={onPlay} ply={ply} />
+            ) : (
+              <div className="muted small">
+                {sampleHere?.busy ? (
+                  'Asking Lichess…'
+                ) : (
+                  <>
+                    {sampleHere?.error && <span className="warn-text">{sampleHere.error} </span>}
+                    <button className="link-btn small" onClick={askGames}>
+                      Show the example games
+                    </button>
+                  </>
+                )}
+              </div>
+            ))}
+        </div>
       )}
       {data && total > 0 && (
         <div className="row muted small" style={{ marginTop: 6 }}>

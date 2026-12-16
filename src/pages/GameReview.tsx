@@ -819,7 +819,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     />
   );
   // The explorer shows what's played here; picking a move plays it like a move on the board.
-  const explorerIn = (remember: string) => <ExplorerPanel remember={remember} fenKey={key} color={game.userColor} onPlay={(san) => play({ san })} />;
+  const explorerIn = (remember: string) => <ExplorerPanel remember={remember} fenKey={key} ply={lineKeys.length - 1} color={game.userColor} onPlay={(san) => play({ san })} />;
   const menuLine = menu?.lineId ? lines.find((l) => l.id === menu.lineId) : undefined;
   const annotationMenu = menu && (!menu.lineId || menuLine) && (
     <AnnotationMenu
