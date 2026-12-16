@@ -567,7 +567,8 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
       {tab === 'otb' && <OtbFilterBar games={otbGames} />}
       {waitUntil && tab !== 'otb' && <div className="note">Lichess rate limit — pausing about a minute before the next lookup.</div>}
       {error && (
-        <div className="error row" style={{ alignItems: 'center', gap: 10 }}>
+        // OTB not deployed yet is a note, not an error.
+        <div className={`${tab === 'otb' ? 'note' : 'error'} row`} style={{ alignItems: 'center', gap: 10 }}>
           <span style={{ flex: 1 }}>{error}</span>
           {needsLogin && <ConnectLichessButton />}
         </div>

@@ -24,9 +24,9 @@ export function getOtbManifest(): Promise<OtbExplorerManifest> {
       try {
         res = await fetch(`${OTB_EXPLORER_URL}/manifest.json`, { cache: 'no-cache' });
       } catch {
-        throw new OtbUnavailable('offline, or not built and deployed yet: see gamesdb/POSITIONS.md');
+        throw new OtbUnavailable('offline, or not set up yet: it needs the export in gamesdb/POSITIONS.md run and deployed');
       }
-      if (!res.ok) throw new OtbUnavailable(res.status === 404 ? 'not built and deployed yet: see gamesdb/POSITIONS.md' : `HTTP ${res.status}`);
+      if (!res.ok) throw new OtbUnavailable(res.status === 404 ? 'not set up yet: it needs the export in gamesdb/POSITIONS.md run and deployed' : `HTTP ${res.status}`);
       const m = (await res.json()) as OtbExplorerManifest;
       if (m.format > OTB_EXPLORER_FORMAT) throw new OtbUnavailable('it was built for a newer version of the app: reload to update');
       return m;
