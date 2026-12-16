@@ -4,6 +4,7 @@
  * page broke (that page's boundary is reset by going to another page).
  */
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { isStaleChunkError, reloadForNewVersion } from '../lib/staleChunk';
 
 interface Props {
   children: ReactNode;
@@ -14,6 +15,8 @@ interface Props {
 interface State {
   error?: Error;
   stack?: string;
+  /** Reloading into a new version (a file of the old one is gone since a deploy). */
+  updating?: boolean;
 }
 
 export function errorText(error: unknown, stack?: string): string {
@@ -30,19 +33,29 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    if (isStaleChunkError(error) && reloadForNewVersion()) {
+      this.setState({ updating: true });
+      return;
+    }
     this.setState({ stack: info.componentStack ?? undefined });
     console.error('Tabiya error', error, info.componentStack);
   }
 
   render() {
-    const { error, stack } = this.state;
+    const { error, stack, updating } = this.state;
     if (!error) return this.props.children;
+    if (updating) return <div className="muted" style={{ padding: 16 }}>Tabiya was updated: loading the new version…</div>;
     const details = errorText(error, stack);
     return (
       <div className="panel col crash" style={{ gap: 10, margin: this.props.whole ? 16 : 0 }}>
         <h2 style={{ margin: 0 }}>{this.props.whole ? 'Tabiya hit an error' : 'This page hit an error'}</h2>
         <p className="muted" style={{ margin: 0 }}>
-          Your data is safe on this device. {this.props.whole ? 'Try reloading.' : 'The other tabs still work; try reloading or going Home.'}
+          Your data is safe on this device.{' '}
+          {isStaleChunkError(error)
+            ? 'Tabiya was updated while this tab was open: reload to get the new version.'
+            : this.props.whole
+              ? 'Try reloading.'
+              : 'The other tabs still work; try reloading or going Home.'}
         </p>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           <button className="primary" onClick={() => window.location.reload()}>
