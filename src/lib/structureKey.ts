@@ -105,28 +105,48 @@ export interface HeldStructure {
   plies: number;
 }
 
-/** The structures a game holds for at least 6 plies from move 6 on (in order), and its main one: the first from move 8 on. */
-export function gameStructures(sans: readonly string[]): { held: HeldStructure[]; main?: HeldStructure } {
-  let pos: Position = startPos();
+/** The structures held for at least 6 plies from move 6 on, from the key after each ply (keys[0]: after the first move). */
+export function heldStructures(keys: readonly string[]): { held: HeldStructure[]; main?: HeldStructure } {
   const held: HeldStructure[] = [];
   let cur: { key: string; from: number } | undefined;
   const close = (end: number) => {
     if (cur && end - cur.from >= HOLD) held.push({ key: cur.key, ply: cur.from, plies: end - cur.from });
   };
-  let ply = 0;
-  for (; ply < Math.min(sans.length, UNTIL); ply++) {
+  for (let i = FROM - 1; i < Math.min(keys.length, UNTIL); i++) {
+    const at = i + 1;
+    if (cur?.key === keys[i]) continue;
+    close(at);
+    cur = { key: keys[i], from: at };
+  }
+  close(Math.min(keys.length, UNTIL) + 1);
+  return { held, main: held.find((h) => h.ply >= 16) ?? held[0] };
+}
+
+/** The structures a game holds for at least 6 plies from move 6 on (in order), and its main one: the first from move 8 on. */
+export function gameStructures(sans: readonly string[]): { held: HeldStructure[]; main?: HeldStructure } {
+  let pos: Position = startPos();
+  const keys: string[] = [];
+  for (let ply = 0; ply < Math.min(sans.length, UNTIL); ply++) {
     const r: { pos: Position } | undefined = playSan(pos, sans[ply]);
     if (!r) break;
     pos = r.pos;
-    const at = ply + 1;
-    if (at < FROM) continue;
-    const key = structureKey(pos);
-    if (cur?.key === key) continue;
-    close(at);
-    cur = { key, from: at };
+    keys.push(ply + 1 >= FROM ? structureKey(pos) : '');
   }
-  close(ply + 1);
-  return { held, main: held.find((h) => h.ply >= 16) ?? held[0] };
+  return heldStructures(keys);
+}
+
+/**
+ * The part of a structure that never changes within a group (the d- and e-pawns' squares, which sides have
+ * a c- or f-pawn): structures that can be near each other share it (the games database files them by it).
+ */
+export function structureFamily(key: string): string {
+  return key
+    .split(' | ')
+    .map((half) => {
+      const toks = half.slice(2).split(' ').filter(Boolean);
+      return toks.filter((t) => 'cdef'.includes(t[0])).map((t) => ('cf'.includes(t[0]) ? t[0] : t)).join(' ');
+    })
+    .join(' | ');
 }
 
 export interface StructureGroup<T> {
