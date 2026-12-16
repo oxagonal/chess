@@ -212,7 +212,7 @@ export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, struc
   if (!s.loaded) return null;
   if (!s.youtubeApiKey || !s.youtubeChannels.length)
     return (
-      <div className="vf muted small">
+      <div className="muted small">
         To find YouTube videos about this position, add your YouTube API key and a few channels in{' '}
         <a href={href('settings')}>Settings → YouTube videos</a>.
       </div>

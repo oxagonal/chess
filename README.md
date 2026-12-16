@@ -289,10 +289,12 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   are kept, fewer for players with that many games) and shared by every explorer pane, so switching tabs,
   panes or pages doesn't count them again; games that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
   games, Players) on this device.
-- **YouTube videos** (Settings → YouTube videos, and the `VideoFinder` panel) — videos about the position on
-  the board, from YouTube channels you choose, read with YouTube's official Data API v3 and an API key of
-  your own (free: you make it in Google Cloud and restrict it to this site's address and the YouTube Data
-  API; Settings has the steps). Nothing is downloaded or scraped from YouTube: the videos play there.
+- **YouTube videos** (Settings → YouTube videos) — videos about the position on the board, in the builder's
+  *Videos* pane (on a computer, add it from a pane's **+**) and on each structure's card in Positional, from
+  YouTube channels you choose, read with YouTube's official Data API v3 and an API key of your own (free:
+  you make it in Google Cloud and restrict it to this site's address and the YouTube Data API; Settings has
+  the steps). The key stays on the device you paste it on, like the Lichess login: it isn't synced or put
+  in backups. Nothing is downloaded or scraped from YouTube: the videos play there.
   The index keeps each video's title, a shortened description, tags, chapters (the timestamps in its
   description, "12:30 Sicilian Four Knights"), length and the game links in its description, on each device
   in a database of its own (`tabiya-videos`, never synced and not in backups). An update asks only for the
