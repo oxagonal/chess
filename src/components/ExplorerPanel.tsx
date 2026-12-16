@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { EXPLORER_COLUMNS_VERSION, updateSettings, useSettings, type ExplorerColumn } from '../db/settings';
+import { DEFAULT_SETTINGS, EXPLORER_COLUMNS_VERSION, updateSettings, useSettings, type ExplorerColumn } from '../db/settings';
 import { ConnectLichessButton } from './LichessConnect';
 import { fetchExplorer, onExplorerStatus, paramsLabel, type ExplorerParams } from '../services/explorer';
 import { lichessParams, MASTERS } from '../services/coverage';
@@ -15,11 +15,13 @@ import { PlayersBar, filterBySource, useGrowingIndex, useHeldGames, usePlayerGam
 import { accountsOf, siteName } from '../lib/players';
 import { useRecentGames } from '../hooks';
 import { GameRangeSelect } from './GameRangeSelect';
+import { rangeLabel } from '../lib/gameRange';
 import { TableWrap, WdlBar, agoLabel, agoShort, fmtDate, shortCount } from './ui';
 import { oneIn, oneInShort } from '../lib/coverage';
 import { cloudMoveEvals, engineLinesFor, evalScore, formatEval, onEngineLines, type EngineLine, type MoveEval } from '../services/engine';
 import { href } from '../router';
 import { LocalGames, SampleGames } from './ExplorerGames';
+import { SOURCE_ICONS, VIEW_ICONS } from './paneIcons';
 import type { RepGraph } from '../lib/graph';
 import type { RepMove } from '../lib/types';
 import { useWeights } from './Weigh';
@@ -108,7 +110,7 @@ function useMoveEvals(key: string, ucis: string[], enabled: boolean): Map<string
  * button or above it when there's no room — clear of the phone's tab bar — and follows the button
  * when the page or a pane scrolls.
  */
-function ColumnsMenu({ value }: { value: ExplorerColumn[] }) {
+function ColumnsMenu({ value, top, marked }: { value: ExplorerColumn[]; top?: ReactNode; marked?: boolean }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -161,9 +163,9 @@ function ColumnsMenu({ value }: { value: ExplorerColumn[] }) {
     <>
       <button
         ref={button}
-        className={`small ghost explorer-cols ${open ? 'is-open' : ''}`}
-        title="Choose columns"
-        aria-label="Choose columns"
+        className={`small ghost explorer-cols ${open ? 'is-open' : ''} ${marked ? 'marked' : ''}`}
+        title="Explorer settings: columns and which games"
+        aria-label="Explorer settings"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
@@ -171,7 +173,8 @@ function ColumnsMenu({ value }: { value: ExplorerColumn[] }) {
       </button>
       {open &&
         createPortal(
-          <div ref={pop} className="menu-pop columns-pop" role="dialog" aria-label="Columns" style={at ? { top: at.top, left: at.left } : { visibility: 'hidden' }}>
+          <div ref={pop} className="menu-pop columns-pop" role="dialog" aria-label="Explorer settings" style={at ? { top: at.top, left: at.left } : { visibility: 'hidden' }}>
+            {top && <div className="columns-top">{top}</div>}
             <div className="menu-note muted small">Columns</div>
             {COLUMNS.map((c) => (
               <label key={c.id} className="check" title={c.hint}>
@@ -226,8 +229,15 @@ interface Props {
 }
 
 const TABS: Tab[] = ['lichess', 'masters', 'mine', 'players'];
+/** The sources, as the strip at the top shows them (the short names on a narrow pane). */
+const SOURCES: { id: Tab; label: string; short: string; title?: string }[] = [
+  { id: 'lichess', label: 'Lichess', short: 'Lichess' },
+  { id: 'masters', label: 'Masters', short: 'Masters', title: 'Over-the-board games between masters (Lichess’s masters database)' },
+  { id: 'mine', label: 'My games', short: 'Mine', title: 'Your own games with this color' },
+  { id: 'players', label: 'Players', short: 'Players', title: 'A player you’re preparing for' },
+];
 const tabKey = (name: string) => `chess-prep:explorerTab:${name}`;
-/** Each pane's view: the moves played here, or the games. */
+/** Each pane's view: Table (the moves played here) or List (the games). */
 type View = 'moves' | 'games';
 const viewKey = (name: string) => `chess-prep:explorerView:${name}`;
 
@@ -464,36 +474,55 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   return (
     <div className="panel explorer">
       {title && <h3>{title}</h3>}
-      <div className="tabs ex-tabs">
-        <button
-          className={tab === 'lichess' ? 'active' : ''}
-          onClick={() => setTab('lichess')}
-          title={`Lichess games at your rating: ${lichessParams(settings).ratings.join('/')} · ${lichessParams(settings).speeds.join(', ')} (change in Settings)`}
-        >
-          Lichess
-        </button>
-        <button className={tab === 'masters' ? 'active' : ''} onClick={() => setTab('masters')}>
-          Masters
-        </button>
-        <button className={tab === 'mine' ? 'active' : ''} onClick={() => setTab('mine')}>
-          My games
-        </button>
-        <button className={tab === 'players' ? 'active' : ''} onClick={() => setTab('players')}>
-          Players
-        </button>
-        {/* The rating bands and speeds are in the Lichess tab's tooltip, to keep this row short. On a narrow pane these go to a second line. */}
-        <div className="ex-tools">
-        {tab === 'mine' && <GameRangeSelect setting="opponentRange" />}
-        <div className="segmented ex-view" role="group" aria-label="Show">
-          <button className={view === 'moves' ? 'active' : ''} onClick={() => setView('moves')} title="The moves played here">
-            Moves
-          </button>
-          <button className={view === 'games' ? 'active' : ''} onClick={() => setView('games')} title="The games through this position, with the moves after it">
-            Games
-          </button>
+      {/* One row: where the games come from (like the Repertoire tab's views), the moves or the games, and ⚙ (columns, which of your games, the Lichess pool). */}
+      <div className="ex-head">
+        <div className="src-tabs" role="tablist" aria-label="Games from">
+          {SOURCES.map((src) => (
+            <button
+              key={src.id}
+              role="tab"
+              aria-selected={tab === src.id}
+              className={`src-tab s-${src.id} ${tab === src.id ? 'active' : ''}`}
+              onClick={() => setTab(src.id)}
+              title={src.id === 'lichess' ? `Lichess games at your rating: ${lichessParams(settings).ratings.join('/')} · ${lichessParams(settings).speeds.join(', ')} (change in Settings)` : src.title}
+            >
+              <span className="src-tab-icon">{SOURCE_ICONS[src.id]}</span>
+              <span className="src-long">{src.label}</span>
+              <span className="src-short">{src.short}</span>
+            </button>
+          ))}
         </div>
-        {view === 'moves' && <ColumnsMenu value={settings.explorerColumns} />}
+        <div className="ex-view" role="group" aria-label="Show">
+          {(['moves', 'games'] as View[]).map((v) => (
+            <button
+              key={v}
+              className={view === v ? 'active' : ''}
+              onClick={() => setView(v)}
+              aria-pressed={view === v}
+              title={v === 'moves' ? 'Table: the moves played here, how often and how they scored' : 'List: the games through this position, newest first, with the moves after it'}
+              aria-label={v === 'moves' ? 'Table' : 'List'}
+            >
+              {VIEW_ICONS[v]}
+              <span className="ex-view-label">{v === 'moves' ? 'Table' : 'List'}</span>
+            </button>
+          ))}
         </div>
+        <ColumnsMenu
+          value={settings.explorerColumns}
+          marked={tab === 'mine' && settings.opponentRange !== DEFAULT_SETTINGS.opponentRange}
+          top={
+            tab === 'mine' ? (
+              <label className="columns-range">
+                <span className="muted small">Your games from</span>
+                <GameRangeSelect setting="opponentRange" />
+              </label>
+            ) : tab === 'lichess' ? (
+              <div className="muted small">
+                Lichess games rated {lichessParams(settings).ratings.join(', ')} · {lichessParams(settings).speeds.join(', ')}. <a href={href('settings')}>Change in Settings</a>
+              </div>
+            ) : undefined
+          }
+        />
       </div>
       {tab === 'players' && <PlayersBar
           playerId={playerId}
@@ -718,8 +747,9 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
             // All the games here, as Lichess shows under its moves.
             <tfoot>
               <tr className="ex-total">
-                <td title="Every game that reached this position">
+                <td title={`Every game that reached this position${tab === 'mine' ? ` (${rangeLabel(settings.opponentRange).toLowerCase()}; change with ⚙)` : ''}${data.opening ? ` · ${data.opening.eco} ${data.opening.name}` : ''}`}>
                   <b>Σ</b>
+                  {tab === 'mine' && <span className="ex-total-range">{rangeLabel(settings.opponentRange).replace(/^Last /, '')}</span>}
                 </td>
                 {cols.has('games') && (
                   <td className="num nowrap" title={`${total.toLocaleString()} games${altNames && data.alt ? `: ${data.alt.toLocaleString()} from ${altNames}` : ''}`}>
@@ -812,25 +842,6 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
             )}
           </>
         ))}
-      {data && total > 0 && (
-        <div className="row muted small" style={{ marginTop: 6 }}>
-          <span>
-            {total.toLocaleString()} games
-            {altNames && data.alt ? (
-              <>
-                {' · '}
-                <span className="alt-count">{data.alt.toLocaleString()}</span> from {altNames}
-              </>
-            ) : altNames ? (
-              ` · none from ${altNames}`
-            ) : (
-              ''
-            )}
-            {fromGames && data.lastPlayed ? ` · last reached ${agoLabel(data.lastPlayed)}` : ''}
-            {data.opening ? ` · ${data.opening.eco} ${data.opening.name}` : ''}
-          </span>
-        </div>
-      )}
     </div>
   );
 }

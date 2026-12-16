@@ -226,18 +226,21 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
 - **Material** (builder, game review, puzzles): above and below the board, the pieces each side is up and
   +points for the side ahead, like Lichess. In the builder on a phone it's off until you turn it on (More →
   Show the material count by the board).
-- **Under the board** (builder, game review): *Analyze on Lichess*, *Chessable* — its opening explorer opens
-  with the position's FEN already copied, to paste into its FEN box (its address can't take a position) — and
-  the FEN with a Copy button.
+- **Under the board** (game review; in the builder, the **Position ▾** menu beside the move buttons, and ⋯ on a
+  phone): *Analyze on Lichess*, *Chessable* — its opening explorer opens with the position's FEN already
+  copied, to paste into its FEN box (its address can't take a position) — and the FEN with a Copy button.
 - **Stockfish's lines**: click a line to play its first move, or a move in it to play the line up to there. With a
   mouse, pointing at a move in a line shows a small board with the position after it, turned like yours.
 - **On a phone** the builder and the game review work like the Lichess and Chess.com apps: Stockfish sits
   at the top (switch it on or off there — phones keep their own engine settings, e.g. fewer lines), the
   board stays on screen, the moves, explorer, computer review and the rest are tabs under it (each
   scrolling in its own box), and the move buttons sit at the bottom. Drag the grip under the board to make it
-  smaller. Whenever the board leaves room beside it, the evaluation bar goes there, and Stockfish's own bar
-  row at the top folds away (its switch and ⚙ move to the end of the first line), so the board gets that
-  height back; in a review, where the game left your prep pops up over the Review tab at that move, and *← Games*
+  smaller. With Stockfish on, its evaluation bar sits beside the board (as in the Lichess app) and its own bar
+  row at the top folds away (its switch and ⚙ move to the end of the first line), so the tabs get that height;
+  the tabs under the board are a strip like the Repertoire tab's views, each with its icon and color (Moves
+  green, Explorer pink, Coverage blue, the same colors as the studio's pane tabs on a computer). In the
+  builder the Moves tab keeps only *+ Add line* at its top; *Train from here* and *Auto-add moves* are in ⋯
+  (with a slim line over the moves while Auto-add is on). In a review, where the game left your prep pops up over the Review tab at that move, and *← Games*
   in the bottom row goes back to the list.
 - **In a narrow window** (half a computer screen, a tablet held upright) nothing scrolls either: the studio
   keeps a layout of its own for narrow windows (the board as big as fits, Stockfish, the moves and the review
@@ -318,8 +321,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Badges: ⚡ on a reply after which only one or two of your moves hold (a sharp line), and ↻ on your usual
   move — what you answer their last move with elsewhere (…Bg4 → h3), else a move you play in several
   other positions — when it's about as good as the best here.
-- **Moves or Games** — each explorer pane has two views, switched at the top (remembered per pane): the
-  moves played here, or the games. In *My games* and *Players*, *Games* lists every game that reached the
+- **The explorer's top row** — the sources (Lichess, Masters, My games, Players) as one strip with an icon
+  and color each, *Table* / *List* beside it, and ⚙ for the columns, which of your games count (My games;
+  the period also shows in the Σ row, and ⚙ gets a dot when it's not the usual year) and the Lichess pool.
+  On a narrow pane the strip drops its icons and says *Mine*. *Players* is one row: the player, their color,
+  which of their games, ⓘ for where the games come from, and ⋯.
+- **Table or List** — each explorer pane has two views, switched at the top (remembered per pane):
+  *Table*, the moves played here, or *List*, the games. In *My games* and *Players*, *List* shows every game that reached the
   position (any move order), newest first, with the date, players and ratings, result (yours in color), time
   control, the move played here and the moves after it, and ↗ to open one of your games at that move. In
   *Lichess* and *Masters* it lists the explorer's example games (Lichess's four highest rated and four most

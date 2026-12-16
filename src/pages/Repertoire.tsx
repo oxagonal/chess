@@ -19,8 +19,9 @@ import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
 import { Board } from '../components/Board';
 import { MaterialBalance } from '../components/MaterialBalance';
 import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
+import { PANE_ICONS } from '../components/paneIcons';
 import { EvalBar } from '../components/EvalBar';
-import { PositionMenuItems, PositionTools } from '../components/PositionTools';
+import { PositionMenuItems } from '../components/PositionTools';
 import { RepertoireHub } from './MapPage';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { InlineMoves } from '../components/InlineMoves';
@@ -900,8 +901,30 @@ export function Builder({
       {phone ? (
         // One row on a phone: the links and the notation choice wait in a menu.
         <MoreMenu label="More">
+          {/* (On a phone the Moves tab keeps only + Add line at its top: training from here and Auto-add are here.) */}
+          {!onDone && !zen && inRep && !(cursor === 0 && graph.size === 0) && (
+            <>
+              <div className="menu-note muted small">{cursor === 0 ? 'Train this chapter' : 'Train from here'}</div>
+              <button disabled={!branchCounts.learn} onClick={() => navigate('train', { rep: rep.id, mode: 'learn', at: key, t: String(Date.now()) })}>
+                Learn the new moves <span className="badge new">{branchCounts.learn}</span>
+              </button>
+              <button disabled={!branchCounts.review} onClick={() => navigate('train', { rep: rep.id, mode: 'review', at: key, t: String(Date.now()) })}>
+                Review the due ones <span className="badge due">{branchCounts.review}</span>
+              </button>
+              <button disabled={!branchCounts.all} onClick={() => navigate('train', { rep: rep.id, mode: 'drill', at: key, t: String(Date.now()) })}>
+                Go over every move <span className="badge">{branchCounts.all}</span>
+              </button>
+              <div className="menu-sep" />
+            </>
+          )}
+          {!zen && (
+            <button onClick={() => updateSettings({ builderAutoAdd: !autoAdd })} title="Every move you play on the board is saved into the repertoire immediately">
+              Auto-add moves: <b>{autoAdd ? 'on' : 'off'}</b>
+            </button>
+          )}
           {!onDone && (
             <>
+              <div className="menu-note muted small">This chapter</div>
               <button onClick={() => navigate('train', { rep: rep.id, mode: 'learn' })}>
                 Learn <span className="badge new">{newCount}</span>
               </button>
@@ -1086,9 +1109,19 @@ export function Builder({
   const lineEndHere = !!planEnd && planEnd.mine && !graph.childrenOf(planEnd.toKey).some((m) => !untrained.has(m.id));
   const movesPanel = (
     <div className="panel moves-panel">
+      {phone && !zen && autoAdd && (
+        <div className="ex-flag auto-flag">
+          Auto-add is on: moves you play are saved{' '}
+          <button className="linklike" onClick={() => updateSettings({ builderAutoAdd: false })}>
+            Turn off
+          </button>
+        </div>
+      )}
+      {(!phone || zen || !!message || missingUpToCursor) && (
       <div className="row moves-head">
         <h3 style={{ margin: 0 }}>Moves</h3>
-        <span className="spacer" />
+        {/* The opening's name shares the row with the buttons (on a phone it has a line of its own). */}
+        {!zen && !phone ? <OpeningName keys={[START_KEY, ...line.slice(0, cursor).map((m) => m.key)]} /> : <span className="spacer" />}
         {!zen && (
           <>
             {/* One place for Add line, what it said, and Train this line: the row doesn't shift as they take turns. */}
@@ -1107,16 +1140,16 @@ export function Builder({
                     Train from here
                   </button>
                 ) : (
-                  <TrainFromHere
-                    whole={cursor === 0}
-                    counts={branchCounts}
-                    go={(mode) => navigate('train', { rep: rep.id, mode, at: key, t: String(Date.now()) })}
-                  />
+                  !phone && (
+                    <TrainFromHere
+                      whole={cursor === 0}
+                      counts={branchCounts}
+                      go={(mode) => navigate('train', { rep: rep.id, mode, at: key, t: String(Date.now()) })}
+                    />
+                  )
                 ))
               )}
             </span>
-            {/* On a phone the bottom row has Next gap (or Continue) instead. */}
-            {phone && autoAddToggle}
             {!phone && (
               <span className="seg" title="How to show the moves · right-click a move to annotate it (symbols and a note)">
                 <button className={`small ${nav === 'scoresheet' ? 'active' : ''}`} onClick={() => updateSettings({ builderNav: 'scoresheet' })}>
@@ -1130,7 +1163,8 @@ export function Builder({
           </>
         )}
       </div>
-      {!zen && <OpeningName keys={[START_KEY, ...line.slice(0, cursor).map((m) => m.key)]} />}
+      )}
+      {!zen && phone && <OpeningName keys={[START_KEY, ...line.slice(0, cursor).map((m) => m.key)]} />}
       {/* (On a phone the tab scrolls to the current move, so there the note goes under the moves, by it.) */}
       {!zen && !phone && gapNote('moves')}
       {!zen &&
@@ -1266,8 +1300,6 @@ export function Builder({
       {inColor && doneFrom(coverage?.coverage?.[key]) && !(live.running || live.stale) && <span className="good-text"> ✓</span>}
     </span>
   );
-  // Lichess analysis and the FEN to copy (e.g. into Chessable) — not while playing from memory.
-  const positionTools = <PositionTools pos={pos} ply={cursor} orientation={orientation} />;
   const board = (
     <Board
       pos={pos}
@@ -1324,9 +1356,14 @@ export function Builder({
         <span className="spacer" />
         {gapControl}
         {autoAddToggle}
+        {/* Lichess, Chessable and the FEN, in a menu: the board keeps one row of controls under it. */}
+        {!zen && !phone && (
+          <MoreMenu label="This position elsewhere: Lichess, Chessable, FEN" trigger="Position ▾" triggerClass="small">
+            <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} />
+          </MoreMenu>
+        )}
         {continueButton}
       </div>
-      {!zen && !phone && positionTools}
     </>
   );
   // Each explorer pane remembers its tab (Lichess, Masters, My games, Players).
@@ -1412,11 +1449,13 @@ export function Builder({
         engine={!zen && <EnginePanel top fenKey={key} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} orientation={orientation} />}
         tabs={
           zen
-            ? [{ id: 'memory', label: 'Play from memory', content: <>{memoryPanel}{movesPanel}</> }]
+            ? [{ id: 'memory', label: 'Play from memory', kind: 'moves', icon: PANE_ICONS.moves, content: <>{memoryPanel}{movesPanel}</> }]
             : [
                 {
                   id: 'moves',
                   label: 'Moves',
+                  kind: 'moves',
+                  icon: PANE_ICONS.moves,
                   content: (
                     <>
                       {pastePanel}
@@ -1425,10 +1464,10 @@ export function Builder({
                     </>
                   ),
                 },
-                { id: 'explorer', label: 'Explorer', content: explorerIn('builder') },
+                { id: 'explorer', label: 'Explorer', kind: 'explorer', icon: PANE_ICONS.explorer, content: explorerIn('builder') },
                 // (Chapters: the switcher on the chapter's name, at the top.)
                 // How often games reach this position, on the tab itself: no need to open it to see.
-                { id: 'coverage', label: 'Coverage', mark: reachMark, content: coverageBox },
+                { id: 'coverage', label: 'Coverage', kind: 'coverage', icon: PANE_ICONS.coverage, mark: reachMark, content: coverageBox },
               ]
         }
         // The arrows, then Next gap (from any tab), or Continue when opened from a training session.

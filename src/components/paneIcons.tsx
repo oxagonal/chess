@@ -1,0 +1,112 @@
+/**
+ * Line icons for the builder's panes and the explorer's sources (16×16 by default, drawn in the
+ * current color), in the style of the Repertoire tab's views. Each pane has a color of its own
+ * (styles.css, `.k-<kind>` sets --kc): Moves green, Explorer pink, Coverage blue (as on the
+ * Repertoire tab), Stockfish amber; the rest stay gray.
+ */
+import type { ReactNode } from 'react';
+
+function Svg({ children, w = 2 }: { children: ReactNode; w?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+export const PANE_ICONS: Record<string, ReactNode> = {
+  // A scoresheet: numbered rows.
+  moves: (
+    <Svg>
+      <path d="M4 6h2M4 12h2M4 18h2M9.5 6H20M9.5 12H20M9.5 18H16" />
+    </Svg>
+  ),
+  // A compass: where the games go from here.
+  explorer: (
+    <Svg>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m15.5 8.5-2 5-5 2 2-5z" />
+    </Svg>
+  ),
+  // A target, as on the Repertoire tab.
+  coverage: (
+    <Svg w={2.2}>
+      <circle cx="12" cy="12" r="8" />
+      <circle cx="12" cy="12" r="3.8" />
+      <circle cx="12" cy="12" r="0.9" fill="currentColor" />
+    </Svg>
+  ),
+  // A pulse: the engine thinking.
+  stockfish: (
+    <Svg>
+      <path d="M3 12h4l2.5-6 4 12 2.5-6h5" />
+    </Svg>
+  ),
+  board: (
+    <Svg w={1.8}>
+      <rect x="4" y="4" width="16" height="16" rx="1.5" />
+      <path d="M4 12h16M12 4v16" />
+      <path d="M4 8h4M8 4v4M12 16h4M16 12v8M8 12v4M4 16h4M16 4v4M12 8h4M20 8h-4" opacity=".55" />
+    </Svg>
+  ),
+  chapters: (
+    <Svg w={1.9}>
+      <path d="M3 5.5h6a3 3 0 0 1 3 3V20a2.5 2.5 0 0 0-2.5-2.5H3z" />
+      <path d="M21 5.5h-6a3 3 0 0 0-3 3V20a2.5 2.5 0 0 1 2.5-2.5H21z" />
+    </Svg>
+  ),
+  tablebase: (
+    <Svg w={1.9}>
+      <ellipse cx="12" cy="6" rx="7.5" ry="2.8" />
+      <path d="M4.5 6v12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8" />
+    </Svg>
+  ),
+};
+
+export const SOURCE_ICONS: Record<'lichess' | 'masters' | 'mine' | 'players', ReactNode> = {
+  // Online games: a globe.
+  lichess: (
+    <Svg w={1.9}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5z" />
+    </Svg>
+  ),
+  // The masters: a crown.
+  masters: (
+    <Svg w={1.9}>
+      <path d="M4 17.5 3 7.5l5 4 4-6 4 6 5-4-1 10z" />
+      <path d="M4.5 20.5h15" />
+    </Svg>
+  ),
+  // Your games: you.
+  mine: (
+    <Svg w={1.9}>
+      <circle cx="12" cy="8" r="3.8" />
+      <path d="M4.5 20.5c.8-4 3.7-6 7.5-6s6.7 2 7.5 6" />
+    </Svg>
+  ),
+  // Scouting a player: binoculars.
+  players: (
+    <Svg w={1.9}>
+      <circle cx="6.8" cy="15.5" r="3.6" />
+      <circle cx="17.2" cy="15.5" r="3.6" />
+      <path d="M10.4 15.5h3.2M5 12l2-7h2.5l.5 7M19 12l-2-7h-2.5l-.5 7" />
+    </Svg>
+  ),
+};
+
+/** The explorer's two views: the moves (rows with bars), the games (stacked cards). */
+export const VIEW_ICONS: Record<'moves' | 'games', ReactNode> = {
+  moves: (
+    <Svg>
+      <path d="M4 6.5h4M4 12h4M4 17.5h4" />
+      <path d="M11 6.5h9M11 12h6M11 17.5h3" strokeWidth="3" />
+    </Svg>
+  ),
+  games: (
+    <Svg w={1.9}>
+      <rect x="4" y="4" width="16" height="6.5" rx="1.5" />
+      <rect x="4" y="13.5" width="16" height="6.5" rx="1.5" />
+    </Svg>
+  ),
+};

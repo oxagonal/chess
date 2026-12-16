@@ -10,16 +10,19 @@
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  DockviewDefaultTab,
   DockviewReact,
   themeDark,
   type DockviewApi,
   type DockviewPanelApi,
   type IDockviewHeaderActionsProps,
+  type IDockviewPanelHeaderProps,
   type IDockviewPanelProps,
   type IWatermarkPanelProps,
 } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import { useMediaQuery } from '../hooks';
+import { PANE_ICONS } from './paneIcons';
 
 /** Below this width the studio uses its narrow layout (too narrow for three columns). */
 export const NARROW_STUDIO_QUERY = '(max-width: 1099px)';
@@ -195,6 +198,17 @@ function Watermark({ containerApi }: IWatermarkPanelProps) {
 
 const components = { panel: PanelBody };
 
+/** A pane's tab: its icon in the pane's color (as on the phone's tabs and the Repertoire tab's views), then dockview's own tab. */
+function PaneTab(props: IDockviewPanelHeaderProps<{ type?: string }>) {
+  const kind = props.params?.type ?? '';
+  return (
+    <div className={`pane-tab k-${kind}`}>
+      {PANE_ICONS[kind] && <span className="pane-tab-icon">{PANE_ICONS[kind]}</span>}
+      <DockviewDefaultTab {...props} />
+    </div>
+  );
+}
+
 interface StudioProps {
   /** Where the layout is saved (per device; the narrow layout under this plus ":narrow"). */
   storageKey: string;
@@ -295,6 +309,7 @@ function StudioDock({ storageKey, panels, defaultLayout, resetSignal = 0, narrow
         className="studio-dock"
         theme={themeDark}
         components={components}
+        defaultTabComponent={PaneTab}
         rightHeaderActionsComponent={AddMenu}
         watermarkComponent={Watermark}
         getTabContextMenuItems={() => ['maximize', 'float', 'separator', 'close', 'closeOthers']}

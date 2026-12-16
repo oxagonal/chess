@@ -1330,6 +1330,9 @@ button.take-back { white-space: nowrap; }
 .builder-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
 .builder-head h1 { margin: 0; font-size: 22px; }
 .moves-head { margin-bottom: 6px; gap: 6px; }
+/* The opening's name on the left of the Moves header, cut short (…) before the buttons give way. */
+.moves-head > .opening-name { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moves-head > form.opening-name { flex: 1 1 100%; }
 /* Add line / Train this line take turns in one place, so what follows them doesn't move. */
 .moves-slot { display: inline-flex; min-width: 104px; }
 /* Next gap, with how many are left under it; at your goal, ✓ Done and Go deeper. */
@@ -1373,6 +1376,13 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
   --dv-tabs-and-actions-container-height: 32px;
 }
 .studio-dock .dv-groupview { border-radius: 8px; overflow: hidden; }
+/* Pane tabs: the pane's icon in its color, and the shown pane underlined in it (styles: .k-<kind>). */
+.pane-tab { display: flex; align-items: center; gap: 6px; height: 100%; box-sizing: border-box; }
+.pane-tab-icon { display: inline-flex; width: 14px; height: 14px; flex: none; color: var(--kc, var(--muted)); opacity: .75; }
+.pane-tab-icon svg { width: 100%; height: 100%; }
+.dv-tab.dv-active-tab .pane-tab { box-shadow: inset 0 -2px 0 var(--kc, var(--accent)); }
+.dv-tab.dv-active-tab .pane-tab-icon { opacity: 1; }
+.pane-tab > .dv-default-tab { font-weight: 600; }
 .studio-body { height: 100%; overflow: auto; }
 .studio-inner { min-height: 0; }
 .studio-body:has(.board-pane) .studio-inner, .studio-body:has(.moves-panel) .studio-inner { height: 100%; }
@@ -1434,10 +1444,58 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
 .sync-line { line-height: 1.5; }
 .sync-failed { color: var(--bad); }
 
-/* Explorer header: one compact row of database tabs (the heading is the pane's tab in the studio). */
-.explorer .tabs { margin-bottom: 6px; align-items: center; }
-.explorer .tabs button { padding: 5px 9px; font-size: 13px; }
-.explorer .tabs select { padding: 2px 6px; font-size: 12.5px; }
+/* Explorer header: one row, the sources as a strip like the Repertoire tab's views (each with its icon and
+   color: Lichess gray, Masters gold, yours green, a player's purple), the Moves / Games view, and ⚙.
+   On a narrow pane the strip drops its icons and shortens My games to Mine, and the view keeps its icons. */
+.panel.explorer { container: explorer / inline-size; }
+.ex-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.src-tabs { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 2px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 10px; }
+button.src-tab {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 30px; padding: 3px 4px; border: none; border-radius: 8px;
+  background: transparent; color: var(--muted); font-size: 13px; font-weight: 650; white-space: nowrap;
+}
+button.src-tab:hover:not(:disabled) { background: var(--panel2); color: var(--text); }
+button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: var(--panel3); color: var(--text); box-shadow: inset 0 -2px 0 var(--sc); }
+.src-tab-icon { display: inline-flex; width: 14px; height: 14px; color: var(--sc); flex: none; }
+.src-tab-icon svg, .ex-view svg { width: 100%; height: 100%; }
+.src-tab .src-short { display: none; }
+.src-tab > span:not(.src-tab-icon) { overflow: hidden; text-overflow: ellipsis; }
+.s-lichess { --sc: #cfc9bf; }
+.s-masters { --sc: #e2b13c; }
+.s-mine { --sc: var(--accent); }
+.s-players { --sc: var(--alt); }
+.ex-view { flex: none; display: inline-flex; gap: 2px; padding: 2px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 10px; }
+.ex-view button { display: inline-flex; align-items: center; gap: 5px; min-height: 30px; padding: 3px 8px; border: none; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 650; }
+.ex-view button > svg { width: 15px; height: 15px; flex: none; }
+.ex-view button:hover:not(:disabled) { background: var(--panel2); color: var(--text); }
+.ex-view button.active, .ex-view button.active:hover:not(:disabled) { background: var(--panel3); color: var(--text); }
+.ex-head .explorer-cols { flex: none; min-height: 30px; padding: 3px 7px; position: relative; }
+/* ⚙ with a dot: which of your games is set away from its default. */
+.explorer-cols.marked::after { content: ''; position: absolute; top: 4px; right: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.columns-top { padding: 6px 10px 8px; border-bottom: 1px solid var(--border-soft); margin-bottom: 4px; max-width: 260px; line-height: 1.45; }
+.columns-range { display: flex; flex-direction: column; gap: 4px; }
+.ex-total-range { margin-left: 6px; font-size: 10.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+@container explorer (max-width: 560px) {
+  .ex-view-label { display: none; }
+  .ex-view button { padding: 3px 7px; }
+}
+@container explorer (max-width: 440px) {
+  .src-tab-icon, .src-tab .src-long { display: none; }
+  .src-tab .src-short { display: inline; }
+  button.src-tab { font-size: 12.5px; }
+  .scout-as-long { display: none; }
+  .scout-row > .scout-source { max-width: 92px; }
+}
+/* Players: one row (who, their color, which games, ⓘ, ⋯). */
+.scout-row { display: flex; align-items: center; gap: 5px; }
+.scout-row > * { flex: none; }
+.scout-row > .scout-pick { flex: 1 1 110px; min-width: 0; }
+.scout-row > .scout-source { flex: 0 1 auto; min-width: 0; max-width: 150px; }
+.scout-as button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; }
+.scout-as-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.scout-as-dot.white { background: #eceae6; }
+.scout-as-dot.black { background: #151412; }
+.scout-info.is-open { color: var(--text); background: var(--panel2); }
 .studio-inner > .explorer > h3 { display: none; }
 /* In a studio pane the win-rate bars take whatever width the pane has left, instead of a fixed minimum
    that pushes them off the edge of a narrow pane. */
@@ -1569,7 +1627,7 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
   .main:has(> .phone-studio) { padding: calc(6px + var(--studio-top, 0px)) 0 calc(62px + env(safe-area-inset-bottom)); }
   .phone-studio {
     height: calc(100dvh - var(--safe-top) - 6px - var(--studio-top, 0px) - 62px - env(safe-area-inset-bottom));
-    display: flex; flex-direction: column; gap: 6px; container-type: size; font-size: 13px;
+    display: flex; flex-direction: column; gap: 5px; container-type: size; font-size: 13px;
   }
   .phone-studio > * { flex: none; margin-inline: 8px; }
   /* The board (with the evaluation bar on its left when there's room); --ps-scale is set with the grip. */
@@ -1595,7 +1653,6 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
   .ps-tab > .position-tools { padding: 4px 0 6px; }
   /* The tab already says what it is. */
   .ps-tab > .explorer > h3, .ps-tab > .review-panel > .row:first-child > h3, .ps-tab > .takeaways > h3 { display: none; }
-  .ps-tab > .explorer .tabs { margin-bottom: 4px; }
   /* Tables fit the phone: the result bar takes what's left (its numbers go when it's narrow). */
   .ps-tab .table-wrap { margin: 0 -8px; padding: 0 8px; }
   .phone-studio .explorer td.result, .phone-studio .explorer th.result { width: 100%; }
@@ -1603,23 +1660,25 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
   .phone-studio .explorer table th { padding: 4px 4px; letter-spacing: .03em; }
   .phone-studio .explorer table td { padding: 5px 4px; }
   .phone-studio .explorer .list-actions { gap: 1px; }
-  .phone-studio .explorer .list-actions > :is(button, .btn) { min-height: 28px; padding: 2px 5px; }
+  .phone-studio .explorer .list-actions > :is(button, .btn) { min-height: 24px; padding: 1px 6px; }
   .phone-studio .explorer .list-actions .badge { padding: 0 5px; font-size: 10.5px; }
-  .ps-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border-soft); }
+  /* The tabs under the board: a strip like the Repertoire tab's views, each with its icon and color
+     (Moves green, Explorer pink, Coverage blue); each takes the width its name needs, the rest shared. */
+  .ps-tabs { display: flex; gap: 2px; padding: 2px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 10px; }
   .ps-tabs button {
-    flex: 1 1 0; min-width: 0; min-height: 34px; padding: 4px 2px; justify-content: center; gap: 3px;
-    font-size: 12.5px; font-weight: 600; color: var(--muted); background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0;
+    flex: 1 1 auto; min-width: 0; min-height: 28px; padding: 3px 6px; justify-content: center; gap: 4px;
+    font-size: 12.5px; font-weight: 650; color: var(--muted); background: none; border: none; border-radius: 8px;
   }
-  .ps-tabs button:hover:not(:disabled) { background: none; color: var(--text); }
-  .ps-tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+  .ps-tabs button:hover:not(:disabled) { background: var(--panel2); color: var(--text); }
+  .ps-tabs button.active, .ps-tabs button.active:hover:not(:disabled) { color: var(--text); background: var(--panel3); box-shadow: inset 0 -2px 0 var(--kc, var(--accent)); }
+  .ps-icon { display: inline-flex; width: 14px; height: 14px; flex: none; color: var(--kc, currentColor); }
+  .ps-icon svg { width: 100%; height: 100%; }
   /* A tab's name gives way (…) before its mark, e.g. the Coverage tab's 1 in N. */
   .ps-tabs .ps-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .ps-tabs button > :not(.ps-label) { flex: none; }
   .ps-mark { color: var(--good); font-weight: 800; }
-  .ps-reach { font-size: 11.5px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  /* The Coverage tab's "reached 1 in N" under its name (it wouldn't fit beside it). */
-  .ps-tabs button:has(> .ps-reach) { flex-direction: column; gap: 0; line-height: 1.15; padding-block: 2px; }
-  .ps-tabs button > .ps-reach { font-size: 10.5px; }
+  .ps-reach { font-size: 11px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .ps-tabs button.active .ps-reach { color: var(--kc, var(--accent)); }
   /* Over the tabs, at the move it's about (e.g. where the game left your prep). */
   .ps-popup {
     position: absolute; z-index: 6; top: 4px; left: 8px; right: 8px; max-height: calc(100% - 8px); display: flex;
@@ -1701,7 +1760,10 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
   .phone-studio .cov-stat span { font-size: 11.5px; }
   .phone-studio .engine-line { font-size: 12px; }
   .phone-studio .explorer table { font-size: 12.5px; }
-  .phone-studio .explorer .tabs button { font-size: 12px; padding: 4px 8px; min-height: 30px; }
+  .phone-studio .ex-head { margin-bottom: 6px; }
+  .phone-studio .explorer table th { font-size: 10.5px; padding: 3px 4px; }
+  .phone-studio .explorer table td { padding: 4px 4px; }
+  .phone-studio .explorer .wdl { height: 15px; line-height: 15px; }
 }
 
 /* Explorer: ⚙ column chooser, and the 🔍 links to the games behind a row. */
@@ -2044,6 +2106,12 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 /* Each view has a color of its own (its tab, its icon, the top of its panels) — never a data color's
    job: memory green, coverage blue, results violet. */
 :root { --v-memory: #3fae52; --v-coverage: #338ced; --v-results: #d05ea8; }
+/* The builder's panes (the phone's tabs, the studio's pane tabs): the Repertoire tab's colors where they mean the same. */
+.k-moves { --kc: var(--v-memory); }
+.k-explorer { --kc: var(--v-results); }
+.k-coverage { --kc: var(--v-coverage); }
+.k-stockfish { --kc: var(--warn); }
+.k-board, .k-chapters, .k-tablebase { --kc: var(--muted); }
 /* Games' results in the explorer's colors (.wdl): White's wins, draws, Black's wins — light, mid and
    dark, told apart by lightness alone, the number of games inside each part. */
 :root {
@@ -2255,12 +2323,6 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
 .train-moves .segmented { display: flex; }
 .train-moves .segmented button { flex: 1; padding-left: 6px; padding-right: 6px; }
 /* The explorer's games list (ExplorerGames): under the moves. */
-/* The explorer's tab row: the sources, then (on a second line when the pane is narrow) the range, the Moves / Games switch and the columns. */
-.tabs.ex-tabs { flex-wrap: wrap; overflow: visible; row-gap: 0; }
-.ex-tools { margin-left: auto; display: flex; align-items: center; gap: 6px; padding: 2px 0; }
-.tabs .ex-view { flex: none; }
-.tabs .ex-view button { padding: 2px 9px; min-height: 0; font-size: 12px; font-weight: 600; border-bottom: none; background: var(--bg2); }
-.tabs .ex-view button.active { background: var(--accent-strong); color: #fff; }
 .ex-games-about { margin: -4px 0 6px; }
 .ex-g-filter { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .ex-g-filter .chip { background: var(--panel2); border-radius: 999px; padding: 1px 9px; font-weight: 600; }
@@ -2291,3 +2353,6 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
 /* The builder's one-line flags in the explorer: a gap here, or this position's lines kept in another chapter. */
 .ex-flag { margin: 0 0 6px; padding: 3px 8px; border-left: 3px solid var(--border); border-radius: 4px; background: var(--panel2); font-size: 12.5px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ex-flag.gap { border-left-color: var(--warn); }
+/* A line between groups in a menu. */
+.menu-sep { height: 1px; margin: 4px 6px; background: var(--border-soft); }
+.ex-flag.auto-flag { border-left-color: var(--accent); margin: 0 0 4px; }

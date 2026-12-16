@@ -125,6 +125,8 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
   const [editing, setEditing] = useState<Player | 'new' | null>(null);
   // Downloads run in the background: leaving the panel doesn't stop them.
   const downloads = useSyncExternalStore(onDownloads, getDownloads);
+  // Where their games come from (accounts, the games database, PGN): shown when asked.
+  const [detail, setDetail] = useState(false);
 
   // Pick the first player when none (or a deleted one) is selected.
   useEffect(() => {
@@ -182,22 +184,38 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
   const accounts = all.filter((a) => !a.alt).map(accountLabel).join(', ');
   const alts = all.filter((a) => a.alt);
   return (
-    <div className="col scout-bar" style={{ gap: 8 }}>
-      <div className="row" style={{ gap: 6 }}>
-        <select value={playerId ?? ''} onChange={(e) => onSelect(e.target.value)} style={{ flex: '1 1 140px', minWidth: 0 }} aria-label="Player">
+    <div className="col scout-bar" style={{ gap: 6 }}>
+      {/* One row: who, their color, which games, the details (ⓘ) and the actions (⋯). */}
+      <div className="scout-row">
+        <select className="scout-pick" value={playerId ?? ''} onChange={(e) => onSelect(e.target.value)} aria-label="Player">
           {players.map((x) => (
             <option key={x.id} value={x.id}>
               {x.name}
             </option>
           ))}
         </select>
-        <div className="segmented" title="Their color in the games shown">
+        <div className="segmented scout-as" role="group" aria-label="Their color in the games shown">
           {(['white', 'black'] as Color[]).map((col) => (
-            <button key={col} className={`small ${as === col ? 'active' : ''}`} onClick={() => onAs(col)}>
-              as {col === 'white' ? 'White' : 'Black'}
+            <button key={col} className={`small ${as === col ? 'active' : ''}`} onClick={() => onAs(col)} title={`Their games as ${col === 'white' ? 'White' : 'Black'}`} aria-pressed={as === col}>
+              <span className={`scout-as-dot ${col}`} aria-hidden />
+              <span className="scout-as-long">as {col === 'white' ? 'White' : 'Black'}</span>
             </button>
           ))}
         </div>
+        {c && total > 0 && (
+          <select className="scout-source" value={source} onChange={(e) => onSource(e.target.value as ScoutSource)} aria-label="Which games">
+            <option value="all">All {total}</option>
+            <option value="online" disabled={!c.online}>
+              Online {c.online}
+            </option>
+            <option value="otb" disabled={!otbCount}>
+              Over the board {otbCount}
+            </option>
+          </select>
+        )}
+        <button className={`small ghost scout-info ${detail ? 'is-open' : ''}`} onClick={() => setDetail(!detail)} title="Where their games come from" aria-expanded={detail}>
+          ⓘ
+        </button>
         <MoreMenu label="Player actions">
           <button onClick={() => setEditing('new')}>Add a player…</button>
           {p && <button onClick={() => setEditing(p)}>Edit {p.name}…</button>}
@@ -213,21 +231,7 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
           )}
         </MoreMenu>
       </div>
-      {c && total > 0 && (
-        <div className="segmented scout-sources" role="group" aria-label="Which games">
-          {(
-            [
-              ['all', `All ${total}`],
-              ['online', `Online ${c.online}`],
-              ['otb', `Over the board ${otbCount}`],
-            ] as [ScoutSource, string][]
-          ).map(([k, label]) => (
-            <button key={k} className={`small ${source === k ? 'active' : ''}`} disabled={k !== 'all' && (k === 'online' ? !c.online : !otbCount)} onClick={() => onSource(k)}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      {(detail || busy || !c || total === 0) && (
       <div className="muted small scout-detail">
         {busy && p ? (
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -286,6 +290,7 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
           'Loading…'
         )}
       </div>
+      )}
       {p && c && !busy && total === 0 && (
         <div className="note col" style={{ gap: 6 }}>
           <b>No games for {p.name} yet.</b>

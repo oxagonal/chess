@@ -7,6 +7,9 @@ export interface PhoneTab {
   label: string;
   /** A small mark beside the label (e.g. ✓ for a reviewed game). */
   mark?: ReactNode;
+  /** An icon before the label, in the tab's color (`kind`: styles.css `.k-<kind>`). */
+  icon?: ReactNode;
+  kind?: string;
   content: ReactNode;
 }
 
@@ -21,9 +24,8 @@ export interface PhoneTab {
  * smaller (more room for the tabs) — remembered too — and whenever there's room beside the board,
  * an evaluation bar sits on its left.
  *
- * With Stockfish on, its strip above the board has a bar of its own. One bar is enough: when the
- * board doesn't fill the width anyway, the bar goes beside the board and the strip drops its head row
- * (told through `SideEvalBar`), which gives the board that height back.
+ * With Stockfish on, the evaluation bar goes beside the board (as in the Lichess app) and the strip
+ * above it drops its head row (told through `SideEvalBar`): one bar is enough, and the tabs get the room.
  */
 const MIN_SCALE = 0.5;
 /** Room the bar beside the board takes: its width and the gap. */
@@ -186,9 +188,9 @@ export function PhoneStudio({
     measure();
     return () => ro.disconnect();
   }, [paneMin, typing, !!head, !!engine, !!top, !!bottom]);
-  // With Stockfish on, the bar goes beside the board whenever the board leaves room for it; then the
-  // strip's head row goes and the board may take its height (still leaving the bar its room).
-  const side = !typing && !!(dims && evalBar && engine && dims.lines && Math.min(dims.width, dims.left) * shown <= dims.width - SIDE_BAR);
+  // With Stockfish's lines showing, the bar always goes beside the board (like the Lichess app) and the
+  // strip's head row goes: the tabs get that row, and the 24px the board gives up for the bar.
+  const side = !typing && !!(dims && evalBar && engine && dims.lines);
   // (Typing, the board may be smaller than usual: it's what's left above the keyboard.)
   const fit = dims && Math.max(typing ? 120 : 180, Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / shown) : Math.min(dims.width, dims.left)));
   const room = dims && fit ? dims.width - fit * shown : 0;
@@ -268,7 +270,8 @@ export function PhoneStudio({
       {tabs.length > 1 && (
         <div className="ps-tabs" role="tablist">
           {tabs.map((t) => (
-            <button key={t.id} role="tab" aria-selected={t === active} className={t === active ? 'active' : ''} onClick={() => choose(t.id)}>
+            <button key={t.id} role="tab" aria-selected={t === active} className={`${t.kind ? `k-${t.kind}` : ''} ${t === active ? 'active' : ''}`} onClick={() => choose(t.id)}>
+              {t.icon && <span className="ps-icon">{t.icon}</span>}
               <span className="ps-label">{t.label}</span>
               {t.mark}
             </button>
