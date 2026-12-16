@@ -315,6 +315,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   counts too. Lectures on many openings, Shorts and long streams without a chapter on it rank lower. Each
   video says why it matched. A search of all of YouTube (100 units) is an extra you press for, and its
   results aren't kept.
+- **Danya's speedruns, by opening** — the finder also reads the [Naroditsky Speedrun Opening
+  Index](https://ookinizay.github.io/openings.html), a fan's table of the openings in five of his series
+  (Sensei, Back to 3000, Masterclass, Top Gun, Beginner to Master: about 475 games, written down by hand,
+  so a few may be wrong), each with Danya's color and where the game starts in the video. Its games are
+  matched by their opening's name like a video's chapters, and each links to its time in the video. It
+  needs no YouTube key (it's shown even before you add one); the table is read from that site at most once
+  a week and kept on the device, and nothing of it is in this repository (`src/lib/speedrunIndex.ts`).
 - **Speedrun games in their videos** — many speedrunners play their series on a public Lichess or
   Chess.com account, but the videos come out when they come out, not after each sitting. A series in
   Settings is a channel's videos (the words their titles share, or a playlist) and the account; its games

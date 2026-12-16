@@ -9,6 +9,8 @@ import { buildBook, matchVideos, prepareVideos, splitName, watchUrl, type Openin
 import { formatTimestamp } from '../lib/videoText';
 import { indexVersion, maybeUpdateIndex, searchYouTube, videoDb, YouTubeError, type VideoRow } from '../services/youtube';
 import { speedrunHits, type SpeedrunHit } from '../services/speedruns';
+import { speedrunIndexGames } from '../services/speedrunIndex';
+import { indexDocs, SPEEDRUN_INDEX_PAGE, type IndexGame } from '../lib/speedrunIndex';
 import { useOpeningIndex } from './ChapterTree';
 import { fmtDate } from './ui';
 import { href } from '../router';
@@ -46,6 +48,46 @@ function useVideoIndex(): VideoIndex | undefined {
     };
   }, [version]);
   return index?.index;
+}
+
+/** The speedrun opening index as video documents (videos in the index keep their titles and thumbnails). */
+function useSpeedrunIndex(version: number | undefined): { index: VideoIndex; games: IndexGame[] } | undefined {
+  const [out, setOut] = useState<{ index: VideoIndex; games: IndexGame[] }>();
+  useEffect(() => {
+    let off = false;
+    void speedrunIndexGames()
+      .then(async (games) => {
+        const ids = [...new Set(games.map((g) => g.videoId))];
+        const rows = (await videoDb.videos.bulkGet(ids)).filter((r): r is VideoRow => !!r);
+        const docs = indexDocs(games, new Map(rows.map((r) => [r.id, r])));
+        if (!off) setOut({ index: prepareVideos(docs), games });
+      })
+      .catch(() => undefined);
+    return () => {
+      off = true;
+    };
+  }, [version]);
+  return out;
+}
+
+function IndexItem({ hit, game }: { hit: VideoHit; game?: IndexGame }) {
+  const v = hit.video;
+  const start = hit.start ?? 0;
+  return (
+    <li className="vf-item vf-run">
+      <Thumb video={v} start={start} />
+      <div className="vf-body">
+        <a className="vf-title" href={watchUrl(v.id, start)} target="_blank" rel="noreferrer">
+          {v.title}
+        </a>
+        <div className="vf-meta">
+          {game ? `${game.series} #${game.episode} · game ${game.game}${game.color ? ` · Danya as ${game.color === 'white' ? 'White' : 'Black'}` : ''}` : ''}
+          {game?.rating ? ` · rated ${game.rating}` : ''} · from {formatTimestamp(start)}
+        </div>
+        <div className="vf-why">{game ? `${game.opening}, ` : ''}from the speedrun opening index.</div>
+      </div>
+    </li>
+  );
 }
 
 const books = new WeakMap<OpeningIndex, OpeningBook>();
@@ -232,6 +274,30 @@ export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, struc
     [videos, names, sans, structure, book, limit],
   );
   const runs = useSpeedrunHits(key);
+  const version = useLiveQuery(() => indexVersion(), []);
+  const speedIndex = useSpeedrunIndex(version);
+  const indexHits = useMemo(
+    () => (speedIndex && names.length ? matchVideos(speedIndex.index, { openingNames: names, sans, structureLabel: structure }, book, { limit: 6 }) : []),
+    [speedIndex, names, sans, structure, book],
+  );
+  const indexGameOf = (h: VideoHit) => speedIndex?.games.find((g) => g.videoId === h.video.id && g.start === h.start);
+  const indexSection = indexHits.length > 0 && (
+    <section>
+      <h3>In Danya’s speedruns</h3>
+      <ul className="vf-list">
+        {indexHits.map((h) => (
+          <IndexItem key={`${h.video.id}|${h.start ?? 0}`} hit={h} game={indexGameOf(h)} />
+        ))}
+      </ul>
+      <div className="muted small">
+        From the{' '}
+        <a href={SPEEDRUN_INDEX_PAGE} target="_blank" rel="noreferrer">
+          Naroditsky Speedrun Opening Index
+        </a>
+        , a fan’s table of the openings in five of his series, written down by hand (it may have a few errors).
+      </div>
+    </section>
+  );
   const [search, setSearch] = useState<{ q: string; hits?: VideoHit[]; error?: string; busy?: boolean }>();
   useEffect(() => {
     void maybeUpdateIndex();
@@ -241,9 +307,12 @@ export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, struc
   if (!s.loaded) return null;
   if (!s.youtubeApiKey || !s.youtubeChannels.length)
     return (
-      <div className="muted small">
-        To find YouTube videos about this position, add your YouTube API key and a few channels in{' '}
-        <a href={href('settings')}>Settings → YouTube videos</a>.
+      <div className="vf">
+        {indexSection}
+        <div className="muted small">
+          To find more YouTube videos about this position, add your YouTube API key and a few channels in{' '}
+          <a href={href('settings')}>Settings → YouTube videos</a>.
+        </div>
       </div>
     );
 
@@ -266,6 +335,7 @@ export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, struc
 
   return (
     <div className="vf">
+      {indexSection}
       {!!runs?.length && (
         <section>
           <h3>In speedrun games</h3>
