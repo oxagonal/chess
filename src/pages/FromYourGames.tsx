@@ -14,7 +14,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { colorName } from '../db/scopes';
-import { gapTarget } from '../db/repertoire';
+import { gapTarget, RIGHT_AGAIN_KEY } from '../db/repertoire';
 import { MiniBoard } from '../components/MiniBoard';
 import { HowCounted } from '../components/HowCounted';
 import { choosePhoneTab } from '../components/PhoneStudio';
@@ -53,12 +53,14 @@ export function useInboxRows(games: PrepGame[] | undefined): InboxRow[] | undefi
   // Your reviews since the oldest game here: a move you forgot, reviewed right since, is dealt with.
   const since = useMemo(() => Math.min(Infinity, ...(games ?? []).map((g) => g.game.playedAt)), [games]);
   const logs = useLiveQuery(() => (Number.isFinite(since) ? db.reviewLog.where('reviewedAt').above(since).toArray() : []), [since]);
+  // …and the moves you got right in a session's missed-positions round (not graded: the miss was).
+  const again = useLiveQuery(() => db.kv.get(RIGHT_AGAIN_KEY).then((r) => (r?.value as Record<string, number> | undefined) ?? {}), []);
   return useMemo(() => {
-    if (!games || !logs) return undefined;
-    const right = new Map<string, number>();
+    if (!games || !logs || !again) return undefined;
+    const right = new Map<string, number>(Object.entries(again));
     for (const l of logs) if (l.source !== 'game' && l.rating > 1) right.set(l.cardId, Math.max(right.get(l.cardId) ?? 0, l.reviewedAt));
     return inboxRows(games, (ids, after) => ids.some((id) => (right.get(id) ?? 0) > after));
-  }, [games, logs]);
+  }, [games, logs, again]);
 }
 
 export function FromYourGames({
@@ -175,7 +177,8 @@ export function FromYourGames({
           one of your recent games (the Games tab's period) left your lines, newest first; games that left at the same place share a row.{' '}
           <b>They played</b> a move you have no answer to: <b>Add a move</b> opens the studio there, with the explorer. <b>You played</b>{' '}
           something other than your move: <b>Drill</b> practices it. <b>Your line ended</b>: add the next move. A row goes away once you've
-          added the move, made the move you played your own, or reviewed your move right since. Each game is checked against your lines as
+          added the move, made the move you played your own, or answered your move right since (in a review or a drill, or in the missed
+          positions at the end of a session after a miss; a miss or Show move doesn't count). Each game is checked against your lines as
           they were when you played it. "At your level" is how players at your rating on Lichess score from there, next to how you did. The
           line on losses counts the losses with an evaluation where they left your prep: level or better means not clearly worse (−0.35 or
           better for you). After such a loss in the last {REVISIT_DAYS} days, the chapter's model game comes up to go back over (one you

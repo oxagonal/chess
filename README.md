@@ -413,7 +413,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   each), then play a move: within half a pawn of the engine's best (Lichess's cloud, else Stockfish in the
   browser) is good, within 1.2 playable. Nothing is scheduled. After each one, *Add … to your file* puts a move
   in the chapter whose lines lead there, with your read as its note: the engine's best when yours wasn't good
-  (and yours too, if it was playable), else yours. In game review,
+  (and yours too, if it was playable), else yours. **Build** opens the builder at the position (in the chapter
+  whose lines lead there) and comes back to the exercise, like Train's Edit line. The set ends with a card for
+  each position: the board, how you got there, your move and its verdict, the engine's best, Add and Build. In game review,
   where a game left your lines on their move (or your line ended), **Work it out** does the same with that
   position: the five factors, your plan in a sentence, then the engine's best moves, and *Add … to your file*
   (the engine's move or yours) with the read as its note. Learn only takes it if the position is as common as

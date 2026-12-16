@@ -596,6 +596,23 @@ export async function listMyStudies(): Promise<LichessStudyInfo[]> {
   return out.sort((a, b) => b.updatedAt - a.updatedAt);
 }
 
+/** Where moves answered right in a session's missed-positions round are kept (kv; synced). */
+export const RIGHT_AGAIN_KEY = 'rightAgain';
+
+/**
+ * A move answered right again in a session's missed-positions round, which isn't graded (the miss
+ * was): kept with the time, so a move you forgot in a game and then got right counts as dealt with
+ * in From your games. Entries older than three months are dropped.
+ */
+export async function markRightAgain(cardId: string): Promise<void> {
+  const row = await db.kv.get(RIGHT_AGAIN_KEY);
+  const now = Date.now();
+  const map: Record<string, number> = {};
+  for (const [k, t] of Object.entries((row?.value as Record<string, number> | undefined) ?? {})) if (now - t < 90 * 86_400_000) map[k] = t;
+  map[cardId] = now;
+  await db.kv.put({ key: RIGHT_AGAIN_KEY, value: map });
+}
+
 /** Grade a card and append to the review log. */
 /** `ahead`: a drill — a correct answer before the move is due restarts its interval rather than growing it (see gradeAhead). */
 export async function gradeCard(

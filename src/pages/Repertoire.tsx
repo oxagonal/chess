@@ -113,12 +113,15 @@ export function Builder({
   initialLine,
   initialAt,
   onDone,
+  doneLabel,
   choices,
 }: {
   repId: string;
   initialLine: string;
   initialAt?: string;
   onDone?: () => void;
+  /** The way back (`onDone`), when it isn't to a training session. */
+  doneLabel?: string;
   choices?: string;
 }) {
   // Building your repertoire: the study third (the Plan tab) — not when opened from a training session, which counts already.
@@ -1064,7 +1067,7 @@ export function Builder({
   // Opened from a training session: back to it, under the board (in the bottom row on a phone).
   const continueButton = onDone && (
     <button className="primary continue-btn" onClick={onDone}>
-      {phone ? 'Continue →' : 'Continue training →'}
+      {doneLabel ?? (phone ? 'Continue →' : 'Continue training →')}
     </button>
   );
 

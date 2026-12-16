@@ -5,7 +5,7 @@ import type { Chess } from 'chessops/chess';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
 import { getSettings, updateSettings, useSettings, type AppSettings } from '../db/settings';
-import { gradeAnswer } from '../db/repertoire';
+import { gradeAnswer, markRightAgain } from '../db/repertoire';
 import { MoveNote } from '../components/MoveNote';
 import { useBoardScale } from '../components/BoardGrip';
 import { afterMove, MasterGames, PlanNote, useAllPlans } from '../components/PlanBox';
@@ -789,7 +789,7 @@ function Session({ setup }: { setup: SessionSetup }) {
           missedRef.current.add(expected.san);
           if (line.repeat) repeatRef.current.roundMissed = true;
           else missedPosRef.current.set(expected.id, { scopeId: line.repId, path: line.steps.slice(0, idx + 1).map((s) => s.move) });
-        }
+        } else if (line.repeat) void markRightAgain(expected.id);
         const token = ++feedbackToken.current;
         // A drill counts every move you play as reviewed: one that isn't due yet has its interval
         // restarted from today (never grown — see gradeAhead). In a review line the moves around the
