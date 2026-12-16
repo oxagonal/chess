@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { encodeMoves } from '../lib/gamesdb';
 import { playSan, startPos } from '../lib/chess';
 import { gameStructures } from '../lib/structureKey';
-import { matchStructure, nextIdeas } from '../lib/structureSearch';
+import { matchStructure, nextIdeas, notAReference } from '../lib/structureSearch';
 import type { StructureGame } from '../lib/otbExplorer';
 import type { Position } from 'chessops/chess';
 
@@ -44,5 +44,14 @@ describe('position search', () => {
     expect(ideas.white.pawns.find((i) => i.move === 'f3')).toMatchObject({ games: 1, score: 1 });
     expect(ideas.black.pieces.length).toBeGreaterThan(0);
     expect(ideas.black.pieces.every((i) => i.score === 0)).toBe(true);
+  });
+
+  it('leaves out computers and unnamed players, not people who share an engine’s name', () => {
+    const g = (white: string, black: string): StructureGame => ['k', white, black, 2800, 2800, 20200101, 1, 16, '', ''];
+    expect(notAReference(g('Hannibal 1.3 x64 4CPU', 'NN'))).toBe(true);
+    expect(notAReference(g('Carlsen, Magnus', 'NN'))).toBe(true);
+    expect(notAReference(g('Engine 2 CPU', 'Someone'))).toBe(true);
+    expect(notAReference(g('Carlsen, Magnus', 'Caruana, Fabiano'))).toBe(false);
+    expect(notAReference(g('Maurer, Fritz', 'Rybka, Simon'))).toBe(false);
   });
 });

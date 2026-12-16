@@ -60,9 +60,19 @@ function placementOf(a: Position, b: Position): number {
   return total ? same / total : 0;
 }
 
+/**
+ * A game the database has but isn't a reference game: an unnamed player ("NN", often a computer's
+ * opponent, rated like an engine) or a computer ("Hannibal 1.3 x64 4CPU"). Names alone (Fritz, Rybka)
+ * aren't enough: people have them too.
+ */
+export function notAReference(game: StructureGame): boolean {
+  return [game[1], game[2]].some((n) => /^(nn|n\.n\.|\?|unknown)$/i.test(n.trim()) || /\bx(64|86)\b|\b\d*\s?cpus?\b/i.test(n));
+}
+
 /** The games near `key` (distance up to 2), best first: same structure, then the closest placement and the same material, then the strongest. */
 export function matchStructure(games: readonly StructureGame[], key: string, mine: Position, limit = 200): StructureMatch[] {
   const near = games
+    .filter((game) => !notAReference(game))
     .map((game) => ({ game, distance: structureDistance(game[0], key) }))
     .filter((m) => m.distance <= 2)
     .sort((a, b) => a.distance - b.distance || b.game[3] + b.game[4] - (a.game[3] + a.game[4]))
