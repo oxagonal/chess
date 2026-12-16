@@ -84,7 +84,7 @@ export const DAILY_QUOTA = 10_000;
 const BUDGET = 9_000;
 
 /** Suggested channels (handles): educational ones, speedruns included. */
-export const SUGGESTED_CHANNELS = ['@GMNaroditsky', '@GothamChess', '@eric-rosen', '@GMHikaru', '@HangingPawns', '@STLChessClub'];
+export const SUGGESTED_CHANNELS = ['@danielnaroditskyGM', '@GothamChess', '@eric-rosen', '@GMHikaru', '@HangingPawns', '@STLChessClub'];
 
 // ───────────────────────── quota ─────────────────────────
 

@@ -187,6 +187,26 @@ describe('speedrun series: lining up games with videos', () => {
     expect(only.map((l) => l.gameId).sort()).toEqual([third, fourth].sort());
   });
 
+  it('doesn’t let a pin far from a video’s games drag every game in between into it (an 18-minute video with 50 games)', () => {
+    const t = series(11, 12, { split: 0, cut: 0 });
+    const games = seriesGamesFrom(t.rows);
+    // Video 9's description links its own first game; one of its chapters names the opponent of a game
+    // from the first sittings (another player with that name, months of games before).
+    const own = [...t.where].filter(([, w]) => w.video === 'v9')[0][0];
+    const gOwn = games.find((g) => g.id === own)!;
+    const far = games[3];
+    const videos = t.videos.map((v) => (v.id === 'v9' ? { ...v, gameLinks: [gOwn.link!], chapters: [{ start: 0, title: 'Intro' }, { start: 400, title: `Game vs ${far.opponent}` }] } : v));
+    const { links } = alignSeries(videos, games, { dedicated: true });
+    const inV9 = links.filter((l) => l.videoId === 'v9');
+    const truth = [...t.where].filter(([, w]) => w.video === 'v9').length;
+    expect(inV9.length).toBeLessThanOrEqual(truth + 2);
+    expect(links.find((l) => l.gameId === far.id)?.videoId).not.toBe('v9');
+    expect(links.find((l) => l.gameId === own)).toMatchObject({ videoId: 'v9', method: 'link' });
+    // No game is placed past the end of its video.
+    const length = new Map(videos.map((v) => [v.id, v.durationSec]));
+    for (const l of links) expect(l.offset).toBeLessThanOrEqual(length.get(l.videoId)!);
+  });
+
   it('uses "Game 1, Game 2…" chapters for where each game starts', () => {
     const t = series(9, 4, { split: 0, cut: 0 });
     const inV1 = [...t.where].filter(([, w]) => w.video === 'v1');

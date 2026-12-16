@@ -90,7 +90,7 @@ function useSpeedrunHits(fenKey: string): SpeedrunHit[] | undefined {
       return;
     }
     let off = false;
-    speedrunHits(fenKey, youtubeSeries)
+    speedrunHits(fenKey, youtubeSeries, 40)
       .then((h) => !off && setHits({ key, hits: h }))
       .catch(() => !off && setHits({ key, hits: [] }));
     return () => {
@@ -115,7 +115,7 @@ function Thumb({ video, start }: { video: VideoRow | VideoHit['video']; start?: 
   );
 }
 
-function RunItem({ hit }: { hit: SpeedrunHit }) {
+function RunItem({ hit, more = [] }: { hit: SpeedrunHit; more?: SpeedrunHit[] }) {
   const { video, link, game, ply } = hit;
   const at = Math.max(0, link.offset - LEAD);
   const opponent = game.userColor === 'white' ? game.black : game.white;
@@ -149,9 +149,38 @@ function RunItem({ hit }: { hit: SpeedrunHit }) {
             The game
           </a>
         </div>
+        {more.length > 0 && (
+          <div className="vf-why">
+            Also in this video:{' '}
+            {more.map((h, k) => {
+              const o = h.game.userColor === 'white' ? h.game.black : h.game.white;
+              return (
+                <span key={h.game.id}>
+                  {k ? ', ' : ''}
+                  <a href={watchUrl(video.id, Math.max(0, h.link.offset - LEAD))} target="_blank" rel="noreferrer">
+                    game {h.link.index + 1} vs {o} ({h.link.method === 'alignment' ? 'about ' : ''}
+                    {formatTimestamp(h.link.offset)})
+                  </a>
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
     </li>
   );
+}
+
+/** One entry per video: its surest game, and the others of the video that reach the position. */
+function byVideo(hits: readonly SpeedrunHit[]): { hit: SpeedrunHit; more: SpeedrunHit[] }[] {
+  const out = new Map<string, { hit: SpeedrunHit; more: SpeedrunHit[] }>();
+  for (const h of hits) {
+    const g = out.get(h.video.id);
+    if (g) g.more.push(h);
+    else out.set(h.video.id, { hit: h, more: [] });
+  }
+  for (const g of out.values()) g.more.sort((a, b) => a.link.index - b.link.index);
+  return [...out.values()];
 }
 
 function VideoItem({ hit }: { hit: VideoHit }) {
@@ -241,8 +270,8 @@ export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, struc
         <section>
           <h3>In speedrun games</h3>
           <ul className="vf-list">
-            {runs.map((h) => (
-              <RunItem key={`${h.series.id}|${h.game.id}`} hit={h} />
+            {byVideo(runs).slice(0, 10).map(({ hit, more }) => (
+              <RunItem key={`${hit.series.id}|${hit.video.id}`} hit={hit} more={more} />
             ))}
           </ul>
         </section>

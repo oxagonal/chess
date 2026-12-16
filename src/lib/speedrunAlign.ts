@@ -238,16 +238,46 @@ export function alignSeries(videosIn: readonly SeriesVideo[], games: readonly Se
   const upper = videos.map((v) => (v.live?.end ?? (v.live ? v.live.start + v.durationSec * 1000 : v.publishedAt)) + 10 * 60_000);
   const lower = videos.map((v) => (v.live ? v.live.start - 10 * 60_000 : v.publishedAt - maxLag));
   const fits = (j: number, g: SeriesGame) => g.start >= lower[j] && g.start + Math.min(g.secs, 120) * 1000 <= upper[j];
-  const anchors = findAnchors(videos, games, fits);
+  const found = findAnchors(videos, games, fits);
 
   // Without a dedicated account, only what's pinned.
-  if (!opts.dedicated) return pinnedOnly(videos, games, anchors);
+  if (!opts.dedicated) return pinnedOnly(videos, games, found);
 
   const pre = new Float64Array(n + 1);
   const sess = new Int32Array(n + 1);
   for (let i = 0; i < n; i++) {
     pre[i + 1] = pre[i] + games[i].secs;
     sess[i + 1] = sess[i] + (games[i].sessionStart ? 1 : 0);
+  }
+  /** The most game time a video can show (an edited video is shorter than its games; never this much). */
+  const room = (j: number) => videos[j].durationSec * 2.5 + 600;
+  // A video's pinned games must fit in it together: the largest group of them that does is kept for
+  // lining up; a pin far from the rest doesn't drag every game in between into the video. Of those left
+  // over, a description's link is still sure (linked on its own); a chapter naming an opponent that far
+  // off is more likely another player with that name, and is dropped.
+  const anchors = new Map<number, Anchor>();
+  const loose = new Map<number, Anchor>();
+  for (let j = 0; j < m; j++) {
+    const mine = [...found].filter(([, a]) => a.video === j).map(([i]) => i).sort((x, y) => x - y);
+    // The group with the most pins (a description's link counting more than a chapter's name); on a
+    // tie, the later one (closer to the video's release).
+    const worth = (x: number, y: number) => {
+      let w = 0;
+      for (let k = x; k <= y; k++) w += found.get(mine[k])!.method === 'link' ? 1.5 : 1;
+      return w;
+    };
+    let best = [0, -1];
+    let bestWorth = 0;
+    for (let x = 0, y = 0; y < mine.length; y++) {
+      while (pre[mine[y] + 1] - pre[mine[x]] > room(j)) x++;
+      const w = worth(x, y);
+      if (w >= bestWorth) [best, bestWorth] = [[x, y], w];
+    }
+    mine.forEach((i, k) => {
+      const a = found.get(i)!;
+      if (k >= best[0] && k <= best[1]) anchors.set(i, a);
+      else if (a.method === 'link') loose.set(i, a);
+    });
   }
   // The last game of the sitting each game starts.
   const sessionEnd = new Int32Array(n).fill(-1);
@@ -317,10 +347,10 @@ export function alignSeries(videosIn: readonly SeriesVideo[], games: readonly Se
   /** Calls `f(b, cost)` for each block a..b video j can take. */
   const eachBlock = (j: number, a: number, f: (b: number, cost: number) => void) => {
     if (a < lo[j] || a > minA[j]) return;
-    const room = videos[j].durationSec * 2.5 + 600;
+    const most = room(j);
     for (let b = a; b < n && b <= hi[j]; b++) {
       if (anchorOf[b] >= 0 && anchorOf[b] !== j) return;
-      if (pre[b + 1] - pre[a] > room && b > maxA[j]) return;
+      if (pre[b + 1] - pre[a] > most) return;
       if (!fits(j, games[b]) && anchorOf[b] !== j) {
         if (games[b].start > upper[j]) return;
         continue;
@@ -366,7 +396,7 @@ export function alignSeries(videosIn: readonly SeriesVideo[], games: readonly Se
     if (Fv[base + n] !== NEG) Fv[next + n] = lse(Fv[next + n], Fv[base + n] - skipVideo(j) / tau);
   }
   const Z = lse(Fv[m * W + n], Fg[m * W + n]);
-  if (Z === NEG) return pinnedOnly(videos, games, anchors);
+  if (Z === NEG) return pinnedOnly(videos, games, found);
 
   // Backward: the same, from the end.
   const Bv = new Float32Array(size).fill(NEG);
@@ -438,6 +468,8 @@ export function alignSeries(videosIn: readonly SeriesVideo[], games: readonly Se
     if (confidence < MIN_CONFIDENCE) return;
     const mean = s.off / s.p;
     const spread = Math.sqrt(Math.max(0, s.off2 / s.p - mean * mean)) + s.at.spread;
+    // Past the end of the video: the times don't add up, so it isn't this video.
+    if (!pinned && s.at.method === 'alignment' && s.at.at > videos[j].durationSec) return;
     links.push({
       gameId: games[t].id,
       videoId: videos[j].id,
@@ -445,16 +477,31 @@ export function alignSeries(videosIn: readonly SeriesVideo[], games: readonly Se
       offset: Math.max(0, Math.round(s.at.at)),
       spread: Math.round(spread),
       confidence,
-      level: levelOf(confidence, spread),
+      level: levelOf(confidence, spread, videos[j].durationSec),
       method: pinned ? a.method : s.at.method,
     });
   });
+  // The sure links left out of the lining up (far from the video's other games): on their own.
+  for (const [t, a] of loose) {
+    if (links.some((l) => l.gameId === games[t].id)) continue;
+    links.push({
+      gameId: games[t].id,
+      videoId: videos[a.video].id,
+      index: 0,
+      offset: a.at ?? 0,
+      spread: a.at !== undefined ? 5 : videos[a.video].durationSec,
+      confidence: 0.98,
+      level: a.at !== undefined ? 'high' : 'medium',
+      method: a.method,
+    });
+  }
   return { links, blocks: bestBlock.filter(Boolean).map(({ p: _p, ...b }) => b) };
 }
 
-function levelOf(confidence: number, spread: number): LinkLevel {
+/** How sure a link is: "likely" needs the chance and a place in the video worth having (off by less than a third of it). */
+function levelOf(confidence: number, spread: number, duration: number): LinkLevel {
   if (confidence >= 0.9 && spread <= 90) return 'high';
-  if (confidence >= 0.65) return 'medium';
+  if (confidence >= 0.65 && spread <= duration / 3) return 'medium';
   return 'low';
 }
 

@@ -73,7 +73,7 @@ describe('reading a video’s description', () => {
     expect(episodeNumber('The Najdorf explained')).toBeUndefined();
     expect(gameChapterNumber('Game #3 vs xyz')).toBe(3);
     expect(gameChapterNumber('Endgame')).toBeUndefined();
-    expect(parseChannelRef('@GMNaroditsky')).toEqual({ handle: '@GMNaroditsky' });
+    expect(parseChannelRef('@danielnaroditskyGM')).toEqual({ handle: '@danielnaroditskyGM' });
     expect(parseChannelRef('https://www.youtube.com/@GothamChess/videos')).toEqual({ handle: '@GothamChess' });
     expect(parseChannelRef('UC1234567890123456789012')).toEqual({ id: 'UC1234567890123456789012' });
     expect(parseChannelRef('https://youtube.com/channel/UC1234567890123456789012')).toEqual({ id: 'UC1234567890123456789012' });

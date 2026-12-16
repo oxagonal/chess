@@ -178,7 +178,7 @@ export interface AppSettings {
    * site's address and the YouTube Data API). Syncs with the rest: it only works from this site.
    */
   youtubeApiKey: string;
-  /** The YouTube channels the video finder looks in: handles (@GMNaroditsky) or channel ids. */
+  /** The YouTube channels the video finder looks in: handles (@danielnaroditskyGM) or channel ids. */
   youtubeChannels: string[];
   /** Speedrun series: which of a channel's videos, and the account their games are played on. */
   youtubeSeries: SpeedrunSeries[];

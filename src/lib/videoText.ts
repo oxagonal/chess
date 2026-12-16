@@ -162,7 +162,7 @@ export function trimDescription(description: string | undefined, max = 1000): st
 /** A channel as you'd type or paste it: a handle, a channel id, or its address. */
 export type ChannelRef = { handle: string } | { id: string };
 
-/** "@GMNaroditsky", "GMNaroditsky", "youtube.com/@GMNaroditsky/videos", "UC…", "youtube.com/channel/UC…". */
+/** "@danielnaroditskyGM", "danielnaroditskyGM", "youtube.com/@danielnaroditskyGM/videos", "UC…", "youtube.com/channel/UC…". */
 export function parseChannelRef(s: string): ChannelRef | undefined {
   const t = s.trim();
   if (!t) return undefined;
