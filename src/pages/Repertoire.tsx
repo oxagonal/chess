@@ -723,7 +723,6 @@ export function Builder({
   if (!rep || !graph) return <Empty>Repertoire not found. <a href={href('repertoire')}>Back to list</a></Empty>;
 
   const orientation: Color = flipped ? (rep.color === 'white' ? 'black' : 'white') : rep.color;
-  const myMovesHere = children.filter((c) => c.mine);
   const prob = coverage?.probs[key];
   // Play from memory is "zen mode": just the board and the line — no explorer, arrows, notes,
   // engine or stats. If you can't find the move without the explorer, you don't really know it.
@@ -1360,34 +1359,24 @@ export function Builder({
         };
       })}
       notes={
+        // One slim line each, only when there's something to act on: a gap here, or this position's lines kept in another chapter.
         <>
-          {holeHere && gapNote('explorer')}
-          {!inRep && !holeHere && (
-            <div className="note" style={{ marginBottom: 6 }}>
-              Not in your repertoire yet. Use <b>Add line</b> to save the line up to here{autoAdd ? '' : ' (or turn on Auto-add)'}.
-            </div>
-          )}
-          {inRep && children.length === 0 && !holeHere && !elsewhere.length && (
-            <div className="note" style={{ marginBottom: 6 }}>
-              {myTurn ? 'No move prepared here yet — play one on the board or press + on a move below.' : 'End of line — press + on the replies you expect.'}
+          {holeHere && (
+            <div className="ex-flag gap" title={holeHere.beyondTarget ? `Your goal is 1 in ${goalN.toLocaleString()}` : undefined}>
+              <b>{holeHere.beyondTarget ? 'Past your goal' : 'A gap'}</b> · {oneIn(holeHere.prob)} games reach here, no answer yet
             </div>
           )}
           {elsewhere.map((t) => (
-              <div key={t.chapter.id} className="note" style={{ marginBottom: 6 }}>
-                ↪ This position is part of your “{t.chapter.name}” chapter — its lines from here are there.{' '}
-                <button
-                  className="linklike"
-                  onClick={() => navigate(`repertoire/${t.chapter.id}`, { line: (t.graph.pathTo(key) ?? []).map((m) => m.san).join(' ') })}
-                >
-                  Open it there
-                </button>
-              </div>
-            ))}
-          {myTurn && myMovesHere.length > 1 && (
-            <div className="note" style={{ marginBottom: 6 }}>
-              You have {myMovesHere.length} prepared moves here. That's fine (all are trained), but most players keep one.
+            <div key={t.chapter.id} className="ex-flag">
+              ↪ Kept in “{t.chapter.name}”{' '}
+              <button
+                className="linklike"
+                onClick={() => navigate(`repertoire/${t.chapter.id}`, { line: (t.graph.pathTo(key) ?? []).map((m) => m.san).join(' ') })}
+              >
+                Open it there
+              </button>
             </div>
-          )}
+          ))}
         </>
       }
       onPlay={(san) => play(san)}

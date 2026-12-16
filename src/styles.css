@@ -2288,3 +2288,6 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
   .ex-g-open { display: none; }
 }
 .link-btn { background: none; border: none; box-shadow: none; padding: 0; min-height: 0; color: var(--accent2); cursor: pointer; font: inherit; }
+/* The builder's one-line flags in the explorer: a gap here, or this position's lines kept in another chapter. */
+.ex-flag { margin: 0 0 6px; padding: 3px 8px; border-left: 3px solid var(--border); border-radius: 4px; background: var(--panel2); font-size: 12.5px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ex-flag.gap { border-left-color: var(--warn); }
