@@ -20,6 +20,7 @@ import { OutOfBookPage } from './pages/OutOfBook';
 import { SettingsPage } from './pages/Settings';
 import { MistakesPage } from './pages/Mistakes';
 import { PositionalPage } from './pages/Positional';
+import { LinesMapPage } from './pages/LinesMapPage';
 import { StudyMenu, StudyPage, STUDY_PARTS, studyPartOf } from './components/StudyMenu';
 import { SyncIndicator } from './components/SyncPanel';
 import { NAV_ICONS } from './components/icons';
@@ -51,6 +52,8 @@ const TABS: Tab[] = [
   { path: 'train', label: 'Train', page: TrainPage, under: 'study' },
   // Playing a chapter's model game through (#/model/<id>).
   { path: 'model', label: 'Model game', page: ModelGamePage, under: 'study' },
+  // The map of your lines: branches around the start, with the transpositions.
+  { path: 'linesmap', label: 'Map of your lines', page: LinesMapPage, under: 'study' },
   // Reading positions after an opponent's rare reply in your openings, checked by the engine.
   { path: 'outofbook', label: 'Out of book', page: OutOfBookPage, under: 'study' },
   // Positional play: the pawn structures your games reach and their plans.

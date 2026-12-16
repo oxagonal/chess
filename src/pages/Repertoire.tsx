@@ -987,6 +987,7 @@ export function Builder({
             {settings.builderPhoneMaterial ? 'Hide the material count' : 'Show the material count by the board'}
           </button>
           <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} />
+          {!onDone && <button onClick={() => navigate('linesmap', { scope: colorMode ? rep.color : rep.id, at: line.slice(0, cursor).map((m) => m.san).join(' ') })}>Map of your lines</button>}
           {!onDone && <button onClick={() => navigate('repertoire')}>All chapters</button>}
           {!onDone && chapterActions}
           <div className="menu-note muted small">{counts}</div>
@@ -1012,6 +1013,9 @@ export function Builder({
               Your choices <span className="badge choices">{choicesLeft}</span>
             </button>
           )}
+          <a className="btn small" href={href('linesmap', { scope: colorMode ? rep.color : rep.id })} title="Your lines as a map: where your games go most, where move orders meet, weak patches">
+            Map
+          </a>
           <a className="btn small" href={href('repertoire')} title="All your chapters (the Repertoire tab)">
             All
           </a>

@@ -82,13 +82,17 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
     its games). Then the places your games leave your lines that you haven't
     answered yet, with one thing to do each (Drill, Answer, Extend) and, for one chapter, its latest games;
     then the lines that end below the engine's bar (below).
-  - *Tree*: your lines as a sunburst: the start in the middle, a ring per move, each move a slice as wide
-    as how often you reach it (the last coverage run; a ring's gaps are the games that leave your lines there),
-    else as its share of your lines, colored by the first move it's under (your moves a shade lighter). A
-    position reached by more than one move order is drawn once, where it's reached soonest; the other ways in
-    are faint slices with a curve to it, and pointing at either lights both ("Transposes to 1.e4 e5 2.Nf3 Nc6
-    3.Bc4 Bc5 4.c3 Nf6 5.d3"). Point at a slice for its moves and how often you reach it, click it to look
-    closer (the middle goes back out), and *Open in the builder* goes to the position in focus.
+- **Map of your lines** (Study → Openings, at the bottom of the overview; *Map* in the builder) — every
+  position of a scope once, as a dot on rings around the start (a ring per move), joined to the move it came
+  from by a curved branch as thick as how often you meet it (the last coverage run, else its share of your
+  lines); your moves filled, your opponent's hollow. Where two move orders reach the same position, the
+  second runs into the same dot as a gold dashed curve, and the dot gets a gold ring. Colored by the first
+  move, or by how well you know your moves (the strength colors). Point at a dot (tap it on a phone) for its
+  position on a board beside the map, the moves there, how often you meet it and the other move orders into
+  it; the rest fades and its path lights up. *Open in the builder* goes there; *Look closer from here* (or a
+  double-click) makes it the middle, and the middle goes back out. Opened from the builder, it starts on the
+  position you were on. Good for: thick branches that stop early (common lines you haven't gone deep in),
+  thin ones that go on and on, where your lines meet, and weak patches.
 - **Plan tab, planning first.** At the top, **Today**: today's slots from your week plan (each with a Start
   button to its third; *Whole week* shows and edits every slot), or, with nothing planned today, the third
   furthest behind this week with a button to it. Then **Your games**: the next session by your stop rule, and

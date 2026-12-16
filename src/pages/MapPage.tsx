@@ -53,7 +53,6 @@ import { DepthNote, metInGames, PrepPayoff, usePrepGames } from './PrepPayoff';
 import { ModelGamesPanel } from '../components/ModelGames';
 import { openIn, type InboxRow } from '../lib/prepPayoff';
 import { barTitle, LinesBelowBar, useLinesWeighed } from './Weighed';
-import { RepertoireSunburst } from '../components/RepertoireSunburst';
 import { DetailLinks, DueForecast, isView, StrengthHistory, ViewTabs, type ViewKind } from './RepertoireViews';
 import { FromYourGames, useInboxRows } from './FromYourGames';
 
@@ -499,6 +498,16 @@ function MapView({
           {chapters_}
           <CommonGaps gaps={gaps} run={!!data.gapRun} onOpen={(sans) => openLine(sans, 'explorer')} onAll={() => onView('coverage')} />
           <DetailLinks onView={onView} />
+          {/* Your lines as a map: their shape, where move orders meet, weak patches. */}
+          <a className="panel row oob-link" href={href('linesmap', { scope: scopeId })}>
+            <span className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+              <b>Map of your lines</b>
+              <span className="muted small">Every position on rings around the start: where your games go most, where move orders meet, and weak patches.</span>
+            </span>
+            <span className="detail-link-go" aria-hidden>
+              ›
+            </span>
+          </a>
           {/* Practice for where your lines end: an openings exercise, so it lives here. */}
           <a className="panel row oob-link" href={href('outofbook')}>
             <span className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
@@ -560,15 +569,6 @@ function MapView({
       )}
 
       {view === 'results' && <InGames data={data} scope={scope} chapters={chapters} graph={insights?.graph} prepGames={prepGames} onOpen={openLine} />}
-
-      {view === 'tree' &&
-        (insights ? (
-          <div className="panel col tree-view" style={{ gap: 8 }}>
-            <RepertoireSunburst graph={insights.graph} prob={data.gapRun ? (k: string) => data.gapRun!.probs[k] : undefined} onOpen={(sans) => openLine(sans, 'moves')} />
-          </div>
-        ) : (
-          loading
-        ))}
     </>
   );
 }

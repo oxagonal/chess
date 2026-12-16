@@ -44,7 +44,7 @@ const PART_ICONS = {
 export type StudyPartId = keyof typeof PART_ICONS;
 
 export const STUDY_PARTS: { id: StudyPartId; label: string; text: string; start: string; paths: string[] }[] = [
-  { id: 'openings', label: 'Openings', text: 'Your repertoire: build it, train it, how much of your games it covers', start: href('repertoire'), paths: ['repertoire', 'train', 'model', 'outofbook'] },
+  { id: 'openings', label: 'Openings', text: 'Your repertoire: build it, train it, how much of your games it covers', start: href('repertoire'), paths: ['repertoire', 'train', 'model', 'outofbook', 'linesmap'] },
   { id: 'positional', label: 'Positional', text: 'The pawn structures your games reach, and their plans', start: href('positional'), paths: ['positional'] },
   { id: 'endgames', label: 'Endgames', text: 'Drills against perfect defense, and the endgames from your games', start: href('endgames'), paths: ['endgames'] },
 ];

@@ -2111,7 +2111,7 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 /* ---------- the Repertoire tab: views, scorecard, charts ---------- */
 /* Each view has a color of its own (its tab, its icon, the top of its panels) — never a data color's
    job: memory green, coverage blue, results violet. */
-:root { --v-memory: #3fae52; --v-coverage: #338ced; --v-results: #d05ea8; --v-tree: #3cb4a8; }
+:root { --v-memory: #3fae52; --v-coverage: #338ced; --v-results: #d05ea8; }
 /* The builder's panes (the phone's tabs, the studio's pane tabs): the Repertoire tab's colors where they mean the same. */
 .k-moves { --kc: var(--v-memory); }
 .k-explorer { --kc: var(--v-results); }
@@ -2129,8 +2129,7 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 .memory { --vc: var(--v-memory); }
 .coverage { --vc: var(--v-coverage); }
 .results { --vc: var(--v-results); }
-.view-tab.tree, .detail-link.tree, .score-row.tree { --vc: var(--v-tree); }
-.view-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; padding: 3px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 12px; }
+.view-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 3px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 12px; }
 button.view-tab {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; padding: 9px 4px; border: none; border-radius: 9px;
   background: transparent; color: var(--muted); font-size: 14px; font-weight: 650; white-space: nowrap;
@@ -2225,10 +2224,8 @@ button.lt-caret { width: 24px; flex: none; padding: 2px 0; }
   .score-icon { width: 34px; height: 34px; }
   .score-icon svg { width: 19px; height: 19px; }
 }
-@media (max-width: 480px) {
-  /* Five views across a phone: names only. */
-  button.view-tabs > .view-tab-icon, .view-tabs .view-tab-icon { display: none; }
-  button.view-tab { font-size: 12.5px; padding: 9px 1px; }
+@media (max-width: 360px) {
+  .view-tab-icon { display: none; }
 }
 
 /* Your days (Plan): a ring a day (month), a square a day (year), a day's playing sessions. */
@@ -2419,23 +2416,45 @@ a.struct-game .res.draw { color: var(--muted); }
 .judge-toggle { font-weight: 800; color: var(--muted); min-width: 30px; }
 .judge-toggle.on { color: #eba63b; }
 
-/* The Tree view: the repertoire as a sunburst (components/RepertoireSunburst). */
-.sunburst { position: relative; }
-.sunburst svg { display: block; width: 100%; max-width: 680px; margin: 0 auto; height: auto; touch-action: manipulation; }
-.sb-slice { stroke: var(--panel); stroke-width: 1; cursor: pointer; transition: opacity .12s; }
-.sb-slice:hover, .sb-slice.hover { filter: brightness(1.18); }
-.sb-slice.stub { opacity: .38; }
-.sb-slice.lit { opacity: 1; stroke: var(--text); stroke-width: 1.6; }
-.sb-link { fill: none; stroke: var(--muted); stroke-width: 1; opacity: .28; pointer-events: none; }
-.sb-link.lit { stroke: var(--text); stroke-width: 2; opacity: .95; }
-.sb-label { font-size: 10.5px; font-weight: 650; fill: #141210; pointer-events: none; }
-.sb-label.stub { fill: var(--text); opacity: .7; }
-.sb-center { fill: var(--panel2); stroke: var(--border); }
-.sb-center.back { cursor: pointer; }
-.sb-center.back:hover { fill: var(--panel3); }
-.sb-center-text { font-size: 12px; font-weight: 700; fill: var(--text); pointer-events: none; }
-.sb-tip { position: absolute; z-index: 5; width: 220px; display: flex; flex-direction: column; gap: 3px; padding: 8px 10px; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; box-shadow: var(--shadow); pointer-events: none; line-height: 1.35; }
-.sb-foot { gap: 8px; align-items: center; flex-wrap: wrap; }
-.sb-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
-.sb-family { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
-.sb-dot { width: 10px; height: 10px; border-radius: 50%; }
+/* The map of your lines (components/LinesMap): the chart, and beside it (under it on a phone) the position in view. */
+.lines-map { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+.lm-chart { min-width: 0; }
+.lm-controls { gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
+.lines-map svg { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto; touch-action: manipulation; }
+.lm-ring { fill: none; stroke: rgba(255, 255, 255, 0.055); stroke-width: 1; }
+.lm-ring-label { font-size: 10px; fill: var(--faint); font-variant-numeric: tabular-nums; }
+.lm-branch { fill: none; stroke-linecap: round; opacity: .62; transition: opacity .15s; }
+.lm-branch.on { opacity: 1; }
+.lm-cross { fill: none; stroke: #e9c46a; stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .7; }
+.lm-cross.on { opacity: 1; stroke-width: 2.2; }
+.lm-dim .lm-branch:not(.on) { opacity: .14; }
+.lm-dim .lm-cross:not(.on) { opacity: .12; }
+.lm-dot { cursor: pointer; transition: opacity .15s; }
+.lm-dot.faded { opacity: .22; }
+.lm-dot .lm-hit { fill: transparent; }
+.lm-dot .mine { stroke: var(--bg); stroke-width: 1; }
+.lm-dot .theirs { fill: var(--bg); stroke-width: 1.7; }
+.lm-dot .lm-met { fill: none; stroke: #e9c46a; stroke-width: 1.3; opacity: .9; }
+.lm-dot.shown circle:not(.lm-hit):not(.lm-met) { stroke: var(--text); stroke-width: 2; }
+.lm-label { font-size: 10.5px; font-weight: 600; fill: var(--text); opacity: .82; pointer-events: none; transition: opacity .15s; }
+.lm-label.faded { opacity: .12; }
+.lm-center { cursor: default; }
+.lm-center circle { fill: var(--panel2); stroke: var(--border); }
+.lm-center circle.back { cursor: pointer; }
+.lm-center text { font-size: 11px; font-weight: 700; fill: var(--text); pointer-events: none; }
+.lm-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; align-items: center; }
+.lm-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
+.lm-key.mine { background: var(--muted); }
+.lm-key.theirs { box-shadow: inset 0 0 0 1.7px var(--muted); }
+.lm-key.cross { width: 18px; height: 0; border-radius: 0; border-top: 2px dashed #e9c46a; vertical-align: 3px; }
+.lm-str { margin-right: 8px; }
+.lm-card { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 8px; }
+.lm-card .mini-board, .lm-card > :first-child { border-radius: 6px; overflow: hidden; }
+.lm-line { line-height: 1.35; }
+.lm-ways { display: flex; flex-direction: column; gap: 2px; }
+@media (max-width: 900px) {
+  .lines-map { grid-template-columns: minmax(0, 1fr); }
+  .lm-card { position: static; }
+  .lm-card > :first-child { max-width: 320px; }
+}
+.lm-board { width: 100%; max-width: 320px; aspect-ratio: 1; border-radius: 6px; overflow: hidden; }
