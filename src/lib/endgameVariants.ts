@@ -173,3 +173,26 @@ export function randomPlacement(fen: string, rnd: Rnd = Math.random): string | u
   }
   return fenOf(pieces, side);
 }
+
+/**
+ * How many pieces (not kings or pawns) stand where an enemy piece attacks them. A setup with more of
+ * these than the textbook position is no test: the rooks on one rank with nothing between them, and
+ * the side to move just takes one (a Lucena that's won by Rxg6, not by building a bridge).
+ */
+export function attackedPieces(fen: string): number {
+  const setup = parseFen(fen);
+  if (setup.isErr) return 0;
+  const pos = Chess.fromSetup(setup.value);
+  if (pos.isErr) return 0;
+  const p = pos.value;
+  let n = 0;
+  for (const [sq, piece] of p.board) {
+    if (piece.role === 'king' || piece.role === 'pawn') continue;
+    const enemy = piece.color === 'white' ? 'black' : 'white';
+    if (p.kingAttackers(sq, enemy, p.board.occupied).nonEmpty()) n++;
+  }
+  return n;
+}
+
+/** A setup that leaves no piece hanging the textbook position doesn't. */
+export const noNewTargets = (fen: string, textbook: string) => attackedPieces(fen) <= attackedPieces(textbook);

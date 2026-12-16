@@ -3,7 +3,7 @@ import 'fake-indexeddb/auto';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { ENDGAME_DRILLS } from '../data/endgames';
-import { mapSquare, mapText, plainText, randomPlacement, randomVariant, transformFen, SAME } from '../lib/endgameVariants';
+import { attackedPieces, mapSquare, mapText, noNewTargets, plainText, randomPlacement, randomVariant, transformFen, SAME } from '../lib/endgameVariants';
 import type { TbAnswer, TbMove } from '../lib/endgame';
 import { parseSquare } from 'chessops/util';
 
@@ -24,6 +24,24 @@ const seeded = (seed: number) => {
 const position = (fen: string) => Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
 
 describe('setting a drill up another way', () => {
+  it("never leaves a piece hanging that the textbook position doesn't (a Lucena won by taking a free rook)", async () => {
+    const lucena = ENDGAME_DRILLS.find((d) => d.id === 'lucena')!;
+    // Rooks slid to c4 and a4: on one rank, nothing between, White to move takes one.
+    const hanging = transformFen(lucena.fen, SAME, { c1: 'c4', a2: 'a4' })!;
+    expect([attackedPieces(lucena.fen), attackedPieces(hanging)]).toEqual([0, 2]);
+    expect(noNewTargets(hanging, lucena.fen)).toBe(false);
+    expect(noNewTargets(transformFen(lucena.fen, SAME, { c1: 'c3', a2: 'a4' })!, lucena.fen)).toBe(true);
+    // A trade drill's rooks face each other in the textbook position: its setups may too.
+    const trade = ENDGAME_DRILLS.find((d) => d.id === 'trade-kp')!;
+    expect(noNewTargets(transformFen(trade.fen, { shift: 0, mirror: true, flip: true })!, trade.fen)).toBe(true);
+    // And the setups the drills hand out never have one.
+    const { variantOf } = await import('../services/endgames');
+    for (let i = 0; i < 25; i++) {
+      const v = await variantOf(lucena);
+      if (v) expect(noNewTargets(v.fen, lucena.fen)).toBe(true);
+    }
+  });
+
   it('moves squares and the squares a hint names', () => {
     const sq = (s: string) => parseSquare(s)!;
     expect(mapSquare(sq('c4'), { shift: 0, mirror: true, flip: false })).toBe(sq('f4'));

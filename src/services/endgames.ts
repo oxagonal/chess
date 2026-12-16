@@ -30,7 +30,7 @@ import {
   type TbAnswer,
   type TbMove,
 } from '../lib/endgame';
-import { randomVariant, type Variant } from '../lib/endgameVariants';
+import { noNewTargets, randomVariant, type Variant } from '../lib/endgameVariants';
 import { clockAt, endedBy, findPractical } from '../lib/endgameGames';
 import type { CustomEndgame } from '../lib/endgame';
 import { customDrillId, practicalDrillId, practicalScanId } from '../lib/endgame';
@@ -463,7 +463,8 @@ export async function variantOf(drill: EndgameDrill, signal?: AbortSignal, avoid
   let asked = 0;
   for (let i = 0; i < 40 && asked < 6; i++) {
     const v = randomVariant(drill);
-    if (!v || seen.has(v.fen)) continue;
+    // (A piece hanging that isn't in the textbook position: no test. Not worth asking about.)
+    if (!v || seen.has(v.fen) || !noNewTargets(v.fen, drill.fen)) continue;
     seen.add(v.fen);
     asked++;
     const tb = await probe(v.fen, signal);
