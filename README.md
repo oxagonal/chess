@@ -434,7 +434,12 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   say) has *↳ Turn the note's moves into lines* in its right-click menu: the note's moves become side lines of
   the chapter, each with the words after it as its comment, the way the note wrote them, and the note keeps the
   words before its first move (`src/db/noteLines.ts`). Your moves in the new lines start out of training, as a
-  course's side notes do; turn any of them back on from its menu.
+  course's side notes do; turn any of them back on from its menu. In a game review the same menu item (on a
+  move of the game, or of a line you tried) makes the note's moves lines tried in the game, shown in brackets
+  under the move, each with the note's words after it; the moves in your answers to a moment's questions come
+  too, without their words, and the answers stay as they are (`src/lib/gameNoteLines.ts`). Words after a
+  variation's closing bracket go with the line it branched off, and a move the game itself played stays in
+  the note. Notes on the moves of a line you tried have their moves as links too.
 - **Table or List** — each explorer pane has two views, switched at the top (remembered per pane):
   *Table*, the moves played here, or *List*, the games. In *My games* and *Players*, *List* shows every game that reached the
   position (any move order), newest first, with the date, players and ratings, result (yours in color), time

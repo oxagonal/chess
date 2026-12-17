@@ -217,20 +217,55 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
  * which stay the note of the move it's on.
  */
 export function noteLines(segs: readonly NoteSegment[]): { lead: string; edges: ImportedEdge[] } {
-  const clean = (t: string) =>
-    t
+  const clean = (t: string) => {
+    let c = t
       .replace(/\s+/g, ' ')
       .replace(/^[\s)\],;:]+/, '')
       .replace(/[\s([]+$/, '')
       .trim();
+    // A ")" closing the variation the words were in isn't theirs ("(4.d3 is slower)" → "is slower").
+    const unmatched = (o: string, x: string) => c.split(x).length > c.split(o).length;
+    while ((c.endsWith(')') && unmatched('(', ')')) || (c.endsWith(']') && unmatched('[', ']'))) c = c.slice(0, -1).trimEnd();
+    return c;
+  };
   const firstMove = segs.findIndex((s) => s.move);
   const lead = clean(segs.slice(0, firstMove < 0 ? segs.length : firstMove).map((s) => s.text).join(''));
-  const byKey = new Map<string, ImportedEdge>();
+  // The words after each move, up to the next one. In a variation they stop at its ")": what follows goes on
+  // from the line it branched off, so it's the words of that line's move before it.
+  const wordsAfter = new Map<number, string>();
   segs.forEach((s, i) => {
     if (!s.move) return;
     let after = '';
     for (let j = i + 1; j < segs.length && !segs[j].move; j++) after += segs[j].text;
-    const comment = clean(after);
+    let rest = '';
+    let depth = s.move.depth;
+    let open = 0;
+    for (let k = 0; k < after.length && depth > 0; k++) {
+      if (after[k] === '(') open++;
+      else if (after[k] === ')' && open-- === 0) {
+        open = 0;
+        depth--;
+        rest = after.slice(k + 1);
+        after = after.slice(0, k);
+        break;
+      }
+    }
+    wordsAfter.set(i, (wordsAfter.get(i) ?? '') + after);
+    if (rest.trim()) {
+      for (let j = i - 1; j >= 0; j--) {
+        const m = segs[j].move;
+        if (m && m.depth <= depth) {
+          // (without the "(" that opened the variation)
+          wordsAfter.set(j, `${(wordsAfter.get(j) ?? '').replace(/[\s([]+$/, '')} ${rest}`);
+          break;
+        }
+      }
+    }
+  });
+  const byKey = new Map<string, ImportedEdge>();
+  segs.forEach((s, i) => {
+    if (!s.move) return;
+    const comment = clean(wordsAfter.get(i) ?? '');
     const fromKey = keyOf(s.move.before);
     const k = `${fromKey}|${s.move.san}`;
     const had = byKey.get(k);

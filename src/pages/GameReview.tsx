@@ -7,6 +7,7 @@ import { db } from '../db/db';
 import { lineTarget, markForgotten } from '../db/repertoire';
 import { sourcesOf } from '../lib/chapters';
 import { saveAnnotation, saveLines } from '../db/annotations';
+import { gameNoteLines } from '../lib/gameNoteLines';
 import { uid } from '../db/db';
 import { PHONE_QUERY, useActivityClock, useAllGraphs, useMediaQuery } from '../hooks';
 import { addedSince, analyzeAsPlayed, PREP_LABEL, type AddedSince, type PrepResult } from '../lib/prep';
@@ -510,6 +511,35 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   /** A note under a move, its moves as links that show on the board. */
   const noteText = (i: number, text: string | undefined) =>
     text ? <NoteText text={text} ctx={noteCtx(i)} orientation={orientation} onShow={showNote} /> : undefined;
+  /** A note on move `i` of a line you tried: read from that line (its numbered moves too, as if it were the game). */
+  const lineNoteCtx = (ln: SavedLine, i: number): NoteContext => {
+    const t = replayLine(replay.positions[ln.from], ln.sans);
+    return { bases: [t.positions[i + 1], t.positions[i]].filter(Boolean), basePlies: [ln.from + i + 1, ln.from + i], game: [...replay.positions.slice(0, ln.from), ...t.positions] };
+  };
+  /**
+   * Turn into lines: the moves written in the note on a move (and, on a move of the game, in your answers at
+   * it) as lines tried in the game, each move with the note's words after it (src/lib/gameNoteLines.ts).
+   */
+  const noteLinesFor = (target: AnnotationTarget) => {
+    const ln = target.lineId ? lines.find((l) => l.id === target.lineId) : undefined;
+    if (ln && target.index !== undefined) {
+      const note = ln.notes?.[String(target.index)];
+      const found = gameNoteLines({ positions: replay.positions, sans: replay.sans, ply: ln.from + target.index, line: ln, lines, newId: uid }, [
+        { text: note?.comment ?? '', ctx: lineNoteCtx(ln, target.index), words: true },
+      ]);
+      return found && { found, note, line: ln };
+    }
+    if (target.lineId) return undefined;
+    const note = annotation(target.ply);
+    const th = game.thinking?.[String(target.ply)];
+    // (Your answers as you wrote them: the labels around them name the move played, which isn't a line.)
+    const answers = th && !th.dropped ? [th.note, th.wrong, th.works, th.next].filter((x) => x?.trim()).join('\n') : '';
+    const found = gameNoteLines({ positions: replay.positions, sans: replay.sans, ply: target.ply, lines, newId: uid }, [
+      { text: note?.comment ?? '', ctx: noteCtx(target.ply), words: true },
+      { text: answers, ctx: noteCtx(target.ply), words: false },
+    ]);
+    return found && { found, note, line: undefined };
+  };
   const navButtons = (
     <>
       <button onClick={() => goTo(0)} title="Start (Home)" aria-label="Start">
@@ -619,7 +649,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
                 className: glyphClass(mg),
                 current: onIt && n.index === at - 1,
                 title: [mg ? glyphName(mg) : '', ...others.map(glyphName)].filter(Boolean).join(' · ') || undefined,
-                comment: a?.comment,
+                comment: a?.comment ? <NoteText text={a.comment} ctx={lineNoteCtx(n.line, n.index)} orientation={orientation} onShow={showNote} /> : undefined,
                 menu: annotateProps((x, y) => setMenu({ ply: n.line.from + n.index, san: n.san, x, y, lineId: n.line.id, index: n.index })),
                 onSelect: () => {
                   setCursor(n.line.from);
@@ -934,6 +964,39 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
               🗑 Delete from here
             </button>
           )}
+          {(() => {
+            const t = noteLinesFor(menu);
+            if (!t) return null;
+            const { found, note, line } = t;
+            const keeps = found.lead;
+            const changesNote = keeps !== undefined && keeps !== (note?.comment ?? '').trim();
+            if (!found.added && !changesNote) return null;
+            const n = found.added === 1 ? '1 line' : `${found.added} lines`;
+            return (
+              <button
+                className="small"
+                title="Add the moves written in this note to the lines tried in this game, each with the words after it as its comment; the note keeps the words before its first move. (Moves in your answers to a moment's questions come too, without their words: the answers stay.)"
+                onClick={() => {
+                  const ask =
+                    keeps !== undefined
+                      ? `Add ${found.added ? n : 'the words'} from this note to the lines tried in this game, each move with the words after it as its comment? The note keeps only "${keeps || '(nothing)'}".`
+                      : `Add ${n} from your note to the lines tried in this game? The note stays as it is.`;
+                  if (!confirm(ask)) return;
+                  let next = found.lines;
+                  if (keeps !== undefined) {
+                    const kept = { ...note, comment: keeps };
+                    const self = line && next.find((l) => l.id === line.id);
+                    if (self) next = withSharedLineNote(next, self, menu.index!, kept);
+                    else void saveAnnotation(game.id, menu.ply, kept);
+                  }
+                  writeLines(next);
+                  closeMenu();
+                }}
+              >
+                ↳ Turn the note's moves into lines{found.added ? ` (${found.added})` : ''}
+              </button>
+            );
+          })()}
           {/* The position after this move in your whole repertoire of this color, ready to add moves. */}
           <button
             className="small"
