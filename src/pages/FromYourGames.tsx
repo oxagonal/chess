@@ -23,6 +23,7 @@ import { moveNumberPrefix, playSan, posFromFen, type Color } from '../lib/chess'
 import { fmtPawns, inboxRows, lossesAfterTheOpening, ownEval, revisits, type InboxRow, type PrepGame, type Revisit } from '../lib/prepPayoff';
 import { useModelGames } from '../db/modelGames';
 import { modelGameHref } from '../components/ModelGames';
+import { GameModelFinder } from '../components/GameModelFinder';
 import type { ModelGame } from '../lib/modelGames';
 import { scoreFor } from '../lib/tradeoffs';
 import type { Chapter, PositionStats } from '../lib/types';
@@ -48,6 +49,15 @@ async function openAt(color: Color, sans: string[]) {
   navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
 }
 
+/** Rows you've put away (✕): row → when. A later game reaching the same place brings it back. */
+const DISMISSED_KEY = 'inboxDismissed';
+const rowKeyOf = (x: Pick<InboxRow, 'kind' | 'key' | 'played'>) => `${x.kind}|${x.key}|${x.played ?? ''}`;
+async function dismissRow(x: InboxRow) {
+  const row = await db.kv.get(DISMISSED_KEY);
+  const map = { ...((row?.value as Record<string, number> | undefined) ?? {}), [rowKeyOf(x)]: Date.now() };
+  await db.kv.put({ key: DISMISSED_KEY, value: map });
+}
+
 /** The open places from your games (inboxRows), with your reviews since the oldest of them. */
 export function useInboxRows(games: PrepGame[] | undefined): InboxRow[] | undefined {
   // Your reviews since the oldest game here: a move you forgot, reviewed right since, is dealt with.
@@ -55,12 +65,13 @@ export function useInboxRows(games: PrepGame[] | undefined): InboxRow[] | undefi
   const logs = useLiveQuery(() => (Number.isFinite(since) ? db.reviewLog.where('reviewedAt').above(since).toArray() : []), [since]);
   // …and the moves you got right in a session's missed-positions round (not graded: the miss was).
   const again = useLiveQuery(() => db.kv.get(RIGHT_AGAIN_KEY).then((r) => (r?.value as Record<string, number> | undefined) ?? {}), []);
+  const dismissed = useLiveQuery(() => db.kv.get(DISMISSED_KEY).then((r) => (r?.value as Record<string, number> | undefined) ?? {}), []);
   return useMemo(() => {
-    if (!games || !logs || !again) return undefined;
+    if (!games || !logs || !again || !dismissed) return undefined;
     const right = new Map<string, number>(Object.entries(again));
     for (const l of logs) if (l.source !== 'game' && l.rating > 1) right.set(l.cardId, Math.max(right.get(l.cardId) ?? 0, l.reviewedAt));
-    return inboxRows(games, (ids, after) => ids.some((id) => (right.get(id) ?? 0) > after));
-  }, [games, logs, again]);
+    return inboxRows(games, (ids, after) => ids.some((id) => (right.get(id) ?? 0) > after)).filter((x) => !((dismissed[rowKeyOf(x)] ?? 0) >= x.lastPlayedAt));
+  }, [games, logs, again, dismissed]);
 }
 
 export function FromYourGames({
@@ -241,8 +252,16 @@ function InboxItem({ x, chapter, level }: { x: InboxRow; chapter: string; level?
         {x.kind === 'you-deviated' ? (
           <button
             className="small"
-            title="Practice the line through this position now"
-            onClick={() => navigate('train', { rep: x.chapterId ?? x.color, mode: 'drill', at: x.key, t: String(Date.now()) })}
+            title="Practice your move here now (and the line after it); the row goes once you've got it right"
+            onClick={() =>
+              navigate('train', {
+                rep: x.chapterId ?? x.color,
+                mode: 'drill',
+                // Your move here first, not the whole line from move 1.
+                ...(x.expected?.length ? { under: `${x.key}|${x.expected[0]}` } : { at: x.key }),
+                t: String(Date.now()),
+              })
+            }
           >
             Drill
           </button>
@@ -255,6 +274,9 @@ function InboxItem({ x, chapter, level }: { x: InboxRow; chapter: string; level?
             Add a move
           </button>
         )}
+        <button className="small ghost inbox-dismiss" title="Put this away (it comes back if another game gets here)" aria-label="Put this away" onClick={() => void dismissRow(x)}>
+          ✕
+        </button>
       </span>
     </li>
   );
@@ -265,7 +287,10 @@ function RevisitItem({ r, chapter, model }: { r: Revisit; chapter: string; model
   const g = r.game.game;
   const pos = r.game.outKey ? posFromFen(r.game.outKey) : undefined;
   const opp = g.userColor === 'white' ? g.black : g.white;
-  const find = () => {
+  // Model games for this game: strong games that went the same way (GameModelFinder). The chapter's own
+  // list is a link under it.
+  const [finding, setFinding] = useState(false);
+  const allModels = () => {
     openScope(r.chapterId);
     setTimeout(() => document.getElementById('model-games')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
   };
@@ -302,10 +327,16 @@ function RevisitItem({ r, chapter, model }: { r: Revisit; chapter: string; model
             Go over it
           </a>
         ) : (
-          <button className="small" onClick={find} title="Master games in this chapter's main lines, won by your side">
-            Find one
-          </button>
+          <>
+            <button className="small" onClick={() => setFinding(true)} title="Strong games that went the way this one did, and on from where it left your prep">
+              Find one
+            </button>
+            <button className="linklike small" onClick={allModels} title="This chapter's model games, by its main lines">
+              The chapter's
+            </button>
+          </>
         )}
+        {finding && <GameModelFinder chapter={{ id: r.chapterId, color: g.userColor }} game={r.game} onClose={() => setFinding(false)} />}
       </span>
     </li>
   );

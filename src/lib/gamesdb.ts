@@ -83,7 +83,8 @@ function toBase64Url(bytes: number[]): string {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function fromBase64Url(b64: string): Uint8Array {
+/** A game's encoded moves as bytes (2 a move: see encodeMoves). */
+export function fromBase64Url(b64: string): Uint8Array {
   const std = b64.replace(/-/g, '+').replace(/_/g, '/');
   const s = atob(std + '='.repeat((4 - (std.length % 4)) % 4));
   const out = new Uint8Array(s.length);

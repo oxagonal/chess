@@ -222,7 +222,9 @@ export function resultLabel(result: StoredGame['result']): string {
  * The game on Lichess, to check it with the engine. A masters game gets a page of its own on Lichess
  * the first time it's opened this way (Lichess's own explorer opens them like this).
  */
-export function lichessGameUrl(g: Pick<ModelGame, 'gameId' | 'color'>): string {
+export function lichessGameUrl(g: Pick<ModelGame, 'gameId' | 'color'> & { sans?: readonly string[] }): string {
+  // A game from Lumbra's Gigabase isn't on Lichess: its moves in the analysis board.
+  if (g.gameId.startsWith('lumbra:') && g.sans) return `https://lichess.org/analysis/pgn/${encodeURIComponent(compactLine([...g.sans]))}?color=${g.color}`;
   return `https://lichess.org/import/master/${g.gameId}/${g.color}`;
 }
 

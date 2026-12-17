@@ -2435,6 +2435,11 @@ button.struct-head:hover { background: var(--panel2); }
 .struct-games { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 /* Position search: what strong players did next, and their games. */
 .ss { margin-top: 4px; }
+/* Model games for one of your games. */
+.gmf { width: min(640px, calc(100vw - 24px)); max-height: calc(100vh - 48px); overflow-y: auto; }
+.gmf-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--border-soft); }
+.inbox-dismiss { padding: 2px 7px; opacity: 0.6; }
+.inbox-dismiss:hover { opacity: 1; }
 /* The notebook: your plan for a structure, and recalling the plans that are due. */
 .sn-editor textarea { width: 100%; min-height: 64px; resize: vertical; font: inherit; line-height: 1.45; }
 .sn-plan { white-space: pre-wrap; line-height: 1.5; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--panel2); border-radius: 6px; }

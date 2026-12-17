@@ -31,8 +31,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
     chapter, the game (or how many games), what happened ("They played 4...Qe7. You have no answer yet.",
     "You played 5...g6. Your move here is 5...a6.", "Your line ends here, after 9.Be3.") and how the move
     scores at your level, with one button: *Add a move* (the builder at that position, with the explorer
-    open) or *Drill* where you forgot your move. A place leaves the list once you've added a move there,
-    or, where you forgot your move, once you've reviewed it right since the game. Under it, when you have
+    open) or *Drill* where you forgot your move (it starts at your move there, not from move 1). A place leaves
+    the list once you've added a move there, or, where you forgot your move, once you've reviewed it right since
+    the game; ✕ puts a place away yourself (it comes back if another game gets there). Under it, when you have
     5+ losses with an evaluation: how many you came out of the opening level or better from ("Those were
     lost later: tactics and going over your games will help more than new lines").
   - *Today*: what's due, what's new within your daily limit, Review / Learn all of it, and "only learn new moves as common as your goal" (on by
@@ -473,7 +474,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   chapter opens on its page, where the model games come first (Andras Toth: start an opening with a few model
   games, then the lines). After a recent loss you came out of the opening level or better from, *From your
   games* points back to the chapter's model game (the one studied longest ago, until you go over one), or to
-  finding one.
+  finding one for that game: *Find one* lists strong games that went the way yours did, to the position where it
+  left your prep, and what they played from there (`src/lib/gameModels.ts`): the masters database's games
+  through that position, and Lumbra's games between 2200+ players that played exactly the same moves (the
+  structure index, matched on the stored move bytes), your side's wins first, then the strongest; where fewer
+  than four reached it, the games through where your prep ended too. *Add* keeps one with the chapter (a Lumbra
+  game with its first 30 moves; *Analyze on Lichess* opens its moves on Lichess's analysis board). *The chapter's*
+  goes to the chapter's own list, by its main lines.
 - **Spaced repetition** — every one of your moves is a card scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs),
   trained from the Repertoire tab (everything, a color, a repertoire or a chapter's row: Review, Learn, Drill).
   In a chapter, **Train from here ▾** (above the moves) trains one branch: learn its new moves, review its
