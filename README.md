@@ -495,7 +495,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   review asks is a three-way choice in ⚙: **All moves** (every one, from move 1 to the end of the branch),
   **Skip repeats** (the default), or **Due only**: only the due moves are asked, the rest of the line plays
   itself quickly up to them, and the line stops after the last due move in its branch (several due in one
-  branch come in one line), to get through a pile. It keeps your place:
+  branch come in one line), to get through a pile. Whichever you pick, a move you've never learned is shown first
+  (then replayed from memory at the line's end), never asked cold: drilling a line you just added teaches its new
+  moves. It keeps your place:
   leave it for another tab, press Back or reload, and its address picks it up where you were (End asks first
   in the middle of a line). On a phone ◀ ▶ sit at the end of the line strip, and ⚙ opens in the board's
   place. At the end, how it went in one line ("32 moves, missed e4", a miss on the way to a due move counts

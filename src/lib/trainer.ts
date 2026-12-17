@@ -98,7 +98,8 @@ export interface PlanOptions {
   dueOnly?: boolean;
   /**
    * Review: your moves you never learned (move ids). Met in the line, they're taught right there —
-   * shown, then replayed from memory at the line's end, like Learn — instead of asked cold.
+   * shown, then replayed from memory at the line's end, like Learn — instead of asked cold (with "Due
+   * only" too, for the moves being trained).
    */
   teach?: ReadonlySet<string>;
   /**
@@ -188,8 +189,9 @@ export function planLine(graph: RepGraph, target: RepMove, pending: ReadonlySet<
   const targetIndex = prefix.length;
   const asked = new Set<string>();
   return line.map((move, i) => {
-    // Review: a move you never learned is taught where you meet it (even one being drilled).
-    if (mode === 'review' && !dueOnly && move.mine && teach?.has(move.id) && !asked.has(move.id)) {
+    // Review: a move you never learned is taught where you meet it (even one being drilled), with "Due only"
+    // too when it's one of the moves being trained (it's never asked cold).
+    if (mode === 'review' && (!dueOnly || pending.has(move.id)) && move.mine && teach?.has(move.id) && !asked.has(move.id)) {
       asked.add(move.id);
       return { move, kind: 'show' };
     }

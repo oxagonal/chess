@@ -231,6 +231,8 @@ describe('trainer planning', () => {
     expect(steps.map((s) => s.kind)).toEqual(['auto', 'auto', 'quiz']);
     // Two due in the branch: both asked in one line, nothing else.
     expect(planLine(lg, nf3, new Set([nf3.id, bb5.id]), 'review', { dueOnly: true }).map((s) => s.kind)).toEqual(['auto', 'auto', 'quiz', 'auto', 'quiz']);
+    // A move being drilled that you never learned is shown first, not asked cold, with "Due only" too.
+    expect(planLine(lg, nf3, new Set([nf3.id, bb5.id]), 'review', { dueOnly: true, teach: new Set([bb5.id]) }).map((s) => s.kind)).toEqual(['auto', 'auto', 'quiz', 'auto', 'show']);
   });
 
   it('learn asks only the new moves: known moves are played for you and the line stops after the last new one', () => {
