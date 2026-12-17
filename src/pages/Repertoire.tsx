@@ -1375,7 +1375,8 @@ export function Builder({
   const reachMark = !reach.error && (reach.prob !== undefined || reach.loading) && (
     <span className="ps-reach" style={{ opacity: reach.loading ? 0.5 : 1 }} title="How often games reach this position">
       {/* Said what it is: beside Next gap's count and your goal, a bare "1 in N" could be either. */}
-      {reach.prob === undefined ? '…' : reach.prob === 0 ? 'never reached' : `reached 1 in ${oneInShort(reach.prob)}`}
+      {/* (On a narrow phone, just the figure: "reached" makes the tabs' names give way.) */}
+      {reach.prob === undefined ? '…' : reach.prob === 0 ? <>never<span className="ps-reach-word"> reached</span></> : <><span className="ps-reach-word">reached </span>1 in {oneInShort(reach.prob)}</>}
       {inColor && doneFrom(coverage?.coverage?.[key]) && !(live.running || live.stale) && <span className="good-text"> ✓</span>}
     </span>
   );

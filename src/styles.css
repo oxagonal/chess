@@ -1679,7 +1679,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   .phone-studio .explorer .list-actions .badge { padding: 0 5px; font-size: 10.5px; }
   /* The tabs under the board: a strip like the Repertoire tab's views, each with its icon and color
      (Moves green, Explorer pink, Coverage blue); each takes the width its name needs, the rest shared. */
-  .ps-tabs { display: flex; gap: 2px; padding: 2px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 10px; }
+  .ps-tabs { display: flex; gap: 2px; padding: 2px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 10px; container-type: inline-size; }
   .ps-tabs button {
     flex: 1 1 auto; min-width: 0; min-height: 28px; padding: 3px 6px; justify-content: center; gap: 4px;
     font-size: 12.5px; font-weight: 650; color: var(--muted); background: none; border: none; border-radius: 8px;
@@ -1693,6 +1693,12 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   .ps-tabs button > :not(.ps-label) { flex: none; }
   .ps-mark { color: var(--good); font-weight: 800; }
   .ps-reach { font-size: 11px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* A tab with a figure (Coverage's "reached 1 in N") puts it under its name, so the four names fit. */
+  .ps-tabs button:has(> .ps-reach) { display: grid; grid-template-columns: auto auto; column-gap: 4px; row-gap: 0; align-items: center; justify-content: center; padding-block: 2px; }
+  .ps-tabs button:has(> .ps-reach) > .ps-icon { grid-row: 1 / 3; }
+  .ps-tabs button:has(> .ps-reach) > .ps-label { line-height: 1.15; justify-self: start; }
+  .ps-tabs button:has(> .ps-reach) > .ps-reach { grid-column: 2; font-size: 10.5px; line-height: 1.15; justify-self: start; }
+  @container (max-width: 370px) { .ps-reach-word { display: none; } }
   .ps-tabs button.active .ps-reach { color: var(--kc, var(--accent)); }
   /* Over the tabs, at the move it's about (e.g. where the game left your prep). */
   .ps-popup {

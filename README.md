@@ -259,7 +259,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   smaller. With Stockfish on, its evaluation bar sits beside the board (as in the Lichess app) and its own bar
   row at the top folds away (its switch and ⚙ move to the end of the first line), so the tabs get that height;
   the tabs under the board are a strip like the Repertoire tab's views, each with its icon and color (Moves
-  green, Explorer pink, Coverage blue, the same colors as the studio's pane tabs on a computer). In the
+  green, Explorer pink, Coverage blue, Videos red, the same colors as the studio's pane tabs on a computer);
+  Coverage's "reached 1 in N" sits under its name (just "1 in N" on a narrow phone) so all four names fit. In the
   builder the Moves tab keeps only *+ Add line* at its top; *Train from here* and *Auto-add moves* are in ⋯
   (with a slim line over the moves while Auto-add is on). In a review, where the game left your prep pops up over the Review tab at that move, and *← Games*
   in the bottom row goes back to the list.
