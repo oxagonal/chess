@@ -155,6 +155,8 @@ export function NoteBox({
       aria-label={placeholder}
       value={value}
       autoFocus={editing}
+      // Typing in an empty box keeps it a box (it shows its links once you leave it).
+      onFocus={() => setEditing(true)}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => e.stopPropagation()}
       onBlur={() => {

@@ -128,6 +128,8 @@ export function MoveNote({
           value={text ?? stored}
           autoFocus={editing || (autoFocus ?? (prompt && !stored))}
           placeholder={asking ? `Why ${san}? The idea, the plan, the trap…` : `Note on ${san}`}
+          // Typing in an empty box keeps it a box (it shows its links once you leave it).
+          onFocus={() => setEditing(true)}
           onChange={(e) => setText(e.target.value)}
           onBlur={() => {
             void save();
