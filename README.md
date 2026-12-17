@@ -232,7 +232,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   keyboard's return key goes on to the next). While you type, the screen above the keyboard holds just the
   question with its box and Next, at the top where the keyboard can't cover what you type, and the whole
   board under it, as big as fits (when the phone doesn't say how tall its keyboard is, it counts on the usual
-  share of the screen); Stockfish, the tabs, the move buttons and the tab bar come back when the keyboard goes. *Done reviewing* is the
+  share of the screen). A long answer doesn't shrink the board: it keeps almost half that space, and past that the
+  answer scrolls in its box; Stockfish, the tabs, the move buttons and the tab bar come back when the keyboard goes. *Done reviewing* is the
   quick review's last step (and the last moment's), and then it offers the **next game to review**: your newest
   picked game not reviewed yet (see Game picks; of the Games tab's period) or over-the-board game, which opens
   on the Review tab on a phone.

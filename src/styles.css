@@ -1718,10 +1718,16 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   .phone-studio.typing > .ps-board-row { flex: 1 1 0; min-height: 0; align-items: flex-start; container-type: size; }
   .phone-studio.typing .ps-board { width: min(100cqw - 16px, 100cqh); }
   .phone-studio.typing .ps-evalbar { display: none; }
-  .phone-studio.typing > .ps-pane { flex: none; order: -1; }
+  .phone-studio.typing > .ps-pane { flex: 0 1 auto; order: -1; display: flex; flex-direction: column; }
   .phone-studio.typing .ps-tab { display: none; }
-  .phone-studio.typing .ps-popup { position: relative; top: auto; left: auto; right: auto; max-height: none; margin: 0 8px; box-shadow: none; }
-  .phone-studio.typing .ps-popup-body { overflow: visible; }
+  .phone-studio.typing .ps-popup { flex: 0 1 auto; min-height: 0; position: relative; top: auto; left: auto; right: auto; max-height: none; margin: 0 8px; box-shadow: none; }
+  .phone-studio.typing .ps-popup-body { display: flex; flex-direction: column; overflow: hidden; }
+  /* A long answer doesn't push the board down to nothing: the board keeps almost half of the
+     space above the keyboard, and past that the answer scrolls in its box (at least two lines of it). */
+  .phone-studio.typing > .ps-board-row { flex: 1 0 calc((var(--vv-h, 100dvh) - var(--safe-top) - 12px) * 0.45); }
+  .phone-studio.typing .ps-popup-body > *, .phone-studio.typing .whys > * { flex: none; }
+  .phone-studio.typing .ps-popup-body > .whys, .phone-studio.typing .whys > .whys-box { flex: 0 1 auto; min-height: 0; }
+  .phone-studio.typing .whys > .whys-box { min-height: calc(2 * 1.4em + 16px); overflow-y: auto; }
   /* A menu in the bottom row opens upwards. */
   .ps-controls .menu-pop { top: auto; bottom: calc(100% + 6px); }
   /* The move buttons: one row of wide tap targets under your thumb. */
