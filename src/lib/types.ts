@@ -215,6 +215,8 @@ export interface PositionStats {
   topGames?: TopGame[];
   /** The Lichess database's most recent games here (the masters database has none). */
   recentGames?: TopGame[];
+  /** Counted from our own sample of Lichess games (src/services/lichessIndex): the month, one game in `every`. */
+  sample?: { month: string; every: number };
 }
 
 /** A game through a position the explorer sends as an example (its top games: the highest rated). */

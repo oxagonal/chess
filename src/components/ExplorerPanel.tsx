@@ -287,6 +287,12 @@ function useRememberedTab(name: string | undefined): [Tab, (t: Tab) => void] {
   return [tab, set];
 }
 
+/** "2026-11" → "November 2026". */
+function monthName(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  return new Date(Date.UTC(y, (m || 1) - 1, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
 export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, ply, remember, weigh }: Props) {
   const settings = useSettings();
   const cols = new Set(settings.explorerColumns);
@@ -823,6 +829,12 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
           )}
         </table>
         </TableWrap>
+      )}
+      {tab === 'lichess' && data?.sample && (
+        // From our own copy of the explorer (src/services/lichessIndex): fast, but a sample.
+        <div className="muted small ex-sample" title="Our own count of Lichess's open database: no login or rate limit. Positions it doesn't have come from Lichess itself.">
+          Counted from {data.sample.every > 1 ? `1 in ${data.sample.every} of ` : ''}Lichess's games of {monthName(data.sample.month)}
+        </div>
       )}
       {hiddenCount > 0 && (
         <button className="small ghost show-all" onClick={() => setShowAll(true)}>

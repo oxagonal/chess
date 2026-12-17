@@ -2368,6 +2368,7 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
 .train-moves .segmented button { flex: 1; padding-left: 6px; padding-right: 6px; }
 /* The explorer's games list (ExplorerGames): under the moves. */
 .ex-games-about { margin: -4px 0 6px; }
+.ex-sample { margin: 4px 2px 0; font-size: 11.5px; }
 .ex-g-filter { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
 .ex-g-filter .chip { background: var(--panel2); border-radius: 999px; padding: 1px 9px; font-weight: 600; }
 .ex-g-filter button.chip.active, .ex-g-filter button.chip.active:hover:not(:disabled) { background: var(--accent2); color: #fff; }

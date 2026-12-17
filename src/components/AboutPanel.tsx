@@ -59,7 +59,11 @@ export function AboutPanel() {
           ))}
         </ul>
         <p className="muted small" style={{ margin: '8px 0 0' }}>
-          Opening statistics and cloud evaluations come from the Lichess opening explorer; games are downloaded from the Lichess and
+          Opening statistics come from our own count of a sample of{' '}
+          <a href="https://database.lichess.org" target="_blank" rel="noreferrer">
+            Lichess’s open database
+          </a>{' '}
+          (public domain) and from the Lichess opening explorer; cloud evaluations from Lichess; games are downloaded from the Lichess and
           Chess.com public APIs. Over-the-board games of other players come from{' '}
           <a href="https://lumbrasgigabase.com" target="_blank" rel="noreferrer">
             Lumbra’s Gigabase

@@ -8,6 +8,7 @@ import type { MoveStat, PositionStats, TopGame } from '../lib/types';
 import { getSettings } from '../db/settings';
 import { LichessLoginRequired } from './lichessAuth';
 import { paceLimited, paceOk, startPace, type Pace } from '../lib/pacer';
+import { lichessIndexStats, prefetchLichessIndex } from './lichessIndex';
 
 export interface ExplorerParams {
   db: 'lichess' | 'masters';
@@ -219,7 +220,9 @@ export async function getCachedExplorer(p: ExplorerParams, key: string, maxAge =
 
 /** Read many positions from the cache at once (one IndexedDB request), ahead of a coverage run. */
 export async function prefetchExplorer(p: ExplorerParams, keys: Iterable<string>): Promise<void> {
-  const wanted = [...new Set([...keys].map((k) => cacheKey(p, k)))].filter((k) => !memo.has(k));
+  const all = [...keys];
+  if (p.db === 'lichess') await prefetchLichessIndex(all);
+  const wanted = [...new Set(all.map((k) => cacheKey(p, k)))].filter((k) => !memo.has(k));
   if (!wanted.length) return;
   const rows = await db.explorerCache.bulkGet(wanted);
   for (const r of rows) if (r) memo.set(r.key, { fetchedAt: r.fetchedAt, data: r.data });
@@ -229,6 +232,12 @@ export async function prefetchExplorer(p: ExplorerParams, keys: Iterable<string>
  * `fresh`: skip the cache (e.g. a masters position cached before its top games were fetched with it).
  */
 export async function fetchExplorer(p: ExplorerParams, key: string, signal?: AbortSignal, priority: Priority = 'high', fresh = false): Promise<PositionStats> {
+  // Our own sample of Lichess games first (no login, no rate limit); `fresh` (the example games, which the
+  // sample hasn't got) and positions it doesn't have go to Lichess.
+  if (p.db === 'lichess' && !fresh) {
+    const own = await lichessIndexStats(key, p);
+    if (own) return own;
+  }
   const maxAge = priority === 'low' ? BACKGROUND_MAX_AGE : MAX_AGE;
   const cached = fresh ? undefined : await getCachedExplorer(p, key, maxAge);
   if (cached) return cached;

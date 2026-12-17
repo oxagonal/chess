@@ -1,0 +1,48 @@
+# Our own Lichess explorer (gamesdb/LICHESS.md): once a month, a sample of the latest month of Lichess's open
+# database is counted (gamesdb/lichess.ts) and deployed to its Cloudflare sites (gamesdb/deploy-lichess.mjs).
+# Needs two repository secrets: CLOUDFLARE_API_TOKEN (a token with "Edit Cloudflare Workers") and
+# CLOUDFLARE_ACCOUNT_ID. Run it by hand from the Actions tab too (Run workflow).
+name: Lichess explorer
+
+on:
+  schedule:
+    # The 6th of each month (Lichess posts a month's games in the first days of the next).
+    - cron: '23 7 6 * *'
+  workflow_dispatch:
+    inputs:
+      month:
+        description: 'Month (YYYY-MM); empty: the latest'
+        required: false
+      sample:
+        description: 'Keep one game in this many'
+        required: false
+        default: '8'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lichess-explorer
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Count the month
+        env:
+          MONTH: ${{ inputs.month }}
+          SAMPLE: ${{ inputs.sample || '8' }}
+        run: npx tsx gamesdb/lichess.ts ${MONTH:+--month "$MONTH"} --sample "$SAMPLE"
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node gamesdb/deploy-lichess.mjs
