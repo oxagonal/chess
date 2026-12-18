@@ -53,7 +53,7 @@ const TABS: Tab[] = [
   { path: 'train', label: 'Train', page: TrainPage, under: 'study' },
   // Playing a chapter's model game through (#/model/<id>).
   { path: 'model', label: 'Model game', page: ModelGamePage, under: 'study' },
-  // The map of your lines: branches around the start, with the transpositions.
+  // The map of your lines: the whole repertoire as rows of bars, zooming in on a branch.
   { path: 'linesmap', label: 'Map of your lines', page: LinesMapPage, under: 'study' },
   // Reading positions after an opponent's rare reply in your openings, checked by the engine.
   { path: 'outofbook', label: 'Out of book', page: OutOfBookPage, under: 'study' },

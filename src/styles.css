@@ -2476,37 +2476,47 @@ a.struct-game .res.draw { color: var(--muted); }
 .judge-toggle { font-weight: 800; color: var(--muted); min-width: 30px; }
 .judge-toggle.on { color: #eba63b; }
 
-/* The map of your lines (components/LinesMap): the chart, and beside it (under it on a phone) the position in view. */
+/* The map of your lines (components/LinesMap): the bars, and beside them (under them on a phone) the position in view. */
 .lines-map { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
 .lm-chart { min-width: 0; }
-.lm-controls { gap: 8px; align-items: center; margin-bottom: 6px; flex-wrap: wrap; }
-.lines-map svg { display: block; width: 100%; max-width: 760px; height: auto; margin: 0 auto; touch-action: manipulation; }
-.lm-ring { fill: none; stroke: rgba(255, 255, 255, 0.055); stroke-width: 1; }
-.lm-ring-label { font-size: 10px; fill: var(--faint); font-variant-numeric: tabular-nums; }
-.lm-branch { fill: none; stroke-linecap: round; opacity: .62; transition: opacity .15s; }
-.lm-branch.on { opacity: 1; }
-.lm-cross { fill: none; stroke: #e9c46a; stroke-width: 1.5; stroke-dasharray: 5 4; opacity: .7; }
-.lm-cross.on { opacity: 1; stroke-width: 2.2; }
-.lm-dim .lm-branch:not(.on) { opacity: .14; }
-.lm-dim .lm-cross:not(.on) { opacity: .12; }
-.lm-dot { cursor: pointer; transition: opacity .15s; }
-.lm-dot.faded { opacity: .22; }
-.lm-dot .lm-hit { fill: transparent; }
-.lm-dot .mine { stroke: var(--bg); stroke-width: 1; }
-.lm-dot .theirs { fill: var(--bg); stroke-width: 1.7; }
-.lm-dot .lm-met { fill: none; stroke: #e9c46a; stroke-width: 1.3; opacity: .9; }
-.lm-dot.shown circle:not(.lm-hit):not(.lm-met) { stroke: var(--text); stroke-width: 2; }
-.lm-label { font-size: 10.5px; font-weight: 600; fill: var(--text); opacity: .82; pointer-events: none; transition: opacity .15s; }
-.lm-label.faded { opacity: .12; }
-.lm-center { cursor: default; }
-.lm-center circle { fill: var(--panel2); stroke: var(--border); }
-.lm-center circle.back { cursor: pointer; }
-.lm-center text { font-size: 11px; font-weight: 700; fill: var(--text); pointer-events: none; }
+.lm-controls { gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+/* The trail: where the map is zoomed in, each step a way back out. */
+.lm-trail { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
+.lm-crumb { background: none; border: none; padding: 3px 6px; border-radius: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); min-height: 0; }
+.lm-crumb:not(:first-child)::before { content: '›'; margin-right: 6px; color: var(--faint); font-weight: 400; }
+.lm-crumb:hover:not(:disabled) { color: var(--text); background: var(--panel2); }
+.lm-crumb.here, .lm-crumb:disabled { color: var(--text); opacity: 1; cursor: default; }
+.lm-scroll { overflow-x: auto; overflow-y: hidden; border-radius: 12px; background: radial-gradient(120% 90% at 0% 0%, #25221e 0%, #1a1917 60%, #171614 100%); box-shadow: inset 0 0 0 1px var(--border-soft), 0 10px 30px rgba(0, 0, 0, 0.25); overscroll-behavior-x: contain; scrollbar-width: thin; }
+.lm-scroll svg { display: block; }
+.lm-stripe { fill: rgba(255, 255, 255, 0.03); }
+.lm-head { font-size: 10.5px; font-weight: 650; fill: var(--faint); letter-spacing: .02em; }
+.lm-head.mine { fill: var(--muted); }
+.lm-bar { cursor: pointer; transition: opacity .18s; }
+.lm-bar .lm-fill { transition: fill-opacity .18s; }
+.lm-bar.theirs .lm-fill { fill-opacity: .58; }
+.lm-bar.theirs .lm-gloss { opacity: .65; }
+.lm-bar:hover .lm-fill { fill-opacity: 1; }
+.lm-bar.on .lm-fill { stroke: rgba(255, 255, 255, 0.8); stroke-width: 1.2; fill-opacity: 1; }
+.lm-bar.shown .lm-fill { stroke: #fff; stroke-width: 2; }
+.lm-dim .lm-bar.faded { opacity: .26; }
+.lm-end { fill: rgba(18, 16, 14, 0.5); pointer-events: none; }
+.lm-bar.joins .lm-fill { fill: rgba(233, 196, 106, 0.08); stroke: #e9c46a; stroke-width: 1.2; stroke-dasharray: 4 3; }
+.lm-bar.hole .lm-fill, .lm-bar.unanswered .lm-fill { fill: url(#lm-hole); stroke: #e0605a; stroke-width: 1; }
+.lm-bar.more rect { fill: #312e2a; stroke: rgba(255, 255, 255, 0.05); }
+.lm-bar.more rect.holes { stroke: #e0605a; }
+.lm-bar.more:hover rect { fill: #3b3732; }
+.lm-t { font-size: 11.5px; font-weight: 750; fill: #15130f; pointer-events: none; font-variant-numeric: tabular-nums; }
+.lm-t.sub { font-size: 10px; font-weight: 600; fill: rgba(21, 19, 15, 0.66); }
+.lm-t.faint { fill: var(--muted); font-weight: 600; }
+.lm-bar.joins .lm-t { fill: #e9c46a; }
+.lm-bar.hole .lm-t, .lm-bar.unanswered .lm-t { fill: #ffb6b0; }
 .lm-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; align-items: center; }
-.lm-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
-.lm-key.mine { background: var(--muted); }
-.lm-key.theirs { box-shadow: inset 0 0 0 1.7px var(--muted); }
-.lm-key.cross { width: 18px; height: 0; border-radius: 0; border-top: 2px dashed #e9c46a; vertical-align: 3px; }
+.lm-key { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.lm-key.mine { background: #6aa9e9; }
+.lm-key.theirs { background: rgba(106, 169, 233, 0.58); }
+.lm-key.hole { background: repeating-linear-gradient(45deg, #3a1d1b 0 2px, #e0605a 2px 4px); box-shadow: inset 0 0 0 1px #e0605a; }
+.lm-key.joins { box-shadow: inset 0 0 0 1.2px #e9c46a; border-radius: 3px; background: rgba(233, 196, 106, 0.08); }
+.lm-key.more { background: #3b3732; }
 .lm-str { margin-right: 8px; }
 .lm-card { position: sticky; top: 72px; display: flex; flex-direction: column; gap: 8px; }
 .lm-card .mini-board, .lm-card > :first-child { border-radius: 6px; overflow: hidden; }
@@ -2516,5 +2526,13 @@ a.struct-game .res.draw { color: var(--muted); }
   .lines-map { grid-template-columns: minmax(0, 1fr); }
   .lm-card { position: static; }
   .lm-card > :first-child { max-width: 320px; }
+}
+/* On a phone the position is a small board with its line beside it, right under the map. */
+@media (max-width: 700px) {
+  .lm-card { display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 4px 12px; align-items: start; }
+  .lm-card > .lm-board { grid-row: span 4; width: 132px; }
+  .lm-card > :not(.lm-board) { grid-column: 2; }
+  .lm-card > .muted.small:only-child { grid-column: 1 / -1; }
+  .lm-legend { font-size: 11.5px; }
 }
 .lm-board { width: 100%; max-width: 320px; aspect-ratio: 1; border-radius: 6px; overflow: hidden; }

@@ -502,7 +502,7 @@ function MapView({
           <a className="panel row oob-link" href={href('linesmap', { scope: scopeId })}>
             <span className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
               <b>Map of your lines</b>
-              <span className="muted small">Every position on rings around the start: where your games go most, where move orders meet, and weak patches.</span>
+              <span className="muted small">Your whole repertoire as rows of bars, as tall as how often you meet them: where your games go, the holes, and weak patches.</span>
             </span>
             <span className="detail-link-go" aria-hidden>
               ›

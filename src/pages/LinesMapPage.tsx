@@ -1,6 +1,6 @@
 /**
- * The map of your lines (Study → Openings): a scope's lines as branches around the start, with the
- * transpositions where move orders meet (components/LinesMap). Reached from the openings overview and
+ * The map of your lines (Study → Openings): a scope's whole repertoire as rows of bars, with the coverage
+ * run's holes (components/LinesMap). Reached from the openings overview and
  * from a chapter's menu in the builder.
  */
 import { useMemo } from 'react';
@@ -36,12 +36,13 @@ export function LinesMapPage({ route }: PageProps) {
         {chapters && collections && <ScopeSelect value={scopeId} onChange={(id) => navigate('linesmap', { scope: id })} chapters={chapters} collections={collections} />}
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        Every position once, on a ring per move. Thick branches are where your games go most; gold dashes are where two move orders reach the same
-        position. Look for thick branches that stop early, thin ones that go on and on, and weak patches when it’s colored by how well you know it.
+        Your whole repertoire, a column per move: the taller a bar, the more often you meet that position. Click a bar to zoom in on its lines. Red
+        stripes are holes (a common reply you don’t answer yet), gold dashes another move order into a position shown elsewhere. Look for tall bars
+        that stop early, and for weak patches when it’s colored by how well you know it.
       </p>
       {graph && scope ? (
         graph.size ? (
-          <LinesMap graph={graph} prob={prob} cards={byId} orientation={scope.color} onOpen={open} select={select} />
+          <LinesMap graph={graph} prob={prob} gaps={run?.gaps} unanswered={run?.unfinished} cards={byId} orientation={scope.color} onOpen={open} select={select} />
         ) : (
           <div className="muted">No lines here yet.</div>
         )
