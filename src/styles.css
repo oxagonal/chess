@@ -1642,6 +1642,17 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .mat-pieces > .pc-icon { width: 17px; height: 17px; margin: 0 -4px 0 0; vertical-align: 0; }
 .mat-pieces > .pc-icon:last-child { margin-right: 0; }
 .mat-plus { color: var(--muted); font-size: 12.5px; font-weight: 700; }
+/* Compact (beside a phone's board): one icon per kind of piece with a small count, at most three kinds. */
+.material.compact { gap: 3px; }
+.material.compact.vertical { flex-direction: column; gap: 4px; }
+.mat-grp { position: relative; display: inline-flex; color: var(--muted); }
+.mat-grp > .pc-icon { width: 16px; height: 16px; margin: 0; vertical-align: 0; }
+.mat-count {
+  position: absolute; right: -4px; bottom: -3px; min-width: 9px; padding: 0 1px; border-radius: 3px; background: var(--bg);
+  color: var(--text); font-size: 9px; font-weight: 800; line-height: 10px; text-align: center;
+}
+.material.compact .mat-plus { font-size: 10px; line-height: 1; }
+.material.compact.vertical .mat-plus { font-size: 9.5px; letter-spacing: -0.03em; }
 /* The builder's strips: only the side and what it's up. */
 .mat-strip { font-size: 12.5px; }
 
@@ -1689,7 +1700,8 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .mstrip.v .ms-end .material { gap: 2px; flex-wrap: wrap; justify-content: center; }
 .mstrip.v .ms-end .mat-pieces > .pc-icon { width: 14px; height: 14px; margin-right: -3px; }
 .mstrip.h { flex: 1 1 0; display: flex; flex-direction: column; gap: 2px; }
-.mstrip.h .ms-ends { display: flex; justify-content: space-between; align-items: center; min-height: 18px; padding: 0 6px; font-size: 12px; }
+.mstrip.h .ms-ends { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 2px; font-size: 11px; }
+.mstrip.h .ms-ends:empty { display: none; }
 .mstrip.h .ms-bar { height: 40px; display: flex; align-items: stretch; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; }
 .mstrip.h .ms-chev { width: 30px; }
 .mstrip.h .ms-bar > .ms-list { flex: 1 1 0; }
@@ -1772,8 +1784,12 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   .phone-studio > .ps-board-row { margin-inline: 0; display: flex; justify-content: center; gap: 6px; }
   /* --ps-fit (the largest board that fits) is measured by PhoneStudio. */
   .ps-board { flex: none; width: calc(var(--ps-fit, 100cqw) * var(--ps-scale, 1)); }
-  .ps-evalbar { flex: none; width: 18px; display: flex; }
-  .ps-evalbar:empty { display: none; }
+  /* The evaluation bar's column, with the material each side is up at its two ends (the board's top side at
+     the top): they take room from the bar only when there's something to show. */
+  .ps-evalbar { flex: none; width: 18px; display: flex; flex-direction: column; gap: 4px; }
+  .ps-evalbar:empty, .ps-evalbar:not(:has(.eval-bar, .material)) { display: none; }
+  .ps-mat { flex: none; display: flex; justify-content: center; }
+  .ps-mat:empty { display: none; }
   /* The grip under the board takes no room of its own: it sits in the gaps around it. */
   .phone-studio > .ps-grip {
     position: relative; z-index: 3; height: 16px; margin-block: -11px; display: flex; align-items: center; justify-content: center;

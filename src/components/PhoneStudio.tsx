@@ -66,6 +66,7 @@ export function PhoneStudio({
   board,
   bottom,
   strip,
+  material,
   tabs,
   controls,
   popup,
@@ -88,7 +89,13 @@ export function PhoneStudio({
    * small enough to leave the room (on your thumb's side), with `controls` (slim icon buttons) under it, else
    * sideways under the board with them at its end: there's no bottom row.
    */
-  strip?: (vertical: boolean) => ReactNode;
+  strip?: (vertical: boolean, material: boolean) => ReactNode;
+  /**
+   * The material each side is up (the board's top side, then its bottom side): stacked at the two ends of
+   * the evaluation bar's column (taking only the room they need, from the bar), or, when there's no bar
+   * beside the board, passed on to the strip (its `material` argument says so).
+   */
+  material?: { top: ReactNode; bottom: ReactNode };
   tabs: PhoneTab[];
   /** The bottom row: the move buttons. */
   controls: ReactNode;
@@ -240,7 +247,7 @@ export function PhoneStudio({
   const side_ = (right: boolean) =>
     strip ? (
       <div className={`ps-side-strip ${right ? 'right' : 'left'}`} style={{ width: Math.min(SIDE_STRIP_MAX, besideRoom) }}>
-        {strip(true)}
+        {strip(true, !barShown)}
         <div className="ps-strip-buttons">{controls}</div>
       </div>
     ) : (
@@ -295,7 +302,13 @@ export function PhoneStudio({
       {top}
       <div className="ps-board-row">
         {beside && !thumbRight && side_(false)}
-        {barShown && <div className="ps-evalbar">{evalBar}</div>}
+        {barShown && (
+          <div className="ps-evalbar">
+            {material && <div className="ps-mat top">{material.top}</div>}
+            {evalBar}
+            {material && <div className="ps-mat bottom">{material.bottom}</div>}
+          </div>
+        )}
         <div className="ps-board" ref={boardBox}>
           {board}
         </div>
@@ -319,7 +332,7 @@ export function PhoneStudio({
       {/* (Under the grip, never over it: a swipe along the strip mustn't catch the grip and resize the board.) */}
       {strip && !beside && !typing && (
         <div className={`ps-strip ${thumbRight ? 'right' : 'left'}`}>
-          {strip(false)}
+          {strip(false, !barShown)}
           <div className="ps-strip-buttons">{controls}</div>
         </div>
       )}

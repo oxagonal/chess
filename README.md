@@ -247,8 +247,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   1.e4 c5 2.c3 d5 3.exd5 Nf6): it shows beside the book's name wherever a line or game reaches it, and syncs.
 - **Material** (builder, game review, puzzles): above and below the board, the pieces each side is up and
   +points for the side ahead, like Lichess, drawn as the board's own pieces in one color (the pieces taken, in
-  their color: solid for White's, an outline for Black's). In the builder on a phone it sits in the move strip
-  (below).
+  their color: solid for White's, an outline for Black's). In the builder on a phone it sits at the ends of the
+  evaluation bar (below).
 - **Moves with piece icons**: *Moves as Nf3 / ♘f3* (Settings, and the builder's ⋯ → View) writes moves with
   figurines instead of letters, like Chess.com: the board's pieces in one color with their inner lines cut out,
   solid for White's moves and an outline for Black's, in the move lists, the move strip and training's line.
@@ -279,12 +279,14 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   follows, the move in the middle (boxed) being the position on the board, and when you let go it settles on a
   move; tap a move, or play one on the board, and it turns there itself. As on Chess.com it turns back as far as
   the first move, and the back arrow from there (⌃ or ‹ at its ends step a move back or on) goes to the
-  starting position. Under a full-size board it's one row under the grip, with the material each side is up in
-  a slim line above it (only when a side is up something, like Lichess) and slim icon buttons at its end, on
+  starting position. Under a full-size board it's one row under the grip, with slim icon buttons at its end, on
   your thumb's side: **+** (*Add line*, green when the line on the board isn't all in the chapter) and
   *Chessable* / *Copy FEN*. Made smaller with the grip, the board leaves room beside it and the strip stands
-  there as a thin column (a move a row, the material at its two ends, the board's top side at the top) with the
-  buttons under it. There's no bottom bar. *Next gap* is at the top (one line,
+  there as a thin column with the buttons under it. There's no bottom bar. The **material** each side is up
+  sits at the two ends of the evaluation bar's column (the board's top side at the top), stacked, taking room
+  from the bar only when a side is up something: one icon per kind of piece with a small count, the three
+  most valuable kinds at most, and the +points, so even a completely won position takes little room. Without a
+  bar beside the board it goes to the ends of the strip instead. *Next gap* is at the top (one line,
   as tall as ⋯ beside it). ⋯ stays shorter than the screen (and scrolls in
   itself if it isn't): *Play from memory*, then *Train from here* (or *Train this chapter*), *Your choices* and
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,

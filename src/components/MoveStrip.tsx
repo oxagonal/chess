@@ -26,9 +26,9 @@ function Chevron({ dir }: { dir: 'up' | 'down' | 'left' | 'right' }) {
  * board): a thin column, a move a row, White's with a small number, ⌃ ⌄ at its ends; otherwise one row
  * under the board, ‹ › at its ends.
  *
- * `top` and `bottom` (e.g. the material each side is up, the board's top side first) sit at the column's
- * ends when it's vertical, and in a slim row above it when it isn't — room kept for them either way, so
- * nothing moves when a piece is taken.
+ * `top` and `bottom` (e.g. the material each side is up, the board's top side first, when there's no
+ * evaluation bar to hold it) sit at the column's ends when it's vertical, and inside the row's end when it
+ * isn't, taking room only when there's something to show.
  */
 export function MoveStrip({
   moves,
@@ -232,18 +232,18 @@ export function MoveStrip({
     );
   return (
     <div className={`mstrip h ${className}`}>
-      {ends && (
-        <div className="ms-ends">
-          <span>{top}</span>
-          <span>{bottom}</span>
-        </div>
-      )}
       <div className="ms-bar">
         {back}
         <div className="ms-list" ref={list}>
           {out}
         </div>
         {forward}
+        {ends && (
+          <span className="ms-ends">
+            {top}
+            {bottom}
+          </span>
+        )}
       </div>
     </div>
   );

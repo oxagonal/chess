@@ -1561,9 +1561,11 @@ export function Builder({
         className={`builder-phone ${zen ? 'zen' : ''}`}
         head={!zen && header}
         board={board}
-        // The line's moves, like Chess.com's: upright beside a smaller board (with the material each side is
-        // up at its ends, the board's top side first), else sideways under it. Scroll it for the start or the end.
-        strip={(vertical) => (
+        // The line's moves, like Chess.com's: a wheel the board follows, upright beside a smaller board, else
+        // sideways under it.
+        // The material each side is up: at the ends of the evaluation bar's column (or the strip's, without a bar).
+        material={{ top: <MaterialBalance compact vertical pos={pos} color={opposite(orientation)} />, bottom: <MaterialBalance compact vertical pos={pos} color={orientation} /> }}
+        strip={(vertical, material) => (
           <MoveStrip
             vertical={vertical}
             moves={display.map((m) => ({ san: m.san, className: graph.edge(m.fromKey, m.san) ? undefined : 'out' }))}
@@ -1572,8 +1574,8 @@ export function Builder({
             onBack={() => setCursor(Math.max(0, cursor - 1))}
             onForward={forward}
             canForward={cursor < display.length || (!memory && !!children[0])}
-            top={<MaterialBalance pos={pos} color={opposite(orientation)} />}
-            bottom={<MaterialBalance pos={pos} color={orientation} />}
+            top={material ? <MaterialBalance compact pos={pos} color={opposite(orientation)} /> : undefined}
+            bottom={material ? <MaterialBalance compact pos={pos} color={orientation} /> : undefined}
           />
         )}
         evalBar={!zen && <EvalBar fenKey={key} orientation={orientation} />}
