@@ -77,6 +77,7 @@ export function MoveStrip({
   const touching = useRef(false);
   const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
   const frame = useRef(0);
+  const lastPick = useRef(0);
   // The position the wheel last chose (the page's move then comes back as `current`: no need to turn there).
   const chose = useRef<number | null>(null);
   const currentRef = useRef(current);
@@ -114,29 +115,47 @@ export function MoveStrip({
   useLayoutEffect(() => {
     const box = list.current;
     if (!box) return;
+    // The move in the middle becomes the position on the board. (Item i is the position after move i + 1:
+    // the wheel goes back as far as the first move.)
+    const pick = () => {
+      const i = middleItem();
+      if (i >= 0 && i + 1 !== currentRef.current) {
+        chose.current = i + 1;
+        lastPick.current = performance.now();
+        select.current(i + 1);
+      }
+      return i;
+    };
+    // It scrolls freely, as far as the swipe throws it (a flick goes a long way, a slow drag a move at a
+    // time), and once it stops it settles with the nearest move in the middle.
+    const settle = () => {
+      if (touching.current) return;
+      turning.current = false;
+      const i = pick();
+      if (i >= 0) toMiddle(i, 'smooth');
+    };
+    const rest = () => {
+      clearTimeout(idle.current);
+      idle.current = setTimeout(settle, 120);
+    };
     const start = () => {
       turning.current = true;
     };
     const down = () => {
       touching.current = true;
+      clearTimeout(idle.current);
     };
     const up = () => {
       touching.current = false;
+      if (turning.current) rest();
     };
     const onScroll = () => {
       if (!turning.current) return;
-      clearTimeout(idle.current);
-      idle.current = setTimeout(() => {
-        if (!touching.current) turning.current = false;
-      }, 220);
+      rest();
+      // (The board follows as it turns, at most every few frames, so a fast flick stays smooth.)
       cancelAnimationFrame(frame.current);
       frame.current = requestAnimationFrame(() => {
-        // (Item i is the position after move i + 1: the wheel goes back as far as the first move.)
-        const i = middleItem();
-        if (i >= 0 && i + 1 !== currentRef.current) {
-          chose.current = i + 1;
-          select.current(i + 1);
-        }
+        if (performance.now() - lastPick.current >= 45) pick();
       });
     };
     box.addEventListener('touchstart', down, { passive: true });

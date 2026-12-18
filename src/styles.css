@@ -1672,7 +1672,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .mstrip .ms-pad { flex: none; }
 .mstrip .ms-item {
   flex: none; min-height: 0; justify-content: flex-start; border: 0; border-radius: 7px; background: transparent;
-  color: var(--muted); font-size: 14px; font-weight: 650; white-space: nowrap; scroll-snap-align: center;
+  color: var(--muted); font-size: 14px; font-weight: 650; white-space: nowrap;
 }
 .mstrip .ms-item:hover:not(:disabled) { background: var(--panel2); }
 .mstrip .ms-item.current { background: var(--panel3); color: var(--text); box-shadow: inset 0 -2px 0 var(--muted); --icon-cut: var(--panel3); }
@@ -1686,7 +1686,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .mstrip .ms-move.later:not(.current) { opacity: 0.4; }
 .mstrip.v { flex: 1 1 0; height: 100%; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; }
 .mstrip.v .ms-list {
-  flex: 1 1 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; padding: 0 2px; scroll-snap-type: y mandatory;
+  flex: 1 1 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; padding: 0 2px;
   -webkit-mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(transparent, #000 22px, #000 calc(100% - 22px), transparent);
 }
 .mstrip.v .ms-item { width: 100%; height: 28px; display: flex; align-items: center; gap: 2px; padding: 0 3px 0 1px; font-size: 13.5px; }
@@ -1706,7 +1706,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .mstrip.h .ms-chev { width: 30px; }
 .mstrip.h .ms-bar > .ms-list { flex: 1 1 0; }
 .mstrip.h .ms-list {
-  height: 100%; display: flex; align-items: center; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+  height: 100%; display: flex; align-items: center; overflow-x: auto; overflow-y: hidden;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 34px, #000 calc(100% - 34px), transparent);
   mask-image: linear-gradient(90deg, transparent, #000 34px, #000 calc(100% - 34px), transparent);
 }
@@ -1734,13 +1734,14 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .fen-btn { display: inline-flex; align-items: stretch; gap: 2px; }
 .fen-btn > .fen-chessable { min-width: 30px; padding: 0 6px; justify-content: center; }
 @media (max-width: 700px) {
-  /* Beside a smaller board: the strip, with the buttons under it (side by side when there's room). */
+  /* Beside a smaller board: the strip, with the buttons stacked under it. */
   .ps-side-strip, .tp-side-strip { display: flex; flex-direction: column; gap: 5px; align-self: stretch; min-width: 0; }
   .ps-side-strip { flex: none; }
   .ps-side-strip > .mstrip, .tp-side-strip > .mstrip { flex: 1 1 0; min-height: 0; height: auto; }
-  .ps-side-strip > .ps-strip-buttons, .tp-side-strip > .ps-strip-buttons { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 4px; }
-  .ps-side-strip .strip-btn, .tp-side-strip .strip-btn { width: 42px; height: 42px; }
+  .ps-side-strip > .ps-strip-buttons, .tp-side-strip > .ps-strip-buttons { flex-direction: column; align-items: stretch; gap: 4px; }
+  .ps-side-strip .strip-btn, .tp-side-strip .strip-btn { width: 100%; height: 40px; }
   .ps-side-strip .strip-btn.mini, .tp-side-strip .strip-btn.mini { height: 24px; }
+  .ps-side-strip .fen-btn.slim, .tp-side-strip .fen-btn.slim { align-items: stretch; }
   /* Under a full-size board: the buttons at the strip row's end, on the thumb's side. */
   .phone-studio > .ps-strip, .train-phone > .tp-strip { display: flex; gap: 6px; align-items: flex-end; }
   /* (Clear of the grip above it, which reaches a few pixels past its own row.) */

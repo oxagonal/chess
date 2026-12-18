@@ -276,13 +276,15 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   green, Explorer pink, Coverage blue, Videos red, the same colors as the studio's pane tabs on a computer);
   Coverage's "reached 1 in N" sits under its name (just "1 in N" on a narrow phone) so all four names fit. In the
   builder the line's moves are a **strip like Chess.com's apps**, a wheel you turn: scroll it and the board
-  follows, the move in the middle (boxed) being the position on the board, and when you let go it settles on a
-  move; tap a move, or play one on the board, and it turns there itself. As on Chess.com it turns back as far as
+  follows, the move in the middle (boxed) being the position on the board. It scrolls freely, as far as your
+  swipe throws it (a flick goes a long way, a slow drag a move at a time: no snapping while it moves, which on
+  iPhones kills the momentum), and once it stops it settles with the nearest move in the middle; tap a move, or
+  play one on the board, and it turns there itself. As on Chess.com it turns back as far as
   the first move, and the back arrow from there (⌃ or ‹ at its ends step a move back or on) goes to the
   starting position. Under a full-size board it's one row under the grip, with slim icon buttons at its end, on
   your thumb's side: **+** (*Add line*, green when the line on the board isn't all in the chapter) and
   *Chessable* / *Copy FEN*. Made smaller with the grip, the board leaves room beside it and the strip stands
-  there as a thin column with the buttons under it. There's no bottom bar. The **material** each side is up
+  there as a thin column with the buttons stacked under it. There's no bottom bar. The **material** each side is up
   sits at the two ends of the evaluation bar's column (the board's top side at the top), stacked, taking room
   from the bar only when a side is up something: one icon per kind of piece with a small count, the three
   most valuable kinds at most, and the +points, so even a completely won position takes little room. Without a
