@@ -1,5 +1,7 @@
 /** Small line icons for the phone tab bar (24×24, drawn with the current text color). */
 import type { ReactNode } from 'react';
+// Chessable's rook (its logo, from Chess.com's brand resources), only on the buttons that open Chessable.
+import chessableRook from '../assets/chessable-rook.png';
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -117,3 +119,12 @@ export const BAR_ICONS: Record<'flip' | 'add' | 'skip' | 'hint' | 'end' | 'edit'
     </Icon>
   ),
 };
+
+/** Chessable's mark: its white rook on its blue, as its app icon shows it. */
+export function ChessableMark({ size = 24 }: { size?: number }) {
+  return (
+    <span className="chessable-mark" style={{ width: size, height: size }} aria-hidden="true">
+      <img src={chessableRook} alt="" />
+    </span>
+  );
+}

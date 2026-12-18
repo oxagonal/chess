@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ThumbChoice } from '../components/ThumbChoice';
-import { BarButton, MoveStrip } from '../components/MoveStrip';
+import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { San } from '../components/PieceIcon';
 import { BAR_ICONS } from '../components/icons';
 import { TodayNext } from '../components/TodayCard';
@@ -479,8 +479,8 @@ function Session({ setup }: { setup: SessionSetup }) {
     const box = phoneBox.current;
     const board = boardSize.boardRef.current;
     if (!box || !board) return setBeside(false);
-    // (Room for the move strip, upright, and the gap.)
-    const check = () => setBeside(box.clientWidth - board.getBoundingClientRect().width >= 100);
+    // (Room for the move strip, upright, its buttons beside it, and the gap.)
+    const check = () => setBeside(box.clientWidth - board.getBoundingClientRect().width >= 116);
     const ro = new ResizeObserver(check);
     ro.observe(box);
     ro.observe(board);
@@ -1145,10 +1145,6 @@ function Session({ setup }: { setup: SessionSetup }) {
       moves={pathSoFar.map((san, i) => ({ san, className: view !== null && i >= view ? 'later' : undefined }))}
       current={view ?? idx}
       onSelect={(n) => setView(n >= idx ? null : n)}
-      onBack={stepBack}
-      onForward={stepForward}
-      canBack={idx > 0 && view !== 0}
-      canForward={looking}
     />
   );
   // Lichess analysis and the FEN to copy (e.g. into Chessable) — only once the line is over and waits
@@ -1238,7 +1234,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   ));
   const feedbackBox = (
     <div className={`feedback ${waiting && !feedback ? '' : feedback?.kind ?? ''}`}>
-      {phone && looking && <div className="muted small">Looking back. Tap the last move to carry on.</div>}
+      {phone && looking && <div className="muted small">Looking back. Scroll the moves to the last (or tap it) to carry on.</div>}
       {planUpFront && (
         <div className="train-plan ahead small">
           <span className="muted">Where this line is going:</span> {planUpFront.text}
@@ -1304,40 +1300,27 @@ function Session({ setup }: { setup: SessionSetup }) {
     </div>
   );
 
-  // A phone's bottom bar, as in Chess.com's apps: an icon over its word, the main one filled.
-  const phoneBar = (
-    <div className="phone-bar tp-bar">
+  // On a phone, slim icon buttons beside the move strip (on your thumb's side): no bottom bar.
+  const phoneButtons = (
+    <div className="ps-strip-buttons tp-buttons">
       {holdAtEnd ? (
         <>
-          <BarButton icon={BAR_ICONS.next} label="Continue" primary onClick={continueAfterLine} />
-          <BarButton
-            icon={BAR_ICONS.edit}
-            label="Edit line"
-            onClick={editLine}
-            title="Open this line in the repertoire builder — add, change or delete moves and notes — then continue training"
-          />
+          <StripButton icon={BAR_ICONS.next} label="Continue" primary onClick={continueAfterLine} />
+          <StripButton icon={BAR_ICONS.edit} label="Edit line: open it in the builder, then continue training" onClick={editLine} />
           {/* Chessable / Copy FEN in one tap, of the position on the board (only once the line is over). */}
-          <FenButton
-            pos={viewed?.pos ?? pos}
-            ply={view ?? pathSoFar.length}
-            render={(b) => <BarButton icon={BAR_ICONS[b.icon]} label={b.label} onClick={b.onClick} title={b.title} />}
-          />
+          <FenButton slim pos={viewed?.pos ?? pos} ply={view ?? pathSoFar.length} />
         </>
       ) : (
         <>
-          {line?.phase === 'quiz' && <BarButton icon={BAR_ICONS.hint} label="Show move" onClick={showAnswer} disabled={!waiting || hint || step?.kind === 'show'} />}
+          {line?.phase === 'quiz' && <StripButton icon={BAR_ICONS.hint} label="Show move" onClick={showAnswer} disabled={!waiting || hint || step?.kind === 'show'} />}
           {line?.repeat ? (
-            <BarButton icon={BAR_ICONS.skip} label="Skip the rest" onClick={() => (setLine(null), setFinished(true))} title="End the session here" />
+            <StripButton icon={BAR_ICONS.skip} label="Skip the rest: end the session here" onClick={() => (setLine(null), setFinished(true))} />
           ) : (
-            <BarButton icon={BAR_ICONS.skip} label="Skip line" onClick={skipLine} />
+            <StripButton icon={BAR_ICONS.skip} label="Skip line" onClick={skipLine} />
           )}
+          <StripButton icon={BAR_ICONS.end} label="End the session" onClick={endSession} />
         </>
       )}
-      <span className="bar-stat">
-        ✓ {stats.correct}
-        <br />✗ {stats.failed}
-      </span>
-      <BarButton icon={BAR_ICONS.end} label="End" onClick={endSession} />
     </div>
   );
 
@@ -1352,6 +1335,9 @@ function Session({ setup }: { setup: SessionSetup }) {
             <b>{modeName}</b>
             {rep && <span className="muted">{rep.name}</span>}
             <span className="spacer" />
+            <span className="muted small" title="Right · missed">
+              ✓ {stats.correct} ✗ {stats.failed}
+            </span>
             <span className="muted small">{counter}</span>
             {optionsButton}
           </div>
@@ -1368,12 +1354,22 @@ function Session({ setup }: { setup: SessionSetup }) {
               <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
                 {board}
               </div>
-              {beside && <div className="tp-side-strip">{phoneStrip(true)}</div>}
+              {beside && (
+                <div className="tp-side-strip">
+                  {phoneStrip(true)}
+                  {phoneButtons}
+                </div>
+              )}
             </div>
             {boardSize.grip}
           </>
         )}
-        {(!beside || optionsPanel) && <div className="tp-strip">{phoneStrip(false)}</div>}
+        {(!beside || optionsPanel) && (
+          <div className="tp-strip">
+            {phoneStrip(false)}
+            {phoneButtons}
+          </div>
+        )}
         <div className="tp-info">
           <div className="tp-line-head">
             {lineLabel}
@@ -1383,7 +1379,6 @@ function Session({ setup }: { setup: SessionSetup }) {
           {tools}
           {notes}
         </div>
-        {phoneBar}
       </div>
     );
 

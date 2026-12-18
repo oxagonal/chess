@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { BAR_ICONS, ChessableMark } from './icons';
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import type { Color } from '../lib/chess';
@@ -148,20 +149,10 @@ function markChessableOpen() {
 /**
  * One tap for the FEN, in Chessable's explorer: the first time in a sitting it copies the FEN and opens
  * Chessable's explorer (paste it there); after that, Chessable's tab is open, so it just copies the FEN —
- * with a small ↗ beside it that opens Chessable again. `render` draws the main button (a bar button on a
- * phone); `className` goes on the whole.
+ * with a small Chessable button beside it that opens Chessable again. `slim`: icon buttons for beside the
+ * phone's move strip (Chessable's rook, then a copy icon with a small rook under it).
  */
-export function FenButton({
-  pos,
-  ply,
-  className = '',
-  render,
-}: {
-  pos: Position;
-  ply?: number;
-  className?: string;
-  render?: (b: { label: string; icon: 'chessable' | 'copy'; done: boolean; onClick: () => void; title: string }) => ReactNode;
-}) {
+export function FenButton({ pos, ply, className = '', slim = false }: { pos: Position; ply?: number; className?: string; slim?: boolean }) {
   const fen = fullFen(pos, ply);
   const [opened, setOpened] = useState(chessableOpen);
   const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
@@ -179,27 +170,41 @@ export function FenButton({
     setOpened(true);
   };
   const copy = () => void copyText(fen, null).then((ok) => setCopied(ok ? 'yes' : 'no'));
-  const main = opened
-    ? { label: copied === 'yes' ? 'Copied ✓' : copied === 'no' ? 'Copy failed' : 'Copy FEN', icon: 'copy' as const, onClick: copy, title: `Copy this position's FEN (${fen})` }
-    : {
-        label: copied === 'yes' ? 'FEN copied' : 'Chessable',
-        icon: 'chessable' as const,
-        onClick: toChessable,
-        title: "Copy this position's FEN and open Chessable's opening explorer (new tab): paste it into its FEN box",
-      };
+  const again = "Open Chessable's opening explorer again (copies the FEN)";
+  const first = "Copy this position's FEN and open Chessable's opening explorer (new tab): paste it into its FEN box";
+  if (slim)
+    return (
+      <span className={`fen-btn slim ${opened ? 'opened' : ''} ${className}`}>
+        {opened ? (
+          <button type="button" className={`strip-btn ${copied === 'yes' ? 'done' : ''}`} onClick={copy} title={`Copy FEN (${fen})`} aria-label="Copy FEN">
+            {copied === 'yes' ? '✓' : BAR_ICONS.copy}
+          </button>
+        ) : (
+          <button type="button" className="strip-btn chessable" onClick={toChessable} title={first} aria-label="Chessable (copies the FEN)">
+            <ChessableMark />
+          </button>
+        )}
+        {opened && (
+          <button type="button" className="strip-btn mini chessable" onClick={toChessable} title={again} aria-label="Open Chessable's explorer">
+            <ChessableMark size={16} />
+          </button>
+        )}
+      </span>
+    );
   return (
     <span className={`fen-btn ${className}`}>
-      {render ? (
-        render({ ...main, done: copied === 'yes' })
+      {opened ? (
+        <button type="button" className={`small ${copied === 'yes' ? 'primary' : ''}`} onClick={copy} title={`Copy this position's FEN (${fen})`}>
+          {copied === 'yes' ? 'Copied ✓' : copied === 'no' ? 'Copy failed' : 'Copy FEN'}
+        </button>
       ) : (
-        <button type="button" className={`small ${copied === 'yes' ? 'primary' : ''}`} onClick={main.onClick} title={main.title}>
-          {main.label}
-          {main.icon === 'chessable' && !copied && ' ↗'}
+        <button type="button" className={`small ${copied === 'yes' ? 'primary' : ''}`} onClick={toChessable} title={first}>
+          <ChessableMark size={16} /> {copied === 'yes' ? 'FEN copied' : 'Chessable ↗'}
         </button>
       )}
       {opened && (
-        <button type="button" className="small fen-chessable" onClick={toChessable} title="Open Chessable's opening explorer again (copies the FEN)" aria-label="Open Chessable's explorer">
-          ↗
+        <button type="button" className="small fen-chessable" onClick={toChessable} title={again} aria-label="Open Chessable's explorer">
+          <ChessableMark size={16} />
         </button>
       )}
     </span>

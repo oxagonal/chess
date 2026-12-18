@@ -35,9 +35,9 @@ const MIN_SCALE = 0.5;
 const SIDE_BAR = 24;
 /** Room beside a smaller board for the buttons to go there, in a column (on the thumb's side). */
 const SIDE_BUTTONS = 58;
-/** …or for the move strip to stand there, upright (and the widest it gets). */
-const SIDE_STRIP = 92;
-const SIDE_STRIP_MAX = 124;
+/** …or for the move strip to stand there, upright, with the buttons beside it (and the widest that gets). */
+const SIDE_STRIP = 112;
+const SIDE_STRIP_MAX = 140;
 
 /** True inside the strip above the board while the evaluation bar is shown beside the board. */
 export const SideEvalBar = createContext(false);
@@ -85,8 +85,8 @@ export function PhoneStudio({
   bottom?: ReactNode;
   /**
    * The line's moves as a strip (MoveStrip), like Chess.com's apps: upright beside the board when it's
-   * small enough to leave the room (on your thumb's side), else sideways under it. With it, `controls`
-   * stay in the bottom row, always.
+   * small enough to leave the room (on your thumb's side), else sideways under it. With it, `controls` (slim
+   * icon buttons) go beside the strip, on the thumb's side: there's no bottom row.
    */
   strip?: (vertical: boolean) => ReactNode;
   tabs: PhoneTab[];
@@ -191,7 +191,7 @@ export function PhoneStudio({
       // (Likewise the move strip: under the board, or beside it with its row's height still counted.)
       const buttons = el.querySelector<HTMLElement>(':scope > .ps-controls');
       if (buttons) controlsH.current = buttons.getBoundingClientRect().height;
-      else if (besideRef.current) taken += controlsH.current + gap;
+      else if (besideRef.current && !strip) taken += controlsH.current + gap;
       if (strip) {
         const row = el.querySelector<HTMLElement>(':scope > .ps-strip');
         if (row) stripH.current = row.getBoundingClientRect().height;
@@ -241,6 +241,7 @@ export function PhoneStudio({
     strip ? (
       <div className={`ps-side-strip ${right ? 'right' : 'left'}`} style={{ width: Math.min(SIDE_STRIP_MAX, besideRoom) }}>
         {strip(true)}
+        <div className="ps-strip-buttons">{controls}</div>
       </div>
     ) : (
       <div className={`ps-side-controls ${right ? 'right' : 'left'}`} style={{ width: Math.min(76, besideRoom) }}>
@@ -301,7 +302,12 @@ export function PhoneStudio({
         {beside && thumbRight && side_(true)}
       </div>
       {bottom}
-      {strip && !beside && !typing && <div className="ps-strip">{strip(false)}</div>}
+      {strip && !beside && !typing && (
+        <div className={`ps-strip ${thumbRight ? 'right' : 'left'}`}>
+          {strip(false)}
+          <div className="ps-strip-buttons">{controls}</div>
+        </div>
+      )}
       <div
         className="ps-grip"
         onPointerDown={resize}
@@ -339,7 +345,7 @@ export function PhoneStudio({
           </div>
         )}
       </div>
-      {(strip || !beside) && <div className={`ps-controls ${strip ? 'phone-bar' : ''}`}>{controls}</div>}
+      {!strip && !beside && <div className="ps-controls">{controls}</div>}
     </div>
   );
 }

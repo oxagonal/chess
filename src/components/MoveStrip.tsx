@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { San } from './PieceIcon';
 
 /** One move on the strip. */
@@ -9,22 +9,14 @@ export interface StripMove {
   title?: string;
 }
 
-function Chevron({ dir }: { dir: 'up' | 'down' | 'left' | 'right' }) {
-  const d = { up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6' }[dir];
-  return (
-    <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d={d} />
-    </svg>
-  );
-}
-
 /**
- * The line's moves as Chess.com's apps show them: one strip, the move you're on boxed and kept in the
- * middle, the ends fading where there's more. `vertical` (beside a smaller board): a move a row, White's
- * numbered, Black's under it, with ⌃ ⌄ at its ends; otherwise one row under the board with ‹ ›. Scroll it
- * to see the start or the end, tap a move to go there (Start: the position before the first).
+ * The line's moves as Chess.com's apps show them, a wheel you turn: scroll it and the board follows, the
+ * move in the middle being the position on the board; let go and it settles with that move in the middle
+ * (tap a move, or play on the board, and it turns there itself). The first item, Start, is the position
+ * before the first move. `vertical` (beside a smaller board): a thin column, a move a row, White's with a
+ * small number; otherwise one row under the board.
  *
- * `top` and `bottom` (e.g. the material each side is up, the board's top side first) sit at the strip's
+ * `top` and `bottom` (e.g. the material each side is up, the board's top side first) sit at the column's
  * ends when it's vertical, and in a slim row above it when it isn't — room kept for them either way, so
  * nothing moves when a piece is taken.
  */
@@ -33,10 +25,6 @@ export function MoveStrip({
   startPly = 0,
   current,
   onSelect,
-  onBack,
-  onForward,
-  canBack = current > 0,
-  canForward = current < moves.length,
   vertical = false,
   top,
   bottom,
@@ -48,69 +36,153 @@ export function MoveStrip({
   /** Moves played (0: the start). */
   current: number;
   onSelect: (plies: number) => void;
-  onBack: () => void;
-  onForward: () => void;
-  canBack?: boolean;
-  canForward?: boolean;
   vertical?: boolean;
   top?: ReactNode;
   bottom?: ReactNode;
   className?: string;
 }) {
   const list = useRef<HTMLDivElement>(null);
-  const shown = useRef(false);
-  // The move you're on, in the middle of the strip (at once the first time, then smoothly).
-  useLayoutEffect(() => {
-    const box = list.current;
-    const el = box?.querySelector<HTMLElement>('.ms-item.current');
-    if (!box || !el) return;
-    const to = vertical ? el.offsetTop - (box.clientHeight - el.offsetHeight) / 2 : el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2;
-    const behavior = shown.current ? 'smooth' : 'instant';
-    shown.current = true;
-    box.scrollTo(vertical ? { top: to, behavior } : { left: to, behavior });
-  }, [current, moves.length, vertical]);
-  // Each end fades only while there's more to scroll to there.
+  // Room before the first item and after the last, so each of them can come to the middle.
+  const [pad, setPad] = useState(0);
   useLayoutEffect(() => {
     const box = list.current;
     if (!box) return;
-    const mark = () => {
-      const at = vertical ? box.scrollTop : box.scrollLeft;
-      const max = vertical ? box.scrollHeight - box.clientHeight : box.scrollWidth - box.clientWidth;
-      box.dataset.fade = `${at > 2 ? 'start' : ''} ${at < max - 2 ? 'end' : ''}`;
-    };
-    mark();
-    box.addEventListener('scroll', mark, { passive: true });
-    const ro = new ResizeObserver(mark);
+    const measure = () => setPad(Math.max(0, Math.round((vertical ? box.clientHeight : box.clientWidth) / 2 - (vertical ? 15 : 24))));
+    const ro = new ResizeObserver(measure);
     ro.observe(box);
-    return () => {
-      box.removeEventListener('scroll', mark);
-      ro.disconnect();
-    };
-  }, [vertical, moves.length]);
+    measure();
+    return () => ro.disconnect();
+  }, [vertical]);
 
-  const items: ReactNode[] = [
-    <button key="start" type="button" className={`ms-item ms-start ${current === 0 ? 'current' : ''}`} onClick={() => onSelect(0)} title="The position before the first move">
+  // Turned by a finger or a wheel (not by the page turning it to the move played): the board follows.
+  const turning = useRef(false);
+  const touching = useRef(false);
+  const idle = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const frame = useRef(0);
+  // The position the wheel last chose (the page's move then comes back as `current`: no need to turn there).
+  const chose = useRef<number | null>(null);
+  const currentRef = useRef(current);
+  currentRef.current = current;
+  const select = useRef(onSelect);
+  select.current = onSelect;
+
+  const items = () => [...(list.current?.querySelectorAll<HTMLElement>('.ms-item') ?? [])];
+  const middleItem = () => {
+    const box = list.current;
+    if (!box) return -1;
+    const mid = vertical ? box.scrollTop + box.clientHeight / 2 : box.scrollLeft + box.clientWidth / 2;
+    let best = -1;
+    let gap = Infinity;
+    items().forEach((el, i) => {
+      const c = vertical ? el.offsetTop + el.offsetHeight / 2 : el.offsetLeft + el.offsetWidth / 2;
+      if (Math.abs(c - mid) < gap) {
+        gap = Math.abs(c - mid);
+        best = i;
+      }
+    });
+    return best;
+  };
+  const toMiddle = (i: number, behavior: ScrollBehavior) => {
+    const box = list.current;
+    const el = items()[i];
+    if (!box || !el) return;
+    box.scrollTo(
+      vertical
+        ? { top: el.offsetTop - (box.clientHeight - el.offsetHeight) / 2, behavior }
+        : { left: el.offsetLeft - (box.clientWidth - el.offsetWidth) / 2, behavior },
+    );
+  };
+
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (!box) return;
+    const start = () => {
+      turning.current = true;
+    };
+    const down = () => {
+      touching.current = true;
+    };
+    const up = () => {
+      touching.current = false;
+    };
+    const onScroll = () => {
+      if (!turning.current) return;
+      clearTimeout(idle.current);
+      idle.current = setTimeout(() => {
+        if (!touching.current) turning.current = false;
+      }, 220);
+      cancelAnimationFrame(frame.current);
+      frame.current = requestAnimationFrame(() => {
+        const i = middleItem();
+        if (i >= 0 && i !== currentRef.current) {
+          chose.current = i;
+          select.current(i);
+        }
+      });
+    };
+    box.addEventListener('touchstart', down, { passive: true });
+    box.addEventListener('touchmove', start, { passive: true });
+    box.addEventListener('touchend', up, { passive: true });
+    box.addEventListener('touchcancel', up, { passive: true });
+    box.addEventListener('wheel', start, { passive: true });
+    box.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      box.removeEventListener('touchstart', down);
+      box.removeEventListener('touchmove', start);
+      box.removeEventListener('touchend', up);
+      box.removeEventListener('touchcancel', up);
+      box.removeEventListener('wheel', start);
+      box.removeEventListener('scroll', onScroll);
+      clearTimeout(idle.current);
+      cancelAnimationFrame(frame.current);
+    };
+    // (middleItem reads the list as it is when it runs)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vertical]);
+
+  // A move played, a tap, a new line: the wheel turns to it (at once the first time, then smoothly) —
+  // unless it's the wheel that chose it, or a finger is still turning it.
+  const placed = useRef(false);
+  useLayoutEffect(() => {
+    if (chose.current === current) {
+      chose.current = null;
+      return;
+    }
+    chose.current = null;
+    if (turning.current) return;
+    toMiddle(current, placed.current ? 'smooth' : 'instant');
+    placed.current = true;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, moves.length, vertical, pad]);
+
+  const tap = (i: number) => {
+    turning.current = false;
+    onSelect(i);
+  };
+  const out: ReactNode[] = [
+    <div key="pad0" className="ms-pad" style={vertical ? { height: pad } : { width: pad }} />,
+    <button key="start" type="button" className={`ms-item ms-start ${current === 0 ? 'current' : ''}`} onClick={() => tap(0)} title="The position before the first move">
       Start
     </button>,
   ];
   moves.forEach((m, i) => {
     const ply = startPly + i;
     const white = ply % 2 === 0;
-    const number = white ? `${Math.floor(ply / 2) + 1}.` : i === 0 ? `${Math.floor(ply / 2) + 1}…` : '';
-    // (Sideways, the number sits outside the move's box, as on Chess.com; a row of the column is all one box.)
+    const number = white ? `${Math.floor(ply / 2) + 1}` : i === 0 ? `${Math.floor(ply / 2) + 1}…` : '';
+    // (Sideways, the number sits outside the move's box, as on Chess.com; in the column it's small, in the row.)
     if (!vertical && number)
-      items.push(
+      out.push(
         <span key={`n${i}`} className="ms-num">
-          {number}
+          {number}.
         </span>,
       );
-    items.push(
+    out.push(
       <button
         key={i}
         type="button"
         className={`ms-item ms-move ${white ? 'w' : 'b'} ${current === i + 1 ? 'current' : ''} ${m.className ?? ''}`}
         title={m.title}
-        onClick={() => onSelect(i + 1)}
+        onClick={() => tap(i + 1)}
       >
         {vertical && <span className="ms-num">{number}</span>}
         <span className="ms-san">
@@ -119,26 +191,15 @@ export function MoveStrip({
       </button>,
     );
   });
-  const back = (
-    <button type="button" className="ms-chev" onClick={onBack} disabled={!canBack} aria-label="Back" title="Back (←)">
-      <Chevron dir={vertical ? 'up' : 'left'} />
-    </button>
-  );
-  const forward = (
-    <button type="button" className="ms-chev" onClick={onForward} disabled={!canForward} aria-label="Forward" title="Forward (→)">
-      <Chevron dir={vertical ? 'down' : 'right'} />
-    </button>
-  );
+  out.push(<div key="pad1" className="ms-pad" style={vertical ? { height: pad } : { width: pad }} />);
   const ends = top !== undefined || bottom !== undefined;
   if (vertical)
     return (
       <div className={`mstrip v ${className}`}>
         {ends && <div className="ms-end">{top}</div>}
-        {back}
         <div className="ms-list" ref={list}>
-          {items}
+          {out}
         </div>
-        {forward}
         {ends && <div className="ms-end">{bottom}</div>}
       </div>
     );
@@ -151,38 +212,33 @@ export function MoveStrip({
         </div>
       )}
       <div className="ms-bar">
-        {back}
         <div className="ms-list" ref={list}>
-          {items}
+          {out}
         </div>
-        {forward}
       </div>
     </div>
   );
 }
 
-/** A button of a phone's bottom bar, as in Chess.com's apps: an icon over its word. */
-export function BarButton({
+/** A slim button beside the move strip on a phone: just its icon (its name in the title). */
+export function StripButton({
   icon,
   label,
   onClick,
   primary,
   disabled,
-  title,
   className = '',
 }: {
   icon: ReactNode;
-  label: ReactNode;
+  label: string;
   onClick: () => void;
   primary?: boolean;
   disabled?: boolean;
-  title?: string;
   className?: string;
 }) {
   return (
-    <button type="button" className={`bar-btn ${primary ? 'primary' : ''} ${className}`} onClick={onClick} disabled={disabled} title={title}>
-      <span className="bar-ic">{icon}</span>
-      <span className="bar-label">{label}</span>
+    <button type="button" className={`strip-btn ${primary ? 'primary' : ''} ${className}`} onClick={onClick} disabled={disabled} title={label} aria-label={label}>
+      {icon}
     </button>
   );
 }

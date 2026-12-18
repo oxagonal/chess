@@ -31,7 +31,7 @@ const Studio = lazy(() => import('../components/Studio').then((m) => ({ default:
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
 import { Board } from '../components/Board';
 import { MaterialBalance } from '../components/MaterialBalance';
-import { BarButton, MoveStrip } from '../components/MoveStrip';
+import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { MoveIconsChoice } from '../components/PieceIcon';
 import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { PANE_ICONS } from '../components/paneIcons';
@@ -972,14 +972,13 @@ export function Builder({
       message ? (
         <span className="badge good add-msg">{message}</span>
       ) : (
-        <BarButton
+        <StripButton
           className="add-btn"
           icon={BAR_ICONS.add}
-          label="Add line"
+          label={missingUpToCursor ? 'Add line: the moves on the board, to the chapter' : 'The line on the board is in the chapter'}
           primary={!!missingUpToCursor}
           onClick={addLineToRep}
           disabled={!missingUpToCursor}
-          title={missingUpToCursor ? 'Add the moves on the board to the chapter' : 'The line on the board is in the chapter'}
         />
       )
     ) : null;
@@ -1570,9 +1569,6 @@ export function Builder({
             moves={display.map((m) => ({ san: m.san, className: graph.edge(m.fromKey, m.san) ? undefined : 'out' }))}
             current={cursor}
             onSelect={goTo}
-            onBack={() => setCursor(Math.max(0, cursor - 1))}
-            onForward={forward}
-            canForward={cursor < display.length || (!memory && !!children[0])}
             top={<MaterialBalance pos={pos} color={opposite(orientation)} />}
             bottom={<MaterialBalance pos={pos} color={orientation} />}
           />
@@ -1616,15 +1612,14 @@ export function Builder({
                 },
               ]
         }
-        // As in Chess.com's apps, an icon over its word: + Add line (Next gap is at the top), or Continue when
-        // opened from a training session, then Chessable / Copy FEN in one tap. (The strip steps through the
-        // line; Flip is in ⋯.)
+        // Slim icon buttons beside the strip: + Add line (Next gap is at the top), or Continue when opened from a
+        // training session, then Chessable / Copy FEN in one tap. (The strip steps through the line; Flip is in ⋯.)
         controls={
           <>
             {addControl}
-            {onDone && <BarButton className="continue-btn" icon={BAR_ICONS.next} label={doneLabel?.replace(/\s*→$/, '') ?? 'Continue'} primary onClick={onDone} />}
-            {!zen && <FenButton pos={pos} ply={cursor} render={(b) => <BarButton icon={BAR_ICONS[b.icon]} label={b.label} onClick={b.onClick} title={b.title} />} />}
-            {zen && <BarButton icon={BAR_ICONS.flip} label="Flip" onClick={() => setFlipped(!flipped)} title="Flip board (x)" />}
+            {onDone && <StripButton className="continue-btn" icon={BAR_ICONS.next} label={doneLabel ?? 'Continue'} primary onClick={onDone} />}
+            {!zen && <FenButton slim pos={pos} ply={cursor} />}
+            {zen && <StripButton icon={BAR_ICONS.flip} label="Flip the board" onClick={() => setFlipped(!flipped)} />}
           </>
         }
       />
