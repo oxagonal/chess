@@ -35,9 +35,9 @@ const MIN_SCALE = 0.5;
 const SIDE_BAR = 24;
 /** Room beside a smaller board for the buttons to go there, in a column (on the thumb's side). */
 const SIDE_BUTTONS = 58;
-/** …or for the move strip to stand there, upright, with the buttons beside it (and the widest that gets). */
-const SIDE_STRIP = 112;
-const SIDE_STRIP_MAX = 140;
+/** …or for the move strip to stand there, upright, with the buttons under it (and the widest that gets). */
+const SIDE_STRIP = 58;
+const SIDE_STRIP_MAX = 124;
 
 /** True inside the strip above the board while the evaluation bar is shown beside the board. */
 export const SideEvalBar = createContext(false);
@@ -85,8 +85,8 @@ export function PhoneStudio({
   bottom?: ReactNode;
   /**
    * The line's moves as a strip (MoveStrip), like Chess.com's apps: upright beside the board when it's
-   * small enough to leave the room (on your thumb's side), else sideways under it. With it, `controls` (slim
-   * icon buttons) go beside the strip, on the thumb's side: there's no bottom row.
+   * small enough to leave the room (on your thumb's side), with `controls` (slim icon buttons) under it, else
+   * sideways under the board with them at its end: there's no bottom row.
    */
   strip?: (vertical: boolean) => ReactNode;
   tabs: PhoneTab[];
@@ -302,12 +302,6 @@ export function PhoneStudio({
         {beside && thumbRight && side_(true)}
       </div>
       {bottom}
-      {strip && !beside && !typing && (
-        <div className={`ps-strip ${thumbRight ? 'right' : 'left'}`}>
-          {strip(false)}
-          <div className="ps-strip-buttons">{controls}</div>
-        </div>
-      )}
       <div
         className="ps-grip"
         onPointerDown={resize}
@@ -322,6 +316,13 @@ export function PhoneStudio({
       >
         <span />
       </div>
+      {/* (Under the grip, never over it: a swipe along the strip mustn't catch the grip and resize the board.) */}
+      {strip && !beside && !typing && (
+        <div className={`ps-strip ${thumbRight ? 'right' : 'left'}`}>
+          {strip(false)}
+          <div className="ps-strip-buttons">{controls}</div>
+        </div>
+      )}
       {tabs.length > 1 && (
         <div className="ps-tabs" role="tablist">
           {tabs.map((t) => (

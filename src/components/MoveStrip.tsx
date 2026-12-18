@@ -9,12 +9,22 @@ export interface StripMove {
   title?: string;
 }
 
+function Chevron({ dir }: { dir: 'up' | 'down' | 'left' | 'right' }) {
+  const d = { up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', left: 'M15 6l-6 6 6 6', right: 'M9 6l6 6-6 6' }[dir];
+  return (
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+}
+
 /**
  * The line's moves as Chess.com's apps show them, a wheel you turn: scroll it and the board follows, the
  * move in the middle being the position on the board; let go and it settles with that move in the middle
- * (tap a move, or play on the board, and it turns there itself). The first item, Start, is the position
- * before the first move. `vertical` (beside a smaller board): a thin column, a move a row, White's with a
- * small number; otherwise one row under the board.
+ * (tap a move, or play on the board, and it turns there itself). As on Chess.com it turns back as far as
+ * the first move; the back arrow from there goes to the starting position. `vertical` (beside a smaller
+ * board): a thin column, a move a row, White's with a small number, ⌃ ⌄ at its ends; otherwise one row
+ * under the board, ‹ › at its ends.
  *
  * `top` and `bottom` (e.g. the material each side is up, the board's top side first) sit at the column's
  * ends when it's vertical, and in a slim row above it when it isn't — room kept for them either way, so
@@ -25,6 +35,10 @@ export function MoveStrip({
   startPly = 0,
   current,
   onSelect,
+  onBack,
+  onForward,
+  canBack = current > 0,
+  canForward = current < moves.length,
   vertical = false,
   top,
   bottom,
@@ -36,6 +50,10 @@ export function MoveStrip({
   /** Moves played (0: the start). */
   current: number;
   onSelect: (plies: number) => void;
+  onBack: () => void;
+  onForward: () => void;
+  canBack?: boolean;
+  canForward?: boolean;
   vertical?: boolean;
   top?: ReactNode;
   bottom?: ReactNode;
@@ -47,7 +65,7 @@ export function MoveStrip({
   useLayoutEffect(() => {
     const box = list.current;
     if (!box) return;
-    const measure = () => setPad(Math.max(0, Math.round((vertical ? box.clientHeight : box.clientWidth) / 2 - (vertical ? 15 : 24))));
+    const measure = () => setPad(Math.max(0, Math.round((vertical ? box.clientHeight : box.clientWidth) / 2 - (vertical ? 14 : 24))));
     const ro = new ResizeObserver(measure);
     ro.observe(box);
     measure();
@@ -113,10 +131,11 @@ export function MoveStrip({
       }, 220);
       cancelAnimationFrame(frame.current);
       frame.current = requestAnimationFrame(() => {
+        // (Item i is the position after move i + 1: the wheel goes back as far as the first move.)
         const i = middleItem();
-        if (i >= 0 && i !== currentRef.current) {
-          chose.current = i;
-          select.current(i);
+        if (i >= 0 && i + 1 !== currentRef.current) {
+          chose.current = i + 1;
+          select.current(i + 1);
         }
       });
     };
@@ -150,7 +169,8 @@ export function MoveStrip({
     }
     chose.current = null;
     if (turning.current) return;
-    toMiddle(current, placed.current ? 'smooth' : 'instant');
+    // (At the start, the first move sits in the middle, not boxed.)
+    toMiddle(Math.max(0, current - 1), placed.current ? 'smooth' : 'instant');
     placed.current = true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current, moves.length, vertical, pad]);
@@ -159,12 +179,7 @@ export function MoveStrip({
     turning.current = false;
     onSelect(i);
   };
-  const out: ReactNode[] = [
-    <div key="pad0" className="ms-pad" style={vertical ? { height: pad } : { width: pad }} />,
-    <button key="start" type="button" className={`ms-item ms-start ${current === 0 ? 'current' : ''}`} onClick={() => tap(0)} title="The position before the first move">
-      Start
-    </button>,
-  ];
+  const out: ReactNode[] = [<div key="pad0" className="ms-pad" style={vertical ? { height: pad } : { width: pad }} />];
   moves.forEach((m, i) => {
     const ply = startPly + i;
     const white = ply % 2 === 0;
@@ -192,14 +207,26 @@ export function MoveStrip({
     );
   });
   out.push(<div key="pad1" className="ms-pad" style={vertical ? { height: pad } : { width: pad }} />);
+  const back = (
+    <button type="button" className="ms-chev" onClick={onBack} disabled={!canBack} aria-label="Back" title="Back (←)">
+      <Chevron dir={vertical ? 'up' : 'left'} />
+    </button>
+  );
+  const forward = (
+    <button type="button" className="ms-chev" onClick={onForward} disabled={!canForward} aria-label="Forward" title="Forward (→)">
+      <Chevron dir={vertical ? 'down' : 'right'} />
+    </button>
+  );
   const ends = top !== undefined || bottom !== undefined;
   if (vertical)
     return (
       <div className={`mstrip v ${className}`}>
         {ends && <div className="ms-end">{top}</div>}
+        {back}
         <div className="ms-list" ref={list}>
           {out}
         </div>
+        {forward}
         {ends && <div className="ms-end">{bottom}</div>}
       </div>
     );
@@ -212,9 +239,11 @@ export function MoveStrip({
         </div>
       )}
       <div className="ms-bar">
+        {back}
         <div className="ms-list" ref={list}>
           {out}
         </div>
+        {forward}
       </div>
     </div>
   );

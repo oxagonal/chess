@@ -479,8 +479,8 @@ function Session({ setup }: { setup: SessionSetup }) {
     const box = phoneBox.current;
     const board = boardSize.boardRef.current;
     if (!box || !board) return setBeside(false);
-    // (Room for the move strip, upright, its buttons beside it, and the gap.)
-    const check = () => setBeside(box.clientWidth - board.getBoundingClientRect().width >= 116);
+    // (Room for the move strip, upright, with its buttons under it, and the gap.)
+    const check = () => setBeside(box.clientWidth - board.getBoundingClientRect().width >= 68);
     const ro = new ResizeObserver(check);
     ro.observe(box);
     ro.observe(board);
@@ -1145,6 +1145,10 @@ function Session({ setup }: { setup: SessionSetup }) {
       moves={pathSoFar.map((san, i) => ({ san, className: view !== null && i >= view ? 'later' : undefined }))}
       current={view ?? idx}
       onSelect={(n) => setView(n >= idx ? null : n)}
+      onBack={stepBack}
+      onForward={stepForward}
+      canBack={idx > 0 && view !== 0}
+      canForward={looking}
     />
   );
   // Lichess analysis and the FEN to copy (e.g. into Chessable) — only once the line is over and waits
@@ -1234,7 +1238,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   ));
   const feedbackBox = (
     <div className={`feedback ${waiting && !feedback ? '' : feedback?.kind ?? ''}`}>
-      {phone && looking && <div className="muted small">Looking back. Scroll the moves to the last (or tap it) to carry on.</div>}
+      {phone && looking && <div className="muted small">Looking back. Turn the moves to the last (or ⌄) to carry on.</div>}
       {planUpFront && (
         <div className="train-plan ahead small">
           <span className="muted">Where this line is going:</span> {planUpFront.text}

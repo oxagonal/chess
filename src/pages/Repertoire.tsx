@@ -1569,6 +1569,9 @@ export function Builder({
             moves={display.map((m) => ({ san: m.san, className: graph.edge(m.fromKey, m.san) ? undefined : 'out' }))}
             current={cursor}
             onSelect={goTo}
+            onBack={() => setCursor(Math.max(0, cursor - 1))}
+            onForward={forward}
+            canForward={cursor < display.length || (!memory && !!children[0])}
             top={<MaterialBalance pos={pos} color={opposite(orientation)} />}
             bottom={<MaterialBalance pos={pos} color={orientation} />}
           />

@@ -277,12 +277,14 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Coverage's "reached 1 in N" sits under its name (just "1 in N" on a narrow phone) so all four names fit. In the
   builder the line's moves are a **strip like Chess.com's apps**, a wheel you turn: scroll it and the board
   follows, the move in the middle (boxed) being the position on the board, and when you let go it settles on a
-  move; tap a move, or play one on the board, and it turns there itself (*Start*: before the first move). Under a
-  full-size board it's one row, with the material each side is up in a slim line above it (only when a side is
-  up something, like Lichess). Made smaller with the grip, the board leaves room beside it and the strip stands
-  there as a thin column, a move a row, with the material at its two ends (the board's top side at the top).
-  Beside it, on your thumb's side, slim icon buttons: **+** (*Add line*, green when the line on the board isn't
-  all in the chapter) and *Chessable* / *Copy FEN*; there's no bottom bar. *Next gap* is at the top (one line,
+  move; tap a move, or play one on the board, and it turns there itself. As on Chess.com it turns back as far as
+  the first move, and the back arrow from there (⌃ or ‹ at its ends step a move back or on) goes to the
+  starting position. Under a full-size board it's one row under the grip, with the material each side is up in
+  a slim line above it (only when a side is up something, like Lichess) and slim icon buttons at its end, on
+  your thumb's side: **+** (*Add line*, green when the line on the board isn't all in the chapter) and
+  *Chessable* / *Copy FEN*. Made smaller with the grip, the board leaves room beside it and the strip stands
+  there as a thin column (a move a row, the material at its two ends, the board's top side at the top) with the
+  buttons under it. There's no bottom bar. *Next gap* is at the top (one line,
   as tall as ⋯ beside it). ⋯ stays shorter than the screen (and scrolls in
   itself if it isn't): *Play from memory*, then *Train from here* (or *Train this chapter*), *Your choices* and
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,
@@ -542,8 +544,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   moves. It keeps your place:
   leave it for another tab, press Back or reload, and its address picks it up where you were (End asks first
   in the middle of a line). On a phone the line is the same move strip as the builder's (turn it back to look
-  at an earlier position, to the last move to carry on), with slim icon buttons beside it: *Show move*, *Skip
-  line* and *End* (at a line's end *Continue*, *Edit line* and *Chessable* / *Copy FEN*); ✓ and ✗ counts sit
+  at an earlier position, to the last move to carry on), with slim icon buttons at its end or under it: *Show
+  move*, *Skip line* and *End* (at a line's end *Continue*, *Edit line* and *Chessable* / *Copy FEN*); ✓ and ✗ counts sit
   at the top, and ⚙ opens in the board's place. At the end, how it went in one line ("32 moves, missed e4", a miss on the way to a due move counts
   too), one button for what's next (Review what's due, else Learn new moves, else Drill what you missed; at
   the bottom on a phone) and the lines you played as cards.
