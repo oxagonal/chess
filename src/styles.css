@@ -1712,7 +1712,8 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .ps-strip-buttons > .add-msg { width: 44px; white-space: normal; text-align: center; font-size: 10.5px; line-height: 1.15; padding: 4px 2px; }
 /* Chessable's mark (its white rook on its blue), on the buttons that open Chessable. */
 .chessable-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; background: #034fdf; border-radius: 22%; vertical-align: -0.25em; }
-.chessable-mark > img { height: 76%; width: auto; display: block; }
+.chessable-mark { overflow: hidden; }
+.chessable-mark > img { width: 118%; height: 118%; max-width: none; display: block; object-fit: contain; }
 .fen-btn { display: inline-flex; align-items: stretch; gap: 2px; }
 .fen-btn > .fen-chessable { min-width: 30px; padding: 0 6px; justify-content: center; }
 @media (max-width: 700px) {

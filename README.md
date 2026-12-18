@@ -256,7 +256,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   on a phone; training at a line's end): the first time in a sitting it copies the position's FEN and opens
   Chessable's opening explorer (paste it into its FEN box; its address can't take a position); after that,
   with Chessable open in its tab, the same button just copies the FEN, and a small Chessable button beside it
-  opens Chessable again. The button shows Chessable's rook (its logo, from Chess.com's brand resources).
+  opens Chessable again. The button shows Chessable's rook (its logo, from Chess.com's brand resources), loaded from Chess.com's own
+  server when the page shows it, not copied into the app.
 - **Under the board** (game review; in the builder, the **Position ▾** menu beside the move buttons, and ⋯ on a
   phone): *Analyze on Lichess*, *Chessable* — its opening explorer opens with the position's FEN already
   copied — and the FEN with a Copy button.

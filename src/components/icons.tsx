@@ -1,7 +1,5 @@
 /** Small line icons for the phone tab bar (24×24, drawn with the current text color). */
-import type { ReactNode } from 'react';
-// Chessable's rook (its logo, from Chess.com's brand resources), only on the buttons that open Chessable.
-import chessableRook from '../assets/chessable-rook.png';
+import { useState, type ReactNode } from 'react';
 
 function Icon({ children }: { children: ReactNode }) {
   return (
@@ -120,11 +118,25 @@ export const BAR_ICONS: Record<'flip' | 'add' | 'skip' | 'hint' | 'end' | 'edit'
   ),
 };
 
-/** Chessable's mark: its white rook on its blue, as its app icon shows it. */
+/**
+ * Chessable's rook (its logo), from Chess.com's brand resources: loaded from Chess.com's own server as the
+ * page shows it, never copied into this app. Only on the buttons that open Chessable.
+ */
+export const CHESSABLE_ROOK = 'https://images.chesscomfiles.com/uploads/v1/images_users/tiny_mce/PedroPinhata/phpXfC7NR.png';
+
+/** Chessable's mark: its white rook on its blue, as its app icon shows it (an arrow out, offline). */
 export function ChessableMark({ size = 24 }: { size?: number }) {
+  const [failed, setFailed] = useState(false);
   return (
     <span className="chessable-mark" style={{ width: size, height: size }} aria-hidden="true">
-      <img src={chessableRook} alt="" />
+      {failed ? (
+        <svg viewBox="0 0 24 24" width="70%" height="70%" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M13.5 4.5h6v6M19.5 4.5l-8 8" />
+          <path d="M17.5 14v4.5a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2H10" />
+        </svg>
+      ) : (
+        <img src={CHESSABLE_ROOK} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      )}
     </span>
   );
 }
