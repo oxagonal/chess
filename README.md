@@ -88,9 +88,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   left to right, each position a bar as tall as how often you meet it (the last coverage run, softened so rare
   lines still show; else its share of your lines), its moves sharing its height out, most played first. Your
   moves are bright, your opponent's dimmer, and a faint stripe runs down your columns. Bars too thin to see are
-  grouped ("+4"). From the coverage run, a common reply you don't answer yet is a red striped bar where it
-  happens, named ("d5?"), as is a position where your move is missing; another move order into a position shown
-  elsewhere is a gold dashed bar that takes you there. Click a bar to zoom in: its branch slides over and fills
+  grouped ("+4"). From the coverage run, a common reply you don't answer yet is a yellow striped bar where it
+  happens (yellow as for gaps on the Repertoire tab; red is for misses), named ("d5?"), as is a position where your move is missing; another move order into a position shown
+  elsewhere is a gray dashed bar that takes you there. Click a bar to zoom in: its branch slides over and fills
   the height; the trail above (Start › 1.e4 › e5 …), ← Zoom out or Esc go back. Point at a bar (tap it on a
   phone) for its position on a board beside the map (a small one under it on a phone), how often you meet it
   and the other move orders into it; the rest dims and its way there lights up. Colored by where your lines

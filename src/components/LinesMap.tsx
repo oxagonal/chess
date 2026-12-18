@@ -16,7 +16,8 @@ import type { CoverageGap, CoverageNode, ReviewCard } from '../lib/types';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { MiniBoard } from './MiniBoard';
 
-const HUES = ['#6aa9e9', '#e9c46a', '#7cc47f', '#e07ab8', '#4fc1b4', '#f08a4b', '#a98bf5', '#cfc9bf'];
+// (No yellow: that's the holes', as for gaps on the Repertoire tab.)
+const HUES = ['#6aa9e9', '#c99be6', '#7cc47f', '#e07ab8', '#4fc1b4', '#f08a4b', '#9aa3f2', '#cfc9bf'];
 /** The trunk, before the lines split up. */
 const TRUNK = '#bdb6aa';
 const STRENGTH_COLOR: Record<Strength, string> = { new: '#6a655d', lapsed: 'var(--bad)', learning: 'var(--str-learning)', growing: 'var(--str-growing)', solid: 'var(--str-solid)' };
@@ -256,18 +257,9 @@ export function LinesMap({
         <div className="lm-scroll" ref={wrap}>
           <svg width={svgWidth} height={height} viewBox={`0 0 ${svgWidth} ${height}`} role="img" aria-label="A map of your lines" onPointerLeave={() => setHover(undefined)}>
             <defs>
-              <linearGradient id="lm-bg" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="rgba(255,255,255,0.045)" />
-                <stop offset="100%" stopColor="rgba(255,255,255,0.005)" />
-              </linearGradient>
-              <linearGradient id="lm-sheen" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="rgba(255,255,255,0.28)" />
-                <stop offset="45%" stopColor="rgba(255,255,255,0.06)" />
-                <stop offset="100%" stopColor="rgba(0,0,0,0.12)" />
-              </linearGradient>
               <pattern id="lm-hole" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <rect width="7" height="7" fill="#3a1d1b" />
-                <line x1="0" y1="0" x2="0" y2="7" stroke="#e0605a" strokeWidth="2.4" />
+                <rect width="7" height="7" fill="#3a2a14" />
+                <line x1="0" y1="0" x2="0" y2="7" stroke="#e8a13c" strokeWidth="2.4" />
               </pattern>
               <filter id="lm-glow" x="-30%" y="-30%" width="160%" height="160%">
                 <feGaussianBlur stdDeviation="3.5" result="b" />
@@ -283,7 +275,6 @@ export function LinesMap({
                 <rect x={LEFT} y={0} width={svgWidth - LEFT} height={height} />
               </clipPath>
             </defs>
-            <rect width={svgWidth} height={height} rx="12" fill="url(#lm-bg)" />
             {/* A faint stripe down your columns, and each column's move above it. */}
             {Array.from({ length: columns + 2 }, (_, c) => Math.floor(view.d) + 1 + c).map((depth) => {
               const x = sx(depth);
@@ -330,7 +321,6 @@ export function LinesMap({
                     {n.kind === 'move' ? (
                       <>
                         <rect x={x + 1} y={top + 0.5} width={COL - 2} height={Math.max(1, h - 1)} rx={r} style={{ fill: fill(n) }} className="lm-fill" filter={on && dim ? 'url(#lm-glow)' : undefined} />
-                        {h >= 8 && <rect x={x + 1} y={top + 0.5} width={COL - 2} height={Math.max(1, h - 1)} rx={r} fill="url(#lm-sheen)" className="lm-gloss" />}
                         {/* A line of yours ends here. */}
                         {!n.kids.length && h >= 6 && <rect x={x + COL - 4} y={top + 0.5} width={3} height={Math.max(1, h - 1)} rx={1.5} className="lm-end" />}
                       </>
