@@ -266,7 +266,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   green, Explorer pink, Coverage blue, Videos red, the same colors as the studio's pane tabs on a computer);
   Coverage's "reached 1 in N" sits under its name (just "1 in N" on a narrow phone) so all four names fit. In the
   builder *+ Add line* is in the bottom row after the arrows (lit when the line on the board isn't all in the chapter),
-  *Next gap* at the top where *Play from memory* was, and *Play from memory*, *Train from here* and *Auto-add moves* are in ⋯
+  *Next gap* at the top (one line, as tall as ⋯ beside it). ⋯ stays shorter than the screen (and scrolls in
+  itself if it isn't): *Play from memory*, then *Train from here* (or *Train this chapter*), *Your choices* and
+  *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,
+  rename, delete), *View* (Auto-add moves, scoresheet or inline, ?! marks, the material count, which thumb) and
+  *This position* (Lichess, Chessable, Copy FEN)
   (with a slim line over the moves while Auto-add is on). In a review, where the game left your prep pops up over the Review tab at that move, and *← Games*
   in the bottom row goes back to the list.
 - **In a narrow window** (half a computer screen, a tablet held upright) nothing scrolls either: the studio
@@ -274,10 +278,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   or the explorer beside it, or under it when the window is taller than wide), saved apart from the
   full-width one; training, puzzles and the endgame drills keep their side column, and the board is never
   taller than the window.
-  Training and puzzles on a phone have the same grip under the board. Right thumb (in Settings, training's
-  options or the puzzles' settings) puts the main buttons of the bottom row on the right (Continue, Show move,
-  Check, Next, Replay; the arrows in the builder), and "Keep trying" under the thumb when you ask for a
-  puzzle's solution. Settings → Training can turn off the board's animations: pieces jump straight to their
+  Training and puzzles on a phone have the same grip under the board. *Buttons for your: Left thumb / Right
+  thumb* (in Settings, training's options, the puzzles' settings and the builder's ⋯ → View) puts the main
+  buttons of the bottom row on that side (Continue, Show move, Check, Next, Replay; the arrows in the builder),
+  and "Keep trying" under the thumb when you ask for a puzzle's solution. Made small enough with the grip, the
+  board leaves room beside it, and the buttons go there instead, in a column on that thumb's side, low down
+  (the builder, the game review and training); the board keeps its size, and the tabs or the feedback under
+  it get the bottom row's room. Settings → Training can turn off the board's animations: pieces jump straight to their
   squares, on every board.
   Arrows and circles work as in the Lichess app: keep one finger on the board and drag another (a tap with
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).

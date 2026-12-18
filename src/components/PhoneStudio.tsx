@@ -1,5 +1,6 @@
 import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { revealInBox } from './MoveList';
+import { useSettings } from '../db/settings';
 
 /** One tab under the board. */
 export interface PhoneTab {
@@ -32,6 +33,8 @@ export interface PhoneTab {
 const MIN_SCALE = 0.5;
 /** Room the bar beside the board takes: its width and the gap. */
 const SIDE_BAR = 24;
+/** Room beside a smaller board for the buttons to go there, in a column (on the thumb's side). */
+const SIDE_BUTTONS = 58;
 
 /** True inside the strip above the board while the evaluation bar is shown beside the board. */
 export const SideEvalBar = createContext(false);
@@ -159,6 +162,8 @@ export function PhoneStudio({
   // shown now, so dropping that row (a bigger board) can't flip the choice of bar back.
   const [dims, setDims] = useState<{ left: number; width: number; lines: boolean; headRow: number } | undefined>();
   const headRow = useRef(30);
+  const controlsH = useRef(48);
+  const besideRef = useRef(false);
   // (Typing: the box takes the height it needs, measured like the rows around the board.)
   const paneMin = typing ? 0 : tabs.length > 1 ? 140 : 150;
   useLayoutEffect(() => {
@@ -170,6 +175,11 @@ export function PhoneStudio({
       // (Gaps only between the rows on screen: typing hides most of them.)
       const rows = [...el.children].filter((k) => getComputedStyle(k).display !== 'none').length;
       let taken = gap * (rows - 1) + paneMin;
+      // The buttons beside the board: the bottom row's height still counted, so the board stays the size it
+      // was (else it would grow, leave no room beside it, and the buttons would go back under it).
+      const buttons = el.querySelector<HTMLElement>(':scope > .ps-controls');
+      if (buttons) controlsH.current = buttons.getBoundingClientRect().height;
+      else if (besideRef.current) taken += controlsH.current + gap;
       for (const k of others()) {
         const st = getComputedStyle(k);
         taken += k.getBoundingClientRect().height + parseFloat(st.marginTop) + parseFloat(st.marginBottom);
@@ -189,13 +199,19 @@ export function PhoneStudio({
     for (const k of others()) ro.observe(k);
     measure();
     return () => ro.disconnect();
-  }, [paneMin, typing, !!head, !!engine, !!top, !!bottom]);
+  }, [paneMin, typing, !!head, !!engine, !!top, !!bottom, besideRef.current]);
   // With Stockfish's lines showing, the bar always goes beside the board (like the Lichess app) and the
   // strip's head row goes: the tabs get that row, and the 24px the board gives up for the bar.
   const side = !typing && !!(dims && evalBar && engine && dims.lines);
   // (Typing, the board may be smaller than usual: it's what's left above the keyboard.)
   const fit = dims && Math.max(typing ? 120 : 180, Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / shown) : Math.min(dims.width, dims.left)));
   const room = dims && fit ? dims.width - fit * shown : 0;
+  // A smaller board leaves room beside it: the buttons go there, in a column on your thumb's side.
+  const thumbRight = useSettings().thumbRight;
+  const barShown = !!evalBar && (engine ? side : room >= 30);
+  const besideRoom = room - (barShown ? SIDE_BAR + 6 : 0) - 6;
+  const beside = !typing && !!controls && besideRoom >= SIDE_BUTTONS;
+  besideRef.current = beside;
   const saveScale = (v: number) => {
     try {
       localStorage.setItem(scaleKey, String(v));
@@ -249,10 +265,12 @@ export function PhoneStudio({
       )}
       {top}
       <div className="ps-board-row">
-        {evalBar && (engine ? side : room >= 30) && <div className="ps-evalbar">{evalBar}</div>}
+        {beside && !thumbRight && <div className="ps-side-controls left" style={{ width: Math.min(76, besideRoom) }}>{controls}</div>}
+        {barShown && <div className="ps-evalbar">{evalBar}</div>}
         <div className="ps-board" ref={boardBox}>
           {board}
         </div>
+        {beside && thumbRight && <div className="ps-side-controls right" style={{ width: Math.min(76, besideRoom) }}>{controls}</div>}
       </div>
       {bottom}
       <div
@@ -292,7 +310,7 @@ export function PhoneStudio({
           </div>
         )}
       </div>
-      <div className="ps-controls">{controls}</div>
+      {!beside && <div className="ps-controls">{controls}</div>}
     </div>
   );
 }

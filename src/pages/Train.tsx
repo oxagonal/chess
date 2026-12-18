@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ThumbChoice } from '../components/ThumbChoice';
 import { TodayNext } from '../components/TodayCard';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Chess } from 'chessops/chess';
@@ -468,6 +469,20 @@ function Session({ setup }: { setup: SessionSetup }) {
   const live = useSettings();
   // Phones: the board's size, chosen with the grip under it (like the builder's).
   const boardSize = useBoardScale('train');
+  // …and made small enough, the buttons go beside it (on your thumb's side) instead of under everything.
+  const phoneBox = useRef<HTMLDivElement>(null);
+  const [beside, setBeside] = useState(false);
+  useLayoutEffect(() => {
+    const box = phoneBox.current;
+    const board = boardSize.boardRef.current;
+    if (!box || !board) return setBeside(false);
+    const check = () => setBeside(box.clientWidth - board.getBoundingClientRect().width >= 110);
+    const ro = new ResizeObserver(check);
+    ro.observe(box);
+    ro.observe(board);
+    check();
+    return () => ro.disconnect();
+  });
   const [showOptions, setShowOptions] = useState(false);
   const askRef = useRef<'all' | 'skip' | 'due'>('skip');
   askRef.current = live.trainMoves;
@@ -1072,12 +1087,8 @@ function Session({ setup }: { setup: SessionSetup }) {
           <b>Missed positions until right.</b> At the end, your misses come back until you get them all right (off: once).
         </span>
       </label>
-      <label className="check">
-        <input type="checkbox" checked={live.thumbRight} onChange={(e) => updateSettings({ thumbRight: e.target.checked })} />
-        <span>
-          <b>Right thumb.</b> On a phone, the main buttons on the right.
-        </span>
-      </label>
+      {/* On a phone: the main buttons on that side (beside the board, when it's small enough). */}
+      <ThumbChoice />
       <label className="check">
         <input type="checkbox" checked={live.trainRecallPlans} onChange={(e) => updateSettings({ trainRecallPlans: e.target.checked })} />
         <span>
@@ -1305,7 +1316,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   // the line is one sideways-scrolling row, and feedback + note share a fixed box above the buttons.
   if (phone)
     return (
-      <div className="train-phone">
+      <div className="train-phone" ref={phoneBox}>
         <div className="tp-status">
           <div className="row">
             <b>{modeName}</b>
@@ -1323,8 +1334,11 @@ function Session({ setup }: { setup: SessionSetup }) {
           </div>
         ) : (
           <>
-            <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
-              {board}
+            <div className={`tp-board-row ${beside ? (live.thumbRight ? 'right' : 'left') : ''}`}>
+              <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+                {board}
+              </div>
+              {beside && <div className="tp-side-actions">{actions}</div>}
             </div>
             {boardSize.grip}
           </>
@@ -1342,7 +1356,7 @@ function Session({ setup }: { setup: SessionSetup }) {
           {tools}
           {notes}
         </div>
-        {actions}
+        {!(beside && !optionsPanel) && actions}
       </div>
     );
 

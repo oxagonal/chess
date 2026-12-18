@@ -158,6 +158,32 @@ export function TableWrap({ children }: { children: ReactNode }) {
   return <div className="table-wrap">{children}</div>;
 }
 
+/**
+ * A group in a ⋯ menu that opens and closes in place (the menu stays open), to keep a long menu short: its
+ * items show under its name while it's open.
+ */
+export function MenuGroup({ label, children, open: startOpen = false }: { label: ReactNode; children: ReactNode; open?: boolean }) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <>
+      <button
+        className={`menu-group ${open ? 'open' : ''}`}
+        aria-expanded={open}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(!open);
+        }}
+      >
+        <span>{label}</span>
+        <span className="menu-caret" aria-hidden="true">
+          ›
+        </span>
+      </button>
+      {open && <div className="menu-group-items">{children}</div>}
+    </>
+  );
+}
+
 /** A "⋯" button (or `trigger`, e.g. "Help") that opens a small menu of less-used actions. */
 export function MoreMenu({ children, label = 'More actions', trigger = '⋯', triggerClass }: { children: ReactNode; label?: string; trigger?: ReactNode; triggerClass?: string }) {
   const [open, setOpen] = useState(false);

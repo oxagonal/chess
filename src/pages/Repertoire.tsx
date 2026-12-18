@@ -52,7 +52,8 @@ import { judgeLine } from '../lib/judgeLine';
 import { useLineEvals } from '../services/lineEvals';
 import { MoveList, revealInBox, type SideLine } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
-import { ColorPill, Empty, LineView, MoreMenu } from '../components/ui';
+import { ColorPill, Empty, LineView, MenuGroup, MoreMenu } from '../components/ui';
+import { ThumbChoice } from '../components/ThumbChoice';
 import { backTarget, href, navigate, openScope, pageName, pageOf, replaceHash, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
 import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
@@ -1014,6 +1015,7 @@ export function Builder({
       {phone ? (
         // One row on a phone: the links and the notation choice wait in a menu.
         <MoreMenu label="More">
+          {/* Short enough for a phone's screen: what you do here first, the rest in groups that open in place. */}
           {!onDone && (
             <button
               onClick={startMemory}
@@ -1023,10 +1025,8 @@ export function Builder({
               ▶ Play from memory{cursor > 0 ? ' from here' : ''}
             </button>
           )}
-          {/* (On a phone + Add line is in the bottom row: training from here and Auto-add are here.) */}
           {!onDone && !zen && inRep && !(cursor === 0 && graph.size === 0) && (
-            <>
-              <div className="menu-note muted small">{cursor === 0 ? 'Train this chapter' : 'Train from here'}</div>
+            <MenuGroup label={cursor === 0 ? (colorMode ? 'Train these chapters' : 'Train this chapter') : 'Train from here'}>
               <button disabled={!branchCounts.learn} onClick={() => navigate('train', { rep: rep.id, mode: 'learn', at: key, t: String(Date.now()) })}>
                 Learn the new moves <span className="badge new">{branchCounts.learn}</span>
               </button>
@@ -1036,49 +1036,57 @@ export function Builder({
               <button disabled={!branchCounts.all} onClick={() => navigate('train', { rep: rep.id, mode: 'drill', at: key, t: String(Date.now()) })}>
                 Go over every move <span className="badge">{branchCounts.all}</span>
               </button>
-              <div className="menu-sep" />
-            </>
+              {cursor > 0 && (
+                <>
+                  <div className="menu-note muted small">{colorMode ? 'All of them' : 'The whole chapter'}</div>
+                  <button onClick={() => navigate('train', { rep: rep.id, mode: 'learn' })}>
+                    Learn <span className="badge new">{newCount}</span>
+                  </button>
+                  <button onClick={() => navigate('train', { rep: rep.id, mode: 'review' })}>
+                    Review <span className="badge due">{dueCount}</span>
+                  </button>
+                </>
+              )}
+            </MenuGroup>
           )}
-          {!zen && (
-            <button onClick={() => updateSettings({ builderAutoAdd: !autoAdd })} title="Every move you play on the board is saved into the repertoire immediately">
-              Auto-add moves: <b>{autoAdd ? 'on' : 'off'}</b>
+          {!onDone && choicesLeft > 0 && !reviewing && (
+            <button onClick={reviewChoices} title={choicesTitle}>
+              Your choices <span className="badge choices">{choicesLeft}</span>
             </button>
           )}
-          {!onDone && (
-            <>
-              <div className="menu-note muted small">This chapter</div>
-              <button onClick={() => navigate('train', { rep: rep.id, mode: 'learn' })}>
-                Learn <span className="badge new">{newCount}</span>
-              </button>
-              <button onClick={() => navigate('train', { rep: rep.id, mode: 'review' })}>
-                Review <span className="badge due">{dueCount}</span>
-              </button>
-              <button onClick={() => openScope(rep.id)}>Overview: gaps, weak moves</button>
-              {!pasting && !zen && (
-                <button onClick={() => setPasting(true)} title={pasteTitle}>
-                  Paste from your course
-                </button>
-              )}
-              {choicesLeft > 0 && !reviewing && (
-                <button onClick={reviewChoices} title={choicesTitle}>
-                  Your choices <span className="badge choices">{choicesLeft}</span>
-                </button>
-              )}
-            </>
+          {!onDone && !pasting && !zen && (
+            <button onClick={() => setPasting(true)} title={pasteTitle}>
+              Paste from your course
+            </button>
           )}
-          <button onClick={() => updateSettings({ builderNav: nav === 'inline' ? 'scoresheet' : 'inline' })}>
-            {nav === 'inline' ? 'Show moves as a scoresheet' : 'Show moves inline'}
-          </button>
-          <button onClick={() => updateSettings({ builderJudge: !settings.builderJudge })} title="Inaccuracies, mistakes and blunders on the line's moves, from Lichess's cloud analysis">
-            ?! ? ?? marks: <b>{settings.builderJudge ? 'on' : 'off'}</b>
-          </button>
-          <button onClick={() => updateSettings({ builderPhoneMaterial: !settings.builderPhoneMaterial })}>
-            {settings.builderPhoneMaterial ? 'Hide the material count' : 'Show the material count by the board'}
-          </button>
-          <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} />
-          {!onDone && <button onClick={() => navigate('linesmap', { scope: colorMode ? rep.color : rep.id, at: line.slice(0, cursor).map((m) => m.san).join(' ') })}>Map of your lines</button>}
-          {!onDone && <button onClick={() => navigate('repertoire')}>All chapters</button>}
-          {!onDone && chapterActions}
+          <div className="menu-sep" />
+          {!onDone && (
+            <MenuGroup label={colorMode ? 'These chapters' : 'This chapter'}>
+              <button onClick={() => openScope(rep.id)}>Its page: gaps, weak moves, model games</button>
+              <button onClick={() => navigate('linesmap', { scope: colorMode ? rep.color : rep.id, at: line.slice(0, cursor).map((m) => m.san).join(' ') })}>Map of your lines</button>
+              {chapterActions}
+            </MenuGroup>
+          )}
+          <MenuGroup label="View">
+            {!zen && (
+              <button onClick={() => updateSettings({ builderAutoAdd: !autoAdd })} title="Every move you play on the board is saved into the repertoire immediately">
+                Auto-add moves: <b>{autoAdd ? 'on' : 'off'}</b>
+              </button>
+            )}
+            <button onClick={() => updateSettings({ builderNav: nav === 'inline' ? 'scoresheet' : 'inline' })}>
+              {nav === 'inline' ? 'Show moves as a scoresheet' : 'Show moves inline'}
+            </button>
+            <button onClick={() => updateSettings({ builderJudge: !settings.builderJudge })} title="Inaccuracies, mistakes and blunders on the line's moves, from Lichess's cloud analysis">
+              ?! ? ?? marks: <b>{settings.builderJudge ? 'on' : 'off'}</b>
+            </button>
+            <button onClick={() => updateSettings({ builderPhoneMaterial: !settings.builderPhoneMaterial })}>
+              {settings.builderPhoneMaterial ? 'Hide the material count' : 'Show the material count by the board'}
+            </button>
+            <ThumbChoice className="menu-thumb" />
+          </MenuGroup>
+          <MenuGroup label="This position">
+            <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} />
+          </MenuGroup>
           <div className="menu-note muted small">{counts}</div>
         </MoreMenu>
       ) : onDone ? null : (

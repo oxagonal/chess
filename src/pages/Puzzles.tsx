@@ -5,6 +5,7 @@
  * they're picked around your Lichess puzzle rating, and your results can count toward it. Every
  * puzzle is kept in your history (synced), with the time it took — for the 1/3 balance.
  */
+import { ThumbChoice } from '../components/ThumbChoice';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
@@ -448,14 +449,8 @@ function PuzzlePicker({ canWrite }: { canWrite: boolean }) {
         <input type="checkbox" disabled={!canWrite} checked={canWrite && settings.puzzleRated} onChange={(e) => updateSettings({ puzzleRated: e.target.checked })} />
         <span className="small">Count toward my Lichess puzzle rating</span>
       </label>
-      {phone && (
-        <label className="check" title="Also in training and the builder (Settings)">
-          <input type="checkbox" checked={settings.thumbRight} onChange={(e) => updateSettings({ thumbRight: e.target.checked })} />
-          <span className="small">
-            <b>Right thumb</b> — Check, Next and Replay on the right of the bottom row (the move arrows on the left)
-          </span>
-        </label>
-      )}
+      {/* (Also for training and the builder: Check, Next and Replay on that side of the bottom row.) */}
+      {phone && <ThumbChoice className="small" />}
     </div>
   );
 }

@@ -241,6 +241,18 @@ a.list-title:hover { color: var(--accent2); text-decoration: none; }
 }
 .menu-pop button { width: 100%; justify-content: flex-start; background: transparent; border-color: transparent; padding: 9px 11px; }
 .menu-pop button:hover:not(:disabled) { background: var(--panel3); border-color: transparent; }
+/* Never taller than the screen: a long menu scrolls in itself. */
+.menu-pop { max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; }
+/* A group that opens in place (MenuGroup): its name with a › that turns, its items indented under it. */
+.menu-pop button.menu-group { font-weight: 650; }
+.menu-group > span:first-child { flex: 1; text-align: left; }
+.menu-caret { color: var(--muted); font-size: 16px; line-height: 1; transition: transform .15s; }
+.menu-group.open .menu-caret { transform: rotate(90deg); }
+.menu-group-items { display: flex; flex-direction: column; gap: 2px; margin: 0 0 4px 10px; padding-left: 6px; border-left: 1px solid var(--border-soft); }
+/* Which thumb the buttons are for (ThumbChoice). */
+.thumb-choice { gap: 8px; align-items: center; flex-wrap: wrap; }
+.thumb-choice .segmented button { width: auto; padding: 5px 10px; }
+.menu-thumb { padding: 6px 11px; font-size: 13px; }
 
 /* ---------- segmented choice (I played White/Black, result) ---------- */
 .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
@@ -1296,6 +1308,15 @@ button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good
 .tp-info .movenote-ask { display: none; }
 .tp-info .movenote textarea { min-height: 0; height: 52px; resize: none; }
 .train-phone .train-actions { flex: none; flex-wrap: nowrap; }
+/* A smaller board: the buttons beside it, in a column on your thumb's side, low down where the thumb reaches. */
+.tp-board-row { flex: none; display: flex; justify-content: center; gap: 8px; }
+.tp-board-row.left { flex-direction: row-reverse; }
+.tp-board-row > .tp-board { align-self: auto; }
+.tp-side-actions { flex: 1 1 0; min-width: 0; max-width: 140px; display: flex; flex-direction: column; justify-content: flex-end; }
+.tp-side-actions .train-actions { flex-direction: column !important; align-items: stretch; gap: 6px; }
+.tp-side-actions .train-actions > button { width: 100%; min-height: 40px; justify-content: center; white-space: normal; line-height: 1.15; }
+.tp-side-actions .train-actions > .spacer { display: none; }
+.tp-side-actions .train-actions > .muted { text-align: center; }
 
 /* The grip under a phone board (training, puzzles — the builder's has its own): drag for a smaller or
    bigger board. It takes no room of its own: it sits in the gaps around it. */
@@ -1734,6 +1755,15 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   .phone-studio.typing .ps-popup-body > *, .phone-studio.typing .whys > * { flex: none; }
   .phone-studio.typing .ps-popup-body > .whys, .phone-studio.typing .whys > .whys-box { flex: 0 1 auto; min-height: 0; }
   .phone-studio.typing .whys > .whys-box { min-height: calc(2 * 1.4em + 16px); overflow-y: auto; }
+  /* The buttons beside a smaller board, in a column on your thumb's side, low down where the thumb reaches. */
+  .ps-side-controls { flex: none; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; min-width: 0; }
+  .ps-side-controls > button, .ps-side-controls > .btn, .ps-side-controls > .menu > .menu-trigger { flex: 1 1 0; min-height: 30px; max-height: 50px; width: 100%; justify-content: center; padding: 0 2px; font-size: 15px; }
+  .ps-side-controls > .menu { display: flex; flex: 1 1 0; max-height: 50px; }
+  .ps-side-controls > button.add-btn, .ps-side-controls > button.continue-btn, .ps-side-controls > .btn { font-size: 12px; white-space: normal; line-height: 1.15; }
+  .ps-side-controls > .add-msg { font-size: 11px; white-space: normal; text-align: center; }
+  .ps-side-controls > .gap-done { flex-direction: column; font-size: 11px; }
+  .ps-side-controls.right .menu-pop { top: auto; bottom: 0; right: calc(100% + 6px); }
+  .ps-side-controls.left .menu-pop { top: auto; bottom: 0; left: calc(100% + 6px); right: auto; }
   /* A menu in the bottom row opens upwards. */
   .ps-controls .menu-pop { top: auto; bottom: calc(100% + 6px); }
   /* The move buttons: one row of wide tap targets under your thumb. */
@@ -1747,11 +1777,14 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   .phone-studio .whys-box { font-size: 16px; }
   /* The builder's Next gap (or ✓ Done) and, opened from a training session, Continue. */
   .ps-controls > button.gap-btn { flex: none; padding: 0 10px; font-size: 13px; }
-  .ps-controls > button.add-btn { flex: none; padding: 0 12px; font-size: 13.5px; white-space: nowrap; }
-  .ps-controls > .add-msg { flex: none; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  /* Next gap at the top: as tall as the row's other buttons. */
-  .builder-head > button.gap-btn { flex: none; min-height: 34px; padding: 2px 10px; font-size: 12.5px; }
+  /* + Add line: as tall as the arrows beside it. */
+  .phone-studio .ps-controls > button.add-btn { flex: none; min-height: 40px; padding: 0 12px; font-size: 13.5px; white-space: nowrap; }
+  .ps-controls > .add-msg { flex: none; max-width: 120px; min-height: 40px; display: inline-flex; align-items: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Next gap at the top: one line, as tall as ⋯ beside it. */
+  .phone-studio .builder-head > button.gap-btn { flex: none; flex-direction: row; gap: 6px; min-height: 30px; height: 30px; min-width: 0; padding: 0 10px; font-size: 12.5px; }
+  .builder-head > button.gap-btn .gap-sub { font-size: 11px; }
   .builder-head > .gap-done { flex: none; }
+  .builder-head > .gap-done .gap-done-text { flex-direction: row; gap: 5px; }
   .ps-controls > .gap-done { flex: none; }
   .ps-controls > button.continue-btn { flex: 2.2 1 0; font-size: 14px; }
   .phone-studio > .player-strip { padding: 2px 8px; font-size: 13px; }
