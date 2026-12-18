@@ -2509,6 +2509,28 @@ a.struct-game .res.draw { color: var(--muted); }
 .lm-t.faint { fill: var(--muted); font-weight: 600; }
 .lm-bar.joins .lm-t { fill: #d6d0c6; }
 .lm-bar.hole .lm-t, .lm-bar.unanswered .lm-t { fill: #f6cf94; }
+/* The branches look: dots on curves, the circle unwrapped. */
+.lm-br { fill: none; stroke-linecap: round; opacity: .72; transition: opacity .18s; }
+.lm-br.on { opacity: 1; }
+.lm-br.more { stroke: #4a463f; opacity: .8; }
+.lm-br.hole { stroke: var(--warn); stroke-width: 1.4; stroke-dasharray: 3 3; opacity: .9; }
+.lm-br.joins { stroke: #bfb8ad; stroke-width: 1.4; stroke-dasharray: 4 4; opacity: .6; }
+.lm-br.joins.on { opacity: 1; stroke-width: 2; }
+.lm-dot2 { transition: opacity .18s; }
+.lm-dot2.mine { stroke: #1c1b19; stroke-width: 1; }
+.lm-dot2.theirs { fill: #1c1b19; stroke-width: 1.8; }
+.lm-dot2.shown { stroke: #fff; stroke-width: 2.2; }
+.lm-dot2.hole { fill: #1c1b19; stroke: var(--warn); stroke-width: 1.8; }
+.lm-dot2.more { fill: #4a463f; }
+.lm-dot2.more.holes { stroke: var(--warn); stroke-width: 1; }
+.lm-dot2.joins { fill: #1c1b19; stroke: #bfb8ad; stroke-width: 1.4; }
+.lm-met2 { fill: none; stroke: #bfb8ad; stroke-width: 1.2; opacity: .8; }
+.lm-lab { font-size: 11px; font-weight: 650; fill: var(--text); opacity: .92; pointer-events: none; transition: opacity .18s; paint-order: stroke; stroke: #1c1b19; stroke-width: 3.5px; stroke-linejoin: round; }
+.lm-lab.sub { font-size: 10px; font-weight: 500; fill: var(--muted); }
+.lm-lab.hole { fill: #f6cf94; }
+.lm-lab.join { fill: #d6d0c6; }
+.lm-dim .faded { opacity: .14; }
+.lm-hit { fill: transparent; cursor: pointer; }
 .lm-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; align-items: center; }
 .lm-key { display: inline-block; width: 14px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
 .lm-key.mine { background: #6aa9e9; }

@@ -94,7 +94,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   the height; the trail above (Start › 1.e4 › e5 …), ← Zoom out or Esc go back. Point at a bar (tap it on a
   phone) for its position on a board beside the map (a small one under it on a phone), how often you meet it
   and the other move orders into it; the rest dims and its way there lights up. Colored by where your lines
-  first split, or by how well you know your moves. Opened from the builder, it starts zoomed in on the position
+  first split, or by how well you know your moves. *Bars* / *Branches* switches the look: *Branches* draws each
+  position as a dot (yours filled, your opponent's hollow) on a curve from the move before, as thick as how often
+  you meet it — the old circle unwrapped — and another move order curves over to the dot it joins. Opened from the builder, it starts zoomed in on the position
   you were on. Good for: tall bars that stop early (common lines you haven't gone deep in), the holes, and weak
   patches (`src/lib/linesMap.ts`, `src/components/LinesMap.tsx`).
 - **Plan tab, planning first.** At the top, **Today**: today's slots from your week plan (each with a Start

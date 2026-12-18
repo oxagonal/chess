@@ -73,6 +73,7 @@ export function LinesMap({
   const [picked, setPicked] = useState<string | undefined>(select && map.nodes.has(select) ? select : undefined);
   const [hover, setHover] = useState<string>();
   const [colorBy, setColorBy] = useState<'opening' | 'memory'>('opening');
+  const [look, setLook] = useState<'bars' | 'branches'>('bars');
   // A new map (another scope, the lines changed) without the bar zoomed into: back to the start.
   useEffect(() => {
     if (map.nodes.has(focus)) return;
@@ -233,6 +234,84 @@ export function LinesMap({
     );
   };
 
+  // The other look: dots on branches, like the circle unwrapped. Each position a dot at the middle of its
+  // part of the height, joined to the move before by a curve as thick as its part; your moves filled, your
+  // opponent's hollow; another move order curves over to the dot it joins.
+  const branchesLayer = () => {
+    const dotX = (depth: number) => sx(depth) + 10;
+    const midY = (y0: number, y1: number) => sy((y0 + y1) / 2);
+    const curve = (x0: number, y0: number, x1: number, y1: number) => {
+      const m = Math.max(24, (x1 - x0) / 2);
+      return `M${x0.toFixed(1)} ${y0.toFixed(1)} C${(x0 + m).toFixed(1)} ${y0.toFixed(1)} ${(x1 - m).toFixed(1)} ${y1.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+    };
+    const drawn = new Set(bars.flatMap((b) => (b.kind === 'node' ? [b.n.id] : [])));
+    const lines: ReactNode[] = [];
+    const dots: ReactNode[] = [];
+    const labels: ReactNode[] = [];
+    const hits: ReactNode[] = [];
+    for (const b of bars) {
+      const parent = b.kind === 'more' ? b.parent : node(b.n.parent)!;
+      const depth = b.kind === 'more' ? b.parent.depth + 1 : b.n.depth;
+      const y0 = b.kind === 'more' ? b.y0 : b.n.y0;
+      const y1 = b.kind === 'more' ? b.y1 : b.n.y1;
+      const top = Math.max(HEAD - 1, sy(y0));
+      const h = Math.min(height + 1, sy(y1)) - top;
+      const x = dotX(depth);
+      const y = midY(y0, y1);
+      // From the dot before; when that's off to the left (zoomed in), straight in from the edge.
+      const off = dotX(parent.depth) < LEFT;
+      const px = off ? LEFT - 6 : dotX(parent.depth);
+      const py = off ? y : midY(parent.y0, parent.y1);
+      const w = Math.max(1.2, Math.min(10, h * 0.085));
+      const r = Math.max(2.6, Math.min(7, 2.2 + h * 0.035));
+      const cell = sx(depth);
+      if (b.kind === 'more') {
+        const k = `more:${b.parent.id}:${b.y0}`;
+        lines.push(<path key={k} d={curve(px, py, x, y)} className={`lm-br more ${dim ? 'faded' : ''}`} style={{ strokeWidth: 1.2 }} />);
+        dots.push(<circle key={k} cx={x} cy={y} r={2.6} className={`lm-dot2 more ${b.holes ? 'holes' : ''} ${dim ? 'faded' : ''}`} />);
+        if (h >= 13) labels.push(<text key={k} x={x + 7} y={y + 4} className={`lm-lab sub ${dim ? 'faded' : ''}`}>+{b.count}</text>);
+        hits.push(<rect key={k} x={cell} y={top} width={COL} height={Math.max(1, h)} className="lm-hit" onClick={() => act(b)}><title>{`${b.count} more, too rare to show here: click to zoom in`}</title></rect>);
+        continue;
+      }
+      const n = b.n;
+      const on = lit.has(n.id);
+      const faded = dim && !on ? 'faded' : '';
+      const c = fill(n);
+      const k = n.id;
+      if (n.kind === 'joins') {
+        // Over to the dot it joins, when that's in view; else a short stub saying where it goes.
+        const to = node(n.key);
+        if (to && drawn.has(to.id)) lines.push(<path key={k} d={curve(px, py, dotX(to.depth), midY(to.y0, to.y1))} className={`lm-br joins ${on ? 'on' : ''} ${faded}`} />);
+        else {
+          lines.push(<path key={k} d={curve(px, py, x, y)} className={`lm-br joins ${faded}`} />);
+          dots.push(<circle key={k} cx={x} cy={y} r={2.6} className={`lm-dot2 joins ${faded}`} />);
+          if (h >= 13) labels.push(<text key={k} x={x + 7} y={y + 4} className={`lm-lab join ${faded}`}>↪ {n.san}</text>);
+        }
+      } else if (n.kind === 'hole' || n.kind === 'unanswered') {
+        lines.push(<path key={k} d={curve(px, py, x, y)} className={`lm-br hole ${faded}`} />);
+        dots.push(<circle key={k} cx={x} cy={y} r={Math.max(3, r - 1)} className={`lm-dot2 hole ${on ? 'on' : ''} ${faded}`} />);
+        if (h >= 13) labels.push(<text key={k} x={x + r + 4} y={y + 4} className={`lm-lab hole ${faded}`}>{n.kind === 'hole' ? `${n.san}?` : 'your move?'}</text>);
+      } else {
+        lines.push(<path key={k} d={curve(px, py, x, y)} className={`lm-br ${on ? 'on' : ''} ${faded}`} style={{ stroke: c, strokeWidth: w }} filter={on && dim ? 'url(#lm-glow)' : undefined} />);
+        dots.push(<circle key={k} cx={x} cy={y} r={r} className={`lm-dot2 ${n.mine ? 'mine' : 'theirs'} ${shown?.id === n.id ? 'shown' : ''} ${faded}`} style={n.mine ? { fill: c } : { stroke: c }} />);
+        if (map.ways.has(n.key)) dots.push(<circle key={`${k}:met`} cx={x} cy={y} r={r + 3} className={`lm-met2 ${faded}`} />);
+        if (h >= 13) {
+          labels.push(<text key={k} x={x + r + 4} y={y + 4} className={`lm-lab ${faded}`}>{moveText(n)}</text>);
+          if (h >= 34 && map.byProb && n.prob && n.prob < 0.95) labels.push(<text key={`${k}:s`} x={x + r + 4} y={y + 17} className={`lm-lab sub ${faded}`}>1 in {oneInShort(n.prob)}</text>);
+        }
+      }
+      hits.push(<rect key={k} x={cell} y={top} width={COL} height={Math.max(1, h)} className="lm-hit" onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(n.id)} onClick={() => act(b)} />);
+    }
+    return (
+      <g clipPath="url(#lm-clip)" className={dim ? 'lm-dim' : ''}>
+        <g>{lines}</g>
+        <g>{dots}</g>
+        <g>{labels}</g>
+        <g>{hits}</g>
+      </g>
+    );
+  };
+
   return (
     <div className="lines-map">
       <div className="lm-chart">
@@ -245,6 +324,14 @@ export function LinesMap({
             ))}
           </div>
           <span className="spacer" />
+          <div className="segmented" role="group" aria-label="Look">
+            <button className={`small ${look === 'bars' ? 'active' : ''}`} onClick={() => setLook('bars')}>
+              Bars
+            </button>
+            <button className={`small ${look === 'branches' ? 'active' : ''}`} onClick={() => setLook('branches')}>
+              Branches
+            </button>
+          </div>
           <div className="segmented" role="group" aria-label="Color by">
             <button className={`small ${colorBy === 'opening' ? 'active' : ''}`} onClick={() => setColorBy('opening')}>
               By opening
@@ -291,7 +378,8 @@ export function LinesMap({
                 </g>
               );
             })}
-            <g clipPath="url(#lm-clip)" className={dim ? 'lm-dim' : ''}>
+            {look === 'branches' && branchesLayer()}
+            <g clipPath="url(#lm-clip)" className={dim ? 'lm-dim' : ''} style={look === 'branches' ? { display: 'none' } : undefined}>
               {bars.map((b) => {
                 if (b.kind === 'more') {
                   const x = sx(b.parent.depth + 1);
@@ -396,7 +484,9 @@ export function LinesMap({
             </div>
           </>
         ) : (
-          <div className="muted small">Point at a bar (tap it on a phone) to see the position and how often you meet it. Click a bar to zoom in on its lines; the trail above goes back out (or Esc).</div>
+          <div className="muted small">
+            Point at a {look === 'bars' ? 'bar' : 'dot'} (tap it on a phone) to see the position and how often you meet it. Click it to zoom in on its lines; the trail above goes back out (or Esc).
+          </div>
         )}
         {focusNode.parent && (
           <button className="small ghost" onClick={backOut}>
