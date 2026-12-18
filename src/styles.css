@@ -1322,7 +1322,7 @@ button.take-back { white-space: nowrap; }
   .thumb-right .give-up-confirm > button:not(.danger-ghost) { order: 1; }
   .thumb-right .ps-controls > label.check, .thumb-right .ps-controls > .small:not(button) { order: -1; }
   /* (Next gap gives the right thumb the arrows, as Auto-add did; Continue stays on the right.) */
-  .thumb-right .ps-controls > .gap-btn, .thumb-right .ps-controls > .gap-done { order: -1; }
+  .thumb-right .ps-controls > .gap-btn, .thumb-right .ps-controls > .gap-done, .thumb-right .ps-controls > .add-btn, .thumb-right .ps-controls > .add-msg { order: -1; }
 }
 
 /* ---------- builder: one screen on desktop ---------- */
@@ -1747,6 +1747,11 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   .phone-studio .whys-box { font-size: 16px; }
   /* The builder's Next gap (or ✓ Done) and, opened from a training session, Continue. */
   .ps-controls > button.gap-btn { flex: none; padding: 0 10px; font-size: 13px; }
+  .ps-controls > button.add-btn { flex: none; padding: 0 12px; font-size: 13.5px; white-space: nowrap; }
+  .ps-controls > .add-msg { flex: none; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Next gap at the top: as tall as the row's other buttons. */
+  .builder-head > button.gap-btn { flex: none; min-height: 34px; padding: 2px 10px; font-size: 12.5px; }
+  .builder-head > .gap-done { flex: none; }
   .ps-controls > .gap-done { flex: none; }
   .ps-controls > button.continue-btn { flex: 2.2 1 0; font-size: 14px; }
   .phone-studio > .player-strip { padding: 2px 8px; font-size: 13px; }

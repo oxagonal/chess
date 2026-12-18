@@ -922,6 +922,62 @@ export function Builder({
       ‹
     </button>
   );
+  // Next gap: the hole after this one, from any tab; it stops at your goal (going deeper is a choice).
+  // Not opened from a training session (Continue takes its place).
+  const goalLabel = `1 in ${goalN.toLocaleString()}`;
+  const gapControl =
+    !zen && !onDone && graph.size > 0 ? (
+      gapsLeft === undefined ? (
+        live.error ? null : (
+          <button className="small gap-btn" disabled title="Working out how often each position comes up">
+            <span>Next gap</span>
+            <span className="gap-sub">finding…</span>
+          </button>
+        )
+      ) : gapsLeft > 0 ? (
+        <button
+          className={`small gap-btn ${answered ? 'primary' : ''}`}
+          onClick={nextGap}
+          title={`The next position you'll meet at least ${goalText} and have no answer for${holes?.provisional ? ' (from the last run while the new one finishes)' : ''}`}
+        >
+          <span>{answered ? 'Next gap →' : 'Next gap'}</span>
+          <span className="gap-sub">{gapsLeft} left</span>
+        </button>
+      ) : (
+        <span className="gap-done">
+          <span className="gap-done-text" title={`Done: every position you'll meet at least ${goalText} has an answer`}>
+            <span className="good-text">✓ Done</span>
+            <span className="gap-sub">to {goalLabel}</span>
+          </span>
+          {holes?.list.some((h) => h.beyondTarget) && (
+            <button
+              className="small ghost"
+              onClick={goDeeper}
+              title={`The likeliest position past your goal you have no answer for (${biggestGap ? `${oneIn(biggestGap.prob)} games` : ''})`}
+            >
+              Go deeper
+            </button>
+          )}
+        </span>
+      )
+    ) : null;
+  // On a phone, + Add line sits in the bottom row (where Next gap was; Next gap is at the top): lit when the
+  // line on the board isn't all in the chapter yet, with what it said after.
+  const addControl =
+    phone && !zen && !onDone ? (
+      message ? (
+        <span className="badge good add-msg">{message}</span>
+      ) : (
+        <button
+          className={`small add-btn ${missingUpToCursor ? 'primary' : ''}`}
+          onClick={addLineToRep}
+          disabled={!missingUpToCursor}
+          title={missingUpToCursor ? 'Add the moves on the board to the chapter' : 'The line on the board is in the chapter'}
+        >
+          + Add line
+        </button>
+      )
+    ) : null;
   const header = (
     <div className="builder-head">
       {cheer && <CheerToast text={cheer} onClose={() => setCheer(undefined)} />}
@@ -936,8 +992,9 @@ export function Builder({
       )}
       {!phone && <span className="muted small">{counts}</span>}
       {phone && <span className="spacer" />}
-      {/* (Not in a training session's Edit line: you're already training, and Continue is the way on.) */}
-      {!onDone && (
+      {/* On a phone, Next gap (Play from memory is in ⋯). (Not in a training session's Edit line: you're already
+          training, and Continue is the way on.) */}
+      {phone ? gapControl : !onDone && (
         <button
           className="primary small"
           onClick={startMemory}
@@ -957,7 +1014,16 @@ export function Builder({
       {phone ? (
         // One row on a phone: the links and the notation choice wait in a menu.
         <MoreMenu label="More">
-          {/* (On a phone the Moves tab keeps only + Add line at its top: training from here and Auto-add are here.) */}
+          {!onDone && (
+            <button
+              onClick={startMemory}
+              disabled={reach.loading && cursor > 0}
+              title="It plays your opponents' most popular moves and you answer. Your moves are saved as already known (no need to learn them), until everything from here is filled in down to your 1-in-N goal."
+            >
+              ▶ Play from memory{cursor > 0 ? ' from here' : ''}
+            </button>
+          )}
+          {/* (On a phone + Add line is in the bottom row: training from here and Auto-add are here.) */}
           {!onDone && !zen && inRep && !(cursor === 0 && graph.size === 0) && (
             <>
               <div className="menu-note muted small">{cursor === 0 ? 'Train this chapter' : 'Train from here'}</div>
@@ -1110,45 +1176,6 @@ export function Builder({
       {where === 'explorer' ? 'Press + on your move below, or play it on the board.' : phone ? 'Press + on your move in the Explorer.' : 'Press + on your move in the explorer, or play it on the board.'}
     </div>
   );
-  // Next gap: the hole after this one, from any tab; it stops at your goal (going deeper is a choice).
-  // Not opened from a training session (Continue takes its place).
-  const goalLabel = `1 in ${goalN.toLocaleString()}`;
-  const gapControl =
-    !zen && !onDone && graph.size > 0 ? (
-      gapsLeft === undefined ? (
-        live.error ? null : (
-          <button className="small gap-btn" disabled title="Working out how often each position comes up">
-            <span>Next gap</span>
-            <span className="gap-sub">finding…</span>
-          </button>
-        )
-      ) : gapsLeft > 0 ? (
-        <button
-          className={`small gap-btn ${answered ? 'primary' : ''}`}
-          onClick={nextGap}
-          title={`The next position you'll meet at least ${goalText} and have no answer for${holes?.provisional ? ' (from the last run while the new one finishes)' : ''}`}
-        >
-          <span>{answered ? 'Next gap →' : 'Next gap'}</span>
-          <span className="gap-sub">{gapsLeft} left</span>
-        </button>
-      ) : (
-        <span className="gap-done">
-          <span className="gap-done-text" title={`Done: every position you'll meet at least ${goalText} has an answer`}>
-            <span className="good-text">✓ Done</span>
-            <span className="gap-sub">to {goalLabel}</span>
-          </span>
-          {holes?.list.some((h) => h.beyondTarget) && (
-            <button
-              className="small ghost"
-              onClick={goDeeper}
-              title={`The likeliest position past your goal you have no answer for (${biggestGap ? `${oneIn(biggestGap.prob)} games` : ''})`}
-            >
-              Go deeper
-            </button>
-          )}
-        </span>
-      )
-    ) : null;
   // Opened from a training session: back to it, under the board (in the bottom row on a phone).
   const continueButton = onDone && (
     <button className="primary continue-btn" onClick={onDone}>
@@ -1180,7 +1207,8 @@ export function Builder({
           </button>
         </div>
       )}
-      {(!phone || zen || !!message || missingUpToCursor) && (
+      {/* (On a phone + Add line is in the bottom row; opened from a training session it stays here.) */}
+      {(!phone || zen || (!!onDone && (!!message || missingUpToCursor))) && (
       <div className="row moves-head">
         <h3 style={{ margin: 0 }}>Moves</h3>
         {/* The opening's name shares the row with the buttons (on a phone it has a line of its own). */}
@@ -1563,12 +1591,11 @@ export function Builder({
                 },
               ]
         }
-        // The arrows, then Next gap (from any tab), or Continue when opened from a training session.
-        // (Auto-add is at the top of the Moves tab.)
+        // The arrows, then + Add line (Next gap is at the top), or Continue when opened from a training session.
         controls={
           <>
             {navButtons}
-            {gapControl}
+            {addControl}
             {continueButton}
           </>
         }

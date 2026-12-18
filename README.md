@@ -193,7 +193,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   position you're on (the start position or any move you click), the share of games reaching it that stay
   inside your prep until positions get rarer than 1 in N games — with a score per reply, recalculated as
   you edit; once everything from a position is prepared it says **✓ Done** (100% only when it's all of it).
-  **Next gap** (in the bottom row on a phone, whatever the tab; under the board on a computer) goes to the
+  **Next gap** (at the top on a phone, beside ⋯, whatever the tab; under the board on a computer) goes to the
   likeliest position you have no answer for yet and says how many are left; once you've answered one it lights
   up to take you on to the next. Where you're on a gap, the explorer and the moves say so ("A gap: 1 in 40 games
   reach here"), and the Coverage tab says how often this position is reached. At your goal it says **✓ Done to
@@ -266,7 +266,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   the tabs under the board are a strip like the Repertoire tab's views, each with its icon and color (Moves
   green, Explorer pink, Coverage blue, Videos red, the same colors as the studio's pane tabs on a computer);
   Coverage's "reached 1 in N" sits under its name (just "1 in N" on a narrow phone) so all four names fit. In the
-  builder the Moves tab keeps only *+ Add line* at its top; *Train from here* and *Auto-add moves* are in ⋯
+  builder *+ Add line* is in the bottom row after the arrows (lit when the line on the board isn't all in the chapter),
+  *Next gap* at the top where *Play from memory* was, and *Play from memory*, *Train from here* and *Auto-add moves* are in ⋯
   (with a slim line over the moves while Auto-add is on). In a review, where the game left your prep pops up over the Review tab at that move, and *← Games*
   in the bottom row goes back to the list.
 - **In a narrow window** (half a computer screen, a tablet held upright) nothing scrolls either: the studio
