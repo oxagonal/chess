@@ -1,9 +1,10 @@
 /**
- * The map of your lines (lib/linesMap): the whole repertoire as rows of bars, a column per move, each bar as
- * tall as how often you meet the position. Clicking a bar zooms in (its branch fills the height, sliding
- * over); the trail above goes back out. Bars too thin to see are grouped ("+5"); common replies you don't
- * answer and missing moves of yours show as red holes, other move orders into a position as gold joins.
- * Pointing at a bar (tapping it) shows its position beside the map, lights its way there and dims the rest.
+ * The map of your lines (lib/linesMap): the whole repertoire as branches, the circle unwrapped: a column per
+ * move, each position a dot on a curve from the move before, as thick as how often you meet it (each takes a
+ * part of the height by that). Clicking a dot zooms in (its branch fills the height, sliding over); the trail
+ * above goes back out. Lines too rare to see are grouped ("+5"); common replies you don't answer and missing
+ * moves of yours show as yellow holes, other move orders curve over to the dot they join. Pointing at a dot
+ * (tapping it) shows its position beside the map, lights its way there and dims the rest.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { RepGraph } from '../lib/graph';
@@ -23,7 +24,7 @@ const TRUNK = '#bdb6aa';
 const STRENGTH_COLOR: Record<Strength, string> = { new: '#6a655d', lapsed: 'var(--bad)', learning: 'var(--str-learning)', growing: 'var(--str-growing)', solid: 'var(--str-solid)' };
 const HEAD = 26;
 const LEFT = 6;
-/** Bars thinner than this are grouped. */
+/** Lines with less height than this are grouped. */
 const MIN_BAR = 6;
 const ZOOM_MS = 420;
 
@@ -73,7 +74,6 @@ export function LinesMap({
   const [picked, setPicked] = useState<string | undefined>(select && map.nodes.has(select) ? select : undefined);
   const [hover, setHover] = useState<string>();
   const [colorBy, setColorBy] = useState<'opening' | 'memory'>('opening');
-  const [look, setLook] = useState<'bars' | 'branches'>('bars');
   // A new map (another scope, the lines changed) without the bar zoomed into: back to the start.
   useEffect(() => {
     if (map.nodes.has(focus)) return;
@@ -213,30 +213,9 @@ export function LinesMap({
   const ways = shown && shown.kind === 'move' ? (map.ways.get(shown.key) ?? []).filter((w) => w.from !== shown.parent) : [];
   const meet = (n: MapNode) => (n.prob ? `you meet it in ${oneIn(n.prob)} games` : undefined);
 
-  const label = (b: Extract<Bar, { kind: 'node' }>, x: number, top: number, h: number): ReactNode => {
-    const n = b.n;
-    if (h < 15 || COL < 40) return null;
-    const y = top + Math.min(h / 2 + 4, 16);
-    const main =
-      n.kind === 'joins' ? `↪ ${n.san}` : n.kind === 'hole' ? `${n.san}?` : n.kind === 'unanswered' ? 'your move?' : moveText(n);
-    const sub = h >= 32 && n.kind === 'move' ? (map.byProb ? (n.prob && n.prob < 0.95 ? `1 in ${oneInShort(n.prob)}` : '') : `${n.lines} line${n.lines === 1 ? '' : 's'}`) : n.kind === 'joins' && h >= 32 ? 'joins' : '';
-    return (
-      <>
-        <text x={x + 7} y={y} className="lm-t">
-          {main}
-        </text>
-        {sub && (
-          <text x={x + 7} y={y + 14} className="lm-t sub">
-            {sub}
-          </text>
-        )}
-      </>
-    );
-  };
-
-  // The other look: dots on branches, like the circle unwrapped. Each position a dot at the middle of its
-  // part of the height, joined to the move before by a curve as thick as its part; your moves filled, your
-  // opponent's hollow; another move order curves over to the dot it joins.
+  // Dots on branches, like the circle unwrapped. Each position a dot at the middle of its part of the
+  // height, joined to the move before by a curve as thick as its part; your moves filled, your opponent's
+  // hollow; another move order curves over to the dot it joins.
   const branchesLayer = () => {
     const dotX = (depth: number) => sx(depth) + 10;
     const midY = (y0: number, y1: number) => sy((y0 + y1) / 2);
@@ -324,14 +303,6 @@ export function LinesMap({
             ))}
           </div>
           <span className="spacer" />
-          <div className="segmented" role="group" aria-label="Look">
-            <button className={`small ${look === 'bars' ? 'active' : ''}`} onClick={() => setLook('bars')}>
-              Bars
-            </button>
-            <button className={`small ${look === 'branches' ? 'active' : ''}`} onClick={() => setLook('branches')}>
-              Branches
-            </button>
-          </div>
           <div className="segmented" role="group" aria-label="Color by">
             <button className={`small ${colorBy === 'opening' ? 'active' : ''}`} onClick={() => setColorBy('opening')}>
               By opening
@@ -378,48 +349,7 @@ export function LinesMap({
                 </g>
               );
             })}
-            {look === 'branches' && branchesLayer()}
-            <g clipPath="url(#lm-clip)" className={dim ? 'lm-dim' : ''} style={look === 'branches' ? { display: 'none' } : undefined}>
-              {bars.map((b) => {
-                if (b.kind === 'more') {
-                  const x = sx(b.parent.depth + 1);
-                  const top = Math.max(HEAD, sy(b.y0));
-                  const h = Math.min(height, sy(b.y1)) - top;
-                  return (
-                    <g key={`more:${b.parent.id}:${b.y0}`} className="lm-bar more" onClick={() => act(b)}>
-                      <title>{`${b.count} more, too rare to show here: click to zoom in`}</title>
-                      <rect x={x + 1} y={top + 0.5} width={COL - 2} height={Math.max(1, h - 1)} rx={Math.min(3, h / 2)} className={b.holes ? 'holes' : ''} />
-                      {h >= 13 && (
-                        <text x={x + 7} y={top + Math.min(h / 2 + 4, 16)} className="lm-t faint">
-                          +{b.count}
-                        </text>
-                      )}
-                    </g>
-                  );
-                }
-                const n = b.n;
-                const x = sx(n.depth);
-                const top = Math.max(HEAD - 1, sy(n.y0));
-                const h = Math.min(height + 1, sy(n.y1)) - top;
-                const on = lit.has(n.id);
-                const cls = `lm-bar ${n.kind} ${n.mine ? 'mine' : 'theirs'} ${on ? 'on' : ''} ${dim && !on ? 'faded' : ''} ${shown?.id === n.id ? 'shown' : ''}`;
-                const r = Math.min(3, h / 2);
-                return (
-                  <g key={n.id} className={cls} onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(n.id)} onClick={() => act(b)}>
-                    {n.kind === 'move' ? (
-                      <>
-                        <rect x={x + 1} y={top + 0.5} width={COL - 2} height={Math.max(1, h - 1)} rx={r} style={{ fill: fill(n) }} className="lm-fill" filter={on && dim ? 'url(#lm-glow)' : undefined} />
-                        {/* A line of yours ends here. */}
-                        {!n.kids.length && h >= 6 && <rect x={x + COL - 4} y={top + 0.5} width={3} height={Math.max(1, h - 1)} rx={1.5} className="lm-end" />}
-                      </>
-                    ) : (
-                      <rect x={x + 1} y={top + 0.5} width={COL - 2} height={Math.max(1, h - 1)} rx={r} className="lm-fill" />
-                    )}
-                    {label(b, x, top, h)}
-                  </g>
-                );
-              })}
-            </g>
+            {branchesLayer()}
           </svg>
         </div>
         <div className="lm-legend small muted">
@@ -430,7 +360,7 @@ export function LinesMap({
             <span className="lm-key theirs" /> their move
           </span>
           <span>
-            <span className="lm-key hole" /> a hole: a common reply you don’t answer, or your move missing
+            <span className="lm-key hole" /> a hole (yellow): a common reply you don’t answer, or your move missing
           </span>
           <span>
             <span className="lm-key joins" /> another move order into a position shown elsewhere
@@ -438,7 +368,7 @@ export function LinesMap({
           <span>
             <span className="lm-key more" /> +5: too rare to show here (click to zoom in)
           </span>
-          <span>{map.byProb ? 'Taller: you meet it more often (your last coverage run).' : 'Taller: more of your lines (run coverage for how often you meet them).'}</span>
+          <span>{map.byProb ? 'Thicker: you meet it more often (your last coverage run).' : 'Thicker: more of your lines (run coverage for how often you meet them).'}</span>
           {colorBy === 'memory' && (
             <span>
               {(['lapsed', 'learning', 'growing', 'solid', 'new'] as Strength[]).map((s) => (
@@ -485,7 +415,7 @@ export function LinesMap({
           </>
         ) : (
           <div className="muted small">
-            Point at a {look === 'bars' ? 'bar' : 'dot'} (tap it on a phone) to see the position and how often you meet it. Click it to zoom in on its lines; the trail above goes back out (or Esc).
+            Point at a dot (tap it on a phone) to see the position and how often you meet it. Click it to zoom in on its lines; the trail above goes back out (or Esc).
           </div>
         )}
         {focusNode.parent && (

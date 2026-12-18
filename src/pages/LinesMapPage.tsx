@@ -1,5 +1,5 @@
 /**
- * The map of your lines (Study → Openings): a scope's whole repertoire as rows of bars, with the coverage
+ * The map of your lines (Study → Openings): a scope's whole repertoire as branches, with the coverage
  * run's holes (components/LinesMap). Reached from the openings overview and
  * from a chapter's menu in the builder.
  */
@@ -36,8 +36,8 @@ export function LinesMapPage({ route }: PageProps) {
         {chapters && collections && <ScopeSelect value={scopeId} onChange={(id) => navigate('linesmap', { scope: id })} chapters={chapters} collections={collections} />}
       </div>
       <p className="muted" style={{ margin: 0 }}>
-        Your whole repertoire, a column per move: the taller a bar, the more often you meet that position. Click a bar to zoom in on its lines. Yellow
-        stripes are holes (a common reply you don’t answer yet), dashed outlines another move order into a position shown elsewhere. Look for tall bars
+        Your whole repertoire, a column per move: the thicker a branch, the more often you meet that position. Click a dot to zoom in on its lines.
+        Yellow dashes are holes (a common reply you don’t answer yet); gray dashes are another move order into a position. Look for thick branches
         that stop early, and for weak patches when it’s colored by how well you know it.
       </p>
       {graph && scope ? (
