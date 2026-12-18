@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { moveNumberPrefix } from '../lib/chess';
+import { San } from './PieceIcon';
 
 /**
  * Bring `el` into view by scrolling the box it scrolls in (e.g. a move list with a height limit) —
@@ -92,7 +93,7 @@ function inlineVariation(first: SideNode, ply: number, key: string): ReactNode[]
           onClick={main.onSelect}
           {...main.menu}
         >
-          {main.san}
+          <San san={main.san} white={p % 2 === 0} />
         </span>
         {main.tail}
       </span>,
@@ -182,7 +183,7 @@ export function MoveList({
         onClick={() => onSelect(i + 1)}
         {...m.menu}
       >
-        {m.san}
+        <San san={m.san} white={white} />
         {m.extra !== undefined && <span className="ml-extra">{m.extra}</span>}
       </span>,
     );
@@ -235,7 +236,7 @@ export function MoveList({
                   <span key={j} style={{ display: 'contents' }}>
                     {prefix && <span className="num">{prefix}</span>}
                     <span className={`mv ${sm.note ? 'has-note' : ''} ${sm.className ?? ''}`} title={sm.title} onClick={() => s.onSelect(j)} {...sm.menu}>
-                      {sm.san}
+                      <San san={sm.san} white={(ply + j) % 2 === 0} />
                     </span>
                     {sm.comment && (
                       <span className="ml-side-comment" {...sm.menu}>

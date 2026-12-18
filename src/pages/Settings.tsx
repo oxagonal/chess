@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ThumbChoice } from '../components/ThumbChoice';
+import { MoveIconsChoice } from '../components/PieceIcon';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
 import { LichessAccount } from '../components/LichessConnect';
@@ -251,10 +253,10 @@ export function SettingsPage() {
           <input type="checkbox" checked={s.trainOnlyLikely} onChange={(e) => set({ trainOnlyLikely: e.target.checked })} />
           Only learn new moves in positions as common as my coverage goal (moves I've learned keep coming up; rarer ones stay in my file, untrained)
         </label>
-        <label className="check" title="Training, puzzles and the builder on a phone: Continue, Show move, Check, Next, and the builder's move arrows">
-          <input type="checkbox" checked={s.thumbRight} onChange={(e) => set({ thumbRight: e.target.checked })} />
-          Right thumb: on a phone, the main buttons of the bottom row go on the right
-        </label>
+        {/* On a phone: the main buttons on that side, and the move strip beside a smaller board. */}
+        <ThumbChoice />
+        {/* Moves written Nf3, or with the piece as an icon, like Chess.com's. */}
+        <MoveIconsChoice />
         <label className="check" title="As in the Lichess app: keep one finger on the board and drag another from a square to a square for an arrow, or tap with it for a circle. A tap on an empty square clears them.">
           <input type="checkbox" checked={s.twoFingerDraw} onChange={(e) => set({ twoFingerDraw: e.target.checked })} />
           Draw arrows and circles with two fingers on a touch screen

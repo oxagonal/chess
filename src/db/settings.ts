@@ -117,8 +117,8 @@ export interface AppSettings {
   thumbRight: boolean;
   /** Builder: save every move played on the board straight into the repertoire. */
   builderAutoAdd: boolean;
-  /** Builder on a phone: the material each side is up, above and below the board (always shown on bigger screens). */
-  builderPhoneMaterial: boolean;
+  /** Moves written with piece icons (figurines, like Chess.com's) instead of letters: Nf3 as ♘f3. */
+  moveIcons: boolean;
   /** Show Stockfish evaluations next to each move in the builder. */
   engineEnabled: boolean;
   engineDepth: number;
@@ -264,7 +264,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   trainRecallPlans: true,
   thumbRight: false,
   builderAutoAdd: false,
-  builderPhoneMaterial: false,
+  moveIcons: false,
   engineEnabled: true,
   engineDepth: 18,
   engineLines: 3,

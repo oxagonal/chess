@@ -1261,12 +1261,12 @@ button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good
 /* ---------- training session on a phone ---------- */
 /* Only rendered on phones (Train.tsx). It fills the space between the header and the tab bar, so
    Continue / Show move never need a scroll. The board's size depends only on the screen: its width,
-   or the height left after a fixed allowance (--tp-reserve) for the status strip, line strip,
-   feedback box and buttons — so it stays put while the line grows or a note opens. The allowance
+   or the height left after a fixed allowance (--tp-reserve) for the status strip, the move strip,
+   feedback box and the bottom bar — so it stays put while the line grows or a note opens. The allowance
    leaves the feedback box room for a missed move and its note on a short screen (an iPhone in
    Safari, 664px), where the board gives up a little; taller screens keep it as wide as the screen. */
 .train-phone {
-  --tp-reserve: 280px;
+  --tp-reserve: 292px;
   display: flex; flex-direction: column; gap: 8px; container-type: size;
   height: calc(100dvh - var(--safe-top) - 8px - 62px - env(safe-area-inset-bottom));
 }
@@ -1310,6 +1310,13 @@ button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good
 .train-phone .train-actions { flex: none; flex-wrap: nowrap; }
 /* A smaller board: the buttons beside it, in a column on your thumb's side, low down where the thumb reaches. */
 .tp-board-row { flex: none; display: flex; justify-content: center; gap: 8px; }
+/* The move strip: sideways under the board, or upright beside a smaller one (MoveStrip). */
+.tp-strip { flex: none; }
+.tp-side-strip { flex: 1 1 0; min-width: 0; max-width: 124px; align-self: stretch; }
+/* What the line is (New line, from memory…), at the top of the feedback box's room. */
+.tp-line-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+.tp-line-head > h3 { font-size: 13px; color: var(--muted); font-weight: 650; }
+.train-phone > .tp-bar { flex: none; }
 .tp-board-row.left { flex-direction: row-reverse; }
 .tp-board-row > .tp-board { align-self: auto; }
 .tp-side-actions { flex: 1 1 0; min-width: 0; max-width: 140px; display: flex; flex-direction: column; justify-content: flex-end; }
@@ -1631,15 +1638,98 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .ml-time.black .ml-time-bar { background: #5f5a55; }
 /* Material balance beside a player (Lichess-style): the pieces they're up, then +points. */
 .material { display: inline-flex; align-items: center; gap: 6px; }
-/* Outline symbols in gray, overlapping a little within a group, like Lichess. */
-.mat-pieces {
-  color: var(--muted); font-size: 19px; line-height: 1; letter-spacing: -4px; padding-right: 4px;
-  font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', 'DejaVu Sans', sans-serif; font-variant-emoji: text;
-}
+/* The board's pieces as one-color icons in gray, overlapping a little within a group, like Lichess. */
+.mat-pieces { display: inline-flex; color: var(--muted); line-height: 1; }
+.mat-pieces > .pc-icon { width: 17px; height: 17px; margin: 0 -4px 0 0; vertical-align: 0; }
+.mat-pieces > .pc-icon:last-child { margin-right: 0; }
 .mat-plus { color: var(--muted); font-size: 12.5px; font-weight: 700; }
 /* The builder's strips: only the side and what it's up. */
 .mat-strip { font-size: 12.5px; }
 
+
+/* ---------- pieces as icons (figurines) and the move strip ---------- */
+/* A piece in the text color, its inner lines cut out in the color behind it (--icon-cut), like Chess.com's. */
+.pc-icon { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: 0.02em; flex: none; }
+.panel, .dv-groupview, .feedback { --icon-cut: var(--panel); }
+.ps-tab { --icon-cut: var(--bg); }
+.ml-move.current, .iv-move.current, .mv.current { --icon-cut: var(--accent2); }
+/* The line's moves as Chess.com's apps show them (MoveStrip): the move you're on boxed, the ends fading
+   while there's more. Vertical beside a smaller board, sideways under a full-size one. */
+.mstrip { --icon-cut: var(--panel); min-width: 0; }
+.mstrip .ms-chev { flex: none; min-height: 0; padding: 0; justify-content: center; background: transparent; border-color: transparent; color: var(--text); }
+.mstrip .ms-chev:hover:not(:disabled) { background: var(--panel2); }
+.mstrip .ms-chev:disabled { color: var(--faint); opacity: 0.45; }
+.mstrip .ms-list { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; scrollbar-width: none; overscroll-behavior: contain; }
+.mstrip .ms-list::-webkit-scrollbar { display: none; }
+.mstrip .ms-item {
+  flex: none; min-height: 0; justify-content: flex-start; border: 0; border-radius: 7px; background: transparent;
+  color: var(--muted); font-size: 15px; font-weight: 650; white-space: nowrap;
+}
+.mstrip .ms-item:hover:not(:disabled) { background: var(--panel2); }
+.mstrip .ms-item.current { background: var(--panel3); color: var(--text); box-shadow: inset 0 -2px 0 var(--muted); --icon-cut: var(--panel3); }
+.mstrip .ms-num { flex: none; color: var(--faint); font-size: 13px; font-weight: 500; }
+.mstrip .ms-start { color: var(--faint); font-size: 12px; font-weight: 600; }
+.mstrip .ms-move.out { font-style: italic; }
+.mstrip .ms-move.out:not(.current) { color: var(--faint); }
+.mstrip .ms-move.later:not(.current) { opacity: 0.4; }
+.mstrip.v { height: 100%; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; }
+.mstrip.v .ms-chev { height: 34px; width: 100%; }
+.mstrip.v .ms-list { display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; padding: 0 3px; }
+.mstrip.v .ms-item { width: 100%; height: 30px; display: flex; align-items: center; padding: 0 6px 0 2px; font-size: 14.5px; }
+.mstrip.v .ms-num { width: 24px; margin-right: 5px; text-align: right; }
+.mstrip.v .ms-start { justify-content: center; padding: 0; }
+.mstrip.v .ms-end { flex: none; min-height: 24px; display: flex; align-items: center; justify-content: center; padding: 2px 3px; font-size: 12px; background: var(--bg2); }
+.mstrip.v .ms-end:first-child { border-bottom: 1px solid var(--border-soft); }
+.mstrip.v .ms-end:last-child { border-top: 1px solid var(--border-soft); }
+.mstrip.v .ms-end:empty { background: transparent; border-color: transparent; }
+.mstrip.v .ms-end .material { gap: 3px; flex-wrap: wrap; justify-content: center; }
+.mstrip.v .ms-list[data-fade~='start'] { -webkit-mask-image: linear-gradient(transparent, #000 26px); mask-image: linear-gradient(transparent, #000 26px); }
+.mstrip.v .ms-list[data-fade~='end'] { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
+.mstrip.v .ms-list[data-fade~='start'][data-fade~='end'] {
+  -webkit-mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(transparent, #000 26px, #000 calc(100% - 26px), transparent);
+}
+.mstrip.h { display: flex; flex-direction: column; gap: 2px; }
+.mstrip.h .ms-ends { display: flex; justify-content: space-between; align-items: center; min-height: 18px; padding: 0 6px; font-size: 12px; }
+.mstrip.h .ms-bar { display: flex; align-items: center; height: 40px; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px; }
+.mstrip.h .ms-chev { width: 38px; height: 100%; }
+.mstrip.h .ms-list { height: 100%; display: flex; align-items: center; overflow-x: auto; overflow-y: hidden; }
+.mstrip.h .ms-item { height: 30px; display: inline-flex; align-items: center; padding: 0 7px; }
+.mstrip.h .ms-num { margin: 0 2px 0 8px; }
+.mstrip.h .ms-list[data-fade~='start'] { -webkit-mask-image: linear-gradient(90deg, transparent, #000 30px); mask-image: linear-gradient(90deg, transparent, #000 30px); }
+.mstrip.h .ms-list[data-fade~='end'] { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 30px), transparent); }
+.mstrip.h .ms-list[data-fade~='start'][data-fade~='end'] {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30px, #000 calc(100% - 30px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 30px, #000 calc(100% - 30px), transparent);
+}
+/* A phone's bottom bar, as in Chess.com's apps: an icon over its word; the main one a filled button. */
+.bar-btn {
+  flex: 1 1 0; max-width: 112px; height: 50px; min-height: 0; flex-direction: column; gap: 3px; align-items: center; justify-content: center;
+  padding: 0 4px; background: transparent; border-color: transparent; color: var(--muted); font-size: 11.5px; font-weight: 600; line-height: 1.1;
+}
+.bar-btn .bar-ic { display: flex; color: var(--text); }
+.bar-btn .bar-ic svg { width: 21px; height: 21px; }
+.bar-btn .bar-label { white-space: nowrap; }
+.bar-btn.primary { flex-grow: 1.6; max-width: 170px; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.bar-btn.primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
+.bar-btn.primary .bar-ic { color: #fff; }
+.bar-btn:disabled { background: transparent; border-color: transparent; color: var(--faint); }
+.bar-btn:disabled .bar-ic { color: var(--faint); }
+.phone-bar { display: flex; align-items: center; justify-content: space-around; gap: 4px; }
+.phone-bar > .bar-stat { flex: none; color: var(--muted); font-size: 12px; text-align: center; line-height: 1.25; }
+/* Chessable / Copy FEN: the main button, and once Chessable is open, a small ↗ to open it again. */
+.fen-btn { display: inline-flex; align-items: stretch; gap: 2px; }
+.fen-btn > .fen-chessable { min-width: 30px; padding: 0 6px; justify-content: center; }
+.phone-bar > .fen-btn { flex: 1 1 0; max-width: 140px; min-width: 0; }
+.phone-bar > .fen-btn > .bar-btn { flex: 1 1 0; max-width: none; }
+.phone-bar > .fen-btn > .fen-chessable { flex: none; width: 30px; min-width: 0; height: 50px; min-height: 0; padding: 0; background: transparent; border-color: transparent; color: var(--muted); font-size: 15px; }
+.phone-bar > .add-msg { flex: 1 1 0; max-width: 170px; min-height: 50px; display: inline-flex; align-items: center; justify-content: center; white-space: normal; text-align: center; font-size: 12px; }
+@media (max-width: 700px) {
+  .phone-studio > .ps-controls.phone-bar > .bar-btn { flex: 1 1 0; min-height: 0; height: 50px; padding: 0 4px; font-size: 11.5px; justify-content: center; }
+  .phone-studio > .ps-controls.phone-bar > .bar-btn.primary { flex-grow: 1.6; }
+  .thumb-right .phone-bar { flex-direction: row-reverse; }
+  /* The strip beside a smaller board, on your thumb's side. */
+  .ps-side-strip { flex: none; align-self: stretch; min-width: 0; }
+}
 
 /* ---------- builder and game review on a phone ---------- */
 /* PhoneStudio (like the Lichess and Chess.com apps' analysis boards): the board stays on screen,

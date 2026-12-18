@@ -62,3 +62,58 @@ export const NAV_ICONS: Record<string, ReactNode> = {
     </Icon>
   ),
 };
+
+/** The icons of a phone's bottom bar (BarButton): an icon over its word, as in Chess.com's apps. */
+export const BAR_ICONS: Record<'flip' | 'add' | 'skip' | 'hint' | 'end' | 'edit' | 'next' | 'copy' | 'chessable', ReactNode> = {
+  flip: (
+    <Icon>
+      <path d="M7 20V5M3.5 8.5 7 5l3.5 3.5" />
+      <path d="M17 4v15m3.5-3.5L17 19l-3.5-3.5" />
+    </Icon>
+  ),
+  add: (
+    <Icon>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  ),
+  skip: (
+    <Icon>
+      <path d="M5 6l8 6-8 6z" />
+      <path d="M18 6v12" />
+    </Icon>
+  ),
+  hint: (
+    <Icon>
+      <path d="M9 18h6M10 21h4" />
+      <path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.2h5c0-.9.4-1.7 1.1-2.2A6 6 0 0 0 12 3z" />
+    </Icon>
+  ),
+  end: (
+    <Icon>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Icon>
+  ),
+  edit: (
+    <Icon>
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+      <path d="M13.5 6.5l4 4" />
+    </Icon>
+  ),
+  next: (
+    <Icon>
+      <path d="M4 12h15M13 6l6 6-6 6" />
+    </Icon>
+  ),
+  copy: (
+    <Icon>
+      <rect x="8.5" y="8.5" width="12" height="12" rx="2" />
+      <path d="M15.5 8.5V5.5a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3" />
+    </Icon>
+  ),
+  chessable: (
+    <Icon>
+      <path d="M13.5 4.5h6v6M19.5 4.5l-8 8" />
+      <path d="M17.5 14v4.5a2 2 0 0 1-2 2h-10a2 2 0 0 1-2-2v-10a2 2 0 0 1 2-2H10" />
+    </Icon>
+  ),
+};

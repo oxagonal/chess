@@ -31,6 +31,8 @@ const Studio = lazy(() => import('../components/Studio').then((m) => ({ default:
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
 import { Board } from '../components/Board';
 import { MaterialBalance } from '../components/MaterialBalance';
+import { BarButton, MoveStrip } from '../components/MoveStrip';
+import { MoveIconsChoice } from '../components/PieceIcon';
 import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { PANE_ICONS } from '../components/paneIcons';
 import { VideoFinder } from '../components/VideoFinder';
@@ -39,7 +41,7 @@ import { NoteText } from '../components/NoteText';
 import { linesInNote, turnNoteIntoLines } from '../db/noteLines';
 import type { NoteContext } from '../lib/noteMoves';
 import { EvalBar } from '../components/EvalBar';
-import { PositionMenuItems } from '../components/PositionTools';
+import { FenButton, PositionMenuItems } from '../components/PositionTools';
 import { RepertoireHub } from './MapPage';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { InlineMoves } from '../components/InlineMoves';
@@ -54,6 +56,7 @@ import { MoveList, revealInBox, type SideLine } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { ColorPill, Empty, LineView, MenuGroup, MoreMenu } from '../components/ui';
 import { ThumbChoice } from '../components/ThumbChoice';
+import { BAR_ICONS } from '../components/icons';
 import { backTarget, href, navigate, openScope, pageName, pageOf, replaceHash, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
 import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
@@ -969,14 +972,15 @@ export function Builder({
       message ? (
         <span className="badge good add-msg">{message}</span>
       ) : (
-        <button
-          className={`small add-btn ${missingUpToCursor ? 'primary' : ''}`}
+        <BarButton
+          className="add-btn"
+          icon={BAR_ICONS.add}
+          label="Add line"
+          primary={!!missingUpToCursor}
           onClick={addLineToRep}
           disabled={!missingUpToCursor}
           title={missingUpToCursor ? 'Add the moves on the board to the chapter' : 'The line on the board is in the chapter'}
-        >
-          + Add line
-        </button>
+        />
       )
     ) : null;
   const header = (
@@ -1079,9 +1083,8 @@ export function Builder({
             <button onClick={() => updateSettings({ builderJudge: !settings.builderJudge })} title="Inaccuracies, mistakes and blunders on the line's moves, from Lichess's cloud analysis">
               ?! ? ?? marks: <b>{settings.builderJudge ? 'on' : 'off'}</b>
             </button>
-            <button onClick={() => updateSettings({ builderPhoneMaterial: !settings.builderPhoneMaterial })}>
-              {settings.builderPhoneMaterial ? 'Hide the material count' : 'Show the material count by the board'}
-            </button>
+            <button onClick={() => setFlipped(!flipped)}>Flip the board</button>
+            <MoveIconsChoice className="menu-thumb" />
             <ThumbChoice className="menu-thumb" />
           </MenuGroup>
           <MenuGroup label="This position">
@@ -1472,7 +1475,8 @@ export function Builder({
         <span className="spacer" />
         {gapControl}
         {autoAddToggle}
-        {/* Lichess, Chessable and the FEN, in a menu: the board keeps one row of controls under it. */}
+        {/* Chessable / Copy FEN in one tap; Lichess and the rest in a menu: one row of controls under the board. */}
+        {!zen && !phone && <FenButton pos={pos} ply={cursor} />}
         {!zen && !phone && (
           <MoreMenu label="This position elsewhere: Lichess, Chessable, FEN" trigger="Position ▾" triggerClass="small">
             <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} />
@@ -1557,9 +1561,22 @@ export function Builder({
         page="builder"
         className={`builder-phone ${zen ? 'zen' : ''}`}
         head={!zen && header}
-        top={settings.builderPhoneMaterial && materialStrip(opposite(orientation))}
         board={board}
-        bottom={settings.builderPhoneMaterial && materialStrip(orientation)}
+        // The line's moves, like Chess.com's: upright beside a smaller board (with the material each side is
+        // up at its ends, the board's top side first), else sideways under it. Scroll it for the start or the end.
+        strip={(vertical) => (
+          <MoveStrip
+            vertical={vertical}
+            moves={display.map((m) => ({ san: m.san, className: graph.edge(m.fromKey, m.san) ? undefined : 'out' }))}
+            current={cursor}
+            onSelect={goTo}
+            onBack={() => setCursor(Math.max(0, cursor - 1))}
+            onForward={forward}
+            canForward={cursor < display.length || (!memory && !!children[0])}
+            top={<MaterialBalance pos={pos} color={opposite(orientation)} />}
+            bottom={<MaterialBalance pos={pos} color={orientation} />}
+          />
+        )}
         evalBar={!zen && <EvalBar fenKey={key} orientation={orientation} />}
         // Stockfish at the top, like Chess.com (not while playing from memory)
         engine={!zen && <EnginePanel top fenKey={key} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} orientation={orientation} />}
@@ -1599,12 +1616,15 @@ export function Builder({
                 },
               ]
         }
-        // The arrows, then + Add line (Next gap is at the top), or Continue when opened from a training session.
+        // As in Chess.com's apps, an icon over its word: + Add line (Next gap is at the top), or Continue when
+        // opened from a training session, then Chessable / Copy FEN in one tap. (The strip steps through the
+        // line; Flip is in ⋯.)
         controls={
           <>
-            {navButtons}
             {addControl}
-            {continueButton}
+            {onDone && <BarButton className="continue-btn" icon={BAR_ICONS.next} label={doneLabel?.replace(/\s*→$/, '') ?? 'Continue'} primary onClick={onDone} />}
+            {!zen && <FenButton pos={pos} ply={cursor} render={(b) => <BarButton icon={BAR_ICONS[b.icon]} label={b.label} onClick={b.onClick} title={b.title} />} />}
+            {zen && <BarButton icon={BAR_ICONS.flip} label="Flip" onClick={() => setFlipped(!flipped)} title="Flip board (x)" />}
           </>
         }
       />

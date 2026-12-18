@@ -2,8 +2,8 @@ import { updateSettings, useSettings } from '../db/settings';
 
 /**
  * Which thumb the phone's buttons are for: the main ones go on that side of a bottom row, and when the
- * board is made small enough, in a column beside it on that side. (One choice for training, puzzles, the
- * builder and the game review.)
+ * board is made small enough, the move strip (the builder, training) or the buttons (the game review) stand
+ * beside it on that side. (One choice for training, puzzles, the builder and the game review.)
  */
 export function ThumbChoice({ className = '' }: { className?: string }) {
   const right = useSettings().thumbRight;

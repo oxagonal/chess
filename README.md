@@ -246,11 +246,20 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   the position was reached. ✎ gives the position on the board your own name (*Naroditsky Variation* for
   1.e4 c5 2.c3 d5 3.exd5 Nf6): it shows beside the book's name wherever a line or game reaches it, and syncs.
 - **Material** (builder, game review, puzzles): above and below the board, the pieces each side is up and
-  +points for the side ahead, like Lichess. In the builder on a phone it's off until you turn it on (More →
-  Show the material count by the board).
+  +points for the side ahead, like Lichess, drawn as the board's own pieces in one color (the pieces taken, in
+  their color: solid for White's, an outline for Black's). In the builder on a phone it sits in the move strip
+  (below).
+- **Moves with piece icons**: *Moves as Nf3 / ♘f3* (Settings, and the builder's ⋯ → View) writes moves with
+  figurines instead of letters, like Chess.com: the board's pieces in one color with their inner lines cut out,
+  solid for White's moves and an outline for Black's, in the move lists, the move strip and training's line.
+- **Chessable / Copy FEN in one tap** (the builder, under the board on a computer and in the bottom bar on a
+  phone; training at a line's end): the first time in a sitting it copies the position's FEN and opens
+  Chessable's opening explorer (paste it into its FEN box; its address can't take a position); after that,
+  with Chessable open in its tab, the same button just copies the FEN, and a small ↗ beside it opens Chessable
+  again.
 - **Under the board** (game review; in the builder, the **Position ▾** menu beside the move buttons, and ⋯ on a
   phone): *Analyze on Lichess*, *Chessable* — its opening explorer opens with the position's FEN already
-  copied, to paste into its FEN box (its address can't take a position) — and the FEN with a Copy button.
+  copied — and the FEN with a Copy button.
 - **Stockfish's lines**: click a line to play its first move, or a move in it to play the line up to there. With a
   mouse, pointing at a move in a line shows a small board with the position after it, turned like yours.
 - **On a phone** the builder is full screen, like the Lichess app's analysis board: no tab bar at the bottom;
@@ -265,12 +274,17 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   the tabs under the board are a strip like the Repertoire tab's views, each with its icon and color (Moves
   green, Explorer pink, Coverage blue, Videos red, the same colors as the studio's pane tabs on a computer);
   Coverage's "reached 1 in N" sits under its name (just "1 in N" on a narrow phone) so all four names fit. In the
-  builder *+ Add line* is in the bottom row after the arrows (lit when the line on the board isn't all in the chapter),
-  *Next gap* at the top (one line, as tall as ⋯ beside it). ⋯ stays shorter than the screen (and scrolls in
+  builder the line's moves are a **strip like Chess.com's apps**: one row under the board (‹ › at its ends), the
+  move you're on boxed in the middle and the ends fading where there's more; scroll it to the start or the end
+  and tap a move to go there (*Start*: before the first move). Made smaller with the grip, the board leaves room
+  beside it and the strip stands there upright, a move a row (⌃ ⌄ at its ends), with the material each side is
+  up at its two ends (the board's top side at the top). The bottom bar is an icon over a word, like Chess.com's:
+  *+ Add line* (lit when the line on the board isn't all in the chapter) and *Chessable* / *Copy FEN*; *Next gap*
+  is at the top (one line, as tall as ⋯ beside it). ⋯ stays shorter than the screen (and scrolls in
   itself if it isn't): *Play from memory*, then *Train from here* (or *Train this chapter*), *Your choices* and
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,
-  rename, delete), *View* (Auto-add moves, scoresheet or inline, ?! marks, the material count, which thumb) and
-  *This position* (Lichess, Chessable, Copy FEN)
+  rename, delete), *View* (Auto-add moves, scoresheet or inline, ?! marks, Flip the board, moves as letters or
+  piece icons, which thumb) and *This position* (Lichess, Chessable, Copy FEN)
   (with a slim line over the moves while Auto-add is on). In a review, where the game left your prep pops up over the Review tab at that move, and *← Games*
   in the bottom row goes back to the list.
 - **In a narrow window** (half a computer screen, a tablet held upright) nothing scrolls either: the studio
@@ -280,11 +294,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   taller than the window.
   Training and puzzles on a phone have the same grip under the board. *Buttons for your: Left thumb / Right
   thumb* (in Settings, training's options, the puzzles' settings and the builder's ⋯ → View) puts the main
-  buttons of the bottom row on that side (Continue, Show move, Check, Next, Replay; the arrows in the builder),
+  buttons of the bottom row on that side (Continue, Show move, Check, Next, Replay; + Add line in the builder),
   and "Keep trying" under the thumb when you ask for a puzzle's solution. Made small enough with the grip, the
-  board leaves room beside it, and the buttons go there instead, in a column on that thumb's side, low down
-  (the builder, the game review and training); the board keeps its size, and the tabs or the feedback under
-  it get the bottom row's room. Settings → Training can turn off the board's animations: pieces jump straight to their
+  board leaves room beside it: the move strip stands there on that thumb's side (the builder and training), and
+  in the game review the buttons go there, in a column, low down; the board keeps its size. Settings → Training can turn off the board's animations: pieces jump straight to their
   squares, on every board.
   Arrows and circles work as in the Lichess app: keep one finger on the board and drag another (a tap with
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).
@@ -525,8 +538,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   (then replayed from memory at the line's end), never asked cold: drilling a line you just added teaches its new
   moves. It keeps your place:
   leave it for another tab, press Back or reload, and its address picks it up where you were (End asks first
-  in the middle of a line). On a phone ◀ ▶ sit at the end of the line strip, and ⚙ opens in the board's
-  place. At the end, how it went in one line ("32 moves, missed e4", a miss on the way to a due move counts
+  in the middle of a line). On a phone the line is the same move strip as the builder's (tap a move to look
+  back at it, the last to carry on), the bottom bar has *Show move*, *Skip line* and *End* (at a line's end
+  *Continue*, *Edit line* and *Chessable* / *Copy FEN*), and ⚙ opens in the board's place. At the end, how it went in one line ("32 moves, missed e4", a miss on the way to a due move counts
   too), one button for what's next (Review what's due, else Learn new moves, else Drill what you missed; at
   the bottom on a phone) and the lines you played as cards.
 - **Coverage — "1 in N games"** (on the Repertoire tab) — assuming you play your prep and opponents answer like players

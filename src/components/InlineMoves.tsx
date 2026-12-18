@@ -4,6 +4,7 @@ import type { RepGraph } from '../lib/graph';
 import { revealInBox } from './MoveList';
 import type { RepMove } from '../lib/types';
 import { glyphClass, glyphName, moveGlyph, sanWithGlyphs } from '../lib/annotations';
+import { San } from './PieceIcon';
 
 /** A move of the line you're on (it may not be saved in the repertoire yet). */
 export interface LineStep {
@@ -73,7 +74,7 @@ export function InlineMoves({
           onClick={onClick}
           {...(edge ? menuFor(edge, ply) : {})}
         >
-          {edge ? sanWithGlyphs(san, edge.glyphs) : san}
+          <San san={edge ? sanWithGlyphs(san, edge.glyphs) : san} white={ply % 2 === 0} />
           {auto?.glyph}
         </span>
       </span>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import type { Color } from '../lib/chess';
@@ -124,5 +124,84 @@ export function PositionMenuItems({ pos, ply, orientation }: { pos: Position; pl
         {copied ? 'Copied ✓' : 'Copy FEN'}
       </button>
     </>
+  );
+}
+
+const CHESSABLE_OPENED = 'chess-prep:chessableOpened';
+/** How long Chessable's tab counts as still open after it was opened from here. */
+const CHESSABLE_FRESH_MS = 3 * 60 * 60 * 1000;
+function chessableOpen(): boolean {
+  try {
+    return Date.now() - Number(sessionStorage.getItem(CHESSABLE_OPENED) ?? 0) < CHESSABLE_FRESH_MS;
+  } catch {
+    return false;
+  }
+}
+function markChessableOpen() {
+  try {
+    sessionStorage.setItem(CHESSABLE_OPENED, String(Date.now()));
+  } catch {
+    /* storage unavailable: it offers Chessable again next time */
+  }
+}
+
+/**
+ * One tap for the FEN, in Chessable's explorer: the first time in a sitting it copies the FEN and opens
+ * Chessable's explorer (paste it there); after that, Chessable's tab is open, so it just copies the FEN —
+ * with a small ↗ beside it that opens Chessable again. `render` draws the main button (a bar button on a
+ * phone); `className` goes on the whole.
+ */
+export function FenButton({
+  pos,
+  ply,
+  className = '',
+  render,
+}: {
+  pos: Position;
+  ply?: number;
+  className?: string;
+  render?: (b: { label: string; icon: 'chessable' | 'copy'; done: boolean; onClick: () => void; title: string }) => ReactNode;
+}) {
+  const fen = fullFen(pos, ply);
+  const [opened, setOpened] = useState(chessableOpen);
+  const [copied, setCopied] = useState<'yes' | 'no' | null>(null);
+  useEffect(() => setCopied(null), [fen]);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(null), 1600);
+    return () => clearTimeout(t);
+  }, [copied]);
+  const toChessable = () => {
+    // (The copy starts within the tap, as browsers require, before the new tab takes over.)
+    void copyText(fen, null).then((ok) => setCopied(ok ? 'yes' : 'no'));
+    window.open(CHESSABLE_EXPLORER, '_blank', 'noreferrer');
+    markChessableOpen();
+    setOpened(true);
+  };
+  const copy = () => void copyText(fen, null).then((ok) => setCopied(ok ? 'yes' : 'no'));
+  const main = opened
+    ? { label: copied === 'yes' ? 'Copied ✓' : copied === 'no' ? 'Copy failed' : 'Copy FEN', icon: 'copy' as const, onClick: copy, title: `Copy this position's FEN (${fen})` }
+    : {
+        label: copied === 'yes' ? 'FEN copied' : 'Chessable',
+        icon: 'chessable' as const,
+        onClick: toChessable,
+        title: "Copy this position's FEN and open Chessable's opening explorer (new tab): paste it into its FEN box",
+      };
+  return (
+    <span className={`fen-btn ${className}`}>
+      {render ? (
+        render({ ...main, done: copied === 'yes' })
+      ) : (
+        <button type="button" className={`small ${copied === 'yes' ? 'primary' : ''}`} onClick={main.onClick} title={main.title}>
+          {main.label}
+          {main.icon === 'chessable' && !copied && ' ↗'}
+        </button>
+      )}
+      {opened && (
+        <button type="button" className="small fen-chessable" onClick={toChessable} title="Open Chessable's opening explorer again (copies the FEN)" aria-label="Open Chessable's explorer">
+          ↗
+        </button>
+      )}
+    </span>
   );
 }

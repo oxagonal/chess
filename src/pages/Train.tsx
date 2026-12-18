@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ThumbChoice } from '../components/ThumbChoice';
+import { BarButton, MoveStrip } from '../components/MoveStrip';
+import { San } from '../components/PieceIcon';
+import { BAR_ICONS } from '../components/icons';
 import { TodayNext } from '../components/TodayCard';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Chess } from 'chessops/chess';
@@ -14,7 +17,7 @@ import { setPlanStill } from '../db/repertoire';
 import { planAhead, planCover, type PlanRef } from '../lib/plans';
 import { AnswerTimerInput } from '../components/AnswerTimerInput';
 import { Board, type Arrow } from '../components/Board';
-import { PositionTools } from '../components/PositionTools';
+import { FenButton, PositionTools } from '../components/PositionTools';
 import { Empty, ProgressBar } from '../components/ui';
 import { PHONE_QUERY, useActivityClock, useCards, useLearnedToday, useMediaQuery, startOfToday } from '../hooks';
 import { LineCard } from '../components/LineCard';
@@ -476,7 +479,8 @@ function Session({ setup }: { setup: SessionSetup }) {
     const box = phoneBox.current;
     const board = boardSize.boardRef.current;
     if (!box || !board) return setBeside(false);
-    const check = () => setBeside(box.clientWidth - board.getBoundingClientRect().width >= 110);
+    // (Room for the move strip, upright, and the gap.)
+    const check = () => setBeside(box.clientWidth - board.getBoundingClientRect().width >= 100);
     const ro = new ResizeObserver(check);
     ro.observe(box);
     ro.observe(board);
@@ -909,7 +913,6 @@ function Session({ setup }: { setup: SessionSetup }) {
 
   // Phones get their own arrangement (see the end of this component).
   const phone = useMediaQuery(PHONE_QUERY);
-  const movesRef = useRef<HTMLDivElement>(null);
 
   const arrows: Arrow[] = useMemo(() => {
     if (!step || !waiting) return [];
@@ -935,13 +938,6 @@ function Session({ setup }: { setup: SessionSetup }) {
     if (view === null || !line) return undefined;
     return { pos: positionAfter(line.steps.map((s) => s.move), view), lastMove: view > 0 ? line.steps[view - 1].move.uci : undefined };
   }, [view, line]);
-  // The phone's one-row move strip keeps the latest move in view (looking back: the one you're at).
-  useEffect(() => {
-    const el = movesRef.current;
-    if (!el) return;
-    const at = view ? (el.children[view - 1] as HTMLElement | undefined) : undefined;
-    el.scrollLeft = view === null ? el.scrollWidth : at ? Math.max(0, at.offsetLeft + at.offsetWidth - el.clientWidth + 6) : 0;
-  }, [idx, line, phone, view]);
   const stepBack = useCallback(() => setView((v) => Math.max(0, (v ?? idx) - 1)), [idx]);
   const stepForward = useCallback(() => setView((v) => (v === null || v + 1 >= idx ? null : v + 1)), [idx]);
   useEffect(() => {
@@ -1141,22 +1137,19 @@ function Session({ setup }: { setup: SessionSetup }) {
       )}
     </div>
   );
-  // A phone has them at the end of the line strip instead: no row of their own, so the board, the line
-  // and the feedback stay where they are.
-  const phoneNav = (
-    <span className="tp-nav">
-      <button className="small" onClick={stepBack} disabled={!idx || view === 0} aria-label="Back">
-        ◀
-      </button>
-      <button className="small" onClick={stepForward} disabled={!looking} aria-label="Forward">
-        ▶
-      </button>
-      {looking && (
-        <button className="small" onClick={() => setView(null)} aria-label="Back to where you are">
-          ⏭
-        </button>
-      )}
-    </span>
+  // A phone has the line as Chess.com's apps show it: a strip, upright beside a smaller board, else sideways
+  // under it; tap a move to look back at it, the last (or ⌄) to carry on. Scroll it for the start.
+  const phoneStrip = (vertical: boolean) => (
+    <MoveStrip
+      vertical={vertical}
+      moves={pathSoFar.map((san, i) => ({ san, className: view !== null && i >= view ? 'later' : undefined }))}
+      current={view ?? idx}
+      onSelect={(n) => setView(n >= idx ? null : n)}
+      onBack={stepBack}
+      onForward={stepForward}
+      canBack={idx > 0 && view !== 0}
+      canForward={looking}
+    />
   );
   // Lichess analysis and the FEN to copy (e.g. into Chessable) — only once the line is over and waits
   // for Continue, so they can't give a move away. Of the position on the board: stepping back through
@@ -1231,7 +1224,7 @@ function Session({ setup }: { setup: SessionSetup }) {
         <span key={i} className={view !== null && i >= view ? 'line-later' : undefined}>
           {i ? ' ' : ''}
           {n ? `${n} ` : ''}
-          {san}
+          <San san={san} white={i % 2 === 0} />
         </span>
       );
     })
@@ -1245,7 +1238,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   ));
   const feedbackBox = (
     <div className={`feedback ${waiting && !feedback ? '' : feedback?.kind ?? ''}`}>
-      {phone && looking && <div className="muted small">Looking back. ▶ or ⏭ to carry on.</div>}
+      {phone && looking && <div className="muted small">Looking back. Tap the last move to carry on.</div>}
       {planUpFront && (
         <div className="train-plan ahead small">
           <span className="muted">Where this line is going:</span> {planUpFront.text}
@@ -1311,6 +1304,43 @@ function Session({ setup }: { setup: SessionSetup }) {
     </div>
   );
 
+  // A phone's bottom bar, as in Chess.com's apps: an icon over its word, the main one filled.
+  const phoneBar = (
+    <div className="phone-bar tp-bar">
+      {holdAtEnd ? (
+        <>
+          <BarButton icon={BAR_ICONS.next} label="Continue" primary onClick={continueAfterLine} />
+          <BarButton
+            icon={BAR_ICONS.edit}
+            label="Edit line"
+            onClick={editLine}
+            title="Open this line in the repertoire builder — add, change or delete moves and notes — then continue training"
+          />
+          {/* Chessable / Copy FEN in one tap, of the position on the board (only once the line is over). */}
+          <FenButton
+            pos={viewed?.pos ?? pos}
+            ply={view ?? pathSoFar.length}
+            render={(b) => <BarButton icon={BAR_ICONS[b.icon]} label={b.label} onClick={b.onClick} title={b.title} />}
+          />
+        </>
+      ) : (
+        <>
+          {line?.phase === 'quiz' && <BarButton icon={BAR_ICONS.hint} label="Show move" onClick={showAnswer} disabled={!waiting || hint || step?.kind === 'show'} />}
+          {line?.repeat ? (
+            <BarButton icon={BAR_ICONS.skip} label="Skip the rest" onClick={() => (setLine(null), setFinished(true))} title="End the session here" />
+          ) : (
+            <BarButton icon={BAR_ICONS.skip} label="Skip line" onClick={skipLine} />
+          )}
+        </>
+      )}
+      <span className="bar-stat">
+        ✓ {stats.correct}
+        <br />✗ {stats.failed}
+      </span>
+      <BarButton icon={BAR_ICONS.end} label="End" onClick={endSession} />
+    </div>
+  );
+
   // Phones: one screen between the header and the tab bar. The board's size depends only on the
   // screen (styles.css, .tp-board), never on what's under it, so it doesn't jump while you play;
   // the line is one sideways-scrolling row, and feedback + note share a fixed box above the buttons.
@@ -1338,25 +1368,22 @@ function Session({ setup }: { setup: SessionSetup }) {
               <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
                 {board}
               </div>
-              {beside && <div className="tp-side-actions">{actions}</div>}
+              {beside && <div className="tp-side-strip">{phoneStrip(true)}</div>}
             </div>
             {boardSize.grip}
           </>
         )}
-        <div className="tp-line">
-          {lineLabel}
-          {orderBadge}
-          <div className="mono tp-moves" ref={movesRef}>
-            {lineText}
-          </div>
-          {phoneNav}
-        </div>
+        {(!beside || optionsPanel) && <div className="tp-strip">{phoneStrip(false)}</div>}
         <div className="tp-info">
+          <div className="tp-line-head">
+            {lineLabel}
+            {orderBadge}
+          </div>
           {feedbackBox}
           {tools}
           {notes}
         </div>
-        {!(beside && !optionsPanel) && actions}
+        {phoneBar}
       </div>
     );
 
