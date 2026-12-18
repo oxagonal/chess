@@ -1312,7 +1312,7 @@ button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good
 .tp-board-row { flex: none; display: flex; justify-content: center; gap: 8px; }
 /* The move strip: sideways under the board, or upright beside a smaller one (MoveStrip). */
 .tp-strip { flex: none; }
-.tp-side-strip { flex: 1 1 0; min-width: 0; max-width: 124px; align-self: stretch; }
+.tp-side-strip { flex: 1 1 0; min-width: 0; max-width: 140px; align-self: stretch; }
 /* What the line is (New line, from memory…), at the top of the feedback box's room. */
 .tp-line-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 4px; }
 .tp-line-head > h3 { font-size: 13px; color: var(--muted); font-weight: 650; }
@@ -1734,7 +1734,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .fen-btn { display: inline-flex; align-items: stretch; gap: 2px; }
 .fen-btn > .fen-chessable { min-width: 30px; padding: 0 6px; justify-content: center; }
 @media (max-width: 700px) {
-  /* Beside a smaller board: the strip, with the buttons stacked under it. */
+  /* Beside a smaller board: the strip, with the buttons stacked under it when the column is narrow. */
   .ps-side-strip, .tp-side-strip { display: flex; flex-direction: column; gap: 5px; align-self: stretch; min-width: 0; }
   .ps-side-strip { flex: none; }
   .ps-side-strip > .mstrip, .tp-side-strip > .mstrip { flex: 1 1 0; min-height: 0; height: auto; }
@@ -1742,6 +1742,11 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   .ps-side-strip .strip-btn, .tp-side-strip .strip-btn { width: 100%; height: 40px; }
   .ps-side-strip .strip-btn.mini, .tp-side-strip .strip-btn.mini { height: 24px; }
   .ps-side-strip .fen-btn.slim, .tp-side-strip .fen-btn.slim { align-items: stretch; }
+  /* With room, the buttons get a column of their own beside the strip, at the outer edge, low down. */
+  .ps-side-strip.wide, .tp-side-strip.wide { flex-direction: row; }
+  .ps-side-strip.wide.left, .tp-board-row.left .tp-side-strip.wide { flex-direction: row-reverse; }
+  .ps-side-strip.wide > .ps-strip-buttons, .tp-side-strip.wide > .ps-strip-buttons { flex: none; width: 44px; justify-content: flex-end; }
+  .ps-side-strip.wide .strip-btn, .tp-side-strip.wide .strip-btn { height: 44px; }
   /* Under a full-size board: the buttons at the strip row's end, on the thumb's side. */
   .phone-studio > .ps-strip, .train-phone > .tp-strip { display: flex; gap: 6px; align-items: flex-end; }
   /* (Clear of the grip above it, which reaches a few pixels past its own row.) */

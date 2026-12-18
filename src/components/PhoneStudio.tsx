@@ -35,9 +35,11 @@ const MIN_SCALE = 0.5;
 const SIDE_BAR = 24;
 /** Room beside a smaller board for the buttons to go there, in a column (on the thumb's side). */
 const SIDE_BUTTONS = 58;
-/** …or for the move strip to stand there, upright, with the buttons under it (and the widest that gets). */
+/** …or for the move strip to stand there, upright, with the buttons under it (and the widest that gets)… */
 const SIDE_STRIP = 58;
-const SIDE_STRIP_MAX = 124;
+const SIDE_STRIP_MAX = 140;
+/** …and with room for the buttons in a column of their own beside it. */
+const SIDE_STRIP_WIDE = 112;
 
 /** True inside the strip above the board while the evaluation bar is shown beside the board. */
 export const SideEvalBar = createContext(false);
@@ -246,7 +248,7 @@ export function PhoneStudio({
   // What goes beside a smaller board, on your thumb's side: the move strip, upright, or else the buttons.
   const side_ = (right: boolean) =>
     strip ? (
-      <div className={`ps-side-strip ${right ? 'right' : 'left'}`} style={{ width: Math.min(SIDE_STRIP_MAX, besideRoom) }}>
+      <div className={`ps-side-strip ${right ? 'right' : 'left'} ${besideRoom >= SIDE_STRIP_WIDE ? 'wide' : ''}`} style={{ width: Math.min(SIDE_STRIP_MAX, besideRoom) }}>
         {strip(true, !barShown)}
         <div className="ps-strip-buttons">{controls}</div>
       </div>

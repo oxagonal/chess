@@ -475,12 +475,18 @@ function Session({ setup }: { setup: SessionSetup }) {
   // …and made small enough, the buttons go beside it (on your thumb's side) instead of under everything.
   const phoneBox = useRef<HTMLDivElement>(null);
   const [beside, setBeside] = useState(false);
+  // (…and with room for its buttons in a column of their own beside it, rather than under it.)
+  const [besideWide, setBesideWide] = useState(false);
   useLayoutEffect(() => {
     const box = phoneBox.current;
     const board = boardSize.boardRef.current;
     if (!box || !board) return setBeside(false);
     // (Room for the move strip, upright, with its buttons under it, and the gap.)
-    const check = () => setBeside(box.clientWidth - board.getBoundingClientRect().width >= 68);
+    const check = () => {
+      const room = box.clientWidth - board.getBoundingClientRect().width;
+      setBeside(room >= 68);
+      setBesideWide(room >= 120);
+    };
     const ro = new ResizeObserver(check);
     ro.observe(box);
     ro.observe(board);
@@ -1359,7 +1365,7 @@ function Session({ setup }: { setup: SessionSetup }) {
                 {board}
               </div>
               {beside && (
-                <div className="tp-side-strip">
+                <div className={`tp-side-strip ${besideWide ? 'wide' : ''}`}>
                   {phoneStrip(true)}
                   {phoneButtons}
                 </div>
