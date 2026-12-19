@@ -301,15 +301,17 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   starting position. Under a full-size board it's one row under the grip, with slim icon buttons at its end, on
   your thumb's side: **+** (*Add line*, green when the line on the board isn't all in the chapter) and
   *Chessable* / *Copy FEN*. Made smaller with the grip, the board leaves room beside it and the strip stands
-  there as a thin column, with the buttons in a column of their own beside it (at the outer edge, low down) when
-  there's room, or stacked under it when there isn't. There's no bottom bar. The **material** each side is up
+  there as a thin column on your thumb's side (54px: the move's figurine and squares, its number small), with
+  the buttons stacked above it (*Chessable* / *Copy FEN*, then **+**, the one used most, nearest the strip). Made
+  smaller still, the strip stays alone on your thumb's side and the buttons move to a column on the board's
+  other side, low down: the board sits nearer your thumb, so its far edge is in reach, and the buttons are
+  within reach across it. There's no bottom bar. The **material** each side is up
   sits at the two ends of the evaluation bar's column (the board's top side at the top), stacked, taking room
   from the bar only when a side is up something: one icon per kind of piece with a small count, the three
   most valuable kinds at most, and the +points, so even a completely won position takes little room. With
   Stockfish's lines off (the room they took is free) it's a row under the board across the screen, like
   Chess.com's (your side's on the left); when the material is even the row folds away with a quick slide, so
-  there's no empty gap, and its room always comes from the tabs, never the board. The column beside a smaller board stays thin (72px);
-  with more room, the buttons get a column of their own beside it.
+  there's no empty gap, and its room always comes from the tabs, never the board.
   The **game review** on a phone has the same move strip (the game's moves; in a line you tried, the game up to
   it and then the line, in italics) with slim buttons: back to your games, *Chessable* / *Copy FEN*, and ⋯ (the
   game: when and where, its links, Flip the board). Its material stays beside the players' names. *Next gap* is at the top (one line,

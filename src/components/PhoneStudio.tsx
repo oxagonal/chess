@@ -36,12 +36,13 @@ const MIN_SCALE = 0.5;
 const SIDE_BAR = 24;
 /** Room beside a smaller board for the buttons to go there, in a column (on the thumb's side). */
 const SIDE_BUTTONS = 58;
-/** …or for the move strip to stand there, upright, with the buttons under it (kept thin: at most this wide)… */
-const SIDE_STRIP = 58;
-const SIDE_STRIP_THIN = 72;
-/** …and with room for the buttons in a column of their own beside it (the strip still thin). */
-const SIDE_STRIP_WIDE = 112;
-const SIDE_STRIP_WIDE_MAX = 116;
+/** …or for the move strip to stand there, upright and thin (a move's figurine and squares, its number small),
+ * with the buttons above it… */
+const SIDE_WHEEL = 54;
+/** …or, with room for both, the strip alone on your thumb's side and the buttons in a column on the board's
+ * other side (so the board sits nearer your thumb, and its far edge is in reach). */
+const SIDE_BUTTONS_COL = 44;
+const SIDE_SPLIT = SIDE_WHEEL + 6 + SIDE_BUTTONS_COL;
 
 /** True inside the strip above the board while the evaluation bar is shown beside the board. */
 export const SideEvalBar = createContext(false);
@@ -193,8 +194,7 @@ export function PhoneStudio({
   const [dims, setDims] = useState<{ left: number; width: number; lines: boolean; headRow: number } | undefined>();
   const headRow = useRef(30);
   const controlsH = useRef(48);
-  const stripH = useRef(62);
-  const besideRef = useRef(false);
+  const stripH = useRef(43);
   // (Typing: the box takes the height it needs, measured like the rows around the board.)
   const paneMin = typing ? 0 : tabs.length > 1 ? 140 : 150;
   useLayoutEffect(() => {
@@ -202,23 +202,35 @@ export function PhoneStudio({
     if (!el) return;
     // (The material row under the board isn't counted: it takes its room from the tabs, so the board never
     // changes size when it opens or folds away.)
+    // The move strip's row and the buttons' row aren't measured with the rest: each is counted at its height
+    // whether it's under the board or its contents are beside it, so the height left for the board is the same
+    // either way. (Counted only while showing, the board's size would depend on where they are, and where they
+    // are on the board's size: at the size where they just fit beside it, the two would flip each other back and
+    // forth for ever.)
+    const ownRow = (k: Element) => k.classList.contains('ps-strip') || k.classList.contains('ps-controls');
     const others = () =>
-      ([...el.children] as HTMLElement[]).filter((k) => !k.classList.contains('ps-board-row') && !k.classList.contains('ps-material') && (typing || !k.classList.contains('ps-pane')));
+      ([...el.children] as HTMLElement[]).filter(
+        (k) => !k.classList.contains('ps-board-row') && !k.classList.contains('ps-material') && !ownRow(k) && (typing || !k.classList.contains('ps-pane')),
+      );
+    const outer = (k: HTMLElement) => {
+      const st = getComputedStyle(k);
+      return k.getBoundingClientRect().height + parseFloat(st.marginTop) + parseFloat(st.marginBottom);
+    };
     const measure = () => {
       const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
       // (Gaps only between the rows on screen: typing hides most of them.)
-      const rows = [...el.children].filter((k) => getComputedStyle(k).display !== 'none' && !k.classList.contains('ps-material')).length;
+      const rows = [...el.children].filter((k) => getComputedStyle(k).display !== 'none' && !k.classList.contains('ps-material') && !ownRow(k)).length;
       let taken = gap * (rows - 1) + paneMin;
-      // The buttons beside the board: the bottom row's height still counted, so the board stays the size it
-      // was (else it would grow, leave no room beside it, and the buttons would go back under it).
-      // (Likewise the move strip: under the board, or beside it with its row's height still counted.)
-      const buttons = el.querySelector<HTMLElement>(':scope > .ps-controls');
-      if (buttons) controlsH.current = buttons.getBoundingClientRect().height;
-      else if (besideRef.current && !strip) taken += controlsH.current + gap;
+      const showing = (k: HTMLElement | null): k is HTMLElement => !!k && getComputedStyle(k).display !== 'none';
       if (strip) {
         const row = el.querySelector<HTMLElement>(':scope > .ps-strip');
-        if (row) stripH.current = row.getBoundingClientRect().height;
-        else if (besideRef.current) taken += stripH.current + gap;
+        if (showing(row)) stripH.current = outer(row);
+        // (Typing, it's put away.)
+        if (!typing) taken += stripH.current + gap;
+      } else {
+        const buttons = el.querySelector<HTMLElement>(':scope > .ps-controls');
+        if (showing(buttons)) controlsH.current = outer(buttons);
+        if (buttons ? showing(buttons) : !typing) taken += controlsH.current + gap;
       }
       for (const k of others()) {
         const st = getComputedStyle(k);
@@ -235,11 +247,24 @@ export function PhoneStudio({
       setDims((d) => (d && d.left === left && d.width === width && d.lines === lines && d.headRow === row ? d : { left, width, lines, headRow: row }));
     };
     const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    for (const k of others()) ro.observe(k);
+    const watch = () => {
+      ro.disconnect();
+      ro.observe(el);
+      for (const k of el.children) if (ownRow(k) || others().includes(k as HTMLElement)) ro.observe(k);
+    };
+    // (Rows come and go — the strip's row as it moves beside the board, Stockfish's lines: watched as they come.)
+    const mo = new MutationObserver(() => {
+      watch();
+      measure();
+    });
+    mo.observe(el, { childList: true });
+    watch();
     measure();
-    return () => ro.disconnect();
-  }, [paneMin, typing, !!head, !!engine, !!top, !!bottom, !!strip, besideRef.current]);
+    return () => {
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [paneMin, typing, !!head, !!engine, !!top, !!bottom, !!strip]);
   // With Stockfish's lines showing, the bar always goes beside the board (like the Lichess app) and the
   // strip's head row goes: the tabs get that row, and the 24px the board gives up for the bar.
   const side = !typing && !!(dims && evalBar && engine && dims.lines);
@@ -258,8 +283,8 @@ export function PhoneStudio({
   const barMaterial = material && side ? material('bar') : undefined;
   const rowMaterial = material && !side ? material('row') : undefined;
   const besideRoom = room - (barShown ? SIDE_BAR + 6 : 0) - 6;
-  const beside = !typing && (strip ? besideRoom >= SIDE_STRIP : !!controls && besideRoom >= SIDE_BUTTONS);
-  besideRef.current = beside;
+  const beside = !typing && (strip ? besideRoom >= SIDE_WHEEL : !!controls && besideRoom >= SIDE_BUTTONS);
+  const split = beside && !!strip && !!(extras || controls) && besideRoom >= SIDE_SPLIT;
   const saveScale = (v: number) => {
     try {
       localStorage.setItem(scaleKey, String(v));
@@ -267,19 +292,30 @@ export function PhoneStudio({
       /* storage unavailable: just not remembered */
     }
   };
-  // What goes beside a smaller board, on your thumb's side: the move strip, upright, or else the buttons.
+  // What goes beside a smaller board, on your thumb's side: the move strip, upright, with the buttons above it
+  // (Chessable / Copy FEN, then + Add line, the one used most, nearest the strip), or else the buttons.
   const side_ = (right: boolean) =>
     strip ? (
-      <div
-        className={`ps-side-strip ${right ? 'right' : 'left'} ${besideRoom >= SIDE_STRIP_WIDE ? 'wide' : ''}`}
-        style={{ width: Math.min(besideRoom >= SIDE_STRIP_WIDE ? SIDE_STRIP_WIDE_MAX : SIDE_STRIP_THIN, besideRoom) }}
-      >
-        {extras && <div className="ps-strip-buttons ps-extras">{extras}</div>}
+      <div className={`ps-side-strip ${right ? 'right' : 'left'}`} style={{ width: SIDE_WHEEL }}>
+        {!split && (extras || controls) && (
+          <div className="ps-strip-buttons ps-top">
+            {extras}
+            {controls}
+          </div>
+        )}
         {strip(true)}
-        <div className="ps-strip-buttons ps-main">{controls}</div>
       </div>
     ) : (
       <div className={`ps-side-controls ${right ? 'right' : 'left'}`} style={{ width: Math.min(76, besideRoom) }}>
+        {controls}
+      </div>
+    );
+  // With room for both, the buttons in a column of their own on the board's other side, low down (in reach of
+  // the thumb reaching across), + Add line at the foot.
+  const far = (right: boolean) =>
+    split && (
+      <div className={`ps-far-buttons ${right ? 'right' : 'left'}`} style={{ width: SIDE_BUTTONS_COL }}>
+        {extras}
         {controls}
       </div>
     );
@@ -295,9 +331,9 @@ export function PhoneStudio({
     const largest = w0 / shown;
     let next = shown;
     // Soft stops (detents) where each layout fits best: full size, and with the move strip beside the board
-    // at its thinnest (buttons under it) or with its buttons in a column of their own; free in between.
+    // (its buttons above it), or with its buttons in a column on the board's other side; free in between.
     const bar = barShown ? SIDE_BAR + 6 : 0;
-    const stops = [largest, ...(strip && dims ? [dims.width - bar - 6 - SIDE_STRIP_THIN, dims.width - bar - 6 - SIDE_STRIP_WIDE_MAX] : [])];
+    const stops = [largest, ...(strip && dims ? [dims.width - bar - 6 - SIDE_WHEEL, dims.width - bar - 6 - SIDE_SPLIT] : [])];
     const move = (ev: PointerEvent) => {
       next = Math.min(1, Math.max(MIN_SCALE, detent(w0 + ev.clientY - startY, stops) / largest));
       setScale(next);
@@ -333,7 +369,7 @@ export function PhoneStudio({
       )}
       {top}
       <div className="ps-board-row">
-        {beside && !thumbRight && side_(false)}
+        {beside && (thumbRight ? far(false) : side_(false))}
         {barShown && (
           <div className="ps-evalbar">
             {barMaterial && <div className="ps-mat top">{barMaterial.top}</div>}
@@ -344,7 +380,7 @@ export function PhoneStudio({
         <div className="ps-board" ref={boardBox}>
           {board}
         </div>
-        {beside && thumbRight && side_(true)}
+        {beside && (thumbRight ? side_(true) : far(true))}
       </div>
       {bottom}
       {rowMaterial && !typing && (
