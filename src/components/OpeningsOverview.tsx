@@ -248,6 +248,10 @@ export const OverviewPane = memo(function OverviewPane({ builder }: { builder: s
   const { chapters, collections } = useChaptersAndSets();
   const settings = useSettings();
   const [scope, setScope] = useState(() => (picked?.builder === builder ? picked.scope : builder));
+  // (Taken once: this builder opened another time shows its own scope.)
+  useEffect(() => {
+    if (picked?.builder === builder) picked = undefined;
+  }, [builder]);
   const [view, setView] = useState<{ view: string; token: number }>();
   const pick = (id: string) => {
     const s = id === ALL_SCOPE || !chapters || !collections ? undefined : scopeOf(id, chapters, collections, settings);
