@@ -20,12 +20,25 @@ export interface OverviewRequest {
 
 /** Where a touch may start the pull: not in a field, a menu or the chapter list that opens from the title. */
 function pullable(target: Element): boolean {
-  return !target.closest('input, select, textarea, [contenteditable="true"], .menu-pop, .modal-backdrop');
+  return !target.closest('input, select, textarea, [contenteditable="true"], .menu-pop, .modal-backdrop, .chapter-switch-pop');
 }
 
 /**
- * The phone's Openings overview, above the builder: pull down on the builder's top (its header, with the slim
- * Overview grabber over it) and it comes down from the top of the screen, following your finger; push its head or
+ * Where the pull down starts: the builder's top (the Overview grabber and the header), and Stockfish's lines
+ * under it, where a tap plays a line, so there only a clearer pull counts (`STRICT`). Not the board, the move
+ * strip or the grip, and not the very top of the screen (the status bar's, where iOS takes the touch: the
+ * grabber sits below it).
+ */
+const PULL_ZONE = '.ov-pull';
+const ENGINE_ZONE = '.with-overview > .ps-engine';
+/** A pull on the header goes once the finger has moved this far, mostly up or down (|dy| ≥ ratio × |dx|)… */
+const LOOSE = { slop: 8, ratio: 1.2 };
+/** …and on Stockfish's lines, further and more nearly straight down, so a tap with a wobble still plays its line. */
+const STRICT = { slop: 14, ratio: 2 };
+
+/**
+ * The phone's Openings overview, above the builder: pull down on the builder's top (its header, with the
+ * Overview grabber over it, or Stockfish's lines under it) and it comes down from the top of the screen, following your finger; push its head or
  * its foot (a grabber saying Builder) back up, or tap that foot, and it goes. One page: the whole overview (RepertoireHub) for the builder's chapter
  * or color. The app's tabs show at the foot while it's open. ‹ in the builder opens it too (`open`).
  * (From the top, not a side: iOS's own swipe-back owns the left edge, and its home gesture the foot.)
@@ -92,7 +105,7 @@ export function OpeningsOverview({
   // first few pixels: a mostly up-and-down move the right way is the pull; anything else (a tap on a button there)
   // is left alone.
   useEffect(() => {
-    let start: { y: number; x: number; opening: boolean } | null = null;
+    let start: { y: number; x: number; opening: boolean; rule: typeof LOOSE } | null = null;
     let pulling = false;
     let last = { y: 0, t: 0 };
     let speed = 0;
@@ -101,10 +114,10 @@ export function OpeningsOverview({
       start = null;
       if (e.touches.length !== 1) return;
       const target = e.target as Element;
-      const zone = openRef.current ? target.closest('.ov-sheet-head, .ov-sheet-foot') : target.closest('.ov-pull');
+      const zone = openRef.current ? target.closest('.ov-sheet-head, .ov-sheet-foot') : target.closest(`${PULL_ZONE}, ${ENGINE_ZONE}`);
       if (!zone || !pullable(target)) return;
       const t = e.touches[0];
-      start = { y: t.clientY, x: t.clientX, opening: !openRef.current };
+      start = { y: t.clientY, x: t.clientX, opening: !openRef.current, rule: !openRef.current && zone.matches(ENGINE_ZONE) ? STRICT : LOOSE };
       pulling = false;
       last = { y: t.clientY, t: e.timeStamp };
       speed = 0;
@@ -119,8 +132,9 @@ export function OpeningsOverview({
       const dy = t.clientY - start.y;
       const dx = t.clientX - start.x;
       if (!pulling) {
-        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
-        if (Math.abs(dy) < Math.abs(dx) * 1.2 || (start.opening ? dy < 0 : dy > 0)) {
+        const { slop, ratio } = start.rule;
+        if (Math.abs(dx) < slop && Math.abs(dy) < slop) return;
+        if (Math.abs(dy) < Math.abs(dx) * ratio || (start.opening ? dy < 0 : dy > 0)) {
           start = null;
           return;
         }
@@ -133,12 +147,14 @@ export function OpeningsOverview({
       const h = height();
       setDrag(Math.min(h, Math.max(0, (start.opening ? 0 : h) + dy)));
     };
-    const end = () => {
+    const end = (e: TouchEvent) => {
       document.removeEventListener('touchmove', move, { capture: true });
       if (!start || !pulling) {
         start = null;
         return;
       }
+      // A pull isn't a tap: no click on the line or the button it started on.
+      if (e.cancelable) e.preventDefault();
       // (A short pull is enough: its head is at the top of the screen, where there's little room to push it up.)
       const moved = last.y - start.y;
       setOpen(Math.abs(speed) >= FLICK ? speed > 0 : start.opening ? moved >= OPEN_PULL : moved > -CLOSE_PUSH);
@@ -202,7 +218,7 @@ export function OpeningsOverview({
   );
 }
 
-/** The builder's top on a phone, as the overview's handle: a slim grabber saying Overview, over the header. */
+/** The builder's top on a phone, as the overview's handle: a grabber saying Overview, over the header. */
 export function OverviewPull({ children }: { children: ReactNode }) {
   return (
     <div className="ov-pull">

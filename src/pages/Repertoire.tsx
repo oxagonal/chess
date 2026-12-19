@@ -1608,7 +1608,7 @@ export function Builder({
       <>
       <PhoneStudio
         page="builder"
-        className={`builder-phone ${zen ? 'zen' : ''}`}
+        className={`builder-phone ${zen ? 'zen' : ''} ${withOverview ? 'with-overview' : ''}`}
         // (The top is the Openings overview's handle: pull it down.)
         head={!zen && (withOverview ? <OverviewPull>{header}</OverviewPull> : header)}
         board={board}
