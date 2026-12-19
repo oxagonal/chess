@@ -1761,17 +1761,26 @@ a.strip-btn:hover { text-decoration: none; }
   .ps-side-strip .strip-btn.mini, .tp-side-strip .strip-btn.mini { height: 24px; }
   .ps-side-strip .fen-btn.slim, .tp-side-strip .fen-btn.slim { align-items: stretch; }
   /* With room, the buttons get a column of their own beside the strip, at the outer edge, low down. */
-  .ps-side-strip.wide, .tp-side-strip.wide { flex-direction: row; }
-  .ps-side-strip.wide.left, .tp-board-row.left .tp-side-strip.wide { flex-direction: row-reverse; }
-  .ps-side-strip.wide > .ps-strip-buttons, .tp-side-strip.wide > .ps-strip-buttons { flex: none; width: 44px; justify-content: flex-end; }
+  /* (The thumb comes from the bottom: the buttons used less often above the strip, or at the top of the buttons'
+     column; the main action under it, at the column's foot.) */
+  .ps-strip-buttons:empty { display: none; }
+  .ps-side-strip.wide, .tp-side-strip.wide {
+    display: grid; grid-template-columns: minmax(0, 1fr) 44px; grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'strip extras' 'strip .' 'strip main'; column-gap: 4px; row-gap: 4px;
+  }
+  .ps-side-strip.wide.left, .tp-board-row.left .tp-side-strip.wide { grid-template-columns: 44px minmax(0, 1fr); grid-template-areas: 'extras strip' '. strip' 'main strip'; }
+  .ps-side-strip.wide > .mstrip, .tp-side-strip.wide > .mstrip { grid-area: strip; }
+  .ps-side-strip.wide > .ps-extras, .tp-side-strip.wide > .ps-extras { grid-area: extras; }
+  .ps-side-strip.wide > .ps-main, .tp-side-strip.wide > .ps-main { grid-area: main; }
+  .ps-side-strip.wide > .ps-strip-buttons, .tp-side-strip.wide > .ps-strip-buttons { width: 44px; }
   .ps-side-strip.wide .strip-btn, .tp-side-strip.wide .strip-btn { height: 44px; }
   /* The game review's menu among them: its button like the others, its list opening beside the column (or
      below the row). */
   .ps-strip-buttons > .menu { display: flex; flex-direction: column; }
   .ps-strip-buttons > .menu > .strip-btn { font-size: 20px; }
   .ps-side-strip:not(.wide) .ps-strip-buttons > .menu > .strip-btn { width: 100%; }
-  .ps-side-strip.left .ps-strip-buttons .menu-pop { top: auto; bottom: 0; left: calc(100% + 6px); right: auto; }
-  .ps-side-strip.right .ps-strip-buttons .menu-pop { top: auto; bottom: 0; right: calc(100% + 6px); left: auto; }
+  .ps-side-strip.left .ps-strip-buttons .menu-pop { top: 0; bottom: auto; left: calc(100% + 6px); right: auto; }
+  .ps-side-strip.right .ps-strip-buttons .menu-pop { top: 0; bottom: auto; right: calc(100% + 6px); left: auto; }
   /* Under a full-size board: the buttons at the strip row's end, on the thumb's side. */
   .phone-studio > .ps-strip, .train-phone > .tp-strip { display: flex; gap: 6px; align-items: flex-end; }
   /* (Clear of the grip above it, which reaches a few pixels past its own row.) */

@@ -259,10 +259,10 @@ export function EndgameAnalysis({
           { id: 'tablebase', label: 'Tablebase', content: tablebase },
           { id: 'moves', label: 'Moves', content: movesPanel },
         ]}
-        controls={
+        controls={tryFrom && <StripButton icon={BAR_ICONS.next} label={canTry ? 'Try from here' : 'Try from here (on a position where it’s your move and still holds)'} primary={canTry} disabled={!canTry} onClick={() => tryFrom.onTry(pathTo(cursor))} />}
+        extras={
           <>
             <StripButton icon={BAR_ICONS.back} label={backLabel} onClick={onClose} />
-            {tryFrom && <StripButton icon={BAR_ICONS.next} label={canTry ? 'Try from here' : 'Try from here (on a position where it’s your move and still holds)'} primary={canTry} disabled={!canTry} onClick={() => tryFrom.onTry(pathTo(cursor))} />}
             <FenButton slim pos={node.pos} ply={ply} />
             <MoreMenu label="Position" triggerClass="strip-btn">
               <PositionMenuItems pos={node.pos} ply={ply} orientation={orientation} />

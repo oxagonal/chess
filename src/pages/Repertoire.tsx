@@ -1626,6 +1626,11 @@ export function Builder({
           <>
             {addControl}
             {onDone && <StripButton className="continue-btn" icon={BAR_ICONS.next} label={doneLabel ?? 'Continue'} primary onClick={onDone} />}
+          </>
+        }
+        // (Used less often: above the strip, out of the thumb's way.)
+        extras={
+          <>
             {!zen && <FenButton slim pos={pos} ply={cursor} />}
             {zen && <StripButton icon={BAR_ICONS.flip} label="Flip the board" onClick={() => setFlipped(!flipped)} />}
           </>

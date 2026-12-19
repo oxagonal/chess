@@ -70,6 +70,7 @@ export function PhoneStudio({
   board,
   bottom,
   strip,
+  extras,
   material,
   tabs,
   controls,
@@ -94,6 +95,12 @@ export function PhoneStudio({
    * sideways under the board with them at its end: there's no bottom row.
    */
   strip?: (vertical: boolean) => ReactNode;
+  /**
+   * With the strip: the buttons used less often (Chessable / Copy FEN, a menu, back). Your thumb comes up from
+   * the bottom, so they go above the strip (or at the top of the buttons' column) and `controls`, the main
+   * action, under it.
+   */
+  extras?: ReactNode;
   /**
    * The material each side is up (the board's top side, then its bottom side), drawn for where it goes:
    * `bar`, stacked at the two ends of the evaluation bar's column (taking only the room they need, from the
@@ -267,8 +274,9 @@ export function PhoneStudio({
         className={`ps-side-strip ${right ? 'right' : 'left'} ${besideRoom >= SIDE_STRIP_WIDE ? 'wide' : ''}`}
         style={{ width: Math.min(besideRoom >= SIDE_STRIP_WIDE ? SIDE_STRIP_WIDE_MAX : SIDE_STRIP_THIN, besideRoom) }}
       >
+        {extras && <div className="ps-strip-buttons ps-extras">{extras}</div>}
         {strip(true)}
-        <div className="ps-strip-buttons">{controls}</div>
+        <div className="ps-strip-buttons ps-main">{controls}</div>
       </div>
     ) : (
       <div className={`ps-side-controls ${right ? 'right' : 'left'}`} style={{ width: Math.min(76, besideRoom) }}>
@@ -365,7 +373,8 @@ export function PhoneStudio({
       {strip && !beside && !typing && (
         <div className={`ps-strip ${thumbRight ? 'right' : 'left'}`}>
           {strip(false)}
-          <div className="ps-strip-buttons">{controls}</div>
+          {extras && <div className="ps-strip-buttons ps-extras">{extras}</div>}
+          <div className="ps-strip-buttons ps-main">{controls}</div>
         </div>
       )}
       {tabs.length > 1 && (

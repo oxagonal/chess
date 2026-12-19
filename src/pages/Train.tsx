@@ -1314,16 +1314,12 @@ function Session({ setup }: { setup: SessionSetup }) {
     </div>
   );
 
-  // On a phone, slim icon buttons beside the move strip (on your thumb's side): no bottom bar.
+  // On a phone, slim icon buttons with the move strip (on your thumb's side): no bottom bar. The main ones
+  // under it, where the thumb comes from; the rest above it.
   const phoneButtons = (
-    <div className="ps-strip-buttons tp-buttons">
+    <div className="ps-strip-buttons ps-main tp-buttons">
       {holdAtEnd ? (
-        <>
-          <StripButton icon={BAR_ICONS.next} label="Continue" primary onClick={continueAfterLine} />
-          <StripButton icon={BAR_ICONS.edit} label="Edit line: open it in the builder, then continue training" onClick={editLine} />
-          {/* Chessable / Copy FEN in one tap, of the position on the board (only once the line is over). */}
-          <FenButton slim pos={viewed?.pos ?? pos} ply={view ?? pathSoFar.length} />
-        </>
+        <StripButton icon={BAR_ICONS.next} label="Continue" primary onClick={continueAfterLine} />
       ) : (
         <>
           {line?.phase === 'quiz' && <StripButton icon={BAR_ICONS.hint} label="Show move" onClick={showAnswer} disabled={!waiting || hint || step?.kind === 'show'} />}
@@ -1332,8 +1328,20 @@ function Session({ setup }: { setup: SessionSetup }) {
           ) : (
             <StripButton icon={BAR_ICONS.skip} label="Skip line" onClick={skipLine} />
           )}
-          <StripButton icon={BAR_ICONS.end} label="End the session" onClick={endSession} />
         </>
+      )}
+    </div>
+  );
+  const phoneExtras = (
+    <div className="ps-strip-buttons ps-extras">
+      {holdAtEnd ? (
+        <>
+          <StripButton icon={BAR_ICONS.edit} label="Edit line: open it in the builder, then continue training" onClick={editLine} />
+          {/* Chessable / Copy FEN in one tap, of the position on the board (only once the line is over). */}
+          <FenButton slim pos={viewed?.pos ?? pos} ply={view ?? pathSoFar.length} />
+        </>
+      ) : (
+        <StripButton icon={BAR_ICONS.end} label="End the session" onClick={endSession} />
       )}
     </div>
   );
@@ -1370,6 +1378,7 @@ function Session({ setup }: { setup: SessionSetup }) {
               </div>
               {beside && (
                 <div className={`tp-side-strip ${besideWide ? 'wide' : ''}`}>
+                  {phoneExtras}
                   {phoneStrip(true)}
                   {phoneButtons}
                 </div>
@@ -1381,6 +1390,7 @@ function Session({ setup }: { setup: SessionSetup }) {
         {(!beside || optionsPanel) && (
           <div className="tp-strip">
             {phoneStrip(false)}
+            {phoneExtras}
             {phoneButtons}
           </div>
         )}

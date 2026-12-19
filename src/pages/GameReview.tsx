@@ -1112,8 +1112,10 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
               canForward={inLine ? at < selLine.sans.length : cur < last}
             />
           )}
-          // Slim buttons beside the strip: back to the games, Chessable / Copy FEN, and the game's menu.
-          controls={
+          // Slim buttons above the strip (out of the thumb's way): back to the games, Chessable / Copy FEN, and the
+          // game's menu.
+          controls={null}
+          extras={
             <>
               <a className="strip-btn" href={gamesListHref()} title="Back to your games" aria-label="Back to your games">
                 {BAR_ICONS.back}

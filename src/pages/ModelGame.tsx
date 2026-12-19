@@ -326,21 +326,24 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
       canForward={looking}
     />
   );
+  // (The main one under the strip, where the thumb comes from; the rest above it.)
   const phoneButtons = (
-    <div className="ps-strip-buttons">
+    <div className="ps-strip-buttons ps-main">
       {done ? (
         <a className="strip-btn primary" href={back} title="Back to the chapter" aria-label="Back to the chapter">
           {BAR_ICONS.next}
         </a>
       ) : (
-        <>
-          <StripButton icon={BAR_ICONS.hint} label="Show the move" onClick={showMove} disabled={!yours || shown !== null || looking} />
-          <StripButton icon={BAR_ICONS.skip} label="Skip to end: play the rest of the game without guessing" onClick={skipToEnd} />
-          <a className="strip-btn" href={back} title="End: back to the chapter" aria-label="End">
-            {BAR_ICONS.end}
-          </a>
-        </>
+        <StripButton icon={BAR_ICONS.hint} label="Show the move" onClick={showMove} disabled={!yours || shown !== null || looking} />
       )}
+    </div>
+  );
+  const phoneExtras = !done && (
+    <div className="ps-strip-buttons ps-extras">
+      <StripButton icon={BAR_ICONS.skip} label="Skip to end: play the rest of the game without guessing" onClick={skipToEnd} />
+      <a className="strip-btn" href={back} title="End: back to the chapter" aria-label="End">
+        {BAR_ICONS.end}
+      </a>
     </div>
   );
   if (phone)
@@ -363,6 +366,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
           </div>
           {beside && (
             <div className={`tp-side-strip ${besideWide ? 'wide' : ''}`}>
+              {phoneExtras}
               {phoneStrip(true)}
               {phoneButtons}
             </div>
@@ -372,6 +376,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
         {!beside && (
           <div className="tp-strip">
             {phoneStrip(false)}
+            {phoneExtras}
             {phoneButtons}
           </div>
         )}
