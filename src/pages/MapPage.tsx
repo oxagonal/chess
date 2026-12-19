@@ -122,7 +122,7 @@ export function RepertoireHub({ route, part, scope: forced }: PageProps & { part
     });
   };
   // In the sheet, the scope picker takes the builder there (a collection or all chapters: the sheet's own).
-  const pick = (id: string) => (part ? onPickInSheet(id, chapters, collections, settings) : openScope(id));
+  const pick = (id: string) => (part ? onPickInSheet(id, part) : openScope(id));
   return (
     <div className={`col map-page ${part ? `sheet-part part-${part}` : ''}`} style={{ gap: 14 }}>
       {(!part || part === 'chapters') && (
@@ -183,23 +183,13 @@ export function RepertoireHub({ route, part, scope: forced }: PageProps & { part
 }
 
 /**
- * The scope picker in the phone's sheet: the builder opens there (a chapter, or a color's chapters; a set of
- * chapters, its color's), and the sheet shows that scope. All chapters stays on the builder you're in.
+ * The scope picker in the phone's sheet: the builder opens on it (a chapter's, or its color's for a color or a
+ * set; all chapters stays on the builder you're in), with the sheet still open on the same part, for that scope.
  */
-function onPickInSheet(id: string, chapters: Chapter[], collections: Collection[], settings: Parameters<typeof scopeOf>[3]) {
+function onPickInSheet(id: string, part: HubPart) {
   remember(SCOPE_KEY, id);
-  if (id === ALL_SCOPE) {
-    window.dispatchEvent(new CustomEvent(SHEET_SCOPE_EVENT, { detail: id }));
-    return;
-  }
-  const scope = scopeOf(id, chapters, collections, settings);
-  if (!scope) return;
-  navigate(`repertoire/${scope.kind === 'chapter' ? scope.id : scope.color}`);
-  if (scope.kind === 'repertoire') window.dispatchEvent(new CustomEvent(SHEET_SCOPE_EVENT, { detail: id }));
+  navigate('repertoire', { scope: id, sheet: part });
 }
-
-/** Sent when the sheet's scope picker picks a scope the builder can't show by itself (a set, all chapters). */
-export const SHEET_SCOPE_EVENT = 'chess-prep:sheetScope';
 
 /* ------------------------------------------------------- where you'd scrolled */
 

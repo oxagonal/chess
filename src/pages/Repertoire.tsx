@@ -11,7 +11,7 @@ import { ChaptersPanel, ChapterSwitcher } from '../components/ChaptersPanel';
 import { repTarget, useSettings, updateSettings } from '../db/settings';
 import { PHONE_QUERY, useActivityClock, useCards, useChapterGraphs, useCoverage, useMediaQuery, useRepGraph } from '../hooks';
 import { byName, cardIdOf, cardsOf } from '../lib/chapters';
-import { colorName, useChaptersAndSets, useScopeGraph } from '../db/scopes';
+import { ALL_SCOPE, colorName, scopeOf, useChaptersAndSets, useScopeGraph } from '../db/scopes';
 import type { StudioPanelDef } from '../components/Studio';
 // The studio (dockview) loads only when the desktop builder opens it — phones never download it.
 
@@ -43,7 +43,9 @@ import type { NoteContext } from '../lib/noteMoves';
 import { EvalBar } from '../components/EvalBar';
 import { FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
 import { BoardControls, PaneButton, StepButtons, TOUCH_QUERY, useBoardWidth } from '../components/BoardControls';
-import { RepertoireHub } from './MapPage';
+import { RepertoireHub, type HubPart } from './MapPage';
+import { OpeningsSheet, type SheetRequest } from '../components/OpeningsSheet';
+import { defaultScope } from '../components/ScopeSelect';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { InlineMoves } from '../components/InlineMoves';
 import { PlanBox } from '../components/PlanBox';
@@ -65,7 +67,7 @@ import { deeperFactor, myShareOf, myShares, oneIn, oneInShort, pct } from '../li
 import { coverageMatchesSettings, isCoverageFresh, reachAlongLine, runCoverageForGraph, sourceLabel, statsProvider } from '../services/coverage';
 import { sharpProvider } from '../services/sharpness';
 import type { AppSettings } from '../db/settings';
-import { type CoverageResult, type PositionStats, type RepMove, type Repertoire } from '../lib/types';
+import { type Chapter, type Collection, type CoverageResult, type PositionStats, type RepMove, type Repertoire } from '../lib/types';
 import { isDue, isNew } from '../lib/srs';
 import { movesForLine } from '../lib/insights';
 import { ChoicesReview } from '../components/ChoicesReview';
@@ -78,6 +80,9 @@ import { typingIn } from '../lib/typing';
 
 export function RepertoirePage({ route }: PageProps) {
   const id = route.path[1];
+  const phone = useMediaQuery(PHONE_QUERY);
+  const { chapters, collections } = useChaptersAndSets();
+  const settings = useSettings();
   // Keyed by chapter: switching chapters starts the builder afresh at the line it was opened with.
   if (id)
     return (
@@ -89,7 +94,69 @@ export function RepertoirePage({ route }: PageProps) {
         choices={route.query.get('choices') ?? undefined}
       />
     );
+  // A phone: the Openings tab is the builder, with the overview in a sheet under it. The address's scope (a
+  // chapter's or a color's builder; a set's color, all chapters the last builder) and part open the sheet.
+  if (phone) {
+    if (!chapters || !collections || !settings.loaded) return null;
+    const open = phoneBuilder(route, chapters, collections, settings);
+    if (open)
+      return <Builder key={open.id} repId={open.id} initialLine={open.line ?? ''} initialAt={open.at} sheet={open.sheet} />;
+  }
   return <RepertoireHub route={route} />;
+}
+
+const LAST_BUILDER = 'chess-prep:lastBuilder';
+/** The builder you were last in on this device, and where in it: the phone's Openings tab opens there. */
+function rememberBuilder(b: { id: string; line: string; at?: string }) {
+  try {
+    localStorage.setItem(LAST_BUILDER, JSON.stringify(b));
+  } catch {
+    /* storage unavailable: it opens on the first color next time */
+  }
+}
+function lastBuilder(): { id: string; line?: string; at?: string } | undefined {
+  try {
+    const b = JSON.parse(localStorage.getItem(LAST_BUILDER) ?? 'null');
+    return b && typeof b.id === 'string' ? b : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Which builder #/repertoire opens on a phone, and the sheet it asks for: `?scope=` (a chapter: its builder; a
+ * color or a set: that color's; all chapters: the last builder) opens the sheet on To do (Progress with
+ * `?view=`, or the part in `?sheet=`); without one, the last builder, where you were, sheet away. Undefined:
+ * no chapters yet (the overview's page says how to start).
+ */
+function phoneBuilder(
+  route: PageProps['route'],
+  chapters: readonly Chapter[],
+  collections: readonly Collection[],
+  settings: Parameters<typeof scopeOf>[3],
+): { id: string; line?: string; at?: string; sheet?: SheetRequest } | undefined {
+  const fallback = defaultScope(chapters);
+  if (!fallback) return undefined;
+  const last = lastBuilder();
+  const valid = (b?: string) => !!b && (b === 'white' || b === 'black' ? chapters.some((c) => c.color === b) : chapters.some((c) => c.id === b));
+  const home = valid(last?.id) ? last!.id : fallback;
+  const asked = route.query.get('scope');
+  const view = route.query.get('view') ?? undefined;
+  const part = route.query.get('sheet');
+  let id = home;
+  if (asked && asked !== ALL_SCOPE) {
+    const scope = scopeOf(asked, chapters, collections, settings);
+    if (scope) id = scope.kind === 'chapter' ? scope.id : scope.color;
+  }
+  const where = last && last.id === id ? { line: last.line, at: last.at } : {};
+  if (!asked && !part && !view) return { id, ...where };
+  const sheet: SheetRequest = {
+    part: part === 'todo' || part === 'chapters' || part === 'progress' ? (part as HubPart) : view ? 'progress' : 'todo',
+    scope: asked ?? undefined,
+    view,
+    token: route.query.toString(),
+  };
+  return { id, ...where, sheet };
 }
 
 /* --------------------------------------------------------------- builder */
@@ -142,6 +209,7 @@ export function Builder({
   onDone,
   doneLabel,
   choices,
+  sheet,
 }: {
   repId: string;
   initialLine: string;
@@ -150,6 +218,8 @@ export function Builder({
   /** The way back (`onDone`), when it isn't to a training session. */
   doneLabel?: string;
   choices?: string;
+  /** On a phone: the Openings overview's sheet, asked for open (on a part, for a scope) by the address. */
+  sheet?: SheetRequest;
 }) {
   // Building your repertoire: the study third (the Plan tab) — not when opened from a training session, which counts already.
   useActivityClock(onDone ? undefined : { third: 'study', topic: 'openings', what: 'builder' });
@@ -403,10 +473,10 @@ export function Builder({
     const sans = line.map((m) => m.san).join(' ');
     const at = cursor < line.length ? String(cursor) : undefined;
     lastInitial.current = `${sans}@${at ?? ''}`; // (already there: no re-sync)
-    const t = setTimeout(
-      () => replaceHash(href(`repertoire/${repId}`, { line: sans || undefined, at, choices: reviewing ? (reviewing.chapter ?? 'all') : undefined })),
-      300,
-    );
+    const t = setTimeout(() => {
+      replaceHash(href(`repertoire/${repId}`, { line: sans || undefined, at, choices: reviewing ? (reviewing.chapter ?? 'all') : undefined }));
+      rememberBuilder({ id: repId, line: sans, at });
+    }, 300);
     return () => clearTimeout(t);
   }, [line, cursor, repId, onDone, reviewing]);
 
@@ -916,15 +986,16 @@ export function Builder({
     />
   );
   // On a phone the builder is full screen (no tab bar, like the Lichess app's analysis board): ‹ goes back
-  // to the page you came from (not another chapter of the builder), else the Repertoire tab.
-  const isBuilder = (h: string) => /^repertoire\/./.test(pageOf(h));
+  // to the page you came from (not another chapter of the builder, nor the Openings tab, which is the builder
+  // here), else Home.
+  const isBuilder = (h: string) => /^repertoire(\/|$)/.test(pageOf(h));
   const backTo = phone ? backTarget(isBuilder) : undefined;
   const backButton = phone && !onDone && (
     <button
       className="small ghost back-btn"
-      onClick={() => (backTo ? (window.location.hash = backTo) : navigate('repertoire'))}
-      title={`Back to ${backTo ? pageName(backTo) : 'Repertoire'}`}
-      aria-label={`Back to ${backTo ? pageName(backTo) : 'Repertoire'}`}
+      onClick={() => (backTo ? (window.location.hash = backTo) : navigate(''))}
+      title={`Back to ${backTo ? pageName(backTo) : 'Home'}`}
+      aria-label={`Back to ${backTo ? pageName(backTo) : 'Home'}`}
     >
       ‹
     </button>
@@ -1533,11 +1604,15 @@ export function Builder({
 
   // Phones: the board stays on screen; the moves, explorer, Stockfish and coverage are tabs under it
   // (Play from memory: just the status and the line), and the move buttons sit at the bottom.
+  // The Openings overview under it, as a sheet that pulls up from a bar at the foot (not while playing from
+  // memory, or opened from a training session).
+  const withSheet = !zen && !onDone;
   if (phone)
     return (
+      <>
       <PhoneStudio
         page="builder"
-        className={`builder-phone ${zen ? 'zen' : ''}`}
+        className={`builder-phone ${zen ? 'zen' : ''} ${withSheet ? 'has-sheet' : ''}`}
         head={!zen && header}
         board={board}
         // The line's moves, like Chess.com's: a wheel the board follows, upright beside a smaller board, else
@@ -1615,6 +1690,8 @@ export function Builder({
           </>
         }
       />
+      {withSheet && <OpeningsSheet scope={repId} request={sheet} />}
+      </>
     );
 
   const hidden = <div className="muted small studio-hidden">Hidden while you play from memory.</div>;

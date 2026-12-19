@@ -49,11 +49,16 @@ const LINES = [
       for (const el of document.querySelectorAll('body *')) {
         const rc = el.getBoundingClientRect();
         if (!rc.width || !rc.height || el.closest('svg')) continue;
-        // Inside a box that scrolls sideways on purpose: fine.
+        // Inside a box that scrolls sideways on purpose, or one that cuts it off (a line ending in …) and is itself
+        // on screen: fine.
         let scroller = false;
         for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
           const ox = getComputedStyle(a).overflowX;
           if (ox === 'auto' || ox === 'scroll') { scroller = true; break; }
+          if (ox === 'hidden' || ox === 'clip') {
+            const box = a.getBoundingClientRect();
+            if (box.right <= document.documentElement.clientWidth + 1 && box.left >= -1) { scroller = true; break; }
+          }
         }
         if (scroller) continue;
         const cs = getComputedStyle(el);
