@@ -29,8 +29,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
 - **The Openings tab on a phone is the builder**: it opens where you last were in it (else all of your first color's
   chapters), and the overview sits above it. Pull down on the builder's top (its header, under a slim *Overview*
   grabber) and the overview comes down over the screen, following your finger (from the top, not a side: iOS's
-  own swipe-back owns the left edge, and its home gesture the foot). Push its foot grabber or its head back up, or
-  tap *Builder*, and it goes; **‹** at the builder's top left opens it too. It's the whole overview, one page, for the
+  own swipe-back owns the left edge, and its home gesture the foot). Its foot is the way back, a grabber saying
+  *Builder* (as the builder's top says *Overview*): tap it or push it up (or push its head up), and it goes; **‹** at the builder's top left opens it too. It's the whole overview, one page, for the
   builder's chapter or color: from your games, today's reviews, the chapters, gaps, the map and the rest, with
   Memory, Coverage and In games. While it's open the app's tabs show at the foot, and *‹ (page)* at its top left goes
   back to the page you came from. Its scope picker opens that chapter's or color's builder with the overview still

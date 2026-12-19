@@ -2907,11 +2907,13 @@ a.struct-game .res.draw { color: var(--muted); }
   .ov-sheet-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px; border-bottom: 1px solid var(--border-soft); touch-action: none; }
   .ov-sheet-head h2 { margin: 0; font-size: 22px; }
   .ov-back { padding: 0 6px; margin-left: -4px; font-size: 15px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .ov-to-board { flex: none; }
   .ov-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px 8px; }
   /* Its foot: a grabber to push it back up, above the app's tabs. */
-  .ov-sheet-foot { flex: none; display: flex; justify-content: center; align-items: center; height: 22px; margin-bottom: calc(58px + env(safe-area-inset-bottom)); touch-action: none; }
-  .ov-sheet-foot .ov-grabber { width: 38px; height: 5px; }
+  .ov-sheet-foot {
+    flex: none; display: flex; justify-content: center; align-items: center; gap: 8px; height: 34px; margin-bottom: calc(56px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border-soft); color: var(--muted); font-size: 12.5px; font-weight: 650; letter-spacing: 0.02em; touch-action: none; cursor: pointer;
+  }
+  .ov-sheet-foot .ov-grabber { width: 30px; height: 4px; }
   /* The app's tabs over its foot (the builder hides them). (The header holds them in a layer of its own: raised.) */
   body.ov-open:has(.phone-studio.builder-phone) .topbar { z-index: 36; }
   body.ov-open:has(.phone-studio.builder-phone) .topbar .nav { display: grid !important; }
