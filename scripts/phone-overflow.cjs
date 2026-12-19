@@ -48,7 +48,7 @@ const LINES = [
       const name = (el) => el.tagName.toLowerCase() + '.' + String(el.className.baseVal ?? el.className).trim().split(/\s+/).slice(0, 2).join('.');
       for (const el of document.querySelectorAll('body *')) {
         const rc = el.getBoundingClientRect();
-        if (!rc.width || !rc.height || el.closest('svg')) continue;
+        if (!rc.width || !rc.height || el.closest('svg') || getComputedStyle(el).visibility === 'hidden') continue;
         // Inside a box that scrolls sideways on purpose, or one that cuts it off (a line ending in …) and is itself
         // on screen: fine.
         let scroller = false;

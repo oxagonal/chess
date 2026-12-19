@@ -283,18 +283,18 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
 - **Stockfish's lines**: click a line to play its first move, or a move in it to play the line up to there. With a
   mouse, pointing at a move in a line shows a small board with the position after it, turned like yours.
 - **On a phone** the builder is full screen, like the Lichess app's analysis board: no tab bar at the bottom;
-  **‹** at the top left goes back to the page you came from (not another chapter you went through in the
-  builder or the Openings tab, which is the builder on a phone), or Home when you opened it straight.
+  **‹** at the top left opens the Openings overview (below), which has the way back to the page you came from;
+  opened from a training session, ‹ goes back to it.
 - **The Openings tab on a phone is the builder**: it opens where you last were in it (else all of your first color's
-  chapters), and the overview lives in a sheet under it. A slim bar along the foot of the screen, in the strip by
-  the home indicator, says *To do · Chapters · Progress*: tap one (or pull the bar up) and the sheet slides up to
-  half the screen with that part of the overview for the builder's chapter or color: *To do* (from your games,
-  today's reviews, the commonest gaps), *Chapters* (the list, model games, the map and the rest, your sets),
-  *Progress* (Memory, Coverage, In games). Drag it to all of the screen, or down to put it away (a flick goes on
-  to the next stop); tapping the dimmed board, Escape or going to another page puts it away too. Its scope picker
-  opens that chapter's or color's builder, with the sheet still open. Links to a chapter's or color's overview
-  (`#/repertoire?scope=…`) open its builder with the sheet on *To do*. **⌂** at the bar's left shows the app's
-  tabs, which the builder hides.
+  chapters), and the overview sits beside it. Swipe left to right on the builder (anywhere but the board, the move
+  strip and the grip, so piece drags and the strip still work) and the overview slides in from the left, following
+  your finger; swipe right to left, or tap *Board ›*, and it goes. **‹** at the builder's top left opens it too. Its
+  tabs are the overview's parts for the builder's chapter or color: *To do* (from your games, today's reviews, the
+  commonest gaps), *Chapters* (the list, model games, the map and the rest, your sets), *Progress* (Memory,
+  Coverage, In games). While it's open the app's tabs show at the foot, and *‹ (page)* at its top left goes back
+  to the page you came from. Its scope picker opens that chapter's or color's builder with the overview still
+  open; links to a chapter's or color's overview (`#/repertoire?scope=…`) open its builder with the overview on
+  *To do*.
 - **On a phone** the builder and the game review work like the Lichess and Chess.com apps: Stockfish sits
   at the top (switch it on or off there — phones keep their own engine settings, e.g. fewer lines), the
   board stays on screen, the moves, explorer, computer review and the rest are tabs under it (each

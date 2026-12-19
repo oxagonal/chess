@@ -44,7 +44,7 @@ import { EvalBar } from '../components/EvalBar';
 import { FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
 import { BoardControls, PaneButton, StepButtons, TOUCH_QUERY, useBoardWidth } from '../components/BoardControls';
 import { RepertoireHub, type HubPart } from './MapPage';
-import { OpeningsSheet, type SheetRequest } from '../components/OpeningsSheet';
+import { OpeningsOverview, type OverviewRequest } from '../components/OpeningsOverview';
 import { defaultScope } from '../components/ScopeSelect';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { InlineMoves } from '../components/InlineMoves';
@@ -134,7 +134,7 @@ function phoneBuilder(
   chapters: readonly Chapter[],
   collections: readonly Collection[],
   settings: Parameters<typeof scopeOf>[3],
-): { id: string; line?: string; at?: string; sheet?: SheetRequest } | undefined {
+): { id: string; line?: string; at?: string; sheet?: OverviewRequest } | undefined {
   const fallback = defaultScope(chapters);
   if (!fallback) return undefined;
   const last = lastBuilder();
@@ -150,7 +150,7 @@ function phoneBuilder(
   }
   const where = last && last.id === id ? { line: last.line, at: last.at } : {};
   if (!asked && !part && !view) return { id, ...where };
-  const sheet: SheetRequest = {
+  const sheet: OverviewRequest = {
     part: part === 'todo' || part === 'chapters' || part === 'progress' ? (part as HubPart) : view ? 'progress' : 'todo',
     scope: asked ?? undefined,
     view,
@@ -219,7 +219,7 @@ export function Builder({
   doneLabel?: string;
   choices?: string;
   /** On a phone: the Openings overview's sheet, asked for open (on a part, for a scope) by the address. */
-  sheet?: SheetRequest;
+  sheet?: OverviewRequest;
 }) {
   // Building your repertoire: the study third (the Plan tab) — not when opened from a training session, which counts already.
   useActivityClock(onDone ? undefined : { third: 'study', topic: 'openings', what: 'builder' });
@@ -440,6 +440,8 @@ export function Builder({
     ? { prob: reach.prob !== undefined && openingReach.prob ? Math.min(1, reach.prob / openingReach.prob) : undefined, loading: reach.loading || openingReach.loading }
     : undefined;
   const [flipped, setFlipped] = useState(false);
+  // Bumped by ‹ on a phone: the Openings overview slides in.
+  const [overviewSignal, setOverviewSignal] = useState(0);
   // The move whose annotation menu (symbols and note) is open, from a right-click.
   const [noteTarget, setNoteTarget] = useState<RepAnnotationTarget | null>(null);
   // Computers and tablets: a dockable "studio" (tabs, rows and columns you arrange; remembered per
@@ -985,17 +987,19 @@ export function Builder({
       onClose={() => setPasting(false)}
     />
   );
-  // On a phone the builder is full screen (no tab bar, like the Lichess app's analysis board): ‹ goes back
-  // to the page you came from (not another chapter of the builder, nor the Openings tab, which is the builder
-  // here), else Home.
+  // On a phone the builder is full screen (no tab bar, like the Lichess app's analysis board): ‹ opens the
+  // Openings overview beside it (as swiping left to right does), which has the way back to the page you came from
+  // (not another chapter of the builder, nor the Openings tab, which is the builder here) and the app's tabs.
+  // Opened from a training session or playing from memory: ‹ goes back to that page, else Home.
   const isBuilder = (h: string) => /^repertoire(\/|$)/.test(pageOf(h));
   const backTo = phone ? backTarget(isBuilder) : undefined;
+  const withOverview = phone && !zen && !onDone;
   const backButton = phone && !onDone && (
     <button
       className="small ghost back-btn"
-      onClick={() => (backTo ? (window.location.hash = backTo) : navigate(''))}
-      title={`Back to ${backTo ? pageName(backTo) : 'Home'}`}
-      aria-label={`Back to ${backTo ? pageName(backTo) : 'Home'}`}
+      onClick={() => (withOverview ? setOverviewSignal((n) => n + 1) : backTo ? (window.location.hash = backTo) : navigate(''))}
+      title={withOverview ? 'Openings overview (or swipe left to right)' : `Back to ${backTo ? pageName(backTo) : 'Home'}`}
+      aria-label={withOverview ? 'Openings overview' : `Back to ${backTo ? pageName(backTo) : 'Home'}`}
     >
       ‹
     </button>
@@ -1604,15 +1608,12 @@ export function Builder({
 
   // Phones: the board stays on screen; the moves, explorer, Stockfish and coverage are tabs under it
   // (Play from memory: just the status and the line), and the move buttons sit at the bottom.
-  // The Openings overview under it, as a sheet that pulls up from a bar at the foot (not while playing from
-  // memory, or opened from a training session).
-  const withSheet = !zen && !onDone;
   if (phone)
     return (
       <>
       <PhoneStudio
         page="builder"
-        className={`builder-phone ${zen ? 'zen' : ''} ${withSheet ? 'has-sheet' : ''}`}
+        className={`builder-phone ${zen ? 'zen' : ''}`}
         head={!zen && header}
         board={board}
         // The line's moves, like Chess.com's: a wheel the board follows, upright beside a smaller board, else
@@ -1690,7 +1691,15 @@ export function Builder({
           </>
         }
       />
-      {withSheet && <OpeningsSheet scope={repId} request={sheet} />}
+      {/* The Openings overview beside it (not while playing from memory, or opened from a training session). */}
+      {withOverview && (
+        <OpeningsOverview
+          scope={repId}
+          request={sheet}
+          open={overviewSignal}
+          back={backTo ? { label: pageName(backTo), go: () => (window.location.hash = backTo) } : undefined}
+        />
+      )}
       </>
     );
 
