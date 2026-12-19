@@ -16,6 +16,7 @@ import { MISS_REASONS, type MissReason } from '../lib/tacticCards';
 import { parseSquare } from 'chessops/util';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { typingIn } from '../lib/typing';
+import { onlyMoveIn } from '../services/tactics';
 
 const LICHESS = 'https://lichess.org';
 
@@ -197,6 +198,39 @@ export function PuzzleSolver({
   // The whole how-to the first time; after that, a line.
   const [howTo] = useState(() => !toldHowToWrite);
   const side = you === 'white' ? 'White' : 'Black';
+  /**
+   * Once it's over, playing on: where the side that solved has only one good move (Stockfish's best, every
+   * other move far worse), the board stops there and asks for it before Stockfish's lines show — the move a
+   * tactic hangs on (19.gxf5 Nxf5 20.Qxb4!) is worth finding, not reading. Per position, so it asks once.
+   */
+  const [only, setOnly] = useState<
+    | { id: string; key: string; status: 'checking' }
+    | { id: string; key: string; status: 'ask' | 'found' | 'shown'; uci: string; san: string; best: Score; second: Score; tried?: string }
+    | null
+  >(null);
+  const onlyAsked = useRef(new Map<string, Awaited<ReturnType<typeof onlyMoveIn>> | null>());
+  const askOnlyMove = (id: string) => {
+    const n = tree.get(id);
+    if (n.pos.turn !== you || n.pos.isEnd() || n.tags.includes('solution')) return;
+    const seen = onlyAsked.current.get(n.key);
+    if (seen === null) return; // looked: none here
+    const ask = (r: NonNullable<Awaited<ReturnType<typeof onlyMoveIn>>>) => {
+      const san = playUci(n.pos, r.uci)?.san;
+      setOnly(san ? { id, key: n.key, status: 'ask', uci: r.uci, san, best: r.best, second: r.second } : null);
+    };
+    if (seen) return ask(seen);
+    setOnly({ id, key: n.key, status: 'checking' });
+    void onlyMoveIn(n.pos)
+      .catch(() => undefined)
+      .then((r) => {
+        onlyAsked.current.set(n.key, r ?? null);
+        setOnly((o) => {
+          if (o?.id !== id) return o;
+          const san = r && playUci(n.pos, r.uci)?.san;
+          return r && san ? { id, key: n.key, status: 'ask', uci: r.uci, san, best: r.best, second: r.second } : null;
+        });
+      });
+  };
 
   // The opponent's move that sets it up, then your turn. (Picked up again: straight where you were.)
   useEffect(() => {
@@ -634,10 +668,23 @@ export function PuzzleSolver({
     if (phase === 'done' && better === 'active') return void betterMoveTry(uci);
     if (phase === 'done' && relearn === 'active') return relearnMove(uci);
     if (phase === 'done') {
+      // Asked for the only move here: it, or try again.
+      if (only?.status === 'ask' && only.id === cursor) {
+        const played = playUci(node.pos, uci);
+        if (!played) return;
+        if (played.uci !== only.uci) {
+          setOnly({ ...only, tried: played.san });
+          flashFor('bad');
+          return;
+        }
+        flashFor('good');
+        setOnly({ ...only, status: 'found', tried: undefined });
+      }
       const id = tree.add(cursor, uci, 'explore');
       if (id) {
         setCursor(id);
         bump();
+        askOnlyMove(id);
       }
       return;
     }
@@ -918,10 +965,55 @@ export function PuzzleSolver({
             )}
           </div>
         );
-  // Stockfish once it's all over — not while a better move is still to find (it would give it away).
-  const engineEl = phase === 'done' && (!betterMove || better === 'done') && (
-    <EnginePanel fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} />
-  );
+  // Stockfish once it's all over — not while a better move is still to find (it would give it away), nor
+  // while the board asks for an only move (its lines would too).
+  const onlyHere = only && (only.id === cursor || ((only.status === 'found' || only.status === 'shown') && tree.get(cursor).parent === only.id)) ? only : undefined;
+  const asking = onlyHere?.status === 'checking' || onlyHere?.status === 'ask';
+  const mover = node.pos.turn === 'white' ? 'White' : 'Black';
+  const onlyEl =
+    phase === 'done' &&
+    onlyHere &&
+    (onlyHere.status === 'checking' ? (
+      <div className="only-move muted small">Stockfish is looking at this position…</div>
+    ) : onlyHere.status === 'ask' ? (
+      <div className="only-move ask">
+        <div>
+          <b>Only move.</b> {mover} has one move here that holds ({formatEvalShort(onlyHere.best)}; the next best is {formatEvalShort(onlyHere.second)}). Find it.
+        </div>
+        {onlyHere.tried && <div className="bad-text small">✗ Not {onlyHere.tried}. Try again.</div>}
+        <div className="row">
+          <button
+            className="small"
+            onClick={() => {
+              const id = tree.add(onlyHere.id, onlyHere.uci, 'explore');
+              setOnly({ ...onlyHere, status: 'shown', tried: undefined });
+              if (id) {
+                setCursor(id);
+                bump();
+              }
+            }}
+          >
+            Show it
+          </button>
+        </div>
+      </div>
+    ) : (
+      <div className={`only-move ${onlyHere.status === 'found' ? 'found' : ''}`}>
+        {onlyHere.status === 'found' ? '✓ ' : ''}
+        <b>{onlyHere.san}</b> was the only move: {formatEvalShort(onlyHere.best)}, and the next best {formatEvalShort(onlyHere.second)}.
+      </div>
+    ));
+  const engineEl =
+    phase === 'done' &&
+    (!betterMove || better === 'done') &&
+    (asking ? (
+      onlyEl
+    ) : (
+      <>
+        {onlyEl}
+        <EnginePanel fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} />
+      </>
+    ));
   const treeEl = <MoveTreeView tree={tree} cursor={cursor} onSelect={go} wrong={wrong} from={phone ? built.beforeId : undefined} />;
 
   // A phone's move strip (the builder's): the line to the board's position, and once it's over the solution
@@ -1063,6 +1155,7 @@ export function PuzzleSolver({
     if (id) {
       setCursor(id);
       bump();
+      askOnlyMove(id);
     }
   }
 }

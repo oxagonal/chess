@@ -236,6 +236,10 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   the win slip: it's a draw now"), asked one position at a time in the background. "Done reviewing" turns your mistakes — the crucial
   swings, the missed tactics, your blunders they let you off, and the moves you marked ? or ?? yourself —
   into puzzles that come back spaced (on the Games tab, *Your mistakes*).
+  **The only move**: once any puzzle is over and you play on, wherever the side that solved it has just one
+  good move (Stockfish's best, every other move far worse: 19.gxf5 Nxf5 20.Qxb4!, +1.7 where the next best
+  is −4.7), the board stops and asks you to find it before Stockfish's lines show. That's the move a tactic hangs
+  on: try again if you miss, or *Show it*. Each position is asked once.
   **3×3** (after Noël Studer, part of the quick review): the moments of a game — every mistake and blunder of
   yours (a cleaner game makes up three with its biggest inaccuracies), or a move you pick because something
   felt wrong (take one out with *Not this moment*) — and three whys at

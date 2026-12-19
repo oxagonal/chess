@@ -62,6 +62,14 @@ function whiteChance(s: { cp?: number; mate?: number }): number {
 export const ONLY_MOVE = 10;
 
 /**
+ * The engine's best move is the only good one: the next best is ONLY_MOVE of win chance or more behind it
+ * (19.gxf5 Nxf5 20.Qxb4, +1.8, where the next best is −4.7). Not when it's the only legal move (nothing to find).
+ */
+export function isOnlyMove(t: TopTwo): boolean {
+  return !!t.second && Math.abs(whiteChance(t.best) - whiteChance(t.second)) >= ONLY_MOVE;
+}
+
+/**
  * A solution as a Lichess puzzle has it: it goes on only while your move is the only good one. Each of
  * your moves after the first (the first is judged on its own: another one that holds counts too) is
  * looked at; where the engine's best isn't the line's move, or a second move is about as good, the

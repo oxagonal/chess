@@ -7,7 +7,7 @@ import { db } from '../db/db';
 import { keyOf, legalDests, playSan, playUci, posFromFen, startPos, type Color } from '../lib/chess';
 import { winChanceOf, type Score } from '../lib/review';
 import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, LINE_VERSION, mistakeAt, needsLine, needsUpgrade, solutionLine, staleGameCard, worthACard, type GameMistake, type TacticCard } from '../lib/tacticCards';
-import { onlyMovesLine, type TopTwo } from '../lib/lineGain';
+import { isOnlyMove, onlyMovesLine, type TopTwo } from '../lib/lineGain';
 import type { Position } from 'chessops/chess';
 import { puzzleStart } from '../lib/puzzle';
 import type { StoredGame } from '../lib/types';
@@ -198,6 +198,17 @@ async function topTwo(pos: Position): Promise<TopTwo | undefined> {
   const [a, b] = lines;
   if (!a?.moves[0]) return undefined;
   return { best: { uci: a.moves[0], cp: a.eval.cp, mate: a.eval.mate }, ...(b ? { second: { cp: b.eval.cp, mate: b.eval.mate } } : {}) };
+}
+
+/**
+ * The move a position hangs on, if there's one: the engine's best, when every other move is far worse
+ * (isOnlyMove) — 20.Qxb4 after 19.gxf5 Nxf5, the reason 19.gxf5 works. With the two evaluations (White's
+ * view). Undefined when there isn't one, it's the only legal move, or the engine can't say.
+ */
+export async function onlyMoveIn(pos: Position): Promise<{ uci: string; best: Score; second: Score } | undefined> {
+  const t = await topTwo(pos).catch(() => undefined);
+  if (!t?.second || !isOnlyMove(t)) return undefined;
+  return { uci: t.best.uci, best: { cp: t.best.cp, mate: t.best.mate }, second: t.second };
 }
 
 /**

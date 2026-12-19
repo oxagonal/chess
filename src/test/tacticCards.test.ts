@@ -257,3 +257,21 @@ describe('a game puzzle ends where your move stops being the only good one', () 
     expect(await onlyMovesLine(start, line, topTwo)).toEqual(['e2e4']);
   });
 });
+
+describe('isOnlyMove', () => {
+  it("is the engine's best when every other move is far worse (19.gxf5 Nxf5 20.Qxb4: +1.8, next −4.7)", async () => {
+    const { isOnlyMove } = await import('../lib/lineGain');
+    expect(isOnlyMove({ best: { uci: 'h4b4', cp: 180 }, second: { cp: -467 } })).toBe(true);
+    // Black's only move, from White's side: −1.0 against +3.0.
+    expect(isOnlyMove({ best: { uci: 'e7e5', cp: -100 }, second: { cp: 300 } })).toBe(true);
+    // Mate or nothing.
+    expect(isOnlyMove({ best: { uci: 'd1h5', mate: 2 }, second: { cp: 20 } })).toBe(true);
+  });
+  it('is not when another move is about as good, or when it is the only legal move', async () => {
+    const { isOnlyMove } = await import('../lib/lineGain');
+    expect(isOnlyMove({ best: { uci: 'e2e4', cp: 40 }, second: { cp: 25 } })).toBe(false);
+    // Both win easily: the win chance barely differs.
+    expect(isOnlyMove({ best: { uci: 'a1a8', cp: 900 }, second: { cp: 700 } })).toBe(false);
+    expect(isOnlyMove({ best: { uci: 'e8f8', cp: -50 } })).toBe(false);
+  });
+});

@@ -2857,3 +2857,11 @@ a.struct-game .res.draw { color: var(--muted); }
   .lm-legend { font-size: 11.5px; }
 }
 .lm-board { width: 100%; max-width: 320px; aspect-ratio: 1; border-radius: 6px; overflow: hidden; }
+
+/* ---------- puzzles: the only move, asked for once it's over ---------- */
+/* Playing on after a puzzle: where the side that solved has one good move, the board asks for it before
+   Stockfish's lines show. */
+.only-move { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--border-soft); font-size: 14px; line-height: 1.4; }
+.only-move.ask { border-color: var(--accent); }
+.only-move.found { border-color: var(--good); }
+.only-move.muted { background: transparent; }
