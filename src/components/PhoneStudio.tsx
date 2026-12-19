@@ -38,10 +38,10 @@ const SIDE_BAR = 24;
 const SIDE_BUTTONS = 58;
 /** …or for the move strip to stand there, upright and thin (a move's figurine and squares, its number small),
  * with the buttons above it… */
-const SIDE_WHEEL = 54;
+export const SIDE_WHEEL = 54;
 /** …or, with room for both, the strip alone on your thumb's side and the buttons in a column on the board's
  * other side (so the board sits nearer your thumb, and its far edge is in reach). */
-const SIDE_BUTTONS_COL = 44;
+export const SIDE_BUTTONS_COL = 44;
 const SIDE_SPLIT = SIDE_WHEEL + 6 + SIDE_BUTTONS_COL;
 
 /** True inside the strip above the board while the evaluation bar is shown beside the board. */

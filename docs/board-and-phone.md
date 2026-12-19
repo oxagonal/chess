@@ -88,8 +88,10 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   thumb* (in Settings, training's options, the puzzles' settings and the builder's ⋯ → View) puts the main
   buttons of the bottom row on that side (Continue, Show move, Check, Next, Replay; + Add line in the builder),
   and "Keep trying" under the thumb when you ask for a puzzle's solution. Made small enough with the grip, the
-  board leaves room beside it: the move strip stands there on that thumb's side, with its buttons (the builder,
-  training, the game review, model games and the endgame analysis board); the board keeps its size. The same
+  board leaves room beside it: the move strip stands there on that thumb's side, with its buttons above it (the
+  builder, training, the game review, model games and the endgame analysis board); smaller still, the buttons
+  move to a column on the board's other side, low down, so the board sits nearer your thumb (training and model
+  games as the builder); the board keeps its size. The same
   move strip (a wheel the board follows, piece icons if you chose them) is on every phone board you step
   through: model games (your guesses green or red, the opening played for you dimmed), puzzles (under the
   board, instead of the arrows; while you solve it shows only the moves up to where you are), the endgame

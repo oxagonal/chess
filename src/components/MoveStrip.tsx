@@ -310,9 +310,10 @@ export function useStripBeside(box: RefObject<HTMLElement | null>, board: RefObj
     const set = (beside: boolean, wide: boolean) => setState((st) => (st.beside === beside && st.wide === wide ? st : { beside, wide }));
     if (!b || !bd) return set(false, false);
     const check = () => {
-      // (Room for the strip, upright, its buttons under it or beside it, and the gap.)
+      // (Room for the strip, upright, and the gap; then also for the buttons' own column on the board's other
+      // side and its gap: the builder's sizes, PhoneStudio's SIDE_WHEEL 54 and SIDE_BUTTONS_COL 44.)
       const room = b.clientWidth - bd.getBoundingClientRect().width;
-      set(room >= 68, room >= 120);
+      set(room >= 8 + 54, room >= 8 + 54 + 8 + 44);
     };
     const ro = new ResizeObserver(check);
     ro.observe(b);

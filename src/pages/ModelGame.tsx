@@ -5,6 +5,7 @@ import { db } from '../db/db';
 import { saveStudy, updateModelGame, useModelGame } from '../db/modelGames';
 import { Board, type Arrow } from '../components/Board';
 import { useBoardScale } from '../components/BoardGrip';
+import { SIDE_BUTTONS_COL, SIDE_WHEEL } from '../components/PhoneStudio';
 import { modelGamesHref } from '../components/ModelGames';
 import { Empty } from '../components/ui';
 import { MoveStrip, StripButton, useStripBeside } from '../components/MoveStrip';
@@ -191,7 +192,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const boardSize = useBoardScale('model', () => {
     // (Soft stops where the move strip just fits beside the board: buttons under it, or in a column of their own.)
     const w = phoneBox.current?.clientWidth;
-    return w ? [w - 8 - 72, w - 8 - 116] : [];
+    return w ? [w - 8 - SIDE_WHEEL, w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL] : [];
   });
   // On a phone, the move strip beside the board when it's small enough (on your thumb's side), else under it.
   const phoneBox = useRef<HTMLDivElement>(null);
@@ -361,14 +362,22 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
           </div>
         </div>
         <div className={`tp-board-row ${beside ? (thumbRight ? 'right' : 'left') : ''}`}>
+          {/* Beside a smaller board: the move strip on your thumb's side, its buttons above it; with room for both, the
+              buttons in a column on the board's other side, low down (the board nearer your thumb), as in the builder. */}
+          {beside && besideWide && (
+            <div className="tp-far-buttons">
+              {phoneExtras}
+              {phoneButtons}
+            </div>
+          )}
           <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
             {board}
           </div>
           {beside && (
-            <div className={`tp-side-strip ${besideWide ? 'wide' : ''}`}>
-              {phoneExtras}
+            <div className="tp-side-strip">
+              {!besideWide && phoneExtras}
+              {!besideWide && phoneButtons}
               {phoneStrip(true)}
-              {phoneButtons}
             </div>
           )}
         </div>

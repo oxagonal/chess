@@ -1359,8 +1359,14 @@ button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good
 .tp-board-row { flex: none; display: flex; justify-content: center; gap: 8px; }
 /* The move strip: sideways under the board, or upright beside a smaller one (MoveStrip). */
 .tp-strip { flex: none; }
-.tp-side-strip { flex: 1 1 0; min-width: 0; max-width: 72px; align-self: stretch; }
-.tp-side-strip.wide { max-width: 116px; }
+.tp-side-strip { flex: none; width: 54px; min-width: 0; align-self: stretch; }
+/* With room for both: the buttons in a column of their own on the board's other side, low down (+ the main one at the
+   foot), as in the builder. */
+.tp-far-buttons { flex: none; width: 44px; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; }
+.tp-far-buttons > .ps-strip-buttons { flex-direction: column; align-items: stretch; gap: 4px; }
+.tp-far-buttons .strip-btn { width: 100%; height: 44px; }
+.tp-far-buttons .strip-btn.mini { height: 24px; }
+.tp-far-buttons .fen-btn.slim { flex-direction: column; align-items: stretch; }
 /* What the line is (New line, from memory…), at the top of the feedback box's room. */
 .tp-line-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 4px; }
 .tp-line-head > h3 { font-size: 13px; color: var(--muted); font-weight: 650; }
