@@ -110,8 +110,9 @@ export async function dropAccountGames(playerId: string, site: Site, accounts: s
 }
 
 export async function deletePlayer(id: string) {
-  await db.transaction('rw', db.players, db.playerGames, async () => {
+  await db.transaction('rw', db.players, db.playerGames, db.playerIndex, async () => {
     await db.playerGames.where('playerId').equals(id).delete();
+    await db.playerIndex.where('id').between(`${id}|`, `${id}|\uffff`).delete();
     await db.players.delete(id);
   });
   notePlayerGamesGone(id);

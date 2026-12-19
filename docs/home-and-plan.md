@@ -1,0 +1,103 @@
+# Home, Plan and the 1/3 rule
+
+Where a session starts (Home), how the tabs are laid out, and the Plan tab: your week, the 1/3 split, game picks and the stop rule.
+
+- **Getting started** (Home) — for someone new: no account, everything stays in the browser. Five steps that tick
+  themselves off (make a first chapter, learn its moves, your accounts and rating, bring in your games, fill your
+  gaps), each opening to say how and with a button there (Settings opens at the right section); *Try a sample
+  chapter* adds a small Italian Game and Caro-Kann to try everything on. *Optional extras*: sync between devices
+  (a GitHub token with only the gist box ticked), the YouTube key, adding it to a phone's home screen, and where
+  the data lives. For a new person it comes first on Home; Hide puts it away (Settings → Data brings it back).
+- **Today** (Home) — the day's training as one list with one button, puzzles first: a block of puzzles (with
+  the ones to solve again, and your tactics time this week against its share), then game review (the latest
+  game you haven't reviewed, then the one before it, until you've done the day's number, 3 unless you change
+  it in Settings), then the opening moves that are due
+  (new moves only once those are done, so a backlog doesn't grow), and an endgame when one is due. Each step
+  says how big it is and checks itself off once it's done (a block's worth of puzzles today, the day's
+  game reviews, nothing due), and the button goes to the next one. Something you started and left (a training
+  session, a puzzle block, an endgame drill) turns its step into Resume, and the end of each step offers the
+  next one on the list: a puzzle block's main button is the next thing today, not more puzzles.
+- **The tabs follow the 1/3 rule** (tactics · your games · study): **Home · Study · Tactics · Games · Plan ·
+  Settings**. *Study* opens a menu of its parts, each a page of its own: **Openings** (your repertoire:
+  chapters, the builder, training, model games, Out of book), **Positional** (the pawn structures your games
+  reach and their plans) and **Endgames**; each shows what's due in it, and the Study tab the total. *Tactics*
+  is puzzles and the ones you missed. *Games* is your games, their reviews and their mistakes to solve again.
+  Each tab, and each part of Study, takes you back to where you were in it; old addresses (#/repertoire,
+  #/puzzles, #/endgames) still work.
+- **Plan tab, planning first.** At the top, **Today**: today's slots from your week plan (each with a Start
+  button to its third; *Whole week* shows and edits every slot), or, with nothing planned today, the third
+  furthest behind this week with a button to it. Then **Your games**: the next session by your stop rule, and
+  your last three playing sessions with the games picked from each as worth reviewing (below), why each one
+  (*You were +2.6 and lost*), ✓ once reviewed and a *Review* button; while the computer is still going through a
+  session's games it says so ("more picks may come"). Then the stop rule. Everything after that is under
+  **How it went**.
+- **Game picks: review 2–3 games a session, not all of them.** At blitz volume reviewing every game doesn't
+  happen, and a pile of 85 makes you review none. The computer looks at your last two days' games in the
+  background (quickly, at depth 10, while the app is open and on screen; it steps aside while you have a game's
+  review open, and *Analyze my new games in the background* in Settings turns it off). From its evaluations each
+  session gives up to three picks, most worth it first: a loss after being clearly better (70%+ to win), a
+  draw from a winning position (80%+), the biggest swing on one of your moves, a loss on time; a won game counts
+  half. The rest count as looked at. Picked games' mistakes become puzzles as soon as they're analyzed (only
+  the picks, so the puzzle queue doesn't flood). The *next game to review* (Home's Today list, after *Done
+  reviewing*) is the newest pick not reviewed yet, or an over-the-board game.
+- **Plan tab: the 1/3 rule** (Noël Studer), under *How it went* — training time split evenly between tactics, your games (playing
+  and reviewing them) and study (one topic at a time; openings at most a third — a warning says when they take
+  more). Time is recorded as you use the app (training, the builder, game review, puzzles — only while it's on
+  screen and you're using it), games you play count from their clocks (the speeds you choose), and time away
+  from the app is logged by hand. Today, this week, last week or 30 days against your weekly hours (today:
+  against what your week plan has for today, by third, else a seventh of the week), what's furthest
+  behind with a button to it; your week's plan (at the top, above) has slots with a day, time, third and the
+  exact task (removing one asks first). A ring
+  shows the time by third and part (tactics orange; playing and reviewing in blues; openings, endgames,
+  positional play and other in violets; openings split into *train*, solid, and *build*, the time in the builder,
+  striped), with white tick marks where each third would end if they were even. Each
+  third is labeled on the chart beside its slices (under the ring on a phone): its time against its target and
+  its parts. A colored square stands for a slice, so a third made of parts (your games, study) is labeled by
+  name and its parts carry the colors. Your games show how many of the picked ones you've reviewed (the goal
+  is all of those, not every game), a link to the latest one that isn't, and a warning once more than one
+  session's picks (3) are waiting. Under it, what your
+  reviews say: the *Work on* tags on the last 30 days' games, counted, and the study topic most of them point
+  to (opening prep and traps: openings; endgames; king safety, positional misunderstandings, converting and
+  defending: positional play), with a button to make it your study focus. *Looking back*:
+  the last 4, 8 or 12 weeks side by side — training time by third against your weekly hours, games, score and
+  rating per speed, and your sessions checked against your stop rule: where it said stop, whether you kept
+  playing, and how you scored in the games after "stop" against the ones before (weeks with nothing at all fold
+  into one line, and the weekly average starts at the first week with anything recorded). The stop rule comes first.
+  *Your days*, under the ring, zooms Year / Month / Day. **Month**: a small ring a day (its time split by third,
+  the time in the middle, bold once it reached that day's plan; a dot under a day with picked games not reviewed).
+  **Year** (half a year on a phone, a year where there's room): a square a day, as big as its time against its
+  plan (more doesn't make it bigger: showing up counts, not grinding) and colored by what the time went to —
+  near-white when it was split like your plan, else the third that took over (a day of only playing is blue);
+  tap one for its numbers and *Open day*. **Day**: the big ring for that day, your playing sessions (games less
+  than 45 minutes apart) as strips of squares — won green, drew gray, lost dark, ✓ once reviewed, a green ring
+  around the picked ones, each opening its review — with the score, the rating from the first game to the last, and a line where your stop rule would have
+  said stop (and how the games after it went), then the time recorded that day (✕ deletes one).
+- **Stop rule** (Plan tab) — pick it before you play: stop after so many games, losses in a row, rating points
+  down, or a loss on time. Games less than 45 minutes apart count as one session. Once it says stop, it keeps
+  saying so for two hours: a win after it (which ends a losing streak) or a break that starts a new session
+  doesn't undo it, and it says how many games you've played since, how they went and how long it holds.
+  Home tells you when you hit it, and your phone can too: an iPhone/iPad Shortcut runs when you open Chess.com, asks `/api/stop` about your
+  latest Chess.com and Lichess games, and sends you back to the Home Screen if it says STOP. With device sync
+  on, the rule lives in a private gist that Tabiya keeps up to date, so you only ever change it in Tabiya.
+  That check only runs when you open the app, so for the games you play without leaving it there's *Notify me
+  when to stop*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) looks at
+  your games every minute while you're playing (every 10 seconds once one more loss would hit your rule, with a
+  heads-up right then, before you press New game) and sends a notification the moment your rule says stop,
+  then, if you keep playing, the running total since (won 4, lost 8 and 40 points down) at most every half
+  hour, not after every game; the rule saying stop again within those two hours is the same stop (on an
+  iPhone, from Tabiya on the Home Screen). Daily games don't count toward a
+  session. It asks Chess.com for your games as they are right now: the plain address is served from a copy
+  that can be 3–4 minutes old, long enough to start the next game before a notice arrives; asked fresh, a
+  game shows up about 10 seconds after it ends. It can't quietly stop: each look books the next one before it starts, it reads only the newest end
+  of Chess.com's month of games (a busy month runs to 5 MB, and reading all of it every minute could be cut
+  off by Cloudflare's limits), and when a phone drops its notifications the watcher keeps a note of it. Each
+  time Tabiya opens it asks the watcher how it's doing, starts it again if it stopped looking, hands it a
+  renewed subscription, and if only you can fix it (notifications turned off) says so on Home and the Plan
+  tab. The Plan tab also shows how late your games show up on Chess.com, since a notice can only come after.
+- **Ratings hidden** (Settings → Ratings, on by default) — yours, your opponents' and puzzles' ratings, and what
+  you gained or lost, aren't shown anywhere: the games list, the game review, the Plan tab's sessions and look back,
+  review picks and puzzles. A stop rule's "points down" is only offered while they're shown. After Noël Studer's
+  [rating mindset](https://nextlevelchess.com/chess-rating-mindset/): judge your progress by your play, not a number
+  that swings with every game. The explorer's rating bands and Stockfish's strength in practical endgames stay.
+
+[← Back to the README](../README.md)

@@ -14,7 +14,8 @@ import { EQUAL_MARGIN, QUIET_MOVES } from '../lib/sharp';
 import { holdingAfter } from '../services/sharpness';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { PlayersBar, filterBySource, useGrowingIndex, useHeldGames, usePlayerGames, useScoutPlayerId, type ScoutSource } from './PlayersScout';
+import { PlayersBar, filterBySource, scoutFilter, useHeldGames, usePlayerGames, useScoutIndex, useScoutPlayerId, type ScoutSource } from './PlayersScout';
+import { MISS, lookupPlayerPosition, lookupPlayerPositionNow, prefetchPlayerPosition } from '../services/playerIndex';
 import { accountsOf, siteName } from '../lib/players';
 import { useRecentGames } from '../hooks';
 import { GameRangeSelect } from './GameRangeSelect';
@@ -324,11 +325,26 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   const [playerId, setPlayerId] = useScoutPlayerId();
   const [playerAs, setPlayerAs] = useState<Color>(opposite(color));
   useEffect(() => setPlayerAs(opposite(color)), [color]);
-  const scout = usePlayerGames(tab === 'players' ? playerId : undefined);
-  const { loading: reading } = useHeldGames(tab === 'players' ? playerId : undefined);
+  // Their moves come from their games' position index (services/playerIndex): only the position on
+  // the board is read, not their games (a player can have 150,000).
+  const { summary: scout, index: scoutIndex, win: scoutWin, extra: scoutExtra } = useScoutIndex(tab === 'players' ? playerId : undefined);
   const [playerSource, setPlayerSource] = useState<ScoutSource>('all');
-  const scoutGames = useMemo(() => (scout ? filterBySource(scout.games, playerSource) : undefined), [scout, playerSource]);
-  const { ready: scoutReady, counting } = useGrowingIndex(scoutGames, playerAs, playerId && `${playerId}|${playerSource}`, scout?.alts);
+  const scoutReady = scoutIndex.ready;
+  const counting = scoutIndex.counting;
+  const player = scout?.player;
+  const filter = useMemo(() => (player && scoutWin ? scoutFilter(player, scoutWin, playerAs, playerSource) : undefined), [player, scoutWin, playerAs, playerSource]);
+  // What the Players tab reads, as one thing (a new one whenever the answer may change).
+  const scoutLookup = useMemo(
+    () => (playerId && scoutReady && filter ? { playerId, ready: scoutReady, filter, extra: scoutExtra } : undefined),
+    [playerId, scoutReady, filter, scoutExtra],
+  );
+  // The position's rows are read while the rest loads (the player, settings, your games vs them).
+  useEffect(() => {
+    if (tab === 'players' && playerId) prefetchPlayerPosition(playerId, fenKey, playerAs);
+  }, [tab, playerId, fenKey, playerAs]);
+  // The List view lists their games themselves: read when it's shown.
+  const listScout = usePlayerGames(tab === 'players' && view === 'games' ? playerId : undefined);
+  const { loading: reading } = useHeldGames(tab === 'players' && view === 'games' ? playerId : undefined);
   // Their other accounts' games (a speedrun account…), counted apart in their own color.
   const altNames =
     tab === 'players' && scout?.alts && playerSource !== 'otb'
@@ -341,20 +357,62 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   const paramsKey = params ? paramsLabel(params) : tab;
 
   useEffect(() => onExplorerStatus((s) => setWaitUntil(s.waitingUntil)), []);
-  // What this tab reads (`scoutReady` is a new object each time more games are counted in). A count
+  // What this tab reads (`scoutLookup` is a new object each time more games are counted in). A count
   // finishing in the background doesn't reload another tab.
-  const counted = tab === 'mine' ? mine : tab === 'players' ? scoutReady : undefined;
+  const counted = tab === 'mine' ? mine : tab === 'players' ? scoutLookup : undefined;
 
   // OTB: the counts are filtered here, so a change of filter doesn't fetch again.
   const otbFilterKey = JSON.stringify(settings.otbFilter);
   const [otbGames, setOtbGames] = useState<number>();
+  // Which player and choice of games the answer shown is for (Players tab).
+  const scoutShown = useRef('');
   useEffect(() => {
     setError(undefined);
     setNeedsLogin(false);
-    if (tab === 'mine' || tab === 'players') {
-      setData((tab === 'mine' ? mine : scoutReady?.index)?.get(fenKey));
+    if (tab !== 'players') scoutShown.current = '';
+    if (tab === 'mine') {
+      setData(mine?.get(fenKey));
       setLoading(false);
       return;
+    }
+    if (tab === 'players') {
+      setLoading(false);
+      if (!scoutLookup) {
+        setData(undefined);
+        scoutShown.current = '';
+        return;
+      }
+      const { playerId: id, filter: f, extra } = scoutLookup;
+      const shownFor = `${id}|${f.color}|${f.online}|${f.db}`;
+      // Read already (the positions after the commonest moves are read ahead): straight away.
+      const now = lookupPlayerPositionNow(id, fenKey, f, extra);
+      if (now !== MISS) {
+        setData(now);
+        scoutShown.current = shownFor;
+        return;
+      }
+      // Else a few small rows read from the database: the last answer for these games stays up meanwhile.
+      if (scoutShown.current !== shownFor) {
+        setData(undefined);
+        setLoading(true);
+      }
+      let off = false;
+      lookupPlayerPosition(id, fenKey, f, extra).then(
+        (d) => {
+          if (off) return;
+          setData(d);
+          setLoading(false);
+          scoutShown.current = shownFor;
+        },
+        (e: Error) => {
+          if (off) return;
+          setError(e.message);
+          setLoading(false);
+        },
+      );
+      return () => {
+        off = true;
+      };
     }
     if (tab === 'otb') {
       if (!settings.loaded) return;
@@ -491,7 +549,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         : undefined;
   const whose = tab === 'mine' ? 'your games' : `${scout?.player.name ?? 'their'} games`;
   const myGames = useMemo(() => games?.filter((g) => g.userColor === color), [games, color]);
-  const theirGames = useMemo(() => scoutGames?.filter((g) => g.userColor === playerAs), [scoutGames, playerAs]);
+  const theirGames = useMemo(() => (listScout ? filterBySource(listScout.games, playerSource).filter((g) => g.userColor === playerAs) : undefined), [listScout, playerSource, playerAs]);
   // A Lichess position read before the explorer was asked for its example games: asked again, fresh, when you want them.
   const [sample, setSample] = useState<{ key: string; top?: TopGame[]; recent?: TopGame[]; busy?: boolean; error?: string }>();
   const askGames = () => {
@@ -873,9 +931,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         ) : tab === 'mine' ? (
           <LocalGames fenKey={fenKey} games={myGames} orientation={color} onPlay={onPlay} mine />
         ) : tab === 'players' ? (
-          scoutReady ? (
-            <LocalGames fenKey={fenKey} games={theirGames} orientation={color} onPlay={onPlay} mine={false} />
-          ) : null
+          theirGames ? <LocalGames fenKey={fenKey} games={theirGames} orientation={color} onPlay={onPlay} mine={false} /> : null
         ) : loading && !data ? (
           <div className="muted">Loading…</div>
         ) : !data || !total ? (

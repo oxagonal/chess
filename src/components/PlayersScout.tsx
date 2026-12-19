@@ -12,8 +12,9 @@ import type { DbLink, Player, StoredGame } from '../lib/types';
 import type { NameEntry } from '../lib/gamesdb';
 import { searchPlayers } from '../services/gamesdb';
 import { MoreMenu, fmtDate, timeAgo } from './ui';
-import { growingIndex, type IndexState } from '../lib/growingIndex';
 import { scoutGamesStore, type HeldGames } from '../services/scoutGames';
+import { playerIndexStore, type PlayerIndexState } from '../services/playerIndex';
+import { buildPart, countParts, type GameFilter, type Part } from '../lib/positionIndex';
 
 const STORE_KEY = 'chess-prep:scoutPlayer';
 
@@ -38,18 +39,23 @@ export function useScoutPlayerId(): [string | undefined, (id: string | undefined
   return [id, set];
 }
 
-export interface ScoutGames {
+/** What the player bar shows of a scouted player. */
+export interface ScoutSummary {
   player: Player;
-  /** Every known game, `userColor` = the player's color. */
-  games: StoredGame[];
   /**
    * online = downloaded from Lichess / Chess.com (alt: of those, from their other accounts), db = from
-   * the over-the-board database, otb = yours vs them, pgn = pasted.
+   * the over-the-board database, otb = yours vs them, pgn = pasted. Not yet while their downloaded
+   * games are first counted into their position index.
    */
-  counts: { online: number; alt: number; db: number; otb: number; pgn: number };
+  counts?: { online: number; alt: number; db: number; otb: number; pgn: number };
   newest?: number;
   /** With other accounts: which games are from them (counted apart in the explorer), and a key naming them. */
   alts?: { key: string; isAlt: (g: StoredGame) => boolean };
+}
+
+export interface ScoutGames extends ScoutSummary {
+  /** Every known game, `userColor` = the player's color. */
+  games: StoredGame[];
 }
 
 /** Which of a player's games are from their other accounts. */
@@ -60,6 +66,62 @@ export function altsOf(player: Player): ScoutGames['alts'] {
   if (!keys.length) return undefined;
   const set = new Set(keys);
   return { key: keys.join(','), isAlt: (g) => g.source !== 'otb' && set.has(`${g.source}:${g.account}`) };
+}
+
+/** `${site}:${account}` of a player's other accounts (whose games are counted apart). */
+export const altKeysOf = (player: Player): string[] =>
+  accountsOf(player)
+    .filter((a) => a.alt)
+    .map((a) => a.key);
+
+
+export interface ScoutIndex {
+  /** For the player bar (null: no such player; undefined: not ready yet). */
+  summary: ScoutSummary | undefined | null;
+  /** Their downloaded games' position index (services/playerIndex). */
+  index: PlayerIndexState;
+  /** Their online games' period and time controls. */
+  win?: { since: number; timeClasses: TimeClass[] };
+  /** Their games that aren't downloaded, counted here (few). */
+  extra?: Part;
+}
+
+/**
+ * A scouted player for the explorer: what the bar shows and their games' position index, which
+ * answers a position without reading their games (a player can have 150,000).
+ */
+export function useScoutIndex(playerId: string | undefined): ScoutIndex {
+  const found = useLiveQuery(async () => ({ id: playerId, player: playerId ? ((await db.players.get(playerId)) ?? null) : null }), [playerId]);
+  const store = useMemo(() => playerIndexStore(playerId), [playerId]);
+  const index = useSyncExternalStore(store.subscribe, store.get);
+  const myOtb = useLiveQuery(() => db.games.where('source').equals('otb').toArray(), []);
+  const { importTimeClasses, loaded } = useSettings();
+  const player = found && found.id === playerId ? found.player : undefined;
+  const extra = useMemo(() => {
+    if (!player || !myOtb) return undefined;
+    const otb = otbGamesVs(player, myOtb);
+    const pgn = pgnGamesOf(player).games;
+    // (Each once, as the explorer counted them before.)
+    const seen = new Set<string>();
+    const games = [...otb, ...pgn].filter((g) => !seen.has(g.id) && !!seen.add(g.id));
+    return { part: buildPart(games), otb: otb.length, pgn: pgn.length };
+  }, [player, myOtb]);
+  // Online games in the period and time controls chosen for the player (narrowing it hides the rest).
+  const win = useMemo(() => (player && loaded ? onlineWindow(player, importTimeClasses) : undefined), [player, importTimeClasses, loaded]);
+  const summary = useMemo((): ScoutSummary | undefined | null => {
+    if (player === null) return null;
+    if (!player || !extra || !win) return undefined;
+    const alts = altsOf(player);
+    if (!index.ready) return { player, alts };
+    const c = countParts(index.ready.metas, { since: win.since, timeClasses: win.timeClasses, alts: altKeysOf(player) });
+    return { player, counts: { online: c.online, alt: alts ? c.alt : 0, db: c.db, otb: extra.otb, pgn: extra.pgn }, newest: c.newest || undefined, alts };
+  }, [player, extra, win, index.ready]);
+  return { summary, index, win, extra: extra?.part };
+}
+
+/** Which of a scouted player's games the explorer counts: their color, and which games. */
+export function scoutFilter(player: Player, win: { since: number; timeClasses: readonly string[] }, as: Color, source: ScoutSource): GameFilter {
+  return { color: as, online: source !== 'otb', db: source !== 'online', since: win.since, timeClasses: win.timeClasses, alts: altKeysOf(player) };
 }
 
 /** All games we know of a player: downloaded, your over-the-board games against them, pasted PGN. */
@@ -116,7 +178,7 @@ interface BarProps {
   onAs: (c: Color) => void;
   source: ScoutSource;
   onSource: (s: ScoutSource) => void;
-  scout: ScoutGames | undefined | null;
+  scout: ScoutSummary | undefined | null;
 }
 
 /** Controls above the Players tab: pick, add, edit and update players. */
@@ -608,22 +670,3 @@ function DbLinker({ name, links, onChange }: { name: string; links: DbLink[]; on
     </div>
   );
 }
-
-
-/**
- * An explorer of `games` with `color`, counted a slice at a time (a scouted player can have tens of
- * thousands of games) and topped up with just the new ones while a download brings more. The count is
- * shared and kept (see growingIndex), so switching tabs, panes or pages doesn't count again; it starts
- * over when games go (a narrower period).
- */
-export function useGrowingIndex(games: StoredGame[] | undefined, color: Color, key: string | undefined, alts?: ScoutGames['alts']): IndexState {
-  const shared = useMemo(() => (key ? growingIndex(`${key}|${color}`, color) : undefined), [key, color]);
-  useEffect(() => {
-    if (shared && games) shared.feed(games, alts);
-    // (`alts` comes with `games`.)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shared, games]);
-  return useSyncExternalStore(shared?.subscribe ?? noSubscribe, () => shared?.state ?? NO_INDEX);
-}
-const NO_INDEX: IndexState = {};
-const noSubscribe = () => () => undefined;

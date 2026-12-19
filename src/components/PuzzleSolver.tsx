@@ -774,7 +774,7 @@ export function PuzzleSolver({
           {pl?.title && <span className="title-badge">{pl.title}</span>}
           {pl?.name ?? (c === you ? 'White' : 'Black')}
         </span>
-        {pl?.rating && <span className="muted small">{pl.rating}</span>}
+        {pl?.rating && !settings.hideRatings && <span className="muted small">{pl.rating}</span>}
         {c === (orientation ?? you) && <span className="badge">you</span>}
         <MaterialBalance pos={node.pos} color={c} />
         {extra}
@@ -823,9 +823,14 @@ export function PuzzleSolver({
           {(!betterMove || better === 'done') && reviewNotes}
           {!gameNote && (
             <div className="small" style={{ marginTop: 6 }}>
-              Puzzle rated <b>{p.rating}</b>
-              {p.themes.length > 0 && <span className="muted puzzle-themes"> · {p.themes.slice(0, 4).join(', ')}</span>}
-              {!hideRating && result?.rated && result.ratingDiff !== undefined && (
+              {/* (Ratings hidden: the themes alone.) */}
+              {!settings.hideRatings && (
+                <>
+                  Puzzle rated <b>{p.rating}</b>
+                </>
+              )}
+              {p.themes.length > 0 && <span className="muted puzzle-themes">{settings.hideRatings ? 'Themes: ' : ' · '}{p.themes.slice(0, 4).join(', ')}</span>}
+              {!hideRating && !settings.hideRatings && result?.rated && result.ratingDiff !== undefined && (
                 <>
                   {' '}
                   · your Lichess rating{' '}
@@ -835,7 +840,7 @@ export function PuzzleSolver({
                   </b>
                 </>
               )}
-              {hideRating && result?.rated && <span className="muted"> · rating change at the end of the block</span>}
+              {hideRating && !settings.hideRatings && result?.rated && <span className="muted"> · rating change at the end of the block</span>}
               {!review && result && !result.rated && <span className="muted"> · kept here only</span>}
               {review && <span className="muted"> · a puzzle you missed before (not rated)</span>}
             </div>

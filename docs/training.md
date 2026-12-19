@@ -1,0 +1,38 @@
+# Training
+
+How your moves are learned and reviewed.
+
+- **Spaced repetition** — every one of your moves is a card scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs),
+  trained from the Repertoire tab (everything, a color, a repertoire or a chapter's row: Review, Learn, Drill).
+  In a chapter, **Train from here ▾** (above the moves) trains one branch: learn its new moves, review its
+  due ones, or go over every move from the position on the board, each with its count. A branch you pick takes
+  all its new moves, even ones rarer than your goal and past today's limit.
+  *Learn* shows new lines and then has you replay them from memory; *Review* plays each due position out
+  from the starting position to the end of the branch (opponent moves are played for you; your other moves you
+  play, ungraded) and grades only the due moves; with *only learn new moves as common as your goal* on (the
+  default), the line stops before a position rarer than your goal whose move you haven't learned. A move on the way you haven't learned yet is taught right
+  there — shown with an arrow, then replayed from memory once the line ends, like Learn. A wrong move snaps back and you retry **right there** — the line never restarts. A
+  second miss shows the answer as an arrow. Another move you have there, or one that transposes into your
+  repertoire (1.d4 g6 2.e4 when you have 1.e4 g6 2.d4), isn't a miss: it says so, and you play the move
+  you've prepared here. An **answer timer** (⚙ in a session, or Settings → Training; 10 s by
+  default, 0 turns it off) grades how quickly you find each move in reviews and drills: in time is Good, slower
+  Hard — so ones you dig for come back sooner. Easy (which FSRS rewards with a much longer interval) is kept for
+  moves you play at once — in the first quarter of the time, 2 s at most — that are already in regular reviews
+  and that you didn't miss last time; never right after a miss or while a move is still being learned.
+  By default a session goes straight on to the next line (it still stops after a miss, for your note) and
+  plays the moves you've already played in it for you (⚙ Auto-advance, Skip repeats). Which of your moves a
+  review asks is a three-way choice in ⚙: **All moves** (every one, from move 1 to the end of the branch),
+  **Skip repeats** (the default), or **Due only**: only the due moves are asked, the rest of the line plays
+  itself quickly up to them, and the line stops after the last due move in its branch (several due in one
+  branch come in one line), to get through a pile. Whichever you pick, a move you've never learned is shown first
+  (then replayed from memory at the line's end), never asked cold: drilling a line you just added teaches its new
+  moves. It keeps your place:
+  leave it for another tab, press Back or reload, and its address picks it up where you were (End asks first
+  in the middle of a line). On a phone the line is the same move strip as the builder's (turn it back to look
+  at an earlier position, to the last move to carry on), with slim icon buttons at its end or under it: *Show
+  move*, *Skip line* and *End* (at a line's end *Continue*, *Edit line* and *Chessable* / *Copy FEN*); ✓ and ✗ counts sit
+  at the top, and ⚙ opens in the board's place. At the end, how it went in one line ("32 moves, missed e4", a miss on the way to a due move counts
+  too), one button for what's next (Review what's due, else Learn new moves, else Drill what you missed; at
+  the bottom on a phone) and the lines you played as cards.
+
+[← Back to the README](../README.md)

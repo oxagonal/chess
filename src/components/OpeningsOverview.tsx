@@ -23,8 +23,8 @@ function pullable(target: Element): boolean {
 
 /**
  * The phone's Openings overview, above the builder: pull down on the builder's top (its header, with the slim
- * Overview grabber over it) and it comes down from the top of the screen, following your finger; pull its head or
- * foot back up, or tap Builder, and it goes. One page: the whole overview (RepertoireHub) for the builder's chapter
+ * Overview grabber over it) and it comes down from the top of the screen, following your finger; push its head or
+ * its foot (a grabber saying Builder) back up, or tap that foot, and it goes. One page: the whole overview (RepertoireHub) for the builder's chapter
  * or color. The app's tabs show at the foot while it's open. ‹ in the builder opens it too (`open`).
  * (From the top, not a side: iOS's own swipe-back owns the left edge, and its home gesture the foot.)
  */
@@ -106,6 +106,10 @@ export function OpeningsOverview({
       pulling = false;
       last = { y: t.clientY, t: e.timeStamp };
       speed = 0;
+      // Only now, for this touch, a listener that can hold the page still: one on every touch would make the
+      // browser wait for the app before any scroll starts (the move strip, the tabs), and a busy moment would
+      // lose a swipe.
+      document.addEventListener('touchmove', move, { capture: true, passive: false });
     };
     const move = (e: TouchEvent) => {
       if (!start) return;
@@ -128,6 +132,7 @@ export function OpeningsOverview({
       setDrag(Math.min(h, Math.max(0, (start.opening ? 0 : h) + dy)));
     };
     const end = () => {
+      document.removeEventListener('touchmove', move, { capture: true });
       if (!start || !pulling) {
         start = null;
         return;
@@ -139,7 +144,6 @@ export function OpeningsOverview({
       start = null;
     };
     document.addEventListener('touchstart', begin, { capture: true, passive: true });
-    document.addEventListener('touchmove', move, { capture: true, passive: false });
     document.addEventListener('touchend', end, { capture: true });
     document.addEventListener('touchcancel', end, { capture: true });
     return () => {
@@ -172,14 +176,24 @@ export function OpeningsOverview({
           ) : (
             <h2>Overview</h2>
           )}
-          <span className="spacer" />
-          <button type="button" className="ov-to-board small" onClick={() => setOpen(false)} title="Back to the builder (or push this up)">
-            Builder ⌃
-          </button>
         </div>
         <div className="ov-body">{shown && <RepertoireHub key={scope} route={route} part="all" scope={scope} />}</div>
-        <div className="ov-sheet-foot" aria-hidden="true">
+        {/* The way back: a grabber saying Builder (as the builder's top says Overview): tap it or push it up. */}
+        <div
+          className="ov-sheet-foot"
+          role="button"
+          tabIndex={0}
+          aria-label="Back to the builder"
+          title="Back to the builder (tap, or push it up)"
+          onClick={() => setOpen(false)}
+          onKeyDown={(e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            e.preventDefault();
+            setOpen(false);
+          }}
+        >
           <span className="ov-grabber" />
+          <span className="ov-handle-word">Builder</span>
         </div>
       </div>
     </>

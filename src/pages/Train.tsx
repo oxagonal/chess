@@ -12,6 +12,7 @@ import { getSettings, updateSettings, useSettings, type AppSettings } from '../d
 import { gradeAnswer, markRightAgain } from '../db/repertoire';
 import { MoveNote } from '../components/MoveNote';
 import { useBoardScale } from '../components/BoardGrip';
+import { SIDE_BUTTONS_COL, SIDE_WHEEL } from '../components/PhoneStudio';
 import { afterMove, MasterGames, PlanNote, useAllPlans } from '../components/PlanBox';
 import { setPlanStill } from '../db/repertoire';
 import { planAhead, planCover, type PlanRef } from '../lib/plans';
@@ -482,7 +483,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   const boardSize = useBoardScale('train', () => {
     // (Soft stops where the move strip just fits beside the board: buttons under it, or in a column of their own.)
     const w = phoneBox.current?.clientWidth;
-    return w ? [w - 8 - 72, w - 8 - 116] : [];
+    return w ? [w - 8 - SIDE_WHEEL, w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL] : [];
   });
   // …and made small enough, the buttons go beside it (on your thumb's side) instead of under everything.
   const phoneBox = useRef<HTMLDivElement>(null);
@@ -496,8 +497,9 @@ function Session({ setup }: { setup: SessionSetup }) {
     // (Room for the move strip, upright, with its buttons under it, and the gap.)
     const check = () => {
       const room = box.clientWidth - board.getBoundingClientRect().width;
-      setBeside(room >= 68);
-      setBesideWide(room >= 120);
+      // (Room for the strip and the gap; then also for the buttons' own column and its gap.)
+      setBeside(room >= 8 + SIDE_WHEEL);
+      setBesideWide(room >= 8 + SIDE_WHEEL + 8 + SIDE_BUTTONS_COL);
     };
     const ro = new ResizeObserver(check);
     ro.observe(box);
@@ -1381,14 +1383,22 @@ function Session({ setup }: { setup: SessionSetup }) {
         ) : (
           <>
             <div className={`tp-board-row ${beside ? (live.thumbRight ? 'right' : 'left') : ''}`}>
+              {/* Beside a smaller board: the move strip on your thumb's side, its buttons above it; with room for both, the
+                  buttons in a column on the board's other side, low down (the board nearer your thumb), as in the builder. */}
+              {beside && besideWide && (
+                <div className="tp-far-buttons">
+                  {phoneExtras}
+                  {phoneButtons}
+                </div>
+              )}
               <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
                 {board}
               </div>
               {beside && (
-                <div className={`tp-side-strip ${besideWide ? 'wide' : ''}`}>
-                  {phoneExtras}
+                <div className="tp-side-strip">
+                  {!besideWide && phoneExtras}
+                  {!besideWide && phoneButtons}
                   {phoneStrip(true)}
-                  {phoneButtons}
                 </div>
               )}
             </div>

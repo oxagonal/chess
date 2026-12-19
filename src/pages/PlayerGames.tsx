@@ -6,6 +6,7 @@ import type { StoredGame } from '../lib/types';
 import { href, navigate } from '../router';
 import { PositionFilterNote, PositionSearchProgress } from '../components/PositionFilterNote';
 import { usePositionSearch } from '../hooks';
+import { useHideRatings } from '../db/settings';
 
 /**
  * A scouted player's games (the explorer's Players tab → 🔍): those with the color and source picked
@@ -14,6 +15,7 @@ import { usePositionSearch } from '../hooks';
  * else on Lichess's analysis board from its moves.
  */
 export function PlayerGames({ query }: { query: URLSearchParams }) {
+  const hideRatings = useHideRatings();
   const id = query.get('player') ?? undefined;
   const asParam = query.get('as');
   const as: Color | undefined = asParam === 'white' || asParam === 'black' ? asParam : undefined;
@@ -85,7 +87,7 @@ export function PlayerGames({ query }: { query: URLSearchParams }) {
                 <tbody>
                   {list.slice(0, limit).map(({ g, path }) => {
                     const opp = g.userColor === 'white' ? g.black : g.white;
-                    const oppElo = g.userColor === 'white' ? g.blackElo : g.whiteElo;
+                    const oppElo = hideRatings ? undefined : g.userColor === 'white' ? g.blackElo : g.whiteElo;
                     const open = opener(g, path.length);
                     return (
                       <tr key={g.id} className="clickable" onClick={open.go} title={open.label}>

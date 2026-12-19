@@ -1,7 +1,9 @@
 # Working on this repo
 
 Tabiya (formerly Chess Prep): a local-first opening trainer (React + Vite + Dexie/IndexedDB), deployed as a static site on
-Cloudflare at https://chess.oxagon.workers.dev. See README.md for features and the project layout.
+Cloudflare at https://chess.oxagon.workers.dev. README.md is the short overview; the features are in docs/, one page
+per area (openings, training, games, tactics, endgames, positional, explorer, home-and-plan, board-and-phone,
+data-and-sync), and the project layout is in docs/architecture.md.
 
 ## Saving work — do it automatically, don't ask
 
@@ -27,6 +29,9 @@ branch: Cloudflare deploys every push to it.
   argument (e.g. `node scripts/phone-overflow.cjs linesmap?scope=white`).
 
 ## Things to keep in mind
+
+- When a feature's behavior changes, update its page in docs/ (README.md only when the short feature list there
+  changes). Keep README.md short: the pitch, what it does in a line per area, running and hosting it.
 
 - Evaluations are always written from White's side, everywhere (+ White is better, − Black is better), never
   from the player's side, even in text like "You were clearly better (−2.6)" for Black.

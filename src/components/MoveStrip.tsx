@@ -150,7 +150,11 @@ export function MoveStrip({
       if (turning.current) rest();
     };
     const onScroll = () => {
-      if (!turning.current) return;
+      // (A scroll while a finger is on it is a turn, even if its move events didn't reach us.)
+      if (!turning.current) {
+        if (!touching.current) return;
+        turning.current = true;
+      }
       rest();
       // (The board follows as it turns, at most every few frames, so a fast flick stays smooth.)
       cancelAnimationFrame(frame.current);
@@ -158,17 +162,20 @@ export function MoveStrip({
         if (performance.now() - lastPick.current >= 45) pick();
       });
     };
+    // (The finger lifting is heard anywhere: a move it started on can be redrawn under it, and then the lift
+    // never reaches the strip, which would wait for it for ever and never settle.)
+    const lift = () => touching.current && up();
     box.addEventListener('touchstart', down, { passive: true });
     box.addEventListener('touchmove', start, { passive: true });
-    box.addEventListener('touchend', up, { passive: true });
-    box.addEventListener('touchcancel', up, { passive: true });
+    window.addEventListener('touchend', lift, { passive: true });
+    window.addEventListener('touchcancel', lift, { passive: true });
     box.addEventListener('wheel', start, { passive: true });
     box.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       box.removeEventListener('touchstart', down);
       box.removeEventListener('touchmove', start);
-      box.removeEventListener('touchend', up);
-      box.removeEventListener('touchcancel', up);
+      window.removeEventListener('touchend', lift);
+      window.removeEventListener('touchcancel', lift);
       box.removeEventListener('wheel', start);
       box.removeEventListener('scroll', onScroll);
       clearTimeout(idle.current);
@@ -303,9 +310,10 @@ export function useStripBeside(box: RefObject<HTMLElement | null>, board: RefObj
     const set = (beside: boolean, wide: boolean) => setState((st) => (st.beside === beside && st.wide === wide ? st : { beside, wide }));
     if (!b || !bd) return set(false, false);
     const check = () => {
-      // (Room for the strip, upright, its buttons under it or beside it, and the gap.)
+      // (Room for the strip, upright, and the gap; then also for the buttons' own column on the board's other
+      // side and its gap: the builder's sizes, PhoneStudio's SIDE_WHEEL 54 and SIDE_BUTTONS_COL 44.)
       const room = b.clientWidth - bd.getBoundingClientRect().width;
-      set(room >= 68, room >= 120);
+      set(room >= 8 + 54, room >= 8 + 54 + 8 + 44);
     };
     const ro = new ResizeObserver(check);
     ro.observe(b);

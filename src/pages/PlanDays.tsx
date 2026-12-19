@@ -14,7 +14,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { useSettings } from '../db/settings';
+import { useSettings, useHideRatings } from '../db/settings';
 import {
   addActivity,
   addDays,
@@ -459,6 +459,7 @@ function resultOf(g: StoredGame): 'w' | 'd' | 'l' {
 }
 
 function SessionRow({ session }: { session: PastSession }) {
+  const hideRatings = useHideRatings();
   const { games, stopAfter, reasons, speed, ratingFrom, ratingTo } = session;
   const n = { w: 0, d: 0, l: 0 };
   for (const g of games) n[resultOf(g)]++;
@@ -477,7 +478,7 @@ function SessionRow({ session }: { session: PastSession }) {
         <span className="small nowrap">
           {n.w} – {n.d} – {n.l}
         </span>
-        {delta !== undefined && (
+        {delta !== undefined && !hideRatings && (
           <span className="small nowrap" title={`Your ${speed} rating at the first and the last game of the session`}>
             {ratingFrom} → {ratingTo} <span className={delta > 0 ? 'good-text' : delta < 0 ? 'bad-text' : 'muted'}>{delta > 0 ? `+${delta}` : delta < 0 ? `−${-delta}` : '±0'}</span>
           </span>
@@ -487,7 +488,7 @@ function SessionRow({ session }: { session: PastSession }) {
         {games.map((g, i) => {
           const r = resultOf(g);
           const opp = g.userColor === 'white' ? g.black : g.white;
-          const oppElo = g.userColor === 'white' ? g.blackElo : g.whiteElo;
+          const oppElo = hideRatings ? undefined : g.userColor === 'white' ? g.blackElo : g.whiteElo;
           const word = r === 'w' ? 'Won' : r === 'l' ? 'Lost' : 'Drew';
           return (
             <span key={g.id} className="gs-item">

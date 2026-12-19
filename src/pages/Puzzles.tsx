@@ -9,7 +9,7 @@ import { ThumbChoice } from '../components/ThumbChoice';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { updateSettings, useSettings } from '../db/settings';
+import { updateSettings, useHideRatings, useSettings } from '../db/settings';
 import { useChaptersAndSets } from '../db/scopes';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { Stat, TableWrap, fmtDate } from '../components/ui';
@@ -209,8 +209,8 @@ function PuzzleHome() {
               Tactics this week: <b>{fmtDuration(spent)}</b> <span className="muted">of {fmtDuration(target)}</span>
             </span>
             <span className="spacer" />
-            <TodayTally hideRating={active} />
-            {lastGlicko && !active && (
+            <TodayTally hideRating={active || settings.hideRatings} />
+            {lastGlicko && !active && !settings.hideRatings && (
               <span className="badge" title={`Your Lichess puzzle rating (±${Math.round(lastGlicko.deviation)})`}>
                 {Math.round(lastGlicko.rating)}
                 {lastGlicko.provisional ? '?' : ''} on Lichess
@@ -251,7 +251,7 @@ function PuzzleHome() {
         <PuzzlePicker canWrite={hasScope(settings, 'puzzle:write')} />
       </details>
 
-      <History hideRating={active} />
+      <History hideRating={active || settings.hideRatings} noRatings={settings.hideRatings} />
     </div>
   );
 }
@@ -910,7 +910,8 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
   const soft = b.attempts.filter((a) => a.soft).length;
   const misses = blockMisses(b);
   const minutes = Math.max(1, Math.round(b.attempts.reduce((s, a) => s + a.ms, 0) / 60_000));
-  const rated = b.attempts.filter((a) => a.rated && a.ratingDiff !== undefined);
+  // (Ratings hidden: no rating change shown, the misses in its place.)
+  const rated = settings.hideRatings ? [] : b.attempts.filter((a) => a.rated && a.ratingDiff !== undefined);
   const diff = rated.reduce((s, a) => s + (a.ratingDiff ?? 0), 0);
   // Just one puzzle: how it went, and another if you like — no block's worth of numbers or break.
   if (b.size === 1 && n === 1) {
@@ -1047,6 +1048,7 @@ const MISS_LINE_PLIES = 5;
  * themes, the answer, how long you took and why you missed it, and where it's from.
  */
 function MissCard({ a, budgetMs }: { a: BlockAttempt; budgetMs: number }) {
+  const hideRatings = useHideRatings();
   const p = a.puzzle;
   const card = a.card;
   const g = card?.game;
@@ -1088,7 +1090,7 @@ function MissCard({ a, budgetMs }: { a: BlockAttempt; budgetMs: number }) {
           </div>
         ) : (
           <div>
-            <b>{p.puzzle.rating}</b> {themes.length > 0 && <span className="muted">· {themes.join(', ')}</span>}
+            {!hideRatings && <b>{p.puzzle.rating}</b>} {themes.length > 0 && <span className="muted">{hideRatings ? '' : '· '}{themes.join(', ')}</span>}
           </div>
         )}
         <div>
@@ -1143,7 +1145,7 @@ function TodayTally({ hideRating }: { hideRating: boolean }) {
 }
 
 /** Your recent puzzles, and totals over the last 30 days. */
-function History({ hideRating }: { hideRating: boolean }) {
+function History({ hideRating, noRatings = false }: { hideRating: boolean; noRatings?: boolean }) {
   const recent = useLiveQuery(() => db.puzzleLog.orderBy('startedAt').reverse().limit(15).toArray(), []);
   const month = useLiveQuery(() => db.puzzleLog.where('startedAt').aboveOrEqual(Date.now() - 30 * 86_400_000).toArray(), []);
   const cards = useLiveQuery(() => db.tacticCards.toArray(), []);
@@ -1194,12 +1196,14 @@ function History({ hideRating }: { hideRating: boolean }) {
             <tr>
               <th>When</th>
               <th />
-              <th className="num">Rating</th>
+              {!noRatings && <th className="num">Rating</th>}
               <th className="hide-sm">Themes</th>
               <th className="num">Time</th>
-              <th className="num" title="Change to your Lichess puzzle rating">
-                Lichess
-              </th>
+              {!noRatings && (
+                <th className="num" title="Change to your Lichess puzzle rating">
+                  Lichess
+                </th>
+              )}
             </tr>
           </thead>
           <tbody>
@@ -1217,12 +1221,12 @@ function History({ hideRating }: { hideRating: boolean }) {
                     {a.win ? (a.soft ? '✓~' : '✓') : '✗'}
                   </a>
                 </td>
-                <td className="num">{a.rating}</td>
+                {!noRatings && <td className="num">{a.rating}</td>}
                 <td className="small muted hide-sm">{a.themes.slice(0, 3).join(', ')}</td>
                 <td className={`num small ${a.overTime ? 'warn-text' : ''}`} title={a.overTime ? 'Over your time per puzzle' : undefined}>
                   {fmtClock(a.ms)}
                 </td>
-                <td className="num small">{hideRating || a.ratingDiff === undefined ? '—' : a.ratingDiff >= 0 ? `+${a.ratingDiff}` : a.ratingDiff}</td>
+                {!noRatings && <td className="num small">{hideRating || a.ratingDiff === undefined ? '—' : a.ratingDiff >= 0 ? `+${a.ratingDiff}` : a.ratingDiff}</td>}
               </tr>
             ))}
           </tbody>

@@ -1,7 +1,8 @@
 /**
- * A scouted player's downloaded games, held in memory for the explorer, the fill dialog and their
- * games list. A player can have 150,000 games: a live query that read all of them again after every
- * batch a download saved held two full copies at once (half a gigabyte each) and crashed phones.
+ * A scouted player's downloaded games, held in memory for their games list (the explorer's List view
+ * and their Games page; the explorer's moves come from their position index, services/playerIndex).
+ * A player can have 150,000 games: a live query that read all of them again after every batch a
+ * download saved held two full copies at once (half a gigabyte each) and crashed phones.
  * Here they're read once, a page at a time, and kept with only what those need: the first moves (the
  * same move's text shared between games), the result, who and when, where it was played. A download
  * hands over what it saves; a cheap count catches anything else (another tab, a restore).
@@ -10,6 +11,7 @@ import { liveQuery } from 'dexie';
 import { db } from '../db/db';
 import { EXPLORER_PLIES } from '../lib/mygames';
 import type { PlayerGame, StoredGame } from '../lib/types';
+import { indexGamesGone, indexSavedGames } from './playerIndex';
 
 /** A game as held here: a StoredGame without the opening's name, the termination or anything heavy. */
 export type ScoutGame = StoredGame & { playerId: string };
@@ -260,11 +262,14 @@ const NO_STORE = { subscribe: () => () => undefined, get: () => NOTHING };
 /** A download saved these games of the player. */
 export function noteSavedPlayerGames(playerId: string, rows: readonly PlayerGame[]) {
   held.get(playerId)?.saved(rows);
+  // Counted into the player's position index as they're saved (services/playerIndex).
+  indexSavedGames(playerId, rows);
 }
 
 /** Some of the player's games were deleted (or all players', without an id). */
 export function notePlayerGamesGone(playerId?: string) {
   for (const h of held.values()) if (playerId === undefined || h.playerId === playerId) h.reread();
+  indexGamesGone(playerId);
 }
 
 /** For tests. */
