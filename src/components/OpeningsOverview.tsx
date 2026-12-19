@@ -38,10 +38,11 @@ const STRICT = { slop: 14, ratio: 2 };
 
 /**
  * The phone's Openings overview, above the builder: pull down on the builder's top (its header, with the
- * Overview grabber over it, or Stockfish's lines under it) and it comes down from the top of the screen, following your finger; push its head or
- * its foot (a grabber saying Builder) back up, or tap that foot, and it goes. One page: the whole overview (RepertoireHub) for the builder's chapter
- * or color. The app's tabs show at the foot while it's open. ‹ in the builder opens it too (`open`).
- * (From the top, not a side: iOS's own swipe-back owns the left edge, and its home gesture the foot.)
+ * Overview grabber over it, or Stockfish's lines under it) and it comes down from the top of the screen,
+ * following your finger; push its head or its foot (a grabber saying Builder) back up, or tap that foot, and
+ * it goes. One page: the whole overview (RepertoireHub) for the builder's chapter or color. The app's tabs
+ * show at the foot while it's open. ‹ in the builder opens it too (`open`). (From the top, not a side: iOS's
+ * own swipe-back owns the left edge, and its home gesture the foot.)
  */
 export function OpeningsOverview({
   scope: own,
