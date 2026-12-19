@@ -270,7 +270,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   at the top (switch it on or off there — phones keep their own engine settings, e.g. fewer lines), the
   board stays on screen, the moves, explorer, computer review and the rest are tabs under it (each
   scrolling in its own box), and the move buttons sit at the bottom. Drag the grip under the board to make it
-  smaller. With Stockfish on, its evaluation bar sits beside the board (as in the Lichess app) and its own bar
+  smaller: it sticks softly (detents) at the sizes where each layout fits best, full size, the move strip
+  beside the board with its buttons under it, and with its buttons in a column of their own, and moves freely
+  in between. With Stockfish on, its evaluation bar sits beside the board (as in the Lichess app) and its own bar
   row at the top folds away (its switch and ⚙ move to the end of the first line), so the tabs get that height;
   the tabs under the board are a strip like the Repertoire tab's views, each with its icon and color (Moves
   green, Explorer pink, Coverage blue, Videos red, the same colors as the studio's pane tabs on a computer);
@@ -313,7 +315,12 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   buttons of the bottom row on that side (Continue, Show move, Check, Next, Replay; + Add line in the builder),
   and "Keep trying" under the thumb when you ask for a puzzle's solution. Made small enough with the grip, the
   board leaves room beside it: the move strip stands there on that thumb's side, with its buttons (the builder,
-  training and the game review); the board keeps its size. Settings → Training can turn off the board's
+  training, the game review, model games and the endgame analysis board); the board keeps its size. The same
+  move strip (a wheel the board follows, piece icons if you chose them) is on every phone board you step
+  through: model games (your guesses green or red, the opening played for you dimmed), puzzles (under the
+  board, instead of the arrows; while you solve it shows only the moves up to where you are), the endgame
+  analysis board (with back, Try from here, Chessable / Copy FEN and the position's menu as slim buttons) and
+  entering an over-the-board game. Settings → Training can turn off the board's
   animations: pieces jump straight to their squares, on every board.
   Arrows and circles work as in the Lichess app: keep one finger on the board and drag another (a tap with
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).

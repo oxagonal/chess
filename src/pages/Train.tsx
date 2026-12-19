@@ -471,7 +471,11 @@ function Session({ setup }: { setup: SessionSetup }) {
   // Trainer options (⚙): read live, so a change applies from the next line.
   const live = useSettings();
   // Phones: the board's size, chosen with the grip under it (like the builder's).
-  const boardSize = useBoardScale('train');
+  const boardSize = useBoardScale('train', () => {
+    // (Soft stops where the move strip just fits beside the board: buttons under it, or in a column of their own.)
+    const w = phoneBox.current?.clientWidth;
+    return w ? [w - 8 - 72, w - 8 - 116] : [];
+  });
   // …and made small enough, the buttons go beside it (on your thumb's side) instead of under everything.
   const phoneBox = useRef<HTMLDivElement>(null);
   const [beside, setBeside] = useState(false);

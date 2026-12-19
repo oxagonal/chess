@@ -1,5 +1,6 @@
 import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { revealInBox } from './MoveList';
+import { detent } from './BoardGrip';
 import { useSettings } from '../db/settings';
 
 /** One tab under the board. */
@@ -285,8 +286,12 @@ export function PhoneStudio({
     const w0 = box.getBoundingClientRect().width;
     const largest = w0 / shown;
     let next = shown;
+    // Soft stops (detents) where each layout fits best: full size, and with the move strip beside the board
+    // at its thinnest (buttons under it) or with its buttons in a column of their own; free in between.
+    const bar = barShown ? SIDE_BAR + 6 : 0;
+    const stops = [largest, ...(strip && dims ? [dims.width - bar - 6 - SIDE_STRIP_THIN, dims.width - bar - 6 - SIDE_STRIP_WIDE_MAX] : [])];
     const move = (ev: PointerEvent) => {
-      next = Math.min(1, Math.max(MIN_SCALE, (w0 + ev.clientY - startY) / largest));
+      next = Math.min(1, Math.max(MIN_SCALE, detent(w0 + ev.clientY - startY, stops) / largest));
       setScale(next);
     };
     const end = () => {

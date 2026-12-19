@@ -188,7 +188,11 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   }, [stepBack, stepForward]);
 
   const phone = useMediaQuery(PHONE_QUERY);
-  const boardSize = useBoardScale('model');
+  const boardSize = useBoardScale('model', () => {
+    // (Soft stops where the move strip just fits beside the board: buttons under it, or in a column of their own.)
+    const w = phoneBox.current?.clientWidth;
+    return w ? [w - 8 - 72, w - 8 - 116] : [];
+  });
   // On a phone, the move strip beside the board when it's small enough (on your thumb's side), else under it.
   const phoneBox = useRef<HTMLDivElement>(null);
   const { beside, wide: besideWide } = useStripBeside(phoneBox, boardSize.boardRef);
