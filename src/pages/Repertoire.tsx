@@ -43,8 +43,8 @@ import type { NoteContext } from '../lib/noteMoves';
 import { EvalBar } from '../components/EvalBar';
 import { FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
 import { BoardControls, PaneButton, StepButtons, TOUCH_QUERY, useBoardWidth } from '../components/BoardControls';
-import { RepertoireHub, type HubPart } from './MapPage';
-import { OpeningsOverview, type OverviewRequest } from '../components/OpeningsOverview';
+import { RepertoireHub } from './MapPage';
+import { OpeningsOverview, OverviewPull, type OverviewRequest } from '../components/OpeningsOverview';
 import { defaultScope } from '../components/ScopeSelect';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { InlineMoves } from '../components/InlineMoves';
@@ -94,8 +94,8 @@ export function RepertoirePage({ route }: PageProps) {
         choices={route.query.get('choices') ?? undefined}
       />
     );
-  // A phone: the Openings tab is the builder, with the overview in a sheet under it. The address's scope (a
-  // chapter's or a color's builder; a set's color, all chapters the last builder) and part open the sheet.
+  // A phone: the Openings tab is the builder, with the overview pulled down over it. The address's scope (a
+  // chapter's or a color's builder; a set's color, all chapters the last builder) opens it.
   if (phone) {
     if (!chapters || !collections || !settings.loaded) return null;
     const open = phoneBuilder(route, chapters, collections, settings);
@@ -124,10 +124,10 @@ function lastBuilder(): { id: string; line?: string; at?: string } | undefined {
 }
 
 /**
- * Which builder #/repertoire opens on a phone, and the sheet it asks for: `?scope=` (a chapter: its builder; a
- * color or a set: that color's; all chapters: the last builder) opens the sheet on To do (Progress with
- * `?view=`, or the part in `?sheet=`); without one, the last builder, where you were, sheet away. Undefined:
- * no chapters yet (the overview's page says how to start).
+ * Which builder #/repertoire opens on a phone, and whether it opens its overview: `?scope=` (a chapter: its
+ * builder; a color or a set: that color's; all chapters: the last builder) or `?view=` opens the overview, for
+ * that scope (on that view); without them, the last builder, where you were. Undefined: no chapters yet (the
+ * overview's page says how to start).
  */
 function phoneBuilder(
   route: PageProps['route'],
@@ -150,12 +150,7 @@ function phoneBuilder(
   }
   const where = last && last.id === id ? { line: last.line, at: last.at } : {};
   if (!asked && !part && !view) return { id, ...where };
-  const sheet: OverviewRequest = {
-    part: part === 'todo' || part === 'chapters' || part === 'progress' ? (part as HubPart) : view ? 'progress' : 'todo',
-    scope: asked ?? undefined,
-    view,
-    token: route.query.toString(),
-  };
+  const sheet: OverviewRequest = { scope: asked ?? undefined, view, token: route.query.toString() };
   return { id, ...where, sheet };
 }
 
@@ -1614,7 +1609,8 @@ export function Builder({
       <PhoneStudio
         page="builder"
         className={`builder-phone ${zen ? 'zen' : ''}`}
-        head={!zen && header}
+        // (The top is the Openings overview's handle: pull it down.)
+        head={!zen && (withOverview ? <OverviewPull>{header}</OverviewPull> : header)}
         board={board}
         // The line's moves, like Chess.com's: a wheel the board follows, upright beside a smaller board, else
         // sideways under it.

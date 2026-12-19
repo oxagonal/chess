@@ -1,41 +1,32 @@
-import { useEffect, useRef, useState } from 'react';
-import { RepertoireHub, type HubPart } from '../pages/MapPage';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { RepertoireHub } from '../pages/MapPage';
 import type { Route } from '../router';
 
-/** The overview's parts, in the order of its tabs. */
-const PARTS: { id: HubPart; label: string }[] = [
-  { id: 'todo', label: 'To do' },
-  { id: 'chapters', label: 'Chapters' },
-  { id: 'progress', label: 'Progress' },
-];
-
-/** A swipe faster than this (px per ms) goes through, however short. */
+/** A pull faster than this (px per ms) goes through, however short. */
 const FLICK = 0.4;
+/** Pulled down this far (px), it opens; pushed up this far, it closes. */
+const OPEN_PULL = 80;
+const CLOSE_PUSH = 50;
 
-/** Asked for from the address (#/repertoire?scope=…&sheet=…): open on this part, for this scope. */
+/** Asked for from the address (#/repertoire?scope=…): open, for this scope (and the view in `?view=`). */
 export interface OverviewRequest {
-  part: HubPart;
   scope?: string;
   view?: string;
   /** Changes with each request, so the same one asked again opens it again. */
   token: string;
 }
 
-/** Where a touch may start the swipe: not on the board (piece drags), the move strip, the grip, a field or menu, or anything that scrolls sideways. */
-function swipeable(target: Element): boolean {
-  if (target.closest('.cg-wrap, .mstrip, .ps-grip, input, select, textarea, [contenteditable="true"], .menu-pop, .modal-backdrop, .ps-popup')) return false;
-  for (let a: Element | null = target; a && a !== document.body; a = a.parentElement) {
-    const ox = getComputedStyle(a).overflowX;
-    if ((ox === 'auto' || ox === 'scroll') && a.scrollWidth > a.clientWidth + 1) return false;
-  }
-  return true;
+/** Where a touch may start the pull: not in a field, a menu or the chapter list that opens from the title. */
+function pullable(target: Element): boolean {
+  return !target.closest('input, select, textarea, [contenteditable="true"], .menu-pop, .modal-backdrop');
 }
 
 /**
- * The phone's Openings overview, beside the builder: swipe left to right on the builder (anywhere but the board,
- * the move strip and the grip) and it slides in from the left, following your finger; right to left, or Board ›,
- * and it goes. Its tabs are the overview's parts (RepertoireHub's: To do, Chapters, Progress) for the builder's
- * chapter or color; the app's tabs show at the foot while it's open. ‹ in the builder opens it too (`open`).
+ * The phone's Openings overview, above the builder: pull down on the builder's top (its header, with the slim
+ * Overview grabber over it) and it comes down from the top of the screen, following your finger; pull its head or
+ * foot back up, or tap Board, and it goes. One page: the whole overview (RepertoireHub) for the builder's chapter
+ * or color. The app's tabs show at the foot while it's open. ‹ in the builder opens it too (`open`).
+ * (From the top, not a side: iOS's own swipe-back owns the left edge, and its home gesture the foot.)
  */
 export function OpeningsOverview({
   scope: own,
@@ -51,14 +42,14 @@ export function OpeningsOverview({
   back?: { label: string; go: () => void };
 }) {
   const [open, setOpen] = useState(!!request);
-  const [part, setPart] = useState<HubPart>(request?.part ?? 'todo');
   // The overview's scope: the builder's, or one picked here (a set of chapters, all chapters).
   const [scope, setScope] = useState<string>(request?.scope ?? own);
   const [view, setView] = useState<string | undefined>(request?.view);
-  // Mounted once first shown, then kept (swiping back to it is instant).
+  // Mounted once first shown, then kept (pulling it down again is instant).
   const [shown, setShown] = useState(!!request);
-  // While swiping: how far it's in (px from fully out, 0…width), else undefined.
+  // While pulling: how far down it is (px, 0…its height), else undefined.
   const [drag, setDrag] = useState<number>();
+  const panel = useRef<HTMLDivElement>(null);
   const openRef = useRef(open);
   openRef.current = open;
   const lastToken = useRef(request?.token);
@@ -66,7 +57,6 @@ export function OpeningsOverview({
   useEffect(() => {
     if (!request || request.token === lastToken.current) return;
     lastToken.current = request.token;
-    setPart(request.part);
     setScope(request.scope ?? own);
     setView(request.view);
     setOpen(true);
@@ -96,55 +86,55 @@ export function OpeningsOverview({
     };
   }, []);
 
-  // The swipe: on the builder left to right (to open), on the overview right to left (to close). Decided by the first
-  // few pixels: a mostly sideways move the right way is the swipe (and the page doesn't scroll); anything else is left alone.
+  // The pull: down on the builder's top (to open), up on the overview's head or foot (to close). Decided by the
+  // first few pixels: a mostly up-and-down move the right way is the pull; anything else (a tap on a button there)
+  // is left alone.
   useEffect(() => {
-    let start: { x: number; y: number; opening: boolean } | null = null;
-    let sideways = false;
-    let last = { x: 0, t: 0 };
+    let start: { y: number; x: number; opening: boolean } | null = null;
+    let pulling = false;
+    let last = { y: 0, t: 0 };
     let speed = 0;
-    const width = () => window.innerWidth;
+    const height = () => panel.current?.offsetHeight || window.innerHeight;
     const begin = (e: TouchEvent) => {
       start = null;
       if (e.touches.length !== 1) return;
       const target = e.target as Element;
-      const onPanel = !!target.closest('.ov-panel');
-      if (openRef.current !== onPanel || !swipeable(target)) return;
+      const zone = openRef.current ? target.closest('.ov-sheet-head, .ov-sheet-foot') : target.closest('.ov-pull');
+      if (!zone || !pullable(target)) return;
       const t = e.touches[0];
-      start = { x: t.clientX, y: t.clientY, opening: !openRef.current };
-      sideways = false;
-      last = { x: t.clientX, t: e.timeStamp };
+      start = { y: t.clientY, x: t.clientX, opening: !openRef.current };
+      pulling = false;
+      last = { y: t.clientY, t: e.timeStamp };
       speed = 0;
     };
     const move = (e: TouchEvent) => {
       if (!start) return;
       const t = e.touches[0];
-      const dx = t.clientX - start.x;
       const dy = t.clientY - start.y;
-      if (!sideways) {
-        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
-        if (Math.abs(dx) < Math.abs(dy) * 1.4 || (start.opening ? dx < 0 : dx > 0)) {
+      const dx = t.clientX - start.x;
+      if (!pulling) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        if (Math.abs(dy) < Math.abs(dx) * 1.2 || (start.opening ? dy < 0 : dy > 0)) {
           start = null;
           return;
         }
-        sideways = true;
+        pulling = true;
         setShown(true);
       }
       e.preventDefault();
-      speed = (t.clientX - last.x) / Math.max(1, e.timeStamp - last.t);
-      last = { x: t.clientX, t: e.timeStamp };
-      const w = width();
-      setDrag(Math.min(w, Math.max(0, (start.opening ? 0 : w) + dx)));
+      speed = (t.clientY - last.y) / Math.max(1, e.timeStamp - last.t);
+      last = { y: t.clientY, t: e.timeStamp };
+      const h = height();
+      setDrag(Math.min(h, Math.max(0, (start.opening ? 0 : h) + dy)));
     };
     const end = () => {
-      if (!start || !sideways) {
+      if (!start || !pulling) {
         start = null;
         return;
       }
-      const w = width();
-      const at = Math.min(w, Math.max(0, (start.opening ? 0 : w) + (last.x - start.x)));
-      const toOpen = Math.abs(speed) >= FLICK ? speed > 0 : at > w / 2;
-      setOpen(toOpen);
+      // (A short pull is enough: its head is at the top of the screen, where there's little room to push it up.)
+      const moved = last.y - start.y;
+      setOpen(Math.abs(speed) >= FLICK ? speed > 0 : start.opening ? moved >= OPEN_PULL : moved > -CLOSE_PUSH);
       setDrag(undefined);
       start = null;
     };
@@ -161,38 +151,50 @@ export function OpeningsOverview({
   }, []);
 
   const route: Route = { path: ['repertoire'], query: new URLSearchParams(view ? { view } : {}) };
-  const w = typeof window === 'undefined' ? 390 : window.innerWidth;
-  const inBy = drag ?? (open ? w : 0);
+  const h = panel.current?.offsetHeight || (typeof window === 'undefined' ? 800 : window.innerHeight);
+  const down = drag ?? (open ? h : 0);
   return (
     <>
-      {(open || drag !== undefined) && <div className="ov-dim" style={{ opacity: 0.5 * (inBy / w) }} onClick={() => setOpen(false)} />}
+      {(open || drag !== undefined) && <div className="ov-dim" style={{ opacity: 0.5 * (down / h) }} onClick={() => setOpen(false)} />}
       <div
-        className={`ov-panel ${drag !== undefined ? 'dragging' : ''} ${open ? 'open' : ''}`}
-        style={{ transform: drag !== undefined ? `translateX(${drag - w}px)` : open ? 'translateX(0)' : 'translateX(-100%)' }}
+        ref={panel}
+        className={`ov-sheet ${drag !== undefined ? 'dragging' : ''} ${open ? 'open' : ''}`}
+        style={{ transform: drag !== undefined ? `translateY(${drag - h}px)` : open ? 'translateY(0)' : 'translateY(-100%)' }}
         aria-hidden={!open}
+        role="dialog"
+        aria-label="Overview"
       >
-        <div className="ov-head">
+        <div className="ov-sheet-head">
           {back ? (
             <button type="button" className="ov-back ghost small" onClick={back.go} title={`Back to ${back.label}`}>
               ‹ {back.label}
             </button>
           ) : (
-            <h2>Openings</h2>
+            <h2>Overview</h2>
           )}
           <span className="spacer" />
-          <button type="button" className="ov-to-board small" onClick={() => setOpen(false)} title="Back to the board (or swipe right to left)">
-            Board ›
+          <button type="button" className="ov-to-board small" onClick={() => setOpen(false)} title="Back to the board (or pull this up)">
+            Board ⌃
           </button>
         </div>
-        <div className="ov-parts" role="tablist">
-          {PARTS.map((p) => (
-            <button key={p.id} type="button" role="tab" aria-selected={part === p.id} className={`ov-part ${part === p.id ? 'active' : ''}`} onClick={() => setPart(p.id)}>
-              {p.label}
-            </button>
-          ))}
+        <div className="ov-body">{shown && <RepertoireHub key={scope} route={route} part="all" scope={scope} />}</div>
+        <div className="ov-sheet-foot" aria-hidden="true">
+          <span className="ov-grabber" />
         </div>
-        <div className="ov-body">{shown && <RepertoireHub key={`${part}|${scope}`} route={route} part={part} scope={scope} />}</div>
       </div>
     </>
+  );
+}
+
+/** The builder's top on a phone, as the overview's handle: a slim grabber saying Overview, over the header. */
+export function OverviewPull({ children }: { children: ReactNode }) {
+  return (
+    <div className="ov-pull">
+      <div className="ov-handle" aria-hidden="true">
+        <span className="ov-grabber" />
+        <span className="ov-handle-word">Overview</span>
+      </div>
+      {children}
+    </div>
   );
 }

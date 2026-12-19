@@ -77,8 +77,8 @@ function remember(key: string, value: string) {
   }
 }
 
-/** A part of the overview, for the phone's sheet under the builder (layout: To do | Chapters | Progress). */
-export type HubPart = 'todo' | 'chapters' | 'progress';
+/** A part of the overview (To do | Chapters | Progress), or all of it ('all': in the phone's overview over the builder). */
+export type HubPart = 'todo' | 'chapters' | 'progress' | 'all';
 
 /**
  * The openings overview. `part` (the phone's sheet under the builder): just that part of it, for the scope
@@ -108,7 +108,9 @@ export function RepertoireHub({ route, part, scope: forced }: PageProps & { part
   const allColors = scopeId === ALL_SCOPE ? colorsWithChapters(chapters) : undefined;
   const chapter = scope?.kind === 'chapter' ? chapters.find((c) => c.id === scope.id) : undefined;
   const bothColors = new Set(chapters.map((c) => c.color)).size > 1;
-  const shown = part === 'progress' ? progressView : part ? 'overview' : isView(view) ? view : 'overview';
+  const shown = part === 'progress' ? progressView : part && part !== 'all' ? 'overview' : isView(view) ? view : 'overview';
+  // Every part of it: the page, or the phone's overview (which shows all of it too).
+  const whole = !part || part === 'all';
   // Another view: kept in the address (Back from the builder comes back to it) and remembered; the
   // tabs come back into sight if you'd scrolled past them.
   const changeView = (v: ViewKind) => {
@@ -125,7 +127,7 @@ export function RepertoireHub({ route, part, scope: forced }: PageProps & { part
   const pick = (id: string) => (part ? onPickInSheet(id, part) : openScope(id));
   return (
     <div className={`col map-page ${part ? `sheet-part part-${part}` : ''}`} style={{ gap: 14 }}>
-      {(!part || part === 'chapters') && (
+      {(whole || part === 'chapters') && (
         <div className="row rep-head">
           {!part && <h1 style={{ margin: 0 }}>Repertoire</h1>}
           <RepertoireActions color={color} colors={allColors} chapter={chapter} onImport={() => setWizard(true)} />
@@ -141,7 +143,7 @@ export function RepertoireHub({ route, part, scope: forced }: PageProps & { part
               {(prepGames, rows) => (
                 <>
                   {/* What your games say to do (all your chapters; on a chapter's page, its own), then today's reviews: the overview's top. */}
-                  {shown === 'overview' && (!part || part === 'todo') && (
+                  {shown === 'overview' && (whole || part === 'todo') && (
                     <FromYourGames
                       games={chapter ? prepGames?.filter((g) => g.chapterId === chapter.id) : prepGames}
                       rows={chapter ? rows?.filter((x) => x.chapterId === chapter.id) : rows}
@@ -149,14 +151,14 @@ export function RepertoireHub({ route, part, scope: forced }: PageProps & { part
                       inChapter={!!chapter}
                     />
                   )}
-                  {(!part || part === 'todo') && <TodayPanel train={train} bothColors={bothColors} />}
+                  {(whole || part === 'todo') && <TodayPanel train={train} bothColors={bothColors} />}
                   {part !== 'todo' && (
                     <div className="row map-scope">
                       <ScopeSelect value={scopeId} onChange={pick} chapters={chapters} collections={collections} />
                     </div>
                   )}
                   {scopeId === ALL_SCOPE ? (
-                    <AllView key={scopeId} chapters={chapters} collections={collections} train={train} view={shown} onView={changeView} prepGames={prepGames} rows={rows} part={part} />
+                    <AllView key={scopeId} chapters={chapters} collections={collections} train={train} view={shown} onView={changeView} prepGames={prepGames} rows={rows} part={part === 'all' ? undefined : part} />
                   ) : (
                     <MapView
                       key={scopeId}
@@ -168,7 +170,7 @@ export function RepertoireHub({ route, part, scope: forced }: PageProps & { part
                       onView={changeView}
                       prepGames={prepGames}
                       rows={rows}
-                      part={part}
+                      part={part === 'all' ? undefined : part}
                     />
                   )}
                   {!part && <KeepScroll scopeId={scopeId} />}

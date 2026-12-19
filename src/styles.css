@@ -2866,33 +2866,34 @@ a.struct-game .res.draw { color: var(--muted); }
 .only-move.found { border-color: var(--good); }
 .only-move.muted { background: transparent; }
 
-/* ---------- the Openings overview beside the phone's builder (components/OpeningsOverview.tsx) ---------- */
-/* Swiped in from the left over the builder (or opened with ‹): its tabs are the overview's parts; the app's tabs
-   show at the foot while it's open. */
+/* ---------- the Openings overview over the phone's builder (components/OpeningsOverview.tsx) ---------- */
+/* Pulled down from the builder's top (a slim Overview grabber over its header), or opened with ‹: the whole
+   overview, full screen, with the app's tabs at its foot. */
 @media (max-width: 700px) {
-  .ov-panel {
-    position: fixed; top: 0; bottom: 0; left: 0; width: 100vw; z-index: 34; box-sizing: border-box;
+  .ov-pull { display: flex; flex-direction: column; touch-action: none; }
+  .ov-handle { display: flex; align-items: center; justify-content: center; gap: 6px; height: 14px; margin-top: -4px; color: var(--faint); font-size: 10px; font-weight: 650; letter-spacing: 0.02em; }
+  .ov-grabber { width: 26px; height: 3px; border-radius: 2px; background: var(--border); }
+  .ov-sheet {
+    position: fixed; top: 0; left: 0; right: 0; height: 100dvh; z-index: 34; box-sizing: border-box;
     display: flex; flex-direction: column; padding-top: var(--safe-top); background: var(--bg);
-    box-shadow: 10px 0 28px rgba(0, 0, 0, 0.5); transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1); will-change: transform;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); will-change: transform;
   }
-  /* Out of sight once it has slid away (and out of the way of the keyboard's Tab). */
-  .ov-panel:not(.open):not(.dragging) { box-shadow: none; visibility: hidden; transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.28s; }
-  .ov-panel.dragging { transition: none; }
+  /* Out of sight once it has gone back up (and out of the way of the keyboard's Tab). */
+  .ov-sheet:not(.open):not(.dragging) { box-shadow: none; visibility: hidden; transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.3s; }
+  .ov-sheet.dragging { transition: none; }
   .ov-dim { position: fixed; inset: 0; z-index: 33; background: #000; }
-  .ov-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px 2px; min-height: 40px; }
-  .ov-head h2 { margin: 0; font-size: 22px; }
+  .ov-sheet-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px; border-bottom: 1px solid var(--border-soft); touch-action: none; }
+  .ov-sheet-head h2 { margin: 0; font-size: 22px; }
   .ov-back { padding: 0 6px; margin-left: -4px; font-size: 15px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .ov-to-board { flex: none; }
-  .ov-parts { flex: none; display: flex; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--border-soft); }
-  .ov-part { min-height: 0; padding: 10px 12px; background: transparent; border: none; border-radius: 0; color: var(--muted); font-size: 14.5px; font-weight: 650; }
-  /* (A tap leaves a phone's hover on: no hover box.) */
-  .ov-parts .ov-part:hover:not(:disabled) { background: transparent; border-color: transparent; }
-  .ov-part.active { color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
-  .ov-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px calc(76px + env(safe-area-inset-bottom)); }
+  .ov-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px 8px; }
+  /* Its foot: a grabber to push it back up, above the app's tabs. */
+  .ov-sheet-foot { flex: none; display: flex; justify-content: center; align-items: center; height: 22px; margin-bottom: calc(58px + env(safe-area-inset-bottom)); touch-action: none; }
+  .ov-sheet-foot .ov-grabber { width: 38px; height: 5px; }
   /* The app's tabs over its foot (the builder hides them). (The header holds them in a layer of its own: raised.) */
   body.ov-open:has(.phone-studio.builder-phone) .topbar { z-index: 36; }
   body.ov-open:has(.phone-studio.builder-phone) .topbar .nav { display: grid !important; }
 }
 @media (min-width: 701px) {
-  .ov-panel, .ov-dim { display: none; }
+  .ov-sheet, .ov-dim, .ov-handle { display: none; }
 }
