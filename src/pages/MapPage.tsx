@@ -77,46 +77,60 @@ function remember(key: string, value: string) {
   }
 }
 
-export function RepertoireHub({ route }: PageProps) {
+/** A part of the overview, for the phone's sheet under the builder (layout: To do | Chapters | Progress). */
+export type HubPart = 'todo' | 'chapters' | 'progress';
+
+/**
+ * The openings overview. `part` (the phone's sheet under the builder): just that part of it, for the scope
+ * `scope` (the builder's), and the scope picker opens the builder there; without it, the whole page.
+ */
+export function RepertoireHub({ route, part, scope: forced }: PageProps & { part?: HubPart; scope?: string }) {
   const { chapters, collections } = useChaptersAndSets();
   const settings = useSettings();
   const [wizard, setWizard] = useState(false);
   // The view: the one in the address, else the one you last looked at (on this device).
   const askedView = route.query.get('view');
   const [view, setView] = useState<ViewKind>(() => (isView(askedView) ? askedView : (remembered(VIEW_KEY) as ViewKind | null) ?? 'overview'));
+  // (Progress, in the sheet: one of memory, coverage and in games; the rest of the overview is To do and Chapters.)
+  const progressView: ViewKind = view === 'overview' ? 'memory' : view;
   useEffect(() => {
     if (isView(askedView)) setView(askedView);
   }, [askedView]);
   if (!chapters || !collections || !settings.loaded) return null;
   // The scope in the address, else the one you last looked at (on this device), else the first color.
   const valid = (id: string | null | undefined): id is string => !!id && (id === ALL_SCOPE ? chapters.length > 0 : !!scopeOf(id, chapters, collections, settings));
-  const asked = route.query.get('scope');
+  const asked = forced ?? route.query.get('scope');
   const scopeId = !chapters.length ? undefined : valid(asked) ? asked : valid(remembered(SCOPE_KEY)) ? remembered(SCOPE_KEY)! : defaultScope(chapters)!;
-  if (scopeId && asked === scopeId) remember(SCOPE_KEY, scopeId);
+  if (scopeId && asked === scopeId && !part) remember(SCOPE_KEY, scopeId);
   const scope = scopeId && scopeId !== ALL_SCOPE ? scopeOf(scopeId, chapters, collections, settings) : undefined;
   const color = scope?.color || 'white';
   // All chapters: both colors' (each its own tree in the builder).
   const allColors = scopeId === ALL_SCOPE ? colorsWithChapters(chapters) : undefined;
   const chapter = scope?.kind === 'chapter' ? chapters.find((c) => c.id === scope.id) : undefined;
   const bothColors = new Set(chapters.map((c) => c.color)).size > 1;
-  const shown = isView(view) ? view : 'overview';
+  const shown = part === 'progress' ? progressView : part ? 'overview' : isView(view) ? view : 'overview';
   // Another view: kept in the address (Back from the builder comes back to it) and remembered; the
   // tabs come back into sight if you'd scrolled past them.
   const changeView = (v: ViewKind) => {
     setView(v);
     remember(VIEW_KEY, v);
+    if (part) return;
     if (scopeId) replaceHash(href('repertoire', { scope: scopeId, view: v }));
     requestAnimationFrame(() => {
       const tabs = document.querySelector('.view-tabs');
       if (tabs && tabs.getBoundingClientRect().top < 0) tabs.scrollIntoView({ block: 'start' });
     });
   };
+  // In the sheet, the scope picker takes the builder there (a collection or all chapters: the sheet's own).
+  const pick = (id: string) => (part ? onPickInSheet(id, chapters, collections, settings) : openScope(id));
   return (
-    <div className="col map-page" style={{ gap: 14 }}>
-      <div className="row rep-head">
-        <h1 style={{ margin: 0 }}>Repertoire</h1>
-        <RepertoireActions color={color} colors={allColors} chapter={chapter} onImport={() => setWizard(true)} />
-      </div>
+    <div className={`col map-page ${part ? `sheet-part part-${part}` : ''}`} style={{ gap: 14 }}>
+      {(!part || part === 'chapters') && (
+        <div className="row rep-head">
+          {!part && <h1 style={{ margin: 0 }}>Repertoire</h1>}
+          <RepertoireActions color={color} colors={allColors} chapter={chapter} onImport={() => setWizard(true)} />
+        </div>
+      )}
       {wizard && <ImportWizard chapters={chapters} onClose={() => setWizard(false)} />}
       {!scopeId ? (
         <Empty>No chapters yet — add one with New chapter, import a Lichess study, or open all White and start playing moves.</Empty>
@@ -127,7 +141,7 @@ export function RepertoireHub({ route }: PageProps) {
               {(prepGames, rows) => (
                 <>
                   {/* What your games say to do (all your chapters; on a chapter's page, its own), then today's reviews: the overview's top. */}
-                  {shown === 'overview' && (
+                  {shown === 'overview' && (!part || part === 'todo') && (
                     <FromYourGames
                       games={chapter ? prepGames?.filter((g) => g.chapterId === chapter.id) : prepGames}
                       rows={chapter ? rows?.filter((x) => x.chapterId === chapter.id) : rows}
@@ -135,12 +149,14 @@ export function RepertoireHub({ route }: PageProps) {
                       inChapter={!!chapter}
                     />
                   )}
-                  <TodayPanel train={train} bothColors={bothColors} />
-                  <div className="row map-scope">
-                    <ScopeSelect value={scopeId} onChange={(id) => openScope(id)} chapters={chapters} collections={collections} />
-                  </div>
+                  {(!part || part === 'todo') && <TodayPanel train={train} bothColors={bothColors} />}
+                  {part !== 'todo' && (
+                    <div className="row map-scope">
+                      <ScopeSelect value={scopeId} onChange={pick} chapters={chapters} collections={collections} />
+                    </div>
+                  )}
                   {scopeId === ALL_SCOPE ? (
-                    <AllView key={scopeId} chapters={chapters} collections={collections} train={train} view={shown} onView={changeView} prepGames={prepGames} rows={rows} />
+                    <AllView key={scopeId} chapters={chapters} collections={collections} train={train} view={shown} onView={changeView} prepGames={prepGames} rows={rows} part={part} />
                   ) : (
                     <MapView
                       key={scopeId}
@@ -152,9 +168,10 @@ export function RepertoireHub({ route }: PageProps) {
                       onView={changeView}
                       prepGames={prepGames}
                       rows={rows}
+                      part={part}
                     />
                   )}
-                  <KeepScroll scopeId={scopeId} />
+                  {!part && <KeepScroll scopeId={scopeId} />}
                 </>
               )}
             </GamesInbox>
@@ -164,6 +181,25 @@ export function RepertoireHub({ route }: PageProps) {
     </div>
   );
 }
+
+/**
+ * The scope picker in the phone's sheet: the builder opens there (a chapter, or a color's chapters; a set of
+ * chapters, its color's), and the sheet shows that scope. All chapters stays on the builder you're in.
+ */
+function onPickInSheet(id: string, chapters: Chapter[], collections: Collection[], settings: Parameters<typeof scopeOf>[3]) {
+  remember(SCOPE_KEY, id);
+  if (id === ALL_SCOPE) {
+    window.dispatchEvent(new CustomEvent(SHEET_SCOPE_EVENT, { detail: id }));
+    return;
+  }
+  const scope = scopeOf(id, chapters, collections, settings);
+  if (!scope) return;
+  navigate(`repertoire/${scope.kind === 'chapter' ? scope.id : scope.color}`);
+  if (scope.kind === 'repertoire') window.dispatchEvent(new CustomEvent(SHEET_SCOPE_EVENT, { detail: id }));
+}
+
+/** Sent when the sheet's scope picker picks a scope the builder can't show by itself (a set, all chapters). */
+export const SHEET_SCOPE_EVENT = 'chess-prep:sheetScope';
 
 /* ------------------------------------------------------- where you'd scrolled */
 
@@ -350,6 +386,7 @@ function MapView({
   onView,
   prepGames,
   rows,
+  part,
 }: {
   scopeId: string;
   chapters: Chapter[];
@@ -361,6 +398,8 @@ function MapView({
   prepGames?: PrepGame[];
   /** The places they left open (From your games): each chapter's status. */
   rows?: InboxRow[];
+  /** Just this part of the overview (the phone's sheet). */
+  part?: HubPart;
 }) {
   const data = useMapData(scopeId, chapters, collections);
   const insights = useScopeInsights(scopeId);
@@ -430,15 +469,31 @@ function MapView({
   const loading = <div className="muted">Loading…</div>;
   return (
     <>
-      {view !== 'overview' && <ViewTabs view={view} onChange={onView} />}
+      {view !== 'overview' && <ViewTabs view={view} onChange={onView} part={!!part} />}
 
-      {view === 'overview' && (
+      {view === 'overview' && !part && (
         <>
           {chapter && chapterGraph && chapterGames && <DepthNote graph={chapterGraph} games={chapterGames} />}
           {chapter && <ModelGamesPanel chapter={chapter} />}
           {chapters_}
           <CommonGaps gaps={gaps} run={!!data.gapRun} onOpen={(g) => openLine(g.path, 'explorer')} onAll={() => onView('coverage')} />
           <DetailLinks onView={onView} />
+          <MoreLinks scopeId={scopeId} />
+          {sets}
+        </>
+      )}
+      {/* The sheet's To do: what to do in this scope (the commonest gaps), after From your games and Today. */}
+      {view === 'overview' && part === 'todo' && (
+        <>
+          {chapter && chapterGraph && chapterGames && <DepthNote graph={chapterGraph} games={chapterGames} />}
+          <CommonGaps gaps={gaps} run={!!data.gapRun} onOpen={(g) => openLine(g.path, 'explorer')} onAll={() => onView('coverage')} />
+        </>
+      )}
+      {/* …its Chapters: the list, a chapter's model games, the map and the rest, your repertoires. */}
+      {view === 'overview' && part === 'chapters' && (
+        <>
+          {chapter && <ModelGamesPanel chapter={chapter} />}
+          {chapters_}
           <MoreLinks scopeId={scopeId} />
           {sets}
         </>
@@ -517,6 +572,7 @@ function AllView({
   onView,
   prepGames,
   rows,
+  part,
 }: {
   chapters: Chapter[];
   collections: Collection[];
@@ -525,6 +581,7 @@ function AllView({
   onView: (v: ViewKind) => void;
   prepGames?: PrepGame[];
   rows?: InboxRow[];
+  part?: HubPart;
 }) {
   const white = useMapData('white', chapters, collections);
   const black = useMapData('black', chapters, collections);
@@ -596,20 +653,22 @@ function AllView({
   const loading = <div className="muted">Loading…</div>;
   return (
     <>
-      {view !== 'overview' && <ViewTabs view={view} onChange={onView} />}
+      {view !== 'overview' && <ViewTabs view={view} onChange={onView} part={!!part} />}
 
       {view === 'overview' && (
         <>
-          {chapterLists(true)}
-          <CommonGaps
-            gaps={gaps}
-            run={parts.some((p) => !!p.data.gapRun)}
-            onOpen={(g) => openLine(g.color ?? colors[0], g.path, 'explorer')}
-            onAll={() => onView('coverage')}
-          />
-          <DetailLinks onView={onView} />
-          <MoreLinks scopeId={ALL_SCOPE} />
-          {sets}
+          {part !== 'todo' && chapterLists(true)}
+          {part !== 'chapters' && (
+            <CommonGaps
+              gaps={gaps}
+              run={parts.some((p) => !!p.data.gapRun)}
+              onOpen={(g) => openLine(g.color ?? colors[0], g.path, 'explorer')}
+              onAll={() => onView('coverage')}
+            />
+          )}
+          {!part && <DetailLinks onView={onView} />}
+          {part !== 'todo' && <MoreLinks scopeId={ALL_SCOPE} />}
+          {part !== 'todo' && sets}
         </>
       )}
 

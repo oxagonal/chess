@@ -48,10 +48,11 @@ const ICON: Record<Exclude<ViewKind, 'overview'>, ReactNode> = {
 };
 
 /** Overview · Memory · Coverage · In games, under the scope picker. */
-export function ViewTabs({ view, onChange }: { view: ViewKind; onChange: (v: ViewKind) => void }) {
+export function ViewTabs({ view, onChange, part = false }: { view: ViewKind; onChange: (v: ViewKind) => void; part?: boolean }) {
   return (
     <div className="view-tabs" role="tablist" aria-label="View">
-      {VIEWS.map((v) => (
+      {/* (In the phone's sheet, Progress: no Overview tab, its parts are To do and Chapters.) */}
+      {VIEWS.filter((v) => !part || v.id !== 'overview').map((v) => (
         <button
           key={v.id}
           role="tab"
