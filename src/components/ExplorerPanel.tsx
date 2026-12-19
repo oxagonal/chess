@@ -846,8 +846,8 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         </TableWrap>
       )}
       {tab === 'lichess' && data?.sample && (
-        // From our own copy of the explorer (src/services/lichessIndex): fast, but a sample — until Lichess's own
-        // counts of all its games come (signed in to Lichess).
+        // From our own copy of the explorer (src/services/lichessIndex): fast, but one month's games (or a
+        // sample of them) — until Lichess's own counts of all its games come (signed in to Lichess).
         <div className="muted small ex-sample" title="Our own count of Lichess's open database: no login or rate limit. Signed in to Lichess, its counts of all its games replace it in a moment.">
           Counted from {data.sample.every > 1 ? `1 in ${data.sample.every} of ` : ''}Lichess's games of {monthName(data.sample.month)}
           {fullLoading ? ' · all of Lichess’s games coming…' : ''}

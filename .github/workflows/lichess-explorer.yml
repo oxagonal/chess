@@ -1,4 +1,4 @@
-# Our own Lichess explorer (gamesdb/LICHESS.md): once a month, a sample of the latest month of Lichess's open
+# Our own Lichess explorer (gamesdb/LICHESS.md): once a month, every game of the latest month of Lichess's open
 # database is counted (gamesdb/lichess.ts) and deployed to its Cloudflare sites (gamesdb/deploy-lichess.mjs).
 # Needs two repository secrets: CLOUDFLARE_API_TOKEN (a token with "Edit Cloudflare Workers") and
 # CLOUDFLARE_ACCOUNT_ID. Run it by hand from the Actions tab too (Run workflow).
@@ -14,9 +14,9 @@ on:
         description: 'Month (YYYY-MM); empty: the latest'
         required: false
       sample:
-        description: 'Keep one game in this many'
+        description: 'Keep one game in this many (1: every game)'
         required: false
-        default: '8'
+        default: '1'
 
 permissions:
   contents: read
@@ -28,19 +28,36 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # A whole month should take 1 to 2 hours (gamesdb/LICHESS.md); GitHub stops a job at 6 hours.
     timeout-minutes: 340
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
       - run: npm ci
+      - name: Make room for the temporary files
+        # A month to ply 30 makes about 16 GB of temporary files; GitHub only promises 14 GB free on the
+        # runner. The image's Android, .NET, Haskell and CodeQL tools (nothing here uses them) free about 30 GB
+        # more, and /mnt, when the runner has a bigger one, is used instead.
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
+          root=$(df --output=avail -B1 / | tail -1)
+          mnt=$(df --output=avail -B1 /mnt 2>/dev/null | tail -1)
+          if [ "${mnt:-0}" -gt "$root" ]; then
+            sudo mkdir -p /mnt/lichess && sudo chown "$(id -u):$(id -g)" /mnt/lichess
+            echo "LICHESS_TMP=/mnt/lichess" >> "$GITHUB_ENV"
+          else
+            mkdir -p "$RUNNER_TEMP/lichess"
+            echo "LICHESS_TMP=$RUNNER_TEMP/lichess" >> "$GITHUB_ENV"
+          fi
+          df -h / /mnt 2>/dev/null || true
       - name: Count the month
         env:
           MONTH: ${{ inputs.month }}
-          SAMPLE: ${{ inputs.sample || '8' }}
-        run: npx tsx gamesdb/lichess.ts ${MONTH:+--month "$MONTH"} --sample "$SAMPLE"
+          SAMPLE: ${{ inputs.sample || '1' }}
+        run: npx tsx gamesdb/lichess.ts ${MONTH:+--month "$MONTH"} --sample "$SAMPLE" --tmp "$LICHESS_TMP"
       - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
