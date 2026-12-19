@@ -1312,7 +1312,8 @@ button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good
 .tp-board-row { flex: none; display: flex; justify-content: center; gap: 8px; }
 /* The move strip: sideways under the board, or upright beside a smaller one (MoveStrip). */
 .tp-strip { flex: none; }
-.tp-side-strip { flex: 1 1 0; min-width: 0; max-width: 140px; align-self: stretch; }
+.tp-side-strip { flex: 1 1 0; min-width: 0; max-width: 72px; align-self: stretch; }
+.tp-side-strip.wide { max-width: 116px; }
 /* What the line is (New line, from memory…), at the top of the feedback box's room. */
 .tp-line-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 4px; }
 .tp-line-head > h3 { font-size: 13px; color: var(--muted); font-weight: 650; }
@@ -1720,6 +1721,8 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px; color: var(--text); font-size: 18px;
 }
 .strip-btn svg { width: 21px; height: 21px; }
+a.strip-btn { display: inline-flex; text-decoration: none; }
+a.strip-btn:hover { text-decoration: none; }
 .strip-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .strip-btn.primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
 .strip-btn:disabled { background: transparent; border-color: var(--border-soft); color: var(--faint); }
@@ -1747,6 +1750,13 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   .ps-side-strip.wide.left, .tp-board-row.left .tp-side-strip.wide { flex-direction: row-reverse; }
   .ps-side-strip.wide > .ps-strip-buttons, .tp-side-strip.wide > .ps-strip-buttons { flex: none; width: 44px; justify-content: flex-end; }
   .ps-side-strip.wide .strip-btn, .tp-side-strip.wide .strip-btn { height: 44px; }
+  /* The game review's menu among them: its button like the others, its list opening beside the column (or
+     below the row). */
+  .ps-strip-buttons > .menu { display: flex; flex-direction: column; }
+  .ps-strip-buttons > .menu > .strip-btn { font-size: 20px; }
+  .ps-side-strip:not(.wide) .ps-strip-buttons > .menu > .strip-btn { width: 100%; }
+  .ps-side-strip.left .ps-strip-buttons .menu-pop { top: auto; bottom: 0; left: calc(100% + 6px); right: auto; }
+  .ps-side-strip.right .ps-strip-buttons .menu-pop { top: auto; bottom: 0; right: calc(100% + 6px); left: auto; }
   /* Under a full-size board: the buttons at the strip row's end, on the thumb's side. */
   .phone-studio > .ps-strip, .train-phone > .tp-strip { display: flex; gap: 6px; align-items: flex-end; }
   /* (Clear of the grip above it, which reaches a few pixels past its own row.) */
@@ -1793,7 +1803,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   /* The evaluation bar's column, with the material each side is up at its two ends (the board's top side at
      the top): they take room from the bar only when there's something to show. */
   .ps-evalbar { flex: none; width: 18px; display: flex; flex-direction: column; gap: 4px; }
-  .ps-evalbar:empty, .ps-evalbar:not(.kept):not(:has(.eval-bar, .material)) { display: none; }
+  .ps-evalbar:empty, .ps-evalbar:not(:has(.eval-bar, .material)) { display: none; }
   .ps-mat { flex: none; display: flex; justify-content: center; }
   /* (Stockfish off: no bar between them, the bottom side's material still at the bottom.) */
   .ps-mat.bottom { margin-top: auto; }

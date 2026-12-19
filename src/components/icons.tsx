@@ -64,7 +64,7 @@ export const NAV_ICONS: Record<string, ReactNode> = {
 };
 
 /** The icons of a phone's bottom bar (BarButton): an icon over its word, as in Chess.com's apps. */
-export const BAR_ICONS: Record<'flip' | 'add' | 'skip' | 'hint' | 'end' | 'edit' | 'next' | 'copy' | 'chessable', ReactNode> = {
+export const BAR_ICONS: Record<'flip' | 'add' | 'skip' | 'hint' | 'end' | 'edit' | 'next' | 'back' | 'copy' | 'chessable', ReactNode> = {
   flip: (
     <Icon>
       <path d="M7 20V5M3.5 8.5 7 5l3.5 3.5" />
@@ -102,6 +102,11 @@ export const BAR_ICONS: Record<'flip' | 'add' | 'skip' | 'hint' | 'end' | 'edit'
   next: (
     <Icon>
       <path d="M4 12h15M13 6l6 6-6 6" />
+    </Icon>
+  ),
+  back: (
+    <Icon>
+      <path d="M20 12H5M11 6l-6 6 6 6" />
     </Icon>
   ),
   copy: (

@@ -35,7 +35,9 @@ import { MaterialBalance } from '../components/MaterialBalance';
 import { Board, type Arrow } from '../components/Board';
 import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { EvalBar } from '../components/EvalBar';
-import { PositionMenuItems, PositionTools } from '../components/PositionTools';
+import { FenButton, PositionMenuItems, PositionTools } from '../components/PositionTools';
+import { MoveStrip } from '../components/MoveStrip';
+import { BAR_ICONS } from '../components/icons';
 import { MoveNote } from '../components/MoveNote';
 import { NoteText } from '../components/NoteText';
 import { noteLineView, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
@@ -1093,14 +1095,33 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           // Answering takes room: a smaller board while a moment is open, smaller still while you type
           // (the keyboard takes half the screen). The size you chose comes back after.
           popupBoardScale={whysCard ? WHYS_BOARD : undefined}
+          // The game's moves (or, in a line you tried, the game up to it and then the line), like the builder's:
+          // a wheel the board follows, upright beside a smaller board, else sideways under it.
+          strip={(vertical) => (
+            <MoveStrip
+              vertical={vertical}
+              moves={(inLine ? [...replay.sans.slice(0, selLine.from), ...selLine.sans] : replay.sans).map((san, i) => ({
+                san,
+                className: inLine && i >= selLine.from ? 'out' : undefined,
+                title: inLine && i >= selLine.from ? 'A line you tried' : undefined,
+              }))}
+              current={plyHere}
+              onSelect={(n) => (inLine && n > selLine.from ? setSel({ id: selLine.id, at: n - selLine.from }) : goTo(n))}
+              onBack={() => nav.current.back()}
+              onForward={() => nav.current.forward()}
+              canForward={inLine ? at < selLine.sans.length : cur < last}
+            />
+          )}
+          // Slim buttons beside the strip: back to the games, Chessable / Copy FEN, and the game's menu.
           controls={
             <>
-              <a className="btn small ps-back" href={gamesListHref()} title="Back to your games">
-                ← Games
+              <a className="strip-btn" href={gamesListHref()} title="Back to your games" aria-label="Back to your games">
+                {BAR_ICONS.back}
               </a>
-              {navButtons}
+              <FenButton slim pos={pos} ply={plyHere} />
               {/* The game itself: when and where it was played, and its links. */}
-              <MoreMenu label="Game">
+              <MoreMenu label="Game" triggerClass="strip-btn">
+                <button onClick={() => setFlipped(!flipped)}>Flip the board</button>
                 <div className="menu-note muted small keep-case">
                   {fmtDate(game.playedAt)} · {sourceName(game.source)} {game.timeClass}
                   {game.event ? ` · ${game.event}` : ''} · {game.result}

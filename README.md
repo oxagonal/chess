@@ -289,8 +289,13 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   sits at the two ends of the evaluation bar's column (the board's top side at the top), stacked, taking room
   from the bar only when a side is up something: one icon per kind of piece with a small count, the three
   most valuable kinds at most, and the +points, so even a completely won position takes little room. With
-  Stockfish off the column stays, empty but for the material, so the board is the same size either way and the
-  pieces are always in the same place (in Play from memory, which has no bar, they go to the strip's ends). *Next gap* is at the top (one line,
+  Stockfish off (no bar) it goes to the move strip instead, which is there anyway (the ends of the column, or
+  the end of the row): like Lichess and Chess.com, which keep it with something already on screen (the players'
+  names), never in a slot of its own that sits empty. The column beside a smaller board stays thin (72px);
+  with more room, the buttons get a column of their own beside it.
+  The **game review** on a phone has the same move strip (the game's moves; in a line you tried, the game up to
+  it and then the line, in italics) with slim buttons: back to your games, *Chessable* / *Copy FEN*, and ⋯ (the
+  game: when and where, its links, Flip the board). Its material stays beside the players' names. *Next gap* is at the top (one line,
   as tall as ⋯ beside it). ⋯ stays shorter than the screen (and scrolls in
   itself if it isn't): *Play from memory*, then *Train from here* (or *Train this chapter*), *Your choices* and
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,
@@ -307,9 +312,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   thumb* (in Settings, training's options, the puzzles' settings and the builder's ⋯ → View) puts the main
   buttons of the bottom row on that side (Continue, Show move, Check, Next, Replay; + Add line in the builder),
   and "Keep trying" under the thumb when you ask for a puzzle's solution. Made small enough with the grip, the
-  board leaves room beside it: the move strip stands there on that thumb's side (the builder and training), and
-  in the game review the buttons go there, in a column, low down; the board keeps its size. Settings → Training can turn off the board's animations: pieces jump straight to their
-  squares, on every board.
+  board leaves room beside it: the move strip stands there on that thumb's side, with its buttons (the builder,
+  training and the game review); the board keeps its size. Settings → Training can turn off the board's
+  animations: pieces jump straight to their squares, on every board.
   Arrows and circles work as in the Lichess app: keep one finger on the board and drag another (a tap with
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).
 - **Players** — a tab next to the explorer in the builder for scouting opponents: save a player with their
