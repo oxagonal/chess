@@ -22,6 +22,12 @@ import { gapTarget } from '../db/repertoire';
 import { oneIn } from '../lib/coverage';
 import { formatLine } from '../lib/chess';
 import { cardIdOf } from '../lib/chapters';
+import { usePrepGames } from './PrepPayoff';
+import { openAt, rowLine, rowTodo, useInboxRows } from './FromYourGames';
+import { agoShort } from '../components/ui';
+import type { InboxRow } from '../lib/prepPayoff';
+
+const NO_CHAPTERS: Chapter[] = [];
 
 export function HomePage() {
   const reps = useRepertoires();
@@ -112,18 +118,34 @@ export function HomePage() {
 /** Each color at a glance: how much you know well, what's due, and the chapters that need work. */
 function RepertoireAtAGlance({ toTrain }: { toTrain: Record<Color, TrainCounts> }) {
   const { chapters, collections } = useChaptersAndSets();
+  // What your recent games say to do (the overview's From your games): its first place, per color.
+  const prepGames = usePrepGames(chapters ?? NO_CHAPTERS);
+  const rows = useInboxRows(chapters ? prepGames : undefined);
   if (!chapters || !collections) return null;
   const colors = COLORS.filter((c) => chapters.some((ch) => ch.color === c));
   return (
     <div className="grid2">
       {colors.map((c) => (
-        <ColorGlance key={c} color={c} chapters={chapters} collections={collections} due={toTrain[c].due} />
+        <ColorGlance key={c} color={c} chapters={chapters} collections={collections} due={toTrain[c].due} fromGames={rows?.find((x) => x.color === c)} />
       ))}
     </div>
   );
 }
 
-function ColorGlance({ color, chapters, collections, due }: { color: Color; chapters: Chapter[]; collections: Collection[]; due: number }) {
+function ColorGlance({
+  color,
+  chapters,
+  collections,
+  due,
+  fromGames,
+}: {
+  color: Color;
+  chapters: Chapter[];
+  collections: Collection[];
+  due: number;
+  /** The first place From your games lists for this color, if any: shown instead of the biggest gap. */
+  fromGames?: InboxRow;
+}) {
   const { maps, graphs, allLines, overall, cov, uncovered, gapRun } = useMapData(color, chapters, collections);
   // Your moves to know in the color's chapters (a move shared by two chapters counts once).
   const moveCount = useMemo(() => {
@@ -173,26 +195,61 @@ function ColorGlance({ color, chapters, collections, due }: { color: Color; chap
               ))}
             </div>
           )}
-          {gap && (
-            <div className="glance-weak">
-              <span className="muted small">Biggest gap</span>
-              <button
-                className="chip"
-                title={`${gap.san ? 'No answer' : 'Your move, nothing prepared'} — met ${oneIn(gap.prob)} games. Open it in the builder.`}
-                onClick={async () => {
-                  const t = await gapTarget(color, gap.path);
-                  navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
-                }}
-              >
-                {formatLine(gap.path)} · {oneIn(gap.prob)}
-              </button>
-              <a className="small" href={scopeHref(color)}>
-                all gaps →
-              </a>
-            </div>
+          {fromGames ? (
+            <FromGamesChip x={fromGames} chapter={chapters.find((c) => c.id === fromGames.chapterId)?.name} color={color} />
+          ) : (
+            gap && (
+              <div className="glance-weak">
+                <span className="muted small">Biggest gap</span>
+                <button
+                  className="chip"
+                  title={`${gap.san ? 'No answer' : 'Your move, nothing prepared'} — met ${oneIn(gap.prob)} games. Open it in the builder.`}
+                  onClick={async () => {
+                    const t = await gapTarget(color, gap.path);
+                    navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
+                  }}
+                >
+                  {formatLine(gap.path)} · {oneIn(gap.prob)}
+                </button>
+                <a className="small" href={scopeHref(color)}>
+                  all gaps →
+                </a>
+              </div>
+            )
           )}
         </>
       )}
+    </div>
+  );
+}
+
+/**
+ * The first place From your games lists for a color (newest first): the chapter and what to do there, in
+ * the place of the biggest gap — what your own games say comes before what the database says. Tapping it
+ * opens the builder at that position.
+ */
+function FromGamesChip({ x, chapter, color }: { x: InboxRow; chapter?: string; color: Color }) {
+  const n = x.games.length;
+  const what =
+    x.kind === 'opponent-deviated'
+      ? 'They left your lines here and you have no answer yet'
+      : x.kind === 'you-deviated'
+        ? 'You played something other than your move here'
+        : 'Your line ended here';
+  const when = n === 1 ? `1 game, ${agoShort(x.lastPlayedAt)}` : `${n} games, the last ${agoShort(x.lastPlayedAt)}`;
+  return (
+    <div className="glance-weak">
+      <span className="muted small">From your games</span>
+      <button
+        className="chip"
+        title={`${what} (${when}). Open it in the builder.`}
+        onClick={() => void openAt(color, rowLine(x), x.kind === 'you-deviated' ? 'moves' : 'explorer')}
+      >
+        {chapter ?? formatLine(x.path)} · {rowTodo(x)}
+      </button>
+      <a className="small" href={scopeHref(color)}>
+        all →
+      </a>
     </div>
   );
 }

@@ -2,7 +2,7 @@
  * The top of the Repertoire tab: what your recent games say to do, one place at a time (the "one move
  * rule": after a game, add the first move you'd play differently, with a note). Each place a game left
  * your lines that you haven't dealt with since, newest first, games at the same place together:
- *   they played a move you have no answer to   → Add a move (the studio, at that position)
+ *   they played a move you have no answer to   → Add a move (the builder, at that position)
  *   you played something other than your move  → Drill (until you've reviewed it right since)
  *   your line ended                            → Add a move
  * With, where Lichess has enough games, how players at your level score from there against how you did.
@@ -42,11 +42,22 @@ const LOSSES_MIN = 5;
 const REVISIT_DAYS = 30;
 const REVISIT_MAX = 2;
 
-/** Open the studio at a line (in the chapter whose position it is), on the explorer to choose a move. */
-async function openAt(color: Color, sans: string[]) {
-  choosePhoneTab('builder', 'explorer');
+/** Open the builder at a line (in the chapter whose position it is), on the explorer to choose a move (else `tab`). */
+export async function openAt(color: Color, sans: string[], tab: 'explorer' | 'moves' = 'explorer') {
+  choosePhoneTab('builder', tab);
   const t = await gapTarget(color, sans);
   navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
+}
+
+/** A row's line in the builder: after their move where they left your lines (what you answer), else where it happened. */
+export const rowLine = (x: InboxRow) => (x.kind === 'opponent-deviated' && x.played ? [...x.path, x.played] : x.path);
+
+/** What a row asks you to do, in a few words: "answer 6...h6", "review 5...a6", "extend after 9.Be3". */
+export function rowTodo(x: InboxRow): string {
+  const ply = x.path.length;
+  if (x.kind === 'opponent-deviated') return `answer ${moveNumberPrefix(ply, true)}${x.played ?? ''}`;
+  if (x.kind === 'you-deviated') return x.expected?.length ? `review ${moveNumberPrefix(ply, true)}${x.expected[0]}` : 'review your move';
+  return ply ? `extend after ${moveNumberPrefix(ply - 1, true)}${x.path[ply - 1]}` : 'extend your line';
 }
 
 /** Rows you've put away (✕): row → when. A later game reaching the same place brings it back. */
@@ -186,7 +197,7 @@ export function FromYourGames({
         <HowCounted label="How does this list work?">
           After each game, add the first move you'd play differently, with a note on why: that's how lines stick. Each row is the first place
           one of your recent games (the Games tab's period) left your lines, newest first; games that left at the same place share a row.{' '}
-          <b>They played</b> a move you have no answer to: <b>Add a move</b> opens the studio there, with the explorer. <b>You played</b>{' '}
+          <b>They played</b> a move you have no answer to: <b>Add a move</b> opens the builder there, with the explorer. <b>You played</b>{' '}
           something other than your move: <b>Drill</b> practices it. <b>Your line ended</b>: add the next move. A row goes away once you've
           added the move, made the move you played your own, or answered your move right since (in a review or a drill, or in the missed
           positions at the end of a session after a miss; a miss or Show move doesn't count). Each game is checked against your lines as
@@ -268,8 +279,8 @@ function InboxItem({ x, chapter, level }: { x: InboxRow; chapter: string; level?
         ) : (
           <button
             className="small primary"
-            title="Open the studio here and add your move, with a note on why"
-            onClick={() => openAt(x.color, x.kind === 'opponent-deviated' && x.played ? [...x.path, x.played] : x.path)}
+            title="Open the builder here and add your move, with a note on why"
+            onClick={() => openAt(x.color, rowLine(x))}
           >
             Add a move
           </button>

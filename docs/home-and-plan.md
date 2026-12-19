@@ -17,6 +17,11 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   game reviews, nothing due), and the button goes to the next one. Something you started and left (a training
   session, a puzzle block, an endgame drill) turns its step into Resume, and the end of each step offers the
   next one on the list: a puzzle block's main button is the next thing today, not more puzzles.
+- **Each color at a glance** (Home, under Today) — how much of your games go down lines you know well, the
+  chapters that need work and one thing to do next: the top item of the overview's *From your games* for that
+  color, as "From your games: Italian · answer 6...h6" (or *review 5...a6* where you forgot your move, *extend
+  after 9.Be3* where your line ended). With nothing from your games, the biggest gap instead ("Biggest gap: 1.e4
+  c5 2.c3 · 1 in 40"). Tapping it opens the builder at that position.
 - **The tabs follow the 1/3 rule** (tactics · your games · study): **Home · Study · Tactics · Games · Plan ·
   Settings**. *Study* opens a menu of its parts, each a page of its own: **Openings** (your repertoire:
   chapters, the builder, training, model games, Out of book), **Positional** (the pawn structures your games
