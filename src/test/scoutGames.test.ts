@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db/db';
 import { clearScoutGames, notePlayerGamesGone, noteSavedPlayerGames, scoutGamesStore, type HeldGames } from '../services/scoutGames';
 import { exportBackup } from '../services/backup';
+import { clearPlayerIndexes } from '../services/playerIndex';
 import type { PlayerGame } from '../lib/types';
 
 const MOVES = 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Nb8 d4 Nbd7 c4 c6 cxb5 axb5 Nc3 Bb7 Bg5 b4 Nb1 h6 Bh4 c5 dxe5 Nxe4 Bxe7 Qxe7 exd6 Qf6 Nbd2 Nxd6 Nc4 Nxc4 Bxc4 Nb6 Ne5 Rae8 Bxf7+ Rxf7 Nxf7 Rxe1+ Qxe1 Kxf7 Qe3 Qg5 Qxg5 hxg5'.split(' ');
@@ -52,6 +53,7 @@ function held(playerId: string, done: (s: HeldGames) => boolean): { result: Prom
 
 beforeEach(async () => {
   clearScoutGames();
+  clearPlayerIndexes();
   await Promise.all(db.tables.map((t) => t.clear()));
 });
 afterEach(clearScoutGames);

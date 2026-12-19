@@ -298,11 +298,21 @@ function grown<T extends Int32Array | Float64Array>(a: T, n: number): T {
 }
 
 /** As playSan reads a move: no annotation, no move number. */
-const cleanSan = (san: string) => san.replace(/[!?]+$/g, '').replace(/^\d+\.+/, '').trim();
+export const cleanSan = (san: string) => san.replace(/[!?]+$/g, '').replace(/^\d+\.+/, '').trim();
 
 // The hashes of the last position hashed (two numbers, so nothing is allocated per move).
 let H1 = 0;
 let H2 = 0;
+
+/**
+ * The two 32-bit hashes an explorer index finds a position by (as unsigned numbers), into `out`:
+ * the same for every move order that reaches it (see hashPosition).
+ */
+export function positionHashes(pos: Position, out: { 0: number; 1: number }): void {
+  hashPosition(pos);
+  out[0] = H1 >>> 0;
+  out[1] = H2 >>> 0;
+}
 const SETS = ['white', 'black', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'] as const;
 
 /**

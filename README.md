@@ -369,12 +369,20 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   (your over-the-board games against them, plus any PGN you paste), or find them by name in the
   **over-the-board games database** (13 million games from Lumbra's Gigabase, exported and deployed as a
   separate static site — see `gamesdb/SPEC.md`), and see what they play in the position you're on.
-  A player's games are read once while Tabiya is open, keeping only what the explorer and their games list
-  need, and a download adds the games it saves instead of reading them all again (a player with 150,000
-  games used to crash phones). They're counted once too (the last four player, color and source choices
-  are kept, fewer for players with that many games) and shared by every explorer pane, so switching tabs,
-  panes or pages doesn't count them again; games that download later are counted in on top. Each explorer pane remembers its tab (Lichess, Masters, My
-  games, Players) on this device.
+  A player's games are counted once into a position index kept on the device (`src/lib/positionIndex.ts`,
+  `src/services/playerIndex.ts`): for every position in their first 40 plies, which games went through it
+  and with which move, a few bytes each. The explorer then reads only the position on the board, a few
+  small rows, instead of every game: with 150,000 games the moves used to take about twenty seconds (and a
+  quarter of a GB) every time Tabiya opened, and now show in a few hundredths of a second, holding a few MB.
+  A download adds the games it saves as it saves them; a player downloaded before the index came is counted
+  the first time you open them (once, with its progress showing). Their color, which games, their period and
+  time controls and their other accounts are applied as a position is read, so changing them counts nothing
+  again; the positions after the commonest moves are read ahead, so stepping into one doesn't wait. The List
+  view and their Games page still read the games themselves (once while Tabiya is open, keeping only what
+  they need). Like the games, the index stays on each device: not synced, not in backups; it takes about
+  half as much room again as the games themselves (70 MB for 150,000). To measure it:
+  `node scripts/bench-players.cjs` (synthetic games, no real player's). Each explorer pane remembers its tab
+  (Lichess, Masters, My games, Players) on this device.
 - **YouTube videos** (Settings → YouTube videos) — videos about the position on the board, in the builder's
   *Videos* pane (on a computer, add it from a pane's **+**; on a phone, the *Videos* tab, worked out only while it's open) and on each structure's card in Positional, from
   YouTube channels you choose, read with YouTube's official Data API v3 and an API key of your own (free:
@@ -930,6 +938,7 @@ src/
     modelGames.ts   model games: a chapter's main branches, choosing master games, guessing a game's moves
     insights.ts     mastery scores per move and per line
     mygames.ts      opening explorer built from your games
+    positionIndex.ts  a scouted player's games as a position index kept in the database (explorer's Players tab)
     importers/      Lichess NDJSON + Chess.com archive parsers/downloaders
     syncMerge.ts    merges two copies of the database row by row (device sync)
     videoText.ts    a YouTube video's duration, chapters, game links and episode number
