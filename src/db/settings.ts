@@ -119,6 +119,8 @@ export interface AppSettings {
   builderAutoAdd: boolean;
   /** Moves written with piece icons (figurines, like Chess.com's) instead of letters: Nf3 as ♘f3. */
   moveIcons: boolean;
+  /** Home's Getting started guide hidden (Settings → Data shows it again). */
+  hideGettingStarted: boolean;
   /** Show Stockfish evaluations next to each move in the builder. */
   engineEnabled: boolean;
   engineDepth: number;
@@ -265,6 +267,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   thumbRight: false,
   builderAutoAdd: false,
   moveIcons: false,
+  hideGettingStarted: false,
   engineEnabled: true,
   engineDepth: 18,
   engineLines: 3,

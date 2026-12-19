@@ -2,6 +2,12 @@
 
 A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps:
 
+- **Getting started** (Home) — for someone new: no account, everything stays in the browser. Five steps that tick
+  themselves off (make a first chapter, learn its moves, your accounts and rating, bring in your games, fill your
+  gaps), each opening to say how and with a button there (Settings opens at the right section); *Try a sample
+  chapter* adds a small Italian Game and Caro-Kann to try everything on. *Optional extras*: sync between devices
+  (a GitHub token with only the gist box ticked), the YouTube key, adding it to a phone's home screen, and where
+  the data lives. For a new person it comes first on Home; Hide puts it away (Settings → Data brings it back).
 - **Today** (Home) — the day's training as one list with one button, puzzles first: a block of puzzles (with
   the ones to solve again, and your tactics time this week against its share), then game review (the latest
   game you haven't reviewed, then the one before it, until you've done the day's number, 3 unless you change

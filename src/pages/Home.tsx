@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { TiltNote, WatchNote } from '../components/TiltNote';
 import { TodayCard } from '../components/TodayCard';
+import { GettingStarted } from '../components/GettingStarted';
 import { PracticeCreditNote } from '../components/PracticeCreditNote';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
@@ -45,20 +46,23 @@ export function HomePage() {
   const mature = cards.filter(isMature).length;
   const learned = cards.filter((c) => !isNew(c)).length;
 
-  const steps = [
-    { done: !!(settings.lichessUsername || settings.chesscomUsername), text: <>Add your Lichess / Chess.com usernames and rating in <a href={href('settings')}>Settings</a></> },
-    { done: reps.length > 0, text: <>Create a chapter and add lines, or import a Lichess study (<a href={href('repertoire')}>Repertoire</a>)</> },
-    { done: learned > 0, text: <>Learn your first moves (<a href={href('repertoire')}>Repertoire</a>)</> },
-    { done: (coverageCount ?? 0) > 0, text: <>Fill the gaps the <a href={href('repertoire')}>Repertoire</a> tab finds: the positions you'll meet often enough to prepare</> },
-    { done: (allGameCount ?? 0) > 0, text: <>Import your games to see where you forget your prep (<a href={href('games')}>Games</a>)</> },
-  ];
-  const allDone = steps.every((s) => s.done);
+  // The guide for someone new: until its steps are done, or it's hidden.
+  const guide = {
+    chapters: reps.length,
+    learned,
+    accounts: !!(settings.lichessUsername || settings.chesscomUsername),
+    games: allGameCount ?? 0,
+    coverage: coverageCount ?? 0,
+  };
+  const allDone = guide.chapters > 0 && guide.learned > 0 && guide.accounts && guide.games > 0 && guide.coverage > 0;
 
   return (
     <div className="col" style={{ gap: 16 }}>
       <PracticeCreditNote />
       <TiltNote />
       <WatchNote />
+      {/* (Someone new: the guide first.) */}
+      {!reps.length && !settings.hideGettingStarted && <GettingStarted {...guide} />}
       <TodayCard />
       {learned > 0 && (
         <div className="muted small home-tally">
@@ -66,18 +70,7 @@ export function HomePage() {
         </div>
       )}
 
-      {!allDone && (
-        <div className="panel">
-          <h2>Getting started</h2>
-          <ol className="checklist">
-            {steps.map((s, i) => (
-              <li key={i} className={s.done ? 'done' : ''}>
-                {s.text}
-              </li>
-            ))}
-          </ol>
-        </div>
-      )}
+      {reps.length > 0 && !allDone && !settings.hideGettingStarted && <GettingStarted {...guide} />}
 
       {reps.length > 0 && <RepertoireAtAGlance toTrain={toTrain} />}
 

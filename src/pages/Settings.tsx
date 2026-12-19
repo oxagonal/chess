@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { PageProps } from '../App';
+import { navigate } from '../router';
 import { ThumbChoice } from '../components/ThumbChoice';
 import { MoveIconsChoice } from '../components/PieceIcon';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -40,8 +42,15 @@ function toggle<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 }
 
-export function SettingsPage() {
+export function SettingsPage({ route }: Partial<PageProps> = {}) {
   const s = useSettings();
+  // Opened to a section (#/settings?go=set-connections, from Home's Getting started): scroll to it.
+  const go = route?.query.get('go');
+  useEffect(() => {
+    if (!go) return;
+    const t = setTimeout(() => document.getElementById(go)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    return () => clearTimeout(t);
+  }, [go]);
   const cacheCount = useLiveQuery(() => db.explorerCache.count(), []);
   const gameCount = useLiveQuery(() => db.games.where('source').anyOf('lichess', 'chesscom').count(), []);
   const [msg, setMsg] = useState<string | null>(null);
@@ -297,6 +306,13 @@ export function SettingsPage() {
 
       <div className="panel col" id="set-data">
         <h2>Data</h2>
+        {s.hideGettingStarted && (
+          <div className="row">
+            <button className="small" onClick={() => void updateSettings({ hideGettingStarted: false }).then(() => navigate(''))}>
+              Show the Getting started guide on Home
+            </button>
+          </div>
+        )}
         <div className="row">
           <button
             onClick={async () => download(`tabiya-backup-${new Date().toISOString().slice(0, 10)}.json`, await exportBackup())}
