@@ -82,7 +82,8 @@ export function StopRuleCard() {
       <div className="row" style={{ gap: '8px 18px', flexWrap: 'wrap' }}>
         {num('games', 'Stop after', 'games', 'Games in one session (0 = no limit)')}
         {num('losses', 'or', 'losses in a row', 'Losses in a row (0 = off)')}
-        {num('drop', 'or', 'points down', 'Rating points below where the session started, at the speed you are playing (0 = off)')}
+        {/* (A rating drop as a reason to stop: not offered while ratings are hidden.) */}
+        {(!s.hideRatings || rule.drop > 0) && num('drop', 'or', 'points down', 'Rating points below where the session started, at the speed you are playing (0 = off)')}
         <label className="check small">
           <input type="checkbox" checked={rule.onTime} onChange={(e) => set({ onTime: e.target.checked })} />
           or a loss on time

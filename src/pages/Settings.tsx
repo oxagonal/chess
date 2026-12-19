@@ -134,6 +134,23 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
         </div>
       </div>
 
+      <div className="panel col" id="set-ratings-shown">
+        <h2>Ratings</h2>
+        <label className="check">
+          <input type="checkbox" checked={s.hideRatings} onChange={(e) => set({ hideRatings: e.target.checked })} />
+          Hide ratings
+        </label>
+        <p className="muted small" style={{ margin: 0 }}>
+          Yours, your opponents' and puzzles', and what you gained or lost, everywhere in Tabiya. A rating swings with
+          every game and says little about how you're improving; your play does. As Noël Studer puts it: focus on
+          learning and the rating follows (
+          <a href="https://nextlevelchess.com/chess-rating-mindset/" target="_blank" rel="noreferrer">
+            the rating mindset
+          </a>
+          ). The explorer's rating bands and Stockfish's strength in practical endgames stay: they're settings, not a score.
+        </p>
+      </div>
+
       <div className="panel col" id="set-rating">
         <h2>Your rating & move probabilities</h2>
         <p className="muted small">

@@ -94,5 +94,10 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   time Tabiya opens it asks the watcher how it's doing, starts it again if it stopped looking, hands it a
   renewed subscription, and if only you can fix it (notifications turned off) says so on Home and the Plan
   tab. The Plan tab also shows how late your games show up on Chess.com, since a notice can only come after.
+- **Ratings hidden** (Settings → Ratings, on by default) — yours, your opponents' and puzzles' ratings, and what
+  you gained or lost, aren't shown anywhere: the games list, the game review, the Plan tab's sessions and look back,
+  review picks and puzzles. A stop rule's "points down" is only offered while they're shown. After Noël Studer's
+  [rating mindset](https://nextlevelchess.com/chess-rating-mindset/): judge your progress by your play, not a number
+  that swings with every game. The explorer's rating bands and Stockfish's strength in practical endgames stay.
 
 [← Back to the README](../README.md)

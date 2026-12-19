@@ -1,3 +1,4 @@
+import { useHideRatings } from '../db/settings';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QuickReview, type PrepSummary } from '../components/QuickReview';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -100,6 +101,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   if (visitedRef.current.id !== id) visitedRef.current = { id, plies: new Set() };
   const phone = useMediaQuery(PHONE_QUERY);
   const touch = useMediaQuery('(pointer: coarse)');
+  const hideRatings = useHideRatings();
   const boardWidth = useBoardWidth();
   // Coming back to a game (e.g. from the builder) finds it where you left it.
   const place = `${id}|${initialPly ?? ''}`;
@@ -483,7 +485,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       )}
       <span className={`strip-dot ${color}`} />
       <span className="keep-case strip-name">{color === 'white' ? game.white : game.black}</span>
-      {(color === 'white' ? game.whiteElo : game.blackElo) ? <span className="muted small">{color === 'white' ? game.whiteElo : game.blackElo}</span> : null}
+      {!hideRatings && (color === 'white' ? game.whiteElo : game.blackElo) ? <span className="muted small">{color === 'white' ? game.whiteElo : game.blackElo}</span> : null}
       {/* Like Lichess: the pieces each side is up, and +points for the side ahead. */}
       <MaterialBalance pos={pos} color={color} />
       <span className="spacer" />
@@ -861,8 +863,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       <div className="row review-game-head">
         <div className="col review-game-title">
         <div className="keep-case review-players">
-          <b>{game.white}</b> {game.whiteElo ? <span className="muted">({game.whiteElo})</span> : null} – <b>{game.black}</b>{' '}
-          {game.blackElo ? <span className="muted">({game.blackElo})</span> : null}
+          <b>{game.white}</b> {!hideRatings && game.whiteElo ? <span className="muted">({game.whiteElo})</span> : null} – <b>{game.black}</b>{' '}
+          {!hideRatings && game.blackElo ? <span className="muted">({game.blackElo})</span> : null}
         </div>
         <div className="muted small">
           {fmtDate(game.playedAt)} · {sourceName(game.source)} {game.timeClass}

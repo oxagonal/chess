@@ -5,7 +5,7 @@
  */
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { useSettings } from '../db/settings';
+import { useSettings, useHideRatings } from '../db/settings';
 import { useNow } from '../hooks';
 import { PICK_DAYS, PICKS_PER_SESSION, recentPicks, type SessionPicks } from '../lib/gamePicks';
 import { normalRule, ruleText } from '../lib/stopRule';
@@ -27,13 +27,14 @@ function whenLabel(t: number, now: number): string {
   return `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${time}`;
 }
 
-const opponent = (g: StoredGame) => {
+const opponent = (g: StoredGame, hideRatings: boolean) => {
   const name = g.userColor === 'white' ? g.black : g.white;
-  const elo = g.userColor === 'white' ? g.blackElo : g.whiteElo;
+  const elo = hideRatings ? undefined : g.userColor === 'white' ? g.blackElo : g.whiteElo;
   return `${name}${elo ? ` (${elo})` : ''}`;
 };
 
 function Session({ s, now, auto }: { s: SessionPicks; now: number; auto: boolean }) {
+  const hideRatings = useHideRatings();
   const w = s.games.filter((g) => g.userScore === 1).length;
   const l = s.games.filter((g) => g.userScore === 0).length;
   const d = s.games.length - w - l;
@@ -55,7 +56,7 @@ function Session({ s, now, auto }: { s: SessionPicks; now: number; auto: boolean
             {p.game.reviewedAt ? '✓' : '•'}
           </span>
           <span className="rp-text small">
-            <b>{p.why}</b> <span className="muted">vs {opponent(p.game)}</span>
+            <b>{p.why}</b> <span className="muted">vs {opponent(p.game, hideRatings)}</span>
           </span>
           {!p.game.reviewedAt && (
             <button className="small primary" onClick={() => openGameToReview(p.game.id)}>

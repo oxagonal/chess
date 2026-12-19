@@ -57,4 +57,7 @@ Puzzles, and the mistakes from your games as puzzles.
   shows the solution first, then why you missed it (six choices, two rows); the end of a block keeps its
   buttons at the bottom too.
 
+With **Hide ratings** on (Settings → Ratings, the default), puzzles' ratings, your Lichess puzzle rating and its
+changes aren't shown; puzzles are still picked and counted the same way.
+
 [← Back to the README](../README.md)

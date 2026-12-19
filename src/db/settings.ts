@@ -117,6 +117,11 @@ export interface AppSettings {
   thumbRight: boolean;
   /** Moves written with piece icons (figurines, like Chess.com's) instead of letters: Nf3 as ♘f3. */
   moveIcons: boolean;
+  /**
+   * Hide ratings: yours, your opponents' and puzzles' (and their gains and losses), as Noël Studer advises
+   * (judge your progress by your play, not a number). The explorer's rating bands and Stockfish's strength stay.
+   */
+  hideRatings: boolean;
   /** Home's Getting started guide hidden (Settings → Data shows it again). */
   hideGettingStarted: boolean;
   /** Show Stockfish evaluations next to each move in the builder. */
@@ -264,6 +269,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   trainRecallPlans: true,
   thumbRight: false,
   moveIcons: false,
+  hideRatings: true,
   hideGettingStarted: false,
   engineEnabled: true,
   engineDepth: 18,
@@ -338,6 +344,11 @@ export async function updateSettings(patch: Partial<AppSettings>): Promise<void>
 }
 
 /** Live settings. `loaded` is false until the first read completes. */
+/** Ratings hidden (Settings → Hide ratings): yours, your opponents' and puzzles'. */
+export function useHideRatings(): boolean {
+  return useSettings().hideRatings;
+}
+
 export function useSettings(): AppSettings & { loaded: boolean } {
   const s = useLiveQuery(getSettings, []);
   // The same object until the settings change: what's worked out from them (a scope, its union graph)

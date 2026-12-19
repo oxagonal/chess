@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyn
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
-import { useSettings } from '../db/settings';
+import { useHideRatings, useSettings } from '../db/settings';
 import { lineTarget, markForgotten } from '../db/repertoire';
 import { sourcesOf } from '../lib/chapters';
 import { useAllGraphs, useGames, useNow, usePositionSearch } from '../hooks';
@@ -201,6 +201,7 @@ function PlayerSearch({ value, onChange }: { value?: string; onChange: (v: strin
 }
 
 function GamesOverview({ query }: { query: URLSearchParams }) {
+  const hideRatings = useHideRatings();
   const games = useGames();
   const graphs = useAllGraphs();
   // The filters live in the address (lib/gameFilters), so coming back from a game finds them set.
@@ -387,7 +388,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                     {shown.slice(0, limit).map((g) => {
                       const r = results.get(g.id);
                       const opp = g.userColor === 'white' ? g.black : g.white;
-                      const oppElo = g.userColor === 'white' ? g.blackElo : g.whiteElo;
+                      const oppElo = hideRatings ? undefined : g.userColor === 'white' ? g.blackElo : g.whiteElo;
                       return (
                         <tr
                           key={g.id}

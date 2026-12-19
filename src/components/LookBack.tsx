@@ -102,7 +102,7 @@ export function LookBack() {
           )}
           .
         </div>
-        {main && main[1].first && main[1].last && (
+        {!settings.hideRatings && main && main[1].first && main[1].last && (
           <div>
             Your {main[0]} rating went from <b>{main[1].first.r}</b> to <b>{main[1].last.r}</b>{' '}
             <span className={main[1].last.r - main[1].first.r < 0 ? 'warn-text' : 'good-text'}>({signed(main[1].last.r - main[1].first.r)})</span> in{' '}
@@ -167,7 +167,7 @@ export function LookBack() {
                 {w.games ? (
                   <>
                     {w.games} game{w.games === 1 ? '' : 's'} · {pct(w.points / w.games)}
-                    {w.ratings.slice(0, 2).map((r) => (
+                    {(settings.hideRatings ? [] : w.ratings.slice(0, 2)).map((r) => (
                       <span key={r.speed}>
                         {' '}
                         · {r.speed} {r.from}→{r.to}{' '}
