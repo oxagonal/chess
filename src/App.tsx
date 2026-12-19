@@ -138,6 +138,34 @@ function useLastPlaces(route: Route): Record<string, string> {
   return last;
 }
 
+/**
+ * The installed app on a phone scrolls inside its own fixed layer (styles.css), never the page under it.
+ * iOS can leave the page scrolled after the screen turns (or the keyboard goes), and with the page
+ * scrolled under the layer every tap lands off target: put it back after any change of size.
+ */
+function useNoScrollUnderLayer() {
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const reset = () => {
+      const app = document.querySelector('.app');
+      if (app && getComputedStyle(app).position === 'fixed' && (window.scrollX || window.scrollY)) window.scrollTo(0, 0);
+    };
+    // (iOS settles the new size a moment after it says it changed.)
+    const soon = () => {
+      reset();
+      clearTimeout(t);
+      t = setTimeout(reset, 400);
+    };
+    window.addEventListener('resize', soon);
+    window.addEventListener('orientationchange', soon);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', soon);
+      window.removeEventListener('orientationchange', soon);
+    };
+  }, []);
+}
+
 export function App() {
   const route = useRoute();
   const now = useNow();
@@ -165,6 +193,7 @@ export function App() {
   const lastPlaces = useLastPlaces(route);
   // Is "Tell me while I play" still going on this device? Mended here if it stopped.
   useWatchCheck();
+  useNoScrollUnderLayer();
   // A place to go back to: a training session you've finished or ended isn't one (its overview is).
   const placeOr = (last: string | undefined, fallback: string) => {
     if (last?.startsWith('#/train')) {

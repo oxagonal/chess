@@ -106,5 +106,9 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   animations: pieces jump straight to their squares, on every board.
   Arrows and circles work as in the Lichess app: keep one finger on the board and drag another (a tap with
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).
+- **Turning the phone**: added to the home screen, the app scrolls inside its own layer (so iOS doesn't shade
+  the top of the page under the status bar), held sideways too, and the page under it is put back to the top
+  after the screen turns; text keeps its size (iOS otherwise enlarges it sideways and sometimes keeps it
+  enlarged after turning back).
 
 [← Back to the README](../README.md)
