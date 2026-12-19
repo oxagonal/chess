@@ -90,7 +90,8 @@ export function LinesMap({
     if (!el) return;
     const size = () => {
       setWidth(el.clientWidth || 760);
-      setHeight(Math.round(Math.max(phone ? 360 : 440, Math.min(window.innerHeight * (phone ? 0.62 : 0.72), phone ? 640 : 780))));
+      // (A phone: the page is one screen, and the map takes the height its box is given there.)
+      setHeight(phone ? Math.max(200, el.clientHeight || 360) : Math.round(Math.max(440, Math.min(window.innerHeight * 0.72, 780))));
     };
     size();
     const ro = new ResizeObserver(size);
@@ -360,15 +361,17 @@ export function LinesMap({
             <span className="lm-key theirs" /> their move
           </span>
           <span>
-            <span className="lm-key hole" /> a hole (yellow): a common reply you don’t answer, or your move missing
+            <span className="lm-key hole" /> {phone ? 'a hole' : 'a hole (yellow): a common reply you don’t answer, or your move missing'}
           </span>
           <span>
-            <span className="lm-key joins" /> another move order into a position shown elsewhere
+            <span className="lm-key joins" /> {phone ? 'another move order' : 'another move order into a position shown elsewhere'}
           </span>
-          <span>
-            <span className="lm-key more" /> +5: too rare to show here (click to zoom in)
-          </span>
-          <span>{map.byProb ? 'Thicker: you meet it more often (your last coverage run).' : 'Thicker: more of your lines (run coverage for how often you meet them).'}</span>
+          {!phone && (
+            <span>
+              <span className="lm-key more" /> +5: too rare to show here (click to zoom in)
+            </span>
+          )}
+          {!phone && <span>{map.byProb ? 'Thicker: you meet it more often (your last coverage run).' : 'Thicker: more of your lines (run coverage for how often you meet them).'}</span>}
           {colorBy === 'memory' && (
             <span>
               {(['lapsed', 'learning', 'growing', 'solid', 'new'] as Strength[]).map((s) => (

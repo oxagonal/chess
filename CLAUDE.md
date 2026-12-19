@@ -21,6 +21,10 @@ branch: Cloudflare deploys every push to it.
 - `npm test` — vitest unit tests (src/test)
 - `npm run build` — typecheck + production build into dist/
 - `npm run dev` — local dev server on http://localhost:5173
+- `node scripts/phone-overflow.cjs` (with the dev server running) — the phone check: at 390x844 no page may
+  scroll sideways and nothing may spill out of its box (Safari can drag the whole page sideways where Chromium
+  just clips). Run it after any change to a page's layout, and add the hash route of any new page or view as an
+  argument (e.g. `node scripts/phone-overflow.cjs linesmap?scope=white`).
 
 ## Things to keep in mind
 

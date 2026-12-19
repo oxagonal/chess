@@ -1738,7 +1738,13 @@ a.strip-btn:hover { text-decoration: none; }
 .strip-btn.done { color: var(--accent); }
 .strip-btn.mini { height: 26px; }
 .fen-btn.slim { display: flex; flex-direction: column; gap: 3px; }
-.ps-strip-buttons > .add-msg { width: 44px; white-space: normal; text-align: center; font-size: 10.5px; line-height: 1.15; padding: 4px 2px; }
+/* What + Add line did ("Added 3 moves"): a plain rounded box, not a pill, so the whole message shows. */
+.ps-strip-buttons > .add-msg {
+  display: flex; align-items: center; justify-content: center; width: 44px; min-height: 40px; padding: 4px 3px; border-radius: 8px;
+  white-space: normal; overflow-wrap: anywhere; text-align: center; font-size: 10.5px; line-height: 1.15;
+}
+.ps-side-strip:not(.wide) .ps-strip-buttons > .add-msg { width: 100%; }
+.ps-strip .ps-strip-buttons > .add-msg { width: auto; max-width: 110px; }
 /* Chessable's mark (its white rook on its blue), on the buttons that open Chessable. */
 .chessable-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; background: #034fdf; border-radius: 22%; vertical-align: -0.25em; }
 .chessable-mark { overflow: hidden; }
@@ -2631,7 +2637,11 @@ button.struct-head { display: flex; align-items: center; gap: 12px; width: 100%;
 button.struct-head:hover { background: var(--panel2); }
 .struct-board { flex: none; border-radius: 4px; overflow: hidden; }
 .struct-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; line-height: 1.35; }
-.struct-go { color: var(--muted); }
+/* (A button doesn't wrap its text by default: a long structure name ran past the card, and on an iPhone it can
+   drag the page sideways.) */
+button.struct-head { white-space: normal; }
+.struct-text > * { overflow-wrap: anywhere; }
+.struct-go { flex: none; color: var(--muted); }
 .struct-body { padding: 4px 14px 14px; border-top: 1px solid var(--border-soft); }
 .struct-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 18px; }
 .struct-plans ul { margin: 4px 0 10px; padding-left: 18px; line-height: 1.45; }
@@ -2668,7 +2678,7 @@ a.struct-game .res.draw { color: var(--muted); }
 .judge-toggle.on { color: #eba63b; }
 
 /* The map of your lines (components/LinesMap): the bars, and beside them (under them on a phone) the position in view. */
-.lines-map { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+.lines-map { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; min-width: 0; max-width: 100%; }
 .lm-chart { min-width: 0; }
 .lm-controls { gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
 /* The trail: where the map is zoomed in, each step a way back out. */
@@ -2677,7 +2687,7 @@ a.struct-game .res.draw { color: var(--muted); }
 .lm-crumb:not(:first-child)::before { content: '›'; margin-right: 6px; color: var(--faint); font-weight: 400; }
 .lm-crumb:hover:not(:disabled) { color: var(--text); background: var(--panel2); }
 .lm-crumb.here, .lm-crumb:disabled { color: var(--text); opacity: 1; cursor: default; }
-.lm-scroll { overflow-x: auto; overflow-y: hidden; border-radius: 12px; background: #1c1b19; box-shadow: inset 0 0 0 1px var(--border-soft); overscroll-behavior-x: contain; scrollbar-width: thin; }
+.lm-scroll { contain: inline-size; max-width: 100%; overflow-x: auto; overflow-y: hidden; border-radius: 12px; background: #1c1b19; box-shadow: inset 0 0 0 1px var(--border-soft); overscroll-behavior-x: contain; scrollbar-width: thin; }
 .lm-scroll svg { display: block; }
 .lm-stripe { fill: rgba(255, 255, 255, 0.03); }
 .lm-head { font-size: 10.5px; font-weight: 650; fill: var(--faint); letter-spacing: .02em; }
@@ -2720,6 +2730,37 @@ a.struct-game .res.draw { color: var(--muted); }
   .lines-map { grid-template-columns: minmax(0, 1fr); }
   .lm-card { position: static; }
   .lm-card > :first-child { max-width: 320px; }
+}
+/* Phones: no page ever pans sideways (a wide child Safari lets stretch the page would otherwise drag
+   everything with it); wide content scrolls in its own box. (clip, not hidden: sticky headers still work.) */
+@media (max-width: 700px) {
+  html, body { overflow-x: clip; }
+}
+/* A phone: the page is one screen (no scrolling it): the header, the map taking the height that's left, its
+   short legend, and the position under it. What the map shows is behind ? in the header. */
+.lm-about-btn { display: none; }
+@media (max-width: 700px) {
+  .main:has(> .lines-map-page) { padding-top: 8px; padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .lines-map-page {
+    height: calc(100dvh - var(--safe-top) - 8px - 62px - env(safe-area-inset-bottom)); overflow: hidden; gap: 8px !important;
+  }
+  .lines-map-page > * { flex: none; min-width: 0; }
+  .lines-map-page > .row { flex-wrap: nowrap !important; gap: 6px !important; }
+  .lines-map-page > .row h1 { font-size: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .lines-map-page > .row > .btn { padding: 4px 8px; }
+  .lm-back-word { display: none; }
+  .lines-map-page > .row select { max-width: 120px; }
+  .lm-about-btn { display: inline-flex; flex: none; min-width: 30px; min-height: 30px; padding: 0; justify-content: center; border-radius: 50%; }
+  .lm-about { display: none; font-size: 13px; }
+  .lm-about.open { display: block; }
+  .lines-map-page > .lines-map { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+  .lines-map > .lm-chart { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .lm-chart > .lm-controls { flex: none; margin-bottom: 6px; }
+  .lm-chart > .lm-scroll { flex: 1 1 0; min-height: 0; }
+  .lm-chart > .lm-legend { flex: none; }
+  .lines-map > .lm-card { flex: none; padding: 8px 10px; }
+  .lm-card { grid-template-columns: 96px minmax(0, 1fr) !important; }
+  .lm-card > .lm-board { width: 96px !important; }
 }
 /* On a phone the position is a small board with its line beside it, right under the map. */
 @media (max-width: 700px) {
