@@ -24,7 +24,7 @@ function pullable(target: Element): boolean {
 /**
  * The phone's Openings overview, above the builder: pull down on the builder's top (its header, with the slim
  * Overview grabber over it) and it comes down from the top of the screen, following your finger; pull its head or
- * foot back up, or tap Board, and it goes. One page: the whole overview (RepertoireHub) for the builder's chapter
+ * foot back up, or tap Builder, and it goes. One page: the whole overview (RepertoireHub) for the builder's chapter
  * or color. The app's tabs show at the foot while it's open. ‹ in the builder opens it too (`open`).
  * (From the top, not a side: iOS's own swipe-back owns the left edge, and its home gesture the foot.)
  */
@@ -173,8 +173,8 @@ export function OpeningsOverview({
             <h2>Overview</h2>
           )}
           <span className="spacer" />
-          <button type="button" className="ov-to-board small" onClick={() => setOpen(false)} title="Back to the board (or pull this up)">
-            Board ⌃
+          <button type="button" className="ov-to-board small" onClick={() => setOpen(false)} title="Back to the builder (or push this up)">
+            Builder ⌃
           </button>
         </div>
         <div className="ov-body">{shown && <RepertoireHub key={scope} route={route} part="all" scope={scope} />}</div>
