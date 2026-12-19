@@ -311,6 +311,8 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   const [error, setError] = useState<string | undefined>();
   const [needsLogin, setNeedsLogin] = useState(false);
   const [loading, setLoading] = useState(false);
+  // The Lichess tab: Lichess's own counts of all its games on their way, after our sample answered.
+  const [fullLoading, setFullLoading] = useState(false);
   const [waitUntil, setWaitUntil] = useState<number | undefined>();
   const games = useRecentGames('opponentRange');
   // Rebuilt only when the games' moves or results change — not whenever a game's notes, side lines or
@@ -377,10 +379,23 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
     if (!settings.loaded || !params) return;
     const ctrl = new AbortController();
     setLoading(true);
+    setFullLoading(false);
     fetchExplorer(params, fenKey, ctrl.signal)
       .then((d) => {
         setData(d);
         if (tab === 'lichess' || tab === 'masters') onOpening?.(d.opening?.name);
+        // Our sample answers at once; then Lichess's own counts of all its games take its place (signed in).
+        if (tab === 'lichess' && d.sample && settings.lichessToken) {
+          setFullLoading(true);
+          fetchExplorer(params, fenKey, ctrl.signal, 'high', false, true)
+            .then((all) => {
+              if (ctrl.signal.aborted) return;
+              setData(all);
+              onOpening?.(all.opening?.name ?? d.opening?.name);
+            })
+            .catch(() => undefined) // (the sample stays)
+            .finally(() => !ctrl.signal.aborted && setFullLoading(false));
+        }
       })
       .catch((e: Error) => {
         if (e.name === 'AbortError') return;
@@ -831,9 +846,11 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         </TableWrap>
       )}
       {tab === 'lichess' && data?.sample && (
-        // From our own copy of the explorer (src/services/lichessIndex): fast, but a sample.
-        <div className="muted small ex-sample" title="Our own count of Lichess's open database: no login or rate limit. Positions it doesn't have come from Lichess itself.">
+        // From our own copy of the explorer (src/services/lichessIndex): fast, but a sample — until Lichess's own
+        // counts of all its games come (signed in to Lichess).
+        <div className="muted small ex-sample" title="Our own count of Lichess's open database: no login or rate limit. Signed in to Lichess, its counts of all its games replace it in a moment.">
           Counted from {data.sample.every > 1 ? `1 in ${data.sample.every} of ` : ''}Lichess's games of {monthName(data.sample.month)}
+          {fullLoading ? ' · all of Lichess’s games coming…' : ''}
         </div>
       )}
       {hiddenCount > 0 && (

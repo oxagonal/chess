@@ -230,11 +230,19 @@ export async function prefetchExplorer(p: ExplorerParams, keys: Iterable<string>
 
 /**
  * `fresh`: skip the cache (e.g. a masters position cached before its top games were fetched with it).
+ * `full`: Lichess's own counts of all its games, not our sample (the explorer's table; cached like any answer).
  */
-export async function fetchExplorer(p: ExplorerParams, key: string, signal?: AbortSignal, priority: Priority = 'high', fresh = false): Promise<PositionStats> {
+export async function fetchExplorer(
+  p: ExplorerParams,
+  key: string,
+  signal?: AbortSignal,
+  priority: Priority = 'high',
+  fresh = false,
+  full = false,
+): Promise<PositionStats> {
   // Our own sample of Lichess games first (no login, no rate limit); `fresh` (the example games, which the
-  // sample hasn't got) and positions it doesn't have go to Lichess.
-  if (p.db === 'lichess' && !fresh) {
+  // sample hasn't got), `full` and positions it doesn't have go to Lichess.
+  if (p.db === 'lichess' && !fresh && !full) {
     const own = await lichessIndexStats(key, p);
     if (own) return own;
   }
