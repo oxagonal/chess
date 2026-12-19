@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findThrown, OPENING_PLIES } from '../lib/endgameGames';
 import { BEST_DEFENSE, newProgress, thrownId } from '../lib/endgame';
 import { finishVerdict, isFinishPuzzle, puzzleEnd, slipIndex, slipPuzzle, worthFinishing } from '../lib/finishIt';
-import { halvesText, isWinBackRow, levelCount, levelsWon, levelText, slipText, tally, winLevels, worthOf } from '../lib/winback';
+import { halvesText, pointsOf, isWinBackRow, levelCount, levelsWon, levelText, slipText, tally, winLevels, worthOf } from '../lib/winback';
 
 // A quiet Italian, all the pieces still on: a middlegame from move 9 on. White's moves are the even plies.
 const SANS = 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O Re1 a6 Bb3 Ba7 h3 h6 Nbd2 Re8 Nf1 Be6'.split(' ');
@@ -46,6 +46,7 @@ describe('what each slip cost', () => {
   });
   it('in words, and the tally (only what cost something counts)', () => {
     expect([1, 2, 3, 4, 0].map(halvesText)).toEqual(['½ point', '1 point', '1½ points', '2 points', '0 points']);
+    expect([0, 1, 9, 31].map(pointsOf)).toEqual(['0', '½', '4½', '15½']);
     expect(slipText('win', 0.5)).toBe('Winning → drew');
     expect(slipText('draw', 0)).toBe('Level → lost');
     expect(

@@ -1,9 +1,9 @@
 /**
- * Win back your points: every half-point you let slip after the opening, from your games of the last
+ * Win back your points: the points you let slip after the opening, from your games of the last
  * six months (a won position you didn't win, a level one you lost, a draw agreed or a resignation in a
  * position you could still play), as a level to win back against Stockfish: at about your opponent's
- * strength, then on the clock you had in the game, then against its best defense. A tally of half-points
- * won back, not a rating. Pure.
+ * strength, then on the clock you had in the game, then against its best defense. A tally of points
+ * won back (kept in half-points), not a rating. Pure.
  */
 import type { Color } from './chess';
 import { BEST_DEFENSE, type DrillClock, type EndgameProgress } from './endgame';
@@ -29,12 +29,16 @@ export function worthOf(rows: readonly Pick<EndgameProgress, 'id' | 'goal' | 'ga
   return out;
 }
 
-/** "½ point", "1 point", "1½ points". */
-export function halvesText(h: number): string {
+/** Half-points as points: "0", "½", "1", "4½". */
+export function pointsOf(h: number): string {
   const whole = Math.floor(h / 2);
   const half = h % 2 ? '½' : '';
-  const n = whole ? `${whole}${half}` : half || '0';
-  return `${n} point${h === 2 ? '' : 's'}`.replace(/^½ points$/, '½ point');
+  return whole ? `${whole}${half}` : half || '0';
+}
+
+/** "½ point", "1 point", "1½ points". */
+export function halvesText(h: number): string {
+  return `${pointsOf(h)} point${h === 1 || h === 2 ? '' : 's'}`;
 }
 
 export interface WinLevel {

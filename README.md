@@ -15,7 +15,7 @@ endgames alongside. Everything stays in your browser: no account, no server.
   the weakest. [More](docs/training.md)
 - **Your games**: downloads your Lichess and Chess.com games (and takes over-the-board ones), shows where each
   left your prep, and keeps the review short: a 5-minute quick review, your takeaways and the computer's. Your
-  mistakes come back as puzzles, and every half-point that slipped is a position to win back against Stockfish.
+  mistakes come back as puzzles, and every point that slipped is a position to win back against Stockfish.
   [More](docs/games.md)
 - **Tactics**: Lichess puzzles in blocks, rated on Lichess, with your misses coming back spaced out, and a won
   position at the end played on against Stockfish (*Finish it*).

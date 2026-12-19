@@ -10,7 +10,7 @@ import { gameDrillId, practicalDrillId, thrownId, type EndgameProgress } from '.
 import { findThrown } from '../lib/endgameGames';
 import { moveNumberPrefix } from '../lib/chess';
 import type { StoredGame } from '../lib/types';
-import { halvesText, isWinBackRow, levelCount, levelsWon, oppEloOf, tally, worthOf, type WinBackTally } from '../lib/winback';
+import { halvesText, pointsOf, isWinBackRow, levelCount, levelsWon, oppEloOf, tally, worthOf, type WinBackTally } from '../lib/winback';
 import { href, navigate } from '../router';
 import { putThrown } from '../services/endgames';
 
@@ -93,10 +93,10 @@ export function WinBackCard() {
     <div className="panel row game-mistakes" style={{ gap: 12, alignItems: 'center' }}>
       <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
         <b>
-          Win back your points: {t.won} of {t.thrown} half-points won back
+          Win back your points: {pointsOf(t.won)} of {halvesText(t.thrown)} won back
         </b>
         <span className="muted small">
-          Every half-point that slipped after the opening, to win back against Stockfish.
+          The points that slipped after the opening, to win back against Stockfish.
           {t.open ? ` ${t.open} to go` : ''}
           {toReview ? `; ${toReview} of those games not reviewed yet` : ''}.
         </span>

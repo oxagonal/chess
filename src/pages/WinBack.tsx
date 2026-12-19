@@ -1,8 +1,8 @@
 /**
- * Win back your points (#/winback, under Games): every half-point that slipped after the opening in your
+ * Win back your points (#/winback, under Games): the points that slipped after the opening in your
  * games of the last six months, each a position to win back against Stockfish, level by level (at about
  * your opponent's strength, then on the clock you had, then against its best defense), and a tally of
- * half-points won back, not a rating. A game not reviewed yet is offered for review first: the review is
+ * points won back, not a rating. A game not reviewed yet is offered for review first: the review is
  * where you find out why it slipped. ?play=<id>&level=<n> plays one.
  */
 import { useEffect, useMemo, useState } from 'react';
@@ -16,7 +16,7 @@ import { PracticalDrill } from '../components/PracticalDrill';
 import { MiniBoard } from '../components/MiniBoard';
 import { Empty, fmtDate } from '../components/ui';
 import { moveText, playHref, useWinBack, type WinBackItem } from '../components/WinBack';
-import { halvesText, levelText, slipText, winLevels } from '../lib/winback';
+import { halvesText, levelText, pointsOf, slipText, winLevels } from '../lib/winback';
 import { onScan, scanCutShort, scanGames, scanState } from '../services/endgames';
 
 const posOf = (fen: string) => {
@@ -62,13 +62,13 @@ export function WinBackPage({ route }: PageProps) {
       <h1 style={{ margin: 0 }}>Win back your points</h1>
       <div className="panel col" style={{ gap: 8 }}>
         <div className="wb-tally">
-          Won back <b>{t.won}</b> of <b>{t.thrown}</b> half-points
+          Won back <b>{pointsOf(t.won)}</b> of <b>{pointsOf(t.thrown)}</b> {t.thrown === 1 || t.thrown === 2 ? 'point' : 'points'}
         </div>
         <div className="wb-bar" aria-hidden>
           <span style={{ width: `${t.thrown ? (100 * t.won) / t.thrown : 0}%` }} />
         </div>
         <div className="muted small">
-          Every half-point that slipped after the opening in your games of the last six months: a winning position you didn’t win, a level one you lost, a draw agreed or a
+          The points that slipped after the opening in your games of the last six months: a winning position you didn’t win, a level one you lost, a draw agreed or a
           resignation in a position you could still play. Win each back from where it went, against Stockfish: first at about your opponent’s strength, then on the clock you
           had then, then against its best defense.
           {toReview ? ` ${toReview} of these games ${toReview === 1 ? 'isn’t' : 'aren’t'} reviewed yet: the review is where you find out why it slipped.` : ''}
