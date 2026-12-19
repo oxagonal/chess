@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { San } from './PieceIcon';
 
 /** One move on the strip. */
@@ -289,4 +289,29 @@ export function StripButton({
       {icon}
     </button>
   );
+}
+
+/**
+ * Whether a phone's board (its own box, sized by the page) leaves room beside it in `box` for the move strip
+ * upright (`beside`), and for its buttons in a column of their own too (`wide`), rather than under it.
+ */
+export function useStripBeside(box: RefObject<HTMLElement | null>, board: RefObject<HTMLElement | null>) {
+  const [state, setState] = useState({ beside: false, wide: false });
+  useLayoutEffect(() => {
+    const b = box.current;
+    const bd = board.current;
+    const set = (beside: boolean, wide: boolean) => setState((st) => (st.beside === beside && st.wide === wide ? st : { beside, wide }));
+    if (!b || !bd) return set(false, false);
+    const check = () => {
+      // (Room for the strip, upright, its buttons under it or beside it, and the gap.)
+      const room = b.clientWidth - bd.getBoundingClientRect().width;
+      set(room >= 68, room >= 120);
+    };
+    const ro = new ResizeObserver(check);
+    ro.observe(b);
+    ro.observe(bd);
+    check();
+    return () => ro.disconnect();
+  });
+  return state;
 }

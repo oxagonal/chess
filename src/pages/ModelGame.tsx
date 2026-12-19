@@ -7,6 +7,10 @@ import { Board, type Arrow } from '../components/Board';
 import { useBoardScale } from '../components/BoardGrip';
 import { modelGamesHref } from '../components/ModelGames';
 import { Empty } from '../components/ui';
+import { MoveStrip, StripButton, useStripBeside } from '../components/MoveStrip';
+import { San } from '../components/PieceIcon';
+import { BAR_ICONS } from '../components/icons';
+import { useSettings } from '../db/settings';
 import { PHONE_QUERY, useActivityClock, useColorGraph, useMediaQuery } from '../hooks';
 import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
 import { RepGraph } from '../lib/graph';
@@ -185,14 +189,10 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
 
   const phone = useMediaQuery(PHONE_QUERY);
   const boardSize = useBoardScale('model');
-  const movesRef = useRef<HTMLDivElement>(null);
-  // The phone's one-row move strip keeps the latest move in view (looking back: the one you're at).
-  useEffect(() => {
-    const el = movesRef.current;
-    if (!el) return;
-    const at = view ? (el.children[view - 1] as HTMLElement | undefined) : undefined;
-    el.scrollLeft = view === null ? el.scrollWidth : at ? Math.max(0, at.offsetLeft + at.offsetWidth - el.clientWidth + 6) : 0;
-  }, [ply, phone, view]);
+  // On a phone, the move strip beside the board when it's small enough (on your thumb's side), else under it.
+  const phoneBox = useRef<HTMLDivElement>(null);
+  const { beside, wide: besideWide } = useStripBeside(phoneBox, boardSize.boardRef);
+  const thumbRight = useSettings().thumbRight;
 
   const arrows: Arrow[] = shown !== null && !looking && ucis[shown] ? [{ uci: ucis[shown], brush: 'green' }] : [];
   const board = (
@@ -230,7 +230,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
         <span key={i} className={cls || undefined} onClick={() => setView(i + 1 >= ply ? null : i + 1)}>
           {i ? ' ' : ''}
           {n ? `${n} ` : ''}
-          {san}
+          <San san={san} white={i % 2 === 0} />
         </span>
       );
     })
@@ -255,25 +255,10 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
       {looking && <span className="muted small">Looking back. ▶ or ⏭ to carry on.</span>}
     </div>
   );
-  const phoneNav = (
-    <span className="tp-nav">
-      <button className="small" onClick={stepBack} disabled={!ply || view === 0} aria-label="Back">
-        ◀
-      </button>
-      <button className="small" onClick={stepForward} disabled={!looking} aria-label="Forward">
-        ▶
-      </button>
-      {looking && (
-        <button className="small" onClick={() => setView(null)} aria-label="Back to where you are">
-          ⏭
-        </button>
-      )}
-    </span>
-  );
 
   const feedbackBox = (
     <div className={`feedback ${feedback?.kind ?? ''}`}>
-      {phone && looking && <div className="muted small">Looking back. ▶ or ⏭ to carry on.</div>}
+      {phone && looking && <div className="muted small">Looking back. Turn the moves to the last (or ⌄) to carry on.</div>}
       {feedback && <div style={{ marginBottom: 4 }}>{feedback.text}</div>}
       {yours && shown === null && !looking && (
         <>
@@ -320,30 +305,74 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
     </div>
   );
 
+  // On a phone: the game's moves as the builder's strip (yours green when guessed, red when missed, the
+  // opening played for you dimmed), with slim buttons beside it; no bottom bar.
+  const phoneStrip = (vertical: boolean) => (
+    <MoveStrip
+      vertical={vertical}
+      moves={sans.slice(0, ply).map((san, i) => ({
+        san,
+        className: [i < start ? 'mg-book' : '', marks[i] === 'right' ? 'mg-right' : marks[i] === 'missed' ? 'mg-missed' : '', view !== null && i >= view ? 'later' : ''].filter(Boolean).join(' ') || undefined,
+      }))}
+      current={view ?? ply}
+      onSelect={(n) => setView(n >= ply ? null : n)}
+      onBack={stepBack}
+      onForward={stepForward}
+      canBack={ply > 0 && view !== 0}
+      canForward={looking}
+    />
+  );
+  const phoneButtons = (
+    <div className="ps-strip-buttons">
+      {done ? (
+        <a className="strip-btn primary" href={back} title="Back to the chapter" aria-label="Back to the chapter">
+          {BAR_ICONS.next}
+        </a>
+      ) : (
+        <>
+          <StripButton icon={BAR_ICONS.hint} label="Show the move" onClick={showMove} disabled={!yours || shown !== null || looking} />
+          <StripButton icon={BAR_ICONS.skip} label="Skip to end: play the rest of the game without guessing" onClick={skipToEnd} />
+          <a className="strip-btn" href={back} title="End: back to the chapter" aria-label="End">
+            {BAR_ICONS.end}
+          </a>
+        </>
+      )}
+    </div>
+  );
   if (phone)
     return (
-      <div className={`train-phone mg-phone ${done ? 'mg-done' : ''}`}>
+      <div className={`train-phone mg-phone ${done ? 'mg-done' : ''}`} ref={phoneBox}>
         <div className="tp-status">
           <div className="row">
             <b className="mg-title">{players(true)}</b>
             <span className="spacer" />
+            <span className="muted small nowrap" title="Your side's moves: guessed right · missed">
+              ✓ {counts.right} ✗ {counts.total - counts.right}
+            </span>
             {resultChip}
             {game.year ? <span className="muted small">{game.year}</span> : null}
           </div>
         </div>
-        <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
-          {board}
+        <div className={`tp-board-row ${beside ? (thumbRight ? 'right' : 'left') : ''}`}>
+          <div className="tp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+            {board}
+          </div>
+          {beside && (
+            <div className={`tp-side-strip ${besideWide ? 'wide' : ''}`}>
+              {phoneStrip(true)}
+              {phoneButtons}
+            </div>
+          )}
         </div>
         {boardSize.grip}
-        <div className="tp-line">
-          <h3>Game</h3>
-          <div className="mono tp-moves" ref={movesRef}>
-            {moveList}
+        {!beside && (
+          <div className="tp-strip">
+            {phoneStrip(false)}
+            {phoneButtons}
           </div>
-          {phoneNav}
-        </div>
+        )}
         <div className="tp-info">
-          {/* The moves played for you, whole: the one-row strip above shows only the latest. */}
+          {/* The moves played for you, whole. */}
           {!end && start > 0 && (
             <div className="mono small muted mg-opening">
               {compactLine(sans.slice(0, start), 0)}
@@ -351,7 +380,6 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
           )}
           {end || feedbackBox}
         </div>
-        {actions}
       </div>
     );
 

@@ -15,7 +15,10 @@ import { EnginePanel } from './EnginePanel';
 import { EvalBar } from './EvalBar';
 import { MoveTreeView } from './MoveTreeView';
 import { PhoneStudio } from './PhoneStudio';
-import { PositionMenuItems, PositionTools } from './PositionTools';
+import { FenButton, PositionMenuItems, PositionTools } from './PositionTools';
+import { MaterialBalance } from './MaterialBalance';
+import { MoveStrip, StripButton } from './MoveStrip';
+import { BAR_ICONS } from './icons';
 import { TablebasePanel } from './TablebasePanel';
 import { MoreMenu } from './ui';
 import type { StudioPanelDef } from './Studio';
@@ -221,12 +224,35 @@ export function EndgameAnalysis({
   );
 
   // Phones: the board stays on screen with Stockfish above it; the tablebase and the moves are tabs
-  // under it, the move buttons at the bottom.
+  // under it. The line is the builder's move strip (the moves to here, then the line on from here), with
+  // slim buttons beside it.
+  const stripLine = [...(() => {
+    const out: (typeof node)[] = [];
+    for (let n = node; n.parent; n = tree.get(n.parent)) out.unshift(n);
+    return out;
+  })(), ...tree.mainline(cursor)];
   if (phone)
     return (
       <PhoneStudio
         page="endgame-analysis"
         board={board}
+        material={(where) =>
+          where === 'bar'
+            ? { top: <MaterialBalance compact vertical pos={node.pos} color={orientation === 'white' ? 'black' : 'white'} />, bottom: <MaterialBalance compact vertical pos={node.pos} color={orientation} /> }
+            : { top: <MaterialBalance pos={node.pos} color={orientation === 'white' ? 'black' : 'white'} />, bottom: <MaterialBalance pos={node.pos} color={orientation} /> }
+        }
+        strip={(vertical) => (
+          <MoveStrip
+            vertical={vertical}
+            moves={stripLine.map((n) => ({ san: n.san, className: n.id === wrong ? 'out' : undefined }))}
+            startPly={startPly}
+            current={node.ply}
+            onSelect={(k) => setCursor(k === 0 ? tree.root : stripLine[k - 1].id)}
+            onBack={back}
+            onForward={forward}
+            canForward={!!node.children.length}
+          />
+        )}
         evalBar={<EvalBar fenKey={node.key} orientation={orientation} />}
         engine={<EnginePanel top fenKey={node.key} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />}
         tabs={[
@@ -235,12 +261,10 @@ export function EndgameAnalysis({
         ]}
         controls={
           <>
-            <button className="small" onClick={onClose} title={backLabel}>
-              ← {backLabel === 'Try again' ? backLabel : 'Back'}
-            </button>
-            {navButtons}
-            {tryButton}
-            <MoreMenu label="Position">
+            <StripButton icon={BAR_ICONS.back} label={backLabel} onClick={onClose} />
+            {tryFrom && <StripButton icon={BAR_ICONS.next} label={canTry ? 'Try from here' : 'Try from here (on a position where it’s your move and still holds)'} primary={canTry} disabled={!canTry} onClick={() => tryFrom.onTry(pathTo(cursor))} />}
+            <FenButton slim pos={node.pos} ply={ply} />
+            <MoreMenu label="Position" triggerClass="strip-btn">
               <PositionMenuItems pos={node.pos} ply={ply} orientation={orientation} />
             </MoreMenu>
           </>

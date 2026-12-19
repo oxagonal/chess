@@ -5,6 +5,8 @@ import { updateSettings, useSettings } from '../db/settings';
 import { Board } from '../components/Board';
 import { PositionTools } from '../components/PositionTools';
 import { LineView } from '../components/ui';
+import { MoveStrip } from '../components/MoveStrip';
+import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { href, navigate } from '../router';
 import { playSan, playUci, startPos, type Color } from '../lib/chess';
 import { atDayAndTime, clockTime, draftFromPgn, draftOf, isoDay, makeOtbGame, readPgnGames, sideOf, type OtbDraft, type PgnGame } from '../lib/otb';
@@ -83,6 +85,7 @@ export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; in
     return () => window.removeEventListener('keydown', onKey);
   }, [line.length]);
 
+  const phone = useMediaQuery(PHONE_QUERY);
   if (existing === null && editId) return <div className="empty">Game not found.</div>;
   if (!draft) return null;
   const set = (patch: Partial<OtbDraft>) => setDraft({ ...draft, ...patch });
@@ -145,7 +148,18 @@ export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; in
     <div className="board-layout">
       <div className="board-col col">
         <Board pos={here.pos} orientation={draft.userColor} interactive lastMove={here.uci} onMove={onMove} />
-        <div className="row">
+        <div className="row otb-nav">
+          {/* On a phone the builder's move strip (a wheel the board follows), else the arrows. */}
+          {phone && (
+            <MoveStrip
+              moves={draft.sans.map((san) => ({ san }))}
+              current={Math.min(cursor, line.length - 1)}
+              onSelect={setCursor}
+              onBack={() => setCursor(Math.max(0, cursor - 1))}
+              onForward={() => setCursor(Math.min(line.length - 1, cursor + 1))}
+            />
+          )}
+          {!phone && <>
           <button onClick={() => setCursor(0)} aria-label="Start">
             ⏮
           </button>
@@ -159,6 +173,7 @@ export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; in
             ⏭
           </button>
           <span className="spacer" />
+          </>}
           <button
             disabled={!draft.sans.length}
             onClick={() => {
@@ -166,7 +181,7 @@ export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; in
               setCursor(Math.min(cursor, draft.sans.length - 1));
             }}
           >
-            Undo last move
+            {phone ? 'Undo' : 'Undo last move'}
           </button>
         </div>
         <PositionTools pos={here.pos} ply={Math.min(cursor, line.length - 1)} orientation={draft.userColor} />

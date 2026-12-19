@@ -649,6 +649,10 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 .pp-tree .move-tree { max-height: 68px; overflow-y: auto; font-size: 13.5px; }
 .pp-info .miss-review { padding: 8px 10px; }
 .pp-actions { flex: none; display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
+/* The move strip under the board (the builder's), clear of the grip above it. */
+.pp-strip { flex: none; display: flex; margin-top: 5px; }
+.otb-nav { flex-wrap: nowrap; }
+.otb-nav > .mstrip { flex: 1 1 0; }
 /* "Show solution" asks first (it counts as a miss). */
 .give-up-confirm { flex: none; gap: 8px; align-items: center; flex-wrap: nowrap; padding: 6px 10px; border-radius: var(--radius); background: rgba(214, 160, 60, 0.12); border: 1px solid rgba(214, 160, 60, 0.35); }
 .give-up-confirm > button { min-height: 36px; }
@@ -1686,6 +1690,10 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .mstrip .ms-move.out { font-style: italic; }
 .mstrip .ms-move.out:not(.current) { color: var(--faint); }
 .mstrip .ms-move.later:not(.current) { opacity: 0.4; }
+/* (Model games: your side's moves green when guessed, red when missed; the opening played for you dimmed.) */
+.mstrip .ms-move.mg-right { color: var(--mine); }
+.mstrip .ms-move.mg-missed { color: #f1a7a5; }
+.mstrip .ms-move.mg-book:not(.current) { color: var(--faint); }
 .mstrip.v { flex: 1 1 0; height: 100%; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; }
 .mstrip.v .ms-list {
   flex: 1 1 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; padding: 0 2px;

@@ -4,6 +4,7 @@ import { Board, type Arrow, type SquareLabel } from './Board';
 import { EnginePanel } from './EnginePanel';
 import { MaterialBalance } from './MaterialBalance';
 import { MoveTreeView } from './MoveTreeView';
+import { MoveStrip } from './MoveStrip';
 import { isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Color } from '../lib/chess';
 import { updateSettings, useSettings } from '../db/settings';
 import { gradeWritten, MoveTree, restoreTree, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
@@ -923,9 +924,43 @@ export function PuzzleSolver({
   );
   const treeEl = <MoveTreeView tree={tree} cursor={cursor} onSelect={go} wrong={wrong} from={phone ? built.beforeId : undefined} />;
 
+  // A phone's move strip (the builder's): the line to the board's position, and once it's over the solution
+  // on from it (never before: it would give it away).
+  const stripLine = (() => {
+    const out: (typeof node)[] = [];
+    // (Stepped back while solving: the moves played on to where you'd got stay on it.)
+    const upTo = (id: string) => {
+      const path: (typeof node)[] = [];
+      for (let n = tree.get(id); n.parent; n = tree.get(n.parent)) path.unshift(n);
+      return path;
+    };
+    const toTip = phase !== 'done' ? upTo(tip) : [];
+    if (toTip.some((n) => n.id === cursor)) return toTip;
+    out.push(...upTo(cursor));
+    if (phase === 'done')
+      for (let kids = tree.children(cursor); kids.length; ) {
+        const next = kids.find((k) => k.tags.includes('solution')) ?? kids[0];
+        out.push(next);
+        kids = tree.children(next.id);
+      }
+    return out;
+  })();
+  const phoneStrip = (
+    <MoveStrip
+      moves={stripLine.map((n) => ({ san: n.san, className: n.id === wrong ? 'out' : undefined }))}
+      startPly={tree.get(tree.root).ply}
+      current={node.ply - tree.get(tree.root).ply}
+      onSelect={(k) => go(k === 0 ? tree.root : stripLine[k - 1].id)}
+      onBack={back}
+      onForward={forward}
+      canBack={!!node.parent}
+      canForward={tree.children(cursor).length > 0}
+    />
+  );
+
   // Phones: one screen between the header and the tab bar, like training — the board as big as the
-  // screen allows (players above and below, your clock in your strip), what to do and your line in a
-  // box under it that scrolls on its own, and the buttons always at the bottom.
+  // screen allows (players above and below, your clock in your strip), the move strip under it, what to
+  // do and your line in a box that scrolls on its own, and the buttons always at the bottom.
   if (phone)
     return (
       <div className="puzzle-phone">
@@ -935,6 +970,7 @@ export function PuzzleSolver({
           {strip(orientation ?? you, clockEl)}
         </div>
         {boardSize.grip}
+        <div className="pp-strip">{phoneStrip}</div>
         <div className="pp-info" ref={infoRef}>
           {/* The instructions step aside once you've started writing: room for your line. */}
           {!(mode === 'write' && phase === 'solve' && writtenMain.length > 0 && feedback?.kind === 'info') && feedbackEl}
@@ -954,20 +990,7 @@ export function PuzzleSolver({
             {replayBtn || showMoveBtn || (!relearning && nextBtn)}
             {takeBack}
             <span className="spacer" />
-            <span className="pp-nav">
-              {/* (Not while you write: room for Solution; ◀ gets you there.) */}
-              {!(mode === 'write' && phase === 'solve') && (
-                <button onClick={() => go(startId)} aria-label="The puzzle's position" title="The puzzle's position">
-                  ⏮
-                </button>
-              )}
-              <button onClick={back} aria-label="Back">
-                ◀
-              </button>
-              <button onClick={forward} aria-label="Forward">
-                ▶
-              </button>
-            </span>
+            {/* (The move strip above steps through the moves.) */}
             {showSolutionBtn}
           </div>
         )}
