@@ -96,13 +96,13 @@ export function GettingStarted({
           title="Make your first chapter"
           how={
             <>
-              On the Repertoire tab, <b>+ New chapter</b>: pick White or Black, then paste the lines (PGN, or moves from a course, a book or your
+              In Openings (Study → Openings), <b>+ New chapter</b>: pick White or Black, then paste the lines (PGN, or moves from a course, a book or your
               notes), import a Lichess study, or play the moves on the board in the builder. Not sure yet? Try a sample chapter first.
             </>
           }
           go={
             <a className="btn small primary" href={href('repertoire')}>
-              Repertoire
+              Openings
             </a>
           }
           extra={
@@ -172,14 +172,14 @@ export function GettingStarted({
           title="Fill your gaps"
           how={
             <>
-              The Repertoire tab works out the positions you'll meet often enough to prepare (Coverage) and lists the gaps; <b>Next gap</b> in the
+              The Openings overview works out the positions you'll meet often enough to prepare (Coverage) and lists the gaps; <b>Next gap</b> in the
               builder takes you from one to the next.
             </>
           }
           go={
             chapters > 0 && (
               <a className="btn small primary" href={href('repertoire')}>
-                Repertoire
+                Openings
               </a>
             )
           }

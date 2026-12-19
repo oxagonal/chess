@@ -22,42 +22,48 @@ import type { Chapter, Collection, ReviewCard } from '../lib/types';
 import type { RepGraph } from '../lib/graph';
 import { ColorPill, MoreMenu } from '../components/ui';
 import { download } from '../services/backup';
-import { href, navigate, openScope } from '../router';
+import { builderHref, href, openBuilder, openScope } from '../router';
 import { SuggestChapters } from '../components/SuggestChapters';
 
 /**
- * Pieces of the Repertoire tab (pages/MapPage) for managing chapters and repertoires — the tab's own
+ * Pieces of the Openings overview (pages/MapPage) for managing chapters and repertoires — the overview's own
  * buttons, a chapter's ⋯ menu and the panels it opens, and your repertoires (saved sets of chapters,
  * e.g. what you'll play at a tournament).
  */
 
-/** The tab's buttons: what chapters are, every chapter of a color in the builder, a new chapter, importing. */
 /**
- * The Repertoire tab's buttons: the scope in the builder (a chapter, or all of a color's chapters as
- * one tree; `colors`, for All chapters: a button for each color's tree), New chapter and Import.
+ * The overview's buttons: the scope in the builder (a chapter, or all of a color's chapters as one tree;
+ * `colors`, for All chapters: a button for each color's tree), New chapter and Import. `here`: the builder the
+ * overview is over (the phone's pull-down, the Overview pane), which needs no button to open it.
  */
-export function RepertoireActions({ color, colors, chapter, onImport }: { color: Color; colors?: Color[]; chapter?: Chapter; onImport: () => void }) {
+export function RepertoireActions({ color, colors, chapter, here, onImport }: { color: Color; colors?: Color[]; chapter?: Chapter; here?: string; onImport: () => void }) {
+  const others = colors?.filter((c) => c !== here);
   return (
     <>
       <HelpButton />
       <span className="spacer" />
       {chapter ? (
-        <a className="btn primary" href={href(`repertoire/${chapter.id}`)} title={`“${chapter.name}” in the studio`}>
-          Open in builder
-        </a>
-      ) : colors?.length ? (
+        chapter.id !== here && (
+          <a className="btn primary" href={builderHref(chapter.id)} title={`“${chapter.name}” in the builder`}>
+            Open in builder
+          </a>
+        )
+      ) : others?.length ? (
         // (Two buttons don't fit beside the title on a phone: one, with a color each in its menu.)
-        <MoreMenu label="Open a color's chapters in the studio, as one tree" trigger="Open in builder ▾" triggerClass="primary rep-open">
-          {colors.map((c) => (
-            <button key={c} onClick={() => navigate(`repertoire/${c}`)}>
+        <MoreMenu label="Open a color's chapters in the builder, as one tree" trigger="Open in builder ▾" triggerClass="primary rep-open">
+          {others.map((c) => (
+            <button key={c} onClick={() => openBuilder(c)}>
               All {colorName(c)} chapters
             </button>
           ))}
         </MoreMenu>
       ) : (
-        <a className="btn primary" href={href(`repertoire/${color}`)} title={`Every ${colorName(color)} chapter as one tree, in the studio — new moves go into the chapter they belong to`}>
-          Open all {colorName(color)}
-        </a>
+        !colors &&
+        color !== here && (
+          <a className="btn primary" href={builderHref(color)} title={`Every ${colorName(color)} chapter as one tree, in the builder — new moves go into the chapter they belong to`}>
+            Open all {colorName(color)}
+          </a>
+        )
       )}
       <NewChapterButton color={color} />
       <button onClick={onImport} title="Import a Lichess study (yours too, private or unlisted) or a PGN">
@@ -226,7 +232,7 @@ function HelpButton() {
             learned once: your progress belongs to positions, not chapters.
           </p>
           <p>
-            <b>Open all</b> shows every chapter of a color as one tree in the studio; moves you add there go into the chapter they belong to
+            <b>Open all</b> shows every chapter of a color as one tree in the builder; moves you add there go into the chapter they belong to
             (or a new one named after the opening).
           </p>
           <p style={{ marginBottom: 0 }}>

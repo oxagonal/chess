@@ -55,7 +55,7 @@ export function backTarget(skip: (hash: string) => boolean): string | undefined 
 export function pageName(hash: string): string {
   const [top, sub] = pageOf(hash).split('/');
   if (!top) return 'Home';
-  if (top === 'repertoire') return sub ? 'the chapter' : 'Repertoire';
+  if (top === 'repertoire') return sub ? 'the builder' : 'Openings';
   if (top === 'games') return sub && sub !== 'new' ? 'the game' : 'Games';
   if (top === 'puzzles') return 'Tactics';
   if (top === 'mistakes') return 'your mistakes';
@@ -113,8 +113,15 @@ export function navigate(path: string, query?: Record<string, string | undefined
 }
 
 /**
- * The Repertoire tab on a scope — every chapter of a color ('white' / 'black'), a repertoire
+ * The Openings overview on a scope — every chapter of a color ('white' / 'black'), a repertoire
  * (`set:<id>`) or one chapter (its id) — or, without one, on the scope you last looked at.
  */
 export const scopeHref = (scope?: string) => href('repertoire', scope ? { scope } : undefined);
 export const openScope = (scope?: string) => navigate('repertoire', scope ? { scope } : undefined);
+
+/**
+ * A builder (a chapter's id, or 'white' / 'black') opened from the overview: where you were in it, else at the
+ * position you were on in the last builder you used, when this one has it (lib/builderPlace).
+ */
+export const builderHref = (id: string) => href(`repertoire/${id}`, { keep: '1' });
+export const openBuilder = (id: string) => (window.location.hash = builderHref(id));

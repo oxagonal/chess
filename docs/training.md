@@ -3,7 +3,7 @@
 How your moves are learned and reviewed.
 
 - **Spaced repetition** — every one of your moves is a card scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs),
-  trained from the Repertoire tab (everything, a color, a repertoire or a chapter's row: Review, Learn, Drill).
+  trained from the Openings overview (everything, a color, a repertoire or a chapter's row: Review, Learn, Drill).
   In a chapter, **Train from here ▾** (above the moves) trains one branch: learn its new moves, review its
   due ones, or go over every move from the position on the board, each with its count. A branch you pick takes
   all its new moves, even ones rarer than your goal and past today's limit.

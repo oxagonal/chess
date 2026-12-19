@@ -2464,6 +2464,9 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 .k-board, .k-chapters, .k-tablebase { --kc: var(--muted); }
 .k-videos { --kc: #e05a4f; }
 .k-similar { --kc: #6fa8dc; }
+.k-overview { --kc: #9f86f0; }
+/* The Overview pane (components/OpeningsOverview.tsx): the phone's pull-down overview in a studio pane. */
+.ov-pane { padding: 10px 12px 16px; }
 .videos-pane { padding: 8px 10px; }
 /* Games' results in the explorer's colors (.wdl): White's wins, draws, Black's wins — light, mid and
    dark, told apart by lightness alone, the number of games inside each part. */
@@ -2909,12 +2912,15 @@ a.struct-game .res.draw { color: var(--muted); }
 .only-move.muted { background: transparent; }
 
 /* ---------- the Openings overview over the phone's builder (components/OpeningsOverview.tsx) ---------- */
-/* Pulled down from the builder's top (a slim Overview grabber over its header), or opened with ‹: the whole
-   overview, full screen, with the app's tabs at its foot. */
+/* Pulled down from the builder's top (the Overview grabber over its header, the header, Stockfish's lines under
+   it), or opened with ‹: the whole overview, full screen, with the app's tabs at its foot. The grabber starts a
+   little below the status bar (the page's top padding), where iOS doesn't take the touch. */
 @media (max-width: 700px) {
   .ov-pull { display: flex; flex-direction: column; touch-action: none; }
-  .ov-handle { display: flex; align-items: center; justify-content: center; gap: 6px; height: 14px; margin-top: -4px; color: var(--faint); font-size: 10px; font-weight: 650; letter-spacing: 0.02em; }
-  .ov-grabber { width: 26px; height: 3px; border-radius: 2px; background: var(--border); }
+  .ov-handle { display: flex; align-items: center; justify-content: center; gap: 7px; height: 22px; color: var(--faint); font-size: 11px; font-weight: 650; letter-spacing: 0.02em; }
+  .ov-grabber { width: 30px; height: 4px; border-radius: 2px; background: var(--border); }
+  /* Stockfish's lines start a pull too (a clear one: a tap plays a line), so the browser mustn't take the drag. */
+  .with-overview > .ps-engine { touch-action: none; }
   .ov-sheet {
     position: fixed; top: 0; left: 0; right: 0; height: 100dvh; z-index: 34; box-sizing: border-box;
     display: flex; flex-direction: column; padding-top: var(--safe-top); background: var(--bg);

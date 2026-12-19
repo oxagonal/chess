@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useChaptersAndSets } from '../db/scopes';
 import { useChapterGraphs } from '../hooks';
 import { chapterPosition } from '../lib/chapters';
@@ -127,6 +127,24 @@ export function ChaptersPanel({ color, line, current, onPicked }: { color: Color
 export function ChapterSwitcher({ chapter, line }: { chapter: Chapter; line: readonly string[] }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  // The list is lined up with the name, then moved sideways to stay 12px inside the screen (on a phone the name
+  // starts after ‹, and the list, as wide as the screen less 24px, ran off its right edge).
+  useLayoutEffect(() => {
+    const el = open ? pop.current : null;
+    if (!el) return;
+    const fit = () => {
+      el.style.transform = '';
+      const r = el.getBoundingClientRect();
+      const margin = 12;
+      const shift = r.right > window.innerWidth - margin ? window.innerWidth - margin - r.right : 0;
+      const x = r.left + shift < margin ? margin - r.left : shift;
+      if (x) el.style.transform = `translateX(${Math.round(x)}px)`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
@@ -145,7 +163,7 @@ export function ChapterSwitcher({ chapter, line }: { chapter: Chapter; line: rea
         <span className="chapter-switch-caret">▾</span>
       </button>
       {open && (
-        <div className="chapter-switch-pop">
+        <div className="chapter-switch-pop" ref={pop}>
           <ChaptersPanel color={chapter.color} line={line} current={chapter.id} onPicked={() => setOpen(false)} />
         </div>
       )}

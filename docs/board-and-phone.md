@@ -24,17 +24,23 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
 - **Stockfish's lines**: click a line to play its first move, or a move in it to play the line up to there. With a
   mouse, pointing at a move in a line shows a small board with the position after it, turned like yours.
 - **On a phone** the builder is full screen, like the Lichess app's analysis board: no tab bar at the bottom;
-  **‹** at the top left opens the Openings overview (below), which has the way back to the page you came from;
+  **‹** at the top left opens the Overview (below), which has the way back to the page you came from;
   opened from a training session, ‹ goes back to it.
 - **The Openings tab on a phone is the builder**: it opens where you last were in it (else all of your first color's
-  chapters), and the overview sits above it. Pull down on the builder's top (its header, under a slim *Overview*
-  grabber) and the overview comes down over the screen, following your finger (from the top, not a side: iOS's
-  own swipe-back owns the left edge, and its home gesture the foot). Its foot is the way back, a grabber saying
+  chapters), and the overview sits above it. Pull down on the builder's top (the *Overview* grabber, the header
+  under it, or Stockfish's lines under that) and the overview comes down over the screen, following your finger
+  (from the top, not a side: iOS's own swipe-back owns the left edge, and its home gesture the foot). The grabber
+  sits a little below the status bar, where iOS takes touches for itself (the Dynamic Island, Notification
+  Center), and the pull can start well below it. On Stockfish's lines only a clear pull counts (further, and more
+  nearly straight down), so a tap there still plays the line; the board, the move strip and the grip never start
+  one. Its foot is the way back, a grabber saying
   *Builder* (as the builder's top says *Overview*): tap it or push it up (or push its head up), and it goes; **‹** at the builder's top left opens it too. It's the whole overview, one page, for the
   builder's chapter or color: from your games, today's reviews, the chapters, gaps, the map and the rest, with
   Memory, Coverage and In games. While it's open the app's tabs show at the foot, and *‹ (page)* at its top left goes
   back to the page you came from. Its scope picker opens that chapter's or color's builder with the overview still
-  open; links to a chapter's or color's overview (`#/repertoire?scope=…`) open its builder with the overview open.
+  open, on the position you were on when that builder has it; links to a chapter's or color's overview
+  (`#/repertoire?scope=…`) open its builder with the overview open. (It offers no button to open the builder it's
+  over.) On a computer or an iPad the same overview is a pane of the builder (see Openings).
 - **On a phone** the builder and the game review work like the Lichess and Chess.com apps: Stockfish sits
   at the top (switch it on or off there — phones keep their own engine settings, e.g. fewer lines), the
   board stays on screen, the moves, explorer, computer review and the rest are tabs under it (each
@@ -43,7 +49,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   beside the board with its buttons under it, and with its buttons in a column of their own, and moves freely
   in between. With Stockfish on, its evaluation bar sits beside the board (as in the Lichess app) and its own bar
   row at the top folds away (its switch and ⚙ move to the end of the first line), so the tabs get that height;
-  the tabs under the board are a strip like the Repertoire tab's views, each with its icon and color (Moves
+  the tabs under the board are a strip like the overview's views, each with its icon and color (Moves
   green, Explorer pink, Coverage blue, Videos red, the same colors as the studio's pane tabs on a computer);
   Coverage's "reached 1 in N" sits under its name (just "1 in N" on a narrow phone) so all four names fit. In the
   builder the line's moves are a **strip like Chess.com's apps**, a wheel you turn: scroll it and the board

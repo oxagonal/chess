@@ -37,9 +37,11 @@ export interface StudioPanelDef {
   fitHeight?: boolean;
   /**
    * For a kind of panel added after layouts were saved: the first time a saved layout opens without
-   * it, it's added as a tab beside this kind of panel (once — close it and it stays closed).
+   * it, it's added as a tab beside this kind of panel, or the first of these that's open (once — close
+   * it and it stays closed). With none of them open it isn't added (it's in the + menu): a pane of its
+   * own would take room from the others, the board's too.
    */
-  joins?: string;
+  joins?: string | string[];
   /**
    * Kinds of panel this one took the place of: in a saved layout they're closed, and this one is
    * opened where the first of them was (if it isn't open already).
@@ -275,14 +277,15 @@ function StudioDock({ storageKey, panels, defaultLayout, resetSignal = 0, narrow
     const known = offered();
     for (const def of panels) {
       if (!def.joins || known?.includes(def.type) || api.getPanel(def.type)) continue;
-      const beside = api.getPanel(def.joins);
+      const beside = (Array.isArray(def.joins) ? def.joins : [def.joins]).map((k) => api.getPanel(k)).find((p) => !!p);
+      if (!beside) continue;
       api.addPanel({
         id: def.type,
         component: 'panel',
         title: def.title,
         params: { type: def.type },
         inactive: true,
-        ...(beside ? { position: { referencePanel: beside.id, direction: 'within' as const } } : {}),
+        position: { referencePanel: beside.id, direction: 'within' },
       });
     }
   };

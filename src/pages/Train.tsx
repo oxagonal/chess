@@ -38,7 +38,7 @@ import type { RepMove, ReviewCard } from '../lib/types';
 import { typingIn } from '../lib/typing';
 import { dropTrainSession, loadTrainSession, saveTrainSession, sessionSummary, type SavedTrainSession, type SessionMode } from '../services/trainSession';
 
-/** Where a session goes back to: the Repertoire tab's overview of what it trained ('all': as you left it). */
+/** Where a session goes back to: the Openings overview of what it trained ('all': as you left it). */
 const mapHref = (rep: string) => scopeHref(rep === 'all' ? undefined : rep);
 
 /**
@@ -49,7 +49,7 @@ const mapHref = (rep: string) => scopeHref(rep === 'all' ? undefined : rep);
 const backLabel = (h: string) => {
   const top = h.replace(/^#\/?/, '').split(/[/?]/)[0];
   if (!top) return 'Back to Home';
-  if (top === 'repertoire') return 'Back to Repertoire';
+  if (top === 'repertoire') return /^#?\/?repertoire\/[^?]/.test(h) ? 'Back to the builder' : 'Back to Openings';
   if (top === 'plan') return 'Back to Plan';
   return 'Back';
 };
@@ -295,7 +295,7 @@ function SessionLoader({
             : 'Nothing to drill here yet — learn some moves first.'}
         <div style={{ marginTop: 12 }}>
           <a className="btn" href={mapHref(repParam)}>
-            Back to Repertoire
+            Back to Openings
           </a>
         </div>
       </Empty>
@@ -1296,7 +1296,7 @@ function Session({ setup }: { setup: SessionSetup }) {
           <button className="primary" onClick={continueAfterLine} autoFocus={false}>
             Continue →
           </button>
-          <button onClick={editLine} title="Open this line in the repertoire builder — add, change or delete moves and notes — then continue training">
+          <button onClick={editLine} title="Open this line in the builder — add, change or delete moves and notes — then continue training">
             Edit line
           </button>
         </>

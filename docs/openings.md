@@ -1,13 +1,16 @@
 # Openings: chapters, the builder and the overview
 
-Your repertoire: chapters and repertoires, the builder, the overview (Repertoire tab), coverage, your choices, notes, plans and model games.
+The Openings part of Study: chapters and repertoires, the Builder (the board page), the Overview (the Openings tab's page), coverage, your
+choices, notes, plans and model games. One name per place: *Openings* is the area and its tab, *Overview* the
+page (or the pull-down on a phone, or the pane in the builder) about a scope, *Builder* the board page.
 
 - **Chapters and repertoires** — your openings are *chapters* (one color's move tree from move 1, e.g.
   "Italian" or "Caro-Kann, Exchange"). Training progress belongs to positions, not chapters: a move that's in
   several chapters is one card, learned once. A *repertoire* is a saved set of chapters (say an Exchange
   Caro-Kann and an Italian for one tournament) that you can train, measure and check — it says where its
   chapters give you different moves in the same position. Train all of a color, a repertoire or one chapter.
-- **Repertoire tab** — all your opening stuff on one page, for all your chapters, all of a color, a repertoire
+- **Overview** (Study → Openings on a computer, under the h1 *Openings*; pulled down over the builder on a phone;
+  a pane in the builder) — all your opening stuff on one page, for all your chapters, all of a color, a repertoire
   or one chapter, in the order you'd work on it (after Nate Solon's one move rule: after each game, add one
   move where it left your lines). What it looks at is picked from our own list (like the builder's chapter
   switcher): a box to find a chapter, then everything, your repertoires and the chapters by color and first move,
@@ -74,6 +77,18 @@ Your repertoire: chapters and repertoires, the builder, the overview (Repertoire
     its games). Then the places your games leave your lines that you haven't
     answered yet, with one thing to do each (Drill, Answer, Extend) and, for one chapter, its latest games;
     then the lines that end below the engine's bar (below).
+- **The Overview pane** (the builder on a computer or an iPad) — the same overview as the phone's pull-down, as
+  one of the builder's panes, for the builder's chapter or color: from your games, today's reviews, the chapters,
+  gaps, the map and the rest, with Memory, Coverage and In games. It starts as a tab beside Chapters (beside the
+  explorer), so it takes no room from the board; the **+** of any pane adds it back once closed, and a layout
+  saved before it existed gets it beside Chapters once. Its scope picker opens that chapter's builder (or the
+  color's, for a color or a repertoire, with the pane on that repertoire; *All chapters* stays in the builder
+  you're in), and a chapter's name in it does the same instead of leaving the builder.
+- **Opening a builder keeps your position** — from the overview (*Open in builder*, *Open all White*, a chapter's
+  *Edit in the builder*, the scope picker of the phone's pull-down or the Overview pane, a chapter's name on a
+  phone), the builder opens on the line you were on in the last builder you used, when it has that position: your
+  line where all its moves are in that builder, else its own way there. The same builder opens where you left it;
+  the other color, or a builder without that position, opens at the start.
 - **Map of your lines** (Study → Openings, at the bottom of the overview; *Map* in the builder) — the whole
   repertoire of a scope (all chapters, White, Black, a set or a chapter; all chapters is White's map, then
   Black's) at every depth, as branches: the old circle unwrapped,
@@ -82,7 +97,7 @@ Your repertoire: chapters and repertoires, the builder, the overview (Repertoire
   still show; else its share of your lines), and takes that part of the height; a faint stripe runs down your
   columns. Lines too rare to see are grouped ("+4"). From the coverage run, a common reply you don't answer yet
   is a yellow dashed branch to a named dot ("d5?"), as is a position where your move is missing (yellow as for
-  gaps on the Repertoire tab; red is for misses); another move order into a position curves over, gray and
+  gaps in the overview; red is for misses); another move order into a position curves over, gray and
   dashed, to the dot it joins. Click a dot (anywhere in its part of the column) to zoom in: its branch slides
   over and fills the height; the trail above (Start › 1.e4 › e5 …), ← Zoom out or Esc go back. Point at a dot
   (tap it on a phone) for its position on a board beside the map (a small one under it on a phone), how often
@@ -92,11 +107,11 @@ Your repertoire: chapters and repertoires, the builder, the overview (Repertoire
   the holes, and weak patches (`src/lib/linesMap.ts`, `src/components/LinesMap.tsx`).
 - **Split into chapters** — a chapter's ⋯ menu suggests chapters from the opening names of its lines (by
   position, so transposed move orders land together); rename, merge or leave out suggestions first.
-- **Import wizard** — Repertoire → *Import a Lichess study or PGN*: study chapters become chapters (or go into
+- **Import wizard** — the overview's *Import* (a Lichess study or a PGN): study chapters become chapters (or go into
   existing ones), opponent replies rarer than 1 in N can be trimmed, and every position where the study gives
   you more than one move — or a different move from one of your other chapters (a clash with your prep, found
   by position, transpositions too) — is shown on a board, with explorer stats, to keep one, some or all.
-- **Repertoire builder** — build White and Black repertoires move by move on the board, with the Lichess
+- **Builder** — build White and Black repertoires move by move on the board, with the Lichess
   opening explorer (at *your* rating), the masters database and your own games alongside. Positions are
   merged by FEN, so transpositions are handled automatically — and when a line you add to one chapter goes
   into another chapter's own part of the tree (a transposition, or simply the wrong chapter), the builder
@@ -122,7 +137,7 @@ Your repertoire: chapters and repertoires, the builder, the overview (Repertoire
   last gap filled — sets off confetti (once per chapter and goal). Opened from a training session (Edit line),
   the builder has just **Continue** where Next gap would be. Import PGN (with variations and comments),
   `.pgn` files or public Lichess studies; export back to PGN. The address keeps the chapter and the
-  position you're on, so the Repertoire tab takes you back there after another tab (as the Games tab does
+  position you're on, so the Openings tab takes you back there after another tab (as the Games tab does
   with the game you were reviewing), and so does reloading; tap the tab again for the overview.
 - **Opening names** (builder, game review, the Games list): above the moves, the opening the board's line is
   in, as Lichess names it (ECO code too, e.g. *D10 Slav Defense: Exchange Variation, Boor Attack*), however
@@ -162,7 +177,7 @@ Your repertoire: chapters and repertoires, the builder, the overview (Repertoire
   purpose*) and the evaluation it gives up stops being pointed out (◎ in the explorer). The explorer has
   **To know** as a column (its Result bar already shows how each move scores). The idea comes from
   Chessbook's repertoire statistics (effectiveness, soundness, learnability), kept as tradeoffs.
-- **Your moves at your level** (on the chapter cards of the Repertoire tab's *In games*) — per chapter: your
+- **Your moves at your level** (on the chapter cards of the overview's *In games*) — per chapter: your
   expected score at your level from where it starts, against the average from there (in whole percentage
   points); the engine's check of where its lines end (after your move, at positions as common as your goal,
   by Lichess's cloud analysis, else Stockfish when you ask), with an FM's rule of thumb for the bar: with
@@ -209,12 +224,12 @@ Your repertoire: chapters and repertoires, the builder, the overview (Repertoire
 - **Plans at line ends** — what you're aiming for once the moves run out (pawn breaks, where the pieces go,
   the typical tactic). At the end of a line the builder asks for one under the moves (with the master games
   from there, for ideas); a plan written earlier on the line covers the ends within 5 moves of it, and one
-  further back can be confirmed with "Still applies". Moves with a plan get a ◆. The Repertoire tab lists
+  further back can be confirmed with "Still applies". Moves with a plan get a ◆. The overview lists
   the line ends still without a plan, likeliest first. Training: Learn shows where a new line is going up
   front, and at a line's end you say the plan to yourself before "Show the plan" (the line waits for
   Continue; ⚙ Recall plans turns it off) — or write one if it has none. Plans are found by position, so
   transposed lines share them, and go into PGN exports as "[Plan] …" comments (and come back on import).
-- **Model games** (a chapter on the Repertoire tab) — a few master games kept with a chapter, about one per main
+- **Model games** (a chapter's overview) — a few master games kept with a chapter, about one per main
   branch of its opening: you forget lines, but a whole game sticks. *Find model games* lists master games from
   where the chapter's lines first branch (Lichess masters database, so it needs your Lichess account), your side's
   wins first, then by your side's rating, with *Specialist* on a player who keeps coming back to the line. Only
@@ -239,21 +254,21 @@ Your repertoire: chapters and repertoires, the builder, the overview (Repertoire
   than four reached it, the games through where your prep ended too. *Add* keeps one with the chapter (a Lumbra
   game with its first 30 moves; *Analyze on Lichess* opens its moves on Lichess's analysis board). *The chapter's*
   goes to the chapter's own list, by its main lines.
-- **Coverage — "1 in N games"** (on the Repertoire tab) — assuming you play your prep and opponents answer like players
+- **Coverage — "1 in N games"** (in the overview) — assuming you play your prep and opponents answer like players
   at your rating, how often does each position appear? Finds the opponent moves you'll face at least once
   every N games that your repertoire doesn't answer (*gaps*), positions where it's your move with nothing
   prepared, and the positions worth knowing cold. A color's run measures each of its chapters too (another
   chapter's answer to a move counts); a repertoire has its own. Each chapter also covers the positions in
   at least 1 in 20 of its own games — the games that reach its opening — so a rare opening still gets
-  prepared properly (Goal → change, on the Repertoire tab; 0 turns it off). Where you have several moves, your
+  prepared properly (Goal → change, in the overview; 0 turns it off). Where you have several moves, your
   games there are split between them evenly unless you say how often you play each (Your choices): a 1.d4
   you play 1 game in 10 counts for that much, and so do the lines it transposes into. Sharp lines, where one rare move can
   lose on the spot (the engine finds them, or you mark a move ⚡ in the builder), go 3× deeper than the
   target by default; the same place sets that (no, 2×, 3×, 5× or 10×). It keeps itself up to date: when your
   chapters change (on this device or another) or its settings do, it runs again in the background, so
-  Home's "lines you know well" bars and the Repertoire tab stay current. Optionally restrict training to positions
+  Home's "lines you know well" bars and the overview stay current. Optionally restrict training to positions
   above the threshold.
-- **Weakest moves** (on the Repertoire tab) — your learned moves ranked by strength band and, within one, by a blend
+- **Weakest moves** (in the overview) — your learned moves ranked by strength band and, within one, by a blend
   of training accuracy, FSRS recall and difficulty, and slips in real games; *Drill* practices any line or
   your weakest moves on demand.
 - **Out of book** (Study → Openings, at the bottom of its overview; counts as study, openings) — every game leaves book, and most rare

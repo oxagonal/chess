@@ -1,8 +1,8 @@
 /**
  * Line icons for the builder's panes and the explorer's sources (16×16 by default, drawn in the
- * current color), in the style of the Repertoire tab's views. Each pane has a color of its own
+ * current color), in the style of the Openings overview's views. Each pane has a color of its own
  * (styles.css, `.k-<kind>` sets --kc): Moves green, Explorer pink, Coverage blue (as on the
- * Repertoire tab), Stockfish amber; the rest stay gray.
+ * Openings overview), Stockfish amber, Overview violet; the rest stay gray.
  */
 import type { ReactNode } from 'react';
 
@@ -60,6 +60,15 @@ export const PANE_ICONS: Record<string, ReactNode> = {
     <Svg w={1.9}>
       <path d="M3 5.5h6a3 3 0 0 1 3 3V20a2.5 2.5 0 0 0-2.5-2.5H3z" />
       <path d="M21 5.5h-6a3 3 0 0 0-3 3V20a2.5 2.5 0 0 1 2.5-2.5H21z" />
+    </Svg>
+  ),
+  // A dashboard: the Openings overview, everything about the chapter or color at a glance.
+  overview: (
+    <Svg w={1.9}>
+      <rect x="3.5" y="3.5" width="7" height="9" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="5" rx="1.5" />
+      <rect x="13.5" y="11.5" width="7" height="9" rx="1.5" />
+      <rect x="3.5" y="15.5" width="7" height="5" rx="1.5" />
     </Svg>
   ),
   // Two boards, one behind the other.
