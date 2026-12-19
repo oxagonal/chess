@@ -17,7 +17,8 @@ endgames alongside. Everything stays in your browser: no account, no server.
   left your prep, and keeps the review short: a 5-minute quick review, your takeaways and the computer's. Your
   mistakes come back as puzzles, and every half-point that slipped is a position to win back against Stockfish.
   [More](docs/games.md)
-- **Tactics**: Lichess puzzles in blocks, rated on Lichess, with your misses coming back spaced out.
+- **Tactics**: Lichess puzzles in blocks, rated on Lichess, with your misses coming back spaced out, and a won
+  position at the end played on against Stockfish (*Finish it*).
   [More](docs/tactics.md)
 - **Endgames**: a small core of endgames drilled against perfect defense, and practical ones from your games.
   [More](docs/endgames.md)

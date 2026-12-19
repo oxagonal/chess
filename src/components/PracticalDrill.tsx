@@ -57,7 +57,7 @@ export interface PracticalProps {
   nextLabel?: string;
 }
 
-interface Ply {
+export interface Ply {
   pos: Chess;
   uci?: string;
   san?: string;
@@ -72,7 +72,7 @@ const startOf = (fen: string): Chess | undefined => {
 };
 
 /** How the board itself ended it, if it did: mate, stalemate, not enough to mate, a third repetition, 50 moves. */
-function boardEnd(pos: Chess, hist: Ply[], you: Color, goal: 'win' | 'draw'): PracticalVerdict | undefined {
+export function boardEnd(pos: Chess, hist: Ply[], you: Color, goal: 'win' | 'draw'): PracticalVerdict | undefined {
   if (pos.isCheckmate()) return pos.turn === you ? { result: 'slipped', why: 'Checkmate: you’re mated.' } : { result: 'done', why: 'Checkmate.' };
   const drawn = pos.isStalemate()
     ? 'Stalemate'

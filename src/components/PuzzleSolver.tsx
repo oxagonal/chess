@@ -17,6 +17,11 @@ import { parseSquare } from 'chessops/util';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { typingIn } from '../lib/typing';
 import { onlyMoveIn } from '../services/tactics';
+import { bestMoveFor } from '../services/engine';
+import { makeFen } from 'chessops/fen';
+import { FinishIt } from './FinishIt';
+import { puzzleEnd, worthFinishing } from '../lib/finishIt';
+import { evalFor } from '../lib/endgame';
 
 const LICHESS = 'https://lichess.org';
 
@@ -370,6 +375,20 @@ export function PuzzleSolver({
   // "Show solution" asks first: it ends the puzzle as a miss, and it sits next to the arrows.
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
   useEffect(() => setConfirmGiveUp(false), [cursor]);
+  // Finish it: solved, and it ends in a clear edge (Stockfish's look at where it ends, yours)? Play it on.
+  const end = useMemo(() => puzzleEnd(puzzle), [puzzle]);
+  const [endEval, setEndEval] = useState<number>();
+  const [finishing, setFinishing] = useState(false);
+  useEffect(() => {
+    if (phase !== 'done' || won !== true || !end || end.pos.isEnd() || endEval !== undefined) return;
+    let off = false;
+    void bestMoveFor(makeFen(end.pos.toSetup())).then((r) => {
+      if (!off && r?.eval) setEndEval(evalFor(r.eval, you));
+    });
+    return () => {
+      off = true;
+    };
+  }, [phase, won, end, endEval, you]);
   /** Your game's position: a first move that isn't the engine's, checked with Stockfish. */
   const altHolds = async (uci: string, san: string): Promise<boolean> => {
     if (!judgeAlt) return false;
@@ -782,6 +801,9 @@ export function PuzzleSolver({
     );
   };
 
+  if (finishing && end && endEval !== undefined)
+    return <FinishIt start={end.pos} startSans={end.sans} startEval={endEval} you={you} puzzle={puzzle} elo={settings.endgameElo} hideRatings={settings.hideRatings} onClose={() => setFinishing(false)} />;
+
   const p = puzzle.puzzle;
   // A miss: the next puzzle waits until you've replayed the solution.
   const locked = phase === 'done' && won === false && relearn !== 'done';
@@ -933,10 +955,16 @@ export function PuzzleSolver({
         {nextLabel}
       </button>
     ));
-  const lichessLink = (
+  // (Only a Lichess puzzle is on Lichess: not a position from your game or a Finish it slip.)
+  const lichessLink = /^[A-Za-z0-9]{5}$/.test(p.id) && (
     <a className="btn small" href={`${LICHESS}/training/${p.id}`} target="_blank" rel="noreferrer">
       On Lichess ↗
     </a>
+  );
+  const finishBtn = phase === 'done' && won === true && worthFinishing(endEval) && (!betterMove || better === 'done') && (
+    <button className="small" onClick={() => setFinishing(true)} title="Play it on against Stockfish and convert the edge">
+      Finish it ▸
+    </button>
   );
   const missReview =
     phase === 'done' && won === false && (
@@ -1078,7 +1106,12 @@ export function PuzzleSolver({
           {writeTools}
           {doneDetails && <div className="pp-details">{doneDetails}</div>}
           {engineEl}
-          {phase === 'done' && <div className="row">{lichessLink}</div>}
+          {phase === 'done' && (
+            <div className="row" style={{ gap: 6 }}>
+              {finishBtn}
+              {lichessLink}
+            </div>
+          )}
         </div>
         {giveUpConfirm || (
           <div className="pp-actions">
@@ -1134,8 +1167,9 @@ export function PuzzleSolver({
         </div>
         {engineEl}
         {missReview}
-        <div className="row">
+        <div className="row" style={{ gap: 6 }}>
           {nextBtn}
+          {finishBtn}
           <span className="spacer" />
           {lichessLink}
         </div>

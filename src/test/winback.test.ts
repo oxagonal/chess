@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { findThrown, OPENING_PLIES } from '../lib/endgameGames';
 import { BEST_DEFENSE, newProgress, thrownId } from '../lib/endgame';
+import { finishVerdict, isFinishPuzzle, puzzleEnd, slipIndex, slipPuzzle, worthFinishing } from '../lib/finishIt';
 import { halvesText, isWinBackRow, levelCount, levelsWon, levelText, slipText, tally, winLevels, worthOf } from '../lib/winback';
 
 // A quiet Italian, all the pieces still on: a middlegame from move 9 on. White's moves are the even plies.
@@ -86,5 +87,36 @@ describe('the levels', () => {
     expect(levelsWon({ clean: 1 })).toBe(1);
     expect(levelsWon({ clean: 1, winLevels: 3 })).toBe(3);
     expect(levelsWon({ clean: 0 })).toBe(0);
+  });
+});
+
+describe('Finish it', () => {
+  it('done at a forced mate, an overwhelming edge twice, or 15 moves still clearly better; slipped once the edge is gone', () => {
+    expect(finishVerdict([400, 10_000], 2, 'white')?.result).toBe('done');
+    expect(finishVerdict([1600, 1700], 2, 'white')?.result).toBe('done');
+    expect(finishVerdict([900, 950], 2, 'white')).toBeUndefined();
+    expect(finishVerdict([400, 300], 15, 'white')?.result).toBe('done');
+    expect(finishVerdict([400, 30], 3, 'white')?.result).toBe('slipped');
+    expect(finishVerdict([400, 120, 140], 3, 'white')?.result).toBe('slipped');
+    expect(finishVerdict([400, 120], 2, 'white')).toBeUndefined();
+    // From White's side, like every evaluation: Black's lost edge reads +0.3.
+    expect(finishVerdict([400, -30], 2, 'black')?.why).toBe('The edge is gone (+0.3).');
+    expect(worthFinishing(250)).toBe(true);
+    expect(worthFinishing(120)).toBe(false);
+  });
+  it('the slip is the biggest drop, if one was big enough; it comes back as a puzzle from that position', () => {
+    expect(slipIndex(500, [480, 200, 220])).toBe(1);
+    expect(slipIndex(900, [880, 870])).toBeUndefined();
+    // Won either way: +9.5 to +7 is no slip; +9 to +4 is.
+    expect(slipIndex(950, [700, 690])).toBeUndefined();
+    expect(slipIndex(900, [880, 400])).toBe(1);
+    const from = { game: { id: 'g', pgn: 'e4 e5 Nf3 Qh4' }, puzzle: { id: 'Fq001', rating: 1500, solution: ['f3h4'], themes: [], initialPly: 3 } };
+    const end = puzzleEnd(from)!;
+    expect(end.sans).toEqual(['e4', 'e5', 'Nf3', 'Qh4', 'Nxh4']);
+    expect(end.pos.turn).toBe('black');
+    const p = slipPuzzle(from, [...end.sans, 'Nc6'], 'b1c3', 9);
+    expect(p.puzzle).toMatchObject({ id: 'finish-Fq001-9', solution: ['b1c3'], initialPly: 5 });
+    expect(isFinishPuzzle(p)).toBe(true);
+    expect(isFinishPuzzle(from)).toBe(false);
   });
 });

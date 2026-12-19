@@ -2751,6 +2751,9 @@ a.study-part.current { background: var(--panel3); box-shadow: inset 3px 0 0 var(
 .wb-levels > span { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); }
 .wb-levels > span.on { background: #e2b13c; border-color: #e2b13c; }
 .winback-prompt { padding: 10px 12px; }
+/* Finish it: a won puzzle played on against Stockfish. */
+.finish-board { width: 100%; max-width: min(560px, calc(100dvh - 300px)); min-width: 260px; margin: 0 auto; }
+@media (max-width: 700px) { .finish-board { max-width: 100%; min-width: 0; } }
 @media (max-width: 700px) {
   .wb-board { width: 76px; height: 76px; }
 }
