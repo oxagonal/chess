@@ -367,10 +367,11 @@ export type GameSlipKind =
 export interface EndgameProgress {
   /**
    * A drill's id (data/endgames); `g:${gameId}` for a position from one of your games (`p:${gameId}`
-   * with more than 7 pieces); `c:${id}` for one you added.
+   * with more than 7 pieces); `c:${id}` for one you added; `w:${gameId}` for where you let the result
+   * slip before the endgame (Win back your points, not an endgame drill: source 'thrown').
    */
   id: string;
-  source: 'set' | 'game' | 'custom';
+  source: 'set' | 'game' | 'custom' | 'thrown';
   /** A game's or your own drill: the position (with its clocks), the goal, and the game. */
   fen?: string;
   goal?: 'win' | 'draw';
@@ -385,6 +386,9 @@ export interface EndgameProgress {
     kind?: GameSlipKind;
     /** Your clock there (seconds), when the game had clocks. */
     clock?: number;
+    /** Your result in the game (1, 0.5, 0) and your opponent's rating then: kept since Win back your points. */
+    score?: number;
+    oppElo?: number;
   };
   /** More than 7 pieces: played against a weaker Stockfish and judged by the result, not the tablebase. */
   practical?: boolean;
@@ -402,6 +406,8 @@ export interface EndgameProgress {
   due?: number;
   lastAt?: number;
   lastClean?: boolean;
+  /** Win back your points: the highest level won back (lib/winback). */
+  winLevels?: number;
   modifiedAt?: number;
 }
 
@@ -412,6 +418,9 @@ export const gameDrillId = (gameId: string) => `g:${gameId}`;
 export const practicalScanId = (gameId: string) => `pscan:${gameId}`;
 export const practicalDrillId = (gameId: string) => `p:${gameId}`;
 export const customDrillId = (id: string) => `c:${id}`;
+/** A game checked for where you let the result slip before the endgame (`wscan:`), and that position (`w:`). */
+export const thrownScanId = (gameId: string) => `wscan:${gameId}`;
+export const thrownId = (gameId: string) => `w:${gameId}`;
 /** A row that's a drill to play (not a note that a game was checked). */
 export const isDrillRow = (p: EndgameProgress) => !!p.fen && (p.source === 'custom' || !!p.game);
 

@@ -31,9 +31,10 @@ import {
   type TbMove,
 } from '../lib/endgame';
 import { noNewTargets, randomVariant, type Variant } from '../lib/endgameVariants';
-import { clockAt, endedBy, findPractical } from '../lib/endgameGames';
+import { clockAt, endedBy, findPractical, findThrown, type PracticalFind } from '../lib/endgameGames';
 import type { CustomEndgame } from '../lib/endgame';
-import { customDrillId, practicalDrillId, practicalScanId } from '../lib/endgame';
+import { customDrillId, practicalDrillId, practicalScanId, thrownId, thrownScanId } from '../lib/endgame';
+import { levelsWon, oppEloOf } from '../lib/winback';
 import { parseFen } from 'chessops/fen';
 import type { EndgameDrill } from '../data/endgames';
 import type { StoredGame } from '../lib/types';
@@ -85,13 +86,15 @@ export async function chooseReply(
   return move && { move, after: options.find((o) => o.move === move)?.after };
 }
 
-export async function recordTry(id: string, clean: boolean, base?: EndgameProgress): Promise<void> {
+/** After a try: its record (and, Win back your points, the level won back: `level`). */
+export async function recordTry(id: string, clean: boolean, base?: EndgameProgress, level?: number): Promise<void> {
   const p = (await db.endgames.get(id)) ?? base ?? newProgress(id);
-  await db.endgames.put(afterTry(p, clean, Date.now()));
+  const next = afterTry(p, clean, Date.now());
+  await db.endgames.put(level ? { ...next, winLevels: Math.max(levelsWon(p), level) } : next);
 }
 
 /** What the scan keeps of a game while it goes through it: not its review and analysis. */
-type ScanGame = Pick<StoredGame, 'id' | 'sans' | 'userScore' | 'userColor' | 'white' | 'black' | 'playedAt' | 'termination' | 'clocks'>;
+type ScanGame = Pick<StoredGame, 'id' | 'sans' | 'userScore' | 'userColor' | 'white' | 'black' | 'playedAt' | 'termination' | 'clocks' | 'whiteElo' | 'blackElo'>;
 
 function endgameMoves(g: Pick<StoredGame, 'sans' | 'userColor'>): { ply: number; fen: string; uci: string; san: string }[] {
   const out: { ply: number; fen: string; uci: string; san: string }[] = [];
@@ -290,7 +293,8 @@ export async function scanGames(signal?: AbortSignal): Promise<void> {
     const noReview = localSet(NO_REVIEW_KEY);
     const needsTb = (id: string) => !nothing.has(id) && !checked.has(scanId(id)) && !checked.has(gameDrillId(id));
     const needsPractical = (id: string) => !noReview.has(id) && !checked.has(practicalScanId(id)) && !checked.has(practicalDrillId(id));
-    const ids = recent.filter((id) => needsTb(id) || needsPractical(id));
+    const needsThrown = (id: string) => !noReview.has(id) && !checked.has(thrownScanId(id)) && !checked.has(thrownId(id));
+    const ids = recent.filter((id) => needsTb(id) || needsPractical(id) || needsThrown(id));
     const todo: ScanGame[] = [];
     if (ids.length) reading(true);
     for (let i = 0; i < ids.length && todo.length < SCAN_MAX; i += SCAN_CHUNK) {
@@ -298,16 +302,18 @@ export async function scanGames(signal?: AbortSignal): Promise<void> {
       for (const g of await db.games.bulkGet(ids.slice(i, i + SCAN_CHUNK))) {
         // (A game not over yet is looked at again next time.)
         if (!g || g.userScore === undefined) continue;
-        // More than 7 pieces, from its computer review (no questions to ask: done here).
-        if (needsPractical(g.id)) {
+        // More than 7 pieces, from its computer review (no questions to ask: done here); and where the
+        // result slipped before the endgame (Win back your points).
+        if (needsPractical(g.id) || needsThrown(g.id)) {
           if (analyzedFully(g)) {
-            if (await putPractical(g)) set({ found: scan.found + 1 });
+            if (needsPractical(g.id) && (await putPractical(g))) set({ found: scan.found + 1 });
+            if (needsThrown(g.id)) await putThrown(g);
           } else noReview.add(g.id);
         }
         if (!needsTb(g.id) || todo.length >= SCAN_MAX) continue;
         if (reachesTablebase(g) && endgameMoves(g).length > 0) {
-          const { id, sans, userScore, userColor, white, black, playedAt, termination, clocks } = g;
-          todo.push({ id, sans, userScore, userColor, white, black, playedAt, termination, clocks });
+          const { id, sans, userScore, userColor, white, black, playedAt, termination, clocks, whiteElo, blackElo } = g;
+          todo.push({ id, sans, userScore, userColor, white, black, playedAt, termination, clocks, whiteElo, blackElo });
         } else nothing.add(g.id);
       }
       // A breath between reads, for the page.
@@ -336,6 +342,7 @@ export async function scanGames(signal?: AbortSignal): Promise<void> {
             best: slip.best,
             kind: slip.kind,
             ...(clockAt(g.clocks, slip.ply) !== undefined ? { clock: clockAt(g.clocks, slip.ply) } : {}),
+            ...resultOfGame(g),
           },
           due: Date.now(),
         });
@@ -359,15 +366,29 @@ const analyzedFully = (g: StoredGame) => !!g.review?.evals?.length && g.review.c
  * as a drill (`p:`); else a note that it was checked (`pscan:`). True if it made a drill.
  */
 async function putPractical(g: StoredGame): Promise<boolean> {
-  const find = findPractical(g);
+  return putFind(g, findPractical(g), practicalDrillId(g.id), practicalScanId(g.id), 'game');
+}
+
+/** Where the result slipped before the endgame (Win back your points): its position (`w:`), else a note that the game was checked. */
+export async function putThrown(g: StoredGame): Promise<boolean> {
+  return putFind(g, findThrown(g), thrownId(g.id), thrownScanId(g.id), 'thrown');
+}
+
+/** A game's result and the opponent's rating, kept with a position from it. */
+const resultOfGame = (g: Pick<StoredGame, 'userScore' | 'userColor' | 'whiteElo' | 'blackElo'>) => {
+  const opp = oppEloOf(g);
+  return { ...(g.userScore !== undefined ? { score: g.userScore } : {}), ...(opp ? { oppElo: opp } : {}) };
+};
+
+async function putFind(g: StoredGame, find: PracticalFind | undefined, id: string, scan: string, source: 'game' | 'thrown'): Promise<boolean> {
   if (!find) {
-    await db.endgames.put(newProgress(practicalScanId(g.id), 'game'));
+    await db.endgames.put(newProgress(scan, 'game'));
     return false;
   }
   const opponent = g.userColor === 'white' ? g.black : g.white;
   const clock = clockAt(g.clocks, find.ply);
   await db.endgames.put({
-    ...newProgress(practicalDrillId(g.id), 'game'),
+    ...newProgress(id, source),
     fen: find.fen,
     goal: find.goal,
     practical: true,
@@ -381,6 +402,7 @@ async function putPractical(g: StoredGame): Promise<boolean> {
       best: find.best ? [find.best] : [],
       kind: find.kind,
       ...(clock !== undefined ? { clock } : {}),
+      ...resultOfGame(g),
     },
     due: Date.now(),
   });
@@ -393,12 +415,15 @@ async function putPractical(g: StoredGame): Promise<boolean> {
  */
 export async function checkPracticalGame(gameId: string): Promise<void> {
   try {
-    const [done, drill] = await Promise.all([db.endgames.get(practicalScanId(gameId)), db.endgames.get(practicalDrillId(gameId))]);
-    if (done || drill) return;
+    const have = await db.endgames.bulkGet([practicalScanId(gameId), practicalDrillId(gameId), thrownScanId(gameId), thrownId(gameId)]);
+    const practical = !have[0] && !have[1];
+    const thrown = !have[2] && !have[3];
+    if (!practical && !thrown) return;
     const g = await db.games.get(gameId);
     if (!g || g.userScore === undefined || !analyzedFully(g) || g.playedAt < Date.now() - SCAN_DAYS * 86_400_000) return;
     localSet(NO_REVIEW_KEY).delete(gameId);
-    await putPractical(g);
+    if (practical) await putPractical(g);
+    if (thrown) await putThrown(g);
   } catch {
     // Next time.
   }

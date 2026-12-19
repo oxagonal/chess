@@ -24,6 +24,18 @@ Downloading your games, and reviewing them.
   the win slip: it's a draw now"), asked one position at a time in the background. "Done reviewing" turns your mistakes — the crucial
   swings, the missed tactics, your blunders they let you off, and the moves you marked ? or ?? yourself —
   into puzzles that come back spaced (on the Games tab, *Your mistakes*).
+  **Win back your points** (on the Games tab, and its own page): every half-point that slipped after the opening
+  in your games of the last six months, from their computer reviews: a winning position you didn't win, a level
+  one you lost (the first of your moves that let it go, a missed tactic included), and from the endgame drills a
+  draw agreed or a resignation in a position the tablebase says you could still play. Each one says what it cost
+  (won and lost: a point; thrown to a draw and then a level endgame lost: half a point each) and is played again
+  from there against Stockfish, in three levels: at about your opponent's rating then, with no clock; the same on
+  the clock you had at that move (a minute at least, 2 seconds a move); then Stockfish's best defense on that
+  clock. A level counts once you convert it (or hold it) without help: no move shown, nothing taken back, not
+  out of time. The page's headline is a count, "Won back 9 of 31 half-points", never a rating, and a game you
+  haven't reviewed yet offers *Review the game first*: the review of a game you didn't win ends with the points
+  that slipped in it (above your takeaways), each a button to win it back. Positions with 7 pieces or fewer are
+  the endgame drills' (played against the tablebase, one level).
   **The only move**: once any puzzle is over and you play on, wherever the side that solved it has just one
   good move (Stockfish's best, every other move far worse: 19.gxf5 Nxf5 20.Qxb4!, +1.7 where the next best
   is −4.7), the board stops and asks you to find it before Stockfish's lines show. That's the move a tactic hangs

@@ -19,6 +19,7 @@ import { EndgamesPage } from './pages/Endgames';
 import { OutOfBookPage } from './pages/OutOfBook';
 import { SettingsPage } from './pages/Settings';
 import { MistakesPage } from './pages/Mistakes';
+import { WinBackPage } from './pages/WinBack';
 import { PositionalPage } from './pages/Positional';
 import { LinesMapPage } from './pages/LinesMapPage';
 import { StudyMenu, StudyPage, STUDY_PARTS, studyPartOf } from './components/StudyMenu';
@@ -66,6 +67,8 @@ const TABS: Tab[] = [
   // Your games, a third of their own: playing and reviewing them, and their mistakes to solve again.
   { path: 'games', label: 'Games', page: GamesPage },
   { path: 'mistakes', label: 'Your mistakes', page: MistakesPage, under: 'games' },
+  // The half-points that slipped in your games, to win back against Stockfish.
+  { path: 'winback', label: 'Win back your points', page: WinBackPage, under: 'games' },
   // Your training time against the 1/3 rule, and your week's plan.
   { path: 'plan', label: 'Plan', page: PlanPage },
   { path: 'settings', label: 'Settings', page: SettingsPage },

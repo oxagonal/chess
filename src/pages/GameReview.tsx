@@ -55,6 +55,7 @@ import { useOpeningIndex } from '../components/ChapterTree';
 import { useNicknames } from '../db/nicknames';
 import { openingAlong, openingLabel } from '../lib/openingNames';
 import { DoneReviewing, TakeawaysPanel } from '../components/TakeawaysPanel';
+import { WinBackPrompt } from '../components/WinBack';
 import { AnnotationMenu, type AnnotationTarget } from '../components/AnnotationMenu';
 import { annotateProps } from '../components/NotePopover';
 import { Empty, MoreMenu, fmtDate } from '../components/ui';
@@ -1040,7 +1041,13 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   );
 
   // Your takeaways, what to work on, and "Done reviewing" (the ✓ on the Games tab).
-  const takeaways = <TakeawaysPanel key={game.id} game={game} sans={replay.sans} onGo={goTo} />;
+  // (A game you didn't win: the points that slipped in it, to win back, before your takeaways.)
+  const takeaways = (
+    <>
+      <WinBackPrompt key={`wb:${game.id}`} game={game} />
+      <TakeawaysPanel key={game.id} game={game} sans={replay.sans} onGo={goTo} />
+    </>
+  );
   // The studio's one review pane: the game and the quick review, the computer review, your takeaways.
   const reviewPane = (
     <div className="col review-pane">

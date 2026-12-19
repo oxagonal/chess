@@ -67,16 +67,17 @@ function positions(sans: readonly string[], startFen?: string): Chess[] {
   return out;
 }
 
-/**
- * Where you let an endgame with more than 7 pieces get away, from the game's computer review: not
- * won, the first of your moves in an endgame that took a clearly winning position (CONVERT.from) to
- * one that isn't simple any more (under CONVERT.to); else, lost, the first that took a level one
- * (HOLD.from) to a clearly worse one (HOLD.to). (Seven pieces or fewer is the tablebase's: services/endgames.)
- */
 /** A game as these look at it (`startFen`: a game that didn't start from the usual position, for tests). */
 type Looked = Pick<StoredGame, 'sans' | 'userColor' | 'userScore'> & { startFen?: string };
+type Reviewed = Looked & { review?: Pick<GameReview, 'evals' | 'best'> };
 
-export function findPractical(g: Looked & { review?: Pick<GameReview, 'evals' | 'best'> }): PracticalFind | undefined {
+/**
+ * The first of your moves, in positions `where` allows, that let the result slip, from the game's
+ * computer review: not won, one that took a clearly winning position (CONVERT.from; the evaluation
+ * before a move is with best play, so a tactic you missed counts) to one that isn't simple any more
+ * (under CONVERT.to); else, lost, one that took a level position (HOLD.from) to a clearly worse one (HOLD.to).
+ */
+function firstSlip(g: Reviewed, where: (pos: Chess, ply: number) => boolean): PracticalFind | undefined {
   const r = g.review;
   if (!r?.evals?.length || g.userScore === undefined || g.userScore === 1) return undefined;
   const you = g.userColor;
@@ -84,7 +85,7 @@ export function findPractical(g: Looked & { review?: Pick<GameReview, 'evals' | 
   const look = (kind: PracticalFind['kind']): PracticalFind | undefined => {
     for (let i = 0; i + 1 < ps.length && i + 1 < r.evals.length; i++) {
       const pos = ps[i];
-      if (pos.turn !== you || pos.board.occupied.size() <= TB_PIECES || !isEndgame(pos)) continue;
+      if (pos.turn !== you || !where(pos, i)) continue;
       const before = yours(r.evals[i], you);
       const after = yours(r.evals[i + 1], you);
       if (before === undefined || after === undefined) continue;
@@ -98,6 +99,26 @@ export function findPractical(g: Looked & { review?: Pick<GameReview, 'evals' | 
     return undefined;
   };
   return look('conversion') ?? (g.userScore === 0 ? look('hold') : undefined);
+}
+
+/**
+ * Where you let an endgame with more than 7 pieces get away (firstSlip, in an endgame). Seven pieces
+ * or fewer is the tablebase's: services/endgames.
+ */
+export function findPractical(g: Reviewed): PracticalFind | undefined {
+  return firstSlip(g, (pos) => pos.board.occupied.size() > TB_PIECES && isEndgame(pos));
+}
+
+/** The opening's moves (8 each), left out of the points you let slip: a slip there is a mistake card's. */
+export const OPENING_PLIES = 16;
+
+/**
+ * Where you first let the result slip before the endgame (firstSlip, after the opening and before an
+ * endgame): a half-point or more thrown away in the middlegame, to win back (Win back your points).
+ * The endgame's are findPractical's and the tablebase's.
+ */
+export function findThrown(g: Reviewed): PracticalFind | undefined {
+  return firstSlip(g, (pos, ply) => ply >= OPENING_PLIES && pos.board.occupied.size() > TB_PIECES && !isEndgame(pos));
 }
 
 /** How a game ended, when it's worth a look: you resigned, or a draw was agreed. */

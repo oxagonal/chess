@@ -25,7 +25,8 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   The tablebase check of your games also catches positions you **resigned** that it says you could hold, and **draws
   agreed** in won ones (a game lost on time isn't one). A position from your game says how long you had on your clock
   there, and after the try asks **what went wrong and what the plan is**: your note is shown before you play it next
-  time. **Your positions**: add one from a video, a book or a lesson (*+ Add a position*): paste a FEN, a Lichess
+  time. These positions from your games are also levels in **Win back your points** (docs/games.md), next to the
+  points that slipped before the endgame. **Your positions**: add one from a video, a book or a lesson (*+ Add a position*): paste a FEN, a Lichess
   analysis link or a PGN from the position, or set it up on a board (pick a piece, tap squares); say what the side
   to move should get (with 7 pieces or fewer the tablebase checks it); a name, the video's link (its time shows on the
   card) and the idea in your words (shown as the hint); and the moves shown, if you like: you guess your side's moves
