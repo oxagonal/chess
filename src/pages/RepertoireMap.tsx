@@ -200,12 +200,17 @@ export { readyOf, shares, WeightedBar };
 
 export type MapData = ReturnType<typeof useMapData>;
 
-/** Lines known well now, against a week ago. */
-export function useWeekGain(data: MapData): number | undefined {
+/** The review log of one color or several (All chapters: both; card ids never clash, see cardIdOf). */
+export function useColorLogs(colors: Color | readonly Color[]) {
+  const list = typeof colors === 'string' ? [colors] : [...colors];
+  const key = list.join();
+  return useLiveQuery(() => db.reviewLog.where('color').anyOf(list).toArray(), [key]);
+}
+
+/** Lines known well now, against a week ago (`colors`: the lines' colors, whose reviews to read). */
+export function useWeekGain(allLines: readonly MapLine[], today: number, colors: Color | readonly Color[]): number | undefined {
   const settings = useSettings();
-  const color = data.scope?.color ?? 'white';
-  const logs = useLiveQuery(() => db.reviewLog.where('color').equals(color).toArray(), [color]);
-  const { allLines, today } = data;
+  const logs = useColorLogs(colors);
   return useMemo(() => {
     if (!logs || !allLines.length) return undefined;
     const h = strengthHistory(allLines, logs, { requestRetention: settings.requestRetention, maximumIntervalDays: settings.maxIntervalDays }, 8, Date.now(), today);
@@ -330,7 +335,7 @@ const wellOf = (lines: readonly MapLine[]) => lines.filter((l) => WELL.includes(
  * its weakest move (tap one for the line), strongest first — with how many are known well; by opening,
  * or the ones that need work first. One chapter: just its strip, as "Lines".
  */
-export function ChapterSection({ data, actions, groupExtra, status, plain = false }: { data: MapData; plain?: boolean } & StripExtras) {
+export function ChapterSection({ data, actions, groupExtra, status, plain = false, title }: { data: MapData; plain?: boolean; title?: string } & StripExtras) {
   const [order, setOrder] = useState<'opening' | 'weakest' | 'strongest'>('opening');
   const phone = useMediaQuery(PHONE_QUERY);
   const { maps, graphs, scope } = data;
@@ -351,7 +356,7 @@ export function ChapterSection({ data, actions, groupExtra, status, plain = fals
   return (
     <>
       <div className="row chapters-head">
-        <h2 style={{ margin: 0 }}>{one ? 'Lines' : 'Chapters'}</h2>
+        <h2 style={{ margin: 0 }}>{title ?? (one ? 'Lines' : 'Chapters')}</h2>
         <span className="spacer" />
         {!one && !plain && phone && (
           // (A phone: one control, on the heading's line.)
@@ -410,17 +415,29 @@ export function ChapterSection({ data, actions, groupExtra, status, plain = fals
 /**
  * The Memory view's headline: your lines by strength, each line counting once (how many you know,
  * whatever how often they come up), with the change over the last week. `children`: the history.
+ * `colors`: the lines' colors (both, for All chapters); `subject`: what they are ("White", "“Italian”").
  */
-export function MemoryHeadline({ data, subject, children }: { data: MapData; subject: string; children?: ReactNode }) {
-  const lines = data.allLines;
-  const week = useWeekGain(data);
+export function MemoryHeadline({
+  lines,
+  today,
+  colors,
+  subject,
+  children,
+}: {
+  lines: readonly MapLine[];
+  today: number;
+  colors: Color | readonly Color[];
+  subject?: string;
+  children?: ReactNode;
+}) {
+  const week = useWeekGain(lines, today, colors);
   const counts = Object.fromEntries(STRENGTHS.map((k) => [k, 0])) as Record<Strength, number>;
   for (const l of lines) counts[l.strength]++;
   const s = shares(lines, lines.map(() => 1));
   const well = WELL.reduce((a, k) => a + counts[k], 0);
   return (
     <div className="panel readiness view-panel memory">
-      <div className="view-eyebrow">How well you know your {subject} lines</div>
+      <div className="view-eyebrow">How well you know your {subject ? `${subject} lines` : 'lines'}</div>
       <div className="readiness-head">
         <span className="readiness-num">
           {well}

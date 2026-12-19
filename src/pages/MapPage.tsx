@@ -1,6 +1,6 @@
 /**
- * The Repertoire tab: your chapters and how ready they are, for a scope (all of a color, a repertoire,
- * or one chapter), short enough to take in on a phone —
+ * The Repertoire tab: your chapters and how ready they are, for a scope (all your chapters, all of a
+ * color, a repertoire, or one chapter), short enough to take in on a phone —
  *   today       what's due and new across all your chapters, with the one Review / Learn;
  *   then four views of the scope (RepertoireViews), one at a time:
  *   overview    three rows — memory, coverage, in games — each leading to its view; to do (a few gaps
@@ -17,29 +17,30 @@
  * behind a small "How is this counted?" link. It took over the Map tab, and before it the Coverage,
  * Insights and Train tabs (their old addresses lead here).
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PracticeCreditNote } from '../components/PracticeCreditNote';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
-import { colorName, scopeOf, useChaptersAndSets, type Scope } from '../db/scopes';
+import { ALL_SCOPE, colorName, colorsWithChapters, scopeOf, useChaptersAndSets, type Scope } from '../db/scopes';
 import { updateSettings, useSettings } from '../db/settings';
 import { learnedTodayCount, loadTrainingData, trainCounts, type TrainCounts, type TrainingData } from '../db/training';
 import { SessionButtons } from '../components/SessionButtons';
 import { gapTarget } from '../db/repertoire';
 import { defaultScope, ScopeSelect } from '../components/ScopeSelect';
-import { Empty } from '../components/ui';
+import { ColorHead, Empty } from '../components/ui';
 import { HowCounted } from '../components/HowCounted';
 import { TodayResume } from '../components/TodayResume';
 import { choosePhoneTab } from '../components/PhoneStudio';
 import { PHONE_QUERY, useMediaQuery, useNow } from '../hooks';
 import { chapterParts, chapterPosition, holeChapter, sourcesOf } from '../lib/chapters';
-import { lineEnds, needsPlan } from '../lib/plans';
+import { lineEnds, needsPlan, type PlanRef } from '../lib/plans';
 import { setPlanStill } from '../db/repertoire';
 import { usePlans } from '../components/PlanBox';
-import { formatLine, START_KEY } from '../lib/chess';
+import { formatLine, START_KEY, type Color } from '../lib/chess';
 import { deeperFactor, oneIn } from '../lib/coverage';
 import { STRENGTH_LABEL, strengthOf } from '../lib/map';
-import { weakestMoves } from '../lib/insights';
+import { weakestAcross, type MoveInsight } from '../lib/insights';
+import { likeliestAcross } from '../lib/byColor';
 import type { Chapter, Collection, GapBoost } from '../lib/types';
 import type { RepGraph } from '../lib/graph';
 import type { PrepGame } from '../lib/prepPayoff';
@@ -88,12 +89,14 @@ export function RepertoireHub({ route }: PageProps) {
   }, [askedView]);
   if (!chapters || !collections || !settings.loaded) return null;
   // The scope in the address, else the one you last looked at (on this device), else the first color.
-  const valid = (id: string | null | undefined): id is string => !!id && !!scopeOf(id, chapters, collections, settings);
+  const valid = (id: string | null | undefined): id is string => !!id && (id === ALL_SCOPE ? chapters.length > 0 : !!scopeOf(id, chapters, collections, settings));
   const asked = route.query.get('scope');
   const scopeId = !chapters.length ? undefined : valid(asked) ? asked : valid(remembered(SCOPE_KEY)) ? remembered(SCOPE_KEY)! : defaultScope(chapters)!;
   if (scopeId && asked === scopeId) remember(SCOPE_KEY, scopeId);
-  const scope = scopeId ? scopeOf(scopeId, chapters, collections, settings) : undefined;
+  const scope = scopeId && scopeId !== ALL_SCOPE ? scopeOf(scopeId, chapters, collections, settings) : undefined;
   const color = scope?.color || 'white';
+  // All chapters: both colors' (each its own tree in the builder).
+  const allColors = scopeId === ALL_SCOPE ? colorsWithChapters(chapters) : undefined;
   const chapter = scope?.kind === 'chapter' ? chapters.find((c) => c.id === scope.id) : undefined;
   const bothColors = new Set(chapters.map((c) => c.color)).size > 1;
   const shown = isView(view) ? view : 'overview';
@@ -112,7 +115,7 @@ export function RepertoireHub({ route }: PageProps) {
     <div className="col map-page" style={{ gap: 14 }}>
       <div className="row rep-head">
         <h1 style={{ margin: 0 }}>Repertoire</h1>
-        <RepertoireActions color={color} chapter={chapter} onImport={() => setWizard(true)} />
+        <RepertoireActions color={color} colors={allColors} chapter={chapter} onImport={() => setWizard(true)} />
       </div>
       {wizard && <ImportWizard chapters={chapters} onClose={() => setWizard(false)} />}
       {!scopeId ? (
@@ -136,17 +139,21 @@ export function RepertoireHub({ route }: PageProps) {
                   <div className="row map-scope">
                     <ScopeSelect value={scopeId} onChange={(id) => openScope(id)} chapters={chapters} collections={collections} />
                   </div>
-                  <MapView
-                    key={scopeId}
-                    scopeId={scopeId}
-                    chapters={chapters}
-                    collections={collections}
-                    train={train}
-                    view={shown}
-                    onView={changeView}
-                    prepGames={prepGames}
-                    rows={rows}
-                  />
+                  {scopeId === ALL_SCOPE ? (
+                    <AllView key={scopeId} chapters={chapters} collections={collections} train={train} view={shown} onView={changeView} prepGames={prepGames} rows={rows} />
+                  ) : (
+                    <MapView
+                      key={scopeId}
+                      scopeId={scopeId}
+                      chapters={chapters}
+                      collections={collections}
+                      train={train}
+                      view={shown}
+                      onView={changeView}
+                      prepGames={prepGames}
+                      rows={rows}
+                    />
+                  )}
                   <KeepScroll scopeId={scopeId} />
                 </>
               )}
@@ -357,10 +364,11 @@ function MapView({
 }) {
   const data = useMapData(scopeId, chapters, collections);
   const insights = useScopeInsights(scopeId);
-  const [panel, setPanel] = useState<ChapterPanel>(null);
+  const plans = usePlans(data.scope?.color);
   const todo = useTodo();
   const { scope, maps, graphs, names } = data;
   const scopeCards = useMemo(() => (insights ? [...insights.cardById.values()] : undefined), [insights]);
+  const weakLists = useMemo(() => insights && [insights.insights.moves], [insights]);
   if (!scope || !maps || !graphs) return <div className="muted">Loading…</div>;
 
   const chapter = scope.kind === 'chapter' ? chapters.find((c) => c.id === scope.id) : undefined;
@@ -401,6 +409,348 @@ function MapView({
     setTimeout(() => document.getElementById('map-gaps')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   };
 
+  const chapterList = (plain: boolean) => <ChapterList data={data} plain={plain} train={train} prepGames={prepGames} rows={rows} />;
+  // The overview lists chapters plainly; one chapter shows its lines (by strength), as before.
+  const chapters_ = chapterList(scope.kind !== 'chapter');
+  // Your repertoires: sets of this color's chapters.
+  const sets = <RepertoireSets color={scope.color} />;
+
+  if (!data.allLines.length)
+    return (
+      <>
+        {chapter && <ModelGamesPanel chapter={chapter} />}
+        <Empty>
+          No lines here yet — add moves in the <a href={href(`repertoire/${scope.kind === 'repertoire' ? scope.color : scope.id}`)}>builder</a>.
+        </Empty>
+        {chapters_}
+        {sets}
+      </>
+    );
+
+  const loading = <div className="muted">Loading…</div>;
+  return (
+    <>
+      {view !== 'overview' && <ViewTabs view={view} onChange={onView} />}
+
+      {view === 'overview' && (
+        <>
+          {chapter && chapterGraph && chapterGames && <DepthNote graph={chapterGraph} games={chapterGames} />}
+          {chapter && <ModelGamesPanel chapter={chapter} />}
+          {chapters_}
+          <CommonGaps gaps={gaps} run={!!data.gapRun} onOpen={(g) => openLine(g.path, 'explorer')} onAll={() => onView('coverage')} />
+          <DetailLinks onView={onView} />
+          <MoreLinks scopeId={scopeId} />
+          {sets}
+        </>
+      )}
+
+      {view === 'memory' && (
+        <>
+          <MemoryHeadline lines={data.allLines} today={data.today} colors={scope.color} subject={subject}>
+            <StrengthHistory lines={data.allLines} color={scope.color} today={data.today} />
+          </MemoryHeadline>
+          <div className="panel col map-todo" role="region" aria-label="To do">
+            <div className="todo-groups">
+              <WeakTodo todo={todo} scopeId={scopeId} moves={weakLists} />
+              <PlansTodo
+                todo={todo}
+                sources={insights && plans && [{ color: scope.color, graph: insights.graph, plans, probs: data.gapRun?.probs }]}
+                onOpen={(sans) => openLine(sans, 'moves')}
+              />
+            </div>
+          </div>
+          {chapterList(false)}
+          <Section title="Coming up">{scopeCards ? <DueForecast cards={scopeCards} today={data.today} /> : loading}</Section>
+          <Section title="Your training">{insights ? <TrainingDetails scopeId={scopeId} data={insights} /> : loading}</Section>
+        </>
+      )}
+
+      {view === 'coverage' && (
+        <>
+          <CoverageHeadline data={data} subject={subject} onGaps={data.gapRun ? toGaps : undefined}>
+            <CoverageRunBar
+              scopeId={runScopeOf(scope)}
+              within={chapter ? `a chapter is measured within all ${colorName(scope.color)} chapters` : undefined}
+            />
+          </CoverageHeadline>
+          <div className="panel col map-todo">
+            <GapsTodo todo={ALL_OPEN} data={data} gaps={gaps} met={met} onOpen={(g) => openLine(g.path, 'explorer')} onFill={fillGaps} few={10} />
+          </div>
+          <Section title="Positions to know">
+            {insights ? (
+              <CoverageDetails
+                runScopeId={runScopeOf(scope)}
+                scope={scope}
+                graph={insights.graph}
+                run={data.gapRun}
+                gaps={gaps}
+                covered={data.uncovered ? 1 - data.uncovered.share : undefined}
+                onOpen={openLine}
+              />
+            ) : (
+              loading
+            )}
+          </Section>
+        </>
+      )}
+
+      {view === 'results' && <InGames data={data} scope={scope} chapters={chapters} graph={insights?.graph} prepGames={prepGames} onOpen={openLine} />}
+    </>
+  );
+}
+
+/* ------------------------------------------------------------- all chapters */
+
+/**
+ * All chapters, both colors. The lists take both colors together, each item saying its color: the
+ * commonest gaps, your weakest moves (ranked as one scope's are), the line ends without a plan, your
+ * lines by strength and the reviews coming up. What's measured one color at a time shows White, then
+ * Black: the chapters (grouped by first move, which depends on the color), coverage (each color has
+ * its own run and goal), how your prep does in your games (its bars are in the explorer's colors) and
+ * your training's tree. Each color is its own tree in the builder, so a line opens in its color.
+ */
+function AllView({
+  chapters,
+  collections,
+  train,
+  view,
+  onView,
+  prepGames,
+  rows,
+}: {
+  chapters: Chapter[];
+  collections: Collection[];
+  train: Training;
+  view: ViewKind;
+  onView: (v: ViewKind) => void;
+  prepGames?: PrepGame[];
+  rows?: InboxRow[];
+}) {
+  const white = useMapData('white', chapters, collections);
+  const black = useMapData('black', chapters, collections);
+  const whiteInsights = useScopeInsights('white');
+  const blackInsights = useScopeInsights('black');
+  const whitePlans = usePlans('white');
+  const blackPlans = usePlans('black');
+  const todo = useTodo();
+  const colors = colorsWithChapters(chapters);
+  const parts = colors.map((color) =>
+    color === 'white'
+      ? { color, data: white, insights: whiteInsights, plans: whitePlans }
+      : { color, data: black, insights: blackInsights, plans: blackPlans },
+  );
+  // Each color's insights, for the lists of both (undefined until every color's are in), and lines.
+  const colorsKey = colors.join();
+  const insights = useMemo(
+    () => {
+      const list = colors.map((c) => (c === 'white' ? whiteInsights : blackInsights));
+      return list.every((x) => !!x) ? (list as ScopeInsights[]) : undefined;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [colorsKey, whiteInsights, blackInsights],
+  );
+  const weakLists = useMemo(() => insights?.map((x) => x.insights.moves), [insights]);
+  const cards = useMemo(() => insights?.flatMap((x) => [...x.cardById.values()]), [insights]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const allLines = useMemo(() => colors.flatMap((c) => (c === 'white' ? white : black).allLines), [colorsKey, white.allLines, black.allLines]);
+  if (!parts.length || parts.some((p) => !p.data.scope || !p.data.maps || !p.data.graphs)) return <div className="muted">Loading…</div>;
+
+  const today = parts[0].data.today;
+  const gapsOf = new Map(parts.map((p) => [p.color, scopeGaps(p.data.gapRun)]));
+  const gaps = likeliestAcross(parts.map((p) => ({ color: p.color, items: gapsOf.get(p.color) ?? [] })));
+  // Your games that left your lines at a gap (keys are positions, so the colors' never clash).
+  const met = new Map(parts.flatMap((p) => [...metInGames(prepGames, p.color)]));
+  // A line in the builder, in its color's tree, on the phone tab that suits it (the explorer, to answer a gap).
+  const openLine = async (color: Color, sans: string[], tab?: 'explorer' | 'moves') => {
+    if (tab) choosePhoneTab('builder', tab);
+    const t = await gapTarget(color, sans);
+    navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
+  };
+  // The builder at a color's first gap: its Next gap takes you through the rest of that color's.
+  const fillGaps = (color: Color) => {
+    const first = gapsOf.get(color)?.[0];
+    if (!first) return;
+    choosePhoneTab('builder', 'explorer');
+    navigate(`repertoire/${color}`, { line: first.path.join(' ') });
+  };
+  const toGaps = (color: Color) => {
+    todo.show('gaps');
+    setTimeout(() => document.getElementById(`map-gaps-${color}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  };
+  const both = parts.length > 1;
+  const chapterLists = (plain: boolean) =>
+    parts.map((p) => <ChapterList key={p.color} data={p.data} plain={plain} train={train} prepGames={prepGames} rows={rows} title={`${colorName(p.color)} chapters`} />);
+  const sets = parts.map((p) => <RepertoireSets key={p.color} color={p.color} />);
+
+  if (!allLines.length)
+    return (
+      <>
+        <Empty>
+          No lines here yet — add moves in the <a href={href(`repertoire/${colors[0]}`)}>builder</a>.
+        </Empty>
+        {chapterLists(true)}
+        {sets}
+      </>
+    );
+
+  const loading = <div className="muted">Loading…</div>;
+  return (
+    <>
+      {view !== 'overview' && <ViewTabs view={view} onChange={onView} />}
+
+      {view === 'overview' && (
+        <>
+          {chapterLists(true)}
+          <CommonGaps
+            gaps={gaps}
+            run={parts.some((p) => !!p.data.gapRun)}
+            onOpen={(g) => openLine(g.color ?? colors[0], g.path, 'explorer')}
+            onAll={() => onView('coverage')}
+          />
+          <DetailLinks onView={onView} />
+          <MoreLinks scopeId={ALL_SCOPE} />
+          {sets}
+        </>
+      )}
+
+      {view === 'memory' && (
+        <>
+          <MemoryHeadline lines={allLines} today={today} colors={colors}>
+            <StrengthHistory lines={allLines} color={colors} today={today} />
+          </MemoryHeadline>
+          <div className="panel col map-todo" role="region" aria-label="To do">
+            <div className="todo-groups">
+              <WeakTodo todo={todo} scopeId={ALL_SCOPE} moves={weakLists} colors={both} />
+              <PlansTodo
+                todo={todo}
+                sources={
+                  parts.every((p) => p.insights && p.plans)
+                    ? parts.map((p) => ({ color: p.color, graph: p.insights!.graph, plans: p.plans!, probs: p.data.gapRun?.probs }))
+                    : undefined
+                }
+                onOpen={(sans, color) => openLine(color, sans, 'moves')}
+              />
+            </div>
+          </div>
+          {chapterLists(false)}
+          <Section title="Coming up">{cards ? <DueForecast cards={cards} today={today} /> : loading}</Section>
+          {parts.map((p) => (
+            <Section key={p.color} title={both ? `Your training with ${colorName(p.color)}` : 'Your training'}>
+              {p.insights ? <TrainingDetails scopeId={p.color} data={p.insights} /> : loading}
+            </Section>
+          ))}
+        </>
+      )}
+
+      {view === 'coverage' &&
+        parts.map((p) => {
+          const own = gapsOf.get(p.color) ?? [];
+          return (
+            <Fragment key={p.color}>
+              {both && <ColorHead color={p.color} />}
+              <CoverageHeadline data={p.data} subject={colorName(p.color)} onGaps={p.data.gapRun ? () => toGaps(p.color) : undefined}>
+                <CoverageRunBar scopeId={p.color} />
+              </CoverageHeadline>
+              <div className="panel col map-todo">
+                <GapsTodo
+                  todo={ALL_OPEN}
+                  data={p.data}
+                  gaps={own}
+                  met={met}
+                  onOpen={(g) => openLine(p.color, g.path, 'explorer')}
+                  onFill={() => fillGaps(p.color)}
+                  few={10}
+                  id={`map-gaps-${p.color}`}
+                />
+              </div>
+              <Section title="Positions to know">
+                {p.insights ? (
+                  <CoverageDetails
+                    runScopeId={p.color}
+                    scope={p.data.scope!}
+                    graph={p.insights.graph}
+                    run={p.data.gapRun}
+                    gaps={own}
+                    covered={p.data.uncovered ? 1 - p.data.uncovered.share : undefined}
+                    onOpen={(sans) => openLine(p.color, sans)}
+                  />
+                ) : (
+                  loading
+                )}
+              </Section>
+            </Fragment>
+          );
+        })}
+
+      {view === 'results' &&
+        parts.map((p) => (
+          <Fragment key={p.color}>
+            {both && <ColorHead color={p.color} />}
+            <InGames
+              data={p.data}
+              scope={p.data.scope!}
+              chapters={chapters}
+              graph={p.insights?.graph}
+              prepGames={prepGames}
+              onOpen={(sans, tab) => openLine(p.color, sans, tab)}
+            />
+          </Fragment>
+        ))}
+    </>
+  );
+}
+
+/** The overview's last links: the map of the scope's lines, and Out of book. */
+function MoreLinks({ scopeId }: { scopeId: string }) {
+  return (
+    <>
+      {/* Your lines as a map: their shape, where move orders meet, weak patches. */}
+      <a className="panel row oob-link" href={href('linesmap', { scope: scopeId })}>
+        <span className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+          <b>Map of your lines</b>
+          <span className="muted small">Your whole repertoire as branches, as thick as how often you meet them: where your games go, the holes, and weak patches.</span>
+        </span>
+        <span className="detail-link-go" aria-hidden>
+          ›
+        </span>
+      </a>
+      {/* Practice for where your lines end: an openings exercise, so it lives here. */}
+      <a className="panel row oob-link" href={href('outofbook')}>
+        <span className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+          <b>Out of book</b>
+          <span className="muted small">Your openings right after a rare reply you have no line for: read it by five factors, then find a sound move.</span>
+        </span>
+        <span className="detail-link-go" aria-hidden>
+          ›
+        </span>
+      </a>
+    </>
+  );
+}
+
+/**
+ * A scope's chapters (ChapterSection) with what the Repertoire tab adds to each: its training buttons
+ * and ⋯ menu, its status from your games, and each group's due and new counts. `plain`: the overview's
+ * list of names; `title`: the heading, when it isn't "Chapters" (All chapters: "White chapters").
+ */
+function ChapterList({
+  data,
+  plain,
+  train,
+  prepGames,
+  rows,
+  title,
+}: {
+  data: MapData;
+  plain: boolean;
+  train: Training;
+  prepGames?: PrepGame[];
+  rows?: InboxRow[];
+  title?: string;
+}) {
+  const [panel, setPanel] = useState<ChapterPanel>(null);
+  const { scope, graphs } = data;
+  if (!scope || !graphs) return null;
   // A chapter's status from your games: places to answer, moves to drill — or ✓ when they left nothing open.
   const gamesIn = (id: string) => prepGames?.filter((g) => g.chapterId === id).length ?? 0;
   const status = (ch: Chapter) => {
@@ -428,11 +778,12 @@ function MapView({
       </>
     );
   };
-  const chapterList = (plain: boolean) => (
+  return (
     <>
       <ChapterSection
         data={data}
         plain={plain}
+        title={title}
         status={plain ? status : undefined}
         actions={(ch) => {
           const c = train.countsOf(ch.id);
@@ -467,108 +818,6 @@ function MapView({
         }}
       />
       <ChapterPanelView panel={panel} onClose={() => setPanel(null)} />
-    </>
-  );
-  // The overview lists chapters plainly; one chapter shows its lines (by strength), as before.
-  const chapters_ = chapterList(scope.kind !== 'chapter');
-  // Your repertoires: sets of this color's chapters.
-  const sets = <RepertoireSets color={scope.color} />;
-
-  if (!data.allLines.length)
-    return (
-      <>
-        {chapter && <ModelGamesPanel chapter={chapter} />}
-        <Empty>
-          No lines here yet — add moves in the <a href={href(`repertoire/${scope.kind === 'repertoire' ? scope.color : scope.id}`)}>builder</a>.
-        </Empty>
-        {chapters_}
-        {sets}
-      </>
-    );
-
-  const loading = <div className="muted">Loading…</div>;
-  return (
-    <>
-      {view !== 'overview' && <ViewTabs view={view} onChange={onView} />}
-
-      {view === 'overview' && (
-        <>
-          {chapter && chapterGraph && chapterGames && <DepthNote graph={chapterGraph} games={chapterGames} />}
-          {chapter && <ModelGamesPanel chapter={chapter} />}
-          {chapters_}
-          <CommonGaps gaps={gaps} run={!!data.gapRun} onOpen={(sans) => openLine(sans, 'explorer')} onAll={() => onView('coverage')} />
-          <DetailLinks onView={onView} />
-          {/* Your lines as a map: their shape, where move orders meet, weak patches. */}
-          <a className="panel row oob-link" href={href('linesmap', { scope: scopeId })}>
-            <span className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-              <b>Map of your lines</b>
-              <span className="muted small">Your whole repertoire as branches, as thick as how often you meet them: where your games go, the holes, and weak patches.</span>
-            </span>
-            <span className="detail-link-go" aria-hidden>
-              ›
-            </span>
-          </a>
-          {/* Practice for where your lines end: an openings exercise, so it lives here. */}
-          <a className="panel row oob-link" href={href('outofbook')}>
-            <span className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-              <b>Out of book</b>
-              <span className="muted small">Your openings right after a rare reply you have no line for: read it by five factors, then find a sound move.</span>
-            </span>
-            <span className="detail-link-go" aria-hidden>
-              ›
-            </span>
-          </a>
-          {sets}
-        </>
-      )}
-
-      {view === 'memory' && (
-        <>
-          <MemoryHeadline data={data} subject={subject}>
-            <StrengthHistory lines={data.allLines} color={scope.color} today={data.today} />
-          </MemoryHeadline>
-          <div className="panel col map-todo" role="region" aria-label="To do">
-            <div className="todo-groups">
-              <WeakTodo todo={todo} scopeId={scopeId} insights={insights} />
-              <PlansTodo todo={todo} scope={scope} insights={insights} probs={data.gapRun?.probs} onOpen={(sans) => openLine(sans, 'moves')} />
-            </div>
-          </div>
-          {chapterList(false)}
-          <Section title="Coming up">{scopeCards ? <DueForecast cards={scopeCards} today={data.today} /> : loading}</Section>
-          <Section title="Your training">{insights ? <TrainingDetails scopeId={scopeId} data={insights} /> : loading}</Section>
-        </>
-      )}
-
-      {view === 'coverage' && (
-        <>
-          <CoverageHeadline data={data} subject={subject} onGaps={data.gapRun ? toGaps : undefined}>
-            <CoverageRunBar
-              scopeId={runScopeOf(scope)}
-              within={chapter ? `a chapter is measured within all ${colorName(scope.color)} chapters` : undefined}
-            />
-          </CoverageHeadline>
-          <div className="panel col map-todo">
-            <GapsTodo todo={ALL_OPEN} data={data} gaps={gaps} met={met} onOpen={(sans) => openLine(sans, 'explorer')} onFill={fillGaps} few={10} />
-          </div>
-          <Section title="Positions to know">
-            {insights ? (
-              <CoverageDetails
-                runScopeId={runScopeOf(scope)}
-                scope={scope}
-                graph={insights.graph}
-                run={data.gapRun}
-                gaps={gaps}
-                covered={data.uncovered ? 1 - data.uncovered.share : undefined}
-                onOpen={openLine}
-              />
-            ) : (
-              loading
-            )}
-          </Section>
-        </>
-      )}
-
-      {view === 'results' && <InGames data={data} scope={scope} chapters={chapters} graph={insights?.graph} prepGames={prepGames} onOpen={openLine} />}
     </>
   );
 }
@@ -616,6 +865,20 @@ function lineTail(sans: readonly string[], keep = 6): string {
   if (!sans.length) return 'Start';
   if (sans.length <= keep) return formatLine([...sans]);
   return `… ${formatLine(sans.slice(-keep), sans.length - keep)}`;
+}
+
+/** A gap, with its color when a list has both (All chapters). */
+type ColoredGap = ScopeGap & { color?: Color };
+
+/** "White ·" before an item, in a list of both colors' (All chapters); nothing without a color. */
+function ColorTag({ color }: { color?: Color }) {
+  if (!color) return null;
+  return (
+    <>
+      <span className={`color-tag ${color}`}>{colorName(color)}</span>
+      {' · '}
+    </>
+  );
 }
 
 type TodoKind = 'gaps' | 'weak' | 'plans';
@@ -707,7 +970,7 @@ const boostHint = (deep: number): Record<GapBoost, string> => ({
  * On the overview, after the chapters: the two commonest positions at your level your lines don't
  * answer yet (rare ones you can work out at the board), and a way to all of them.
  */
-function CommonGaps({ gaps, run, onOpen, onAll }: { gaps: ScopeGap[]; run: boolean; onOpen: (sans: string[]) => void; onAll: () => void }) {
+function CommonGaps({ gaps, run, onOpen, onAll }: { gaps: ColoredGap[]; run: boolean; onOpen: (gap: ColoredGap) => void; onAll: () => void }) {
   if (!run || !gaps.length) return null;
   return (
     <div className="panel col common-gaps" role="region" aria-label="Common gaps">
@@ -722,10 +985,11 @@ function CommonGaps({ gaps, run, onOpen, onAll }: { gaps: ScopeGap[]; run: boole
                 {lineTail(g.path)}
               </span>
               <span className="muted small">
+                <ColorTag color={g.color} />
                 {g.san ? 'no answer' : 'your move'} · {oneIn(g.prob)} games
               </span>
             </span>
-            <button className="small" onClick={() => onOpen(g.path)}>
+            <button className="small" onClick={() => onOpen(g)}>
               Add a move
             </button>
           </li>
@@ -749,15 +1013,18 @@ function GapsTodo({
   onOpen,
   onFill,
   few = FEW,
+  id = 'map-gaps',
 }: {
   todo: Todo;
   data: MapData;
-  gaps: ScopeGap[];
+  gaps: ColoredGap[];
   met: Map<string, number>;
-  onOpen: (sans: string[]) => void;
+  onOpen: (gap: ColoredGap) => void;
   onFill: () => void;
   /** How many show before "Show all". */
   few?: number;
+  /** Its element's id, to scroll to (All chapters has a list for each color). */
+  id?: string;
 }) {
   const hint = boostHint(deeperFactor(useSettings().deeperFactor));
   const [all, setAll] = useState(false);
@@ -768,7 +1035,7 @@ function GapsTodo({
     <TodoGroup
       todo={todo}
       kind="gaps"
-      id="map-gaps"
+      id={id}
       title="Gaps"
       count={run ? gaps.length : undefined}
       action={
@@ -811,6 +1078,7 @@ function GapsTodo({
                   {lineTail(g.path)}
                 </span>
                 <span className="muted small">
+                  <ColorTag color={g.color} />
                   {g.san ? 'no answer' : 'your move'} · {oneIn(g.prob)} games
                   {met.get(g.key) ? (
                     <b className="warn-text" title="Your games (the Games tab's period) that left your lines here">
@@ -826,7 +1094,7 @@ function GapsTodo({
                   )}
                 </span>
               </span>
-              <button className="small" onClick={() => onOpen(g.path)}>
+              <button className="small" onClick={() => onOpen(g)}>
                 Prepare
               </button>
             </li>
@@ -837,12 +1105,15 @@ function GapsTodo({
   );
 }
 
-/** The moves you know least (training accuracy, recall, difficulty and slips in games) — to drill. */
-function WeakTodo({ todo, scopeId, insights }: { todo: Todo; scopeId: string; insights?: ScopeInsights }) {
+/**
+ * The moves you know least (training accuracy, recall, difficulty and slips in games) — to drill.
+ * `moves`: the scope's insights, one list (or one per color, for All chapters, ranked together);
+ * undefined while they load. `colors`: say each move's color.
+ */
+function WeakTodo({ todo, scopeId, moves, colors = false }: { todo: Todo; scopeId: string; moves?: readonly (readonly MoveInsight[])[]; colors?: boolean }) {
   const [all, setAll] = useState(false);
-  const moves = insights?.insights.moves ?? [];
-  const learned = moves.some((m) => m.mastery !== undefined);
-  const ranked = weakestMoves(moves);
+  const learned = !!moves?.some((l) => l.some((m) => m.mastery !== undefined));
+  const ranked = useMemo(() => weakestAcross(moves ?? []), [moves]);
   const weak = ranked.slice(0, all ? 25 : FEW);
   const drill = (under?: string) => navigate('train', { rep: scopeId, mode: 'drill', under, t: String(Date.now()) });
   return (
@@ -872,7 +1143,7 @@ function WeakTodo({ todo, scopeId, insights }: { todo: Todo; scopeId: string; in
         )
       }
     >
-      {!insights ? (
+      {!moves ? (
         <p className="muted small">…</p>
       ) : !learned ? (
         <p className="muted small">Nothing learned yet: learn some moves first.</p>
@@ -890,6 +1161,7 @@ function WeakTodo({ todo, scopeId, insights }: { todo: Todo; scopeId: string; in
                     {lineTail(sans)}
                   </span>
                   <span className="muted small">
+                    {colors && <ColorTag color={m.card.color} />}
                     <span className={`str-swatch str-${s}`} /> {STRENGTH_LABEL[s]}
                     {m.attempts ? ` · missed ${m.misses} of ${m.attempts}` : ''}
                     {m.gameSlips ? ` · forgot ${m.gameSlips}× in games` : ''}
@@ -907,22 +1179,35 @@ function WeakTodo({ todo, scopeId, insights }: { todo: Todo; scopeId: string; in
   );
 }
 
+/** What the Plans to-do reads for one color: its lines, their plans, and how often positions come up. */
+interface PlanSource {
+  color: Color;
+  graph: RepGraph;
+  plans: ReadonlyMap<string, PlanRef>;
+  probs?: Record<string, number>;
+}
+
 /**
  * Your line ends without a plan — none on the line, or only one more than 5 moves back — likeliest
  * first: each opens the line's end in the builder to write one, or says the earlier one still applies.
+ * `sources`: the scope's color (both, for All chapters, together); undefined while they load.
  */
-function PlansTodo({ todo, scope, insights, probs, onOpen }: { todo: Todo; scope: Scope; insights?: ScopeInsights; probs?: Record<string, number>; onOpen: (sans: string[]) => void }) {
-  const plans = usePlans(scope.color);
+function PlansTodo({ todo, sources, onOpen }: { todo: Todo; sources?: PlanSource[]; onOpen: (sans: string[], color: Color) => void }) {
   const [all, setAll] = useState(false);
-  if (!insights || !plans)
+  if (!sources)
     return (
       <TodoGroup todo={todo} kind="plans" title="Plans">
         <p className="muted small">…</p>
       </TodoGroup>
     );
-  const ends = lineEnds(insights.graph, plans);
-  const reach = (k: string) => probs?.[k] ?? 0;
-  const want = ends.filter(needsPlan).sort((a, b) => reach(b.path[b.path.length - 1].toKey) - reach(a.path[a.path.length - 1].toKey) || a.path.length - b.path.length);
+  const colors = sources.length > 1;
+  const perColor = sources.map((src) => {
+    const ends = lineEnds(src.graph, src.plans);
+    const items = ends.filter(needsPlan).map((e) => ({ e, prob: src.probs?.[e.path[e.path.length - 1].toKey] ?? 0 }));
+    return { color: src.color, ends: ends.length, items };
+  });
+  const endCount = perColor.reduce((a, p) => a + p.ends, 0);
+  const want = likeliestAcross(perColor, (a, b) => a.e.path.length - b.e.path.length);
   const shown = all ? want : want.slice(0, FEW);
   return (
     <TodoGroup
@@ -932,7 +1217,7 @@ function PlansTodo({ todo, scope, insights, probs, onOpen }: { todo: Todo; scope
       title="Plans"
       count={want.length}
       foot={
-        ends.length > 0 && (
+        endCount > 0 && (
           <>
             {want.length > FEW && (
               <button className="linklike small" onClick={() => setAll(!all)}>
@@ -941,21 +1226,20 @@ function PlansTodo({ todo, scope, insights, probs, onOpen }: { todo: Todo; scope
             )}
             <HowCounted>
               A plan is what you're aiming for once a line's moves run out. A line end has one when there's a plan within 5 moves before it;{' '}
-              {ends.length - want.length} of your {ends.length} line ends do. Likeliest lines first.
+              {endCount - want.length} of your {endCount} line ends do. Likeliest lines first.
             </HowCounted>
           </>
         )
       }
     >
-      {!ends.length ? (
+      {!endCount ? (
         <p className="muted small">No line ends yet.</p>
       ) : !want.length ? (
         <p className="muted small">Every line end has a plan.</p>
       ) : (
         <ul className="todo-list">
-          {shown.map((e) => {
+          {shown.map(({ e, prob: p, color }) => {
             const end = e.path[e.path.length - 1];
-            const p = reach(end.toKey);
             const sans = e.path.map((m) => m.san);
             return (
               <li key={end.id}>
@@ -964,6 +1248,7 @@ function PlansTodo({ todo, scope, insights, probs, onOpen }: { todo: Todo; scope
                     {lineTail(sans)}
                   </span>
                   <span className="muted small">
+                    {colors && <ColorTag color={color} />}
                     {e.status === 'far' ? `nearest plan ${Math.ceil(e.back! / 2)} moves back` : 'no plan'}
                     {p ? ` · ${oneIn(p)} games` : ''}
                   </span>
@@ -974,7 +1259,7 @@ function PlansTodo({ todo, scope, insights, probs, onOpen }: { todo: Todo; scope
                       Still applies
                     </button>
                   )}
-                  <button className="small" onClick={() => onOpen(sans)}>
+                  <button className="small" onClick={() => onOpen(sans, color)}>
                     Write
                   </button>
                 </span>

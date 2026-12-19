@@ -92,8 +92,8 @@ function movedTo(route: Route): string | undefined {
   if (top === 'map' || top === 'coverage' || top === 'insights') return scopeHref(sub);
   // The Train tab is part of the Repertoire tab: only sessions stay at #/train.
   if (top === 'train' && !route.query.get('mode')) {
-    const rep = route.query.get('rep');
-    return scopeHref(rep && rep !== 'all' ? rep : undefined);
+    // (Everything, 'all', is the Repertoire tab's All chapters.)
+    return scopeHref(route.query.get('rep') || undefined);
   }
   if (top === 'repertoire' && !sub && !route.query.get('scope')) {
     const set = route.query.get('set');

@@ -31,7 +31,7 @@ import { compactLine, formatLine, moveNumberPrefix, playUci, startPos } from '..
 import type { RepGraph } from '../lib/graph';
 import { asQuiz, metFirst, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, trainsAt, type PlannedStep, type StepKind } from '../lib/trainer';
 import { Builder } from './Repertoire';
-import { computeInsights, movesForLine, movesUnder, weakestMoves } from '../lib/insights';
+import { computeInsights, movesForLine, movesUnder, weakestAcross, type MoveInsight } from '../lib/insights';
 import { formatInterval, isDue, isNew, Rating, type Grade } from '../lib/srs';
 import type { RepMove, ReviewCard } from '../lib/types';
 import { typingIn } from '../lib/typing';
@@ -212,6 +212,8 @@ function SessionLoader({
       }
       // Drill what you missed: the moves that session's counts say you missed.
       const missedIds = missedFrom ? new Set(loadTrainSession(missedFrom)?.answered.filter(([, , missed]) => missed).map(([id]) => id)) : undefined;
+      // Drilling your weakest moves: each scope's candidates, to pick the weakest of them all together.
+      const weakest: { pool: ReviewCard[]; graph: RepGraph; probs?: Record<string, number>; moves: MoveInsight[] }[] = [];
       for (const id of scopeIdsFor(repParam)) {
         const loaded = await loadScopeGraph(id);
         if (!loaded) continue;
@@ -242,9 +244,8 @@ function SessionLoader({
           } else {
             const inScope = new Set(cards.map((c) => c.id));
             const logs = (await db.reviewLog.where('color').equals(rep.color).toArray()).filter((l) => inScope.has(l.cardId));
-            const weak = weakestMoves(computeInsights({ graph, cards, logs }).moves).slice(0, WEAK_DRILL_SIZE);
-            const ids = new Set(weak.map((m) => m.card.id));
-            pool = pool.filter((c) => ids.has(c.id));
+            weakest.push({ pool, graph, probs: cov?.probs, moves: computeInsights({ graph, cards, logs }).moves });
+            continue;
           }
           queue.push(...orderCards(pool, graph, cov?.probs));
           continue;
@@ -258,6 +259,11 @@ function SessionLoader({
         }
         if (s.trainOnlyLikely && !cov) notes.push(`No Coverage run for ${colorName(rep.color)} yet, so all of “${rep.name}” is included.`);
         queue.push(...orderCards(pool, graph, cov?.probs));
+      }
+      if (weakest.length) {
+        // The weakest of all of them (both colors, when training everything), as the Repertoire tab lists them.
+        const ids = new Set(weakestAcross(weakest.map((w) => w.moves)).slice(0, WEAK_DRILL_SIZE).map((m) => m.card.id));
+        for (const w of weakest) queue.push(...orderCards(w.pool.filter((c) => ids.has(c.id)), w.graph, w.probs));
       }
       let finalQueue = queue;
       if (mode === 'learn') {

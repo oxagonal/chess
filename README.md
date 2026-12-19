@@ -23,9 +23,14 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   several chapters is one card, learned once. A *repertoire* is a saved set of chapters (say an Exchange
   Caro-Kann and an Italian for one tournament) that you can train, measure and check — it says where its
   chapters give you different moves in the same position. Train all of a color, a repertoire or one chapter.
-- **Repertoire tab** — all your opening stuff on one page, for all of a color, a repertoire or one chapter,
-  in the order you'd work on it (after Nate Solon's one move rule: after each game, add one move where it
-  left your lines).
+- **Repertoire tab** — all your opening stuff on one page, for all your chapters, all of a color, a repertoire
+  or one chapter, in the order you'd work on it (after Nate Solon's one move rule: after each game, add one
+  move where it left your lines). *All chapters* (offered once you have chapters of both colors) puts both
+  colors together where a list reads that way: the commonest gaps, your weakest moves (ranked together, and
+  *Drill them* takes the weakest of both), the line ends without a plan (each item says its color), your lines
+  by strength and the reviews coming up. Where things are measured one color at a time it shows White, then
+  Black: the chapters (grouped by first move), Coverage (each color has its own run and goal), In games and
+  your training's tree. *Open in builder* asks which color's tree to open.
   - *From your games* comes first: the places your recent games (the Games tab's period) left your lines
     that are still open, newest first, a few at a time. Each shows the position on a small board, the
     chapter, the game (or how many games), what happened ("They played 4...Qe7. You have no answer yet.",
@@ -84,7 +89,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
     answered yet, with one thing to do each (Drill, Answer, Extend) and, for one chapter, its latest games;
     then the lines that end below the engine's bar (below).
 - **Map of your lines** (Study → Openings, at the bottom of the overview; *Map* in the builder) — the whole
-  repertoire of a scope (White, Black, a set or a chapter) at every depth, as branches: the old circle unwrapped,
+  repertoire of a scope (all chapters, White, Black, a set or a chapter; all chapters is White's map, then
+  Black's) at every depth, as branches: the old circle unwrapped,
   a column per move from left to right. Each position is a dot (your moves filled, your opponent's hollow) on a
   curve from the move before, as thick as how often you meet it (the last coverage run, softened so rare lines
   still show; else its share of your lines), and takes that part of the height; a faint stripe runs down your

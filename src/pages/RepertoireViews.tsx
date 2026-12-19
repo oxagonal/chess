@@ -7,8 +7,6 @@
  * Each row: what it measures, one number with what it's out of, a bar, and a line on what stands out.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { STRENGTH_LABEL, strengthCounts, strengthHistory, type MapLine, type Strength } from '../lib/map';
 import { prepStats, verdictOf, type PrepGame } from '../lib/prepPayoff';
@@ -16,7 +14,7 @@ import { rangeLabel } from '../lib/gameRange';
 import type { Color } from '../lib/chess';
 import type { ReviewCard } from '../lib/types';
 import { evalOf, ResultsBar } from './PrepPayoff';
-import { ORDER, WELL, useWeekGain, Delta, type MapData } from './RepertoireMap';
+import { ORDER, WELL, useColorLogs, useWeekGain, Delta, type MapData } from './RepertoireMap';
 
 export type ViewKind = 'overview' | 'memory' | 'coverage' | 'results';
 export const VIEWS: { id: ViewKind; label: string }[] = [
@@ -167,7 +165,7 @@ export function Scorecard({ data, games, gaps, onView }: { data: MapData; games?
   const lines = data.allLines;
   const counts = strengthCounts(lines);
   const well = WELL.reduce((a, k) => a + counts[k], 0);
-  const week = useWeekGain(data);
+  const week = useWeekGain(data.allLines, data.today, data.scope?.color ?? 'white');
   const u = data.uncovered;
   const covered = u ? Math.max(0, 1 - u.share - (u.rare ?? 0)) : undefined;
   const stats = useMemo(() => (games ? prepStats(games, evalOf) : undefined), [games]);
@@ -264,9 +262,9 @@ const shortDate = (t: number) => new Date(t).toLocaleDateString(undefined, { mon
  * Your lines by strength at the end of each of the last four weeks' days, as stacked columns (known
  * well at the bottom). Tap or hover a day for its numbers; today's show until you do.
  */
-export function StrengthHistory({ lines, color, today, days = 28 }: { lines: readonly MapLine[]; color: Color; today: number; days?: number }) {
+export function StrengthHistory({ lines, color, today, days = 28 }: { lines: readonly MapLine[]; color: Color | readonly Color[]; today: number; days?: number }) {
   const settings = useSettings();
-  const logs = useLiveQuery(() => db.reviewLog.where('color').equals(color).toArray(), [color]);
+  const logs = useColorLogs(color);
   const history = useMemo(
     () =>
       logs && lines.length

@@ -145,7 +145,7 @@ export function computeInsights({ graph, cards, logs, gameSlips, surprises, now 
     if (!m.mine || !card || !graph.has(m.fromKey)) continue;
     moves.push({ ...finish(tallyMove(m)), move: m, card, path: (graph.pathTo(m.fromKey) ?? []).map((x) => x.san) });
   }
-  moves.sort((a, b) => (a.mastery ?? 101) - (b.mastery ?? 101) || b.misses + b.gameSlips - (a.misses + a.gameSlips));
+  moves.sort(byMastery);
 
   // Line tree over the BFS spanning tree; transposing moves become leaves.
   const tree = graph.tree();
@@ -197,6 +197,11 @@ export function computeInsights({ graph, cards, logs, gameSlips, surprises, now 
 }
 
 /** Weakest first; rows with nothing learned yet go last. */
+/** A scope's moves in order, weakest first: by mastery, then by misses and slips in games. */
+function byMastery(a: MoveInsight, b: MoveInsight): number {
+  return (a.mastery ?? 101) - (b.mastery ?? 101) || b.misses + b.gameSlips - (a.misses + a.gameSlips);
+}
+
 function byWeakness(a: LineInsight, b: LineInsight): number {
   const ma = a.mastery ?? 1000;
   const mb = b.mastery ?? 1000;
@@ -215,6 +220,14 @@ export function weakestMoves(moves: readonly MoveInsight[]): MoveInsight[] {
     .map((m, i) => ({ m, i }))
     .sort((a, b) => band(a.m) - band(b.m) || a.i - b.i)
     .map(({ m }) => m);
+}
+
+/**
+ * The weakest moves of several scopes taken together (All chapters: each color's insights), ranked as
+ * one scope's are: by band, then by mastery.
+ */
+export function weakestAcross(lists: readonly (readonly MoveInsight[])[]): MoveInsight[] {
+  return weakestMoves(lists.flat().sort(byMastery));
 }
 
 /**

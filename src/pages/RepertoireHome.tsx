@@ -22,7 +22,7 @@ import type { Chapter, Collection, ReviewCard } from '../lib/types';
 import type { RepGraph } from '../lib/graph';
 import { ColorPill, MoreMenu } from '../components/ui';
 import { download } from '../services/backup';
-import { href, openScope } from '../router';
+import { href, navigate, openScope } from '../router';
 import { SuggestChapters } from '../components/SuggestChapters';
 
 /**
@@ -32,7 +32,11 @@ import { SuggestChapters } from '../components/SuggestChapters';
  */
 
 /** The tab's buttons: what chapters are, every chapter of a color in the builder, a new chapter, importing. */
-export function RepertoireActions({ color, chapter, onImport }: { color: Color; chapter?: Chapter; onImport: () => void }) {
+/**
+ * The Repertoire tab's buttons: the scope in the builder (a chapter, or all of a color's chapters as
+ * one tree; `colors`, for All chapters: a button for each color's tree), New chapter and Import.
+ */
+export function RepertoireActions({ color, colors, chapter, onImport }: { color: Color; colors?: Color[]; chapter?: Chapter; onImport: () => void }) {
   return (
     <>
       <HelpButton />
@@ -41,6 +45,15 @@ export function RepertoireActions({ color, chapter, onImport }: { color: Color; 
         <a className="btn primary" href={href(`repertoire/${chapter.id}`)} title={`“${chapter.name}” in the studio`}>
           Open in builder
         </a>
+      ) : colors?.length ? (
+        // (Two buttons don't fit beside the title on a phone: one, with a color each in its menu.)
+        <MoreMenu label="Open a color's chapters in the studio, as one tree" trigger="Open in builder ▾" triggerClass="primary rep-open">
+          {colors.map((c) => (
+            <button key={c} onClick={() => navigate(`repertoire/${c}`)}>
+              All {colorName(c)} chapters
+            </button>
+          ))}
+        </MoreMenu>
       ) : (
         <a className="btn primary" href={href(`repertoire/${color}`)} title={`Every ${colorName(color)} chapter as one tree, in the studio — new moves go into the chapter they belong to`}>
           Open all {colorName(color)}

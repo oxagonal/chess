@@ -6,6 +6,16 @@ export function ColorPill({ color }: { color: Color }) {
   return <span className={`pill ${color}`}>{color === 'white' ? 'White' : 'Black'}</span>;
 }
 
+/** Where one color's part of a page of both colors starts (All chapters: White's, then Black's). */
+export function ColorHead({ color }: { color: Color }) {
+  return (
+    <h2 className="color-head">
+      <span className={`color-swatch ${color}`} aria-hidden />
+      {color === 'white' ? 'White' : 'Black'}
+    </h2>
+  );
+}
+
 export function Stat({ value, label, hint }: { value: ReactNode; label: string; hint?: string }) {
   return (
     <div className="stat" title={hint}>

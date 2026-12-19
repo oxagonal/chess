@@ -10,7 +10,8 @@ import type { Chapter, Collection, RepMove } from '../lib/types';
 /**
  * What you train or measure: every chapter of a color ('white' / 'black'), one chapter (its id), or
  * a repertoire (`set:<id>`, a saved set of chapters). Scopes are always one color, and their graph
- * is the union of their chapters (move ids = card ids; see lib/chapters).
+ * is the union of their chapters (move ids = card ids; see lib/chapters). Every chapter of both colors
+ * (ALL_SCOPE) isn't a Scope: the pages that offer it show each color's scope, together or in turn.
  */
 export interface Scope {
   id: string;
@@ -27,8 +28,12 @@ export interface Scope {
 export const COLORS: Color[] = ['white', 'black'];
 export const repertoireScopeId = (collectionId: string) => `set:${collectionId}`;
 export const colorName = (c: Color) => (c === 'white' ? 'White' : 'Black');
+/** Every chapter, both colors: "All chapters" on the Repertoire tab and the map, and training everything. */
+export const ALL_SCOPE = 'all';
 /** Training / measuring everything: 'all' is both colors. */
-export const scopeIdsFor = (param: string): string[] => (param === 'all' ? COLORS : [param]);
+export const scopeIdsFor = (param: string): string[] => (param === ALL_SCOPE ? COLORS : [param]);
+/** The colors that have chapters: what All chapters shows, White first. */
+export const colorsWithChapters = (chapters: readonly Pick<Chapter, 'color'>[]): Color[] => COLORS.filter((c) => chapters.some((ch) => ch.color === c));
 
 /** Resolve a scope id against the chapters and repertoires (pure). */
 export function scopeOf(id: string, chapters: readonly Chapter[], collections: readonly Collection[], s: Pick<AppSettings, 'scopeTargets'>): Scope | undefined {

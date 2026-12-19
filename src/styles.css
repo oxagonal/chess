@@ -1057,11 +1057,21 @@ a.map-row-name:hover { color: var(--accent2); text-decoration: none; }
 .split-off-also { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 14px; }
 .split-off-also > span { flex-basis: 100%; }
 
+/* All chapters: an item's color in a list of both colors', and where each color's part of a view starts. */
+.color-tag { font-weight: 650; color: var(--text); }
+.color-head { display: flex; align-items: center; gap: 8px; margin: 8px 0 -4px; font-size: 19px; }
+.color-swatch { flex: none; width: 14px; height: 14px; border-radius: 4px; }
+.color-swatch.white { background: #ece9e5; }
+.color-swatch.black { background: #0c0c0c; border: 1px solid #555; }
+
 /* Repertoire page header: actions as buttons, help on demand. */
 .rep-head { gap: 10px; }
 .pop-anchor { position: relative; }
 .pop-box { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; width: min(320px, calc(100vw - 24px)); padding: 12px; background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); }
 .rep-head { align-items: center; }
+/* All chapters: the builder button opens a menu of the two colors; as big as the usual button. */
+.rep-head .menu-trigger.rep-open { min-height: 0; padding: 7px 13px; font-size: inherit; line-height: 1.3; letter-spacing: normal; border-radius: var(--radius-sm); }
+@media (max-width: 700px) { .rep-head .menu-trigger.rep-open { min-height: 40px; } }
 .help-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; min-height: 0; padding: 0; border-radius: 50%; font-size: 14px; line-height: 1; font-weight: 750; color: var(--muted); }
 .help-pop { left: 0; right: auto; width: min(380px, calc(100vw - 24px)); font-size: 13.5px; color: var(--muted); }
 .help-pop p { margin: 0 0 8px; }
@@ -2770,6 +2780,9 @@ a.struct-game .res.draw { color: var(--muted); }
   .lines-map > .lm-card { flex: none; padding: 8px 10px; }
   .lm-card { grid-template-columns: 96px minmax(0, 1fr) !important; }
   .lm-card > .lm-board { width: 96px !important; }
+  /* All chapters: White's map, then Black's, each its own size; the page scrolls. */
+  .lines-map-page.two-maps { height: auto; overflow: visible; }
+  .lines-map-page.two-maps > .lines-map, .two-maps .lines-map > .lm-chart, .two-maps .lm-chart > .lm-scroll { flex: none; }
 }
 /* On a phone the position is a small board with its line beside it, right under the map. */
 @media (max-width: 700px) {

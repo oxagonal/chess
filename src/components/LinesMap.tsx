@@ -6,7 +6,7 @@
  * moves of yours show as yellow holes, other move orders curve over to the dot they join. Pointing at a dot
  * (tapping it) shows its position beside the map, lights its way there and dims the rest.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { RepGraph } from '../lib/graph';
 import { compactLine, posFromFen, START_KEY, type Color } from '../lib/chess';
 import { cardIdOf } from '../lib/chapters';
@@ -57,6 +57,8 @@ export function LinesMap({
   select?: string;
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
+  // The SVG's own ids: a page can show two maps (All chapters: White's and Black's), each clipped to its size.
+  const uid = `lm${useId().replace(/[^\w-]/g, '')}`;
   const COL = phone ? 60 : 78;
   const map = useMemo(() => linesMapLayout(graph, { prob, gaps, unanswered }), [graph, prob, gaps, unanswered]);
   const node = (id: string | undefined) => (id ? map.nodes.get(id) : undefined);
@@ -272,7 +274,7 @@ export function LinesMap({
         dots.push(<circle key={k} cx={x} cy={y} r={Math.max(3, r - 1)} className={`lm-dot2 hole ${on ? 'on' : ''} ${faded}`} />);
         if (h >= 13) labels.push(<text key={k} x={x + r + 4} y={y + 4} className={`lm-lab hole ${faded}`}>{n.kind === 'hole' ? `${n.san}?` : 'your move?'}</text>);
       } else {
-        lines.push(<path key={k} d={curve(px, py, x, y)} className={`lm-br ${on ? 'on' : ''} ${faded}`} style={{ stroke: c, strokeWidth: w }} filter={on && dim ? 'url(#lm-glow)' : undefined} />);
+        lines.push(<path key={k} d={curve(px, py, x, y)} className={`lm-br ${on ? 'on' : ''} ${faded}`} style={{ stroke: c, strokeWidth: w }} filter={on && dim ? `url(#${uid}-glow)` : undefined} />);
         dots.push(<circle key={k} cx={x} cy={y} r={r} className={`lm-dot2 ${n.mine ? 'mine' : 'theirs'} ${shown?.id === n.id ? 'shown' : ''} ${faded}`} style={n.mine ? { fill: c } : { stroke: c }} />);
         if (map.ways.has(n.key)) dots.push(<circle key={`${k}:met`} cx={x} cy={y} r={r + 3} className={`lm-met2 ${faded}`} />);
         if (h >= 13) {
@@ -283,7 +285,7 @@ export function LinesMap({
       hits.push(<rect key={k} x={cell} y={top} width={COL} height={Math.max(1, h)} className="lm-hit" onPointerEnter={(e) => e.pointerType === 'mouse' && setHover(n.id)} onClick={() => act(b)} />);
     }
     return (
-      <g clipPath="url(#lm-clip)" className={dim ? 'lm-dim' : ''}>
+      <g clipPath={`url(#${uid}-clip)`} className={dim ? 'lm-dim' : ''}>
         <g>{lines}</g>
         <g>{dots}</g>
         <g>{labels}</g>
@@ -316,21 +318,21 @@ export function LinesMap({
         <div className="lm-scroll" ref={wrap}>
           <svg width={svgWidth} height={height} viewBox={`0 0 ${svgWidth} ${height}`} role="img" aria-label="A map of your lines" onPointerLeave={() => setHover(undefined)}>
             <defs>
-              <pattern id="lm-hole" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <pattern id={`${uid}-hole`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
                 <rect width="7" height="7" fill="#3a2a14" />
                 <line x1="0" y1="0" x2="0" y2="7" stroke="#e8a13c" strokeWidth="2.4" />
               </pattern>
-              <filter id="lm-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <filter id={`${uid}-glow`} x="-30%" y="-30%" width="160%" height="160%">
                 <feGaussianBlur stdDeviation="3.5" result="b" />
                 <feMerge>
                   <feMergeNode in="b" />
                   <feMergeNode in="SourceGraphic" />
                 </feMerge>
               </filter>
-              <clipPath id="lm-clip">
+              <clipPath id={`${uid}-clip`}>
                 <rect x={LEFT} y={HEAD - 2} width={svgWidth - LEFT} height={height - HEAD + 2} />
               </clipPath>
-              <clipPath id="lm-clip-cols">
+              <clipPath id={`${uid}-clip-cols`}>
                 <rect x={LEFT} y={0} width={svgWidth - LEFT} height={height} />
               </clipPath>
             </defs>
@@ -342,7 +344,7 @@ export function LinesMap({
               const white = fromStart ? i % 2 === 0 : (depth % 2 === 1) === (orientation === 'white');
               const mineCol = white === (orientation === 'white');
               return (
-                <g key={depth} clipPath="url(#lm-clip-cols)">
+                <g key={depth} clipPath={`url(#${uid}-clip-cols)`}>
                   {mineCol && <rect x={x} y={HEAD - 4} width={COL} height={height - HEAD + 4} className="lm-stripe" />}
                   <text x={x + 7} y={17} className={`lm-head ${mineCol ? 'mine' : ''}`}>
                     {fromStart ? (white ? `${i / 2 + 1}. White` : `${(i + 1) / 2}… Black`) : white ? 'White' : 'Black'}
