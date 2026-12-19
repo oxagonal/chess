@@ -1,11 +1,13 @@
 # Our own Lichess explorer
 
-Coverage runs, reach figures ("reached 1 in N") and the explorer's **Lichess** tab read our own count of
-Lichess games first: every game of the latest month of [Lichess's open database](https://database.lichess.org)
+Our own count of Lichess games: every game of the latest month of [Lichess's open database](https://database.lichess.org)
 (public domain), counted position by position for every rating band and speed the Lichess explorer has.
-It's a few static sites on Cloudflare, so the app reads it without a Lichess login and without Lichess's
-rate limit, several files at once. Positions it doesn't have (fewer than 3 games in the month, or deeper
-than its last ply) and the example games of the *List* view still come from Lichess.
+It's a few static sites on Cloudflare, read without a Lichess login and without Lichess's rate limit. The
+app asks Lichess's own explorer first, everywhere (the Lichess tab, coverage runs, reach figures), and
+uses this only when Lichess can't answer: in the minute it makes us wait after a 429 (every request
+waiting then that this has is answered at once), when it isn't reachable, or without a Lichess login.
+Positions it doesn't have (fewer than 3 games in the month, or deeper than its last ply) and the example
+games of the *List* view wait for Lichess.
 
 `src/lib/lichessIndex.ts` is the format (if this text and that code disagree, the code wins),
 `gamesdb/lichess.ts` the exporter (with `lichessWorker.ts`, `lichessCount.ts` and `fastKey.ts`),

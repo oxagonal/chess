@@ -1,8 +1,8 @@
 /**
  * Reading our own copy of the Lichess explorer (src/lib/lichessIndex.ts; built monthly by
- * gamesdb/lichess.ts, see gamesdb/LICHESS.md). The explorer service asks it first for Lichess positions,
- * so coverage runs, reach figures and the Lichess tab need no login and wait for no rate limit; what it
- * doesn't have still comes from Lichess.
+ * gamesdb/lichess.ts, see gamesdb/LICHESS.md). The explorer service asks Lichess first and this only when
+ * Lichess can't answer (its rate limit's minute, not reachable, no login), so the Lichess tab, coverage
+ * runs and reach figures keep going; what it doesn't have waits for Lichess.
  *
  * Files are gzip-compressed JSON on a few static sites (the manifest says which); the release goes on every
  * URL, so a new month is picked up while the browser keeps files it has for good. Positions read are kept

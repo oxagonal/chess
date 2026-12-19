@@ -1,6 +1,8 @@
 /**
  * Lichess opening explorer client: IndexedDB cache + a single serial request queue that backs off
- * for a minute on HTTP 429, as Lichess's API guidelines ask.
+ * for a minute on HTTP 429, as Lichess's API guidelines ask. Lichess's own explorer answers first; our
+ * export of its games (services/lichessIndex) stands in only when it can't: while it makes us wait (a
+ * 429), when it isn't reachable, or without a Lichess login.
  */
 import { db } from '../db/db';
 import { playUci, posFromFen } from '../lib/chess';
@@ -8,7 +10,7 @@ import type { MoveStat, PositionStats, TopGame } from '../lib/types';
 import { getSettings } from '../db/settings';
 import { LichessLoginRequired } from './lichessAuth';
 import { paceLimited, paceOk, startPace, type Pace } from '../lib/pacer';
-import { lichessIndexStats, prefetchLichessIndex } from './lichessIndex';
+import { lichessIndexStats } from './lichessIndex';
 
 export interface ExplorerParams {
   db: 'lichess' | 'masters';
@@ -54,7 +56,7 @@ export const explorerGap = () => pace.gap;
  * closed); the queue doesn't.
  */
 const WAIT_KEY = 'chess-prep:explorerWaitUntil';
-async function limited(signal?: AbortSignal) {
+function markLimited() {
   setPace(paceLimited(pace));
   waitingUntil = Date.now() + 60_000;
   try {
@@ -63,8 +65,17 @@ async function limited(signal?: AbortSignal) {
     /* (a reload in the next minute would ask sooner) */
   }
   emit();
+  // What's waiting that our own export can answer is answered now, not in a minute.
+  void drainBackups();
+}
+async function limited(signal?: AbortSignal) {
+  markLimited();
   await sleep(60_000, signal);
 }
+/** Lichess is making us wait (the minute after a 429). */
+const limitedNow = () => (waitingUntil ?? 0) > Date.now();
+/** How long Lichess is still making us wait (ms; 0: it isn't). */
+export const explorerWaitLeft = () => Math.max(0, (waitingUntil ?? 0) - Date.now());
 /** Before the next request: what's left of a minute's wait, if any. */
 async function waitOutLimit() {
   const left = (waitingUntil ?? 0) - Date.now();
@@ -113,23 +124,61 @@ function emit() {
  * coverage runs and depth measurements), so the board never waits behind hundreds of lookups.
  */
 export type Priority = 'high' | 'low';
-const queues: Record<Priority, (() => Promise<void>)[]> = { high: [], low: [] };
+/** A request waiting its turn, and what can answer it instead while Lichess makes us wait. */
+interface Job {
+  run: () => Promise<void>;
+  backup?: () => Promise<boolean>;
+  /** Taken: sent, or answered by its backup. */
+  done?: boolean;
+}
+const queues: Record<Priority, Job[]> = { high: [], low: [] };
 let pumping = false;
-function enqueue<T>(task: () => Promise<T>, priority: Priority): Promise<T> {
+function enqueue<T>(task: () => Promise<T>, priority: Priority, backup?: () => Promise<T | undefined>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    queues[priority].push(() => task().then(resolve, reject));
+    const job: Job = { run: () => task().then(resolve, reject) };
+    if (backup)
+      job.backup = async () => {
+        const v = await backup().catch(() => undefined);
+        if (v === undefined || job.done) return false;
+        job.done = true;
+        resolve(v);
+        return true;
+      };
+    queues[priority].push(job);
     void pump();
   });
+}
+let draining = false;
+/** While Lichess makes us wait: every waiting request our own export can answer, answered (and taken off the queue). */
+async function drainBackups() {
+  if (draining) return;
+  draining = true;
+  try {
+    for (const q of [queues.high, queues.low])
+      for (const job of [...q]) {
+        if (!limitedNow()) return;
+        if (job.backup && !job.done && (await job.backup())) {
+          const i = q.indexOf(job);
+          if (i >= 0) q.splice(i, 1);
+        }
+      }
+  } finally {
+    draining = false;
+  }
 }
 async function pump() {
   if (pumping) return;
   pumping = true;
   try {
     for (;;) {
+      if (limitedNow()) await drainBackups();
       const next = queues.high.shift() ?? queues.low.shift();
       if (!next) break;
+      if (next.done) continue;
       await waitOutLimit();
-      await next();
+      if (next.done) continue;
+      next.done = true;
+      await next.run();
       if (sent) await sleep(pace.gap);
       sent = false;
     }
@@ -221,7 +270,6 @@ export async function getCachedExplorer(p: ExplorerParams, key: string, maxAge =
 /** Read many positions from the cache at once (one IndexedDB request), ahead of a coverage run. */
 export async function prefetchExplorer(p: ExplorerParams, keys: Iterable<string>): Promise<void> {
   const all = [...keys];
-  if (p.db === 'lichess') await prefetchLichessIndex(all);
   const wanted = [...new Set(all.map((k) => cacheKey(p, k)))].filter((k) => !memo.has(k));
   if (!wanted.length) return;
   const rows = await db.explorerCache.bulkGet(wanted);
@@ -229,33 +277,32 @@ export async function prefetchExplorer(p: ExplorerParams, keys: Iterable<string>
 }
 
 /**
+ * A position from Lichess's explorer (from the cache when it has it). Our own export of Lichess's games
+ * answers only when Lichess can't: without a login, while it makes us wait after a 429, or when it doesn't
+ * answer; never for `fresh` (the example games, which the export hasn't got). Its answers carry `sample`
+ * and aren't cached, so Lichess's own counts take their place once it answers again.
  * `fresh`: skip the cache (e.g. a masters position cached before its top games were fetched with it).
- * `full`: Lichess's own counts of all its games, not our sample (the explorer's table; cached like any answer).
  */
-export async function fetchExplorer(
-  p: ExplorerParams,
-  key: string,
-  signal?: AbortSignal,
-  priority: Priority = 'high',
-  fresh = false,
-  full = false,
-): Promise<PositionStats> {
-  // Our own sample of Lichess games first (no login, no rate limit); `fresh` (the example games, which the
-  // sample hasn't got), `full` and positions it doesn't have go to Lichess.
-  if (p.db === 'lichess' && !fresh && !full) {
-    const own = await lichessIndexStats(key, p);
-    if (own) return own;
-  }
+export async function fetchExplorer(p: ExplorerParams, key: string, signal?: AbortSignal, priority: Priority = 'high', fresh = false): Promise<PositionStats> {
   const maxAge = priority === 'low' ? BACKGROUND_MAX_AGE : MAX_AGE;
   const cached = fresh ? undefined : await getCachedExplorer(p, key, maxAge);
   if (cached) return cached;
+  const backup = p.db === 'lichess' && !fresh ? () => lichessIndexStats(key, p).catch(() => undefined) : undefined;
+  // Since 2026 the explorer refuses anonymous requests; any Lichess token (no scopes) works.
+  const { lichessToken } = await getSettings();
+  if (!lichessToken) {
+    const own = await backup?.();
+    if (own) return own;
+    throw new LichessLoginRequired();
+  }
+  if (limitedNow()) {
+    const own = await backup?.();
+    if (own) return own;
+  }
   return enqueue(async () => {
     // Another caller may have filled the cache while we waited in the queue.
     const again = fresh ? undefined : await getCachedExplorer(p, key, maxAge);
     if (again) return again;
-    // Since 2026 the explorer refuses anonymous requests; any Lichess token (no scopes) works.
-    const { lichessToken } = await getSettings();
-    if (!lichessToken) throw new LichessLoginRequired();
     const headers = { Authorization: `Bearer ${lichessToken}` };
     const fen = `${key} 0 1`;
     const url =
@@ -290,6 +337,9 @@ export async function fetchExplorer(
         res = await fetch(url, { signal: ctrl.signal, headers });
       } catch (e) {
         if (timedOut && !signal?.aborted) continue; // try again
+        // Not reachable (offline): our own export, if it has the position.
+        const own = signal?.aborted ? undefined : await backup?.();
+        if (own) return own;
         throw e;
       } finally {
         clearTimeout(timer);
@@ -298,7 +348,10 @@ export async function fetchExplorer(
         emit();
       }
       if (res.status === 429) {
-        await limited(signal);
+        markLimited();
+        const own = await backup?.();
+        if (own) return own;
+        await sleep(60_000, signal);
         continue;
       }
       setPace(paceOk(pace));
@@ -310,8 +363,10 @@ export async function fetchExplorer(
       memo.set(row.key, row);
       return data;
     }
+    const own = await backup?.();
+    if (own) return own;
     throw new Error('The opening explorer is rate limiting us or not answering — try again in a few minutes.');
-  }, priority);
+  }, priority, backup);
 }
 
 export async function clearExplorerCache() {
