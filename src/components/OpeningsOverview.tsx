@@ -106,6 +106,10 @@ export function OpeningsOverview({
       pulling = false;
       last = { y: t.clientY, t: e.timeStamp };
       speed = 0;
+      // Only now, for this touch, a listener that can hold the page still: one on every touch would make the
+      // browser wait for the app before any scroll starts (the move strip, the tabs), and a busy moment would
+      // lose a swipe.
+      document.addEventListener('touchmove', move, { capture: true, passive: false });
     };
     const move = (e: TouchEvent) => {
       if (!start) return;
@@ -128,6 +132,7 @@ export function OpeningsOverview({
       setDrag(Math.min(h, Math.max(0, (start.opening ? 0 : h) + dy)));
     };
     const end = () => {
+      document.removeEventListener('touchmove', move, { capture: true });
       if (!start || !pulling) {
         start = null;
         return;
@@ -139,7 +144,6 @@ export function OpeningsOverview({
       start = null;
     };
     document.addEventListener('touchstart', begin, { capture: true, passive: true });
-    document.addEventListener('touchmove', move, { capture: true, passive: false });
     document.addEventListener('touchend', end, { capture: true });
     document.addEventListener('touchcancel', end, { capture: true });
     return () => {
