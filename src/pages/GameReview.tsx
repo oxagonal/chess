@@ -35,7 +35,8 @@ import { MaterialBalance } from '../components/MaterialBalance';
 import { Board, type Arrow } from '../components/Board';
 import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { EvalBar } from '../components/EvalBar';
-import { FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
+import { PositionButtons, PositionMenuItems } from '../components/PositionTools';
+import { PANE_ICONS } from '../components/paneIcons';
 import { BoardControls, PaneButton, StepButtons, useBoardWidth } from '../components/BoardControls';
 import { MoveStrip } from '../components/MoveStrip';
 import { BAR_ICONS, STEP_ICONS } from '../components/icons';
@@ -474,6 +475,12 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   };
   const strip = (color: 'white' | 'black') => (
     <div className={`player-strip ${pos.turn === color && cur < last ? 'to-move' : ''}`}>
+      {/* On a phone, back to your games at the top: in the bar above the board. */}
+      {phone && color !== orientation && (
+        <a className="strip-back" href={gamesListHref()} title="Back to your games" aria-label="Back to your games">
+          ‹
+        </a>
+      )}
       <span className={`strip-dot ${color}`} />
       <span className="keep-case strip-name">{color === 'white' ? game.white : game.black}</span>
       {(color === 'white' ? game.whiteElo : game.blackElo) ? <span className="muted small">{color === 'white' ? game.whiteElo : game.blackElo}</span> : null}
@@ -897,7 +904,6 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       cursor={cur}
       onJump={goTo}
       userColor={game.userColor}
-      opponentName={opp}
       prepPly={devPly}
       merged={review}
       run={reviewRun}
@@ -1085,22 +1091,27 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           evalBar={<EvalBar fenKey={key} orientation={orientation} fallback={inLine ? undefined : (review?.evals[cur] ?? undefined)} />}
           // Stockfish at the top, like Chess.com
           engine={<EnginePanel top fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} />}
+          // The builder's tabs' look: each with its icon and color.
           tabs={[
-            { id: 'moves', label: 'Moves', content: movesPanel },
+            { id: 'moves', label: 'Moves', kind: 'moves', icon: PANE_ICONS.moves, content: movesPanel },
             {
+              // The quick review, then your notes (takeaways), then the computer's: one place to review the game.
               id: 'review',
               label: 'Review',
+              kind: 'review',
+              icon: PANE_ICONS.review,
+              mark: game.reviewedAt ? <span className="ps-mark" title="Reviewed">✓</span> : undefined,
               content: (
                 <>
                   {quick}
+                  {takeaways}
                   {reviewPanel}
                 </>
               ),
             },
-            { id: 'explorer', label: 'Explorer', content: explorerIn('review') },
+            { id: 'explorer', label: 'Explorer', kind: 'explorer', icon: PANE_ICONS.explorer, content: explorerIn('review') },
             // Only for a game that gets down to the tablebase's 7 pieces.
-            ...(tbFrom !== undefined ? [{ id: 'tablebase', label: 'Tablebase', content: tablebase }] : []),
-            { id: 'notes', label: 'Notes', mark: game.reviewedAt ? <span className="ps-mark" title="Reviewed">✓</span> : undefined, content: takeaways },
+            ...(tbFrom !== undefined ? [{ id: 'tablebase', label: 'Tablebase', kind: 'tablebase', icon: PANE_ICONS.tablebase, content: tablebase }] : []),
           ]}
           popup={whysCard || prepCard || undefined}
           // The three whys over the review and the moves (the ways you go through the game); where
@@ -1112,15 +1123,11 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           // The game's moves (or, in a line you tried, the game up to it and then the line), like the builder's:
           // a wheel the board follows, upright beside a smaller board, else sideways under it.
           strip={(vertical) => reviewStrip(vertical)}
-          // Slim buttons above the strip (out of the thumb's way): back to the games, Chessable / Copy FEN, and the
-          // game's menu.
+          // One slim button above the strip (out of the thumb's way): the game's menu, with the position in Lichess /
+          // Chessable / as a FEN. (Back to your games is at the top, in the opponent's bar.)
           controls={null}
           extras={
             <>
-              <a className="strip-btn" href={gamesListHref()} title="Back to your games" aria-label="Back to your games">
-                {BAR_ICONS.back}
-              </a>
-              <FenButton slim pos={pos} ply={plyHere} />
               {/* The game itself: when and where it was played, and its links. */}
               <MoreMenu label="Game" triggerClass="strip-btn">
                 <button onClick={() => setFlipped(!flipped)}>Flip the board</button>

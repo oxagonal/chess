@@ -21,6 +21,13 @@ export const PANE_ICONS: Record<string, ReactNode> = {
       <path d="M4 6h2M4 12h2M4 18h2M9.5 6H20M9.5 12H20M9.5 18H16" />
     </Svg>
   ),
+  // A checked list: the game's review (the quick review, your notes, the computer's).
+  review: (
+    <Svg>
+      <path d="m4 7 2 2 3.5-3.5M4 15.5l2 2 3.5-3.5" />
+      <path d="M13 7.5h7M13 16h7" />
+    </Svg>
+  ),
   // A compass: where the games go from here.
   explorer: (
     <Svg>

@@ -1699,6 +1699,9 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 }
 /* Players and clocks around the review board; clocks in the scoresheet. */
 .player-strip { display: flex; align-items: center; gap: 8px; flex: none; padding: 3px 8px; border-radius: 6px; background: var(--panel2); font-size: 13.5px; }
+/* On a phone's game review: back to your games, at the start of the bar above the board. */
+.player-strip > .strip-back { flex: none; display: inline-flex; align-items: center; justify-content: center; align-self: stretch; width: 28px; margin: -2px 2px -2px -6px; font-size: 24px; line-height: 1; color: var(--text); text-decoration: none; }
+.player-strip > .strip-back:hover { text-decoration: none; color: var(--accent); }
 .player-strip.to-move { box-shadow: inset 3px 0 0 var(--accent); }
 .strip-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid #555; }
 .strip-dot.white { background: #ece9e5; }
@@ -2451,6 +2454,7 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 .k-explorer { --kc: var(--v-results); }
 .k-coverage { --kc: var(--v-coverage); }
 .k-stockfish { --kc: var(--warn); }
+.k-review { --kc: #e2b13c; }
 .k-board, .k-chapters, .k-tablebase { --kc: var(--muted); }
 .k-videos { --kc: #e05a4f; }
 .k-similar { --kc: #6fa8dc; }

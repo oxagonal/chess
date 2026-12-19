@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Chess } from 'chessops/chess';
 import { db } from '../db/db';
-import { fenOf, keyOf, opposite, playSan, playUci, type Color } from '../lib/chess';
+import { fenOf, keyOf, playSan, playUci, type Color } from '../lib/chess';
 import { engineLine } from '../services/tactics';
-import { biggestSwingsFor, formatEvalShort, JUDGEMENT_GLYPH, missedTactics, swings, winChanceOf, type GameReview, type MissedTactic, type Score, type Swing } from '../lib/review';
+import { missedTactics, swings, winChanceOf, type GameReview, type MissedTactic, type Score } from '../lib/review';
 import type { StoredGame } from '../lib/types';
 import { evaluatePosition } from '../services/engine';
 import { holdForReview } from '../services/backgroundReview';
@@ -148,8 +148,9 @@ export function useComputerReview(game: StoredGame | undefined | null, positions
 }
 
 /**
- * The computer review of a game (run by useComputerReview): the eval graph, the tactics either side
- * missed, and the opponent's biggest mistakes (yours are the quick review's moments).
+ * The computer review of a game (run by useComputerReview): the eval graph and the tactics either side
+ * missed (your biggest mistakes are the quick review's moments; the opponent's aren't listed: a short review
+ * has no time for them).
  */
 export function GameReviewPanel({
   game,
@@ -158,7 +159,6 @@ export function GameReviewPanel({
   cursor,
   onJump,
   userColor,
-  opponentName,
   prepPly,
   merged,
   run,
@@ -169,7 +169,6 @@ export function GameReviewPanel({
   cursor: number;
   onJump: (ply: number) => void;
   userColor: Color;
-  opponentName: string;
   prepPly?: number;
   /** The review with the Stockfish box's deeper evaluations (or just those, before a computer review). */
   merged?: GameReview;
@@ -197,8 +196,6 @@ export function GameReviewPanel({
     </div>
   );
 
-  // Yours are the quick review's moments; theirs, here.
-  const theirs = shown ? biggestSwingsFor(shown, opposite(userColor), 3) : [];
   // Strong moves that stood out (above the second best) and weren't played.
   const ucis = positions.slice(0, sans.length).map((p, i) => playUciOfSan(p, sans[i]) ?? '');
   const candidates = shown ? missedTactics(shown, ucis) : [];
@@ -236,7 +233,7 @@ export function GameReviewPanel({
   const yourTactics = tactics.filter((t) => t.mover === userColor);
   const theirTactics = tactics.filter((t) => t.mover !== userColor);
   const tacticRow = (t: MissedTactic) => <TacticRow key={t.ply} t={t} san={sans[t.ply]} prev={sans[t.ply - 1]} pos={positions[t.ply]} yours={t.mover === userColor} active={cursor === t.ply} onJump={onJump} />;
-  // The graph and each side's biggest mistakes (with the Stockfish box's deeper evaluations).
+  // The graph and the tactics either side missed (with the Stockfish box's deeper evaluations).
   const findings = shown && shown.evals.some(Boolean) && (
     <>
       <EvalGraph review={shown} cursor={cursor} onJump={onJump} prepPly={prepPly} />
@@ -256,22 +253,6 @@ export function GameReviewPanel({
           </div>
         </div>
       )}
-      <div className="swing-columns">
-        <div className="col" style={{ gap: 6 }}>
-          <h3 style={{ margin: 0 }}>
-            <span className="keep-case">{opponentName}’s</span> biggest mistakes
-          </h3>
-          {theirs.length === 0 ? (
-            <div className="muted small">{partial || !review ? 'None so far.' : 'No real swings.'}</div>
-          ) : (
-            <div className="col" style={{ gap: 6 }}>
-              {theirs.map((x) => (
-                <SwingRow key={x.ply} s={x} san={sans[x.ply]} pos={positions[x.ply]} active={cursor === x.ply} onJump={onJump} />
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
     </>
   );
 
@@ -319,32 +300,6 @@ export function GameReviewPanel({
         ))}
       {findings}
     </div>
-  );
-}
-
-function SwingRow({ s, san, pos, active, onJump }: { s: Swing; san: string; pos: Chess; active: boolean; onJump: (ply: number) => void }) {
-  const bestSan = s.best ? playUci(pos, s.best)?.san : undefined;
-  const moveNo = `${Math.floor(s.ply / 2) + 1}${s.mover === 'white' ? '.' : '…'}`;
-  return (
-    <button className={`swing ${s.judgement ?? ''} ${active ? 'active' : ''}`} onClick={() => onJump(s.ply)} title="Show the position before this move">
-      <span className={`swing-glyph ${s.judgement ?? ''}`}>{s.judgement ? JUDGEMENT_GLYPH[s.judgement] : '·'}</span>
-      <span>
-        <b>
-          {moveNo} <span className="keep-case">{san}</span>
-        </b>
-        <br />
-        <span className="small muted">
-          {/* The evaluation before → after, White's point of view (like Lichess): +3.5 → −9.0. */}
-          {formatEvalShort(s.scoreBefore)} → {formatEvalShort(s.scoreAfter)}
-          {bestSan && bestSan !== san ? (
-            <>
-              {' '}
-              · best was <b className="keep-case">{bestSan}</b>
-            </>
-          ) : null}
-        </span>
-      </span>
-    </button>
   );
 }
 

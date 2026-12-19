@@ -220,7 +220,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Stockfish, the game's moves as a scoresheet (always the game itself, with each move's clock), and one
   Review pane: the game, the quick review, the computer review and your takeaways. The computer review runs
   by itself when you open a game, on a Stockfish of its own (so the Stockfish box keeps thinking), and
-  carries on next time if you leave first (eval graph, your opponent's three biggest mistakes, and the missed tactics:
+  carries on next time if you leave first (eval graph and the missed tactics:
   a winning move that stood out above the second best — it looks at two lines per position — that you
   didn't play, and your blunders they let you off; only real tactics, whose line mates or wins material,
   not a strong positional move). Right-click a move — or
@@ -229,7 +229,7 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   move from your repertoire). Annotations and the analysis are saved with the game (an interrupted analysis
   continues). What the Stockfish box finds as you go through the game is kept too: where it searched deeper
   than the computer review, its evaluation replaces the review's — the move list, the ?/?? marks, the
-  graph and the biggest mistakes then match it — and without a computer review, the positions you've looked
+  graph then match it — and without a computer review, the positions you've looked
   at get evaluations all the same (its second line too). A game that gets down to 7 pieces gets
   Lichess's tablebase: a **Tablebase** tab (beside Review; on a phone, a tab under the board) with who wins
   from the board's position with best play, what the last move did, and every legal move sorted into the
@@ -328,8 +328,11 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   Chess.com's (your side's on the left); when the material is even the row folds away with a quick slide, so
   there's no empty gap, and its room always comes from the tabs, never the board.
   The **game review** on a phone has the same move strip (the game's moves; in a line you tried, the game up to
-  it and then the line, in italics) with slim buttons: back to your games, *Chessable* / *Copy FEN*, and ⋯ (the
-  game: when and where, its links, Flip the board). Its material stays beside the players' names. *Next gap* is at the top (one line,
+  it and then the line, in italics) and one slim button beside it, ⋯ (the game: when and where, its links, Flip
+  the board, and the position in Lichess / Chessable / as a FEN); **‹** back to your games is at the top, at the
+  start of the opponent's bar. Its tabs look like the builder's (each with its icon and color): *Moves*, *Review*
+  (the quick review, your takeaways, then the computer review: one place) and *Explorer* (and *Tablebase* when
+  the game gets down to 7 pieces). Its material stays beside the players' names. *Next gap* is at the top (one line,
   as tall as ⋯ beside it). ⋯ stays shorter than the screen (and scrolls in
   itself if it isn't): *Play from memory*, then *Train from here* (or *Train this chapter*), *Your choices* and
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,
