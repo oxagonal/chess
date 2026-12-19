@@ -1793,8 +1793,10 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   /* The evaluation bar's column, with the material each side is up at its two ends (the board's top side at
      the top): they take room from the bar only when there's something to show. */
   .ps-evalbar { flex: none; width: 18px; display: flex; flex-direction: column; gap: 4px; }
-  .ps-evalbar:empty, .ps-evalbar:not(:has(.eval-bar, .material)) { display: none; }
+  .ps-evalbar:empty, .ps-evalbar:not(.kept):not(:has(.eval-bar, .material)) { display: none; }
   .ps-mat { flex: none; display: flex; justify-content: center; }
+  /* (Stockfish off: no bar between them, the bottom side's material still at the bottom.) */
+  .ps-mat.bottom { margin-top: auto; }
   .ps-mat:empty { display: none; }
   /* The grip under the board takes no room of its own: it sits in the gaps around it. */
   .phone-studio > .ps-grip {

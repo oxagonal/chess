@@ -288,8 +288,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   there's room, or stacked under it when there isn't. There's no bottom bar. The **material** each side is up
   sits at the two ends of the evaluation bar's column (the board's top side at the top), stacked, taking room
   from the bar only when a side is up something: one icon per kind of piece with a small count, the three
-  most valuable kinds at most, and the +points, so even a completely won position takes little room. Without a
-  bar beside the board it goes to the ends of the strip instead. *Next gap* is at the top (one line,
+  most valuable kinds at most, and the +points, so even a completely won position takes little room. With
+  Stockfish off the column stays, empty but for the material, so the board is the same size either way and the
+  pieces are always in the same place (in Play from memory, which has no bar, they go to the strip's ends). *Next gap* is at the top (one line,
   as tall as ⋯ beside it). ⋯ stays shorter than the screen (and scrolls in
   itself if it isn't): *Play from memory*, then *Train from here* (or *Train this chapter*), *Your choices* and
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,

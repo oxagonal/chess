@@ -229,12 +229,20 @@ export function PhoneStudio({
   // With Stockfish's lines showing, the bar always goes beside the board (like the Lichess app) and the
   // strip's head row goes: the tabs get that row, and the 24px the board gives up for the bar.
   const side = !typing && !!(dims && evalBar && engine && dims.lines);
+  // With the material to show, the bar's column is always kept (Stockfish off too: just the material at its
+  // ends), so the board is the same size either way and the pieces are always in the same place.
+  const column = !typing && !!evalBar && (side || !!material);
   // (Typing, the board may be smaller than usual: it's what's left above the keyboard.)
-  const fit = dims && Math.max(typing ? 120 : 180, Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / shown) : Math.min(dims.width, dims.left)));
+  const fit =
+    dims &&
+    Math.max(
+      typing ? 120 : 180,
+      Math.floor(column ? Math.min(dims.width, dims.left + (side ? dims.headRow : 0), (dims.width - SIDE_BAR) / shown) : Math.min(dims.width, dims.left)),
+    );
   const room = dims && fit ? dims.width - fit * shown : 0;
   // A smaller board leaves room beside it: the buttons go there, in a column on your thumb's side.
   const thumbRight = useSettings().thumbRight;
-  const barShown = !!evalBar && (engine ? side : room >= 30);
+  const barShown = column || (!!evalBar && !engine && room >= 30);
   const besideRoom = room - (barShown ? SIDE_BAR + 6 : 0) - 6;
   const beside = !typing && (strip ? besideRoom >= SIDE_STRIP : !!controls && besideRoom >= SIDE_BUTTONS);
   besideRef.current = beside;
@@ -305,7 +313,7 @@ export function PhoneStudio({
       <div className="ps-board-row">
         {beside && !thumbRight && side_(false)}
         {barShown && (
-          <div className="ps-evalbar">
+          <div className={`ps-evalbar ${column ? 'kept' : ''}`}>
             {material && <div className="ps-mat top">{material.top}</div>}
             {evalBar}
             {material && <div className="ps-mat bottom">{material.bottom}</div>}
