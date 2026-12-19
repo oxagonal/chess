@@ -1661,6 +1661,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 /* ---------- pieces as icons (figurines) and the move strip ---------- */
 /* A piece in the text color, its inner lines cut out in the color behind it (--icon-cut), like Chess.com's. */
 .pc-icon { display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -0.24em; margin-right: 0.02em; flex: none; }
+.san-fig { white-space: nowrap; }
 .panel, .dv-groupview, .feedback { --icon-cut: var(--panel); }
 .ps-tab { --icon-cut: var(--bg); }
 .ml-move.current, .iv-move.current, .mv.current { --icon-cut: var(--accent2); }

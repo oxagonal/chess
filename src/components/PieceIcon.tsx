@@ -160,7 +160,8 @@ const LETTER: Record<string, IconRole> = { K: 'king', Q: 'queen', R: 'rook', B: 
 export function San({ san, white }: { san: string; white: boolean }) {
   const icons = useMoveIcons();
   if (!icons) return <>{san}</>;
-  return <>{figurine(san, white)}</>;
+  // (One piece, so a move cell that spreads its parts apart, e.g. the eval at its end, keeps icon and text together.)
+  return <span className="san-fig">{figurine(san, white)}</span>;
 }
 
 /** `san` with its piece letters as icons (always, whatever the setting). */
