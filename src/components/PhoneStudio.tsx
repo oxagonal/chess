@@ -92,13 +92,15 @@ export function PhoneStudio({
    * small enough to leave the room (on your thumb's side), with `controls` (slim icon buttons) under it, else
    * sideways under the board with them at its end: there's no bottom row.
    */
-  strip?: (vertical: boolean, material: boolean) => ReactNode;
+  strip?: (vertical: boolean) => ReactNode;
   /**
-   * The material each side is up (the board's top side, then its bottom side): stacked at the two ends of
-   * the evaluation bar's column (taking only the room they need, from the bar), or, when there's no bar
-   * beside the board, passed on to the strip (its `material` argument says so).
+   * The material each side is up (the board's top side, then its bottom side), drawn for where it goes:
+   * `bar`, stacked at the two ends of the evaluation bar's column (taking only the room they need, from the
+   * bar), with Stockfish's lines on; else `row`, a row under the board across the screen like Chess.com's
+   * (the bottom side's on the left), which folds away when the material is even — its room comes from the
+   * tabs, never the board.
    */
-  material?: { top: ReactNode; bottom: ReactNode };
+  material?: (where: 'bar' | 'row') => { top: ReactNode; bottom: ReactNode };
   tabs: PhoneTab[];
   /** The bottom row: the move buttons. */
   controls: ReactNode;
@@ -190,11 +192,14 @@ export function PhoneStudio({
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
-    const others = () => ([...el.children] as HTMLElement[]).filter((k) => !k.classList.contains('ps-board-row') && (typing || !k.classList.contains('ps-pane')));
+    // (The material row under the board isn't counted: it takes its room from the tabs, so the board never
+    // changes size when it opens or folds away.)
+    const others = () =>
+      ([...el.children] as HTMLElement[]).filter((k) => !k.classList.contains('ps-board-row') && !k.classList.contains('ps-material') && (typing || !k.classList.contains('ps-pane')));
     const measure = () => {
       const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
       // (Gaps only between the rows on screen: typing hides most of them.)
-      const rows = [...el.children].filter((k) => getComputedStyle(k).display !== 'none').length;
+      const rows = [...el.children].filter((k) => getComputedStyle(k).display !== 'none' && !k.classList.contains('ps-material')).length;
       let taken = gap * (rows - 1) + paneMin;
       // The buttons beside the board: the bottom row's height still counted, so the board stays the size it
       // was (else it would grow, leave no room beside it, and the buttons would go back under it).
@@ -240,8 +245,10 @@ export function PhoneStudio({
   const room = dims && fit ? dims.width - fit * shown : 0;
   // A smaller board leaves room beside it: the buttons go there, in a column on your thumb's side.
   const thumbRight = useSettings().thumbRight;
-  // (Stockfish off: no bar, and the material goes to the move strip, which is there anyway: no empty column.)
   const barShown = side || (!!evalBar && !engine && room >= 30);
+  // The material: at the bar's ends with Stockfish's lines on (the bar is there), else in its row under the board.
+  const barMaterial = material && side ? material('bar') : undefined;
+  const rowMaterial = material && !side ? material('row') : undefined;
   const besideRoom = room - (barShown ? SIDE_BAR + 6 : 0) - 6;
   const beside = !typing && (strip ? besideRoom >= SIDE_STRIP : !!controls && besideRoom >= SIDE_BUTTONS);
   besideRef.current = beside;
@@ -259,7 +266,7 @@ export function PhoneStudio({
         className={`ps-side-strip ${right ? 'right' : 'left'} ${besideRoom >= SIDE_STRIP_WIDE ? 'wide' : ''}`}
         style={{ width: Math.min(besideRoom >= SIDE_STRIP_WIDE ? SIDE_STRIP_WIDE_MAX : SIDE_STRIP_THIN, besideRoom) }}
       >
-        {strip(true, !barShown)}
+        {strip(true)}
         <div className="ps-strip-buttons">{controls}</div>
       </div>
     ) : (
@@ -316,9 +323,9 @@ export function PhoneStudio({
         {beside && !thumbRight && side_(false)}
         {barShown && (
           <div className="ps-evalbar">
-            {material && <div className="ps-mat top">{material.top}</div>}
+            {barMaterial && <div className="ps-mat top">{barMaterial.top}</div>}
             {evalBar}
-            {material && <div className="ps-mat bottom">{material.bottom}</div>}
+            {barMaterial && <div className="ps-mat bottom">{barMaterial.bottom}</div>}
           </div>
         )}
         <div className="ps-board" ref={boardBox}>
@@ -327,6 +334,14 @@ export function PhoneStudio({
         {beside && thumbRight && side_(true)}
       </div>
       {bottom}
+      {rowMaterial && !typing && (
+        <div className="ps-material">
+          <div className="ps-material-in">
+            <span>{rowMaterial.bottom}</span>
+            <span>{rowMaterial.top}</span>
+          </div>
+        </div>
+      )}
       <div
         className="ps-grip"
         onPointerDown={resize}
@@ -344,7 +359,7 @@ export function PhoneStudio({
       {/* (Under the grip, never over it: a swipe along the strip mustn't catch the grip and resize the board.) */}
       {strip && !beside && !typing && (
         <div className={`ps-strip ${thumbRight ? 'right' : 'left'}`}>
-          {strip(false, !barShown)}
+          {strip(false)}
           <div className="ps-strip-buttons">{controls}</div>
         </div>
       )}

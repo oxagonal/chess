@@ -1804,6 +1804,14 @@ a.strip-btn:hover { text-decoration: none; }
      the top): they take room from the bar only when there's something to show. */
   .ps-evalbar { flex: none; width: 18px; display: flex; flex-direction: column; gap: 4px; }
   .ps-evalbar:empty, .ps-evalbar:not(:has(.eval-bar, .material)) { display: none; }
+  /* Without Stockfish's lines: the material in a row under the board, across the screen like Chess.com's (the
+     bottom side's on the left). It folds away, quickly, when the material is even; its room comes from the tabs. */
+  .phone-studio > .ps-material { display: grid; grid-template-rows: 0fr; margin-top: -5px; transition: grid-template-rows 0.16s ease; }
+  .phone-studio > .ps-material:has(.material) { grid-template-rows: 1fr; }
+  .ps-material-in { min-height: 0; overflow: hidden; display: flex; justify-content: space-between; align-items: center; }
+  .ps-material-in > span { display: flex; align-items: center; min-height: 20px; padding-top: 5px; }
+  .ps-material-in .mat-pieces > .pc-icon { width: 18px; height: 18px; }
+  @media (prefers-reduced-motion: reduce) { .phone-studio > .ps-material { transition: none; } }
   .ps-mat { flex: none; display: flex; justify-content: center; }
   /* (Stockfish off: no bar between them, the bottom side's material still at the bottom.) */
   .ps-mat.bottom { margin-top: auto; }

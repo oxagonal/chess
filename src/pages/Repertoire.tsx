@@ -1563,9 +1563,14 @@ export function Builder({
         board={board}
         // The line's moves, like Chess.com's: a wheel the board follows, upright beside a smaller board, else
         // sideways under it.
-        // The material each side is up: at the ends of the evaluation bar's column (or the strip's, without a bar).
-        material={{ top: <MaterialBalance compact vertical pos={pos} color={opposite(orientation)} />, bottom: <MaterialBalance compact vertical pos={pos} color={orientation} /> }}
-        strip={(vertical, material) => (
+        // The material each side is up: at the ends of the evaluation bar's column with Stockfish on, else in a
+        // row under the board that folds away when it's even.
+        material={(where) =>
+          where === 'bar'
+            ? { top: <MaterialBalance compact vertical pos={pos} color={opposite(orientation)} />, bottom: <MaterialBalance compact vertical pos={pos} color={orientation} /> }
+            : { top: <MaterialBalance pos={pos} color={opposite(orientation)} />, bottom: <MaterialBalance pos={pos} color={orientation} /> }
+        }
+        strip={(vertical) => (
           <MoveStrip
             vertical={vertical}
             moves={display.map((m) => ({ san: m.san, className: graph.edge(m.fromKey, m.san) ? undefined : 'out' }))}
@@ -1574,8 +1579,6 @@ export function Builder({
             onBack={() => setCursor(Math.max(0, cursor - 1))}
             onForward={forward}
             canForward={cursor < display.length || (!memory && !!children[0])}
-            top={material ? <MaterialBalance compact pos={pos} color={opposite(orientation)} /> : undefined}
-            bottom={material ? <MaterialBalance compact pos={pos} color={orientation} /> : undefined}
           />
         )}
         evalBar={!zen && <EvalBar fenKey={key} orientation={orientation} />}
