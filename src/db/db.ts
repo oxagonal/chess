@@ -5,6 +5,7 @@ import { trackChanges } from './changes';
 import type { TacticCard } from '../lib/tacticCards';
 import type { EndgameProgress } from '../lib/endgame';
 import type { ModelGame } from '../lib/modelGames';
+import type { BucketRow, PartMeta } from '../lib/positionIndex';
 
 export interface ExplorerCacheRow {
   key: string;
@@ -31,6 +32,21 @@ export interface KvRow {
   value: unknown;
   /** Set on every write (for sync). */
   modifiedAt?: number;
+}
+
+/**
+ * A scouted player's games counted into a position index (services/playerIndex), on this device
+ * only, as their games are: never synced, never in backups. One kind per row: the index's state
+ * (`${playerId}|s`), a part's games (`|m|`), their ids (`|i|`), or a part's positions in one
+ * color and bucket (`|b|`).
+ */
+export interface PlayerIndexRow {
+  id: string;
+  format?: number;
+  parts?: number;
+  meta?: PartMeta;
+  ids?: string[];
+  row?: BucketRow;
 }
 
 /** This device's sync settings and bookkeeping. Never synced, never in backups. */
@@ -60,6 +76,7 @@ export type ChessDB = Dexie & {
   nicknames: EntityTable<OpeningNickname, 'id'>;
   modelGames: EntityTable<ModelGame, 'id'>;
   structureNotes: EntityTable<StructureNote, 'id'>;
+  playerIndex: EntityTable<PlayerIndexRow, 'id'>;
 };
 
 export function openDb(name = 'chess-prep'): ChessDB {
@@ -120,6 +137,9 @@ export function openDb(name = 'chess-prep'): ChessDB {
   db.version(11).stores({ modelGames: 'id, chapterId' });
   // Your own plans for pawn structures, recalled spaced out (Positional's notebook).
   db.version(12).stores({ structureNotes: 'id, due' });
+  // Scouted players' games counted position by position, so the explorer reads one position instead
+  // of all their games (this device only, like the games: see services/playerIndex).
+  db.version(13).stores({ playerIndex: 'id' });
   trackChanges(db);
   return db;
 }

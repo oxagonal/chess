@@ -48,8 +48,10 @@ export async function importBackup(json: string): Promise<void> {
     data.reviewLog = next.logs;
     data.coverage = [];
   }
-  await db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.syncState], async () => {
+  await db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.playerIndex, db.syncState], async () => {
     const current = (await db.kv.get(SETTINGS_KEY))?.value as Record<string, unknown> | undefined;
+    // Scouted players' games go (they aren't in backups), and their position index with them.
+    await db.playerIndex.clear();
     for (const t of TABLES) {
       await db.table(t).clear();
       if (!Array.isArray(data[t])) continue;
@@ -68,10 +70,11 @@ export async function importBackup(json: string): Promise<void> {
 }
 
 export async function wipeEverything(): Promise<void> {
-  await db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.explorerCache, db.playerGames, db.syncState], async () => {
+  await db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.explorerCache, db.playerGames, db.playerIndex, db.syncState], async () => {
     for (const t of TABLES) await db.table(t).clear();
     await db.explorerCache.clear();
     await db.playerGames.clear();
+    await db.playerIndex.clear();
     await noteLocalDataReplaced();
   });
   notePlayerGamesGone();
