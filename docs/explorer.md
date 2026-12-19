@@ -1,0 +1,128 @@
+# The explorer and its sources
+
+The explorer's sources (Lichess, Masters, OTB, your games, players you scout), its columns and views, videos, and where the probabilities come from.
+
+- **Players** — a tab next to the explorer in the builder for scouting opponents: save a player with their
+  Lichess / Chess.com usernames (their games since a date you choose, or all of them, in the time controls you pick, are downloaded once on each device, which then only fetches newer games), and any other accounts they play on (a speedrun account, an old one):
+  those games are downloaded too and show in their own color (purple) in the explorer's Games column, next to the main
+  accounts' count, and are marked in the player's games list. Taking an account off drops its games. The download goes newest first and runs in the background
+  while Tabiya is open, whatever page you're on; it saves as it goes, so if it's stopped or the tab is closed it
+  carries on from there next time (a player with tens of thousands of games takes the best part of an hour).
+  Only a game's first 30 moves are kept (the explorer reads 20, and the game itself is a click away). Or save just a name
+  (your over-the-board games against them, plus any PGN you paste), or find them by name in the
+  **over-the-board games database** (13 million games from Lumbra's Gigabase, exported and deployed as a
+  separate static site — see `gamesdb/SPEC.md`), and see what they play in the position you're on.
+  A player's games are counted once into a position index kept on the device (`src/lib/positionIndex.ts`,
+  `src/services/playerIndex.ts`): for every position in their first 40 plies, which games went through it
+  and with which move, a few bytes each. The explorer then reads only the position on the board, a few
+  small rows, instead of every game: with 150,000 games the moves used to take about twenty seconds (and a
+  quarter of a GB) every time Tabiya opened, and now show in a few hundredths of a second, holding a few MB.
+  A download adds the games it saves as it saves them; a player downloaded before the index came is counted
+  the first time you open them (once, with its progress showing). Their color, which games, their period and
+  time controls and their other accounts are applied as a position is read, so changing them counts nothing
+  again; the positions after the commonest moves are read ahead, so stepping into one doesn't wait. The List
+  view and their Games page still read the games themselves (once while Tabiya is open, keeping only what
+  they need). Like the games, the index stays on each device: not synced, not in backups; it takes about
+  half as much room again as the games themselves (70 MB for 150,000). To measure it:
+  `node scripts/bench-players.cjs` (synthetic games, no real player's). Each explorer pane remembers its tab
+  (Lichess, Masters, My games, Players) on this device.
+- **YouTube videos** (Settings → YouTube videos) — videos about the position on the board, in the builder's
+  *Videos* pane (on a computer, add it from a pane's **+**; on a phone, the *Videos* tab, worked out only while it's open) and on each structure's card in Positional, from
+  YouTube channels you choose, read with YouTube's official Data API v3 and an API key of your own (free:
+  you make it in Google Cloud and restrict it to this site's address and the YouTube Data API; Settings has
+  the steps). The key stays on the device you paste it on, like the Lichess login: it isn't synced or put
+  in backups. Nothing is downloaded or scraped from YouTube: the videos play there.
+  The index keeps each video's title, a shortened description, tags, chapters (the timestamps in its
+  description, "12:30 Sicilian Four Knights"), length and the game links in its description, on each device
+  in a database of its own (`tabiya-videos`, never synced and not in backups). An update asks only for the
+  uploads since last time (a channel's list of uploads costs 1 unit per 50 videos, their details 1 more, of
+  the 10,000 a day Google gives a project), asks again about videos older than 25 days and drops what's
+  older than 30 (YouTube's rule), stays under 9,000 units a day and carries on the next day where it
+  stopped. It runs by itself once a day while the finder is shown, or with *Update the index now*;
+  Settings shows the last update and the units used today.
+  Videos are matched by the opening names along the line (Lichess's, family, variation and sub-variation,
+  and your own names): a chapter or title that names the exact variation ranks first, and a chapter's link
+  starts at its time; videos on the whole opening come lower, and one about another line of the family or
+  another opening counts for little or nothing ("Sicilian Dragon" for a Najdorf, "Four Knights Game" for a
+  Sicilian Four Knights, "King's Indian Attack" for a King's Indian). Spellings are evened out (Grünfeld,
+  Gruenfeld; Defence, Defense; King's, Kings; 4 Knights), and how telling a name is comes from the whole
+  book of names ("Najdorf" alone is a Sicilian, "Four Knights" alone could be three openings). Numbered
+  moves in a title or chapter count for it when they're this line's (up to the board's move counts most)
+  and against it when they're another line's (6.Bg5 for a 6.Be3 Najdorf); the pawn structure's name
+  counts too. Lectures on many openings, Shorts and long streams without a chapter on it rank lower. Each
+  video says why it matched. A search of all of YouTube (100 units) is an extra you press for, and its
+  results aren't kept.
+- **Danya's speedruns, by opening** — the finder also reads the [Naroditsky Speedrun Opening
+  Index](https://ookinizay.github.io/openings.html), a fan's table of the openings in five of his series
+  (Sensei, Back to 3000, Masterclass, Top Gun, Beginner to Master: about 475 games, written down by hand,
+  so a few may be wrong), each with Danya's color and where the game starts in the video. Its games are
+  matched by their opening's name like a video's chapters, and each links to its time in the video. It
+  needs no YouTube key (it's shown even before you add one); the table is read from that site at most once
+  a week and kept on the device, and nothing of it is in this repository (`src/lib/speedrunIndex.ts`).
+- **Speedrun games in their videos** — many speedrunners play their series on a public Lichess or
+  Chess.com account, but the videos come out when they come out, not after each sitting. A series in
+  Settings is a channel's videos (the words their titles share, or a playlist) and the account; its games
+  download like a scouted player's (Builder → Players), and the games that reach the position on the
+  board come first in the finder, each with its video at the time the game starts. A game linked in a
+  video's description is in that video (at the timestamp on the link's line, if any), and so is one whose
+  opponent a chapter names. For an account used only for the series, the rest are lined up by their
+  times (`src/lib/speedrunAlign.ts`): the videos in order (by episode number when most have one), the
+  games in order, each video taking a run of consecutive games played before it came out (a live
+  stream's recording: while it ran) whose time adds up to the video's length. Each game's time is
+  worked out from when the next one started (Lichess) or the last one ended (Chess.com), pauses
+  included, as a recording has them; a long gap starts a new sitting. Every way of cutting the games into
+  runs gets a cost (the time not fitting the video's length, a run starting or ending mid-sitting, games
+  left out, a video with no games, "Game 1, Game 2…" chapters not matching the count), and a forward and
+  backward pass over all of them gives each game the chance it's in each video, not only one best
+  guess. Where in the video comes from the games before it in its run (or the nearest game whose place is
+  known), the video's cuts spread evenly. Each link says how sure it is (very likely, likely, maybe) and
+  how far off the time may be. On made-up series (sittings of 5–12 blitz games, some cut into two
+  videos, a few games left out, videos edited down to 80–100%), 99% of games land in the right video and
+  80% within a minute and a half; where every sitting is cut into two videos, 94%, with the links near
+  the cut marked less sure; of over 3,000 links it gave 95% or more, across harder mixes too, one was
+  wrong. Games on an account used for other things too are only linked by the description or the
+  chapters.
+- **Explorer columns** — the explorer's ⚙ picks its columns (games, %, 1 in N, Stockfish eval, result, score
+  at your level, moves to know, last played; saved with your settings, so they sync; columns added since you
+  last chose show once, until you choose again). A **Σ** row under the moves totals the position, as
+  Lichess does: every game that reached it, and their results. In *My games* and *Players* each move shows when it was
+  last played, and 🔍 lists the games behind a move or the position (any move order) on the Games tab.
+  Badges: ⚡ on a reply after which only one or two of your moves hold (a sharp line), and ↻ on your usual
+  move — what you answer their last move with elsewhere (…Bg4 → h3), else a move you play in several
+  other positions — when it's about as good as the best here.
+- **The explorer's top row** — the sources (Lichess, Masters, OTB, My games, Players) as one strip with an icon
+  and color each, *Table* / *List* beside it, and ⚙ for the columns, which of your games count (My games;
+  the period also shows in the Σ row, and ⚙ gets a dot when it's not the usual year) and the Lichess pool.
+  On a narrow pane the strip drops its icons and says *Mine*, each tab as wide as its name. *Players* is one row: the player, their color,
+  which of their games, ⓘ for where the games come from, and ⋯.
+- **OTB** — over-the-board games of every level, from Lumbra's Gigabase, counted position by position (up to
+  move 15, positions with 3 games or more), with a row of filters under the strip: *Rating* (the two
+  players' average: under 1800, 1800–1999, 2000–2199, 2200–2399, 2400–2599, 2600+ or unrated), *Years* and
+  *Time* (classical, rapid, blitz), each a short checklist, none ticked meaning all. The filters are applied
+  in the app, so changing them doesn't fetch anything again. The counts are a static site of their own,
+  built on your computer from the Gigabase download and deployed to Cloudflare (`gamesdb/POSITIONS.md`);
+  until then the tab says it isn't set up yet. The same export files strong games (both players 2200+) by
+  their pawn structure, for position search in Positional.
+- **Table or List** — each explorer pane has two views, switched at the top (remembered per pane):
+  *Table*, the moves played here, or *List*, the games. In *My games* and *Players*, *List* shows every game that reached the
+  position (any move order), newest first, with the date, players and ratings, result (yours in color), time
+  control, the move played here and the moves after it, and ↗ to open one of your games at that move. In
+  *Lichess* and *Masters* it lists the explorer's example games (Lichess's four highest rated and four most
+  recent; up to 15 master games), with the move played here; *moves ▸* loads the rest. Chips above the list
+  keep only the games with one reply. Point at any move for its board, as in Stockfish's lines; click the
+  first one to play it.
+
+## Where the probabilities come from
+
+| Source | Notes |
+| --- | --- |
+| **Lichess games at your rating** (default) | First our own count of a sample of Lichess's open database (`gamesdb/LICHESS.md`): one game in 8 of the latest month, every rating band and speed, on a few static Cloudflare sites rebuilt monthly by a GitHub workflow. It needs no login and has no rate limit, and a coverage run fetches its files several at once. The Lichess tab's table shows it at once (*Counted from 1 in 8 of Lichess's games of …* under it), then, signed in to Lichess, Lichess's own counts of all its games take its place a moment later (and are cached like any answer). Positions it doesn't have (fewer than 3 games in the sample, or past move 15) and the *List* view's example games come from `explorer.lichess.org` — which needs **Settings → Connections → Connect Lichess** (Lichess requires a login for the explorer since 2026; no permissions are requested). Filtered by rating band(s) and time controls. Requests go one at a time, per Lichess API etiquette, with a gap between them learned from its answers: after an HTTP 429 the whole queue waits the full minute Lichess asks for (even across a reload), then goes slower (the gap doubled, never back below a quarter above the gap that was refused), and narrows again slowly while requests go through; the gap is kept on the device, so the next visit starts at a pace Lichess took (`src/lib/pacer.ts`). Answers are cached in IndexedDB: what's on screen is refreshed after 30 days, while background work (coverage runs, depth checks) uses a cached position up to six months old. |
+| **Your own opponents** | Built from your imported Lichess + Chess.com games — what people actually play against *you*. Small samples are noisy, but it's very personal. |
+| **Masters** | Lichess masters database. |
+| **OTB** | Lumbra's Gigabase (over-the-board games, CC BY-NC 4.0), exported by `gamesdb/positions.ts` into `https://otbpositions.oxagon.workers.dev`: each position's moves by rating band, years and time control, filtered in the app. Files are fetched once per release and the last few are kept in memory. |
+
+Chess.com doesn't publish an opening-explorer API, so Chess.com ratings are converted to the
+equivalent Lichess rating (approximate formula in `src/lib/ratings.ts`) to pick explorer bands. You can
+also pick bands manually in Settings, or use "your own opponents" as the source.
+
+[← Back to the README](../README.md)

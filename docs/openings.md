@@ -1,0 +1,275 @@
+# Openings: chapters, the builder and the overview
+
+Your repertoire: chapters and repertoires, the builder, the overview (Repertoire tab), coverage, your choices, notes, plans and model games.
+
+- **Chapters and repertoires** — your openings are *chapters* (one color's move tree from move 1, e.g.
+  "Italian" or "Caro-Kann, Exchange"). Training progress belongs to positions, not chapters: a move that's in
+  several chapters is one card, learned once. A *repertoire* is a saved set of chapters (say an Exchange
+  Caro-Kann and an Italian for one tournament) that you can train, measure and check — it says where its
+  chapters give you different moves in the same position. Train all of a color, a repertoire or one chapter.
+- **Repertoire tab** — all your opening stuff on one page, for all your chapters, all of a color, a repertoire
+  or one chapter, in the order you'd work on it (after Nate Solon's one move rule: after each game, add one
+  move where it left your lines). What it looks at is picked from our own list (like the builder's chapter
+  switcher): a box to find a chapter, then everything, your repertoires and the chapters by color and first move,
+  each with its moves (on a phone, a panel over the screen). *All chapters* (offered once you have chapters of both colors) puts both
+  colors together where a list reads that way: the commonest gaps, your weakest moves (ranked together, and
+  *Drill them* takes the weakest of both), the line ends without a plan (each item says its color), your lines
+  by strength and the reviews coming up. Where things are measured one color at a time it shows White, then
+  Black: the chapters (grouped by first move), Coverage (each color has its own run and goal), In games and
+  your training's tree. *Open in builder* asks which color's tree to open.
+  - *From your games* comes first: the places your recent games (the Games tab's period) left your lines
+    that are still open, newest first, a few at a time. Each shows the position on a small board, the
+    chapter, the game (or how many games), what happened ("They played 4...Qe7. You have no answer yet.",
+    "You played 5...g6. Your move here is 5...a6.", "Your line ends here, after 9.Be3.") and how the move
+    scores at your level, with one button: *Add a move* (the builder at that position, with the explorer
+    open) or *Drill* where you forgot your move (it starts at your move there, not from move 1). A place leaves
+    the list once you've added a move there, or, where you forgot your move, once you've reviewed it right since
+    the game; ✕ puts a place away yourself (it comes back if another game gets there). Under it, when you have
+    5+ losses with an evaluation: how many you came out of the opening level or better from ("Those were
+    lost later: tactics and going over your games will help more than new lines").
+  - *Today*: what's due, what's new within your daily limit, Review / Learn all of it, and "only learn new moves as common as your goal" (on by
+    default: new moves in positions rarer than your coverage goal stay in your file but aren't learned, the ones
+    you add after a game included (the one-move rule is about adding them); moves you've already learned keep coming up in reviews however rare, and a review line
+    stops before a rare position whose move you haven't learned). When more than 60 moves are due, Learn waits until you've caught up (Solon: stop adding when
+    reviews pile up). Learn takes moves from positions you've reached in your own games first.
+  - *Chapters*: a plain list, grouped by first move and then opening, each with its Review / Learn buttons,
+    a ⋯ menu, and one status from your games: *N to drill* (places you forgot your move), *N to answer*
+    (places they left your lines) or ✓ with its number of games. Black's chapters go by the opening's own
+    first move, so a Slav you reach by 1.c4 c6 2.d4 d5 sits under *vs 1.d4* with the rest of your Slavs; a
+    chapter named for an opening goes with it. Plus New chapter, Import and Open all. A chapter's name opens
+    its own page: its own places from your games, its model games (below), its lines by strength and, when
+    its lines go far deeper than its games (5+ moves, 5+ games that left them), a note: "Your lines go to
+    about move 14, but your games leave them around move 6."
+  - *Common at your level, no answer yet*: the two commonest gaps, each with *Add a move*, and *All N gaps*.
+  - *Details*: links to three views, each answering one question, each explanation behind a small "How is
+    this counted?" link (the view is in the address, and Back returns to the page). The page remembers where
+    you'd scrolled, for when you come back from the builder or a session.
+  - *Memory*: your weakest moves (*Drill them*) and the line ends without a plan; your lines by strength (not
+    learned, missed last time, learning, growing, solid), each line counting once; the last four weeks as columns of the same colors (tap a day for its numbers); reviews due
+    over the next two weeks; how your training goes, as counts rather than percentages (right first time in
+    training, learned moves you'd recall now, moves learned, slips in your games); your chapters, each with one
+    block per line colored by how well you know its weakest move; and your lines as a tree, each with its
+    moves by strength, to drill or open.
+  - *Coverage*: where your games go, as one bar — your lines by strength, the gaps (games that leave them
+    while still more common than your goal) and the *rare sidelines* (opponent moves rarer than the goal that
+    leave your lines before they reach its depth, which stay outside your prep even with every gap filled) —
+    with your goal ("Goal 1 in 200 games", to change) and the Coverage run's button; every gap; the positions
+    worth knowing cold, commonest first; and how it's measured (where opponents' moves come from, comparing
+    targets).
+  - *In games*: does your prep pay off? Your games of the Games tab's period, each sorted into the chapter it
+    was played in, two things: how they went (a bar in the explorer's colors and order, White's wins ·
+    draws · Black's wins, with the number of games in each part; counts, not a score) and how your prep
+    ended (you forgot your move: you don't know it yet; they left your lines; your line ended; or in book to
+    the end), each with its games, how they went and the evaluation as you came out (from the game's
+    review, else Lichess's cloud analysis, else Stockfish when you ask; a position looked up is kept on the
+    device, so it's asked about once, not on every visit, and nothing extra syncs). Evaluations are White's, as
+    everywhere in the app and on Lichess and Chess.com (−0.7 is Black better), shaded green when that's
+    good for you and red when it's bad (red where they left your lines: they knew more there). Each game
+    is checked against your lines as they were when you played it (each move keeps the date it was added),
+    so adding your answer after a game doesn't turn it into one where you forgot your move. Then a card per
+    chapter, with games or not, what needs work first: its position on a small board, its games and how
+    they went, how long the prep lasts, when you last played it, how its prep ended (the same small table),
+    its moves at your level (below), where its lines end (the middle one: "Lines to move 12") and what stands
+    out ("you forgot your prep in 4 of 11 games", "opponents leave your lines early", lines far deeper than
+    its games). Then the places your games leave your lines that you haven't
+    answered yet, with one thing to do each (Drill, Answer, Extend) and, for one chapter, its latest games;
+    then the lines that end below the engine's bar (below).
+- **Map of your lines** (Study → Openings, at the bottom of the overview; *Map* in the builder) — the whole
+  repertoire of a scope (all chapters, White, Black, a set or a chapter; all chapters is White's map, then
+  Black's) at every depth, as branches: the old circle unwrapped,
+  a column per move from left to right. Each position is a dot (your moves filled, your opponent's hollow) on a
+  curve from the move before, as thick as how often you meet it (the last coverage run, softened so rare lines
+  still show; else its share of your lines), and takes that part of the height; a faint stripe runs down your
+  columns. Lines too rare to see are grouped ("+4"). From the coverage run, a common reply you don't answer yet
+  is a yellow dashed branch to a named dot ("d5?"), as is a position where your move is missing (yellow as for
+  gaps on the Repertoire tab; red is for misses); another move order into a position curves over, gray and
+  dashed, to the dot it joins. Click a dot (anywhere in its part of the column) to zoom in: its branch slides
+  over and fills the height; the trail above (Start › 1.e4 › e5 …), ← Zoom out or Esc go back. Point at a dot
+  (tap it on a phone) for its position on a board beside the map (a small one under it on a phone), how often
+  you meet it and the other move orders into it; the rest dims and its way there lights up. Colored by where
+  your lines first split, or by how well you know your moves. Opened from the builder, it starts zoomed in on
+  the position you were on. Good for: thick branches that stop early (common lines you haven't gone deep in),
+  the holes, and weak patches (`src/lib/linesMap.ts`, `src/components/LinesMap.tsx`).
+- **Split into chapters** — a chapter's ⋯ menu suggests chapters from the opening names of its lines (by
+  position, so transposed move orders land together); rename, merge or leave out suggestions first.
+- **Import wizard** — Repertoire → *Import a Lichess study or PGN*: study chapters become chapters (or go into
+  existing ones), opponent replies rarer than 1 in N can be trimmed, and every position where the study gives
+  you more than one move — or a different move from one of your other chapters (a clash with your prep, found
+  by position, transpositions too) — is shown on a board, with explorer stats, to keep one, some or all.
+- **Repertoire builder** — build White and Black repertoires move by move on the board, with the Lichess
+  opening explorer (at *your* rating), the masters database and your own games alongside. Positions are
+  merged by FEN, so transpositions are handled automatically — and when a line you add to one chapter goes
+  into another chapter's own part of the tree (a transposition, or simply the wrong chapter), the builder
+  asks whether to carry on in that chapter instead, and says so while you're on such a position. Carrying
+  on there, this chapter keeps the line up to the move that transposes (so its gap is answered) and the
+  lines from that position go on in the other chapter. A position belongs to the chapter whose lines go on
+  from it, however it's reached; a chapter with only the move into it doesn't claim it, and a less
+  specific chapter never takes a more specific one's positions (a Zukertort chapter that gets to a Slav
+  Indian position by 1.Nf3 doesn't take the Slav Indian's lines). Gaps go the same way: a gap is the chapter's
+  whose position it is, opened by that chapter's own moves, whatever move order the coverage run found. Lines
+  already in a chapter that reach a more specific chapter's opening by another move order (1.Nf3 d5 2.d4
+  Nf6 3.c4 c6 in a Zukertort chapter is your Slav's 3.Nf3 Nf6), by position or by the opening's name, get
+  a **Move them there** link: what comes after that position joins the other chapter, and this chapter
+  keeps its moves up to it. A position still named for this chapter's own opening stays put. A live **coverage score** shows, for the
+  position you're on (the start position or any move you click), the share of games reaching it that stay
+  inside your prep until positions get rarer than 1 in N games — with a score per reply, recalculated as
+  you edit; once everything from a position is prepared it says **✓ Done** (100% only when it's all of it).
+  **Next gap** (at the top on a phone, beside ⋯, whatever the tab; under the board on a computer) goes to the
+  likeliest position you have no answer for yet and says how many are left; once you've answered one it lights
+  up to take you on to the next. Where you're on a gap, the explorer and the moves say so ("A gap: 1 in 40 games
+  reach here"), and the Coverage tab says how often this position is reached. At your goal it says **✓ Done to
+  1 in 200**, with *Go deeper* for the likeliest position past it, and finishing a chapter — the
+  last gap filled — sets off confetti (once per chapter and goal). Opened from a training session (Edit line),
+  the builder has just **Continue** where Next gap would be. Import PGN (with variations and comments),
+  `.pgn` files or public Lichess studies; export back to PGN. The address keeps the chapter and the
+  position you're on, so the Repertoire tab takes you back there after another tab (as the Games tab does
+  with the game you were reviewing), and so does reloading; tap the tab again for the overview.
+- **Opening names** (builder, game review, the Games list): above the moves, the opening the board's line is
+  in, as Lichess names it (ECO code too, e.g. *D10 Slav Defense: Exchange Variation, Boor Attack*), however
+  the position was reached. ✎ gives the position on the board your own name (*Naroditsky Variation* for
+  1.e4 c5 2.c3 d5 3.exd5 Nf6): it shows beside the book's name wherever a line or game reaches it, and syncs.
+- **Paste from your course** — *Paste* in the builder's header (on a phone, *Paste from your course* in the
+  menu) opens a box over the moves: select a line and its notes in your course, copy, and paste. It reads the
+  moves (with their numbers, from the start or from a move of the line on the board; figurines, 0-0, "9. ...
+  Be7", a PGN's comments and $n symbols too), the symbols after them (!, ?!, ±, +=) and each note, which runs
+  until the next move's number at the start of a line or a sentence ("the move 9.Nd5 is best" stays in the
+  note). Chessable copies a line's move numbers and notes but not its moves ("3." on a line of its own, then the
+  note): then the notes go on the board's line by their numbers (a note under White's number with no "3…" after
+  it is on Black's move; the last one is on the move of the chapter's side), and if the course's line goes
+  further than the board's, it says how many notes wait for their moves: play them on the board and they go on
+  too. Moves run together in a note ("with3.Nc3", "1.Nf3Nf62.g3") are spaced out, and the side lines a note
+  mentions (3...Bf5, 3...Bg4 4.Ne5) are links that show them on the board, to check and add if you want them.
+  A preview shows it all as a book would; *Add* saves the line into the chapter it belongs in and the notes on
+  its moves (in every chapter with the move, after any note already there; your own symbols stay).
+- **Your choices** — positions where you play more than one move: a chapter's alternatives, or a different move
+  in each of two chapters (two chapters reaching the same position, say). *Your choices N* on a chapter (or
+  *Go through them* where the hub says chapters disagree) opens the builder of all the color's chapters with a
+  panel over the moves that goes through them one at a time, likeliest first: each move with the chapters
+  it's in, whether you've learned it, when it was added, its note and plan, and how many moves only it leads
+  to. The board, explorers, Stockfish and coverage are all on the position. **Drop** a move (with the lines only
+  it leads to), or keep them and say **how often you play each**: evenly, or 1 in 3, 5, 10 or 20 of your games
+  there (a surprise weapon). That's also in a move's menu in the builder (*How often you play it here*), and a
+  move you play less than your others is underlined dotted.
+- **Weighing your moves** — under each move in *Your choices*, four things side by side, so you compare down
+  the list instead of trusting one grade: **At your level**, your expected score with it against Lichess
+  players at your rating, following your lines after it (your moves as often as you play each, their replies
+  as often as the database has them, its results where your lines end or get rarer than your goal; a result
+  from few games is pulled toward the position's average); **Engine**, how much it gives up against the best
+  move by Lichess's cloud analysis (a tenth of a pawn counts as equal, +5 the same as +7); **To know**, your
+  moves under it down to your goal, how many you've learned and the replies still open; and **Your games**
+  with it. A gambit can score well at your level and give up a pawn, a sound line can take twice the moves to
+  know: mark a move **on purpose** (there, in the list below, or in its menu in the builder: *I play this on
+  purpose*) and the evaluation it gives up stops being pointed out (◎ in the explorer). The explorer has
+  **To know** as a column (its Result bar already shows how each move scores). The idea comes from
+  Chessbook's repertoire statistics (effectiveness, soundness, learnability), kept as tradeoffs.
+- **Your moves at your level** (on the chapter cards of the Repertoire tab's *In games*) — per chapter: your
+  expected score at your level from where it starts, against the average from there (in whole percentage
+  points); the engine's check of where its lines end (after your move, at positions as common as your goal,
+  by Lichess's cloud analysis, else Stockfish when you ask), with an FM's rule of thumb for the bar: with
+  White a line should end at least equal (not −0.3 or worse), with Black no worse than about +1 for White;
+  how many moves there are to know and how many you've learned; and how many of your reviews of it over the
+  last 90 days you got right (*Reviews right*). The same for the whole color above the cards. Under them, the
+  lines that end below the bar (how far below times how often), each with *On purpose?* (a move marked so,
+  a gambit say, takes every line through it off the list) and a link to the line.
+- **Moves in your notes are links** — write moves in a note the way you'd say them ("I expected Bxc6 dxc6
+  (bxc6 d4 exd4) O-O and Black is fine"): nothing to mark. When the note isn't being edited, the moves that are
+  legal from the note's position show as links (`src/lib/noteMoves.ts`): a run of moves is played from where
+  the note's line left off, else from after the move the note is on, else from before it (another try there);
+  a move number ("20.Rad1", "19...Nc6") also finds that move of the game. Brackets after a move are a
+  variation instead of it, nested as deep as you like, and the line goes on after them; brackets around words
+  stay words; a comma ends a run (a list of separate ideas) and a new line starts over. Point at a move for its
+  position; in a game review, click it to show it on the board (*From your note: … ✕* goes back); elsewhere, tap
+  it to keep the small board open. Moves in a variation are a shade lighter. Click the words of a note to edit
+  it. In the review's answers, its scoresheet, the builder's notes (scoresheet and inline) and a move's note box.
+  Chessable's way of writing side lines works too, without brackets: a move number that goes back in the line is
+  a try instead of the move there ("3.dxc5 Qa5+ 3...dxc5 4.Qxd8+ Kxd8 4.Nc3": 3...dxc5 instead of 3...Qa5+, 4.Nc3
+  instead of 4.Qxd8+), counted from the line's first numbered move. A reply you leave out is filled in when it's
+  clear ("Rf8 still Rxf8. And now Qxh7": Kxf8 isn't written): the move written is the same side's again, and only
+  one reply makes it legal, or only one takes back on the square just taken on; otherwise nothing is guessed.
+  Clicked, a note's whole line steps with ← → (and ◀ ▶) on the review's board, back past its first move to the
+  game; Esc goes back too. Elsewhere, the small board kept open steps through the line with ← →, the line under
+  it, without moving the page's own board.
+- **Turn a note into lines** — in the builder, a move whose note has moves in it (a course's side note pasted in,
+  say) has *↳ Turn the note's moves into lines* in its right-click menu: the note's moves become side lines of
+  the chapter, each with the words after it as its comment, the way the note wrote them, and the note keeps the
+  words before its first move (`src/db/noteLines.ts`). Your moves in the new lines start out of training, as a
+  course's side notes do; turn any of them back on from its menu. In a game review the same menu item (on a
+  move of the game, or of a line you tried) makes the note's moves lines tried in the game, shown in brackets
+  under the move, each with the note's words after it; the moves in your answers to a moment's questions come
+  too, without their words, and the answers stay as they are (`src/lib/gameNoteLines.ts`). Words after a
+  variation's closing bracket go with the line it branched off, and a move the game itself played stays in
+  the note. Notes on the moves of a line you tried have their moves as links too.
+- **?! ? ?? on your lines** — the builder marks the inaccuracies, mistakes and blunders on the line you're
+  on, the way Lichess marks a game: how much of the mover's winning chances a move gives up against the best
+  move (the same curve and thresholds as the computer review), from Lichess's cloud analysis of each
+  position along the line (asked nearest the board first, a little apart, kept for the visit; the Stockfish
+  box's lines where it has looked). Point at a mark for the evaluations and the best move. Your own symbols
+  win, moves marked *on purpose* aren't marked, positions the cloud doesn't know get none, and nothing shows
+  while you play from memory. Off and on: **?!** beside Scoresheet / Inline (⋯ on a phone).
+- **Plans at line ends** — what you're aiming for once the moves run out (pawn breaks, where the pieces go,
+  the typical tactic). At the end of a line the builder asks for one under the moves (with the master games
+  from there, for ideas); a plan written earlier on the line covers the ends within 5 moves of it, and one
+  further back can be confirmed with "Still applies". Moves with a plan get a ◆. The Repertoire tab lists
+  the line ends still without a plan, likeliest first. Training: Learn shows where a new line is going up
+  front, and at a line's end you say the plan to yourself before "Show the plan" (the line waits for
+  Continue; ⚙ Recall plans turns it off) — or write one if it has none. Plans are found by position, so
+  transposed lines share them, and go into PGN exports as "[Plan] …" comments (and come back on import).
+- **Model games** (a chapter on the Repertoire tab) — a few master games kept with a chapter, about one per main
+  branch of its opening: you forget lines, but a whole game sticks. *Find model games* lists master games from
+  where the chapter's lines first branch (Lichess masters database, so it needs your Lichess account), your side's
+  wins first, then by your side's rating, with *Specialist* on a player who keeps coming back to the line. Only
+  games that play your moves wherever you have one, in any of your chapters of that color, are offered: each is
+  checked move by move (another move order back into your lines is fine; leaving them on the other side's
+  move, or where a line of yours ends, is too, but a game that gets back into them has to play your moves from
+  there). And a chapter's games stay in its opening: one that turns into another chapter's lines (a Closed
+  Sicilian that becomes an Open one with 3.Nf3 and 4.d4) is a model game for that chapter instead. Where most
+  of them leave your line, games are looked up again after your move there. A game kept before that, or since
+  your lines changed, says where it leaves them or which chapter it belongs with (*Move it there*), and the
+  study page says so at that move; on a phone it also shows the opening moves played for you. *Study*
+  plays one through: the other side's moves play by themselves and you guess your side's (a wrong guess shows the
+  game's move and goes on). At the end you write the plan in a sentence, which can also go on the end of your line
+  the game reached, and *Analyze on Lichess* is there for the engine check. Not drilled move by move. A new
+  chapter opens on its page, where the model games come first (Andras Toth: start an opening with a few model
+  games, then the lines). After a recent loss you came out of the opening level or better from, *From your
+  games* points back to the chapter's model game (the one studied longest ago, until you go over one), or to
+  finding one for that game: *Find one* lists strong games that went the way yours did, to the position where it
+  left your prep, and what they played from there (`src/lib/gameModels.ts`): the masters database's games
+  through that position, and Lumbra's games between 2200+ players that played exactly the same moves (the
+  structure index, matched on the stored move bytes), your side's wins first, then the strongest; where fewer
+  than four reached it, the games through where your prep ended too. *Add* keeps one with the chapter (a Lumbra
+  game with its first 30 moves; *Analyze on Lichess* opens its moves on Lichess's analysis board). *The chapter's*
+  goes to the chapter's own list, by its main lines.
+- **Coverage — "1 in N games"** (on the Repertoire tab) — assuming you play your prep and opponents answer like players
+  at your rating, how often does each position appear? Finds the opponent moves you'll face at least once
+  every N games that your repertoire doesn't answer (*gaps*), positions where it's your move with nothing
+  prepared, and the positions worth knowing cold. A color's run measures each of its chapters too (another
+  chapter's answer to a move counts); a repertoire has its own. Each chapter also covers the positions in
+  at least 1 in 20 of its own games — the games that reach its opening — so a rare opening still gets
+  prepared properly (Goal → change, on the Repertoire tab; 0 turns it off). Where you have several moves, your
+  games there are split between them evenly unless you say how often you play each (Your choices): a 1.d4
+  you play 1 game in 10 counts for that much, and so do the lines it transposes into. Sharp lines, where one rare move can
+  lose on the spot (the engine finds them, or you mark a move ⚡ in the builder), go 3× deeper than the
+  target by default; the same place sets that (no, 2×, 3×, 5× or 10×). It keeps itself up to date: when your
+  chapters change (on this device or another) or its settings do, it runs again in the background, so
+  Home's "lines you know well" bars and the Repertoire tab stay current. Optionally restrict training to positions
+  above the threshold.
+- **Weakest moves** (on the Repertoire tab) — your learned moves ranked by strength band and, within one, by a blend
+  of training accuracy, FSRS recall and difficulty, and slips in real games; *Drill* practices any line or
+  your weakest moves on demand.
+- **Out of book** (Study → Openings, at the bottom of its overview; counts as study, openings) — every game leaves book, and most rare
+  sidelines are worse moves you can work out at the board instead of memorizing. Five positions a set from your
+  own openings, right after an opponent's rare reply your lines don't have (Lichess games at your rating: at
+  least 20 games, at most 6% of the position's, rarer overall than your goal). Read it by five factors
+  (Advice Cabinet's: material, king safety, piece activity, center, pawn structure; tap who has the better of
+  each), then play a move: within half a pawn of the engine's best (Lichess's cloud, else Stockfish in the
+  browser) is good, within 1.2 playable. Nothing is scheduled. After each one, *Add … to your file* puts a move
+  in the chapter whose lines lead there, with your read as its note: the engine's best when yours wasn't good
+  (and yours too, if it was playable), else yours. **Build** opens the builder at the position (in the chapter
+  whose lines lead there) and comes back to the exercise, like Train's Edit line. The set ends with a card for
+  each position: the board, how you got there, your move and its verdict, the engine's best, Add and Build. In game review,
+  where a game left your lines on their move (or your line ended), **Work it out** does the same with that
+  position: the five factors, your plan in a sentence, then the engine's best moves, and *Add … to your file*
+  (the engine's move or yours) with the read as its note. Learn only takes it if the position is as common as
+  your goal, so a rare one stays in your file without being drilled (the one-move rule is about adding it).
+
+[← Back to the README](../README.md)
