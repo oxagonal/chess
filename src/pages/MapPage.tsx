@@ -136,7 +136,7 @@ export function RepertoireHub({
     <div className={`col map-page ${part ? `sheet-part part-${part}` : ''}`} style={{ gap: 14 }}>
       {(whole || part === 'chapters') && (
         <div className="row rep-head">
-          {!part && <h1 style={{ margin: 0 }}>Repertoire</h1>}
+          {!part && <h1 style={{ margin: 0 }}>Openings</h1>}
           <RepertoireActions color={color} colors={allColors} chapter={chapter} here={builder} onImport={() => setWizard(true)} />
         </div>
       )}

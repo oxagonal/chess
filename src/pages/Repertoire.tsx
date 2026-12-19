@@ -448,7 +448,7 @@ export function Builder({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialLine, initialAt]);
-  // Where you are, kept in the address (in place, not as a step for Back): the Repertoire tab brings
+  // Where you are, kept in the address (in place, not as a step for Back): the Openings tab brings
   // you back here from another tab, as the Games tab does, and so does reopening the page. Not when
   // opened from a training session, which has an address of its own. Written a moment after you stop
   // moving: Safari refuses more than 100 address changes in 30 seconds (holding an arrow key).
@@ -831,7 +831,7 @@ export function Builder({
   }
 
   if (loading) return <div className="muted">Loading…</div>;
-  if (!rep || !graph) return <Empty>Repertoire not found. <a href={href('repertoire')}>Back to list</a></Empty>;
+  if (!rep || !graph) return <Empty>Chapter not found. <a href={href('repertoire')}>Back to Openings</a></Empty>;
 
   const orientation: Color = flipped ? (rep.color === 'white' ? 'black' : 'white') : rep.color;
   /** A move's note with its moves as links (point at one for its position, tap to keep it open). */
@@ -993,8 +993,8 @@ export function Builder({
     <button
       className="small ghost back-btn"
       onClick={() => (withOverview ? setOverviewSignal((n) => n + 1) : backTo ? (window.location.hash = backTo) : navigate(''))}
-      title={withOverview ? 'Openings overview (or swipe left to right)' : `Back to ${backTo ? pageName(backTo) : 'Home'}`}
-      aria-label={withOverview ? 'Openings overview' : `Back to ${backTo ? pageName(backTo) : 'Home'}`}
+      title={withOverview ? 'Overview (or pull down from the top)' : `Back to ${backTo ? pageName(backTo) : 'Home'}`}
+      aria-label={withOverview ? 'Overview' : `Back to ${backTo ? pageName(backTo) : 'Home'}`}
     >
       ‹
     </button>
@@ -1138,7 +1138,7 @@ export function Builder({
           <div className="menu-sep" />
           {!onDone && (
             <MenuGroup label={colorMode ? 'These chapters' : 'This chapter'}>
-              <button onClick={() => openScope(rep.id)}>Its page: gaps, weak moves, model games</button>
+              <button onClick={() => openScope(rep.id)}>Its overview: gaps, weak moves, model games</button>
               <button onClick={() => navigate('linesmap', { scope: colorMode ? rep.color : rep.id, at: line.slice(0, cursor).map((m) => m.san).join(' ') })}>Map of your lines</button>
               {chapterActions}
             </MenuGroup>
@@ -1167,7 +1167,7 @@ export function Builder({
           <a className="btn small" href={href('train', { rep: rep.id, mode: 'review' })}>
             Review <span className="badge due">{dueCount}</span>
           </a>
-          <a className="btn small" href={scopeHref(rep.id)} title="How well you know this, its gaps and your weakest moves (the Repertoire tab's overview)">
+          <a className="btn small" href={scopeHref(rep.id)} title="The overview: how well you know this, its gaps and your weakest moves">
             Overview
           </a>
           {!pasting && !zen && (
@@ -1183,7 +1183,7 @@ export function Builder({
           <a className="btn small" href={href('linesmap', { scope: colorMode ? rep.color : rep.id })} title="Your lines as a map: where your games go most, where move orders meet, weak patches">
             Map
           </a>
-          <a className="btn small" href={href('repertoire')} title="All your chapters (the Repertoire tab)">
+          <a className="btn small" href={href('repertoire')} title="All your chapters, in the Openings overview">
             All
           </a>
           {chapterActions && <MoreMenu label="Chapter">{chapterActions}</MoreMenu>}
@@ -1741,7 +1741,7 @@ export function Builder({
       {!zen && header}
       {zen && <div className="builder-head" />}
       <div className="studio-wrap">
-        <Suspense fallback={<div className="muted small">Loading the studio…</div>}>
+        <Suspense fallback={<div className="muted small">Loading the builder…</div>}>
           <Studio storageKey="builder-studio-v1" panels={studioPanels} defaultLayout={defaultBuilderLayout} resetSignal={layoutVersion} />
         </Suspense>
       </div>
@@ -2228,7 +2228,7 @@ function RepAnnotationMenu({ target, onClose, onDelete }: { target: RepAnnotatio
             title={
               move.deeper
                 ? 'Prepare this line to your usual coverage goal again'
-                : `A sharp line, where not knowing a rare move loses at once: from here on, positions need an answer when they come up ${deep} times less often than your goal (1 in 800 → 1 in ${(800 * deep).toLocaleString()}). You can change how much deeper on the Repertoire tab, under Goal → change.`
+                : `A sharp line, where not knowing a rare move loses at once: from here on, positions need an answer when they come up ${deep} times less often than your goal (1 in 800 → 1 in ${(800 * deep).toLocaleString()}). You can change how much deeper in the overview's Coverage, under Goal → change.`
             }
             onClick={() => {
               void setDeeper(move, !move.deeper);

@@ -169,7 +169,7 @@ export function useToday(): TodayStep[] | undefined {
             id: 'openings',
             title: 'Openings',
             detail: fresh ? 'All caught up, and today’s new moves are learned' : 'All caught up',
-            action: 'Repertoire',
+            action: 'Openings',
             next: 'Your repertoire',
             href: href('repertoire'),
             done: true,
