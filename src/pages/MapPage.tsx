@@ -44,7 +44,7 @@ import { likeliestAcross } from '../lib/byColor';
 import type { Chapter, Collection, GapBoost } from '../lib/types';
 import type { RepGraph } from '../lib/graph';
 import type { PrepGame } from '../lib/prepPayoff';
-import { href, navigate, openScope, replaceHash } from '../router';
+import { href, navigate, openBuilder, openScope, replaceHash } from '../router';
 import { ChapterMenu, ChapterPanelView, RepertoireActions, RepertoireSets, type ChapterPanel } from './RepertoireHome';
 import { ImportWizard } from '../components/ImportWizard';
 import { ChapterSection, CoverageHeadline, MemoryHeadline, runScopeOf, useMapData, type MapData } from './RepertoireMap';
@@ -81,10 +81,17 @@ function remember(key: string, value: string) {
 export type HubPart = 'todo' | 'chapters' | 'progress' | 'all';
 
 /**
- * The openings overview. `part` (the phone's sheet under the builder): just that part of it, for the scope
- * `scope` (the builder's), and the scope picker opens the builder there; without it, the whole page.
+ * The openings overview. `part` (the phone's sheet over the builder, the builder's Overview pane): just that part
+ * of it, for the scope `scope` (the builder's), and the scope picker opens the builder there (`onPick`, else the
+ * phone's way); without it, the whole page.
  */
-export function RepertoireHub({ route, part, scope: forced }: PageProps & { part?: HubPart; scope?: string }) {
+export function RepertoireHub({
+  route,
+  part,
+  scope: forced,
+  onPick,
+  builder,
+}: PageProps & { part?: HubPart; scope?: string; onPick?: (scope: string) => void; /** The builder it's over (the phone's pull-down, the Overview pane). */ builder?: string }) {
   const { chapters, collections } = useChaptersAndSets();
   const settings = useSettings();
   const [wizard, setWizard] = useState(false);
@@ -124,13 +131,13 @@ export function RepertoireHub({ route, part, scope: forced }: PageProps & { part
     });
   };
   // In the sheet, the scope picker takes the builder there (a collection or all chapters: the sheet's own).
-  const pick = (id: string) => (part ? onPickInSheet(id, part) : openScope(id));
+  const pick = (id: string) => (onPick ? onPick(id) : part ? onPickInSheet(id, part) : openScope(id));
   return (
     <div className={`col map-page ${part ? `sheet-part part-${part}` : ''}`} style={{ gap: 14 }}>
       {(whole || part === 'chapters') && (
         <div className="row rep-head">
           {!part && <h1 style={{ margin: 0 }}>Repertoire</h1>}
-          <RepertoireActions color={color} colors={allColors} chapter={chapter} onImport={() => setWizard(true)} />
+          <RepertoireActions color={color} colors={allColors} chapter={chapter} here={builder} onImport={() => setWizard(true)} />
         </div>
       )}
       {wizard && <ImportWizard chapters={chapters} onClose={() => setWizard(false)} />}
@@ -850,7 +857,7 @@ function ChapterList({
                 </button>
               )}
               <ChapterMenu chapter={ch} onPanel={setPanel}>
-                <button onClick={() => navigate(`repertoire/${ch.id}`)}>Edit in the builder</button>
+                <button onClick={() => openBuilder(ch.id)}>Edit in the builder</button>
                 {has && (c?.due || c?.fresh) ? <button onClick={drill}>Drill the whole chapter ▸</button> : null}
               </ChapterMenu>
             </span>

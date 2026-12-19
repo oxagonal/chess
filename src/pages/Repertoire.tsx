@@ -44,7 +44,7 @@ import { EvalBar } from '../components/EvalBar';
 import { FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
 import { BoardControls, PaneButton, StepButtons, TOUCH_QUERY, useBoardWidth } from '../components/BoardControls';
 import { RepertoireHub } from './MapPage';
-import { OpeningsOverview, OverviewPull, type OverviewRequest } from '../components/OpeningsOverview';
+import { OpeningsOverview, OverviewPane, OverviewPull, type OverviewRequest } from '../components/OpeningsOverview';
 import { defaultScope } from '../components/ScopeSelect';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { InlineMoves } from '../components/InlineMoves';
@@ -63,6 +63,7 @@ import { BAR_ICONS, STEP_ICONS } from '../components/icons';
 import { backTarget, href, navigate, openScope, pageName, pageOf, replaceHash, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
 import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
+import { atOf, keptLine, lastBuilder, rememberBuilder, type BuilderPlace } from '../lib/builderPlace';
 import { deeperFactor, myShareOf, myShares, oneIn, oneInShort, pct } from '../lib/coverage';
 import { coverageMatchesSettings, isCoverageFresh, reachAlongLine, runCoverageForGraph, sourceLabel, statsProvider } from '../services/coverage';
 import { sharpProvider } from '../services/sharpness';
@@ -83,58 +84,47 @@ export function RepertoirePage({ route }: PageProps) {
   const phone = useMediaQuery(PHONE_QUERY);
   const { chapters, collections } = useChaptersAndSets();
   const settings = useSettings();
-  // Keyed by chapter: switching chapters starts the builder afresh at the line it was opened with.
-  if (id)
+  // Keyed by chapter: switching chapters starts the builder afresh at the line it was opened with. Opened from
+  // the overview (`?keep`, no line): where you were, in this builder, else at the position you were on in the
+  // last one, if this one has it.
+  if (id) {
+    const last = route.query.has('keep') && !route.query.get('line') ? lastBuilder() : undefined;
+    const same = last?.id === id;
     return (
       <Builder
         key={id}
         repId={id}
-        initialLine={route.query.get('line') ?? ''}
-        initialAt={route.query.get('at') ?? undefined}
+        initialLine={(same ? last.line : route.query.get('line')) ?? ''}
+        initialAt={(same ? last.at : route.query.get('at')) ?? undefined}
+        keep={same ? undefined : last}
         choices={route.query.get('choices') ?? undefined}
       />
     );
+  }
   // A phone: the Openings tab is the builder, with the overview pulled down over it. The address's scope (a
   // chapter's or a color's builder; a set's color, all chapters the last builder) opens it.
   if (phone) {
     if (!chapters || !collections || !settings.loaded) return null;
     const open = phoneBuilder(route, chapters, collections, settings);
     if (open)
-      return <Builder key={open.id} repId={open.id} initialLine={open.line ?? ''} initialAt={open.at} sheet={open.sheet} />;
+      return <Builder key={open.id} repId={open.id} initialLine={open.line ?? ''} initialAt={open.at} keep={open.keep} sheet={open.sheet} />;
   }
   return <RepertoireHub route={route} />;
-}
-
-const LAST_BUILDER = 'chess-prep:lastBuilder';
-/** The builder you were last in on this device, and where in it: the phone's Openings tab opens there. */
-function rememberBuilder(b: { id: string; line: string; at?: string }) {
-  try {
-    localStorage.setItem(LAST_BUILDER, JSON.stringify(b));
-  } catch {
-    /* storage unavailable: it opens on the first color next time */
-  }
-}
-function lastBuilder(): { id: string; line?: string; at?: string } | undefined {
-  try {
-    const b = JSON.parse(localStorage.getItem(LAST_BUILDER) ?? 'null');
-    return b && typeof b.id === 'string' ? b : undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 /**
  * Which builder #/repertoire opens on a phone, and whether it opens its overview: `?scope=` (a chapter: its
  * builder; a color or a set: that color's; all chapters: the last builder) or `?view=` opens the overview, for
- * that scope (on that view); without them, the last builder, where you were. Undefined: no chapters yet (the
- * overview's page says how to start).
+ * that scope (on that view); without them, the last builder, where you were. Another builder than the last
+ * keeps the position you were on, if it has it (`keep`). Undefined: no chapters yet (the overview's page says
+ * how to start).
  */
 function phoneBuilder(
   route: PageProps['route'],
   chapters: readonly Chapter[],
   collections: readonly Collection[],
   settings: Parameters<typeof scopeOf>[3],
-): { id: string; line?: string; at?: string; sheet?: OverviewRequest } | undefined {
+): { id: string; line?: string; at?: string; keep?: BuilderPlace; sheet?: OverviewRequest } | undefined {
   const fallback = defaultScope(chapters);
   if (!fallback) return undefined;
   const last = lastBuilder();
@@ -148,7 +138,7 @@ function phoneBuilder(
     const scope = scopeOf(asked, chapters, collections, settings);
     if (scope) id = scope.kind === 'chapter' ? scope.id : scope.color;
   }
-  const where = last && last.id === id ? { line: last.line, at: last.at } : {};
+  const where = last && last.id === id ? { line: last.line, at: last.at } : { keep: last };
   if (!asked && !part && !view) return { id, ...where };
   const sheet: OverviewRequest = { scope: asked ?? undefined, view, token: route.query.toString() };
   return { id, ...where, sheet };
@@ -177,12 +167,6 @@ function lineFromSans(sans: string[]): LineMove[] {
   return out;
 }
 
-/** The ?at= of a builder address: how far along its line you are (all of it if missing or bad). */
-const atOf = (at: string | undefined, length: number) => {
-  const n = at === undefined ? NaN : Number(at);
-  return Number.isInteger(n) && n >= 0 && n < length ? n : length;
-};
-
 const toEdges = (l: LineMove[]) => l.map((m) => ({ fromKey: m.fromKey, toKey: m.key, san: m.san, uci: m.uci }));
 
 /** Another chapter's own part of the tree (chapterTerritory), with the chapter and its graph. */
@@ -205,10 +189,13 @@ export function Builder({
   doneLabel,
   choices,
   sheet,
+  keep,
 }: {
   repId: string;
   initialLine: string;
   initialAt?: string;
+  /** Opened without a line from another builder's place: start at the position you were on there, if this tree has it. */
+  keep?: BuilderPlace;
   onDone?: () => void;
   /** The way back (`onDone`), when it isn't to a training session. */
   doneLabel?: string;
@@ -472,10 +459,10 @@ export function Builder({
     lastInitial.current = `${sans}@${at ?? ''}`; // (already there: no re-sync)
     const t = setTimeout(() => {
       replaceHash(href(`repertoire/${repId}`, { line: sans || undefined, at, choices: reviewing ? (reviewing.chapter ?? 'all') : undefined }));
-      rememberBuilder({ id: repId, line: sans, at });
+      rememberBuilder({ id: repId, line: sans, at, color: rep?.color });
     }, 300);
     return () => clearTimeout(t);
-  }, [line, cursor, repId, onDone, reviewing]);
+  }, [line, cursor, repId, onDone, reviewing, rep?.color]);
 
   const key = cursor === 0 ? START_KEY : line[cursor - 1].key;
   const pos = useMemo(() => posFromFen(key)!, [key]);
@@ -829,6 +816,19 @@ export function Builder({
     return choicePositions(g, { chapter: colorMode ? undefined : rep.id }).filter((c) => !c.settled).length;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [colorMode, graph, colorGraph, rep?.id, onDone]);
+
+  // Opened from another builder's place (`keep`): once the tree is loaded, at the position you were on there if
+  // it has it (before anything is drawn: React redraws at once, nothing shows the start first).
+  const [keepPending, setKeepPending] = useState(!!keep);
+  if (keepPending && !loading && graph && rep) {
+    setKeepPending(false);
+    const k = keptLine(graph, rep.color, keep);
+    if (k) {
+      const l = lineFromSans(k.sans);
+      setLine(l);
+      setCursor(Math.min(k.at, l.length));
+    }
+  }
 
   if (loading) return <div className="muted">Loading…</div>;
   if (!rep || !graph) return <Empty>Repertoire not found. <a href={href('repertoire')}>Back to list</a></Empty>;
@@ -1731,6 +1731,9 @@ export function Builder({
       fitHeight: true,
       render: () => (zen ? hidden : coverageBox),
     },
+    // The Openings overview of this chapter or color (the phone's pull-down overview): a tab beside Chapters (in
+    // layouts saved before it, added there once, else beside the explorer or the moves).
+    { type: 'overview', title: 'Overview', joins: ['chapters', 'explorer', 'moves'], render: () => (zen ? hidden : <OverviewPane builder={repId} />) },
   ];
 
   return (
@@ -1747,7 +1750,8 @@ export function Builder({
 }
 
 /**
- * Board on the left (coverage under it); Stockfish, moves and the explorer stacked on the right. In a
+ * Board on the left (coverage under it); Stockfish, moves and the explorer stacked on the right (Chapters and
+ * the Overview as tabs beside the explorer). In a
  * narrow window the board is as big as fits beside a 320px column (coverage goes in with the explorer);
  * when there's room under it (a window taller than wide), the explorer runs along the bottom instead.
  */
@@ -1765,6 +1769,7 @@ function defaultBuilderLayout(api: DockviewApi, narrow: boolean) {
     add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
     add('explorer', 'Explorer', under ? { direction: 'below' } : { referencePanel: 'moves', direction: 'below' });
     add('chapters', 'Chapters', { referencePanel: 'explorer', direction: 'within' });
+    add('overview', 'Overview', { referencePanel: 'explorer', direction: 'within' });
     add('coverage', 'Coverage', { referencePanel: 'explorer', direction: 'within' });
     api.getPanel('explorer')?.api.setActive();
     api.getPanel('board')?.group.api.setSize({ width: board + 16 });
@@ -1778,6 +1783,7 @@ function defaultBuilderLayout(api: DockviewApi, narrow: boolean) {
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
   add('explorer', 'Explorer', { referencePanel: 'moves', direction: 'below' });
   add('chapters', 'Chapters', { referencePanel: 'explorer', direction: 'within' });
+  add('overview', 'Overview', { referencePanel: 'explorer', direction: 'within' });
   api.getPanel('explorer')?.api.setActive();
   add('coverage', 'Coverage', { referencePanel: 'board', direction: 'below' }, { initialHeight: 96 });
   // Stockfish starts at the height of a header and three lines (it snaps to its content anyway).

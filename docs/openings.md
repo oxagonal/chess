@@ -74,6 +74,18 @@ Your repertoire: chapters and repertoires, the builder, the overview (Repertoire
     its games). Then the places your games leave your lines that you haven't
     answered yet, with one thing to do each (Drill, Answer, Extend) and, for one chapter, its latest games;
     then the lines that end below the engine's bar (below).
+- **The Overview pane** (the builder on a computer or an iPad) — the same overview as the phone's pull-down, as
+  one of the builder's panes, for the builder's chapter or color: from your games, today's reviews, the chapters,
+  gaps, the map and the rest, with Memory, Coverage and In games. It starts as a tab beside Chapters (beside the
+  explorer), so it takes no room from the board; the **+** of any pane adds it back once closed, and a layout
+  saved before it existed gets it beside Chapters once. Its scope picker opens that chapter's builder (or the
+  color's, for a color or a repertoire, with the pane on that repertoire; *All chapters* stays in the builder
+  you're in), and a chapter's name in it does the same instead of leaving the builder.
+- **Opening a builder keeps your position** — from the overview (*Open in builder*, *Open all White*, a chapter's
+  *Edit in the builder*, the scope picker of the phone's pull-down or the Overview pane, a chapter's name on a
+  phone), the builder opens on the line you were on in the last builder you used, when it has that position: your
+  line where all its moves are in that builder, else its own way there. The same builder opens where you left it;
+  the other color, or a builder without that position, opens at the start.
 - **Map of your lines** (Study → Openings, at the bottom of the overview; *Map* in the builder) — the whole
   repertoire of a scope (all chapters, White, Black, a set or a chapter; all chapters is White's map, then
   Black's) at every depth, as branches: the old circle unwrapped,

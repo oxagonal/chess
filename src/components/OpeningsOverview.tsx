@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { RepertoireHub } from '../pages/MapPage';
-import type { Route } from '../router';
+import { openBuilder, type Route } from '../router';
+import { ALL_SCOPE, scopeOf, useChaptersAndSets } from '../db/scopes';
+import { useSettings } from '../db/settings';
 
 /** A pull faster than this (px per ms) goes through, however short. */
 const FLICK = 0.4;
@@ -177,7 +179,7 @@ export function OpeningsOverview({
             <h2>Overview</h2>
           )}
         </div>
-        <div className="ov-body">{shown && <RepertoireHub key={scope} route={route} part="all" scope={scope} />}</div>
+        <div className="ov-body">{shown && <RepertoireHub key={scope} route={route} part="all" scope={scope} builder={own} />}</div>
         {/* The way back: a grabber saying Builder (as the builder's top says Overview): tap it or push it up. */}
         <div
           className="ov-sheet-foot"
@@ -212,3 +214,48 @@ export function OverviewPull({ children }: { children: ReactNode }) {
     </div>
   );
 }
+
+/**
+ * The scope picked in the Overview pane that opened another builder (a set of chapters: its color's), for the
+ * new builder's pane to show: the builder's own scope otherwise.
+ */
+let picked: { builder: string; scope: string } | undefined;
+
+/**
+ * The Overview as a pane of the builder's studio (a computer, an iPad): the same page as the phone's pull-down
+ * overview, for the builder's chapter or color. Its scope picker opens that builder (a chapter's, or the color's
+ * for a color or a set, with the pane on that set; all chapters stays in this builder), keeping your position
+ * when that builder has it; links to another overview (`#/repertoire?scope=…&view=…`) do the same in the pane
+ * instead of leaving the builder. (Memo: the builder redraws at every move; the overview needn't.)
+ */
+export const OverviewPane = memo(function OverviewPane({ builder }: { builder: string }) {
+  const { chapters, collections } = useChaptersAndSets();
+  const settings = useSettings();
+  const [scope, setScope] = useState(() => (picked?.builder === builder ? picked.scope : builder));
+  const [view, setView] = useState<{ view: string; token: number }>();
+  const pick = (id: string) => {
+    const s = id === ALL_SCOPE || !chapters || !collections ? undefined : scopeOf(id, chapters, collections, settings);
+    const target = !s ? builder : s.kind === 'chapter' ? s.id : s.color;
+    picked = { builder: target, scope: id };
+    if (target === builder) setScope(id);
+    else openBuilder(target);
+  };
+  const onClickCapture = (e: MouseEvent) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const m = /^#\/repertoire\/?\?(.*)$/.exec((e.target as Element).closest('a[href]')?.getAttribute('href') ?? '');
+    if (!m) return;
+    const q = new URLSearchParams(m[1]);
+    const to = q.get('scope');
+    const v = q.get('view');
+    if (!to && !v) return;
+    e.preventDefault();
+    if (v) setView({ view: v, token: Date.now() });
+    if (to && to !== scope) pick(to);
+  };
+  const route: Route = { path: ['repertoire'], query: new URLSearchParams(view ? { view: view.view, t: String(view.token) } : {}) };
+  return (
+    <div className="ov-pane" onClickCapture={onClickCapture}>
+      <RepertoireHub key={scope} route={route} part="all" scope={scope} onPick={pick} builder={builder} />
+    </div>
+  );
+});

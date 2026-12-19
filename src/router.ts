@@ -117,3 +117,10 @@ export function navigate(path: string, query?: Record<string, string | undefined
  */
 export const scopeHref = (scope?: string) => href('repertoire', scope ? { scope } : undefined);
 export const openScope = (scope?: string) => navigate('repertoire', scope ? { scope } : undefined);
+
+/**
+ * A builder (a chapter's id, or 'white' / 'black') opened from the overview: where you were in it, else at the
+ * position you were on in the last builder you used, when this one has it (lib/builderPlace).
+ */
+export const builderHref = (id: string) => href(`repertoire/${id}`, { keep: '1' });
+export const openBuilder = (id: string) => (window.location.hash = builderHref(id));
