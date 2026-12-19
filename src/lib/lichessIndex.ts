@@ -1,9 +1,10 @@
 /**
- * Our own copy of the Lichess opening explorer: a sample of a month of rated Lichess games (Lichess's open
- * database, public domain), counted position by position for every rating band and speed the explorer
- * has, built by gamesdb/lichess.ts and deployed as static sites (gamesdb/LICHESS.md). Coverage runs and the
- * Lichess tab read it first: no login, no rate limit, files fetched in parallel. Positions it doesn't have
- * (rarer than its minimum, or deeper than its last ply) still come from the live explorer.
+ * Our own copy of the Lichess opening explorer: a month of rated Lichess games (Lichess's open database,
+ * public domain; every game, or one in `sample`), counted position by position for every rating band and
+ * speed the explorer has, built by gamesdb/lichess.ts and deployed as static sites (gamesdb/LICHESS.md).
+ * Coverage runs and the Lichess tab read it first: no login, no rate limit, files fetched in parallel.
+ * Positions it doesn't have (rarer than its minimum, or deeper than its last ply) still come from the live
+ * explorer.
  *
  * This is the format both sides share. The number of files and the sites they're spread over are in the
  * manifest, so a rebuild can change them without an app update.
@@ -53,7 +54,7 @@ export interface LichessIndexManifest {
   source: string;
   sourceUrl: string;
   license: string;
-  /** Games in the month, games read (one in `sample`), positions kept. */
+  /** Games in the month, games counted (all of them, or one in `sample`), positions kept. */
   monthGames: number;
   sample: number;
   games: number;

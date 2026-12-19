@@ -1,3 +1,9 @@
 {
-  "hosts": ["https://tabiya-lichess-0.oxagon.workers.dev", "https://tabiya-lichess-1.oxagon.workers.dev"]
+  "hosts": [
+    "https://tabiya-lichess-0.oxagon.workers.dev",
+    "https://tabiya-lichess-1.oxagon.workers.dev",
+    "https://tabiya-lichess-2.oxagon.workers.dev",
+    "https://tabiya-lichess-3.oxagon.workers.dev",
+    "https://tabiya-lichess-4.oxagon.workers.dev"
+  ]
 }

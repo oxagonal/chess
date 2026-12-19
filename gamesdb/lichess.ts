@@ -2,41 +2,38 @@
  * Exports a month of Lichess's open database (https://database.lichess.org, public domain) into our own
  * Lichess explorer: src/lib/lichessIndex.ts is the format, LICHESS.md the how-to. It reads the month's
  * .pgn.zst straight from Lichess (or a file you downloaded), unpacking it as it goes, so nothing big is
- * stored; it keeps one game in `--sample` (every Nth game of the month, so the sample is spread over it).
+ * stored. It counts every game of the month (`--sample N` keeps one game in N, spread over the month).
  *
- *   npm run export:lichess -- [--month 2026-11] [--sample 8] [--hosts <url>,<url>,…] [file.pgn.zst | URL]
+ *   npm run export:lichess -- [--month 2026-11] [--sample 1] [--max-ply 30] [--min-games 3] [--shards N]
+ *                             [--workers N] [--tmp <folder>] [--hosts <url>,<url>,…] [file.pgn.zst | URL]
  *
- * Pass 1 plays each kept game's first moves and counts each position's moves by rating band and speed, in
- * memory; whenever that gets big the counts go to 256 temporary files (by the file the position will be
- * in). Pass 2 adds up each temporary file, drops positions with fewer than `--min-games`, and writes the
- * position files, spread over the hosts' folders (file n in host n % hosts).
+ * The main thread downloads and unpacks the month and hands batches of games to worker threads
+ * (gamesdb/lichessWorker.ts, one per core but one). Pass 1: each worker plays its games' first moves and counts
+ * each position's moves by rating band and speed in memory; whenever that gets big, the counts go to its
+ * temporary files, compressed, in 256 groups (by the file the position will be in). Pass 2: the workers take
+ * the groups one by one, add up each group's counts from every worker, drop positions with fewer than
+ * `--min-games`, and write the position files, spread over the hosts' folders (file n in host n % hosts).
+ * gamesdb/lichessCount.ts has the counting and the temporary files' format.
  */
-import { appendFileSync, copyFileSync, createReadStream, existsSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, createReadStream, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { availableParallelism } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
 import * as zlib from 'node:zlib';
-import { Chess } from 'chessops/chess';
-import { parseSan } from 'chessops/san';
-import { keyOf, stdUci } from '../src/lib/chess';
-import { hashParts, hexOf, type StoredMove } from '../src/lib/otbExplorer';
-import { bandIndex, cellOf, LICHESS_INDEX_FORMAT, shardOfParts, speedOf, type LichessIndexFile, type LichessIndexManifest } from '../src/lib/lichessIndex';
-import { movetextSans } from './export';
-import { codeUci, moveCode } from './positions';
+import { LICHESS_INDEX_FORMAT, type LichessIndexManifest } from '../src/lib/lichessIndex';
+import { SUPER } from './lichessCount';
+import type { FromWorker, ToWorker, WorkerSetup } from './lichessWorker';
 
 export const LICHESS_DB = 'https://database.lichess.org/standard';
-/** Temporary files (each holds the positions of shards / SUPER position files). */
-const SUPER = 256;
-/** One count in a temporary file: fingerprint (2 × 4 bytes), move, cell, then White wins, draws, Black wins. */
-const RECORD = 24;
-const RESULT_INDEX: Record<string, 0 | 1 | 2> = { '1-0': 0, '1/2-1/2': 1, '0-1': 2 };
 
 export interface LichessExportOptions {
   /** A .pgn.zst file or URL (default: the month's file on database.lichess.org). */
   input?: string;
   month: string;
   out: string;
-  /** Keep one game in this many. */
+  /** Keep one game in this many (1: every game). */
   sample?: number;
   maxPly?: number;
   minGames?: number;
@@ -48,6 +45,12 @@ export interface LichessExportOptions {
   headersFile?: string;
   /** Stop after this many games of the month (to try it out). */
   limit?: number;
+  /** Worker threads (default: one per core but one, for the download and unpacking). */
+  workers?: number;
+  /** Where the temporary files go (default: a folder in `out`); a month at 30 plies makes about 16 GB. */
+  tmp?: string;
+  /** log2 of each worker's counting table's slots (25: 768 MB each; fewer, smaller and more temporary files). */
+  tableBits?: number;
   log?: (msg: string) => void;
 }
 
@@ -152,51 +155,172 @@ export async function* withoutSkippableFrames(chunks: AsyncIterable<Buffer>): As
   }
 }
 
-/** The games in a PGN byte stream, one in `sample` (the others are only counted, never decoded). */
-export async function* sampledGames(bytes: AsyncIterable<Buffer>, sample: number, counter: { games: number }, limit = Infinity): AsyncGenerator<{ headers: Record<string, string>; movetext: string }> {
+/**
+ * The games in a PGN byte stream, in batches of whole games (each from its "\n[Event "), about `batchBytes`
+ * each; one game in `sample` (the others are only counted). `counter.games` counts every game read.
+ */
+export async function* gameBatches(bytes: AsyncIterable<Buffer>, sample: number, counter: { games: number }, limit = Infinity, batchBytes = 4 << 20): AsyncGenerator<Buffer> {
   const marker = Buffer.from('\n[Event "');
   let carry: Buffer = Buffer.from('\n');
-  const parse = (text: string) => {
-    const headers: Record<string, string> = {};
-    const blank = text.indexOf('\n\n');
-    const head = blank < 0 ? text : text.slice(0, blank);
-    for (const line of head.split('\n')) {
-      const m = line.match(/^\[(\w+)\s+"((?:[^"\\]|\\.)*)"\s*\]/);
-      if (m) headers[m[1]] = m[2];
+  let parts: Buffer[] = [];
+  let partsBytes = 0;
+  /** Whole games out of `data` (to its end when `final`); the last one, unfinished, goes back to `carry`. */
+  const take = (data: Buffer, final: boolean): Buffer | undefined => {
+    const starts: number[] = [];
+    for (let i = data.indexOf(marker); i >= 0; i = data.indexOf(marker, i + 1)) starts.push(i);
+    let stop = data.length;
+    if (!final) {
+      const last = starts.pop();
+      if (last === undefined) {
+        carry = data;
+        return undefined;
+      }
+      carry = data.subarray(last);
+      stop = last;
+    } else if (starts.length && data.length - starts[starts.length - 1] <= marker.length) stop = starts.pop()!;
+    if (!starts.length) return undefined;
+    const end = (k: number) => (k + 1 < starts.length ? starts[k + 1] : stop);
+    if (sample === 1 && counter.games + starts.length <= limit) {
+      counter.games += starts.length;
+      return copyOf(data.subarray(starts[0], stop));
     }
-    return { headers, movetext: blank < 0 ? '' : text.slice(blank + 2) };
+    const kept: Buffer[] = [];
+    for (let k = 0; k < starts.length && counter.games < limit; k++) if (counter.games++ % sample === 0) kept.push(data.subarray(starts[k], end(k)));
+    return kept.length ? copyOf(Buffer.concat(kept)) : undefined;
   };
   for await (const chunk of bytes) {
-    const data = carry.length ? Buffer.concat([carry, chunk]) : chunk;
-    let start = data.indexOf(marker);
-    if (start < 0) {
-      carry = data;
-      continue;
-    }
-    for (;;) {
-      const next = data.indexOf(marker, start + 1);
-      if (next < 0) break;
-      if (counter.games++ % sample === 0) yield parse(data.toString('utf8', start + 1, next));
-      if (counter.games >= limit) return;
-      start = next;
-    }
-    carry = data.subarray(start);
+    parts.push(chunk);
+    partsBytes += chunk.length;
+    if (partsBytes < batchBytes) continue;
+    const batch = take(Buffer.concat([carry, ...parts]), false);
+    parts = [];
+    partsBytes = 0;
+    if (batch) yield batch;
+    if (counter.games >= limit) return;
   }
-  if (carry.length > marker.length && counter.games++ % sample === 0) yield parse(carry.toString('utf8', 1));
+  const batch = take(Buffer.concat([carry, ...parts]), true);
+  if (batch) yield batch;
+}
+
+/** A buffer of its own (not a view of a bigger one, nor from Node's pool), to hand to a worker thread. */
+function copyOf(b: Buffer): Buffer {
+  const out = Buffer.allocUnsafeSlow(b.length);
+  b.copy(out);
+  return out;
+}
+
+/**
+ * The worker threads: batches of games go to the least busy one (at most `ahead` waiting each); pass 2's
+ * groups to whichever is free.
+ */
+class Workers {
+  private readonly threads: Worker[];
+  private readonly replies: { ok: (m: FromWorker) => void; fail: (e: Error) => void }[][];
+  private readonly waiting: (() => void)[] = [];
+  private failed?: Error;
+  private closing = false;
+  games = 0;
+  skipped = 0;
+  readonly tmpBytes: number[];
+
+  constructor(n: number, setup: Omit<WorkerSetup, 'id' | 'workers'>, private readonly ahead = 3) {
+    // Under tsx (npm run export:lichess) the threads inherit its loader; elsewhere (the tests) they're given it.
+    const execArgv = process.execArgv.some((a) => a.includes('tsx')) ? undefined : [...process.execArgv, '--import', 'tsx'];
+    this.tmpBytes = new Array(n).fill(0);
+    this.replies = Array.from({ length: n }, () => []);
+    this.threads = Array.from({ length: n }, (_, id) => {
+      const w = new Worker(new URL('./lichessWorker.ts', import.meta.url), { workerData: { ...setup, id, workers: n } satisfies WorkerSetup, execArgv });
+      w.on('message', (m: FromWorker) => {
+        if (m.type === 'error') return this.fail(new Error(`worker ${id}: ${m.message}`));
+        this.replies[id].shift()?.ok(m);
+      });
+      w.on('error', (e: Error) => this.fail(e));
+      w.on('exit', (code) => {
+        if (!this.closing) this.fail(new Error(`worker ${id} stopped (exit code ${code})`));
+      });
+      return w;
+    });
+  }
+
+  private fail(e: Error) {
+    if (this.failed) return;
+    this.failed = e;
+    for (const q of this.replies) q.splice(0).forEach((r) => r.fail(e));
+    this.waiting.splice(0).forEach((f) => f());
+  }
+
+  private ask(id: number, m: ToWorker, transfer: ArrayBuffer[] = []): Promise<FromWorker> {
+    if (this.failed) return Promise.reject(this.failed);
+    return new Promise((ok, fail) => {
+      this.replies[id].push({ ok, fail });
+      this.threads[id].postMessage(m, transfer);
+    });
+  }
+
+  /** Hand a batch of games (a buffer of its own: it's moved to the thread) to the least busy thread. */
+  async count(batch: Buffer): Promise<void> {
+    for (;;) {
+      if (this.failed) throw this.failed;
+      let id = 0;
+      for (let i = 1; i < this.threads.length; i++) if (this.replies[i].length < this.replies[id].length) id = i;
+      if (this.replies[id].length < this.ahead) {
+        const buf = new Uint8Array(batch.buffer, batch.byteOffset, batch.length);
+        this.ask(id, { type: 'games', buf }, [batch.buffer as ArrayBuffer]).then((m) => {
+          if (m.type === 'ack') {
+            this.games += m.games;
+            this.skipped += m.skipped;
+            this.tmpBytes[id] = m.tmpBytes;
+          }
+          this.waiting.splice(0).forEach((f) => f());
+        }, () => undefined);
+        return;
+      }
+      await new Promise<void>((r) => this.waiting.push(r));
+    }
+  }
+
+  /** The end of pass 1: every batch counted, and every thread's table written out. */
+  async finish(): Promise<void> {
+    const done = await Promise.all(this.threads.map((_, id) => this.ask(id, { type: 'finish' })));
+    done.forEach((m, id) => {
+      if (m.type === 'finished') this.tmpBytes[id] = m.tmpBytes;
+    });
+  }
+
+  /** Pass 2: each group built by whichever thread is free. */
+  async build(groups: number[], onBuilt: (m: Extract<FromWorker, { type: 'built' }>) => void): Promise<void> {
+    const queue = [...groups];
+    await Promise.all(
+      this.threads.map(async (_, id) => {
+        for (let g = queue.shift(); g !== undefined; g = queue.shift()) {
+          const m = await this.ask(id, { type: 'build', group: g });
+          if (m.type === 'built') onBuilt(m);
+        }
+      }),
+    );
+  }
+
+  async close(): Promise<void> {
+    this.closing = true;
+    await Promise.all(this.threads.map((w) => w.terminate()));
+  }
 }
 
 export async function runLichessExport({
   input,
   month,
   out,
-  sample = 8,
+  sample = 1,
   maxPly = 30,
   minGames = 3,
-  shards = 32_768,
+  shards = 98_304,
   hosts,
   monthGames: inMonth,
   headersFile,
   limit,
+  workers = Math.max(1, availableParallelism() - 1),
+  tmp: tmpBase,
+  tableBits = 25,
   log = console.log,
 }: LichessExportOptions): Promise<LichessIndexManifest> {
   if (typeof (zlib as { createZstdDecompress?: unknown }).createZstdDecompress !== 'function') {
@@ -205,190 +329,92 @@ export async function runLichessExport({
   if (!hosts.length) throw new Error('Give the sites the files go on with --hosts');
   const perHost = Math.ceil(shards / hosts.length);
   if (perHost > 19_990) throw new Error(`${perHost.toLocaleString()} files per site is over Cloudflare's 20,000: add hosts or use fewer --shards`);
+  // (A table is written out once it's 60% full, after a whole game: the rest must hold a game's plies.)
+  if ((1 << tableBits) * 0.4 <= maxPly + 1) throw new Error(`--table-bits ${tableBits} is too small for ${maxPly} plies`);
   const src = input ?? `${LICHESS_DB}/lichess_db_standard_rated_${month}.pgn.zst`;
-  const tmp = join(out, '.tmp');
+  const tmp = tmpBase ? join(tmpBase, 'lichess-export-tmp') : join(out, '.tmp');
   rmSync(out, { recursive: true, force: true });
+  rmSync(tmp, { recursive: true, force: true });
   mkdirSync(tmp, { recursive: true });
   hosts.forEach((_, i) => mkdirSync(join(out, `host-${i}`, 'p'), { recursive: true }));
-
-  // ---------------------------------------------------------------- pass 1
-  // The counts: a hash table in flat number arrays (millions of small objects in a Map slow the garbage
-  // collector to a crawl). A slot is a position's fingerprint, the move and cell (move × 256 + cell; 0:
-  // empty), and White wins, draws, Black wins. Fuller than this, it goes to the temporary files.
-  const SLOTS = 1 << 23;
-  const MASK = SLOTS - 1;
-  const MAX_FILL = Math.floor(SLOTS * 0.6);
-  const t1 = new Uint32Array(SLOTS);
-  const t2 = new Uint32Array(SLOTS);
-  const tmc = new Uint32Array(SLOTS);
-  const tw = new Uint32Array(SLOTS);
-  const td = new Uint32Array(SLOTS);
-  const tb = new Uint32Array(SLOTS);
-  let filled = 0;
-  const add = (h1: number, h2: number, mc: number, r: number) => {
-    let i = (Math.imul(h1 ^ Math.imul(mc, 0x9e3779b1), 0x85ebca6b) ^ h2) & MASK;
-    for (;;) {
-      const m = tmc[i];
-      if (m === 0) {
-        t1[i] = h1;
-        t2[i] = h2;
-        tmc[i] = mc;
-        filled++;
-        break;
-      }
-      if (m === mc && t1[i] === h1 && t2[i] === h2) break;
-      i = (i + 1) & MASK;
-    }
-    if (r === 0) tw[i]++;
-    else if (r === 1) td[i]++;
-    else tb[i]++;
+  const freeGB = (dir: string) => {
+    const s = statfsSync(dir);
+    return (s.bavail * s.bsize) / 1e9;
   };
-  const flush = () => {
-    const bySuper: number[][] = Array.from({ length: SUPER }, () => []);
-    for (let i = 0; i < SLOTS; i++) if (tmc[i]) bySuper[shardOfParts(t1[i], shards) % SUPER].push(i);
-    bySuper.forEach((list, s) => {
-      if (!list.length) return;
-      const buf = Buffer.alloc(list.length * RECORD);
-      list.forEach((i, k) => {
-        const o = k * RECORD;
-        buf.writeUInt32LE(t1[i], o);
-        buf.writeUInt32LE(t2[i], o + 4);
-        buf.writeUInt16LE(tmc[i] >>> 8, o + 8);
-        buf.writeUInt8(tmc[i] & 255, o + 10);
-        buf.writeUInt32LE(tw[i], o + 12);
-        buf.writeUInt32LE(td[i], o + 16);
-        buf.writeUInt32LE(tb[i], o + 20);
-      });
-      appendFileSync(join(tmp, `${s}.bin`), buf);
+
+  // ---------------------------------------------------------------- pass 1: counting
+  const pool = new Workers(workers, { tmp, out, hosts: hosts.length, shards, maxPly, minGames, tableBits });
+  try {
+    const counter = { games: 0 };
+    const started = Date.now();
+    let lastLog = started;
+    const unzst = (zlib as unknown as { createZstdDecompress: (o: object) => NodeJS.ReadWriteStream }).createZstdDecompress({
+      // (Lichess's frames want a bigger window than the default allows.)
+      params: { [(zlib.constants as unknown as Record<string, number>).ZSTD_d_windowLogMax]: 31 },
     });
-    tmc.fill(0);
-    tw.fill(0);
-    td.fill(0);
-    tb.fill(0);
-    filled = 0;
-  };
-
-  const counter = { games: 0 };
-  let games = 0;
-  let skipped = 0;
-  const started = Date.now();
-  let lastLog = started;
-  const unzst = (zlib as unknown as { createZstdDecompress: (o: object) => NodeJS.ReadWriteStream }).createZstdDecompress({
-    // (Lichess's frames want a bigger window than the default allows.)
-    params: { [(zlib.constants as unknown as Record<string, number>).ZSTD_d_windowLogMax]: 31 },
-  });
-  const bytes = Readable.from(withoutSkippableFrames(sourceBytes(src, log))).pipe(unzst) as unknown as AsyncIterable<Buffer>;
-  log(`Reading ${src}, one game in ${sample}…`);
-  for await (const { headers: h, movetext } of sampledGames(bytes, sample, counter, limit)) {
-    const r = RESULT_INDEX[h.Result ?? '*'];
-    const we = Number(h.WhiteElo);
-    const be = Number(h.BlackElo);
-    if (r === undefined || !(we > 0) || !(be > 0) || (h.Variant && h.Variant !== 'Standard') || h.FEN) {
-      skipped++;
-      continue;
-    }
-    const cell = cellOf(bandIndex(we, be), speedOf(h.Event, h.TimeControl));
-    const sans = movetextSans(movetext, maxPly);
-    const pos = Chess.default();
-    let ply = 0;
-    for (; ply < sans.length; ply++) {
-      const move = parseSan(pos, sans[ply]);
-      if (!move || !('from' in move)) break;
-      const [h1, h2] = hashParts(keyOf(pos));
-      add(h1, h2, moveCode(stdUci(pos, move)) * 256 + cell, r);
-      pos.play(move);
-    }
-    if (!ply) {
-      skipped++;
-      continue;
-    }
-    games++;
-    if (filled > MAX_FILL) flush();
-    if (Date.now() - lastLog > 10_000) {
-      lastLog = Date.now();
-      const secs = (lastLog - started) / 1000;
-      const left = inMonth ? ((Math.min(inMonth, limit ?? Infinity) - counter.games) / (counter.games / secs)) / 60 : 0;
-      log(`  ${counter.games.toLocaleString()} games of the month read, ${games.toLocaleString()} counted (${Math.round(games / secs).toLocaleString()}/s)${left > 0 ? `, ~${Math.ceil(left)} min left` : ''}`);
-    }
-  }
-  flush();
-  log(`Read ${counter.games.toLocaleString()} games of the month; counted ${games.toLocaleString()} (${skipped.toLocaleString()} skipped: no result, unrated, another variant or no moves).`);
-
-  // ---------------------------------------------------------------- pass 2: position files
-  let positions = 0;
-  let biggest = 0;
-  let bytesOut = 0;
-  for (let s = 0; s < SUPER; s++) {
-    const path = join(tmp, `${s}.bin`);
-    const byPos = new Map<string, Map<number, number[]>>();
-    if (existsSync(path)) {
-      const buf = readFileSync(path);
-      for (let o = 0; o + RECORD <= buf.length; o += RECORD) {
-        const hex = hexOf(buf.readUInt32LE(o), buf.readUInt32LE(o + 4));
-        const mc = buf.readUInt16LE(o + 8) * 256 + buf.readUInt8(o + 10);
-        let moves = byPos.get(hex);
-        if (!moves) byPos.set(hex, (moves = new Map()));
-        let c = moves.get(mc);
-        if (!c) moves.set(mc, (c = [0, 0, 0]));
-        c[0] += buf.readUInt32LE(o + 12);
-        c[1] += buf.readUInt32LE(o + 16);
-        c[2] += buf.readUInt32LE(o + 20);
+    const bytes = Readable.from(withoutSkippableFrames(sourceBytes(src, log))).pipe(unzst) as unknown as AsyncIterable<Buffer>;
+    log(`Reading ${src}, ${sample > 1 ? `one game in ${sample}` : 'every game'}, to ply ${maxPly}, with ${workers} worker threads (temporary files in ${tmp}: ${freeGB(tmp).toFixed(0)} GB free)…`);
+    const tmpGB = () => pool.tmpBytes.reduce((a, b) => a + b, 0) / 1e9;
+    for await (const batch of gameBatches(bytes, sample, counter, limit)) {
+      await pool.count(batch);
+      if (Date.now() - lastLog > 30_000) {
+        lastLog = Date.now();
+        const secs = (lastLog - started) / 1000;
+        const left = inMonth ? (Math.min(inMonth, limit ?? Infinity) - counter.games) / (counter.games / secs) / 60 : 0;
+        log(`  ${counter.games.toLocaleString()} games of the month read (${Math.round(counter.games / secs).toLocaleString()}/s), ${pool.games.toLocaleString()} counted; temporary files ${tmpGB().toFixed(1)} GB${left > 0 ? `; ~${Math.ceil(left)} min left` : ''}`);
       }
-      unlinkSync(path);
     }
-    const files = new Map<number, LichessIndexFile>();
-    for (let shard = s; shard < shards; shard += SUPER) files.set(shard, { v: LICHESS_INDEX_FORMAT, p: {} });
-    for (const [hex, moves] of byPos) {
-      let total = 0;
-      for (const c of moves.values()) total += c[0] + c[1] + c[2];
-      if (total < minGames) continue;
-      const byMove = new Map<number, { n: number; counts: number[] }>();
-      for (const [mc, c] of [...moves].sort((a, b) => a[0] - b[0])) {
-        const code = Math.floor(mc / 256);
-        let m = byMove.get(code);
-        if (!m) byMove.set(code, (m = { n: 0, counts: [] }));
-        m.counts.push(mc % 256, c[0], c[1], c[2]);
-        m.n += c[0] + c[1] + c[2];
-      }
-      const stored: StoredMove[] = [...byMove].sort((a, b) => b[1].n - a[1].n).map(([code, m]) => [codeUci(code), m.counts]);
-      files.get(shardOfParts(parseInt(hex.slice(0, 8), 16), shards))!.p[hex] = stored;
-      positions++;
-    }
-    for (const [shard, content] of files) {
-      const data = zlib.gzipSync(JSON.stringify(content), { level: 9 });
-      biggest = Math.max(biggest, data.length);
-      bytesOut += data.length;
-      writeFileSync(join(out, `host-${shard % hosts.length}`, 'p', `${shard}.bin`), data);
-    }
-    if (s % 32 === 31) log(`  positions: ${Math.round(((s + 1) / SUPER) * 100)}%`);
-  }
-  rmSync(tmp, { recursive: true, force: true });
+    await pool.finish();
+    const games = pool.games;
+    log(
+      `Read ${counter.games.toLocaleString()} games of the month in ${Math.round((Date.now() - started) / 60000)} min; counted ${games.toLocaleString()} (${pool.skipped.toLocaleString()} skipped: no result, unrated, another variant or no moves). Temporary files: ${tmpGB().toFixed(1)} GB.`,
+    );
 
-  const manifest: LichessIndexManifest = {
-    format: LICHESS_INDEX_FORMAT,
-    month,
-    release: `${month}.${Date.now().toString(36)}`,
-    source: 'The Lichess open database',
-    sourceUrl: 'https://database.lichess.org',
-    license: 'CC0 (public domain)',
-    monthGames: limit ? counter.games : (inMonth ?? counter.games),
-    sample,
-    games,
-    positions,
-    maxPly,
-    minGames,
-    shards,
-    hosts,
-    builtAt: new Date().toISOString(),
-  };
-  hosts.forEach((_, i) => {
-    writeFileSync(join(out, `host-${i}`, 'manifest.json'), JSON.stringify(manifest, null, 2));
-    if (headersFile) copyFileSync(headersFile, join(out, `host-${i}`, '_headers'));
-  });
-  log(
-    `Wrote ${shards.toLocaleString()} files over ${hosts.length} sites to ${out}: ${positions.toLocaleString()} positions, ${(bytesOut / 1e6).toFixed(0)} MB (largest file ${(biggest / 1e3).toFixed(0)} KB), in ${Math.round((Date.now() - started) / 60000)} min.`,
-  );
-  return manifest;
+    // ---------------------------------------------------------------- pass 2: position files
+    const built = Date.now();
+    let positions = 0;
+    let biggest = 0;
+    let bytesOut = 0;
+    let groups = 0;
+    await pool.build(
+      Array.from({ length: SUPER }, (_, g) => g),
+      (m) => {
+        positions += m.positions;
+        biggest = Math.max(biggest, m.biggest);
+        bytesOut += m.bytes;
+        if (++groups % 32 === 0) log(`  positions: ${Math.round((groups / SUPER) * 100)}%`);
+      },
+    );
+    rmSync(tmp, { recursive: true, force: true });
+
+    const manifest: LichessIndexManifest = {
+      format: LICHESS_INDEX_FORMAT,
+      month,
+      release: `${month}.${Date.now().toString(36)}`,
+      source: 'The Lichess open database',
+      sourceUrl: 'https://database.lichess.org',
+      license: 'CC0 (public domain)',
+      monthGames: limit ? counter.games : (inMonth ?? counter.games),
+      sample,
+      games,
+      positions,
+      maxPly,
+      minGames,
+      shards,
+      hosts,
+      builtAt: new Date().toISOString(),
+    };
+    hosts.forEach((_, i) => {
+      writeFileSync(join(out, `host-${i}`, 'manifest.json'), JSON.stringify(manifest, null, 2));
+      if (headersFile) copyFileSync(headersFile, join(out, `host-${i}`, '_headers'));
+    });
+    log(
+      `Wrote ${shards.toLocaleString()} files over ${hosts.length} sites to ${out}: ${positions.toLocaleString()} positions, ${(bytesOut / 1e6).toFixed(0)} MB (largest file ${(biggest / 1e3).toFixed(0)} KB), in ${Math.round((Date.now() - built) / 60000)} min (${Math.round((Date.now() - started) / 60000)} min in all).`,
+    );
+    return manifest;
+  } finally {
+    await pool.close();
+  }
 }
 
 // ---------------------------------------------------------------- command line
@@ -412,13 +438,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const minGames = num(opt('--min-games'));
   const shards = num(opt('--shards'));
   const limit = num(opt('--limit'));
+  const workers = num(opt('--workers'));
+  const tableBits = num(opt('--table-bits'));
+  const tmp = opt('--tmp');
   const hosts = opt('--hosts')?.split(',') ?? DEFAULT_HOSTS;
   const out = opt('--out') ?? join(here, 'lichess-dist');
   (async () => {
     const latest = monthArg ? undefined : await latestMonth();
     const month = monthArg ?? latest!.month;
     const games = latest?.games ?? (await monthGames(month));
-    await runLichessExport({ input: args[0], month, out, sample, maxPly, minGames, shards, hosts, monthGames: games, limit, headersFile: join(here, 'lichess_headers') });
+    await runLichessExport({ input: args[0], month, out, sample, maxPly, minGames, shards, hosts, monthGames: games, limit, workers, tableBits, tmp, headersFile: join(here, 'lichess_headers') });
   })().catch((e) => {
     console.error(e);
     process.exit(1);
