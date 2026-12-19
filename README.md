@@ -560,7 +560,8 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
 - **Spaced repetition** — every one of your moves is a card scheduled with [FSRS](https://github.com/open-spaced-repetition/ts-fsrs),
   trained from the Repertoire tab (everything, a color, a repertoire or a chapter's row: Review, Learn, Drill).
   In a chapter, **Train from here ▾** (above the moves) trains one branch: learn its new moves, review its
-  due ones, or go over every move from the position on the board, each with its count.
+  due ones, or go over every move from the position on the board, each with its count. A branch you pick takes
+  all its new moves, even ones rarer than your goal and past today's limit.
   *Learn* shows new lines and then has you replay them from memory; *Review* plays each due position out
   from the starting position to the end of the branch (opponent moves are played for you; your other moves you
   play, ungraded) and grades only the due moves; with *only learn new moves as common as your goal* on (the

@@ -250,9 +250,11 @@ function SessionLoader({
           queue.push(...orderCards(pool, graph, cov?.probs));
           continue;
         }
-        // The same cards the due and new counts everywhere are taken from — from a position on (`at`:
-        // the line to it and everything after it), or all of them.
-        let pool = trainedCards(rep, graph, colorCards, s, runs).filter((c) => (mode === 'review' ? isDue(c, now) : isNew(c)));
+        // The same cards the due and new counts everywhere are taken from — or, from a position you picked
+        // (`at`: the line to it and everything after it), every move in that line: you chose it, so new moves
+        // rarer than your goal come too (as the builder's Train from here counts them), as the daily limit
+        // doesn't apply either.
+        let pool = (at ? cards : trainedCards(rep, graph, colorCards, s, runs)).filter((c) => (mode === 'review' ? isDue(c, now) : isNew(c)));
         if (at) {
           const ids = movesForLine(graph, at);
           pool = pool.filter((c) => ids.has(c.id));
