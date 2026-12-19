@@ -942,14 +942,32 @@ table.data tr.current-row td { background: var(--panel2); }
 .tilt-icon { font-size: 18px; line-height: 1.2; }
 .practice-credit { align-items: flex-start; gap: 8px; background: var(--panel2); border-color: var(--accent-strong); }
 .today > .practice-credit { margin: -4px -4px 4px; }
-.map-scope select { font-weight: 650; max-width: 100%; min-width: 0; }
-/* Safari lays a select's chosen option out on one line however long it is: a long chapter name ran
-   past the box (unseen) and made the whole page scroll sideways. Clipped here, with room for the
-   focus ring. */
-.map-scope { overflow: hidden; padding: 3px; margin: -3px; }
+/* The scope picker (ScopeSelect): a button with what's picked, and our own list under it (find a chapter, then
+   everything, repertoires and the chapters by color and first move, each with its moves). */
+.scope-picker { position: relative; min-width: 0; max-width: 100%; }
+.scope-btn {
+  display: flex; align-items: center; gap: 8px; max-width: 100%; min-width: 0; padding: 7px 12px;
+  font-weight: 650; background: var(--panel2); border: 1px solid var(--border); border-radius: 10px;
+}
+.scope-btn-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scope-pop {
+  position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; width: max(100%, 340px); max-width: min(440px, calc(100vw - 24px));
+  max-height: min(70vh, 560px); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 10px; padding: 10px; background: var(--panel2); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+}
+.scope-pop.leftward { left: auto; right: 0; }
+.scope-pop .cp-group { display: flex; flex-direction: column; }
+.scope-color { margin-bottom: 0; }
 @media (max-width: 700px) {
-  /* The scope picker is as wide as the screen, not as its longest chapter name. */
-  .map-scope select { width: 100%; }
+  /* The scope picker is as wide as the screen, its list too. */
+  .map-scope .scope-picker, .map-scope .scope-btn { width: 100%; }
+  .map-scope .scope-btn { justify-content: space-between; }
+  /* (On a phone the list is a panel over the screen, its search box at the top: under a button low on the page it
+     would hang off the screen.) */
+  .scope-pop, .scope-pop.leftward {
+    position: fixed; left: 8px; right: 8px; top: calc(var(--safe-top) + 52px); bottom: calc(68px + env(safe-area-inset-bottom));
+    width: auto; max-width: none; max-height: none; z-index: 45;
+  }
   /* A group: its name on one line, the bar, score and counts on the next. */
   .map-page .ctree-summary { flex-wrap: wrap; row-gap: 6px; }
   .map-page .ctree-summary > .spacer { flex-basis: 100%; height: 0; }

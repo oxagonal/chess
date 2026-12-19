@@ -31,7 +31,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   chapters give you different moves in the same position. Train all of a color, a repertoire or one chapter.
 - **Repertoire tab** — all your opening stuff on one page, for all your chapters, all of a color, a repertoire
   or one chapter, in the order you'd work on it (after Nate Solon's one move rule: after each game, add one
-  move where it left your lines). *All chapters* (offered once you have chapters of both colors) puts both
+  move where it left your lines). What it looks at is picked from our own list (like the builder's chapter
+  switcher): a box to find a chapter, then everything, your repertoires and the chapters by color and first move,
+  each with its moves (on a phone, a panel over the screen). *All chapters* (offered once you have chapters of both colors) puts both
   colors together where a list reads that way: the commonest gaps, your weakest moves (ranked together, and
   *Drill them* takes the weakest of both), the line ends without a plan (each item says its color), your lines
   by strength and the reviews coming up. Where things are measured one color at a time it shows White, then
