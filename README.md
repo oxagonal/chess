@@ -264,15 +264,18 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
 - **Moves with piece icons**: *Moves as Nf3 / ♘f3* (Settings, and the builder's ⋯ → View) writes moves with
   figurines instead of letters, like Chess.com: the board's pieces in one color with their inner lines cut out,
   solid for White's moves and an outline for Black's, in the move lists, the move strip and training's line.
-- **Chessable / Copy FEN in one tap** (the builder, under the board on a computer and beside the move strip
-  on a phone; training at a line's end): the first time in a sitting it copies the position's FEN and opens
+- **Chessable / Copy FEN in one tap** (beside the move strip on a phone; training at a line's end): the first time in a sitting it copies the position's FEN and opens
   Chessable's opening explorer (paste it into its FEN box; its address can't take a position); after that,
   with Chessable open in its tab, the same button just copies the FEN, and a small Chessable button beside it
   opens Chessable again. The button shows Chessable's rook (its logo, from Chess.com's brand resources), loaded from Chess.com's own
   server when the page shows it, not copied into the app.
-- **Under the board** (game review; in the builder, the **Position ▾** menu beside the move buttons, and ⋯ on a
-  phone): *Analyze on Lichess*, *Chessable* — its opening explorer opens with the position's FEN already
-  copied — and the FEN with a Copy button.
+- **Under the board in a studio** (the builder, game review and the endgame analysis board, on a computer or
+  an iPad): the move buttons (start, back, forward, end) in an even row across the board, like Chess.com's, then small buttons for
+  Flip, Fit (the pane snaps to the board), Next gap (the builder) or *Where you left prep* (a review), and the
+  position elsewhere: *Lichess* (its analysis board), *Chessable* (its opening explorer, with the position's FEN
+  copied as it opens) and *FEN* (copies it). They keep to the board's edges; on a small board the moves get a row
+  of their own and the three show just their icons (pointing at one says what it does). On a touch screen
+  (an iPad) the move strip, the phone's wheel, takes the move buttons' place: flick it to go through the line.
 - **Stockfish's lines**: click a line to play its first move, or a move in it to play the line up to there. With a
   mouse, pointing at a move in a line shows a small board with the position after it, turned like yours.
 - **On a phone** the builder is full screen, like the Lichess app's analysis board: no tab bar at the bottom;
@@ -313,9 +316,9 @@ A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps
   as tall as ⋯ beside it). ⋯ stays shorter than the screen (and scrolls in
   itself if it isn't): *Play from memory*, then *Train from here* (or *Train this chapter*), *Your choices* and
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,
-  rename, delete), *View* (Auto-add moves, scoresheet or inline, ?! marks, Flip the board, moves as letters or
-  piece icons, which thumb) and *This position* (Lichess, Chessable, Copy FEN)
-  (with a slim line over the moves while Auto-add is on). In a review, where the game left your prep pops up over the Review tab at that move, and *← Games*
+  rename, delete), *View* (scoresheet or inline, ?! marks, Flip the board, moves as letters or
+  piece icons, which thumb) and *This position* (Lichess, Chessable, Copy FEN). Moves you play
+  on the board aren't saved until you press **+** (Add line). In a review, where the game left your prep pops up over the Review tab at that move, and *← Games*
   in the bottom row goes back to the list.
 - **In a narrow window** (half a computer screen, a tablet held upright) nothing scrolls either: the studio
   keeps a layout of its own for narrow windows (the board as big as fits, Stockfish, the moves and the review

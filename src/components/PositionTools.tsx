@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BAR_ICONS, ChessableMark } from './icons';
+import { PieceIcon } from './PieceIcon';
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import type { Color } from '../lib/chess';
@@ -125,6 +126,56 @@ export function PositionMenuItems({ pos, ply, orientation }: { pos: Position; pl
         {copied ? 'Copied ✓' : 'Copy FEN'}
       </button>
     </>
+  );
+}
+
+/**
+ * Under a studio's board on a computer or iPad: Lichess's analysis board, Chessable's explorer (it copies the
+ * FEN as it opens: paste it there) and Copy FEN, as three small buttons side by side, each with its word when
+ * there's room (the phone's slim buttons, in a row). Each one does one thing, so none of them hides another.
+ */
+export function PositionButtons({ pos, ply, orientation, className = '' }: { pos: Position; ply?: number; orientation: Color; className?: string }) {
+  const fen = fullFen(pos, ply);
+  const [copied, setCopied] = useState<'fen' | 'chessable' | 'no' | null>(null);
+  useEffect(() => setCopied(null), [fen]);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(null), 1600);
+    return () => clearTimeout(t);
+  }, [copied]);
+  return (
+    <span className={`pos-btns ${className}`}>
+      <a className="pos-btn lichess" href={lichessAnalysisUrl(fen, orientation)} target="_blank" rel="noreferrer" title="Analyze this position on Lichess (new tab)" aria-label="Analyze on Lichess">
+        <PieceIcon role="knight" filled />
+        <span className="pos-btn-word">Lichess</span>
+      </a>
+      {/* (The copy starts within the click, as browsers require, before the new tab takes over.) */}
+      <a
+        className={`pos-btn chessable ${copied === 'chessable' ? 'done' : ''}`}
+        href={CHESSABLE_EXPLORER}
+        target="_blank"
+        rel="noreferrer"
+        title="Copy this position's FEN and open Chessable's opening explorer (new tab): paste it into its FEN box"
+        aria-label="Chessable (copies the FEN)"
+        onClick={() => {
+          void copyText(fen, null).then((ok) => setCopied(ok ? 'chessable' : 'no'));
+          markChessableOpen();
+        }}
+      >
+        <ChessableMark size={20} />
+        <span className="pos-btn-word">{copied === 'chessable' ? 'FEN copied' : 'Chessable'}</span>
+      </a>
+      <button
+        type="button"
+        className={`pos-btn ${copied === 'fen' ? 'done' : ''}`}
+        onClick={() => void copyText(fen, null).then((ok) => setCopied(ok ? 'fen' : 'no'))}
+        title={copied === 'no' ? "Couldn't copy: your browser blocked it" : `Copy FEN (${fen})`}
+        aria-label="Copy FEN"
+      >
+        {copied === 'fen' ? <span className="pos-btn-check">✓</span> : BAR_ICONS.copy}
+        <span className="pos-btn-word">{copied === 'fen' ? 'Copied' : 'FEN'}</span>
+      </button>
+    </span>
   );
 }
 

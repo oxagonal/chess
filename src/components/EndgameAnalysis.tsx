@@ -15,7 +15,8 @@ import { EnginePanel } from './EnginePanel';
 import { EvalBar } from './EvalBar';
 import { MoveTreeView } from './MoveTreeView';
 import { PhoneStudio } from './PhoneStudio';
-import { FenButton, PositionMenuItems, PositionTools } from './PositionTools';
+import { FenButton, PositionButtons, PositionMenuItems } from './PositionTools';
+import { BoardControls, StepButtons, TOUCH_QUERY, useBoardWidth } from './BoardControls';
 import { MaterialBalance } from './MaterialBalance';
 import { MoveStrip, StripButton } from './MoveStrip';
 import { BAR_ICONS } from './icons';
@@ -73,6 +74,8 @@ export function EndgameAnalysis({
   tryFrom?: { goal: 'win' | 'draw'; onTry: (moves: string[]) => void };
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
+  const touch = useMediaQuery(TOUCH_QUERY) && !phone;
+  const boardWidth = useBoardWidth();
   const [layoutVersion, setLayoutVersion] = useState(0);
   // Built once: the tree is changed in place as you play (the version redraws).
   const seeded = useMemo(() => {
@@ -176,22 +179,6 @@ export function EndgameAnalysis({
   /* ------------------------------------------------------------ panels */
 
   const board = <Board pos={node.pos} orientation={orientation} interactive={!node.pos.isEnd()} lastMove={node.uci || undefined} onMove={play} />;
-  const navButtons = (
-    <>
-      <button onClick={() => setCursor(tree.root)} disabled={cursor === tree.root} aria-label="The drill's position" title="The drill's position (Home)">
-        ⏮
-      </button>
-      <button className="ps-step" onClick={back} disabled={!node.parent} aria-label="Back" title="Back (←)">
-        ◀
-      </button>
-      <button className="ps-step" onClick={forward} disabled={!node.children.length} aria-label="Forward" title="Forward (→)">
-        ▶
-      </button>
-      <button onClick={toEnd} disabled={!node.children.length} aria-label="To the end of the line" title="To the end of the line (End)">
-        ⏭
-      </button>
-    </>
-  );
   const tablebase = (
     <TablebasePanel
       pos={node.pos}
@@ -215,13 +202,6 @@ export function EndgameAnalysis({
     </div>
   );
   const engine = <EnginePanel fenKey={node.key} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />;
-  const boardPane = (
-    <>
-      <div className="board-fit">{board}</div>
-      <div className="row">{navButtons}</div>
-      <PositionTools pos={node.pos} ply={ply} orientation={orientation} />
-    </>
-  );
 
   // Phones: the board stays on screen with Stockfish above it; the tablebase and the moves are tabs
   // under it. The line is the builder's move strip (the moves to here, then the line on from here), with
@@ -231,6 +211,47 @@ export function EndgameAnalysis({
     for (let n = node; n.parent; n = tree.get(n.parent)) out.unshift(n);
     return out;
   })(), ...tree.mainline(cursor)];
+  const lineStrip = (vertical: boolean, className?: string) => (
+    <MoveStrip
+      vertical={vertical}
+      className={className}
+      moves={stripLine.map((n) => ({ san: n.san, className: n.id === wrong ? 'out' : undefined }))}
+      startPly={startPly}
+      current={node.ply}
+      onSelect={(k) => setCursor(k === 0 ? tree.root : stripLine[k - 1].id)}
+      onBack={back}
+      onForward={forward}
+      canForward={!!node.children.length}
+    />
+  );
+  // Computers and iPads: the move buttons (the strip on a touch screen) and the position elsewhere, under the board.
+  const boardPane = (
+    <>
+      <div className="board-fit" ref={boardWidth}>
+        {board}
+      </div>
+      <BoardControls
+        moves={
+          touch ? (
+            lineStrip(false, 'bp-strip')
+          ) : (
+            <StepButtons
+              first={() => setCursor(tree.root)}
+              back={back}
+              forward={forward}
+              last={toEnd}
+              atStart={cursor === tree.root}
+              atEnd={!node.children.length}
+              firstTitle="The drill's position (Home)"
+            />
+          )
+        }
+      >
+        <span className="spacer" />
+        <PositionButtons pos={node.pos} ply={ply} orientation={orientation} />
+      </BoardControls>
+    </>
+  );
   if (phone)
     return (
       <PhoneStudio
@@ -241,18 +262,7 @@ export function EndgameAnalysis({
             ? { top: <MaterialBalance compact vertical pos={node.pos} color={orientation === 'white' ? 'black' : 'white'} />, bottom: <MaterialBalance compact vertical pos={node.pos} color={orientation} /> }
             : { top: <MaterialBalance pos={node.pos} color={orientation === 'white' ? 'black' : 'white'} />, bottom: <MaterialBalance pos={node.pos} color={orientation} /> }
         }
-        strip={(vertical) => (
-          <MoveStrip
-            vertical={vertical}
-            moves={stripLine.map((n) => ({ san: n.san, className: n.id === wrong ? 'out' : undefined }))}
-            startPly={startPly}
-            current={node.ply}
-            onSelect={(k) => setCursor(k === 0 ? tree.root : stripLine[k - 1].id)}
-            onBack={back}
-            onForward={forward}
-            canForward={!!node.children.length}
-          />
-        )}
+        strip={(vertical) => lineStrip(vertical)}
         evalBar={<EvalBar fenKey={node.key} orientation={orientation} />}
         engine={<EnginePanel top fenKey={node.key} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />}
         tabs={[

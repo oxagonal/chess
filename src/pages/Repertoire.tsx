@@ -41,7 +41,8 @@ import { NoteText } from '../components/NoteText';
 import { linesInNote, turnNoteIntoLines } from '../db/noteLines';
 import type { NoteContext } from '../lib/noteMoves';
 import { EvalBar } from '../components/EvalBar';
-import { FenButton, PositionMenuItems } from '../components/PositionTools';
+import { FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
+import { BoardControls, PaneButton, StepButtons, TOUCH_QUERY, useBoardWidth } from '../components/BoardControls';
 import { RepertoireHub } from './MapPage';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { InlineMoves } from '../components/InlineMoves';
@@ -56,7 +57,7 @@ import { MoveList, revealInBox, type SideLine } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { ColorPill, Empty, LineView, MenuGroup, MoreMenu } from '../components/ui';
 import { ThumbChoice } from '../components/ThumbChoice';
-import { BAR_ICONS } from '../components/icons';
+import { BAR_ICONS, STEP_ICONS } from '../components/icons';
 import { backTarget, href, navigate, openScope, pageName, pageOf, replaceHash, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
 import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
@@ -375,9 +376,11 @@ export function Builder({
   // device, with a layout of its own for a narrow window).
   // Phones: the board, its buttons and the moves fit on the first screen (see .builder-phone).
   const phone = useMediaQuery(PHONE_QUERY);
+  // A touch screen bigger than a phone (an iPad): the move strip under the board instead of the arrows.
+  const touch = useMediaQuery(TOUCH_QUERY) && !phone;
+  const boardWidth = useBoardWidth();
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
-  const autoAdd = settings.builderAutoAdd;
 
   // Re-sync when navigated with a different ?line= (or ?at=)
   const lastInitial = useRef(`${initialLine}@${initialAt ?? ''}`);
@@ -432,7 +435,7 @@ export function Builder({
       setLine([...line.slice(0, cursor), item]);
       setCursor(cursor + 1);
     }
-    if ((add || autoAdd) && graph) {
+    if (add && graph) {
       // Adding requires the whole path to be in the repertoire, so add any missing earlier moves too.
       const path = [...line.slice(0, cursor), item];
       await saveLine(path);
@@ -1071,11 +1074,6 @@ export function Builder({
             </MenuGroup>
           )}
           <MenuGroup label="View">
-            {!zen && (
-              <button onClick={() => updateSettings({ builderAutoAdd: !autoAdd })} title="Every move you play on the board is saved into the repertoire immediately">
-                Auto-add moves: <b>{autoAdd ? 'on' : 'off'}</b>
-              </button>
-            )}
             <button onClick={() => updateSettings({ builderNav: nav === 'inline' ? 'scoresheet' : 'inline' })}>
               {nav === 'inline' ? 'Show moves as a scoresheet' : 'Show moves inline'}
             </button>
@@ -1164,12 +1162,6 @@ export function Builder({
     </div>
   );
 
-  const autoAddToggle = !zen && (
-    <label className="check small" title="Every move you play on the board is saved into the repertoire immediately">
-      <input type="checkbox" checked={autoAdd} onChange={(e) => updateSettings({ builderAutoAdd: e.target.checked })} />
-      {phone ? 'Auto-add' : 'Auto-add moves'}
-    </label>
-  );
   // On a hole: how often it comes up, against your goal — so its 1 in N reads as what it is.
   const gapNote = (where: 'moves' | 'explorer') => holeHere && (
     <div className="note gap-note">
@@ -1209,14 +1201,6 @@ export function Builder({
   const lineEndHere = !!planEnd && planEnd.mine && !graph.childrenOf(planEnd.toKey).some((m) => !untrained.has(m.id));
   const movesPanel = (
     <div className="panel moves-panel">
-      {phone && !zen && autoAdd && (
-        <div className="ex-flag auto-flag">
-          Auto-add is on: moves you play are saved{' '}
-          <button className="linklike" onClick={() => updateSettings({ builderAutoAdd: false })}>
-            Turn off
-          </button>
-        </div>
-      )}
       {/* (On a phone + Add line is in the bottom row; opened from a training session it stays here.) */}
       {(!phone || zen || (!!onDone && (!!message || missingUpToCursor))) && (
       <div className="row moves-head">
@@ -1436,53 +1420,48 @@ export function Builder({
       <MaterialBalance pos={pos} color={color} />
     </div>
   );
-  const navButtons = (
-    <>
-      <button onClick={() => setCursor(0)} title="Start (Home)" aria-label="Start">
-        ⏮
-      </button>
-      <button className="ps-step" onClick={() => setCursor(Math.max(0, cursor - 1))} title="Back (←)" aria-label="Back">
-        ◀
-      </button>
-      <button className="ps-step" onClick={forward} title="Forward (→)" aria-label="Forward">
-        ▶
-      </button>
-      <button onClick={() => goTo(display.length)} title="End of the line (End)" aria-label="End of the line">
-        ⏭
-      </button>
-      <button onClick={() => setFlipped(!flipped)} title="Flip board (x)" aria-label="Flip board">
-        ⇅
-      </button>
-    </>
-  );
+  // Under the board: the move buttons (a strip to flick on a touch screen), then Flip, Fit, Next gap and
+  // the position in Lichess / Chessable / as a FEN.
   const boardPane = (
     <>
-      <div className="board-fit">
+      <div className="board-fit" ref={boardWidth}>
         <div className="board-stack">
           {materialStrip(opposite(orientation))}
           {board}
           {materialStrip(orientation)}
         </div>
       </div>
-      <div className="row">
-        {navButtons}
-        {!phone && (
-          <button onClick={(e) => fitBoard(e.currentTarget)} title="Snap this pane to the board: no spare space around it">
-            Fit
-          </button>
-        )}
-        <span className="spacer" />
+      <BoardControls
+        moves={
+          touch ? (
+            <MoveStrip
+              className="bp-strip"
+              moves={display.map((m) => ({ san: m.san, className: graph.edge(m.fromKey, m.san) ? undefined : 'out' }))}
+              current={cursor}
+              onSelect={goTo}
+              onBack={() => setCursor(Math.max(0, cursor - 1))}
+              onForward={forward}
+              canForward={cursor < display.length || (!memory && !!children[0])}
+            />
+          ) : (
+            <StepButtons
+              first={() => setCursor(0)}
+              back={() => setCursor(Math.max(0, cursor - 1))}
+              forward={forward}
+              last={() => goTo(display.length)}
+              atStart={cursor === 0}
+              atEnd={cursor >= display.length && (!!memory || !children[0])}
+            />
+          )
+        }
+      >
+        <PaneButton icon={BAR_ICONS.flip} title="Flip the board (x)" onClick={() => setFlipped(!flipped)} />
+        <PaneButton icon={STEP_ICONS.fit} title="Fit: snap this pane to the board, no spare space around it" onClick={(e) => fitBoard(e.currentTarget)} />
         {gapControl}
-        {autoAddToggle}
-        {/* Chessable / Copy FEN in one tap; Lichess and the rest in a menu: one row of controls under the board. */}
-        {!zen && !phone && <FenButton pos={pos} ply={cursor} />}
-        {!zen && !phone && (
-          <MoreMenu label="This position elsewhere: Lichess, Chessable, FEN" trigger="Position ▾" triggerClass="small">
-            <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} />
-          </MoreMenu>
-        )}
+        <span className="spacer" />
+        {!zen && <PositionButtons pos={pos} ply={cursor} orientation={orientation} />}
         {continueButton}
-      </div>
+      </BoardControls>
     </>
   );
   // Each explorer pane remembers its tab (Lichess, Masters, My games, Players).

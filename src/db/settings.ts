@@ -115,8 +115,6 @@ export interface AppSettings {
   trainRecallPlans: boolean;
   /** Phones: the main buttons of a bottom row on the right, for your right thumb. */
   thumbRight: boolean;
-  /** Builder: save every move played on the board straight into the repertoire. */
-  builderAutoAdd: boolean;
   /** Moves written with piece icons (figurines, like Chess.com's) instead of letters: Nf3 as ♘f3. */
   moveIcons: boolean;
   /** Home's Getting started guide hidden (Settings → Data shows it again). */
@@ -265,7 +263,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   puzzleBudgetMin: 5,
   trainRecallPlans: true,
   thumbRight: false,
-  builderAutoAdd: false,
   moveIcons: false,
   hideGettingStarted: false,
   engineEnabled: true,

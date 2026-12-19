@@ -35,9 +35,10 @@ import { MaterialBalance } from '../components/MaterialBalance';
 import { Board, type Arrow } from '../components/Board';
 import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { EvalBar } from '../components/EvalBar';
-import { FenButton, PositionMenuItems, PositionTools } from '../components/PositionTools';
+import { FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
+import { BoardControls, PaneButton, StepButtons, useBoardWidth } from '../components/BoardControls';
 import { MoveStrip } from '../components/MoveStrip';
-import { BAR_ICONS } from '../components/icons';
+import { BAR_ICONS, STEP_ICONS } from '../components/icons';
 import { MoveNote } from '../components/MoveNote';
 import { NoteText } from '../components/NoteText';
 import { noteLineView, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
@@ -98,6 +99,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   if (visitedRef.current.id !== id) visitedRef.current = { id, plies: new Set() };
   const phone = useMediaQuery(PHONE_QUERY);
   const touch = useMediaQuery('(pointer: coarse)');
+  const boardWidth = useBoardWidth();
   // Coming back to a game (e.g. from the builder) finds it where you left it.
   const place = `${id}|${initialPly ?? ''}`;
   const left = reviewPlaces.get(place);
@@ -542,48 +544,60 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     ]);
     return found && { found, note, line: undefined };
   };
-  const navButtons = (
-    <>
-      <button onClick={() => goTo(0)} title="Start (Home)" aria-label="Start">
-        ⏮
-      </button>
-      <button className="ps-step" onClick={() => nav.current.back()} title="Back (←)" aria-label="Back">
-        ◀
-      </button>
-      <button className="ps-step" onClick={() => nav.current.forward()} title="Forward (→)" aria-label="Forward">
-        ▶
-      </button>
-      <button onClick={() => goTo(last)} title="End (End)" aria-label="End">
-        ⏭
-      </button>
-      <button onClick={() => setFlipped(!flipped)} title="Flip board (x)" aria-label="Flip board">
-        ⇅
-      </button>
-    </>
+  // The game's moves (or the line you tried, from where it left the game) as the move strip: beside or under the
+  // board on a phone, under it on a touch screen.
+  const reviewStrip = (vertical: boolean, className?: string) => (
+    <MoveStrip
+      vertical={vertical}
+      className={className}
+      moves={(inLine ? [...replay.sans.slice(0, selLine.from), ...selLine.sans] : replay.sans).map((san, i) => ({
+        san,
+        className: inLine && i >= selLine.from ? 'out' : undefined,
+        title: inLine && i >= selLine.from ? 'A line you tried' : undefined,
+      }))}
+      current={plyHere}
+      onSelect={(n) => (inLine && n > selLine.from ? setSel({ id: selLine.id, at: n - selLine.from }) : goTo(n))}
+      onBack={() => nav.current.back()}
+      onForward={() => nav.current.forward()}
+      canForward={inLine ? at < selLine.sans.length : cur < last}
+    />
   );
   const boardPane = (
     <>
-      <div className="board-fit">
+      <div className="board-fit" ref={boardWidth}>
         <div className="board-stack">
           {strip(opposite(orientation))}
           {board}
           {strip(orientation)}
         </div>
       </div>
-      <div className="row">
-        {navButtons}
-        {!phone && (
-          <button onClick={(e) => fitBoard(e.currentTarget)} title="Snap this pane to the board: no spare space around it">
-            Fit
-          </button>
-        )}
+      <BoardControls
+        moves={
+          touch ? (
+            reviewStrip(false, 'bp-strip')
+          ) : (
+            <StepButtons
+              first={() => goTo(0)}
+              back={() => nav.current.back()}
+              forward={() => nav.current.forward()}
+              last={() => goTo(last)}
+              atStart={plyHere === 0}
+              atEnd={inLine ? at >= selLine.sans.length : cur >= last}
+              lastTitle="End (End)"
+            />
+          )
+        }
+      >
+        <PaneButton icon={BAR_ICONS.flip} title="Flip the board (x)" onClick={() => setFlipped(!flipped)} />
+        <PaneButton icon={STEP_ICONS.fit} title="Fit: snap this pane to the board, no spare space around it" onClick={(e) => fitBoard(e.currentTarget)} />
         {devPly !== undefined && (
-          <button className="small" onClick={() => goTo(devPly)}>
+          <button className="small bp-text" onClick={() => goTo(devPly)}>
             Where you left prep
           </button>
         )}
-      </div>
-      <PositionTools pos={pos} ply={plyHere} orientation={orientation} />
+        <span className="spacer" />
+        <PositionButtons pos={pos} ply={plyHere} orientation={orientation} />
+      </BoardControls>
     </>
   );
 
@@ -1097,21 +1111,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           popupBoardScale={whysCard ? WHYS_BOARD : undefined}
           // The game's moves (or, in a line you tried, the game up to it and then the line), like the builder's:
           // a wheel the board follows, upright beside a smaller board, else sideways under it.
-          strip={(vertical) => (
-            <MoveStrip
-              vertical={vertical}
-              moves={(inLine ? [...replay.sans.slice(0, selLine.from), ...selLine.sans] : replay.sans).map((san, i) => ({
-                san,
-                className: inLine && i >= selLine.from ? 'out' : undefined,
-                title: inLine && i >= selLine.from ? 'A line you tried' : undefined,
-              }))}
-              current={plyHere}
-              onSelect={(n) => (inLine && n > selLine.from ? setSel({ id: selLine.id, at: n - selLine.from }) : goTo(n))}
-              onBack={() => nav.current.back()}
-              onForward={() => nav.current.forward()}
-              canForward={inLine ? at < selLine.sans.length : cur < last}
-            />
-          )}
+          strip={(vertical) => reviewStrip(vertical)}
           // Slim buttons above the strip (out of the thumb's way): back to the games, Chessable / Copy FEN, and the
           // game's menu.
           controls={null}

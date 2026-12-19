@@ -123,6 +123,35 @@ export const BAR_ICONS: Record<'flip' | 'add' | 'skip' | 'hint' | 'end' | 'edit'
   ),
 };
 
+/** The move buttons under a board on a computer (chevrons, as Chess.com's), and Fit for the board's pane. */
+export const STEP_ICONS: Record<'first' | 'back' | 'forward' | 'last' | 'fit', ReactNode> = {
+  first: (
+    <Icon>
+      <path d="M6.5 6v12M17 6l-6 6 6 6" />
+    </Icon>
+  ),
+  back: (
+    <Icon>
+      <path d="M14.5 6l-6 6 6 6" />
+    </Icon>
+  ),
+  forward: (
+    <Icon>
+      <path d="M9.5 6l6 6-6 6" />
+    </Icon>
+  ),
+  last: (
+    <Icon>
+      <path d="M17.5 6v12M7 6l6 6-6 6" />
+    </Icon>
+  ),
+  fit: (
+    <Icon>
+      <path d="M4 5v14M20 5v14M7.5 12h9M10 9.5 7.5 12l2.5 2.5M14 9.5l2.5 2.5-2.5 2.5" />
+    </Icon>
+  ),
+};
+
 /**
  * Chessable's rook (its logo), from Chess.com's brand resources: loaded from Chess.com's own server as the
  * page shows it, never copied into this app. Only on the buttons that open Chessable.
