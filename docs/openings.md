@@ -81,7 +81,9 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   one of the builder's panes, for the builder's chapter or color: from your games, today's reviews, the chapters,
   gaps, the map and the rest, with Memory, Coverage and In games. It starts as a tab beside Chapters (beside the
   explorer), so it takes no room from the board; the **+** of any pane adds it back once closed, and a layout
-  saved before it existed gets it beside Chapters once. Its scope picker opens that chapter's builder (or the
+  saved before it existed gets it beside Chapters once. *Add a move* (and anything else there that moves the
+  builder to a position) brings the Board to the front when it's a tab in the same pane. It has no chapter
+  picker of its own (the builder's header has one). Its scope picker, where shown, opens that chapter's builder (or the
   color's, for a color or a repertoire, with the pane on that repertoire; *All chapters* stays in the builder
   you're in), and a chapter's name in it does the same instead of leaving the builder.
 - **Opening a builder keeps your position** — from the overview (*Open in builder*, *Open all White*, a chapter's

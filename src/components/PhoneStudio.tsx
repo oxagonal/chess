@@ -1,3 +1,4 @@
+import { revealPane } from '../lib/studioReveal';
 import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { revealInBox } from './MoveList';
 import { detent } from './BoardGrip';
@@ -56,6 +57,8 @@ const TAB_EVENT = 'chess-prep:phoneTab';
  * builder's Explorer to answer gaps), or now if it's showing.
  */
 export function choosePhoneTab(page: string, id: string) {
+  // (On a computer: the builder's Board comes to the front, should it be a tab behind the one you clicked in.)
+  if (page === 'builder') revealPane('builder-studio-v1', 'board');
   try {
     localStorage.setItem(tabKey(page), id);
   } catch {

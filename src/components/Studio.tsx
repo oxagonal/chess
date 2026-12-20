@@ -22,6 +22,7 @@ import {
 } from 'dockview-react';
 import 'dockview-react/dist/styles/dockview.css';
 import { useMediaQuery } from '../hooks';
+import { studioReady } from '../lib/studioReveal';
 import { PANE_ICONS } from './paneIcons';
 
 /** Below this width the studio uses its narrow layout (too narrow for three columns). */
@@ -232,7 +233,14 @@ function StudioDock({ storageKey, panels, defaultLayout, resetSignal = 0, narrow
   // Saving waits a moment after the last change and then looks at the workspace as it is: when the
   // builder is left, dockview removes every panel, so by then there's nothing to save — that's never
   // recorded as you closing everything.
-  useEffect(() => () => clearTimeout(saveTimer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(saveTimer.current);
+      studioReady(storageKey, undefined);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
   const defs = new Map(panels.map((p) => [p.type, p]));
 
   const reset = () => {
@@ -336,6 +344,8 @@ function StudioDock({ storageKey, panels, defaultLayout, resetSignal = 0, narrow
             addNewKinds(api);
           }
           rememberKinds();
+          // (A pane asked to the front while this studio was opening: e.g. the Board, after "Add a move".)
+          studioReady(storageKey, api);
           api.onDidLayoutChange(() => {
             clearTimeout(saveTimer.current);
             saveTimer.current = setTimeout(() => {
