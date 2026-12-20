@@ -179,14 +179,15 @@ export function EndgamesPage({ route }: PageProps) {
   const upDue = !!up && (isDue(up.progress, now) || ((up.game || up.custom) && !up.progress?.tries));
   return (
     <div className="col endgames-page" style={{ gap: 14 }}>
-      <div className="row">
-        <span className="spacer" />
-        <a className="btn small" href={href('endgames', { add: '1' })}>
-          + Add a position
-        </a>
-      </div>
       <div className="col" style={{ gap: 4 }}>
-        <h1 style={{ margin: 0 }}>Endgames</h1>
+        {/* (The page's button beside its title, as on Openings and Games.) */}
+        <div className="row">
+          <h1 style={{ margin: 0 }}>Endgames</h1>
+          <span className="spacer" />
+          <a className="btn" href={href('endgames', { add: '1' })}>
+            + Add a position
+          </a>
+        </div>
         <p className="muted small" style={{ margin: 0 }}>
           Learn a short core of positions until you can play them cold, then spend your endgame time on real ones: from your own games, and positions
           you add. With 7 pieces or fewer you play against perfect defense from Lichess’s tablebase; with more, against Stockfish at your chosen

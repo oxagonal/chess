@@ -217,6 +217,8 @@ function SessionLoader({
       const missedIds = missedFrom ? new Set(loadTrainSession(missedFrom)?.answered.filter(([, , missed]) => missed).map(([id]) => id)) : undefined;
       // Drilling your weakest moves: each scope's candidates, to pick the weakest of them all together.
       const weakest: { pool: ReviewCard[]; graph: RepGraph; probs?: Record<string, number>; moves: MoveInsight[] }[] = [];
+      // The scopes whose rare moves can't be left out yet (one note for all of them, not one each).
+      const unweighed: string[] = [];
       for (const id of scopeIdsFor(repParam)) {
         const loaded = await loadScopeGraph(id);
         if (!loaded) continue;
@@ -263,10 +265,13 @@ function SessionLoader({
           pool = pool.filter((c) => ids.has(c.id));
         }
         // (Only where it has moves for this session: an empty color's note would only puzzle someone new.)
-        if (s.trainOnlyLikely && !cov && pool.length)
-          notes.push(`Every move of “${rep.name}” is included: how often its lines come up in games isn't worked out yet.`);
+        if (s.trainOnlyLikely && !cov && pool.length) unweighed.push(`“${rep.name}”`);
         queue.push(...orderCards(pool, graph, cov?.probs));
       }
+      if (unweighed.length)
+        notes.push(
+          `Every move of ${unweighed.join(' and ')} is included, rare ones too: Tabiya hasn't looked up yet how often ${unweighed.length > 1 ? 'their' : 'its'} lines come up in games.`,
+        );
       if (weakest.length) {
         // The weakest of all of them (both colors, when training everything), as the Repertoire tab lists them.
         const ids = new Set(weakestAcross(weakest.map((w) => w.moves)).slice(0, WEAK_DRILL_SIZE).map((m) => m.card.id));

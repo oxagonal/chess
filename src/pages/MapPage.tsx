@@ -146,7 +146,7 @@ export function RepertoireHub({
       {(whole || part === 'chapters') && (
         <div className="row rep-head">
           {!part && <h1 style={{ margin: 0 }}>Openings</h1>}
-          <RepertoireActions color={color} colors={allColors} chapter={chapter} here={builder} onImport={() => setWizard(true)} />
+          <RepertoireActions color={color} colors={allColors} chapter={chapter} here={builder} empty={chapters.length === 0} onImport={() => setWizard(true)} />
         </div>
       )}
       {wizard && <ImportWizard chapters={chapters} onClose={() => setWizard(false)} />}

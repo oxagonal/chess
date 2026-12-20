@@ -39,7 +39,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
     a ⋯ menu, and one status from your games: *N to drill* (places you forgot your move), *N to answer*
     (places they left your lines) or ✓ with its number of games. Black's chapters go by the opening's own
     first move, so a Slav you reach by 1.c4 c6 2.d4 d5 sits under *vs 1.d4* with the rest of your Slavs; a
-    chapter named for an opening goes with it. Plus New chapter, Import and Open all. A chapter's name opens
+    chapter named for an opening goes with it. Plus New chapter, Import and Open all (with no chapters yet,
+    *+ New chapter* is the main button and there's nothing to open). A chapter's name opens
     its own page: its own places from your games, its model games (below), its lines by strength and, when
     its lines go far deeper than its games (5+ moves, 5+ games that left them), a note: "Your lines go to
     about move 14, but your games leave them around move 6."

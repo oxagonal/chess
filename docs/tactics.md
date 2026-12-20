@@ -3,7 +3,8 @@
 Puzzles, and the mistakes from your games as puzzles.
 
 - **Tactics** (puzzles) — the tactics third of the 1/3 rule (tactics · your games and their review · study). The
-  Tactics tab opens on its home: how many positions you have to solve again today (also on the tab), and a
+  Tactics tab opens on its home: how many positions you have to solve again today (also on the tab; before you've
+  missed any, just *Puzzles* and a line on how a run works), and a
   block in one tap — today's mix (the puzzles you missed that are due, and new ones), only puzzles you
   missed, or only new puzzles; this week's tactics time against its share of your week; your settings and
   history. Your games' mistakes are on the Games tab (*Your mistakes*: how many are due, *Solve them*, and the
