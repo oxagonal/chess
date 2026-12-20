@@ -10,7 +10,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { ENDGAME_DRILLS } from '../data/endgames';
 import { isDue, type EndgameProgress, type TbMove } from '../lib/endgame';
-import type { LichessPuzzle } from '../lib/puzzle';
+import type { LichessPuzzle, PuzzleDifficulty } from '../lib/puzzle';
 import type { TacticCard } from '../lib/tacticCards';
 import type { SolverSnapshot } from '../components/PuzzleSolver';
 import { useNow } from '../hooks';
@@ -84,7 +84,9 @@ export interface BlockAttempt {
   startedAt?: number;
   /** A card's attempt (a puzzle you missed before, or one of your games' mistakes). */
   card?: TacticCard;
-  /** One of the block's easy first puzzles. */
+  /** The run's level it came from (lib/puzzle runState). */
+  level?: PuzzleDifficulty;
+  /** One of the block's easy first puzzles (the warm-up, before runs). */
   warmUp?: boolean;
   win: boolean;
   soft?: boolean;
@@ -99,8 +101,8 @@ export interface CurrentPuzzle {
   puzzle: LichessPuzzle;
   startedAt: number;
   card?: TacticCard;
-  /** One of the block's easy first puzzles. */
-  warmUp?: boolean;
+  /** The run's level it came from. */
+  level?: PuzzleDifficulty;
   /** Time on it while the app was on screen, when last kept. */
   elapsed?: number;
   solver?: SolverSnapshot;
@@ -122,8 +124,10 @@ export interface Block {
   /** Why the breather. */
   reason?: string;
   current?: CurrentPuzzle;
-  /** Lichess's next puzzles, for the angle and difficulty they were asked for (`angle|difficulty`). */
-  queue?: { key: string; puzzles: LichessPuzzle[] };
+  /** A run (lib/puzzle runState): survival style, it ends at three misses; else a set number (`size`). */
+  run?: boolean;
+  /** Lichess's next puzzles for the angle they were asked for, by level. */
+  queues?: { angle: string; byLevel: Partial<Record<PuzzleDifficulty, LichessPuzzle[]>> };
   touchedAt?: number;
 }
 
@@ -143,7 +147,7 @@ export function setBlock(b: Block | null, quiet = false) {
  * Kept quietly (nothing on screen depends on it): the puzzle on the board, Lichess's next ones. In
  * place, so the block on screen stays the same object and nothing renders again for it.
  */
-export function keepBlockState(part: Pick<Block, 'current'> | Pick<Block, 'queue'>) {
+export function keepBlockState(part: Pick<Block, 'current'> | Pick<Block, 'queues'>) {
   if (!currentBlock) return;
   Object.assign(currentBlock, part, { touchedAt: Date.now() });
   save(BLOCK_KEY, currentBlock);

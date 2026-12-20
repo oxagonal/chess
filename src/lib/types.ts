@@ -340,7 +340,9 @@ export interface PuzzleAttempt {
   overTime?: boolean;
   /** A missed puzzle solved again (a card): not sent to Lichess. */
   review?: boolean;
-  /** One of a block's easy first puzzles (lib/puzzle WARM_UP): sent to Lichess unrated. */
+  /** The level of a run it came from (lib/puzzle runState): the easy ones go to Lichess unrated. */
+  level?: string;
+  /** One of a block's easy first puzzles (the warm-up, before runs). */
   warmUp?: boolean;
   /** Missed: why (your tap afterwards). */
   reason?: 'unseen' | 'defence' | 'calc' | 'short' | 'eval' | 'rushed';

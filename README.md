@@ -17,7 +17,7 @@ your devices.
 - **Your games**: downloads your Lichess and Chess.com games (and takes over-the-board ones), shows where each
   left your prep, and keeps the review short: a 5-minute quick review, your takeaways and the computer's. Your
   mistakes come back as puzzles. [More](docs/games.md)
-- **Tactics**: Lichess puzzles in blocks, rated on Lichess, with your misses coming back spaced out.
+- **Tactics**: Lichess puzzles in runs that start easy, climb as you solve and end at three misses (no clock to beat), with your misses coming back spaced out.
   [More](docs/tactics.md)
 - **Endgames**: a small core of endgames drilled against perfect defense, and practical ones from your games.
   [More](docs/endgames.md)

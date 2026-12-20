@@ -12,13 +12,18 @@ Puzzles, and the mistakes from your games as puzzles.
   (`#/puzzles?go=…`) opens it on the same puzzle, with the line you'd written and the time on it. Puzzles
   already in your history aren't dealt again (without Lichess connected, Lichess sends the same ones each
   time: further ones are asked for, and if you've done them all it says so).
-  New puzzles come from Lichess: a healthy mix, from your own openings, or by theme, at the difficulty you pick. Set a time per
-  puzzle (5 min by default) and pick puzzles hard enough that you solve about 70% within it (Nate Solon:
-  5–10 minutes and ~70%; Noël Studer: go easier past 15 minutes or under 60%) — a quiet clock shows it,
-  past it a nudge (never a penalty), and each block ends with how many you solved in time and a step easier
-  or harder when that's off, and a card for each miss: the position, what you played there (your games) or the
+  New puzzles come from Lichess: a healthy mix, from your own openings, or by theme. They come as a **run**,
+  survival style rather than a set number: it starts at the easiest and steps up a level after two solved in a
+  row (easiest, easier, your level, harder, hardest, all around your Lichess puzzle rating); a miss starts it easy
+  again, since a couple you solve make the harder ones easier to start; three misses end it (or 30 puzzles).
+  There's no clock to beat: Studer's objection to Puzzle Rush is the try-and-error its time pressure brings, so
+  your time per puzzle (5 min by default; Nate Solon: 5–10 minutes) stays a quiet clock, past it a nudge (never a
+  penalty), and each puzzle gets solved properly. The bar shows the level and three dots for the misses left; the
+  easy levels go to Lichess unrated; a puzzle you missed before, mixed in, doesn't move the level but missing it is
+  a strike. *Just one* (Tactics settings) gives a single puzzle at your level instead. A run ends with the highest
+  level you reached, how many you solved in time, and a card for each miss: the position, what you played there (your games) or the
   puzzle's rating and themes, the answer, your time and why you missed it, and a link to the game or the
-  puzzle. A run of your game mistakes skips the difficulty advice (they aren't picked by difficulty). By default you write your line to the end before anything is checked, without
+  puzzle. By default you write your line to the end before anything is checked, without
   moving the pieces (Studer: "any solution not written down until the end is not correct"): the board stays
   on the puzzle while you tap or drag a move as things stand in your line; your line shows as
   numbered arrows, the earlier moves fainter so the latest stands out; other replies are optional branches ("same answer to every king move / every other
@@ -45,14 +50,11 @@ Puzzles, and the mistakes from your games as puzzles.
   (Lichess's cloud when it has both, else Stockfish to depth 20), and the verdict shows both evaluations.
   Afterwards: what you played in the game (and whether they punished it), with a link to it, and what you
   wrote about the move when you reviewed the game (the three whys and *next time I will…*). The Tactics tab
-  shows why you miss most often, with what to do about it, and how many cards are coming back. A block of new
-  puzzles (5 or more) opens with two **warm-up** puzzles, two difficulty steps easier than yours (the easiest at
-  least): after a break any skill is slow until you've done a little of it again, and a couple you solve make the
-  harder ones easier to start. They're marked *warm-up*, go to Lichess unrated, count in the block's score
-  (with the score after the warm-up beside it) and are left out of the difficulty advice. Blocks (pick the size before you start — 10 by default, or just one) guard against tilt: a bar
-  under the block's name has a piece per puzzle (solved, missed, this one, to come) that shares the width, so a block of 40
-  fits a phone as well as one of 3, with the count solved and missed beside it; your rating stays hidden
-  until the block ends; three misses in a row, or a quick miss right after a miss, bring up a breather. With Lichess connected they're picked around your
+  shows why you miss most often, with what to do about it, and how many cards are coming back. Blocks of
+  puzzles to solve again guard against tilt: a bar under the block's name has a piece per puzzle (solved, missed,
+  this one, to come) that shares the width, with the count solved and missed beside it; your rating stays hidden
+  until the block ends; three misses in a row, or a quick miss right after a miss, bring up a breather (a run needs
+  none: three misses end it, and it starts easy after each). With Lichess connected they're picked around your
   Lichess puzzle rating and, if you let them, count toward it. Every puzzle is kept in your history with
   the time it took (synced), for the balance of the three. On a phone a block is one screen, like training:
   the block's bar (with the way back to the home), the board as big as the screen allows (your clock in your

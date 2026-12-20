@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { gradeWritten, MoveTree, sameAnswer } from '../lib/moveTree';
 import { describe, expect, it } from 'vitest';
-import { difficultyAdvice, judgeMove, openingAngle, puzzleStart, stepDifficulty, warmUpDifficulty, type LichessPuzzle } from '../lib/puzzle';
+import { difficultyAdvice, judgeMove, openingAngle, puzzleStart, runState, RUN_STRIKES, stepDifficulty, type LichessPuzzle } from '../lib/puzzle';
 import { fenOf, playUci, posFromFen } from '../lib/chess';
 
 // The daily puzzle of 2026-11-20, as /api/puzzle/daily sent it (its fen and lastMove are what the
@@ -143,7 +143,30 @@ describe('puzzle difficulty from your numbers', () => {
     // Too few to say.
     expect(difficultyAdvice([a(false, 2), a(false, 2)], 5 * MIN).step).toBe(0);
     expect([stepDifficulty('normal', -1), stepDifficulty('hardest', 1)]).toEqual(['easier', undefined]);
-    // A block's warm-up: two steps easier, never below the easiest.
-    expect((['easiest', 'easier', 'normal', 'harder', 'hardest'] as const).map(warmUpDifficulty)).toEqual(['easiest', 'easiest', 'easiest', 'easier', 'normal']);
+
+  });
+});
+
+describe('a run of puzzles', () => {
+  const won = { win: true };
+  const lost = { win: false };
+  it('starts at the easiest and steps up a level every two solved in a row', () => {
+    expect(runState([])).toMatchObject({ level: 0, strikes: 0, top: 0, over: false });
+    expect(runState([won]).level).toBe(0);
+    expect(runState([won, won]).level).toBe(1);
+    expect(runState([won, won, won, won]).level).toBe(2);
+    // Never past the hardest.
+    expect(runState(Array(20).fill(won)).level).toBe(4);
+  });
+  it('a miss starts it easy again, and three misses end it', () => {
+    const s = runState([won, won, won, won, lost]);
+    expect(s).toMatchObject({ level: 0, strikes: 1, top: 2, over: false });
+    expect(runState([lost, won, lost, won, won, lost]).over).toBe(true);
+    expect(runState([lost, lost]).strikes).toBe(RUN_STRIKES - 1);
+  });
+  it('a card you solve again doesn’t move the level, but missing it is a strike', () => {
+    const card = { id: 'c' };
+    expect(runState([won, { win: true, card }, won]).level).toBe(1);
+    expect(runState([won, won, { win: false, card }])).toMatchObject({ level: 1, strikes: 1 });
   });
 });

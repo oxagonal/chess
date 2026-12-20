@@ -17,6 +17,7 @@ import type { Third } from '../lib/types';
 import { href } from '../router';
 import { gameVs, reviewHref, toReviewTab, useGamesToReview } from './NextGameToReview';
 import { currentTrainSession } from '../services/trainSession';
+import { RUN_STRIKES } from '../lib/puzzle';
 import { blockInProgress, endgameDue, endgameHref, getDrill, MODE_LABEL, nextEndgameHref, puzzleBlockHref, startPuzzlesHref, useCurrentExercise } from '../services/exercises';
 
 export type TodayId = Third;
@@ -101,15 +102,16 @@ export function useToday(): TodayStep[] | undefined {
   const tacticsDone = tactics.done >= tactics.target;
   const solveAgain: TodayChoice[] = data.toSolve ? [{ label: `Solve again · ${data.toSolve}`, href: puzzleBlockHref('missed') }] : [];
   if (block) {
-    // A block you started and left: carry on with it.
-    const left = block.size - block.attempts.length;
+    // A block or run you started and left: carry on with it.
+    const left = block.run ? RUN_STRIKES - block.attempts.filter((a) => !a.win).length : block.size - block.attempts.length;
+    const leftText = block.run ? `${plural(block.attempts.length, 'puzzle')} in, ${left} ${left === 1 ? 'miss' : 'misses'} left` : `${plural(left, 'puzzle')} left`;
     steps.push({
       id: 'tactics',
       title: 'Tactics',
-      detail: `${MODE_LABEL[block.mode]} in progress: ${plural(left, 'puzzle')} left`,
+      detail: `${MODE_LABEL[block.mode]} in progress: ${leftText}`,
       time: tactics,
       action: 'Resume',
-      next: `Finish your block (${plural(left, 'puzzle')} left)`,
+      next: block.run ? `Carry on with your run (${leftText})` : `Finish your block (${leftText})`,
       href: puzzleBlockHref(block.mode),
       choices: [],
       done: false,

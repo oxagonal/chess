@@ -131,13 +131,48 @@ export function stepDifficulty(d: PuzzleDifficulty, step: -1 | 1): PuzzleDifficu
 }
 
 /**
- * A block of new puzzles opens with a couple of easy ones, to get going: after a break you're slower at
- * any skill until you've done a little of the same thing again (the "warm-up decrement"), and a few you
- * solve make a harder one easier to start. Not for a block shorter than WARM_UP_MIN.
+ * A run of new puzzles, survival style rather than a set number: it starts at the easiest and steps up a
+ * level after RUN_PER_LEVEL solved in a row; a miss sends it back to the easiest (a couple of easy ones you
+ * solve make the harder ones easier to start again); three misses end it (or RUN_CAP puzzles). There's no
+ * clock to beat: the time per puzzle stays a quiet guide, so each one gets solved properly (Studer's
+ * objection to speed puzzles is the try-and-error that time pressure brings, not the format). The levels
+ * are Lichess's difficulties around your puzzle rating.
  */
-export const WARM_UP = 2;
-export const WARM_UP_MIN = 5;
-/** The warm-up's difficulty: two steps easier than yours (the easiest at least). */
-export function warmUpDifficulty(d: PuzzleDifficulty): PuzzleDifficulty {
-  return PUZZLE_DIFFICULTIES[Math.max(0, PUZZLE_DIFFICULTIES.indexOf(d) - 2)];
+export const RUN_STRIKES = 3;
+export const RUN_PER_LEVEL = 2;
+export const RUN_CAP = 30;
+/** From this level up a puzzle counts toward your Lichess puzzle rating (the easy ones would only pad it). */
+export const RUN_RATED_FROM = PUZZLE_DIFFICULTIES.indexOf('normal');
+
+export interface RunState {
+  /** The level the next puzzle comes from (an index into PUZZLE_DIFFICULTIES). */
+  level: number;
+  strikes: number;
+  /** The highest level reached. */
+  top: number;
+  over: boolean;
+}
+
+/**
+ * Where a run stands after these attempts. A card (a puzzle you missed before, solved again) doesn't move
+ * the level, but missing it is a strike like any other.
+ */
+export function runState(attempts: readonly { win: boolean; card?: unknown }[]): RunState {
+  let level = 0;
+  let inRow = 0;
+  let strikes = 0;
+  let top = 0;
+  for (const a of attempts) {
+    if (!a.win) strikes++;
+    if (a.card) continue;
+    if (!a.win) {
+      level = 0;
+      inRow = 0;
+    } else if (++inRow >= RUN_PER_LEVEL && level < PUZZLE_DIFFICULTIES.length - 1) {
+      level++;
+      inRow = 0;
+    }
+    top = Math.max(top, level);
+  }
+  return { level, strikes, top, over: strikes >= RUN_STRIKES || attempts.length >= RUN_CAP };
 }
