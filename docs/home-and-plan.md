@@ -9,13 +9,14 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   then *+ Add line*; *Try a sample chapter* adds a small Italian Game and Caro-Kann to try everything on (deleted
   like any chapter, from its ⋯ menu). The accounts step says what Connect Lichess does (sign in on lichess.org and
   approve; no key to copy) and has buttons to Accounts and to your rating. *Optional extras*: sync between devices
-  (a free GitHub account and a token with only the gist box ticked), the YouTube key and channels, adding it to a
+  (a free GitHub account and a token with only the gist box ticked), YouTube channels (signed in with Lichess, the shared key does the rest), adding it to a
   phone's home screen, and where the data lives. It comes first on Home until your first moves are learned, then
   after Today until its steps are done; Hide puts it away (Settings → Data brings it back). The key guides
   themselves are where the keys go: Settings → Connections (Lichess, Chess.com, sync's token: make a GitHub
   account, the link ticks *gist*, *No expiration*, copy the `ghp_…` token GitHub shows once) and Settings →
-  YouTube videos (a Google Cloud project, enable YouTube Data API v3, *Create credentials → API key* restricted
-  to this site and that API, paste the `AIza…` key, add channels, *Update the index now*). Pages with nothing in
+  YouTube videos (signed in with Lichess: add channels, *Agree and update the index*; your own key is optional: a
+  Google Cloud project, enable YouTube Data API v3, *Create credentials → API key* restricted to this site and
+  that API, paste the `AIza…` key). Pages with nothing in
   them yet say what they're for and how to start.
 - **Today** (Home) — the day's training as the three thirds of the 1/3 rule, each sized by time so the list
   weighs them as the plan does: today's planned time (your week plan's slots for today, else a seventh of your

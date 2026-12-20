@@ -7,7 +7,7 @@ import { STRUCTURES, structureOf } from '../lib/structures';
 import type { OpeningIndex } from '../lib/openingNames';
 import { buildBook, matchVideos, prepareVideos, splitName, watchUrl, type OpeningBook, type VideoHit, type VideoIndex } from '../lib/videoMatch';
 import { formatTimestamp } from '../lib/videoText';
-import { indexVersion, maybeUpdateIndex, searchYouTube, videoDb, YouTubeError, type VideoRow } from '../services/youtube';
+import { indexVersion, maybeUpdateIndex, searchYouTube, SHARED_USER_DAILY, videoDb, youtubeAccess, YouTubeError, type VideoRow } from '../services/youtube';
 import { speedrunHits, type SpeedrunHit } from '../services/speedruns';
 import { speedrunIndexGames } from '../services/speedrunIndex';
 import { indexDocs, SPEEDRUN_INDEX_PAGE, type IndexGame } from '../lib/speedrunIndex';
@@ -306,14 +306,17 @@ export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, struc
   useEffect(() => setSearch(undefined), [key]);
 
   if (!s.loaded) return null;
-  if (!s.youtubeApiKey || !s.youtubeChannels.length)
+  const access = youtubeAccess(s);
+  if (!access || !s.youtubeAgreedAt || !s.youtubeChannels.length)
     return (
       <div className="vf">
         {indexSection}
         <div className="muted small">
-          To find more YouTube videos about this position, add your YouTube API key and a few channels in{' '}
-          <a href={href('settings')}>Settings → YouTube videos</a>.
+          To find more YouTube videos about this position,{' '}
+          {!access ? 'sign in with Lichess, then choose a few channels' : !s.youtubeChannels.length ? 'choose a few channels' : 'agree to YouTube’s terms and update the index'} in{' '}
+          <a href={href('settings', { go: 'set-videos' })}>Settings → YouTube videos</a>.
         </div>
+        {indexSection && <YouTubeSource />}
       </div>
     );
 
@@ -324,7 +327,7 @@ export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, struc
     const q = `${[family, ...vars].join(' ')} chess`;
     setSearch({ q, busy: true });
     try {
-      const found = await searchYouTube(q, { key: s.youtubeApiKey });
+      const found = await searchYouTube(q, access);
       const matched = matchVideos(prepareVideos(found), { openingNames: names, sans, structureLabel: structure }, book, { limit: 15 });
       const seen = new Set(matched.map((h) => h.video.id));
       const rest = found.filter((v) => !seen.has(v.id)).map((v): VideoHit => ({ video: v, score: 0, why: `From YouTube’s search for “${q}”.` }));
@@ -370,7 +373,11 @@ export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, struc
       {deepest && (
         <section>
           {!search ? (
-            <button className="small ghost" onClick={() => void runSearch()} title="YouTube's search costs 100 units of your daily 10,000">
+            <button
+              className="small ghost"
+              onClick={() => void runSearch()}
+              title={`YouTube's search costs 100 units of ${'key' in access ? 'your key’s 10,000' : `your ${SHARED_USER_DAILY.toLocaleString()} on Tabiya’s shared key`} a day`}
+            >
               Search all of YouTube for it (100 units)
             </button>
           ) : search.busy && !search.hits && !search.error ? (
@@ -389,6 +396,24 @@ export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, struc
           )}
         </section>
       )}
+      <YouTubeSource />
+    </div>
+  );
+}
+
+/** Where the videos come from (YouTube's rules ask for it wherever its content is shown). */
+function YouTubeSource() {
+  return (
+    <div className="vf-source muted small">
+      Videos and their details from{' '}
+      <a href="https://www.youtube.com" target="_blank" rel="noreferrer">
+        YouTube
+      </a>{' '}
+      (YouTube API Services) ·{' '}
+      <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
+        YouTube Terms of Service
+      </a>{' '}
+      · <a href={href('settings', { go: 'yt-privacy' })}>Privacy</a>
     </div>
   );
 }

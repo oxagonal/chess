@@ -1,7 +1,13 @@
 /**
  * The video finder's index of YouTube videos: the channels you chose, every upload's title,
- * description (trimmed), tags, chapters and length, read with YouTube's official Data API v3 and your
- * own API key. Nothing is downloaded or scraped from YouTube's pages: only the API's answers.
+ * description (trimmed), tags, chapters and length, read with YouTube's official Data API v3. Nothing
+ * is downloaded or scraped from YouTube's pages: only the API's answers.
+ *
+ * Two ways to the API (`youtubeAccess`): your own API key, called straight from the browser, or, once
+ * you're signed in with Lichess, Tabiya's shared key through the site's server (/api/yt/…,
+ * src/worker/ytProxy.ts), which allows each user SHARED_USER_DAILY units a day. Your own key comes first
+ * when you have one: it's your own quota and needs no sign-in, and it leaves the shared quota to those
+ * without one.
  *
  * The index is a database of its own ('tabiya-videos'), never synced and not in backups: it can be
  * read again, and each device keeps its own. YouTube's rules let a client keep what the API returns
@@ -12,7 +18,7 @@
  * videos, their details 1 more; a search costs 100, so it's only an extra you ask for.
  */
 import Dexie, { type EntityTable } from 'dexie';
-import { getSettings, type SpeedrunSeries } from '../db/settings';
+import { getSettings, type AppSettings, type SpeedrunSeries } from '../db/settings';
 import type { VideoDoc } from '../lib/videoMatch';
 import { parseChannelRef, parseChapters, parseGameLinks, parseIsoDuration, parsePlaylistRef, trimDescription, type GameLink } from '../lib/videoText';
 
@@ -82,6 +88,10 @@ const KEEP = 30 * DAY;
 /** A Google Cloud project's daily quota, and how much of it an update may use. */
 export const DAILY_QUOTA = 10_000;
 const BUDGET = 9_000;
+/** Tabiya's shared key: where it's reached, and each user's units a day (src/worker/ytBudget.ts says so too). */
+const PROXY = '/api/yt';
+export const SHARED_USER_DAILY = 1_000;
+export const SHARED_USER_SEARCHES = 3;
 
 /** Suggested channels (handles): educational ones, speedruns included. */
 export const SUGGESTED_CHANNELS = ['@danielnaroditskyGM', '@GothamChess', '@eric-rosen', '@GMHikaru', '@HangingPawns', '@STLChessClub'];
@@ -96,6 +106,12 @@ export function quotaDay(now = Date.now()): string {
 export async function quotaUsedToday(d: VideoDB = videoDb, now = Date.now()): Promise<number> {
   const q = (await d.meta.get('quota'))?.value as { day: string; units: number } | undefined;
   return q?.day === quotaDay(now) ? q.units : 0;
+}
+
+/** Today's use of the shared key, all your devices together, as its server last said. */
+export async function sharedUsedToday(d: VideoDB = videoDb, now = Date.now()): Promise<{ used: number; budget: number } | undefined> {
+  const q = (await d.meta.get('shared'))?.value as { day: string; used: number; budget: number } | undefined;
+  return q?.day === quotaDay(now) ? { used: q.used, budget: q.budget } : undefined;
 }
 
 async function spend(d: VideoDB, units: number) {
@@ -124,8 +140,43 @@ export class YouTubeError extends Error {
   }
 }
 
-/** YouTube's error reasons in plain words. */
-function plainError(reason: string, status: number, message: string): string {
+/** The shared key's own refusals (src/worker/ytProxy.ts): their message is already in plain words. */
+const SHARED_REASONS = new Set([
+  'notAllowed',
+  'sharedKeyMissing',
+  'signInRequired',
+  'signInExpired',
+  'signInRefused',
+  'lichessDown',
+  'lichessBusy',
+  'userBudget',
+  'searchBudget',
+  'sharedBudget',
+  'budgetDown',
+  'youtubeDown',
+]);
+/** Refusals that mean "today's budget is used up": an update stops and carries on tomorrow. */
+const OUT_OF_BUDGET = new Set(['userBudget', 'sharedBudget']);
+const SHARED_UNAVAILABLE = 'Tabiya’s shared YouTube key isn’t available on this site. Add your own key in Settings → YouTube videos.';
+
+/** YouTube's error reasons in plain words (`shared`: the answer came through Tabiya's shared key). */
+function plainError(reason: string, status: number, message: string, shared = false): string {
+  if (shared) {
+    if (SHARED_REASONS.has(reason) && message) return message;
+    switch (reason) {
+      case 'quotaExceeded':
+      case 'dailyLimitExceeded':
+        return 'Tabiya’s shared YouTube key has used up today’s quota. It carries on after midnight Pacific time, or add your own key.';
+      case 'keyInvalid':
+      case 'API_KEY_INVALID':
+      case 'ipRefererBlocked':
+      case 'API_KEY_HTTP_REFERRER_BLOCKED':
+      case 'accessNotConfigured':
+      case 'SERVICE_DISABLED':
+      case 'API_KEY_SERVICE_BLOCKED':
+        return `Tabiya’s shared YouTube key isn’t working right now (${reason}). Your own key would work meanwhile.`;
+    }
+  }
   switch (reason) {
     case 'quotaExceeded':
     case 'dailyLimitExceeded':
@@ -150,30 +201,84 @@ function plainError(reason: string, status: number, message: string): string {
   }
 }
 
-export interface ApiOptions {
-  key: string;
+/** Your own API key, or the Lichess sign-in that lets you use Tabiya's shared key. */
+export type YouTubeAccess = { key: string } | { sharedToken: string };
+
+/**
+ * How this device reaches the API: your own key when you've added one, else the shared key once
+ * you're signed in with Lichess; nothing without either.
+ */
+export function youtubeAccess(s: Pick<AppSettings, 'youtubeApiKey' | 'lichessToken'>): YouTubeAccess | undefined {
+  if (s.youtubeApiKey) return { key: s.youtubeApiKey };
+  if (s.lichessToken) return { sharedToken: s.lichessToken };
+  return undefined;
+}
+
+/** What the shared key's server is sent to know who you are. */
+const sharedAuth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+export type ApiOptions = YouTubeAccess & {
   signal?: AbortSignal;
   db?: VideoDB;
+};
+
+async function errorOf(res: Response, shared: boolean): Promise<YouTubeError> {
+  let reason = '';
+  let message = '';
+  try {
+    const body = (await res.json()) as { error?: { message?: string; errors?: { reason?: string }[]; details?: { reason?: string }[] } };
+    reason = body.error?.details?.find((x) => x.reason)?.reason ?? body.error?.errors?.[0]?.reason ?? '';
+    message = body.error?.message ?? '';
+  } catch {
+    /* not JSON */
+  }
+  return new YouTubeError(reason, plainError(reason, res.status, message, shared), res.status);
 }
 
 /** One API call, with its units counted (YouTube counts failed calls too). */
 async function api<T>(path: string, params: Record<string, string>, units: number, o: ApiOptions): Promise<T> {
   const d = o.db ?? videoDb;
+  if ('sharedToken' in o) return sharedApi<T>(path, params, o.sharedToken, o.signal, d);
   await spend(d, units);
   const res = await fetch(`${API}/${path}?${new URLSearchParams({ ...params, key: o.key })}`, { signal: o.signal });
-  if (!res.ok) {
-    let reason = '';
-    let message = '';
-    try {
-      const body = (await res.json()) as { error?: { message?: string; errors?: { reason?: string }[]; details?: { reason?: string }[] } };
-      reason = body.error?.details?.find((x) => x.reason)?.reason ?? body.error?.errors?.[0]?.reason ?? '';
-      message = body.error?.message ?? '';
-    } catch {
-      /* not JSON */
-    }
-    throw new YouTubeError(reason, plainError(reason, res.status, message), res.status);
-  }
+  if (!res.ok) throw await errorOf(res, false);
   return (await res.json()) as T;
+}
+
+/** The same call through Tabiya's shared key; its server counts the units (and says how many are left). */
+async function sharedApi<T>(path: string, params: Record<string, string>, token: string, signal: AbortSignal | undefined, d: VideoDB): Promise<T> {
+  const res = await fetch(`${PROXY}/${path}?${new URLSearchParams(params)}`, { signal, headers: sharedAuth(token) });
+  const used = res.headers.get('x-yt-used');
+  if (used !== null) {
+    await d.meta.put({ key: 'shared', value: { day: quotaDay(), used: Number(used), budget: Number(res.headers.get('x-yt-budget')) || SHARED_USER_DAILY } });
+  }
+  // Not the server's answer (a site without it, the dev server): no shared key here.
+  if (!/json/.test(res.headers.get('content-type') ?? '')) throw new YouTubeError('sharedUnavailable', SHARED_UNAVAILABLE, res.status);
+  if (!res.ok) throw await errorOf(res, true);
+  return (await res.json()) as T;
+}
+
+export interface SharedKeyStatus {
+  /** The site has a shared key. */
+  shared: boolean;
+  /** Each user's units a day, and how many of them searches may take. */
+  budget: number;
+  search: number;
+  /** Your Lichess sign-in was accepted (asked only when you're signed in). */
+  signedIn?: boolean;
+  /** Today's use, all your devices together. */
+  used?: { units: number; search: number };
+}
+
+/** Whether this site has a shared key, and (signed in) your use of it today; nothing if the site can't say. */
+export async function sharedKeyStatus(token?: string): Promise<SharedKeyStatus | undefined> {
+  try {
+    const res = await fetch(`${PROXY}/status`, token ? { headers: sharedAuth(token) } : {});
+    if (!res.ok || !/json/.test(res.headers.get('content-type') ?? '')) return undefined;
+    return (await res.json()) as SharedKeyStatus;
+  } catch {
+    return undefined;
+  }
 }
 
 interface ApiChannel {
@@ -303,11 +408,12 @@ class OverBudget extends Error {}
  * BUDGET units today, and carries on from there next time.
  */
 export async function updateIndex(
-  input: { key: string; channels: readonly string[]; series?: readonly SpeedrunSeries[] },
+  input: YouTubeAccess & { channels: readonly string[]; series?: readonly SpeedrunSeries[] },
   opts: { signal?: AbortSignal; onProgress?: (p: UpdateProgress) => void; db?: VideoDB; now?: number } = {},
 ): Promise<UpdateResult> {
   const d = opts.db ?? videoDb;
-  const o: ApiOptions = { key: input.key, signal: opts.signal, db: d };
+  const shared = 'sharedToken' in input;
+  const o: ApiOptions = { ...('sharedToken' in input ? { sharedToken: input.sharedToken } : { key: input.key }), signal: opts.signal, db: d };
   const now = opts.now ?? Date.now();
   const r: UpdateResult = { phase: '', added: 0, refreshed: 0, removed: 0, problems: [] };
   const say = (phase: string) => {
@@ -315,7 +421,11 @@ export async function updateIndex(
     opts.onProgress?.({ phase, added: r.added, refreshed: r.refreshed, removed: r.removed });
   };
   const need = async (units: number) => {
-    if ((await quotaUsedToday(d)) + units > BUDGET) throw new OverBudget();
+    if (shared) {
+      // Your share of the shared key, as its server last said (it refuses what's over in any case).
+      const u = await sharedUsedToday(d);
+      if (u && u.used + units > u.budget) throw new OverBudget();
+    } else if ((await quotaUsedToday(d)) + units > BUDGET) throw new OverBudget();
   };
   /** Details of these videos into the index (50 at a time). */
   const addVideos = async (ids: string[]) => {
@@ -344,7 +454,8 @@ export async function updateIndex(
           if (had && had.id !== row.id) await d.channels.delete(had.id);
           await d.channels.put(row);
         } catch (e) {
-          if (!(e instanceof YouTubeError) || e.status === 403 || e.status === 400) throw e;
+          // Only "no such channel" is this channel's problem; anything else stops the update.
+          if (!(e instanceof YouTubeError) || (e.status !== 404 && e.status !== 0)) throw e;
           r.problems.push({ ref, message: e.message });
           continue;
         }
@@ -418,7 +529,11 @@ export async function updateIndex(
       r.removed += gone.length;
     }
   } catch (e) {
-    if (e instanceof OverBudget) r.stopped = 'Stopped to stay within today’s YouTube quota; it carries on tomorrow.';
+    if (e instanceof OverBudget)
+      r.stopped = shared
+        ? 'Stopped at today’s share of Tabiya’s shared YouTube key; it carries on tomorrow.'
+        : 'Stopped to stay within today’s YouTube quota; it carries on tomorrow.';
+    else if (e instanceof YouTubeError && (OUT_OF_BUDGET.has(e.reason) || (shared && e.reason === 'quotaExceeded'))) r.stopped = e.message;
     else if ((e as Error).name === 'AbortError') r.stopped = 'Stopped.';
     else {
       await tidy(d, input, now, r);
@@ -496,15 +611,20 @@ export function onUpdateState(f: () => void): () => void {
 export async function startIndexUpdate(): Promise<void> {
   if (state.running) return;
   const s = await getSettings();
-  if (!s.youtubeApiKey) {
-    setState({ running: false, error: 'Add your YouTube API key first.' });
+  const access = youtubeAccess(s);
+  if (!access) {
+    setState({ running: false, error: 'Sign in with Lichess (Settings → Accounts) or add your own YouTube API key first.' });
+    return;
+  }
+  if (!s.youtubeAgreedAt) {
+    setState({ running: false, error: 'Agree to YouTube’s terms in Settings → YouTube videos first.' });
     return;
   }
   ctrl = new AbortController();
   setState({ running: true, progress: { phase: 'Starting', added: 0, refreshed: 0, removed: 0 } });
   try {
     const result = await updateIndex(
-      { key: s.youtubeApiKey, channels: s.youtubeChannels, series: s.youtubeSeries },
+      { ...access, channels: s.youtubeChannels, series: s.youtubeSeries },
       { signal: ctrl.signal, onProgress: (progress) => setState({ running: true, progress }) },
     );
     setState({ running: false, result });
@@ -525,21 +645,27 @@ export async function maybeUpdateIndex(): Promise<void> {
   if (triedToday || state.running) return;
   triedToday = true;
   const s = await getSettings();
-  if (!s.youtubeApiKey || !s.youtubeChannels.length) return;
+  if (!youtubeAccess(s) || !s.youtubeAgreedAt || !s.youtubeChannels.length) return;
   const last = (await videoDb.meta.get('lastUpdate'))?.value as number | undefined;
   if (last && Date.now() - last < 20 * 3600_000) return;
   void startIndexUpdate();
 }
 
-/** What Settings shows: when it was last updated, today's units, how many videos. */
-export async function indexSummary(
-  d: VideoDB = videoDb,
-): Promise<{ lastUpdate?: number; lastError?: string; quota: number; videos: number; channels: (ChannelRow & { videos: number })[] }> {
+/** What Settings shows: when it was last updated, today's units (your key's, the shared key's), how many videos. */
+export async function indexSummary(d: VideoDB = videoDb): Promise<{
+  lastUpdate?: number;
+  lastError?: string;
+  quota: number;
+  shared?: { used: number; budget: number };
+  videos: number;
+  channels: (ChannelRow & { videos: number })[];
+}> {
   const channels = await d.channels.toArray();
   return {
     lastUpdate: (await d.meta.get('lastUpdate'))?.value as number | undefined,
     lastError: (await d.meta.get('lastError'))?.value as string | undefined,
     quota: await quotaUsedToday(d),
+    shared: await sharedUsedToday(d),
     videos: await d.videos.count(),
     channels: await Promise.all(channels.map(async (c) => ({ ...c, videos: await d.videos.where('channelId').equals(c.id).count() }))),
   };

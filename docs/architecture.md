@@ -29,7 +29,9 @@ src/
                   (youtube.ts, its own database, never synced) and speedrun series (speedruns.ts)
   components/     chessground Board, explorer panel, small UI pieces
   pages/          one component per tab
-  worker/         the phone stop check (/api/stop), run on Cloudflare by worker/index.ts
+  worker/         the Cloudflare Worker's routes, run by worker/index.ts: the phone stop check (/api/stop),
+                  the stop watcher (/api/push/…), and the shared YouTube key (/api/yt/…: ytProxy.ts, the
+                  Lichess sign-in check ytAuth.ts, the daily budget ytBudget.ts)
   App.tsx         tab registry + hash router
 ```
 
@@ -39,6 +41,19 @@ Tabs are registered in the `TABS` array in `src/App.tsx`; add a page component u
 entry there. Games are stored with full move lists and, when available, clock times (`StoredGame.clocks`),
 and `GameViewer` in `src/pages/Games.tsx` already replays games on a board — a Stockfish (WASM) review
 would plug into that viewer or a new `review` tab.
+
+### The Worker and its secrets
+
+`worker/index.ts` serves the app's files and a few routes (see `wrangler.jsonc`). `/api/yt/<endpoint>`
+forwards the video finder's four read-only YouTube Data API calls (an allow-list of endpoints and
+parameters: anything else gets a 400) and adds the key from the Worker secret **`YOUTUBE_API_KEY`**, sent as
+the `x-goog-api-key` header. Without the secret it answers 503 (`sharedKeyMissing`) and the app says to add
+your own key; `/api/yt/status` says whether it's there. Only signed-in Lichess users may use it
+(`Authorization: Bearer <Lichess token>`, checked with lichess.org/api/account and remembered by the
+token's SHA-256 for a day); the units are counted per user and day in the `YT_BUDGET` Durable Object
+(`YouTubeBudget`, migration `youtube-budget`) before the call goes out. The secret is added in the
+Cloudflare dashboard (Workers & Pages → `chess` → Settings → Variables and Secrets → Add → type *Secret*),
+never in the repository; the key itself should be restricted to the YouTube Data API v3 in Google Cloud.
 
 The data pipelines for the explorer sites are described in `gamesdb/` (`SPEC.md`, `LICHESS.md`, `POSITIONS.md`).
 

@@ -179,14 +179,17 @@ export interface AppSettings {
   /** The secret gist the phone check reads your stop rule from (in your GitHub account, via sync). */
   stopGist?: string;
   /**
-   * Your YouTube Data API key, for the video finder (made in Google Cloud and restricted to this
-   * site's address and the YouTube Data API). Syncs with the rest: it only works from this site.
+   * Your own YouTube Data API key, for the video finder (optional: signed in with Lichess, Tabiya's
+   * shared key is used). Made in Google Cloud and restricted to this site's address and the YouTube
+   * Data API. Kept on this device only (not synced or in backups).
    */
   youtubeApiKey: string;
   /** The YouTube channels the video finder looks in: handles (@danielnaroditskyGM) or channel ids. */
   youtubeChannels: string[];
   /** Speedrun series: which of a channel's videos, and the account their games are played on. */
   youtubeSeries: SpeedrunSeries[];
+  /** When you agreed to YouTube's Terms of Service and the video finder's privacy note (0: not yet). */
+  youtubeAgreedAt: number;
 }
 
 /** A speedrun series on YouTube, and the Lichess or Chess.com account its games are played on. */
@@ -294,6 +297,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   youtubeApiKey: '',
   youtubeChannels: [],
   youtubeSeries: [],
+  youtubeAgreedAt: 0,
 };
 
 const KEY = 'settings';
