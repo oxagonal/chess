@@ -12,9 +12,10 @@ import { matchStructure, nextIdeas, NEXT_PLIES, type NextIdea, type StructureMat
 import { structureGames } from '../services/otbExplorer';
 import type { StructureGame } from '../lib/otbExplorer';
 import { MiniBoard } from './MiniBoard';
+import { Board, type Arrow } from './Board';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { practiceTally, structureChapterId, structureModelGame } from '../lib/structurePractice';
+import { otherPawnSteps, pawnMoveOn, practiceTally, structureChapterId, structureModelGame } from '../lib/structurePractice';
 import { modelGameHref } from './ModelGames';
 import type { ModelGame } from '../lib/modelGames';
 
@@ -26,6 +27,95 @@ async function playThrough(color: Color, structure: string, m: StructureMatch) {
 }
 
 const RESULT = { 1: '1–0', 2: '0–1', 3: '½–½' } as const;
+
+/**
+ * Find the plan: on your position at the structure, which pawn break you'd aim for, then which your opponent
+ * will (four choices: the moves strong players made in the moves after it, and others), then how often each
+ * was played in those games and how they scored. A quick question before (or instead of) a whole game.
+ */
+export function FindPlan({ pos, you, ideas, total, onClose }: { pos: Position; you: Color; ideas: ReturnType<typeof nextIdeas>; total: number; onClose: () => void }) {
+  const [step, setStep] = useState(0);
+  const [picked, setPicked] = useState<string>();
+  const side: Color = step === 0 ? you : you === 'white' ? 'black' : 'white';
+  const options = useMemo(() => {
+    // (One a pawn: the commonest move of each.)
+    const pawns = new Set<string>();
+    const top = ideas[side].pawns
+      .map((i) => ({ idea: i, at: pawnMoveOn(pos, side, i.move) }))
+      .filter((x): x is { idea: NextIdea; at: NonNullable<ReturnType<typeof pawnMoveOn>> } => !!x.at && !pawns.has(x.at.from) && !!pawns.add(x.at.from))
+      .slice(0, 3);
+    const taken = new Set(top.map((x) => x.at.from));
+    const others = otherPawnSteps(pos, side, taken).slice(0, Math.max(1, 4 - top.length));
+    const all = [...top.map((x) => ({ key: `${x.at.from}${x.at.to}`, label: x.at.label, from: x.at.from, to: x.at.to, idea: x.idea as NextIdea | undefined })), ...others.map((o) => ({ key: `${o.from}${o.to}`, ...o, idea: undefined as NextIdea | undefined }))];
+    // (In square order, so the answer isn't always first.)
+    return all.sort((a, b) => a.from.localeCompare(b.from));
+  }, [ideas, side, pos]);
+  const best = options.filter((o) => o.idea).sort((a, b) => b.idea!.games - a.idea!.games)[0];
+  if (!best) {
+    return (
+      <div className="small muted">
+        Not enough strong games with these pawns to ask about the plan.{' '}
+        <button className="link-btn small" onClick={onClose}>
+          Close
+        </button>
+      </div>
+    );
+  }
+  const chosen = options.find((o) => o.key === picked);
+  // Your pick, and once answered the one strong players went for most (green).
+  const arrows: Arrow[] = chosen ? [...(chosen !== best ? [{ uci: `${chosen.from}${chosen.to}`, brush: chosen.idea ? 'blue' : 'red' } as Arrow] : []), { uci: `${best.from}${best.to}`, brush: 'green' }] : [];
+  const who = side === you ? 'you' : 'your opponent';
+  const share = (i: NextIdea) => `${Math.round((100 * i.games) / Math.max(1, total))}% of the games`;
+  return (
+    <div className="col find-plan" style={{ gap: 8 }}>
+      <div className="small">
+        <b>{step === 0 ? 'Your plan:' : 'Their plan:'}</b> which pawn move would {who} aim for here, in the next few moves?
+      </div>
+      <div className="find-plan-board">
+        <Board pos={pos} orientation={you} arrows={arrows} coordinates={false} />
+      </div>
+      <div className="row find-plan-options">
+        {options.map((o) => (
+          <button
+            key={o.key}
+            className={`small ${picked ? (o === best ? 'good' : o.key === picked ? (o.idea ? 'okish' : 'bad') : '') : ''}`}
+            disabled={!!picked}
+            onClick={() => setPicked(o.key)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {chosen && (
+        <div className="small col" style={{ gap: 3 }}>
+          <span>
+            {chosen === best ? '✓ That’s it: strong players with these pawns went for ' : chosen.idea ? 'Played too, but not the most: they went for ' : '✗ Strong players hardly went for that. They went for '}
+            <b>{best.label}</b> most ({share(best.idea!)}, scoring {Math.round(100 * best.idea!.score)}%).
+          </span>
+          {options
+            .filter((o) => o.idea && o !== best)
+            .map((o) => (
+              <span key={o.key} className="muted">
+                {o.label}: {share(o.idea!)}, scoring {Math.round(100 * o.idea!.score)}%
+              </span>
+            ))}
+          <div className="row" style={{ gap: 8, marginTop: 4 }}>
+            {step === 0 ? (
+              <button className="small primary" onClick={() => (setStep(1), setPicked(undefined))}>
+                Their plan →
+              </button>
+            ) : (
+              <span className="muted">Now watch it happen: play a strong game with these pawns through.</span>
+            )}
+            <button className="link-btn small" onClick={onClose}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 function Ideas({ title, list, side }: { title: string; list: NextIdea[]; side: Color }) {
   if (!list.length) return null;
@@ -91,6 +181,7 @@ export function StructureSearch({ structure, pos, you, only }: { structure: stri
   const [error, setError] = useState<string>();
   const [open, setOpen] = useState<number>();
   const [more, setMore] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
   useEffect(() => {
     let off = false;
     setGames(undefined);
@@ -120,8 +211,26 @@ export function StructureSearch({ structure, pos, you, only }: { structure: stri
   // The next to play: the closest of these pawns exactly (else a near variant) you haven't played through.
   const next = [...exact, ...matches].find((m) => !playedOf(m)?.studiedAt);
   const tally = practiceTally(playedRows ?? []);
+  const ideaGames = exact.length >= 8 ? exact.length : matches.length;
+  const findPlan = only === 'practice' && ideas && (
+    planOpen ? (
+      <FindPlan pos={pos} you={you} ideas={ideas} total={ideaGames} onClose={() => setPlanOpen(false)} />
+    ) : (
+      <div className="ss-practice">
+        <button className="small" onClick={() => setPlanOpen(true)}>
+          Find the plan
+        </button>
+        <span className="muted small">A quick one: the pawn break you'd aim for here, then theirs, against what strong players chose.</span>
+      </div>
+    )
+  );
   if (only === 'practice' && !next)
-    return <div className="muted small">You've played through every game with these pawns here{tally.total ? `, ${Math.round((100 * tally.right) / tally.total)}% of your moves guessed` : ''}: play one again from the list below.</div>;
+    return (
+      <div className="col" style={{ gap: 8 }}>
+        <div className="muted small">You've played through every game with these pawns here{tally.total ? `, ${Math.round((100 * tally.right) / tally.total)}% of your moves guessed` : ''}: play one again from the list below.</div>
+        {findPlan}
+      </div>
+    );
   return (
     <div className="col ss" style={{ gap: 8 }}>
       {next && only !== 'games' && (
@@ -135,6 +244,7 @@ export function StructureSearch({ structure, pos, you, only }: { structure: stri
           </span>
         </div>
       )}
+      {findPlan}
       {only !== 'practice' && (
         <>
       <div className="muted small">

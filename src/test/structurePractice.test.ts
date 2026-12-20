@@ -28,3 +28,22 @@ describe('structure practice', () => {
     expect(practiceTally([{ studiedAt: 1, guesses: { right: 3, total: 5 } }, { studiedAt: 2, guesses: { right: 1, total: 5 } }, {}])).toEqual({ played: 2, right: 4, total: 10 });
   });
 });
+
+describe('find the plan', () => {
+  it('reads strong players’ pawn moves on your position: one step, two from the first rank, a capture', async () => {
+    const { playSan, startPos } = await import('../lib/chess');
+    const { pawnMoveOn, otherPawnSteps } = await import('../lib/structurePractice');
+    let pos = startPos();
+    for (const san of 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6 Bd3 O-O Qc2 Nbd7 Nge2 Re8 O-O Nf8'.split(' ')) pos = playSan(pos, san)!.pos;
+    expect(pawnMoveOn(pos, 'white', 'b4')?.label).toBe('b2–b4');
+    expect(pawnMoveOn(pos, 'white', 'f3')?.label).toBe('f2–f3');
+    // b5 comes after b4: not a move from b2.
+    expect(pawnMoveOn(pos, 'white', 'b5')).toBeUndefined();
+    expect(pawnMoveOn(pos, 'black', 'c5')?.label).toBe('c6–c5');
+    expect(pawnMoveOn(pos, 'black', 'a5')?.label).toBe('a7–a5');
+    expect(pawnMoveOn(pos, 'white', 'Nf4')).toBeUndefined();
+    const others = otherPawnSteps(pos, 'white', new Set(['b2', 'f2'])).map((o) => o.label);
+    expect(others).toContain('a2–a3');
+    expect(others).not.toContain('b2–b3');
+  });
+});

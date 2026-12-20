@@ -3167,3 +3167,10 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .ss-practice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .ss-practice > .muted { flex: 1 1 220px; min-width: 0; }
 .struct-start { align-items: center; gap: 12px; border-color: #3c5a30; }
+/* Positional's Find the plan: your position, four pawn moves to choose from, then what strong players chose. */
+.find-plan-board { width: min(100%, 300px); }
+.find-plan-options { flex-wrap: wrap; gap: 6px; }
+.find-plan-options > button { font-variant-numeric: tabular-nums; }
+.find-plan-options > button.good { border-color: var(--accent); color: var(--accent); opacity: 1; }
+.find-plan-options > button.okish { border-color: #4a7ab8; color: #8db7ec; opacity: 1; }
+.find-plan-options > button.bad { border-color: var(--bad); color: var(--bad); opacity: 1; }

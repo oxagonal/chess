@@ -32,7 +32,11 @@ strong game with your pawns through, guessing your moves.
   end you sum up the plan in a sentence, which can go onto your plan for those pawns (the one that comes back to
   recall). Any game in the list has **Play it through** too, and says once you have (and how many moves you
   guessed). The games played are kept as model games under the structure (`src/lib/structurePractice.ts`;
-  synced). The top of the page points to your commonest structure to start with. Each card
+  synced). **Find the plan** is the quick one: on your own position at the structure, which pawn move you'd aim
+  for in the next few moves, out of four (the ones strong players with these pawns played, and others a pawn of
+  yours could make), then which your opponent will; the answer shows the one played most (green on the board),
+  and how often each was played in those games and how they scored. The top of the page points to your commonest
+  structure to start with. Each card
   also lists YouTube videos about the position (Settings → YouTube videos). **Your plan** (the notebook): write
   the plan for a structure in your own words on its card (for each color you meet it as; saved when you click
   away, synced). A plan comes back to recall at the top of the page, *Recall your plans*: the structure's pawns,

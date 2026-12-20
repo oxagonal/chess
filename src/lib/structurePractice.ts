@@ -2,8 +2,11 @@
  * Practice in a pawn structure (Positional): a strong game with the same pawns (the structure index, Lumbra's
  * Gigabase) played through as a model game, guessing your side's moves from where the structure starts. Kept as
  * a model game (db.modelGames, synced) under a "chapter" of its own for the structure and your color, so the
- * model game page plays it, keeps your guesses and the plan in a sentence. Pure.
+ * model game page plays it, keeps your guesses and the plan in a sentence. And Find the plan: which pawn move
+ * strong players went for, on your position. Pure.
  */
+import type { Position } from 'chessops/chess';
+import { makeSquare, parseSquare } from 'chessops/util';
 import type { Color } from './chess';
 import { modelGameId, type ModelGame } from './modelGames';
 import type { StructureGame } from './otbExplorer';
@@ -62,3 +65,52 @@ export function practiceTally(games: readonly Pick<ModelGame, 'guesses' | 'studi
   }
   return { played, right, total };
 }
+
+/**
+ * A pawn move as strong players wrote it ("b5", "dxc5") on your position, if a pawn of yours can make it from
+ * where it stands (a step, two from its first rank, or a capture from the file given): its squares and how
+ * it's shown, e.g. b4–b5. (Find the plan's answers.)
+ */
+export function pawnMoveOn(pos: Position, side: Color, move: string): { from: string; to: string; label: string } | undefined {
+  const cap = /^([a-h])x([a-h])([1-8])$/.exec(move);
+  const push = /^([a-h])([1-8])$/.exec(move);
+  if (!cap && !push) return undefined;
+  const dir = side === 'white' ? 1 : -1;
+  const own = (sq: string) => {
+    const p = pos.board.get(parseSquare(sq)!);
+    return !!p && p.role === 'pawn' && p.color === side;
+  };
+  if (cap) {
+    const from = `${cap[1]}${Number(cap[3]) - dir}`;
+    return own(from) ? { from, to: `${cap[2]}${cap[3]}`, label: `${from}×${cap[2]}${cap[3]}` } : undefined;
+  }
+  if (push) {
+    // A step a pawn of yours can make from where it stands: one square, or two from its first rank over an
+    // empty square (b5 after b4 isn't one from b2).
+    const to = Number(push[2]);
+    const file = push[1];
+    const empty = (r: number) => !pos.board.get(parseSquare(`${file}${r}`)!);
+    if (!empty(to)) return undefined;
+    const one = `${file}${to - dir}`;
+    if (own(one)) return { from: one, to: `${file}${to}`, label: `${one}–${file}${to}` };
+    const two = `${file}${to - 2 * dir}`;
+    if (to - 2 * dir === (side === 'white' ? 2 : 7) && empty(to - dir) && own(two)) return { from: two, to: `${file}${to}`, label: `${two}–${file}${to}` };
+  }
+  return undefined;
+}
+
+/** Pawn steps for `side` with pawns strong players didn't move here (`not`: their squares): a quiz's wrong answers. */
+export function otherPawnSteps(pos: Position, side: Color, not: ReadonlySet<string>): { from: string; to: string; label: string }[] {
+  const out: { from: string; to: string; label: string }[] = [];
+  const dir = side === 'white' ? 8 : -8;
+  for (const sq of pos.board.pieces(side, 'pawn')) {
+    const to = sq + dir;
+    if (to < 0 || to > 63 || pos.board.get(to)) continue;
+    const from = makeSquare(sq);
+    const t = makeSquare(to);
+    if (not.has(from)) continue;
+    out.push({ from, to: t, label: `${from}–${t}` });
+  }
+  return out;
+}
+
