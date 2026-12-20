@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
 import { loadDueCount } from './db/training';
@@ -9,19 +9,6 @@ import { useNow, useWatchCheck } from './hooks';
 import { useSettings } from './db/settings';
 import { useRoute, href, scopeHref, type Route } from './router';
 import { HomePage } from './pages/Home';
-import { RepertoirePage } from './pages/Repertoire';
-import { TrainPage } from './pages/Train';
-import { ModelGamePage } from './pages/ModelGame';
-import { PuzzlesPage } from './pages/Puzzles';
-import { GamesPage } from './pages/Games';
-import { PlanPage } from './pages/Plan';
-import { EndgamesPage } from './pages/Endgames';
-import { OutOfBookPage } from './pages/OutOfBook';
-import { SettingsPage } from './pages/Settings';
-import { MistakesPage } from './pages/Mistakes';
-import { WinBackPage } from './pages/WinBack';
-import { PositionalPage } from './pages/Positional';
-import { LinesMapPage } from './pages/LinesMapPage';
 import { StudyMenu, StudyPage, STUDY_PARTS, studyPartOf } from './components/StudyMenu';
 import { SyncIndicator } from './components/SyncPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -38,6 +25,59 @@ interface Tab {
   /** Not in the tab bar: reached from another tab, which stays highlighted (`under`). */
   under?: string;
 }
+
+/**
+ * The pages but Home, each in a chunk of its own: the app opens on Home with only what Home needs to
+ * parse (on a phone the whole app took a few hundred ms of script before anything showed), and the rest
+ * are fetched in the background once it's up (preloadPages), so a tab still opens at once, and offline
+ * too (the service worker keeps what's fetched).
+ */
+const loaders: (() => Promise<unknown>)[] = [];
+function page<K extends string>(load: () => Promise<Record<K, ComponentType<PageProps>>>, name: K): ComponentType<PageProps> {
+  let loaded: ComponentType<PageProps> | undefined;
+  const fetchIt = () => load().then((m) => (loaded = m[name] as ComponentType<PageProps>));
+  loaders.push(fetchIt);
+  const Lazy = lazy(() => fetchIt().then((C) => ({ default: C })));
+  // Once fetched, rendered as it is: through Suspense every switch to it waited 300 ms (React holds a
+  // fallback that long). Fixed for the page's life, so it never mounts again half way.
+  return function Page(props: PageProps) {
+    const [C] = useState<ComponentType<PageProps>>(() => loaded ?? (Lazy as unknown as ComponentType<PageProps>));
+    return <C {...props} />;
+  };
+}
+const RepertoirePage = page(() => import('./pages/Repertoire'), 'RepertoirePage');
+const TrainPage = page(() => import('./pages/Train'), 'TrainPage');
+const ModelGamePage = page(() => import('./pages/ModelGame'), 'ModelGamePage');
+const PuzzlesPage = page(() => import('./pages/Puzzles'), 'PuzzlesPage');
+const GamesPage = page(() => import('./pages/Games'), 'GamesPage');
+const PlanPage = page(() => import('./pages/Plan'), 'PlanPage');
+const EndgamesPage = page(() => import('./pages/Endgames'), 'EndgamesPage');
+const OutOfBookPage = page(() => import('./pages/OutOfBook'), 'OutOfBookPage');
+const SettingsPage = page(() => import('./pages/Settings'), 'SettingsPage');
+const MistakesPage = page(() => import('./pages/Mistakes'), 'MistakesPage');
+const WinBackPage = page(() => import('./pages/WinBack'), 'WinBackPage');
+const PositionalPage = page(() => import('./pages/Positional'), 'PositionalPage');
+const LinesMapPage = page(() => import('./pages/LinesMapPage'), 'LinesMapPage');
+
+/** Fetches every page's chunk once the first page has had time to show (and the page is idle). */
+function usePreloadPages() {
+  useEffect(() => {
+    let idle: number | undefined;
+    const go = () => {
+      for (const load of loaders) void load().catch(() => undefined);
+    };
+    const t = setTimeout(() => {
+      if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(go, { timeout: 3000 });
+      else go();
+    }, PRELOAD_AFTER_MS);
+    return () => {
+      clearTimeout(t);
+      if (idle !== undefined) cancelIdleCallback(idle);
+    };
+  }, []);
+}
+/** How long after the app opens the other pages are fetched (the first one's data comes first). */
+const PRELOAD_AFTER_MS = 2000;
 
 /**
  * Top-level tabs. To add a feature area (e.g. an engine-powered "Review" tab for analyzing games),
@@ -194,6 +234,7 @@ export function App() {
   // Is "Tell me while I play" still going on this device? Mended here if it stopped.
   useWatchCheck();
   useNoScrollUnderLayer();
+  usePreloadPages();
   // A place to go back to: a training session you've finished or ended isn't one (its overview is).
   const placeOr = (last: string | undefined, fallback: string) => {
     if (last?.startsWith('#/train')) {
@@ -239,7 +280,9 @@ export function App() {
       </header>
       <main className="main">
         {/* A page that breaks shows the error, and the tab bar still works (a new page starts clean). */}
-        <ErrorBoundary key={route.path[0] ?? ''}>{!moved && <Page route={route} />}</ErrorBoundary>
+        <ErrorBoundary key={route.path[0] ?? ''}>
+          <Suspense fallback={null}>{!moved && <Page route={route} />}</Suspense>
+        </ErrorBoundary>
       </main>
     </div>
   );

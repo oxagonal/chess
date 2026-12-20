@@ -86,4 +86,11 @@ never in the repository; the key itself should be restricted to the YouTube Data
 
 The data pipelines for the explorer sites are described in `gamesdb/` (`SPEC.md`, `LICHESS.md`, `POSITIONS.md`).
 
+Loading: every page but Home is a chunk of its own (`src/App.tsx`), so the app opens with only what Home needs
+(289 KB of script gzipped instead of 514), and the other pages are fetched two seconds later in the
+background, so a tab still opens at once and the service worker has them for offline use. A page whose chunk
+is in is rendered as it is, not through Suspense (which holds a fallback for 300 ms). To measure opening:
+`node scripts/bench-load.cjs` against `vite preview` of a build (100 loads as a returning user, the CPU slowed
+4x: Home's content in 563 ms instead of 611, script 289 ms instead of 310).
+
 [← Back to the README](../README.md)
