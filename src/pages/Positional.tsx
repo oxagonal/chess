@@ -157,9 +157,8 @@ function Structures() {
       <div className="col" style={{ gap: 4 }}>
         <h1 style={{ margin: 0 }}>Positional</h1>
         <p className="muted" style={{ margin: 0 }}>
-          The pawn structures your games reach from move 7 to move 20 ({rangeLabel(settings.gameRange).toLowerCase()}, as on the Games tab), with the plans
-          for both sides where they have a name. Grouped by their exact pawns (a3 or h3 don't matter; a missing pawn or a pawn on another
-          central square does), so structures that only look alike stay apart.
+          The pawn structures your games reach from move 7 to move 20 ({rangeLabel(settings.gameRange).toLowerCase()}, as on the Games tab). In each: play a
+          strong game with those pawns through, find the plan, or play your own game out against Stockfish; then put the plan in your own words.
         </p>
       </div>
       <RecallNotes />
