@@ -7,6 +7,7 @@ import type { EndgameProgress } from '../lib/endgame';
 import type { ModelGame } from '../lib/modelGames';
 import type { BucketRow, PartMeta } from '../lib/positionIndex';
 import type { VideoTagRow } from '../lib/videoTags';
+import type { EndgameTry } from '../lib/endgameTries';
 
 export interface ExplorerCacheRow {
   key: string;
@@ -79,6 +80,7 @@ export type ChessDB = Dexie & {
   structureNotes: EntityTable<StructureNote, 'id'>;
   playerIndex: EntityTable<PlayerIndexRow, 'id'>;
   videoTags: EntityTable<VideoTagRow, 'id'>;
+  endgameTries: EntityTable<EndgameTry, 'id'>;
 };
 
 export function openDb(name = 'chess-prep'): ChessDB {
@@ -144,6 +146,8 @@ export function openDb(name = 'chess-prep'): ChessDB {
   db.version(13).stores({ playerIndex: 'id' });
   // Positions you tagged in YouTube videos as they played (the video finder): one row per video, synced.
   db.version(14).stores({ videoTags: 'id' });
+  // Endgame tries kept, with your moves judged and your answers (lib/endgameTries).
+  db.version(15).stores({ endgameTries: 'id, drillId, at' });
   trackChanges(db);
   return db;
 }
