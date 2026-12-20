@@ -26,6 +26,10 @@ function Chevron({ dir }: { dir: 'up' | 'down' | 'left' | 'right' }) {
  * board): a thin column, a move a row, White's with a small number, ⌃ ⌄ at its ends; otherwise one row
  * under the board, ‹ › at its ends.
  *
+ * `stop` (a position, counted like `current`): a flick that would carry the wheel past it stops there, as
+ * on a puzzle's position when you scroll back through your line; scroll again, or keep your finger moving,
+ * and it goes on past.
+ *
  * `top` and `bottom` (e.g. the material each side is up, the board's top side first, when there's no
  * evaluation bar to hold it) sit at the column's ends when it's vertical, and inside the row's end when it
  * isn't, taking room only when there's something to show.
@@ -40,6 +44,7 @@ export function MoveStrip({
   canBack = current > 0,
   canForward = current < moves.length,
   vertical = false,
+  stop,
   top,
   bottom,
   className = '',
@@ -55,6 +60,8 @@ export function MoveStrip({
   canBack?: boolean;
   canForward?: boolean;
   vertical?: boolean;
+  /** A position a flick stops at (see above). */
+  stop?: number;
   top?: ReactNode;
   bottom?: ReactNode;
   className?: string;
@@ -84,6 +91,12 @@ export function MoveStrip({
   currentRef.current = current;
   const select = useRef(onSelect);
   select.current = onSelect;
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
+  // The stop: the move that was in the middle when the wheel was last pushed (by a finger, or a wheel), and
+  // whether this turn has been stopped there (it holds until the wheel comes to rest).
+  const from = useRef<number | null>(null);
+  const held = useRef(false);
 
   const items = () => [...(list.current?.querySelectorAll<HTMLElement>('.ms-item') ?? [])];
   const middleItem = () => {
@@ -131,6 +144,8 @@ export function MoveStrip({
     const settle = () => {
       if (touching.current) return;
       turning.current = false;
+      from.current = null;
+      held.current = false;
       const i = pick();
       if (i >= 0) toMiddle(i, 'smooth');
     };
@@ -140,10 +155,37 @@ export function MoveStrip({
     };
     const start = () => {
       turning.current = true;
+      if (from.current === null) from.current = middleItem();
     };
     const down = () => {
       touching.current = true;
+      held.current = false;
+      from.current = middleItem();
       clearTimeout(idle.current);
+    };
+    /**
+     * A flick (no finger on it) carrying the wheel past the stop: it stops there, the throw spent (taking the
+     * scroll away for a frame ends a flick's glide), and holds until it comes to rest. A finger moving it goes on.
+     */
+    const block = () => {
+      const s = stopRef.current;
+      if (!s || s < 1) return false;
+      const at = middleItem();
+      if (touching.current) {
+        from.current = at;
+        return false;
+      }
+      const si = s - 1;
+      const f = from.current;
+      if (!held.current && (f === null || (f > si ? at >= si : f < si ? at <= si : true))) return false;
+      if (held.current && at === si) return true;
+      held.current = true;
+      box.style.overflow = 'hidden';
+      toMiddle(si, 'instant');
+      requestAnimationFrame(() => {
+        box.style.overflow = '';
+      });
+      return true;
     };
     const up = () => {
       touching.current = false;
@@ -156,6 +198,7 @@ export function MoveStrip({
         turning.current = true;
       }
       rest();
+      block();
       // (The board follows as it turns, at most every few frames, so a fast flick stays smooth.)
       cancelAnimationFrame(frame.current);
       frame.current = requestAnimationFrame(() => {

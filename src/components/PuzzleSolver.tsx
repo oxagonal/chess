@@ -1092,6 +1092,7 @@ export function PuzzleSolver({
       moves={stripLine.map((n, i) => ({ san: n.san, className: n.id === wrong ? 'out' : i >= stripAt ? 'later' : undefined }))}
       startPly={tree.get(tree.root).ply}
       current={stripAt}
+      stop={tree.get(startId).ply - tree.get(tree.root).ply}
       onSelect={(k) => go(k === 0 ? tree.root : stripLine[k - 1].id)}
       onBack={back}
       onForward={forward}
