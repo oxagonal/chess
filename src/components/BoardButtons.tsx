@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
 import { ACTION_ICONS, STEP_ICONS } from './icons';
 import { MoreMenu } from './ui';
+import { HoldButton } from './HoldButton';
 
 /**
  * How the buttons around a phone's board are laid out (Settings → Board, and Home's Getting started). Every board
@@ -171,14 +172,14 @@ export function BoardBar({
         </div>
         {steps && (
           <div className="bb-group bb-arrows">
-            <button type="button" className="bb-cell" onClick={steps.back} disabled={!steps.canBack} title="Back (←)" aria-label="Back">
+            <HoldButton className="bb-cell" onStep={steps.back} disabled={!steps.canBack} title="Back (←; hold to keep going)" label="Back">
               <span className="bb-ic">{STEP_ICONS.back}</span>
               <span className="bb-word">Back</span>
-            </button>
-            <button type="button" className="bb-cell" onClick={steps.forward} disabled={!steps.canForward} title="Forward (→)" aria-label="Forward">
+            </HoldButton>
+            <HoldButton className="bb-cell" onStep={steps.forward} disabled={!steps.canForward} title="Forward (→; hold to keep going)" label="Forward">
               <span className="bb-ic">{STEP_ICONS.forward}</span>
               <span className="bb-word">Forward</span>
-            </button>
+            </HoldButton>
           </div>
         )}
       </div>
@@ -217,12 +218,12 @@ export function BoardBar({
                 {STEP_ICONS.first}
               </button>
             )}
-            <button type="button" className="bb-step" onClick={steps.back} disabled={!steps.canBack} title="Back (←)" aria-label="Back">
+            <HoldButton className="bb-step" onStep={steps.back} disabled={!steps.canBack} title="Back (←; hold to keep going)" label="Back">
               {STEP_ICONS.back}
-            </button>
-            <button type="button" className="bb-step" onClick={steps.forward} disabled={!steps.canForward} title="Forward (→)" aria-label="Forward">
+            </HoldButton>
+            <HoldButton className="bb-step" onStep={steps.forward} disabled={!steps.canForward} title="Forward (→; hold to keep going)" label="Forward">
               {STEP_ICONS.forward}
-            </button>
+            </HoldButton>
             {steps.last && (
               <button type="button" className="bb-step" onClick={steps.last} disabled={!steps.canForward} title={steps.lastTitle ?? 'End'} aria-label="End">
                 {STEP_ICONS.last}
@@ -267,12 +268,12 @@ export function BoardRow({
         <>
           {steps && (
             <div className="ps-strip-buttons bb-row-steps">
-              <button type="button" className="strip-btn" onClick={steps.back} disabled={!steps.canBack} title="Back (←)" aria-label="Back">
+              <HoldButton className="strip-btn" onStep={steps.back} disabled={!steps.canBack} title="Back (←; hold to keep going)" label="Back">
                 {STEP_ICONS.back}
-              </button>
-              <button type="button" className="strip-btn" onClick={steps.forward} disabled={!steps.canForward} title="Forward (→)" aria-label="Forward">
+              </HoldButton>
+              <HoldButton className="strip-btn" onStep={steps.forward} disabled={!steps.canForward} title="Forward (→; hold to keep going)" label="Forward">
                 {STEP_ICONS.forward}
-              </button>
+              </HoldButton>
             </div>
           )}
           <div className="ps-strip-buttons ps-extras">

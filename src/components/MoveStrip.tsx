@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { San } from './PieceIcon';
+import { HoldButton } from './HoldButton';
 
 /** One move on the strip. */
 export interface StripMove {
@@ -277,14 +278,14 @@ export function MoveStrip({
   });
   out.push(<div key="pad1" className="ms-pad" style={vertical ? { height: pad } : { width: pad }} />);
   const back = (
-    <button type="button" className="ms-chev" onClick={onBack} disabled={!canBack} aria-label="Back" title="Back (←)">
+    <HoldButton className="ms-chev" onStep={onBack} disabled={!canBack} label="Back" title="Back (←; hold to keep going)">
       <Chevron dir={vertical ? 'up' : 'left'} />
-    </button>
+    </HoldButton>
   );
   const forward = (
-    <button type="button" className="ms-chev" onClick={onForward} disabled={!canForward} aria-label="Forward" title="Forward (→)">
+    <HoldButton className="ms-chev" onStep={onForward} disabled={!canForward} label="Forward" title="Forward (→; hold to keep going)">
       <Chevron dir={vertical ? 'down' : 'right'} />
-    </button>
+    </HoldButton>
   );
   const ends = top !== undefined || bottom !== undefined;
   if (vertical)

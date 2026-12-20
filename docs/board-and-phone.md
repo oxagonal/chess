@@ -19,7 +19,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
 - **The buttons around the board** (Settings → Board, and the first step of Home's Getting started, with a small
   drawing of each): three layouts, the same on every board (the builder, game review, the endgame analysis board,
   training, model games, puzzles and the endgame drills), so the same kinds of buttons are always in the same
-  places: the step arrows, the main button (+ Add line, Show move, Check, Next, Replay, Take back after a slip,
+  places: the step arrows (tap for a move, hold to keep going, faster the longer you hold, as in the Chess.com app), the main button (+ Add line, Show move, Check, Next, Replay, Take back after a slip,
   Continue), take back beside it, the ones used less (Solution, Skip, Help) at the far end, and ⋯ for the rest.
   - **Compact** (the default): the most room for the board, as described below. The moves are a strip you flick
     (it is the step arrows), the buttons small icons at its end on your thumb's side, and made small with the grip

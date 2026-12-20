@@ -1,3 +1,4 @@
+import { HoldButton } from './HoldButton';
 import { useCallback, useRef, type MouseEvent, type ReactNode } from 'react';
 import { STEP_ICONS } from './icons';
 
@@ -69,12 +70,12 @@ export function StepButtons({
       <button type="button" onClick={first} disabled={atStart} title={firstTitle} aria-label="Start">
         {STEP_ICONS.first}
       </button>
-      <button type="button" onClick={back} disabled={atStart} title="Back (←)" aria-label="Back">
+      <HoldButton onStep={back} disabled={atStart} title="Back (←; hold to keep going)" label="Back">
         {STEP_ICONS.back}
-      </button>
-      <button type="button" onClick={forward} disabled={atEnd} title="Forward (→)" aria-label="Forward">
+      </HoldButton>
+      <HoldButton onStep={forward} disabled={atEnd} title="Forward (→; hold to keep going)" label="Forward">
         {STEP_ICONS.forward}
-      </button>
+      </HoldButton>
       <button type="button" onClick={last} disabled={atEnd} title={lastTitle} aria-label="End">
         {STEP_ICONS.last}
       </button>
