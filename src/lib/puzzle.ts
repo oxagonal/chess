@@ -129,3 +129,15 @@ export function difficultyAdvice(attempts: readonly { win: boolean; ms: number; 
 export function stepDifficulty(d: PuzzleDifficulty, step: -1 | 1): PuzzleDifficulty | undefined {
   return PUZZLE_DIFFICULTIES[PUZZLE_DIFFICULTIES.indexOf(d) + step];
 }
+
+/**
+ * A block of new puzzles opens with a couple of easy ones, to get going: after a break you're slower at
+ * any skill until you've done a little of the same thing again (the "warm-up decrement"), and a few you
+ * solve make a harder one easier to start. Not for a block shorter than WARM_UP_MIN.
+ */
+export const WARM_UP = 2;
+export const WARM_UP_MIN = 5;
+/** The warm-up's difficulty: two steps easier than yours (the easiest at least). */
+export function warmUpDifficulty(d: PuzzleDifficulty): PuzzleDifficulty {
+  return PUZZLE_DIFFICULTIES[Math.max(0, PUZZLE_DIFFICULTIES.indexOf(d) - 2)];
+}

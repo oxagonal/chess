@@ -19,7 +19,7 @@ import { chapterPosition } from '../lib/chapters';
 import type { Color } from '../lib/chess';
 import { PuzzleSolver, type SolverSnapshot } from '../components/PuzzleSolver';
 import { nameParts } from '../lib/openingNames';
-import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, stepDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
+import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, stepDifficulty, WARM_UP, WARM_UP_MIN, warmUpDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
@@ -479,7 +479,7 @@ function useVisibleClock(from?: number) {
 }
 
 /** The puzzle being worked on, and when it started — a card when it's one you missed before. */
-type Current = Pick<CurrentPuzzle, 'puzzle' | 'startedAt' | 'card'>;
+type Current = Pick<CurrentPuzzle, 'puzzle' | 'startedAt' | 'card' | 'warmUp'>;
 
 /** How many puzzles to ask Lichess for at most (its limit). */
 const MAX_BATCH = 50;
@@ -552,15 +552,40 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
     };
   }, [keepCurrent]);
 
-  /** Lichess's puzzles, less those already here or in your history (it can send the same ones again); how many are new. */
-  const add = useCallback(async (ps: LichessPuzzle[]) => {
+  /** Lichess's puzzles, less those already here or in your history (it can send the same ones again). */
+  const novelOf = useCallback(async (ps: LichessPuzzle[]) => {
     const fresh = ps.filter((p) => !seen.current.has(p.puzzle.id));
     fresh.forEach((p) => seen.current.add(p.puzzle.id));
     const done = repeats.current ? new Set<string>() : new Set((await db.puzzleLog.where('puzzleId').anyOf(fresh.map((p) => p.puzzle.id)).toArray()).map((a) => a.puzzleId));
-    const novel = fresh.filter((p) => !done.has(p.puzzle.id));
-    setQueue((q) => [...q, ...novel]);
-    return novel.length;
+    return fresh.filter((p) => !done.has(p.puzzle.id));
   }, []);
+  /** Into the queue; how many are new. */
+  const add = useCallback(
+    async (ps: LichessPuzzle[]) => {
+      const novel = await novelOf(ps);
+      setQueue((q) => [...q, ...novel]);
+      return novel.length;
+    },
+    [novelOf],
+  );
+
+  // A block of new puzzles opens with WARM_UP easy ones (two steps easier), asked for before it starts.
+  // 'none': not this block (or Lichess sent nothing new for it).
+  const warming = !cardsOnly && settings.puzzleBlock >= WARM_UP_MIN && (kept?.attempts.length ?? 0) < WARM_UP;
+  const [warm, setWarm] = useState<LichessPuzzle[] | 'loading' | 'none'>(warming ? 'loading' : 'none');
+  // (Asked once: what it sends is marked as seen, so a second ask would find nothing new.)
+  const warmAsked = useRef(false);
+  useEffect(() => {
+    if (warm !== 'loading' || warmAsked.current) return;
+    warmAsked.current = true;
+    void fetchPuzzles(angle, { nb: 5, difficulty: warmUpDifficulty(difficulty) })
+      .then(async (r) => {
+        if (r.glicko) onGlicko(r.glicko);
+        const novel = await novelOf(r.puzzles);
+        setWarm(novel.length ? novel : 'none');
+      })
+      .catch(() => setWarm('none'));
+  }, [warm, angle, difficulty, novelOf, onGlicko]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -596,15 +621,16 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   };
 
   const begin = useCallback(
-    (p: LichessPuzzle, card?: TacticCard, size = settings.puzzleBlock) => {
+    (p: LichessPuzzle, card?: TacticCard, size = settings.puzzleBlock, warmUp = false) => {
       if (!puzzleStart(p)) {
         if (card) doneCards.current.add(card.id);
+        else if (warmUp) setWarm((w) => (Array.isArray(w) && w.length > 1 ? w.filter((x) => x !== p) : 'none'));
         else setQueue((q) => q.filter((x) => x !== p));
         return;
       }
       setResult(undefined);
       if (!getBlock()) setBlock({ mode, size, startedAt: Date.now(), attempts: [], resumeAt: 0, stage: 'solve' });
-      setCur({ puzzle: p, startedAt: Date.now(), card });
+      setCur({ puzzle: p, startedAt: Date.now(), card, ...(warmUp ? { warmUp } : {}) });
       clock.reset();
     },
     [clock, settings.puzzleBlock, mode],
@@ -638,6 +664,10 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   const upgrading = useRef(false);
   useEffect(() => {
     if (cur || !solving || !due || !pruned || upgrading.current) return;
+    // The block's first puzzles: the easy ones, once they're here.
+    const done = getBlock()?.attempts.length ?? 0;
+    if (warm === 'loading') return;
+    if (Array.isArray(warm) && done < WARM_UP) return begin(warm[0], undefined, settings.puzzleBlock, true);
     const left = due.filter((c) => !doneCards.current.has(c.id));
     const card = left[0];
     // Your game mistakes: all that are due, in one go (quick to solve, and nothing rated to tilt over).
@@ -660,7 +690,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
       const bl = getBlock();
       if (cardsOnly && bl?.attempts.length && bl.stage === 'solve') setBlock({ ...bl, stage: 'summary' });
     }
-  }, [cur, queue, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, mode]);
+  }, [cur, queue, warm, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, mode]);
 
   const budgetMs = settings.puzzleBudgetMin * 60_000;
   const finish = async (c: Current, win: boolean, soft = false) => {
@@ -676,11 +706,12 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
       ...(soft ? { soft: true } : {}),
       ...(overTime ? { overTime: true } : {}),
       ...(c.card ? { review: true } : {}),
+      ...(c.warmUp ? { warmUp: true } : {}),
       ms: Math.round(ms),
       startedAt: c.startedAt,
     };
     const bl = getBlock();
-    if (bl) setBlock({ ...bl, attempts: [...bl.attempts, { puzzle: c.puzzle, startedAt: c.startedAt, card: c.card, win, soft, overTime, ms, rated: false }] });
+    if (bl) setBlock({ ...bl, attempts: [...bl.attempts, { puzzle: c.puzzle, startedAt: c.startedAt, card: c.card, ...(c.warmUp ? { warmUp: true } : {}), win, soft, overTime, ms, rated: false }] });
     await db.puzzleLog.put(attempt);
     // A card: when it comes back next (or it's done). A miss: it becomes one, back tomorrow.
     const now = Date.now();
@@ -692,9 +723,10 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
     }
     try {
       // Lichess sends more puzzles along when the queue is getting short.
-      const r = await reportPuzzles(angle, [{ id: attempt.puzzleId, win, rated: true }], { nb: queue.length < 4 ? 10 : 0, difficulty });
+      // (A warm-up puzzle goes to Lichess unrated: done there, but an easy one shouldn't move your rating.)
+      const r = await reportPuzzles(angle, [{ id: attempt.puzzleId, win, rated: !c.warmUp }], { nb: queue.length < 4 ? 10 : 0, difficulty });
       const diff = r.rounds.find((x) => x.id === attempt.puzzleId)?.ratingDiff;
-      await db.puzzleLog.update(attempt.id, { reported: true, rated: true, ratingDiff: diff });
+      await db.puzzleLog.update(attempt.id, { reported: true, rated: !c.warmUp, ratingDiff: diff });
       if (r.glicko) onGlicko(r.glicko);
       await add(r.puzzles);
       setResult({ rated: true, ratingDiff: diff });
@@ -715,6 +747,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   // After each puzzle: the block's end, a breather if you're tilting, or the next one.
   const next = () => {
     if (cur?.card) doneCards.current.add(cur.card.id);
+    else if (cur?.warmUp) setWarm((w) => (Array.isArray(w) && w.length > 1 ? w.filter((x) => x !== cur.puzzle) : 'none'));
     else setQueue((q) => q.slice(1));
     lastWasCard.current = !!cur?.card;
     setCur(undefined);
@@ -825,7 +858,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   const lastOne = !!b && b.attempts.length + (recorded ? 0 : 1) >= b.size;
   return (
     <div className="col pz-session" style={{ gap: 8 }}>
-      {b ? <BlockProgress b={b} current={!recorded} review={cur.card} back={back} /> : bar}
+      {b ? <BlockProgress b={b} current={!recorded} review={cur.card} warmUp={cur.warmUp} back={back} /> : bar}
       <PuzzleSolver
         key={`${cur.puzzle.puzzle.id}|${cur.startedAt}`}
         puzzle={cur.puzzle}
@@ -852,7 +885,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
  * Where you are in the block: a bar split into a piece per puzzle (solved, missed, this one, to come)
  * that fits the width whatever the block's size, and the count so far.
  */
-function BlockProgress({ b, current, review, back }: { b: Block; current: boolean; review?: TacticCard; back: ReactNode }) {
+function BlockProgress({ b, current, review, warmUp, back }: { b: Block; current: boolean; review?: TacticCard; warmUp?: boolean; back: ReactNode }) {
   const n = b.attempts.length + (current ? 1 : 0);
   const total = Math.max(b.size, b.attempts.length);
   const wins = b.attempts.filter((a) => a.win).length;
@@ -862,6 +895,11 @@ function BlockProgress({ b, current, review, back }: { b: Block; current: boolea
       <div className="row puzzle-block-bar">
         {back}
         <b>{b.size === 1 ? 'One puzzle' : `Puzzle ${Math.min(n, b.size)} of ${b.size}`}</b>
+        {warmUp && (
+          <span className="badge" title="The block’s first puzzles are easier, to get going: they don’t count toward your Lichess rating">
+            warm-up
+          </span>
+        )}
         {review && (
           <span className="badge" title={`${review.game ? (review.game.kind === 'punish' ? 'A blunder from your game: find their punishment, then a better move' : 'A mistake from your game') : 'You missed it'} ${fmtDate(review.createdAt)}${review.streak ? ` — solved again ${review.streak}× since` : ''}: solve it from scratch`}>
             {review.game ? `↻ ${review.game.kind === 'punish' ? 'your blunder' : 'from your game'} vs ${review.game.opponent}` : '↻ one you missed'}
@@ -903,7 +941,8 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
       <>{body}</>
     );
   const n = b.attempts.length;
-  const advice = difficultyAdvice(b.attempts, budgetMs);
+  // (The warm-up's easy puzzles say nothing about your difficulty.)
+  const advice = difficultyAdvice(b.attempts.filter((a) => !a.warmUp), budgetMs);
   const budgetMin = budgetMs / 60_000;
   const next = advice.step ? stepDifficulty(settings.puzzleDifficulty, advice.step) : undefined;
   const wins = b.attempts.filter((a) => a.win).length;

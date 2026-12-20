@@ -84,6 +84,8 @@ export interface BlockAttempt {
   startedAt?: number;
   /** A card's attempt (a puzzle you missed before, or one of your games' mistakes). */
   card?: TacticCard;
+  /** One of the block's easy first puzzles. */
+  warmUp?: boolean;
   win: boolean;
   soft?: boolean;
   overTime?: boolean;
@@ -97,6 +99,8 @@ export interface CurrentPuzzle {
   puzzle: LichessPuzzle;
   startedAt: number;
   card?: TacticCard;
+  /** One of the block's easy first puzzles. */
+  warmUp?: boolean;
   /** Time on it while the app was on screen, when last kept. */
   elapsed?: number;
   solver?: SolverSnapshot;

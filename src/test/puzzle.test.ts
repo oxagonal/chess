@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { gradeWritten, MoveTree, sameAnswer } from '../lib/moveTree';
 import { describe, expect, it } from 'vitest';
-import { difficultyAdvice, judgeMove, openingAngle, puzzleStart, stepDifficulty, type LichessPuzzle } from '../lib/puzzle';
+import { difficultyAdvice, judgeMove, openingAngle, puzzleStart, stepDifficulty, warmUpDifficulty, type LichessPuzzle } from '../lib/puzzle';
 import { fenOf, playUci, posFromFen } from '../lib/chess';
 
 // The daily puzzle of 2026-11-20, as /api/puzzle/daily sent it (its fen and lastMove are what the
@@ -143,5 +143,7 @@ describe('puzzle difficulty from your numbers', () => {
     // Too few to say.
     expect(difficultyAdvice([a(false, 2), a(false, 2)], 5 * MIN).step).toBe(0);
     expect([stepDifficulty('normal', -1), stepDifficulty('hardest', 1)]).toEqual(['easier', undefined]);
+    // A block's warm-up: two steps easier, never below the easiest.
+    expect((['easiest', 'easier', 'normal', 'harder', 'hardest'] as const).map(warmUpDifficulty)).toEqual(['easiest', 'easiest', 'easiest', 'easier', 'normal']);
   });
 });
