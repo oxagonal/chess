@@ -1,8 +1,8 @@
 /**
  * Lichess's tablebase on the board's position (7 pieces or fewer): who wins with best play, what the
- * last move did (kept the win, let it slip), and every legal move sorted into the ones that win, draw
- * and lose for the side to move (tap one to play it). Generic: the endgame analysis board and the game
- * review use it.
+ * last move did (kept the win, let it slip), and every legal move in a table like the explorer's (whose
+ * place it takes in an endgame, as on Lichess), grouped into the ones that win, draw and lose for the
+ * side to move (tap one to play it). Generic: the endgame analysis board and the game review use it.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Position } from 'chessops/chess';
@@ -10,6 +10,7 @@ import { makeFen } from 'chessops/fen';
 import { opposite, type Color } from '../lib/chess';
 import { mateIn, moveEffect, movesByOutcome, outcomeOf, pieceCount, rankByDistance, TB_PIECES, type Outcome, type TbAnswer, type TbMove } from '../lib/endgame';
 import { HowCounted } from './HowCounted';
+import { TableWrap } from './ui';
 import { probe, TablebaseError } from '../services/tablebase';
 
 const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
@@ -161,9 +162,16 @@ export function TablebasePanel({
     { o: 'draw', text: 'draws with' },
     { o: 'loss', text: 'loses with' },
   ];
-  // Each move's distances as Lichess gives them (half-moves after the move), and the best of a row
-  // starred: the fastest win, or the longest a lost position holds out.
-  const chip = (m: TbMove, o: Outcome, best: boolean, by?: 'dtm' | 'dtz') => {
+  // The distance columns, when any move has one (DTM up to 5 pieces, DTZ up to 7).
+  const all = groups ? [...groups.win, ...groups.loss] : [];
+  const showDtm = all.some((m) => m.dtm !== null);
+  const showDtz = all.some((m) => m.dtz !== null);
+  const hasDistances = showDtm || showDtz;
+  const cols = 1 + (showDtm ? 1 : 0) + (showDtz ? 1 : 0);
+  // Each move's distances as Lichess gives them (half-moves after the move), and the best of a group
+  // starred: the fastest win, or the longest a lost position holds out. A row of a table like the
+  // explorer's (the tablebase takes its place once there are 7 pieces or fewer): tap it to play the move.
+  const row = (m: TbMove, o: Outcome, best: boolean, by?: 'dtm' | 'dtz') => {
     const dtm = o !== 'draw' && m.dtm !== null ? Math.abs(m.dtm) : undefined;
     const dtz = o !== 'draw' && m.dtz !== null ? Math.abs(m.dtz) : undefined;
     const title = [
@@ -175,16 +183,17 @@ export function TablebasePanel({
       .filter(Boolean)
       .join('. ');
     return (
-      <button key={m.uci} className={`small tb-move ${o}${best ? ' best' : ''}`} onClick={() => onPlay?.(m.uci)} disabled={!onPlay} title={title}>
-        {best && <span className="tb-best">★ </span>}
-        {m.san}
-        {dtm !== undefined && <span className="muted tb-dist"> DTM {dtm}</span>}
-        {dtz !== undefined && <span className="muted tb-dist"> DTZ {dtz}</span>}
-        {mark?.san === m.san ? <span className="tb-yours"> · {mark.label}</span> : null}
-      </button>
+      <tr key={m.uci} className={`tb-row ${o}${best ? ' best' : ''}${onPlay ? ' clickable' : ''}`} onClick={onPlay && (() => onPlay(m.uci))} title={title}>
+        <td>
+          {best && <span className="tb-best">★ </span>}
+          <b className="san">{m.san}</b>
+          {mark?.san === m.san ? <span className="tb-yours"> · {mark.label}</span> : null}
+        </td>
+        {showDtm && <td className="num">{dtm ?? <span className="muted">—</span>}</td>}
+        {showDtz && <td className="num">{dtz ?? <span className="muted">—</span>}</td>}
+      </tr>
     );
   };
-  const hasDistances = !!groups && [...groups.win, ...groups.loss].some((m) => m.dtm !== null || m.dtz !== null);
   return (
     <div className="panel col tb-panel" style={{ gap: 8 }}>
       {lastMove && <div className={`small ${lastMove.good ? 'good-text' : 'bad-text'}`}>{lastMove.text}</div>}
@@ -200,23 +209,42 @@ export function TablebasePanel({
         </div>
       )}
       {groups && (
-        <div className="tb-moves">
-          {rows
-            .filter((r) => groups[r.o].length)
-            .map((r) => {
-              const ranked = rankByDistance(groups[r.o], r.o);
-              // (One move alone in its row: nothing to tell apart.)
-              const best = ranked.moves.length > 1 ? new Set(ranked.best.map((m) => m.uci)) : new Set<string>();
-              return (
-                <div key={r.o} className="tb-row">
-                  <span className={`tb-label ${r.o}`}>
-                    {sideName(side)} {r.text}
-                  </span>
-                  <span className="tb-list">{ranked.moves.map((m) => chip(m, r.o, best.has(m.uci), ranked.by))}</span>
-                </div>
-              );
-            })}
-        </div>
+        <TableWrap>
+          <table className="data tb-table">
+            <thead>
+              <tr>
+                <th>Move</th>
+                {showDtm && (
+                  <th className="num" title="Distance to mate, in half-moves after the move (5 pieces or fewer)">
+                    DTM
+                  </th>
+                )}
+                {showDtz && (
+                  <th className="num" title="Distance to the next capture or pawn move, in half-moves after the move">
+                    DTZ
+                  </th>
+                )}
+              </tr>
+            </thead>
+            {rows
+              .filter((r) => groups[r.o].length)
+              .map((r) => {
+                const ranked = rankByDistance(groups[r.o], r.o);
+                // (One move alone in its group: nothing to tell apart.)
+                const best = ranked.moves.length > 1 ? new Set(ranked.best.map((m) => m.uci)) : new Set<string>();
+                return (
+                  <tbody key={r.o}>
+                    <tr className="tb-group">
+                      <td colSpan={cols} className={`tb-label ${r.o}`}>
+                        {sideName(side)} {r.text}
+                      </td>
+                    </tr>
+                    {ranked.moves.map((m) => row(m, r.o, best.has(m.uci), ranked.by))}
+                  </tbody>
+                );
+              })}
+          </table>
+        </TableWrap>
       )}
       {hasDistances && (
         <div className="how-row">

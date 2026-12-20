@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useBoardScale } from './BoardGrip';
 import { Board, type Arrow, type SquareLabel } from './Board';
 import { EnginePanel } from './EnginePanel';
@@ -1032,17 +1032,25 @@ export function PuzzleSolver({
         <b>{onlyHere.san}</b> was the only move: {formatEvalShort(onlyHere.best)}, and the next best {formatEvalShort(onlyHere.second)}.
       </div>
     ));
-  const engineEl =
-    phase === 'done' &&
-    (!betterMove || better === 'done') &&
-    (asking ? (
-      onlyEl
-    ) : (
-      <>
-        {onlyEl}
-        <EnginePanel fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} />
-      </>
-    ));
+  // Stockfish where every board has it: at the top, as in the studio (on a phone its row above the board, on a
+  // computer the top of the column beside it). The only move it asks for goes with what to do.
+  const engineShown = phase === 'done' && (!betterMove || better === 'done') && !asking;
+  const engineEl = engineShown && (
+    <EnginePanel top={phone} fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} />
+  );
+  // On a phone the row's height comes out of the board's allowance (styles.css, .pp-board), so the board only gets
+  // smaller where the screen is too short for both; else the box under the board gives up the room.
+  const engineRow = useRef<HTMLDivElement>(null);
+  const [engineH, setEngineH] = useState(0);
+  useLayoutEffect(() => {
+    const el = engineRow.current;
+    if (!el) return setEngineH(0);
+    const measure = () => setEngineH(Math.ceil(el.getBoundingClientRect().height));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [!!engineEl, phone]);
   const treeEl = <MoveTreeView tree={tree} cursor={cursor} onSelect={go} wrong={wrong} from={phone ? built.beforeId : undefined} />;
 
   // A phone's move strip (the builder's): the line to the board's position, and once it's over the solution
@@ -1087,7 +1095,13 @@ export function PuzzleSolver({
   if (phone) {
     const list = phoneActions.filter((a): a is BoardAction => !!a);
     return (
-      <div className={`puzzle-phone bb-${layout}`}>
+      <div className={`puzzle-phone bb-${layout}`} style={{ '--pp-engine': `${engineH ? engineH + 6 : 0}px` } as CSSProperties}>
+        {/* Stockfish once it's over: the studio's row above the board. */}
+        {engineEl && (
+          <div className="ps-engine pp-engine" ref={engineRow}>
+            {engineEl}
+          </div>
+        )}
         <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
           {strip(opposite(orientation ?? you))}
           {boardEl}
@@ -1120,7 +1134,7 @@ export function PuzzleSolver({
           {!relearning && missReview}
           {writeTools}
           {doneDetails && <div className="pp-details">{doneDetails}</div>}
-          {engineEl}
+          {onlyEl}
           {phase === 'done' && lichessLink && (
             <div className="row" style={{ gap: 6 }}>
               {lichessLink}
@@ -1166,8 +1180,10 @@ export function PuzzleSolver({
         </BoardControls>
       </div>
       <div className="col puzzle-side" style={{ gap: 10 }}>
+        {engineEl}
         {clockEl}
         {feedbackEl}
+        {onlyEl}
         {error && <div className="error small">{error}</div>}
         <div className="panel col puzzle-tree" style={{ gap: 8 }}>
           {treeEl}
@@ -1182,7 +1198,6 @@ export function PuzzleSolver({
               </div>
             ))}
         </div>
-        {engineEl}
         {missReview}
         <div className="row" style={{ gap: 6 }}>
           {nextBtn}

@@ -74,6 +74,7 @@ export function PhoneStudio({
   extras,
   material,
   tabs,
+  initialTab,
   controls,
   popup,
   popupTabs,
@@ -112,6 +113,8 @@ export function PhoneStudio({
    */
   material?: (where: 'bar' | 'row') => { top: ReactNode; bottom: ReactNode };
   tabs: PhoneTab[];
+  /** The tab it opens on before one has been chosen on this device (else the first). */
+  initialTab?: string;
   /** The bottom row: the move buttons. */
   controls: ReactNode;
   /** Something that matters at the move you're on: shown over the tabs (never the board). */
@@ -151,7 +154,7 @@ export function PhoneStudio({
     window.addEventListener(TAB_EVENT, onChoose);
     return () => window.removeEventListener(TAB_EVENT, onChoose);
   }, [page]);
-  const active = tabs.find((t) => t.id === chosen) ?? tabs[0];
+  const active = tabs.find((t) => t.id === chosen) ?? tabs.find((t) => t.id === initialTab) ?? tabs[0];
   const pane = useRef<HTMLDivElement>(null);
   const choose = (id: string) => {
     setChosen(id);

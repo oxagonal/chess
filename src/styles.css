@@ -646,7 +646,10 @@ button.chip:hover:not(:disabled) { background: var(--border); }
   .pz-mode { padding: 12px 14px; }
 }
 .puzzle-phone { --pp-reserve: 262px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; container-type: size; }
-.pp-board { flex: none; align-self: center; width: calc(min(100cqw, max(160px, 100cqh - var(--pp-reserve))) * var(--board-scale, 1)); display: flex; flex-direction: column; gap: 4px; }
+/* Once a puzzle is over, Stockfish's row (the studio's) sits above the board: its height (--pp-engine, measured)
+   comes out of the board's allowance, so the board is smaller only where the screen is too short for both. */
+.pp-board { flex: none; align-self: center; width: calc(min(100cqw, max(160px, 100cqh - var(--pp-reserve) - var(--pp-engine, 0px))) * var(--board-scale, 1)); display: flex; flex-direction: column; gap: 4px; }
+.pp-engine { flex: none; }
 .pp-board > .player-strip { min-height: 26px; padding-top: 2px; padding-bottom: 2px; font-size: 13px; }
 .pp-info { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
 .pp-info > .feedback { flex: none; min-height: 0; padding: 8px 10px; font-size: 13.5px; }
@@ -2343,24 +2346,38 @@ button.whys-step.on { background: var(--accent-strong); border-color: var(--acce
 .title-badge { color: #e8a13c; font-weight: 800; margin-right: 5px; font-size: 0.92em; }
 .puzzle-nav { justify-content: center; gap: 6px; }
 .puzzle-nav button { min-width: 44px; }
-/* The endgame analysis board's tablebase box: who wins, and every move sorted by where it leads. */
+/* The tablebase box (the endgame analysis board, a game review): who wins, and every move in a table like the
+   explorer's, whose place it takes, grouped by where it leads (a bar on the left in the group's color). */
 .bad-text { color: var(--bad); }
 .tb-verdict { font-weight: 600; }
-.tb-moves { display: flex; flex-direction: column; gap: 8px; }
-.tb-row { display: flex; flex-direction: column; gap: 4px; }
 .tb-label { font-size: 12px; color: var(--muted); }
 .tb-label.win { color: var(--good); }
 .tb-label.loss { color: var(--bad); }
-.tb-list { display: flex; flex-wrap: wrap; gap: 4px; }
-button.tb-move { min-height: 0; padding: 2px 9px; font-weight: 500; }
-button.tb-move.win { border-color: var(--good); }
-button.tb-move.loss { border-color: color-mix(in srgb, var(--bad) 55%, transparent); }
-.tb-yours { color: var(--warn); }
-/* A move's tablebase distances, and the best of its row. */
-.tb-dist { font-size: 11px; font-variant-numeric: tabular-nums; }
+.tb-table td { padding: 6px 8px; }
+.tb-table td:first-child { white-space: nowrap; }
+.tb-table th { padding: 6px 8px; letter-spacing: .04em; }
+/* The figures beside their move, as in the explorer (the move's column only as wide as it needs, the last column
+   taking the rest), the headings over them. */
+.tb-table tr.tb-row td:first-child, .tb-table th:first-child { width: 1%; padding-right: 28px; }
+table.tb-table th.num, table.tb-table td.num { text-align: left; width: 4.5em; font-variant-numeric: tabular-nums; }
+table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto; }
+.tb-table tr.tb-group td { padding: 8px 8px 4px; border-bottom: 1px solid var(--border-soft); font-weight: 600; background: none; }
+.tb-table tbody tr.tb-group:hover td { background: none; }
+.tb-table tr.tb-row td:first-child { box-shadow: inset 3px 0 0 var(--border); }
+.tb-table tr.tb-row.win td:first-child { box-shadow: inset 3px 0 0 var(--good); }
+.tb-table tr.tb-row.loss td:first-child { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--bad) 70%, transparent); }
+.tb-table tbody tr.tb-row:last-child td { border-bottom: 1px solid var(--border-soft); }
+.tb-table tbody:last-child tr.tb-row:last-child td { border-bottom: none; }
+.tb-yours { color: var(--warn); font-size: 12px; }
+/* The best of a group. */
 .tb-best { color: var(--warn); }
-button.tb-move.best { font-weight: 650; }
+.tb-row.best .san { font-weight: 800; }
 .tb-panel .tb-verdict { font-size: 15px; }
+@media (max-width: 700px) {
+  .tb-table th { padding: 4px 4px; letter-spacing: .03em; font-size: 10.5px; }
+  .tb-table td { padding: 5px 4px 5px 8px; font-size: 13px; }
+  .tb-table td.num { padding-left: 4px; }
+}
 /* In the moves: where the game reaches the tablebase, and the moves that changed its result. */
 .ml-notice { grid-column: 1 / -1; padding: 3px 12px 4px 48px; font-size: 12.5px; color: var(--muted); background: var(--bg2); border-bottom: 1px solid var(--border-soft); cursor: pointer; }
 .tb-chip { display: inline-block; padding: 0 6px; margin-right: 4px; border-radius: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; background: var(--panel3); color: var(--text); vertical-align: 1px; }
@@ -2472,11 +2489,12 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 :root { --v-memory: #3fae52; --v-coverage: #338ced; --v-results: #d05ea8; }
 /* The builder's panes (the phone's tabs, the studio's pane tabs): the Repertoire tab's colors where they mean the same. */
 .k-moves { --kc: var(--v-memory); }
-.k-explorer { --kc: var(--v-results); }
 .k-coverage { --kc: var(--v-coverage); }
 .k-stockfish { --kc: var(--warn); }
 .k-review { --kc: #e2b13c; }
-.k-board, .k-chapters, .k-tablebase { --kc: var(--muted); }
+/* The tablebase takes the explorer's place in an endgame, in its color. */
+.k-explorer, .k-tablebase { --kc: var(--v-results); }
+.k-board, .k-chapters { --kc: var(--muted); }
 .k-videos { --kc: #e05a4f; }
 .k-similar { --kc: #6fa8dc; }
 .k-overview { --kc: #9f86f0; }
