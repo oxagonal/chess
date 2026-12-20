@@ -386,6 +386,9 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
       <div className={`train-phone mg-phone bb-${layout} ${done ? 'mg-done' : ''}`} ref={phoneBox}>
         <div className="tp-status">
           <div className="row">
+            <a className="small ghost back-btn top-back" href={back} title="Back to the chapter" aria-label="Back to the chapter">
+              ‹
+            </a>
             <b className="mg-title">{players(true)}</b>
             <span className="spacer" />
             <span className="muted small nowrap" title="Your side's moves: guessed right · missed">

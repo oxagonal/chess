@@ -591,9 +591,9 @@ button.chip:hover:not(:disabled) { background: var(--border); }
    (with ⚙) on top; the board as big as the screen allows after a fixed allowance (--pp-reserve) for the
    players, the box with what to do and your line (it scrolls on its own) and the buttons at the bottom. */
 @media (max-width: 700px) {
-  .main:has(> .puzzles.phone) { padding-top: 8px; padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .main:has(> .puzzles.phone) { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 }
-.puzzles.phone { height: calc(100dvh - var(--safe-top) - 8px - 62px - env(safe-area-inset-bottom)); gap: 0 !important; }
+.puzzles.phone { height: calc(100dvh - var(--safe-top) - 8px - 8px - env(safe-area-inset-bottom)); gap: 0 !important; }
 .puzzles.phone > .pz-live { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .pz-live > .pz-session { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px !important; }
 .pz-session > .puzzle-block-bar { flex: none; flex-wrap: nowrap; min-height: 32px; font-size: 14px; }
@@ -1332,10 +1332,10 @@ button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good
 .train-phone {
   --tp-reserve: 236px;
   display: flex; flex-direction: column; gap: 8px; container-type: size;
-  height: calc(100dvh - var(--safe-top) - 8px - 62px - env(safe-area-inset-bottom));
+  height: calc(100dvh - var(--safe-top) - 8px - 8px - env(safe-area-inset-bottom));
 }
 @media (max-width: 700px) {
-  .main:has(> .train-phone) { padding-top: 8px; padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .main:has(> .train-phone) { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
 }
 .tp-status { flex: none; display: flex; flex-direction: column; gap: 5px; padding: 0 2px; }
 .tp-status .row { gap: 6px; flex-wrap: nowrap; font-size: 14px; white-space: nowrap; }
@@ -1723,8 +1723,6 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 /* Players and clocks around the review board; clocks in the scoresheet. */
 .player-strip { display: flex; align-items: center; gap: 8px; flex: none; padding: 3px 8px; border-radius: 6px; background: var(--panel2); font-size: 13.5px; }
 /* On a phone's game review: back to your games, at the start of the bar above the board. */
-.player-strip > .strip-back { flex: none; display: inline-flex; align-items: center; justify-content: center; align-self: stretch; width: 28px; margin: -2px 2px -2px -6px; font-size: 24px; line-height: 1; color: var(--text); text-decoration: none; }
-.player-strip > .strip-back:hover { text-decoration: none; color: var(--accent); }
 .player-strip.to-move { box-shadow: inset 3px 0 0 var(--accent); }
 .strip-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid #555; }
 .strip-dot.white { background: #ece9e5; }
@@ -1930,9 +1928,13 @@ a.strip-btn:hover { text-decoration: none; }
   .main:has(> .phone-studio) { padding: calc(6px + var(--studio-top, 0px)) 0 calc(62px + env(safe-area-inset-bottom)); }
   /* The builder is full screen, like the Lichess app's analysis board: no tab bar (‹ in its header goes
      back to the page you came from), and its room goes to the board and the tabs under it. */
-  body:has(.phone-studio.builder-phone) .topbar .nav { display: none !important; }
-  .main:has(> .phone-studio.builder-phone) { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
-  .phone-studio.builder-phone { height: calc(100dvh - var(--safe-top) - 6px - var(--studio-top, 0px) - 6px - env(safe-area-inset-bottom)); }
+  /* Every board screen on a phone is full screen like it (the builder, game review, a puzzle block, a training
+     session, a model game): the way back is ‹ at its top-left, so no tab bar, and its room goes to the board. */
+  body:has(.phone-studio.builder-phone, .phone-studio.review-phone, .puzzles.phone, .train-phone) .topbar .nav { display: none !important; }
+  .main:has(> .phone-studio.builder-phone, > .phone-studio.review-phone) { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  .phone-studio.builder-phone, .phone-studio.review-phone { height: calc(100dvh - var(--safe-top) - 6px - var(--studio-top, 0px) - 6px - env(safe-area-inset-bottom)); }
+  /* The way back, the same everywhere: ‹ at the top-left of the screen's first row. */
+  .back-btn.top-back { flex: none; min-width: 30px; padding: 0 6px; font-size: 22px; line-height: 1; margin-left: -4px; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
   .phone-studio .builder-head > .back-btn { flex: none; min-width: 30px; padding: 0 6px; font-size: 22px; line-height: 1; margin-left: -4px; color: var(--text); }
   .phone-studio {
     height: calc(100dvh - var(--safe-top) - 6px - var(--studio-top, 0px) - 62px - env(safe-area-inset-bottom));
@@ -2078,6 +2080,8 @@ a.strip-btn:hover { text-decoration: none; }
 
   .phone-studio button.small, .phone-studio .btn.small { min-height: 30px; padding: 4px 9px; font-size: 12px; }
   .phone-studio .builder-head { flex-wrap: nowrap; gap: 6px; min-height: 30px; }
+  .review-head .review-head-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+  .review-head .review-head-meta { flex: none; white-space: nowrap; }
   .phone-studio .builder-head h1 { font-size: 16px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .phone-studio .builder-head > :not(h1, .spacer) { flex: none; }
   /* The chapter's name gives way (cut short with …) so the row never runs off the screen. */

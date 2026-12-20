@@ -276,7 +276,8 @@ export const OverviewPane = memo(function OverviewPane({ builder }: { builder: s
   const route: Route = { path: ['repertoire'], query: new URLSearchParams(view ? { view: view.view, t: String(view.token) } : {}) };
   return (
     <div className="ov-pane" onClickCapture={onClickCapture}>
-      <RepertoireHub key={scope} route={route} part="all" scope={scope} onPick={pick} builder={builder} />
+      {/* (No chapter picker of its own: the builder's header above it has one.) */}
+      <RepertoireHub key={scope} route={route} part="all" scope={scope} onPick={pick} builder={builder} picker={false} />
     </div>
   );
 });

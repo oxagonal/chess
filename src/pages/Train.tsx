@@ -1419,6 +1419,9 @@ function Session({ setup }: { setup: SessionSetup }) {
       <div className={`train-phone bb-${layout}`} ref={phoneBox}>
         <div className="tp-status">
           <div className="row">
+            <a className="small ghost back-btn top-back" href={backHref} title={backLabel(backHref)} aria-label={backLabel(backHref)}>
+              ‹
+            </a>
             <b>{modeName}</b>
             {rep && <span className="muted">{rep.name}</span>}
             <span className="spacer" />

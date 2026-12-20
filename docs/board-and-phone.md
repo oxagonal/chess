@@ -153,4 +153,9 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   after the screen turns; text keeps its size (iOS otherwise enlarges it sideways and sometimes keeps it
   enlarged after turning back).
 
+- **The way back** is the same on every board screen on a phone: **‹** at the top-left of its first row (the
+  builder's header, game review's header with the opponent, the result, the speed and the date, a puzzle block's
+  bar, a training session's and a model game's top row). These screens are full screen, like the builder: no tab
+  bar, so its room goes to the board.
+
 [← Back to the README](../README.md)

@@ -71,9 +71,6 @@ import { gamesListHref } from './gamesPlace';
 
 const Studio = lazy(() => import('../components/Studio').then((m) => ({ default: m.Studio })));
 
-/** Phones: the board's size (a share of the largest) while a moment's three whys are open (typing in them, see PhoneStudio). */
-const WHYS_BOARD = 0.8;
-
 /** The Stockfish box's evaluations are kept with the game from this depth on (shallower ones say little). */
 const LIVE_MIN_DEPTH = 12;
 
@@ -481,12 +478,6 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   };
   const strip = (color: 'white' | 'black') => (
     <div className={`player-strip ${pos.turn === color && cur < last ? 'to-move' : ''}`}>
-      {/* On a phone, back to your games at the top: in the bar above the board. */}
-      {phone && color !== orientation && (
-        <a className="strip-back" href={gamesListHref()} title="Back to your games" aria-label="Back to your games">
-          ‹
-        </a>
-      )}
       <span className={`strip-dot ${color}`} />
       <span className="keep-case strip-name">{color === 'white' ? game.white : game.black}</span>
       {!hideRatings && (color === 'white' ? game.whiteElo : game.blackElo) ? <span className="muted small">{color === 'white' ? game.whiteElo : game.blackElo}</span> : null}
@@ -1118,6 +1109,18 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
         <PhoneStudio
           page="review"
           className="review-phone"
+          // The way back at the top-left, as in the builder (full screen: no tab bar).
+          head={
+            <div className="builder-head review-head">
+              <a className="small ghost back-btn top-back" href={gamesListHref()} title="Back to your games" aria-label="Back to your games">
+                ‹
+              </a>
+              <b className="keep-case review-head-name">vs {game.userColor === 'white' ? game.black : game.white}</b>
+              <span className="muted small review-head-meta">
+                {[game.result, game.timeClass, new Date(game.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}
+              </span>
+            </div>
+          }
           top={strip(opposite(orientation))}
           board={board}
           bottom={strip(orientation)}
@@ -1153,7 +1156,6 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           popupTabs={whysCard ? ['review', 'moves'] : ['review']}
           // Answering takes room: a smaller board while a moment is open, smaller still while you type
           // (the keyboard takes half the screen). The size you chose comes back after.
-          popupBoardScale={whysCard ? WHYS_BOARD : undefined}
           // The game's moves (or, in a line you tried, the game up to it and then the line), like the builder's:
           // a wheel the board follows, upright beside a smaller board, else sideways under it.
           strip={(vertical) => reviewStrip(vertical)}

@@ -100,7 +100,12 @@ export function PuzzleSessionPage({ mode, start, page, back: to }: { mode: Puzzl
   }, [start, mode, page]);
   const settings = useSettings();
   const phone = useMediaQuery(PHONE_QUERY);
-  const back = (
+  // The way back at the top-left, as on every board screen (full screen on a phone: no tab bar).
+  const back = phone ? (
+    <a className="small ghost back-btn top-back" href={to.href} title={`Back to ${to.label} (your block is kept)`} aria-label={`Back to ${to.label}`}>
+      ‹
+    </a>
+  ) : (
     <a className="btn small ghost" href={to.href} title={`Back to ${to.label} (your block is kept)`}>
       ‹ {to.label}
     </a>

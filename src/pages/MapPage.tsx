@@ -91,7 +91,16 @@ export function RepertoireHub({
   scope: forced,
   onPick,
   builder,
-}: PageProps & { part?: HubPart; scope?: string; onPick?: (scope: string) => void; /** The builder it's over (the phone's pull-down, the Overview pane). */ builder?: string }) {
+  picker = true,
+}: PageProps & {
+  part?: HubPart;
+  scope?: string;
+  onPick?: (scope: string) => void;
+  /** The builder it's over (the phone's pull-down, the Overview pane). */
+  builder?: string;
+  /** Its own chapter picker (not in the computer's Overview pane: the builder's header has one already). */
+  picker?: boolean;
+}) {
   const { chapters, collections } = useChaptersAndSets();
   const settings = useSettings();
   const [wizard, setWizard] = useState(false);
@@ -162,7 +171,7 @@ export function RepertoireHub({
                     />
                   )}
                   {(whole || part === 'todo') && <TodayPanel train={train} bothColors={bothColors} />}
-                  {part !== 'todo' && (
+                  {part !== 'todo' && picker && (
                     <div className="row map-scope">
                       <ScopeSelect value={scopeId} onChange={pick} chapters={chapters} collections={collections} />
                     </div>

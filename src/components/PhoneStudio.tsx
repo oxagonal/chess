@@ -78,7 +78,6 @@ export function PhoneStudio({
   controls,
   popup,
   popupTabs,
-  popupBoardScale,
   evalBar,
   engine,
   bar,
@@ -121,11 +120,6 @@ export function PhoneStudio({
   popup?: ReactNode;
   /** The tabs the popup shows over (by id); without it, all of them. */
   popupTabs?: string[];
-  /**
-   * While the popup shows, the board is at most this share of its size (room for what's in it). The
-   * size chosen with the grip stays as it was. While you type in it, see `typing` below.
-   */
-  popupBoardScale?: number;
   /** An evaluation bar, shown on the board's left when there's room beside it. */
   evalBar?: ReactNode;
   /** Stockfish, at the top like Chess.com's (it switches itself on and off there). */
@@ -194,8 +188,10 @@ export function PhoneStudio({
   const isField = (el: EventTarget | null) => el instanceof HTMLElement && el.matches('textarea, input:not([type=checkbox]):not([type=radio]), [contenteditable]');
   // (from one box to another in it is still typing)
   const blurred = (e: FocusEvent) => isField(e.target) && !(isField(e.relatedTarget) && e.currentTarget.contains(e.relatedTarget as Node)) && setTypingIn(false);
-  // The board's size for now: the one chosen, or smaller while the popup needs the room.
-  const shown = typing ? 1 : Math.min(scale, (popupShown && popupBoardScale) || Infinity);
+  // The board's size for now: the one chosen. (A popup opening as you step through the moves, e.g. a moment's
+  // three whys in game review, doesn't change it: the board jumping at every such move was worse than the box
+  // covering part of the tabs. Typing in it, the screen becomes the box and the board, as above.)
+  const shown = typing ? 1 : scale;
   const root = useRef<HTMLDivElement>(null);
   const boardBox = useRef<HTMLDivElement>(null);
   // The largest board that fits: the screen's width, or the height left once every other row (header,
