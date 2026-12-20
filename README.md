@@ -24,7 +24,8 @@ your devices.
 - **Positional**: the pawn structures your games reach, your plans for them, and reference games.
   [More](docs/positional.md)
 - **Explorer**: Lichess at your rating, Masters, over-the-board games, your own games and players you scout, plus
-  videos about the position. [More](docs/explorer.md)
+  videos about the position, where you can tag the moment a video reaches each position as it plays.
+  [More](docs/explorer.md)
 - **Plan**: your week, the 1/3 split between tactics, your games and study, game picks and a stop rule.
   [More](docs/home-and-plan.md)
 - **On a phone**: the board stays on screen, with a move wheel beside or under it and a grip to size it; its
@@ -95,4 +96,6 @@ Board: [chessground](https://github.com/lichess-org/chessground); chess logic:
 (all GPL-3.0). Piece images: Colin M.L. Burnett (GPL-2.0-or-later). Scheduling:
 [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT); storage: Dexie (Apache-2.0); UI: React (MIT);
 font: Inter (OFL). Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
-(public domain / CC0), in `src/data/openings.json` (rebuilt by `scripts/openings-from-lichess.mjs`).
+(public domain / CC0), in `src/data/openings.json` (rebuilt by `scripts/openings-from-lichess.mjs`). The YouTube
+logo in `src/assets/youtube/` is a trademark of Google LLC, from YouTube's own download, shown as YouTube's branding
+guidelines ask; it isn't covered by Tabiya's license.

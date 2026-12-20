@@ -10,7 +10,9 @@ The video finder asks YouTube's API about the channels you list (and searches wh
 key straight from the browser, otherwise through Tabiya's server with its shared key, which sees your
 Lichess username and counts your units for the day (Settings → YouTube videos → *Privacy and YouTube's terms*).
 Use **Settings → Export backup** to keep a copy. Scouted players' downloaded games aren't in it: after a
-restore they download again.
+restore they download again. The video index isn't either (it's YouTube's data, kept 30 days on each device),
+but the positions you tag in videos are: they're yours (each video's id, your positions and their seconds, in
+the `videoTags` table, one small row per video), and they sync like your notes.
 
 ## Syncing your phone, tablet and computer
 
@@ -29,8 +31,8 @@ session of its own (kept on that device only, never synced or in backups; the se
 the synced data and every device's session from the server (each device keeps its own copy, and signing in again
 starts a new account from it). A device whose session ended elsewhere stops syncing and says so.
 
-Repertoires, notes, training progress and history, games, scouted players, coverage results and settings sync — your
-Lichess connection and API keys stay on each device, and so do the scouted players' downloaded games: each device
+Repertoires, notes, training progress and history, games, scouted players, coverage results, the positions you tagged
+in YouTube videos and settings sync — your Lichess connection and API keys stay on each device, and so do the scouted players' downloaded games: each device
 downloads its own when you open the player (tens of thousands of a player's games made every sync too heavy for a
 phone). It syncs when the app opens, about 20 seconds after you change something (at most every 2 minutes while you
 keep going), when you switch away from the app, and every minute while it's open if another device has synced (a

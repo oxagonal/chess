@@ -20,7 +20,7 @@ import { cardIdOf, migrateCardRows } from './chapters';
  * every sync read them all, and phones crashed. Each device downloads its own from Lichess and
  * Chess.com; what it has downloaded (Player.covered) stays on the device too (services/cloudSync).
  */
-export const SYNC_TABLES = ['repertoires', 'moves', 'cards', 'reviewLog', 'games', 'coverage', 'kv', 'players', 'collections', 'puzzleLog', 'activity', 'tacticCards', 'endgames', 'nicknames', 'modelGames', 'structureNotes'] as const;
+export const SYNC_TABLES = ['repertoires', 'moves', 'cards', 'reviewLog', 'games', 'coverage', 'kv', 'players', 'collections', 'puzzleLog', 'activity', 'tacticCards', 'endgames', 'nicknames', 'modelGames', 'structureNotes', 'videoTags'] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
 export type Row = Record<string, any>;
@@ -99,6 +99,8 @@ export function rowVersion(table: SyncTable, row: Row): number {
     case 'modelGames':
     case 'structureNotes':
       return row.createdAt ?? 0;
+    case 'videoTags':
+      return row.updatedAt ?? row.createdAt ?? 0;
     default:
       return 0;
   }

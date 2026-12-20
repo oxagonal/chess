@@ -44,7 +44,7 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   shared quota is left to others). It stays on the device you paste it on, like the Lichess login: it isn't
   synced or put in backups. Where the shared key isn't set up (the server answers 503, or a copy of the
   site without the Worker), Settings and the finder say to add your own key. Nothing is downloaded or
-  scraped from YouTube: the videos play there. Before the first update you agree to the YouTube Terms of
+  scraped from YouTube: the videos play in YouTube's embedded player. Before the first update you agree to the YouTube Terms of
   Service and the finder's privacy note (Settings → YouTube videos → *Privacy and YouTube's terms*, also
   linked under the finder, which names YouTube as the source), as YouTube's developer policies ask.
   The index keeps each video's title, a shortened description, tags, chapters (the timestamps in its
@@ -67,6 +67,39 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   counts too. Lectures on many openings, Shorts and long streams without a chapter on it rank lower. Each
   video says why it matched. A search of all of YouTube (100 units) is an extra you press for, and its
   results aren't kept.
+- **Playing a video** — a video's picture or title plays it in the finder, in YouTube's embedded player
+  (its IFrame Player API, in privacy-enhanced mode: `youtube-nocookie.com`), above the lists and starting at
+  its chapter or game; it keeps playing while you step through the line on the board. With a modifier key
+  (or the middle button) the link opens YouTube instead. The player is YouTube's own, unchanged: never under
+  200x200 and never covered (YouTube's developer policies, III.I.6), `src/components/VideoPlayer.tsx`.
+- **Tagging positions as a video plays** — *Tag positions* under the player opens the video with a board
+  under it (on a phone) or beside it (on a wider screen), never over it. Choose where the video's moves
+  start (the position the finder is at, the start position, or a FEN) and press *Start tagging* when the
+  video shows it; then play the moves on the board as the video plays them, and each position is stamped
+  with the player's current time (`getCurrentTime()`). *Take back* removes a wrong move and the time it
+  made (never a time saved before); ◀ ▶ step along the moves you played, keeping their times, to play
+  another line from an earlier position; −10s, +10s and +30s skip through the video; *Mark here* stamps
+  the board's position at the time now (again, if it had one); a position the video reaches twice keeps
+  the first time. *Save* keeps the video's timeline: one row per video in the `videoTags` table, with the
+  video's id and a compact list of [position key, second, the move that got there], nothing from YouTube's
+  API (`src/lib/videoTags.ts`, `src/components/VideoTagger.tsx`). Tags are yours: they sync and are in
+  backups, like your notes. At a position you tagged, the finder lists the video first, under *You tagged
+  this position*, with "at 12:34"; opening it starts the player there (two seconds early, as you play a
+  move a moment after the video shows it), and while a video plays, *This position: at 12:34* jumps it to
+  the position on the board. Its title and picture come from the 30-day index (a tagged video no longer in
+  it shows only its id; the player shows the rest).
+- **YouTube's logo** — YouTube's developer policies (III.F.2) ask for YouTube's branding wherever what its
+  API gives is shown, following its branding guidelines
+  (developers.google.com/youtube/terms/branding-guidelines). Tabiya is useful without YouTube, so it shows
+  the YouTube logo (not "developed with YouTube") next to the feature: at the top of the finder, in the
+  tagging view, and in Settings → YouTube videos (the channels there come from the API), linked to YouTube
+  as the guidelines require. It's the "Full Color" logo for dark backgrounds from YouTube's own download
+  (brand.youtube), shown 20px tall (the guidelines' minimum for Data API clients), with clear space around
+  it at least the size of the triangle in its icon (9px), on the app's solid background, never recolored or
+  otherwise changed, and never the most prominent thing on the page. No stable Google-hosted address serves
+  the logo on its own (only zip downloads), so the PNG ships with the app (`src/assets/youtube/`, cut to its
+  edges and resized, which the guidelines allow); it's YouTube's trademark, not covered by Tabiya's license
+  (Settings → About & credits says so).
 - **Danya's speedruns, by opening** — the finder also reads the [Naroditsky Speedrun Opening
   Index](https://ookinizay.github.io/openings.html), a fan's table of the openings in five of his series
   (Sensei, Back to 3000, Masterclass, Top Gun, Beginner to Master: about 475 games, written down by hand,
