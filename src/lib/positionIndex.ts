@@ -17,6 +17,7 @@ import { parseUci } from 'chessops/util';
 import type { NormalMove, Role } from 'chessops/types';
 import { posFromFen, startPos, stdUci, type Color } from './chess';
 import { EXPLORER_PLIES, cleanSan, positionHashes } from './mygames';
+import { replayCodes } from './fastReplay';
 import type { MoveStat, PositionStats, StoredGame } from './types';
 
 /** Games in a part (its postings number its games with 16 bits). */
@@ -102,21 +103,49 @@ class Postings {
     this.m[i] = move;
   }
 
-  /** Into rows by bucket, each sorted by hash (a position's postings in game order), a bucket per step. */
+  /**
+   * Into rows by bucket, each sorted by hash (a position's postings in game order). A radix sort,
+   * a byte at a time from the last (stable, so postings of a position keep the order their games
+   * were counted): a few passes over the postings instead of a comparison sort per bucket, which
+   * took a tenth of counting a player's games. A step per pass, then per bucket.
+   */
   *emit(color: 0 | 1, rows: Map<number, BucketRow>): Generator<void> {
     const { len, h1, h2, g, m } = this;
-    const start = new Uint32Array(BUCKETS + 1);
-    for (let j = 0; j < len; j++) start[(h1[j] >>> 24) + 1]++;
-    for (let b = 0; b < BUCKETS; b++) start[b + 1] += start[b];
-    const order = new Uint32Array(len);
-    const fill = start.slice(0, BUCKETS);
-    for (let j = 0; j < len; j++) order[fill[h1[j] >>> 24]++] = j;
-    for (let b = 0; b < BUCKETS; b++) {
-      if (start[b] === start[b + 1]) continue;
-      const idx = Array.from(order.subarray(start[b], start[b + 1]));
-      // (Stable: a position's postings stay in the order their games were counted.)
-      idx.sort((x, y) => h1[x] - h1[y] || h2[x] - h2[y]);
-      rows.set(color * BUCKETS + b, rowOf(idx.length, (k) => idx[k], h1, h2, g, m));
+    if (!len) return;
+    let src = new Uint32Array(len);
+    for (let j = 0; j < len; j++) src[j] = j;
+    let dst = new Uint32Array(len);
+    const count = new Uint32Array(256);
+    for (let pass = 0; pass < 8; pass++) {
+      const key = pass < 4 ? h2 : h1;
+      const shift = (pass & 3) * 8;
+      count.fill(0);
+      for (let k = 0; k < len; k++) count[(key[src[k]] >>> shift) & 255]++;
+      // (All the same byte: nothing to move.)
+      if (count[(key[src[0]] >>> shift) & 255] === len) continue;
+      let sum = 0;
+      for (let b = 0; b < 256; b++) {
+        const c = count[b];
+        count[b] = sum;
+        sum += c;
+      }
+      for (let k = 0; k < len; k++) {
+        const j = src[k];
+        dst[count[(key[j] >>> shift) & 255]++] = j;
+      }
+      const t = src;
+      src = dst;
+      dst = t;
+      yield;
+    }
+    const order = src;
+    for (let k = 0; k < len; ) {
+      const b = h1[order[k]] >>> 24;
+      let e = k + 1;
+      while (e < len && h1[order[e]] >>> 24 === b) e++;
+      const from = k;
+      rows.set(color * BUCKETS + b, rowOf(e - k, (i) => order[from + i], h1, h2, g, m));
+      k = e;
       yield;
     }
   }
@@ -124,25 +153,40 @@ class Postings {
 
 /** A row from `n` postings, sorted, the k-th at `at(k)` in the arrays given. */
 function rowOf(n: number, at: (k: number) => number, h1: ArrayLike<number>, h2: ArrayLike<number>, g: ArrayLike<number>, m: ArrayLike<number>): BucketRow {
-  const keys: number[] = [];
-  const ends: number[] = [];
-  const games = new Uint16Array(n);
-  const moves = new Uint16Array(n);
+  // Positions first (to size the arrays), then filled.
+  let d = 0;
   let a = -1;
   let b = -1;
   for (let k = 0; k < n; k++) {
     const j = at(k);
     if (h1[j] !== a || h2[j] !== b) {
-      if (k) ends.push(k);
+      d++;
       a = h1[j];
       b = h2[j];
-      keys.push(a, b);
+    }
+  }
+  const keys = new Uint32Array(2 * d);
+  const ends = n < 0x10000 ? new Uint16Array(d) : new Uint32Array(d);
+  const games = new Uint16Array(n);
+  const moves = new Uint16Array(n);
+  let p = -1;
+  a = -1;
+  b = -1;
+  for (let k = 0; k < n; k++) {
+    const j = at(k);
+    if (h1[j] !== a || h2[j] !== b) {
+      if (p >= 0) ends[p] = k;
+      p++;
+      a = h1[j];
+      b = h2[j];
+      keys[2 * p] = a;
+      keys[2 * p + 1] = b;
     }
     games[k] = g[j];
     moves[k] = m[j];
   }
-  ends.push(n);
-  return { keys: Uint32Array.from(keys), ends: n < 0x10000 ? Uint16Array.from(ends) : Uint32Array.from(ends), games, moves };
+  if (p >= 0) ends[p] = n;
+  return { keys, ends, games, moves };
 }
 
 function grown<T extends Uint32Array | Uint16Array | Uint8Array | Float64Array>(a: T, n: number): T {
@@ -160,6 +204,11 @@ function intern(ids: Map<string, number>, list: string[], s: string): number {
   }
   return i;
 }
+
+// A game's moves as lib/fastReplay gives them (room for the deepest index there is).
+const REPLAY_H1 = new Uint32Array(512);
+const REPLAY_H2 = new Uint32Array(512);
+const REPLAY_MOVES = new Uint16Array(512);
 
 /**
  * Counts games into a part, as GameStatsIndex counts them: every position before each of a game's
@@ -206,6 +255,12 @@ export class PartBuilder {
     this.tc[gi] = intern(this.tcIds, this.tcs, g.timeClass ?? '');
     this.seg[gi] = intern(this.segIds, this.segs, `${g.source}:${g.account}`);
     const p = this.post[c];
+    // Quickly where it can (lib/fastReplay), else with chessops.
+    const fast = replayCodes(g.sans, this.maxPly, REPLAY_H1, REPLAY_H2, REPLAY_MOVES);
+    if (fast >= 0) {
+      for (let i = 0; i < fast; i++) p.push(REPLAY_H1[i], REPLAY_H2[i], gi, REPLAY_MOVES[i]);
+      return;
+    }
     const h = this.h;
     const pos = startPos();
     const plies = Math.min(this.maxPly, g.sans.length);

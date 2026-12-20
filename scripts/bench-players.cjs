@@ -8,6 +8,7 @@
  *
  *   npx vite --port 5174 &      (or a production build: see scripts/bench/vite.config.mjs)
  *   node scripts/bench-players.cjs [baseUrl] [--n 30000] [--runs 3] [--profile dir] [--stages both|held|index|none] [--rebuild]
+ *     [--count-runs 100]   (count the games into the index this many times, each on a fresh page; then only that)
  *
  * Needs Playwright's Chromium (preinstalled in Claude's cloud sessions). The profile keeps the seeded
  * games between runs (seeding 150,000 takes a minute or two).
@@ -27,6 +28,7 @@ const runs = Number(opt('runs', 3));
 const stages = opt('stages', 'both');
 const profile = opt('profile', path.join(os.tmpdir(), `tabiya-bench-${n}`));
 const rebuild = args.includes('--rebuild');
+const countRuns = Number(opt('count-runs', 0));
 
 const median = (xs) => {
   const s = [...xs].sort((a, b) => a - b);
@@ -72,6 +74,22 @@ const fmt = (x) => (Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toF
 
   const results = {};
   const add = (k, v) => (results[k] ??= []).push(v);
+  const report = () => {
+    console.log(`\nMedian of ${countRuns || runs} run(s), ms unless noted (${os.cpus()[0].model}, ${os.cpus().length} cores):`);
+    for (const [k, v] of Object.entries(results)) console.log(`  ${k.padEnd(78)} ${fmt(median(v)).padStart(10)}   [${v.length > 12 ? `min ${fmt(Math.min(...v))}, max ${fmt(Math.max(...v))}, n ${v.length}` : v.map(fmt).join(', ')}]`);
+  };
+  if (countRuns) {
+    // The first count of a player's games (what "Counting …'s games" shows), each on a fresh page.
+    for (let r = 0; r < countRuns; r++) {
+      await open();
+      const b = await page.evaluate(() => window.bench.buildIndex());
+      add(`count: all ${n.toLocaleString()} games into the index`, b.ms);
+      add('count: games per second', (n / b.ms) * 1000);
+    }
+    report();
+    await ctx.close();
+    return;
+  }
   const kinds = (stages === 'both' ? ['held', 'index'] : stages === 'none' ? [] : [stages]).filter((k) => k === 'held' || hasIndex);
   const label = (kind) => (kind === 'held' ? 'old way' : 'index');
   // The explorer first, on fresh pages: the stages' heavy work (and collecting garbage to measure
@@ -112,8 +130,7 @@ const fmt = (x) => (Math.abs(x) >= 100 ? x.toFixed(0) : Math.abs(x) >= 1 ? x.toF
   await page.evaluate(() => window.bench.mount(0));
   for (const i of [1, 2, 3, 0]) await page.evaluate((i) => window.bench.go(i), i);
   add('explorer | memory it holds after (MB)', (await memory()) - mem0);
-  console.log(`\nMedian of ${runs} run(s), ms unless noted (${os.cpus()[0].model}, ${os.cpus().length} cores):`);
-  for (const [k, v] of Object.entries(results)) console.log(`  ${k.padEnd(78)} ${fmt(median(v)).padStart(10)}   [${v.map(fmt).join(', ')}]`);
+  report();
   await ctx.close();
 })().catch((e) => {
   console.error(e);

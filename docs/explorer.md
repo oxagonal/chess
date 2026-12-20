@@ -18,13 +18,18 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   small rows, instead of every game: with 150,000 games the moves used to take about twenty seconds (and a
   quarter of a GB) every time Tabiya opened, and now show in a few hundredths of a second, holding a few MB.
   A download adds the games it saves as it saves them; a player downloaded before the index came is counted
-  the first time you open them (once, with its progress showing). Their color, which games, their period and
+  the first time you open them (once, with its progress showing). That first count reads and counts the
+  games in workers, a part of 8,192 games each, several at once, so the page carries on meanwhile; the moves
+  are replayed on a lean board of its own (`src/lib/fastReplay.ts`, nothing allocated per move) that hands
+  anything unusual (odd notation, an illegal move) to chessops, so the index is exactly what chessops would
+  count. 30,000 games take about 0.75 s on a 4-core computer (4.4 s before). Their color, which games, their period and
   time controls and their other accounts are applied as a position is read, so changing them counts nothing
   again; the positions after the commonest moves are read ahead, so stepping into one doesn't wait. The List
   view and their Games page still read the games themselves (once while Tabiya is open, keeping only what
   they need). Like the games, the index stays on each device: not synced, not in backups; it takes about
   half as much room again as the games themselves (70 MB for 150,000). To measure it:
-  `node scripts/bench-players.cjs` (synthetic games, no real player's). Each explorer pane remembers its tab
+  `node scripts/bench-players.cjs` (synthetic games, no real player's; `--count-runs 100` times the first
+  count). Each explorer pane remembers its tab
   (Lichess, Masters, My games, Players) on this device.
 - **YouTube videos** (Settings → YouTube videos) — videos about the position on the board, in the builder's
   *Videos* pane (on a computer, add it from a pane's **+**; on a phone, the *Videos* tab, worked out only while it's open) and on each structure's card in Positional, from

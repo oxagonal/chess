@@ -313,7 +313,6 @@ export function positionHashes(pos: Position, out: { 0: number; 1: number }): vo
   out[0] = H1 >>> 0;
   out[1] = H2 >>> 0;
 }
-const SETS = ['white', 'black', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'] as const;
 
 /**
  * Two independent 32-bit hashes (murmur3-style) of what a position key holds: the pieces, the side
@@ -321,31 +320,65 @@ const SETS = ['white', 'black', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'ki
  * transpositions meet, as with keys.
  */
 function hashPosition(pos: Position) {
-  let a = 0x9747b28c;
+  // The words hashed, in order (filled here, then mixed in one loop: a closure per call, as this
+  // was, kept its running hashes off the stack and took most of the time counting a player's games).
+  const w = HASH_WORDS;
+  const board = pos.board;
+  w[0] = board.white.lo;
+  w[1] = board.white.hi;
+  w[2] = board.black.lo;
+  w[3] = board.black.hi;
+  w[4] = board.pawn.lo;
+  w[5] = board.pawn.hi;
+  w[6] = board.knight.lo;
+  w[7] = board.knight.hi;
+  w[8] = board.bishop.lo;
+  w[9] = board.bishop.hi;
+  w[10] = board.rook.lo;
+  w[11] = board.rook.hi;
+  w[12] = board.queen.lo;
+  w[13] = board.queen.hi;
+  w[14] = board.king.lo;
+  w[15] = board.king.hi;
+  const rights = pos.castles.castlingRights;
+  w[16] = rights.lo;
+  w[17] = rights.hi;
+  w[18] = (pos.turn === 'white' ? 1 : 2) + 4 * (legalEp(pos) ?? 64);
+  mixWords(w);
+}
+const HASH_WORDS = new Int32Array(19);
+
+/** Hashes 19 words into H1, H2 (murmur3-style, two ways). */
+function mixWords(w: Int32Array) {
+  let a = 0x9747b28c | 0;
   let b = 0x2545f491;
-  const word = (w: number) => {
-    let k = Math.imul(w, 0xcc9e2d51);
+  for (let i = 0; i < 19; i++) {
+    const x = w[i];
+    let k = Math.imul(x, 0xcc9e2d51);
     k = (k << 15) | (k >>> 17);
     a ^= Math.imul(k, 0x1b873593);
     a = (a << 13) | (a >>> 19);
     a = (Math.imul(a, 5) + 0xe6546b64) | 0;
-    let l = Math.imul(w ^ 0x5bd1e995, 0x85ebca6b);
+    let l = Math.imul(x ^ 0x5bd1e995, 0x85ebca6b);
     l = (l << 17) | (l >>> 15);
     b ^= Math.imul(l, 0xc2b2ae35);
     b = (b << 11) | (b >>> 21);
     b = (Math.imul(b, 9) + 0x7a3d2f19) | 0;
-  };
-  const board = pos.board;
-  for (const s of SETS) {
-    word(board[s].lo);
-    word(board[s].hi);
   }
-  const rights = pos.castles.castlingRights;
-  word(rights.lo);
-  word(rights.hi);
-  word((pos.turn === 'white' ? 1 : 2) + 4 * (legalEp(pos) ?? 64));
   H1 = fmix(a);
   H2 = fmix(b ^ 0x3c6ef372);
+}
+
+/**
+ * positionHashes from the words hashPosition would hash (lib/fastReplay keeps a position as them):
+ * the colors' and roles' square sets (lo, hi each: white, black, pawn, knight, bishop, rook, queen,
+ * king), the castling rights (lo, hi), then 1 or 2 for the side to move plus 4 × the legal en
+ * passant square (64 if none).
+ */
+export function hashWords(w: Int32Array, out: { 0: number; 1: number }): void {
+  mixWords(w);
+  out[0] = H1 >>> 0;
+  out[1] = H2 >>> 0;
 }
 
 function fmix(h: number): number {

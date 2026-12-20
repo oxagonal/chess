@@ -18,6 +18,7 @@ src/
     insights.ts     mastery scores per move and per line
     mygames.ts      opening explorer built from your games
     positionIndex.ts  a scouted player's games as a position index kept in the database (explorer's Players tab)
+    fastReplay.ts   replays games' moves quickly for the position index (chessops for anything unusual)
     importers/      Lichess NDJSON + Chess.com archive parsers/downloaders
     syncMerge.ts    merges two copies of the database row by row (device sync)
     videoText.ts    a YouTube video's duration, chapters, game links and episode number
@@ -35,6 +36,7 @@ src/
   assets/         files bundled with the app (YouTube's logo, from YouTube's own download: its trademark,
                   not under the GPL)
   pages/          one component per tab
+  workers/        web workers: countParts.ts counts a scouted player's games into the position index
   worker/         the Cloudflare Worker's routes, run by worker/index.ts: the phone stop check (stop.ts,
                   /api/stop), the stop watcher (watch.ts, /api/push/…), accounts for sync (account.ts,
                   /api/account/…) and the shared YouTube key (/api/yt/…: ytProxy.ts, the Lichess sign-in

@@ -14,6 +14,7 @@ import type { Position } from 'chessops/chess';
 import { PART_GAMES, PartBuilder, addUp, childSlots, filterKey, filterMask, mergeParts, positionOf, slotOf, type BucketRow, type GameFilter, type IndexedGame, type Part, type PartMeta } from '../lib/positionIndex';
 import type { PlayerGame, PositionStats } from '../lib/types';
 import type { Color } from '../lib/chess';
+import type { CountJob, CountReply } from '../workers/countParts';
 
 /** Bumped when what's kept changes shape: every player's games are counted again. */
 export const INDEX_FORMAT = 1;
@@ -31,6 +32,8 @@ const KEEP_IDS_MS = 60_000;
 const KEEP_UNWATCHED = 2;
 /** Slots whose rows are kept once read (each a row per part: about 140 KB for 150,000 games). */
 const KEEP_SLOTS = 48;
+/** At most this many workers count a player's games at once (and one fewer than the cores). */
+const MAX_WORKERS = 4;
 /** After a lookup, the positions after this many of its commonest moves are read ahead. */
 const PREFETCH_MOVES = 12;
 
@@ -195,29 +198,41 @@ class PlayerIndex {
   /** Counts all their games afresh. */
   private async countAll() {
     const p = this.playerId;
-    await db.playerIndex.where('id').between(...between(`${p}|`)).delete();
-    this.metas = [];
-    this.version++;
-    this.rows.clear();
-    this.ids = [];
-    this.alive = new Set();
-    this.masks.clear();
+    const clear = async () => {
+      await db.playerIndex.where('id').between(...between(`${p}|`)).delete();
+      this.metas = [];
+      this.version++;
+      this.rows.clear();
+      this.ids = [];
+      this.alive = new Set();
+      this.masks.clear();
+    };
+    await clear();
+    if (await this.countInWorkers()) return;
+    // (No workers, or they failed: here, a page at a time.)
+    if (this.dropped) return;
+    await clear();
+    // A player's games are the ids that start with theirs (see refreshPlayerGames).
+    const lo = `${p}|`;
+    const hi = `${p}|￿`;
+    const read = (after?: string): Promise<PlayerGame[]> =>
+      db.playerGames
+        .where(':id')
+        .between(after ?? lo, hi, after === undefined, true)
+        .limit(READ_PAGE)
+        .toArray();
+    // The next page is asked for before this one is counted, so the database reads it meanwhile
+    // (the first while it counts how many there are).
+    let next: Promise<PlayerGame[]> | undefined = read();
     const total = await countGames(p);
     this.set({ counting: { done: 0, total } });
     let b = new PartBuilder();
     let part = 0;
     let done = 0;
     let until = performance.now() + SLICE_MS;
-    // A player's games are the ids that start with theirs (see refreshPlayerGames).
-    const lo = `${p}|`;
-    const hi = `${p}|￿`;
-    let after: string | undefined;
-    for (;;) {
-      const rows: PlayerGame[] = await db.playerGames
-        .where(':id')
-        .between(after ?? lo, hi, after === undefined, true)
-        .limit(READ_PAGE)
-        .toArray();
+    while (next) {
+      const rows: PlayerGame[] = await next;
+      next = rows.length < READ_PAGE ? undefined : read(rows[rows.length - 1].id);
       if (this.dropped) return;
       for (const g of rows) {
         b.add(g);
@@ -232,14 +247,81 @@ class PlayerIndex {
           until = performance.now() + SLICE_MS;
         }
       }
-      if (rows.length < READ_PAGE) break;
-      after = rows[rows.length - 1].id;
     }
     if (b.size) await this.writePart(part++, await finish(b), false);
     // Written last: an index whose counting was cut short is counted again.
     await db.playerIndex.put({ id: stateId(p), format: INDEX_FORMAT, parts: part });
     this.loaded = true;
     this.publish();
+  }
+
+  /**
+   * countAll in workers (workers/countParts), a part each at a time, several at once: the games are
+   * read and counted off the page, which only writes what comes back. The parts are the ones
+   * counting here gives (the same games, in the same order). False if it couldn't (no workers, a
+   * worker failed, games came or went meanwhile), with whatever it wrote to be cleared.
+   */
+  private async countInWorkers(): Promise<boolean> {
+    if (typeof Worker === 'undefined' || typeof indexedDB === 'undefined') return false;
+    const p = this.playerId;
+    const keys = (await db.playerGames.where(':id').between(`${p}|`, `${p}|￿`, true, true).primaryKeys()) as string[];
+    const total = keys.length;
+    const parts = Math.ceil(total / PART_GAMES);
+    // (One part or less: here is as quick as starting a worker.)
+    if (parts < 2 || this.dropped) return false;
+    this.set({ counting: { done: 0, total } });
+    const jobs: CountJob[] = Array.from({ length: parts }, (_, n) => ({
+      db: db.name,
+      part: n,
+      lo: keys[n * PART_GAMES],
+      hi: keys[Math.min((n + 1) * PART_GAMES, total) - 1],
+    }));
+    const size = (n: number) => Math.min((n + 1) * PART_GAMES, total) - n * PART_GAMES;
+    const cores = typeof navigator !== 'undefined' && navigator.hardwareConcurrency ? navigator.hardwareConcurrency : 2;
+    const count = Math.min(parts, MAX_WORKERS, Math.max(1, cores - 1));
+    const workers: Worker[] = [];
+    let next = 0;
+    let done = 0;
+    let writes: Promise<unknown> = Promise.resolve();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        let finished = 0;
+        const give = (w: Worker) => {
+          if (next < parts) w.postMessage(jobs[next++]);
+        };
+        for (let i = 0; i < count; i++) {
+          const w = new Worker(new URL('../workers/countParts.ts', import.meta.url), { type: 'module' });
+          workers.push(w);
+          w.onerror = (e) => reject(new Error(e.message || 'worker failed'));
+          w.onmessage = (e: MessageEvent<CountReply>) => {
+            const r = e.data;
+            if ('error' in r) return reject(new Error(r.error));
+            if (r.games !== size(r.part) || this.dropped) return reject(new Error('the games changed'));
+            give(w);
+            writes = writes.then(async () => {
+              await this.writePart(r.part, r.result, false);
+              done += r.games;
+              this.set({ counting: { done, total } });
+              if (++finished === parts) resolve();
+            });
+            writes.catch(reject);
+          };
+          give(w);
+        }
+      });
+    } catch (e) {
+      // Stopped first, so nothing more is written once the writes under way are done.
+      for (const w of workers) w.terminate();
+      if (!this.dropped) console.warn('Counting in workers failed; counting here', e);
+      await writes.catch(() => undefined);
+      return false;
+    } finally {
+      for (const w of workers) w.terminate();
+    }
+    await db.playerIndex.put({ id: stateId(p), format: INDEX_FORMAT, parts });
+    this.loaded = true;
+    this.publish();
+    return true;
   }
 
   /** Counts games into a part, letting the page carry on in between. */
