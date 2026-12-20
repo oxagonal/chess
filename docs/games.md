@@ -86,7 +86,8 @@ Downloading your games, and reviewing them.
   the ones you missed in a review first; else when the next comes back) and the games to review (the game picks:
   *Review* opens the game review itself, the row what slipped in it); then **Winning back**, the games you've
   reviewed whose mistakes aren't all won back yet, most points left first; this month's points won back against the
-  points to win back in the games you reviewed (a slip's points count once its card is solved cold twice in a row);
+  points to win back in the games you reviewed (a slip's points count once its card is solved cold twice in a row;
+  a slip with no clear move to find has no card, and is won back by answering its four questions in the review);
   **where your points went** (middlegame, endgames, under 10 seconds, opening; each share with its points), with one
   line on what to work on and a button to it (Tactics, Endgames, Plan for time trouble, Openings); and, once 30 games
   have a computer review, **points slipped a game against your opponents**: your big slips' cost a game, averaged

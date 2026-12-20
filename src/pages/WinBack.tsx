@@ -21,6 +21,7 @@ import { formatEvalShort, judge, JUDGEMENT_GLYPH, ONLY_MOVE_GAP, onlyMoveGap, wi
 import { cardReady, gameCard, isDueCard, mistakeAt, worthACard, type TacticCard } from '../lib/tacticCards';
 import type { EndgameProgress } from '../lib/endgame';
 import type { StoredGame } from '../lib/types';
+import type { MomentThought } from '../lib/threeWhys';
 import {
   fmtPoints,
   gamePoints,
@@ -90,14 +91,21 @@ export function WinBackPage({ route }: PageProps) {
   return id ? <WinBackGame id={id} /> : <WinBackHome />;
 }
 
-/** A slip's card: the game mistake's at that move, else (in the endgame) the game's endgame drill. */
-function stateOf(game: StoredGame, slip: Slip, cards: Map<string, TacticCard>, endgames: Map<string, EndgameProgress>): { state: MomentState; due?: number; drill?: string } {
+/**
+ * A slip's card: the game mistake's at that move, else (in the endgame) the game's endgame drill. A slip with
+ * neither (no clear move to find, so nothing to solve) is won back by answering its four questions in the review.
+ */
+function stateOf(game: StoredGame, slip: Slip, cards: Map<string, TacticCard>, endgames: Map<string, EndgameProgress>): { state: MomentState; due?: number; drill?: string; byAnswers?: boolean } {
   const c = cards.get(`g:${game.id}:${slip.ply}`);
   if (c) return { state: momentState(c), due: c.retired ? undefined : c.due };
   const e = slip.phase === 'endgame' ? endgames.get(game.id) : undefined;
   if (e) return { state: momentState(e), due: e.due, drill: e.id };
+  if (game.reviewedAt && answered(game.thinking?.[String(slip.ply)])) return { state: 'won', byAnswers: true };
   return { state: 'none' };
 }
+
+/** All four questions answered at a moment (skipping doesn't count). */
+const answered = (t: MomentThought | undefined) => !!t && !!t.note?.trim() && !!t.wrong?.trim() && !!t.works?.trim() && !!t.next?.trim();
 
 const resultWord = (g: StoredGame) => (scoreOf(g) === 1 ? 'Won' : scoreOf(g) === 0.5 ? 'Drew' : scoreOf(g) === 0 ? 'Lost' : 'Unfinished');
 
@@ -602,7 +610,7 @@ function bestFind(game: StoredGame, replay: Replay, points: GamePoints): { ply: 
 
 const PHASE_LABEL = { opening: 'Opening', middlegame: 'Middlegame', endgame: 'Endgame' } as const;
 
-function SlipCard({ game, replay, slip, turning, st }: { game: StoredGame; replay: Replay; slip: Slip; turning: boolean; st: { state: MomentState; due?: number; drill?: string } }) {
+function SlipCard({ game, replay, slip, turning, st }: { game: StoredGame; replay: Replay; slip: Slip; turning: boolean; st: ReturnType<typeof stateOf> }) {
   const t = game.thinking?.[String(slip.ply)];
   const san = game.sans[slip.ply];
   const j = judge(slip.value * 100);
@@ -610,14 +618,16 @@ function SlipCard({ game, replay, slip, turning, st }: { game: StoredGame; repla
   const result = winFor(slip.before, game.userColor) >= 70 ? 'win' : 'draw';
   const status =
     st.state === 'won'
-      ? 'Won back'
+      ? st.byAnswers
+        ? 'Won back: its questions answered'
+        : 'Won back'
       : st.state === 'once'
         ? `Solved cold 1 of 2${st.due ? ` · back ${new Date(st.due).toLocaleDateString()}` : ''}`
         : st.state === 'open'
           ? `A card${st.due ? ` · due ${new Date(st.due).toLocaleDateString()}` : ''}`
           : slip.counts
             ? game.reviewedAt
-              ? 'No card for this one (no clear move to find)'
+              ? 'Nothing clear to find here, so no card: answer its four questions in the review to win it back'
               : 'Becomes a card when you finish reviewing'
             : '';
   return (
@@ -640,7 +650,7 @@ function SlipCard({ game, replay, slip, turning, st }: { game: StoredGame; repla
         {slip.clock !== undefined ? ` · ${Math.round(slip.clock)} s on your clock` : ''}
         {turning ? ' · the turning point' : ''}
         {slip.scramble ? ' · under 10 seconds: counted apart' : ''}
-        {!slip.counts && slip.phase === 'opening' ? ' · in the opening: not counted' : ''}
+        {!slip.counts && slip.phase === 'opening' ? ': not counted (the opening is Openings’ job)' : ''}
       </span>
       {slip.phase === 'endgame' && slip.counts && <ResultQuestion gameId={game.id} ply={slip.ply} answer={result} said={t?.result} />}
       {best && slip.counts && t?.found !== undefined && (
