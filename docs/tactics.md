@@ -16,7 +16,9 @@ Puzzles, and the mistakes from your games as puzzles.
   New puzzles come from Lichess: a healthy mix, from your own openings, or by theme. They come as a **run**,
   survival style rather than a set number, like Lichess's Puzzle Streak and Chess.com's Puzzle Rush: Lichess's own
   streak of puzzles, from beginner level (about 1000) up, harder with every one, a miss or not; your misses end it
-  (three by default; Tactics settings: 1, as in Lichess's Puzzle Streak, to 5), or 30 puzzles. Nothing else is mixed in,
+  (three by default; Tactics settings: 1, as in Lichess's Puzzle Streak, to 5), and nothing else: it goes on as long
+  as you keep solving, like Puzzle Rush's survival and Lichess's streak (past the end of Lichess's streak list, on
+  with its hardest puzzles rather than starting easy again). Nothing else is mixed in,
   and it doesn't count toward your Lichess puzzle rating (as on Lichess). There's no clock to beat: Studer's objection
   to Puzzle Rush is the try-and-error its time pressure brings, so your time per puzzle (5 min by default; Nate Solon:
   5–10 minutes) stays a quiet clock, past it a nudge (never a penalty), and each puzzle gets solved properly. The bar

@@ -133,7 +133,8 @@ export function stepDifficulty(d: PuzzleDifficulty, step: -1 | 1): PuzzleDifficu
 /**
  * A run of new puzzles, survival style rather than a set number, like Lichess's Puzzle Streak and Chess.com's
  * Puzzle Rush: Lichess's streak of puzzles, from beginner level (about 1000) up, harder with every one; your
- * misses (three by default, one for a streak as on Lichess) end it, or RUN_CAP puzzles. There's no clock to
+ * misses (three by default, one for a streak as on Lichess) end it, and nothing else: it goes on as long as you
+ * keep solving (past Lichess's streak list, on with its hardest puzzles). There's no clock to
  * beat: the time per puzzle stays a quiet guide, so each one gets solved properly (Studer's objection to speed
  * puzzles is the try-and-error that time pressure brings, not the format). (`runState`'s level is from before:
  * runs climbed Lichess's relative difficulties.)
@@ -189,7 +190,7 @@ export function runCombo(attempts: readonly { win: boolean; soft?: boolean; over
     }
   }
   const left = Math.max(0, strikes - (misses - livesBack));
-  return { combo, best, livesBack, left, over: left === 0 || attempts.length >= RUN_CAP, gaveLife, broke };
+  return { combo, best, livesBack, left, over: left === 0, gaveLife, broke };
 }
 
 /** A puzzle's level by its rating, named (the run's badge, with or without the number). */
@@ -197,7 +198,8 @@ export function ratingBand(rating: number): string {
   return rating < 1200 ? 'Beginner' : rating < 1600 ? 'Intermediate' : rating < 2000 ? 'Advanced' : rating < 2400 ? 'Expert' : 'Master';
 }
 export const RUN_PER_LEVEL = 2;
-export const RUN_CAP = 30;
+/** The size a run's block is kept with: no limit in practice (a run ends on misses only). */
+export const RUN_CAP = 100_000;
 /** From this level up a puzzle counts toward your Lichess puzzle rating (the easy ones would only pad it). */
 export const RUN_RATED_FROM = PUZZLE_DIFFICULTIES.indexOf('normal');
 
@@ -231,5 +233,5 @@ export function runState(attempts: readonly { win: boolean; card?: unknown }[], 
     }
     top = Math.max(top, level);
   }
-  return { level, strikes, top, over: strikes >= strikesToEnd || attempts.length >= RUN_CAP };
+  return { level, strikes, top, over: strikes >= strikesToEnd };
 }

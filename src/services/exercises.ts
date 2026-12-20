@@ -195,10 +195,10 @@ export function blockActive(b: Block | null): boolean {
 }
 /** A block with something done or on the board, not yet at its end. */
 export function blockInProgress(b: Block | null = currentBlock): Block | undefined {
-  return b && blockActive(b) && (b.attempts.length > 0 || !!b.current) && b.attempts.length < b.size ? b : undefined;
+  return b && blockActive(b) && (b.attempts.length > 0 || !!b.current) && (b.run || b.attempts.length < b.size) ? b : undefined;
 }
-/** Over: at its summary, or every puzzle done. */
-export const blockOver = (b: Block) => b.stage === 'summary' || b.attempts.length >= b.size;
+/** Over: at its summary, or every puzzle done (a run has no number: its misses end it). */
+export const blockOver = (b: Block) => b.stage === 'summary' || (!b.run && b.attempts.length >= b.size);
 
 /* ------------------------------------------------------------- endgame drills */
 

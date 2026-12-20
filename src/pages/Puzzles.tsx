@@ -191,16 +191,16 @@ function PuzzleHome() {
           <div className="col" style={{ gap: 4 }}>
             <h1 style={{ margin: 0 }}>
               {/* (Nothing missed yet, as for someone new: what this page is, not what it doesn't have.) */}
-              {waiting && b ? `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done` : due ? `${due} to solve again` : nextPuzzles ? 'Nothing to solve again today' : 'Puzzles'}
+              {waiting && b ? (b.run ? `Your run: ${b.attempts.length} puzzle${b.attempts.length === 1 ? '' : 's'} in` : `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done`) : due ? `${due} to solve again` : nextPuzzles ? 'Nothing to solve again today' : 'Puzzles'}
             </h1>
             <p className="muted" style={{ margin: 0 }}>
               {waiting
-                ? 'Your block is waiting where you left it.'
+                ? `Your ${b?.run ? 'run' : 'block'} is waiting where you left it.`
                 : due
                   ? `Puzzles you missed, mixed in with new ones.`
                   : nextPuzzles
                     ? `${nextPuzzles[0].toUpperCase()}${nextPuzzles.slice(1)}. Time for new puzzles.`
-                    : 'Lichess puzzles in runs: they start easy and climb as you solve, and three misses end a run. The ones you miss come back here to solve again. (Your games’ mistakes are on the Games tab.)'}
+                    : `Lichess puzzles in runs: they start easy and climb as you solve, and ${settings.runStrikes === 1 ? 'a miss ends' : `${settings.runStrikes} misses end`} a run. The ones you miss come back here to solve again. (Your games’ mistakes are on the Games tab.)`}
             </p>
           </div>
           <span className="spacer" />
@@ -725,6 +725,13 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
     // A run: the streak's next puzzle, nothing mixed in (as on Lichess and Chess.com).
     if (isRun) {
       if (streakReady.length) begin(streakReady[0], undefined, settings.puzzleBlock);
+      // Lichess's streak used up and still going: on with its hardest puzzles (a new streak would
+      // start easy again).
+      else if (streakIds && !streakIds.length && !streakFetching.current) {
+        const hard = queues.hardest ?? [];
+        if (hard.length) begin(hard[0], undefined, settings.puzzleBlock, 'hardest');
+        else if (allDone !== 'hardest' && !loading && !error) void load('hardest');
+      }
       return;
     }
     // (The mistakes you tried to find a better move for in a review and missed go first.)
@@ -750,7 +757,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
       const bl = getBlock();
       if (cardsOnly && bl?.attempts.length && bl.stage === 'solve') setBlock({ ...bl, stage: 'summary' });
     }
-  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, mode, isRun, streakReady]);
+  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, mode, isRun, streakReady, streakIds, queues, allDone, loading, error, load]);
 
   const budgetMs = settings.puzzleBudgetMin * 60_000;
   const finish = async (c: Current, win: boolean, soft = false) => {
@@ -809,13 +816,13 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   // After each puzzle: the block's end, a breather if you're tilting, or the next one.
   const next = () => {
     if (cur?.card) doneCards.current.add(cur.card.id);
-    else if (cur && isRun) setStreakReady((q) => q.filter((x) => x !== cur.puzzle));
+    else if (cur && isRun && !cur.level) setStreakReady((q) => q.filter((x) => x !== cur.puzzle));
     else if (cur) drop(cur.puzzle, cur.level ?? level);
     lastWasCard.current = !!cur?.card;
     setCur(undefined);
     const bl = getBlock();
     if (!bl) return;
-    if (bl.attempts.length >= bl.size || (bl.run && runCombo(bl.attempts, bl.strikes).over)) return setBlock({ ...bl, current: undefined, stage: 'summary' });
+    if (bl.run ? runCombo(bl.attempts, bl.strikes).over : bl.attempts.length >= bl.size) return setBlock({ ...bl, current: undefined, stage: 'summary' });
     // (No breathers in your game mistakes, which you go through all at once, nor in a run, which three
     // misses end anyway and which starts easy again after each one.)
     const reason = bl.mode === 'games' || bl.run ? undefined : puzzleTilt(bl.attempts.slice(bl.resumeAt));
@@ -918,7 +925,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
 
   // Has this puzzle's result gone into the block yet?
   const recorded = !!b?.attempts.some((a) => a.startedAt === cur.startedAt);
-  const lastOne = !!b && b.attempts.length + (recorded ? 0 : 1) >= b.size;
+  const lastOne = !!b && !b.run && b.attempts.length + (recorded ? 0 : 1) >= b.size;
   return (
     <div className="col pz-session" style={{ gap: 8 }}>
       {b ? <BlockProgress b={b} current={!recorded} review={cur.card} badge={b.run ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} back={back} /> : bar}
