@@ -128,6 +128,8 @@ export interface Block {
   run?: boolean;
   /** A run's misses to end it, as set when it began (Tactics settings). */
   strikes?: number;
+  /** A run's puzzles still to come: the ids of its Lichess Puzzle Streak, in order. */
+  streak?: string[];
   /** Lichess's next puzzles for the angle they were asked for, by level. */
   queues?: { angle: string; byLevel: Partial<Record<PuzzleDifficulty, LichessPuzzle[]>> };
   touchedAt?: number;
@@ -149,7 +151,7 @@ export function setBlock(b: Block | null, quiet = false) {
  * Kept quietly (nothing on screen depends on it): the puzzle on the board, Lichess's next ones. In
  * place, so the block on screen stays the same object and nothing renders again for it.
  */
-export function keepBlockState(part: Pick<Block, 'current'> | Pick<Block, 'queues'>) {
+export function keepBlockState(part: Pick<Block, 'current'> | Pick<Block, 'queues'> | Pick<Block, 'streak'>) {
   if (!currentBlock) return;
   Object.assign(currentBlock, part, { touchedAt: Date.now() });
   save(BLOCK_KEY, currentBlock);

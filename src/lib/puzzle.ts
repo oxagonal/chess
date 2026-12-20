@@ -131,14 +131,18 @@ export function stepDifficulty(d: PuzzleDifficulty, step: -1 | 1): PuzzleDifficu
 }
 
 /**
- * A run of new puzzles, survival style rather than a set number: it starts at the easiest and steps up a
- * level after RUN_PER_LEVEL solved in a row; a miss sends it back to the easiest (a couple of easy ones you
- * solve make the harder ones easier to start again); three misses end it (or RUN_CAP puzzles). There's no
- * clock to beat: the time per puzzle stays a quiet guide, so each one gets solved properly (Studer's
- * objection to speed puzzles is the try-and-error that time pressure brings, not the format). The levels
- * are Lichess's difficulties around your puzzle rating.
+ * A run of new puzzles, survival style rather than a set number, like Lichess's Puzzle Streak and Chess.com's
+ * Puzzle Rush: Lichess's streak of puzzles, from beginner level (about 1000) up, harder with every one; your
+ * misses (three by default, one for a streak as on Lichess) end it, or RUN_CAP puzzles. There's no clock to
+ * beat: the time per puzzle stays a quiet guide, so each one gets solved properly (Studer's objection to speed
+ * puzzles is the try-and-error that time pressure brings, not the format). (`runState`'s level is from before:
+ * runs climbed Lichess's relative difficulties.)
  */
 export const RUN_STRIKES = 3;
+/** A puzzle's level by its rating, named (the run's badge, with or without the number). */
+export function ratingBand(rating: number): string {
+  return rating < 1200 ? 'Beginner' : rating < 1600 ? 'Intermediate' : rating < 2000 ? 'Advanced' : rating < 2400 ? 'Expert' : 'Master';
+}
 export const RUN_PER_LEVEL = 2;
 export const RUN_CAP = 30;
 /** From this level up a puzzle counts toward your Lichess puzzle rating (the easy ones would only pad it). */

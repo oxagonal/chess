@@ -51,6 +51,21 @@ export async function fetchPuzzles(angle: string, opts: { nb?: number; difficult
   return call(`/api/puzzle/batch/${encodeURIComponent(angle)}?${q}`, { method: 'GET', scope: 'puzzle:read' });
 }
 
+/**
+ * A new Puzzle Streak, as on Lichess: its first puzzle and the ids of the rest, in order of difficulty (from
+ * about 1000 up). No login needed.
+ */
+export async function fetchStreak(): Promise<{ first: LichessPuzzle; ids: string[] }> {
+  const r = await call<LichessPuzzle & { streak?: string }>('/api/streak', { method: 'GET', scope: 'puzzle:read' });
+  const ids = (r.streak ?? '').split(/\s+/).filter(Boolean);
+  return { first: { game: r.game, puzzle: r.puzzle }, ids: ids[0] === r.puzzle.id ? ids.slice(1) : ids };
+}
+
+/** One puzzle by its id. */
+export function fetchPuzzle(id: string): Promise<LichessPuzzle> {
+  return call<LichessPuzzle>(`/api/puzzle/${encodeURIComponent(id)}`, { method: 'GET', scope: 'puzzle:read' });
+}
+
 export interface PuzzleRound {
   id: string;
   win: boolean;

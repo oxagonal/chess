@@ -19,7 +19,7 @@ import { chapterPosition } from '../lib/chapters';
 import type { Color } from '../lib/chess';
 import { PuzzleSolver, type SolverSnapshot } from '../components/PuzzleSolver';
 import { nameParts } from '../lib/openingNames';
-import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, RUN_CAP, RUN_RATED_FROM, RUN_STRIKES, runState, stepDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
+import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, ratingBand, RUN_CAP, RUN_RATED_FROM, RUN_STRIKES, runState, stepDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
@@ -33,7 +33,7 @@ import { TodayNext, useTodayNext } from '../components/TodayCard';
 import { href, replaceHash } from '../router';
 import type { PageProps } from '../App';
 import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
-import { fetchPuzzles, hasScope, reportPuzzles, type Glicko } from '../services/puzzles';
+import { fetchPuzzle, fetchPuzzles, fetchStreak, hasScope, reportPuzzles, type Glicko } from '../services/puzzles';
 import {
   blockActive,
   blockInProgress,
@@ -58,8 +58,6 @@ const DIFFICULTY_LABEL: Record<PuzzleDifficulty, string> = {
   harder: 'Harder (+300)',
   hardest: 'Hardest (+600)',
 };
-/** A run's level, as its badge says it (relative to your Lichess puzzle rating). */
-const LEVEL_LABEL: Record<PuzzleDifficulty, string> = { easiest: 'Easiest', easier: 'Easier', normal: 'Your level', harder: 'Harder', hardest: 'Hardest' };
 
 export type { PuzzleMode };
 
@@ -242,7 +240,8 @@ function PuzzleHome() {
           <span className="pz-mode-text">
             <b>New puzzles: a run</b>
             <span className="muted small">
-              Starts easy and gets harder as you solve; {settings.runStrikes === 1 ? 'one miss ends it' : `${settings.runStrikes} misses end it`} · {angle} · from Lichess
+              From beginner up, harder with every puzzle, like Lichess's Puzzle Streak and Chess.com's Puzzle Rush;{' '}
+              {settings.runStrikes === 1 ? 'one miss ends it' : `${settings.runStrikes} misses end it`} · no clock to beat
             </span>
           </span>
           <span className="pz-mode-go">›</span>
@@ -421,7 +420,7 @@ function PuzzlePicker({ canWrite }: { canWrite: boolean }) {
           {!known && <option value={settings.puzzleAngle}>{settings.puzzleAngle.replace(/_/g, ' ')}</option>}
         </select>
       </label>
-      <label className="field" title="A run starts easy, steps up a level every two you solve and starts easy again after a miss; it ends after this many misses.">
+      <label className="field" title="A run starts at beginner level and gets harder with every puzzle (Lichess's Puzzle Streak); it ends after this many misses: 1 as in Lichess's Puzzle Streak, 3 as in Chess.com's Puzzle Rush.">
         <span>A run ends after</span>
         <select value={settings.runStrikes} onChange={(e) => void updateSettings({ runStrikes: Number(e.target.value) })}>
           {[1, 2, 3, 4, 5].map((n) => (
@@ -539,8 +538,41 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   });
   const clock = useVisibleClock(cur ? (kept?.current?.elapsed ?? 0) : undefined);
   const b = useBlock();
-  // The level the next puzzle comes from: where the run stands (just one puzzle: around your rating).
-  const level: PuzzleDifficulty = isRun ? PUZZLE_DIFFICULTIES[runState(b?.attempts ?? kept?.attempts ?? []).level] : (settings.puzzleDifficulty ?? 'normal');
+  // A block's level: around your Lichess puzzle rating (a step easier or harder as its end suggests).
+  const level: PuzzleDifficulty = settings.puzzleDifficulty ?? 'normal';
+  // A run: Lichess's Puzzle Streak, in its order (the ids still to come kept with the run), the next ones
+  // fetched ahead so each puzzle is ready when you get to it.
+  const [streakIds, setStreakIds] = useState<string[] | undefined>(() => (isRun ? kept?.streak : undefined));
+  const [streakReady, setStreakReady] = useState<LichessPuzzle[]>([]);
+  const streakAsked = useRef(false);
+  const streakFetching = useRef(false);
+  useEffect(() => {
+    if (!isRun || streakIds || streakAsked.current) return;
+    streakAsked.current = true;
+    void fetchStreak()
+      .then(({ first, ids }) => {
+        setStreakReady([first]);
+        setStreakIds(ids);
+      })
+      .catch((e) => setError((e as Error).message));
+  }, [isRun, streakIds]);
+  useEffect(() => {
+    if (!isRun || !streakIds || streakFetching.current || streakReady.length >= 2 || !streakIds.length) return;
+    streakFetching.current = true;
+    const [id, ...rest] = streakIds;
+    void fetchPuzzle(id)
+      .then((p) => {
+        setStreakReady((q) => [...q, p]);
+        setStreakIds(rest);
+      })
+      .catch(() => setStreakIds(rest))
+      .finally(() => {
+        streakFetching.current = false;
+      });
+  }, [isRun, streakIds, streakReady.length]);
+  useEffect(() => {
+    if (isRun && streakIds) keepBlockState({ streak: [...streakReady.slice(cur ? 1 : 0).map((p) => p.puzzle.id), ...streakIds] });
+  }, [isRun, streakIds, streakReady, cur, b]);
   const queue = queues[level] ?? NONE;
   const queueKey = `${angle}|${level}`;
   const seen = useRef(new Set<string>([...Object.values(queues).flat(), ...(kept?.attempts.map((a) => a.puzzle) ?? []), ...(cur ? [cur.puzzle] : [])].map((p) => p.puzzle.id)));
@@ -676,7 +708,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   }, []);
 
   useEffect(() => {
-    if (cardsOnly) return;
+    if (cardsOnly || isRun) return;
     if (!queue.length && !loading && !error && allDone !== level) void load(level);
     // The level above, ahead of time (a run climbs every couple of puzzles).
     const up = PUZZLE_DIFFICULTIES[PUZZLE_DIFFICULTIES.indexOf(level) + 1];
@@ -688,6 +720,11 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   const upgrading = useRef(false);
   useEffect(() => {
     if (cur || !solving || !due || !pruned || upgrading.current) return;
+    // A run: the streak's next puzzle, nothing mixed in (as on Lichess and Chess.com).
+    if (isRun) {
+      if (streakReady.length) begin(streakReady[0], undefined, settings.puzzleBlock);
+      return;
+    }
     const left = due.filter((c) => !doneCards.current.has(c.id));
     const card = left[0];
     // Your game mistakes: all that are due, in one go (quick to solve, and nothing rated to tilt over).
@@ -710,7 +747,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
       const bl = getBlock();
       if (cardsOnly && bl?.attempts.length && bl.stage === 'solve') setBlock({ ...bl, stage: 'summary' });
     }
-  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, mode]);
+  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, mode, isRun, streakReady]);
 
   const budgetMs = settings.puzzleBudgetMin * 60_000;
   const finish = async (c: Current, win: boolean, soft = false) => {
@@ -743,14 +780,14 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
     }
     try {
       // Lichess sends more puzzles along when the queue is getting short.
-      // (A run's easy puzzles go to Lichess unrated: done there, but they shouldn't pad your rating.)
+      // (A run's puzzles go to Lichess unrated, as its Puzzle Streak's are: done there, nothing more.)
       const lv = c.level ?? level;
-      const rated = PUZZLE_DIFFICULTIES.indexOf(lv) >= RUN_RATED_FROM;
-      const r = await reportPuzzles(angle, [{ id: attempt.puzzleId, win, rated }], { nb: (queues[lv]?.length ?? 0) < 4 ? 10 : 0, difficulty: lv });
+      const rated = !isRun && PUZZLE_DIFFICULTIES.indexOf(lv) >= RUN_RATED_FROM;
+      const r = await reportPuzzles(angle, [{ id: attempt.puzzleId, win, rated }], { nb: !isRun && (queues[lv]?.length ?? 0) < 4 ? 10 : 0, difficulty: lv });
       const diff = r.rounds.find((x) => x.id === attempt.puzzleId)?.ratingDiff;
       await db.puzzleLog.update(attempt.id, { reported: true, rated, ratingDiff: diff });
       if (r.glicko) onGlicko(r.glicko);
-      await add(r.puzzles, lv);
+      if (!isRun) await add(r.puzzles, lv);
       setResult({ rated: true, ratingDiff: diff });
       const latest = getBlock();
       if (latest) setBlock({ ...latest, attempts: latest.attempts.map((a) => (a.startedAt === c.startedAt ? { ...a, rated: true, ratingDiff: diff } : a)) });
@@ -769,6 +806,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   // After each puzzle: the block's end, a breather if you're tilting, or the next one.
   const next = () => {
     if (cur?.card) doneCards.current.add(cur.card.id);
+    else if (cur && isRun) setStreakReady((q) => q.filter((x) => x !== cur.puzzle));
     else if (cur) drop(cur.puzzle, cur.level ?? level);
     lastWasCard.current = !!cur?.card;
     setCur(undefined);
@@ -880,7 +918,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   const lastOne = !!b && b.attempts.length + (recorded ? 0 : 1) >= b.size;
   return (
     <div className="col pz-session" style={{ gap: 8 }}>
-      {b ? <BlockProgress b={b} current={!recorded} review={cur.card} level={cur.level} back={back} /> : bar}
+      {b ? <BlockProgress b={b} current={!recorded} review={cur.card} badge={b.run ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} back={back} /> : bar}
       <PuzzleSolver
         key={`${cur.puzzle.puzzle.id}|${cur.startedAt}`}
         puzzle={cur.puzzle}
@@ -908,7 +946,10 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
  * that fits the width whatever the block's size, and the count so far. A run has no set length: its bar
  * grows as you go, and it shows the level and the misses left.
  */
-function BlockProgress({ b, current, review, level, back }: { b: Block; current: boolean; review?: TacticCard; level?: PuzzleDifficulty; back: ReactNode }) {
+/** A run's puzzle's level, named (and its rating, with ratings shown). */
+const levelBadge = (rating: number, hide: boolean) => `${ratingBand(rating)}${hide ? '' : ` · ${rating}`}`;
+
+function BlockProgress({ b, current, review, badge, back }: { b: Block; current: boolean; review?: TacticCard; badge?: string; back: ReactNode }) {
   const n = b.attempts.length + (current ? 1 : 0);
   const total = b.run ? n : Math.max(b.size, b.attempts.length);
   const wins = b.attempts.filter((a) => a.win).length;
@@ -919,9 +960,9 @@ function BlockProgress({ b, current, review, level, back }: { b: Block; current:
       <div className="row puzzle-block-bar">
         {back}
         <b>{b.size === 1 ? 'One puzzle' : b.run ? `Puzzle ${n}` : `Puzzle ${Math.min(n, b.size)} of ${b.size}`}</b>
-        {b.run && level && !review && (
-          <span className="badge" title="A run starts easy and steps up a level every two you solve; a miss starts it easy again. The easy levels don't count toward your Lichess rating.">
-            {LEVEL_LABEL[level]}
+        {b.run && badge && !review && (
+          <span className="badge" title="A run is Lichess's Puzzle Streak: from beginner level up, harder with every puzzle. It doesn't count toward your Lichess puzzle rating.">
+            {badge}
           </span>
         )}
         {b.run && (
@@ -979,6 +1020,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
   const advice = difficultyAdvice(judged, budgetMs);
   const warmUps = n - judged.length;
   const run = b.run ? runState(b.attempts, b.strikes) : undefined;
+  const topSolved = Math.max(0, ...b.attempts.filter((a) => a.win && !a.card).map((a) => a.puzzle.puzzle.rating));
   const budgetMin = budgetMs / 60_000;
   const next = advice.step ? stepDifficulty(settings.puzzleDifficulty, advice.step) : undefined;
   const wins = b.attempts.filter((a) => a.win).length;
@@ -1057,7 +1099,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
               : `Block ended after ${n} puzzle${n === 1 ? '' : 's'}`}
       </h2>
       <div className="grid3 pz-summary-stats">
-        {run && <Stat value={LEVEL_LABEL[PUZZLE_DIFFICULTIES[run.top]]} label="Highest level" hint="A run steps up a level every two you solve, and starts easy again after a miss." />}
+        {run && <Stat value={topSolved ? levelBadge(topSolved, settings.hideRatings) : '—'} label="Hardest solved" hint="A run gets harder with every puzzle: the hardest one you solved." />}
         <Stat
           value={`${all.inTime} / ${n}`}
           label={`Solved within ${budgetMin} min${warmUps ? ` · ${advice.inTime} / ${judged.length} after the warm-up` : ''}`}
