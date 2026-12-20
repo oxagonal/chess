@@ -30,7 +30,8 @@ Puzzles, and the mistakes from your games as puzzles.
   reply" in two clicks). If Lichess's line goes another way, it's played to that reply and you answer it on
   the board: find the rest and it's a soft pass (✓~), a wrong move a miss. Unchecking "Write the line first"
   gives move-by-move solving. Afterwards the puzzle is a small study: the game from move 1 with the players'
-  names, titles and ratings, Stockfish, any move you like. After a miss: one tap for why (didn't see the
+  names, titles and ratings, Stockfish (at the top, where every board has it: on a phone the studio's row above
+  the board, on a computer the top of the column beside it), any move you like. After a miss: one tap for why (didn't see the
   move · missed their defense · miscalculated · didn't calculate far enough · misjudged the end · rushed), then you replay the solution
   yourself — your moves, their replies played for you, a hint arrow when you go wrong — before the next
   puzzle; doing it sticks better than watching it. The missed puzzle then comes back to solve again cold,
@@ -63,7 +64,9 @@ Puzzles, and the mistakes from your games as puzzles.
   with the arrows in the others): Check, Take back beside it, Solution at the far end. "Show the solution?" takes
   their place while it asks. After the first puzzle of a session, what to do is one line. After a miss the box
   shows the solution first, then why you missed it (six choices, two rows); the end of a block keeps its
-  buttons at the bottom too.
+  buttons at the bottom too. Once a puzzle is over, Stockfish's row comes up above the board (the players and
+  the board stay where they were; the box under the board gives up the room, and the board gets smaller only on a
+  screen too short for both). Your games' mistakes work the same way.
 
 With **Hide ratings** on (Settings → Ratings, the default), puzzles' ratings, your Lichess puzzle rating and its
 changes aren't shown; puzzles are still picked and counted the same way.

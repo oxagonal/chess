@@ -2,6 +2,20 @@
 
 Things every board shares (material, piece icons, Stockfish, the buttons under it) and how the pages work on a phone or in a narrow window.
 
+- **Where things are**: the same kind of information in the same place on every board, so you know where to look.
+  - **Stockfish** at the top: on a phone its row above the board (the evaluation, the lines and the depth), on a
+    computer the top of the column beside the board (the studio's Stockfish pane). Puzzles and your games' mistakes
+    are solved without it: it comes up there once the puzzle is over.
+  - **The moves** right under the board on a phone (the move strip; in an endgame drill, its moves so far), and on a
+    computer under Stockfish (the studio's Moves pane) or in the column beside the board.
+  - **The explorer** (the builder, a game review): the tab after Moves on a phone, the pane under the moves on a
+    computer. In an endgame the **tablebase** takes its place, in the same slot, in the explorer's color and as a
+    table like the explorer's: on the endgame analysis board (Moves, then Tablebase; it opens on the tablebase) and in
+    a game that gets down to 7 pieces.
+  - **Notes** go with the moves: in the move list in the studio, and with what to do in training (a missed move's
+    note), never under the board.
+  - **What to do and how it went**: the box under the moves on a phone, the column beside the board on a computer.
+
 - **The buttons around the board** (Settings → Board, and the first step of Home's Getting started, with a small
   drawing of each): three layouts, the same on every board (the builder, game review, the endgame analysis board,
   training, model games, puzzles and the endgame drills), so the same kinds of buttons are always in the same

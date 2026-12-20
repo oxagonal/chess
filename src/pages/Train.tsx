@@ -875,7 +875,7 @@ function Session({ setup }: { setup: SessionSetup }) {
           <b>{failed ? `${expected.san} — keep practicing it.` : `✓ ${expected.san}`}</b>
           {g !== undefined && <Speed grade={g} ms={ms} />}
           {interval && <span className="muted"> · next review in {interval}</span>}
-          {/* No note after a correct answer: a missed move opens its note under the board instead. */}
+          {/* No note after a correct answer: a missed move opens its note beside what to do instead. */}
         </>
       );
       const token = ++feedbackToken.current;
@@ -1291,11 +1291,12 @@ function Session({ setup }: { setup: SessionSetup }) {
       {!waiting && !feedback && <span className="muted">…</span>}
       {holdAtEnd && !phone && (
         <div className="muted small" style={{ marginTop: 6 }}>
-          {noteMove ? 'Line done. Write your note under the board, then Continue.' : 'Line done. Continue, or Edit line to change it.'}
+          {noteMove ? 'Line done. Write your note below, then Continue.' : 'Line done. Continue, or Edit line to change it.'}
         </div>
       )}
       {planPanel}
-      {/* On phones a missed move's note lives here, inside the feedback, instead of under the board. */}
+      {/* A missed move's note goes with what to do, as every board keeps notes beside the moves, never under the board: on
+          a phone inside the feedback, on a computer right under it. */}
       {phone && note}
     </div>
   );
@@ -1481,7 +1482,6 @@ function Session({ setup }: { setup: SessionSetup }) {
         {board}
         {navBar}
         {tools}
-        {note}
       </div>
       <div className="col">
         <div className="panel">
@@ -1516,6 +1516,7 @@ function Session({ setup }: { setup: SessionSetup }) {
         </div>
 
         {feedbackBox}
+        {note}
         {actions}
       </div>
     </div>

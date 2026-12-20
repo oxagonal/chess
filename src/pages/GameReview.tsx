@@ -1198,8 +1198,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     { type: 'review', title: 'Review', absorbs: ['game', 'takeaways'], render: () => reviewPane },
     { type: 'moves', title: 'Moves', render: () => movesPanel },
     { type: 'explorer', title: 'Explorer', multiple: true, render: (api) => explorerIn(`review:${api.id}`) },
-    // Lichess's tablebase (7 pieces or fewer): a tab beside the review (added once to layouts saved before it).
-    { type: 'tablebase', title: 'Tablebase', joins: 'review', render: () => tablebase },
+    // Lichess's tablebase (7 pieces or fewer): a tab beside the moves, in the right column where the builder has its
+    // explorer (added once to layouts saved before it).
+    { type: 'tablebase', title: 'Tablebase', joins: ['moves', 'review'], render: () => tablebase },
     // Your chapters of this color — those with the game's position first — to open in the builder.
     { type: 'chapters', title: 'Chapters', render: () => chapters },
   ];
@@ -1297,15 +1298,17 @@ function PrepActions({ game, r, graph, since }: { game: StoredGame; r: PrepResul
 
 /**
  * Like a Lichess study: the board in a full-height middle column, as big as the height allows; the
- * review (the game, the computer review, your takeaways) on the left; Stockfish and the moves on the
- * right. In a narrow window: the board on the left as big as fits beside a 320px column of Stockfish,
+ * review (the game, the computer review, your takeaways) on the left; Stockfish and the moves (the
+ * tablebase a tab beside them) on the right, as in the builder. In a narrow window: the board on the left as big as fits beside a 320px column of Stockfish,
  * the moves and the review — or, when there's room under the board, the review along the bottom.
  */
 function defaultReviewLayout(api: DockviewApi, narrow: boolean) {
   const add = (type: string, title: string, position?: Parameters<DockviewApi['addPanel']>[0]['position']) =>
     api.addPanel({ id: type, component: 'panel', title, params: { type }, ...(position ? { position } : {}) });
+  // The tablebase: a tab beside the moves (the builder's explorer is under its moves), there for a game that gets
+  // down to 7 pieces.
   const addTablebase = () =>
-    api.addPanel({ id: 'tablebase', component: 'panel', title: 'Tablebase', params: { type: 'tablebase' }, position: { referencePanel: 'review', direction: 'within' }, inactive: true });
+    api.addPanel({ id: 'tablebase', component: 'panel', title: 'Tablebase', params: { type: 'tablebase' }, position: { referencePanel: 'moves', direction: 'within' }, inactive: true });
   if (narrow) {
     // The board's pane: two player bars, the buttons, the position tools and the tab bar take ~210px.
     const board = Math.max(280, Math.min(api.height - 210, api.width - 320 - 16));
@@ -1323,9 +1326,9 @@ function defaultReviewLayout(api: DockviewApi, narrow: boolean) {
   }
   add('board', 'Board');
   add('review', 'Review', { referencePanel: 'board', direction: 'left' });
-  addTablebase();
   add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
+  addTablebase();
   // The board's pane: as wide as the board can be tall (tab bar, two player bars and the buttons
   // take ~130px), leaving at least 280px on each side.
   const board = Math.max(320, Math.min(api.height - 130, api.width - 2 * 280 - 16));

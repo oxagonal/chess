@@ -44,12 +44,15 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   (the fastest was 14)", in half-moves; DTZ with 6 or 7 pieces, where there's no DTM). After a slip, take it back
   and try again; a hint, or an arrow for a move, if you need one; or give up and see what kept it. Stuck? **Show me how**: the tablebase plays both sides from where you are, a move at a
   time (pause, step back and forth), with the idea beside it; then try it yourself from there. To see *why*,
-  the **Analysis board** takes the drill's position and your moves so far, in the same studio as the game
-  review (panes on a computer; on a phone, Stockfish above the board and tabs under it): move for both sides
-  and branch off anywhere, with the same Tablebase panel (every legal move sorted into the ones that win, draw
-  and lose, your game's move marked, what the last move did, and each winning or losing move's DTM and DTZ:
+  the **Analysis board** takes the drill's position and your moves so far, in the same studio as the builder
+  and the game review, with everything where the builder has it: Stockfish at the top, the moves under it, and the
+  tablebase where the builder has its explorer (on a computer the board on the left and Stockfish, the moves and the
+  tablebase stacked beside it; on a phone Stockfish above the board and the tabs Moves and Tablebase under it, opening
+  on the tablebase): move for both sides and branch off anywhere, with the same Tablebase panel as a game review (every
+  legal move in a table like the explorer's, grouped into the ones that win, draw and lose, your game's move marked,
+  what the last move did, and each winning or losing move's DTM and DTZ:
   half-moves to mate, known up to 5 pieces, and to the next capture or pawn move, known up to 7. The best
-  of a row is starred: the fastest mate, or the lowest DTZ when there's no DTM, or the longest a lost
+  of a group is starred: the fastest mate, or the lowest DTZ when there's no DTM, or the longest a lost
   position holds out. "What are DTM and DTZ?" explains them), Stockfish's lines and
   the move tree; *Back to the drill* carries on where you were. After a slip, **See why** sits beside Take back
   (on a phone too, not under Help): the board opens on the position before your move, your move marked in the

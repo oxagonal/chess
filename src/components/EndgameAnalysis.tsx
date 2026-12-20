@@ -1,7 +1,9 @@
 /**
  * The endgame analysis board: the drill's position with the moves played so far, where you move for
  * both sides and branch off wherever you like — in the same studio as the builder and the game review
- * (panes to arrange on a computer; on a phone the board with Stockfish above it and tabs under it).
+ * (panes to arrange on a computer; on a phone the board with Stockfish above it and tabs under it), with
+ * everything where the builder has it: Stockfish at the top, then the moves, and the tablebase in the
+ * explorer's place.
  * The Tablebase panel sorts every move of the board's position by what it leads to (win, draw, lose)
  * and says what the last move did; Stockfish shows lines to see the idea. One line of "Show me how"
  * says what wins, not why the other moves don't: this is for that.
@@ -14,6 +16,7 @@ import { Board } from './Board';
 import { EnginePanel } from './EnginePanel';
 import { EvalBar } from './EvalBar';
 import { MoveTreeView } from './MoveTreeView';
+import { PANE_ICONS } from './paneIcons';
 import { PhoneStudio } from './PhoneStudio';
 import { FenButton, PositionButtons, PositionMenuItems } from './PositionTools';
 import { BoardControls, StepButtons, TOUCH_QUERY, useBoardWidth } from './BoardControls';
@@ -277,10 +280,13 @@ export function EndgameAnalysis({
         strip={(vertical) => lineStrip(vertical)}
         evalBar={<EvalBar fenKey={node.key} orientation={orientation} />}
         engine={<EnginePanel top fenKey={node.key} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />}
+        // The builder's tabs: the moves first, and the tablebase where the builder has its explorer (whose place
+        // it takes in an endgame). It opens on the tablebase.
         tabs={[
-          { id: 'tablebase', label: 'Tablebase', content: tablebase },
-          { id: 'moves', label: 'Moves', content: movesPanel },
+          { id: 'moves', label: 'Moves', kind: 'moves', icon: PANE_ICONS.moves, content: movesPanel },
+          { id: 'tablebase', label: 'Tablebase', kind: 'tablebase', icon: PANE_ICONS.tablebase, content: tablebase },
         ]}
+        initialTab="tablebase"
         controls={layout === 'compact' && tryAction && <StripButton icon={tryAction.icon} label={tryAction.label} primary={tryAction.primary} disabled={tryAction.disabled} onClick={tryAction.onClick!} />}
         extras={
           layout === 'compact' && (
@@ -324,16 +330,16 @@ export function EndgameAnalysis({
 
   const panels: StudioPanelDef[] = [
     { type: 'board', title: 'Board', render: () => <div className="board-pane">{boardPane}</div> },
-    { type: 'tablebase', title: 'Tablebase', render: () => tablebase },
     { type: 'stockfish', title: 'Stockfish', fitHeight: true, render: () => engine },
     { type: 'moves', title: 'Moves', render: () => movesPanel },
+    { type: 'tablebase', title: 'Tablebase', render: () => tablebase },
   ];
   return (
     <div className="builder studio endgame-studio">
       {head}
       <div className="studio-wrap">
         <Suspense fallback={<div className="muted small">Loading the studio…</div>}>
-          <Studio storageKey="endgame-studio-v1" panels={panels} defaultLayout={defaultLayout} resetSignal={layoutVersion} />
+          <Studio storageKey="endgame-studio-v2" panels={panels} defaultLayout={defaultLayout} resetSignal={layoutVersion} />
         </Suspense>
       </div>
     </div>
@@ -341,9 +347,10 @@ export function EndgameAnalysis({
 }
 
 /**
- * Like the game review's: the tablebase on the left, the board in the middle, Stockfish and the moves
- * on the right. In a narrow window: the board on the left as big as fits beside a 320px column of
- * Stockfish, the tablebase and the moves — or, when there's room under the board, the moves along the bottom.
+ * Like the builder's: the board on the left; Stockfish, the moves and the tablebase stacked on the right
+ * (the tablebase where the builder has its explorer). In a narrow window: the board on the left as big as
+ * fits beside a 320px column of Stockfish, the moves and the tablebase, or, when there's room under the
+ * board, the tablebase along the bottom.
  */
 function defaultLayout(api: DockviewApi, narrow: boolean) {
   const add = (type: string, title: string, position?: Parameters<DockviewApi['addPanel']>[0]['position']) =>
@@ -354,22 +361,23 @@ function defaultLayout(api: DockviewApi, narrow: boolean) {
     const under = api.height - (board + 150) >= 220;
     add('board', 'Board');
     add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
-    add('tablebase', 'Tablebase', { referencePanel: 'stockfish', direction: 'below' });
-    add('moves', 'Moves', under ? { direction: 'below' } : { referencePanel: 'tablebase', direction: 'below' });
+    add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
+    add('tablebase', 'Tablebase', under ? { direction: 'below' } : { referencePanel: 'moves', direction: 'below' });
     api.getPanel('board')?.group.api.setSize({ width: board + 16 });
-    if (under) api.getPanel('moves')?.group.api.setSize({ height: api.height - (board + 150) });
+    if (under) api.getPanel('tablebase')?.group.api.setSize({ height: api.height - (board + 150) });
     api.getPanel('stockfish')?.group.api.setSize({ height: 160 });
-    if (!under) api.getPanel('tablebase')?.group.api.setSize({ height: Math.round((api.height - 160) * 0.55) });
+    if (!under) api.getPanel('moves')?.group.api.setSize({ height: Math.round((api.height - 160) * 0.35) });
     return;
   }
   add('board', 'Board');
-  add('tablebase', 'Tablebase', { referencePanel: 'board', direction: 'left' });
   add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
-  // The board's pane as wide as the board can be tall (tab bar and the buttons take ~110px).
-  const board = Math.max(320, Math.min(api.height - 110, api.width - 2 * 280 - 16));
-  const sides = api.width - (board + 16);
+  add('tablebase', 'Tablebase', { referencePanel: 'moves', direction: 'below' });
+  // The board's pane as wide as the board can be tall (tab bar and the buttons take ~110px), leaving the
+  // column at least 360px.
+  const board = Math.max(320, Math.min(api.height - 110, api.width - 360 - 16));
   api.getPanel('board')?.group.api.setSize({ width: board + 16 });
-  api.getPanel('tablebase')?.group.api.setSize({ width: Math.round(sides * 0.45) });
   api.getPanel('stockfish')?.group.api.setSize({ height: 160 });
+  // (A drill's moves are few: the tablebase gets the larger share.)
+  api.getPanel('moves')?.group.api.setSize({ height: Math.round((api.height - 160) * 0.3) });
 }
