@@ -132,7 +132,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   position you're on (the start position or any move you click), the share of games reaching it that stay
   inside your prep until positions get rarer than 1 in N games — with a score per reply, recalculated as
   you edit; once everything from a position is prepared it says **✓ Done** (100% only when it's all of it).
-  **Next gap** (at the top on a phone, beside ⋯, whatever the tab; under the board on a computer) goes to the
+  **Next gap** (on a phone with the buttons by the move wheel, or at the top in the bottom-bar layouts, whatever the
+  tab; under the board on a computer) goes to the
   likeliest position you have no answer for yet and says how many are left; once you've answered one it lights
   up to take you on to the next. Where you're on a gap, the explorer and the moves say so ("A gap: 1 in 40 games
   reach here"), and the Coverage tab says how often this position is reached. At your goal it says **✓ Done to

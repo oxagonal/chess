@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { RepertoireHub } from '../pages/MapPage';
+import { pickInOverviewSheet, RepertoireHub } from '../pages/MapPage';
+import { ScopeSelect } from './ScopeSelect';
 import { openBuilder, type Route } from '../router';
 import { ALL_SCOPE, scopeOf, useChaptersAndSets } from '../db/scopes';
 import { useSettings } from '../db/settings';
@@ -60,6 +61,7 @@ export function OpeningsOverview({
   const [open, setOpen] = useState(!!request);
   // The overview's scope: the builder's, or one picked here (a set of chapters, all chapters).
   const [scope, setScope] = useState<string>(request?.scope ?? own);
+  const { chapters, collections } = useChaptersAndSets();
   const [view, setView] = useState<string | undefined>(request?.view);
   // Mounted once first shown, then kept (pulling it down again is instant).
   const [shown, setShown] = useState(!!request);
@@ -187,16 +189,16 @@ export function OpeningsOverview({
         role="dialog"
         aria-label="Overview"
       >
+        {/* ‹ then what it's showing, as the builder's top has them. */}
         <div className="ov-sheet-head">
-          {back ? (
-            <button type="button" className="ov-back ghost small" onClick={back.go} title={`Back to ${back.label}`}>
-              ‹ {back.label}
+          {back && (
+            <button type="button" className="ov-back ghost small" onClick={back.go} title={`Back to ${back.label}`} aria-label={`Back to ${back.label}`}>
+              ‹
             </button>
-          ) : (
-            <h2>Overview</h2>
           )}
+          {chapters && collections ? <ScopeSelect value={scope} onChange={pickInOverviewSheet} chapters={chapters} collections={collections} /> : <h2>Overview</h2>}
         </div>
-        <div className="ov-body">{shown && <RepertoireHub key={scope} route={route} part="all" scope={scope} builder={own} />}</div>
+        <div className="ov-body">{shown && <RepertoireHub key={scope} route={route} part="all" scope={scope} builder={own} picker={false} />}</div>
         {/* The way back: a grabber saying Builder (as the builder's top says Overview): tap it or push it up. */}
         <div
           className="ov-sheet-foot"
@@ -220,22 +222,20 @@ export function OpeningsOverview({
 }
 
 /**
- * The builder's top on a phone, as the overview's handle: the header, then under it a pill saying Overview, in
- * the accent color so it's easy to find (pull down anywhere here, or tap ‹).
+ * The builder's top on a phone, as the overview's handle: pull down anywhere on it (or tap its Overview icon, in
+ * the middle, or ‹).
  */
 export function OverviewPull({ children }: { children: ReactNode }) {
-  return (
-    <div className="ov-pull">
-      {children}
-      <div className="ov-handle" aria-hidden="true">
-        <span className="ov-handle-pill">
-          <span className="ov-handle-word">Overview</span>
-          <span className="ov-handle-arrow">⌄</span>
-        </span>
-      </div>
-    </div>
-  );
+  return <div className="ov-pull">{children}</div>;
 }
+
+/** The overview's icon (the builder's top row on a phone): a page of rows, a bar chart's worth of them. */
+export const OVERVIEW_ICON = (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="3.5" y="3.5" width="17" height="17" rx="3" />
+    <path d="M7.5 9h9M7.5 12.5h6M7.5 16h3.5" />
+  </svg>
+);
 
 /**
  * The scope picked in the Overview pane that opened another builder (a set of chapters: its color's), for the

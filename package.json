@@ -20,6 +20,7 @@
     "export:lichess": "tsx gamesdb/lichess.ts"
   },
   "dependencies": {
+    "@fontsource/roboto-condensed": "^5.3.1",
     "chessground": "^9.2.1",
     "chessops": "^0.15.1",
     "dexie": "^4.4.7",

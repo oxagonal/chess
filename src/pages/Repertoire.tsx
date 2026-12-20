@@ -45,7 +45,8 @@ import { FenButton, PositionButtons, PositionMenuItems } from '../components/Pos
 import { BoardControls, PaneButton, StepButtons, TOUCH_QUERY, useBoardWidth } from '../components/BoardControls';
 import { BoardBar, useBoardLayout, type BoardAction } from '../components/BoardButtons';
 import { RepertoireHub } from './MapPage';
-import { OpeningsOverview, OverviewPane, OverviewPull, type OverviewRequest } from '../components/OpeningsOverview';
+import { OpeningsOverview, OverviewPane, OverviewPull, OVERVIEW_ICON, type OverviewRequest } from '../components/OpeningsOverview';
+import { GAP_ICON } from '../components/icons';
 import { defaultScope } from '../components/ScopeSelect';
 import { ExplorerPanel } from '../components/ExplorerPanel';
 import { InlineMoves } from '../components/InlineMoves';
@@ -1042,6 +1043,41 @@ export function Builder({
         </span>
       )
     ) : null;
+  // Compact (a phone, the buttons beside the wheel): Next gap with them, above the wheel, its count on it.
+  const gapStrip =
+    phone && !bars && !zen && !onDone && graph.size > 0 ? (
+      gapsLeft === undefined ? (
+        live.error ? null : (
+          <button type="button" className="strip-btn gap-strip" disabled title="Next gap: working out how often each position comes up" aria-label="Next gap (working it out)">
+            {GAP_ICON}
+            <span className="gap-strip-n">…</span>
+          </button>
+        )
+      ) : gapsLeft > 0 ? (
+        <button
+          type="button"
+          className={`strip-btn gap-strip ${answered ? 'primary' : ''}`}
+          onClick={nextGap}
+          title={`Next gap: the next position you'll meet at least ${goalText} and have no answer for (${gapsLeft} left)`}
+          aria-label={`Next gap, ${gapsLeft} left`}
+        >
+          {GAP_ICON}
+          <span className="gap-strip-n">{gapsLeft > 999 ? `${Math.floor(gapsLeft / 1000)}k` : gapsLeft}</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="strip-btn gap-strip done"
+          onClick={holes?.list.some((h) => h.beyondTarget) ? goDeeper : undefined}
+          disabled={!holes?.list.some((h) => h.beyondTarget)}
+          title={`Done: every position you'll meet at least ${goalText} has an answer${holes?.list.some((h) => h.beyondTarget) ? '. Tap to go deeper: the likeliest position past your goal without an answer' : ''}`}
+          aria-label="Done to your goal: go deeper"
+        >
+          <span className="good-text">✓</span>
+          <span className="gap-strip-n">{holes?.list.some((h) => h.beyondTarget) ? 'deeper' : 'done'}</span>
+        </button>
+      )
+    ) : null;
   // On a phone, + Add line sits in the bottom row (where Next gap was; Next gap is at the top): lit when the
   // line on the board isn't all in the chapter yet, with what it said after.
   const addControl =
@@ -1150,7 +1186,8 @@ export function Builder({
       {cheer && <CheerToast text={cheer} onClose={() => setCheer(undefined)} />}
       {backButton}
       <ChapterSwitcher chapter={rep} line={line.slice(0, cursor).map((m) => m.san)} />
-      <ColorPill color={rep.color} />
+      {/* (On a phone the board's side says it.) */}
+      {!phone && <ColorPill color={rep.color} />}
       {/* (Under the board, Next gap's place says so too, when it's there.) */}
       {chapterDone && (zen || !!onDone) && (
         <span className="badge good" title={`Done: every position you'll meet at least ${goalText} has an answer. The biggest gap now is beyond your goal.`}>
@@ -1159,9 +1196,20 @@ export function Builder({
       )}
       {!phone && <span className="muted small">{counts}</span>}
       {phone && <span className="spacer" />}
-      {/* On a phone, Next gap (Play from memory is in ⋯). (Not in a training session's Edit line: you're already
-          training, and Continue is the way on.) */}
-      {phone ? gapControl : !onDone && (
+      {/* The Openings overview, in the middle (also ‹, or pull down from here). */}
+      {withOverview && (
+        <button type="button" className="ov-icon-btn" onClick={() => setOverviewSignal((n) => n + 1)} title="Overview (or pull down from the top)" aria-label="Overview">
+          {OVERVIEW_ICON}
+          <span className="ov-icon-arrow" aria-hidden="true">
+            ⌄
+          </span>
+        </button>
+      )}
+      {phone && withOverview && <span className="spacer" />}
+      {/* On a phone, Next gap (Play from memory is in ⋯): in the bottom-bar layouts; in the compact one it's with the
+          buttons by the wheel. (Not in a training session's Edit line: you're already training, and Continue is
+          the way on.) */}
+      {phone ? (bars ? gapControl : null) : !onDone && (
         <button
           className="primary small"
           onClick={startMemory}
@@ -1709,6 +1757,7 @@ export function Builder({
           !bars && (
             <>
               {!zen && <FenButton slim pos={pos} ply={cursor} />}
+              {gapStrip}
               {zen && <StripButton icon={BAR_ICONS.flip} label="Flip the board" onClick={() => setFlipped(!flipped)} />}
             </>
           )

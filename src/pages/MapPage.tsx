@@ -211,6 +211,8 @@ function onPickInSheet(id: string, part: HubPart) {
   remember(SCOPE_KEY, id);
   navigate('repertoire', { scope: id, sheet: part });
 }
+/** A scope picked at the top of the phone's overview (its picker sits by ‹, as the builder's does). */
+export const pickInOverviewSheet = (id: string) => onPickInSheet(id, 'all');
 
 /* ------------------------------------------------------- where you'd scrolled */
 

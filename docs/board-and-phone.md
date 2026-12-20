@@ -64,8 +64,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   **‹** at the top left opens the Overview (below), which has the way back to the page you came from;
   opened from a training session, ‹ goes back to it.
 - **The Openings tab on a phone is the builder**: it opens where you last were in it (else all of your first color's
-  chapters), and the overview sits above it. Pull down on the builder's top (the header, the green *Overview ⌄* pill
-  under it, or Stockfish's lines under that), or tap ‹, and the overview comes down over the screen, following your
+  chapters), and the overview sits above it. Pull down on the builder's top (the header, with the green Overview icon
+  in its middle, or Stockfish's lines under it), or tap ‹ or the icon, and the overview comes down over the screen, following your
   finger (from the top, not a side: iOS's own swipe-back owns the left edge, and its home gesture the foot). The
   pull starts below the status bar, where iOS takes touches for itself (the Dynamic Island, Notification Center). On Stockfish's lines only a clear pull counts (further, and more
   nearly straight down), so a tap there still plays the line; the board, the move strip and the grip never start
@@ -118,8 +118,11 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   the board, and the position in Lichess / Chessable / as a FEN); **‹** back to your games is at the top, at the
   start of the opponent's bar. Its tabs look like the builder's (each with its icon and color): *Moves*, *Review*
   (the quick review, your takeaways, then the computer review: one place) and *Explorer* (and *Tablebase* when
-  the game gets down to 7 pieces). Its material stays beside the players' names. *Next gap* is at the top (one line,
-  as tall as ⋯ beside it). ⋯ stays shorter than the screen (and scrolls in
+  the game gets down to 7 pieces). Its material stays beside the players' names. The top row is ‹, the chapter
+  switcher, the Overview icon and ⋯ (no color chip: the board's side says it). *Next gap* is with the buttons by the
+  move wheel in the compact layout (a target with how many are left under it), at the top in the bottom-bar ones.
+  The upright wheel writes its moves in a condensed face (Roboto Condensed, bundled, SIL Open Font License), so a
+  move like ♖fxd3 fits whole. The overview's top row is the same: ‹ and its chapter picker beside it. ⋯ stays shorter than the screen (and scrolls in
   itself if it isn't): *Play from memory*, then *Train from here* (or *Train this chapter*), *Your choices* and
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,
   rename, delete), *View* (scoresheet or inline, ?! marks, Flip the board, moves as letters or

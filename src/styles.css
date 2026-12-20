@@ -1823,7 +1823,9 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .mstrip.v .ms-item { width: 100%; height: 28px; display: flex; align-items: center; gap: 1px; padding: 0 2px 0 0; font-size: 13px; }
 .mstrip.v .ms-num { flex: none; width: 11px; text-align: right; font-size: 8.5px; letter-spacing: -0.3px; }
 .mstrip.v .ms-san .pc-icon { width: 1.1em; height: 1.1em; margin-right: 0; }
-.mstrip.v .ms-san { overflow: hidden; text-overflow: clip; }
+/* The upright wheel is narrow: its moves in a condensed face (Roboto Condensed, bundled: the phones have none to
+   ask for), a touch bigger so they read as easily, so "♖fxd3" fits whole. */
+.mstrip.v .ms-san { overflow: hidden; text-overflow: clip; font-family: 'Roboto Condensed', system-ui, sans-serif; font-weight: 600; font-size: 14.5px; letter-spacing: 0.01em; }
 .mstrip.v .ms-chev { width: 100%; height: 26px; }
 .mstrip.v .ms-end { flex: none; min-height: 24px; display: flex; align-items: center; justify-content: center; padding: 2px; font-size: 11px; background: var(--bg2); }
 .mstrip.v .ms-end:first-child { border-bottom: 1px solid var(--border-soft); }
@@ -1881,6 +1883,10 @@ a.strip-btn:hover { text-decoration: none; }
   .ps-side-strip > .ps-strip-buttons, .tp-side-strip > .ps-strip-buttons { flex-direction: column; align-items: stretch; gap: 4px; }
   .ps-side-strip .strip-btn, .tp-side-strip .strip-btn { width: 100%; height: 40px; }
   .ps-side-strip .strip-btn.mini, .tp-side-strip .strip-btn.mini { height: 24px; }
+  /* Next gap by the wheel: the target, and how many are left under it. */
+  .strip-btn.gap-strip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; }
+  .strip-btn.gap-strip .gap-strip-n { font-size: 10px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  .strip-btn.gap-strip.done .good-text { font-size: 15px; line-height: 1; }
   .ps-side-strip .fen-btn.slim, .tp-side-strip .fen-btn.slim { align-items: stretch; }
   /* With room, the buttons get a column of their own beside the strip, at the outer edge, low down. */
   /* (The thumb comes from the bottom: the buttons used less often above the strip, or at the top of the buttons'
@@ -2968,14 +2974,12 @@ a.struct-game .res.draw { color: var(--muted); }
    little below the status bar (the page's top padding), where iOS doesn't take the touch. */
 @media (max-width: 700px) {
   .ov-pull { display: flex; flex-direction: column; touch-action: none; }
-  /* Under the header: a pill in the accent color, outlined, so the way to the overview is easy to see. */
-  .ov-handle { display: flex; align-items: center; justify-content: center; padding: 3px 0 1px; }
-  .ov-handle-pill {
-    display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 12px; border-radius: 999px;
-    border: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent);
-    color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: 0.02em;
+  /* In the header's middle: the overview's icon in the accent color, outlined, so the way there is easy to see. */
+  .ov-icon-btn {
+    flex: none; display: inline-flex; align-items: center; gap: 1px; height: 32px; min-height: 0; padding: 0 6px 0 8px; border-radius: 999px;
+    border: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent);
   }
-  .ov-handle-arrow { font-size: 14px; line-height: 1; margin-top: -5px; }
+  .ov-icon-arrow { font-size: 14px; line-height: 1; margin-top: -6px; font-weight: 700; }
   .ov-grabber { width: 30px; height: 4px; border-radius: 2px; background: var(--border); }
   /* Stockfish's lines start a pull too (a clear one: a tap plays a line), so the browser mustn't take the drag. */
   .with-overview > .ps-engine { touch-action: none; }
@@ -2990,7 +2994,10 @@ a.struct-game .res.draw { color: var(--muted); }
   .ov-dim { position: fixed; inset: 0; z-index: 33; background: #000; }
   .ov-sheet-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px 8px; border-bottom: 1px solid var(--border-soft); touch-action: none; }
   .ov-sheet-head h2 { margin: 0; font-size: 22px; }
-  .ov-back { padding: 0 6px; margin-left: -4px; font-size: 15px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ov-sheet-head > .ov-back { flex: none; min-width: 30px; padding: 0 6px; margin-left: -4px; font-size: 22px; line-height: 1; color: var(--text); }
+  /* What it's showing, by ‹: the builder's chapter switcher's look (a title with ▾). */
+  .ov-sheet-head .scope-picker { flex: 1 1 auto; min-width: 0; }
+  .ov-sheet-head .scope-btn { background: transparent; border: none; padding: 2px 6px 2px 0; min-height: 0; font-size: 19px; font-weight: 700; color: var(--text); max-width: 100%; }
   .ov-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 12px 8px; }
   /* Its foot: a grabber to push it back up, above the app's tabs. */
   .ov-sheet-foot {
