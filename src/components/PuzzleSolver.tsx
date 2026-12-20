@@ -4,7 +4,8 @@ import { Board, type Arrow, type SquareLabel } from './Board';
 import { EnginePanel } from './EnginePanel';
 import { MaterialBalance } from './MaterialBalance';
 import { MoveTreeView } from './MoveTreeView';
-import { MoveStrip } from './MoveStrip';
+import { MoveStrip, useStripBeside } from './MoveStrip';
+import { SIDE_BUTTONS_COL, SIDE_WHEEL } from './PhoneStudio';
 import { BoardBar, SlimButtons, useBoardLayout, type BoardAction } from './BoardButtons';
 import { BoardControls, StepButtons } from './BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
@@ -181,7 +182,15 @@ export function PuzzleSolver({
   const settings = useSettings();
   const phone = useMediaQuery(PHONE_QUERY);
   const layout = useBoardLayout();
-  const boardSize = useBoardScale('puzzles');
+  // Phones: the board's size, chosen with the grip under it; made small enough, the move strip stands
+  // upright beside it on your thumb's side (and with room, the buttons in a column on the other side), as
+  // in the builder and training. (Soft stops where each just fits.)
+  const phoneBox = useRef<HTMLDivElement>(null);
+  const boardSize = useBoardScale('puzzles', () => {
+    const w = phoneBox.current?.clientWidth;
+    return w ? [w - 8 - SIDE_WHEEL, w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL] : [];
+  });
+  const stripBeside = useStripBeside(phoneBox, boardSize.boardRef);
   const [picked, setPicked] = useState<string>();
   const [promoAsk, setPromoAsk] = useState<{ from: string; to: string }>();
   const [notice, setNotice] = useState<string>();
@@ -1077,8 +1086,9 @@ export function PuzzleSolver({
     return out;
   })();
   const stripAt = node.ply - tree.get(tree.root).ply;
-  const phoneStrip = (
+  const phoneStrip = (vertical: boolean) => (
     <MoveStrip
+      vertical={vertical}
       moves={stripLine.map((n, i) => ({ san: n.san, className: n.id === wrong ? 'out' : i >= stripAt ? 'later' : undefined }))}
       startPly={tree.get(tree.root).ply}
       current={stripAt}
@@ -1097,37 +1107,51 @@ export function PuzzleSolver({
   // "Show the solution?" takes their place while it asks.
   if (phone) {
     const list = phoneActions.filter((a): a is BoardAction => !!a);
+    const compact = layout === 'compact';
+    const { beside, wide } = stripBeside;
+    const extras = (
+      <div className="ps-strip-buttons ps-extras">
+        <SlimButtons actions={list.filter((a) => a.side)} />
+      </div>
+    );
+    const mains = (
+      <div className="ps-strip-buttons ps-main">
+        <SlimButtons actions={list.filter((a) => !a.side)} />
+      </div>
+    );
     return (
-      <div className={`puzzle-phone bb-${layout}`} style={{ '--pp-engine': `${engineH ? engineH + 6 : 0}px` } as CSSProperties}>
+      <div className={`puzzle-phone bb-${layout}`} ref={phoneBox} style={{ '--pp-engine': `${engineH ? engineH + 6 : 0}px` } as CSSProperties}>
         {/* Stockfish once it's over: the studio's row above the board. */}
         {engineEl && (
           <div className="ps-engine pp-engine" ref={engineRow}>
             {engineEl}
           </div>
         )}
-        <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
-          {strip(opposite(orientation ?? you))}
-          {boardEl}
-          {strip(orientation ?? you, clockEl)}
+        <div className={`tp-board-row ${beside ? (settings.thumbRight ? 'right' : 'left') : ''}`}>
+          {beside && wide && compact && <div className="tp-far-buttons">{extras}{mains}</div>}
+          <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+            {strip(opposite(orientation ?? you))}
+            {boardEl}
+            {strip(orientation ?? you, clockEl)}
+          </div>
+          {beside && (
+            <div className="tp-side-strip">
+              {!wide && compact && extras}
+              {!wide && compact && mains}
+              {phoneStrip(true)}
+            </div>
+          )}
         </div>
         {boardSize.grip}
-        {layout === 'compact' && giveUpConfirm ? (
-          giveUpConfirm
-        ) : (
-          <div className={`pp-strip ${settings.thumbRight ? 'right' : 'left'}`}>
-            {phoneStrip}
-            {layout === 'compact' && (
-              <>
-                <div className="ps-strip-buttons ps-extras">
-                  <SlimButtons actions={list.filter((a) => a.side)} />
-                </div>
-                <div className="ps-strip-buttons ps-main">
-                  <SlimButtons actions={list.filter((a) => !a.side)} />
-                </div>
-              </>
+        {compact && giveUpConfirm
+          ? giveUpConfirm
+          : !beside && (
+              <div className={`pp-strip ${settings.thumbRight ? 'right' : 'left'}`}>
+                {phoneStrip(false)}
+                {compact && extras}
+                {compact && mains}
+              </div>
             )}
-          </div>
-        )}
         <div className="pp-info" ref={infoRef}>
           {/* The instructions step aside once you've started writing: room for your line. */}
           {!(mode === 'write' && phase === 'solve' && writtenMain.length > 0 && feedback?.kind === 'info') && feedbackEl}
