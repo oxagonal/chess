@@ -15,12 +15,14 @@ Puzzles, and the mistakes from your games as puzzles.
   New puzzles come from Lichess: a healthy mix, from your own openings, or by theme. They come as a **run**,
   survival style rather than a set number: it starts at the easiest and steps up a level after two solved in a
   row (easiest, easier, your level, harder, hardest, all around your Lichess puzzle rating); a miss starts it easy
-  again, since a couple you solve make the harder ones easier to start; three misses end it (or 30 puzzles).
+  again, since a couple you solve make the harder ones easier to start; three misses end it (Tactics settings: from 1 to
+  5), or 30 puzzles.
   There's no clock to beat: Studer's objection to Puzzle Rush is the try-and-error its time pressure brings, so
   your time per puzzle (5 min by default; Nate Solon: 5–10 minutes) stays a quiet clock, past it a nudge (never a
   penalty), and each puzzle gets solved properly. The bar shows the level and three dots for the misses left; the
   easy levels go to Lichess unrated; a puzzle you missed before, mixed in, doesn't move the level but missing it is
-  a strike. *Just one* (Tactics settings) gives a single puzzle at your level instead. A run ends with the highest
+  a strike. Or start **a block** instead (the Tactics page offers both): a set number at your level (Tactics settings:
+  3 to 30, or just one), then a short break, your misses and a step easier or harder if that's off. A run ends with the highest
   level you reached, how many you solved in time, and a card for each miss: the position, what you played there (your games) or the
   puzzle's rating and themes, the answer, your time and why you missed it, and a link to the game or the
   puzzle. By default you write your line to the end before anything is checked, without

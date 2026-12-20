@@ -126,6 +126,8 @@ export interface Block {
   current?: CurrentPuzzle;
   /** A run (lib/puzzle runState): survival style, it ends at three misses; else a set number (`size`). */
   run?: boolean;
+  /** A run's misses to end it, as set when it began (Tactics settings). */
+  strikes?: number;
   /** Lichess's next puzzles for the angle they were asked for, by level. */
   queues?: { angle: string; byLevel: Partial<Record<PuzzleDifficulty, LichessPuzzle[]>> };
   touchedAt?: number;

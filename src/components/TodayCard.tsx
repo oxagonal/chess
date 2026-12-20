@@ -103,7 +103,7 @@ export function useToday(): TodayStep[] | undefined {
   const solveAgain: TodayChoice[] = data.toSolve ? [{ label: `Solve again · ${data.toSolve}`, href: puzzleBlockHref('missed') }] : [];
   if (block) {
     // A block or run you started and left: carry on with it.
-    const left = block.run ? RUN_STRIKES - block.attempts.filter((a) => !a.win).length : block.size - block.attempts.length;
+    const left = block.run ? (block.strikes ?? RUN_STRIKES) - block.attempts.filter((a) => !a.win).length : block.size - block.attempts.length;
     const leftText = block.run ? `${plural(block.attempts.length, 'puzzle')} in, ${left} ${left === 1 ? 'miss' : 'misses'} left` : `${plural(left, 'puzzle')} left`;
     steps.push({
       id: 'tactics',

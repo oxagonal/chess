@@ -237,11 +237,21 @@ function PuzzleHome() {
           <b>Puzzles you missed</b>
           <span className="muted small">Solved again from scratch, after 1, 3, 7 and 30 days, until you get one twice in a row.</span>
         </ModeRow>
-        <a className="pz-mode" href={href('puzzles', { go: 'new' })}>
+        {/* New puzzles, two ways to go: a run (from easy up, until your misses run out) or a block (a set number). */}
+        <a className="pz-mode" href={href('puzzles', { go: 'new' })} onClick={() => void updateSettings({ puzzleRun: true })}>
           <span className="pz-mode-text">
-            <b>New puzzles</b>
+            <b>New puzzles: a run</b>
             <span className="muted small">
-              {angle} · {settings.puzzleBlock > 1 ? 'a run: from easy up, three misses end it' : 'one puzzle at your level'} · from Lichess
+              Starts easy and gets harder as you solve; {settings.runStrikes === 1 ? 'one miss ends it' : `${settings.runStrikes} misses end it`} · {angle} · from Lichess
+            </span>
+          </span>
+          <span className="pz-mode-go">›</span>
+        </a>
+        <a className="pz-mode" href={href('puzzles', { go: 'new' })} onClick={() => void updateSettings({ puzzleRun: false })}>
+          <span className="pz-mode-text">
+            <b>New puzzles: a block</b>
+            <span className="muted small">
+              {settings.puzzleBlock === 1 ? 'One puzzle' : `${settings.puzzleBlock} puzzles`} at your level, then a short break and your misses · {angle} · from Lichess
             </span>
           </span>
           <span className="pz-mode-go">›</span>
@@ -252,7 +262,8 @@ function PuzzleHome() {
         <summary>
           <b>Settings</b>{' '}
           <span className="muted small">
-            · blocks of {settings.puzzleBlock} · {settings.puzzleBudgetMin} min each{settings.puzzleWrite ? ' · write the line first' : ''}
+            · runs end at {settings.runStrikes} {settings.runStrikes === 1 ? 'miss' : 'misses'} · blocks of {settings.puzzleBlock} · {settings.puzzleBudgetMin} min each
+            {settings.puzzleWrite ? ' · write the line first' : ''}
           </span>
         </summary>
         <PuzzlePicker canWrite={hasScope(settings, 'puzzle:write')} />
@@ -410,19 +421,32 @@ function PuzzlePicker({ canWrite }: { canWrite: boolean }) {
           {!known && <option value={settings.puzzleAngle}>{settings.puzzleAngle.replace(/_/g, ' ')}</option>}
         </select>
       </label>
-      <label className="field" title="A run starts easy, steps up a level every two you solve and starts easy again after a miss; three misses end it. There's no clock to beat: solve each one properly.">
-        <span>New puzzles</span>
+      <label className="field" title="A run starts easy, steps up a level every two you solve and starts easy again after a miss; it ends after this many misses.">
+        <span>A run ends after</span>
+        <select value={settings.runStrikes} onChange={(e) => void updateSettings({ runStrikes: Number(e.target.value) })}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <option key={n} value={n}>
+              {n === 1 ? '1 miss' : `${n} misses`}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field" title="Decide before you start: a block of puzzles at your level, then a short break and your misses. A change applies to the next block.">
+        <span>A block is</span>
         <select
-          value={settings.puzzleBlock > 1 ? 'run' : 'one'}
+          value={settings.puzzleBlock}
           onChange={(e) => {
-            const size = e.target.value === 'run' ? 10 : 1;
+            const size = Number(e.target.value);
             void updateSettings({ puzzleBlock: size });
             const b = getBlock();
-            if (b && !b.attempts.length) setBlock(null);
+            if (b && !b.run && !b.attempts.length) setBlock({ ...b, size });
           }}
         >
-          <option value="run">A run (until three misses)</option>
-          <option value="one">Just one</option>
+          {[1, 3, 5, 10, 15, 20, 30].map((n) => (
+            <option key={n} value={n}>
+              {n === 1 ? 'Just one' : `${n} puzzles`}
+            </option>
+          ))}
         </select>
       </label>
       <label className="field" title="The time you aim to spend per puzzle — pick puzzles hard enough that you solve about 70% within it (Solon: 5–10 min; Studer: go easier past 15)">
@@ -499,8 +523,8 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   /** Only what's due to solve again (no new puzzles from Lichess). */
   const cardsOnly = mode === 'games' || mode === 'missed';
   const angle = settings.puzzleAngle;
-  /** A run (survival style, lib/puzzle runState) unless it's just one puzzle. */
-  const isRun = !cardsOnly && settings.puzzleBlock > 1;
+  /** A run (survival style, lib/puzzle runState) or a block (a set number), as last chosen on the Tactics page. */
+  const isRun = !cardsOnly && settings.puzzleRun !== false;
   // Lichess's next puzzles, by level (a run climbs and falls back).
   const [queues, setQueues] = useState<Partial<Record<PuzzleDifficulty, LichessPuzzle[]>>>(() => (kept?.queues?.angle === angle ? kept.queues.byLevel : {}));
   const [cur, setCur] = useState<Current | undefined>(() => (kept?.stage === 'solve' ? kept.current : undefined));
@@ -516,7 +540,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
   const clock = useVisibleClock(cur ? (kept?.current?.elapsed ?? 0) : undefined);
   const b = useBlock();
   // The level the next puzzle comes from: where the run stands (just one puzzle: around your rating).
-  const level: PuzzleDifficulty = isRun ? PUZZLE_DIFFICULTIES[runState(b?.attempts ?? kept?.attempts ?? []).level] : 'normal';
+  const level: PuzzleDifficulty = isRun ? PUZZLE_DIFFICULTIES[runState(b?.attempts ?? kept?.attempts ?? []).level] : (settings.puzzleDifficulty ?? 'normal');
   const queue = queues[level] ?? NONE;
   const queueKey = `${angle}|${level}`;
   const seen = useRef(new Set<string>([...Object.values(queues).flat(), ...(kept?.attempts.map((a) => a.puzzle) ?? []), ...(cur ? [cur.puzzle] : [])].map((p) => p.puzzle.id)));
@@ -624,11 +648,12 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
         return;
       }
       setResult(undefined);
-      if (!getBlock()) setBlock({ mode, size: isRun ? RUN_CAP : size, startedAt: Date.now(), attempts: [], resumeAt: 0, stage: 'solve', ...(isRun ? { run: true } : {}) });
+      if (!getBlock())
+        setBlock({ mode, size: isRun ? RUN_CAP : size, startedAt: Date.now(), attempts: [], resumeAt: 0, stage: 'solve', ...(isRun ? { run: true, strikes: settings.runStrikes } : {}) });
       setCur({ puzzle: p, startedAt: Date.now(), card, ...(lv ? { level: lv } : {}) });
       clock.reset();
     },
-    [clock, settings.puzzleBlock, mode, isRun, drop],
+    [clock, settings.puzzleBlock, settings.runStrikes, mode, isRun, drop],
   );
   // Puzzles you missed before and your games' mistakes, due to solve again: mixed in, every other
   // puzzle (or only them, or none).
@@ -749,7 +774,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
     setCur(undefined);
     const bl = getBlock();
     if (!bl) return;
-    if (bl.attempts.length >= bl.size || (bl.run && runState(bl.attempts).over)) return setBlock({ ...bl, current: undefined, stage: 'summary' });
+    if (bl.attempts.length >= bl.size || (bl.run && runState(bl.attempts, bl.strikes).over)) return setBlock({ ...bl, current: undefined, stage: 'summary' });
     // (No breathers in your game mistakes, which you go through all at once, nor in a run, which three
     // misses end anyway and which starts easy again after each one.)
     const reason = bl.mode === 'games' || bl.run ? undefined : puzzleTilt(bl.attempts.slice(bl.resumeAt));
@@ -888,6 +913,7 @@ function BlockProgress({ b, current, review, level, back }: { b: Block; current:
   const total = b.run ? n : Math.max(b.size, b.attempts.length);
   const wins = b.attempts.filter((a) => a.win).length;
   const misses = b.attempts.length - wins;
+  const lives = b.strikes ?? RUN_STRIKES;
   return (
     <>
       <div className="row puzzle-block-bar">
@@ -899,8 +925,8 @@ function BlockProgress({ b, current, review, level, back }: { b: Block; current:
           </span>
         )}
         {b.run && (
-          <span className="run-lives" title={`Three misses end the run: ${RUN_STRIKES - Math.min(misses, RUN_STRIKES)} left`} aria-label={`${RUN_STRIKES - Math.min(misses, RUN_STRIKES)} misses left`}>
-            {Array.from({ length: RUN_STRIKES }, (_, i) => (
+          <span className="run-lives" title={`${lives} misses end the run: ${lives - Math.min(misses, lives)} left`} aria-label={`${lives - Math.min(misses, lives)} misses left`}>
+            {Array.from({ length: lives }, (_, i) => (
               <span key={i} className={i < misses ? 'gone' : ''} />
             ))}
           </span>
@@ -952,7 +978,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
   const judged = b.attempts.filter((a) => !a.warmUp);
   const advice = difficultyAdvice(judged, budgetMs);
   const warmUps = n - judged.length;
-  const run = b.run ? runState(b.attempts) : undefined;
+  const run = b.run ? runState(b.attempts, b.strikes) : undefined;
   const budgetMin = budgetMs / 60_000;
   const next = advice.step ? stepDifficulty(settings.puzzleDifficulty, advice.step) : undefined;
   const wins = b.attempts.filter((a) => a.win).length;
@@ -1023,7 +1049,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
         {games
           ? `Done: ${n} mistake${n === 1 ? '' : 's'} from your games`
           : run
-            ? run.strikes >= RUN_STRIKES
+            ? run.over && run.strikes >= (b.strikes ?? RUN_STRIKES)
               ? `Run over: ${wins} solved`
               : `Run ended after ${n} puzzle${n === 1 ? '' : 's'}`
             : n >= b.size

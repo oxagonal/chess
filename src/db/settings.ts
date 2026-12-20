@@ -107,6 +107,10 @@ export interface AppSettings {
   boardAnimation: boolean;
   /** Puzzles: how many in a block, decided before you start (then a breather and your misses). */
   puzzleBlock: number;
+  /** New puzzles as a run (survival style: from easy up, ending at `runStrikes` misses), else as a block. */
+  puzzleRun: boolean;
+  /** How many misses end a run. */
+  runStrikes: number;
   /** Puzzles, writing the solution: show your line as numbered arrows on the still board. */
   puzzleArrows: boolean;
   /** Puzzles: minutes per puzzle you aim for (a soft budget — the difficulty follows from it). */
@@ -278,6 +282,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   twoFingerDraw: true,
   boardAnimation: true,
   puzzleBlock: 10,
+  puzzleRun: true,
+  runStrikes: 3,
   puzzleArrows: true,
   puzzleBudgetMin: 5,
   trainRecallPlans: true,

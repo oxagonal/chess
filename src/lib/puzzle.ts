@@ -157,7 +157,7 @@ export interface RunState {
  * Where a run stands after these attempts. A card (a puzzle you missed before, solved again) doesn't move
  * the level, but missing it is a strike like any other.
  */
-export function runState(attempts: readonly { win: boolean; card?: unknown }[]): RunState {
+export function runState(attempts: readonly { win: boolean; card?: unknown }[], strikesToEnd = RUN_STRIKES): RunState {
   let level = 0;
   let inRow = 0;
   let strikes = 0;
@@ -174,5 +174,5 @@ export function runState(attempts: readonly { win: boolean; card?: unknown }[]):
     }
     top = Math.max(top, level);
   }
-  return { level, strikes, top, over: strikes >= RUN_STRIKES || attempts.length >= RUN_CAP };
+  return { level, strikes, top, over: strikes >= strikesToEnd || attempts.length >= RUN_CAP };
 }
