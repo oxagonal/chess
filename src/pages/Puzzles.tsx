@@ -1232,6 +1232,12 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
         )}
       </div>
       {nextToday === null && <TodayNext after={b.mode === 'games' ? 'games' : 'tactics'} className="small" />}
+      {/* (Win back, the beta: back to where your game work is, to see what's won back now.) */}
+      {games && settings.winBackBeta && (
+        <a className="small" href={href('winback')}>
+          See what's won back now →
+        </a>
+      )}
       {!phone && <div className="row">{actions}</div>}
     </div>,
     actions,

@@ -93,7 +93,8 @@ Downloading your games, and reviewing them.
   have a computer review, **points slipped a game against your opponents**: your big slips' cost a game, averaged
   over 30 games at a time (oldest left, newest right, the values at the edge), against your opponents' under the same
   rule in the same games (par, dashed), with a sentence saying where you stand (under par, over, level, and whether
-  it's going down) and *How to read it*. After *Done reviewing* in a game's review, a link goes back to its page here.
+  it's going down) and *How to read it*. After *Done reviewing* in a game's review, a link goes back to its page
+  here, and after a session of your game mistakes, *See what's won back now*.
   A game's page says the one
   thing to do next (review it; then how many of its slips are won back, with *Solve what's due* when some are), its
   win-chance graph (captioned: White up, your slips amber, your best find green), what's left to win back (with the points dropped and the expected points, yours and your

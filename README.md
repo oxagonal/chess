@@ -21,7 +21,8 @@ your devices.
   [More](docs/tactics.md)
 - **Endgames**: a small core of endgames drilled against perfect defense, and practical ones from your games.
   [More](docs/endgames.md)
-- **Positional**: the pawn structures your games reach, your plans for them, and reference games.
+- **Positional**: the pawn structures your games reach, with practice in each (play a strong game through,
+  find the plan, play your own game out against Stockfish), your plans for them, and reference games.
   [More](docs/positional.md)
 - **Explorer**: Lichess at your rating, Masters, over-the-board games, your own games and players you scout, plus
   videos about the position, where you can tag the moment a video reaches each position as it plays.
