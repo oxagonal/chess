@@ -7,8 +7,9 @@ Where your data lives, backups, and keeping your devices in step.
 
 All data lives in your browser (IndexedDB). Nothing is uploaded anywhere unless you turn on sync, and then
 only to your own GitHub gist; usernames are only sent to lichess.org / chess.com to download your games.
-With a YouTube API key, the finder asks googleapis.com about the channels you list (and searches when you
-ask). Use **Settings → Export backup** to keep a copy. Scouted players' downloaded games aren't in it: after a
+The video finder asks YouTube's API about the channels you list (and searches when you ask): with your own
+key straight from the browser, otherwise through Tabiya's server with its shared key, which sees your
+Lichess username and counts your units for the day (Settings → YouTube videos → *Privacy and YouTube's terms*). Use **Settings → Export backup** to keep a copy. Scouted players' downloaded games aren't in it: after a
 restore they download again.
 
 ## Syncing your phone and computer

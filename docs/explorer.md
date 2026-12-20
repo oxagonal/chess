@@ -28,18 +28,33 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   (Lichess, Masters, My games, Players) on this device.
 - **YouTube videos** (Settings → YouTube videos) — videos about the position on the board, in the builder's
   *Videos* pane (on a computer, add it from a pane's **+**; on a phone, the *Videos* tab, worked out only while it's open) and on each structure's card in Positional, from
-  YouTube channels you choose, read with YouTube's official Data API v3 and an API key of your own (free:
-  you make it in Google Cloud and restrict it to this site's address and the YouTube Data API; Settings has
-  the steps). The key stays on the device you paste it on, like the Lichess login: it isn't synced or put
-  in backups. Nothing is downloaded or scraped from YouTube: the videos play there.
+  YouTube channels you choose, read with YouTube's official Data API v3. Signed in with Lichess, nothing
+  more is needed: the finder uses **Tabiya's shared key**, through the site's server (`/api/yt/…`, a
+  Cloudflare Worker: `src/worker/ytProxy.ts`), which forwards only the four read-only calls the finder
+  makes (channels, playlist items, videos, search) with only the parameters it sends, and adds the key from
+  a Worker secret, so the key is never in the app or this repository. To keep the one Google Cloud project's
+  10,000 units a day for everyone, each Lichess user gets 1,000 units a day across their devices, three
+  searches of them, and the site stops at 9,500 (`src/worker/ytBudget.ts`, a Durable Object that counts
+  units per user and day, reset at midnight Pacific time like YouTube's quota). The server checks your
+  sign-in with Lichess (`/api/account`) and remembers whose it is for a day by the token's SHA-256 (never
+  the token, `src/worker/ytAuth.ts`). Indexing a channel of 1,000 videos takes about 40 units, and keeping
+  ten such channels up to date about 30 a day. **Your own key** stays optional (free: you make it in Google
+  Cloud and restrict it to this site's address and the YouTube Data API; Settings has the steps): when you
+  add one it's used instead, straight from the browser (your own 10,000 units, no sign-in needed, and the
+  shared quota is left to others). It stays on the device you paste it on, like the Lichess login: it isn't
+  synced or put in backups. Where the shared key isn't set up (the server answers 503, or a copy of the
+  site without the Worker), Settings and the finder say to add your own key. Nothing is downloaded or
+  scraped from YouTube: the videos play there. Before the first update you agree to the YouTube Terms of
+  Service and the finder's privacy note (Settings → YouTube videos → *Privacy and YouTube's terms*, also
+  linked under the finder, which names YouTube as the source), as YouTube's developer policies ask.
   The index keeps each video's title, a shortened description, tags, chapters (the timestamps in its
   description, "12:30 Sicilian Four Knights"), length and the game links in its description, on each device
   in a database of its own (`tabiya-videos`, never synced and not in backups). An update asks only for the
   uploads since last time (a channel's list of uploads costs 1 unit per 50 videos, their details 1 more, of
   the 10,000 a day Google gives a project), asks again about videos older than 25 days and drops what's
-  older than 30 (YouTube's rule), stays under 9,000 units a day and carries on the next day where it
-  stopped. It runs by itself once a day while the finder is shown, or with *Update the index now*;
-  Settings shows the last update and the units used today.
+  older than 30 (YouTube's rule), stays under 9,000 units a day (with the shared key: under your 1,000)
+  and carries on the next day where it stopped. It runs by itself once a day while the finder is shown,
+  or with *Update the index now*; Settings shows the last update and the units used today.
   Videos are matched by the opening names along the line (Lichess's, family, variation and sub-variation,
   and your own names): a chapter or title that names the exact variation ranks first, and a chapter's link
   starts at its time; videos on the whole opening come lower, and one about another line of the family or

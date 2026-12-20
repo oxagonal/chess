@@ -27,3 +27,7 @@
   .vf-item { grid-template-columns: 96px minmax(0, 1fr); }
   .vf-thumb { width: 96px; }
 }
+.vf-source { border-top: 1px solid var(--border-soft); padding-top: 6px; overflow-wrap: anywhere; }
+.yt-own > summary { cursor: pointer; }
+.yt-own > summary h3 { display: inline; }
+.yt-own > .col { margin-top: 8px; }

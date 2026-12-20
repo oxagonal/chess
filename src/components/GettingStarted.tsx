@@ -210,8 +210,8 @@ export function GettingStarted({
             </button>
           </li>
           <li>
-            <b>YouTube videos about the position</b>: a free YouTube Data API key from Google (about five minutes, step by step in Settings) and a
-            few channels.{' '}
+            <b>YouTube videos about the position</b>: once you're signed in with Lichess, just pick a few channels in Settings (Tabiya's shared
+            YouTube key does the rest; your own key is optional).{' '}
             <button className="linklike" onClick={() => navigate('settings', { go: 'set-videos' })}>
               Open it
             </button>

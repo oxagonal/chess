@@ -1,6 +1,24 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { openVideoDb, quotaDay, quotaUsedToday, searchYouTube, toVideoRow, updateIndex, videoDb, YouTubeError, type ApiVideo, type VideoDB } from '../services/youtube';
+import {
+  openVideoDb,
+  quotaDay,
+  quotaUsedToday,
+  searchYouTube,
+  sharedKeyStatus,
+  sharedUsedToday,
+  toVideoRow,
+  updateIndex,
+  videoDb,
+  youtubeAccess,
+  YouTubeError,
+  type ApiVideo,
+  type VideoDB,
+} from '../services/youtube';
+import { handleYouTube, type YouTubeEnv } from '../worker/ytProxy';
+import { forgetSignIns } from '../worker/ytAuth';
+import { USER_DAILY } from '../worker/ytBudget';
+import { budgetNamespace } from './fixtures/ytBudgetFake';
 import { db } from '../db/db';
 import { speedrunHits } from '../services/speedruns';
 import { playSan, startPos } from '../lib/chess';
@@ -267,5 +285,83 @@ describe('speedrun hits for the position on the board', () => {
     // The first game of each video: about the intro in.
     expect(hits[0].link.offset).toBeGreaterThan(30);
     expect(hits[0].link.offset).toBeLessThan(120);
+  });
+});
+
+describe('Tabiya’s shared key', () => {
+  const TOKEN = 'lio_sharedkeytest00001';
+  /** What the app sent to /api/yt/…. */
+  let sent: { url: string; auth: string | null }[];
+  /**
+   * The app's fetch: /api/yt/… goes to the Worker (src/worker/ytProxy.ts), which asks a stand-in for
+   * Lichess and the fake YouTube; anything else goes straight to the fake YouTube.
+   */
+  const site = (env: YouTubeEnv) => async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    if (!url.startsWith('/api/yt/')) return yt.fetch(input);
+    sent.push({ url, auth: new Headers(init?.headers).get('authorization') });
+    const upstream = async (u: string, i?: RequestInit) => {
+      if (u === 'https://lichess.org/api/account') return Response.json({ id: 'someplayer', username: 'SomePlayer' });
+      const withKey = new URL(u);
+      withKey.searchParams.set('key', new Headers(i?.headers).get('x-goog-api-key') ?? '');
+      return yt.fetch(withKey.toString());
+    };
+    return handleYouTube(new Request(`https://tabiya.test${url}`, init), env, { fetch: upstream });
+  };
+  let budget: ReturnType<typeof budgetNamespace>;
+  beforeEach(() => {
+    forgetSignIns();
+    sent = [];
+    budget = budgetNamespace();
+    vi.stubGlobal('fetch', site({ YOUTUBE_API_KEY: 'server-side-key', YT_BUDGET: budget.ns }));
+  });
+
+  it('is used when you’re signed in with Lichess and have no key of your own; your own key comes first', () => {
+    expect(youtubeAccess({ youtubeApiKey: 'AIzaMine', lichessToken: TOKEN })).toEqual({ key: 'AIzaMine' });
+    expect(youtubeAccess({ youtubeApiKey: '', lichessToken: TOKEN })).toEqual({ sharedToken: TOKEN });
+    expect(youtubeAccess({ youtubeApiKey: '', lichessToken: '' })).toBeUndefined();
+  });
+
+  it('indexes through the site’s server: no key leaves the browser, and the server counts the units', async () => {
+    for (let i = 0; i < 60; i++) yt.upload(CH, `vid${String(i).padStart(8, '0')}`, `Video ${i}`); // (real ids: 11 characters)
+    const r = await updateIndex({ sharedToken: TOKEN, channels: ['@SpeedrunGM'] }, { db: vdb });
+    expect(r.added).toBe(60);
+    expect(r.stopped).toBeUndefined();
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.every((x) => x.auth === `Bearer ${TOKEN}` && !/[?&]key=/.test(x.url))).toBe(true);
+    // The channel 1, two pages of uploads 2, their details 2.
+    expect(sent).toHaveLength(5);
+    expect(await sharedUsedToday(vdb)).toEqual({ used: 5, budget: USER_DAILY });
+    expect(await quotaUsedToday(vdb)).toBe(0);
+    expect(await sharedKeyStatus(TOKEN)).toMatchObject({ shared: true, signedIn: true, used: { units: 5, search: 0 } });
+  });
+
+  it('stops at your share for the day and carries on tomorrow', async () => {
+    for (let i = 0; i < 120; i++) yt.upload(CH, `vid${String(i).padStart(8, '0')}`, `Video ${i}`);
+    budget.storage.data.set('u:someplayer', { day: quotaDay(), units: USER_DAILY - 3, search: 0 });
+    const r = await updateIndex({ sharedToken: TOKEN, channels: ['@SpeedrunGM'] }, { db: vdb });
+    expect(r.stopped).toMatch(/shared YouTube key.*tomorrow|carries on after midnight/);
+    expect(await sharedUsedToday(vdb)).toEqual({ used: USER_DAILY, budget: USER_DAILY });
+    expect(await vdb.meta.get('lastError')).toBeUndefined();
+  });
+
+  it('without the site’s key (or without the server at all) says to add your own key', async () => {
+    vi.stubGlobal('fetch', site({ YT_BUDGET: budget.ns }));
+    await expect(updateIndex({ sharedToken: TOKEN, channels: ['@SpeedrunGM'] }, { db: vdb })).rejects.toThrow(/isn’t set up on this site\. Add your own key/);
+    await expect(searchYouTube('Najdorf chess', { sharedToken: TOKEN, db: vdb })).rejects.toThrow(/Add your own key/);
+    expect(await sharedKeyStatus(TOKEN)).toMatchObject({ shared: false });
+    // A site without the Worker (the dev server) answers with the app's page.
+    vi.stubGlobal('fetch', async () => new Response('<!doctype html><title>Tabiya</title>', { headers: { 'content-type': 'text/html' } }));
+    const e = await searchYouTube('Najdorf chess', { sharedToken: TOKEN, db: vdb }).catch((x) => x);
+    expect(e).toBeInstanceOf(YouTubeError);
+    expect(e.reason).toBe('sharedUnavailable');
+    expect(e.message).toMatch(/isn’t available on this site\. Add your own key/);
+    expect(await sharedKeyStatus(TOKEN)).toBeUndefined();
+  });
+
+  it('a search counts against the day’s three, then says so', async () => {
+    yt.upload(CH, 'vidNajdorf1', 'Najdorf English Attack');
+    for (let i = 0; i < 3; i++) expect((await searchYouTube('Najdorf chess', { sharedToken: TOKEN, db: vdb })).map((v) => v.id)).toEqual(['vidNajdorf1']);
+    await expect(searchYouTube('Najdorf chess', { sharedToken: TOKEN, db: vdb })).rejects.toThrow(/today’s searches/);
   });
 });
