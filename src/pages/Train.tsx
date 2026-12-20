@@ -13,12 +13,14 @@ import { gradeAnswer, markRightAgain } from '../db/repertoire';
 import { MoveNote } from '../components/MoveNote';
 import { useBoardScale } from '../components/BoardGrip';
 import { SIDE_BUTTONS_COL, SIDE_WHEEL } from '../components/PhoneStudio';
+import { BoardBar, useBoardLayout } from '../components/BoardButtons';
+import { BoardControls, StepButtons } from '../components/BoardControls';
 import { afterMove, MasterGames, PlanNote, useAllPlans } from '../components/PlanBox';
 import { setPlanStill } from '../db/repertoire';
 import { planAhead, planCover, type PlanRef } from '../lib/plans';
 import { AnswerTimerInput } from '../components/AnswerTimerInput';
 import { Board, type Arrow } from '../components/Board';
-import { FenButton, PositionTools } from '../components/PositionTools';
+import { FenButton, PositionMenuItems, PositionTools } from '../components/PositionTools';
 import { Empty, ProgressBar } from '../components/ui';
 import { PHONE_QUERY, useActivityClock, useCards, useLearnedToday, useMediaQuery, startOfToday } from '../hooks';
 import { LineCard } from '../components/LineCard';
@@ -481,11 +483,14 @@ function Session({ setup }: { setup: SessionSetup }) {
   const feedbackToken = useRef(0);
   // Trainer options (⚙): read live, so a change applies from the next line.
   const live = useSettings();
+  // The buttons around the board (Settings → Board): at the strip's end (compact) or in a bar at the foot.
+  const layout = useBoardLayout();
+  const bars = layout !== 'compact';
   // Phones: the board's size, chosen with the grip under it (like the builder's).
   const boardSize = useBoardScale('train', () => {
     // (Soft stops where the move strip just fits beside the board: buttons under it, or in a column of their own.)
     const w = phoneBox.current?.clientWidth;
-    return w ? [w - 8 - SIDE_WHEEL, w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL] : [];
+    return w ? [w - 8 - SIDE_WHEEL, ...(bars ? [] : [w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL])] : [];
   });
   // …and made small enough, the buttons go beside it (on your thumb's side) instead of under everything.
   const phoneBox = useRef<HTMLDivElement>(null);
@@ -1138,26 +1143,29 @@ function Session({ setup }: { setup: SessionSetup }) {
     />
   );
   // Always there (grayed out before the first move), so nothing under the board moves when it's played.
+  // Under the board on a computer: the studio's move buttons (start, back, forward, back to where you are).
   const navBar = (
-    <div className="row train-nav">
-      <button className="small" onClick={() => setView(0)} disabled={!idx || view === 0} title="Start of the line" aria-label="Start of the line">
-        ⏮
-      </button>
-      <button className="small" onClick={stepBack} disabled={!idx || view === 0} title="Back (←)" aria-label="Back">
-        ◀
-      </button>
-      <button className="small" onClick={stepForward} disabled={!looking} title="Forward (→)" aria-label="Forward">
-        ▶
-      </button>
-      <button className="small" onClick={() => setView(null)} disabled={!looking} title="Back to where you are" aria-label="Back to where you are">
-        ⏭
-      </button>
+    <>
+      <BoardControls
+        moves={
+          <StepButtons
+            first={() => setView(0)}
+            back={stepBack}
+            forward={stepForward}
+            last={() => setView(null)}
+            atStart={!idx || view === 0}
+            atEnd={!looking}
+            firstTitle="Start of the line"
+            lastTitle="Back to where you are"
+          />
+        }
+      />
       {looking && (
         <span className="muted small">
           Looking back: {!view ? 'the starting position' : `after ${compactLine([pathSoFar[view - 1]], view - 1)}`}. ▶ or ⏭ to carry on.
         </span>
       )}
-    </div>
+    </>
   );
   // A phone has the line as Chess.com's apps show it: a strip, upright beside a smaller board, else sideways
   // under it; tap a move to look back at it, the last (or ⌄) to carry on. Scroll it for the start.
@@ -1358,12 +1366,52 @@ function Session({ setup }: { setup: SessionSetup }) {
     </div>
   );
 
+  // The bottom-bar layouts (Settings → Board): the same buttons named, with ⋯ (End, or at a line's end Edit line
+  // and the position elsewhere) and the arrows, in a bar at the foot; the strip alone under or beside the board.
+  const bar = bars && (
+    <BoardBar
+      layout={layout}
+      className="tp-bar"
+      steps={{
+        first: () => setView(0),
+        back: stepBack,
+        forward: stepForward,
+        last: () => setView(null),
+        canBack: idx > 0 && view !== 0,
+        canForward: looking,
+        firstTitle: 'Start of the line',
+        lastTitle: 'Back to where you are',
+      }}
+      actions={
+        holdAtEnd
+          ? [{ id: 'continue', label: 'Continue', icon: BAR_ICONS.next, primary: true, onClick: continueAfterLine }]
+          : [
+              line?.phase === 'quiz' && { id: 'show', label: 'Show move', icon: BAR_ICONS.hint, onClick: showAnswer, disabled: !waiting || hint || step?.kind === 'show' },
+              line?.repeat
+                ? { id: 'skip', label: 'Skip the rest: end the session here', short: 'Skip the rest', icon: BAR_ICONS.skip, side: true, onClick: () => (setLine(null), setFinished(true)) }
+                : { id: 'skip', label: 'Skip line', icon: BAR_ICONS.skip, side: true, onClick: skipLine },
+            ]
+      }
+      menu={
+        holdAtEnd ? (
+          <>
+            <button onClick={editLine}>Edit line (in the builder, then carry on)</button>
+            <PositionMenuItems pos={viewed?.pos ?? pos} ply={view ?? pathSoFar.length} orientation={rep?.color ?? 'white'} />
+            <button onClick={endSession}>End the session</button>
+          </>
+        ) : (
+          <button onClick={endSession}>End the session</button>
+        )
+      }
+    />
+  );
+
   // Phones: one screen between the header and the tab bar. The board's size depends only on the
   // screen (styles.css, .tp-board), never on what's under it, so it doesn't jump while you play;
   // the line is one sideways-scrolling row, and feedback + note share a fixed box above the buttons.
   if (phone)
     return (
-      <div className="train-phone" ref={phoneBox}>
+      <div className={`train-phone bb-${layout}`} ref={phoneBox}>
         <div className="tp-status">
           <div className="row">
             <b>{modeName}</b>
@@ -1387,7 +1435,7 @@ function Session({ setup }: { setup: SessionSetup }) {
             <div className={`tp-board-row ${beside ? (live.thumbRight ? 'right' : 'left') : ''}`}>
               {/* Beside a smaller board: the move strip on your thumb's side, its buttons above it; with room for both, the
                   buttons in a column on the board's other side, low down (the board nearer your thumb), as in the builder. */}
-              {beside && besideWide && (
+              {beside && besideWide && !bars && (
                 <div className="tp-far-buttons">
                   {phoneExtras}
                   {phoneButtons}
@@ -1398,8 +1446,8 @@ function Session({ setup }: { setup: SessionSetup }) {
               </div>
               {beside && (
                 <div className="tp-side-strip">
-                  {!besideWide && phoneExtras}
-                  {!besideWide && phoneButtons}
+                  {!besideWide && !bars && phoneExtras}
+                  {!besideWide && !bars && phoneButtons}
                   {phoneStrip(true)}
                 </div>
               )}
@@ -1410,8 +1458,8 @@ function Session({ setup }: { setup: SessionSetup }) {
         {(!beside || optionsPanel) && (
           <div className="tp-strip">
             {phoneStrip(false)}
-            {phoneExtras}
-            {phoneButtons}
+            {!bars && phoneExtras}
+            {!bars && phoneButtons}
           </div>
         )}
         <div className="tp-info">
@@ -1423,6 +1471,7 @@ function Session({ setup }: { setup: SessionSetup }) {
           {tools}
           {notes}
         </div>
+        {bar}
       </div>
     );
 

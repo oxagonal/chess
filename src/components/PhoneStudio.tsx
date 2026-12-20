@@ -80,6 +80,7 @@ export function PhoneStudio({
   popupBoardScale,
   evalBar,
   engine,
+  bar,
   className = '',
 }: {
   /** Which page (for remembering its tab). */
@@ -126,6 +127,12 @@ export function PhoneStudio({
   evalBar?: ReactNode;
   /** Stockfish, at the top like Chess.com's (it switches itself on and off there). */
   engine?: ReactNode;
+  /**
+   * The bottom-bar layouts (Settings → Board, components/BoardButtons): the board's buttons in a bar along the
+   * foot (BoardBar), instead of `controls` and `extras`. The strip's row then has just the strip, and a smaller
+   * board has only the strip beside it.
+   */
+  bar?: ReactNode;
   className?: string;
 }) {
   const storeKey = tabKey(page);
@@ -332,8 +339,8 @@ export function PhoneStudio({
     let next = shown;
     // Soft stops (detents) where each layout fits best: full size, and with the move strip beside the board
     // (its buttons above it), or with its buttons in a column on the board's other side; free in between.
-    const bar = barShown ? SIDE_BAR + 6 : 0;
-    const stops = [largest, ...(strip && dims ? [dims.width - bar - 6 - SIDE_WHEEL, dims.width - bar - 6 - SIDE_SPLIT] : [])];
+    const barW = barShown ? SIDE_BAR + 6 : 0;
+    const stops = [largest, ...(strip && dims ? [dims.width - barW - 6 - SIDE_WHEEL, ...(extras || controls ? [dims.width - barW - 6 - SIDE_SPLIT] : [])] : [])];
     const move = (ev: PointerEvent) => {
       next = Math.min(1, Math.max(MIN_SCALE, detent(w0 + ev.clientY - startY, stops) / largest));
       setScale(next);
@@ -436,7 +443,8 @@ export function PhoneStudio({
           </div>
         )}
       </div>
-      {!strip && !beside && <div className="ps-controls">{controls}</div>}
+      {bar && <div className="ps-bar">{bar}</div>}
+      {!strip && !beside && !bar && <div className="ps-controls">{controls}</div>}
     </div>
   );
 }

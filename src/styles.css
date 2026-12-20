@@ -2948,3 +2948,109 @@ a.struct-game .res.draw { color: var(--muted); }
 @media (min-width: 701px) {
   .ov-sheet, .ov-dim, .ov-handle { display: none; }
 }
+
+/* ---------- the board's buttons in a bar along the bottom (components/BoardButtons: Settings → Board) ---------- */
+/* Bottom bar: the main buttons with their names (the main one under your thumb, the rarer ones at the far end), then
+   ⋯ and big ⏮ ◀ ▶ ⏭. Named buttons: one row of icons over their names, ◀ ▶ nearest your thumb. */
+.board-bar { flex: none; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.board-bar .bb-group { display: flex; gap: 6px; min-width: 0; }
+.board-bar .menu-pop { top: auto; bottom: calc(100% + 6px); }
+.board-bar .menu-pop button { color: var(--text); font-size: 14px; }
+.board-bar .bb-ic { display: flex; flex: none; }
+.bb-actions { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.board-bar.bb-bar.bb-right .bb-actions, .board-bar.bb-bar.bb-right .bb-actions > .bb-group { flex-direction: row-reverse; }
+.board-bar .bb-btn, .board-bar .menu-trigger.bb-btn {
+  flex: 0 1 auto; min-width: 0; min-height: 40px; padding: 0 12px; gap: 6px; justify-content: center; font-size: 14px; border-radius: 10px;
+}
+.board-bar .bb-btn .bb-word { overflow: hidden; text-overflow: ellipsis; }
+.board-bar .bb-btn svg { width: 18px; height: 18px; }
+.board-bar .bb-btn.primary { min-width: 104px; }
+a.bb-btn, a.bb-cell { display: inline-flex; align-items: center; text-decoration: none; color: var(--text); }
+a.bb-btn:hover, a.bb-cell:hover { text-decoration: none; }
+a.bb-btn.primary, a.bb-cell.primary { color: #fff; }
+a.bb-btn { border: 1px solid var(--border); background: var(--panel2); border-radius: 10px; }
+a.bb-btn.primary { background: var(--accent-strong); border-color: var(--accent-strong); font-weight: 650; }
+.bb-actions .add-msg { flex: 0 1 auto; min-width: 0; min-height: 40px; display: inline-flex; align-items: center; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bb-nav { display: flex; gap: 5px; }
+.board-bar.bb-left .bb-nav { flex-direction: row-reverse; }
+.bb-arrows { flex: 1 1 0; display: flex; gap: 5px; min-width: 0; }
+.board-bar button.bb-step {
+  flex: 1 1 0; min-width: 0; height: 46px; min-height: 0; padding: 0; justify-content: center; align-items: center;
+  background: var(--panel2); border: 1px solid var(--border-soft); border-radius: 10px; color: var(--text);
+}
+.board-bar button.bb-step:hover:not(:disabled) { background: var(--panel3); }
+.board-bar button.bb-step:disabled { background: transparent; color: var(--faint); }
+.board-bar .bb-step svg { width: 25px; height: 25px; stroke-width: 2.1; }
+.bb-nav > .menu { flex: 0 0 52px; display: flex; }
+.bb-nav > .menu > .bb-step { width: 100%; }
+/* Named buttons: one row in a box of its own, each button an icon over its name. */
+.board-bar.bb-named {
+  flex-direction: row; align-items: stretch; gap: 2px; padding: 3px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 12px;
+}
+.board-bar.bb-named.bb-left { flex-direction: row-reverse; }
+.board-bar.bb-named.bb-right > .bb-group:not(.bb-arrows) { flex-direction: row-reverse; }
+.board-bar.bb-named > .bb-group { gap: 2px; flex: 1 1 0; }
+.board-bar.bb-named > .bb-group:empty { display: none; }
+.board-bar.bb-named > .bb-group:has(> :nth-child(2)) { flex-grow: 2; }
+.board-bar.bb-named > .bb-group:has(> :nth-child(3)) { flex-grow: 3; }
+.board-bar.bb-named > .menu, .board-bar.bb-named > .bb-cell { flex: 1 1 0; min-width: 0; display: flex; }
+.board-bar button.bb-cell, .board-bar a.bb-cell, .board-bar .menu-trigger.bb-cell {
+  flex: 1 1 0; min-width: 0; height: 50px; min-height: 0; padding: 3px 2px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: none; border: none; border-radius: 9px; color: var(--muted); font-size: 11px; font-weight: 650; line-height: 1.1;
+}
+.board-bar .bb-cell .bb-ic { color: var(--text); }
+.board-bar .bb-cell svg { width: 23px; height: 23px; }
+.board-bar .bb-cell .bb-word { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-bar button.bb-cell:hover:not(:disabled), .board-bar .menu-trigger.bb-cell:hover:not(:disabled) { background: var(--panel2); color: var(--text); }
+.board-bar .bb-cell.primary, .board-bar button.bb-cell.primary:hover:not(:disabled) { background: var(--accent-strong); color: #fff; }
+.board-bar .bb-cell.primary .bb-ic { color: #fff; }
+.board-bar button.bb-cell:disabled { background: none; color: var(--faint); }
+.board-bar button.bb-cell:disabled .bb-ic { color: var(--faint); }
+.board-bar.bb-named .add-msg { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; text-align: center; white-space: normal; font-size: 10.5px; line-height: 1.15; padding: 2px 4px; border-radius: 9px; }
+
+/* Choosing the layout (Settings → Board, Getting started): a drawing of each, its name and a line. */
+.bl-choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+button.bl-option {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; padding: 10px 8px 9px; white-space: normal; text-align: center;
+  background: var(--panel2); border: 1px solid var(--border-soft); border-radius: var(--radius); color: var(--text); font-weight: 400; line-height: 1.3;
+}
+button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.bl-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bl-name { font-weight: 700; font-size: 13.5px; }
+.bl-check { color: var(--accent); }
+.bl-line { font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.bl-preview { flex: none; }
+.blp-frame { fill: var(--bg); stroke: var(--border); stroke-width: 1.2; }
+.blp-light { fill: #e8d8b4; }
+.blp-dark { fill: #b9a27c; }
+.blp-strip { fill: var(--panel3); }
+.blp-btn { fill: var(--muted); opacity: 0.55; }
+.blp-arrow { fill: var(--text); opacity: 0.6; }
+.blp-main { fill: var(--accent); }
+.blp-text { fill: var(--faint); }
+/* The board's buttons in a bar at the foot: the board leaves room for it (it gets smaller only on a short screen). */
+.train-phone.bb-bar { --tp-reserve: 336px; }
+.train-phone.bb-named { --tp-reserve: 300px; }
+/* Puzzles (and an endgame drill) on a phone: compact, the small buttons at the strip's end on your thumb's side, the
+   main one nearest it; in a bar at the foot, the board leaves room for it. */
+.pp-strip { gap: 6px; align-items: flex-end; }
+.pp-strip.left { flex-direction: row-reverse; }
+.pp-strip > .ps-strip-buttons { flex-direction: row; align-items: flex-end; }
+.pp-strip.right > .ps-main { flex-direction: row-reverse; }
+.pp-strip .strip-btn { height: 40px; }
+.puzzle-phone > .give-up-confirm { margin-top: 5px; }
+.puzzle-phone.bb-bar { --pp-reserve: 312px; }
+.puzzle-phone.bb-named { --pp-reserve: 280px; }
+/* An endgame drill's moves in the strip's place (BoardRow), scrolled to the latest. */
+.bb-line {
+  flex: 1 1 0; min-width: 0; height: 40px; display: flex; flex-direction: row-reverse; align-items: center; overflow-x: auto; scrollbar-width: none;
+  padding: 0 10px; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px; font-size: 14px; white-space: nowrap;
+}
+.bb-line::-webkit-scrollbar { display: none; }
+.bb-row .ps-strip-buttons > .menu { display: flex; }
+.bb-row .ps-strip-buttons > .menu > .strip-btn { height: 40px; font-size: 18px; }
+.bb-row .menu-pop { top: auto; bottom: calc(100% + 6px); }
+.endgame-phone.bb-named { --pp-reserve: 212px; }
+.endgame-phone.bb-bar { --pp-reserve: 210px; }
+.bb-line > span { margin-right: auto; }
+.gs-layouts { margin-top: 8px; }

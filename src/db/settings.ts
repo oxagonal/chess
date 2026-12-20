@@ -115,6 +115,15 @@ export interface AppSettings {
   trainRecallPlans: boolean;
   /** Phones: the main buttons of a bottom row on the right, for your right thumb. */
   thumbRight: boolean;
+  /**
+   * How the buttons around a phone's board are laid out, on every board (components/BoardButtons): `compact`, the
+   * move strip with small buttons at its end and no bar at the bottom; `bar`, big ⏮ ◀ ▶ ⏭ and ⋯ in a bar along the
+   * bottom with the main buttons named above it; `named`, one bar of icons with their names. On an iPad it also
+   * picks the strip (compact) or the arrows under a studio's board. Synced, like the thumb.
+   */
+  boardLayout: 'compact' | 'bar' | 'named';
+  /** A layout was picked (Getting started ticks its step). */
+  boardLayoutPicked: boolean;
   /** Moves written with piece icons (figurines, like Chess.com's) instead of letters: Nf3 as ♘f3. */
   moveIcons: boolean;
   /**
@@ -273,6 +282,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   puzzleBudgetMin: 5,
   trainRecallPlans: true,
   thumbRight: false,
+  boardLayout: 'compact',
+  boardLayoutPicked: false,
   moveIcons: false,
   hideRatings: true,
   hideGettingStarted: false,

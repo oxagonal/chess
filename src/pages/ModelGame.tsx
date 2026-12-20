@@ -6,6 +6,8 @@ import { saveStudy, updateModelGame, useModelGame } from '../db/modelGames';
 import { Board, type Arrow } from '../components/Board';
 import { useBoardScale } from '../components/BoardGrip';
 import { SIDE_BUTTONS_COL, SIDE_WHEEL } from '../components/PhoneStudio';
+import { BoardBar, useBoardLayout } from '../components/BoardButtons';
+import { BoardControls, StepButtons } from '../components/BoardControls';
 import { modelGamesHref } from '../components/ModelGames';
 import { Empty } from '../components/ui';
 import { MoveStrip, StripButton, useStripBeside } from '../components/MoveStrip';
@@ -189,10 +191,13 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   }, [stepBack, stepForward]);
 
   const phone = useMediaQuery(PHONE_QUERY);
+  // The buttons around the board (Settings → Board): at the strip's end (compact) or in a bar at the foot.
+  const layout = useBoardLayout();
+  const bars = layout !== 'compact';
   const boardSize = useBoardScale('model', () => {
     // (Soft stops where the move strip just fits beside the board: buttons under it, or in a column of their own.)
     const w = phoneBox.current?.clientWidth;
-    return w ? [w - 8 - SIDE_WHEEL, w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL] : [];
+    return w ? [w - 8 - SIDE_WHEEL, ...(bars ? [] : [w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL])] : [];
   });
   // On a phone, the move strip beside the board when it's small enough (on your thumb's side), else under it.
   const phoneBox = useRef<HTMLDivElement>(null);
@@ -243,22 +248,25 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
     <span className="muted">Starting position</span>
   );
 
+  // Under the board on a computer: the studio's move buttons (start, back, forward, back to where you are).
   const navBar = (
-    <div className="row train-nav">
-      <button className="small" onClick={() => setView(0)} disabled={!ply || view === 0} title="Start of the game" aria-label="Start of the game">
-        ⏮
-      </button>
-      <button className="small" onClick={stepBack} disabled={!ply || view === 0} title="Back (←)" aria-label="Back">
-        ◀
-      </button>
-      <button className="small" onClick={stepForward} disabled={!looking} title="Forward (→)" aria-label="Forward">
-        ▶
-      </button>
-      <button className="small" onClick={() => setView(null)} disabled={!looking} title="Back to where you are" aria-label="Back to where you are">
-        ⏭
-      </button>
+    <>
+      <BoardControls
+        moves={
+          <StepButtons
+            first={() => setView(0)}
+            back={stepBack}
+            forward={stepForward}
+            last={() => setView(null)}
+            atStart={!ply || view === 0}
+            atEnd={!looking}
+            firstTitle="Start of the game"
+            lastTitle="Back to where you are"
+          />
+        }
+      />
       {looking && <span className="muted small">Looking back. ▶ or ⏭ to carry on.</span>}
-    </div>
+    </>
   );
 
   const feedbackBox = (
@@ -347,9 +355,35 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
       </a>
     </div>
   );
+  // The bottom-bar layouts: the same buttons named, End in ⋯, and the arrows, in a bar at the foot.
+  const bar = bars && (
+    <BoardBar
+      layout={layout}
+      className="tp-bar"
+      steps={{
+        first: () => setView(0),
+        back: stepBack,
+        forward: stepForward,
+        last: () => setView(null),
+        canBack: ply > 0 && view !== 0,
+        canForward: looking,
+        firstTitle: 'Start of the game',
+        lastTitle: 'Back to where you are',
+      }}
+      actions={
+        done
+          ? [{ id: 'back', label: 'Back to the chapter', short: 'The chapter', icon: BAR_ICONS.next, primary: true, href: back }]
+          : [
+              { id: 'show', label: 'Show the move', short: 'Show move', icon: BAR_ICONS.hint, onClick: showMove, disabled: !yours || shown !== null || looking },
+              { id: 'skip', label: 'Skip to end: play the rest of the game without guessing', short: 'Skip to end', icon: BAR_ICONS.skip, side: true, onClick: skipToEnd },
+            ]
+      }
+      menu={!done && <button onClick={() => (window.location.href = back)}>End: back to the chapter</button>}
+    />
+  );
   if (phone)
     return (
-      <div className={`train-phone mg-phone ${done ? 'mg-done' : ''}`} ref={phoneBox}>
+      <div className={`train-phone mg-phone bb-${layout} ${done ? 'mg-done' : ''}`} ref={phoneBox}>
         <div className="tp-status">
           <div className="row">
             <b className="mg-title">{players(true)}</b>
@@ -364,7 +398,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
         <div className={`tp-board-row ${beside ? (thumbRight ? 'right' : 'left') : ''}`}>
           {/* Beside a smaller board: the move strip on your thumb's side, its buttons above it; with room for both, the
               buttons in a column on the board's other side, low down (the board nearer your thumb), as in the builder. */}
-          {beside && besideWide && (
+          {beside && besideWide && !bars && (
             <div className="tp-far-buttons">
               {phoneExtras}
               {phoneButtons}
@@ -375,8 +409,8 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
           </div>
           {beside && (
             <div className="tp-side-strip">
-              {!besideWide && phoneExtras}
-              {!besideWide && phoneButtons}
+              {!besideWide && !bars && phoneExtras}
+              {!besideWide && !bars && phoneButtons}
               {phoneStrip(true)}
             </div>
           )}
@@ -385,8 +419,8 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
         {!beside && (
           <div className="tp-strip">
             {phoneStrip(false)}
-            {phoneExtras}
-            {phoneButtons}
+            {!bars && phoneExtras}
+            {!bars && phoneButtons}
           </div>
         )}
         <div className="tp-info">
@@ -398,6 +432,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
           )}
           {end || feedbackBox}
         </div>
+        {bar}
       </div>
     );
 

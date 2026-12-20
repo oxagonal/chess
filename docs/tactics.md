@@ -56,8 +56,10 @@ Puzzles, and the mistakes from your games as puzzles.
   Lichess puzzle rating and, if you let them, count toward it. Every puzzle is kept in your history with
   the time it took (synced), for the balance of the three. On a phone a block is one screen, like training:
   the block's bar (with the way back to the home), the board as big as the screen allows (your clock in your
-  player strip), a box with what to do and your line, and the buttons at the bottom (Check, Take back, the
-  arrows and Solution). After the first puzzle of a session, what to do is one line. After a miss the box
+  player strip), the move strip under it, a box with what to do and your line, and the buttons where the board
+  layout puts them (Settings → Board: small icons at the strip's end in Compact, named in a bar along the bottom
+  with the arrows in the others): Check, Take back beside it, Solution at the far end. "Show the solution?" takes
+  their place while it asks. After the first puzzle of a session, what to do is one line. After a miss the box
   shows the solution first, then why you missed it (six choices, two rows); the end of a block keeps its
   buttons at the bottom too.
 

@@ -14,7 +14,8 @@ import { Board } from './Board';
 import { useBoardScale } from './BoardGrip';
 import { EndgameAnalysis } from './EndgameAnalysis';
 import { AskFirst, ClockFace, DrillNote, LineQuiz, useDrillClock } from './EndgameParts';
-import { MoreMenu } from './ui';
+import { BoardBar, BoardMenu, BoardRow, useBoardLayout, type BoardAction } from './BoardButtons';
+import { ACTION_ICONS, BAR_ICONS } from './icons';
 import { TodayNext } from './TodayCard';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
 import { clockFor, evalFor, opponentText, whiteSide, outcomeOf, practicalByTablebase, practicalVerdict, TB_PIECES, timedNow, type EndgameProgress, type PracticalVerdict } from '../lib/endgame';
@@ -133,6 +134,7 @@ function Practical({
   const clock = useDrillClock(timed, playing && yourTurn && !thinking, clockFor({ practical: true }));
   const yourMoves = line.filter((_, i) => i > 0 && line[i - 1].pos.turn === you).length;
   const startPly = (start.fullmoves - 1) * 2 + (start.turn === 'black' ? 1 : 0);
+  const layout = useBoardLayout();
 
   useEffect(() => {
     if (clock.out && !over) {
@@ -303,7 +305,8 @@ function Practical({
         </div>
       )}
       {thinking && !over && <div className="muted small">Stockfish is thinking…</div>}
-      {sans.length > 0 && <div className="mono small">{formatLine(sans, startPly)}</div>}
+      {/* (On a phone the moves are under the board.) */}
+      {!phone && sans.length > 0 && <div className="mono small">{formatLine(sans, startPly)}</div>}
       {over && lastEval !== undefined && Math.abs(lastEval) < 10_000 && <div className="muted small">Stockfish’s last evaluation: {whiteSide(you === 'white' ? lastEval : -lastEval)}.</div>}
       {hint && drill.hint && <div className="note small">{drill.hint}</div>}
       {drill.progress?.note && asked && <div className="note small">Your note: {drill.progress.note}</div>}
@@ -325,12 +328,14 @@ function Practical({
         Hint
       </button>
     ),
-    playing && yourMoves > 0 && (
-      <button key="back" className="small" onClick={takeBack} disabled={thinking} title="Take your last move back (then it isn’t clean)">
-        Take back
-      </button>
-    ),
   ];
+  // Take back: beside the main button, as on every board (then it isn't clean).
+  const canTakeBack = playing && yourMoves > 0;
+  const takeBackButton = canTakeBack && (
+    <button key="back" className="small" onClick={takeBack} disabled={thinking} title="Take your last move back (then it isn’t clean)">
+      Take back
+    </button>
+  );
   const moreButtons = [
     playing && (
       <button key="give-up" className="small ghost" onClick={giveUp}>
@@ -352,6 +357,29 @@ function Practical({
     </button>
   );
 
+  // The same buttons for a phone's layout (Settings → Board): Next or Start again at the end, Go over it, take back,
+  // Help (a menu) at the far end, and ⋯ for the rest.
+  const phoneActions: (BoardAction | false | undefined)[] = [
+    over && hasNext
+      ? { id: 'next', label: 'Next', icon: BAR_ICONS.next, primary: true, onClick: onNext }
+      : over
+      ? { id: 'restart', label: 'Start again', icon: ACTION_ICONS.restart, primary: true, onClick: restart }
+      : undefined,
+    over && { id: 'analysis', label: 'Go over it', icon: ACTION_ICONS.analysis, onClick: () => setAnalysis(true) },
+    canTakeBack && { id: 'takeback', label: 'Take your last move back (then it isn’t clean)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: thinking, onClick: takeBack },
+    helpButtons.some(Boolean) && {
+      id: 'help',
+      label: 'Help',
+      icon: BAR_ICONS.hint,
+      side: true,
+      render: (style) => (
+        <BoardMenu style={style} label="Help" icon={BAR_ICONS.hint}>
+          {helpButtons}
+        </BoardMenu>
+      ),
+    },
+  ];
+
   if (phone)
     return (
       <div className="col puzzles phone endgame-drill">
@@ -368,32 +396,17 @@ function Practical({
               </button>
             )}
           </div>
-          <div className="puzzle-phone endgame-phone">
+          <div className={`puzzle-phone endgame-phone bb-${layout}`}>
             <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
               {boardEl}
             </div>
             {boardSize.grip}
+            <BoardRow layout={layout} line={sans.length ? formatLine(sans, startPly) : <span className="muted">No moves yet</span>} actions={phoneActions} menu={moreButtons} />
             <div className="pp-info">
               {info}
               {fromGame && <div className="muted small">{fromGame}</div>}
             </div>
-            <div className="pp-actions">
-              {over && hasNext ? (
-                <button className="primary" onClick={onNext}>
-                  Next ▸
-                </button>
-              ) : over ? (
-                <button className="primary" onClick={restart}>
-                  Start again
-                </button>
-              ) : null}
-              {goOver}
-              <span className="spacer" />
-              <MoreMenu label="Help" trigger="Help">
-                {helpButtons}
-              </MoreMenu>
-              <MoreMenu label="More">{moreButtons}</MoreMenu>
-            </div>
+            {layout !== 'compact' && <BoardBar layout={layout} actions={phoneActions} menu={moreButtons} />}
           </div>
         </div>
       </div>
@@ -432,6 +445,7 @@ function Practical({
           {info}
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {goOver}
+            {takeBackButton}
             {helpButtons}
             {moreButtons}
           </div>

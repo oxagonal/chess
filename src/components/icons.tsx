@@ -123,6 +123,56 @@ export const BAR_ICONS: Record<'flip' | 'add' | 'skip' | 'hint' | 'end' | 'edit'
   ),
 };
 
+/** The board's other buttons (components/BoardButtons): small, with a name beside or under them in the bar layouts. */
+export const ACTION_ICONS: Record<'check' | 'takeBack' | 'solution' | 'restart' | 'more' | 'play' | 'pause' | 'analysis', ReactNode> = {
+  check: (
+    <Icon>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </Icon>
+  ),
+  takeBack: (
+    <Icon>
+      <path d="M9 14 4.5 9.5 9 5" />
+      <path d="M4.5 9.5H15a4.5 4.5 0 0 1 0 9h-3" />
+    </Icon>
+  ),
+  solution: (
+    <Icon>
+      <path d="M2.5 12s3.5-6.5 9.5-6.5 9.5 6.5 9.5 6.5-3.5 6.5-9.5 6.5S2.5 12 2.5 12z" />
+      <circle cx="12" cy="12" r="2.8" />
+    </Icon>
+  ),
+  restart: (
+    <Icon>
+      <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
+      <path d="M4.5 4.5v4h4" />
+    </Icon>
+  ),
+  more: (
+    <Icon>
+      <circle cx="5.5" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+      <circle cx="18.5" cy="12" r="1.2" fill="currentColor" />
+    </Icon>
+  ),
+  play: (
+    <Icon>
+      <path d="M7.5 5.5v13l11-6.5z" />
+    </Icon>
+  ),
+  pause: (
+    <Icon>
+      <path d="M8.5 5.5v13M15.5 5.5v13" />
+    </Icon>
+  ),
+  analysis: (
+    <Icon>
+      <circle cx="10.5" cy="10.5" r="6" />
+      <path d="M15 15l5 5" />
+    </Icon>
+  ),
+};
+
 /** The move buttons under a board on a computer (chevrons, as Chess.com's), and Fit for the board's pane. */
 export const STEP_ICONS: Record<'first' | 'back' | 'forward' | 'last' | 'fit', ReactNode> = {
   first: (

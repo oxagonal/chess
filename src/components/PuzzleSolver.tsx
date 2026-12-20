@@ -5,6 +5,9 @@ import { EnginePanel } from './EnginePanel';
 import { MaterialBalance } from './MaterialBalance';
 import { MoveTreeView } from './MoveTreeView';
 import { MoveStrip } from './MoveStrip';
+import { BoardBar, SlimButtons, useBoardLayout, type BoardAction } from './BoardButtons';
+import { BoardControls, StepButtons } from './BoardControls';
+import { ACTION_ICONS, BAR_ICONS } from './icons';
 import { isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Color } from '../lib/chess';
 import { updateSettings, useSettings } from '../db/settings';
 import { gradeWritten, MoveTree, restoreTree, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
@@ -177,6 +180,7 @@ export function PuzzleSolver({
   // a word about a move that isn't legal, and what you're typing.
   const settings = useSettings();
   const phone = useMediaQuery(PHONE_QUERY);
+  const layout = useBoardLayout();
   const boardSize = useBoardScale('puzzles');
   const [picked, setPicked] = useState<string>();
   const [promoAsk, setPromoAsk] = useState<{ from: string; to: string }>();
@@ -935,6 +939,23 @@ export function PuzzleSolver({
         {nextLabel}
       </button>
     ));
+  // The same buttons for a phone's layout (Settings → Board): small icons at the strip's end (compact), or named in a
+  // bar at the foot. The main one under your thumb (Check, then Next or Replay), take back beside it, Solution at
+  // the far end.
+  const phoneActions: (BoardAction | false | undefined)[] = [
+    !!checkBtn && { id: 'check', label: "Check your line (when you've written it to the end)", short: 'Check', icon: ACTION_ICONS.check, primary: true, disabled: !writtenMain.length || checking, onClick: check },
+    replayBtn
+      ? { id: 'replay', label: 'Replay the solution: you play your moves, their replies come by themselves', short: 'Replay', icon: ACTION_ICONS.restart, primary: true, onClick: startRelearn }
+      : showMoveBtn
+      ? { id: 'show', label: 'Show the move: an arrow for the solution’s move here', short: 'Show move', icon: BAR_ICONS.hint, onClick: () => setHint(solution[node.ply - tree.get(startId).ply]) }
+      : !relearning && !!nextBtn
+      ? betterMove && better !== 'done'
+        ? { id: 'better', label: locked ? 'Replay the solution first' : `Then find a better move than ${betterMove.played}`, short: 'Better move', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: startBetter }
+        : { id: 'next', label: locked ? 'Replay the solution first' : nextLabel.replace(/\s*[→▸]$/, ''), short: /^next/i.test(nextLabel) ? 'Next' : /^done/i.test(nextLabel) ? 'Done' : 'Finish', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: onNext }
+      : undefined,
+    !!takeBack && { id: 'takeback', label: 'Take back this move and what follows (Backspace)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: !hasMine, onClick: () => nav.current.takeBack() },
+    !!showSolutionBtn && { id: 'solution', label: 'Show the solution (it counts as a miss)', short: 'Solution', icon: ACTION_ICONS.solution, side: true, onClick: () => setConfirmGiveUp(true) },
+  ];
   // (Only a Lichess puzzle is on Lichess: not a position from your game.)
   const lichessLink = /^[A-Za-z0-9]{5}$/.test(p.id) && (
     <a className="btn small" href={`${LICHESS}/training/${p.id}`} target="_blank" rel="noreferrer">
@@ -1060,17 +1081,36 @@ export function PuzzleSolver({
 
   // Phones: one screen between the header and the tab bar, like training — the board as big as the
   // screen allows (players above and below, your clock in your strip), the move strip under it, what to
-  // do and your line in a box that scrolls on its own, and the buttons always at the bottom.
-  if (phone)
+  // do and your line in a box that scrolls on its own. The buttons as everywhere (Settings → Board): small
+  // icons at the strip's end on your thumb's side (compact), or named in a bar at the foot with the arrows.
+  // "Show the solution?" takes their place while it asks.
+  if (phone) {
+    const list = phoneActions.filter((a): a is BoardAction => !!a);
     return (
-      <div className="puzzle-phone">
+      <div className={`puzzle-phone bb-${layout}`}>
         <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
           {strip(opposite(orientation ?? you))}
           {boardEl}
           {strip(orientation ?? you, clockEl)}
         </div>
         {boardSize.grip}
-        <div className="pp-strip">{phoneStrip}</div>
+        {layout === 'compact' && giveUpConfirm ? (
+          giveUpConfirm
+        ) : (
+          <div className={`pp-strip ${settings.thumbRight ? 'right' : 'left'}`}>
+            {phoneStrip}
+            {layout === 'compact' && (
+              <>
+                <div className="ps-strip-buttons ps-extras">
+                  <SlimButtons actions={list.filter((a) => a.side)} />
+                </div>
+                <div className="ps-strip-buttons ps-main">
+                  <SlimButtons actions={list.filter((a) => !a.side)} />
+                </div>
+              </>
+            )}
+          </div>
+        )}
         <div className="pp-info" ref={infoRef}>
           {/* The instructions step aside once you've started writing: room for your line. */}
           {!(mode === 'write' && phase === 'solve' && writtenMain.length > 0 && feedback?.kind === 'info') && feedbackEl}
@@ -1087,19 +1127,17 @@ export function PuzzleSolver({
             </div>
           )}
         </div>
-        {giveUpConfirm || (
-          <div className="pp-actions">
-            {checkBtn}
-            {/* After a miss: replay the solution first, then the next puzzle. */}
-            {replayBtn || showMoveBtn || (!relearning && nextBtn)}
-            {takeBack}
-            <span className="spacer" />
-            {/* (The move strip above steps through the moves.) */}
-            {showSolutionBtn}
-          </div>
-        )}
+        {layout !== 'compact' &&
+          (giveUpConfirm || (
+            <BoardBar
+              layout={layout}
+              steps={{ first: () => go(tree.root), back, forward, last: () => stripLine.length && go(stripLine[stripLine.length - 1].id), canBack: !!node.parent, canForward: tree.children(cursor).length > 0, firstTitle: 'Start of the game' }}
+              actions={list}
+            />
+          ))}
       </div>
     );
+  }
 
   return (
     <div className="board-layout puzzle-layout">
@@ -1107,20 +1145,25 @@ export function PuzzleSolver({
         {strip(opposite(orientation ?? you))}
         {boardEl}
         {strip(orientation ?? you)}
-        <div className="row puzzle-nav">
-          <button onClick={() => go(tree.root)} aria-label="Start of the game" title="Start of the game">
-            ⏮
-          </button>
-          <button onClick={back} aria-label="Back" title="Back (←)">
-            ◀
-          </button>
-          <button onClick={forward} aria-label="Forward" title="Forward (→)">
-            ▶
-          </button>
-          <button onClick={() => go(startId)} title="The puzzle's position">
+        {/* The studio's move buttons, then the puzzle's position. */}
+        <BoardControls
+          moves={
+            <StepButtons
+              first={() => go(tree.root)}
+              back={back}
+              forward={forward}
+              last={() => stripLine.length && go(stripLine[stripLine.length - 1].id)}
+              atStart={!node.parent}
+              atEnd={!tree.children(cursor).length}
+              firstTitle="Start of the game"
+              lastTitle="End of the line"
+            />
+          }
+        >
+          <button className="small bp-text" onClick={() => go(startId)} disabled={cursor === startId} title="The puzzle's position">
             Puzzle
           </button>
-        </div>
+        </BoardControls>
       </div>
       <div className="col puzzle-side" style={{ gap: 10 }}>
         {clockEl}
