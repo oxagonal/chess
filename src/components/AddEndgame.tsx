@@ -114,9 +114,9 @@ function SetupBoard({ fen, onChange, orientation }: { fen: string; onChange: (fe
   );
 }
 
-export function AddEndgame({ editing, onDone }: { editing?: EndgameProgress; onDone: (id?: string) => void }) {
+export function AddEndgame({ editing, initialFen, onDone }: { editing?: EndgameProgress; /** A position to start from (e.g. from a game's review). */ initialFen?: string; onDone: (id?: string) => void }) {
   const [paste, setPaste] = useState('');
-  const [fen, setFen] = useState(editing?.fen ?? EMPTY);
+  const [fen, setFen] = useState(editing?.fen ?? initialFen ?? EMPTY);
   const [goal, setGoal] = useState<'win' | 'draw'>(editing?.goal ?? 'win');
   const [title, setTitle] = useState(editing?.custom?.title ?? '');
   const [url, setUrl] = useState(editing?.custom?.url ?? '');

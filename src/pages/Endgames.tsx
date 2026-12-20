@@ -141,6 +141,7 @@ export function EndgamesPage({ route }: PageProps) {
       <AddEndgame
         key={editId ?? 'new'}
         editing={editId ? progress.get(editId) : undefined}
+        initialFen={route.query.get('fen') ?? undefined}
         onDone={(id) => (id && !editId ? replaceHash(endgameHref(id)) : navigate('endgames'))}
       />
     );

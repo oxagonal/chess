@@ -4,6 +4,7 @@ import { QuickReview, type PrepSummary } from '../components/QuickReview';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
 import type { Chess } from 'chessops/chess';
+import { makeFen } from 'chessops/fen';
 import { db } from '../db/db';
 import { lineTarget, markForgotten } from '../db/repertoire';
 import { sourcesOf } from '../lib/chapters';
@@ -39,9 +40,10 @@ import { EvalBar } from '../components/EvalBar';
 import { PositionButtons, PositionMenuItems } from '../components/PositionTools';
 import { PANE_ICONS } from '../components/paneIcons';
 import { BoardControls, PaneButton, StepButtons, useBoardWidth } from '../components/BoardControls';
-import { BoardBar, useBoardLayout } from '../components/BoardButtons';
+import { ActionButton, BoardBar, SlimButtons, useBoardLayout, type BoardAction } from '../components/BoardButtons';
 import { MoveStrip } from '../components/MoveStrip';
-import { BAR_ICONS, STEP_ICONS } from '../components/icons';
+import { BAR_ICONS, NAV_ICONS, STEP_ICONS } from '../components/icons';
+import { divide } from '../lib/divider';
 import { MoveNote } from '../components/MoveNote';
 import { NoteText } from '../components/NoteText';
 import { noteLineView, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
@@ -162,7 +164,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       sans.push(r.san);
       pos = r.pos;
     }
-    return { positions, ucis, sans };
+    return { positions, ucis, sans, division: divide(positions.map((p) => p.board)) };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [movesKey]);
 
@@ -253,6 +255,35 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const prepEndPly = devPly ?? (r.kind === 'end-of-prep' ? r.bookPlies : undefined);
   const last = replay.positions.length - 1;
   const cur = Math.min(cursor ?? devPly ?? Math.min(r.bookPlies, last), last);
+  // The game's phases, as Lichess divides a game for its review (lib/divider), with the middlegame never before
+  // your prep is over (a game that left your prep early, on a 1-in-100 move, is still in the opening until the
+  // position says otherwise). One button follows the phase: your prep in the builder, the structure in
+  // Positional, the position in Endgames to practice.
+  const endStart = replay.division.end ?? Infinity;
+  const middleStart = Math.max(replay.division.middle ?? endStart, prepEndPly ?? 0);
+  const phase = cur >= endStart ? 'endgame' : cur >= middleStart ? 'middlegame' : 'opening';
+  const phaseAction: BoardAction =
+    phase === 'opening'
+      ? {
+          id: 'phase',
+          label: 'Open this position in the builder',
+          short: 'Builder',
+          icon: NAV_ICONS.repertoire,
+          onClick: () => {
+            const sans = replay.sans.slice(0, cur);
+            choosePhoneTab('builder', 'explorer');
+            void lineTarget(game.userColor, sans).then((id) => navigate(`repertoire/${id}`, { line: sans.join(' ') }));
+          },
+        }
+      : phase === 'middlegame'
+        ? { id: 'phase', label: 'The pawn structures your games reach, and their plans (Positional)', short: 'Positional', icon: PANE_ICONS.overview, onClick: () => navigate('positional') }
+        : {
+            id: 'phase',
+            label: 'Practice this endgame: add it to your endgame positions',
+            short: 'Endgame',
+            icon: PANE_ICONS.tablebase,
+            onClick: () => navigate('endgames', { add: '1', fen: makeFen(replay.positions[cur].toSetup()) }),
+          };
   /** Go to a move of the game itself (side lines stay in the scoresheet). */
   const goTo = (ply: number) => {
     setCursor(Math.max(0, Math.min(last, ply)));
@@ -1175,6 +1206,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
                   canBack: plyHere > 0,
                   canForward: inLine ? at < selLine.sans.length : cur < last,
                 }}
+                actions={[phaseAction]}
                 menu={gameMenu}
               />
             )
@@ -1182,9 +1214,12 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           extras={
             // The game itself: when and where it was played, and its links.
             layout === 'compact' && (
-              <MoreMenu label="Game" triggerClass="strip-btn">
-                {gameMenu}
-              </MoreMenu>
+              <>
+                <SlimButtons actions={[phaseAction]} />
+                <MoreMenu label="Game" triggerClass="strip-btn">
+                  {gameMenu}
+                </MoreMenu>
+              </>
             )
           }
         />
@@ -1217,6 +1252,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
         </h1>
         <span className="muted small">{fmtDate(game.playedAt)}</span>
         <span className="spacer" />
+        <ActionButton a={phaseAction} style="labeled" className="small" />
         <button className="small ghost" onClick={() => setLayoutVersion((v) => v + 1)} title="Back to the standard arrangement of panels">
           Reset layout
         </button>

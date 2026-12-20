@@ -66,4 +66,12 @@ Downloading your games, and reviewing them.
   a game finds them as you left them; a game still to review says *To review*. Recent games scroll inside their
   box (its header staying on top, more coming in as you near the end), so what's under it is close.
 
+- **One button for where you are in the game** (game review: by the move strip or in the bottom bar on a phone, in the
+  header on a computer): **Builder** in the opening (the position in your repertoire), **Positional** in the
+  middlegame (the pawn structures your games reach) and **Endgame** in the endgame (the position added to your
+  endgame positions to practice, from *+ Add a position*). The phases are Lichess's, worked out the way its game review
+  does (scalachess's Divider: the middlegame when 10 or fewer pieces besides kings and pawns are left, a back rank
+  empties or the armies mix; the endgame at 6 or fewer), with the middlegame never starting before your prep is over:
+  a game that left your prep early, on a rare move, stays in the opening until the position says otherwise.
+
 [← Back to the README](../README.md)
