@@ -20,7 +20,6 @@ import type { Color } from '../lib/chess';
 import { PuzzleSolver, type SolverSnapshot } from '../components/PuzzleSolver';
 import { nameParts } from '../lib/openingNames';
 import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, stepDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
-import { isFinishPuzzle } from '../lib/finishIt';
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
@@ -1243,13 +1242,14 @@ function History({ hideRating, noRatings = false }: { hideRating: boolean; noRat
  */
 function gameCardProps(card: TacticCard | undefined) {
   const g = card?.game;
-  // Where a Finish it slipped: any move that keeps the edge counts, not just Stockfish's.
-  if (card && isFinishPuzzle(card.puzzle)) {
+  // A card from Finish it (since removed: the move where a won position slipped): any move that keeps the
+  // edge counts, not just Stockfish's.
+  if (card?.puzzle.puzzle.id.startsWith('finish-')) {
     const you = puzzleStart(card.puzzle)?.color;
     return you
       ? {
           judgeAlt: (key: string, uci: string) => holdsUp(key, uci, undefined, you, card.puzzle.puzzle.solution[0]),
-          gameNote: <span className="muted small">From Finish it: the move where a won position slipped.</span>,
+          gameNote: <span className="muted small">The move where a won position slipped: find one that keeps the edge.</span>,
         }
       : {};
   }

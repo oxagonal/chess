@@ -17,7 +17,7 @@ import { AskFirst, ClockFace, DrillNote, LineQuiz, useDrillClock } from './Endga
 import { MoreMenu } from './ui';
 import { TodayNext } from './TodayCard';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
-import { clockFor, evalFor, opponentText, whiteSide, outcomeOf, practicalByTablebase, practicalVerdict, TB_PIECES, timedNow, type DrillClock, type EndgameProgress, type PracticalVerdict } from '../lib/endgame';
+import { clockFor, evalFor, opponentText, whiteSide, outcomeOf, practicalByTablebase, practicalVerdict, TB_PIECES, timedNow, type EndgameProgress, type PracticalVerdict } from '../lib/endgame';
 import { fmtSeconds } from '../lib/endgameGames';
 import { useSettings } from '../db/settings';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
@@ -45,19 +45,9 @@ export interface PracticalProps {
   onBack: () => void;
   onNext: () => void;
   hasNext: boolean;
-  /**
-   * Win back your points: the level played (Stockfish's strength and time to think, the clock, the
-   * opponent in words), not your endgame settings; no question before the first move. A clean finish
-   * wins the level back (recordTry).
-   */
-  level?: { n: number; elo: number; movetime?: number; clock?: DrillClock; opponent: string; name: string };
-  /** The line after a finish, in place of when it comes back. */
-  onFinish?: (v: PracticalVerdict, clean: boolean) => string | undefined;
-  backLabel?: string;
-  nextLabel?: string;
 }
 
-export interface Ply {
+interface Ply {
   pos: Chess;
   uci?: string;
   san?: string;
@@ -72,7 +62,7 @@ const startOf = (fen: string): Chess | undefined => {
 };
 
 /** How the board itself ended it, if it did: mate, stalemate, not enough to mate, a third repetition, 50 moves. */
-export function boardEnd(pos: Chess, hist: Ply[], you: Color, goal: 'win' | 'draw'): PracticalVerdict | undefined {
+function boardEnd(pos: Chess, hist: Ply[], you: Color, goal: 'win' | 'draw'): PracticalVerdict | undefined {
   if (pos.isCheckmate()) return pos.turn === you ? { result: 'slipped', why: 'Checkmate: you’re mated.' } : { result: 'done', why: 'Checkmate.' };
   const drawn = pos.isStalemate()
     ? 'Stalemate'
@@ -87,8 +77,7 @@ export function boardEnd(pos: Chess, hist: Ply[], you: Color, goal: 'win' | 'dra
   return goal === 'draw' ? { result: 'done', why: `${drawn}: drawn. You held it.` } : { result: 'slipped', why: `${drawn}: it’s a draw, and the win is gone.` };
 }
 
-export function PracticalDrill(props: PracticalProps) {
-  const { drill, onBack, level } = props;
+export function PracticalDrill({ drill, onBack, onNext, hasNext }: PracticalProps) {
   const settings = useSettings();
   const start = useMemo(() => startOf(drill.fen), [drill.fen]);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -100,13 +89,13 @@ export function PracticalDrill(props: PracticalProps) {
     return (
       <div className="col" style={{ gap: 10 }}>
         <button className="small ghost" onClick={onBack}>
-          {props.backLabel ?? '‹ Endgames'}
+          ‹ Endgames
         </button>
         <div className="panel">This position can’t be played: it isn’t a legal position that’s still going.</div>
       </div>
     );
   if (!quizDone) return <LineQuiz start={start} line={drill.line!} title={drill.title} onDone={() => setQuizDone(true)} onSkip={() => setQuizDone(true)} />;
-  return <Practical key={`${drill.fen}:${level?.n ?? ''}`} {...props} start={start} elo={level?.elo ?? settings.endgameElo} timedOn={settings.endgameClock} phone={phone} boardSize={boardSize} />;
+  return <Practical key={drill.fen} start={start} drill={drill} elo={settings.endgameElo} timedOn={settings.endgameClock} phone={phone} boardSize={boardSize} onBack={onBack} onNext={onNext} hasNext={hasNext} />;
 }
 
 function Practical({
@@ -119,20 +108,15 @@ function Practical({
   onBack,
   onNext,
   hasNext,
-  level,
-  onFinish,
-  backLabel = '‹ Endgames',
-  nextLabel = 'Next ▸',
 }: PracticalProps & { start: Chess; elo: number; timedOn: boolean; phone: boolean; boardSize: ReturnType<typeof useBoardScale> }) {
   const you = start.turn;
   const goalText = `${sideName(you)} to play and ${drill.goal}`;
   const reviewing = (drill.progress?.tries ?? 0) > 0;
-  const oppText = level?.opponent ?? opponentText(elo);
-  const [asked, setAsked] = useState(!reviewing || !!level);
+  const [asked, setAsked] = useState(!reviewing);
   const [line, setLine] = useState<Ply[]>([{ pos: start }]);
   const [evals, setEvals] = useState<number[]>([]);
   const [verdict, setVerdict] = useState<PracticalVerdict>();
-  const [feedback, setFeedback] = useState<{ kind: 'info' | 'good' | 'bad' | 'done'; text: string }>({ kind: 'info', text: `${goalText}. ${oppText}.` });
+  const [feedback, setFeedback] = useState<{ kind: 'info' | 'good' | 'bad' | 'done'; text: string }>({ kind: 'info', text: `${goalText}. ${opponentText(elo)}.` });
   const [thinking, setThinking] = useState(false);
   const [arrow, setArrow] = useState<string>();
   const [hint, setHint] = useState(false);
@@ -145,16 +129,15 @@ function Practical({
   const yourTurn = cur.pos.turn === you;
   const over = !!verdict;
   const playing = asked && !over && !analysis;
-  const timed = level ? !!level.clock : timedOn && timedNow(drill.progress);
-  const [drillClock] = useState(() => level?.clock ?? clockFor({ practical: true }));
-  const clock = useDrillClock(timed, playing && yourTurn && !thinking, drillClock);
+  const timed = timedOn && timedNow(drill.progress);
+  const clock = useDrillClock(timed, playing && yourTurn && !thinking, clockFor({ practical: true }));
   const yourMoves = line.filter((_, i) => i > 0 && line[i - 1].pos.turn === you).length;
   const startPly = (start.fullmoves - 1) * 2 + (start.turn === 'black' ? 1 : 0);
 
   useEffect(() => {
     if (clock.out && !over) {
       late.current = true;
-      setFeedback({ kind: 'bad', text: level ? 'Out of time. Play on, but this level won’t count.' : 'Out of time. Play on, but it comes back tomorrow.' });
+      setFeedback({ kind: 'bad', text: 'Out of time. Play on, but it comes back tomorrow.' });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clock.out]);
@@ -163,12 +146,12 @@ function Practical({
     setVerdict(v);
     setThinking(false);
     const clean = v.result === 'done' && !helped && !wrongAnswer.current && !late.current && !opts.gaveUp;
-    void recordTry(drill.id, clean, drill.progress, clean && level ? level.n : undefined);
-    const tail = onFinish?.(v, clean) ?? (clean
+    void recordTry(drill.id, clean, drill.progress);
+    const tail = clean
       ? 'Clean: it comes back in a while.'
       : v.result === 'done'
         ? `${helped ? 'You had help' : late.current ? 'You ran out of time' : 'You got the result wrong first'}, so it comes back tomorrow.`
-        : 'It comes back tomorrow.');
+        : 'It comes back tomorrow.';
     setFeedback({ kind: v.result === 'done' ? 'done' : 'bad', text: `${v.why} ${tail}` });
   };
 
@@ -201,7 +184,7 @@ function Practical({
     let off = false;
     setThinking(true);
     const fen = makeFen(cur.pos.toSetup());
-    opponentMove(fen, elo, level?.movetime).then(async (r) => {
+    opponentMove(fen, elo).then(async (r) => {
       if (off) return;
       if (!r) {
         setThinking(false);
@@ -305,7 +288,7 @@ function Practical({
           onDone={(a) => {
             wrongAnswer.current = !a.ok;
             setAsked(true);
-            setFeedback({ kind: a.ok ? 'good' : 'bad', text: `${a.text} ${oppText}.` });
+            setFeedback({ kind: a.ok ? 'good' : 'bad', text: `${a.text} ${opponentText(elo)}.` });
           }}
         />
       ) : (
@@ -328,7 +311,7 @@ function Practical({
       {over && drill.game && (
         <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />
       )}
-      {over && !level && <TodayNext after="endgame" className="small" />}
+      {over && <TodayNext after="endgame" className="small" />}
     </>
   );
   const helpButtons = [
@@ -375,13 +358,13 @@ function Practical({
         <div className="pz-live">
           <div className="row pz-toolbar eg-bar">
             <button className="btn small ghost" onClick={onBack}>
-              {backLabel}
+              ‹ Endgames
             </button>
             <b className="eg-title">{drill.title}</b>
             <ClockFace clock={clock} running={playing && yourTurn} />
             {hasNext && (
               <button className="small" onClick={onNext}>
-                {nextLabel}
+                Next ▸
               </button>
             )}
           </div>
@@ -397,7 +380,7 @@ function Practical({
             <div className="pp-actions">
               {over && hasNext ? (
                 <button className="primary" onClick={onNext}>
-                  {nextLabel}
+                  Next ▸
                 </button>
               ) : over ? (
                 <button className="primary" onClick={restart}>
@@ -422,21 +405,20 @@ function Practical({
       <div className="col endgame-side" style={{ gap: 10 }}>
         <div className="row">
           <button className="small ghost" onClick={onBack}>
-            {backLabel}
+            ‹ Endgames
           </button>
           <span className="spacer" />
           <ClockFace clock={clock} running={playing && yourTurn} />
           {hasNext && (
             <button className={`small ${over ? 'primary' : ''}`} onClick={onNext}>
-              {nextLabel}
+              Next ▸
             </button>
           )}
         </div>
         <div className="panel col" style={{ gap: 8 }}>
           <h2 style={{ margin: 0 }}>{drill.title}</h2>
           <div className="muted small">
-            {level && <b>Level {level.n}, {level.name}. </b>}
-            {goalText}. {oppText}. Judged by the result: {drill.goal === 'win' ? 'get it clearly won (or down to a tablebase win)' : `hold it level for ${20} moves`}.
+            {goalText}. {opponentText(elo)}. Judged by the result: {drill.goal === 'win' ? 'get it clearly won (or down to a tablebase win)' : `hold it level for ${20} moves`}.
             {fromGame && <> {fromGame}</>}
             {drill.url && (
               <>

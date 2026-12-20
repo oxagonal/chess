@@ -2745,23 +2745,6 @@ a.study-part.current { background: var(--panel3); box-shadow: inset 3px 0 0 var(
 /* Games: your games' mistakes to solve again. */
 .game-mistakes { padding: 12px 14px; }
 
-/* Win back your points: the tally, a row per position (small board, what happened, levels). */
-.wb-tally { font-size: 20px; }
-.wb-bar { height: 8px; border-radius: 4px; background: var(--panel2); overflow: hidden; }
-.wb-bar > span { display: block; height: 100%; border-radius: 4px; background: var(--good, #5aa45a); }
-.wb-row { gap: 12px; align-items: flex-start; padding: 10px 12px; }
-.wb-board { flex: none; width: 96px; height: 96px; }
-.wb-levels { display: inline-flex; gap: 4px; }
-.wb-levels > span { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); }
-.wb-levels > span.on { background: #e2b13c; border-color: #e2b13c; }
-.winback-prompt { padding: 10px 12px; }
-/* Finish it: a won puzzle played on against Stockfish. */
-.finish-board { width: 100%; max-width: min(560px, calc(100dvh - 300px)); min-width: 260px; margin: 0 auto; }
-@media (max-width: 700px) { .finish-board { max-width: 100%; min-width: 0; } }
-@media (max-width: 700px) {
-  .wb-board { width: 76px; height: 76px; }
-}
-
 /* Openings overview: the way into Out of book. */
 a.oob-link { align-items: center; gap: 12px; color: var(--text); text-decoration: none; }
 a.oob-link:hover { background: var(--panel2); }

@@ -30,13 +30,7 @@ Puzzles, and the mistakes from your games as puzzles.
   yourself — your moves, their replies played for you, a hint arrow when you go wrong — before the next
   puzzle; doing it sticks better than watching it. The missed puzzle then comes back to solve again cold,
   spaced (the next day, then 3, 7 and 30 days), mixed into your blocks and never rated; solved twice in a
-  row within your time, it's done. **Finish it**: a puzzle you solved that ends in a clear edge (2 pawns or more by
-  Stockfish's look at where it ends) offers *Finish it*: play it on against Stockfish (at your practical-endgame
-  strength) for up to 15 of your moves. It's done at a forced mate, an overwhelming edge (15 pawns, for two of its
-  replies), or 15 moves still clearly better (1.5 pawns up); it slips once the edge is gone (under half a pawn,
-  or under 1.5 twice running). Slip (or give up after a move that cost something), and the position before the move that
-  dropped the most comes back with your missed puzzles: find the move that kept it (any move that holds counts,
-  not just Stockfish's). Your own games' mistakes join them (Nate Solon's spaced review of the
+  row within your time, it's done. Your own games' mistakes join them (Nate Solon's spaced review of the
   positions where you went wrong): "Done reviewing" a game turns your mistakes into the same cards, of two
   kinds. Only real mistakes count: a move that cost at least a mistake's worth of win chance (two pawns given
   back at +9 changes nothing), wasn't the engine's own move and wasn't made in a position already lost (about

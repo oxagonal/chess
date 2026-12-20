@@ -59,7 +59,6 @@ export function pageName(hash: string): string {
   if (top === 'games') return sub && sub !== 'new' ? 'the game' : 'Games';
   if (top === 'puzzles') return 'Tactics';
   if (top === 'mistakes') return 'your mistakes';
-  if (top === 'winback') return 'win back your points';
   if (top === 'train') return 'training';
   if (top === 'model') return 'the model game';
   if (top === 'linesmap') return 'the map of your lines';
