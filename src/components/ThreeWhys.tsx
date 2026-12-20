@@ -26,6 +26,21 @@ export async function saveThought(gameId: string, ply: number, patch: Partial<Mo
   });
 }
 
+/**
+ * Your one try at a better move at a moment (Win back): found or not. A miss also marks the moment's
+ * card, if it has one already, to come first when due (a card made later is marked as it's made).
+ */
+export async function markFound(gameId: string, ply: number, found: boolean) {
+  await saveThought(gameId, ply, { found });
+  if (!found) {
+    const id = `g:${gameId}:${ply}`;
+    await db.transaction('rw', db.tacticCards, async () => {
+      const c = await db.tacticCards.get(id);
+      if (c?.game && !c.game.missed) await db.tacticCards.put({ ...c, game: { ...c.game, missed: true } });
+    });
+  }
+}
+
 type Field = 'note' | 'wrong' | 'works' | 'next';
 const FIELDS: Field[] = ['note', 'wrong', 'works', 'next'];
 /** Saved this long after you stop typing (as the takeaways are), and when you leave the box or the moment. */
@@ -165,6 +180,7 @@ export function ThreeWhys({
         {m.judgement ? JUDGEMENT_GLYPH[m.judgement] : ''}
       </b>
       {took !== undefined && <span className="muted"> · you took {formatMoveTime(took)}</span>}
+      {t.found !== undefined && <span className={t.found ? 'good-text' : 'bad-text'}> · {t.found ? 'you found a better move' : 'missed: first in line to solve again'}</span>}
       {better && (
         <>
           {' '}

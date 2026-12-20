@@ -727,7 +727,8 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
       if (streakReady.length) begin(streakReady[0], undefined, settings.puzzleBlock);
       return;
     }
-    const left = due.filter((c) => !doneCards.current.has(c.id));
+    // (The mistakes you tried to find a better move for in a review and missed go first.)
+    const left = due.filter((c) => !doneCards.current.has(c.id)).sort((x, y) => Number(!!y.game?.missed) - Number(!!x.game?.missed));
     const card = left[0];
     // Your game mistakes: all that are due, in one go (quick to solve, and nothing rated to tilt over).
     // Missed puzzles: a block as long as what's due (up to your block size).
@@ -989,14 +990,39 @@ function BlockProgress({ b, current, review, badge, back }: { b: Block; current:
         )}
       </div>
       {combo && <ComboRow combo={combo} done={!current} lost={gone} />}
-      {total > 1 && !combo && (
-        <div className={`block-track${total > 30 ? ' dense' : ''}`} role="img" aria-label={`${wins} solved, ${misses} missed, ${total - b.attempts.length} to go`}>
-          {Array.from({ length: total }, (_, i) => (
-            <span key={i} className={i < b.attempts.length ? (b.attempts[i].win ? (b.attempts[i].soft ? 'win soft' : 'win') : 'miss') : i === b.attempts.length && current ? 'now' : ''} />
-          ))}
-        </div>
-      )}
+      {total > 1 && !combo && <BlockTrack b={b} total={total} current={current} wins={wins} misses={misses} />}
     </>
+  );
+}
+
+/** Above this many puzzles the track is one bar (runs of the same result together), not a tick each. */
+const TICKS_MAX = 30;
+
+/** A block's puzzles: a tick each (solved, missed, the one you're on, to come), or one bar for long ones. */
+function BlockTrack({ b, total, current, wins, misses }: { b: Block; total: number; current: boolean; wins: number; misses: number }) {
+  const kind = (i: number) => (i < b.attempts.length ? (b.attempts[i].win ? (b.attempts[i].soft ? 'win soft' : 'win') : 'miss') : i === b.attempts.length && current ? 'now' : '');
+  const label = `${wins} solved, ${misses} missed, ${total - b.attempts.length} to go`;
+  if (total <= TICKS_MAX)
+    return (
+      <div className="block-track" role="img" aria-label={label}>
+        {Array.from({ length: total }, (_, i) => (
+          <span key={i} className={kind(i)} />
+        ))}
+      </div>
+    );
+  const runs: { kind: string; n: number }[] = [];
+  for (let i = 0; i < total; i++) {
+    const k = kind(i);
+    const last = runs[runs.length - 1];
+    if (last && last.kind === k) last.n++;
+    else runs.push({ kind: k, n: 1 });
+  }
+  return (
+    <div className="block-track merged" role="img" aria-label={label}>
+      {runs.map((r, i) => (
+        <span key={i} className={r.kind} style={{ flexGrow: r.n }} />
+      ))}
+    </div>
   );
 }
 

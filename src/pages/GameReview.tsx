@@ -1,4 +1,4 @@
-import { useHideRatings } from '../db/settings';
+import { useHideRatings, useSettings } from '../db/settings';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QuickReview, type PrepSummary } from '../components/QuickReview';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -64,7 +64,8 @@ import { Empty, MoreMenu, fmtDate } from '../components/ui';
 import type { StudioPanelDef } from '../components/Studio';
 import { href, navigate } from '../router';
 import type { GameSource, StoredGame } from '../lib/types';
-import { saveThought, ThreeWhys } from '../components/ThreeWhys';
+import { markFound, saveThought, ThreeWhys } from '../components/ThreeWhys';
+import { holdsUp } from '../services/tactics';
 import { isDone, pickMoments, thoughtText, type Moment } from '../lib/threeWhys';
 import { typingIn } from '../lib/typing';
 import { gamesListHref } from './gamesPlace';
@@ -116,6 +117,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const [prepClosed, setPrepClosed] = useState(false);
   /** Phones: the three whys at a moment, likewise. */
   const [whysClosed, setWhysClosed] = useState<number | undefined>(undefined);
+  /** Win back (beta): your one try at a better move at a moment, while it's being checked. */
+  const [checking, setChecking] = useState<number | undefined>(undefined);
+  const winBack = !!useSettings().winBackBeta;
   const [layoutVersion, setLayoutVersion] = useState(0);
   /** Where the board is in a side line (`at` = moves into it), or null when it's on the game itself. */
   const [sel, setSel] = useState<{ id: string; at: number } | null>(left?.sel ?? null);
@@ -397,7 +401,18 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   };
   const play = (move: { uci?: string; san?: string }) => {
     const played = move.uci ? playUci(pos, move.uci) : move.san ? playSan(pos, move.san) : undefined;
-    if (played) playLine([played.san]);
+    if (!played) return;
+    if (finding && activeMoment && !inLine && cur === activeMoment.ply && checking === undefined) void tryBetter(activeMoment.ply, played.uci);
+    playLine([played.san]);
+  };
+  /** Your try at a better move (Win back): the engine's, or one that holds up as well; then back to the moment, its better move shown. */
+  const tryBetter = async (ply: number, uci: string) => {
+    setChecking(ply);
+    let ok = uci === activeBest;
+    if (!ok && uci !== replay.ucis[ply]) ok = await holdsUp(keyOf(replay.positions[ply]), uci, review?.evals[ply] ?? undefined, game.userColor, activeBest).catch(() => false);
+    await markFound(game.id, ply, ok);
+    setChecking(undefined);
+    goTo(ply);
   };
   // A note's line on the board: the arrows step through it (back past its first move: the game again).
   const stepNote = (to: number) => setNoteView((v) => (v ? (to < 0 ? undefined : { ...v, at: Math.min(v.sans.length, to) }) : v));
@@ -441,6 +456,17 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     return openedBest.current.get(mo.ply) ?? mo.best;
   };
   const activeBest = activeMoment && fixedBest(activeMoment);
+  // Win back (beta): at a mistake not looked at yet, one try at a better move before it's shown. A
+  // miss doesn't hold you up: the move is shown and the mistake comes first when it's due as a card.
+  const activeThought = activeMoment ? game.thinking?.[String(activeMoment.ply)] : undefined;
+  const finding =
+    winBack &&
+    !!activeMoment &&
+    !!activeBest &&
+    activeBest !== replay.ucis[activeMoment.ply] &&
+    activeThought?.found === undefined &&
+    !activeThought?.skipped &&
+    !(['note', 'wrong', 'works', 'next'] as const).some((f) => activeThought?.[f]?.trim());
   const judged = new Map(allSwings.filter((s) => s.judgement).map((s) => [s.ply, s]));
   const top = new Set(review ? [...biggestSwingsFor(review, game.userColor), ...biggestSwingsFor(review, opposite(game.userColor))].map((s) => s.ply) : []);
   const arrows: Arrow[] = [];
@@ -455,7 +481,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       arrows.push({ uci: replay.ucis[cur], brush: 'red' });
       // At a moment you're answering, the better move its questions are about.
       const best = activeMoment?.ply === cur ? activeBest : swingHere.best;
-      if (best && best !== replay.ucis[cur]) arrows.push({ uci: best, brush: 'green' });
+      if (best && best !== replay.ucis[cur] && !(finding && activeMoment?.ply === cur)) arrows.push({ uci: best, brush: 'green' });
     }
   }
 
@@ -833,7 +859,32 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const nextMoment = (activeMoment && notDone.find((m) => m.ply > activeMoment.ply)) ?? notDone[0];
   // The end of the review: "Done reviewing", then the next game to review.
   const finish = <DoneReviewing game={game} />;
-  const whys = activeMoment && (
+  const findFirst = finding && activeMoment && (
+    <div className="whys col find-first">
+      <div className="small whys-head">
+        <b>
+          {moveNumberPrefix(activeMoment.ply, true)}
+          {replay.sans[activeMoment.ply]}
+          {activeMoment.judgement ? JUDGEMENT_GLYPH[activeMoment.judgement] : ''}
+        </b>
+        {times[activeMoment.ply] !== undefined && <span className="muted"> · you took {formatMoveTime(times[activeMoment.ply]!)}</span>}
+      </div>
+      {checking === activeMoment.ply ? (
+        <div className="small muted">Checking your move…</div>
+      ) : (
+        <div className="small">
+          <b>Find a better move</b> first: play it on the board. One try. If you miss, it's shown, and this mistake comes first when it's due to solve again.
+        </div>
+      )}
+      <div className="row small whys-foot">
+        <span className="spacer" />
+        <button className="small" disabled={checking !== undefined} onClick={() => void markFound(game.id, activeMoment.ply, false)}>
+          Show it
+        </button>
+      </div>
+    </div>
+  );
+  const whys = activeMoment && (findFirst || (
     <ThreeWhys
       key={activeMoment.ply}
       game={game}
@@ -852,7 +903,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       orientation={orientation}
       onShowMove={showNote}
     />
-  );
+  ));
   const quick = (
     <QuickReview
       timeClass={game.timeClass}
@@ -937,7 +988,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       run={reviewRun}
     />
   );
-  const engine = <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} />;
+  // (Out of sight while you look for a better move at a mistake: Win back's one try.)
+  const engineHidden = finding && !inLine && cur === activeMoment?.ply ? 'Hidden while you look for a better move' : undefined;
+  const engine = <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} />;
   // The tablebase on the board's position (the game's, or a line you're trying), with the game's move marked.
   const tbBefore = inLine
     ? { pos: tried.positions[at - 1], uci: tried.ucis[at - 1], san: selLine.sans[at - 1] }
@@ -1158,7 +1211,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           // (the computer review's evaluation of a game position until Stockfish has one)
           evalBar={<EvalBar fenKey={key} orientation={orientation} fallback={inLine ? undefined : (review?.evals[cur] ?? undefined)} />}
           // Stockfish at the top, like Chess.com
-          engine={<EnginePanel top fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} />}
+          engine={<EnginePanel top fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} />}
           // The builder's tabs' look: each with its icon and color.
           tabs={[
             { id: 'moves', label: 'Moves', kind: 'moves', icon: PANE_ICONS.moves, content: movesPanel },

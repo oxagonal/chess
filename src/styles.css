@@ -321,9 +321,11 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .puzzle-block-bar { gap: 10px; align-items: center; }
 /* A piece of the bar per puzzle, sharing the width, so a block of 3 and one of 40 both fit. */
 .block-track { display: flex; gap: 3px; height: 6px; flex: none; }
-.block-track.dense { gap: 1px; }
 .block-track > span { flex: 1 1 0; min-width: 1px; border-radius: 3px; background: var(--panel3); }
-.block-track.dense > span { border-radius: 1px; }
+/* A long block (more than 30): one bar, a stretch per run of the same result. */
+.block-track.merged { gap: 0; border-radius: 3px; overflow: hidden; background: var(--panel3); }
+.block-track.merged > span { border-radius: 0; }
+.block-track.merged > .now { flex-basis: 4px; min-width: 4px; }
 .block-track > .win { background: var(--good); }
 .block-track > .win.soft { background: var(--good); opacity: 0.5; }
 .block-track > .miss { background: var(--bad); }
@@ -3108,23 +3110,14 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .wb-bar > span { display: block; height: 100%; }
 .wb-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
 .wb-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
-.wb-stats, .wb-nums { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.wb-stats > div, .wb-nums > div { background: var(--panel2); border-radius: 8px; padding: 7px 8px; min-width: 0; }
-.wb-stats b, .wb-nums b { display: block; font-size: 17px; }
-.wb-stats span, .wb-nums span { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.25; }
 .wb-q { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border-soft); }
 .wb-q:first-of-type { border-top: 0; }
 .wb-chip { display: inline-block; white-space: nowrap; font-size: 11.5px; padding: 2px 7px; border-radius: 999px; color: #f3c47e; border: 1px solid #5b4523; background: #2a2116; }
 .wb-chip.off { color: var(--muted); border-color: var(--border); background: var(--panel2); }
-.wb-steps { display: flex; gap: 4px; }
-.wb-steps > div { flex: 1; min-width: 0; font-size: 10.5px; text-align: center; color: var(--faint); }
-.wb-steps > div::before { content: ""; display: block; height: 4px; border-radius: 3px; background: var(--panel3); margin-bottom: 4px; }
-.wb-steps > .done { color: var(--muted); }
-.wb-steps > .done::before { background: var(--accent); }
-.wb-steps > .now { color: var(--text); }
-.wb-steps > .now::before { background: linear-gradient(90deg, var(--accent) 50%, var(--panel3) 50%); }
+/* One game: the one thing to do next for it. */
+.wb-next { gap: 6px; border-color: #3c5a30; }
+.wb-next > .btn { align-self: flex-start; }
 .wb-graph, .wb-spark { display: block; width: 100%; height: 96px; }
 .wb-spark { height: 56px; }
 .wb-good { border-color: #3c5a30; }
 .wb-note { font-style: italic; background: var(--panel2); border-left: 3px solid var(--accent); padding: 6px 8px; border-radius: 0 6px 6px 0; font-size: 12.5px; }
-.wb-four > summary { cursor: pointer; color: var(--muted); margin: 2px 0 6px; }

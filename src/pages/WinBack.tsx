@@ -3,17 +3,17 @@
  * that slipped in them (lib/winback: points dropped, expected points dropped, and the big slips to win
  * back), the games to review next, the moments to solve again (your game mistakes' cards and the
  * endgames from your games), and what you've won back: a slip's points count once its card is solved
- * cold twice in a row. #/winback/<gameId> is one game: its slips, Find it first, the four questions at
- * the turning point, the takeaway.
+ * cold twice in a row. #/winback/<gameId> is one game: what's next for it (review it, then solve its
+ * slips as they come due), its slips and what came of them. The review itself is the game review's
+ * (with its one try at a better move at each mistake).
  */
-import { useEffect, useMemo, useState } from 'react';
-import type { Chess } from 'chessops/chess';
+import { useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
-import { PHONE_QUERY, useActivityClock, useMediaQuery, useNow } from '../hooks';
-import { href, navigate } from '../router';
+import { useActivityClock, useNow } from '../hooks';
+import { href } from '../router';
 import { moveNumberPrefix } from '../lib/chess';
 import { analyzed, pickReason, reviewQueue } from '../lib/gamePicks';
 import { rangeCutoff } from '../lib/gameRange';
@@ -37,10 +37,7 @@ import {
   type Replay,
   type Slip,
 } from '../lib/winback';
-import { holdsUp } from '../services/tactics';
-import { PuzzleSolver } from '../components/PuzzleSolver';
-import { saveThought, ThreeWhys } from '../components/ThreeWhys';
-import { TakeawaysPanel } from '../components/TakeawaysPanel';
+import { saveThought } from '../components/ThreeWhys';
 import { reviewHref } from '../components/NextGameToReview';
 
 const DAY = 86_400_000;
@@ -75,7 +72,6 @@ export function WinBackCard() {
 export function WinBackPage({ route }: PageProps) {
   const s = useSettings();
   const id = route.path[1];
-  const find = route.query.get('find');
   if (!s.loaded) return null;
   if (!s.winBackBeta)
     return (
@@ -83,7 +79,6 @@ export function WinBackPage({ route }: PageProps) {
         Win back your points is a beta: turn it on in <a href={href('settings')}>Settings → Data</a>.
       </div>
     );
-  if (id && find) return <FindItFirst id={id} ply={Number(find)} />;
   return id ? <WinBackGame id={id} /> : <WinBackHome />;
 }
 
@@ -140,7 +135,6 @@ function WinBackHome() {
       once += t.once;
       total += p.toWinBack;
     }
-    const weekAgo = now - 7 * DAY;
     const gameCards = data.cards.filter((c) => c.source === 'game');
     const queue = reviewQueue(data.games, s.trainingSpeeds, rangeCutoff(s.gameRange), now).slice(0, 3);
     return {
@@ -148,8 +142,6 @@ function WinBackHome() {
       once,
       total,
       reviewedCount: reviewed.length,
-      reviewedWeek: done.filter((g) => (g.reviewedAt ?? 0) >= weekAgo).length,
-      solvedWeek: gameCards.filter((c) => (c.lastAt ?? 0) >= weekAgo && c.streak > 0).length,
       dueCards: gameCards.filter((c) => isDueCard(c, now)).length,
       dueEndgames: data.endgames.filter((e) => e.game && e.due !== undefined && e.due <= now).length,
       queue: queue.map((g) => ({ game: g, why: pickReason(g)?.why, points: pointsOf(g) })),
@@ -178,49 +170,20 @@ function WinBackHome() {
       </h1>
 
       <div className="panel col" style={{ gap: 6 }}>
-        <div className="row small muted" style={{ justifyContent: 'space-between' }}>
-          <span>{view.monthName}</span>
-          <span>
-            from {view.reviewedCount} reviewed game{view.reviewedCount === 1 ? '' : 's'}
+        <div className="row" style={{ alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
+          <span className="wb-big">{view.won.toFixed(1)}</span>
+          <span className="muted">
+            of {view.total.toFixed(1)} points won back in {view.monthName}
           </span>
         </div>
-        <div className="row" style={{ alignItems: 'baseline', gap: 6 }}>
-          <span className="wb-big">{view.won.toFixed(1)}</span>
-          <span className="muted">of {view.total.toFixed(1)} points won back</span>
-        </div>
-        <div className="wb-bar">
+        <div className="wb-bar" title={`${view.won.toFixed(1)} won back, ${view.once.toFixed(1)} solved once and coming back`}>
           <span style={{ width: pct(view.won), background: 'var(--accent)' }} />
           <span style={{ width: pct(view.once), background: '#3f5e33' }} />
         </div>
-        <div className="wb-legend">
-          <span>
-            <i style={{ background: 'var(--accent)' }} />
-            won back
-          </span>
-          <span>
-            <i style={{ background: '#3f5e33' }} />
-            solved once, coming back
-          </span>
-          <span>
-            <i style={{ background: 'var(--panel3, #33302c)' }} />
-            to win back
-          </span>
-        </div>
-        <div className="wb-stats">
-          <div>
-            <b>{view.reviewedWeek}</b>
-            <span>games reviewed this week</span>
-          </div>
-          <div>
-            <b>{view.solvedWeek}</b>
-            <span>moments solved this week</span>
-          </div>
-          <div>
-            <b>{due}</b>
-            <span>moments due today</span>
-          </div>
-        </div>
-        <span className="small faint">A slip's points count as won back once you've solved it cold twice in a row.</span>
+        <span className="small faint">
+          From the {view.reviewedCount} game{view.reviewedCount === 1 ? '' : 's'} you've reviewed this month. A slip's points are won back once you've solved it cold twice in a row
+          {view.once > 0 ? ` (${view.once.toFixed(1)} solved once, the darker green: coming back).` : '.'}
+        </span>
       </div>
 
       <div className="panel col" style={{ gap: 0 }}>
@@ -387,9 +350,11 @@ function WinBackGame({ id }: { id: string }) {
         ‹ Win back your points
       </a>
       <span className="spacer" />
-      <a className="small" href={reviewHref(game.id)}>
-        Full review
-      </a>
+      {game.reviewedAt && (
+        <a className="small" href={reviewHref(game.id)}>
+          Open the review
+        </a>
+      )}
     </div>
   );
   const title = `${resultWord(game)} · ${game.timeClass} · you had ${game.userColor === 'white' ? 'White' : 'Black'}`;
@@ -410,47 +375,66 @@ function WinBackGame({ id }: { id: string }) {
   const turning = counted.reduce<Slip | undefined>((a, b) => (!a || b.value > a.value ? b : a), undefined);
   const states = new Map(points.slips.map((sl) => [sl.ply, stateOf(game, sl, cards, endgames)]));
   const wonCount = counted.filter((sl) => states.get(sl.ply)?.state === 'won').length;
-  const steps: { label: string; state: 'done' | 'now' | '' }[] = [
-    { label: 'Played', state: 'done' },
-    { label: 'Picked', state: pickReason(game) || game.reviewedAt ? 'done' : '' },
-    { label: 'Reviewed', state: game.reviewedAt ? 'done' : 'now' },
-    { label: counted.length ? `Solving ${wonCount} of ${counted.length}` : 'Solving', state: !game.reviewedAt ? '' : counted.length && wonCount === counted.length ? 'done' : 'now' },
-    { label: 'Won back', state: game.reviewedAt && counted.length && wonCount === counted.length ? 'done' : '' },
-  ];
+  const now = Date.now();
+  const dueNow = counted.filter((sl) => {
+    const st = states.get(sl.ply);
+    return st && st.state !== 'won' && st.due !== undefined && st.due <= now;
+  }).length;
   const doneWell = bestFind(game, replay, points);
+  // What's next for this game: one thing to do (review it, then solve its slips as they come due).
+  const next = !game.reviewedAt ? (
+    <div className="panel col wb-next">
+      <b>Next: review this game</b>
+      <span className="small muted">
+        At each mistake, try to find a better move first: one try. Missing it is fine: the better move is shown, and that mistake comes first when it's due to solve again.
+      </span>
+      <a className="btn primary" href={reviewHref(game.id)}>
+        Review
+      </a>
+    </div>
+  ) : !counted.length ? null : wonCount === counted.length ? (
+    <div className="panel wb-next">
+      <b>All {counted.length === 1 ? 'of it' : counted.length} won back.</b>
+    </div>
+  ) : (
+    <div className="panel col wb-next">
+      <b>
+        {wonCount} of {counted.length} slip{counted.length === 1 ? '' : 's'} won back
+      </b>
+      <span className="small muted">
+        Each comes back as a card; solve it cold twice in a row and its points are won back.{dueNow ? '' : ' None due today.'}
+      </span>
+      {dueNow > 0 && (
+        <a className="btn primary" href={href('mistakes', { start: '1' })}>
+          Solve what's due
+        </a>
+      )}
+    </div>
+  );
   return (
     <div className="col wb" style={{ gap: 10 }}>
       {back}
       <h2 style={{ margin: 0 }}>{title}</h2>
-      <div className="wb-steps">
-        {steps.map((st) => (
-          <div key={st.label} className={st.state}>
-            {st.label}
-          </div>
-        ))}
-      </div>
+      {next}
       <div className="panel" style={{ padding: 10 }}>
         <WinGraph replay={replay} points={points} good={doneWell?.ply} />
       </div>
-      <div className="wb-nums">
-        <div>
-          <b>{fmtPoints(points.raw)}</b>
-          <span>
-            point{points.raw === 1 ? '' : 's'} dropped{points.raw > 0 ? `: ${points.inReach === 1 ? 'a win' : 'a draw'} in reach, ${resultWord(game).toLowerCase()}` : ''}
+      <div className="col" style={{ gap: 2 }}>
+        <div className="row" style={{ alignItems: 'baseline', gap: 8 }}>
+          <span className="wb-big" style={{ color: counted.length ? 'var(--warn)' : undefined }}>
+            {points.toWinBack.toFixed(2)}
+          </span>
+          <span className="muted">
+            to win back, from {counted.length} big slip{counted.length === 1 ? '' : 's'}
           </span>
         </div>
-        <div>
-          <b>{points.expected.toFixed(2)}</b>
-          <span>expected points dropped (every move)</span>
-        </div>
-        <div>
-          <b style={{ color: 'var(--warn)' }}>{points.toWinBack.toFixed(2)}</b>
-          <span>
-            to win back: {counted.length} big slip{counted.length === 1 ? '' : 's'}
-          </span>
-        </div>
+        <span className="small faint">
+          {points.raw > 0
+            ? `${fmtPoints(points.raw)} point${points.raw === 1 ? '' : 's'} dropped: ${points.inReach === 1 ? 'a win' : 'a draw'} was in reach and you ${resultWord(game).toLowerCase() === 'drew' ? 'drew' : resultWord(game).toLowerCase() === 'lost' ? 'lost' : 'didn\'t finish'}. `
+            : ''}
+          Over every move you dropped {points.expected.toFixed(2)} expected points, your opponent {points.oppExpected.toFixed(2)}.
+        </span>
       </div>
-      <div className="small muted">Your opponent dropped {points.oppExpected.toFixed(2)} expected points in this game. Blitz is messy for both sides.</div>
       {doneWell && (
         <div className="panel wb-good">
           <div className="small" style={{ color: 'var(--accent)' }}>
@@ -469,7 +453,12 @@ function WinBackGame({ id }: { id: string }) {
         <SlipCard key={sl.ply} game={game} replay={replay} slip={sl} turning={sl.ply === turning?.ply} st={states.get(sl.ply)!} />
       ))}
       {!points.slips.length && <div className="panel muted">No big slips in this game after the opening.</div>}
-      <TakeawaysPanel game={game} sans={game.sans} />
+      {game.takeaways?.trim() && (
+        <div className="panel col" style={{ gap: 4 }}>
+          <span className="small muted">Your takeaways</span>
+          <span style={{ whiteSpace: 'pre-wrap' }}>{game.takeaways.trim()}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -533,22 +522,21 @@ function SlipCard({ game, replay, slip, turning, st }: { game: StoredGame; repla
         {slip.scramble ? ' · under 10 seconds: counted apart' : ''}
         {!slip.counts && slip.phase === 'opening' ? ' · in the opening: not counted' : ''}
       </span>
-      {slip.phase === 'endgame' && slip.counts && <ResultQuestion gameId={game.id} ply={slip.ply} answer={result} />}
-      {best && slip.counts && (
+      {slip.phase === 'endgame' && slip.counts && <ResultQuestion gameId={game.id} ply={slip.ply} answer={result} said={t?.result} />}
+      {best && slip.counts && t?.found !== undefined && (
         <div className="small">
-          {t?.found === undefined ? (
-            <a className="btn small" href={href(`winback/${encodeURIComponent(game.id)}`, { find: String(slip.ply) })}>
-              Find it first
-            </a>
+          {t.found ? (
+            <>
+              <span className="good-text">✓</span> You found a better move in the review
+            </>
           ) : (
             <>
-              <span style={{ color: t.found ? 'var(--accent)' : 'var(--bad)' }}>{t.found ? '✓' : '✗'}</span> Find it first: {t.found ? 'found' : 'shown'}
+              <span className="bad-text">✗</span> Missed in the review: it comes first when it's due
             </>
           )}
         </div>
       )}
-      {turning && <FourQuestions game={game} replay={replay} slip={slip} best={best} />}
-      {!turning && t?.next && <div className="wb-note">Next time I will: {t.next}</div>}
+      {t?.next && <div className="wb-note">Next time I will: {t.next}</div>}
       <div className="row small" style={{ justifyContent: 'space-between' }}>
         <span className="muted">{status}</span>
         {st.drill && (
@@ -561,114 +549,23 @@ function SlipCard({ game, replay, slip, turning, st }: { game: StoredGame; repla
   );
 }
 
-/** An endgame slip asks first: what's the result with best play? (Kept for the session only.) */
-function ResultQuestion({ gameId, ply, answer }: { gameId: string; ply: number; answer: 'win' | 'draw' }) {
-  const key = `wb-result:${gameId}:${ply}`;
-  const [said, setSaid] = useState(() => sessionGet(key));
-  const pick = (v: string) => {
-    sessionSet(key, v);
-    setSaid(v);
-  };
+/** An endgame slip asks: what's the result with best play? (Saved with the game, as your answers in its review are.) */
+function ResultQuestion({ gameId, ply, answer, said }: { gameId: string; ply: number; answer: 'win' | 'draw'; said?: 'win' | 'draw' }) {
   if (said)
     return (
       <div className="small">
-        <span style={{ color: said === answer ? 'var(--accent)' : 'var(--bad)' }}>{said === answer ? '✓' : '✗'}</span> What's the result? {answer === 'win' ? 'A win' : 'A draw'}
+        <span className={said === answer ? 'good-text' : 'bad-text'}>{said === answer ? '✓' : '✗'}</span> The result with best play: {answer === 'win' ? 'a win' : 'a draw'}
       </div>
     );
   return (
-    <div className="row small" style={{ gap: 6 }}>
+    <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
       <span>What's the result with best play?</span>
-      <button className="small" onClick={() => pick('win')}>
+      <button className="small" onClick={() => void saveThought(gameId, ply, { result: 'win' })}>
         A win
       </button>
-      <button className="small" onClick={() => pick('draw')}>
+      <button className="small" onClick={() => void saveThought(gameId, ply, { result: 'draw' })}>
         A draw
       </button>
-    </div>
-  );
-}
-function sessionGet(k: string): string | null {
-  try {
-    return sessionStorage.getItem(k);
-  } catch {
-    return null;
-  }
-}
-function sessionSet(k: string, v: string) {
-  try {
-    sessionStorage.setItem(k, v);
-  } catch {
-    /* not kept */
-  }
-}
-
-/** The four questions, at the turning point only (the 3×3's questions, ThreeWhys). */
-function FourQuestions({ game, replay, slip, best }: { game: StoredGame; replay: Replay; slip: Slip; best?: string }) {
-  const phone = useMediaQuery(PHONE_QUERY);
-  const pos = replay.positions[slip.ply];
-  if (!pos) return null;
-  const m = { ply: slip.ply, judgement: judge(slip.value * 100), best, loss: slip.value * 100 };
-  const c = game.clocks;
-  const took = c && slip.ply >= 2 && c[slip.ply - 2] !== undefined && c[slip.ply] !== undefined ? Math.max(0, c[slip.ply - 2] - c[slip.ply]) : undefined;
-  return (
-    <details className="wb-four" open={!game.thinking?.[String(slip.ply)]?.next}>
-      <summary className="small">The four questions</summary>
-      <ThreeWhys
-        game={game}
-        m={m}
-        best={best}
-        pos={pos as Chess}
-        played={game.sans[slip.ply]}
-        took={took}
-        bestEval={slip.before}
-        playedEval={slip.after}
-        onNext={() => undefined}
-        stepped={phone}
-        positions={replay.positions}
-        orientation={game.userColor}
-      />
-    </details>
-  );
-}
-
-/** Find it first: the position before your slip, the better move to find (the game mistake cards' solver). */
-function FindItFirst({ id, ply }: { id: string; ply: number }) {
-  useActivityClock({ third: 'games', what: 'review', refId: id });
-  const phone = useMediaQuery(PHONE_QUERY);
-  const data = useGameData(id);
-  const game = data?.game;
-  const card = useMemo(() => {
-    if (!game) return undefined;
-    const m = mistakeAt(game, ply, 'best');
-    return m.best ? gameCard(game, m, Date.now()) : undefined;
-    // Built once for the game: a save of what you found mustn't start the puzzle over.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [game?.id, ply]);
-  if (!data) return null;
-  const backTo = href(`winback/${encodeURIComponent(id)}`);
-  if (!game || !card) return <div className="panel">Nothing to find here. <a href={backTo}>Back</a></div>;
-  const before = card.game?.best;
-  return (
-    <div className={`col puzzles ${phone ? 'phone' : ''}`} style={phone ? undefined : { gap: 14 }}>
-      <div className="row">
-        <a className="small ghost" href={backTo}>
-          ‹ Back to the game
-        </a>
-      </div>
-      <div className="pz-live">
-        <PuzzleSolver
-          puzzle={card.puzzle}
-          mode="play"
-          report={false}
-          review
-          hideRating
-          nextLabel="Back to the game →"
-          judgeAlt={(key, uci) => holdsUp(key, uci, before, game.userColor)}
-          gameNote={<span className="muted small">You played {moveNumberPrefix(ply, true)}{game.sans[ply]} here. Find better.</span>}
-          onResult={(win) => void saveThought(game.id, ply, { found: win })}
-          onNext={() => navigate(`winback/${encodeURIComponent(id)}`)}
-        />
-      </div>
     </div>
   );
 }

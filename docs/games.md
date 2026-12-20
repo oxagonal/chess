@@ -85,10 +85,16 @@ Downloading your games, and reviewing them.
   in the games you reviewed (a slip's points count once its card is solved cold twice in a row), the next games to
   review (the game picks) and the moments due (your game mistakes' cards and the endgames from your games), where
   your points went (middlegame, endgames, under 10 seconds, opening) and, once 30 games have a computer review, your
-  big slips a game against par: your opponents' under the same rule in the same games. A game's page has its steps
-  (played, picked, reviewed, solving, won back), its win-chance graph, the three numbers, what you did well (an only
-  move you found), each slip with *Find it first* (the better move, solved like a game mistake card before you see
-  it), an endgame slip's result question, the four questions at the turning point only, and the takeaways with
-  *Done reviewing*, which also makes every counted slip a card. The full review is a link away.
+  big slips a game against par: your opponents' under the same rule in the same games. A game's page says the one
+  thing to do next (review it; then how many of its slips are won back, with *Solve what's due* when some are), its
+  win-chance graph, what's left to win back (with the points dropped and the expected points, yours and your
+  opponent's, in a line under it), what you did well (an only move you found), each slip with what came of it, an
+  endgame slip's result question (saved with the game), and your takeaways. Reviewing it is the game review's job:
+  with the beta on, the review asks at each mistake you haven't looked at yet for **a better move first**, one try
+  on the board (Stockfish's lines are hidden meanwhile; *Show it* skips). The engine's move, or one that holds up as
+  well, counts as found. A miss doesn't hold you up: the better move is shown, the questions go on as usual, and that
+  mistake's card is marked to come first when it's due. Once the game is reviewed, every counted slip is a card.
+  In a long run of puzzles (more than 30, such as all your game mistakes due at once) the track over the board is one
+  bar, a stretch per run of results, instead of a tick each.
 
 [← Back to the README](../README.md)

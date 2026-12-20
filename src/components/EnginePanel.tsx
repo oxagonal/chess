@@ -36,6 +36,7 @@ export function EnginePanel({
   onJump,
   top: atTop = false,
   orientation = 'white',
+  hidden,
 }: {
   fenKey: string;
   /** Plies played so far (for move numbers). */
@@ -46,6 +47,8 @@ export function EnginePanel({
   top?: boolean;
   /** How the board is turned (the preview of a move in a line is turned the same way). */
   orientation?: Color;
+  /** The lines are kept out of sight, saying why (while you look for a move yourself); the box keeps its size. */
+  hidden?: string;
 }) {
   const settings = useSettings();
   const k = KEYS[useMediaQuery(PHONE_QUERY) ? 'phone' : 'computer'];
@@ -153,11 +156,11 @@ export function EnginePanel({
   // fewer (few legal moves, a short cloud answer) — so the box keeps its height as you step through
   // moves and nothing sized around it (on a phone, the board) jumps.
   // (At the top the head row already says so.)
-  const note = atTop && !slim ? '' : over ? 'Game over in this position.' : !lines.length ? 'Thinking…' : '';
+  const note = hidden ?? (atTop && !slim ? '' : over ? 'Game over in this position.' : !lines.length ? 'Thinking…' : '');
   const linesList = on && (
     <div className="engine-lines">
       {Array.from({ length: lineCount }, (_, i) => {
-        const l = over ? undefined : lines[i];
+        const l = over || hidden ? undefined : lines[i];
         if (!l)
           return (
             <div key={i} className="engine-line empty" aria-hidden={i === 0 && note ? undefined : true}>

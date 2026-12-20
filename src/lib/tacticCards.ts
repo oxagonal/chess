@@ -56,6 +56,8 @@ export interface TacticCard {
     betterMove?: string;
     /** punish: what they actually replied in the game (did they find it?). */
     theyPlayed?: string;
+    /** You tried to find a better move in the review and didn't (Win back): it comes first when due. */
+    missed?: boolean;
     /** The solution has been made the engine's whole line (solutionLine), not just its first move. */
     /**
      * true: the solution has been made the engine's whole line; LINE_VERSION: and cut where your move
@@ -276,6 +278,7 @@ export function gameCard(game: StoredGame, m: GameMistake, now: number): TacticC
       kind: m.kind,
       after: m.after,
       ...(punish ? { betterMove: m.best, theyPlayed: game.sans[m.ply + 1] } : {}),
+      ...(game.thinking?.[String(m.ply)]?.found === false ? { missed: true } : {}),
     },
     step: 0,
     streak: 0,
