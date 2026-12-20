@@ -9,6 +9,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { makeFen } from 'chessops/fen';
 import { db } from '../db/db';
 import { PracticalDrill } from '../components/PracticalDrill';
+import { structureOfChapter } from '../lib/structurePractice';
 import { winChanceOf } from '../lib/review';
 import type { Position } from 'chessops/chess';
 import type { PageProps } from '../App';
@@ -126,6 +127,19 @@ function PlayOut({ gameId, ply }: { gameId: string; ply: number }) {
 function Structures() {
   useActivityClock({ third: 'study', topic: 'positional', what: 'structures' });
   const settings = useSettings();
+  // What you've done in each structure: your plan written, strong games played through (by color and key).
+  const done = useLiveQuery(async () => {
+    const notes = await db.structureNotes.toArray();
+    const played = await db.modelGames.where('chapterId').startsWith('pos:').toArray();
+    const byKey = new Map<string, { plan: boolean; played: number }>();
+    const at = (k: string) => byKey.get(k) ?? (byKey.set(k, { plan: false, played: 0 }), byKey.get(k)!);
+    for (const n of notes) if (n.plan.trim()) at(`${n.color}|${n.key}`).plan = true;
+    for (const g of played) {
+      const st = structureOfChapter(g.chapterId);
+      if (st && g.studiedAt) at(`${st.color}|${st.key}`).played++;
+    }
+    return byKey;
+  }, []);
   const games = useRecentGames();
   const read = useStructures(games);
   const [open, setOpen] = useState<string>();
@@ -218,6 +232,11 @@ function Structures() {
                     {whose ? ` · ${whose}` : ''}
                     {g.merged ? ` · with ${g.merged} near variant${g.merged === 1 ? '' : 's'}` : ''}
                   </span>
+                  {(done?.get(k)?.plan || !!done?.get(k)?.played) && (
+                    <span className="small good-text">
+                      {[done.get(k)!.plan ? '✓ your plan written' : '', done.get(k)!.played ? `${done.get(k)!.played} strong game${done.get(k)!.played === 1 ? '' : 's'} played through` : ''].filter(Boolean).join(' · ')}
+                    </span>
+                  )}
                 </span>
                 <span className="struct-go" aria-hidden>
                   {isOpen ? '▾' : '▸'}
