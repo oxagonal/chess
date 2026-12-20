@@ -1045,32 +1045,35 @@ export function PuzzleSolver({
     ));
   const treeEl = <MoveTreeView tree={tree} cursor={cursor} onSelect={go} wrong={wrong} from={phone ? built.beforeId : undefined} />;
 
-  // A phone's move strip (the builder's): the line to the board's position, and once it's over the solution
-  // on from it (never before: it would give it away).
+  // A phone's move strip (the builder's wheel): the line to the board's position and on from it, as in the
+  // builder and training: the moves you've played or written ahead stay on it, dimmed, so the wheel turns
+  // through them; once it's over, the solution on from it (never before: it would give it away).
   const stripLine = (() => {
-    const out: (typeof node)[] = [];
-    // (Stepped back while solving: the moves played on to where you'd got stay on it.)
     const upTo = (id: string) => {
       const path: (typeof node)[] = [];
       for (let n = tree.get(id); n.parent; n = tree.get(n.parent)) path.unshift(n);
       return path;
     };
+    // (Stepped back while solving: the moves played on to where you'd got stay on it.)
     const toTip = phase !== 'done' ? upTo(tip) : [];
-    if (toTip.some((n) => n.id === cursor)) return toTip;
-    out.push(...upTo(cursor));
-    if (phase === 'done')
-      for (let kids = tree.children(cursor); kids.length; ) {
-        const next = kids.find((k) => k.tags.includes('solution')) ?? kids[0];
-        out.push(next);
-        kids = tree.children(next.id);
-      }
+    const out = toTip.some((n) => n.id === cursor) ? toTip : upTo(cursor);
+    // On from there: the line you wrote (writing it first), or the solution once the puzzle is over.
+    let end = out.length ? out[out.length - 1].id : tree.root;
+    for (let kids = tree.children(end); kids.length; kids = tree.children(end)) {
+      const next =
+        phase === 'done' ? (kids.find((k) => k.tags.includes('solution')) ?? kids[0]) : mode === 'write' ? kids.find((k) => k.tags.includes('mine')) : undefined;
+      if (!next) break;
+      out.push(next);
+      end = next.id;
+    }
     return out;
   })();
+  const stripAt = node.ply - tree.get(tree.root).ply;
   const phoneStrip = (
     <MoveStrip
-      moves={stripLine.map((n) => ({ san: n.san, className: n.id === wrong ? 'out' : undefined }))}
+      moves={stripLine.map((n, i) => ({ san: n.san, className: n.id === wrong ? 'out' : i >= stripAt ? 'later' : undefined }))}
       startPly={tree.get(tree.root).ply}
-      current={node.ply - tree.get(tree.root).ply}
+      current={stripAt}
       onSelect={(k) => go(k === 0 ? tree.root : stripLine[k - 1].id)}
       onBack={back}
       onForward={forward}
