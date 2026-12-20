@@ -19,6 +19,9 @@ function Chevron({ dir }: { dir: 'up' | 'down' | 'left' | 'right' }) {
   );
 }
 
+/** The smallest a move in the upright wheel gets to fit (px). */
+const FIT_MIN_PX = 10;
+
 /**
  * The line's moves as Chess.com's apps show them, a wheel you turn: scroll it and the board follows, the
  * move in the middle being the position on the board; let go and it settles with that move in the middle
@@ -79,6 +82,46 @@ export function MoveStrip({
     measure();
     return () => ro.disconnect();
   }, [vertical]);
+
+  // Upright, the wheel is narrow: a move that doesn't fit (♖f5xf7#, bxc8=♕#) gets smaller, just enough; the
+  // rest keep their size. Worked out again when the moves or the wheel's width change, and once its font is in.
+  const sanKey = vertical ? moves.map((m) => m.san).join(' ') : '';
+  useLayoutEffect(() => {
+    const box = list.current;
+    if (!box || !vertical) return;
+    const fit = () => {
+      const sans = [...box.querySelectorAll<HTMLElement>('.ms-san')];
+      for (const el of sans) el.style.fontSize = '';
+      // (All read, then all written: one layout for the lot, then a few for the stragglers.)
+      const over = sans.filter((el) => el.scrollWidth > el.clientWidth + 0.5);
+      if (!over.length) return;
+      const base = parseFloat(getComputedStyle(over[0]).fontSize);
+      const sizes = over.map((el) => Math.max(FIT_MIN_PX, Math.floor(base * (el.clientWidth / el.scrollWidth) * 2) / 2));
+      over.forEach((el, i) => (el.style.fontSize = `${sizes[i]}px`));
+      for (let pass = 0; pass < 4; pass++) {
+        const still = over.filter((el) => el.scrollWidth > el.clientWidth + 0.5 && parseFloat(el.style.fontSize) > FIT_MIN_PX);
+        if (!still.length) break;
+        for (const el of still) el.style.fontSize = `${parseFloat(el.style.fontSize) - 0.5}px`;
+      }
+    };
+    fit();
+    let width = box.clientWidth;
+    const ro = new ResizeObserver(() => {
+      if (box.clientWidth === width) return;
+      width = box.clientWidth;
+      fit();
+    });
+    ro.observe(box);
+    const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
+    fonts?.addEventListener?.('loadingdone', fit);
+    let off = false;
+    void fonts?.ready.then(() => !off && fit());
+    return () => {
+      off = true;
+      ro.disconnect();
+      fonts?.removeEventListener?.('loadingdone', fit);
+    };
+  }, [vertical, sanKey]);
 
   // Turned by a finger or a wheel (not by the page turning it to the move played): the board follows.
   const turning = useRef(false);

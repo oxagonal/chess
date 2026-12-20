@@ -3,8 +3,6 @@ import { createRoot } from 'react-dom/client';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.brown.css';
 import 'chessground/assets/chessground.cburnett.css';
-// The upright move wheel's condensed face (fetched only where it's used).
-import '@fontsource/roboto-condensed/latin-600.css';
 import './styles.css';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';

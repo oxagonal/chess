@@ -121,8 +121,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   the game gets down to 7 pieces). Its material stays beside the players' names. The top row is ‹, the chapter
   switcher, the Overview icon and ⋯ (no color chip: the board's side says it). *Next gap* is with the buttons by the
   move wheel in the compact layout (a target with how many are left under it), at the top in the bottom-bar ones.
-  The upright wheel writes its moves in a condensed face (Roboto Condensed, bundled, SIL Open Font License), so a
-  move like ♖fxd3 fits whole. The overview's top row is the same: ‹ and its chapter picker beside it. ⋯ stays shorter than the screen (and scrolls in
+  In the upright wheel a move too long for it (♖f5xf7#, bxc8=♕#) is made smaller, just enough to fit whole; the rest
+  keep their size. The overview's top row is the same: ‹ and its chapter picker beside it. ⋯ stays shorter than the screen (and scrolls in
   itself if it isn't): *Play from memory*, then *Train from here* (or *Train this chapter*), *Your choices* and
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,
   rename, delete), *View* (scoresheet or inline, ?! marks, Flip the board, moves as letters or
