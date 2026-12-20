@@ -201,9 +201,10 @@ export function StructureSearch({ structure, pos, you, only }: { structure: stri
   const exact = useMemo(() => matches?.filter((m) => !m.distance) ?? [], [matches]);
   // What was played next: in the games with exactly these pawns, or the near ones too when there are few.
   const ideas = useMemo(() => (matches ? nextIdeas(exact.length >= 8 ? exact : matches) : undefined), [matches, exact]);
-  if (error) return only === 'practice' ? null : <div className="muted small">{error}</div>;
+  if (error) return <div className="muted small">{only === 'practice' ? 'The strong games with these pawns aren’t reachable right now (offline?), so there’s nothing to play through yet.' : error}</div>;
   if (!matches) return <div className="muted small">Looking for strong games with these pawns…</div>;
-  if (!matches.length) return only === 'practice' ? null : <div className="muted small">No games between 2200+ players with this structure in the database.</div>;
+  if (!matches.length)
+    return <div className="muted small">{only === 'practice' ? 'No strong games with these pawns to practice on: your mistakes in them are below.' : 'No games between 2200+ players with this structure in the database.'}</div>;
   const me = you === 'white' ? 'White' : 'Black';
   const them = you === 'white' ? 'Black' : 'White';
   const shown = more ? matches.slice(0, 30) : matches.slice(0, 6);

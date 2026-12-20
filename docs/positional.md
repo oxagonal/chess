@@ -36,7 +36,8 @@ strong game with your pawns through, guessing your moves.
   for in the next few moves, out of four (the ones strong players with these pawns played, and others a pawn of
   yours could make), then which your opponent will; the answer shows the one played most (green on the board),
   and how often each was played in those games and how they scored. The top of the page points to your commonest
-  structure to start with. Each card
+  structure to start with. **Your mistakes with these pawns** lists the moves the computer review marks in your
+  games of the structure (after it appeared), the worst first, each opening the review at that move. Each card
   also lists YouTube videos about the position (Settings → YouTube videos). **Your plan** (the notebook): write
   the plan for a structure in your own words on its card (for each color you meet it as; saved when you click
   away, synced). A plan comes back to recall at the top of the page, *Recall your plans*: the structure's pawns,

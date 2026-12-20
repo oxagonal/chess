@@ -20,7 +20,9 @@ import { href } from '../router';
 import { VideoFinder } from '../components/VideoFinder';
 import { StructureSearch } from '../components/StructureSearch';
 import { NoteEditor, RecallNotes } from '../components/StructureNotebook';
-import { keyOf } from '../lib/chess';
+import { keyOf, moveNumberPrefix } from '../lib/chess';
+import { gameMistakes } from '../lib/tacticCards';
+import { formatEvalShort } from '../lib/review';
 
 /** Read once per game per visit to the app (a game's moves don't change). */
 const readCache = new Map<string, HeldStructure | null>();
@@ -205,6 +207,7 @@ export function PositionalPage(_: PageProps) {
                   <StructureSearch structure={g.key} pos={pos} you={you} only="games" />
                   <div className="struct-label">Videos</div>
                   <VideoFinder fenKey={keyOf(pos)} sans={first.game.sans.slice(0, first.s.ply)} structureLabel={info?.name} limit={5} />
+                  <StructureMistakes items={g.games} />
                   <div className="struct-label">Your games with it</div>
                   <div className="struct-games">
                     {g.games.slice(0, 8).map(({ game, s }) => (
@@ -228,5 +231,53 @@ export function PositionalPage(_: PageProps) {
         </div>
       )}
     </div>
+  );
+}
+
+/** How far past the structure's start a mistake still counts as made in it (plies). */
+const IN_STRUCTURE = 30;
+
+/**
+ * Your mistakes with these pawns: the moves the computer review marks in your games of the group, after the
+ * structure appeared, worst first, each opening the review at that move.
+ */
+function StructureMistakes({ items }: { items: Group['games'] }) {
+  const list = useMemo(() => {
+    const out: { game: StoredGame; ply: number; before?: string; after?: string; drop: number }[] = [];
+    for (const { game, s } of items) {
+      if (!game.review) continue;
+      for (const m of gameMistakes(game)) {
+        if (m.ply < s.ply || m.ply >= s.ply + IN_STRUCTURE) continue;
+        const b = game.review.evals[m.ply];
+        const a = game.review.evals[m.ply + 1];
+        const cp = (x: typeof b) => (x?.mate !== undefined ? (x.mate > 0 ? 1000 : -1000) : (x?.cp ?? 0));
+        const drop = b && a ? Math.abs(cp(b) - cp(a)) : 0;
+        out.push({ game, ply: m.ply, before: b ? formatEvalShort(b) : undefined, after: a ? formatEvalShort(a) : undefined, drop });
+      }
+    }
+    return out.sort((x, y) => y.drop - x.drop);
+  }, [items]);
+  if (!list.length) return null;
+  return (
+    <>
+      <div className="struct-label">Your mistakes with these pawns</div>
+      <div className="struct-games">
+        {list.slice(0, 6).map(({ game, ply, before, after }) => (
+          <a key={`${game.id}|${ply}`} className="struct-game small" href={href(`games/${encodeURIComponent(game.id)}`, { ply: String(ply) })} title="Open the review at this move">
+            <span className="mono">
+              {moveNumberPrefix(ply, true)}
+              {game.sans[ply]}
+            </span>{' '}
+            {before && after ? (
+              <span className="muted">
+                {before} to {after}
+              </span>
+            ) : null}{' '}
+            · vs {game.userColor === 'white' ? game.black : game.white} · {fmtDate(game.playedAt)}
+          </a>
+        ))}
+        {list.length > 6 && <span className="muted small">and {list.length - 6} more in these games</span>}
+      </div>
+    </>
   );
 }
