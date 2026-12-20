@@ -9,6 +9,7 @@ import { isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Colo
 import { updateSettings, useSettings } from '../db/settings';
 import { gradeWritten, MoveTree, restoreTree, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
 import { judgeMove, type LichessPuzzle } from '../lib/puzzle';
+import { trailStep } from '../lib/lineTrail';
 import { formatEvalShort, type Score } from '../lib/review';
 import { tokenizeMoveText } from '../lib/pgn';
 import { clock as fmtClock } from '../lib/quickReview';
@@ -540,13 +541,14 @@ export function PuzzleSolver({
     setPicked(undefined);
   };
   // Your line so far as arrows on the still board — yours green, theirs blue — each numbered in the
-  // corner of the square it lands on.
+  // corner of the square it lands on. A trail: the earlier a move, the quieter its arrow (lib/lineTrail).
   const linePath = blind ? tree.path(cursor).filter((n) => n.id !== startId && tree.isUnder(n.id, startId)) : [];
-  const lineArrows: Arrow[] = linePath.map((n) => ({ uci: n.uci, brush: n.pos.turn === you ? 'blue' : 'green' }));
+  const lineSteps = linePath.map((n, i) => trailStep(i, linePath.length, n.pos.turn === you ? 'theirs' : 'mine'));
+  const lineArrows: Arrow[] = linePath.map((n, i) => ({ uci: n.uci, paint: lineSteps[i].arrow }));
   const lineLabels: SquareLabel[] = [];
   linePath.forEach((n, i) => {
     const square = n.uci.slice(2, 4);
-    const color = n.pos.turn === you ? '#2b5bb5' : '#1f8a2b';
+    const color = lineSteps[i].label;
     const same = lineLabels.find((l) => l.square === square);
     if (same) {
       same.text += `·${i + 1}`;

@@ -1,7 +1,7 @@
 import { createElement, useEffect, useMemo, useRef, useState } from 'react';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
-import type { DrawShape } from 'chessground/draw';
+import type { DrawBrushes, DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
 import type { Position } from 'chessops/chess';
 import { liveQuery } from 'dexie';
@@ -33,6 +33,15 @@ function watchTwoFingerDraw() {
 export interface Arrow {
   uci: string;
   brush?: 'green' | 'red' | 'blue' | 'yellow' | 'paleBlue' | 'paleGreen' | 'paleGrey';
+  /** A color of its own instead of a brush (e.g. a step of a written line's trail). */
+  paint?: ArrowPaint;
+}
+
+/** An arrow's own color (#rrggbb), opacity (0–1) and width (chessground's units: 10 is a normal arrow). */
+export interface ArrowPaint {
+  color: string;
+  opacity: number;
+  lineWidth?: number;
 }
 
 /** A small tag in the corner of a square (e.g. the number of the move that lands there). */
@@ -181,7 +190,8 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
     if (!cg) return;
     const shapes: DrawShape[] = (arrows ?? []).flatMap((a) => {
       const sq = uciSquares(a.uci);
-      return sq ? [{ orig: sq[0] as Key, dest: sq[1] as Key, brush: a.brush ?? 'green' }] : [];
+      const brush = a.paint ? paintBrush(cg.state.drawable.brushes, a.paint) : (a.brush ?? 'green');
+      return sq ? [{ orig: sq[0] as Key, dest: sq[1] as Key, brush }] : [];
     });
     if (markSquare) shapes.push({ orig: markSquare as Key, brush: 'red' });
     for (const c of circles ?? []) shapes.push({ orig: c.square as Key, brush: c.brush ?? 'green' });
@@ -289,6 +299,14 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
       {promoColumn}
     </div>
   );
+}
+
+/** A brush for an arrow's own paint, added to the board's brushes the first time it's used. */
+function paintBrush(brushes: DrawBrushes, p: ArrowPaint): string {
+  const lineWidth = p.lineWidth ?? 10;
+  const key = `paint${p.color.replace(/[^0-9a-z]/gi, '')}o${Math.round(p.opacity * 100)}w${Math.round(lineWidth * 10)}`;
+  brushes[key] ??= { key, color: p.color, opacity: p.opacity, lineWidth };
+  return key;
 }
 
 function roleName(r: PromoRole) {

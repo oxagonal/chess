@@ -21,7 +21,7 @@ Puzzles, and the mistakes from your games as puzzles.
   puzzle. A run of your game mistakes skips the difficulty advice (they aren't picked by difficulty). By default you write your line to the end before anything is checked, without
   moving the pieces (Studer: "any solution not written down until the end is not correct"): the board stays
   on the puzzle while you tap or drag a move as things stand in your line; your line shows as
-  numbered arrows; other replies are optional branches ("same answer to every king move / every other
+  numbered arrows, the earlier moves fainter so the latest stands out; other replies are optional branches ("same answer to every king move / every other
   reply" in two clicks). If Lichess's line goes another way, it's played to that reply and you answer it on
   the board: find the rest and it's a soft pass (✓~), a wrong move a miss. Unchecking "Write the line first"
   gives move-by-move solving. Afterwards the puzzle is a small study: the game from move 1 with the players'
