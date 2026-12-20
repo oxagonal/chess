@@ -1,6 +1,7 @@
 # Positional
 
-Pawn structures from your games, your notes on them, and reference games.
+Pawn structures from your games, your notes on them, and reference games, with something to do in each: play a
+strong game with your pawns through, guessing your moves.
 
 - **Positional** (Study → Positional; counts as study, positional play) — the pawn structures your games
   reach (the Games tab's period), found in your games rather than from a list and grouped by their exact
@@ -25,7 +26,13 @@ Pawn structures from your games, your notes on them, and reference games.
   moves (the breaks and levers) and the squares the pieces went to, each with how many games and the score of
   the side that played it. Tap a game for its position at the structure and the moves after it. The same
   search runs on any position in the builder's *Similar games* pane (on a computer, add it from a pane's **+**).
-  Each card
+  **Practice** comes first on each card: **Play a strong game through** opens the closest of those games you
+  haven't played yet (the same pawns exactly before a near variant) on the model game page, played for you up to
+  where the structure appears; then you guess your side's moves (a wrong guess shows the game's move), and at the
+  end you sum up the plan in a sentence, which can go onto your plan for those pawns (the one that comes back to
+  recall). Any game in the list has **Play it through** too, and says once you have (and how many moves you
+  guessed). The games played are kept as model games under the structure (`src/lib/structurePractice.ts`;
+  synced). The top of the page points to your commonest structure to start with. Each card
   also lists YouTube videos about the position (Settings → YouTube videos). **Your plan** (the notebook): write
   the plan for a structure in your own words on its card (for each color you meet it as; saved when you click
   away, synced). A plan comes back to recall at the top of the page, *Recall your plans*: the structure's pawns,

@@ -109,6 +109,24 @@ export function PositionalPage(_: PageProps) {
         </p>
       </div>
       <RecallNotes />
+      {groups.length > 0 && !open && (
+        <div className="panel row struct-start">
+          <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+            <b>Start with your commonest structure</b>
+            <span className="muted small">
+              {(() => {
+                const g = groups[0];
+                const p0 = positionAt(g.games[0].game.sans, g.games[0].s.ply);
+                const named = structureOf(p0);
+                return `${named ? STRUCTURES[named.id].name : describeStructure(g.key)}, as ${g.you === 'white' ? 'White' : 'Black'}: ${g.games.length} of your games. Play a strong game with these pawns through, guessing your moves, then put the plan in your own words.`;
+              })()}
+            </span>
+          </div>
+          <button className="primary small" onClick={() => setOpen(`${groups[0].you}|${groups[0].key}`)}>
+            Practice
+          </button>
+        </div>
+      )}
       {read.total > 0 && read.done < read.total && (
         <div className="muted small">
           Reading your games: {read.done.toLocaleString()} of {read.total.toLocaleString()}…
@@ -154,6 +172,9 @@ export function PositionalPage(_: PageProps) {
               </button>
               {isOpen && (
                 <div className="struct-body">
+                  {/* Something to do first: a strong game with these pawns to play through (guess your moves). */}
+                  <div className="struct-label">Practice</div>
+                  <StructureSearch structure={g.key} pos={pos} you={you} only="practice" />
                   {plans ? (
                     <div className="struct-plans">
                       <div>
@@ -181,7 +202,7 @@ export function PositionalPage(_: PageProps) {
                   <div className="struct-label">Your plan{plans ? ', in your own words' : ''}</div>
                   <NoteEditor color={you} structure={g.key} fenKey={keyOf(pos)} />
                   <div className="struct-label">Strong games with these pawns</div>
-                  <StructureSearch structure={g.key} pos={pos} you={you} />
+                  <StructureSearch structure={g.key} pos={pos} you={you} only="games" />
                   <div className="struct-label">Videos</div>
                   <VideoFinder fenKey={keyOf(pos)} sans={first.game.sans.slice(0, first.s.ply)} structureLabel={info?.name} limit={5} />
                   <div className="struct-label">Your games with it</div>

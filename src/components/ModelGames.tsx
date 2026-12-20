@@ -1,3 +1,4 @@
+import { isStructureChapter } from '../lib/structurePractice';
 import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useChapterGraphs, useColorGraph, useRepGraph } from '../hooks';
@@ -35,7 +36,7 @@ import { ConnectLichessButton } from './LichessConnect';
 import { useOpeningIndex } from './ChapterTree';
 
 /** Where a chapter's model games are: the Repertoire tab on that chapter (the panel has id="model-games"). */
-export const modelGamesHref = (chapterId: string) => scopeHref(chapterId);
+export const modelGamesHref = (chapterId: string) => (isStructureChapter(chapterId) ? href('positional') : scopeHref(chapterId));
 /** Playing a model game through: #/model/<id>. */
 export const modelGameHref = (id: string) => href(`model/${encodeURIComponent(id)}`);
 

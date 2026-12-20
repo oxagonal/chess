@@ -3151,3 +3151,7 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .eg-mark.blunder .mono { color: var(--bad); }
 .eg-mark.mistake .mono { color: var(--warn); }
 .eg-mark.inaccuracy .mono { color: #e6c35c; }
+/* Positional: practice first (a strong game with your pawns to play through). */
+.ss-practice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.ss-practice > .muted { flex: 1 1 220px; min-width: 0; }
+.struct-start { align-items: center; gap: 12px; border-color: #3c5a30; }

@@ -15,6 +15,10 @@ import { San } from '../components/PieceIcon';
 import { BAR_ICONS } from '../components/icons';
 import { useSettings } from '../db/settings';
 import { PHONE_QUERY, useActivityClock, useColorGraph, useMediaQuery } from '../hooks';
+import { structureOfChapter } from '../lib/structurePractice';
+import { saveNote, useStructureNote } from '../db/structureNotes';
+import { appendPlan } from '../lib/modelGames';
+import type { Color } from '../lib/chess';
 import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
 import { RepGraph } from '../lib/graph';
 import {
@@ -69,7 +73,10 @@ export function ModelGamePage({ route }: PageProps) {
 type Feedback = { kind: 'good' | 'bad' | 'hint' | 'info'; text: ReactNode } | null;
 
 function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoire; graph?: RepGraph; allLines: RepGraph }) {
-  useActivityClock({ third: 'study', topic: 'openings', what: 'model-game', refId: game.id });
+  // (A strong game in one of your pawn structures, from Positional: positional study, and back there after.)
+  const structure = structureOfChapter(game.chapterId);
+  useActivityClock({ third: 'study', topic: structure ? 'positional' : 'openings', what: 'model-game', refId: game.id });
+  const backName = structure ? 'Positional' : 'the chapter';
   const sans = game.sans;
   const len = sans.length;
   const follow = useMemo(() => (graph ? followLines(graph, sans) : { inLines: 0 }), [graph, sans]);
@@ -85,7 +92,18 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const [shown, setShown] = useState<number | null>(null);
   const [view, setView] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(() =>
-    start > 0 ? { kind: 'info', text: <>The opening is played for you, up to {compactLine([sans[start - 1]], start - 1)}.</> } : null,
+    start > 0
+      ? {
+          kind: 'info',
+          text: structure ? (
+            <>
+              Played for you up to where your pawn structure appears, after {compactLine([sans[start - 1]], start - 1)}. Now guess {colorName(game.color)}'s moves: what's the plan here?
+            </>
+          ) : (
+            <>The opening is played for you, up to {compactLine([sans[start - 1]], start - 1)}.</>
+          ),
+        }
+      : null,
   );
   const [flash, setFlash] = useState<'good' | 'bad' | 'hint' | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -289,12 +307,12 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
       {!yours && !done && !feedback && <span className="muted">…</span>}
     </div>
   );
-  const end = done && <EndOfGame game={game} guesses={counts} follow={follow} back={back} chapterName={rep?.name} />;
+  const end = done && <EndOfGame game={game} guesses={counts} follow={follow} back={back} chapterName={structure ? 'Positional' : rep?.name} structure={structure} />;
   const actions = (
     <div className="row train-actions">
       {done ? (
         <a className="btn primary" href={back}>
-          Back to the chapter
+          Back to {backName}
         </a>
       ) : (
         <>
@@ -339,7 +357,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const phoneButtons = (
     <div className="ps-strip-buttons ps-main">
       {done ? (
-        <a className="strip-btn primary" href={back} title="Back to the chapter" aria-label="Back to the chapter">
+        <a className="strip-btn primary" href={back} title={`Back to ${backName}`} aria-label={`Back to ${backName}`}>
           {BAR_ICONS.next}
         </a>
       ) : (
@@ -350,7 +368,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const phoneExtras = !done && (
     <div className="ps-strip-buttons ps-extras">
       <StripButton icon={BAR_ICONS.skip} label="Skip to end: play the rest of the game without guessing" onClick={skipToEnd} />
-      <a className="strip-btn" href={back} title="End: back to the chapter" aria-label="End">
+      <a className="strip-btn" href={back} title={`End: back to ${backName}`} aria-label="End">
         {BAR_ICONS.end}
       </a>
     </div>
@@ -372,7 +390,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
       }}
       actions={
         done
-          ? [{ id: 'back', label: 'Back to the chapter', short: 'The chapter', icon: BAR_ICONS.next, primary: true, href: back }]
+          ? [{ id: 'back', label: `Back to ${backName}`, short: structure ? 'Positional' : 'The chapter', icon: BAR_ICONS.next, primary: true, href: back }]
           : [
               { id: 'show', label: 'Show the move', short: 'Show move', icon: BAR_ICONS.hint, onClick: showMove, disabled: !yours || shown !== null || looking },
               { id: 'skip', label: 'Skip to end: play the rest of the game without guessing', short: 'Skip to end', icon: BAR_ICONS.skip, side: true, onClick: skipToEnd },
@@ -386,7 +404,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
       <div className={`train-phone mg-phone bb-${layout} ${done ? 'mg-done' : ''}`} ref={phoneBox}>
         <div className="tp-status">
           <div className="row">
-            <a className="small ghost back-btn top-back" href={back} title="Back to the chapter" aria-label="Back to the chapter">
+            <a className="small ghost back-btn top-back" href={back} title={`Back to ${backName}`} aria-label={`Back to ${backName}`}>
               ‹
             </a>
             <b className="mg-title">{players(true)}</b>
@@ -482,20 +500,27 @@ function EndOfGame({
   follow,
   back,
   chapterName,
+  structure,
 }: {
   game: ModelGame;
   guesses: { right: number; total: number };
   follow: { inLines: number; lineEnd?: RepMove };
   back: string;
   chapterName?: string;
+  /** A strong game in one of your pawn structures: the plan can go to your plan for those pawns too. */
+  structure?: { color: Color; key: string };
 }) {
   const lineEnd = follow.lineEnd;
   const [plan, setPlan] = useState(game.plan ?? '');
   // On by default where your line has no plan yet (a line end without one is on your to-do list).
   const [toLine, setToLine] = useState(() => !!lineEnd && !lineEnd.plan?.trim());
+  const note = useStructureNote(structure?.color ?? 'white', structure?.key ?? '');
+  const [toNote, setToNote] = useState(true);
   const [saved, setSaved] = useState(false);
   const save = async () => {
     await saveStudy(game.id, { plan, guesses, lineEnd: toLine && lineEnd ? lineEnd.id : undefined });
+    // Onto your plan for these pawns (after what it says), the one Positional asks you to recall.
+    if (structure && toNote && plan.trim() && !note?.plan.includes(plan.trim())) await saveNote(structure.color, structure.key, appendPlan(note?.plan, plan.trim()) ?? plan.trim());
     setSaved(true);
   };
   const where = lineEnd ? compactLine([lineEnd.san], follow.inLines - 1) : '';
@@ -518,6 +543,14 @@ function EndOfGame({
           onKeyDown={(e) => e.stopPropagation()}
         />
       </label>
+      {structure && (
+        <label className="check small">
+          <input type="checkbox" checked={toNote} onChange={(e) => (setToNote(e.target.checked), setSaved(false))} />
+          <span>
+            Also add it to your plan for these pawns <span className="muted">(Positional{note?.plan ? ', after what it says' : ''}: it comes back to recall)</span>
+          </span>
+        </label>
+      )}
       {lineEnd && (
         <label className="check small">
           <input type="checkbox" checked={toLine} onChange={(e) => (setToLine(e.target.checked), setSaved(false))} />
