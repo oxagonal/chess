@@ -8,6 +8,9 @@
 {
   "name": "chess",
   "compatibility_date": "2026-11-01",
+  // Variables added in the Cloudflare dashboard (e.g. YOUTUBE_API_KEY, if added as text rather than as a
+  // secret) are kept when the Git integration deploys, instead of being wiped by each deploy.
+  "keep_vars": true,
   "main": "worker/index.ts",
   "assets": {
     "directory": "./dist",
