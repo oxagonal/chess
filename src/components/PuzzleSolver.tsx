@@ -545,7 +545,7 @@ export function PuzzleSolver({
     setPicked(undefined);
   };
   // Your line so far as arrows on the still board — yours green, theirs blue — each numbered in the
-  // corner of the square it lands on. A trail: the earlier a move, the quieter its arrow (lib/lineTrail).
+  // corner of the square it lands on. A color trail: each move a step along a gradient, the latest at its bright end (lib/lineTrail).
   const linePath = blind ? tree.path(cursor).filter((n) => n.id !== startId && tree.isUnder(n.id, startId)) : [];
   const lineSteps = linePath.map((n, i) => trailStep(i, linePath.length, n.pos.turn === you ? 'theirs' : 'mine'));
   const lineArrows: Arrow[] = linePath.map((n, i) => ({ uci: n.uci, paint: lineSteps[i].arrow }));

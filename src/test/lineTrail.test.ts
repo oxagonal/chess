@@ -7,29 +7,31 @@ function contrastWithWhite(hex: string): number {
   const [r, g, b] = rgb(hex).map(lin);
   return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
 }
-/** Relative lightness (0–255 average), enough to compare steps of one color. */
+/** Relative lightness (0–255 average), enough to compare steps of one gradient. */
 const light = (hex: string) => rgb(hex).reduce((a, b) => a + b) / 3;
+/** Close to a #rrggbb color (rounding through OKLCH can move a channel by one). */
+const near = (a: string, b: string) => rgb(a).every((x, k) => Math.abs(x - rgb(b)[k]) <= 2);
 
-describe("a written line's arrows as a trail", () => {
-  it('the latest move is the arrow as it always was; a single move has nothing to fade', () => {
-    expect(trailStep(0, 1, 'mine').arrow).toEqual({ color: '#15781b', opacity: 1, lineWidth: 10 });
-    expect(trailStep(4, 5, 'theirs').arrow).toEqual({ color: '#003088', opacity: 1, lineWidth: 10 });
-    expect(trailStep(4, 5, 'mine').label).toBe('#1f8a2b');
+describe("a written line's arrows as a color trail", () => {
+  it('the latest move is at the bright end, the oldest at the deep end; every arrow fully drawn', () => {
+    expect(near(trailStep(7, 8, 'mine').arrow.color, '#5e9e0a')).toBe(true);
+    expect(near(trailStep(0, 8, 'mine').arrow.color, '#15781b')).toBe(true);
+    expect(near(trailStep(7, 8, 'theirs').arrow.color, '#0f74c4')).toBe(true);
+    expect(near(trailStep(0, 8, 'theirs').arrow.color, '#003088')).toBe(true);
+    for (let i = 0; i < 8; i++) expect(trailStep(i, 8, 'mine').arrow).toMatchObject({ opacity: 1, lineWidth: 10 });
+    // A single move is the latest.
+    expect(near(trailStep(0, 1, 'mine').arrow.color, '#5e9e0a')).toBe(true);
   });
 
-  it('the earlier a move, the lighter, fainter and thinner its arrow, for both sides', () => {
+  it('the colors move step by step toward the latest, lighter as they go, for both sides', () => {
     for (const side of ['mine', 'theirs'] as TrailSide[]) {
-      const steps = Array.from({ length: 6 }, (_, i) => trailStep(i, 6, side).arrow);
-      for (let i = 1; i < steps.length; i++) {
-        expect(steps[i].opacity).toBeGreaterThan(steps[i - 1].opacity);
-        expect(steps[i].lineWidth).toBeGreaterThanOrEqual(steps[i - 1].lineWidth);
-        expect(light(steps[i].color)).toBeLessThan(light(steps[i - 1].color));
-      }
-      expect(steps[0].opacity).toBeGreaterThanOrEqual(0.6); // still there, only quieter
+      const colors = Array.from({ length: 6 }, (_, i) => trailStep(i, 6, side).arrow.color);
+      expect(new Set(colors).size).toBe(6);
+      for (let i = 1; i < colors.length; i++) expect(light(colors[i])).toBeGreaterThan(light(colors[i - 1]));
     }
   });
 
-  it('a short line fades gently; a long one never runs out of steps, and its end stays distinct', () => {
+  it('a short line moves gently; a long one never runs out of steps, and its end stays distinct', () => {
     expect(trailFade(0, 2)).toBeLessThan(0.5);
     expect(trailFade(0, 4)).toBe(1);
     for (const n of [9, 20, 60]) {
@@ -38,16 +40,16 @@ describe("a written line's arrows as a trail", () => {
       expect(fades[n - 1]).toBe(0);
       expect(fades[0]).toBe(1);
       for (let i = 1; i < n; i++) expect(fades[i]).toBeLessThanOrEqual(fades[i - 1]);
-      // Your previous move (two back) is clearly quieter than the latest, however long the line.
-      expect(fades[n - 3]).toBeGreaterThan(0.3);
+      // Your previous move (two back) is clearly along the way from the latest, however long the line.
+      expect(fades[n - 3]).toBeGreaterThan(0.2);
     }
     expect(trailFade(-3, 5)).toBe(1);
     expect(trailFade(9, 5)).toBe(0);
   });
 
-  it('every number stays readable: white on its tag at least as clear as before', () => {
+  it('every number stays readable: white on its tag', () => {
     for (const side of ['mine', 'theirs'] as TrailSide[]) {
-      for (let i = 0; i < 12; i++) expect(contrastWithWhite(trailStep(i, 12, side).label)).toBeGreaterThanOrEqual(4.4);
+      for (let i = 0; i < 12; i++) expect(contrastWithWhite(trailStep(i, 12, side).label)).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
