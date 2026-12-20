@@ -1,8 +1,8 @@
 /**
  * /api/stop — the phone check that runs when you open the Chess.com app (an iPhone Shortcuts
  * automation): it looks at your latest Chess.com and Lichess games and answers "STOP — …" or "OK — …"
- * by your stop rule. The rule comes from Tabiya (a secret gist of yours that the app keeps up to
- * date: `?rule=<github user>/<gist id>`), or from the link itself (`?cc=&li=&games=&losses=&drop=&ontime=`).
+ * by your stop rule. The rule comes from Tabiya (kept with your synced data: `?acct=<lichess user>/<key>`;
+ * or a secret gist of yours: `?rule=<github user>/<gist id>`), or from the link itself (`?cc=&li=&games=&losses=&drop=&ontime=`).
  * Runs on Cloudflare (worker/index.ts); `fetcher` is swappable for tests.
  */
 import { normalRule, pointsLost, ruleText, sessionText, STOP_FILE, stopCheck, stopText, stopWords, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
@@ -31,8 +31,25 @@ export function wantsPage(url: URL, headers?: Headers): boolean {
   return !!headers && /text\/html/.test(headers.get('accept') ?? '') && /^Mozilla\//.test(headers.get('user-agent') ?? '');
 }
 
-/** Your stop rule and accounts, from the link's query: the gist it names, or the link itself. */
-export async function loadDoc(q: URLSearchParams, now: number, fetcher: Fetcher = fetch): Promise<{ doc: StopRuleDoc } | { error: string; status?: number }> {
+/** Your stop rule kept with your synced data, by the link's `acct=<username>/<key>` (undefined: none). */
+export type AccountRule = (ref: string) => Promise<unknown>;
+
+/** Your stop rule and accounts, from the link's query: your account or the gist it names, or the link itself. */
+export async function loadDoc(
+  q: URLSearchParams,
+  now: number,
+  fetcher: Fetcher = fetch,
+  accountRule?: AccountRule,
+): Promise<{ doc: StopRuleDoc } | { error: string; status?: number }> {
+  const acct = q.get('acct');
+  if (acct) {
+    try {
+      const doc = accountRule && ((await accountRule(acct)) as StopRuleDoc | undefined);
+      return doc ? { doc } : { error: "OK. Couldn't find your stop rule. Copy the link again from Tabiya's Plan tab.", status: 404 };
+    } catch {
+      return { error: "OK. Couldn't load your stop rule just now." };
+    }
+  }
   const ref = q.get('rule');
   if (!ref) {
     const n = (k: string) => (q.has(k) ? Number(q.get(k)) : undefined);
@@ -77,10 +94,10 @@ export async function runCheck(doc: StopRuleDoc, now: number, fetcher: Fetcher =
   return { check: stopCheck(games, rule, now), rule, failed };
 }
 
-export async function handleStop(url: URL, now = Date.now(), fetcher: Fetcher = fetch, headers?: Headers): Promise<Response> {
+export async function handleStop(url: URL, now = Date.now(), fetcher: Fetcher = fetch, headers?: Headers, accountRule?: AccountRule): Promise<Response> {
   const q = url.searchParams;
   const page = wantsPage(url, headers);
-  const loaded = await loadDoc(q, now, fetcher);
+  const loaded = await loadDoc(q, now, fetcher, accountRule);
   if ('error' in loaded) return text(loaded.error, loaded.status);
   const run = await runCheck(loaded.doc, now, fetcher);
   if (!run) return text("OK. There's no Chess.com or Lichess username to check. Add yours in Tabiya's Settings.");

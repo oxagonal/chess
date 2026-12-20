@@ -20,6 +20,8 @@ interface Pending {
   redirectUri: string;
   /** The hash route to return to after Lichess sends us back. */
   returnTo: string;
+  /** What the login is for besides connecting Lichess: 'signin', signing in to sync (services/cloudSync). */
+  then?: 'signin';
 }
 
 /* ------------------------------------------------------------ status (for the UI) */
@@ -61,13 +63,17 @@ export async function codeChallenge(verifier: string): Promise<string> {
 
 /* ------------------------------------------------------------ flow */
 
-/** Sends the browser to lichess.org to approve; Lichess redirects back to this page. */
-export async function startLichessLogin(): Promise<void> {
+/**
+ * Sends the browser to lichess.org to approve; Lichess redirects back to this page. `then: 'signin'`:
+ * Sign in with Lichess, so once back the token also signs this device in to sync.
+ */
+export async function startLichessLogin(opts: { then?: 'signin' } = {}): Promise<void> {
   const pending: Pending = {
     verifier: randomToken(32),
     state: randomToken(16),
     redirectUri: window.location.origin + window.location.pathname,
     returnTo: window.location.hash || '#/settings',
+    ...(opts.then ? { then: opts.then } : {}),
   };
   try {
     localStorage.setItem(PENDING_KEY, JSON.stringify(pending));
@@ -89,9 +95,10 @@ export async function startLichessLogin(): Promise<void> {
 
 /**
  * Finishes a login when Lichess has just redirected back with ?code=…&state=….
- * Call before the first render: the URL is cleaned up synchronously, before any await.
+ * Call before the first render: the URL is cleaned up synchronously, before any await. Resolves with
+ * the new token and what the login was for (Sign in with Lichess), once it worked.
  */
-export async function completeLichessLogin(): Promise<void> {
+export async function completeLichessLogin(): Promise<{ token: string; then?: 'signin' } | undefined> {
   const url = new URL(window.location.href);
   const code = url.searchParams.get('code');
   const error = url.searchParams.get('error');
@@ -133,6 +140,7 @@ export async function completeLichessLogin(): Promise<void> {
     const username = account.ok ? ((await account.json()) as { username?: string }).username ?? '' : '';
     await updateSettings({ lichessToken: access_token, lichessAccount: username, lichessScopes: LICHESS_SCOPES, ...(username ? { lichessUsername: username } : {}) });
     setStatus({});
+    return { token: access_token, ...(pending.then ? { then: pending.then } : {}) };
   } catch (e) {
     setStatus({ error: (e as Error).message });
   }

@@ -1,7 +1,8 @@
 # Tabiya
 
 A local-first opening trainer in the spirit of Chessbook / Chessable / ChessReps, with your games, tactics and
-endgames alongside. Everything stays in your browser: no account, no server.
+endgames alongside. Everything stays in your browser, with no sign-up; signing in with Lichess is only for syncing
+your devices.
 
 **Use it:** https://chess.oxagon.workers.dev. On a phone, open it and add it to the home screen (Safari: Share →
 *Add to Home Screen*; Chrome: ⋮ → *Install app*).
@@ -28,8 +29,8 @@ endgames alongside. Everything stays in your browser: no account, no server.
   [More](docs/home-and-plan.md)
 - **On a phone**: the board stays on screen, with a move wheel beside or under it and a grip to size it.
   [More](docs/board-and-phone.md)
-- **Your data**: all in your browser, with backups and optional sync between your devices through a secret gist in
-  your own GitHub account. [More](docs/data-and-sync.md)
+- **Your data**: all in your browser, with backups and optional sync between your devices: sign in with Lichess on
+  each one. [More](docs/data-and-sync.md)
 
 Working on the code: [docs/architecture.md](docs/architecture.md) (the project layout) and `gamesdb/` (the
 explorer sites' data).
@@ -56,7 +57,8 @@ It's a static site, hosted on **Cloudflare** (Workers static assets, free plan) 
 - **Build command:** `npm run build`
 - **Deploy command:** `npx wrangler deploy` (the default)
 
-`wrangler.jsonc` tells Cloudflare to serve `dist/` (and runs `worker/index.ts` for `/api/stop`, the phone stop check); `public/_headers` sets caching so a new deploy reaches
+`wrangler.jsonc` tells Cloudflare to serve `dist/` (and runs `worker/index.ts` for `/api/…`: the phone stop check, the
+stop watcher and accounts for sync, all within the free plan); `public/_headers` sets caching so a new deploy reaches
 phones right away. Node 22 is pinned in `.node-version`. Every push to `main` deploys automatically; other
 branches get their own preview URL. No rewrite rules are needed because the app uses `#/` URLs. The bottom
 of Settings shows which version (commit) is live.
@@ -75,7 +77,7 @@ the app icon*): iPhone and iPad only show a web app's number once it may send no
 never sends any, and the number is updated whenever the app is open.
 
 **Moving to a new address:** browsers keep the data per website, so the new
-site starts empty. Turn on sync ([docs/data-and-sync.md](docs/data-and-sync.md)) on the old site, then connect the new site with the same token — or
+site starts empty. Sign in with Lichess ([docs/data-and-sync.md](docs/data-and-sync.md)) on the old site, then on the new one — or
 use Settings → Export backup on the old site and Restore backup on the new one. Re-add the home-screen app
 from the new URL.
 

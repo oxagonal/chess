@@ -1,9 +1,10 @@
 // Cloudflare (Workers static assets). The app is a static site: `npm run build` writes dist/, and
 // `npx wrangler deploy` uploads it. Cloudflare's Git integration runs both on every push to `main`.
 // Hash-based routing (#/…) means no SPA fallback or redirects are needed. The app's files are served
-// first; anything else (/api/stop, the phone stop check; /api/push/…, the stop watcher; /api/yt/…, the
-// shared YouTube key) goes to the Worker in worker/index.ts. The shared YouTube key itself is a Worker
-// secret, YOUTUBE_API_KEY, added in the Cloudflare dashboard (never in this file).
+// first; anything else (/api/stop, the phone stop check; /api/push/…, the stop watcher; /api/account/…, Sign in
+// with Lichess and device sync; /api/yt/…, the shared YouTube key) goes to the Worker in worker/index.ts. The
+// shared YouTube key itself is a Worker secret, YOUTUBE_API_KEY, added in the Cloudflare dashboard (never in
+// this file).
 {
   "name": "chess",
   "compatibility_date": "2026-11-01",
@@ -14,14 +15,17 @@
   },
   // The stop watcher (/api/push/…): one Durable Object per phone that asked to be told while it plays.
   // The shared YouTube key's budget (/api/yt/…): one Durable Object for the site.
+  // Accounts (/api/account/…): one per Lichess username, holding that account's synced data and sessions.
   "durable_objects": {
     "bindings": [
       { "name": "STOP_WATCH", "class_name": "StopWatch" },
-      { "name": "YT_BUDGET", "class_name": "YouTubeBudget" }
+      { "name": "YT_BUDGET", "class_name": "YouTubeBudget" },
+      { "name": "ACCOUNT", "class_name": "Account" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["StopWatch"] },
-    { "tag": "youtube-budget", "new_sqlite_classes": ["YouTubeBudget"] }
+    { "tag": "youtube-budget", "new_sqlite_classes": ["YouTubeBudget"] },
+    { "tag": "v2", "new_sqlite_classes": ["Account"] }
   ]
 }

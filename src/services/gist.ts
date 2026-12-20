@@ -1,15 +1,17 @@
 /**
- * The synced copy of the database lives in a secret gist in the user's own GitHub account, so sync
- * needs no server of ours: the browser talks to api.github.com directly with a personal token that
- * may only touch gists.
+ * Sync through a secret gist in the user's own GitHub account (the way sync worked before accounts;
+ * kept for one more release, see services/account.ts for Sign in with Lichess): the browser talks to
+ * api.github.com directly with a personal token that may only touch gists.
  *
  * Layout: a manifest (`chess-prep-sync.json`) plus one gzip+base64 text file per table — split by
  * month/year for the review log and games — so a sync only uploads the parts that changed.
  */
 import { SYNC_FORMAT, SYNC_TABLES, emptyDoc, rowKey, type Row, type SyncDoc, type SyncTable } from '../lib/syncMerge';
 
-/** What the sync engine needs from wherever the synced copy is kept. */
+/** What the sync engine needs from wherever the synced copy is kept (your account, or a gist). */
 export interface Transport {
+  /** Where it is, in words ("your account", "GitHub"): for the steps shown while syncing. */
+  readonly label?: string;
   /** The synced copy (null if there is none yet) and its version. */
   read(): Promise<{ version: string | null; doc: SyncDoc | null }>;
   /** Current version, cheaply (to see whether another device synced). */
@@ -170,6 +172,7 @@ export async function createSyncGist(token: string): Promise<string> {
 }
 
 export class GistTransport implements Transport {
+  readonly label = 'GitHub';
   /** Files in the gist, and the decoded JSON of each group as last read or written. */
   private files = new Set<string>();
   private groups = new Map<string, { json: string; enc: Encoding; files: string[]; h?: string }>();
@@ -345,6 +348,11 @@ export class GistTransport implements Transport {
     return version;
   }
 
+  /** The synced copy as last read or written (its tombstones go along when a device moves to an account). */
+  get lastDoc(): SyncDoc | null | undefined {
+    return this.known?.doc;
+  }
+
   /** Tell devices still reading this gist that the data moved (best effort: it may refuse changes). */
   async pointTo(gistId: string): Promise<void> {
     const manifest: Manifest = { app: 'chess-prep', format: SYNC_FORMAT, movedTo: gistId, groups: {} };
@@ -435,7 +443,7 @@ function shardOf(t: SyncTable, row: Row): string {
 
 const safe = (x: unknown) => String(x).replace(/[^A-Za-z0-9_-]/g, '_');
 
-function parseGroup(group: string): { table?: SyncTable; tombs: boolean } {
+export function parseGroup(group: string): { table?: SyncTable; tombs: boolean } {
   const [name] = group.split('.');
   const table = (SYNC_TABLES as readonly string[]).includes(name) ? (name as SyncTable) : undefined;
   return { table, tombs: group.endsWith('.tombs') };

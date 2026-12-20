@@ -202,10 +202,9 @@ export function GettingStarted({
         <summary>Optional extras</summary>
         <ul>
           <li>
-            <b>Sync between your devices</b> (free and private): it needs a free GitHub account. In Settings → Connections → Sync, the link opens
-            GitHub's token page with only the <i>gist</i> box ticked: generate the token, copy it, paste it into Tabiya, then paste the same token
-            on your other device. Your data is kept in a secret gist in your own GitHub account.{' '}
-            <button className="linklike" onClick={() => navigate('settings', { go: 'set-connections' })}>
+            <b>Sign in with Lichess to sync your devices</b> (free): tap <i>Sign in with Lichess</i> in Settings → Sync, then do the same on your
+            phone, tablet or computer. That's all.{' '}
+            <button className="linklike" onClick={() => navigate('settings', { go: 'set-sync' })}>
               Open it
             </button>
           </li>

@@ -8,7 +8,8 @@
  */
 import { COOL_OFF, pointsLost, reasonsSentence, sinceText, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
 import { makeVapid, sendPush, type PushSub, type Vapid } from './push';
-import { loadDoc, runCheck, type Fetcher } from './stop';
+import { loadDoc, runCheck, type AccountRule, type Fetcher } from './stop';
+import { accountStopRule } from './account';
 
 /** What a Durable Object gets (the parts used here). */
 export interface WatchStorage {
@@ -30,7 +31,7 @@ export interface WatchState {
 export const FAST_MS = 10_000;
 export const BUSY_MS = 60_000;
 export const IDLE_MS = 3 * 60_000;
-/** Your rule is read again from its gist this often. */
+/** Your rule is read again (from your account or its gist) this often. */
 const DOC_MS = 10 * 60_000;
 /** How many of Chess.com's delays (a game's end to the watcher first seeing it) are kept. */
 const LAGS = 12;
@@ -120,9 +121,13 @@ const gone = (status: number) => status === 404 || status === 410;
 export class StopWatch {
   private readonly state: WatchState;
   private readonly fetcher: Fetcher;
-  constructor(state: WatchState, _env?: unknown, fetcher?: Fetcher) {
+  /** Your rule from your account (a link with `acct=`). */
+  private readonly accountRule?: AccountRule;
+  constructor(state: WatchState, env?: { ACCOUNT?: Parameters<typeof accountStopRule>[0] }, fetcher?: Fetcher) {
     this.state = state;
     this.fetcher = fetcher ?? ((u, i) => fetch(u, i));
+    const ns = env?.ACCOUNT;
+    if (ns) this.accountRule = (ref) => accountStopRule(ns, ref);
   }
 
   private get s() {
@@ -238,11 +243,11 @@ export class StopWatch {
     await this.s.put('gone', now);
   }
 
-  /** Your rule and accounts (the gist read again every few minutes). */
+  /** Your rule and accounts (read again every few minutes). */
   private async doc(query: string, now: number): Promise<StopRuleDoc | undefined> {
     const cached = await this.s.get<{ at: number; doc: StopRuleDoc }>('doc');
     if (cached && now - cached.at < DOC_MS) return cached.doc;
-    const loaded = await loadDoc(new URLSearchParams(query), now, this.fetcher);
+    const loaded = await loadDoc(new URLSearchParams(query), now, this.fetcher, this.accountRule);
     if ('error' in loaded) return cached?.doc;
     await this.s.put('doc', { at: now, doc: loaded.doc });
     return loaded.doc;

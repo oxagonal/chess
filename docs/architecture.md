@@ -25,13 +25,15 @@ src/
     speedrunAlign.ts  which speedrun video a game is in, and where (links, then lining up the times)
   db/             Dexie (IndexedDB) schema, settings, repertoire mutations, change stamps for sync
   services/       network + persistence glue: explorer cache, game sync, coverage runner, backup,
-                  device sync (cloudSync.ts) over a GitHub gist (gist.ts), the YouTube index
-                  (youtube.ts, its own database, never synced) and speedrun series (speedruns.ts)
+                  device sync (cloudSync.ts) through your account (account.ts: Sign in with Lichess)
+                  or a GitHub gist (gist.ts, going), the YouTube index (youtube.ts, its own database,
+                  never synced) and speedrun series (speedruns.ts)
   components/     chessground Board, explorer panel, small UI pieces
   pages/          one component per tab
-  worker/         the Cloudflare Worker's routes, run by worker/index.ts: the phone stop check (/api/stop),
-                  the stop watcher (/api/push/…), and the shared YouTube key (/api/yt/…: ytProxy.ts, the
-                  Lichess sign-in check ytAuth.ts, the daily budget ytBudget.ts)
+  worker/         the Cloudflare Worker's routes, run by worker/index.ts: the phone stop check (stop.ts,
+                  /api/stop), the stop watcher (watch.ts, /api/push/…), accounts for sync (account.ts,
+                  /api/account/…) and the shared YouTube key (/api/yt/…: ytProxy.ts, the Lichess sign-in
+                  check ytAuth.ts, the daily budget ytBudget.ts)
   App.tsx         tab registry + hash router
 ```
 
@@ -41,6 +43,26 @@ Tabs are registered in the `TABS` array in `src/App.tsx`; add a page component u
 entry there. Games are stored with full move lists and, when available, clock times (`StoredGame.clocks`),
 and `GameViewer` in `src/pages/Games.tsx` already replays games on a board — a Stockfish (WASM) review
 would plug into that viewer or a new `review` tab.
+
+## Accounts and sync on Cloudflare
+
+The site runs on Cloudflare's Workers Free plan: static files from `dist/`, and a Worker (`worker/index.ts`) for
+`/api/…`, with three kinds of Durable Object (SQLite-backed, listed in `wrangler.jsonc`; a new class needs a new
+migration tag, never an edit to an old one): `StopWatch`, one per phone with the stop watcher on, `Account`,
+one per Lichess username (`idFromName` of the lowercased name), and `YouTubeBudget`, one for the site (below).
+
+- **Sign in** (`POST /api/account/signin`): the app sends a Lichess token; the Worker checks it once with
+  `GET https://lichess.org/api/account` and doesn't keep it; the account makes a session (32 random bytes) and
+  stores only its SHA-256. The session is `<username>.<secret>`, so every later request goes straight to its
+  account, which checks the hash. No Worker secret is needed.
+- **The synced copy**: a manifest (each group's encoding, hash and number of pieces) plus the pieces, stored
+  under keys made from the group and its hash, so a device skips groups it has. Saves are compare-and-swap on a
+  version counter (409 when another device saved first; the app reads again and merges). A big save sends its
+  pieces first (`put`), then the save (`write`); pieces nothing refers to are deleted at the next save.
+- **Budget**: a sync is one to three requests (`head`, then `get` for new groups, `write` when something
+  changed); a save writes a few rows (the version with the manifest, a row in and a row out per changed group).
+- **Testing**: `src/test/account.test.ts` runs the Worker's routing and the `Account` object against an
+  in-memory SQLite (`node:sqlite`), with a stand-in for lichess.org; never the deployed site.
 
 ### The Worker and its secrets
 
