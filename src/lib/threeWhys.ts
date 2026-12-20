@@ -43,6 +43,8 @@ export interface MomentThought {
    * prefers another move later mustn't change "Why is Qd2 better?" under what you wrote.
    */
   better?: string;
+  /** Win back your points (beta): you found the better move yourself before seeing it (Find it first). */
+  found?: boolean;
 }
 
 /** At least this many moments a game: every mistake and blunder, and in a cleaner game the biggest inaccuracies too. */

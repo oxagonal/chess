@@ -349,6 +349,10 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
             </button>
           </div>
         )}
+        <label className="check" title="A new page for your own games: the points that slipped in them, the moments to solve again and what you've won back. Nothing else changes.">
+          <input type="checkbox" checked={s.winBackBeta} onChange={(e) => void updateSettings({ winBackBeta: e.target.checked })} />
+          Try the new Win back your points (beta)
+        </label>
         <div className="row">
           <button
             onClick={async () => download(`tabiya-backup-${new Date().toISOString().slice(0, 10)}.json`, await exportBackup())}

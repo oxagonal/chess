@@ -73,5 +73,22 @@ Downloading your games, and reviewing them.
   does (scalachess's Divider: the middlegame when 10 or fewer pieces besides kings and pawns are left, a back rank
   empties or the armies mix; the endgame at 6 or fewer), with the middlegame never starting before your prep is over:
   a game that left your prep early, on a rare move, stays in the opening until the position says otherwise.
+- **Win back your points (beta)** — off unless you tick *Try the new Win back your points (beta)* in Settings →
+  Data; then a card on the Games tab opens it (#/winback), and nothing else changes. One page for your own games,
+  measured the way soccer uses expected goals, from the computer reviews' win chances and counted after the opening
+  (Lichess's division of the game). Each game gets three numbers: **points dropped** (the best result you had in
+  reach, a win at 70%+ to win or a draw at 40%+ for two of your moves in a row with 15 seconds or more on your
+  clock, minus the result), **expected points dropped** (every bit of win chance your moves gave away: always more
+  than you could save, since nobody plays like the engine), and **to win back**, the realistic part: only big slips
+  (0.10 of a point or more), not in a position already lost, not with under 10 seconds left (those count apart, as
+  time trouble), at most a point a game. The page shows this month's points won back against the points to win back
+  in the games you reviewed (a slip's points count once its card is solved cold twice in a row), the next games to
+  review (the game picks) and the moments due (your game mistakes' cards and the endgames from your games), where
+  your points went (middlegame, endgames, under 10 seconds, opening) and, once 30 games have a computer review, your
+  big slips a game against par: your opponents' under the same rule in the same games. A game's page has its steps
+  (played, picked, reviewed, solving, won back), its win-chance graph, the three numbers, what you did well (an only
+  move you found), each slip with *Find it first* (the better move, solved like a game mistake card before you see
+  it), an endgame slip's result question, the four questions at the turning point only, and the takeaways with
+  *Done reviewing*, which also makes every counted slip a card. The full review is a link away.
 
 [← Back to the README](../README.md)
