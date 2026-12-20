@@ -15,7 +15,7 @@ import { playSan, startPos, type Color } from '../lib/chess';
 import { holderText, pawnsOnly, structureOf, STRUCTURES, yourPlans } from '../lib/structures';
 import { describeStructure, gameStructures, groupByStructure, type HeldStructure } from '../lib/structureKey';
 import type { StoredGame } from '../lib/types';
-import { fmtDate } from '../components/ui';
+import { Empty, fmtDate } from '../components/ui';
 import { href } from '../router';
 import { VideoFinder } from '../components/VideoFinder';
 import { StructureSearch } from '../components/StructureSearch';
@@ -115,10 +115,10 @@ export function PositionalPage(_: PageProps) {
         </div>
       )}
       {games && !games.length && (
-        <div className="muted">
-          No games in this period yet. They come from the <a href={href('games')}>Games</a> tab, once your Lichess or Chess.com username is in
-          Settings.
-        </div>
+        <Empty>
+          No games in this period yet. They come from the <a href={href('games')}>Games</a> tab, once your Lichess or Chess.com username is in{' '}
+          <a href={href('settings', { go: 'set-connections' })}>Settings</a>.
+        </Empty>
       )}
       <div className="col struct-list" style={{ gap: 10 }}>
         {groups.map((g) => {

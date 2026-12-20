@@ -10,7 +10,8 @@ How your moves are learned and reviewed.
   *Learn* shows new lines and then has you replay them from memory; *Review* plays each due position out
   from the starting position to the end of the branch (opponent moves are played for you; your other moves you
   play, ungraded) and grades only the due moves; with *only learn new moves as common as your goal* on (the
-  default), the line stops before a position rarer than your goal whose move you haven't learned. A move on the way you haven't learned yet is taught right
+  default), the line stops before a position rarer than your goal whose move you haven't learned (until Tabiya has
+  looked up how common your lines are, every move is included, and one note at the top says so). A move on the way you haven't learned yet is taught right
   there — shown with an arrow, then replayed from memory once the line ends, like Learn. A wrong move snaps back and you retry **right there** — the line never restarts. A
   second miss shows the answer as an arrow. Another move you have there, or one that transposes into your
   repertoire (1.d4 g6 2.e4 when you have 1.e4 g6 2.d4), isn't a miss: it says so, and you play the move

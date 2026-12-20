@@ -104,8 +104,9 @@ export function PuzzleSessionPage({ mode, start, page, back: to }: { mode: Puzzl
       ‹
     </a>
   ) : (
-    <a className="btn small ghost" href={to.href} title={`Back to ${to.label} (your block is kept)`}>
-      ‹ {to.label}
+    // (On a computer, as the game review's and the analysis board's: ← and where it goes.)
+    <a className="btn small" href={to.href} title={`Back to ${to.label} (your block is kept)`}>
+      ← {to.label}
     </a>
   );
   return (
@@ -189,7 +190,8 @@ function PuzzleHome() {
         <div className="row">
           <div className="col" style={{ gap: 4 }}>
             <h1 style={{ margin: 0 }}>
-              {waiting && b ? `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done` : due ? `${due} to solve again` : 'Nothing to solve again today'}
+              {/* (Nothing missed yet, as for someone new: what this page is, not what it doesn't have.) */}
+              {waiting && b ? `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done` : due ? `${due} to solve again` : nextPuzzles ? 'Nothing to solve again today' : 'Puzzles'}
             </h1>
             <p className="muted" style={{ margin: 0 }}>
               {waiting
@@ -198,7 +200,7 @@ function PuzzleHome() {
                   ? `Puzzles you missed, mixed in with new ones.`
                   : nextPuzzles
                     ? `${nextPuzzles[0].toUpperCase()}${nextPuzzles.slice(1)}. Time for new puzzles.`
-                    : 'Puzzles you miss come back here to solve again. (Your games’ mistakes are on the Games tab.)'}
+                    : 'Lichess puzzles in runs: they start easy and climb as you solve, and three misses end a run. The ones you miss come back here to solve again. (Your games’ mistakes are on the Games tab.)'}
             </p>
           </div>
           <span className="spacer" />

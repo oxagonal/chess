@@ -36,13 +36,28 @@ import { SuggestChapters } from '../components/SuggestChapters';
  * `colors`, for All chapters: a button for each color's tree), New chapter and Import. `here`: the builder the
  * overview is over (the phone's pull-down, the Overview pane), which needs no button to open it.
  */
-export function RepertoireActions({ color, colors, chapter, here, onImport }: { color: Color; colors?: Color[]; chapter?: Chapter; here?: string; onImport: () => void }) {
+export function RepertoireActions({
+  color,
+  colors,
+  chapter,
+  here,
+  empty,
+  onImport,
+}: {
+  color: Color;
+  colors?: Color[];
+  chapter?: Chapter;
+  here?: string;
+  /** No chapters yet: nothing to open, so + New chapter is the main button. */
+  empty?: boolean;
+  onImport: () => void;
+}) {
   const others = colors?.filter((c) => c !== here);
   return (
     <>
       <HelpButton />
       <span className="spacer" />
-      {chapter ? (
+      {empty ? null : chapter ? (
         chapter.id !== here && (
           <a className="btn primary" href={builderHref(chapter.id)} title={`“${chapter.name}” in the builder`}>
             Open in builder
@@ -65,7 +80,7 @@ export function RepertoireActions({ color, colors, chapter, here, onImport }: { 
           </a>
         )
       )}
-      <NewChapterButton color={color} />
+      <NewChapterButton color={color} primary={empty} />
       <button onClick={onImport} title="Import a Lichess study (yours too, private or unlisted) or a PGN">
         Import
       </button>
@@ -171,7 +186,7 @@ function usePopover() {
   return { open, setOpen, box };
 }
 
-function NewChapterButton({ color: initial }: { color: Color }) {
+function NewChapterButton({ color: initial, primary }: { color: Color; primary?: boolean }) {
   const { open, setOpen, box } = usePopover();
   const [name, setName] = useState('');
   const [color, setColor] = useState<Color>(initial);
@@ -185,7 +200,7 @@ function NewChapterButton({ color: initial }: { color: Color }) {
   };
   return (
     <div className="pop-anchor" ref={box}>
-      <button onClick={() => setOpen(!open)} aria-expanded={open}>
+      <button className={primary ? 'primary' : undefined} onClick={() => setOpen(!open)} aria-expanded={open}>
         + New chapter
       </button>
       {open && (

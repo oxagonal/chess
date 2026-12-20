@@ -1300,17 +1300,17 @@ function PrepActions({ game, r, graph, since }: { game: StoredGame; r: PrepResul
 
 /**
  * Like a Lichess study: the board in a full-height middle column, as big as the height allows; the
- * review (the game, the computer review, your takeaways) on the left; Stockfish and the moves (the
- * tablebase a tab beside them) on the right, as in the builder. In a narrow window: the board on the left as big as fits beside a 320px column of Stockfish,
+ * review (the game, the computer review, your takeaways) on the left; Stockfish, the moves and the explorer (the
+ * tablebase a tab beside it) on the right, as in the builder. In a narrow window: the board on the left as big as fits beside a 320px column of Stockfish,
  * the moves and the review — or, when there's room under the board, the review along the bottom.
  */
 function defaultReviewLayout(api: DockviewApi, narrow: boolean) {
   const add = (type: string, title: string, position?: Parameters<DockviewApi['addPanel']>[0]['position']) =>
     api.addPanel({ id: type, component: 'panel', title, params: { type }, ...(position ? { position } : {}) });
-  // The tablebase: a tab beside the moves (the builder's explorer is under its moves), there for a game that gets
-  // down to 7 pieces.
-  const addTablebase = () =>
-    api.addPanel({ id: 'tablebase', component: 'panel', title: 'Tablebase', params: { type: 'tablebase' }, position: { referencePanel: 'moves', direction: 'within' }, inactive: true });
+  // A tab added behind another: the tablebase in the explorer's slot (there for a game that gets down to 7 pieces),
+  // and in a narrow window the explorer beside the moves.
+  const addBehind = (type: string, title: string, referencePanel: string) =>
+    api.addPanel({ id: type, component: 'panel', title, params: { type }, position: { referencePanel, direction: 'within' }, inactive: true });
   if (narrow) {
     // The board's pane: two player bars, the buttons, the position tools and the tab bar take ~210px.
     const board = Math.max(280, Math.min(api.height - 210, api.width - 320 - 16));
@@ -1319,7 +1319,8 @@ function defaultReviewLayout(api: DockviewApi, narrow: boolean) {
     add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
     add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
     add('review', 'Review', under ? { direction: 'below' } : { referencePanel: 'moves', direction: 'below' });
-    addTablebase();
+    addBehind('explorer', 'Explorer', 'moves');
+    addBehind('tablebase', 'Tablebase', 'moves');
     api.getPanel('board')?.group.api.setSize({ width: board + 16 });
     if (under) api.getPanel('review')?.group.api.setSize({ height: api.height - (board + 210) });
     api.getPanel('stockfish')?.group.api.setSize({ height: 160 });
@@ -1330,7 +1331,9 @@ function defaultReviewLayout(api: DockviewApi, narrow: boolean) {
   add('review', 'Review', { referencePanel: 'board', direction: 'left' });
   add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
-  addTablebase();
+  // The explorer under the moves, as in the builder.
+  add('explorer', 'Explorer', { referencePanel: 'moves', direction: 'below' });
+  addBehind('tablebase', 'Tablebase', 'explorer');
   // The board's pane: as wide as the board can be tall (tab bar, two player bars and the buttons
   // take ~130px), leaving at least 280px on each side.
   const board = Math.max(320, Math.min(api.height - 130, api.width - 2 * 280 - 16));
@@ -1338,6 +1341,7 @@ function defaultReviewLayout(api: DockviewApi, narrow: boolean) {
   api.getPanel('board')?.group.api.setSize({ width: board + 16 });
   api.getPanel('review')?.group.api.setSize({ width: Math.round(sides * 0.42) });
   api.getPanel('stockfish')?.group.api.setSize({ height: 160 });
+  api.getPanel('moves')?.group.api.setSize({ height: Math.round((api.height - 160) * 0.5) });
 }
 
 /** Snap the board's pane to the board (see the builder's Fit button). */

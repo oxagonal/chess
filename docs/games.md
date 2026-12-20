@@ -17,8 +17,8 @@ Downloading your games, and reviewing them.
   than the computer review, its evaluation replaces the review's — the move list, the ?/?? marks, the
   graph then match it — and without a computer review, the positions you've looked
   at get evaluations all the same (its second line too). A game that gets down to 7 pieces gets
-  Lichess's tablebase: a **Tablebase** tab (beside the moves, under Stockfish, where the builder has its explorer;
-  on a phone, a tab under the board after Explorer) with who wins from the board's position with best play, what
+  Lichess's tablebase: a **Tablebase** tab (on a computer beside the explorer, which sits under the moves as in the
+  builder; on a phone, a tab under the board after Explorer) with who wins from the board's position with best play, what
   the last move did, and every legal move in a table like the explorer's, grouped into the ones that win, draw
   and lose (the game's move marked; tap one to try it), and notes in the moves — where the
   game got down to 7 pieces (and who wins from there), then every move that changed the result ("Kd3 let
