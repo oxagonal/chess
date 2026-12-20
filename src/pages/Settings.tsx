@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PageProps } from '../App';
 import { navigate } from '../router';
 import { ThumbChoice } from '../components/ThumbChoice';
+import { BoardLayoutChoice } from '../components/BoardButtons';
 import { MoveIconsChoice } from '../components/PieceIcon';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
@@ -31,6 +32,7 @@ const SECTIONS: [string, string][] = [
   ['set-connections', 'Accounts'],
   ['set-import', 'Games'],
   ['set-rating', 'Rating'],
+  ['set-board', 'Board'],
   ['set-training', 'Training'],
   ['set-engine', 'Engine'],
   ['set-videos', 'YouTube'],
@@ -221,6 +223,31 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
         </div>
       </div>
 
+      <div className="panel col" id="set-board">
+        <h2>Board</h2>
+        {/* How the buttons around a phone's board are laid out, on every board (components/BoardButtons). */}
+        <div className="col" style={{ gap: 6 }}>
+          <span>The buttons around the board on a phone or tablet</span>
+          <BoardLayoutChoice />
+          <small className="muted">
+            The same on every board: the builder, game review, training, model games, puzzles and endgames. On a computer every board has the same
+            row of arrows under it.
+          </small>
+        </div>
+        {/* On a phone: the main buttons on that side, and the move strip beside a smaller board. */}
+        <ThumbChoice />
+        {/* Moves written Nf3, or with the piece as an icon, like Chess.com's. */}
+        <MoveIconsChoice />
+        <label className="check" title="As in the Lichess app: keep one finger on the board and drag another from a square to a square for an arrow, or tap with it for a circle. A tap on an empty square clears them.">
+          <input type="checkbox" checked={s.twoFingerDraw} onChange={(e) => set({ twoFingerDraw: e.target.checked })} />
+          Draw arrows and circles with two fingers on a touch screen
+        </label>
+        <label className="check" title="Off: pieces jump straight to their squares — moves, takebacks and stepping through a game">
+          <input type="checkbox" checked={s.boardAnimation} onChange={(e) => set({ boardAnimation: e.target.checked })} />
+          Animate moves on the board
+        </label>
+      </div>
+
       <div className="panel col" id="set-training">
         <h2>Training</h2>
         <div className="row">
@@ -279,18 +306,6 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
         <label className="check">
           <input type="checkbox" checked={s.trainOnlyLikely} onChange={(e) => set({ trainOnlyLikely: e.target.checked })} />
           Only learn new moves in positions as common as my coverage goal (moves I've learned keep coming up; rarer ones stay in my file, untrained)
-        </label>
-        {/* On a phone: the main buttons on that side, and the move strip beside a smaller board. */}
-        <ThumbChoice />
-        {/* Moves written Nf3, or with the piece as an icon, like Chess.com's. */}
-        <MoveIconsChoice />
-        <label className="check" title="As in the Lichess app: keep one finger on the board and drag another from a square to a square for an arrow, or tap with it for a circle. A tap on an empty square clears them.">
-          <input type="checkbox" checked={s.twoFingerDraw} onChange={(e) => set({ twoFingerDraw: e.target.checked })} />
-          Draw arrows and circles with two fingers on a touch screen
-        </label>
-        <label className="check" title="Off: pieces jump straight to their squares — moves, takebacks and stepping through a game">
-          <input type="checkbox" checked={s.boardAnimation} onChange={(e) => set({ boardAnimation: e.target.checked })} />
-          Animate moves on the board
         </label>
         <AppBadgeSetting />
       </div>

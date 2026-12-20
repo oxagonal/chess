@@ -20,9 +20,12 @@ import type { StoredGame } from '../lib/types';
 import { PHONE_QUERY, useActivityClock, useMediaQuery, useNow } from '../hooks';
 import { Board } from '../components/Board';
 import { useBoardScale } from '../components/BoardGrip';
+import { BoardBar, BoardMenu, BoardRow, useBoardLayout, type BoardAction, type BoardSteps } from '../components/BoardButtons';
+import { BoardControls, StepButtons } from '../components/BoardControls';
+import { ACTION_ICONS, BAR_ICONS } from '../components/icons';
 import { EndgameAnalysis } from '../components/EndgameAnalysis';
 import { MiniBoard } from '../components/MiniBoard';
-import { fmtDate, MoreMenu } from '../components/ui';
+import { fmtDate } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, methodChoices, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
 import { BEST_DEFENSE, bestReplies, clockFor, finished, isDue, timedNow, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
@@ -751,6 +754,7 @@ function Drill({
   const practice = useRef(false);
   const ctrl = useRef<AbortController>(undefined);
   const phone = useMediaQuery(PHONE_QUERY);
+  const layout = useBoardLayout();
   const boardSize = useBoardScale('endgames');
   // Kept as you go, so leaving (another tab, the app in the background) and coming back opens it where you were.
   useEffect(() => {
@@ -1214,21 +1218,15 @@ function Drill({
   const lineEl = sans.length > 0 && <div className="mono small">{formatLine(sans, startPly)}</div>;
   const hintEl = hint && drill.hint && <div className="note small">{drill.hint}</div>;
   const helpedEl = helped && !over && !demo && <div className="muted small">With help, this try won't count as clean.</div>;
-  // Watching: back, play or pause, on, and back to your own moves.
+  // Watching: play or pause, and back to your own moves (back and on are the arrows under the board).
   const demoButtons = demo && (
     <>
-      <button className="small" onClick={() => step(-1)} disabled={!demo.at} title="A move back" aria-label="A move back">
-        ◀
-      </button>
       <button
         className="small"
         onClick={() => setDemo((d) => d && { ...d, playing: !d.playing, at: !d.playing && demoDone ? 0 : d.at })}
         title={demo.playing ? 'Pause' : 'Play'}
       >
         {demo.playing ? '❚❚ Pause' : demoDone ? '▶ Again' : '▶ Play'}
-      </button>
-      <button className="small" onClick={() => step(1)} disabled={demo.at >= demo.plies.length} title="A move on" aria-label="A move on">
-        ▶
       </button>
       <button className={`small ${demoDone ? 'primary' : ''}`} onClick={stopWatching}>
         Try it yourself
@@ -1295,9 +1293,43 @@ function Drill({
     ),
   ];
 
+  // The same buttons for a phone's layout (Settings → Board): the one that matters now (Take back after a slip, Next or
+  // Start again at the end), See why / Go over it, Help (a menu) at the far end, and ⋯ for the rest; watching it played,
+  // back and on with Play / Pause and Try it yourself.
+  const togglePlay = () => setDemo((d) => d && { ...d, playing: !d.playing, at: !d.playing && demoDone ? 0 : d.at });
+  const demoSteps: BoardSteps | undefined = demo && { back: () => step(-1), forward: () => step(1), canBack: !!demo.at, canForward: demo.at < demo.plies.length };
+  const phoneActions: (BoardAction | false | undefined)[] = demo
+    ? [
+        { id: 'try', label: 'Try it yourself', short: 'Try it', icon: BAR_ICONS.next, primary: demoDone, onClick: stopWatching },
+        { id: 'play', label: demo.playing ? 'Pause' : demoDone ? 'Play it again' : 'Play', short: demo.playing ? 'Pause' : demoDone ? 'Again' : 'Play', icon: demo.playing ? ACTION_ICONS.pause : ACTION_ICONS.play, onClick: togglePlay },
+      ]
+    : [
+        slipped && !over
+          ? { id: 'takeback', label: 'Take back', icon: ACTION_ICONS.takeBack, primary: true, onClick: takeBack }
+          : over && hasNext
+          ? { id: 'next', label: 'Next', icon: BAR_ICONS.next, primary: true, onClick: onNext }
+          : over
+          ? { id: 'restart', label: 'Start again', icon: ACTION_ICONS.restart, primary: true, onClick: restart }
+          : undefined,
+        analysisUpFront && { id: 'analysis', label: slippedHere ? 'See why' : 'Go over it', icon: ACTION_ICONS.analysis, onClick: analyse },
+      ];
+  const helpAction: BoardAction | false = helpButtons.some(Boolean) && {
+    id: 'help',
+    label: 'Help',
+    icon: BAR_ICONS.hint,
+    side: true,
+    render: (style) => (
+      <BoardMenu style={style} label="Help" icon={BAR_ICONS.hint}>
+        {helpButtons}
+      </BoardMenu>
+    ),
+  };
+  const moreMenu = !demo && moreButtons;
+
   // Phones: one screen, like a puzzle: a bar on top (the way back, the drill, Next), the board as big
-  // as the screen allows, what's happening in a box under it that scrolls on its own, and the buttons
-  // at the bottom: the one that matters now, Help, and ⋯ for the rest.
+  // as the screen allows, the moves so far under it (with the buttons at their end in the compact layout),
+  // what's happening in a box under that which scrolls on its own, and in the bottom-bar layouts the buttons
+  // at the foot.
   if (phone)
     return (
       <div className="col puzzles phone endgame-drill">
@@ -1314,16 +1346,22 @@ function Drill({
               </button>
             )}
           </div>
-          <div className="puzzle-phone endgame-phone">
+          <div className={`puzzle-phone endgame-phone bb-${layout}`}>
             <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
               {boardEl}
             </div>
             {boardSize.grip}
+            <BoardRow
+              layout={layout}
+              line={sans.length ? formatLine(sans, startPly) : <span className="muted">No moves yet</span>}
+              steps={demoSteps}
+              actions={[...phoneActions, helpAction]}
+              menu={moreMenu}
+            />
             <div className="pp-info">
               {feedbackEl}
               {errorEl}
               {waitingEl}
-              {lineEl}
               {hintEl}
               {noteEl}
               {asked && gameNote && <div className="muted small">{gameNote}</div>}
@@ -1332,29 +1370,7 @@ function Drill({
               {writeNoteEl}
               {over && !demo && <TodayNext after="study" className="small" />}
             </div>
-            <div className="pp-actions">
-              {demo ? (
-                demoButtons
-              ) : slipped && !over ? (
-                <button className="primary" onClick={takeBack}>
-                  Take back
-                </button>
-              ) : over && hasNext ? (
-                <button className="primary" onClick={onNext}>
-                  Next ▸
-                </button>
-              ) : over ? (
-                <button className="primary" onClick={restart}>
-                  Start again
-                </button>
-              ) : null}
-              {analysisUpFront && analysisButton}
-              <span className="spacer" />
-              <MoreMenu label="Help" trigger="Help">
-                {helpButtons}
-              </MoreMenu>
-              {!demo && <MoreMenu label="More">{moreButtons}</MoreMenu>}
-            </div>
+            {layout !== 'compact' && <BoardBar layout={layout} steps={demoSteps} actions={[...phoneActions, helpAction]} menu={moreMenu} />}
           </div>
         </div>
       </div>
@@ -1362,7 +1378,26 @@ function Drill({
 
   return (
     <div className="board-layout endgame-layout">
-      <div className="board-col col">{boardEl}</div>
+      <div className="board-col col">
+        {boardEl}
+        {/* Watching it played: the studio's move buttons under the board. */}
+        {demo && (
+          <BoardControls
+            moves={
+              <StepButtons
+                first={() => setDemo((d) => d && { ...d, playing: false, at: 0 })}
+                back={() => step(-1)}
+                forward={() => step(1)}
+                last={() => setDemo((d) => d && { ...d, playing: false, at: d.plies.length })}
+                atStart={!demo.at}
+                atEnd={demo.at >= demo.plies.length}
+                firstTitle="Where you were"
+                lastTitle="As far as it's played"
+              />
+            }
+          />
+        )}
+      </div>
       <div className="col endgame-side" style={{ gap: 10 }}>
         <div className="row">
           <button className="small ghost" onClick={onBack}>

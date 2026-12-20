@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { createRepertoire, addLine } from '../db/repertoire';
-import { updateSettings } from '../db/settings';
+import { updateSettings, useSettings } from '../db/settings';
 import { href, navigate } from '../router';
+import { BoardLayoutChoice } from './BoardButtons';
 
 /** A step of the guide: done or not, what it is, how to do it (opens on a tap), and where to go. */
 function Step({ done, next, title, how, go, extra }: { done: boolean; next?: boolean; title: string; how: ReactNode; go?: ReactNode; extra?: ReactNode }) {
@@ -90,6 +91,8 @@ export function GettingStarted({
         No account needed: everything you do stays in this browser. A few minutes and you're training. Tap a step for how.
       </p>
       <ol className="gs-steps">
+        {/* How the buttons around the board look: picked here first (not one of the steps that hide the guide). */}
+        <BoardLayoutStep />
         <Step
           next={next === 0}
           done={chapters > 0}
@@ -227,5 +230,23 @@ export function GettingStarted({
         </ul>
       </details>
     </div>
+  );
+}
+
+/** The first step: the buttons around the board on a phone or tablet, with a drawing of each layout (Settings → Board later). */
+function BoardLayoutStep() {
+  const picked = useSettings().boardLayoutPicked;
+  return (
+    <Step
+      next={!picked}
+      done={picked}
+      title="Choose how the board's buttons look"
+      how={
+        <>
+          On a phone or tablet. Pick the one that looks easiest; Settings → Board changes it any time.
+          <BoardLayoutChoice className="gs-layouts" />
+        </>
+      }
+    />
   );
 }

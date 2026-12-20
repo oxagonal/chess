@@ -43,6 +43,7 @@ import type { NoteContext } from '../lib/noteMoves';
 import { EvalBar } from '../components/EvalBar';
 import { FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
 import { BoardControls, PaneButton, StepButtons, TOUCH_QUERY, useBoardWidth } from '../components/BoardControls';
+import { BoardBar, useBoardLayout, type BoardAction } from '../components/BoardButtons';
 import { RepertoireHub } from './MapPage';
 import { OpeningsOverview, OverviewPane, OverviewPull, type OverviewRequest } from '../components/OpeningsOverview';
 import { defaultScope } from '../components/ScopeSelect';
@@ -430,8 +431,11 @@ export function Builder({
   // device, with a layout of its own for a narrow window).
   // Phones: the board, its buttons and the moves fit on the first screen (see .builder-phone).
   const phone = useMediaQuery(PHONE_QUERY);
-  // A touch screen bigger than a phone (an iPad): the move strip under the board instead of the arrows.
-  const touch = useMediaQuery(TOUCH_QUERY) && !phone;
+  // The buttons around the board (Settings → Board): on a phone, at the strip's end (compact) or in a bar at the foot.
+  const layout = useBoardLayout();
+  const bars = phone && layout !== 'compact';
+  // A touch screen bigger than a phone (an iPad): the move strip under the board instead of the arrows (compact).
+  const touch = useMediaQuery(TOUCH_QUERY) && !phone && layout === 'compact';
   const boardWidth = useBoardWidth();
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
@@ -1055,6 +1059,92 @@ export function Builder({
         />
       )
     ) : null;
+  // The phone's ⋯: what you do here first, the rest in groups that open in place.
+  const phoneMenu = (
+    <>
+      {/* Short enough for a phone's screen: what you do here first, the rest in groups that open in place. */}
+      {!onDone && (
+        <button
+          onClick={startMemory}
+          disabled={reach.loading && cursor > 0}
+          title="It plays your opponents' most popular moves and you answer. Your moves are saved as already known (no need to learn them), until everything from here is filled in down to your 1-in-N goal."
+        >
+          ▶ Play from memory{cursor > 0 ? ' from here' : ''}
+        </button>
+      )}
+      {!onDone && !zen && inRep && !(cursor === 0 && graph.size === 0) && (
+        <MenuGroup label={cursor === 0 ? (colorMode ? 'Train these chapters' : 'Train this chapter') : 'Train from here'}>
+          <button disabled={!branchCounts.learn} onClick={() => navigate('train', { rep: rep.id, mode: 'learn', at: key, t: String(Date.now()) })}>
+            Learn the new moves <span className="badge new">{branchCounts.learn}</span>
+          </button>
+          <button disabled={!branchCounts.review} onClick={() => navigate('train', { rep: rep.id, mode: 'review', at: key, t: String(Date.now()) })}>
+            Review the due ones <span className="badge due">{branchCounts.review}</span>
+          </button>
+          <button disabled={!branchCounts.all} onClick={() => navigate('train', { rep: rep.id, mode: 'drill', at: key, t: String(Date.now()) })}>
+            Go over every move <span className="badge">{branchCounts.all}</span>
+          </button>
+          {cursor > 0 && (
+            <>
+              <div className="menu-note muted small">{colorMode ? 'All of them' : 'The whole chapter'}</div>
+              <button onClick={() => navigate('train', { rep: rep.id, mode: 'learn' })}>
+                Learn <span className="badge new">{newCount}</span>
+              </button>
+              <button onClick={() => navigate('train', { rep: rep.id, mode: 'review' })}>
+                Review <span className="badge due">{dueCount}</span>
+              </button>
+            </>
+          )}
+        </MenuGroup>
+      )}
+      {!onDone && choicesLeft > 0 && !reviewing && (
+        <button onClick={reviewChoices} title={choicesTitle}>
+          Your choices <span className="badge choices">{choicesLeft}</span>
+        </button>
+      )}
+      {!onDone && !pasting && !zen && (
+        <button onClick={() => setPasting(true)} title={pasteTitle}>
+          Paste from your course
+        </button>
+      )}
+      <div className="menu-sep" />
+      {!onDone && (
+        <MenuGroup label={colorMode ? 'These chapters' : 'This chapter'}>
+          <button onClick={() => openScope(rep.id)}>Its overview: gaps, weak moves, model games</button>
+          <button onClick={() => navigate('linesmap', { scope: colorMode ? rep.color : rep.id, at: line.slice(0, cursor).map((m) => m.san).join(' ') })}>Map of your lines</button>
+          {chapterActions}
+        </MenuGroup>
+      )}
+      <MenuGroup label="View">
+        <button onClick={() => updateSettings({ builderNav: nav === 'inline' ? 'scoresheet' : 'inline' })}>
+          {nav === 'inline' ? 'Show moves as a scoresheet' : 'Show moves inline'}
+        </button>
+        <button onClick={() => updateSettings({ builderJudge: !settings.builderJudge })} title="Inaccuracies, mistakes and blunders on the line's moves, from Lichess's cloud analysis">
+          ?! ? ?? marks: <b>{settings.builderJudge ? 'on' : 'off'}</b>
+        </button>
+        <button onClick={() => setFlipped(!flipped)}>Flip the board</button>
+        <MoveIconsChoice className="menu-thumb" />
+        <ThumbChoice className="menu-thumb" />
+      </MenuGroup>
+      <MenuGroup label="This position">
+        <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} />
+      </MenuGroup>
+      <div className="menu-note muted small">{counts}</div>
+    </>
+  );
+  // …and in the bottom-bar layouts, named.
+  const addAction: BoardAction | undefined =
+    phone && !zen && !onDone
+      ? {
+          id: 'add',
+          label: missingUpToCursor ? 'Add line: the moves on the board, to the chapter' : 'The line on the board is in the chapter',
+          short: 'Add line',
+          icon: BAR_ICONS.add,
+          primary: !!missingUpToCursor,
+          disabled: !missingUpToCursor,
+          onClick: addLineToRep,
+          render: message ? () => <span className="badge good add-msg">{message}</span> : undefined,
+        }
+      : undefined;
   const header = (
     <div className="builder-head">
       {cheer && <CheerToast text={cheer} onClose={() => setCheer(undefined)} />}
@@ -1089,76 +1179,9 @@ export function Builder({
       )}
       {/* (Opened from a training session, Continue sits under the board: in the bottom row on a phone.) */}
       {phone ? (
-        // One row on a phone: the links and the notation choice wait in a menu.
-        <MoreMenu label="More">
-          {/* Short enough for a phone's screen: what you do here first, the rest in groups that open in place. */}
-          {!onDone && (
-            <button
-              onClick={startMemory}
-              disabled={reach.loading && cursor > 0}
-              title="It plays your opponents' most popular moves and you answer. Your moves are saved as already known (no need to learn them), until everything from here is filled in down to your 1-in-N goal."
-            >
-              ▶ Play from memory{cursor > 0 ? ' from here' : ''}
-            </button>
-          )}
-          {!onDone && !zen && inRep && !(cursor === 0 && graph.size === 0) && (
-            <MenuGroup label={cursor === 0 ? (colorMode ? 'Train these chapters' : 'Train this chapter') : 'Train from here'}>
-              <button disabled={!branchCounts.learn} onClick={() => navigate('train', { rep: rep.id, mode: 'learn', at: key, t: String(Date.now()) })}>
-                Learn the new moves <span className="badge new">{branchCounts.learn}</span>
-              </button>
-              <button disabled={!branchCounts.review} onClick={() => navigate('train', { rep: rep.id, mode: 'review', at: key, t: String(Date.now()) })}>
-                Review the due ones <span className="badge due">{branchCounts.review}</span>
-              </button>
-              <button disabled={!branchCounts.all} onClick={() => navigate('train', { rep: rep.id, mode: 'drill', at: key, t: String(Date.now()) })}>
-                Go over every move <span className="badge">{branchCounts.all}</span>
-              </button>
-              {cursor > 0 && (
-                <>
-                  <div className="menu-note muted small">{colorMode ? 'All of them' : 'The whole chapter'}</div>
-                  <button onClick={() => navigate('train', { rep: rep.id, mode: 'learn' })}>
-                    Learn <span className="badge new">{newCount}</span>
-                  </button>
-                  <button onClick={() => navigate('train', { rep: rep.id, mode: 'review' })}>
-                    Review <span className="badge due">{dueCount}</span>
-                  </button>
-                </>
-              )}
-            </MenuGroup>
-          )}
-          {!onDone && choicesLeft > 0 && !reviewing && (
-            <button onClick={reviewChoices} title={choicesTitle}>
-              Your choices <span className="badge choices">{choicesLeft}</span>
-            </button>
-          )}
-          {!onDone && !pasting && !zen && (
-            <button onClick={() => setPasting(true)} title={pasteTitle}>
-              Paste from your course
-            </button>
-          )}
-          <div className="menu-sep" />
-          {!onDone && (
-            <MenuGroup label={colorMode ? 'These chapters' : 'This chapter'}>
-              <button onClick={() => openScope(rep.id)}>Its overview: gaps, weak moves, model games</button>
-              <button onClick={() => navigate('linesmap', { scope: colorMode ? rep.color : rep.id, at: line.slice(0, cursor).map((m) => m.san).join(' ') })}>Map of your lines</button>
-              {chapterActions}
-            </MenuGroup>
-          )}
-          <MenuGroup label="View">
-            <button onClick={() => updateSettings({ builderNav: nav === 'inline' ? 'scoresheet' : 'inline' })}>
-              {nav === 'inline' ? 'Show moves as a scoresheet' : 'Show moves inline'}
-            </button>
-            <button onClick={() => updateSettings({ builderJudge: !settings.builderJudge })} title="Inaccuracies, mistakes and blunders on the line's moves, from Lichess's cloud analysis">
-              ?! ? ?? marks: <b>{settings.builderJudge ? 'on' : 'off'}</b>
-            </button>
-            <button onClick={() => setFlipped(!flipped)}>Flip the board</button>
-            <MoveIconsChoice className="menu-thumb" />
-            <ThumbChoice className="menu-thumb" />
-          </MenuGroup>
-          <MenuGroup label="This position">
-            <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} />
-          </MenuGroup>
-          <div className="menu-note muted small">{counts}</div>
-        </MoreMenu>
+        // One row on a phone: the links and the notation choice wait in a menu (in the bar at the foot, in the
+        // bottom-bar layouts).
+        !bars && <MoreMenu label="More">{phoneMenu}</MoreMenu>
       ) : onDone ? null : (
         <>
           <a className="btn small" href={href('train', { rep: rep.id, mode: 'learn' })}>
@@ -1674,17 +1697,40 @@ export function Builder({
         // Slim icon buttons beside the strip: + Add line (Next gap is at the top), or Continue when opened from a
         // training session, then Chessable / Copy FEN in one tap. (The strip steps through the line; Flip is in ⋯.)
         controls={
-          <>
-            {addControl}
-            {onDone && <StripButton className="continue-btn" icon={BAR_ICONS.next} label={doneLabel ?? 'Continue'} primary onClick={onDone} />}
-          </>
+          !bars && (
+            <>
+              {addControl}
+              {onDone && <StripButton className="continue-btn" icon={BAR_ICONS.next} label={doneLabel ?? 'Continue'} primary onClick={onDone} />}
+            </>
+          )
         }
         // (Used less often: above the strip, out of the thumb's way.)
         extras={
-          <>
-            {!zen && <FenButton slim pos={pos} ply={cursor} />}
-            {zen && <StripButton icon={BAR_ICONS.flip} label="Flip the board" onClick={() => setFlipped(!flipped)} />}
-          </>
+          !bars && (
+            <>
+              {!zen && <FenButton slim pos={pos} ply={cursor} />}
+              {zen && <StripButton icon={BAR_ICONS.flip} label="Flip the board" onClick={() => setFlipped(!flipped)} />}
+            </>
+          )
+        }
+        // The bottom-bar layouts: + Add line (or Continue) named, then ⋯ (the header's menu; Flip while playing
+        // from memory) and the arrows.
+        bar={
+          bars && (
+            <BoardBar
+              layout={layout as 'bar' | 'named'}
+              steps={{
+                first: () => setCursor(0),
+                back: () => setCursor(Math.max(0, cursor - 1)),
+                forward,
+                last: () => goTo(display.length),
+                canBack: cursor > 0,
+                canForward: cursor < display.length || (!memory && !!children[0]),
+              }}
+              actions={[addAction, onDone && { id: 'continue', label: doneLabel ?? 'Continue', short: (doneLabel ?? 'Continue').replace(/\s*→$/, ''), icon: BAR_ICONS.next, primary: true, onClick: onDone }]}
+              menu={zen ? <button onClick={() => setFlipped(!flipped)}>Flip the board</button> : phoneMenu}
+            />
+          )
         }
       />
       {/* The Openings overview beside it (not while playing from memory, or opened from a training session). */}

@@ -39,6 +39,7 @@ import { EvalBar } from '../components/EvalBar';
 import { PositionButtons, PositionMenuItems } from '../components/PositionTools';
 import { PANE_ICONS } from '../components/paneIcons';
 import { BoardControls, PaneButton, StepButtons, useBoardWidth } from '../components/BoardControls';
+import { BoardBar, useBoardLayout } from '../components/BoardButtons';
 import { MoveStrip } from '../components/MoveStrip';
 import { BAR_ICONS, STEP_ICONS } from '../components/icons';
 import { MoveNote } from '../components/MoveNote';
@@ -100,7 +101,10 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const visitedRef = useRef<{ id: string; plies: Set<number> }>({ id, plies: new Set() });
   if (visitedRef.current.id !== id) visitedRef.current = { id, plies: new Set() };
   const phone = useMediaQuery(PHONE_QUERY);
-  const touch = useMediaQuery('(pointer: coarse)');
+  // The buttons around the board (Settings → Board): an iPad has the move strip under the board in the compact
+  // layout, the arrows in the others; a phone, the bar at the foot in the bottom-bar layouts.
+  const layout = useBoardLayout();
+  const touch = useMediaQuery('(pointer: coarse)') && layout === 'compact';
   const hideRatings = useHideRatings();
   const boardWidth = useBoardWidth();
   // Coming back to a game (e.g. from the builder) finds it where you left it.
@@ -1081,6 +1085,34 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
         <div className="ps-popup-body">{prepOutcome(true)}</div>
       </>
     );
+    // The game's menu: when and where it was played, its links, and the position elsewhere.
+    const gameMenu = (
+      <>
+        <button onClick={() => setFlipped(!flipped)}>Flip the board</button>
+        <div className="menu-note muted small keep-case">
+          {fmtDate(game.playedAt)} · {sourceName(game.source)} {game.timeClass}
+          {game.event ? ` · ${game.event}` : ''} · {game.result}
+          {gameOpening ? ` · ${gameOpening}` : ''}
+        </div>
+        {game.url && <button onClick={() => window.open(game.url, '_blank', 'noreferrer')}>Open on {sourceName(game.source)} ↗</button>}
+        {game.source === 'otb' && (
+          <>
+            <button onClick={() => navigate(`games/edit/${encodeURIComponent(game.id)}`)}>Edit game</button>
+            <button
+              className="danger"
+              onClick={async () => {
+                if (!confirm('Delete this game?')) return;
+                await db.games.delete(game.id);
+                navigate('games');
+              }}
+            >
+              Delete game…
+            </button>
+          </>
+        )}
+        <PositionMenuItems pos={pos} ply={plyHere} orientation={orientation} />
+      </>
+    );
     return (
       <>
         <PhoneStudio
@@ -1126,37 +1158,32 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           // a wheel the board follows, upright beside a smaller board, else sideways under it.
           strip={(vertical) => reviewStrip(vertical)}
           // One slim button above the strip (out of the thumb's way): the game's menu, with the position in Lichess /
-          // Chessable / as a FEN. (Back to your games is at the top, in the opponent's bar.)
+          // Chessable / as a FEN; in the bottom-bar layouts, ⋯ in the bar with the arrows. (Back to your games is at
+          // the top, in the opponent's bar.)
           controls={null}
+          bar={
+            layout !== 'compact' && (
+              <BoardBar
+                layout={layout}
+                steps={{
+                  first: () => goTo(0),
+                  back: () => nav.current.back(),
+                  forward: () => nav.current.forward(),
+                  last: () => goTo(last),
+                  canBack: plyHere > 0,
+                  canForward: inLine ? at < selLine.sans.length : cur < last,
+                }}
+                menu={gameMenu}
+              />
+            )
+          }
           extras={
-            <>
-              {/* The game itself: when and where it was played, and its links. */}
+            // The game itself: when and where it was played, and its links.
+            layout === 'compact' && (
               <MoreMenu label="Game" triggerClass="strip-btn">
-                <button onClick={() => setFlipped(!flipped)}>Flip the board</button>
-                <div className="menu-note muted small keep-case">
-                  {fmtDate(game.playedAt)} · {sourceName(game.source)} {game.timeClass}
-                  {game.event ? ` · ${game.event}` : ''} · {game.result}
-                  {gameOpening ? ` · ${gameOpening}` : ''}
-                </div>
-                {game.url && <button onClick={() => window.open(game.url, '_blank', 'noreferrer')}>Open on {sourceName(game.source)} ↗</button>}
-                {game.source === 'otb' && (
-                  <>
-                    <button onClick={() => navigate(`games/edit/${encodeURIComponent(game.id)}`)}>Edit game</button>
-                    <button
-                      className="danger"
-                      onClick={async () => {
-                        if (!confirm('Delete this game?')) return;
-                        await db.games.delete(game.id);
-                        navigate('games');
-                      }}
-                    >
-                      Delete game…
-                    </button>
-                  </>
-                )}
-                <PositionMenuItems pos={pos} ply={plyHere} orientation={orientation} />
+                {gameMenu}
               </MoreMenu>
-            </>
+            )
           }
         />
         {annotationMenu}

@@ -17,6 +17,7 @@ import { MoveTreeView } from './MoveTreeView';
 import { PhoneStudio } from './PhoneStudio';
 import { FenButton, PositionButtons, PositionMenuItems } from './PositionTools';
 import { BoardControls, StepButtons, TOUCH_QUERY, useBoardWidth } from './BoardControls';
+import { BoardBar, useBoardLayout, type BoardAction } from './BoardButtons';
 import { MaterialBalance } from './MaterialBalance';
 import { MoveStrip, StripButton } from './MoveStrip';
 import { BAR_ICONS } from './icons';
@@ -74,7 +75,9 @@ export function EndgameAnalysis({
   tryFrom?: { goal: 'win' | 'draw'; onTry: (moves: string[]) => void };
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
-  const touch = useMediaQuery(TOUCH_QUERY) && !phone;
+  // The buttons around the board (Settings → Board): the strip under an iPad's board in the compact layout.
+  const layout = useBoardLayout();
+  const touch = useMediaQuery(TOUCH_QUERY) && !phone && layout === 'compact';
   const boardWidth = useBoardWidth();
   const [layoutVersion, setLayoutVersion] = useState(0);
   // Built once: the tree is changed in place as you play (the version redraws).
@@ -252,6 +255,15 @@ export function EndgameAnalysis({
       </BoardControls>
     </>
   );
+  const tryAction: BoardAction | undefined = tryFrom && {
+    id: 'try',
+    label: canTry ? 'Try from here' : 'Try from here (on a position where it’s your move and still holds)',
+    short: 'Try from here',
+    icon: BAR_ICONS.next,
+    primary: canTry,
+    disabled: !canTry,
+    onClick: () => tryFrom.onTry(pathTo(cursor)),
+  };
   if (phone)
     return (
       <PhoneStudio
@@ -269,15 +281,28 @@ export function EndgameAnalysis({
           { id: 'tablebase', label: 'Tablebase', content: tablebase },
           { id: 'moves', label: 'Moves', content: movesPanel },
         ]}
-        controls={tryFrom && <StripButton icon={BAR_ICONS.next} label={canTry ? 'Try from here' : 'Try from here (on a position where it’s your move and still holds)'} primary={canTry} disabled={!canTry} onClick={() => tryFrom.onTry(pathTo(cursor))} />}
+        controls={layout === 'compact' && tryAction && <StripButton icon={tryAction.icon} label={tryAction.label} primary={tryAction.primary} disabled={tryAction.disabled} onClick={tryAction.onClick!} />}
         extras={
-          <>
-            <StripButton icon={BAR_ICONS.back} label={backLabel} onClick={onClose} />
-            <FenButton slim pos={node.pos} ply={ply} />
-            <MoreMenu label="Position" triggerClass="strip-btn">
-              <PositionMenuItems pos={node.pos} ply={ply} orientation={orientation} />
-            </MoreMenu>
-          </>
+          layout === 'compact' && (
+            <>
+              <StripButton icon={BAR_ICONS.back} label={backLabel} onClick={onClose} />
+              <FenButton slim pos={node.pos} ply={ply} />
+              <MoreMenu label="Position" triggerClass="strip-btn">
+                <PositionMenuItems pos={node.pos} ply={ply} orientation={orientation} />
+              </MoreMenu>
+            </>
+          )
+        }
+        // The bottom-bar layouts: Try from here named, the way back at the far end, then ⋯ (the position) and the arrows.
+        bar={
+          layout !== 'compact' && (
+            <BoardBar
+              layout={layout}
+              steps={{ first: () => setCursor(tree.root), back, forward, last: toEnd, canBack: cursor !== tree.root, canForward: !!node.children.length, firstTitle: "The drill's position" }}
+              actions={[tryAction, { id: 'close', label: backLabel, short: backLabel === 'Try again' ? backLabel : 'The drill', icon: BAR_ICONS.back, side: true, onClick: onClose }]}
+              menu={<PositionMenuItems pos={node.pos} ply={ply} orientation={orientation} />}
+            />
+          )
         }
       />
     );
