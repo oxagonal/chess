@@ -48,8 +48,8 @@ Puzzles, and the mistakes from your games as puzzles.
   shows why you miss most often, with what to do about it, and how many cards are coming back. A block of new
   puzzles (5 or more) opens with two **warm-up** puzzles, two difficulty steps easier than yours (the easiest at
   least): after a break any skill is slow until you've done a little of it again, and a couple you solve make the
-  harder ones easier to start. They're marked *warm-up*, go to Lichess unrated and are left out of the difficulty
-  advice. Blocks (pick the size before you start — 10 by default, or just one) guard against tilt: a bar
+  harder ones easier to start. They're marked *warm-up*, go to Lichess unrated, count in the block's score
+  (with the score after the warm-up beside it) and are left out of the difficulty advice. Blocks (pick the size before you start — 10 by default, or just one) guard against tilt: a bar
   under the block's name has a piece per puzzle (solved, missed, this one, to come) that shares the width, so a block of 40
   fits a phone as well as one of 3, with the count solved and missed beside it; your rating stays hidden
   until the block ends; three misses in a row, or a quick miss right after a miss, bring up a breather. With Lichess connected they're picked around your

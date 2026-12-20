@@ -941,8 +941,12 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
       <>{body}</>
     );
   const n = b.attempts.length;
-  // (The warm-up's easy puzzles say nothing about your difficulty.)
-  const advice = difficultyAdvice(b.attempts.filter((a) => !a.warmUp), budgetMs);
+  // The block's numbers count every puzzle; the difficulty advice leaves the warm-up out (its easy puzzles
+  // say nothing about your difficulty).
+  const all = difficultyAdvice(b.attempts, budgetMs);
+  const judged = b.attempts.filter((a) => !a.warmUp);
+  const advice = difficultyAdvice(judged, budgetMs);
+  const warmUps = n - judged.length;
   const budgetMin = budgetMs / 60_000;
   const next = advice.step ? stepDifficulty(settings.puzzleDifficulty, advice.step) : undefined;
   const wins = b.attempts.filter((a) => a.win).length;
@@ -1013,11 +1017,11 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
       </h2>
       <div className="grid3 pz-summary-stats">
         <Stat
-          value={`${advice.inTime} / ${n}`}
-          label={`Solved within ${budgetMin} min`}
-          hint={`Solved ${wins} of ${n}${soft ? ` (${soft} soft — you answered a reply you hadn't written when it came up)` : ''}; ${advice.inTime} within your time per puzzle`}
+          value={`${all.inTime} / ${n}`}
+          label={`Solved within ${budgetMin} min${warmUps ? ` · ${advice.inTime} / ${judged.length} after the warm-up` : ''}`}
+          hint={`Solved ${wins} of ${n}${soft ? ` (${soft} soft — you answered a reply you hadn't written when it came up)` : ''}; ${all.inTime} within your time per puzzle${warmUps ? `, ${advice.inTime} of ${judged.length} after the ${warmUps} warm-up` : ''}`}
         />
-        <Stat value={fmtClock(advice.avgMs)} label={`Average · ${minutes} min in all`} />
+        <Stat value={fmtClock(all.avgMs)} label={`Average · ${minutes} min in all`} />
         {rated.length > 0 ? (
           <Stat value={diff >= 0 ? `+${diff}` : String(diff)} label="Lichess puzzle rating" />
         ) : (
@@ -1045,8 +1049,8 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
             <>
               Over 85% solved, with time to spare: <b>a step harder</b> next block.
             </>
-          ) : n < 3 ? (
-            <>Too few puzzles to judge the difficulty.</>
+          ) : judged.length < 3 ? (
+            <>Too few puzzles to judge the difficulty{warmUps ? ' (the warm-up doesn’t count)' : ''}.</>
           ) : (
             <>About right — around 70% solved within your time is the sweet spot.</>
           )}
