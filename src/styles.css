@@ -2949,7 +2949,14 @@ a.struct-game .res.draw { color: var(--muted); }
    little below the status bar (the page's top padding), where iOS doesn't take the touch. */
 @media (max-width: 700px) {
   .ov-pull { display: flex; flex-direction: column; touch-action: none; }
-  .ov-handle { display: flex; align-items: center; justify-content: center; gap: 7px; height: 22px; color: var(--faint); font-size: 11px; font-weight: 650; letter-spacing: 0.02em; }
+  /* Under the header: a pill in the accent color, outlined, so the way to the overview is easy to see. */
+  .ov-handle { display: flex; align-items: center; justify-content: center; padding: 3px 0 1px; }
+  .ov-handle-pill {
+    display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 12px; border-radius: 999px;
+    border: 1.5px solid color-mix(in srgb, var(--accent) 70%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent);
+    color: var(--accent); font-size: 12px; font-weight: 700; letter-spacing: 0.02em;
+  }
+  .ov-handle-arrow { font-size: 14px; line-height: 1; margin-top: -5px; }
   .ov-grabber { width: 30px; height: 4px; border-radius: 2px; background: var(--border); }
   /* Stockfish's lines start a pull too (a clear one: a tap plays a line), so the browser mustn't take the drag. */
   .with-overview > .ps-engine { touch-action: none; }

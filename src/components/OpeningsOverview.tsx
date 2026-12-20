@@ -219,15 +219,20 @@ export function OpeningsOverview({
   );
 }
 
-/** The builder's top on a phone, as the overview's handle: a grabber saying Overview, over the header. */
+/**
+ * The builder's top on a phone, as the overview's handle: the header, then under it a pill saying Overview, in
+ * the accent color so it's easy to find (pull down anywhere here, or tap ‹).
+ */
 export function OverviewPull({ children }: { children: ReactNode }) {
   return (
     <div className="ov-pull">
-      <div className="ov-handle" aria-hidden="true">
-        <span className="ov-grabber" />
-        <span className="ov-handle-word">Overview</span>
-      </div>
       {children}
+      <div className="ov-handle" aria-hidden="true">
+        <span className="ov-handle-pill">
+          <span className="ov-handle-word">Overview</span>
+          <span className="ov-handle-arrow">⌄</span>
+        </span>
+      </div>
     </div>
   );
 }

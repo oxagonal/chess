@@ -64,11 +64,10 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   **‹** at the top left opens the Overview (below), which has the way back to the page you came from;
   opened from a training session, ‹ goes back to it.
 - **The Openings tab on a phone is the builder**: it opens where you last were in it (else all of your first color's
-  chapters), and the overview sits above it. Pull down on the builder's top (the *Overview* grabber, the header
-  under it, or Stockfish's lines under that) and the overview comes down over the screen, following your finger
-  (from the top, not a side: iOS's own swipe-back owns the left edge, and its home gesture the foot). The grabber
-  sits a little below the status bar, where iOS takes touches for itself (the Dynamic Island, Notification
-  Center), and the pull can start well below it. On Stockfish's lines only a clear pull counts (further, and more
+  chapters), and the overview sits above it. Pull down on the builder's top (the header, the green *Overview ⌄* pill
+  under it, or Stockfish's lines under that), or tap ‹, and the overview comes down over the screen, following your
+  finger (from the top, not a side: iOS's own swipe-back owns the left edge, and its home gesture the foot). The
+  pull starts below the status bar, where iOS takes touches for itself (the Dynamic Island, Notification Center). On Stockfish's lines only a clear pull counts (further, and more
   nearly straight down), so a tap there still plays the line; the board, the move strip and the grip never start
   one. Its foot is the way back, a grabber saying
   *Builder* (as the builder's top says *Overview*): tap it or push it up (or push its head up), and it goes; **‹** at the builder's top left opens it too. It's the whole overview, one page, for the
