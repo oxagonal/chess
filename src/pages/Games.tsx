@@ -304,7 +304,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
         </Empty>
       ) : (
         <>
-          <div className="row">
+          <div className="row games-filters">
             <select value={f.site ?? 'all'} onChange={(e) => setFilter({ site: e.target.value === 'all' ? undefined : (e.target.value as GameSource) })}>
               <option value="all">All sites</option>
               <option value="lichess">Lichess</option>
@@ -341,12 +341,12 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
           {!searching && (
             <>
               <div className="panel">
-                <div className="row">
+                <div className="row recent-head">
                   <h2 style={{ margin: 0 }}>Recent games</h2>
                   <PlayerSearch value={f.vs} onChange={(vs) => setFilter({ vs })} />
                   <span className="spacer" />
                   <select value={f.prep ?? 'all'} onChange={(e) => setFilter({ prep: e.target.value === 'all' ? undefined : (e.target.value as PrepKind) })}>
-                    <option value="all">Any prep outcome</option>
+                    <option value="all">Any prep</option>
                     {(Object.keys(PREP_LABEL) as PrepKind[]).map((k) => (
                       <option key={k} value={k}>
                         {PREP_LABEL[k]} ({summary.byKind[k]})

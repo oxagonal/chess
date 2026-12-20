@@ -201,6 +201,16 @@ table.data { width: 100%; border-collapse: collapse; }
 .recent-games table.data { margin-top: 0 !important; }
 .recent-games thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
 .games-search { flex: 0 1 220px; min-width: 140px; }
+/* Phones: the period and filters two by two, evenly; the list's search on a line of its own and its two
+   filters side by side under it (not a row each). */
+@media (max-width: 640px) {
+  .games-filters > select, .games-filters > span.row { flex: 1 1 calc(50% - 6px); min-width: 0; }
+  .games-filters > span.row > select { flex: 1 1 auto; min-width: 0; }
+  .recent-head > h2 { flex: 1 1 100%; }
+  .recent-head > .games-search { flex: 1 1 100%; }
+  .recent-head > .spacer { display: none; }
+  .recent-head > select { flex: 1 1 0; min-width: 0; }
+}
 td.line-cell { min-width: 9.5em; }
 table.data th {
   text-align: left; font-weight: 700; color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .07em;
