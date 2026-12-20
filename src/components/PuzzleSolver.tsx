@@ -190,7 +190,7 @@ export function PuzzleSolver({
     const w = phoneBox.current?.clientWidth;
     return w ? [w - 8 - SIDE_WHEEL, w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL] : [];
   });
-  const stripBeside = useStripBeside(phoneBox, boardSize.boardRef);
+  const stripBeside = useStripBeside(phoneBox, boardSize.boardRef, boardSize.scale);
   const [picked, setPicked] = useState<string>();
   const [promoAsk, setPromoAsk] = useState<{ from: string; to: string }>();
   const [notice, setNotice] = useState<string>();

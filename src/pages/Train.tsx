@@ -503,7 +503,8 @@ function Session({ setup }: { setup: SessionSetup }) {
     if (!box || !board) return setBeside(false);
     // (Room for the move strip, upright, with its buttons under it, and the gap.)
     const check = () => {
-      const room = box.clientWidth - board.getBoundingClientRect().width;
+      // (Only once the board's been made smaller: at full size the strip stays under it, as in the builder.)
+      const room = boardSize.scale < 1 ? box.clientWidth - board.getBoundingClientRect().width : 0;
       // (Room for the strip and the gap; then also for the buttons' own column and its gap.)
       setBeside(room >= 8 + SIDE_WHEEL);
       setBesideWide(room >= 8 + SIDE_WHEEL + 8 + SIDE_BUTTONS_COL);
