@@ -2,6 +2,28 @@
 
 Things every board shares (material, piece icons, Stockfish, the buttons under it) and how the pages work on a phone or in a narrow window.
 
+- **The buttons around the board** (Settings → Board, and the first step of Home's Getting started, with a small
+  drawing of each): three layouts, the same on every board (the builder, game review, the endgame analysis board,
+  training, model games, puzzles and the endgame drills), so the same kinds of buttons are always in the same
+  places: the step arrows, the main button (+ Add line, Show move, Check, Next, Replay, Take back after a slip,
+  Continue), take back beside it, the ones used less (Solution, Skip, Help) at the far end, and ⋯ for the rest.
+  - **Compact** (the default): the most room for the board, as described below. The moves are a strip you flick
+    (it is the step arrows), the buttons small icons at its end on your thumb's side, and made small with the grip
+    the board leaves room beside it for the strip and a column of buttons. No bar at the bottom.
+  - **Bottom bar**: the strip stays under the board (beside a smaller one), and along the bottom the main buttons
+    with their names, then big ⏮ ◀ ▶ ⏭ and ⋯ (similar to the Lichess app). The builder's ⋯ moves down there from
+    its header.
+  - **Named buttons**: the strip under the board, and one bar along the bottom where every button is an icon over
+    its name, ◀ ▶ nearest your thumb (similar to the Chess.com app).
+  An endgame drill has no strip to step through (you play on against the defense): its moves so far sit in the
+  strip's place, with the buttons at their end in Compact. *Buttons for your: Left / Right thumb* puts the main
+  buttons and the arrows on that side in every layout. The choice is synced between your devices, like the thumb:
+  it's how you like to work, each layout fits itself to the screen, and picking it once in Getting started (on a
+  computer, say) carries to your phone, where it matters. On a computer every board has the studio's row of
+  move buttons under it (training, model games and puzzles too, and an endgame drill while it's shown how) and
+  its other buttons in the column beside it, whichever layout; on an iPad the studio shows the strip under the
+  board in Compact and the arrows in the others.
+
 - **Material** (builder, game review, puzzles): above and below the board, the pieces each side is up and
   +points for the side ahead, like Lichess, drawn as the board's own pieces in one color (the pieces taken, in
   their color: solid for White's, an outline for Black's). In the builder on a phone it sits at the ends of the
@@ -20,7 +42,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   position elsewhere: *Lichess* (its analysis board), *Chessable* (its opening explorer, with the position's FEN
   copied as it opens) and *FEN* (copies it). They keep to the board's edges; on a small board the moves get a row
   of their own and the three show just their icons (pointing at one says what it does). On a touch screen
-  (an iPad) the move strip, the phone's wheel, takes the move buttons' place: flick it to go through the line.
+  (an iPad) with the Compact layout the move strip, the phone's wheel, takes the move buttons' place: flick it to
+  go through the line.
 - **Stockfish's lines**: click a line to play its first move, or a move in it to play the line up to there. With a
   mouse, pointing at a move in a line shows a small board with the position after it, turned like yours.
 - **On a phone** the builder is full screen, like the Lichess app's analysis board: no tab bar at the bottom;
@@ -65,7 +88,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   the buttons stacked above it (*Chessable* / *Copy FEN*, then **+**, the one used most, nearest the strip). Made
   smaller still, the strip stays alone on your thumb's side and the buttons move to a column on the board's
   other side, low down: the board sits nearer your thumb, so its far edge is in reach, and the buttons are
-  within reach across it. There's no bottom bar. The **material** each side is up
+  within reach across it. There's no bottom bar (in Compact; the other layouts put these buttons in theirs, and only
+  the strip goes beside a smaller board). The **material** each side is up
   sits at the two ends of the evaluation bar's column (the board's top side at the top), stacked, taking room
   from the bar only when a side is up something: one icon per kind of piece with a small count, the three
   most valuable kinds at most, and the +points, so even a completely won position takes little room. With

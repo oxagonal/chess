@@ -26,7 +26,8 @@ endgames alongside. Everything stays in your browser: no account, no server.
   videos about the position. [More](docs/explorer.md)
 - **Plan**: your week, the 1/3 split between tactics, your games and study, game picks and a stop rule.
   [More](docs/home-and-plan.md)
-- **On a phone**: the board stays on screen, with a move wheel beside or under it and a grip to size it.
+- **On a phone**: the board stays on screen, with a move wheel beside or under it and a grip to size it; its
+  buttons compact beside the moves or in a bar along the bottom, as you choose.
   [More](docs/board-and-phone.md)
 - **Your data**: all in your browser, with backups and optional sync between your devices through a secret gist in
   your own GitHub account. [More](docs/data-and-sync.md)

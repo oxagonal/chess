@@ -4,7 +4,9 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
 
 - **Getting started** (Home) — for someone new: no account, everything stays in the browser. Five steps that tick
   themselves off (make a first chapter, learn its moves, your accounts and rating, bring in your games, fill your
-  gaps), each opening to say how and with a button there (Settings opens at the right section). A first chapter:
+  gaps), each opening to say how and with a button there (Settings opens at the right section). Before them it
+  asks how the buttons around the board should look on a phone or tablet: Compact, Bottom bar or Named buttons,
+  each drawn small (ticked once you pick; Settings → Board changes it; see [the board](board-and-phone.md)). A first chapter:
   paste PGN with *Import* (each game becomes a chapter), or *+ New chapter* and play the moves in the builder,
   then *+ Add line*; *Try a sample chapter* adds a small Italian Game and Caro-Kann to try everything on (deleted
   like any chapter, from its ⋯ menu). The accounts step says what Connect Lichess does (sign in on lichess.org and

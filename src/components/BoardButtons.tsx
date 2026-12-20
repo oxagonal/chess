@@ -72,14 +72,10 @@ export function ActionButton({ a, style, className = '' }: { a: BoardAction; sty
   const custom = a.render?.(style);
   if (custom !== undefined) return <>{custom}</>;
   const cls = `${STYLE_CLASS[style]} ${a.primary ? 'primary' : ''} ${className}`;
+  // (Named: beside the icon in the bottom bar's row, under it in a cell; CSS lays them out.)
   const inner =
     style === 'slim' ? (
       a.icon
-    ) : style === 'labeled' ? (
-      <>
-        <span className="bb-ic">{a.icon}</span>
-        <span className="bb-word">{a.short ?? a.label}</span>
-      </>
     ) : (
       <>
         <span className="bb-ic">{a.icon}</span>
