@@ -40,7 +40,7 @@ export function NoteEditor({ color, structure, fenKey }: { color: Color; structu
 }
 
 /** The plans due for recall, one at a time. */
-export function RecallNotes() {
+export function RecallNotes({ onOpen }: { /** Open that structure's card (Positional): to practice in it. */ onOpen?: (color: Color, key: string) => void } = {}) {
   const now = useNow(60_000);
   const due = useDueNotes(now);
   const [shown, setShown] = useState(false);
@@ -81,6 +81,11 @@ export function RecallNotes() {
                   I had it
                 </button>
                 <button onClick={() => void grade(false)}>I'd forgotten</button>
+                {onOpen && (
+                  <button className="link-btn small" onClick={() => onOpen(note.color, note.key)}>
+                    Practice in it
+                  </button>
+                )}
               </div>
             </>
           ) : (

@@ -175,7 +175,13 @@ function Structures() {
           strong game with those pawns through, find the plan, or play your own game out against Stockfish; then put the plan in your own words.
         </p>
       </div>
-      <RecallNotes />
+      <RecallNotes
+        onOpen={(color, key) => {
+          const k = `${color}|${key}`;
+          setOpen(k);
+          requestAnimationFrame(() => document.querySelector(`[data-struct="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+        }}
+      />
       {groups.length > 0 && !open && (
         <div className="panel row struct-start">
           <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
@@ -219,7 +225,7 @@ function Structures() {
           const whose = named ? holderText(named, you) : undefined;
           const isOpen = open === k;
           return (
-            <div key={k} className={`panel struct-card ${isOpen ? 'open' : ''}`}>
+            <div key={k} className={`panel struct-card ${isOpen ? 'open' : ''}`} data-struct={k}>
               <button className="struct-head" onClick={() => setOpen(isOpen ? undefined : k)} aria-expanded={isOpen}>
                 <span className="struct-board">
                   <MiniBoard pos={pawnsOnly(pos)} orientation={you} size={96} />

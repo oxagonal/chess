@@ -46,6 +46,6 @@ strong game with your pawns through, guessing your moves.
   the plan for a structure in your own words on its card (for each color you meet it as; saved when you click
   away, synced). A plan comes back to recall at the top of the page, *Recall your plans*: the structure's pawns,
   say your plan, *Show my plan*, then *I had it* (next time about 2.5 times later: a day, then 3, 8, 20 days…)
-  or *I'd forgotten* (tomorrow again). Plans due count in the Study tab's badge, under Positional.
+  or *I'd forgotten* (tomorrow again); *Practice in it* opens that structure's card. Plans due count in the Study tab's badge, under Positional.
 
 [← Back to the README](../README.md)
