@@ -258,7 +258,7 @@ export function EndgameAnalysis({
   const tryAction: BoardAction | undefined = tryFrom && {
     id: 'try',
     label: canTry ? 'Try from here' : 'Try from here (on a position where it’s your move and still holds)',
-    short: 'Try from here',
+    short: 'Try here',
     icon: BAR_ICONS.next,
     primary: canTry,
     disabled: !canTry,
