@@ -1394,7 +1394,11 @@ function Session({ setup }: { setup: SessionSetup }) {
       }}
       actions={
         holdAtEnd
-          ? [{ id: 'continue', label: 'Continue', icon: BAR_ICONS.next, primary: true, onClick: continueAfterLine }]
+          ? [
+              // Out of ⋯ More at a line's end: Edit line, beside Continue.
+              { id: 'edit', label: 'Edit line (in the builder, then carry on)', short: 'Edit line', icon: BAR_ICONS.edit, side: true, onClick: editLine },
+              { id: 'continue', label: 'Continue', icon: BAR_ICONS.next, primary: true, onClick: continueAfterLine },
+            ]
           : [
               line?.phase === 'quiz' && { id: 'show', label: 'Show move', icon: BAR_ICONS.hint, onClick: showAnswer, disabled: !waiting || hint || step?.kind === 'show' },
               line?.repeat
@@ -1405,7 +1409,6 @@ function Session({ setup }: { setup: SessionSetup }) {
       menu={
         holdAtEnd ? (
           <>
-            <button onClick={editLine}>Edit line (in the builder, then carry on)</button>
             <PositionMenuItems pos={viewed?.pos ?? pos} ply={view ?? pathSoFar.length} orientation={rep?.color ?? 'white'} />
             <button onClick={endSession}>End the session</button>
           </>

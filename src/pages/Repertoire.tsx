@@ -1727,7 +1727,13 @@ export function Builder({
                 canBack: cursor > 0,
                 canForward: cursor < display.length || (!memory && !!children[0]),
               }}
-              actions={[addAction, onDone && { id: 'continue', label: doneLabel ?? 'Continue', short: (doneLabel ?? 'Continue').replace(/\s*→$/, ''), icon: BAR_ICONS.next, primary: true, onClick: onDone }]}
+              // Out of ⋯ More (the bottom bars): Stockfish on or off and Flip, the two you reach for most, at the far end.
+              actions={[
+                !zen && { id: 'engine', label: settings.phoneEngineEnabled ? 'Turn Stockfish off' : 'Turn Stockfish on', short: 'Stockfish', icon: PANE_ICONS.stockfish, side: true, onClick: () => void updateSettings({ phoneEngineEnabled: !settings.phoneEngineEnabled }) },
+                { id: 'flip', label: 'Flip the board', short: 'Flip', icon: BAR_ICONS.flip, side: true, onClick: () => setFlipped(!flipped) },
+                addAction,
+                onDone && { id: 'continue', label: doneLabel ?? 'Continue', short: (doneLabel ?? 'Continue').replace(/\s*→$/, ''), icon: BAR_ICONS.next, primary: true, onClick: onDone },
+              ]}
               menu={zen ? <button onClick={() => setFlipped(!flipped)}>Flip the board</button> : phoneMenu}
             />
           )
