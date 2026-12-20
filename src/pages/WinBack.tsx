@@ -52,19 +52,27 @@ const BUCKET: Record<Bucket, { label: string; color: string }> = {
   opening: { label: 'Opening', color: '#8a8580' },
 };
 
-/** The way in, on the Games tab (only with the beta on). */
+/** The way in, on the Games tab (only with the beta on): what's waiting there. */
 export function WinBackCard() {
   const s = useSettings();
+  const now = useNow(60_000);
+  const waiting = useLiveQuery(async () => {
+    if (!s.winBackBeta) return undefined;
+    const due = (await db.tacticCards.where('due').belowOrEqual(Date.now()).toArray()).filter((c) => c.source === 'game' && isDueCard(c, Date.now())).length;
+    const games = await db.games.where('playedAt').aboveOrEqual(Date.now() - LOOK_DAYS * DAY).toArray();
+    return { due, toReview: reviewQueue(games, s.trainingSpeeds, rangeCutoff(s.gameRange), Date.now()).length };
+  }, [s.winBackBeta, s.trainingSpeeds, s.gameRange, now]);
   if (!s.winBackBeta) return null;
+  const parts = waiting ? [waiting.due ? `${waiting.due} moment${waiting.due === 1 ? '' : 's'} to solve` : '', waiting.toReview ? `${waiting.toReview} game${waiting.toReview === 1 ? '' : 's'} to review` : ''].filter(Boolean) : [];
   return (
     <a className="panel row wb-entry" href={href('winback')}>
       <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
         <b>
           Win back your points <span className="wb-beta">beta</span>
         </b>
-        <span className="muted small">The points that slipped in your games, the moments to solve again, and what you've won back.</span>
+        <span className="muted small">{parts.length ? `${parts.join(' · ')}.` : 'Review your games, then solve their mistakes as they come back.'}</span>
       </div>
-      <span className="btn">Open</span>
+      <span className={`btn ${parts.length ? 'primary' : ''}`}>Open</span>
     </a>
   );
 }

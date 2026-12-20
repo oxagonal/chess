@@ -74,7 +74,8 @@ Downloading your games, and reviewing them.
   empties or the armies mix; the endgame at 6 or fewer), with the middlegame never starting before your prep is over:
   a game that left your prep early, on a rare move, stays in the opening until the position says otherwise.
 - **Win back your points (beta)** — off unless you tick *Try the new Win back your points (beta)* in Settings →
-  Data; then a card on the Games tab opens it (#/winback), and nothing else changes. One page for your own games,
+  Data; then a card on the Games tab opens it (#/winback), saying what's waiting there (moments to solve, games
+  to review), and Home's Today card leads there for your games (and offers it among the games' choices). One page for your own games,
   measured the way soccer uses expected goals, from the computer reviews' win chances and counted after the opening
   (Lichess's division of the game). Each game gets three numbers: **points dropped** (the best result you had in
   reach, a win at 70%+ to win or a draw at 40%+ for two of your moves in a row with 15 seconds or more on your

@@ -136,7 +136,11 @@ export function useToday(): TodayStep[] | undefined {
   const perDay = Math.max(1, settings.gameReviewsPerDay);
   const reviewsDone = data.reviewedToday >= perDay;
   const gamesTime = { done: data.time.games, target: targets.games };
-  const mistakes: TodayChoice[] = data.mistakes ? [{ label: `Your mistakes · ${data.mistakes}`, href: puzzleBlockHref('games') }] : [];
+  const mistakes: TodayChoice[] = [
+    ...(data.mistakes ? [{ label: `Your mistakes · ${data.mistakes}`, href: puzzleBlockHref('games') }] : []),
+    // (Win back, the beta: your game work in one place.)
+    ...(settings.winBackBeta ? [{ label: 'Win back your points', href: href('winback') }] : []),
+  ];
   steps.push({
     id: 'games',
     title: 'Your games',
@@ -147,9 +151,9 @@ export function useToday(): TodayStep[] | undefined {
       .filter(Boolean)
       .join(' · '),
     time: gamesTime,
-    action: !g ? 'Games' : reviewsDone ? 'Another' : 'Review',
+    action: !g ? (settings.winBackBeta ? 'Win back' : 'Games') : reviewsDone ? 'Another' : 'Review',
     next: g ? `Review your game ${gameVs(g)}` : 'Your games',
-    href: g ? reviewHref(g.id) : href('games'),
+    href: g ? reviewHref(g.id) : settings.winBackBeta ? href('winback') : href('games'),
     onClick: g ? toReviewTab : undefined,
     choices: mistakes,
     done: !g || reviewsDone,
