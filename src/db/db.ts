@@ -6,6 +6,7 @@ import type { TacticCard } from '../lib/tacticCards';
 import type { EndgameProgress } from '../lib/endgame';
 import type { ModelGame } from '../lib/modelGames';
 import type { BucketRow, PartMeta } from '../lib/positionIndex';
+import type { VideoTagRow } from '../lib/videoTags';
 
 export interface ExplorerCacheRow {
   key: string;
@@ -77,6 +78,7 @@ export type ChessDB = Dexie & {
   modelGames: EntityTable<ModelGame, 'id'>;
   structureNotes: EntityTable<StructureNote, 'id'>;
   playerIndex: EntityTable<PlayerIndexRow, 'id'>;
+  videoTags: EntityTable<VideoTagRow, 'id'>;
 };
 
 export function openDb(name = 'chess-prep'): ChessDB {
@@ -140,6 +142,8 @@ export function openDb(name = 'chess-prep'): ChessDB {
   // Scouted players' games counted position by position, so the explorer reads one position instead
   // of all their games (this device only, like the games: see services/playerIndex).
   db.version(13).stores({ playerIndex: 'id' });
+  // Positions you tagged in YouTube videos as they played (the video finder): one row per video, synced.
+  db.version(14).stores({ videoTags: 'id' });
   trackChanges(db);
   return db;
 }

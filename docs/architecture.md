@@ -22,13 +22,18 @@ src/
     syncMerge.ts    merges two copies of the database row by row (device sync)
     videoText.ts    a YouTube video's duration, chapters, game links and episode number
     videoMatch.ts   which videos are about a line: opening names, moves, pawn structure
+    videoTags.ts    follow-along tags: positions stamped with a video's time as it plays, and finding them
     speedrunAlign.ts  which speedrun video a game is in, and where (links, then lining up the times)
   db/             Dexie (IndexedDB) schema, settings, repertoire mutations, change stamps for sync
   services/       network + persistence glue: explorer cache, game sync, coverage runner, backup,
                   device sync (cloudSync.ts) through your account (account.ts: Sign in with Lichess)
                   or a GitHub gist (gist.ts, going), the YouTube index (youtube.ts, its own database,
-                  never synced) and speedrun series (speedruns.ts)
-  components/     chessground Board, explorer panel, small UI pieces
+                  never synced), YouTube's embedded player (ytPlayer.ts, its IFrame Player API) and
+                  speedrun series (speedruns.ts)
+  components/     chessground Board, explorer panel, small UI pieces; the video finder (VideoFinder.tsx,
+                  VideoPlayer.tsx, VideoTagger.tsx)
+  assets/         files bundled with the app (YouTube's logo, from YouTube's own download: its trademark,
+                  not under the GPL)
   pages/          one component per tab
   worker/         the Cloudflare Worker's routes, run by worker/index.ts: the phone stop check (stop.ts,
                   /api/stop), the stop watcher (watch.ts, /api/push/…), accounts for sync (account.ts,

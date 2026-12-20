@@ -68,7 +68,9 @@ export function AboutPanel() {
           <a href="https://lumbrasgigabase.com" target="_blank" rel="noreferrer">
             Lumbra’s Gigabase
           </a>{' '}
-          (CC BY-NC 4.0). Not affiliated with Lichess, Chess.com or Lumbra’s Gigabase.
+          (CC BY-NC 4.0). Videos come from YouTube, through the YouTube API Services, and play in YouTube’s own player; the YouTube logo is
+          a trademark of Google LLC, shown as YouTube’s branding guidelines ask and not covered by Tabiya’s license. Not affiliated with
+          Lichess, Chess.com, Lumbra’s Gigabase or YouTube.
         </p>
       </details>
       <p className="muted small" style={{ margin: 0 }}>

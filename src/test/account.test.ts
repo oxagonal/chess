@@ -10,6 +10,7 @@ import { MANIFEST, RemoteChangedError } from '../services/gist';
 import { AccountError, AccountTransport, accountSignIn, accountSignOut, accountDelete, saveAccountStopRule, splitJson } from '../services/account';
 import { Account, accountStopRule, handleAccount, lichessVerifier, ACCOUNT_PATH, type AccountStorage, type Verifier } from '../worker/account';
 import { handleStop } from '../worker/stop';
+import { keyOf, playSan, startPos, START_KEY } from '../lib/chess';
 
 // ───────────── an in-memory Tabiya server: the Worker's routing and one Account per name ─────────────
 
@@ -308,6 +309,46 @@ describe('accounts: syncing devices', () => {
     expect(await contents(phone)).toEqual(await contents(db));
     expect((await db.moves.get(moves[0].id))!.comment).toBe('from the computer');
     expect((await db.moves.get(moves[1].id))!.comment).toBe('phone note');
+  });
+
+  it('syncs your video tags: a video tagged on one device reaches the other in a group of its own, edits and deletions too', async () => {
+    const server = fakeServer();
+    const one = new AccountTransport((await accountSignIn('lip_sampletokenone')).session);
+    const two = new AccountTransport((await accountSignIn('lip_sampletokenone')).session);
+    const e4 = keyOf(playSan(startPos(), 'e4')!.pos);
+    await db.videoTags.put({ id: 'abcdefghijk', marks: [[START_KEY, 12], [e4, 30, '1.e4']], createdAt: clock, updatedAt: clock });
+    tick();
+    await syncOnce(db, one);
+    const head = () => {
+      const meta = JSON.parse(server.storage('sample_player').dump().split('\n')[0]) as { k: string; v: string }[];
+      return JSON.parse(meta.find((r) => r.k === 'head')!.v) as { manifest: { groups: Record<string, unknown> } };
+    };
+    expect(Object.keys(head().manifest.groups)).toContain('videoTags');
+    tick();
+    await syncOnce(phone, two);
+    expect(await phone.videoTags.get('abcdefghijk')).toMatchObject({ marks: [[START_KEY, 12], [e4, 30, '1.e4']] });
+
+    // Tagged further on the phone: only that group goes up, and the computer downloads only it.
+    tick();
+    await phone.videoTags.update('abcdefghijk', { marks: [[START_KEY, 12], [e4, 30, '1.e4'], [keyOf(playSan(playSan(startPos(), 'e4')!.pos, 'c5')!.pos), 41, '1...c5']], updatedAt: clock });
+    tick();
+    await syncOnce(phone, two);
+    server.calls.length = 0;
+    tick();
+    await syncOnce(db, one);
+    expect(server.calls).toEqual(['head', 'get']);
+    expect((await db.videoTags.get('abcdefghijk'))!.marks).toHaveLength(3);
+    expect(await contents(phone)).toEqual(await contents(db));
+
+    // Deleted on the computer: gone on the phone too.
+    tick();
+    await db.videoTags.delete('abcdefghijk');
+    tick();
+    await syncOnce(db, one);
+    tick();
+    await syncOnce(phone, two);
+    expect(await phone.videoTags.count()).toBe(0);
+    expect(Object.keys(head().manifest.groups)).toContain('videoTags.tombs');
   });
 
   it('a big save goes up in pieces over several requests, and comes back whole (characters never split)', async () => {

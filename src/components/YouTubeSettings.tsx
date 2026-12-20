@@ -22,6 +22,7 @@ import {
 import { ConnectLichessButton } from './LichessConnect';
 import { addSeriesPlayer, seriesPlayer, seriesStatus, type SeriesStatus } from '../services/speedruns';
 import { VideoFinderDemo } from './VideoFinder';
+import { YouTubeLogo } from './VideoPlayer';
 import { timeAgo } from './ui';
 import './VideoFinder.css';
 
@@ -68,13 +69,18 @@ export function YouTubeSettings() {
 
   return (
     <div className="panel col" id="set-videos">
-      <h2>YouTube videos</h2>
+      {/* YouTube's logo where its API's data shows (the channels below): developer policies III.F.2. */}
+      <div className="yt-set-head">
+        <h2>YouTube videos</h2>
+        <YouTubeLogo />
+      </div>
       <p className="muted small">
         Finds YouTube videos about the position on the board in the channels you choose: videos and chapters that name its opening (the
         exact variation first), and the speedrun games that reach it, at the time in their video. It uses YouTube’s own Data API (the
-        YouTube API Services). Videos aren’t downloaded: they play on YouTube. What’s kept of each video (title, a shortened description,
-        tags, chapters, length) stays on this device, never synced or in backups, and is refreshed or dropped after 30 days, as YouTube’s
-        rules ask.
+        YouTube API Services). Videos aren’t downloaded: they play in YouTube’s embedded player. What’s kept of each video (title, a
+        shortened description, tags, chapters, length) stays on this device, never synced or in backups, and is refreshed or dropped after
+        30 days, as YouTube’s rules ask. Positions you tag in a video as it plays (<i>Tag positions</i>) are yours: the video’s id, your
+        positions and their times, synced and in backups.
       </p>
       <SharedKeyNote signedIn={!!s.lichessToken} account={s.lichessAccount} ownKey={!!s.youtubeApiKey} status={shared} />
 
@@ -335,7 +341,8 @@ function PrivacyNote() {
           <a href="https://www.youtube.com/t/terms" target="_blank" rel="noreferrer">
             YouTube Terms of Service
           </a>
-          . What YouTube and Google receive (your requests to the API with your own key, the thumbnails, the videos you open) is covered by{' '}
+          . What YouTube and Google receive (your requests to the API with your own key, the thumbnails, the videos you play in YouTube’s
+          embedded player, which runs in its privacy-enhanced mode) is covered by{' '}
           <a href="https://www.google.com/policies/privacy" target="_blank" rel="noreferrer">
             Google’s Privacy Policy
           </a>
@@ -344,7 +351,8 @@ function PrivacyNote() {
         <p style={{ margin: 0 }}>
           <b>On this device</b>: the video index (each video’s title, a shortened description, tags, chapters, length, channel and thumbnail
           address) is kept in this browser’s storage, not synced or in backups, and refreshed or deleted after 30 days. Your channels and
-          speedrun series are settings (synced to your other devices if you turned sync on). Your own API key, if you add one, stays on this
+          speedrun series are settings (synced to your other devices if you turned sync on). The positions you tag in videos (each video’s id,
+          your positions and their times: nothing from YouTube’s API) sync the same way and are in backups. Your own API key, if you add one, stays on this
           device. Tabiya has no ads and no analytics.
         </p>
         <p style={{ margin: 0 }}>
