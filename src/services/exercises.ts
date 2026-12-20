@@ -135,7 +135,37 @@ export interface Block {
   touchedAt?: number;
 }
 
-let currentBlock: Block | null = load<Block>(BLOCK_KEY);
+/** A block (not a run) left this long ago isn't picked up again when the app opens. */
+const BLOCK_STALE_MS = 18 * 60 * 60 * 1000;
+
+/**
+ * The block, kept on the device (not just for the tab: leave in the middle of a run and it's there next
+ * time you open the app). A run waits until it ends; a set block, until the next day.
+ */
+function loadBlock(): Block | null {
+  let b: Block | null = null;
+  try {
+    const v = localStorage.getItem(BLOCK_KEY);
+    b = v ? (JSON.parse(v) as Block) : null;
+  } catch {
+    b = null;
+  }
+  // (Kept for the tab only before: picked up from there once.)
+  b ??= load<Block>(BLOCK_KEY);
+  if (b && !b.run && Date.now() - (b.touchedAt ?? b.startedAt) > BLOCK_STALE_MS) b = null;
+  return b;
+}
+function saveBlock(b: Block | null) {
+  try {
+    if (b) localStorage.setItem(BLOCK_KEY, JSON.stringify(b));
+    else localStorage.removeItem(BLOCK_KEY);
+    sessionStorage.removeItem(BLOCK_KEY);
+  } catch {
+    /* storage unavailable (or full): kept in memory for now */
+  }
+}
+
+let currentBlock: Block | null = loadBlock();
 
 export function getBlock(): Block | null {
   return currentBlock;
@@ -143,7 +173,7 @@ export function getBlock(): Block | null {
 /** `quiet`: while a page renders (nothing else is showing it then). */
 export function setBlock(b: Block | null, quiet = false) {
   currentBlock = b && { ...b, touchedAt: Date.now() };
-  save(BLOCK_KEY, currentBlock);
+  saveBlock(currentBlock);
   if (quiet) version++;
   else changed();
 }
@@ -154,7 +184,7 @@ export function setBlock(b: Block | null, quiet = false) {
 export function keepBlockState(part: Pick<Block, 'current'> | Pick<Block, 'queues'> | Pick<Block, 'streak'>) {
   if (!currentBlock) return;
   Object.assign(currentBlock, part, { touchedAt: Date.now() });
-  save(BLOCK_KEY, currentBlock);
+  saveBlock(currentBlock);
 }
 export function useBlock(): Block | null {
   return useSyncExternalStore(subscribe, () => currentBlock);
