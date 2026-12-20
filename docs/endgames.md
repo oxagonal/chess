@@ -60,6 +60,15 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   done, **Go over it** opens the same board. **Try from here** carries the drill on from the analysis board's
   position, on your move while the goal still holds (before you're done it's help; once done, it's practice and
   the drill's result stands).
+  Every try is kept (`src/services/endgameTries.ts`; synced, in backups), and the analysis board has a **Review**
+  tab (beside the Tablebase; it opens on it once a drill is done): your tries apart, newest first, and in each
+  your moves marked inaccuracy ?!, mistake ? or blunder ??. In a drill against the tablebase those are the moves
+  you took back, judged as you played them (a win thrown to a draw is a mistake, to a loss a blunder; a third
+  repetition a mistake); in a practical endgame from your games, every move of yours is judged once it ends, by
+  the tablebase with 7 pieces or fewer and otherwise by Stockfish (the win chance it lost). Tap a move to see its
+  position on the board (a move you took back is shown in red beside it). At every mistake and blunder come the
+  four questions, as in a game's review (why you played it, why it isn't ideal, why the better move is better,
+  next time I will…), saved with the try, and the lines you try on the board are kept with it too.
   Help of any kind (the analysis board too, before you're done) means it comes back tomorrow. The other side
   defends perfectly: losing, it holds out longest, the longest way to mate (DTM, up to 5 pieces) or else the
   longest DTZ (Lichess lists a losing side's moves by DTZ, which shies away from every capture and pawn move,

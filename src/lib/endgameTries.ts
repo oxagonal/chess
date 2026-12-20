@@ -24,6 +24,17 @@ export interface TryMark {
   left?: Outcome;
 }
 
+/**
+ * A move you took back in a drill against the tablebase (it let the result slip, or repeated a position
+ * a third time): judged as you played it.
+ */
+export interface TrySlip {
+  /** Where: the index in `moves` it was played at (before the move kept there). */
+  at: number;
+  uci: string;
+  mark: TryMark;
+}
+
 export interface EndgameTry {
   /** `${drillId}|${at}`. */
   id: string;
@@ -39,9 +50,11 @@ export interface EndgameTry {
   /** When it ended. */
   at: number;
   result: 'done' | 'slipped' | 'given up';
-  /** Your moves judged, by their index in `moves` (once, after the try). */
+  /** Your moves judged, by their index in `moves` (once, after the try; none for a drill's kept moves). */
   marks?: Record<string, TryMark>;
-  /** The four questions at each mistake and blunder, by the move's index in `moves`. */
+  /** The moves you took back (drills against the tablebase), in order. */
+  slips?: TrySlip[];
+  /** The four questions at each mistake and blunder, by its key (momentKey). */
   thinking?: Record<string, MomentThought>;
   /** The lines tried on the analysis board, each a path of moves from the start (UCI, space-separated). */
   analysis?: string[];
@@ -64,26 +77,43 @@ export function judgeChances(best: number, after: number): { judgement?: Judgeme
   return { judgement: judge(loss), loss };
 }
 
+/** One of a try's judged moves: a kept move (key: its index in `moves`) or a slip taken back (`s${k}`). */
+export interface TryMoment {
+  key: string;
+  /** The index in `moves` it was played at. */
+  at: number;
+  uci: string;
+  mark: TryMark;
+  /** Taken back (a slip in a drill). */
+  slip?: boolean;
+}
+
+/** A try's judged moves with a judgement (inaccuracies too), in the order they were played. */
+export function judgedMoves(t: Pick<EndgameTry, 'marks' | 'slips' | 'moves'>): TryMoment[] {
+  const out: TryMoment[] = [];
+  for (const [k, m] of Object.entries(t.marks ?? {})) if (m.judgement) out.push({ key: k, at: Number(k), uci: t.moves[Number(k)], mark: m });
+  (t.slips ?? []).forEach((sl, k) => sl.mark.judgement && out.push({ key: `s${k}`, at: sl.at, uci: sl.uci, mark: sl.mark, slip: true }));
+  // (A slip comes before the move kept in its place.)
+  return out.sort((a, b) => a.at - b.at || Number(!a.slip) - Number(!b.slip));
+}
+
 /** The moves to go through with the four questions: every mistake and blunder, in order. */
-export function tryMoments(t: Pick<EndgameTry, 'marks'>): number[] {
-  return Object.entries(t.marks ?? {})
-    .filter(([, m]) => m.judgement === 'mistake' || m.judgement === 'blunder')
-    .map(([k]) => Number(k))
-    .sort((a, b) => a - b);
+export function tryMoments(t: Pick<EndgameTry, 'marks' | 'slips' | 'moves'>): TryMoment[] {
+  return judgedMoves(t).filter((m) => m.mark.judgement === 'mistake' || m.mark.judgement === 'blunder');
 }
 
 /** Have all of a try's mistakes and blunders had their four questions answered (or been skipped)? */
-export function tryReviewed(t: Pick<EndgameTry, 'marks' | 'thinking'>): boolean {
-  return tryMoments(t).every((i) => {
-    const th = t.thinking?.[String(i)];
-    return !!th && (th.skipped || (!!th.note?.trim() && !!th.wrong?.trim() && !!th.works?.trim() && !!th.next?.trim()));
+export function tryReviewed(t: Pick<EndgameTry, 'marks' | 'slips' | 'moves' | 'thinking'>): boolean {
+  return tryMoments(t).every((m) => {
+    const th = t.thinking?.[m.key];
+    return !!th && (th.skipped || th.dropped || (!!th.note?.trim() && !!th.wrong?.trim() && !!th.works?.trim() && !!th.next?.trim()));
   });
 }
 
 /** A try's judged moves, counted: "2 mistakes, 1 inaccuracy". */
-export function marksText(t: Pick<EndgameTry, 'marks'>): string {
+export function marksText(t: Pick<EndgameTry, 'marks' | 'slips' | 'moves'>): string {
   const n = { blunder: 0, mistake: 0, inaccuracy: 0 } as Record<Judgement, number>;
-  for (const m of Object.values(t.marks ?? {})) if (m.judgement) n[m.judgement]++;
+  for (const m of judgedMoves(t)) n[m.mark.judgement!]++;
   const parts = (['blunder', 'mistake', 'inaccuracy'] as Judgement[]).filter((j) => n[j]).map((j) => `${n[j]} ${j}${n[j] === 1 ? '' : 's'}`);
   return parts.length ? parts.join(', ') : 'no mistakes';
 }

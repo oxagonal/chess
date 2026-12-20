@@ -29,6 +29,8 @@ import { fmtDate } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, methodChoices, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
 import { BEST_DEFENSE, bestReplies, clockFor, finished, isDue, timedNow, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
+import { saveTry } from '../services/endgameTries';
+import { judgeOutcomes, type TrySlip } from '../lib/endgameTries';
 import { chooseReply, onScan, recordTry, saveEndgameNote, scanCutShort, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
@@ -754,6 +756,10 @@ function Drill({
   const help = useRef(!!saved?.help);
   // Tried again from the analysis board once the drill was done: practice, not recorded.
   const practice = useRef(false);
+  // The moves you took back in this try, judged as you played them (kept with the try: its Review tab).
+  const slipLog = useRef<TrySlip[]>([]);
+  // The try just kept (opened first in the analysis board's Review tab).
+  const [lastTry, setLastTry] = useState<string>();
   const ctrl = useRef<AbortController>(undefined);
   const phone = useMediaQuery(PHONE_QUERY);
   const layout = useBoardLayout();
@@ -873,7 +879,7 @@ function Drill({
         setLine(after);
         if (reply.after) setAnswer({ fen: makeFen(r.pos.toSetup()), tb: reply.after });
         const d = ends(r.pos, after);
-        if (d) finish(d);
+        if (d) finish(d, undefined, after);
       },
       (e) => !off && failed(e),
     );
@@ -951,11 +957,24 @@ function Drill({
   };
   const step = (by: number) => setDemo((d) => d && { ...d, playing: false, at: Math.max(0, Math.min(d.plies.length, d.at + by)) });
 
-  const finish = (text: string, tail?: string) => {
+  const finish = (text: string, tail?: string, final: Ply[] = line) => {
     setOver(true);
     if (practice.current) return setFeedback({ kind: 'done', text: `${text} (Practice from the analysis board: the drill’s result stands.)` });
     const ok = slips.current === 0 && !help.current && !tail && !late.current;
     void recordTry(drill.id, ok, drill.progress);
+    // Kept for its review: your moves, and the ones you took back.
+    void saveTry({
+      drillId: drill.id,
+      title: drill.title,
+      fen: makeFen(start.toSetup()),
+      you,
+      goal: drill.goal,
+      moves: final.slice(1).map((p) => p.uci!),
+      at: Date.now(),
+      result: tail ? 'given up' : 'done',
+      slips: slipLog.current.slice(),
+      marks: {},
+    }).then(setLastTry);
     setFeedback({
       kind: 'done',
       text: `${text} ${
@@ -999,6 +1018,9 @@ function Drill({
     clock.add();
     if (!j.ok) {
       slips.current++;
+      const had = outcomeOf(tb.category) ?? drill.goal;
+      const judged = j.now ? judgeOutcomes(had, j.now) : undefined;
+      slipLog.current.push({ at: line.length - 1, uci: played.uci, mark: { ...(judged?.judgement ? judged : { judgement: 'mistake', loss: 50 }), best: j.keepers[0]?.uci, had, left: j.now } });
       setFlash('bad');
       setSlipped({ keepers: j.keepers });
       // (The tablebase knows the halfmove clock: a win that's no longer in time is a draw.)
@@ -1033,6 +1055,7 @@ function Drill({
         return r && (!again || again.kind === 'second');
       });
       setSlipped({ keepers: onward });
+      slipLog.current.push({ at: line.length - 1, uci: played.uci, mark: { judgement: 'mistake', loss: 50, best: onward[0]?.uci } });
       const why = rep.kind === 'third' ? 'the same position a third time is a draw' : `they’d answer ${rep.reply}, the same position a third time, and that’s a draw`;
       setFeedback({
         kind: 'bad',
@@ -1043,7 +1066,7 @@ function Drill({
     setFlash('good');
     setTimeout(() => setFlash(null), 350);
     const doneText = finished({ pos: played.pos, you, goal: drill.goal, mateOnly: drill.mate, yourMoves: yourMoves + 1, promoted: uci.length === 5 ? uci : undefined, repeated: repeated(played.pos, next) });
-    if (doneText) return finish(doneText);
+    if (doneText) return finish(doneText, undefined, next);
     const kept = j.keepers.length === 1 ? `${played.san}: the only move that keeps it.` : `${played.san} keeps it`;
     setFeedback({
       kind: 'good',
@@ -1071,6 +1094,7 @@ function Drill({
     setFlash(null);
     setError(undefined);
     slips.current = 0;
+    slipLog.current = [];
     late.current = false;
     clock.reset();
     practice.current = false;
@@ -1106,11 +1130,12 @@ function Drill({
     setGaveUp(true);
     // What kept it where you stopped (before the slip, if you'd just slipped).
     const here = slipped ? slipped.keepers : yourTurn && tb ? keepersOf(tb, drill.goal) : [];
-    if (slipped) setLine(line.slice(0, -1));
+    const kept = slipped ? line.slice(0, -1) : line;
+    if (slipped) setLine(kept);
     setSlipped(undefined);
     setFlash(null);
     if (here[0]) setArrow(here[0].uci);
-    finish(here.length ? `What kept the ${drill.goal} here: ${keepersText(here)}.` : 'Given up.', 'It comes back tomorrow.');
+    finish(here.length ? `What kept the ${drill.goal} here: ${keepersText(here)}.` : 'Given up.', 'It comes back tomorrow.', kept);
   };
 
   // From your game, what kept it is the answer: shown once you're done (or had a move shown).
@@ -1140,6 +1165,7 @@ function Drill({
           setAnalysis(false);
         }}
         tryFrom={{ goal: drill.goal, onTry: tryFrom }}
+        review={{ drillId: drill.id, tryId: lastTry, open: over && !practice.current && !slippedHere }}
       />
     );
   const boardEl = (

@@ -65,8 +65,14 @@ export function ThreeWhys({
   positions,
   orientation = 'white',
   onShowMove,
+  thinking,
+  onSave,
 }: {
-  game: StoredGame;
+  /** The game the moment is in (its answers are kept with it), or none with `thinking` and `onSave` (an endgame try's). */
+  game?: StoredGame;
+  /** What's written at the moment, and where answers go, when it isn't a game's (an endgame try). */
+  thinking?: MomentThought;
+  onSave?: (patch: Partial<MomentThought>) => void;
   m: Moment;
   /** The better move (UCI): fixed while the moment is open, whatever a deeper search finds meanwhile. */
   best?: string;
@@ -90,7 +96,14 @@ export function ThreeWhys({
   orientation?: 'white' | 'black';
   onShowMove?: (m: NoteMove) => void;
 }) {
-  const t = game.thinking?.[String(m.ply)] ?? {};
+  const t = thinking ?? game?.thinking?.[String(m.ply)] ?? {};
+  const latestSave = useRef(onSave);
+  latestSave.current = onSave;
+  const gameId = game?.id;
+  const save = useCallback(
+    (patch: Partial<MomentThought>) => (latestSave.current ? latestSave.current(patch) : gameId && void saveThought(gameId, m.ply, patch)),
+    [gameId, m.ply],
+  );
   // The evaluations beside the better move stay as they were too (a deeper search's go with its own move).
   const evals = useRef<{ best: Score; played: Score } | undefined>(undefined);
   if (!evals.current && bestEval && playedEval) evals.current = { best: bestEval, played: playedEval };
@@ -121,8 +134,8 @@ export function ThreeWhys({
     if (!Object.keys(patch).length) return;
     // Your answers are about this better move: it stays with them.
     if (!kept && b) patch.better = b;
-    void saveThought(game.id, m.ply, patch);
-  }, [game.id, m.ply]);
+    save(patch);
+  }, [save]);
   useEffect(() => {
     const timer = setTimeout(flush, SAVE_AFTER_MS);
     return () => clearTimeout(timer);
@@ -155,12 +168,12 @@ export function ThreeWhys({
   };
 
   const skip = (label: string) => (
-    <button className="linklike small" title="A wrong lesson is worse than none" onClick={() => void saveThought(game.id, m.ply, { skipped: true, ...(!t.better && best ? { better: best } : {}) })}>
+    <button className="linklike small" title="A wrong lesson is worse than none" onClick={() => save({ skipped: true, ...(!t.better && best ? { better: best } : {}) })}>
       {label}
     </button>
   );
   const notThis = (
-    <button className="linklike small" onClick={() => void saveThought(game.id, m.ply, { dropped: true, picked: undefined })}>
+    <button className="linklike small" onClick={() => save({ dropped: true, picked: undefined })}>
       Not this moment
     </button>
   );
@@ -198,7 +211,7 @@ export function ThreeWhys({
   const skipped = t.skipped && (
     <div className="muted small">
       Skipped: no lesson from this one for now.{' '}
-      <button className="linklike small" onClick={() => void saveThought(game.id, m.ply, { skipped: undefined })}>
+      <button className="linklike small" onClick={() => save({ skipped: undefined })}>
         Undo
       </button>
     </div>

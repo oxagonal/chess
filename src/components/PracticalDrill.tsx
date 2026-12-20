@@ -25,6 +25,7 @@ import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { href } from '../router';
 import { bestMoveFor, opponentMove } from '../services/engine';
 import { recordTry, saveEndgameNote } from '../services/endgames';
+import { saveTry } from '../services/endgameTries';
 import { holdForReview } from '../services/backgroundReview';
 import { probe } from '../services/tablebase';
 
@@ -116,6 +117,8 @@ function Practical({
   const [asked, setAsked] = useState(!reviewing);
   const [line, setLine] = useState<Ply[]>([{ pos: start }]);
   const [evals, setEvals] = useState<number[]>([]);
+  // The try just kept (opened first in the analysis board's Review tab).
+  const [lastTry, setLastTry] = useState<string>();
   const [verdict, setVerdict] = useState<PracticalVerdict>();
   const [feedback, setFeedback] = useState<{ kind: 'info' | 'good' | 'bad' | 'done'; text: string }>({ kind: 'info', text: `${goalText}. ${opponentText(elo)}.` });
   const [thinking, setThinking] = useState(false);
@@ -144,11 +147,25 @@ function Practical({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clock.out]);
 
-  const finish = (v: PracticalVerdict, opts: { gaveUp?: boolean } = {}) => {
+  const finish = (v: PracticalVerdict, opts: { gaveUp?: boolean; final?: Ply[] } = {}) => {
     setVerdict(v);
     setThinking(false);
     const clean = v.result === 'done' && !helped && !wrongAnswer.current && !late.current && !opts.gaveUp;
     void recordTry(drill.id, clean, drill.progress);
+    // Kept for its review, your moves judged afterwards (the tablebase, else Stockfish) in the background.
+    void saveTry(
+      {
+        drillId: drill.id,
+        title: drill.title,
+        fen: makeFen(start.toSetup()),
+        you,
+        goal: drill.goal,
+        moves: (opts.final ?? line).slice(1).map((p) => p.uci!),
+        at: Date.now(),
+        result: opts.gaveUp ? 'given up' : v.result,
+      },
+      { judge: true },
+    ).then(setLastTry);
     const tail = clean
       ? 'Clean: it comes back in a while.'
       : v.result === 'done'
@@ -161,7 +178,7 @@ function Practical({
   const settle = async (pos: Chess, hist: Ply[]): Promise<boolean> => {
     const b = boardEnd(pos, hist, you, drill.goal);
     if (b) {
-      finish(b);
+      finish(b, { final: hist });
       return true;
     }
     if (pos.turn === you && pos.board.occupied.size() <= TB_PIECES) {
@@ -169,7 +186,7 @@ function Practical({
         const tb = await probe(makeFen(pos.toSetup()));
         const v = practicalByTablebase(outcomeOf(tb.category), drill.goal);
         if (v) {
-          finish(v);
+          finish(v, { final: hist });
           return true;
         }
       } catch {
@@ -265,6 +282,7 @@ function Practical({
         gameMove={drill.game?.played}
         backLabel="Back"
         onClose={() => setAnalysis(false)}
+        review={{ drillId: drill.id, tryId: lastTry, open: over }}
       />
     );
 

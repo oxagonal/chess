@@ -32,6 +32,8 @@ import type { Color } from '../lib/chess';
 import { typingIn } from '../lib/typing';
 import { holds, outcomeOf } from '../lib/endgame';
 import { probe } from '../services/tablebase';
+import { saveTryAnalysis } from '../services/endgameTries';
+import { EndgameReview } from './EndgameReview';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 
 const Studio = lazy(() => import('./Studio').then((m) => ({ default: m.Studio })));
@@ -53,6 +55,7 @@ export function EndgameAnalysis({
   backLabel,
   onClose,
   tryFrom,
+  review,
 }: {
   /** The drill's name. */
   title: string;
@@ -76,6 +79,11 @@ export function EndgameAnalysis({
    * move where the goal still holds.
    */
   tryFrom?: { goal: 'win' | 'draw'; onTry: (moves: string[]) => void };
+  /**
+   * The drill's tries (the Review tab): the one just made opened first, and the board opening on that
+   * tab when `open`. The lines you try here are kept with that try.
+   */
+  review?: { drillId: string; tryId?: string; open?: boolean };
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
   // The buttons around the board (Settings → Board): the strip under an iPad's board in the compact layout.
@@ -115,6 +123,26 @@ export function EndgameAnalysis({
     setCursor(id);
     setVersion((v) => v + 1);
   };
+  // A try's position from the Review tab: its moves added to the tree (they share what's there), and a
+  // move taken back there shown beside it, in red.
+  const [shownSlip, setShownSlip] = useState<{ parent: string; id: string; san: string }>();
+  const showLine = (ucis: string[], slipUci?: string) => {
+    let id = tree.root;
+    for (const uci of ucis) id = tree.add(id, uci, 'mine') ?? id;
+    const slipId = slipUci ? tree.add(id, slipUci, 'mine') : undefined;
+    setShownSlip(slipId ? { parent: id, id: slipId, san: tree.get(slipId).san } : undefined);
+    setCursor(id);
+    setVersion((v) => v + 1);
+  };
+  // Closing: the lines you tried here (your own moves off the try) kept with the try.
+  const close = () => {
+    if (review?.tryId) {
+      const leaves = [...tree.nodes.values()].filter((n) => n.tags.includes('explore') && !n.children.some((c) => tree.get(c).tags.includes('explore')));
+      const lines = leaves.map((n) => tree.path(n.id).map((x) => x.uci).join(' '));
+      if (lines.length) void saveTryAnalysis(review.tryId, lines);
+    }
+    onClose();
+  };
   const back = () => node.parent && setCursor(node.parent);
   const forward = () => {
     const [next] = tree.children(cursor);
@@ -138,7 +166,7 @@ export function EndgameAnalysis({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const wrong = slipped?.id;
+  const wrong = shownSlip?.id ?? slipped?.id;
   const ply = startPly + node.ply;
 
   // Try from here: on your move, once the tablebase says the goal still holds (its answer is shared
@@ -189,7 +217,15 @@ export function EndgameAnalysis({
     <TablebasePanel
       pos={node.pos}
       before={parent && { pos: parent.pos, uci: node.uci, san: node.san }}
-      mark={slipped && cursor === slipped.parent ? { san: slipped.san, label: 'your move' } : cursor === tree.root && gameMove ? { san: gameMove, label: 'your game' } : undefined}
+      mark={
+        shownSlip && cursor === shownSlip.parent
+          ? { san: shownSlip.san, label: 'your move' }
+          : slipped && cursor === slipped.parent
+            ? { san: slipped.san, label: 'your move' }
+            : cursor === tree.root && gameMove
+              ? { san: gameMove, label: 'your game' }
+              : undefined
+      }
       onPlay={play}
     />
   );
@@ -208,6 +244,7 @@ export function EndgameAnalysis({
     </div>
   );
   const engine = <EnginePanel fenKey={node.key} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />;
+  const reviewPanel = review && <EndgameReview drillId={review.drillId} current={review.tryId} startPly={startPly} orientation={orientation} stepped={phone} onShow={showLine} />;
 
   // Phones: the board stays on screen with Stockfish above it; the tablebase and the moves are tabs
   // under it. The line is the builder's move strip (the moves to here, then the line on from here), with
@@ -285,13 +322,14 @@ export function EndgameAnalysis({
         tabs={[
           { id: 'moves', label: 'Moves', kind: 'moves', icon: PANE_ICONS.moves, content: movesPanel },
           { id: 'tablebase', label: 'Tablebase', kind: 'tablebase', icon: PANE_ICONS.tablebase, content: tablebase },
+          ...(reviewPanel ? [{ id: 'review', label: 'Review', kind: 'review', icon: PANE_ICONS.review, content: reviewPanel }] : []),
         ]}
-        initialTab="tablebase"
+        initialTab={review?.open ? 'review' : 'tablebase'}
         controls={layout === 'compact' && tryAction && <StripButton icon={tryAction.icon} label={tryAction.label} primary={tryAction.primary} disabled={tryAction.disabled} onClick={tryAction.onClick!} />}
         extras={
           layout === 'compact' && (
             <>
-              <StripButton icon={BAR_ICONS.back} label={backLabel} onClick={onClose} />
+              <StripButton icon={BAR_ICONS.back} label={backLabel} onClick={close} />
               <FenButton slim pos={node.pos} ply={ply} />
               <MoreMenu label="Position" triggerClass="strip-btn">
                 <PositionMenuItems pos={node.pos} ply={ply} orientation={orientation} />
@@ -305,7 +343,7 @@ export function EndgameAnalysis({
             <BoardBar
               layout={layout}
               steps={{ first: () => setCursor(tree.root), back, forward, last: toEnd, canBack: cursor !== tree.root, canForward: !!node.children.length, firstTitle: "The drill's position" }}
-              actions={[tryAction, { id: 'close', label: backLabel, short: backLabel === 'Try again' ? backLabel : 'The drill', icon: BAR_ICONS.back, side: true, onClick: onClose }]}
+              actions={[tryAction, { id: 'close', label: backLabel, short: backLabel === 'Try again' ? backLabel : 'The drill', icon: BAR_ICONS.back, side: true, onClick: close }]}
               menu={<PositionMenuItems pos={node.pos} ply={ply} orientation={orientation} />}
             />
           )
@@ -315,7 +353,7 @@ export function EndgameAnalysis({
 
   const head = (
     <div className="builder-head">
-      <button className="small" onClick={onClose}>
+      <button className="small" onClick={close}>
         ← {backLabel}
       </button>
       <h1>Analysis board</h1>
@@ -333,13 +371,14 @@ export function EndgameAnalysis({
     { type: 'stockfish', title: 'Stockfish', fitHeight: true, render: () => engine },
     { type: 'moves', title: 'Moves', render: () => movesPanel },
     { type: 'tablebase', title: 'Tablebase', render: () => tablebase },
+    ...(reviewPanel ? [{ type: 'review', title: 'Review', joins: 'tablebase', render: () => reviewPanel }] : []),
   ];
   return (
     <div className="builder studio endgame-studio">
       {head}
       <div className="studio-wrap">
         <Suspense fallback={<div className="muted small">Loading the studio…</div>}>
-          <Studio storageKey="endgame-studio-v2" panels={panels} defaultLayout={defaultLayout} resetSignal={layoutVersion} />
+          <Studio storageKey="endgame-studio-v2" panels={panels} defaultLayout={(api, narrow) => defaultLayout(api, narrow, !!reviewPanel)} resetSignal={layoutVersion} />
         </Suspense>
       </div>
     </div>
@@ -352,9 +391,11 @@ export function EndgameAnalysis({
  * fits beside a 320px column of Stockfish, the moves and the tablebase, or, when there's room under the
  * board, the tablebase along the bottom.
  */
-function defaultLayout(api: DockviewApi, narrow: boolean) {
+function defaultLayout(api: DockviewApi, narrow: boolean, withReview: boolean) {
   const add = (type: string, title: string, position?: Parameters<DockviewApi['addPanel']>[0]['position']) =>
     api.addPanel({ id: type, component: 'panel', title, params: { type }, ...(position ? { position } : {}) });
+  // (The tries' review: a tab beside the tablebase, behind it.)
+  const review = () => withReview && api.addPanel({ id: 'review', component: 'panel', title: 'Review', params: { type: 'review' }, inactive: true, position: { referencePanel: 'tablebase', direction: 'within' } });
   if (narrow) {
     // The board's pane: the buttons, the position tools and the tab bar take ~150px.
     const board = Math.max(280, Math.min(api.height - 150, api.width - 320 - 16));
@@ -363,6 +404,7 @@ function defaultLayout(api: DockviewApi, narrow: boolean) {
     add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
     add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
     add('tablebase', 'Tablebase', under ? { direction: 'below' } : { referencePanel: 'moves', direction: 'below' });
+    review();
     api.getPanel('board')?.group.api.setSize({ width: board + 16 });
     if (under) api.getPanel('tablebase')?.group.api.setSize({ height: api.height - (board + 150) });
     api.getPanel('stockfish')?.group.api.setSize({ height: 160 });
@@ -373,6 +415,7 @@ function defaultLayout(api: DockviewApi, narrow: boolean) {
   add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
   add('tablebase', 'Tablebase', { referencePanel: 'moves', direction: 'below' });
+  review();
   // The board's pane as wide as the board can be tall (tab bar and the buttons take ~110px), leaving the
   // column at least 360px.
   const board = Math.max(320, Math.min(api.height - 110, api.width - 360 - 16));
