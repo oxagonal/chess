@@ -2854,6 +2854,10 @@ button.struct-head { white-space: normal; }
 .ss-game-body { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 8px 10px; align-items: flex-start; }
 .ss-next { flex: 1; min-width: 180px; line-height: 1.6; }
 a.struct-game { color: var(--text); padding: 3px 0; }
+/* A game of yours with the structure: its review, and Play it out from there. */
+.struct-game-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.struct-game-row > a.struct-game { flex: 1 1 auto; min-width: 0; }
+.struct-play { flex: none; white-space: nowrap; }
 a.struct-game .res.win { color: var(--good); }
 a.struct-game .res.loss { color: var(--bad); }
 a.struct-game .res.draw { color: var(--muted); }

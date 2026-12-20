@@ -47,6 +47,11 @@ export interface PracticalProps {
   onBack: () => void;
   onNext: () => void;
   hasNext: boolean;
+  /**
+   * Practice from elsewhere (Positional: your game's position played out): nothing recorded (no progress, no
+   * try), nothing said about it coming back, and the way back named.
+   */
+  practice?: { backLabel: string; goalText?: string };
 }
 
 interface Ply {
@@ -79,7 +84,7 @@ function boardEnd(pos: Chess, hist: Ply[], you: Color, goal: 'win' | 'draw'): Pr
   return goal === 'draw' ? { result: 'done', why: `${drawn}: drawn. You held it.` } : { result: 'slipped', why: `${drawn}: it’s a draw, and the win is gone.` };
 }
 
-export function PracticalDrill({ drill, onBack, onNext, hasNext }: PracticalProps) {
+export function PracticalDrill({ drill, onBack, onNext, hasNext, practice }: PracticalProps) {
   const settings = useSettings();
   const start = useMemo(() => startOf(drill.fen), [drill.fen]);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -91,13 +96,13 @@ export function PracticalDrill({ drill, onBack, onNext, hasNext }: PracticalProp
     return (
       <div className="col" style={{ gap: 10 }}>
         <button className="small ghost" onClick={onBack}>
-          ‹ Endgames
+          ‹ {practice?.backLabel ?? 'Endgames'}
         </button>
         <div className="panel">This position can’t be played: it isn’t a legal position that’s still going.</div>
       </div>
     );
   if (!quizDone) return <LineQuiz start={start} line={drill.line!} title={drill.title} onDone={() => setQuizDone(true)} onSkip={() => setQuizDone(true)} />;
-  return <Practical key={drill.fen} start={start} drill={drill} elo={settings.endgameElo} timedOn={settings.endgameClock} phone={phone} boardSize={boardSize} onBack={onBack} onNext={onNext} hasNext={hasNext} />;
+  return <Practical key={drill.fen} start={start} drill={drill} elo={settings.endgameElo} timedOn={settings.endgameClock} phone={phone} boardSize={boardSize} onBack={onBack} onNext={onNext} hasNext={hasNext} practice={practice} />;
 }
 
 function Practical({
@@ -110,9 +115,11 @@ function Practical({
   onBack,
   onNext,
   hasNext,
+  practice,
 }: PracticalProps & { start: Chess; elo: number; timedOn: boolean; phone: boolean; boardSize: ReturnType<typeof useBoardScale> }) {
   const you = start.turn;
-  const goalText = `${sideName(you)} to play and ${drill.goal}`;
+  const goalText = practice?.goalText ?? `${sideName(you)} to play and ${drill.goal}`;
+  const backLabel = practice?.backLabel ?? 'Endgames';
   const reviewing = (drill.progress?.tries ?? 0) > 0;
   const [asked, setAsked] = useState(!reviewing);
   const [line, setLine] = useState<Ply[]>([{ pos: start }]);
@@ -142,7 +149,7 @@ function Practical({
   useEffect(() => {
     if (clock.out && !over) {
       late.current = true;
-      setFeedback({ kind: 'bad', text: 'Out of time. Play on, but it comes back tomorrow.' });
+      setFeedback({ kind: 'bad', text: practice ? 'Out of time. Play on.' : 'Out of time. Play on, but it comes back tomorrow.' });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clock.out]);
@@ -151,6 +158,10 @@ function Practical({
     setVerdict(v);
     setThinking(false);
     const clean = v.result === 'done' && !helped && !wrongAnswer.current && !late.current && !opts.gaveUp;
+    if (practice) {
+      setFeedback({ kind: v.result === 'done' ? 'done' : 'bad', text: `${v.why} ${v.result === 'done' ? 'Well played.' : 'Start again for another go, or go over it on the analysis board.'}` });
+      return;
+    }
     void recordTry(drill.id, clean, drill.progress);
     // Kept for its review, your moves judged afterwards (the tablebase, else Stockfish) in the background.
     void saveTry(
@@ -282,7 +293,7 @@ function Practical({
         gameMove={drill.game?.played}
         backLabel="Back"
         onClose={() => setAnalysis(false)}
-        review={{ drillId: drill.id, tryId: lastTry, open: over }}
+        review={practice ? undefined : { drillId: drill.id, tryId: lastTry, open: over }}
       />
     );
 
@@ -404,7 +415,7 @@ function Practical({
         <div className="pz-live">
           <div className="row pz-toolbar eg-bar">
             <button className="btn small ghost" onClick={onBack}>
-              ‹ Endgames
+              ‹ {backLabel}
             </button>
             <b className="eg-title">{drill.title}</b>
             <ClockFace clock={clock} running={playing && yourTurn} />
@@ -436,7 +447,7 @@ function Practical({
       <div className="col endgame-side" style={{ gap: 10 }}>
         <div className="row">
           <button className="small ghost" onClick={onBack}>
-            ‹ Endgames
+            ‹ {backLabel}
           </button>
           <span className="spacer" />
           <ClockFace clock={clock} running={playing && yourTurn} />

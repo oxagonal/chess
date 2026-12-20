@@ -36,7 +36,10 @@ strong game with your pawns through, guessing your moves.
   for in the next few moves, out of four (the ones strong players with these pawns played, and others a pawn of
   yours could make), then which your opponent will; the answer shows the one played most (green on the board),
   and how often each was played in those games and how they scored. The top of the page points to your commonest
-  structure to start with. **Your mistakes with these pawns** lists the moves the computer review marks in your
+  structure to start with. **Play your game out** (and *▶ Play it out* beside each of your games with it) puts your
+  game's position where the structure appeared against Stockfish at your practice strength (the endgames' practical
+  drill, Settings → Endgames, recording nothing here): clearly better there, convert it; otherwise keep it level for
+  20 moves, then go over it on the analysis board. **Your mistakes with these pawns** lists the moves the computer review marks in your
   games of the structure (after it appeared), the worst first, each opening the review at that move. Each card
   also lists YouTube videos about the position (Settings → YouTube videos). **Your plan** (the notebook): write
   the plan for a structure in your own words on its card (for each color you meet it as; saved when you click

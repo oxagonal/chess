@@ -5,6 +5,11 @@
  * extra syncs). Reference games from any opening with the same structure come with the games database.
  */
 import { useEffect, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { makeFen } from 'chessops/fen';
+import { db } from '../db/db';
+import { PracticalDrill } from '../components/PracticalDrill';
+import { winChanceOf } from '../lib/review';
 import type { Position } from 'chessops/chess';
 import type { PageProps } from '../App';
 import { MiniBoard } from '../components/MiniBoard';
@@ -16,7 +21,7 @@ import { holderText, pawnsOnly, structureOf, STRUCTURES, yourPlans } from '../li
 import { describeStructure, gameStructures, groupByStructure, type HeldStructure } from '../lib/structureKey';
 import type { StoredGame } from '../lib/types';
 import { Empty, fmtDate } from '../components/ui';
-import { href } from '../router';
+import { href, navigate } from '../router';
 import { VideoFinder } from '../components/VideoFinder';
 import { StructureSearch } from '../components/StructureSearch';
 import { NoteEditor, RecallNotes } from '../components/StructureNotebook';
@@ -71,7 +76,54 @@ function positionAt(sans: readonly string[], ply: number): Position {
   return pos;
 }
 
-export function PositionalPage(_: PageProps) {
+export function PositionalPage({ route }: PageProps) {
+  if (route.path[1] === 'play') return <PlayOut gameId={route.query.get('game') ?? ''} ply={Number(route.query.get('ply') ?? 0)} />;
+  return <Structures />;
+}
+
+/**
+ * Your game's position where the structure appeared, played out against Stockfish at your practice strength
+ * (the endgames' practical drill, recording nothing): clearly better there, convert it; otherwise keep it level
+ * for 20 moves.
+ */
+function PlayOut({ gameId, ply }: { gameId: string; ply: number }) {
+  useActivityClock({ third: 'study', topic: 'positional', what: 'play-out', refId: gameId });
+  const game = useLiveQuery(async () => (await db.games.get(gameId)) ?? null, [gameId]);
+  if (game === undefined) return null;
+  if (!game)
+    return (
+      <Empty>
+        That game isn't here any more. <a href={href('positional')}>Back to Positional</a>
+      </Empty>
+    );
+  // From your move: the structure's ply, or the one after it.
+  let at = ply;
+  let pos = positionAt(game.sans, at);
+  if (pos.turn !== game.userColor) pos = positionAt(game.sans, ++at);
+  const ev = game.review?.evals[at];
+  const win = ev ? winChanceOf(ev) : 50;
+  const mine = game.userColor === 'white' ? win : 100 - win;
+  const goal: 'win' | 'draw' = mine >= 70 ? 'win' : 'draw';
+  const opp = game.userColor === 'white' ? game.black : game.white;
+  const side = game.userColor === 'white' ? 'White' : 'Black';
+  return (
+    <PracticalDrill
+      drill={{ id: `pos-play:${game.id}:${at}`, title: `vs ${opp}, from move ${Math.floor(at / 2) + 1}`, fen: makeFen(pos.toSetup()), goal }}
+      onBack={() => navigate('positional')}
+      onNext={() => undefined}
+      hasNext={false}
+      practice={{
+        backLabel: 'Positional',
+        goalText:
+          goal === 'win'
+            ? `${side} to play: you were clearly better here (${ev ? formatEvalShort(ev) : ''}). Convert it`
+            : `${side} to play, from your game (${ev ? formatEvalShort(ev) : 'about level'}). Keep it level for 20 moves`,
+      }}
+    />
+  );
+}
+
+function Structures() {
   useActivityClock({ third: 'study', topic: 'positional', what: 'structures' });
   const settings = useSettings();
   const games = useRecentGames();
@@ -177,6 +229,15 @@ export function PositionalPage(_: PageProps) {
                   {/* Something to do first: a strong game with these pawns to play through (guess your moves). */}
                   <div className="struct-label">Practice</div>
                   <StructureSearch structure={g.key} pos={pos} you={you} only="practice" />
+                  <div className="ss-practice">
+                    <a className="btn small" href={href('positional/play', { game: first.game.id, ply: String(first.s.ply) })}>
+                      ▶ Play your game out
+                    </a>
+                    <span className="muted small">
+                      Your game vs {first.game.userColor === 'white' ? first.game.black : first.game.white} from where these pawns appeared, against Stockfish: keep it level for 20
+                      moves, or convert it if you were clearly better.
+                    </span>
+                  </div>
                   {plans ? (
                     <div className="struct-plans">
                       <div>
@@ -211,12 +272,17 @@ export function PositionalPage(_: PageProps) {
                   <div className="struct-label">Your games with it</div>
                   <div className="struct-games">
                     {g.games.slice(0, 8).map(({ game, s }) => (
-                      <a key={game.id} className="struct-game small" href={href(`games/${encodeURIComponent(game.id)}`, { ply: String(s.ply) })}>
-                        <span className={`res ${game.userScore === 1 ? 'win' : game.userScore === 0 ? 'loss' : 'draw'}`}>
-                          {game.userScore === 1 ? 'Won' : game.userScore === 0 ? 'Lost' : 'Drew'}
-                        </span>{' '}
-                        vs {game.userColor === 'white' ? game.black : game.white} · {fmtDate(game.playedAt)} · from move {Math.ceil(s.ply / 2)}
-                      </a>
+                      <div key={game.id} className="struct-game-row">
+                        <a className="struct-game small" href={href(`games/${encodeURIComponent(game.id)}`, { ply: String(s.ply) })}>
+                          <span className={`res ${game.userScore === 1 ? 'win' : game.userScore === 0 ? 'loss' : 'draw'}`}>
+                            {game.userScore === 1 ? 'Won' : game.userScore === 0 ? 'Lost' : 'Drew'}
+                          </span>{' '}
+                          vs {game.userColor === 'white' ? game.black : game.white} · {fmtDate(game.playedAt)} · from move {Math.ceil(s.ply / 2)}
+                        </a>
+                        <a className="small struct-play" href={href('positional/play', { game: game.id, ply: String(s.ply) })} title="Play it out from here against Stockfish">
+                          ▶ Play it out
+                        </a>
+                      </div>
                     ))}
                   </div>
                 </div>
