@@ -127,16 +127,24 @@ function WinBackHome() {
     let once = 0;
     let total = 0;
     const reviewed = done.filter((g) => (g.reviewedAt ?? 0) >= month.getTime());
-    for (const g of reviewed) {
+    // Reviewed and not all won back yet (the last few weeks): where the points still are.
+    const winning: { game: StoredGame; left: number; solved: number; slips: number }[] = [];
+    for (const g of done.filter((x) => x.reviewedAt)) {
       const p = pointsOf(g);
       if (!p) continue;
-      const t = tally(p.toWinBack, p.slips.map((sl) => ({ ...sl, state: stateOf(g, sl, cards, endgames).state })));
-      won += t.won;
-      once += t.once;
-      total += p.toWinBack;
+      const states = p.slips.map((sl) => ({ ...sl, state: stateOf(g, sl, cards, endgames).state }));
+      const t = tally(p.toWinBack, states);
+      if ((g.reviewedAt ?? 0) >= month.getTime()) {
+        won += t.won;
+        once += t.once;
+        total += p.toWinBack;
+      }
+      const counted = states.filter((x) => x.counts);
+      if (t.left + t.once > 0.005) winning.push({ game: g, left: t.left + t.once, solved: counted.filter((x) => x.state === 'won').length, slips: counted.length });
     }
     const gameCards = data.cards.filter((c) => c.source === 'game');
     const queue = reviewQueue(data.games, s.trainingSpeeds, rangeCutoff(s.gameRange), now).slice(0, 3);
+    const upcoming = gameCards.filter((c) => !c.retired && !isDueCard(c, now)).map((c) => c.due).sort((a, b) => a - b)[0];
     return {
       won,
       once,
@@ -144,7 +152,9 @@ function WinBackHome() {
       reviewedCount: reviewed.length,
       dueCards: gameCards.filter((c) => isDueCard(c, now)).length,
       dueEndgames: data.endgames.filter((e) => e.game && e.due !== undefined && e.due <= now).length,
+      upcoming,
       queue: queue.map((g) => ({ game: g, why: pickReason(g)?.why, points: pointsOf(g) })),
+      winning: winning.sort((a, b) => b.left - a.left).slice(0, 5),
       where: whereWent(recent),
       par: parLine([...recent].reverse()),
       analyzedCount: recent.length,
@@ -157,7 +167,7 @@ function WinBackHome() {
   const due = view.dueCards + view.dueEndgames;
   const slipsTotal = view.where.reduce((t, b) => t + b.value, 0);
   const top = view.where.find((b) => b.value > 0);
-  const nextBig = view.where.find((b) => b.value > 0 && b.bucket !== 'middlegame');
+  const gameLine = (game: StoredGame) => `${resultWord(game)} · ${game.timeClass} · you had ${game.userColor === 'white' ? 'White' : 'Black'} · vs ${game.userColor === 'white' ? game.black : game.white} · ${new Date(game.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
   return (
     <div className="col wb" style={{ gap: 12 }}>
       <div className="row">
@@ -168,6 +178,81 @@ function WinBackHome() {
       <h1 style={{ margin: 0 }}>
         Win back your points <span className="wb-beta">beta</span>
       </h1>
+      <p className="muted small" style={{ margin: 0 }}>
+        The loop: review a game (find a better move at each mistake), then solve its mistakes as they come back. A mistake's points are won back once you've
+        solved it cold twice in a row.
+      </p>
+
+      {/* What to do now first: the moments due, then the games to review. */}
+      <div className="panel col" style={{ gap: 0 }}>
+        <h3 style={{ margin: '0 0 4px' }}>Next</h3>
+        {due > 0 ? (
+          <div className="wb-q">
+            <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+              <span>
+                <b>{due}</b> moment{due === 1 ? '' : 's'} due to solve
+              </span>
+              <span className="small muted">
+                {view.dueCards} from your game mistakes{view.dueEndgames ? ` · ${view.dueEndgames} endgame${view.dueEndgames === 1 ? '' : 's'} from your games` : ''}. The ones you missed in a review come
+                first.
+              </span>
+            </div>
+            <div className="col" style={{ gap: 6 }}>
+              {view.dueCards > 0 && (
+                <a className="btn primary small" href={href('mistakes', { start: '1' })}>
+                  Solve
+                </a>
+              )}
+              {view.dueEndgames > 0 && (
+                <a className="btn small" href={href('endgames', { drill: 'next' })}>
+                  Endgames
+                </a>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="wb-q small muted">
+            Nothing due to solve today{view.upcoming ? `: the next comes back ${new Date(view.upcoming).toLocaleDateString(undefined, { weekday: 'long' })}` : ''}.
+          </div>
+        )}
+        {view.queue.map(({ game, why, points }) => (
+          <div key={game.id} className="wb-q">
+            <a className="col wb-q-text" style={{ gap: 2, flex: 1, minWidth: 0 }} href={href(`winback/${encodeURIComponent(game.id)}`)} title="What slipped in it">
+              <span className="small muted">{gameLine(game)}</span>
+              <span>{why ?? 'Worth a look'}</span>
+              {points && points.toWinBack > 0 && (
+                <span>
+                  <span className="wb-chip">
+                    {fmtPoints(points.toWinBack)} to win back · {points.slips.filter((x) => x.counts).length} slip{points.slips.filter((x) => x.counts).length === 1 ? '' : 's'}
+                  </span>
+                </span>
+              )}
+            </a>
+            <a className={`btn small ${due ? '' : 'primary'}`} href={reviewHref(game.id)} title="Open its review: a better move at each mistake, then the questions">
+              Review
+            </a>
+          </div>
+        ))}
+        {!view.queue.length && <div className="muted small wb-q">No picked games waiting to be reviewed.</div>}
+      </div>
+
+      {/* Where the points still are: games reviewed, mistakes not all won back. */}
+      {view.winning.length > 0 && (
+        <div className="panel col" style={{ gap: 0 }}>
+          <h3 style={{ margin: '0 0 4px' }}>Winning back</h3>
+          {view.winning.map(({ game, left, solved, slips }) => (
+            <a key={game.id} className="wb-q wb-q-text" href={href(`winback/${encodeURIComponent(game.id)}`)}>
+              <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+                <span className="small muted">{gameLine(game)}</span>
+                <span className="small">
+                  {solved} of {slips} won back
+                </span>
+              </div>
+              <span className="wb-chip">{fmtPoints(left)} left</span>
+            </a>
+          ))}
+        </div>
+      )}
 
       <div className="panel col" style={{ gap: 6 }}>
         <div className="row" style={{ alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
@@ -181,56 +266,9 @@ function WinBackHome() {
           <span style={{ width: pct(view.once), background: '#3f5e33' }} />
         </div>
         <span className="small faint">
-          From the {view.reviewedCount} game{view.reviewedCount === 1 ? '' : 's'} you've reviewed this month. A slip's points are won back once you've solved it cold twice in a row
-          {view.once > 0 ? ` (${view.once.toFixed(1)} solved once, the darker green: coming back).` : '.'}
+          From the {view.reviewedCount} game{view.reviewedCount === 1 ? '' : 's'} you've reviewed this month: what their big slips cost, and how much of it you've won back
+          {view.once > 0 ? ` (the darker green, ${view.once.toFixed(1)}: solved once, coming back).` : '.'}
         </span>
-      </div>
-
-      <div className="panel col" style={{ gap: 0 }}>
-        <h3 style={{ margin: '0 0 4px' }}>Next</h3>
-        {view.queue.map(({ game, why, points }) => (
-          <div key={game.id} className="wb-q">
-            <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-              <span className="small muted">
-                {resultWord(game)} · {game.timeClass} · you had {game.userColor === 'white' ? 'White' : 'Black'} · {new Date(game.playedAt).toLocaleDateString()}
-              </span>
-              <span>{why ?? 'Worth a look'}</span>
-              {points && points.toWinBack > 0 && (
-                <span>
-                  <span className="wb-chip">
-                    {fmtPoints(points.toWinBack)} to win back · {points.slips.filter((x) => x.counts).length} slip{points.slips.filter((x) => x.counts).length === 1 ? '' : 's'}
-                  </span>
-                </span>
-              )}
-            </div>
-            <a className="btn primary small" href={href(`winback/${encodeURIComponent(game.id)}`)}>
-              Review
-            </a>
-          </div>
-        ))}
-        {!view.queue.length && <div className="muted small wb-q">No picked games waiting to be reviewed.</div>}
-        <div className="wb-q">
-          <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-            <span>
-              {due} moment{due === 1 ? '' : 's'} due
-            </span>
-            <span className="small muted">
-              {view.dueCards} from your game mistakes · {view.dueEndgames} endgame{view.dueEndgames === 1 ? '' : 's'} from your games
-            </span>
-          </div>
-          <div className="row" style={{ gap: 6 }}>
-            {view.dueCards > 0 && (
-              <a className="btn small" href={href('mistakes', { start: '1' })}>
-                Solve them
-              </a>
-            )}
-            {view.dueEndgames > 0 && (
-              <a className="btn small" href={href('endgames')}>
-                Endgames
-              </a>
-            )}
-          </div>
-        </div>
       </div>
 
       <div className="panel col" style={{ gap: 6 }}>
@@ -251,17 +289,11 @@ function WinBackHome() {
                 .map((b) => (
                   <span key={b.bucket}>
                     <i style={{ background: BUCKET[b.bucket].color }} />
-                    {BUCKET[b.bucket].label} {Math.round(b.share * 100)}%
+                    {BUCKET[b.bucket].label} {Math.round(b.share * 100)}% <span className="faint">({b.value.toFixed(1)} pts)</span>
                   </span>
                 ))}
             </div>
-            <span className="small muted">
-              {top?.bucket === 'middlegame'
-                ? `Most of it goes in the middlegame: tactics and calculation, your Tactics third.${nextBig ? ` Next biggest: ${BUCKET[nextBig.bucket].label.toLowerCase()}.` : ''}`
-                : top
-                  ? `Most of it goes in: ${BUCKET[top.bucket].label.toLowerCase()}.`
-                  : ''}
-            </span>
+            {top && <StudyFocus bucket={top.bucket} share={top.share} />}
           </>
         ) : (
           <span className="muted small">Nothing yet: it fills in as the computer reviews your games.</span>
@@ -270,23 +302,14 @@ function WinBackHome() {
 
       <div className="panel col" style={{ gap: 6 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
-          <h3 style={{ margin: 0 }}>Big slips a game</h3>
-          <span className="small faint">{view.par ? `last ${view.par.games} games` : ''}</span>
+          <h3 style={{ margin: 0 }}>Points slipped a game, against your opponents</h3>
         </div>
         {view.par ? (
-          <>
-            <Spark line={view.par.line} />
-            <div className="row small" style={{ justifyContent: 'space-between' }}>
-              <span>
-                <b>You {view.par.you.toFixed(2)}</b> <span className="muted">a game</span>
-              </span>
-              <span className="muted">Your opponents (par) {view.par.par.toFixed(2)}</span>
-            </div>
-            <span className="small faint">Same games, same rule for both sides. At par or better is the aim, not zero.</span>
-          </>
+          <ParChart par={view.par} />
         ) : (
           <span className="muted small">
-            Shows once {PAR_MIN_GAMES} of your games have a computer review ({view.analyzedCount} so far): your big slips a game against your opponents'.
+            Shows once {PAR_MIN_GAMES} of your games have a computer review ({view.analyzedCount} so far): the points your big slips cost you a game, against what your
+            opponents' cost them in the same games.
           </span>
         )}
       </div>
@@ -294,17 +317,97 @@ function WinBackHome() {
   );
 }
 
-function Spark({ line }: { line: { you: number; par: number }[] }) {
+/** What to work on, from where most of the points went: one line and the place to do it. */
+function StudyFocus({ bucket, share }: { bucket: Bucket; share: number }) {
+  const most = `${Math.round(share * 100)}% of it`;
+  const focus: Record<Bucket, { text: string; go: string; label: string }> = {
+    middlegame: { text: `${most} goes in the middlegame: tactics and calculation. Your Tactics third, and your own game mistakes when they're due.`, go: href('puzzles'), label: 'Tactics' },
+    endgame: { text: `${most} goes in endgames: the endgames from your games, and the core positions.`, go: href('endgames'), label: 'Endgames' },
+    clock: { text: `${most} goes with under 10 seconds on your clock: time trouble. Spend less early (your opening moves from memory), or play a slower time control.`, go: href('plan'), label: 'Plan' },
+    opening: { text: `${most} goes in the opening: the gaps in your repertoire your games run into.`, go: href('repertoire'), label: 'Openings' },
+  };
+  const f = focus[bucket];
+  return (
+    <div className="row wb-focus">
+      <span className="small muted" style={{ flex: 1, minWidth: 0 }}>
+        {f.text}
+      </span>
+      <a className="btn small" href={f.go}>
+        {f.label}
+      </a>
+    </div>
+  );
+}
+
+/**
+ * The points your big slips cost a game (each 0.10 of a point or more, at most a point a game), averaged over
+ * PAR_MIN_GAMES games at a time, oldest left: you, and your opponents in the same games (par). Lower is better;
+ * the aim is at par or under, not zero.
+ */
+function ParChart({ par }: { par: NonNullable<ReturnType<typeof parLine>> }) {
+  const line = par.line;
+  const last = line[line.length - 1];
+  const first = line[0];
+  const lo = Math.max(0, Math.min(...line.flatMap((p) => [p.you, p.par])) - 0.03);
+  const hi = Math.max(...line.flatMap((p) => [p.you, p.par])) + 0.03;
+  const diff = last.you - last.par;
+  const verdict =
+    Math.abs(diff) < 0.02
+      ? 'About level with your opponents'
+      : diff < 0
+        ? `Under par: you slip ${Math.abs(diff).toFixed(2)} a game less than your opponents`
+        : `Over par: you slip ${diff.toFixed(2)} a game more than your opponents`;
+  const trend = line.length > 5 && Math.abs(last.you - first.you) >= 0.03 ? (last.you < first.you ? ', and less than before' : ', and more than before') : '';
+  return (
+    <>
+      <div className="row small" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 4 }}>
+        <span>
+          <b>You {last.you.toFixed(2)}</b> <span className="muted">a game</span>
+        </span>
+        <span className="muted">Your opponents {last.par.toFixed(2)}</span>
+      </div>
+      <div className="small">
+        {verdict}
+        {trend} <span className="faint">(the last {PAR_MIN_GAMES} games)</span>.
+      </div>
+      <div className="wb-chart">
+        <span className="wb-axis wb-axis-hi">{hi.toFixed(2)}</span>
+        <span className="wb-axis wb-axis-lo">{lo.toFixed(2)}</span>
+        <Spark line={line} lo={lo} hi={hi} />
+      </div>
+      <div className="row small faint" style={{ justifyContent: 'space-between' }}>
+        <span>← older games</span>
+        <span>the newest →</span>
+      </div>
+      <div className="wb-legend">
+        <span>
+          <i style={{ background: 'var(--accent)' }} />
+          you
+        </span>
+        <span>
+          <i className="dashed" />
+          your opponents (par)
+        </span>
+      </div>
+      <details className="small muted wb-how">
+        <summary>How to read it</summary>
+        Each game, the points your big slips cost you: a slip is a move that gave away 0.10 of a point or more of your expected result (from the computer review's win
+        chances), not in a position already lost and not with under 10 seconds left, and a game counts at most a point. Each point on the line is that, averaged over{' '}
+        {PAR_MIN_GAMES} games (the newest on the right). The dashed line is the same rule for your opponents in the same games: par. Under it, you slip less than the people
+        you play; nobody gets to zero, so par or better is the aim.
+      </details>
+    </>
+  );
+}
+
+function Spark({ line, lo, hi }: { line: { you: number; par: number }[]; lo: number; hi: number }) {
   const W = 300;
-  const H = 56;
-  const all = line.flatMap((p) => [p.you, p.par]);
-  const lo = Math.min(...all) - 0.02;
-  const hi = Math.max(...all) + 0.02;
+  const H = 72;
   const x = (i: number) => 4 + (line.length > 1 ? (i / (line.length - 1)) * (W - 8) : 0);
   const y = (v: number) => H - 4 - ((v - lo) / (hi - lo || 1)) * (H - 8);
   const path = (k: 'you' | 'par') => line.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join('');
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="wb-spark" preserveAspectRatio="none">
+    <svg viewBox={`0 0 ${W} ${H}`} className="wb-spark" preserveAspectRatio="none" aria-label="Points slipped a game: you and your opponents, oldest left">
       <path d={path('par')} fill="none" stroke="var(--faint, #6f6a64)" strokeWidth="1.5" strokeDasharray="4 3" />
       <path d={path('you')} fill="none" stroke="var(--accent)" strokeWidth="2" />
     </svg>
@@ -416,8 +519,17 @@ function WinBackGame({ id }: { id: string }) {
       {back}
       <h2 style={{ margin: 0 }}>{title}</h2>
       {next}
-      <div className="panel" style={{ padding: 10 }}>
+      <div className="panel col" style={{ padding: 10, gap: 6 }}>
         <WinGraph replay={replay} points={points} good={doneWell?.ply} />
+        <span className="small faint">
+          White's chance to win through the game (up: White better). <span style={{ color: 'var(--warn)' }}>●</span> your big slips
+          {doneWell ? (
+            <>
+              , <span style={{ color: 'var(--accent)' }}>●</span> your best find
+            </>
+          ) : null}
+          ; the shaded part is where it counts (after the opening).
+        </span>
       </div>
       <div className="col" style={{ gap: 2 }}>
         <div className="row" style={{ alignItems: 'baseline', gap: 8 }}>
@@ -537,8 +649,11 @@ function SlipCard({ game, replay, slip, turning, st }: { game: StoredGame; repla
         </div>
       )}
       {t?.next && <div className="wb-note">Next time I will: {t.next}</div>}
-      <div className="row small" style={{ justifyContent: 'space-between' }}>
+      <div className="row small" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
         <span className="muted">{status}</span>
+        <a className="small" href={href(`games/${encodeURIComponent(game.id)}`, { ply: String(slip.ply) })}>
+          See it in the review
+        </a>
         {st.drill && (
           <a className="btn small" href={href('endgames', { drill: st.drill })}>
             Play it out (optional)

@@ -9,6 +9,7 @@ import { momentLessons } from '../lib/threeWhys';
 import { moveNumberPrefix } from '../lib/chess';
 import type { StoredGame } from '../lib/types';
 import { fmtDate } from './ui';
+import { href } from '../router';
 import { TodayNext } from './TodayCard';
 import { NextGameLink } from './NextGameToReview';
 
@@ -24,10 +25,17 @@ export function markReviewed(game: StoredGame, takeaways?: string) {
  * "Done reviewing", then the next game to review.
  */
 export function DoneReviewing({ game, takeaways }: { game: StoredGame; takeaways?: string }) {
+  const winBack = !!useSettings().winBackBeta;
   if (game.reviewedAt)
     return (
       <span className="done-next">
         <span>Reviewed.</span> <NextGameLink except={game.id} />
+        {/* Win back (beta): back to the game's page there (its mistakes are cards now, to solve as they come back). */}
+        {winBack && (
+          <a className="small" href={href(`winback/${encodeURIComponent(game.id)}`)}>
+            Win back its points →
+          </a>
+        )}
         <TodayNext after="games" className="small" />
       </span>
     );

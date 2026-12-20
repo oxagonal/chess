@@ -81,14 +81,22 @@ Downloading your games, and reviewing them.
   clock, minus the result), **expected points dropped** (every bit of win chance your moves gave away: always more
   than you could save, since nobody plays like the engine), and **to win back**, the realistic part: only big slips
   (0.10 of a point or more), not in a position already lost, not with under 10 seconds left (those count apart, as
-  time trouble), at most a point a game. The page shows this month's points won back against the points to win back
-  in the games you reviewed (a slip's points count once its card is solved cold twice in a row), the next games to
-  review (the game picks) and the moments due (your game mistakes' cards and the endgames from your games), where
-  your points went (middlegame, endgames, under 10 seconds, opening) and, once 30 games have a computer review, your
-  big slips a game against par: your opponents' under the same rule in the same games. A game's page says the one
+  time trouble), at most a point a game. The page starts with what to do: **Next**, the moments due to solve (*Solve*;
+  the ones you missed in a review first; else when the next comes back) and the games to review (the game picks:
+  *Review* opens the game review itself, the row what slipped in it); then **Winning back**, the games you've
+  reviewed whose mistakes aren't all won back yet, most points left first; this month's points won back against the
+  points to win back in the games you reviewed (a slip's points count once its card is solved cold twice in a row);
+  **where your points went** (middlegame, endgames, under 10 seconds, opening; each share with its points), with one
+  line on what to work on and a button to it (Tactics, Endgames, Plan for time trouble, Openings); and, once 30 games
+  have a computer review, **points slipped a game against your opponents**: your big slips' cost a game, averaged
+  over 30 games at a time (oldest left, newest right, the values at the edge), against your opponents' under the same
+  rule in the same games (par, dashed), with a sentence saying where you stand (under par, over, level, and whether
+  it's going down) and *How to read it*. After *Done reviewing* in a game's review, a link goes back to its page here.
+  A game's page says the one
   thing to do next (review it; then how many of its slips are won back, with *Solve what's due* when some are), its
-  win-chance graph, what's left to win back (with the points dropped and the expected points, yours and your
-  opponent's, in a line under it), what you did well (an only move you found), each slip with what came of it, an
+  win-chance graph (captioned: White up, your slips amber, your best find green), what's left to win back (with the points dropped and the expected points, yours and your
+  opponent's, in a line under it), what you did well (an only move you found), each slip with what came of it (and
+  *See it in the review*, at that move), an
   endgame slip's result question (saved with the game), and your takeaways. Reviewing it is the game review's job:
   with the beta on, the review asks at each mistake you haven't looked at yet for **a better move first**, one try
   on the board (Stockfish's lines are hidden meanwhile; *Show it* skips). The engine's move, or one that holds up as

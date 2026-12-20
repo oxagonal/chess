@@ -3135,7 +3135,19 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .wb-next { gap: 6px; border-color: #3c5a30; }
 .wb-next > .btn { align-self: flex-start; }
 .wb-graph, .wb-spark { display: block; width: 100%; height: 96px; }
-.wb-spark { height: 56px; }
+.wb-spark { height: 72px; }
+/* The par chart: the line, its top and bottom values at the left edge. */
+.wb-chart { position: relative; padding-left: 34px; }
+.wb-axis { position: absolute; left: 0; font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.wb-axis-hi { top: 0; }
+.wb-axis-lo { bottom: 0; }
+.wb-legend i.dashed { background: none; border-top: 2px dashed var(--faint); height: 0; width: 14px; vertical-align: 3px; border-radius: 0; }
+.wb-how > summary { cursor: pointer; color: var(--muted); }
+.wb-how { line-height: 1.45; }
+/* A game's row: the row itself opens what slipped in it. */
+a.wb-q-text { color: inherit; text-decoration: none; }
+a.wb-q.wb-q-text:hover, .wb-q a.wb-q-text:hover { background: color-mix(in srgb, var(--panel2) 60%, transparent); }
+.wb-focus { gap: 10px; align-items: center; }
 .wb-good { border-color: #3c5a30; }
 .wb-note { font-style: italic; background: var(--panel2); border-left: 3px solid var(--accent); padding: 6px 8px; border-radius: 0 6px 6px 0; font-size: 12.5px; }
 /* An endgame drill's tries, reviewed (the analysis board's Review tab). */
