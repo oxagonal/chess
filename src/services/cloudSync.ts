@@ -76,6 +76,8 @@ const CONFIG = 'config';
 const BOOK = 'book';
 /** The gist this device synced with before it signed in (it stays on GitHub until you delete it). */
 const OLD_GIST = 'oldGist';
+/** The Lichess account this device last synced with (kept after signing out: its data came from there). */
+const LAST_ACCOUNT = 'lastAccount';
 const SETTINGS_KEY = 'settings';
 /** Kept on each device, never synced: account tokens and API keys. (The account's session isn't a setting: it's in syncState, like the gist token.) */
 const DEVICE_SETTINGS = ['lichessToken', 'lichessAccount', 'lichessScopes', 'youtubeApiKey'];
@@ -590,6 +592,8 @@ export async function startAutoSync(): Promise<boolean> {
   loaded = new Promise<void>((r) => (ready = r));
   config = await getState<SyncConfig>(appDb, CONFIG);
   const book = await getState<SyncBook>(appDb, BOOK);
+  // (Signed in before this was kept: note the account now.)
+  if (isAccount(config) && !(await getState(appDb, LAST_ACCOUNT))) await appDb.syncState.put({ key: LAST_ACCOUNT, value: { username: config.username } });
   ready();
   setStatus({ ...statusOf(config), lastSyncAt: book?.lastSyncAt });
   onLocalChange(onChange);
@@ -667,11 +671,18 @@ export async function disconnect() {
  * merges this device's data with the account's (nothing here counts as deleted, nothing is lost). A
  * device syncing through a gist syncs with it one last time first, and stops using it after.
  */
-export async function signIn(lichessToken: string): Promise<void> {
+export async function signIn(lichessToken: string, confirmSwitch: (from: string, to: string) => boolean = askSwitch): Promise<void> {
   if (loaded) await loaded;
   setStatus({ signingIn: true, notice: undefined });
   try {
     const { session, username } = await accountSignIn(lichessToken);
+    // This device's data came from another account: merging it into this one has to be what you want.
+    const last = await getState<{ username: string }>(appDb, LAST_ACCOUNT);
+    if (last && last.username.toLowerCase() !== username.toLowerCase() && (await hasData()) && !confirmSwitch(last.username, username)) {
+      await accountSignOut(session).catch(() => {});
+      setStatus({ signingIn: false, notice: `Not signed in as ${username}: this device keeps ${last.username}'s data as it is.` });
+      return;
+    }
     if (running) await running.catch(() => {});
     const old = config && !isAccount(config) ? config : undefined;
     let seedTombs: Tombs | undefined;
@@ -687,6 +698,7 @@ export async function signIn(lichessToken: string): Promise<void> {
     const book = await getState<SyncBook>(appDb, BOOK);
     await appDb.syncState.bulkPut([
       { key: CONFIG, value: config },
+      { key: LAST_ACCOUNT, value: { username } },
       // A first sync with the account: no base (nothing here counts as deleted), a restore still pending wins.
       { key: BOOK, value: { base: null, forceLocal: book?.forceLocal, ...(seedTombs ? { seedTombs } : {}) } satisfies SyncBook },
     ]);
@@ -697,6 +709,20 @@ export async function signIn(lichessToken: string): Promise<void> {
     throw e;
   }
   await runSync();
+}
+
+/** Does this device hold training data of its own (chapters, games, puzzles, endgames)? */
+async function hasData(db: ChessDB = appDb): Promise<boolean> {
+  const counts = await Promise.all([db.repertoires.count(), db.games.count(), db.puzzleLog.count(), db.endgames.count()]);
+  return counts.some((n) => n > 0);
+}
+
+/** Signing in to a different account than the one this device's data came from: ask first. */
+function askSwitch(from: string, to: string): boolean {
+  return window.confirm(
+    `This device has the data of the Lichess account ${from}. Signing in as ${to} adds all of it to ${to}'s account, and the two can't be separated afterwards.\n\n` +
+      `To keep them apart, cancel and sign in as ${from}, or export a backup and delete this device's data first (Settings → Data).\n\nSign in as ${to} anyway?`,
+  );
 }
 
 /** Sign this device out: its session ends; its data stays here and in the account. */

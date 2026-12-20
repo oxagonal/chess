@@ -18,7 +18,9 @@ Each device has its own copy of your data; **Settings → Connections → Sync b
 Tap **Sign in with Lichess** on each device, in any order. That's all: no sign-up, nothing to copy. A device
 already connected to Lichess (for the explorer or puzzles) signs in at once; one that isn't goes to lichess.org to
 approve Tabiya first, which connects Lichess on it too. The first sync on each device merges its data with the
-account's: nothing on it counts as deleted, nothing is lost.
+account's: nothing on it counts as deleted, nothing is lost. A device whose data came from another Lichess account
+(it last synced as someone else) asks before signing in as a different one, since the two can't be separated
+afterwards; cancel to keep its data as it is.
 
 What the server keeps: your synced data and your Lichess username, never your Lichess token or password. Signing
 in sends your Lichess token once; the server asks lichess.org whose it is and forgets it, and the device gets a

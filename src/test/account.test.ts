@@ -452,6 +452,30 @@ describe('moving from a gist to an account', () => {
     await cloud.signOut();
   });
 
+  it('signing in to a different account than the one this device’s data came from asks first', async () => {
+    fakeServer();
+    const cloud = await import('../services/cloudSync');
+    await createRepertoire('London', 'white');
+    await cloud.signIn('lip_sampletokenone');
+    await cloud.signOut();
+    // Declined: not signed in, nothing goes to the other account.
+    const asked: string[] = [];
+    await cloud.signIn('lip_sampletokentwo', (from, to) => (asked.push(`${from}→${to}`), false));
+    expect(asked).toEqual(['Sample_Player→Other_Sample']);
+    expect(cloud.accountSession()).toBeUndefined();
+    expect(await db.repertoires.count()).toBe(1);
+    // The same account again: no question.
+    await cloud.signIn('lip_sampletokenone', () => {
+      throw new Error('asked');
+    });
+    expect(cloud.accountSession()?.username).toBe('Sample_Player');
+    await cloud.signOut();
+    // Agreed: signed in as the other account.
+    await cloud.signIn('lip_sampletokentwo', () => true);
+    expect(cloud.accountSession()?.username).toBe('Other_Sample');
+    await cloud.signOut();
+  });
+
   it('a device signed out elsewhere (or whose account was deleted) stops syncing and says so', async () => {
     fakeServer();
     const cloud = await import('../services/cloudSync');
