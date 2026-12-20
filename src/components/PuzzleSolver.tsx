@@ -187,10 +187,15 @@ export function PuzzleSolver({
   // upright beside it on your thumb's side (and with room, the buttons in a column on the other side), as
   // in the builder and training. (Soft stops where each just fits.)
   const phoneBox = useRef<HTMLDivElement>(null);
-  const boardSize = useBoardScale('puzzles', () => {
-    const w = phoneBox.current?.clientWidth;
-    return w ? [w - 8 - SIDE_WHEEL, w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL] : [];
-  });
+  const boardSize = useBoardScale(
+    'puzzles',
+    () => {
+      const w = phoneBox.current?.clientWidth;
+      return w ? [w - 8 - SIDE_WHEEL, w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL] : [];
+    },
+    // (As wide as the screen, less Stockfish's bar when it's there.)
+    () => (phoneBox.current ? phoneBox.current.clientWidth - (phoneBox.current.classList.contains('pp-bar') ? 26 : 0) : undefined),
+  );
 
   const [picked, setPicked] = useState<string>();
   const [promoAsk, setPromoAsk] = useState<{ from: string; to: string }>();

@@ -487,11 +487,15 @@ function Session({ setup }: { setup: SessionSetup }) {
   const layout = useBoardLayout();
   const bars = layout !== 'compact';
   // Phones: the board's size, chosen with the grip under it (like the builder's).
-  const boardSize = useBoardScale('train', () => {
-    // (Soft stops where the move strip just fits beside the board: buttons under it, or in a column of their own.)
-    const w = phoneBox.current?.clientWidth;
-    return w ? [w - 8 - SIDE_WHEEL, ...(bars ? [] : [w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL])] : [];
-  });
+  const boardSize = useBoardScale(
+    'train',
+    () => {
+      // (Soft stops where the move strip just fits beside the board: buttons under it, or in a column of their own.)
+      const w = phoneBox.current?.clientWidth;
+      return w ? [w - 8 - SIDE_WHEEL, ...(bars ? [] : [w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL])] : [];
+    },
+    () => phoneBox.current?.clientWidth,
+  );
   // …and made small enough, the buttons go beside it (on your thumb's side) instead of under everything.
   const phoneBox = useRef<HTMLDivElement>(null);
   const [beside, setBeside] = useState(false);

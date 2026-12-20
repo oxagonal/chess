@@ -652,11 +652,11 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 .puzzle-phone { --pp-reserve: 262px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; container-type: size; }
 /* Once a puzzle is over, Stockfish's row (the studio's) sits above the board: its height (--pp-engine, measured)
    comes out of the board's allowance, so the board is smaller only where the screen is too short for both. */
-.pp-board { flex: none; align-self: center; width: calc(min(100cqw, max(160px, 100cqh - var(--pp-reserve) - var(--pp-engine, 0px))) * var(--board-scale, 1)); display: flex; flex-direction: column; gap: 4px; }
+.pp-board { flex: none; align-self: center; width: min(100cqw, calc(min(100cqw, max(160px, 100cqh - var(--pp-reserve) - var(--pp-engine, 0px))) * var(--board-scale, 1))); display: flex; flex-direction: column; gap: 4px; }
 /* Stockfish's bar on the board's left once a puzzle is over (as in the builder): the board gives up its width,
    and the bar runs alongside the board itself, between the players' rows. */
 .pp-board-pair { flex: none; display: flex; gap: 8px; justify-content: center; }
-.puzzle-phone.pp-bar .pp-board { width: calc(min(100cqw - 26px, max(160px, 100cqh - var(--pp-reserve) - var(--pp-engine, 0px))) * var(--board-scale, 1)); }
+.puzzle-phone.pp-bar .pp-board { width: min(100cqw - 26px, calc(min(100cqw - 26px, max(160px, 100cqh - var(--pp-reserve) - var(--pp-engine, 0px))) * var(--board-scale, 1))); }
 .pp-evalbar { flex: none; width: 18px; display: flex; flex-direction: column; padding: 30px 0; box-sizing: content-box; }
 .pp-engine { flex: none; }
 .pp-board > .player-strip { min-height: 26px; padding-top: 2px; padding-bottom: 2px; font-size: 13px; }
@@ -1342,7 +1342,7 @@ button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good
 .tp-status .row > .muted:not(.small) { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .tp-status .progress { height: 4px; }
 .tp-status .row > button.small { min-height: 30px; padding: 4px 10px; }
-.tp-board { flex: none; align-self: center; width: 100%; width: calc(min(100cqw, max(160px, 100cqh - var(--tp-reserve))) * var(--board-scale, 1)); }
+.tp-board { flex: none; align-self: center; width: 100%; width: min(100cqw, calc(min(100cqw, max(160px, 100cqh - var(--tp-reserve))) * var(--board-scale, 1))); }
 .tp-line {
   flex: none; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 3px 0 12px;
   background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius);
@@ -1356,7 +1356,7 @@ button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good
 .tp-info { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .tp-info > .feedback { flex: 1 0 auto; min-height: 0; padding: 9px 12px; font-size: 14px; }
 /* ⚙ on a phone: in the board's place, the board's size. */
-.tp-options { flex: none; overflow-y: auto; height: calc(min(100cqw, max(160px, 100cqh - var(--tp-reserve))) * var(--board-scale, 1)); }
+.tp-options { flex: none; overflow-y: auto; height: min(100cqw, calc(min(100cqw, max(160px, 100cqh - var(--tp-reserve))) * var(--board-scale, 1))); }
 .tp-options > .train-options { min-height: 100%; box-sizing: border-box; padding: 10px 12px; font-size: 13px; }
 /* The answer timer: its seconds in ⚙, and a bar running down under "Your move". */
 .answer-timer { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }

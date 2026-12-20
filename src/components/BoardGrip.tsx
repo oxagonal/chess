@@ -2,6 +2,8 @@ import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 
 /** The smallest board the grip allows: half the largest that fits. */
 const MIN_SCALE = 0.5;
+/** (A size beyond the largest that fits, up to the screen's width, is kept as a scale above 1.) */
+const MAX_KEPT = 3;
 /** How near (px) a drag has to come to a stopping point to stick to it. */
 const DETENT_PULL = 12;
 
@@ -28,14 +30,16 @@ export function detent(w: number, stops: number[], pull = DETENT_PULL): number {
  * Remembered per page on this device. `scale` is a share of the largest board that fits; set it as
  * --board-scale on the board's box (its CSS multiplies its width by it). `stops`: board widths (px) where the
  * page's layout changes for the better (e.g. the move strip just fitting beside it), which the drag sticks to
- * softly, like the full size.
+ * softly, like the full size. `full`: the screen's width for the board (px): where the screen's height keeps the
+ * board narrower than that, the grip goes on past "as big as fits" to a board that wide (what's under it then
+ * scrolls), and a double-tap goes between the two.
  */
-export function useBoardScale(page: string, stops?: () => number[]) {
+export function useBoardScale(page: string, stops?: () => number[], full?: () => number | undefined) {
   const key = `chess-prep:phoneBoard:${page}`;
   const [scale, setScale] = useState(() => {
     try {
       const v = Number(localStorage.getItem(key));
-      return v >= MIN_SCALE && v <= 1 ? v : 1;
+      return v >= MIN_SCALE && v <= MAX_KEPT ? v : 1;
     } catch {
       return 1;
     }
@@ -57,10 +61,11 @@ export function useBoardScale(page: string, stops?: () => number[]) {
     const startY = e.clientY;
     const w0 = box.getBoundingClientRect().width;
     const largest = w0 / scale;
+    const wide = Math.max(largest, full?.() ?? 0);
     let next = scale;
     const move = (ev: PointerEvent) => {
-      const w = detent(w0 + ev.clientY - startY, [largest, ...(stops?.() ?? [])]);
-      next = Math.min(1, Math.max(MIN_SCALE, w / largest));
+      const w = detent(w0 + ev.clientY - startY, [largest, wide, ...(stops?.() ?? [])]);
+      next = Math.min(wide / largest, Math.max(MIN_SCALE, w / largest));
       setScale(next);
     };
     const end = () => {
@@ -78,13 +83,18 @@ export function useBoardScale(page: string, stops?: () => number[]) {
       className="board-grip"
       onPointerDown={resize}
       onDoubleClick={() => {
-        setScale(1);
-        save(1);
+        // As big as fits; from there, as wide as the screen (where that's bigger).
+        const box = boardRef.current;
+        const largest = box ? box.getBoundingClientRect().width / scale : 0;
+        const wide = full?.() ?? 0;
+        const v = scale === 1 && largest && wide > largest + 4 ? wide / largest : 1;
+        setScale(v);
+        save(v);
       }}
       role="separator"
       aria-orientation="horizontal"
       aria-label="Board size"
-      title="Drag to make the board smaller or bigger (double-tap: full size)"
+      title="Drag to make the board smaller or bigger (double-tap: as big as fits, then as wide as the screen)"
     >
       <span />
     </div>

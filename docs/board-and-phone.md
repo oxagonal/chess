@@ -84,7 +84,9 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   scrolling in its own box), and the move buttons sit at the bottom. Drag the grip under the board to make it
   smaller: it sticks softly (detents) at the sizes where each layout fits best, full size, the move strip
   beside the board with its buttons under it, and with its buttons in a column of their own, and moves freely
-  in between. With Stockfish on, its evaluation bar sits beside the board (as in the Lichess app) and its own bar
+  in between. Where the screen's height keeps the board narrower than the screen, dragging down goes on past
+  "as big as fits" to a board as wide as the screen (what's under it gets less room and scrolls), and a
+  double-tap on the grip goes between the two (the builder, game review, training and puzzles). With Stockfish on, its evaluation bar sits beside the board (as in the Lichess app) and its own bar
   row at the top folds away (its switch and ⚙ move to the end of the first line), so the tabs get that height;
   the tabs under the board are a strip like the overview's views, each with its icon and color (Moves
   green, Explorer pink, Coverage blue, Videos red, the same colors as the studio's pane tabs on a computer);

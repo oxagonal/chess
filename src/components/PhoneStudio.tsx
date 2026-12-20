@@ -169,7 +169,8 @@ export function PhoneStudio({
   const [scale, setScale] = useState(() => {
     try {
       const v = Number(localStorage.getItem(scaleKey));
-      return v >= MIN_SCALE && v <= 1 ? v : 1;
+      // (Above 1: wider than the largest that fits, up to the screen's width.)
+      return v >= MIN_SCALE && v <= 3 ? v : 1;
     } catch {
       return 1;
     }
@@ -194,7 +195,7 @@ export function PhoneStudio({
   // (from one box to another in it is still typing)
   const blurred = (e: FocusEvent) => isField(e.target) && !(isField(e.relatedTarget) && e.currentTarget.contains(e.relatedTarget as Node)) && setTypingIn(false);
   // The board's size for now: the one chosen, or smaller while the popup needs the room.
-  const shown = typing ? 1 : Math.min(scale, (popupShown && popupBoardScale) || 1);
+  const shown = typing ? 1 : Math.min(scale, (popupShown && popupBoardScale) || Infinity);
   const root = useRef<HTMLDivElement>(null);
   const boardBox = useRef<HTMLDivElement>(null);
   // The largest board that fits: the screen's width, or the height left once every other row (header,
@@ -283,9 +284,13 @@ export function PhoneStudio({
     dims &&
     Math.max(
       typing ? 120 : 180,
-      Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / shown) : Math.min(dims.width, dims.left)),
+      Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / Math.min(shown, 1)) : Math.min(dims.width, dims.left)),
     );
-  const room = dims && fit ? dims.width - fit * shown : 0;
+  // Where the screen's height keeps the board narrower than the screen, the grip goes on past "as big as fits"
+  // to a board as wide as the screen (less Stockfish's bar beside it, when that's there).
+  const most = dims && fit ? Math.max(1, (dims.width - (side ? SIDE_BAR : 0)) / fit) : 1;
+  const big = Math.min(shown, most);
+  const room = dims && fit ? dims.width - fit * big : 0;
   // A smaller board leaves room beside it: the buttons go there, in a column on your thumb's side.
   const thumbRight = useSettings().thumbRight;
   const barShown = side || (!!evalBar && !engine && room >= 30);
@@ -338,14 +343,14 @@ export function PhoneStudio({
     grip.setPointerCapture(e.pointerId);
     const startY = e.clientY;
     const w0 = box.getBoundingClientRect().width;
-    const largest = w0 / shown;
-    let next = shown;
+    const largest = w0 / big;
+    let next = big;
     // Soft stops (detents) where each layout fits best: full size, and with the move strip beside the board
     // (its buttons above it), or with its buttons in a column on the board's other side; free in between.
     const barW = barShown ? SIDE_BAR + 6 : 0;
-    const stops = [largest, ...(strip && dims ? [dims.width - barW - 6 - SIDE_WHEEL, ...(extras || controls ? [dims.width - barW - 6 - SIDE_SPLIT] : [])] : [])];
+    const stops = [largest, ...(most > 1 ? [largest * most] : []), ...(strip && dims ? [dims.width - barW - 6 - SIDE_WHEEL, ...(extras || controls ? [dims.width - barW - 6 - SIDE_SPLIT] : [])] : [])];
     const move = (ev: PointerEvent) => {
-      next = Math.min(1, Math.max(MIN_SCALE, detent(w0 + ev.clientY - startY, stops) / largest));
+      next = Math.min(most, Math.max(MIN_SCALE, detent(w0 + ev.clientY - startY, stops) / largest));
       setScale(next);
     };
     const end = () => {
@@ -369,7 +374,7 @@ export function PhoneStudio({
     <div
       ref={root}
       className={`phone-studio ${tabs.length > 1 ? '' : 'one-tab'} ${typing ? 'typing' : ''} ${className}`}
-      style={{ '--ps-scale': shown, ...(fit ? { '--ps-fit': `${fit}px` } : {}) } as CSSProperties}
+      style={{ '--ps-scale': big, ...(fit ? { '--ps-fit': `${fit}px` } : {}) } as CSSProperties}
     >
       {head && <div className="ps-head">{head}</div>}
       {engine && (
@@ -405,13 +410,15 @@ export function PhoneStudio({
         className="ps-grip"
         onPointerDown={resize}
         onDoubleClick={() => {
-          setScale(1);
-          saveScale(1);
+          // As big as fits; from there, as wide as the screen (where that's bigger).
+          const v = big === 1 && most > 1.01 ? most : 1;
+          setScale(v);
+          saveScale(v);
         }}
         role="separator"
         aria-orientation="horizontal"
         aria-label="Board size"
-        title="Drag to make the board smaller or bigger (double-tap: full size)"
+        title="Drag to make the board smaller or bigger (double-tap: as big as fits, then as wide as the screen)"
       >
         <span />
       </div>
