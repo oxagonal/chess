@@ -329,6 +329,13 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .block-track > .miss { background: var(--bad); }
 .block-track > .now { background: var(--accent2); }
 .block-tally { display: inline-flex; gap: 8px; margin-left: auto; flex: none; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+/* A run's combo: clean solves in a row, filling toward the next miss given back. */
+.combo { display: flex; flex-direction: column; gap: 3px; }
+.combo-row { display: flex; align-items: baseline; gap: 8px; min-height: 17px; }
+.combo-n { color: #9ccc3c; font-size: 14px; }
+.combo-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.combo-bar { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
+.combo-bar > span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #629924, #9ccc3c); transition: width 0.3s ease; }
 /* A run's misses left: three dots, a missed one hollow. */
 .run-lives { display: inline-flex; gap: 4px; flex: none; align-items: center; }
 .run-lives > span { width: 9px; height: 9px; border-radius: 50%; background: var(--bad, #c0504d); }

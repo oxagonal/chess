@@ -19,7 +19,7 @@ import { chapterPosition } from '../lib/chapters';
 import type { Color } from '../lib/chess';
 import { PuzzleSolver, type SolverSnapshot } from '../components/PuzzleSolver';
 import { nameParts } from '../lib/openingNames';
-import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, ratingBand, RUN_CAP, RUN_RATED_FROM, RUN_STRIKES, runState, stepDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
+import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, ratingBand, COMBO_LIFE, RUN_CAP, RUN_RATED_FROM, RUN_STRIKES, runCombo, stepDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
@@ -814,7 +814,7 @@ function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (
     setCur(undefined);
     const bl = getBlock();
     if (!bl) return;
-    if (bl.attempts.length >= bl.size || (bl.run && runState(bl.attempts, bl.strikes).over)) return setBlock({ ...bl, current: undefined, stage: 'summary' });
+    if (bl.attempts.length >= bl.size || (bl.run && runCombo(bl.attempts, bl.strikes).over)) return setBlock({ ...bl, current: undefined, stage: 'summary' });
     // (No breathers in your game mistakes, which you go through all at once, nor in a run, which three
     // misses end anyway and which starts easy again after each one.)
     const reason = bl.mode === 'games' || bl.run ? undefined : puzzleTilt(bl.attempts.slice(bl.resumeAt));
@@ -957,6 +957,8 @@ function BlockProgress({ b, current, review, badge, back }: { b: Block; current:
   const wins = b.attempts.filter((a) => a.win).length;
   const misses = b.attempts.length - wins;
   const lives = b.strikes ?? RUN_STRIKES;
+  const combo = b.run ? runCombo(b.attempts, lives) : undefined;
+  const gone = combo ? lives - combo.left : misses;
   return (
     <>
       <div className="row puzzle-block-bar">
@@ -968,9 +970,9 @@ function BlockProgress({ b, current, review, badge, back }: { b: Block; current:
           </span>
         )}
         {b.run && (
-          <span className="run-lives" title={`${lives} misses end the run: ${lives - Math.min(misses, lives)} left`} aria-label={`${lives - Math.min(misses, lives)} misses left`}>
+          <span className="run-lives" title={`${lives} misses end the run: ${lives - gone} left (every ${COMBO_LIFE} clean solves in a row give one back)`} aria-label={`${lives - gone} misses left`}>
             {Array.from({ length: lives }, (_, i) => (
-              <span key={i} className={i < misses ? 'gone' : ''} />
+              <span key={i} className={i < gone ? 'gone' : ''} />
             ))}
           </span>
         )}
@@ -986,7 +988,8 @@ function BlockProgress({ b, current, review, badge, back }: { b: Block; current:
           </span>
         )}
       </div>
-      {total > 1 && (
+      {combo && <ComboRow combo={combo} done={!current} lost={gone} />}
+      {total > 1 && !combo && (
         <div className={`block-track${total > 30 ? ' dense' : ''}`} role="img" aria-label={`${wins} solved, ${misses} missed, ${total - b.attempts.length} to go`}>
           {Array.from({ length: total }, (_, i) => (
             <span key={i} className={i < b.attempts.length ? (b.attempts[i].win ? (b.attempts[i].soft ? 'win soft' : 'win') : 'miss') : i === b.attempts.length && current ? 'now' : ''} />
@@ -994,6 +997,38 @@ function BlockProgress({ b, current, review, badge, back }: { b: Block; current:
         </div>
       )}
     </>
+  );
+}
+
+/**
+ * A run's combo: clean solves in a row (the whole line right the first time, within your time), filling toward
+ * the next miss given back. The number shows between puzzles, not while you solve: the board is the thing to
+ * look at then. A combo that breaks gets a calm line, not a fanfare; a miss given back, a small one.
+ */
+function ComboRow({ combo, done, lost }: { combo: ReturnType<typeof runCombo>; done: boolean; /** Misses lost now (none: nothing to give back). */ lost: number }) {
+  const toNext = combo.combo % COMBO_LIFE;
+  const fill = combo.combo > 0 && toNext === 0 ? 1 : toNext / COMBO_LIFE;
+  const note = !done
+    ? ''
+    : combo.gaveLife
+      ? '♥ A miss back'
+      : combo.broke >= COMBO_LIFE
+        ? `A combo of ${combo.broke} ends here. Take a breath before the next one.`
+        : combo.combo && lost > 0
+          ? `${COMBO_LIFE - toNext} more clean for a miss back`
+          : '';
+  return (
+    <div className="combo" title={`Clean solves in a row: the whole line right the first time, within your time per puzzle. Every ${COMBO_LIFE} give back a miss you've lost.`}>
+      <div className="combo-row small">
+        {done ? <b className="combo-n">Combo {combo.combo}</b> : <span className="muted">Combo</span>}
+        <span className="muted combo-note">{note}</span>
+        <span className="spacer" />
+        {combo.best > 0 && <span className="muted">best {combo.best}</span>}
+      </div>
+      <div className="combo-bar" aria-hidden>
+        <span style={{ width: `${Math.round(fill * 100)}%` }} />
+      </div>
+    </div>
   );
 }
 
@@ -1021,7 +1056,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
   const judged = b.attempts.filter((a) => !a.warmUp);
   const advice = difficultyAdvice(judged, budgetMs);
   const warmUps = n - judged.length;
-  const run = b.run ? runState(b.attempts, b.strikes) : undefined;
+  const run = b.run ? runCombo(b.attempts, b.strikes ?? RUN_STRIKES) : undefined;
   const topSolved = Math.max(0, ...b.attempts.filter((a) => a.win && !a.card).map((a) => a.puzzle.puzzle.rating));
   const budgetMin = budgetMs / 60_000;
   const next = advice.step ? stepDifficulty(settings.puzzleDifficulty, advice.step) : undefined;
@@ -1093,7 +1128,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
         {games
           ? `Done: ${n} mistake${n === 1 ? '' : 's'} from your games`
           : run
-            ? run.over && run.strikes >= (b.strikes ?? RUN_STRIKES)
+            ? run.left === 0
               ? `Run over: ${wins} solved`
               : `Run ended after ${n} puzzle${n === 1 ? '' : 's'}`
             : n >= b.size
@@ -1102,6 +1137,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
       </h2>
       <div className="grid3 pz-summary-stats">
         {run && <Stat value={topSolved ? levelBadge(topSolved, settings.hideRatings) : '—'} label="Hardest solved" hint="A run gets harder with every puzzle: the hardest one you solved." />}
+        {run && <Stat value={run.best} label="Best combo" hint={`Clean solves in a row: the whole line right the first time, within your time. Every ${COMBO_LIFE} gave back a miss.`} />}
         <Stat
           value={`${all.inTime} / ${n}`}
           label={`Solved within ${budgetMin} min${warmUps ? ` · ${advice.inTime} / ${judged.length} after the warm-up` : ''}`}

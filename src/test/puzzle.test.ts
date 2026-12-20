@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { gradeWritten, MoveTree, sameAnswer } from '../lib/moveTree';
 import { describe, expect, it } from 'vitest';
-import { difficultyAdvice, judgeMove, openingAngle, puzzleStart, runState, RUN_STRIKES, stepDifficulty, type LichessPuzzle } from '../lib/puzzle';
+import { difficultyAdvice, judgeMove, openingAngle, puzzleStart, runCombo, runState, RUN_STRIKES, stepDifficulty, type LichessPuzzle } from '../lib/puzzle';
 import { fenOf, playUci, posFromFen } from '../lib/chess';
 
 // The daily puzzle of 2026-11-20, as /api/puzzle/daily sent it (its fen and lastMove are what the
@@ -168,5 +168,25 @@ describe('a run of puzzles', () => {
     const card = { id: 'c' };
     expect(runState([won, { win: true, card }, won]).level).toBe(1);
     expect(runState([won, won, { win: false, card }])).toMatchObject({ level: 1, strikes: 1 });
+  });
+});
+
+describe("a run's combo", () => {
+  const clean = { win: true };
+  const soft = { win: true, soft: true };
+  const slow = { win: true, overTime: true };
+  const miss = { win: false };
+  it('counts clean solves in a row; a soft pass or a slow solve neither adds nor breaks; a miss breaks it', () => {
+    expect(runCombo([clean, clean, soft, clean, slow, clean])).toMatchObject({ combo: 4, best: 4 });
+    expect(runCombo([clean, clean, clean, miss, clean])).toMatchObject({ combo: 1, best: 3, broke: 0 });
+    expect(runCombo([clean, clean, clean, miss])).toMatchObject({ combo: 0, broke: 3 });
+  });
+  it('every 5 in a row gives back a miss, only if one was lost, and the run ends when the misses left run out', () => {
+    expect(runCombo([clean, clean, clean, clean, clean])).toMatchObject({ livesBack: 0, left: RUN_STRIKES, gaveLife: false });
+    const r = runCombo([miss, clean, clean, clean, clean, clean]);
+    expect(r).toMatchObject({ livesBack: 1, left: RUN_STRIKES, gaveLife: true });
+    expect(runCombo([miss, miss, miss]).over).toBe(true);
+    expect(runCombo([miss, miss, clean, clean, clean, clean, clean, miss]).over).toBe(false);
+    expect(runCombo([miss], 1).over).toBe(true);
   });
 });

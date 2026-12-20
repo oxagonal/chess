@@ -139,6 +139,59 @@ export function stepDifficulty(d: PuzzleDifficulty, step: -1 | 1): PuzzleDifficu
  * runs climbed Lichess's relative difficulties.)
  */
 export const RUN_STRIKES = 3;
+/** Every this many clean solves in a row, a run gives back a miss (up to the number it began with). */
+export const COMBO_LIFE = 5;
+
+export interface RunCombo {
+  /** Clean solves in a row now. */
+  combo: number;
+  /** The longest this run. */
+  best: number;
+  /** Misses given back by combos. */
+  livesBack: number;
+  /** Misses left before the run ends. */
+  left: number;
+  over: boolean;
+  /** The last puzzle gave a miss back (its combo reached a multiple of COMBO_LIFE with one to give). */
+  gaveLife: boolean;
+  /** The last puzzle broke a combo of this many (0: it didn't). */
+  broke: number;
+}
+
+/**
+ * A run's combo: clean solves in a row, where clean means the whole line written and right the first time,
+ * within your time per puzzle (a soft pass or a solve over time neither adds to it nor breaks it: only a miss
+ * does). Every COMBO_LIFE in a row gives back a miss, if one has been lost: calm, careful solving keeps you in
+ * the run, with no clock to beat. The run ends when its misses, less the ones given back, reach `strikes`.
+ */
+export function runCombo(attempts: readonly { win: boolean; soft?: boolean; overTime?: boolean }[], strikes = RUN_STRIKES): RunCombo {
+  let combo = 0;
+  let best = 0;
+  let misses = 0;
+  let livesBack = 0;
+  let gaveLife = false;
+  let broke = 0;
+  for (const a of attempts) {
+    gaveLife = false;
+    broke = 0;
+    if (!a.win) {
+      misses++;
+      broke = combo;
+      combo = 0;
+      continue;
+    }
+    if (a.soft || a.overTime) continue;
+    combo++;
+    best = Math.max(best, combo);
+    if (combo % COMBO_LIFE === 0 && misses - livesBack > 0) {
+      livesBack++;
+      gaveLife = true;
+    }
+  }
+  const left = Math.max(0, strikes - (misses - livesBack));
+  return { combo, best, livesBack, left, over: left === 0 || attempts.length >= RUN_CAP, gaveLife, broke };
+}
+
 /** A puzzle's level by its rating, named (the run's badge, with or without the number). */
 export function ratingBand(rating: number): string {
   return rating < 1200 ? 'Beginner' : rating < 1600 ? 'Intermediate' : rating < 2000 ? 'Advanced' : rating < 2400 ? 'Expert' : 'Master';

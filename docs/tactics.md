@@ -21,7 +21,10 @@ Puzzles, and the mistakes from your games as puzzles.
   to Puzzle Rush is the try-and-error its time pressure brings, so your time per puzzle (5 min by default; Nate Solon:
   5–10 minutes) stays a quiet clock, past it a nudge (never a penalty), and each puzzle gets solved properly. The bar
   names each puzzle's level (Beginner, Intermediate, Advanced, Expert, Master; with its rating when ratings show) and
-  has a dot for each miss left. Or start **a block** instead (the Tactics page offers both): a set number at your level
+  has a dot for each miss left. A **combo** counts clean solves in a row (the whole line right the first time, within
+  your time per puzzle; a soft pass or a slow solve neither adds nor breaks it, a miss does), shown between puzzles, not
+  while you solve; every 5 in a row give back a miss you've lost (up to the number the run began with), and a combo
+  of 5 or more that breaks gets a calm line, nothing more. Only the best this run is kept: no record to chase. Or start **a block** instead (the Tactics page offers both): a set number at your level
   (Tactics settings: 3 to 30, or just one), then a short break, your misses and a step easier or harder if that's off.
   A run ends with the hardest
   puzzle you solved, how many you solved in time, and a card for each miss: the position, what you played there (your games) or the
