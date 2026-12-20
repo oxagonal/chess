@@ -5,7 +5,8 @@ import { EnginePanel } from './EnginePanel';
 import { MaterialBalance } from './MaterialBalance';
 import { MoveTreeView } from './MoveTreeView';
 import { MoveStrip, useStripBeside } from './MoveStrip';
-import { SIDE_BUTTONS_COL, SIDE_WHEEL } from './PhoneStudio';
+import { SIDE_BUTTONS_COL, SIDE_WHEEL, SideEvalBar } from './PhoneStudio';
+import { EvalBar } from './EvalBar';
 import { BoardBar, SlimButtons, useBoardLayout, type BoardAction } from './BoardButtons';
 import { BoardControls, StepButtons } from './BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
@@ -190,7 +191,7 @@ export function PuzzleSolver({
     const w = phoneBox.current?.clientWidth;
     return w ? [w - 8 - SIDE_WHEEL, w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL] : [];
   });
-  const stripBeside = useStripBeside(phoneBox, boardSize.boardRef, boardSize.scale);
+
   const [picked, setPicked] = useState<string>();
   const [promoAsk, setPromoAsk] = useState<{ from: string; to: string }>();
   const [notice, setNotice] = useState<string>();
@@ -1047,6 +1048,10 @@ export function PuzzleSolver({
   const engineEl = engineShown && (
     <EnginePanel top={phone} fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} />
   );
+  // On a phone, with Stockfish on, its bar stands upright on the board's left as in the builder (the row above
+  // the board drops its own bar then), and the move strip goes beside the board wherever there's room left.
+  const sideBar = phone && !!engineEl && settings.phoneEngineEnabled;
+  const stripBeside = useStripBeside(phoneBox, boardSize.boardRef, sideBar ? 26 : 0);
   // On a phone the row's height comes out of the board's allowance (styles.css, .pp-board), so the board only gets
   // smaller where the screen is too short for both; else the box under the board gives up the room.
   const engineRow = useRef<HTMLDivElement>(null);
@@ -1121,19 +1126,26 @@ export function PuzzleSolver({
       </div>
     );
     return (
-      <div className={`puzzle-phone bb-${layout}`} ref={phoneBox} style={{ '--pp-engine': `${engineH ? engineH + 6 : 0}px` } as CSSProperties}>
+      <div className={`puzzle-phone bb-${layout} ${sideBar ? 'pp-bar' : ''}`} ref={phoneBox} style={{ '--pp-engine': `${engineH ? engineH + 6 : 0}px` } as CSSProperties}>
         {/* Stockfish once it's over: the studio's row above the board. */}
         {engineEl && (
           <div className="ps-engine pp-engine" ref={engineRow}>
-            {engineEl}
+            <SideEvalBar.Provider value={sideBar}>{engineEl}</SideEvalBar.Provider>
           </div>
         )}
         <div className={`tp-board-row ${beside ? (settings.thumbRight ? 'right' : 'left') : ''}`}>
           {beside && wide && compact && <div className="tp-far-buttons">{extras}{mains}</div>}
-          <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
-            {strip(opposite(orientation ?? you))}
-            {boardEl}
-            {strip(orientation ?? you, clockEl)}
+          <div className="pp-board-pair">
+            {sideBar && (
+              <div className="ps-evalbar pp-evalbar">
+                <EvalBar fenKey={node.key} orientation={orientation ?? you} />
+              </div>
+            )}
+            <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+              {strip(opposite(orientation ?? you))}
+              {boardEl}
+              {strip(orientation ?? you, clockEl)}
+            </div>
           </div>
           {beside && (
             <div className="tp-side-strip">

@@ -343,11 +343,11 @@ export function StripButton({
 
 /**
  * Whether a phone's board (its own box, sized by the page) leaves room beside it in `box` for the move strip
- * upright (`beside`), and for its buttons in a column of their own too (`wide`), rather than under it. Only
- * once you've made the board smaller with its grip (`scale` under 1): at full size the strip stays under it,
- * even where the screen's height leaves room at its sides, so where it goes is your choice, as in the builder.
+ * upright (`beside`), and for its buttons in a column of their own too (`wide`), rather than under it: as
+ * soon as there's room, at full size too where the screen's height keeps the board narrower than the screen.
+ * `taken`: room beside the board already used (e.g. Stockfish's bar and its gap).
  */
-export function useStripBeside(box: RefObject<HTMLElement | null>, board: RefObject<HTMLElement | null>, scale = 1) {
+export function useStripBeside(box: RefObject<HTMLElement | null>, board: RefObject<HTMLElement | null>, taken = 0) {
   const [state, setState] = useState({ beside: false, wide: false });
   useLayoutEffect(() => {
     const b = box.current;
@@ -357,7 +357,7 @@ export function useStripBeside(box: RefObject<HTMLElement | null>, board: RefObj
     const check = () => {
       // (Room for the strip, upright, and the gap; then also for the buttons' own column on the board's other
       // side and its gap: the builder's sizes, PhoneStudio's SIDE_WHEEL 54 and SIDE_BUTTONS_COL 44.)
-      const room = scale < 1 ? b.clientWidth - bd.getBoundingClientRect().width : 0;
+      const room = b.clientWidth - bd.getBoundingClientRect().width - taken;
       set(room >= 8 + 54, room >= 8 + 54 + 8 + 44);
     };
     const ro = new ResizeObserver(check);

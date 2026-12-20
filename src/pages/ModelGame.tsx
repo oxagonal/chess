@@ -201,7 +201,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   });
   // On a phone, the move strip beside the board when it's small enough (on your thumb's side), else under it.
   const phoneBox = useRef<HTMLDivElement>(null);
-  const { beside, wide: besideWide } = useStripBeside(phoneBox, boardSize.boardRef, boardSize.scale);
+  const { beside, wide: besideWide } = useStripBeside(phoneBox, boardSize.boardRef);
   const thumbRight = useSettings().thumbRight;
 
   const arrows: Arrow[] = shown !== null && !looking && ucis[shown] ? [{ uci: ucis[shown], brush: 'green' }] : [];

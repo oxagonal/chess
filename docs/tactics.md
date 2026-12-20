@@ -31,7 +31,7 @@ Puzzles, and the mistakes from your games as puzzles.
   the board: find the rest and it's a soft pass (✓~), a wrong move a miss. Unchecking "Write the line first"
   gives move-by-move solving. Afterwards the puzzle is a small study: the game from move 1 with the players'
   names, titles and ratings, Stockfish (at the top, where every board has it: on a phone the studio's row above
-  the board, on a computer the top of the column beside it), any move you like. After a miss: one tap for why (didn't see the
+  the board with its bar upright on the board's left, as in the builder; on a computer the top of the column beside it), any move you like. After a miss: one tap for why (didn't see the
   move · missed their defense · miscalculated · didn't calculate far enough · misjudged the end · rushed), then you replay the solution
   yourself — your moves, their replies played for you, a hint arrow when you go wrong — before the next
   puzzle; doing it sticks better than watching it. The missed puzzle then comes back to solve again cold,
@@ -59,7 +59,7 @@ Puzzles, and the mistakes from your games as puzzles.
   Lichess puzzle rating and, if you let them, count toward it. Every puzzle is kept in your history with
   the time it took (synced), for the balance of the three. On a phone a block is one screen, like training:
   the block's bar (with the way back to the home), the board as big as the screen allows (your clock in your
-  player strip), the move strip under it (a wheel, as in the builder: a flick back through your line stops at the puzzle's position, and scrolling again goes on into the game), a box with what to do and your line, and the buttons where the board
+  player strip), the move strip under it or, where there's room, beside it (a wheel, as in the builder: a flick back through your line stops at the puzzle's position, and scrolling again goes on into the game), a box with what to do and your line, and the buttons where the board
   layout puts them (Settings → Board: small icons at the strip's end in Compact, named in a bar along the bottom
   with the arrows in the others): Check, Take back beside it, Solution at the far end. "Show the solution?" takes
   their place while it asks. After the first puzzle of a session, what to do is one line. After a miss the box

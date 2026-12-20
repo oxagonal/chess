@@ -653,6 +653,11 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 /* Once a puzzle is over, Stockfish's row (the studio's) sits above the board: its height (--pp-engine, measured)
    comes out of the board's allowance, so the board is smaller only where the screen is too short for both. */
 .pp-board { flex: none; align-self: center; width: calc(min(100cqw, max(160px, 100cqh - var(--pp-reserve) - var(--pp-engine, 0px))) * var(--board-scale, 1)); display: flex; flex-direction: column; gap: 4px; }
+/* Stockfish's bar on the board's left once a puzzle is over (as in the builder): the board gives up its width,
+   and the bar runs alongside the board itself, between the players' rows. */
+.pp-board-pair { flex: none; display: flex; gap: 8px; justify-content: center; }
+.puzzle-phone.pp-bar .pp-board { width: calc(min(100cqw - 26px, max(160px, 100cqh - var(--pp-reserve) - var(--pp-engine, 0px))) * var(--board-scale, 1)); }
+.pp-evalbar { flex: none; width: 18px; display: flex; flex-direction: column; padding: 30px 0; box-sizing: content-box; }
 .pp-engine { flex: none; }
 .pp-board > .player-strip { min-height: 26px; padding-top: 2px; padding-bottom: 2px; font-size: 13px; }
 .pp-info { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }

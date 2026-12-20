@@ -103,9 +103,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   smaller still, the strip stays alone on your thumb's side and the buttons move to a column on the board's
   other side, low down: the board sits nearer your thumb, so its far edge is in reach, and the buttons are
   within reach across it. There's no bottom bar (in Compact; the other layouts put these buttons in theirs, and only
-  the strip goes beside a smaller board). Training, model games, puzzles and game review do the same, and only
-  once you've made the board smaller: at full size the strip stays under it, even where the screen's height leaves
-  room at its sides. The
+  the strip goes beside a smaller board). Training, model games, puzzles and game review do the same, at full
+  size too where the screen's height keeps the board narrower than the screen and leaves room at its side. The
   **material** each side is up
   sits at the two ends of the evaluation bar's column (the board's top side at the top), stacked, taking room
   from the bar only when a side is up something: one icon per kind of piece with a small count, the three

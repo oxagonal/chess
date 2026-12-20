@@ -293,9 +293,7 @@ export function PhoneStudio({
   const barMaterial = material && side ? material('bar') : undefined;
   const rowMaterial = material && !side ? material('row') : undefined;
   const besideRoom = room - (barShown ? SIDE_BAR + 6 : 0) - 6;
-  // (Only once you've made the board smaller with the grip: at full size the strip and buttons stay under it,
-  // even where the screen's height leaves room at its sides.)
-  const beside = !typing && scale < 1 && (strip ? besideRoom >= SIDE_WHEEL : !!controls && besideRoom >= SIDE_BUTTONS);
+  const beside = !typing && (strip ? besideRoom >= SIDE_WHEEL : !!controls && besideRoom >= SIDE_BUTTONS);
   const split = beside && !!strip && !!(extras || controls) && besideRoom >= SIDE_SPLIT;
   const saveScale = (v: number) => {
     try {
