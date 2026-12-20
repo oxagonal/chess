@@ -18,7 +18,7 @@ import { logActivity } from '../services/activity';
 import { href } from '../router';
 import { StopRuleCard } from '../components/StopRuleCard';
 import { LookBack } from '../components/LookBack';
-import { useToday, type TodayId } from '../components/TodayCard';
+import { useToday } from '../components/TodayCard';
 import { nextEndgameHref, startPuzzlesHref } from '../services/exercises';
 import { YourDays } from './PlanDays';
 import { ReviewPicks } from '../components/ReviewPicks';
@@ -594,11 +594,12 @@ function WeekPlan({
   const todaySteps = useToday();
   const focus = useSettings().studyFocus;
   const startHref = (third: Third): string | undefined => {
-    const step = (id: TodayId) => todaySteps?.find((x) => x.id === id)?.href;
-    if (third === 'tactics') return step('puzzles') ?? startPuzzlesHref();
-    if (third === 'games') return step('game') ?? href('games');
-    if (focus === 'openings') return step('openings') ?? href('repertoire');
-    if (focus === 'endgames') return step('endgame') ?? nextEndgameHref();
+    const step = todaySteps?.find((x) => x.id === third)?.href;
+    if (step) return step;
+    if (third === 'tactics') return startPuzzlesHref();
+    if (third === 'games') return href('games');
+    if (focus === 'openings') return href('repertoire');
+    if (focus === 'endgames') return nextEndgameHref();
     return undefined;
   };
   const planned = (onlyToday ? sorted : slots).reduce((s, x) => s + x.minutes, 0);

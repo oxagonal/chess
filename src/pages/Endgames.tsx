@@ -1330,7 +1330,7 @@ function Drill({
               {sourceEl && <div className="small">{sourceEl}</div>}
               {helpedEl}
               {writeNoteEl}
-              {over && !demo && <TodayNext after="endgame" className="small" />}
+              {over && !demo && <TodayNext after="study" className="small" />}
             </div>
             <div className="pp-actions">
               {demo ? (
@@ -1408,7 +1408,7 @@ function Drill({
           {helpedEl}
           {writeNoteEl}
         </div>
-        {over && !demo && <TodayNext after="endgame" className="small" />}
+        {over && !demo && <TodayNext after="study" className="small" />}
       </div>
     </div>
   );

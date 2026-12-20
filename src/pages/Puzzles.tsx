@@ -891,7 +891,7 @@ function BlockProgress({ b, current, review, back }: { b: Block; current: boolea
  */
 function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; onAnother: () => void }) {
   const settings = useSettings();
-  const nextToday = useTodayNext('puzzles');
+  const nextToday = useTodayNext(b.mode === 'games' ? 'games' : 'tactics');
   const phone = useMediaQuery(PHONE_QUERY);
   const laidOut = (body: ReactNode, actions: ReactNode) =>
     phone ? (
@@ -1033,7 +1033,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           </>
         )}
       </div>
-      {nextToday === null && <TodayNext after="puzzles" className="small" />}
+      {nextToday === null && <TodayNext after={b.mode === 'games' ? 'games' : 'tactics'} className="small" />}
       {!phone && <div className="row">{actions}</div>}
     </div>,
     actions,

@@ -1530,7 +1530,7 @@ function SessionDone({
       <div className="hero session-done-head">
         <h1>Session complete</h1>
         <p className="session-summary">{sessionSummary(answered.size, [...new Set(missed)])}.</p>
-        <TodayNext after="openings" className="small" />
+        <TodayNext after="study" className="small" />
         {!phone && actions}
       </div>
       <SessionCards played={played} reps={setup.reps} />

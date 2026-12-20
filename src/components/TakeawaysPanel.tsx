@@ -28,7 +28,7 @@ export function DoneReviewing({ game, takeaways }: { game: StoredGame; takeaways
     return (
       <span className="done-next">
         <span>Reviewed.</span> <NextGameLink except={game.id} />
-        <TodayNext after="game" className="small" />
+        <TodayNext after="games" className="small" />
       </span>
     );
   return (

@@ -8,15 +8,17 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   chapter* adds a small Italian Game and Caro-Kann to try everything on. *Optional extras*: sync between devices
   (a GitHub token with only the gist box ticked), the YouTube key, adding it to a phone's home screen, and where
   the data lives. For a new person it comes first on Home; Hide puts it away (Settings → Data brings it back).
-- **Today** (Home) — the day's training as one list with one button, puzzles first: a block of puzzles (with
-  the ones to solve again, and your tactics time this week against its share), then game review (the latest
-  game you haven't reviewed, then the one before it, until you've done the day's number, 3 unless you change
-  it in Settings), then the opening moves that are due
-  (new moves only once those are done, so a backlog doesn't grow), and an endgame when one is due. Each step
-  says how big it is and checks itself off once it's done (a block's worth of puzzles today, the day's
-  game reviews, nothing due), and the button goes to the next one. Something you started and left (a training
-  session, a puzzle block, an endgame drill) turns its step into Resume, and the end of each step offers the
-  next one on the list: a puzzle block's main button is the next thing today, not more puzzles.
+- **Today** (Home) — the day's training as the three thirds of the 1/3 rule, each sized by time so the list
+  weighs them as the plan does: today's planned time (your week plan's slots for today, else a seventh of your
+  weekly hours, a third each), and a bar per third with the time recorded today against its share. **Tactics**
+  (puzzles, or *Solve again* for the ones you missed) and **Study** (your study focus first: the opening moves
+  that are due, then new ones only once those are done, so a backlog doesn't grow; or the endgames or positional
+  play instead) check themselves off once their share of time is in. **Your games** checks off once today's picked
+  games are reviewed (3 a day unless you change it in Settings), or when none are left, since playing fills that
+  third's time by itself (*Your mistakes* is the other choice there). One button goes to the next third not done.
+  Something you started and left (a training session, a puzzle block, an endgame drill) turns its third into
+  Resume, and the end of each step offers the next third on the list (the same one again if its time isn't in
+  yet): a puzzle block's main button is the next thing today, not more puzzles.
 - **Each color at a glance** (Home, under Today) — how much of your games go down lines you know well, the
   chapters that need work and one thing to do next: the top item of the overview's *From your games* for that
   color, as "From your games: Italian · answer 6...h6" (or *review 5...a6* where you forgot your move, *extend

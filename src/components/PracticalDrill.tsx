@@ -311,7 +311,7 @@ function Practical({
       {over && drill.game && (
         <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />
       )}
-      {over && <TodayNext after="endgame" className="small" />}
+      {over && <TodayNext after="study" className="small" />}
     </>
   );
   const helpButtons = [
