@@ -66,19 +66,27 @@ export function YouTubeSettings() {
             <a href="https://console.cloud.google.com/" target="_blank" rel="noreferrer">
               console.cloud.google.com
             </a>{' '}
-            and make a project (no billing needed).
+            and sign in with a Google account. Make a project: the project menu at the top → <i>New project</i>, any name → <i>Create</i> (no
+            billing needed).
           </li>
           <li>
-            In <i>APIs &amp; Services → Library</i>, find <b>YouTube Data API v3</b> and press <i>Enable</i>.
+            In <i>APIs &amp; Services → Library</i>, search for <b>YouTube Data API v3</b>, open it and press <i>Enable</i>.
           </li>
           <li>
             In <i>APIs &amp; Services → Credentials</i>, choose <i>Create credentials → API key</i>.
           </li>
           <li>
-            Restrict it (so it’s no use to anyone else): under <i>Application restrictions</i> choose <i>Websites</i> and add{' '}
-            <code>{origin}/*</code>; under <i>API restrictions</i> choose <i>Restrict key</i> and tick only <i>YouTube Data API v3</i>. Save.
+            Restrict it, so it’s no use to anyone else: under <i>Application restrictions</i> choose <i>Websites</i>, press <i>Add</i> and enter{' '}
+            <code>{origin}/*</code>; under <i>API restrictions</i> choose <i>Restrict key</i> and tick only <i>YouTube Data API v3</i>. Then{' '}
+            <i>Create</i> (or <i>Save</i>, if Google made the key first: open it from the list to restrict it).
           </li>
-          <li>Paste the key below.</li>
+          <li>
+            Copy the key (it starts with <code>AIza</code>) and paste it below.
+          </li>
+          <li>
+            Add a few channels below (tap a suggestion), then press <i>Update the index now</i>. The builder’s <i>Videos</i> pane then shows
+            videos about the position (on a phone it's a tab; on a computer, add it with a pane's <b>+</b>).
+          </li>
         </ol>
         <p className="muted small">
           Google gives each project 10,000 units a day, free. Indexing a channel takes about 2 units per 50 videos (a channel with 2,000

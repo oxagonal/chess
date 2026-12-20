@@ -299,7 +299,8 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
       {games.length === 0 ? (
         <Empty>
           No games yet. Once your Lichess or Chess.com username is in <a href={href('settings')}>Settings</a>, they download here, or{' '}
-          <a href={href('games/new')}>add a game you played over the board</a>.
+          <a href={href('games/new')}>add a game you played over the board</a>. Each one then shows where it left your prep, with a short
+          review, and your mistakes come back as puzzles.
         </Empty>
       ) : (
         <>

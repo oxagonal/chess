@@ -3,7 +3,7 @@ import { checkToken, connect, currentToken, disconnect, runSync, startFreshGist,
 import { href } from '../router';
 import { timeAgo } from './ui';
 
-const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Chess%20Prep%20sync';
+const TOKEN_URL = 'https://github.com/settings/tokens/new?scopes=gist&description=Tabiya%20sync';
 
 function statusText(st: SyncStatus): string {
   if (st.state === 'syncing') return 'Syncing…';
@@ -144,14 +144,25 @@ export function SyncPanel({ embedded = false }: { embedded?: boolean }) {
       </p>
       <ol className="steps small">
         <li>
+          No GitHub account? Make one at{' '}
+          <a href="https://github.com/signup" target="_blank" rel="noreferrer">
+            github.com
+          </a>{' '}
+          (free).
+        </li>
+        <li>
           <a href={TOKEN_URL} target="_blank" rel="noreferrer">
             Create a GitHub token
-          </a>{' '}
-          (the link selects the one permission it needs, <b>gist</b>). Set <i>Expiration</i> to <i>No expiration</i> so sync keeps working, then
-          click <i>Generate token</i> and copy it.
+          </a>
+          : the page opens with the one box it needs, <b>gist</b>, ticked (leave the others empty). Set <i>Expiration</i> to{' '}
+          <i>No expiration</i> so sync keeps working, then press <i>Generate token</i> at the bottom and copy the token (it starts with{' '}
+          <code>ghp_</code>; GitHub shows it only once).
         </li>
-        <li>Paste it here and connect.</li>
-        <li>On your other device, open Tabiya → Settings and paste the same token.</li>
+        <li>Paste it here and press Connect.</li>
+        <li>
+          On your other device, open Tabiya → Settings → Connections and paste the same token (<i>Copy token for another device</i>, here once
+          connected, copies it).
+        </li>
       </ol>
       <div className="row">
         <input
