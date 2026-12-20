@@ -114,7 +114,12 @@ export function PositionalPage(_: PageProps) {
           Reading your games: {read.done.toLocaleString()} of {read.total.toLocaleString()}…
         </div>
       )}
-      {games && !games.length && <div className="muted">No games in this period yet.</div>}
+      {games && !games.length && (
+        <div className="muted">
+          No games in this period yet. They come from the <a href={href('games')}>Games</a> tab, once your Lichess or Chess.com username is in
+          Settings.
+        </div>
+      )}
       <div className="col struct-list" style={{ gap: 10 }}>
         {groups.map((g) => {
           const k = `${g.you}|${g.key}`;

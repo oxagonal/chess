@@ -142,7 +142,10 @@ export function RepertoireHub({
       )}
       {wizard && <ImportWizard chapters={chapters} onClose={() => setWizard(false)} />}
       {!scopeId ? (
-        <Empty>No chapters yet — add one with New chapter, import a Lichess study, or open all White and start playing moves.</Empty>
+        <Empty>
+          No chapters yet. Paste your moves as PGN or bring in a Lichess study with Import, or make a New chapter and play its moves on the board.
+          Just looking? Home’s Getting started has a sample chapter.
+        </Empty>
       ) : (
         <MapTraining>
           {(train) => (
@@ -458,7 +461,8 @@ function MapView({
       <>
         {chapter && <ModelGamesPanel chapter={chapter} />}
         <Empty>
-          No lines here yet — add moves in the <a href={href(`repertoire/${scope.kind === 'repertoire' ? scope.color : scope.id}`)}>builder</a>.
+          No lines here yet. Play the moves on the board in the <a href={href(`repertoire/${scope.kind === 'repertoire' ? scope.color : scope.id}`)}>builder</a> and
+          press + Add line, or paste them as PGN with Import (at the top).
         </Empty>
         {chapters_}
         {sets}

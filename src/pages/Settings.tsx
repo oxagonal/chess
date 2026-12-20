@@ -109,7 +109,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
         </label>
         <SyncPanel embedded />
         <p className="muted small">
-          {synced ? 'Everything is stored in this browser and synced through your GitHub gist.' : 'Everything is stored in this browser only (IndexedDB).'}{' '}
+          {synced ? 'Everything is stored in this browser and synced through your GitHub gist.' : 'Everything is stored in this browser only.'}{' '}
           Usernames are only sent to lichess.org / chess.com to download your games. The Lichess connection stays on this device (never synced
           or in backups) and is only sent to lichess.org.
         </p>
@@ -154,8 +154,9 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
       <div className="panel col" id="set-rating">
         <h2>Your rating & move probabilities</h2>
         <p className="muted small">
-          Used for “1 in N games” coverage and the Lichess explorer tab. Chess.com has no public opening database, so Chess.com ratings are
-          converted to the equivalent Lichess bands (approximate). Alternatively use your own imported games as the source.
+          So the explorer and the coverage (“1 in N games”) count the moves played by people at your level. Type your rating, or press{' '}
+          <i>Detect from my account</i> once your username is in Connections. The explorer's games are Lichess's, so a Chess.com rating is
+          converted to Lichess's (roughly). Or use your own downloaded games as the source, below.
         </p>
         <div className="row">
           <label className="field">

@@ -61,6 +61,9 @@ export function HomePage() {
     coverage: coverageCount ?? 0,
   };
   const allDone = guide.chapters > 0 && guide.learned > 0 && guide.accounts && guide.games > 0 && guide.coverage > 0;
+  // First on Home until the first moves are learned (a chapter made, or the sample, shouldn't send it down
+  // the page while its next step, Learn, is the one to do); after Today from then on.
+  const guideFirst = !guide.chapters || !guide.learned;
 
   return (
     <div className="col" style={{ gap: 16 }}>
@@ -68,7 +71,7 @@ export function HomePage() {
       <TiltNote />
       <WatchNote />
       {/* (Someone new: the guide first.) */}
-      {!reps.length && !settings.hideGettingStarted && <GettingStarted {...guide} />}
+      {guideFirst && !settings.hideGettingStarted && <GettingStarted {...guide} />}
       <TodayCard />
       {learned > 0 && (
         <div className="muted small home-tally">
@@ -76,7 +79,7 @@ export function HomePage() {
         </div>
       )}
 
-      {reps.length > 0 && !allDone && !settings.hideGettingStarted && <GettingStarted {...guide} />}
+      {!guideFirst && !allDone && !settings.hideGettingStarted && <GettingStarted {...guide} />}
 
       {reps.length > 0 && <RepertoireAtAGlance toTrain={toTrain} />}
 

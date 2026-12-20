@@ -48,9 +48,10 @@ export function LichessAccount() {
       {status.error && <div className="error">{status.error}</div>}
       {!connected && (
         <div className="muted small">
-          Connecting fills in your username and is required for the Lichess opening explorer. It asks to read your studies (so
-          private and unlisted ones can be imported) and to read and record your puzzles — the Tactics tab picks them at your rating,
-          and counts your results on Lichess only if you let it.
+          Connect Lichess takes you to lichess.org: sign in (a free account), approve Tabiya and you come straight back, with no key to copy;
+          Tabiya never sees your password. It brings your Lichess games, the full opening explorer and master games. It asks to read your
+          studies (so private and unlisted ones can be imported) and to read and record your puzzles: the Tactics tab picks them at your
+          rating, and counts your results on Lichess only if you let it.
         </div>
       )}
     </div>

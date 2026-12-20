@@ -23,7 +23,7 @@ import { Empty, ProgressBar } from '../components/ui';
 import { PHONE_QUERY, useActivityClock, useCards, useLearnedToday, useMediaQuery, startOfToday } from '../hooks';
 import { LineCard } from '../components/LineCard';
 import { mapLine } from '../lib/map';
-import { colorName, loadScopeGraph, scopeIdsFor, useChaptersAndSets, type Scope } from '../db/scopes';
+import { loadScopeGraph, scopeIdsFor, useChaptersAndSets, type Scope } from '../db/scopes';
 import { coverageFor, learnedTodayCount, loadScopeCounts, metPositions, trainedCards } from '../db/training';
 import { EXTRA_BATCH, startSession } from '../components/SessionButtons';
 import { cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
@@ -260,7 +260,9 @@ function SessionLoader({
           const ids = movesForLine(graph, at);
           pool = pool.filter((c) => ids.has(c.id));
         }
-        if (s.trainOnlyLikely && !cov) notes.push(`No Coverage run for ${colorName(rep.color)} yet, so all of “${rep.name}” is included.`);
+        // (Only where it has moves for this session: an empty color's note would only puzzle someone new.)
+        if (s.trainOnlyLikely && !cov && pool.length)
+          notes.push(`Every move of “${rep.name}” is included: how often its lines come up in games isn't worked out yet.`);
         queue.push(...orderCards(pool, graph, cov?.probs));
       }
       if (weakest.length) {
@@ -291,7 +293,7 @@ function SessionLoader({
         {mode === 'review'
           ? 'Nothing due right now 🎉'
           : mode === 'learn'
-            ? 'No new moves to learn (or the daily limit is reached).'
+            ? 'No new moves to learn: there are no lines here yet, or today’s new moves are done (how many a day: Settings → Training).'
             : 'Nothing to drill here yet — learn some moves first.'}
         <div style={{ marginTop: 12 }}>
           <a className="btn" href={mapHref(repParam)}>

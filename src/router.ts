@@ -79,15 +79,19 @@ export const previousHash = () => previous;
 
 export function useRoute(): Route {
   const [route, setRoute] = useState(parse);
+  const [start] = useState(() => window.location.hash);
   useEffect(() => {
     const on = () => setRoute(parse());
     window.addEventListener('hashchange', on);
     window.addEventListener(REPLACED, on);
+    // A page's effects run before this one on the first render, so an address it changed in place then
+    // (a training link given its `t`, opened straight from a bookmark) went out before anyone listened.
+    if (window.location.hash !== start) on();
     return () => {
       window.removeEventListener('hashchange', on);
       window.removeEventListener(REPLACED, on);
     };
-  }, []);
+  }, [start]);
   return route;
 }
 

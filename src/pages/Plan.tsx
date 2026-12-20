@@ -65,7 +65,12 @@ export function PlanPage() {
 
   return (
     <div className="col plan-page" style={{ gap: 14 }}>
-      <h1 style={{ margin: 0 }}>Plan</h1>
+      <div className="col" style={{ gap: 4 }}>
+        <h1 style={{ margin: 0 }}>Plan</h1>
+        <p className="muted" style={{ margin: 0 }}>
+          Your training week, a third each for tactics, your games and study: plan when, play by a stop rule, and see how it went.
+        </p>
+      </div>
       <WeekPlan
         slots={settings.planSlots}
         activities={weekActivities}

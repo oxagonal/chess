@@ -96,8 +96,9 @@ export function GettingStarted({
           title="Make your first chapter"
           how={
             <>
-              In Openings (Study → Openings), <b>+ New chapter</b>: pick White or Black, then paste the lines (PGN, or moves from a course, a book or your
-              notes), import a Lichess study, or play the moves on the board in the builder. Not sure yet? Try a sample chapter first.
+              Have your moves written down (a book, a course, your notes, a Lichess study)? In Openings, tap <b>Import</b> and paste them as PGN (
+              <i>1. e4 e5 2. Nf3 Nc6</i>): each game becomes a chapter. Or <b>+ New chapter</b>: pick White or Black, open it in the builder, play the
+              moves on the board and press <b>+ Add line</b>. Not sure yet? Try a sample chapter (delete it later from its ⋯ menu).
             </>
           }
           go={
@@ -127,8 +128,8 @@ export function GettingStarted({
           title="Learn its moves"
           how={
             <>
-              <b>Learn</b> shows each new move of yours on the board, then has you play it from memory. <b>Review</b> brings moves back just as you're
-              about to forget them (spaced repetition): a few minutes a day.
+              <b>Learn</b> shows each new move of yours with an arrow: play it on the board, then the whole line again from memory. <b>Review</b>{' '}
+              brings moves back just before you'd forget them (spaced repetition): a few minutes a day.
             </>
           }
           go={
@@ -145,13 +146,19 @@ export function GettingStarted({
           title="Your accounts and rating"
           how={
             <>
-              In Settings: your <b>Chess.com username</b> or <b>Connect Lichess</b> (for your games, and puzzles rated on Lichess), and{' '}
-              <b>your rating</b>, so the explorer and the coverage use games at your level. Only lichess.org and chess.com see your username.
+              <b>Connect Lichess</b> (a free account): sign in on lichess.org and approve Tabiya, which never sees your password. That brings
+              your Lichess games, the full opening explorer, master games and puzzles at your rating. Playing on Chess.com? Just type your{' '}
+              <b>username</b>. Then <b>your rating</b>, or <i>Detect from my account</i>, so the explorer shows the moves played at your level.
             </>
           }
           go={
             <button className="small primary" onClick={() => navigate('settings', { go: 'set-connections' })}>
-              Settings
+              Accounts
+            </button>
+          }
+          extra={
+            <button className="small" onClick={() => navigate('settings', { go: 'set-rating' })}>
+              Your rating
             </button>
           }
         />
@@ -159,7 +166,12 @@ export function GettingStarted({
           next={next === 3}
           done={games > 0}
           title="Bring in your games"
-          how={<>The Games tab downloads your recent games, shows where you left your prep, and has a review for each.</>}
+          how={
+            <>
+              Once your username is in Settings, the Games tab downloads your recent games, shows where each one left your prep, and has a short
+              review for each. Games played over the board can be added by hand.
+            </>
+          }
           go={
             <a className="btn small primary" href={href('games')}>
               Games
@@ -172,8 +184,9 @@ export function GettingStarted({
           title="Fill your gaps"
           how={
             <>
-              The Openings overview works out the positions you'll meet often enough to prepare (Coverage) and lists the gaps; <b>Next gap</b> in the
-              builder takes you from one to the next.
+              Tabiya looks up how often each position in your chapters comes up in games at your rating, and lists the common replies your lines don't
+              answer yet (the gaps) in the Openings overview. <b>Next gap</b> in the builder takes you from one to the next. This ticks itself once
+              it has looked.
             </>
           }
           go={
@@ -189,25 +202,27 @@ export function GettingStarted({
         <summary>Optional extras</summary>
         <ul>
           <li>
-            <b>Sync between your devices</b> (free and private): Settings → Connections → Sync. Make a GitHub token with only the <i>gist</i> box
-            ticked (the link there opens GitHub's page with it ticked), paste it, then do the same on your other device. Your data is kept in a
-            private gist on your own GitHub account.{' '}
+            <b>Sync between your devices</b> (free and private): it needs a free GitHub account. In Settings → Connections → Sync, the link opens
+            GitHub's token page with only the <i>gist</i> box ticked: generate the token, copy it, paste it into Tabiya, then paste the same token
+            on your other device. Your data is kept in a secret gist in your own GitHub account.{' '}
             <button className="linklike" onClick={() => navigate('settings', { go: 'set-connections' })}>
               Open it
             </button>
           </li>
           <li>
-            <b>YouTube videos about the position</b>: a free YouTube Data API key (about five minutes; the steps are in Settings).{' '}
+            <b>YouTube videos about the position</b>: a free YouTube Data API key from Google (about five minutes, step by step in Settings) and a
+            few channels.{' '}
             <button className="linklike" onClick={() => navigate('settings', { go: 'set-videos' })}>
               Open it
             </button>
           </li>
           <li>
-            <b>On a phone, add it to your home screen</b>: in Safari, Share → <i>Add to Home Screen</i> (Chrome: ⋮ → <i>Add to Home screen</i>).
-            It then opens full screen, like an app.
+            <b>On a phone, add it to your home screen</b>: in Safari, Share (behind ⋯ on newer iPhones) → <i>Add to Home Screen</i>; in Chrome, ⋮ →{' '}
+            <i>Add to Home screen</i>. It then opens full screen, like an app.
           </li>
           <li>
-            <b>Your data</b> lives in this browser only (unless you sync). Settings → Data → <i>Export backup</i> saves a copy.
+            <b>Your data</b> lives in this browser only (unless you sync): clearing the browser's site data deletes it. Settings → Data →{' '}
+            <i>Export backup</i> saves a copy as a file.
           </li>
         </ul>
       </details>
