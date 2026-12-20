@@ -55,7 +55,8 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
   const gameCount = useLiveQuery(() => db.games.where('source').anyOf('lichess', 'chesscom').count(), []);
   const [msg, setMsg] = useState<string | null>(null);
   const [detected, setDetected] = useState<string | null>(null);
-  const synced = useSyncStatus().connected;
+  const sync = useSyncStatus();
+  const synced = sync.connected;
   if (!s.loaded) return null;
   const set = (patch: Partial<AppSettings>) => updateSettings(patch);
 
@@ -109,7 +110,9 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
         </label>
         <SyncPanel embedded />
         <p className="muted small">
-          {synced ? 'Everything is stored in this browser and synced through your GitHub gist.' : 'Everything is stored in this browser only.'}{' '}
+          {synced
+            ? `Everything is stored in this browser and synced through your ${sync.kind === 'account' ? 'Tabiya account' : 'GitHub gist'}.`
+            : 'Everything is stored in this browser only.'}{' '}
           Usernames are only sent to lichess.org / chess.com to download your games. The Lichess connection stays on this device (never synced
           or in backups) and is only sent to lichess.org.
         </p>

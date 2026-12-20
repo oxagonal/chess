@@ -1,8 +1,8 @@
 // Cloudflare (Workers static assets). The app is a static site: `npm run build` writes dist/, and
 // `npx wrangler deploy` uploads it. Cloudflare's Git integration runs both on every push to `main`.
 // Hash-based routing (#/…) means no SPA fallback or redirects are needed. The app's files are served
-// first; anything else (/api/stop, the phone stop check; /api/push/…, the stop watcher) goes to the Worker
-// in worker/index.ts.
+// first; anything else (/api/stop, the phone stop check; /api/push/…, the stop watcher; /api/account/…, Sign in
+// with Lichess and device sync) goes to the Worker in worker/index.ts.
 {
   "name": "chess",
   "compatibility_date": "2026-11-01",
@@ -12,8 +12,15 @@
     "binding": "ASSETS"
   },
   // The stop watcher (/api/push/…): one Durable Object per phone that asked to be told while it plays.
+  // Accounts (/api/account/…): one per Lichess username, holding that account's synced data and sessions.
   "durable_objects": {
-    "bindings": [{ "name": "STOP_WATCH", "class_name": "StopWatch" }]
+    "bindings": [
+      { "name": "STOP_WATCH", "class_name": "StopWatch" },
+      { "name": "ACCOUNT", "class_name": "Account" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StopWatch"] }]
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["StopWatch"] },
+    { "tag": "v2", "new_sqlite_classes": ["Account"] }
+  ]
 }

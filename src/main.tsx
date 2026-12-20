@@ -8,7 +8,7 @@ import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { reloadForNewVersion } from './lib/staleChunk';
 import { completeLichessLogin } from './services/lichessAuth';
-import { startAutoSync } from './services/cloudSync';
+import { signIn, startAutoSync } from './services/cloudSync';
 import { creditPracticedMoves } from './services/practiceCredit';
 import { startAutoCoverage } from './services/autoCoverage';
 import { startBackgroundReview } from './services/backgroundReview';
@@ -28,7 +28,8 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
 // Safari can lose the connection to the database while the app is in the background: get it back.
 watchConnection(db);
 // Back from lichess.org's "Connect Lichess" page? Must run before the first render (it fixes the URL).
-completeLichessLogin();
+// From Sign in with Lichess: the new token signs this device in to sync too.
+void completeLichessLogin().then((r) => (r?.then === 'signin' ? signIn(r.token).catch(() => {}) : undefined));
 // Ask the browser not to evict our IndexedDB data when the device is low on space.
 navigator.storage?.persist?.().catch(() => {});
 // Sync with your other devices (if connected in Settings) — then, up to date, one-time fixes.

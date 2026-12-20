@@ -176,8 +176,10 @@ export interface AppSettings {
    * tilt flag, and the phone check that runs when you open the Chess.com app.
    */
   stopRule: StopRule;
-  /** The secret gist the phone check reads your stop rule from (in your GitHub account, via sync). */
+  /** The secret gist the phone check reads your stop rule from (in your GitHub account, via gist sync). */
   stopGist?: string;
+  /** The key of your stop rule's copy in your account (signed in with Lichess): the phone check's link carries it. */
+  stopKey?: string;
   /**
    * Your YouTube Data API key, for the video finder (made in Google Cloud and restricted to this
    * site's address and the YouTube Data API). Syncs with the rest: it only works from this site.

@@ -8,13 +8,12 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   paste PGN with *Import* (each game becomes a chapter), or *+ New chapter* and play the moves in the builder,
   then *+ Add line*; *Try a sample chapter* adds a small Italian Game and Caro-Kann to try everything on (deleted
   like any chapter, from its ⋯ menu). The accounts step says what Connect Lichess does (sign in on lichess.org and
-  approve; no key to copy) and has buttons to Accounts and to your rating. *Optional extras*: sync between devices
-  (a free GitHub account and a token with only the gist box ticked), the YouTube key and channels, adding it to a
+  approve; no key to copy) and has buttons to Accounts and to your rating. *Optional extras*: sign in with Lichess to sync
+  your devices (Settings → Sync, then the same on each device), the YouTube key and channels, adding it to a
   phone's home screen, and where the data lives. It comes first on Home until your first moves are learned, then
   after Today until its steps are done; Hide puts it away (Settings → Data brings it back). The key guides
-  themselves are where the keys go: Settings → Connections (Lichess, Chess.com, sync's token: make a GitHub
-  account, the link ticks *gist*, *No expiration*, copy the `ghp_…` token GitHub shows once) and Settings →
-  YouTube videos (a Google Cloud project, enable YouTube Data API v3, *Create credentials → API key* restricted
+  themselves are where the keys go: Settings → Connections (Lichess, Chess.com, Sign in with Lichess for sync)
+  and Settings → YouTube videos (a Google Cloud project, enable YouTube Data API v3, *Create credentials → API key* restricted
   to this site and that API, paste the `AIza…` key, add channels, *Update the index now*). Pages with nothing in
   them yet say what they're for and how to start.
 - **Today** (Home) — the day's training as the three thirds of the 1/3 rule, each sized by time so the list
@@ -94,7 +93,9 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   doesn't undo it, and it says how many games you've played since, how they went and how long it holds.
   Home tells you when you hit it, and your phone can too: an iPhone/iPad Shortcut runs when you open Chess.com, asks `/api/stop` about your
   latest Chess.com and Lichess games, and sends you back to the Home Screen if it says STOP. With device sync
-  on, the rule lives in a private gist that Tabiya keeps up to date, so you only ever change it in Tabiya.
+  on, the rule lives in your account (or, syncing through a gist, a private gist) and Tabiya keeps it up to date,
+  so you only ever change it in Tabiya. A device that moves from a gist to Sign in with Lichess gets a new link
+  (Plan says so): paste it into the Shortcut again.
   That check only runs when you open the app, so for the games you play without leaving it there's *Notify me
   when to stop*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) looks at
   your games every minute while you're playing (every 10 seconds once one more loss would hit your rule, with a
