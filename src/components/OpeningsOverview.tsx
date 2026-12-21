@@ -15,6 +15,8 @@ const CLOSE_PUSH = 50;
 export interface OverviewRequest {
   scope?: string;
   view?: string;
+  /** At its top (where From your games is), wherever it was left. */
+  top?: boolean;
   /** Changes with each request, so the same one asked again opens it again. */
   token: string;
 }
@@ -78,6 +80,7 @@ export function OpeningsOverview({
     setScope(request.scope ?? own);
     setView(request.view);
     setOpen(true);
+    if (request.top) requestAnimationFrame(() => panel.current?.querySelector('.ov-body')?.scrollTo({ top: 0 }));
   }, [request, own]);
   const lastSignal = useRef(openSignal);
   useEffect(() => {

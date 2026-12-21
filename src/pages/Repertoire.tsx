@@ -41,9 +41,9 @@ import { NoteText } from '../components/NoteText';
 import { linesInNote, turnNoteIntoLines } from '../db/noteLines';
 import type { NoteContext } from '../lib/noteMoves';
 import { EvalBar } from '../components/EvalBar';
-import { FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
+import { ChessableMenuItem, FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
 import { BoardControls, PaneButton, StepButtons, TOUCH_QUERY, useBoardWidth } from '../components/BoardControls';
-import { BoardBar, useBoardLayout, type BoardAction } from '../components/BoardButtons';
+import { BoardBar, SlimButtons, useBoardLayout, withCount, type BoardAction } from '../components/BoardButtons';
 import { RepertoireHub } from './MapPage';
 import { OpeningsOverview, OverviewPane, OverviewPull, OVERVIEW_ICON, type OverviewRequest } from '../components/OpeningsOverview';
 import { GAP_ICON } from '../components/icons';
@@ -61,7 +61,9 @@ import { MoveList, revealInBox, type SideLine } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { ColorPill, Empty, LineView, MenuGroup, MoreMenu } from '../components/ui';
 import { ThumbChoice } from '../components/ThumbChoice';
-import { BAR_ICONS, STEP_ICONS } from '../components/icons';
+import { BAR_ICONS, NAV_ICONS, STEP_ICONS } from '../components/icons';
+import { usePrepGames } from './PrepPayoff';
+import { useInboxRows } from './FromYourGames';
 import { backTarget, href, navigate, openScope, pageName, pageOf, replaceHash, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
 import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
@@ -426,6 +428,13 @@ export function Builder({
   const [flipped, setFlipped] = useState(false);
   // Bumped by ‹ on a phone: the Openings overview slides in.
   const [overviewSignal, setOverviewSignal] = useState(0);
+  // Your games (by the wheel, a phone): the overview at its top, From your games, for this chapter or color. (A
+  // request from the address after it wins again.)
+  const [askedOverview, setAskedOverview] = useState<OverviewRequest>();
+  useEffect(() => setAskedOverview(undefined), [sheet?.token]);
+  // How many places your recent games left these lines that you haven't dealt with yet (counted while Your games
+  // could show: see OpenFromGames), the last count kept meanwhile.
+  const [openInGames, setOpenInGames] = useState(() => openFromGamesSeen.get(repId) ?? 0);
   // The move whose annotation menu (symbols and note) is open, from a right-click.
   const [noteTarget, setNoteTarget] = useState<RepAnnotationTarget | null>(null);
   // Computers and tablets: a dockable "studio" (tabs, rows and columns you arrange; remembered per
@@ -1078,12 +1087,56 @@ export function Builder({
         </button>
       )
     ) : null;
+  // Once the line on the board is all in the chapter, + Add line has nothing to do: Train takes its place (from
+  // here: the due moves, else the new ones, else from memory), with Your games beside it while your recent games
+  // left these lines somewhere you haven't dealt with yet (the overview's From your games). Add line is back as
+  // soon as a move that isn't in the chapter is played.
+  const builtHere = phone && !zen && !onDone && !message && !missingUpToCursor && branchCounts.all > 0;
+  const fromHere = cursor > 0 ? ' from here' : colorMode ? ' in these chapters' : ' in this chapter';
+  const trainAction: BoardAction | undefined = !builtHere
+    ? undefined
+    : branchCounts.review
+      ? {
+          id: 'train',
+          label: `Train: review the ${plural(branchCounts.review, 'due move')}${fromHere}`,
+          short: 'Train',
+          icon: withCount(NAV_ICONS.train, branchCounts.review, 'due'),
+          onClick: () => navigate('train', { rep: rep.id, mode: 'review', at: key, t: String(Date.now()) }),
+        }
+      : branchCounts.learn
+        ? {
+            id: 'train',
+            label: `Train: learn the ${plural(branchCounts.learn, 'new move')}${fromHere}`,
+            short: 'Train',
+            icon: withCount(NAV_ICONS.train, branchCounts.learn, 'new'),
+            onClick: () => navigate('train', { rep: rep.id, mode: 'learn', at: key, t: String(Date.now()) }),
+          }
+        : {
+            id: 'train',
+            label: `Train: play from memory${cursor > 0 ? ' from here' : ''} (nothing is due: it plays your opponents' most popular moves and you answer)`,
+            short: 'Train',
+            icon: NAV_ICONS.train,
+            disabled: reach.loading && cursor > 0,
+            onClick: startMemory,
+          };
+  const gamesAction: BoardAction | undefined =
+    builtHere && openInGames > 0
+      ? {
+          id: 'yourgames',
+          label: `Your games: ${plural(openInGames, 'place')} your recent games left ${colorMode ? 'these chapters' : 'this chapter'} that you haven't dealt with yet`,
+          short: 'Your games',
+          icon: withCount(NAV_ICONS.games, openInGames, 'games'),
+          onClick: () => setAskedOverview({ scope: repId, view: 'overview', top: true, token: `games:${Date.now()}` }),
+        }
+      : undefined;
   // On a phone, + Add line sits in the bottom row (where Next gap was; Next gap is at the top): lit when the
   // line on the board isn't all in the chapter yet, with what it said after.
   const addControl =
     phone && !zen && !onDone ? (
       message ? (
         <span className="badge good add-msg">{message}</span>
+      ) : builtHere ? (
+        <SlimButtons actions={[trainAction, gamesAction]} />
       ) : (
         <StripButton
           className="add-btn"
@@ -1142,6 +1195,8 @@ export function Builder({
           Paste from your course
         </button>
       )}
+      {/* (Compact: its button by the wheel gives way to Train and Your games.) */}
+      {builtHere && !bars && <ChessableMenuItem pos={pos} ply={cursor} />}
       <div className="menu-sep" />
       {!onDone && (
         <MenuGroup label={colorMode ? 'These chapters' : 'This chapter'}>
@@ -1162,7 +1217,7 @@ export function Builder({
         <ThumbChoice className="menu-thumb" />
       </MenuGroup>
       <MenuGroup label="This position">
-        <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} />
+        <PositionMenuItems pos={pos} ply={cursor} orientation={orientation} chessable={!(builtHere && !bars)} />
       </MenuGroup>
       <div className="menu-note muted small">{counts}</div>
     </>
@@ -1756,7 +1811,7 @@ export function Builder({
         extras={
           !bars && (
             <>
-              {!zen && <FenButton slim pos={pos} ply={cursor} />}
+              {!zen && !builtHere && <FenButton slim pos={pos} ply={cursor} />}
               {gapStrip}
               {zen && <StripButton icon={BAR_ICONS.flip} label="Flip the board" onClick={() => setFlipped(!flipped)} />}
             </>
@@ -1778,7 +1833,8 @@ export function Builder({
               }}
               // (Stockfish has its own switch at the top, and Flip is in ⋯.)
               actions={[
-                addAction,
+                builtHere ? trainAction : addAction,
+                gamesAction,
                 onDone && { id: 'continue', label: doneLabel ?? 'Continue', short: (doneLabel ?? 'Continue').replace(/\s*→$/, ''), icon: BAR_ICONS.next, primary: true, onClick: onDone },
               ]}
               menu={zen ? <button onClick={() => setFlipped(!flipped)}>Flip the board</button> : phoneMenu}
@@ -1790,11 +1846,12 @@ export function Builder({
       {withOverview && (
         <OpeningsOverview
           scope={repId}
-          request={sheet}
+          request={askedOverview ?? sheet}
           open={overviewSignal}
           back={backTo ? { label: pageName(backTo), go: () => (window.location.hash = backTo) } : undefined}
         />
       )}
+      {builtHere && allChapters && <OpenFromGames scope={repId} color={rep.color} chapters={allChapters} onCount={setOpenInGames} />}
       </>
     );
 
@@ -1932,6 +1989,26 @@ function countBelow(graph: RepGraph, moveId: string): number {
     }
   }
   return without.size + remaining.filter((x) => !reach.has(x.fromKey)).length;
+}
+
+/** The last count of OpenFromGames for each chapter or color, while it's worked out again. */
+const openFromGamesSeen = new Map<string, number>();
+
+/**
+ * The places your recent games left a chapter's lines (or a color's) that you haven't dealt with yet: the
+ * overview's From your games, counted for the phone builder's Your games. Only mounted while that button could
+ * show (it reads every chapter and your games, worked out again as they change).
+ */
+function OpenFromGames({ scope, color, chapters, onCount }: { scope: string; color: Color; chapters: Chapter[]; onCount: (n: number) => void }) {
+  const games = usePrepGames(chapters);
+  const rows = useInboxRows(games);
+  const n = rows?.filter((x) => (scope === color ? x.color === color : x.chapterId === scope)).length;
+  useEffect(() => {
+    if (n === undefined) return;
+    openFromGamesSeen.set(scope, n);
+    onCount(n);
+  }, [n, scope, onCount]);
+  return null;
 }
 
 function plural(n: number, word: string) {

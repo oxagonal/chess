@@ -96,6 +96,19 @@ export function ActionButton({ a, style, className = '' }: { a: BoardAction; sty
   );
 }
 
+/**
+ * An action's icon with a count on its corner: what's waiting there (moves due, new moves, places your games
+ * left your lines). Nothing on it at 0.
+ */
+export function withCount(icon: ReactNode, n: number, tone: 'due' | 'new' | 'games'): ReactNode {
+  return (
+    <span className="ic-counted">
+      {icon}
+      {n > 0 && <i className={`ic-count ${tone}`}>{n > 99 ? '99+' : n}</i>}
+    </span>
+  );
+}
+
 /** The compact layout's small icon buttons, in the order given. */
 export function SlimButtons({ actions }: { actions: (BoardAction | false | undefined | null)[] }) {
   return (

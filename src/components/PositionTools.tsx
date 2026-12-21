@@ -101,21 +101,13 @@ export function PositionTools({ pos, ply, orientation }: { pos: Position; ply?: 
  * The same as menu items (the phone's ⋯ menus): Analyze on Lichess, and Copy FEN — which stays open
  * to say it copied.
  */
-export function PositionMenuItems({ pos, ply, orientation }: { pos: Position; ply?: number; orientation: Color }) {
+export function PositionMenuItems({ pos, ply, orientation, chessable = true }: { pos: Position; ply?: number; orientation: Color; chessable?: boolean }) {
   const fen = fullFen(pos, ply);
   const [copied, setCopied] = useState(false);
   return (
     <>
       <button onClick={() => window.open(lichessAnalysisUrl(fen, orientation), '_blank', 'noreferrer')}>Analyze on Lichess ↗</button>
-      <button
-        title="Copies this position's FEN and opens Chessable's opening explorer: paste it into its FEN box"
-        onClick={() => {
-          void copyText(fen, null);
-          window.open(CHESSABLE_EXPLORER, '_blank', 'noreferrer');
-        }}
-      >
-        Chessable explorer ↗ (copies the FEN)
-      </button>
+      {chessable && <ChessableMenuItem pos={pos} ply={ply} />}
       <button
         title={fen}
         onClick={async (e) => {
@@ -126,6 +118,22 @@ export function PositionMenuItems({ pos, ply, orientation }: { pos: Position; pl
         {copied ? 'Copied ✓' : 'Copy FEN'}
       </button>
     </>
+  );
+}
+
+/** A menu's Chessable explorer: it copies the position's FEN as it opens (paste it into its FEN box). */
+export function ChessableMenuItem({ pos, ply }: { pos: Position; ply?: number }) {
+  return (
+    <button
+      title="Copies this position's FEN and opens Chessable's opening explorer: paste it into its FEN box"
+      onClick={() => {
+        void copyText(fullFen(pos, ply), null);
+        window.open(CHESSABLE_EXPLORER, '_blank', 'noreferrer');
+        markChessableOpen();
+      }}
+    >
+      Chessable explorer ↗ (copies the FEN)
+    </button>
   );
 }
 

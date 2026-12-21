@@ -98,7 +98,9 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   the first move, and the back arrow from there (⌃ or ‹ at its ends step a move back or on) goes to the
   starting position. Under a full-size board it's one row under the grip, with slim icon buttons at its end, on
   your thumb's side: **+** (*Add line*, green when the line on the board isn't all in the chapter) and
-  *Chessable* / *Copy FEN*. Made smaller with the grip, the board leaves room beside it and the strip stands
+  *Chessable* / *Copy FEN*. Once the line on the board is all in the chapter, + gives way to *Train* and, when your
+  games left these lines somewhere still open, *Your games*, each with its count on its corner (in the other
+  layouts too, named); in Compact, Chessable then waits at the top of ⋯, to keep the wheel's room. Made smaller with the grip, the board leaves room beside it and the strip stands
   there as a thin column on your thumb's side (62px: the move's figurine and squares, its number small), with
   the buttons stacked above it (*Chessable* / *Copy FEN*, then **+**, the one used most, nearest the strip). Made
   smaller still, the strip stays alone on your thumb's side and the buttons move to a column on the board's

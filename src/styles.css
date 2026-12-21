@@ -1859,6 +1859,19 @@ a.strip-btn:hover { text-decoration: none; }
 .strip-btn.primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
 .strip-btn:disabled { background: transparent; border-color: var(--border-soft); color: var(--faint); }
 .strip-btn.done { color: var(--accent); }
+/* An action's count on its icon's corner (withCount): moves due, new moves, places from your games; in the bottom
+   bar's row (the icon beside its word), on the button's corner. */
+.ic-counted { position: relative; display: inline-flex; }
+.ic-count {
+  position: absolute; top: -6px; right: -9px; min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px;
+  font-size: 10.5px; font-style: normal; font-weight: 700; line-height: 16px; text-align: center; font-variant-numeric: tabular-nums;
+  color: #fff; background: var(--bad); box-shadow: 0 0 0 2px var(--bg); pointer-events: none;
+}
+.ic-count.due { background: var(--warn); color: #1a1a1a; }
+.ic-count.new { background: var(--accent2); }
+.bb-btn:has(.ic-count) { position: relative; overflow: visible; }
+.bb-btn .ic-counted { position: static; }
+.bb-btn .ic-count { top: -7px; right: -7px; }
 .strip-btn.mini { height: 26px; }
 .fen-btn.slim { display: flex; flex-direction: column; gap: 3px; }
 /* What + Add line did ("Added 3 moves"): a plain rounded box, not a pill, so the whole message shows. */
