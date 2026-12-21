@@ -1314,6 +1314,9 @@ button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good
 
 /* ---------- game review ---------- */
 .evalgraph { width: 100%; height: 90px; margin-top: 10px; border-radius: 6px; cursor: pointer; display: block; }
+.evalgraph.still { cursor: default; }
+.evalgraph .graph-dot { cursor: pointer; }
+.evalgraph .graph-label { font-size: 11px; font-weight: 600; font-family: ui-monospace, 'Cascadia Mono', SFMono-Regular, Menlo, Consolas, monospace; pointer-events: none; }
 .swing { width: 100%; justify-content: flex-start; text-align: left; gap: 10px; padding: 8px 10px; white-space: normal; }
 .swing.active { border-color: var(--accent2); }
 .swing-glyph { font-weight: 800; min-width: 26px; text-align: center; border-radius: 6px; padding: 2px 4px; background: var(--panel3); }
@@ -3164,7 +3167,8 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 /* One game: the one thing to do next for it. */
 .wb-next { gap: 6px; border-color: #3c5a30; }
 .wb-next > .btn { align-self: flex-start; }
-.wb-graph, .wb-spark { display: block; width: 100%; height: 96px; }
+.wb-spark { display: block; width: 100%; }
+.evalgraph.wb-graph { margin-top: 0; }
 .wb-spark { height: 72px; }
 /* The par chart: the line, its top and bottom values at the left edge. */
 .wb-chart { position: relative; padding-left: 34px; }

@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Chess } from 'chessops/chess';
 import { db } from '../db/db';
 import { fenOf, keyOf, playSan, playUci, type Color } from '../lib/chess';
 import { engineLine } from '../services/tactics';
-import { missedTactics, swings, winChanceOf, type GameReview, type MissedTactic, type Score } from '../lib/review';
+import { missedTactics, swings, type GameReview, type MissedTactic, type Score } from '../lib/review';
+import { WinChanceGraph } from './WinChanceGraph';
 import type { StoredGame } from '../lib/types';
 import { evaluatePosition } from '../services/engine';
 import { holdForReview } from '../services/backgroundReview';
@@ -344,50 +345,11 @@ function TacticRow({ t, san, prev, pos, yours, active, onJump }: { t: MissedTact
   );
 }
 
-/**
- * White's win chance across the game; click to jump. Marks the swings and where you left prep. Drawn
- * at the width it's shown at (measured as its pane is resized), so dots stay round and lines keep
- * their thickness however wide or narrow the pane is.
- */
+/** White's win chance across the game; click to jump. Marks the swings and where you left prep (WinChanceGraph). */
 function EvalGraph({ review, cursor, onJump, prepPly }: { review: GameReview; cursor: number; onJump: (ply: number) => void; prepPly?: number }) {
-  const box = useRef<SVGSVGElement>(null);
-  const [W, setW] = useState(600);
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    const measure = () => el.clientWidth > 0 && setW(el.clientWidth);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [review.evals.length >= 2]);
-  const H = 90;
-  const n = review.evals.length;
-  if (n < 2) return null;
-  const x = (i: number) => (i / (n - 1)) * W;
-  let last = 50;
-  const wc = review.evals.map((e) => (e ? (last = winChanceOf(e)) : last));
-  const y = (v: number) => H - (v / 100) * H;
-  const path = `M0,${H} ` + wc.map((v, i) => `L${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ') + ` L${W},${H} Z`;
-  const marks = swings(review).filter((s) => s.judgement === 'blunder' || s.judgement === 'mistake');
-  return (
-    <svg
-      ref={box}
-      viewBox={`0 0 ${W} ${H}`}
-      className="evalgraph"
-      onClick={(e) => {
-        const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
-        onJump(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1)))));
-      }}
-    >
-      <rect width={W} height={H} fill="#262421" />
-      <path d={path} fill="#e8e6e3" />
-      <line x1={0} x2={W} y1={H / 2} y2={H / 2} stroke="#8a8784" strokeWidth={1} strokeDasharray="4 4" />
-      {prepPly !== undefined && <line x1={x(prepPly)} x2={x(prepPly)} y1={0} y2={H} stroke="var(--accent2)" strokeWidth={2} />}
-      {marks.map((s) => (
-        <circle key={s.ply} cx={x(s.ply + 1)} cy={y(wc[s.ply + 1])} r={4} fill={s.judgement === 'blunder' ? 'var(--bad)' : 'var(--warn)'} />
-      ))}
-      <line x1={x(cursor)} x2={x(cursor)} y1={0} y2={H} stroke="var(--accent)" strokeWidth={2} />
-    </svg>
-  );
+  const marks = swings(review)
+    .filter((s) => s.judgement === 'blunder' || s.judgement === 'mistake')
+    .map((s) => ({ ply: s.ply, color: s.judgement === 'blunder' ? 'var(--bad)' : 'var(--warn)' }));
+  const lines = [...(prepPly !== undefined ? [{ at: prepPly, color: 'var(--accent2)' }] : []), { at: cursor, color: 'var(--accent)' }];
+  return <WinChanceGraph evals={review.evals} onJump={onJump} marks={marks} lines={lines} label="White's win chance through the game (up: White better). Click to go to a move." />;
 }

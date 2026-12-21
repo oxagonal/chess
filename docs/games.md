@@ -97,7 +97,7 @@ Downloading your games, and reviewing them.
   here, and after a session of your game mistakes, *See what's won back now*.
   A game's page says the one
   thing to do next (review it; then how many of its slips are won back, with *Solve what's due* when some are), its
-  win-chance graph (captioned: White up, your slips amber, your best find green), what's left to win back (with the points dropped and the expected points, yours and your
+  win-chance graph (the game review's, drawn at the width it's shown at: White up, your slips amber with their moves beside them, gray where they don't count, your best find green, the opening dimmed; a tap on a dot goes to its card), what's left to win back (with the points dropped and the expected points, yours and your
   opponent's, in a line under it), what you did well (an only move you found), each slip with what came of it (and
   *See it in the review*, at that move), an
   endgame slip's result question (saved with the game), and your takeaways. Reviewing it is the game review's job:

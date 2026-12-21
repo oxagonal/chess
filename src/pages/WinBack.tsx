@@ -15,9 +15,10 @@ import { useSettings } from '../db/settings';
 import { useActivityClock, useNow } from '../hooks';
 import { href } from '../router';
 import { moveNumberPrefix } from '../lib/chess';
+import { WinChanceGraph, type GraphMark } from '../components/WinChanceGraph';
 import { analyzed, pickReason, reviewQueue } from '../lib/gamePicks';
 import { rangeCutoff } from '../lib/gameRange';
-import { formatEvalShort, judge, JUDGEMENT_GLYPH, ONLY_MOVE_GAP, onlyMoveGap, winChanceOf, winFor } from '../lib/review';
+import { formatEvalShort, judge, JUDGEMENT_GLYPH, ONLY_MOVE_GAP, onlyMoveGap, winFor } from '../lib/review';
 import { cardReady, gameCard, isDueCard, mistakeAt, worthACard, type TacticCard } from '../lib/tacticCards';
 import type { EndgameProgress } from '../lib/endgame';
 import type { StoredGame } from '../lib/types';
@@ -424,8 +425,8 @@ function Spark({ line, lo, hi }: { line: { you: number; par: number }[]; lo: num
   const path = (k: 'you' | 'par') => line.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join('');
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="wb-spark" preserveAspectRatio="none" aria-label="Points slipped a game: you and your opponents, oldest left">
-      <path d={path('par')} fill="none" stroke="var(--faint, #6f6a64)" strokeWidth="1.5" strokeDasharray="4 3" />
-      <path d={path('you')} fill="none" stroke="var(--accent)" strokeWidth="2" />
+      <path d={path('par')} fill="none" stroke="var(--faint, #6f6a64)" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+      <path d={path('you')} fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -536,15 +537,21 @@ function WinBackGame({ id }: { id: string }) {
       <h2 style={{ margin: 0 }}>{title}</h2>
       {next}
       <div className="panel col" style={{ padding: 10, gap: 6 }}>
-        <WinGraph replay={replay} points={points} good={doneWell?.ply} />
+        <WinGraph game={game} replay={replay} points={points} good={doneWell?.ply} />
         <span className="small faint">
           White's chance to win through the game (up: White better). <span style={{ color: 'var(--warn)' }}>●</span> your big slips
+          {points.slips.some((sl) => !sl.counts) ? (
+            <>
+              {' '}
+              (<span style={{ color: '#8a8580' }}>●</span> not counted: in the opening, or under 10 seconds)
+            </>
+          ) : null}
           {doneWell ? (
             <>
               , <span style={{ color: 'var(--accent)' }}>●</span> your best find
             </>
           ) : null}
-          ; the shaded part is where it counts (after the opening).
+          ; the opening, dimmed, doesn't count. Tap a dot for its card.
         </span>
       </div>
       <div className="col" style={{ gap: 2 }}>
@@ -564,7 +571,7 @@ function WinBackGame({ id }: { id: string }) {
         </span>
       </div>
       {doneWell && (
-        <div className="panel wb-good">
+        <div className="panel wb-good" id="wb-done-well">
           <div className="small" style={{ color: 'var(--accent)' }}>
             Done well
           </div>
@@ -631,7 +638,7 @@ function SlipCard({ game, replay, slip, turning, st }: { game: StoredGame; repla
               : 'Becomes a card when you finish reviewing'
             : '';
   return (
-    <div className="panel col wb-slip" style={{ gap: 4 }}>
+    <div className="panel col wb-slip" id={`wb-slip-${slip.ply}`} style={{ gap: 4 }}>
       <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
         <span>
           <span className="mono">
@@ -703,33 +710,22 @@ function ResultQuestion({ gameId, ply, answer, said }: { gameId: string; ply: nu
   );
 }
 
-/** The game's win chance (White's side up), the slips in amber and your best find in green. */
-function WinGraph({ replay, points, good }: { replay: Replay; points: GamePoints; good?: number }) {
-  const evals = replay.review?.evals ?? [];
-  const W = 340;
-  const H = 96;
-  const n = Math.max(1, evals.length - 1);
-  const x = (i: number) => 3 + (i / n) * (W - 6);
-  const y = (w: number) => H - 3 - (w / 100) * (H - 6);
-  let d = '';
-  evals.forEach((s, i) => {
-    if (!s) return;
-    d += `${d ? 'L' : 'M'}${x(i).toFixed(1)},${y(winChanceOf(s)).toFixed(1)}`;
-  });
-  const dot = (ply: number, color: string) => {
-    const s = evals[ply + 1];
-    return s ? <circle key={`${ply}-${color}`} cx={x(ply + 1)} cy={y(winChanceOf(s))} r={4.5} fill={color} stroke="#121110" strokeWidth={1.5} /> : null;
-  };
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="wb-graph" preserveAspectRatio="none" aria-label="Win chance through the game, White's side up">
-      <rect x={x(points.from)} y={0} width={Math.max(0, W - x(points.from))} height={H} fill="#ffffff" opacity={0.025} />
-      <line x1={3} x2={W - 3} y1={y(50)} y2={y(50)} stroke="#4a4642" strokeDasharray="3 3" />
-      <path d={d} fill="none" stroke="#cfc9c1" strokeWidth={1.8} />
-      {points.slips.map((sl) => dot(sl.ply, sl.counts ? 'var(--warn)' : '#8a8580'))}
-      {good !== undefined && dot(good, 'var(--accent)')}
-      <text x={6} y={12} fill="#6f6a64" fontSize={10}>
-        White better
-      </text>
-    </svg>
-  );
+/**
+ * The game's win chance (White's side up), drawn as the game review draws it (WinChanceGraph): your slips in amber
+ * (gray where they don't count), each with its move beside it, and your best find in green; the opening dimmed. A
+ * tap on a dot goes to its card.
+ */
+function WinGraph({ game, replay, points, good }: { game: StoredGame; replay: Replay; points: GamePoints; good?: number }) {
+  const to = (id: string) => () => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const name = (ply: number) => `${moveNumberPrefix(ply, true)}${game.sans[ply] ?? ''}`;
+  const marks: GraphMark[] = points.slips.map((sl) => ({
+    ply: sl.ply,
+    color: sl.counts ? 'var(--warn)' : '#8a8580',
+    text: name(sl.ply),
+    title: `${name(sl.ply)}: ${sl.value.toFixed(2)} of a point${sl.counts ? '' : sl.scramble ? ' (under 10 seconds: not counted)' : ' (in the opening: not counted)'}`,
+    onClick: to(`wb-slip-${sl.ply}`),
+    big: sl.counts,
+  }));
+  if (good !== undefined) marks.push({ ply: good, color: 'var(--accent)', text: `${name(good)}!`, title: `${name(good)}: your best find`, onClick: to('wb-done-well') });
+  return <WinChanceGraph evals={replay.review?.evals ?? []} height={110} marks={marks} dimBefore={points.from} className="wb-graph" label="Win chance through the game, White's side up, your big slips marked" />;
 }
