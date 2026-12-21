@@ -9,7 +9,7 @@ import { MoveStrip } from '../components/MoveStrip';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { href, navigate } from '../router';
 import { playSan, playUci, startPos, type Color } from '../lib/chess';
-import { atDayAndTime, clockTime, draftFromPgn, draftOf, isoDay, makeOtbGame, readPgnGames, sideOf, type OtbDraft, type PgnGame } from '../lib/otb';
+import { atDayAndTime, clockTime, draftFromPgn, draftOf, isoDay, editedOtbGame, makeOtbGame, readPgnGames, sideOf, type OtbDraft, type PgnGame } from '../lib/otb';
 import type { TimeClass } from '../lib/importers/common';
 import type { StoredGame } from '../lib/types';
 import { typingIn } from '../lib/typing';
@@ -127,7 +127,8 @@ export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; in
   const save = async (d: OtbDraft) => {
     setSaving(true);
     if (d.myName && d.myName !== settings.otbName) await updateSettings({ otbName: d.myName.trim() });
-    const g = makeOtbGame(d, uid);
+    // (An edit keeps the game's review, notes and everything else not on the form: see editedOtbGame.)
+    const g = existing && d.id === existing.id ? editedOtbGame(existing, d) : makeOtbGame(d, uid);
     await db.games.put(g);
     navigate(`games/${encodeURIComponent(g.id)}`);
   };

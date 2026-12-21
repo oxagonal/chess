@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../db/db';
-import { draftFromPgn, draftOf, makeOtbGame, normalizeName, parsePgnDate, readPgnGames, sameName, sideOf, similarNames } from '../lib/otb';
+import { draftFromPgn, draftOf, editedOtbGame, makeOtbGame, normalizeName, parsePgnDate, readPgnGames, sameName, sideOf, similarNames } from '../lib/otb';
 import { otbGamesVs, pgnGamesOf } from '../lib/players';
 import { GameStatsIndex } from '../lib/mygames';
 import { START_KEY } from '../lib/chess';
@@ -192,5 +192,44 @@ describe('when an over-the-board game was played', () => {
     expect(clockTime(yesterday)).toBe('09:15');
     // Junk leaves it alone.
     expect(atDayAndTime(entered, '', 'xx')).toBe(entered);
+  });
+});
+
+describe('editing an over-the-board game', () => {
+  const newId = () => 'x1';
+  const base = makeOtbGame({ sans: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'], userColor: 'white', opponent: 'Leon', result: '1-0', playedAt: 1, timeClass: 'classical' }, newId);
+  const reviewed = {
+    ...base,
+    review: { depth: 18, analyzedAt: 2, evals: [{ cp: 20 }, { cp: 25 }, { cp: 20 }, { cp: 30 }, { cp: 25 }, { cp: 35 }], best: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5', null], complete: true },
+    thinking: { '2': { note: 'development', wrong: 'a', works: 'b', next: 'c' }, '4': { note: 'pin' } },
+    annotations: { '4': { symbol: '!' } },
+    lines: [{ id: 'l1', from: 2, sans: ['d4'] }, { id: 'l2', from: 4, sans: ['Bc4'] }],
+    takeaways: 'Castle earlier.',
+    reviewedAt: 3,
+    workOn: ['Openings'],
+  } as typeof base;
+
+  it('keeps the review, notes and everything else when only its details change (classical to blitz)', () => {
+    const e = editedOtbGame(reviewed, { ...draftOf(reviewed), timeClass: 'blitz' });
+    expect(e.timeClass).toBe('blitz');
+    expect(e.id).toBe(reviewed.id);
+    expect(e.review).toEqual(reviewed.review);
+    expect(e.thinking).toEqual(reviewed.thinking);
+    expect(e.annotations).toEqual(reviewed.annotations);
+    expect(e.lines).toEqual(reviewed.lines);
+    expect(e.takeaways).toBe('Castle earlier.');
+    expect(e.reviewedAt).toBe(3);
+    expect(e.workOn).toEqual(['Openings']);
+  });
+
+  it('with its moves changed, keeps what belongs to the moves before the change and drops the old review', () => {
+    const e = editedOtbGame(reviewed, { ...draftOf(reviewed), sans: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'] });
+    expect(e.review).toBeUndefined();
+    expect(e.thinking).toEqual({ '2': reviewed.thinking!['2'] });
+    expect(e.annotations).toBeUndefined();
+    expect(e.lines?.map((l) => l.id)).toEqual(['l1', 'l2']);
+    expect(e.takeaways).toBe('Castle earlier.');
+    const shorter = editedOtbGame(reviewed, { ...draftOf(reviewed), sans: ['e4', 'e5', 'd4'] });
+    expect(shorter.lines?.map((l) => l.id)).toEqual(['l1']);
   });
 });

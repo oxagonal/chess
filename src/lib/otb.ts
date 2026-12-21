@@ -127,6 +127,40 @@ export function makeOtbGame(d: OtbDraft, newId: () => string): StoredGame {
   };
 }
 
+/**
+ * An edit of a stored over-the-board game: what the form holds changes, everything else stays (the computer
+ * review, your notes and answers at its moves, side lines, takeaways, its review done). If the moves changed,
+ * what's tied to a move or a position stays for those before the first change, and the computer review (made
+ * for the old moves) goes: it's done again.
+ */
+export function editedOtbGame(old: StoredGame, d: OtbDraft): StoredGame {
+  const fresh = makeOtbGame({ ...d, id: old.id }, () => old.id);
+  const kept: StoredGame = { ...old, ...fresh };
+  let k = 0;
+  while (k < old.sans.length && k < d.sans.length && old.sans[k] === d.sans[k]) k++;
+  if (k === old.sans.length && k === d.sans.length) return kept;
+  // By a move's index (the moves before the first change: below k), or a position's (after k moves at most).
+  const upTo = <T>(r: Record<string, T> | undefined, last: number) => {
+    const o = r && Object.fromEntries(Object.entries(r).filter(([i]) => Number(i) <= last));
+    return o && Object.keys(o).length ? o : undefined;
+  };
+  const { review: _review, ...rest } = kept;
+  const out: StoredGame = {
+    ...rest,
+    annotations: upTo(old.annotations, k - 1),
+    thinking: upTo(old.thinking, k - 1),
+    liveEvals: upTo(old.liveEvals, k),
+    bestLines: upTo(old.bestLines, k),
+    lines: old.lines?.filter((l) => l.from <= k),
+    clocks: old.clocks?.slice(0, k),
+  };
+  for (const key of ['annotations', 'thinking', 'liveEvals', 'bestLines', 'lines', 'clocks'] as const) {
+    const v = out[key];
+    if (v === undefined || (Array.isArray(v) && !v.length)) delete out[key];
+  }
+  return out;
+}
+
 /** A stored over-the-board game back into an editable draft. */
 export function draftOf(g: StoredGame): OtbDraft {
   const mine = g.userColor === 'white';
