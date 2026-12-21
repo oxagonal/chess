@@ -70,7 +70,8 @@ export function PuzzlesPage({ route }: PageProps) {
   const settings = useSettings();
   const go = route.query.get('go') as PuzzleMode | null;
   if (!settings.loaded) return null;
-  if (go && PUZZLE_MODES.includes(go)) return <SessionPage mode={go} start={route.query.get('start') === '1'} />;
+  const as = route.query.get('as');
+  if (go && PUZZLE_MODES.includes(go)) return <SessionPage mode={go} start={route.query.get('start') === '1'} as={as === 'run' || as === 'block' ? as : undefined} />;
   return <PuzzleHome />;
 }
 
@@ -79,15 +80,21 @@ export function PuzzlesPage({ route }: PageProps) {
  * kind carries on where you were; `start` (#/puzzles?go=all&start=1, e.g. from Home) begins a new one
  * unless one is under way. A finished block's summary isn't shown again.
  */
-function SessionPage({ mode, start }: { mode: PuzzleMode; start: boolean }) {
-  return <PuzzleSessionPage mode={mode} start={start} page="puzzles" back={{ href: href('puzzles'), label: 'Tactics' }} />;
+function SessionPage({ mode, start, as }: { mode: PuzzleMode; start: boolean; as?: RunOrBlock }) {
+  return <PuzzleSessionPage mode={mode} start={start} as={as} page="puzzles" back={{ href: href('puzzles'), label: 'Tactics' }} />;
 }
+
+/**
+ * New puzzles as a run or a block, as picked on the Tactics page (#/puzzles?go=new&as=run): in the address, so the
+ * puzzle screen knows it as it opens (the setting it's also saved to, for next time, lands a moment later).
+ */
+type RunOrBlock = 'run' | 'block';
 
 /**
  * A block of puzzles on its own screen. Tactics (#/puzzles?go=…) and your games' mistakes on the
  * Games tab (#/mistakes) both use it, each with its own address and way back.
  */
-export function PuzzleSessionPage({ mode, start, page, back: to }: { mode: PuzzleMode; start: boolean; page: string; back: { href: string; label: string } }) {
+export function PuzzleSessionPage({ mode, start, as, page, back: to }: { mode: PuzzleMode; start: boolean; as?: RunOrBlock; page: string; back: { href: string; label: string } }) {
   useState(() => {
     const b = getBlock();
     if (start && b && (blockOver(b) || b.mode !== mode)) setBlock(null, true);
@@ -112,7 +119,7 @@ export function PuzzleSessionPage({ mode, start, page, back: to }: { mode: Puzzl
   return (
     <div className={`col puzzles ${phone ? 'phone' : ''}`} style={phone ? undefined : { gap: 14 }}>
       <div className="pz-live">
-        <PuzzleSession key={`${mode}|${settings.puzzleAngle}`} mode={mode} onGlicko={(g) => (lastGlicko = g)} back={back} />
+        <PuzzleSession key={`${mode}|${settings.puzzleAngle}`} mode={mode} as={as} onGlicko={(g) => (lastGlicko = g)} back={back} />
       </div>
     </div>
   );
@@ -238,7 +245,7 @@ function PuzzleHome() {
           <span className="muted small">Solved again from scratch, after 1, 3, 7 and 30 days, until you get one twice in a row.</span>
         </ModeRow>
         {/* New puzzles, two ways to go: a run (from easy up, until your misses run out) or a block (a set number). */}
-        <a className="pz-mode" href={href('puzzles', { go: 'new' })} onClick={() => void updateSettings({ puzzleRun: true })}>
+        <a className="pz-mode" href={href('puzzles', { go: 'new', as: 'run' })} onClick={() => void updateSettings({ puzzleRun: true })}>
           <span className="pz-mode-text">
             <b>New puzzles: a run</b>
             <span className="muted small">
@@ -248,7 +255,7 @@ function PuzzleHome() {
           </span>
           <span className="pz-mode-go">›</span>
         </a>
-        <a className="pz-mode" href={href('puzzles', { go: 'new' })} onClick={() => void updateSettings({ puzzleRun: false })}>
+        <a className="pz-mode" href={href('puzzles', { go: 'new', as: 'block' })} onClick={() => void updateSettings({ puzzleRun: false })}>
           <span className="pz-mode-text">
             <b>New puzzles: a block</b>
             <span className="muted small">
@@ -511,21 +518,27 @@ const MAX_BATCH = 50;
  */
 const reachFor = new Map<string, number>();
 
-function PuzzleSession({ mode, onGlicko, back }: { mode: PuzzleMode; onGlicko: (g: Glicko) => void; back: ReactNode }) {
-  // A block of another kind isn't carried on here: this one starts fresh. One of this kind carries on
-  // where you were: the puzzle on the board (with your line and its time), and Lichess's next ones.
-  const [kept] = useState(() => {
-    const b = getBlock();
-    if (b && b.mode !== mode) setBlock(null, true);
-    // (As it was now: the block's puzzle on the board is kept in place as it changes.)
-    return b && b.mode === mode ? { ...b, current: b.current && { ...b.current } } : undefined;
-  });
+function PuzzleSession({ mode, as, onGlicko, back }: { mode: PuzzleMode; as?: RunOrBlock; onGlicko: (g: Glicko) => void; back: ReactNode }) {
   const settings = useSettings();
   /** Only what's due to solve again (no new puzzles from Lichess). */
   const cardsOnly = mode === 'games' || mode === 'missed';
+  // A block of another kind isn't carried on here: this one starts fresh (another mode, or a run when a block was
+  // asked for, or a block for a run). One of this kind carries on where you were: the puzzle on the board (with
+  // your line and its time), and Lichess's next ones.
+  const [kept] = useState(() => {
+    const b = getBlock();
+    const other = !!b && (b.mode !== mode || (!cardsOnly && !!as && !!b.run !== (as === 'run')));
+    if (other) setBlock(null, true);
+    // (As it was now: the block's puzzle on the board is kept in place as it changes.)
+    return b && !other ? { ...b, current: b.current && { ...b.current } } : undefined;
+  });
   const angle = settings.puzzleAngle;
-  /** A run (survival style, lib/puzzle runState) or a block (a set number), as last chosen on the Tactics page. */
-  const isRun = !cardsOnly && settings.puzzleRun !== false;
+  /**
+   * A run (survival style, lib/puzzle runState) or a block (a set number): the one under way's, else as asked
+   * for, else as last chosen on the Tactics page. Settled as the screen opens, so a run never turns into a block
+   * on the way (or the other way round) as the setting catches up.
+   */
+  const [isRun] = useState(() => !cardsOnly && (kept ? !!kept.run : as ? as === 'run' : settings.puzzleRun !== false));
   // Lichess's next puzzles, by level (a run climbs and falls back).
   const [queues, setQueues] = useState<Partial<Record<PuzzleDifficulty, LichessPuzzle[]>>>(() => (kept?.queues?.angle === angle ? kept.queues.byLevel : {}));
   const [cur, setCur] = useState<Current | undefined>(() => (kept?.stage === 'solve' ? kept.current : undefined));
