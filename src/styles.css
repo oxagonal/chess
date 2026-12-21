@@ -944,6 +944,17 @@ button.linklike.cc-name { color: var(--text); font-weight: 650; }
 .mg-depth { margin-top: 3px; }
 .mg-paste { gap: 8px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
 .mg-paste textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; }
+/* A model game's notes and variations (#/model/<id>/notes): the game as a book writes it. */
+.mg-text { line-height: 1.75; overflow-wrap: anywhere; }
+.mg-move { font-family: ui-monospace, 'Cascadia Mono', SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; padding: 0 2px; border-radius: 4px; color: var(--text); }
+.mg-move.yours { font-weight: 650; }
+.mg-move.current { background: var(--accent2); color: #fff; }
+.mg-text-note { margin: 2px 0 6px; color: var(--muted); white-space: pre-wrap; line-height: 1.45; }
+.mg-vars { margin: 2px 0 6px 12px; padding-left: 8px; border-left: 2px solid var(--border); }
+.mg-var.open > .linklike.mono { background: var(--panel3); border-radius: 4px; }
+.mg-var-why { color: var(--text); white-space: pre-wrap; line-height: 1.45; margin-bottom: 4px; }
+.mg-note-field textarea, .mg-variation-form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; }
+.mg-study-note { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--accent2); background: var(--panel2); border-radius: 4px; white-space: pre-wrap; line-height: 1.45; }
 .mg-opening { line-height: 1.5; }
 .mg-plan { font-size: 13px; white-space: pre-wrap; border-left: 3px solid var(--accent-strong); padding: 1px 0 1px 9px; margin-top: 3px; }
 .mg-buttons { flex: none; display: flex; align-items: center; gap: 6px; }

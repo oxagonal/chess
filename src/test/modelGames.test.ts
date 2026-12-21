@@ -1,5 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { readPastedLine } from '../lib/pasteLine';
 import { db } from '../db/db';
 import { addLine, createRepertoire, deleteRepertoire, loadGraph, mergeChapter, setMovePlan, splitChapter } from '../db/repertoire';
 import { addModelGame, removeModelGame, saveStudy } from '../db/modelGames';
@@ -25,6 +27,8 @@ import {
   modelGameId,
   ownGameId,
   prepExit,
+  variationSide,
+  withPastedNotes,
   rankByPrep,
   rankGames,
   reveal,
@@ -403,5 +407,36 @@ describe('model games in sync', () => {
     const result = mergeSync({ local, remote: null, base: null, now: 100 });
     expect(result.deletes.modelGames).toEqual(['gone|g']);
     expect(result.doc.tables.modelGames.rows.map((r) => r.id)).toEqual(['kept|g']);
+  });
+});
+
+describe('a model game’s notes, from your course', () => {
+  // (Made up, laid out as Chessable copies a line: the move numbers and notes, no moves.)
+  const copy = readFileSync(new URL('./fixtures/chessableCopy.txt', import.meta.url), 'utf8');
+  const game = 'd4 d5 c4 c6 Nf3 Nf6 g3 g6 Bg2 Bg7 O-O O-O Ne5 Nfd7 Nc3 Nxe5 dxe5 dxc4 Qxd8 Rxd8 Bg5 Re8 Ne4 Nd7 Bf4'.split(' ');
+
+  it("puts Chessable's notes on the moves entered by hand, by number, and the rest once their moves are in", () => {
+    const first = withPastedNotes({ sans: game.slice(0, 12) }, readPastedLine(copy, game.slice(0, 12), 12, 'white'), true);
+    expect(first.sans).toEqual(game.slice(0, 12)); // (no moves in Chessable's copy: none go on)
+    expect(Object.keys(first.notes).map(Number)).toEqual([3, 4, 5, 6, 7, 11]);
+    expect(first.notes[3]).toMatch(/^Black keeps the bishop's diagonal open/);
+    // The rest of the moves entered, the same copy pasted again: only the notes still missing go on.
+    const all = withPastedNotes({ sans: game, notes: first.notes }, readPastedLine(copy, game, game.length, 'white'), true);
+    expect(all.notesAdded).toBe(7);
+    expect(all.notes[3]).toBe(first.notes[3]);
+  });
+
+  it('a copy with the moves in it puts its notes on them, and goes on with a game you’re entering', () => {
+    const text = '1.e4 c6 2.d4 d5 The main move. 3.e5! Bf5';
+    const r = withPastedNotes({ sans: ['e4'] }, readPastedLine(text, ['e4'], 1, 'white'), true);
+    expect(r.sans).toEqual(split('e4 c6 d4 d5 e5 Bf5'));
+    expect([r.notes[3], r.glyphs[4], r.movesAdded]).toEqual(['The main move.', ['!'], 5]);
+    // A master game's moves stay as they are; where the copy disagrees with the game, its notes stop.
+    const master = withPastedNotes({ sans: split('e4 c6 d4 d5 Nc3') }, readPastedLine(text, split('e4 c6 d4 d5 Nc3'), 5, 'white'), false);
+    expect([master.sans.length, master.notes[3], master.glyphs[4]]).toEqual([5, 'The main move.', undefined]);
+  });
+
+  it('a variation is one of yours or one of theirs by the move it replaces', () => {
+    expect([variationSide({ ply: 10 }, 'white'), variationSide({ ply: 11 }, 'white'), variationSide({ ply: 11 }, 'black')]).toEqual(['yours', 'theirs', 'yours']);
   });
 });

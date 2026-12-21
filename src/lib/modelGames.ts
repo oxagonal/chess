@@ -10,6 +10,7 @@ import { readPgnGames } from './otb';
 import { compactLine, playSan, startPos, type Color } from './chess';
 import type { RepGraph } from './graph';
 import type { RepMove, StoredGame, TopGame } from './types';
+import { mergeGlyphs, mergeNote, type PastedLine } from './pasteLine';
 
 /** A master game attached to a chapter (the `modelGames` table, synced). */
 export interface ModelGame {
@@ -40,12 +41,90 @@ export interface ModelGame {
   studiedAt?: number;
   /** How many of your side's moves you guessed then, of how many. */
   guesses?: { right: number; total: number };
+  /** Before the first move: a book's or a course's introduction to the game. */
+  intro?: string;
+  /** Notes on the game's moves, by ply (0 = White's first move; the note is after it): pasted from a course, or yours. */
+  notes?: Record<number, string>;
+  /** Symbols on the game's moves (!, ?!, ±), by ply. */
+  glyphs?: Record<number, string[]>;
+  /** Other moves at the game's moves, and what you made of them. */
+  variations?: ModelVariation[];
   createdAt: number;
   /** Set on every write (for sync). */
   modifiedAt?: number;
 }
 
 export const modelGameId = (chapterId: string, gameId: string) => `${chapterId}|${gameId}`;
+
+/**
+ * Another move at one of a model game's moves, and what you made of it. One of your side's (the game's player
+ * on your side played something else): why that move rather than this one, and which is better. One of the
+ * other side's: your reply to it (the second move of the line), and why.
+ */
+export interface ModelVariation {
+  id: string;
+  /** The game's move it's instead of (0 = White's first). */
+  ply: number;
+  /** From there: the other move, then the line after it. */
+  sans: string[];
+  why?: string;
+  createdAt: number;
+}
+
+/** A variation instead of one of your side's moves, or one of theirs. */
+export const variationSide = (v: Pick<ModelVariation, 'ply'>, color: Color): 'yours' | 'theirs' => (isYourPly(v.ply, color) ? 'yours' : 'theirs');
+
+/** A game you entered (or pasted) yourself: its moves are yours to change, a master game's aren't. */
+export const isOwnGame = (g: Pick<ModelGame, 'gameId'>) => g.gameId.startsWith('own:');
+
+/**
+ * A pasted line's notes and symbols on a model game's moves (from the line's `start`), until it disagrees with
+ * the game. `extend`: past the game's last move, its moves go on the game too (a game you're entering; not
+ * Chessable's copy, which has no moves). Text before the first move goes before the game (from the start), else
+ * on the move before. Returns what the game has then, and how many notes and moves went on.
+ */
+export function withPastedNotes(
+  g: Pick<ModelGame, 'sans' | 'notes' | 'glyphs' | 'intro'>,
+  p: PastedLine,
+  extend = false,
+): { sans: string[]; notes: Record<number, string>; glyphs: Record<number, string[]>; intro?: string; notesAdded: number; movesAdded: number } {
+  const sans = [...g.sans];
+  const notes: Record<number, string> = { ...g.notes };
+  const glyphs: Record<number, string[]> = { ...g.glyphs };
+  let intro = g.intro;
+  let notesAdded = 0;
+  let movesAdded = 0;
+  const note = (ply: number, text: string | undefined) => {
+    if (!text?.trim()) return;
+    if (ply < 0) {
+      const next = mergeNote(intro, text);
+      if (next !== intro) notesAdded++;
+      intro = next;
+      return;
+    }
+    const next = mergeNote(notes[ply], text);
+    if (next && next !== notes[ply]) {
+      notes[ply] = next;
+      notesAdded++;
+    }
+  };
+  if (p.lead) note(p.start - 1, p.lead);
+  // (Up to the first move it disagrees on: what comes after is another line's.)
+  for (let i = 0; i < p.moves.length; i++) {
+    const m = p.moves[i];
+    const ply = p.start + i;
+    if (ply < sans.length) {
+      if (sans[ply] !== m.san) break;
+    } else if (!extend || p.byNumber || ply > sans.length) break;
+    else {
+      sans.push(m.san);
+      movesAdded++;
+    }
+    note(ply, m.note);
+    if (m.glyphs?.length) glyphs[ply] = mergeGlyphs(glyphs[ply], m.glyphs) ?? [];
+  }
+  return { sans, notes, glyphs, ...(intro ? { intro } : {}), notesAdded, movesAdded };
+}
 
 /** The same game, moved to another chapter (when chapters are merged or split). */
 export function inChapter(g: ModelGame, chapterId: string): ModelGame {

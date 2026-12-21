@@ -250,8 +250,18 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   player who keeps coming back to the line, and each says how far it keeps to your prep ("In your prep for 14
   moves, until 15.Qe2, a rare reply"). A chapter's games stay in its opening: one that turns into another
   chapter's lines (a Closed Sicilian that becomes an Open one with 3.Nf3 and 4.d4) is a model game for that
-  chapter instead. *Add a game* keeps one you have from a book or a course: paste its PGN, or just its moves.
-  A kept game says how far it keeps to your prep too, where it leaves through a gap (*Answer it* opens the
+  chapter instead. *Add a game* keeps one you have from a book or a course: paste its PGN, or just its moves,
+  or, for a course that won't copy its moves (Chessable copies the notes and move numbers only), *enter the moves
+  by hand*. **Notes and variations** (a kept game's ⋯, or *Notes* while you study it; `#/model/<id>/notes`) is
+  where you work on a game away from the guessing: a game you enter goes on as you play its moves on the board
+  (*Undo* takes the last back) and you say who played it; *Notes from your course* reads a copy as *Paste from
+  your course* does and puts its notes on the game's moves by their numbers (notes for moves not entered yet
+  wait for them), and the move you're on has a note box for your own. A different move anywhere in the game is
+  a variation: instead of one of your side's moves it asks why the game's move rather than this one, and which
+  is better; instead of one of theirs, your reply (played on the board) and why. More moves on the board go on
+  the variation. The game shows as a book would, each move with its note and its variations under it. While you
+  study, a move's note shows once it's on the board (while you guess your next move, behind *Read the note*, as
+  a note can give the plan away). None of this is trained yet. A kept game says how far it keeps to your prep too, where it leaves through a gap (*Answer it* opens the
   builder there), or where it leaves on your move or belongs with another chapter (*Move it there*), and the
   study page says so at that move; on a phone it also shows the opening moves played for you. *Study*
   plays one through: the other side's moves play by themselves and you guess your side's (a wrong guess shows the

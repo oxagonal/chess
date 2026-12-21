@@ -8,7 +8,8 @@ import { useBoardScale } from '../components/BoardGrip';
 import { SIDE_BUTTONS_COL, SIDE_WHEEL } from '../components/PhoneStudio';
 import { BoardBar, useBoardLayout } from '../components/BoardButtons';
 import { BoardControls, StepButtons } from '../components/BoardControls';
-import { modelGamesHref } from '../components/ModelGames';
+import { modelGameNotesHref, modelGamesHref } from '../components/ModelGames';
+import { ModelGameNotesPage } from './ModelGameNotes';
 import { Empty } from '../components/ui';
 import { MoveStrip, StripButton, useStripBeside } from '../components/MoveStrip';
 import { San } from '../components/PieceIcon';
@@ -47,6 +48,12 @@ const colorName = (c: ModelGame['color']) => (c === 'white' ? 'White' : 'Black')
 /** #/model/<id>: playing a model game through, guessing your side's moves. */
 export function ModelGamePage({ route }: PageProps) {
   const id = route.path[1];
+  // #/model/<id>/notes: its moves, notes and variations.
+  if (route.path[2] === 'notes') return <ModelGameNotesPage id={id} />;
+  return <ModelGameStudyPage id={id} />;
+}
+
+function ModelGameStudyPage({ id }: { id: string }) {
   const game = useModelGame(id);
   const chapterId = game?.chapterId;
   // The chapter's lines: where the game leaves them, and whether a line of yours ends there.
@@ -287,10 +294,28 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
     </>
   );
 
+  // The note on the move just played (a course's pasted in, or yours): once it's on the board, never before. While
+  // you guess your next move it waits behind a tap (a note can give the plan away).
+  const notePly = (looking ? view! : ply) - 1;
+  const note = notePly >= 0 ? game.notes?.[notePly] : notePly === -1 ? game.intro : undefined;
+  const [noteOpen, setNoteOpen] = useState<number | null>(null);
+  const noteWaits = yours && shown === null && !looking && noteOpen !== notePly;
   const feedbackBox = (
     <div className={`feedback ${feedback?.kind ?? ''}`}>
       {phone && looking && <div className="muted small">Looking back. Turn the moves to the last (or ⌄) to carry on.</div>}
       {feedback && <div style={{ marginBottom: 4 }}>{feedback.text}</div>}
+      {note &&
+        (noteWaits ? (
+          <div>
+            <button className="linklike small" onClick={() => setNoteOpen(notePly)}>
+              Read the note on {notePly >= 0 ? moveLabel(notePly) : 'the game'}
+            </button>
+          </div>
+        ) : (
+          <div className="mg-study-note small">
+            {notePly >= 0 && <b>{moveLabel(notePly)}</b>} {note}
+          </div>
+        ))}
       {yours && shown === null && !looking && (
         <>
           <b>
@@ -467,6 +492,9 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
         <div className="panel">
           <div className="row">
             <h2 style={{ margin: 0, flex: '1 1 0', minWidth: 0 }}>{players(false)}</h2>
+            <a className="btn small" href={modelGameNotesHref(game.id)} title="Its notes and variations: another move anywhere in the game, and what you make of it">
+              Notes
+            </a>
             <a className="btn small" href={back}>
               End
             </a>

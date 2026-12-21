@@ -2,7 +2,7 @@ import { isStructureChapter } from '../lib/structurePractice';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useChapterGraphs, useColorGraph, useRepGraph } from '../hooks';
-import { db } from '../db/db';
+import { db, uid } from '../db/db';
 import { addModelGame, removeModelGame, useModelGames } from '../db/modelGames';
 import { RepGraph } from '../lib/graph';
 import { chapterPosition, trainable } from '../lib/chapters';
@@ -45,6 +45,8 @@ import { useOpeningIndex } from './ChapterTree';
 export const modelGamesHref = (chapterId: string) => (isStructureChapter(chapterId) ? href('positional') : scopeHref(chapterId));
 /** Playing a model game through: #/model/<id>. */
 export const modelGameHref = (id: string) => href(`model/${encodeURIComponent(id)}`);
+/** A model game's moves, notes and variations: #/model/<id>/notes. */
+export const modelGameNotesHref = (id: string) => href(`model/${encodeURIComponent(id)}/notes`);
 
 /** A player, with their rating; your side's in bold. */
 function Player({ name, rating, you }: { name: string; rating?: number; you: boolean }) {
@@ -165,7 +167,7 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
           </button>
         )}
         {games.length > 0 && !pasting && (
-          <button className="small" onClick={() => setPasting(true)} title="A game you have from a book or a course: paste its PGN or its moves">
+          <button className="small" onClick={() => setPasting(true)} title="A game you have from a book or a course: paste its PGN, or enter its moves by hand">
             Add a game
           </button>
         )}
@@ -178,7 +180,7 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
               Find model games
             </button>
             {!pasting && (
-              <button onClick={() => setPasting(true)} title="A game you have from a book or a course: paste its PGN or its moves">
+              <button onClick={() => setPasting(true)} title="A game you have from a book or a course: paste its PGN, or enter its moves by hand">
                 Add one you have
               </button>
             )}
@@ -212,16 +214,27 @@ function PasteModelGame({ chapter, onClose }: { chapter: Chapter; onClose: () =>
   const [error, setError] = useState<string>();
   const add = async () => {
     const read = modelGameFromPgn(text);
-    if (!read) return setError('Couldn’t read a game in that. Paste its PGN, or its moves (1.e4 c6 2.d4 d5 …).');
+    if (!read) return setError('Couldn’t read a game in that. Paste its PGN, or its moves (1.e4 c6 2.d4 d5 …), or enter it by hand.');
     const gameId = ownGameId(read.sans);
     await addModelGame({ id: modelGameId(chapter.id, gameId), chapterId: chapter.id, color: chapter.color, ...read, gameId, branch: [], createdAt: Date.now() });
     onClose();
+  };
+  // By hand (a course that won't copy its moves): a game with no moves yet, on its page to play them in.
+  const byHand = async () => {
+    const gameId = `own:${uid()}`;
+    const id = modelGameId(chapter.id, gameId);
+    await addModelGame({ id, chapterId: chapter.id, color: chapter.color, white: '?', black: '?', result: '*', gameId, sans: [], branch: [], createdAt: Date.now() });
+    window.location.hash = modelGameNotesHref(id);
   };
   return (
     <div className="mg-paste col">
       <label className="small" htmlFor="mg-paste-text">
         A game you have, from a book or a course: paste its PGN, or just its moves. The players, the year and the result come from the PGN's
-        headers where it has them.
+        headers where it has them. A course that won't copy its moves (Chessable copies only the notes):{' '}
+        <button className="linklike small" onClick={() => void byHand()}>
+          enter the moves by hand
+        </button>
+        , then paste the notes there.
       </label>
       <textarea
         id="mg-paste-text"
@@ -268,9 +281,14 @@ function ModelGameRow({ game, exit, other }: { game: ModelGame; exit?: PrepExit;
           {g.year ? <span>{g.year}</span> : null}
           {g.branch.length > 0 && <span className="mono">{branchTail(g.branch)}</span>}
           <span>
-            {g.studiedAt ? `Studied ${agoLabel(g.studiedAt)}` : 'Not studied yet'}
+            {!g.sans.length ? 'No moves yet' : g.studiedAt ? `Studied ${agoLabel(g.studiedAt)}` : 'Not studied yet'}
             {g.guesses?.total ? ` · ${g.guesses.right} of ${g.guesses.total} guessed` : ''}
           </span>
+          {(() => {
+            const n = Object.keys(g.notes ?? {}).length;
+            const v = g.variations?.length ?? 0;
+            return n || v ? <span>{[n && `${n} note${n === 1 ? '' : 's'}`, v && `${v} variation${v === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span> : null;
+          })()}
         </div>
         {g.plan && <div className="mg-plan">{g.plan}</div>}
         {other && (
@@ -293,15 +311,22 @@ function ModelGameRow({ game, exit, other }: { game: ModelGame; exit?: PrepExit;
             </button>
           </div>
         ) : (
-          exit && <div className="mg-depth small muted">{prepText(exit)}</div>
+          exit && g.sans.length > 0 && <div className="mg-depth small muted">{prepText(exit)}</div>
         )}
       </div>
       <div className="mg-buttons">
-        <a className={`btn small ${g.studiedAt ? '' : 'primary'}`} href={modelGameHref(g.id)}>
-          Study
-        </a>
+        {g.sans.length ? (
+          <a className={`btn small ${g.studiedAt ? '' : 'primary'}`} href={modelGameHref(g.id)}>
+            Study
+          </a>
+        ) : (
+          <a className="btn small primary" href={modelGameNotesHref(g.id)}>
+            Enter the moves
+          </a>
+        )}
         <MoreMenu label="Model game">
-          <button onClick={() => window.open(lichessGameUrl(g), '_blank', 'noopener')}>Analyze on Lichess</button>
+          <button onClick={() => (window.location.hash = modelGameNotesHref(g.id))}>Notes and variations</button>
+          {g.sans.length > 0 && <button onClick={() => window.open(lichessGameUrl(g), '_blank', 'noopener')}>Analyze on Lichess</button>}
           <button className="danger" onClick={remove}>
             Remove
           </button>

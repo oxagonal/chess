@@ -28,6 +28,17 @@ export async function updateModelGame(id: string, patch: Partial<Pick<ModelGame,
 }
 
 /**
+ * Change what you keep with a model game: its notes, symbols, variations and introduction; and, for a game you
+ * entered yourself, its moves and who played it.
+ */
+export async function editModelGame(
+  id: string,
+  patch: Partial<Pick<ModelGame, 'notes' | 'glyphs' | 'variations' | 'intro' | 'sans' | 'white' | 'black' | 'whiteElo' | 'blackElo' | 'year' | 'result' | 'winner'>>,
+): Promise<void> {
+  await db.modelGames.update(id, patch);
+}
+
+/**
  * The end of playing a game through: when, how many of your moves you guessed (kept from last time
  * when you guessed none), and the plan in a sentence. With `lineEnd` (one of the chapter's moves the
  * game reached the end of a line with), the plan also goes on that move, after any plan it has.
