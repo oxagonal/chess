@@ -99,7 +99,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   starting position. Under a full-size board it's one row under the grip, with slim icon buttons at its end, on
   your thumb's side: **+** (*Add line*, green when the line on the board isn't all in the chapter) and
   *Chessable* / *Copy FEN*. Made smaller with the grip, the board leaves room beside it and the strip stands
-  there as a thin column on your thumb's side (54px: the move's figurine and squares, its number small), with
+  there as a thin column on your thumb's side (62px: the move's figurine and squares, its number small), with
   the buttons stacked above it (*Chessable* / *Copy FEN*, then **+**, the one used most, nearest the strip). Made
   smaller still, the strip stays alone on your thumb's side and the buttons move to a column on the board's
   other side, low down: the board sits nearer your thumb, so its far edge is in reach, and the buttons are

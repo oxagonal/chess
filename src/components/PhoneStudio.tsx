@@ -1,3 +1,4 @@
+import { WHEEL_WIDTH } from './MoveStrip';
 import { revealPane } from '../lib/studioReveal';
 import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { revealInBox } from './MoveList';
@@ -39,7 +40,7 @@ const SIDE_BAR = 24;
 const SIDE_BUTTONS = 58;
 /** …or for the move strip to stand there, upright and thin (a move's figurine and squares, its number small),
  * with the buttons above it… */
-export const SIDE_WHEEL = 54;
+export const SIDE_WHEEL = WHEEL_WIDTH;
 /** …or, with room for both, the strip alone on your thumb's side and the buttons in a column on the board's
  * other side (so the board sits nearer your thumb, and its far edge is in reach). */
 export const SIDE_BUTTONS_COL = 44;

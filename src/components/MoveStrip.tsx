@@ -19,6 +19,8 @@ function Chevron({ dir }: { dir: 'up' | 'down' | 'left' | 'right' }) {
   );
 }
 
+/** The upright wheel's width beside a phone's board (px): a move's figurine and squares, its number small. */
+export const WHEEL_WIDTH = 62;
 /** The smallest a move in the upright wheel gets to fit (px). */
 const FIT_MIN_PX = 10;
 
@@ -400,9 +402,9 @@ export function useStripBeside(box: RefObject<HTMLElement | null>, board: RefObj
     if (!b || !bd) return set(false, false);
     const check = () => {
       // (Room for the strip, upright, and the gap; then also for the buttons' own column on the board's other
-      // side and its gap: the builder's sizes, PhoneStudio's SIDE_WHEEL 54 and SIDE_BUTTONS_COL 44.)
+      // side and its gap: the builder's sizes, WHEEL_WIDTH and PhoneStudio's SIDE_BUTTONS_COL 44.)
       const room = b.clientWidth - bd.getBoundingClientRect().width - taken;
-      set(room >= 8 + 54, room >= 8 + 54 + 8 + 44);
+      set(room >= 8 + WHEEL_WIDTH, room >= 8 + WHEEL_WIDTH + 8 + 44);
     };
     const ro = new ResizeObserver(check);
     ro.observe(b);
