@@ -1,5 +1,5 @@
 import { isStructureChapter } from '../lib/structurePractice';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useChapterGraphs, useColorGraph, useRepGraph } from '../hooks';
 import { db } from '../db/db';
@@ -10,24 +10,30 @@ import {
   branchLabel,
   branchTail,
   chapterBranches,
-  gamesForBranch,
+  followsPrep,
   inChapter,
   intoOtherChapter,
   isSpecialist,
-  leavesOnYourMove,
   lichessGameUrl,
   modelGameFromPgn,
+  modelGameId,
+  ownGameId,
+  prepExit,
+  rankByPrep,
   rankGames,
   resultLabel,
   specialists,
   yourSide,
   type Branch,
   type ModelGame,
-  type YourMoveLeft,
+  type PrepExit,
 } from '../lib/modelGames';
 import { compactLine, type Color } from '../lib/chess';
-import type { Chapter, TopGame } from '../lib/types';
-import { masterGames } from '../services/explorer';
+import { gapTarget } from '../db/repertoire';
+import { choosePhoneTab } from './PhoneStudio';
+import { navigate } from '../router';
+import type { Chapter, PositionStats, TopGame } from '../lib/types';
+import { mastersAt } from '../services/explorer';
 import { attachModelGame, gamePgn } from '../services/modelGames';
 import { href, scopeHref } from '../router';
 import { HowCounted } from './HowCounted';
@@ -88,6 +94,39 @@ function useOtherChapters(chapter: Pick<Chapter, 'id' | 'color'>): { id: string;
 /** "8.d5", "8.dxe5 or 8.Nd5": moves at one ply. */
 const movesAt = (sans: readonly string[], ply: number) => sans.map((x) => compactLine([x], ply)).join(' or ');
 
+/**
+ * Your gaps in this color (its coverage run): an opponent's move your prep should answer and doesn't. A game
+ * leaving your prep there isn't a model game for it. Undefined while loading (no run yet: none).
+ */
+function useGaps(color: Color): ((fromKey: string, san: string) => boolean) | undefined {
+  const run = useLiveQuery(() => db.coverage.get(color).then((r) => r ?? null), [color]);
+  return useMemo(() => {
+    if (run === undefined) return undefined;
+    const gaps = new Set((run?.gaps ?? []).map((g) => `${g.fromKey}|${g.san}`));
+    return (fromKey: string, san: string) => gaps.has(`${fromKey}|${san}`);
+  }, [run]);
+}
+
+const moves = (n: number) => `${n} move${n === 1 ? '' : 's'}`;
+
+/** How far a game keeps to your prep, in a few words ("In your prep for 14 moves, until 15.Qe2, a rare reply"). */
+function prepText(e: PrepExit): ReactNode {
+  const n = Math.ceil(e.ply / 2);
+  const at = e.played ? <b>{compactLine([e.played], e.ply)}</b> : null;
+  if (e.kind === 'end') return <>In your prep for {moves(n)}, to the end of your line</>;
+  if (e.kind === 'rare') return <>In your prep for {moves(n)}, until {at}, a rare reply</>;
+  if (e.kind === 'none') return <>In your prep all the way ({moves(n)})</>;
+  if (e.kind === 'gap') return <>In your prep for {moves(n)}, until {at}: a common reply you have no answer for yet</>;
+  return <>Leaves your lines on your move: the game went {at}, you play <b>{movesAt(e.yours ?? [], e.ply)}</b></>;
+}
+
+/** The builder at the position after a game's move (its explorer open): to answer it. */
+async function answerIn(color: Color, sans: readonly string[]) {
+  choosePhoneTab('builder', 'explorer');
+  const t = await gapTarget(color, [...sans]);
+  navigate(`repertoire/${t.id}`, { line: t.line.join(' ') });
+}
+
 export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
   const all = useModelGames();
   const games = useMemo(() => all?.filter((g) => g.chapterId === chapter.id), [all, chapter.id]);
@@ -96,8 +135,13 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
   const yours = useColorGraph(chapter.color);
   const { graph: own } = useTrainedGraph(chapter);
   const others = useOtherChapters(chapter);
+  const isGap = useGaps(chapter.color);
   const [finding, setFinding] = useState(false);
-  useEffect(() => setFinding(false), [chapter.id]);
+  const [pasting, setPasting] = useState(false);
+  useEffect(() => {
+    setFinding(false);
+    setPasting(false);
+  }, [chapter.id]);
   if (!games) return null;
   return (
     <div className="panel col model-games" id="model-games">
@@ -107,10 +151,12 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
           You forget lines, but a whole game sticks. Keep about one game per main branch of the opening, won by your side and played by a
           strong player, ideally a specialist who plays the line again and again. Play it through guessing your side's moves and saying the
           idea behind each, check it with an engine, then write the plan in a sentence. When one of your games in this opening goes wrong
-          after the opening, go back to one. The games come from the Lichess masters database, at the first places your lines branch: your
-          side's wins first, then the strongest players. Only games that play your moves wherever you have one (in any of your
-          chapters) and stay in this chapter's opening are offered, each checked move by move: a game that turns into another chapter's
-          lines is a model game for that one. Where most of them leave your line, games are looked up again after your move there.
+          after the opening, go back to one. The games come from the Lichess masters database, one set per main branch, looked up as
+          deep down your line as master games go: the ones that keep to your prep longest first, then your side's wins, then the
+          strongest players. Only games that play your moves wherever you have one (in any of your chapters) until your line ends or the
+          other side plays a move rarer than your goal are offered, each checked move by move. A game that leaves through one of your
+          gaps (a reply common enough that you need an answer) isn't, and one that turns into another chapter's lines is a model game for
+          that one. Add a game puts in one you have from a book or a course.
         </HowCounted>
         <span className="spacer" />
         {games.length > 0 && !finding && (
@@ -118,22 +164,35 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
             Find model games
           </button>
         )}
+        {games.length > 0 && !pasting && (
+          <button className="small" onClick={() => setPasting(true)} title="A game you have from a book or a course: paste its PGN or its moves">
+            Add a game
+          </button>
+        )}
       </div>
       {games.length === 0 && !finding && (
         <div className="mg-empty">
           <p>Start with two or three model games: see how strong players handle this opening before you learn the lines.</p>
-          <button className="primary" onClick={() => setFinding(true)}>
-            Find model games
-          </button>
+          <div className="row">
+            <button className="primary" onClick={() => setFinding(true)}>
+              Find model games
+            </button>
+            {!pasting && (
+              <button onClick={() => setPasting(true)} title="A game you have from a book or a course: paste its PGN or its moves">
+                Add one you have
+              </button>
+            )}
+          </div>
         </div>
       )}
+      {pasting && <PasteModelGame chapter={chapter} onClose={() => setPasting(false)} />}
       {games.length > 0 && (
         <div className="mg-list">
           {games.map((g) => (
             <ModelGameRow
               key={g.id}
               game={g}
-              off={yours ? leavesOnYourMove(yours, g.sans) : undefined}
+              exit={yours ? prepExit(yours, g.sans, isGap) : undefined}
               other={own && others ? others.find((c) => c.id === intoOtherChapter(g.sans, own, others)) : undefined}
             />
           ))}
@@ -144,8 +203,52 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
   );
 }
 
-function ModelGameRow({ game, off, other }: { game: ModelGame; off?: YourMoveLeft; other?: { id: string; name: string } }) {
+/**
+ * A game you have (from a book, a course, your notes): its PGN or just its moves, kept with the chapter like a
+ * master game (with your data: on your devices and in your account, never anywhere else).
+ */
+function PasteModelGame({ chapter, onClose }: { chapter: Chapter; onClose: () => void }) {
+  const [text, setText] = useState('');
+  const [error, setError] = useState<string>();
+  const add = async () => {
+    const read = modelGameFromPgn(text);
+    if (!read) return setError('Couldn’t read a game in that. Paste its PGN, or its moves (1.e4 c6 2.d4 d5 …).');
+    const gameId = ownGameId(read.sans);
+    await addModelGame({ id: modelGameId(chapter.id, gameId), chapterId: chapter.id, color: chapter.color, ...read, gameId, branch: [], createdAt: Date.now() });
+    onClose();
+  };
+  return (
+    <div className="mg-paste col">
+      <label className="small" htmlFor="mg-paste-text">
+        A game you have, from a book or a course: paste its PGN, or just its moves. The players, the year and the result come from the PGN's
+        headers where it has them.
+      </label>
+      <textarea
+        id="mg-paste-text"
+        rows={5}
+        value={text}
+        placeholder={'[White "…"]\n[Black "…"]\n\n1. e4 c6 2. d4 d5 …'}
+        onChange={(e) => {
+          setText(e.target.value);
+          setError(undefined);
+        }}
+      />
+      {error && <div className="note bad small">{error}</div>}
+      <div className="row">
+        <button className="primary small" disabled={!text.trim()} onClick={() => void add()}>
+          Add
+        </button>
+        <button className="small" onClick={onClose}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ModelGameRow({ game, exit, other }: { game: ModelGame; exit?: PrepExit; other?: { id: string; name: string } }) {
   const g = game;
+  const off = exit?.kind === 'yours' ? exit : undefined;
   const moveThere = async () => {
     if (!other) return;
     await addModelGame(inChapter(g, other.id));
@@ -180,11 +283,17 @@ function ModelGameRow({ game, off, other }: { game: ModelGame; off?: YourMoveLef
             )}
           </div>
         )}
-        {off && (
+        {off ? (
+          <div className="mg-off small">{prepText(off)}. Remove it (⋯) and find one that follows your moves.</div>
+        ) : exit?.kind === 'gap' ? (
           <div className="mg-off small">
-            Leaves your lines on your move: the game went <b>{compactLine([off.played], off.ply)}</b>, you play <b>{movesAt(off.yours, off.ply)}</b>.
-            Remove it (⋯) and find one that follows your moves.
+            {prepText(exit)}.{' '}
+            <button className="linklike small" onClick={() => void answerIn(g.color, g.sans.slice(0, exit.ply + 1))}>
+              Answer it
+            </button>
           </div>
+        ) : (
+          exit && <div className="mg-depth small muted">{prepText(exit)}</div>
         )}
       </div>
       <div className="mg-buttons">
@@ -202,18 +311,58 @@ function ModelGameRow({ game, off, other }: { game: ModelGame; off?: YourMoveLef
   );
 }
 
-/** A branch's games so far: the ones that play your moves, how many were checked, and whether it's done. */
-type Found = { games: TopGame[]; checked: number; done: boolean } | { error: string; login: boolean };
+/**
+ * A branch's games so far: the ones that keep to your prep (with how far each does), how many were checked,
+ * how deep master games follow your line (`depth`: plies from the start), and whether it's done.
+ */
+type Found = { games: TopGame[]; exits: Map<string, PrepExit>; checked: number; depth?: number; done: boolean } | { error: string; login: boolean };
 
-/** Games offered per branch, at most this many checked against your lines, from at most this many positions. */
+/** Games offered per branch, at most this many checked against your lines. */
 const PER_BRANCH = 5;
-const MAX_CHECKS = 15;
-const LOOKUPS = 3;
+const MAX_CHECKS = 20;
+/** Down your line while the masters database has at least this many games there (at most this many plies on). */
+const MIN_GAMES = 3;
+const MAX_WALK = 40;
+
+/** The games in the masters database that played a move from a position. */
+const gamesOf = (data: PositionStats, san: string) => {
+  const m = data.moves.find((x) => x.san === san);
+  return m ? m.white + m.draws + m.black : 0;
+};
 
 /**
- * Master games for each of the chapter's main branches (Lichess masters database), your side's wins
- * first, then by your side's rating; "Specialist" on a player of your side who comes up more than once.
- * Add downloads the game and keeps it with the chapter.
+ * Down a branch along your lines as far as master games go: at each position the move of yours (or the reply in
+ * your lines) that masters play most, while at least MIN_GAMES games are there. The positions on the way, the
+ * deepest last, each with its top games.
+ */
+async function downYourLine(graph: RepGraph, b: Branch, signal: AbortSignal, onStep: (ply: number) => void): Promise<{ key: string; ply: number; games: TopGame[] }[]> {
+  const out: { key: string; ply: number; games: TopGame[] }[] = [];
+  let key = b.key;
+  let ply = b.sans.length;
+  const seen = new Set<string>();
+  for (let i = 0; i < MAX_WALK && !seen.has(key); i++) {
+    seen.add(key);
+    const data = await mastersAt(key, signal);
+    if (data.total < MIN_GAMES && out.length) break;
+    out.push({ key, ply, games: data.topGames ?? [] });
+    onStep(ply);
+    const next = graph
+      .childrenOf(key)
+      .map((m) => ({ m, n: gamesOf(data, m.san) }))
+      .sort((x, y) => y.n - x.n)[0];
+    if (!next || next.n < MIN_GAMES) break;
+    key = next.m.toKey;
+    ply++;
+  }
+  return out;
+}
+
+/**
+ * Master games for each of the chapter's main branches (Lichess masters database) that keep to your prep as far
+ * as they can: looked up from as deep down your line as master games go, and kept only when they play your
+ * moves until your line ends or the other side plays a move rarer than your goal. Those that keep to it longest
+ * first, then your side's wins, then by your side's rating; "Specialist" on a player of your side who comes up
+ * more than once. Add downloads the game and keeps it with the chapter.
  */
 export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; kept: readonly ModelGame[]; onClose: () => void }) {
   const { graph, loading } = useTrainedGraph(chapter);
@@ -222,6 +371,7 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
   const yours = useColorGraph(chapter.color);
   // …and kept to this chapter's opening: one that turns into another chapter's lines is that chapter's.
   const others = useOtherChapters(chapter);
+  const isGap = useGaps(chapter.color);
   const names = useOpeningIndex();
   const branches = useMemo(() => {
     if (!graph || !names) return undefined;
@@ -232,7 +382,7 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
   const [attempt, setAttempt] = useState(0);
   const branchKeys = branches?.map((b) => b.key).join(',');
   useEffect(() => {
-    if (!branches?.length || !yours || !others || !graph) return;
+    if (!branches?.length || !yours || !others || !graph || !isGap) return;
     const ctrl = new AbortController();
     setFound(new Map());
     void (async () => {
@@ -240,20 +390,21 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
       const seen = new Set<string>();
       for (const b of branches) {
         const games: TopGame[] = [];
+        const exits = new Map<string, PrepExit>();
         let checked = 0;
-        const update = (done: boolean) => setFound((f) => new Map(f).set(b.key, { games: [...games], checked, done }));
+        let depth: number | undefined;
+        const update = (done: boolean) => setFound((f) => new Map(f).set(b.key, { games: [...games], exits: new Map(exits), checked, depth, done }));
         try {
           update(false);
-          // The master games through the branch, checked move by move against your lines: only the ones
-          // that play your moves wherever you have one. Where most of them leave your line, look again
-          // after your move there.
-          const looked = new Set<string>();
-          const left = new Map<string, number>();
-          let at: string | undefined = b.key;
-          for (let round = 0; at && round < LOOKUPS && games.length < PER_BRANCH && checked < MAX_CHECKS; round++) {
-            looked.add(at);
-            const top = rankGames(await masterGames(at, ctrl.signal), chapter.color);
-            for (const g of top) {
+          // Down your line as far as master games go, then their games from the deepest position up: each
+          // checked move by move against your lines.
+          const line = await downYourLine(graph, b, ctrl.signal, (ply) => {
+            depth = ply;
+            update(false);
+          });
+          for (const at of [...line].reverse()) {
+            if (games.length >= PER_BRANCH || checked >= MAX_CHECKS) break;
+            for (const g of rankGames(at.games, chapter.color)) {
               if (games.length >= PER_BRANCH || checked >= MAX_CHECKS) break;
               if (seen.has(g.id)) continue;
               seen.add(g.id);
@@ -261,15 +412,13 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
               const read = modelGameFromPgn(await gamePgn(g.id, ctrl.signal));
               if (ctrl.signal.aborted) return;
               const elsewhere = read ? intoOtherChapter(read.sans, graph, others) : undefined;
-              const off = read && !elsewhere ? leavesOnYourMove(yours, read.sans) : undefined;
-              if (read && !elsewhere && !off) games.push(g);
-              if (off) left.set(off.next, (left.get(off.next) ?? 0) + 1);
+              const exit = read && !elsewhere ? prepExit(yours, read.sans, isGap) : undefined;
+              if (exit && followsPrep(exit)) {
+                games.push(g);
+                exits.set(g.id, exit);
+              }
               update(false);
             }
-            at = [...left]
-              .sort((x, y) => y[1] - x[1])
-              .map(([k]) => k)
-              .find((k) => !looked.has(k));
           }
           update(true);
         } catch (e) {
@@ -284,7 +433,7 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
     })();
     return () => ctrl.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branchKeys, attempt, !!yours && !!others && !!graph]);
+  }, [branchKeys, attempt, !!yours && !!others && !!graph && !!isGap]);
 
   const [adding, setAdding] = useState<Map<string, 'busy' | { error: string; login: boolean }>>(new Map());
   const keptIds = new Set(kept.map((g) => g.gameId));
@@ -341,11 +490,14 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
       {head}
       {branches.map((b) => {
         const f = found.get(b.key);
-        const games = f && 'games' in f ? gamesForBranch(f.games, chapter.color, shown, PER_BRANCH) : [];
+        const games = f && 'games' in f ? rankByPrep(f.games, chapter.color, f.exits).filter((g) => !shown.has(g.id)).slice(0, PER_BRANCH) : [];
         for (const g of games) shown.add(g.id);
+        const exits = f && 'exits' in f ? f.exits : undefined;
+        const deep = f && 'depth' in f && f.depth !== undefined && f.depth > b.sans.length ? Math.ceil(f.depth / 2) : undefined;
         return (
           <div key={b.key} className="mg-branch">
             <div className="mg-branch-name mono">{branchLabel(b)}</div>
+            {deep && <div className="muted small">Master games go down your line to move {deep}.</div>}
             {!f ? (
               <div className="muted small">…</div>
             ) : !('games' in f) ? (
@@ -357,7 +509,11 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
               </div>
             ) : !games.length ? (
               <div className="muted small">
-                {f.done ? 'No master games from here play your moves.' : `Checking master games against your lines… (${f.checked})`}
+                {f.done
+                  ? 'No master games from here keep to your prep.'
+                  : f.checked
+                    ? `Checking master games against your prep… (${f.checked})`
+                    : 'Following your line in the masters database…'}
               </div>
             ) : (
               [...games.map((g) => {
@@ -381,6 +537,7 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
                         )}
                         {typeof state === 'object' && <span className="warn-text">{state.error}</span>}
                       </div>
+                      {exits?.get(g.id) && <div className="mg-depth small muted">{prepText(exits.get(g.id)!)}</div>}
                     </div>
                     {keptIds.has(g.id) ? (
                       <span className="muted small mg-added">Added ✓</span>

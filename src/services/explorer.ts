@@ -420,10 +420,14 @@ export async function masterGamePgn(id: string, signal?: AbortSignal): Promise<s
 
 /** The best-known master games through a position (for plans: how strong players went on from here). */
 export async function masterGames(key: string, signal?: AbortSignal): Promise<TopGame[]> {
+  return (await mastersAt(key, signal)).topGames ?? [];
+}
+
+/** A position in the masters database: its moves, how many games, and its top games. */
+export async function mastersAt(key: string, signal?: AbortSignal): Promise<PositionStats> {
   const masters: ExplorerParams = { db: 'masters', speeds: [], ratings: [] };
-  let data = await fetchExplorer(masters, key, signal);
-  if (data.topGames === undefined) data = await fetchExplorer(masters, key, signal, 'high', true);
-  return data.topGames ?? [];
+  const data = await fetchExplorer(masters, key, signal);
+  return data.topGames === undefined ? fetchExplorer(masters, key, signal, 'high', true) : data;
 }
 
 /**

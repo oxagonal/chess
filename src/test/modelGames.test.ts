@@ -15,7 +15,6 @@ import {
   chapterFollowed,
   countGuesses,
   followLines,
-  gamesForBranch,
   guessAt,
   inChapter,
   intoOtherChapter,
@@ -24,6 +23,9 @@ import {
   leavesOnYourMove,
   modelGameFromPgn,
   modelGameId,
+  ownGameId,
+  prepExit,
+  rankByPrep,
   rankGames,
   reveal,
   specialists,
@@ -118,11 +120,6 @@ describe('choosing model games', () => {
     expect(specialists(games, 'black').size).toBe(0);
     expect(specialists([games[0], games[0]], 'white').size).toBe(0);
   });
-
-  it('shows at most five per branch, without games already shown under another branch', () => {
-    expect(gamesForBranch(games, 'white', new Set(['c']), 3).map((g) => g.id)).toEqual(['b', 'e', 'd']);
-    expect(gamesForBranch([...games, ...games.map((g) => ({ ...g, id: `${g.id}2` }))], 'white')).toHaveLength(5);
-  });
 });
 
 describe('reading a master game', () => {
@@ -159,6 +156,41 @@ describe('reading a master game', () => {
 
 describe('a game and your lines', () => {
   const g = graphOf('white', ['e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3', 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3', 'Nf3 Nc6 e4']);
+
+  it('how far a game keeps to your prep: to the end of your line, until a rare reply, or until one of your gaps', () => {
+    // To the end of the line (9.d3), then on.
+    expect(prepExit(g, split('e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O'))).toEqual({ kind: 'end', ply: 9, played: 'd6' });
+    // They left with 4...d6, a reply your lines don't have: rare, unless it's one of your gaps.
+    const left = split('e4 e5 Nf3 Nc6 Bc4 Bc5 c3 d6 d4');
+    expect(prepExit(g, left)).toEqual({ kind: 'rare', ply: 7, played: 'd6' });
+    const gapAt = keyAfter(split('e4 e5 Nf3 Nc6 Bc4 Bc5 c3'));
+    expect(prepExit(g, left, (k, san) => k === gapAt && san === 'd6')).toEqual({ kind: 'gap', ply: 7, played: 'd6' });
+    // Your move played otherwise (4.d3 for your 4.c3); never out of them (a short game).
+    expect(prepExit(g, split('e4 e5 Nf3 Nc6 Bc4 Bc5 d3'))).toEqual({ kind: 'yours', ply: 6, played: 'd3', yours: ['c3'] });
+    expect(prepExit(g, split('e4 e5 Nf3'))).toEqual({ kind: 'none', ply: 3 });
+    // Another move order back into your lines counts as keeping to them.
+    expect(prepExit(g, split('Nf3 Nc6 e4 e5 Bc4 Nf6 d3 Be7')).kind).toBe('end');
+  });
+
+  it('the games that keep to your prep longest first, your side’s losses last', () => {
+    const games = [top('short-win', ['A', 2600], ['B', 2500], 'white'), top('deep-draw', ['C', 2500], ['D', 2500]), top('deep-loss', ['E', 2700], ['F', 2600], 'black'), top('deep-win', ['G', 2400], ['H', 2400], 'white')];
+    const exits = new Map([
+      ['short-win', { kind: 'rare' as const, ply: 8 }],
+      ['deep-draw', { kind: 'end' as const, ply: 21 }],
+      ['deep-loss', { kind: 'end' as const, ply: 24 }],
+      ['deep-win', { kind: 'end' as const, ply: 20 }],
+    ]);
+    expect(rankByPrep(games, 'white', exits).map((x) => x.id)).toEqual(['deep-win', 'deep-draw', 'short-win', 'deep-loss']);
+  });
+
+  it('a game you paste: its moves alone will do, and the same moves are the same game', () => {
+    const read = modelGameFromPgn('1. e4 c6 2. d4 d5 3. e5 Bf5 4. Nf3 e6 1/2-1/2')!;
+    expect(read.sans).toEqual(split('e4 c6 d4 d5 e5 Bf5 Nf3 e6'));
+    expect(ownGameId(read.sans)).toBe(ownGameId(split('e4 c6 d4 d5 e5 Bf5 Nf3 e6')));
+    expect(ownGameId(read.sans)).not.toBe(ownGameId(split('e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2')));
+    expect(ownGameId(read.sans)).toMatch(/^own:/);
+    expect(modelGameFromPgn('just some notes, no moves')).toBeUndefined();
+  });
 
   it('follows the lines to the end of one: a line end to put the plan on', () => {
     const f = followLines(g, split('e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O'));

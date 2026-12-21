@@ -25,7 +25,10 @@ export interface ModelGame {
   year?: number;
   result: StoredGame['result'];
   winner?: Color;
-  /** The game's id in the Lichess masters database. */
+  /**
+   * The game's id in the Lichess masters database; "lumbra:…" for one from Lumbra's Gigabase; "own:…" for one
+   * you pasted (from a book or a course of yours).
+   */
   gameId: string;
   /** The whole game, from the start. */
   sans: string[];
@@ -175,19 +178,6 @@ export function specialists(games: readonly Pick<TopGame, 'id' | 'white' | 'blac
 
 export const isSpecialist = (spec: ReadonlyMap<string, number>, name: string) => spec.get(nameKey(name));
 
-/** Games to show for a branch: ranked, games shown under an earlier branch left out, at most `max`. */
-export function gamesForBranch<G extends Pick<TopGame, 'id' | 'white' | 'black' | 'winner'>>(games: readonly G[], color: Color, shown: ReadonlySet<string> = new Set(), max = 5): G[] {
-  const seen = new Set(shown);
-  const out: G[] = [];
-  for (const g of rankGames(games, color)) {
-    if (seen.has(g.id)) continue;
-    seen.add(g.id);
-    out.push(g);
-    if (out.length >= max) break;
-  }
-  return out;
-}
-
 /* ------------------------------------------------------------------ PGN */
 
 /** The game in a PGN (the first one; main line only), or undefined when it has none or no moves. */
@@ -223,8 +213,8 @@ export function resultLabel(result: StoredGame['result']): string {
  * the first time it's opened this way (Lichess's own explorer opens them like this).
  */
 export function lichessGameUrl(g: Pick<ModelGame, 'gameId' | 'color'> & { sans?: readonly string[] }): string {
-  // A game from Lumbra's Gigabase isn't on Lichess: its moves in the analysis board.
-  if (g.gameId.startsWith('lumbra:') && g.sans) return `https://lichess.org/analysis/pgn/${encodeURIComponent(compactLine([...g.sans]))}?color=${g.color}`;
+  // A game from Lumbra's Gigabase, or one you pasted, isn't on Lichess: its moves in the analysis board.
+  if ((g.gameId.startsWith('lumbra:') || g.gameId.startsWith('own:')) && g.sans) return `https://lichess.org/analysis/pgn/${encodeURIComponent(compactLine([...g.sans]))}?color=${g.color}`;
   return `https://lichess.org/import/master/${g.gameId}/${g.color}`;
 }
 
@@ -305,6 +295,78 @@ export function leavesOnYourMove(graph: RepGraph, sans: readonly string[]): Your
     return yours.length ? { ply, key, played: played[ply], yours: yours.map((m) => m.san), next: yours[0].toKey } : undefined;
   }
   return undefined;
+}
+
+/**
+ * How far a game keeps to your prep, and how it leaves it:
+ *   end   — at the end of one of your lines (there's nothing more of yours there)
+ *   rare  — the other side played a move your prep doesn't have, rarer than your goal
+ *   gap   — the other side played a move your prep doesn't have but should (one of your gaps: `isGap`)
+ *   yours — it played something else where you have a move
+ *   none  — it never left them (a short game)
+ * `ply`: the move it left on (0 = White's first), or the game's length. A transposition back into your lines
+ * counts as keeping to them, from there on.
+ */
+export interface PrepExit {
+  kind: 'end' | 'rare' | 'gap' | 'yours' | 'none';
+  ply: number;
+  /** The move the game played there. */
+  played?: string;
+  /** Your move(s) there (`yours`). */
+  yours?: string[];
+}
+
+export function prepExit(graph: RepGraph, sans: readonly string[], isGap: (fromKey: string, san: string) => boolean = () => false): PrepExit {
+  const keys = [graph.root];
+  const played: string[] = [];
+  let pos = startPos();
+  for (const san of sans) {
+    const r = playSan(pos, san);
+    if (!r) break;
+    played.push(r.san);
+    keys.push(r.key);
+    pos = r.pos;
+  }
+  const inLines = (k: string) => graph.has(k) && k !== graph.root;
+  for (let ply = 0; ply < played.length; ply++) {
+    const key = keys[ply];
+    if (graph.edge(key, played[ply]) || inLines(keys[ply + 1])) continue;
+    const back = keys.findIndex((k, i) => i > ply + 1 && inLines(k));
+    if (back >= 0) {
+      ply = back - 1;
+      continue;
+    }
+    const kids = graph.childrenOf(key);
+    const mine = graph.isMyTurn(key) ? kids.filter((m) => m.mine) : [];
+    if (mine.length) return { kind: 'yours', ply, played: played[ply], yours: mine.map((m) => m.san) };
+    if (!kids.length) return { kind: 'end', ply, played: played[ply] };
+    return { kind: isGap(key, played[ply]) ? 'gap' : 'rare', ply, played: played[ply] };
+  }
+  return { kind: 'none', ply: played.length };
+}
+
+/** A game worth keeping as a model game: it keeps to your prep until your line ends or the other side plays a rare move. */
+export const followsPrep = (e: PrepExit) => e.kind === 'end' || e.kind === 'rare' || e.kind === 'none';
+
+/**
+ * Games that keep to your prep longest first (by whole moves), your side's losses last; then wins before
+ * draws, then by your side's rating.
+ */
+export function rankByPrep<G extends Pick<TopGame, 'id' | 'white' | 'black' | 'winner'>>(games: readonly G[], color: Color, exits: ReadonlyMap<string, PrepExit>): G[] {
+  const depth = (g: G) => Math.floor((exits.get(g.id)?.ply ?? 0) / 2);
+  const lost = (g: G) => (outcome(g, color) === 2 ? 1 : 0);
+  return [...games].sort((a, b) => lost(a) - lost(b) || depth(b) - depth(a) || outcome(a, color) - outcome(b, color) || (yourSide(b, color).rating ?? 0) - (yourSide(a, color).rating ?? 0));
+}
+
+/** A game you pasted: its id, the same for the same moves (so pasting it twice keeps one). */
+export function ownGameId(sans: readonly string[]): string {
+  let h = 0x811c9dc5;
+  const s = sans.join(' ');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return `own:${(h >>> 0).toString(36)}${sans.length.toString(36)}`;
 }
 
 /**

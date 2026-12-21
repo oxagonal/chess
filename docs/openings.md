@@ -238,16 +238,21 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   Continue; ⚙ Recall plans turns it off) — or write one if it has none. Plans are found by position, so
   transposed lines share them, and go into PGN exports as "[Plan] …" comments (and come back on import).
 - **Model games** (a chapter's overview) — a few master games kept with a chapter, about one per main
-  branch of its opening: you forget lines, but a whole game sticks. *Find model games* lists master games from
-  where the chapter's lines first branch (Lichess masters database, so it needs your Lichess account), your side's
-  wins first, then by your side's rating, with *Specialist* on a player who keeps coming back to the line. Only
-  games that play your moves wherever you have one, in any of your chapters of that color, are offered: each is
-  checked move by move (another move order back into your lines is fine; leaving them on the other side's
-  move, or where a line of yours ends, is too, but a game that gets back into them has to play your moves from
-  there). And a chapter's games stay in its opening: one that turns into another chapter's lines (a Closed
-  Sicilian that becomes an Open one with 3.Nf3 and 4.d4) is a model game for that chapter instead. Where most
-  of them leave your line, games are looked up again after your move there. A game kept before that, or since
-  your lines changed, says where it leaves them or which chapter it belongs with (*Move it there*), and the
+  branch of its opening: you forget lines, but a whole game sticks. *Find model games* looks for them as deep
+  down your lines as master games go (Lichess masters database, so it needs your Lichess account): for each main
+  branch it follows your line (your move, or the reply in your lines that masters play most) while the database
+  still has a few games there, and takes the games from the deepest position up. A game is offered only when it
+  keeps to your prep, in any of your chapters of that color, until your line ends or the other side plays a move
+  rarer than your goal: one that leaves through one of your gaps (a reply common enough at your level that you
+  need an answer) or on a move of yours isn't. Each is checked move by move (another move order back into your
+  lines is fine, and from there it has to play your moves again). The ones that keep to your prep longest come
+  first, your side's losses last, then wins before draws and by your side's rating, with *Specialist* on a
+  player who keeps coming back to the line, and each says how far it keeps to your prep ("In your prep for 14
+  moves, until 15.Qe2, a rare reply"). A chapter's games stay in its opening: one that turns into another
+  chapter's lines (a Closed Sicilian that becomes an Open one with 3.Nf3 and 4.d4) is a model game for that
+  chapter instead. *Add a game* keeps one you have from a book or a course: paste its PGN, or just its moves.
+  A kept game says how far it keeps to your prep too, where it leaves through a gap (*Answer it* opens the
+  builder there), or where it leaves on your move or belongs with another chapter (*Move it there*), and the
   study page says so at that move; on a phone it also shows the opening moves played for you. *Study*
   plays one through: the other side's moves play by themselves and you guess your side's (a wrong guess shows the
   game's move and goes on). At the end you write the plan in a sentence, which can also go on the end of your line
