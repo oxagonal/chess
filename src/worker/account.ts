@@ -1,6 +1,6 @@
 /**
  * Accounts for device sync: "Sign in with Lichess". One Durable Object per account, named by the
- * lowercased Lichess username, keeps the synced copy of your data the way the gist did: a manifest plus
+ * lowercased Lichess username, keeps the synced copy of your data: a manifest plus
  * groups of rows (compressed by the app), here as SQLite rows, with a version that every save moves on.
  * A save names the version it was based on and is refused if another device saved in between
  * (compare-and-swap): the app then reads again and merges (services/cloudSync).

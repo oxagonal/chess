@@ -19,14 +19,13 @@ export interface StopRule {
 export const DEFAULT_STOP_RULE: StopRule = { games: 10, losses: 3, drop: 0, onTime: true };
 
 /**
- * What the phone check reads (a file in a secret gist of yours that Tabiya keeps up to date): your
+ * What the phone check reads (kept up to date in your account by Tabiya, or in the link itself): your
  * rule and the accounts to look at.
  */
 export interface StopRuleDoc extends Partial<StopRule> {
   chesscom?: string;
   lichess?: string;
 }
-export const STOP_FILE = 'tabiya-stop-rule.json';
 
 /** Games less than this apart belong to one session. */
 export const SESSION_GAP = 45 * 60_000;

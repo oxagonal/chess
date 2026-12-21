@@ -96,9 +96,9 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   doesn't undo it, and it says how many games you've played since, how they went and how long it holds.
   Home tells you when you hit it, and your phone can too: an iPhone/iPad Shortcut runs when you open Chess.com, asks `/api/stop` about your
   latest Chess.com and Lichess games, and sends you back to the Home Screen if it says STOP. With device sync
-  on, the rule lives in your account (or, syncing through a gist, a private gist) and Tabiya keeps it up to date,
-  so you only ever change it in Tabiya. A device that moves from a gist to Sign in with Lichess gets a new link
-  (Plan says so): paste it into the Shortcut again.
+  on, the rule lives in your account and Tabiya keeps it up to date, so you only ever change it in Tabiya. A link
+  from when sync went through a GitHub gist answers that it's out of date: copy the new one from Plan into the
+  Shortcut.
   That check only runs when you open the app, so for the games you play without leaving it there's *Notify me
   when to stop*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) looks at
   your games every minute while you're playing (every 10 seconds once one more loss would hit your rule, with a

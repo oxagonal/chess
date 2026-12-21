@@ -44,20 +44,12 @@ moment, the second is told the account changed, reads it again and merges. A gam
 device (your review, takeaways, what to work on, notes, the engine's findings), even when the other one downloaded
 it later. With sync on, **Restore backup** and **Delete all data** apply to every device.
 
-### Moving over from a GitHub gist
+### Sync before accounts
 
-Before accounts, sync went through a secret gist in your own GitHub account, with a token pasted on each device.
-That still works for one more release, under *Other ways to sync (GitHub gist)*, and then goes. To move over, sign
-in with Lichess on each device, in any order. Each device first syncs with the gist one last time (so another
-device's changes that reached the gist come along), then merges everything it has into the account, deletions in
-the gist included, and stops using the gist. A device whose latest changes never reached the gist brings them with
-it. The gist stays on GitHub (Settings links to it); delete it there once every device is signed in. If you use the
-phone stop check, its link changes once (Plan says so): paste the new one into the Shortcut.
-
-The gist way, while it lasts: make a GitHub token with only the **gist** permission (the link in Settings pre-fills
-it; choose *No expiration*), paste it on each device and press **Connect**. GitHub keeps every version of the
-gist, so the data is split into small files and a sync uploads only those that changed; if GitHub refuses to save
-to the gist (it grew too big), Tabiya moves your data to a fresh gist by itself, and *Start a fresh sync gist* in
-Settings does the same by hand.
+Before accounts, sync went through a secret gist in your own GitHub account. That's gone: a device that still
+synced that way says so in Settings and keeps its data, and signing in with Lichess syncs it again. A phone stop
+check link from those days says to copy the new one from Plan. The old gists stay on GitHub until you delete them
+there (the sync gist, and a small *Tabiya stop rule* one if you set up the phone check), and the GitHub token made
+for it can be revoked.
 
 [← Back to the README](../README.md)

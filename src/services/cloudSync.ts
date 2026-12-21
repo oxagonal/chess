@@ -1,6 +1,6 @@
 /**
  * Sync between devices (phone ⇄ computer) through your Tabiya account (Sign in with Lichess,
- * services/account.ts), or, the way before accounts, a secret gist in your GitHub account (gist.ts).
+ * services/account.ts).
  *
  * `syncOnce` reads both copies, merges them row by row (lib/syncMerge.ts), uploads the merged copy
  * and applies it to this device. `startAutoSync` runs it when the app opens, a few seconds after you
@@ -13,7 +13,6 @@ import { markQuiet, onLocalChange } from '../db/changes';
 import { isConnectionLost, reloadOnce, reopen } from '../db/idbHealth';
 import {
   SYNC_FORMAT,
-  emptyDoc,
   upgradeSyncDoc,
   withoutDownloads,
   SYNC_TABLES,
@@ -25,23 +24,13 @@ import {
   type MergeResult,
   type Row,
   type Snapshot,
-  type SyncDoc,
   type SyncTable,
 } from '../lib/syncMerge';
 import { accountChanges, type Site } from '../lib/players';
 import type { Player } from '../lib/types';
 import { notePlayerGamesGone } from './scoutGames';
-import { GistMovedError, GistTransport, GitHubError, RemoteChangedError, createSyncGist, findSyncGist, gitHubLogin, refusedWrite, type Transport } from './gist';
+import { RemoteChangedError, type Transport } from './syncFiles';
 import { AccountError, AccountTransport, accountDelete, accountSignIn, accountSignOut } from './account';
-
-/** Syncing through a secret gist (a GitHub token): the way before accounts, kept for one more release. */
-interface GistConfig {
-  kind?: 'gist';
-  token: string;
-  gistId: string;
-  login: string;
-  connectedAt: number;
-}
 
 /** Signed in with Lichess: syncing through your Tabiya account. */
 interface AccountConfig {
@@ -52,10 +41,8 @@ interface AccountConfig {
   connectedAt: number;
 }
 
-type SyncConfig = GistConfig | AccountConfig;
-const isAccount = (c: SyncConfig | undefined): c is AccountConfig => c?.kind === 'account';
-
-type Tombs = Partial<Record<SyncTable, Record<string, number>>>;
+type SyncConfig = AccountConfig;
+const isAccount = (c: unknown): c is AccountConfig => (c as AccountConfig | undefined)?.kind === 'account';
 
 /** Bookkeeping kept between syncs. */
 interface SyncBook {
@@ -65,21 +52,16 @@ interface SyncBook {
   forceLocal?: boolean;
   lastVersion?: string | null;
   lastSyncAt?: number;
-  /**
-   * Deletions from the gist this device synced with before it signed in: they go to the account with
-   * its first sync, so a row deleted on a device that moved over later stays deleted.
-   */
-  seedTombs?: Tombs;
 }
 
 const CONFIG = 'config';
 const BOOK = 'book';
-/** The gist this device synced with before it signed in (it stays on GitHub until you delete it). */
+/** (Kept by versions that synced through a GitHub gist: cleared as this one starts.) */
 const OLD_GIST = 'oldGist';
 /** The Lichess account this device last synced with (kept after signing out: its data came from there). */
 const LAST_ACCOUNT = 'lastAccount';
 const SETTINGS_KEY = 'settings';
-/** Kept on each device, never synced: account tokens and API keys. (The account's session isn't a setting: it's in syncState, like the gist token.) */
+/** Kept on each device, never synced: account tokens and API keys. (The account's session isn't a setting: it's in syncState.) */
 const DEVICE_SETTINGS = ['lichessToken', 'lichessAccount', 'lichessScopes', 'youtubeApiKey'];
 
 async function getState<T>(db: ChessDB, key: string): Promise<T | undefined> {
@@ -238,29 +220,6 @@ const toArrays = (k: BaseKeys) => Object.fromEntries(SYNC_TABLES.map((t) => [t, 
 /** Let the app answer taps between the heavy steps of a sync (it runs on the same thread). */
 const pause = () => new Promise<void>((r) => setTimeout(r, 0));
 
-/**
- * GitHub won't take more changes to the sync gist (it keeps every version, and this one grew too big):
- * what was read from it is already on this device; the next sync goes to a fresh gist.
- */
-export class GistRefusedError extends Error {
-  constructor(readonly cause: unknown) {
-    super('GitHub won’t save to the sync gist any more');
-  }
-}
-
-/** A synced copy with more deletions in it (the later time, where both have the row). */
-function withTombs(doc: SyncDoc | null, extra: Tombs): SyncDoc {
-  const out: SyncDoc = doc ? { ...doc, tables: { ...doc.tables } } : emptyDoc(0);
-  for (const t of SYNC_TABLES) {
-    const add = extra[t];
-    if (!add) continue;
-    const tombs = { ...out.tables[t].tombs };
-    for (const [k, at] of Object.entries(add)) tombs[k] = Math.max(at, tombs[k] ?? 0);
-    out.tables[t] = { ...out.tables[t], tombs };
-  }
-  return out;
-}
-
 export async function syncOnce(
   db: ChessDB,
   transport: Transport,
@@ -277,27 +236,20 @@ export async function syncOnce(
     if (remote.doc && remote.doc.format > SYNC_FORMAT) throw new Error('Your synced data was saved by a newer version of Tabiya — reload the app to update.');
     // Saved by an older version: bring it up to date first (e.g. cards from before chapters), and save
     // it in today's form even if nothing else changed (so older versions stop writing to it, and the
-    // scouted players' games come out of the gist).
+    // scouted players' games come out of it).
     const outdated = !!remote.doc && remote.doc.format < SYNC_FORMAT;
     if (remote.doc) remote.doc = upgradeSyncDoc(remote.doc);
     await pause();
     step('Comparing with this device');
     const read = await readLocal(db);
     await pause();
-    // Just moved from a gist: its deletions count too (and go up to the account, as changes of their own).
-    const seeded = book.seedTombs && !replace ? withTombs(remote.doc, book.seedTombs) : remote.doc;
     const result = mergeSync({
       local: replace ? emptySnapshot() : read.snap,
-      remote: seeded,
+      remote: remote.doc,
       base: replace ? null : toSets(book.base),
       now: now(),
       forceLocal: !replace && book.forceLocal,
     });
-    if (seeded !== remote.doc)
-      for (const t of SYNC_TABLES) {
-        const had = remote.doc?.tables[t]?.tombs ?? {};
-        if (!result.remoteChanged.includes(t) && Object.keys(result.doc.tables[t].tombs).some((k) => !(k in had))) result.remoteChanged.push(t);
-      }
     let version = remote.version;
     if (result.remoteChanged.length || outdated) {
       try {
@@ -307,13 +259,6 @@ export async function syncOnce(
         version = await transport.write(result.doc, remote.version, changed);
       } catch (e) {
         if (e instanceof RemoteChangedError && attempt < 3) continue;
-        if (refusedWrite(e)) {
-          // Keep what the gist had (other devices' changes), and start over with a fresh gist: no
-          // base, so the next sync is a first one (everything here goes up, nothing counts as deleted).
-          await applyLocal(db, result, read, replace);
-          await db.syncState.put({ key: BOOK, value: { base: null, forceLocal: book.forceLocal } satisfies SyncBook });
-          throw new GistRefusedError(e);
-        }
         throw e;
       }
     }
@@ -341,11 +286,10 @@ export async function noteLocalDataReplaced(db: ChessDB = appDb) {
 
 export interface SyncStatus {
   connected: boolean;
-  /** How: signed in with Lichess (your account), or a GitHub gist. */
-  kind?: 'account' | 'gist';
-  /** Your Lichess username (account), or GitHub login (gist). */
+  /** How: signed in with Lichess (your account). */
+  kind?: 'account';
+  /** Your Lichess username. */
   login?: string;
-  gistId?: string;
   /** Signing in with Lichess right now. */
   signingIn?: boolean;
   /** Something to say while signed out: why this device was signed out, or why signing in failed. */
@@ -377,10 +321,7 @@ export function useSyncStatus(): SyncStatus {
 
 // ───────────────────────── scheduling ─────────────────────────
 
-/**
- * Wait this long after the last change before syncing… (every sync is a new version of the gist, which
- * GitHub keeps: not too often; leaving the app syncs at once anyway)
- */
+/** Wait this long after the last change before syncing… (leaving the app syncs at once anyway) */
 const DEBOUNCE_MS = 20_000;
 /** …but never longer than this while you keep making changes. */
 const MAX_WAIT_MS = 120_000;
@@ -398,17 +339,12 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let failures = 0;
 let started = false;
 
-function transportFor(c: GistConfig): GistTransport;
-function transportFor(c: SyncConfig): Transport;
 function transportFor(c: SyncConfig): Transport {
-  if (isAccount(c)) {
-    if (!(transport instanceof AccountTransport) || transport.session !== c.session) transport = new AccountTransport(c.session);
-  } else if (!(transport instanceof GistTransport) || transport.gistId !== c.gistId) transport = new GistTransport(c.token, c.gistId);
+  if (!(transport instanceof AccountTransport) || transport.session !== c.session) transport = new AccountTransport(c.session);
   return transport;
 }
 
-const statusOf = (c: SyncConfig | undefined): Partial<SyncStatus> =>
-  c ? { connected: true, kind: isAccount(c) ? 'account' : 'gist', login: isAccount(c) ? c.username : c.login, gistId: isAccount(c) ? undefined : c.gistId } : { connected: false, kind: undefined, login: undefined, gistId: undefined };
+const statusOf = (c: SyncConfig | undefined): Partial<SyncStatus> => (c ? { connected: true, kind: 'account', login: c.username } : { connected: false, kind: undefined, login: undefined });
 
 /** One sync at a time, across tabs too. */
 function withLock<T>(fn: () => Promise<T>): Promise<T> {
@@ -419,34 +355,6 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
 function schedule(delay: number) {
   clearTimeout(timer);
   timer = setTimeout(() => void runSync(), delay);
-}
-
-/**
- * Sync with another gist from now on: as a first sync (no base — a gist that's new to this device
- * mustn't make anything look deleted). The old one is told where the data went, if it still takes
- * changes, so devices still reading it follow.
- */
-async function switchGist(c: GistConfig, gistId: string) {
-  if (gistId === c.gistId) return;
-  await transportFor(c).pointTo(gistId).catch(() => {});
-  config = { ...c, gistId };
-  await appDb.syncState.put({ key: CONFIG, value: config });
-  const book = await getState<SyncBook>(appDb, BOOK);
-  await appDb.syncState.put({ key: BOOK, value: { base: null, forceLocal: book?.forceLocal } satisfies SyncBook });
-  setStatus({ gistId });
-}
-
-/**
- * Start a fresh sync gist (when the old one keeps failing): this device's data goes up to it, then
- * your other devices' as they follow — the old gist points them to it if GitHub still lets it.
- */
-export async function startFreshGist(): Promise<void> {
-  const c = config;
-  if (!c || isAccount(c)) return;
-  if (running) await running.catch(() => {});
-  const gistId = await createSyncGist(c.token);
-  await switchGist(c, gistId);
-  await runSync();
 }
 
 /** A database step the browser stopped (no error of its own), or one that closed under it. */
@@ -464,8 +372,6 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
     return running;
   }
   running = (async () => {
-    let repairedGist = false;
-    let movedGist = false;
     let reopened = false;
     let retriedStop = false;
     do {
@@ -510,47 +416,12 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
           e = new Error('This browser lost its connection to Tabiya’s storage (your data is safe). Close Tabiya and open it again.');
         }
         // The account ended this device's session (signed out elsewhere, or the account deleted).
-        if (e instanceof AccountError && e.status === 401 && isAccount(c) && config === c) {
+        if (e instanceof AccountError && e.status === 401 && config === c) {
           await endLocally({ notice: e.message });
           break;
         }
-        // Another device moved the data to a fresh gist: follow it.
-        if (e instanceof GistMovedError && !movedGist && config && !isAccount(c)) {
-          movedGist = true;
-          await switchGist(c, e.to);
-          again = true;
-          continue;
-        }
-        if (e instanceof GistRefusedError && !movedGist && config && !isAccount(c)) {
-          // To the newest sync gist (another device may have moved already), else a fresh one.
-          movedGist = true;
-          try {
-            const newest = await findSyncGist(c.token);
-            const gistId: string = newest && newest !== c.gistId ? newest : await createSyncGist(c.token);
-            await switchGist(c, gistId);
-            setStatus({ message: 'Moving your data to a fresh sync gist…' });
-            again = true;
-            continue;
-          } catch (e2) {
-            e = e2 instanceof GitHubError && (e2.status === 403 || e2.status === 404) ? new GitHubError('This token isn’t allowed to use gists. Create one with the “gist” permission.', e2.status) : e2;
-          }
-        }
-        if (e instanceof GitHubError && e.status === 404 && !repairedGist && config && !isAccount(c)) {
-          // The gist was deleted on GitHub: start a new one from this device's data.
-          repairedGist = true;
-          try {
-            const gistId: string = (await findSyncGist(c.token)) ?? (await createSyncGist(c.token));
-            config = { ...c, gistId };
-            await appDb.syncState.put({ key: CONFIG, value: config });
-            setStatus({ gistId });
-            again = true;
-            continue;
-          } catch (e2) {
-            e = e2;
-          }
-        }
         failures++;
-        const offline = (e instanceof GitHubError || e instanceof AccountError) && e.status === 0;
+        const offline = e instanceof AccountError && e.status === 0;
         setStatus({ state: offline ? 'offline' : 'error', message: (e as Error).message });
         schedule(Math.min(10 * 60_000, 30_000 * 2 ** (failures - 1)));
         break;
@@ -590,12 +461,21 @@ export async function startAutoSync(): Promise<boolean> {
   started = true;
   let ready = () => {};
   loaded = new Promise<void>((r) => (ready = r));
-  config = await getState<SyncConfig>(appDb, CONFIG);
+  const stored = await getState<unknown>(appDb, CONFIG);
+  config = isAccount(stored) ? stored : undefined;
+  // A device that still synced through a GitHub gist (the way before accounts): it isn't used any more. Its
+  // data stays here; signing in with Lichess syncs it again.
+  let notice: string | undefined;
+  if (stored && !config) {
+    await appDb.syncState.bulkDelete([CONFIG, BOOK]);
+    notice = 'Sync through a GitHub gist has ended. Sign in with Lichess to keep syncing: this device’s data stays as it is and goes along.';
+  }
+  await appDb.syncState.delete(OLD_GIST);
   const book = await getState<SyncBook>(appDb, BOOK);
   // (Signed in before this was kept: note the account now.)
-  if (isAccount(config) && !(await getState(appDb, LAST_ACCOUNT))) await appDb.syncState.put({ key: LAST_ACCOUNT, value: { username: config.username } });
+  if (config && !(await getState(appDb, LAST_ACCOUNT))) await appDb.syncState.put({ key: LAST_ACCOUNT, value: { username: config.username } });
   ready();
-  setStatus({ ...statusOf(config), lastSyncAt: book?.lastSyncAt });
+  setStatus({ ...statusOf(config), lastSyncAt: book?.lastSyncAt, ...(notice ? { notice } : {}) });
   onLocalChange(onChange);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
@@ -609,44 +489,7 @@ export async function startAutoSync(): Promise<boolean> {
   return status.state === 'idle';
 }
 
-// ───────────────────────── connecting ─────────────────────────
-
-export interface ConnectCheck {
-  token: string;
-  login: string;
-  gistId: string;
-  /** Repertoires already in the synced copy (from another device). */
-  remoteRepertoires: number;
-  remoteHasData: boolean;
-  localHasData: boolean;
-}
-
-/** Check a token and look at what is already synced, before connecting. */
-export async function checkToken(token: string): Promise<ConnectCheck> {
-  token = token.trim();
-  if (!token) throw new Error('Paste a token first');
-  const login = await gitHubLogin(token);
-  const gistId = (await findSyncGist(token)) ?? (await createSyncGist(token));
-  const { doc } = await new GistTransport(token, gistId).read();
-  const remoteHasData = !!doc && SYNC_TABLES.some((t) => t !== 'kv' && (doc.tables[t]?.rows.length ?? 0) > 0);
-  const localHasData = (await appDb.repertoires.count()) + (await appDb.cards.count()) + (await appDb.games.count()) > 0;
-  return { token, login, gistId, remoteRepertoires: doc?.tables.repertoires.rows.length ?? 0, remoteHasData, localHasData };
-}
-
-/**
- * Connect this device. `merge` combines this device's data with the synced copy; `replace-local`
- * throws away this device's data and takes the synced copy.
- */
-export async function connect(check: ConnectCheck, mode: 'merge' | 'replace-local') {
-  config = { kind: 'gist', token: check.token, gistId: check.gistId, login: check.login, connectedAt: Date.now() };
-  await appDb.syncState.bulkPut([
-    { key: CONFIG, value: config },
-    { key: BOOK, value: { base: null } satisfies SyncBook },
-  ]);
-  failures = 0;
-  setStatus({ ...statusOf(config), lastSyncAt: undefined, message: undefined, notice: undefined });
-  await runSync({ replaceLocal: mode === 'replace-local' });
-}
+// ───────────────────────── stopping ─────────────────────────
 
 /** Stop syncing on this device, here only. Its data and the synced copy are left as they are. */
 async function endLocally(patch: Partial<SyncStatus> = {}) {
@@ -658,18 +501,12 @@ async function endLocally(patch: Partial<SyncStatus> = {}) {
   setStatus({ ...statusOf(undefined), state: 'idle', lastSyncAt: undefined, message: undefined, notice: undefined, ...patch });
 }
 
-/** Stop syncing this device. Its data and the synced copy are left as they are. */
-export async function disconnect() {
-  await endLocally();
-}
-
 // ───────────────────────── Sign in with Lichess ─────────────────────────
 
 /**
  * Sign this device in with a Lichess token (the one it has for Lichess, or a fresh one from Connect
  * Lichess): the server checks it with lichess.org once and keeps only your username. The first sync
- * merges this device's data with the account's (nothing here counts as deleted, nothing is lost). A
- * device syncing through a gist syncs with it one last time first, and stops using it after.
+ * merges this device's data with the account's (nothing here counts as deleted, nothing is lost).
  */
 export async function signIn(lichessToken: string, confirmSwitch: (from: string, to: string) => boolean = askSwitch): Promise<void> {
   if (loaded) await loaded;
@@ -684,15 +521,6 @@ export async function signIn(lichessToken: string, confirmSwitch: (from: string,
       return;
     }
     if (running) await running.catch(() => {});
-    const old = config && !isAccount(config) ? config : undefined;
-    let seedTombs: Tombs | undefined;
-    if (old) {
-      // A last sync with the gist (another device's latest changes that reached it come here first).
-      await runSync();
-      const t = transport instanceof GistTransport && status.state === 'idle' ? transport.lastDoc : undefined;
-      if (t) seedTombs = Object.fromEntries(SYNC_TABLES.map((tb) => [tb, t.tables[tb]?.tombs ?? {}]));
-      await appDb.syncState.put({ key: OLD_GIST, value: { gistId: old.gistId, login: old.login, at: Date.now() } });
-    }
     config = { kind: 'account', session, username, connectedAt: Date.now() };
     transport = undefined;
     const book = await getState<SyncBook>(appDb, BOOK);
@@ -700,7 +528,7 @@ export async function signIn(lichessToken: string, confirmSwitch: (from: string,
       { key: CONFIG, value: config },
       { key: LAST_ACCOUNT, value: { username } },
       // A first sync with the account: no base (nothing here counts as deleted), a restore still pending wins.
-      { key: BOOK, value: { base: null, forceLocal: book?.forceLocal, ...(seedTombs ? { seedTombs } : {}) } satisfies SyncBook },
+      { key: BOOK, value: { base: null, forceLocal: book?.forceLocal } satisfies SyncBook },
     ]);
     failures = 0;
     setStatus({ ...statusOf(config), signingIn: false, lastSyncAt: undefined, message: undefined });
@@ -728,7 +556,7 @@ function askSwitch(from: string, to: string): boolean {
 /** Sign this device out: its session ends; its data stays here and in the account. */
 export async function signOut(): Promise<void> {
   const c = config;
-  if (!isAccount(c)) return;
+  if (!c) return;
   if (running) await running.catch(() => {});
   await accountSignOut(c.session).catch(() => {}); // (offline: the session is forgotten here all the same)
   await endLocally();
@@ -737,28 +565,13 @@ export async function signOut(): Promise<void> {
 /** Delete the account: its synced data and every device's session. This device keeps its data. */
 export async function deleteAccount(): Promise<void> {
   const c = config;
-  if (!isAccount(c)) return;
+  if (!c) return;
   if (running) await running.catch(() => {});
   await accountDelete(c.session);
   await endLocally({ notice: 'Your account and its synced data are deleted. This device keeps its own copy.' });
 }
 
-/** The gist this device synced with before it signed in, if any (it can be deleted on GitHub). */
-export async function oldGist(): Promise<{ gistId: string; login: string; at: number } | undefined> {
-  return getState(appDb, OLD_GIST);
-}
-
 /** This device's account session (for the stop rule's copy), if it's signed in. */
 export function accountSession(): { session: string; username: string; id: string } | undefined {
-  return isAccount(config) ? { session: config.session, username: config.username, id: config.session.split('.')[0] } : undefined;
-}
-
-/** The token, to set up another device. */
-export function currentToken(): string | undefined {
-  return config && !isAccount(config) ? config.token : undefined;
-}
-
-/** Where this device syncs to (for reading the gist's earlier versions). */
-export function syncAccount(): { token: string; gistId: string; login?: string } | undefined {
-  return config && !isAccount(config) ? { token: config.token, gistId: config.gistId, login: config.login } : undefined;
+  return config ? { session: config.session, username: config.username, id: config.session.split('.')[0] } : undefined;
 }

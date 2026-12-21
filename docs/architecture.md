@@ -27,8 +27,8 @@ src/
     speedrunAlign.ts  which speedrun video a game is in, and where (links, then lining up the times)
   db/             Dexie (IndexedDB) schema, settings, repertoire mutations, change stamps for sync
   services/       network + persistence glue: explorer cache, game sync, coverage runner, backup,
-                  device sync (cloudSync.ts) through your account (account.ts: Sign in with Lichess)
-                  or a GitHub gist (gist.ts, going), the YouTube index (youtube.ts, its own database,
+                  device sync (cloudSync.ts) through your account (account.ts: Sign in with Lichess;
+                  syncFiles.ts: the synced copy's groups of rows), the YouTube index (youtube.ts, its own database,
                   never synced), YouTube's embedded player (ytPlayer.ts, its IFrame Player API) and
                   speedrun series (speedruns.ts)
   components/     chessground Board, explorer panel, small UI pieces; the video finder (VideoFinder.tsx,

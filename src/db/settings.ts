@@ -191,7 +191,10 @@ export interface AppSettings {
    * tilt flag, and the phone check that runs when you open the Chess.com app.
    */
   stopRule: StopRule;
-  /** The secret gist the phone check reads your stop rule from (in your GitHub account, via gist sync). */
+  /**
+   * The secret gist the phone check read your stop rule from, when sync went through a GitHub gist: set, the
+   * account's copy is made by itself, and the phone check's page says its link is new.
+   */
   stopGist?: string;
   /** The key of your stop rule's copy in your account (signed in with Lichess): the phone check's link carries it. */
   stopKey?: string;

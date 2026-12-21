@@ -6,7 +6,7 @@ import { addLine, createRepertoire, gradeCard, setMoveComment } from '../db/repe
 import { Rating } from '../lib/srs';
 import { rowKey, SYNC_TABLES, type Row, type SyncDoc } from '../lib/syncMerge';
 import { syncOnce } from '../services/cloudSync';
-import { MANIFEST, RemoteChangedError } from '../services/gist';
+import { RemoteChangedError } from '../services/syncFiles';
 import { AccountError, AccountTransport, accountSignIn, accountSignOut, accountDelete, saveAccountStopRule, splitJson } from '../services/account';
 import { Account, accountStopRule, handleAccount, lichessVerifier, ACCOUNT_PATH, type AccountStorage, type Verifier } from '../worker/account';
 import { handleStop } from '../worker/stop';
@@ -369,130 +369,7 @@ describe('accounts: syncing devices', () => {
   });
 });
 
-describe('moving from a gist to an account', () => {
-  /** Just enough of the GitHub gist API for one gist (`g1`), next to the account server. */
-  function fakeGitHub() {
-    const files: Record<string, string> = { [MANIFEST]: JSON.stringify({ app: 'chess-prep', format: 3, groups: {} }) };
-    const history: string[] = ['v0'];
-    const snapshots: Record<string, Record<string, string>> = { v0: { ...files } };
-    const accountFetch = globalThis.fetch;
-    const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
-      if (!/^https:\/\/(api\.github\.com|gist\.githubusercontent\.com)\//.test(url)) return accountFetch(url, init);
-      const u = new URL(url);
-      if (u.host === 'gist.githubusercontent.com') {
-        const m = /^\/me\/g1\/raw\/([^/]+)\/(.+)$/.exec(u.pathname);
-        const content = m && snapshots[m[1]]?.[decodeURIComponent(m[2])];
-        return content == null ? new Response('404', { status: 404 }) : new Response(content);
-      }
-      const gist = () => ({ id: 'g1', files: Object.fromEntries(Object.entries(files).map(([n, content]) => [n, { content, truncated: false }])), history: history.map((v) => ({ version: v })) });
-      if (u.pathname === '/user') return json({ login: 'me' });
-      if (u.pathname === '/gists' && (init.method ?? 'GET') === 'GET') return json([{ ...gist(), created_at: '2026-01-01' }]);
-      if (u.pathname === '/gists/g1/commits') return json(history.slice(0, Number(u.searchParams.get('per_page') ?? 30)).map((v) => ({ version: v, user: { login: 'me' } })));
-      if (u.pathname === '/gists/g1' && (init.method ?? 'GET') === 'GET') return json(gist());
-      if (u.pathname === '/gists/g1' && init.method === 'PATCH') {
-        const body = JSON.parse(init.body as string) as { files: Record<string, { content: string } | null> };
-        for (const [name, f] of Object.entries(body.files)) {
-          if (f === null) delete files[name];
-          else files[name] = f.content;
-        }
-        const v = `v${history.length}`;
-        snapshots[v] = { ...files };
-        history.unshift(v);
-        return json(gist());
-      }
-      return new Response('{}', { status: 404 });
-    });
-  }
-
-  /** Two devices syncing through the gist: this one (connected in Settings) and the phone. */
-  async function twoGistDevices() {
-    const cloud = await import('../services/cloudSync');
-    const { GistTransport } = await import('../services/gist');
-    const rep = await createRepertoire('Italian', 'white');
-    await addLine(rep.id, ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']);
-    await addLine(rep.id, ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6']);
-    tick();
-    await cloud.connect(await cloud.checkToken('ghp_sampletoken'), 'merge');
-    const phoneGist = new GistTransport('ghp_sampletoken', 'g1');
-    tick();
-    await syncOnce(phone, phoneGist);
-    expect(await phone.moves.count()).toBe(7);
-    const move = async (san: string) => (await db.moves.toArray()).find((m) => m.san === san)!;
-    return { cloud, phoneGist, move };
-  }
-
-  /** The phone signs in the way signIn does: a last gist sync, then a first sync with the account, the gist's deletions along. */
-  async function phoneSignsIn(phoneGist: InstanceType<typeof import('../services/gist').GistTransport>) {
-    tick();
-    await syncOnce(phone, phoneGist);
-    const seedTombs = Object.fromEntries(SYNC_TABLES.map((t) => [t, phoneGist.lastDoc?.tables[t].tombs ?? {}]));
-    const t = new AccountTransport((await accountSignIn('lip_sampletokenone')).session);
-    await phone.syncState.put({ key: 'book', value: { base: null, seedTombs } });
-    tick();
-    await syncOnce(phone, t);
-    return t;
-  }
-
-  it('a last sync with the gist, then a first sync with the account: changes that never reached the gist, and another device’s that did, all arrive', async () => {
-    const server = fakeServer();
-    fakeGitHub();
-    const { cloud, phoneGist, move } = await twoGistDevices();
-    const bc5 = await move('Bc5');
-    const e4 = await move('e4');
-    // The phone writes a note and syncs it to the gist; this device never sees it before signing in.
-    tick();
-    await phone.moves.update(bc5.id, { comment: 'from the phone, through the gist' });
-    tick();
-    await syncOnce(phone, phoneGist);
-    // This device has a note the gist never got.
-    tick();
-    await setMoveComment(e4.id, 'never reached the gist');
-    tick();
-    await cloud.signIn('lip_sampletokenone');
-    expect(cloud.accountSession()?.username).toBe('Sample_Player');
-    expect(cloud.currentToken()).toBeUndefined(); // the gist isn't used here any more…
-    expect(await cloud.oldGist()).toMatchObject({ gistId: 'g1' }); // …and is left on GitHub
-    expect((await db.moves.get(bc5.id))!.comment).toBe('from the phone, through the gist');
-    expect((await db.moves.get(e4.id))!.comment).toBe('never reached the gist');
-
-    // The phone signs in after: it gets this device's note from the account.
-    const phoneAccount = await phoneSignsIn(phoneGist);
-    expect((await phone.moves.get(e4.id))!.comment).toBe('never reached the gist');
-    tick();
-    await cloud.runSync();
-    expect(await contents(phone)).toEqual(await contents(db));
-    expect(server.verified.length).toBe(2);
-
-    // Signing out: the session ends on the server, the data stays here; the phone keeps syncing.
-    const session = cloud.accountSession()!.session;
-    await cloud.signOut();
-    await expect(new AccountTransport(session).latestVersion()).rejects.toMatchObject({ status: 401 });
-    expect(await db.moves.get(e4.id)).toBeDefined();
-    expect(await phoneAccount.latestVersion()).toBeTruthy();
-  });
-
-  it('a line deleted on a device that signs in later stays deleted (the gist’s deletions go along)', async () => {
-    fakeServer();
-    fakeGitHub();
-    const { cloud, phoneGist, move } = await twoGistDevices();
-    // The phone signs in first: the account has every line.
-    const phoneAccount = await phoneSignsIn(phoneGist);
-    // This device deletes a line before it signs in (its last gist sync records the deletion).
-    const nf6 = await move('Nf6');
-    tick();
-    await db.moves.delete(nf6.id);
-    tick();
-    await cloud.signIn('lip_sampletokenone');
-    // Without the gist's deletions, the account's copy would have brought it back here.
-    expect(await db.moves.get(nf6.id)).toBeUndefined();
-    tick();
-    await syncOnce(phone, phoneAccount);
-    expect(await phone.moves.get(nf6.id)).toBeUndefined();
-    expect(await contents(phone)).toEqual(await contents(db));
-    await cloud.signOut();
-  });
-
+describe('signing in and out', () => {
   it('signing in to a different account than the one this device’s data came from asks first', async () => {
     fakeServer();
     const cloud = await import('../services/cloudSync');

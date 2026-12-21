@@ -1,6 +1,6 @@
 /**
  * Your Tabiya account (Sign in with Lichess): the synced copy of your data kept on Tabiya's server
- * (src/worker/account.ts, one Durable Object per account), in the same groups as the gist was (a busy
+ * (src/worker/account.ts, one Durable Object per account), in groups of rows (services/syncFiles: a busy
  * month of games, your cards…), each compressed. A sync reads the version first and downloads only the
  * groups that changed; a save uploads only the groups that changed and is refused if another device
  * saved in between (then the app reads again and merges).
@@ -9,7 +9,7 @@
  * whose it is and keeps only your username, never the token.
  */
 import { SYNC_FORMAT, SYNC_TABLES, emptyDoc, type Row, type SyncDoc, type SyncTable } from '../lib/syncMerge';
-import { RemoteChangedError, decode, docGroups, encode, parseGroup, type Transport } from './gist';
+import { RemoteChangedError, decode, docGroups, encode, parseGroup, type Transport } from './syncFiles';
 import { chunkKey, type AccountManifest, type Encoding } from '../worker/account';
 
 const API = '/api/account';

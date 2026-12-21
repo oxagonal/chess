@@ -113,7 +113,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
         <SyncPanel embedded />
         <p className="muted small">
           {synced
-            ? `Everything is stored in this browser and synced through your ${sync.kind === 'account' ? 'Tabiya account' : 'GitHub gist'}.`
+            ? `Everything is stored in this browser and synced through your Tabiya account.`
             : 'Everything is stored in this browser only.'}{' '}
           Usernames are only sent to lichess.org / chess.com to download your games. The Lichess connection stays on this device (never synced
           or in backups) and is only sent to lichess.org.

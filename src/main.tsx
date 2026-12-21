@@ -13,7 +13,6 @@ import { creditPracticedMoves } from './services/practiceCredit';
 import { startAutoCoverage } from './services/autoCoverage';
 import { startBackgroundReview } from './services/backgroundReview';
 import { lowerChapterGoal } from './services/chapterGoal';
-import { recoverGameReviews } from './services/recoverReviews';
 import { resumePlayerDownloads } from './services/players';
 import { watchConnection } from './db/idbHealth';
 import { db } from './db/db';
@@ -34,7 +33,7 @@ void completeLichessLogin().then((r) => (r?.then === 'signin' ? signIn(r.token).
 navigator.storage?.persist?.().catch(() => {});
 // Sync with your other devices (if connected in Settings) — then, up to date, one-time fixes.
 void startAutoSync()
-  .then((upToDate) => (upToDate ? Promise.all([creditPracticedMoves(), lowerChapterGoal(), recoverGameReviews().catch(() => 0)]) : undefined))
+  .then((upToDate) => (upToDate ? Promise.all([creditPracticedMoves(), lowerChapterGoal()]) : undefined))
   .catch(() => {})
   // Then keep Coverage up to date in the background (Home's bars, the Map, the builder read it), and
   // go on with downloads of scouted players' games that didn't finish.

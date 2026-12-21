@@ -31,7 +31,7 @@ export interface WatchState {
 export const FAST_MS = 10_000;
 export const BUSY_MS = 60_000;
 export const IDLE_MS = 3 * 60_000;
-/** Your rule is read again (from your account or its gist) this often. */
+/** Your rule is read again (from your account) this often. */
 const DOC_MS = 10 * 60_000;
 /** How many of Chess.com's delays (a game's end to the watcher first seeing it) are kept. */
 const LAGS = 12;
@@ -247,7 +247,7 @@ export class StopWatch {
   private async doc(query: string, now: number): Promise<StopRuleDoc | undefined> {
     const cached = await this.s.get<{ at: number; doc: StopRuleDoc }>('doc');
     if (cached && now - cached.at < DOC_MS) return cached.doc;
-    const loaded = await loadDoc(new URLSearchParams(query), now, this.fetcher, this.accountRule);
+    const loaded = await loadDoc(new URLSearchParams(query), this.accountRule);
     if ('error' in loaded) return cached?.doc;
     await this.s.put('doc', { at: now, doc: loaded.doc });
     return loaded.doc;

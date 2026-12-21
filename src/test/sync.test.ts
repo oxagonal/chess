@@ -4,15 +4,15 @@ import { db, openDb, type ChessDB } from '../db/db';
 import { addLine, createRepertoire, deleteMove, deleteRepertoire, gradeCard, setMoveComment } from '../db/repertoire';
 import { updateSettings } from '../db/settings';
 import { Rating } from '../lib/srs';
-import { mergeSync, emptySnapshot, rowKey, SYNC_TABLES, type Row, type SyncDoc, type SyncTable } from '../lib/syncMerge';
+import { mergeSync, emptyDoc, emptySnapshot, rowKey, SYNC_FORMAT, SYNC_TABLES, type Row, type SyncDoc, type SyncTable } from '../lib/syncMerge';
 import { syncOnce } from '../services/cloudSync';
-import { GistTransport, GitHubError, RemoteChangedError, decode, docGroups, encode, MANIFEST, type Transport } from '../services/gist';
+import { RemoteChangedError, decode, docGroups, encode, type Transport } from '../services/syncFiles';
 import { exportBackup, importBackup } from '../services/backup';
 import { markQuiet } from '../db/changes';
 import { mergeSettings, patchSettings } from '../lib/settingsMerge';
 import type { PlayerGame } from '../lib/types';
 
-/** The synced copy, kept in memory (stands in for the gist). */
+/** The synced copy, kept in memory (stands in for your account). */
 class MemoryRemote implements Transport {
   json: string | null = null;
   version = 0;
@@ -138,30 +138,6 @@ describe('merge', () => {
     // Takeaways you cleared on the newer copy stay cleared.
     local.games.set('g', { ...game, takeaways: '', modifiedAt: 9 });
     expect(mergeSync({ local, remote: doc, base: null, now: 10 }).doc.tables.games.rows[0].takeaways).toBe('');
-  });
-});
-
-describe('a sync gist GitHub won’t save to any more', () => {
-  it('keeps what the gist had, and starts a fresh one as a first sync', async () => {
-    const { GitHubError } = await import('../services/gist');
-    const { GistRefusedError } = await import('../services/cloudSync');
-    // The other device's card is in the gist; this device has a card of its own.
-    await phone.players.put({ id: 'c-phone', name: 'From the phone', createdAt: clock });
-    await sync(phone);
-    await db.players.put({ id: 'c-here', name: 'From here', createdAt: clock });
-    const full = Object.assign(Object.create(Object.getPrototypeOf(remote)), remote) as typeof remote;
-    full.write = async () => {
-      throw new GitHubError('GitHub refused (HTTP 403)', 403);
-    };
-    tick();
-    await expect(syncOnce(db, full)).rejects.toBeInstanceOf(GistRefusedError);
-    // The gist's card came down all the same.
-    expect(await db.players.get('c-phone')).toBeDefined();
-    // A fresh gist: everything here goes up, nothing counts as deleted.
-    const fresh = new (Object.getPrototypeOf(remote).constructor as new () => typeof remote)();
-    tick();
-    await syncOnce(db, fresh);
-    expect(fresh.doc.tables.players.rows.map((c) => c.id).sort()).toEqual(['c-here', 'c-phone']);
   });
 });
 
@@ -429,149 +405,22 @@ describe('sync between two devices', () => {
   });
 });
 
-describe('gist storage', () => {
-  /** Just enough of the GitHub gist API (and its raw files, by version). */
-  function fakeGitHub(initial?: Record<string, string>) {
-    const files: Record<string, string> = {};
-    let version = 0;
-    const uploads: string[][] = [];
-    /** Each version's files; the newest first in `history`. */
-    const snapshots: Record<string, Record<string, string>> = {};
-    const history: string[] = [];
-    const downloads: string[] = [];
-    const json = (v: unknown) => new Response(JSON.stringify(v), { status: 200, headers: { 'Content-Type': 'application/json' } });
-    const commit = () => {
-      const v = `v${version}`;
-      snapshots[v] = { ...files };
-      history.unshift(v);
-    };
-    vi.stubGlobal('fetch', async (url: string, init: RequestInit = {}) => {
-      const u = new URL(url);
-      const path = u.pathname;
-      if (u.host === 'gist.githubusercontent.com') {
-        const m = /^\/me\/g1\/raw\/([^/]+)\/(.+)$/.exec(path);
-        const content = m && snapshots[m[1]]?.[decodeURIComponent(m[2])];
-        if (content === undefined || content === null) return new Response('404', { status: 404 });
-        downloads.push(decodeURIComponent(m![2]));
-        return new Response(content);
-      }
-      const gist = () => ({
-        id: 'g1',
-        files: Object.fromEntries(Object.entries(files).map(([n, content]) => [n, { content, truncated: false }])),
-        history: history.map((v) => ({ version: v })),
-      });
-      if (path === '/gists/g1/commits') return json(history.slice(0, Number(u.searchParams.get('per_page') ?? 30)).map((v) => ({ version: v, user: { login: 'me' } })));
-      if (path === '/gists/g1' && (init.method ?? 'GET') === 'GET') return json(gist());
-      if (path === '/gists/g1' && init.method === 'PATCH') {
-        const body = JSON.parse(init.body as string) as { files: Record<string, { content: string } | null> };
-        for (const [name, f] of Object.entries(body.files)) {
-          if (f === null) delete files[name];
-          else files[name] = f.content;
-        }
-        version++;
-        commit();
-        uploads.push(Object.keys(body.files).sort());
-        return json(gist());
-      }
-      return new Response('{}', { status: 404 });
-    });
-    Object.assign(files, initial ?? { [MANIFEST]: JSON.stringify({ app: 'chess-prep', format: 1, groups: {} }) });
-    commit();
-    return { files, uploads, downloads };
-  }
-
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('takes scouted players’ games out of a gist saved before they stopped syncing, without downloading them', async () => {
+describe('the synced copy', () => {
+  it('takes scouted players’ games out of a copy saved before they stopped syncing, and saves it in today’s form', async () => {
     const player = { id: 'p1', name: 'Anna', lichess: 'anna', covered: { lichess: { from: 0, tc: ['blitz'] } }, createdAt: 1, modifiedAt: 1 };
     const pg = { id: 'p1|lichess:x', playerId: 'p1', gameId: 'lichess:x', source: 'lichess', sans: ['e4'], playedAt: 1, modifiedAt: 1 };
-    const gh = fakeGitHub({
-      [MANIFEST]: JSON.stringify({
-        app: 'chess-prep',
-        format: 2,
-        groups: { players: { enc: 'json', files: ['players.0.txt'] }, 'playerGames.p1.2026': { enc: 'json', files: ['playerGames.p1.2026.0.txt'] } },
-      }),
-      'players.0.txt': JSON.stringify([player]),
-      'playerGames.p1.2026.0.txt': JSON.stringify([pg]),
-    });
-    await syncOnce(db, new GistTransport('token', 'g1'));
-    expect(gh.downloads).not.toContain('playerGames.p1.2026.0.txt');
+    const old = { ...emptyDoc(1), format: 2 };
+    old.tables.players = { rows: [player], tombs: {} };
+    (old.tables as Record<string, unknown>).playerGames = { rows: [pg], tombs: {} };
+    remote.json = JSON.stringify(old);
+    remote.version = 1;
+    await syncOnce(db, remote);
     expect(await db.playerGames.count()).toBe(0);
     expect((await db.players.get('p1'))?.covered).toBeUndefined();
     // Saved again in today's form: no scouted games, no downloads on the player, and older versions of the app stop at it.
-    expect(gh.files['playerGames.p1.2026.0.txt']).toBeUndefined();
-    const manifest = JSON.parse(gh.files[MANIFEST]);
-    expect(manifest.format).toBe(3);
-    expect(Object.keys(manifest.groups).some((g) => g.startsWith('playerGames'))).toBe(false);
-    const players = JSON.parse(await decode(manifest.groups.players.files.map((f: string) => gh.files[f]).join(''), manifest.groups.players.enc)) as Row[];
-    expect(players.map((p) => [p.id, 'covered' in p])).toEqual([['p1', false]]);
-  });
-
-  it('compresses, splits into files, and re-uploads only what changed', async () => {
-    const gh = fakeGitHub();
-    const t = new GistTransport('token', 'g1', 200);
-    expect((await t.read()).doc).toBeNull();
-
-    const rep = await createRepertoire('W', 'white');
-    await addLine(rep.id, ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'Nf6', 'O-O', 'Be7']);
-    await db.games.add({ id: 'lichess:1', source: 'lichess', account: 'me', url: '', white: 'me', black: 'you', userColor: 'white', result: '1-0', timeClass: 'blitz', rated: true, playedAt: Date.UTC(2025, 3, 1), sans: ['e4', 'e5'] });
-    await syncOnce(db, t);
-    expect(gh.files['moves.0.txt']).toBeDefined();
-    expect(gh.files['moves.1.txt']).toBeDefined(); // split at 200 characters
-    expect(gh.files['games.2025-04.0.txt']).toBeDefined();
-
-    // Another device reads it back.
-    const phoneT = new GistTransport('token', 'g1', 200);
-    await syncOnce(phone, phoneT);
-    expect(await contents(phone)).toEqual(await contents(db));
-
-    // Grading a card uploads cards + review log + manifest, not moves or games.
-    tick();
-    const [card] = await db.cards.toArray();
-    await gradeCard(card.id, Rating.Good, 'learn');
-    tick();
-    await syncOnce(db, t);
-    const last = gh.uploads.at(-1)!;
-    expect(last).toContain(MANIFEST);
-    expect(last.some((n) => n.startsWith('cards.'))).toBe(true);
-    expect(last.some((n) => n.startsWith('reviewLog.'))).toBe(true);
-    expect(last.some((n) => n.startsWith('moves.') || n.startsWith('games.'))).toBe(false);
-
-    // The phone reads the change file by file, and only what changed: not the moves or the games again.
-    gh.downloads.length = 0;
-    await syncOnce(phone, phoneT);
-    expect(gh.downloads).toContain(MANIFEST);
-    expect(gh.downloads.some((n) => n.startsWith('cards.'))).toBe(true);
-    expect(gh.downloads.some((n) => n.startsWith('moves.') || n.startsWith('games.'))).toBe(false);
-    expect(await contents(phone)).toEqual(await contents(db));
-    // Nothing new since: nothing downloaded at all.
-    gh.downloads.length = 0;
-    await syncOnce(phone, phoneT);
-    expect(gh.downloads).toEqual([]);
-  });
-
-  it('points devices still reading an old gist to the fresh one', async () => {
-    fakeGitHub();
-    const { GistMovedError } = await import('../services/gist');
-    await new GistTransport('token', 'g1').pointTo('g2');
-    const e = await new GistTransport('token', 'g1').read().catch((x) => x);
-    expect(e).toBeInstanceOf(GistMovedError);
-    expect((e as InstanceType<typeof GistMovedError>).to).toBe('g2');
-  });
-
-  it('gives up on GitHub after a while instead of waiting forever', async () => {
-    vi.useFakeTimers();
-    try {
-      // A request that never answers (a dropped connection) — until it's aborted.
-      vi.stubGlobal('fetch', (_url: string, init: RequestInit = {}) => new Promise((_, reject) => init.signal?.addEventListener('abort', () => reject(new Error('aborted')))));
-      const p = new GistTransport('token', 'g1').read();
-      const caught = p.catch((e: Error) => e);
-      await vi.advanceTimersByTimeAsync(61_000);
-      const e = (await caught) as GitHubError;
-      expect([e instanceof GitHubError, e.status, e.message]).toEqual([true, 0, 'GitHub didn’t answer in time. Trying again in a moment.']);
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(remote.doc.format).toBe(SYNC_FORMAT);
+    expect('playerGames' in remote.doc.tables).toBe(false);
+    expect(remote.doc.tables.players.rows.map((p) => [p.id, 'covered' in p])).toEqual([['p1', false]]);
   });
 
   it('round-trips the encoding and groups the review log by month', async () => {

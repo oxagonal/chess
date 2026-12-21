@@ -75,14 +75,16 @@ describe('the phone check (/api/stop)', () => {
     expect(new Set(urls).size).toBe(urls.length);
   });
 
-  it('reads your rule from your gist and answers STOP or OK', async () => {
+  it('reads your rule from your account and answers STOP or OK', async () => {
     const rule = { chesscom: 'MyName', games: 5, losses: 2, drop: 0, onTime: true };
-    const f = fetcher({ 'gist.githubusercontent.com/me/0123456789abcdef0123/raw/tabiya-stop-rule.json': rule, 'api.chess.com/pub/player/myname/games/2026/11': ccArchive });
-    const res = await handleStop(new URL('https://x/api/stop?rule=me/0123456789abcdef0123'), now, f);
+    const f = fetcher({ 'api.chess.com/pub/player/myname/games/2026/11': ccArchive });
+    const res = await handleStop(new URL('https://x/api/stop?acct=me/k1'), now, f, undefined, async (ref) => (ref === 'me/k1' ? rule : undefined));
     expect(await res.text()).toBe("STOP. You've lost 2 in a row and you just lost on time. That's where you said you'd stop. It stays stop for another 1 h 52 min.");
     // Your limit raised to 3 losses in a row (and no loss-on-time rule): still fine.
-    const f2 = fetcher({ 'gist.githubusercontent.com': { ...rule, losses: 3, onTime: false }, 'api.chess.com': ccArchive });
-    expect(await (await handleStop(new URL('https://x/api/stop?rule=me/0123456789abcdef0123'), now, f2)).text()).toBe('OK. 3 of 5 games so far.');
+    expect(await (await handleStop(new URL('https://x/api/stop?acct=me/k1'), now, f, undefined, async () => ({ ...rule, losses: 3, onTime: false }))).text()).toBe('OK. 3 of 5 games so far.');
+    // A link from when sync went through a GitHub gist: copy the new one (and nothing stops you meanwhile).
+    const old = await handleStop(new URL('https://x/api/stop?rule=me/0123456789abcdef0123'), now, f);
+    expect(await old.text()).toMatch(/^OK\. This link read your stop rule from a GitHub gist/);
   });
   it('the rule can be in the link instead; Lichess counts too; a site that is down does not block you', async () => {
     const li = [
@@ -95,7 +97,6 @@ describe('the phone check (/api/stop)', () => {
     expect(await (await handleStop(new URL('https://x/api/stop?li=Me&games=5&losses=2'), now, f)).text()).toMatch(/^STOP\. You've lost 2 in a row\./);
     const down = async (url: string) => (url.includes('chess.com') ? new Response('', { status: 503 }) : new Response(li));
     expect(await (await handleStop(new URL('https://x/api/stop?cc=MyName&li=me&games=5&losses=3'), now, down)).text()).toBe("OK. 2 of 5 games so far. (Couldn't reach Chess.com.)");
-    expect(await (await handleStop(new URL('https://x/api/stop?rule=not-a-gist'), now, f)).text()).toMatch(/doesn't look right/);
     // A browser gets a page; the Shortcut (not a browser) plain text.
     const safari = new Headers({ accept: 'text/html,application/xhtml+xml', 'user-agent': 'Mozilla/5.0 (iPhone) Safari' });
     const shortcut = new Headers({ accept: '*/*', 'user-agent': 'Shortcuts/2610 CFNetwork Darwin' });

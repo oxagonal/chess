@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { updateSettings, useSettings } from '../db/settings';
 import { normalRule, type StopRule } from '../lib/stopRule';
 import { useSyncStatus } from '../services/cloudSync';
-import { accountStopCheckLink, plainStopCheckLink, publishStopRule, stopCheckLink, stopRuleDoc } from '../services/stopCheck';
+import { accountStopCheckLink, plainStopCheckLink, publishStopRule, stopRuleDoc } from '../services/stopCheck';
 import { href } from '../router';
 import { checkWatch, STALE_MS, startWatch, stopWatch, testWatch, updateWatch, watchId, watchStatus, watchSupport, type WatchStatus } from '../services/stopWatch';
 import { useWatchHealth } from '../hooks';
@@ -11,8 +11,8 @@ import { useWatchHealth } from '../hooks';
  * Your stop rule (Noël Studer: decide before you start how many games you'll play, and when a
  * session is over), and the phone check that holds you to it: an iPhone Shortcuts automation that
  * runs when you open the Chess.com app, asks /api/stop, and sends you back to the Home Screen when
- * it's time to stop. With sync on, the check reads the rule from a copy Tabiya keeps up to date (in
- * your account, or a gist), so changing it here is enough.
+ * it's time to stop. With sync on, the check reads the rule from a copy Tabiya keeps up to date in
+ * your account, so changing it here is enough.
  */
 export function StopRuleCard() {
   const s = useSettings();
@@ -23,10 +23,9 @@ export function StopRuleCard() {
   const [error, setError] = useState<string>();
   const [copied, setCopied] = useState(false);
   const doc = JSON.stringify(stopRuleDoc(s));
-  const acct = sync.kind === 'account';
-  // The copy the check reads: in your account (its key), or a gist. (A device that moved from a gist to
-  // an account makes the account's copy by itself.)
-  const published = acct ? s.stopKey || s.stopGist : s.stopGist;
+  // The copy the check reads, in your account (its key). (A link from when sync went through a GitHub gist:
+  // the account's copy is made by itself.)
+  const published = s.stopKey || s.stopGist;
   // Keep the check's copy up to date (from any device with sync), a moment after a change.
   useEffect(() => {
     if (!s.loaded || !sync.connected || !published) return;
@@ -38,7 +37,7 @@ export function StopRuleCard() {
     }, 1200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [doc, sync.connected, sync.kind, published, s.loaded]);
+  }, [doc, sync.connected, published, s.loaded]);
   if (!s.loaded) return null;
 
   const set = (patch: Partial<StopRule>) => void updateSettings({ stopRule: { ...rule, ...patch } });
@@ -57,15 +56,7 @@ export function StopRuleCard() {
     </label>
   );
   const names = !!(s.chesscomUsername.trim() || s.lichessUsername.trim());
-  const link = !sync.connected
-    ? plainStopCheckLink(s)
-    : acct
-      ? s.stopKey && sync.login
-        ? accountStopCheckLink(sync.login, s.stopKey)
-        : undefined
-      : s.stopGist && sync.login
-        ? stopCheckLink(sync.login, s.stopGist)
-        : undefined;
+  const link = !sync.connected ? plainStopCheckLink(s) : s.stopKey && sync.login ? accountStopCheckLink(sync.login, s.stopKey) : undefined;
   const setUp = async () => {
     setBusy(true);
     setError(undefined);
@@ -116,7 +107,7 @@ export function StopRuleCard() {
               Add your Chess.com or Lichess username in <a href={href('settings')}>Settings</a> first, so it knows whose games to look at.
             </div>
           )}
-          {acct && s.stopGist && s.stopKey && (
+          {s.stopGist && s.stopKey && (
             <div className="note small row" style={{ gap: 8 }}>
               <span>Your link is new since sync moved to your Lichess sign-in: paste it into the Shortcut again (the old one stops following your rule).</span>
               <button className="small" onClick={() => void updateSettings({ stopGist: '' })}>
@@ -129,11 +120,7 @@ export function StopRuleCard() {
               <button className="primary small" onClick={setUp} disabled={busy || !names}>
                 {busy ? 'Setting up…' : 'Make my link'}
               </button>
-              <span className="muted small">
-                {acct
-                  ? 'This saves your rule with your synced data, so your phone always has your latest numbers.'
-                  : 'This saves your rule to a private gist on your GitHub, so your phone always has your latest numbers.'}
-              </span>
+              <span className="muted small">This saves your rule with your synced data, so your phone always has your latest numbers.</span>
             </div>
           ) : (
             link && (
