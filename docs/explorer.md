@@ -11,7 +11,9 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   Only a game's first 30 moves are kept (the explorer reads 20, and the game itself is a click away). Or save just a name
   (your over-the-board games against them, plus any PGN you paste), or find them by name in the
   **over-the-board games database** (13 million games from Lumbra's Gigabase, exported and deployed as a
-  separate static site — see `gamesdb/SPEC.md`), and see what they play in the position you're on.
+  separate static site — see `gamesdb/SPEC.md`), and see what they play in the position you're on. Which games:
+  all of them, online, over the board, or, for a player on both sites, only their Lichess or only their Chess.com
+  games (the same choice carries to their games list).
   A player's games are counted once into a position index kept on the device (`src/lib/positionIndex.ts`,
   `src/services/playerIndex.ts`): for every position in their first 40 plies, which games went through it
   and with which move, a few bytes each. The explorer then reads only the position on the board, a few

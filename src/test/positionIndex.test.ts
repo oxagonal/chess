@@ -11,6 +11,8 @@ const games = synthGames({ playerId: 'p', n: 1500, seed: 99, otbShare: 0.05 });
 games[3] = { ...games[3], result: '*' };
 games[4] = { ...games[4], timeClass: 'daily' };
 games[5] = { ...games[5], sans: [...games[5].sans.slice(0, 6), 'Qxz9', ...games[5].sans.slice(7)] };
+// A Chess.com account too: every seventh online game.
+for (let i = 0; i < games.length; i += 7) if (games[i].source !== 'otb') games[i] = { ...games[i], source: 'chesscom', account: 'benchcom' };
 
 /** The positions the games go through (deduplicated), a few of each depth. */
 function somePositions(gs: readonly StoredGame[], per = 4): string[] {
@@ -31,7 +33,7 @@ function somePositions(gs: readonly StoredGame[], per = 4): string[] {
 function expected(gs: readonly StoredGame[], f: GameFilter) {
   const alts = new Set(f.alts);
   const kept = gs.filter((g) =>
-    g.source === 'otb' ? f.db : f.online && g.playedAt >= f.since && f.timeClasses.includes(g.timeClass),
+    g.source === 'otb' ? f.db : f.online && (!f.sites || f.sites.includes(g.source)) && g.playedAt >= f.since && f.timeClasses.includes(g.timeClass),
   );
   return new GameStatsIndex(kept, { color: f.color, isAlt: (g) => g.source !== 'otb' && alts.has(`${g.source}:${g.account}`) });
 }
@@ -58,6 +60,9 @@ describe('position index (a scouted player’s games, kept in the database)', ()
     all('black'),
     { ...all('white'), db: false },
     { ...all('black'), online: false },
+    // One site's games (the Players tab's Lichess / Chess.com).
+    { ...all('white'), db: false, sites: ['lichess'] },
+    { ...all('black'), db: false, sites: ['chesscom'] },
     { ...all('white'), since: games[700].playedAt, timeClasses: ['blitz', 'rapid'] },
     { ...all('black'), alts: [] },
   ];
@@ -106,6 +111,7 @@ describe('position index (a scouted player’s games, kept in the database)', ()
       alt: online.filter((g) => `${g.source}:${g.account}` === ALT).length,
       db: games.filter((g) => g.source === 'otb').length,
       newest: Math.max(...online.map((g) => g.playedAt)),
+      bySite: { lichess: online.filter((g) => g.source === 'lichess').length, chesscom: online.filter((g) => g.source === 'chesscom').length },
     });
   });
 

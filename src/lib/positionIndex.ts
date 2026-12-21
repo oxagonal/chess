@@ -390,9 +390,11 @@ export interface GameFilter {
   db: boolean;
   /** `${source}:${account}` of the player's other accounts, whose games are counted apart. */
   alts: readonly string[];
+  /** Only the online games from these sites (`lichess`, `chesscom`); every site when unset. */
+  sites?: readonly string[];
 }
 
-export const filterKey = (f: GameFilter) => `${f.color}|${+f.online}|${+f.db}|${f.since}|${f.timeClasses.join(',')}|${f.alts.join(',')}`;
+export const filterKey = (f: GameFilter) => `${f.color}|${+f.online}|${+f.db}|${f.since}|${f.timeClasses.join(',')}|${f.alts.join(',')}|${f.sites?.join(',') ?? ''}`;
 
 /** Per game of a part: 1 if the filter counts it, plus 2 if it's from another account. */
 export function filterMask(meta: PartMeta, f: GameFilter): Uint8Array {
@@ -400,7 +402,8 @@ export function filterMask(meta: PartMeta, f: GameFilter): Uint8Array {
   const color = f.color === 'black' ? 1 : 0;
   const alts = new Set(f.alts);
   const segOnline = meta.segs.map((s) => !s.startsWith('otb:'));
-  const segBits = meta.segs.map((s, i) => (segOnline[i] ? (f.online ? 1 : 0) | (alts.has(s) ? 2 : 0) : f.db ? 1 : 0));
+  const siteOk = (s: string) => !f.sites || f.sites.includes(s.slice(0, s.indexOf(':')));
+  const segBits = meta.segs.map((s, i) => (segOnline[i] ? (f.online && siteOk(s) ? 1 : 0) | (alts.has(s) ? 2 : 0) : f.db ? 1 : 0));
   const tcOk = meta.tcs.map((t) => f.timeClasses.includes(t));
   for (let i = 0; i < meta.n; i++) {
     if (meta.dead[i] || meta.color[i] !== color) continue;
@@ -535,11 +538,12 @@ export function addUp(pos: Position, h1: number, h2: number, rows: readonly (Buc
  * The games the player bar counts, over both colors: online games in the period and time controls
  * (and of those, from their other accounts), from the games database, and the newest online one.
  */
-export function countParts(metas: readonly PartMeta[], f: Pick<GameFilter, 'since' | 'timeClasses' | 'alts'>): { online: number; alt: number; db: number; newest: number } {
+export function countParts(metas: readonly PartMeta[], f: Pick<GameFilter, 'since' | 'timeClasses' | 'alts'>): { online: number; alt: number; db: number; newest: number; bySite: Record<string, number> } {
   let online = 0;
   let alt = 0;
   let db = 0;
   let newest = 0;
+  const bySite: Record<string, number> = {};
   const alts = new Set(f.alts);
   for (const m of metas) {
     const segOnline = m.segs.map((s) => !s.startsWith('otb:'));
@@ -554,9 +558,11 @@ export function countParts(metas: readonly PartMeta[], f: Pick<GameFilter, 'sinc
       }
       if (m.playedAt[i] < f.since || !tcOk[m.tc[i]]) continue;
       online++;
+      const site = m.segs[s].slice(0, m.segs[s].indexOf(':'));
+      bySite[site] = (bySite[site] ?? 0) + 1;
       if (segAlt[s]) alt++;
       if (m.playedAt[i] > newest) newest = m.playedAt[i];
     }
   }
-  return { online, alt, db, newest };
+  return { online, alt, db, newest, bySite };
 }

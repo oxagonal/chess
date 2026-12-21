@@ -47,7 +47,7 @@ export interface ScoutSummary {
    * the over-the-board database, otb = yours vs them, pgn = pasted. Not yet while their downloaded
    * games are first counted into their position index.
    */
-  counts?: { online: number; alt: number; db: number; otb: number; pgn: number };
+  counts?: { online: number; alt: number; db: number; otb: number; pgn: number; lichess: number; chesscom: number };
   newest?: number;
   /** With other accounts: which games are from them (counted apart in the explorer), and a key naming them. */
   alts?: { key: string; isAlt: (g: StoredGame) => boolean };
@@ -114,14 +114,23 @@ export function useScoutIndex(playerId: string | undefined): ScoutIndex {
     const alts = altsOf(player);
     if (!index.ready) return { player, alts };
     const c = countParts(index.ready.metas, { since: win.since, timeClasses: win.timeClasses, alts: altKeysOf(player) });
-    return { player, counts: { online: c.online, alt: alts ? c.alt : 0, db: c.db, otb: extra.otb, pgn: extra.pgn }, newest: c.newest || undefined, alts };
+    return { player, counts: { online: c.online, alt: alts ? c.alt : 0, db: c.db, otb: extra.otb, pgn: extra.pgn, lichess: c.bySite.lichess ?? 0, chesscom: c.bySite.chesscom ?? 0 }, newest: c.newest || undefined, alts };
   }, [player, extra, win, index.ready]);
   return { summary, index, win, extra: extra?.part };
 }
 
 /** Which of a scouted player's games the explorer counts: their color, and which games. */
 export function scoutFilter(player: Player, win: { since: number; timeClasses: readonly string[] }, as: Color, source: ScoutSource): GameFilter {
-  return { color: as, online: source !== 'otb', db: source !== 'online', since: win.since, timeClasses: win.timeClasses, alts: altKeysOf(player) };
+  const site = source === 'lichess' || source === 'chesscom';
+  return {
+    color: as,
+    online: source !== 'otb',
+    db: source === 'all' || source === 'otb',
+    since: win.since,
+    timeClasses: win.timeClasses,
+    alts: altKeysOf(player),
+    ...(site ? { sites: [source] } : {}),
+  };
 }
 
 /** All games we know of a player: downloaded, your over-the-board games against them, pasted PGN. */
@@ -149,7 +158,15 @@ export function usePlayerGames(playerId: string | undefined): ScoutGames | undef
     return {
       player,
       games: [...online, ...fromDb, ...otb, ...pgn],
-      counts: { online: online.length, alt: alts ? online.filter(alts.isAlt).length : 0, db: fromDb.length, otb: otb.length, pgn: pgn.length },
+      counts: {
+        online: online.length,
+        alt: alts ? online.filter(alts.isAlt).length : 0,
+        db: fromDb.length,
+        otb: otb.length,
+        pgn: pgn.length,
+        lichess: online.filter((g) => g.source === 'lichess').length,
+        chesscom: online.filter((g) => g.source === 'chesscom').length,
+      },
       newest,
       alts,
     };
@@ -162,11 +179,16 @@ export function useHeldGames(playerId: string | undefined): HeldGames {
   return useSyncExternalStore(store.subscribe, store.get);
 }
 
-/** Which of a player's games to show: everything, their online games, or over-the-board ones (yours vs them + PGN). */
-export type ScoutSource = 'all' | 'online' | 'otb';
+/**
+ * Which of a player's games to show: everything, their online games (or one site's: Lichess, Chess.com), or
+ * over-the-board ones (yours vs them + PGN).
+ */
+export type ScoutSource = 'all' | 'online' | 'lichess' | 'chesscom' | 'otb';
+export const SCOUT_SOURCES: readonly ScoutSource[] = ['all', 'online', 'lichess', 'chesscom', 'otb'];
 
 export function filterBySource(games: StoredGame[], source: ScoutSource): StoredGame[] {
   if (source === 'all') return games;
+  if (source === 'lichess' || source === 'chesscom') return games.filter((g) => g.source === source);
   return games.filter((g) => (source === 'otb') === (g.source === 'otb'));
 }
 
@@ -270,6 +292,13 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
             <option value="online" disabled={!c.online}>
               Online {c.online}
             </option>
+            {/* (One site's games, where they play on both.) */}
+            {c.lichess > 0 && c.chesscom > 0 && (
+              <>
+                <option value="lichess">Lichess {c.lichess}</option>
+                <option value="chesscom">Chess.com {c.chesscom}</option>
+              </>
+            )}
             <option value="otb" disabled={!otbCount}>
               Over the board {otbCount}
             </option>

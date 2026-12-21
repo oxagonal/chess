@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { filterBySource, useHeldGames, usePlayerGames, type ScoutSource } from '../components/PlayersScout';
+import { filterBySource, SCOUT_SOURCES, useHeldGames, usePlayerGames, type ScoutSource } from '../components/PlayersScout';
 import { ColorPill, Empty, TableWrap, fmtDate } from '../components/ui';
 import { formatLine, type Color } from '../lib/chess';
 import type { StoredGame } from '../lib/types';
@@ -20,7 +20,7 @@ export function PlayerGames({ query }: { query: URLSearchParams }) {
   const asParam = query.get('as');
   const as: Color | undefined = asParam === 'white' || asParam === 'black' ? asParam : undefined;
   const srcParam = query.get('src');
-  const src: ScoutSource = srcParam === 'online' || srcParam === 'otb' ? srcParam : 'all';
+  const src: ScoutSource = SCOUT_SOURCES.includes(srcParam as ScoutSource) ? (srcParam as ScoutSource) : 'all';
   const at = query.get('at') ?? undefined;
   const move = query.get('move') ?? undefined;
   const scout = usePlayerGames(id);
