@@ -209,7 +209,7 @@ function monthStart(t: number): number {
 
 function useTargets() {
   const s = useSettings();
-  return (t: number) => dayTargets(s.planSlots, s.weeklyMinutes, weekday(t));
+  return (t: number) => dayTargets(s.planSlots, s.weeklyMinutes, weekday(t), s.trainDays);
 }
 
 /* ------------------------------------------------------------------- month */
@@ -402,7 +402,7 @@ function DayView({ day, onDay, now, donut }: { day: number; onDay: (t: number) =
   const days = useDays(day, to, s.trainingSpeeds);
   const activities = useLiveQuery(() => db.activity.where('start').between(day, to, true, false).toArray(), [day, to]);
   const games = useLiveQuery(() => db.games.where('playedAt').between(day - SESSION_REACH, to + SESSION_REACH, true, false).toArray(), [day, to]);
-  const target = dayTargets(s.planSlots, s.weeklyMinutes, weekday(day));
+  const target = dayTargets(s.planSlots, s.weeklyMinutes, weekday(day), s.trainDays);
   const isToday = day === dayStart(now);
   const sessions = games ? pastSessions(games, s.stopRule).filter((x) => x.games[0].playedAt >= day && x.games[0].playedAt < to) : undefined;
   const totals = days ? (days.get(day) ?? emptyTotals()) : undefined;

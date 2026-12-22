@@ -11,8 +11,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, uid } from '../db/db';
 import { updateSettings, useSettings, type PlanSlot } from '../db/settings';
 import { useNow } from '../hooks';
-import { behind, behindTargets, fmtDuration, periodBounds, planTotals, SPEEDS, THIRD_LABEL, THIRDS, tooMuchOpenings, TOPIC_LABEL, weekStart, type PlanTotals } from '../lib/plan';
-import type { Activity, StudyTopic, Third } from '../lib/types';
+import { behind, behindTargets, dayTargets, fmtDuration, gameDurationMs, minutesADay, periodBounds, planTotals, SPEEDS, THIRD_LABEL, THIRDS, tooMuchOpenings, TOPIC_LABEL, weekCatchUp, weekStart, weekday, type PlanTotals } from '../lib/plan';
+import type { Activity, StoredGame, StudyTopic, Third } from '../lib/types';
 import { focusFromTags } from '../lib/takeaways';
 import { logActivity } from '../services/activity';
 import { href } from '../router';
@@ -66,16 +66,40 @@ export function PlanPage() {
 
   return (
     <div className="col plan-page" style={{ gap: 14 }}>
-      <PageHeader title="Plan" sub="Your training week, a third each for tactics, your games and study: plan when, play by a stop rule, and see how it went." />
-      <WeekPlan
-        slots={settings.planSlots}
+      <PageHeader title="Plan" sub="Your training week: a third each for tactics, your games and study." />
+      <YourPlan
         activities={weekActivities}
+        games={weekGames}
         now={now}
-        unplanned={<NextAction third={weekNext} focus={settings.studyFocus} toReview={weekTotals.toReview} />}
-        unplannedThird={weekNext}
+        next={
+          <>
+            <span className="small">
+              <b>{THIRD_LABEL[weekNext]}</b> is furthest behind this week.
+            </span>{' '}
+            <NextAction third={weekNext} focus={settings.studyFocus} toReview={weekTotals.toReview} />
+          </>
+        }
       />
-      <ReviewPicks />
       <StopRuleCard />
+      <ReviewPicks />
+      {/* (Exact slots, for the weeks you want them: open while there are some.) */}
+      <details className="plan-fold" open={settings.planSlots.length > 0}>
+        <summary>
+          <b>Set exact times</b> <span className="muted small">· a day, a time, a task</span>
+        </summary>
+        <WeekPlan
+          slots={settings.planSlots}
+          activities={weekActivities}
+          now={now}
+          unplanned={<NextAction third={weekNext} focus={settings.studyFocus} toReview={weekTotals.toReview} />}
+          unplannedThird={weekNext}
+        />
+      </details>
+      <details className="plan-fold">
+        <summary>
+          <b>History</b> <span className="muted small">· how it went, your days, looking back, log time away from the app</span>
+        </summary>
+      <div className="col" style={{ gap: 14 }}>
       <div className="row plan-back">
         <h2 style={{ margin: 0 }}>How it went</h2>
         <span className="spacer" />
@@ -91,7 +115,140 @@ export function PlanPage() {
       <YourDays now={now} donut={(p) => <PlanDonut {...p} focus={settings.studyFocus} />} />
       <LookBack />
       <LogTime focus={settings.studyFocus} />
-      <PlanSettings />
+      </div>
+      </details>
+    </div>
+  );
+}
+
+/** A training day's time choices (minutes), as Your plan offers them. */
+const DAY_MINUTES = [30, 45, 60, 75, 90, 120];
+const DAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+
+/**
+ * Your plan, from four answers (Adjust): the days you train, the time on a training day, your study focus and the
+ * games that count. Tabiya fills in the week, a third each; the week shows as seven days with each one's time, and
+ * one line says where it stands: done against planned, and what a day it takes from here (missed days move onto
+ * the rest). Exact slots, for weeks you want them, are under Set exact times.
+ */
+function YourPlan({ activities, games, now, next }: { activities: Activity[]; games: StoredGame[]; now: number; next: ReactNode }) {
+  const s = useSettings();
+  const [open, setOpen] = useState(false);
+  const days = s.trainDays?.length ? s.trainDays : [0, 1, 2, 3, 4, 5, 6];
+  const perDay = minutesADay(s.weeklyMinutes, s.trainDays);
+  const today = weekday(now);
+  // Each day's time: what the activity and the games played (at the speeds that count) add up to.
+  const doneOn = Array.from({ length: 7 }, () => 0);
+  for (const a of activities) doneOn[weekday(a.start)] += a.ms;
+  for (const g of games) if (g.source !== 'otb' && s.trainingSpeeds.includes(g.timeClass)) doneOn[weekday(g.playedAt)] += gameDurationMs(g);
+  const doneMs = doneOn.reduce((t, x) => t + x, 0);
+  const week = weekCatchUp(doneMs, s.weeklyMinutes, today, s.trainDays);
+  const setDays = (d: number[]) => {
+    const sorted = [...new Set(d)].sort((a, b) => a - b);
+    if (!sorted.length) return;
+    void updateSettings({ trainDays: sorted.length === 7 ? undefined : sorted, weeklyMinutes: perDay * sorted.length });
+  };
+  const behindBy = week.plannedMs - doneMs;
+  return (
+    <div className="panel col your-plan" style={{ gap: 10 }}>
+      <div className="row" style={{ alignItems: 'center' }}>
+        <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+          <span className="kicker">Your plan</span>
+          <b className="your-plan-line">
+            {days.length === 7 ? 'Every day' : `${days.length} days a week`} · {fmtDuration(perDay * 60_000)} a day
+          </b>
+          <span className="muted small">
+            Study focus: {TOPIC_LABEL[s.studyFocus].toLowerCase()} · {s.trainingSpeeds.length ? `${s.trainingSpeeds.join(', ')} games count` : 'no games count'}
+          </span>
+        </div>
+        <button className="small" onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? 'Done' : 'Adjust'}
+        </button>
+      </div>
+      <div className="plan-week" aria-label="This week">
+        {DAY_LETTERS.map((letter, d) => {
+          const target = dayTargets(s.planSlots, s.weeklyMinutes, d, s.trainDays).total;
+          const met = target > 0 && doneOn[d] >= target * 0.9;
+          const rest = target === 0;
+          return (
+            <div key={d} className="plan-day">
+              <i className={`${met ? 'met' : ''} ${rest ? 'rest' : ''} ${d === today ? 'today' : ''} ${d < today && !met && !rest ? 'missed' : ''}`} title={`${DAYS[d]}: ${rest ? 'a rest day' : `${fmtDuration(doneOn[d])} of ${fmtDuration(target)}`}`}>
+                {met ? '✓' : rest ? '' : Math.round(target / 60_000)}
+              </i>
+              <span>{letter}</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="small">
+        <b>
+          This week: {fmtDuration(doneMs)} of {fmtDuration(week.plannedMs)}.
+        </b>{' '}
+        {behindBy > 60_000 && week.daysLeft > 0 ? (
+          <span className="muted">
+            About {fmtDuration(week.perDayMs)} a training day from today keeps you on plan: a missed day moves onto the rest of the week, nothing is lost.
+          </span>
+        ) : behindBy <= 60_000 ? (
+          <span className="muted">On plan.</span>
+        ) : (
+          <span className="muted">The week's training days are done; a new week starts Monday.</span>
+        )}
+      </div>
+      <div className="row your-plan-next" style={{ gap: 8, flexWrap: 'wrap' }}>
+        {next}
+      </div>
+      {open && (
+        <div className="col your-plan-form" style={{ gap: 12 }}>
+          <div className="col" style={{ gap: 6 }}>
+            <span className="kicker">Days you can train</span>
+            <div className="row plan-day-pick">
+              {DAY_LETTERS.map((letter, d) => (
+                <button key={d} className={days.includes(d) ? 'active' : ''} aria-pressed={days.includes(d)} title={DAYS[d]} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d])}>
+                  {letter}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="col" style={{ gap: 6 }}>
+            <span className="kicker">Time on a training day</span>
+            <div className="segmented" role="group" aria-label="Time on a training day">
+              {(DAY_MINUTES.includes(perDay) ? DAY_MINUTES : [...DAY_MINUTES, perDay].sort((a, b) => a - b)).map((m) => (
+                <button key={m} className={m === perDay ? 'active' : ''} onClick={() => void updateSettings({ weeklyMinutes: m * days.length })}>
+                  {m < 60 ? `${m} min` : fmtDuration(m * 60_000)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="col" style={{ gap: 6 }}>
+            <span className="kicker">Study focus</span>
+            <div className="row chips-row">
+              {TOPICS.map((t) => (
+                <button key={t} className={`chip-btn ${s.studyFocus === t ? 'active' : ''}`} title={t === 'openings' ? undefined : 'Study one thing at a time: your weakest area (Studer)'} onClick={() => void updateSettings({ studyFocus: t })}>
+                  {TOPIC_LABEL[t]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="col" style={{ gap: 6 }}>
+            <span className="kicker">Games that count as training</span>
+            <div className="row chips-row">
+              {SPEEDS.map((sp) => (
+                <button
+                  key={sp}
+                  className={`chip-btn ${s.trainingSpeeds.includes(sp) ? 'active' : ''}`}
+                  onClick={() => void updateSettings({ trainingSpeeds: s.trainingSpeeds.includes(sp) ? s.trainingSpeeds.filter((x) => x !== sp) : [...s.trainingSpeeds, sp] })}
+                >
+                  {sp}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="muted small" style={{ margin: 0 }}>
+            Each training day is a third each: tactics, your games and study. Exact times for a day (a slot, a task) are under <b>Set exact times</b>{' '}
+            below, and take the place of the day's share.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -533,24 +690,24 @@ function ReviewedGames({ totals, when }: { totals: PlanTotals; when: string }) {
 function NextAction({ third, focus, toReview }: { third: Third; focus: StudyTopic; toReview: string[] }) {
   if (third === 'tactics')
     return (
-      <a className="btn small primary" href={startPuzzlesHref()}>
+      <a className="btn small" href={startPuzzlesHref()}>
         Do puzzles
       </a>
     );
   if (third === 'games')
     return toReview.length ? (
-      <a className="btn small primary" href={reviewHref(toReview[0])} onClick={toReviewTab}>
+      <a className="btn small" href={reviewHref(toReview[0])} onClick={toReviewTab}>
         Review your latest pick
       </a>
     ) : (
       <span className="muted small">Nothing picked left to review: play a session, then review its picks</span>
     );
   return focus === 'openings' ? (
-    <a className="btn small primary" href={href('repertoire')}>
+    <a className="btn small" href={href('repertoire')}>
       Train your openings
     </a>
   ) : focus === 'endgames' ? (
-    <a className="btn small primary" href={nextEndgameHref()}>
+    <a className="btn small" href={nextEndgameHref()}>
       Practice endgames
     </a>
   ) : (
@@ -773,50 +930,3 @@ function LogTime({ focus }: { focus: StudyTopic }) {
 
 /* ---------------------------------------------------------------- settings */
 
-function PlanSettings() {
-  const s = useSettings();
-  return (
-    <div className="panel col" style={{ gap: 8 }}>
-      <h2 style={{ margin: 0 }}>Settings</h2>
-      <div className="row plan-form">
-        <label className="small inline-field">
-          Training a week
-          <input
-            type="number"
-            min={1}
-            step={0.5}
-            value={Math.round((s.weeklyMinutes / 60) * 10) / 10}
-            onChange={(e) => void updateSettings({ weeklyMinutes: Math.max(30, Math.round((Number(e.target.value) || 0) * 60)) })}
-            style={{ width: 64 }}
-          />
-          hours
-        </label>
-        <label className="small inline-field" title="Study one thing at a time: your weakest area (Studer)">
-          Study focus
-          <select value={s.studyFocus} onChange={(e) => void updateSettings({ studyFocus: e.target.value as StudyTopic })}>
-            {TOPICS.map((t) => (
-              <option key={t} value={t}>
-                {TOPIC_LABEL[t]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="row plan-form">
-        <span className="small">Games that count as training:</span>
-        {SPEEDS.map((sp) => (
-          <label key={sp} className="check small">
-            <input
-              type="checkbox"
-              checked={s.trainingSpeeds.includes(sp)}
-              onChange={(e) =>
-                void updateSettings({ trainingSpeeds: e.target.checked ? [...s.trainingSpeeds, sp] : s.trainingSpeeds.filter((x) => x !== sp) })
-              }
-            />
-            {sp}
-          </label>
-        ))}
-      </div>
-    </div>
-  );
-}

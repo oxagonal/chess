@@ -152,15 +152,20 @@ export interface DayTargets {
   planned: boolean;
 }
 
-/** What a day of the week asks for: its slots in your week plan, else a seventh of your weekly time. */
-export function dayTargets(slots: readonly Pick<PlanSlot, 'day' | 'third' | 'minutes'>[], weeklyMinutes: number, day: number): DayTargets {
+/**
+ * What a day of the week asks for: its slots in your week plan, else a day's share of your weekly time, a third
+ * each: a seventh of it, or with your training days set (Plan → Your plan), a training day's share, and nothing on
+ * the other days.
+ */
+export function dayTargets(slots: readonly Pick<PlanSlot, 'day' | 'third' | 'minutes'>[], weeklyMinutes: number, day: number, trainDays?: readonly number[]): DayTargets {
   const own = slots.filter((x) => x.day === day);
   if (own.length) {
     const by = { tactics: 0, games: 0, study: 0 } as Record<Third, number>;
     for (const x of own) by[x.third] += x.minutes * MIN;
     return { by, total: by.tactics + by.games + by.study, planned: true };
   }
-  const total = (weeklyMinutes * MIN) / 7;
+  const days = trainDays?.length ? trainDays : undefined;
+  const total = days ? (days.includes(day) ? (weeklyMinutes * MIN) / days.length : 0) : (weeklyMinutes * MIN) / 7;
   return { by: { tactics: total / 3, games: total / 3, study: total / 3 }, total, planned: false };
 }
 
@@ -226,4 +231,22 @@ export function fmtDuration(ms: number): string {
   const m = minutes(ms);
   if (m < 60) return `${m} min`;
   return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+}
+
+/** A training day's time, in minutes: your weekly time over your training days (every day, unset). */
+export const minutesADay = (weeklyMinutes: number, trainDays?: readonly number[]) => Math.round(weeklyMinutes / (trainDays?.length || 7));
+
+/**
+ * Where the week stands against the plan (Plan → Your plan): the time done and planned this week, and with some
+ * left, about how much a training day it takes from today to the end of the week (missed days move onto the
+ * rest; at most half again a day's time, so a missed week doesn't pile onto one day).
+ */
+export function weekCatchUp(doneMs: number, weeklyMinutes: number, today: number, trainDays?: readonly number[]): { doneMs: number; plannedMs: number; daysLeft: number; perDayMs: number } {
+  const plannedMs = weeklyMinutes * MIN;
+  const days = trainDays?.length ? trainDays : [0, 1, 2, 3, 4, 5, 6];
+  const daysLeft = days.filter((d) => d >= today).length;
+  const leftMs = Math.max(0, plannedMs - doneMs);
+  const dayMs = plannedMs / days.length;
+  const perDayMs = daysLeft ? Math.min(leftMs / daysLeft, dayMs * 1.5) : 0;
+  return { doneMs, plannedMs, daysLeft, perDayMs };
 }

@@ -185,6 +185,8 @@ export interface AppSettings {
   deeperFactor: number;
   /** Plan: chess training a week, in minutes (split into thirds: tactics, your games, study). */
   weeklyMinutes: number;
+  /** Plan: the days you train (Monday 0 … Sunday 6); unset, every day. Your weekly time is split over them. */
+  trainDays?: number[];
   /** Plan: what the study third works on now — one thing at a time. */
   studyFocus: StudyTopic;
   /** Plan: your week's training slots. */

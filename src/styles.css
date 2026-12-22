@@ -3472,3 +3472,23 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .today-time-pick { gap: 8px; margin: 6px 0 2px; flex-wrap: wrap; }
 .today-time-pick .segmented button { padding: 4px 10px; font-size: 12.5px; }
 .today-time-pick .segmented button.active { background: var(--panel3); color: var(--text); }
+
+/* Plan → Your plan: the plan in a line, the week as seven days, Adjust's four answers. */
+.your-plan .kicker, .your-plan-form .kicker { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.your-plan-line { font-size: 16px; }
+.plan-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.plan-day { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
+.plan-day i { width: 36px; height: 36px; max-width: 100%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11.5px; font-weight: 700; border: 2px solid var(--panel3); color: var(--muted); }
+.plan-day i.met { background: #3f5e33; border-color: #3f5e33; color: #d7f0cb; }
+.plan-day i.today { border-color: var(--accent); color: var(--text); }
+.plan-day i.rest { border-style: dashed; opacity: .45; }
+.plan-day i.missed { opacity: .55; }
+.plan-day-pick { gap: 6px; flex-wrap: wrap; }
+.plan-day-pick button { width: 38px; height: 38px; padding: 0; border-radius: 50%; font-weight: 700; }
+.plan-day-pick button.active, .chip-btn.active { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.chips-row { gap: 6px; flex-wrap: wrap; }
+.chip-btn { padding: 5px 12px; border-radius: 999px; font-size: 13px; }
+.your-plan-form .segmented { flex-wrap: wrap; }
+.your-plan-form .segmented button { padding: 5px 10px; font-size: 13px; }
+.plan-fold > summary { cursor: pointer; padding: 10px 2px; list-style: revert; }
+.plan-fold[open] > summary { margin-bottom: 8px; }

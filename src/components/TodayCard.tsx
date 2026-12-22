@@ -165,7 +165,7 @@ export function useToday(): TodayStep[] | undefined {
   const positionalReady = usePositionalReady() === true;
 
   if (!settings.loaded || !toTrain || !data || !toReview || learnedToday === undefined || sessionPick === undefined) return undefined;
-  const targets = dayTargets(settings.planSlots, settings.weeklyMinutes, weekday(now)).by;
+  const targets = dayTargets(settings.planSlots, settings.weeklyMinutes, weekday(now), settings.trainDays).by;
   const steps: TodayStep[] = [];
   const t = String(now);
   /** Done: its positions are, or (none to count) its share of time is in. */

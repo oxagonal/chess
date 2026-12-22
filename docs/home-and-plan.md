@@ -92,13 +92,20 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   is puzzles and the ones you missed. *Games* is your games, their reviews and their mistakes to solve again.
   Each tab, and each part of Study, takes you back to where you were in it; old addresses (#/repertoire,
   #/puzzles, #/endgames) still work.
-- **Plan tab, planning first.** At the top, **Today**: today's slots from your week plan (each with a Start
-  button to its third; *Whole week* shows and edits every slot), or, with nothing planned today, the third
-  furthest behind this week with a button to it. Then **Your games**: the next session by your stop rule, and
+- **Plan tab, planning first.** At the top, **Your plan**, made from four answers (*Adjust*): the days you can
+  train, the time on a training day, your study focus and the games that count as training. Tabiya fills in the
+  week, a third each, nothing on the days off (`dayTargets`, `trainDays`). The plan in one line ("5 days a week ·
+  1 h 15 min a day"), the week as seven days with each one's time (✓ once in, dashed for a day off, the past ones
+  missed dimmed), and one line on where it stands: this week's time against the plan, and when behind, about
+  how much a training day it takes from today (a missed day moves onto the rest of the week, at most half again
+  a day's time: `weekCatchUp`); then the third furthest behind with a button to it. Then the stop rule, and
+  **Your games**: the next session by your stop rule, and
   your last three playing sessions with the games picked from each as worth reviewing (below), why each one
   (*You were +2.6 and lost*), ✓ once reviewed and a *Review* button; while the computer is still going through a
-  session's games it says so ("more picks may come"). Then the stop rule. Everything after that is under
-  **How it went**.
+  session's games it says so ("more picks may come"). **Set exact times** (open while there are some) has the
+  week plan's slots: a day, a time and a task, each with a Start button to its third, taking the place of that
+  day's share. Everything else is folded under **History**: How it went, your days, looking back and logging
+  time away from the app.
 - **Game picks: review 2–3 games a session, not all of them.** At blitz volume reviewing every game doesn't
   happen, and a pile of 85 makes you review none. The computer looks at your last two days' games in the
   background (quickly, at depth 10, while the app is open and on screen; it steps aside while you have a game's
