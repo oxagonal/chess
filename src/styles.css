@@ -3632,8 +3632,12 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 /* (A puzzle's screen between puzzles, and an endgame drill: the bar's gap to what's under it, as while solving.) */
 .pz-live > .frame-bar { margin-bottom: 6px; }
 .fb-extras .review-head-meta { white-space: nowrap; }
-/* A computer: the bar above the board comes out of the board's height (the board still fits the window). */
-.train-frame > .board-layout, .endgame-frame > .board-layout { --board-max: calc(100dvh - 56px - var(--safe-top) - 48px - 49px - var(--below-board, 56px)); }
+/* A computer: the bar above the board comes out of the board's height (the board still fits the window); the
+   page's top margin gives some of it back. */
+@media (min-width: 701px) {
+  .main:has(.frame-bar):not(:has(.studio)) { padding-top: 12px; }
+}
+.train-frame > .board-layout, .endgame-frame > .board-layout { --board-max: calc(100dvh - 56px - var(--safe-top) - 36px - 49px - var(--below-board, 56px)); }
 /* (In the sheet, why you missed it is part of it, not a box of its own.) */
 .fs-sheet .miss-review { padding: 0; background: none; border: none; box-shadow: none; }
 .fs-sheet .puzzle-note { margin-top: 2px !important; }
