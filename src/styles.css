@@ -3394,7 +3394,14 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .wb-how > summary { cursor: pointer; color: var(--muted); }
 .wb-how { line-height: 1.45; }
 .wb-focus { gap: 10px; align-items: center; }
-/* The Games tab: Solve again and Review a game, a row each with its button. */
+/* The Games tab: Solve again and Review a game, a row each with its button; the score beside them where there's room. */
+.games-work { display: flex; flex-direction: column; gap: 16px; }
+.games-work > .panel { margin: 0; }
+@media (min-width: 900px) {
+  .games-work { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+}
+/* Solve again's own page (its end): a readable width. */
+.wb { max-width: 720px; }
 .games-paths { gap: 0; padding-top: 6px; padding-bottom: 6px; }
 .gp-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; }
 .gp-row + .gp-row { border-top: 1px solid var(--border-soft); }
