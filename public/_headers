@@ -1,4 +1,13 @@
-# Cloudflare response headers (copied into dist/ by Vite).
+# Cloudflare response headers (copied into dist/ by Vite). They apply to the app's files only, not to the
+# Worker's answers (/api/…). Where several rules match a file, it gets the headers of all of them.
+# Every file: no other site may show Tabiya in a frame (it could trick taps onto its buttons), a file is
+# only ever read as the type it's served as, and other sites see only the origin as the referrer (YouTube's
+# embedded player needs that much; no-referrer would break it). Tabiya never frames itself.
+/*
+  X-Frame-Options: SAMEORIGIN
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
 # Always revalidate the page and the service worker so a new deploy reaches every device promptly.
 /
   Cache-Control: no-cache

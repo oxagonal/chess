@@ -13,7 +13,10 @@ const RENEWED_KEY = 'chess-prep:stopWatchRenewed';
 const PUSH_CACHE = 'tabiya-push';
 /** The watcher looks every few minutes at most: this long without a look, it had stopped. */
 export const STALE_MS = 10 * 60_000;
-/** This device hands the watcher its subscription again this often (browsers renew them now and then). */
+/**
+ * This device hands the watcher its subscription again this often (browsers renew them now and then).
+ * It's also what keeps the watcher going: one not handed it for 30 days ends (src/worker/watch.ts).
+ */
 const RENEW_MS = 6 * 3600_000;
 
 const read = (k: string) => {
@@ -49,6 +52,7 @@ async function post(path: string, id: string, body?: unknown): Promise<Record<st
     headers: body ? { 'content-type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (res.status === 429) throw new Error('A test went out less than a minute ago. Try again in a minute.');
   if (!res.ok) throw new Error(`Tabiya's server said ${res.status}.`);
   return (await res.json()) as Record<string, unknown>;
 }
@@ -182,8 +186,9 @@ async function doCheck(): Promise<WatchHealth | undefined> {
     setHealth({ state: 'ok', status });
     return health;
   }
-  // The phone's push service refused the old subscription (or there's none): a new one.
-  if (!status.watching || !sub) {
+  // The phone's push service refused the old subscription (or there's none): a new one. A watcher that
+  // ended for want of renewal kept its key, so this device's subscription still works with it.
+  if (!sub || (!status.watching && !status.expired)) {
     try {
       sub = await subscribe(reg, id);
     } catch {
@@ -198,7 +203,9 @@ async function doCheck(): Promise<WatchHealth | undefined> {
   }
   await register(id, sub, query);
   const why = !status.watching
-    ? `It had stopped${status.gone ? ` on ${when(status.gone)}` : ''} (this device dropped Tabiya’s notifications); it’s on again.`
+    ? status.expired
+      ? `It had stopped on ${when(status.expired)}, after a month without Tabiya opened on this device; it’s on again.`
+      : `It had stopped${status.gone ? ` on ${when(status.gone)}` : ''} (this device dropped Tabiya’s notifications); it’s on again.`
     : stale
       ? `It had stopped looking${status.last ? ` after ${when(status.last.at)}` : ''}; it’s looking again.`
       : undefined;

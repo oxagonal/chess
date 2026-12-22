@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { decide, oneFromStop, StopWatch, FAST_MS, REMIND_MS, type WatchInfo, type WatchStorage } from '../worker/watch';
+import { decide, handlePush, oneFromStop, StopWatch, FAST_MS, MAX_QUERY, REMIND_MS, TEST_EVERY_MS, WATCH_TTL_MS, type WatchInfo, type WatchStorage } from '../worker/watch';
 import { newestGames, tailText } from '../worker/stop';
-import { makeVapid, vapidJwt } from '../worker/push';
+import { isPushEndpoint, makeVapid, sendPush, vapidJwt } from '../worker/push';
 import { COOL_OFF, stopCheck, type SessionGame } from '../lib/stopRule';
 
 const MIN = 60_000;
@@ -92,7 +92,7 @@ describe('stop watcher', () => {
         }));
         return new Response(JSON.stringify({ games: list }));
       }
-      if (url.startsWith('https://push.example/')) {
+      if (url.startsWith('https://fcm.googleapis.com/')) {
         pushes.push(String((init?.headers as Record<string, string>).Authorization).slice(0, 6));
         return new Response(null, { status: 201 });
       }
@@ -101,7 +101,7 @@ describe('stop watcher', () => {
     const storage = memoryStorage();
     const w = new StopWatch({ storage }, undefined, fetcher);
     await w.fetch(new Request('https://watch/key', { method: 'POST' }));
-    const res = await w.fetch(new Request('https://watch/watch', { method: 'POST', body: JSON.stringify({ subscription: { endpoint: 'https://push.example/1' }, query: 'cc=Me&games=0&losses=3&drop=0&ontime=0' }) }));
+    const res = await w.fetch(new Request('https://watch/watch', { method: 'POST', body: JSON.stringify({ subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc1' }, query: 'cc=Me&games=0&losses=3&drop=0&ontime=0' }) }));
     expect(res.status).toBe(200);
     await w.alarm();
     // Two losses: one from your stop — a heads-up, and it looks every few seconds now.
@@ -134,7 +134,7 @@ describe('the stop watcher keeps going', () => {
   };
   const watch = async (w: StopWatch) => {
     await w.fetch(new Request('https://watch/key', { method: 'POST' }));
-    await w.fetch(new Request('https://watch/watch', { method: 'POST', body: JSON.stringify({ subscription: { endpoint: 'https://push.example/1' }, query: 'cc=Me&games=0&losses=3&drop=0&ontime=0' }) }));
+    await w.fetch(new Request('https://watch/watch', { method: 'POST', body: JSON.stringify({ subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc1' }, query: 'cc=Me&games=0&losses=3&drop=0&ontime=0' }) }));
   };
   const status = async (w: StopWatch) => (await (await w.fetch(new Request('https://watch/status'))).json()) as WatchInfo;
 
@@ -188,6 +188,155 @@ describe('the stop watcher keeps going', () => {
     vi.setSystemTime(t0 + 5 * MIN);
     await w.alarm();
     expect((await status(w)).lagMs).toBe(3.5 * MIN);
+  });
+});
+
+describe('the stop watcher only does what a phone needs', () => {
+  afterEach(() => vi.useRealTimers());
+  const QUERY = 'cc=Me&games=0&losses=3&drop=0&ontime=0';
+  const setup = () => {
+    const posted: string[] = [];
+    const fetcher = async (url: string) => {
+      if (url.startsWith('https://api.chess.com/')) return new Response(JSON.stringify({ games: [] }));
+      posted.push(url);
+      return new Response(null, { status: 201 });
+    };
+    const storage = memoryStorage();
+    return { storage, posted, w: new StopWatch({ storage }, undefined, fetcher) };
+  };
+  const call = (w: StopWatch, action: string, body?: unknown) =>
+    w.fetch(new Request(`https://watch/${action}`, { method: body === undefined && (action === 'status' || action === 'message') ? 'GET' : 'POST', body: body === undefined ? undefined : JSON.stringify(body) }));
+  const watch = (w: StopWatch, endpoint = 'https://fcm.googleapis.com/fcm/send/abc1', query = QUERY) => call(w, 'watch', { subscription: { endpoint }, query });
+  const status = async (w: StopWatch) => (await (await call(w, 'status')).json()) as WatchInfo;
+
+  it("knows the browsers' push services, and nothing else", () => {
+    for (const ok of [
+      'https://fcm.googleapis.com/fcm/send/dQw4w9WgXcQ:APA91bH',
+      'https://fcm.googleapis.com/wp/dQw4w9WgXcQ',
+      'https://updates.push.services.mozilla.com/wpush/v2/gAAAAABf',
+      'https://web.push.apple.com/QGuQyavXutnMH6',
+      'https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB',
+    ])
+      expect(isPushEndpoint(ok), ok).toBe(true);
+    for (const bad of [
+      'http://fcm.googleapis.com/fcm/send/x',
+      'https://fcm.googleapis.com:8443/fcm/send/x',
+      'https://me@fcm.googleapis.com/fcm/send/x',
+      'https://fcm.googleapis.com.evil.example/x',
+      'https://evil.example/fcm.googleapis.com/x',
+      'https://push.apple.com.evil.example/x',
+      'https://notify.windows.com/w/',
+      'https://example.com/',
+      'https://169.254.169.254/latest',
+      'javascript:alert(1)',
+      'not a url',
+      42,
+      undefined,
+    ])
+      expect(isPushEndpoint(bad), String(bad)).toBe(false);
+  });
+
+  it('refuses a subscription that is not a push service, or a query too long to be a stop check', async () => {
+    const { w, posted } = setup();
+    await call(w, 'key');
+    expect((await watch(w, 'https://example.com/hook')).status).toBe(400);
+    expect((await watch(w, 'https://fcm.googleapis.com/fcm/send/abc1', 'x'.repeat(MAX_QUERY + 1))).status).toBe(400);
+    expect((await status(w)).watching).toBe(false);
+    expect((await watch(w)).status).toBe(200);
+    expect((await status(w)).watching).toBe(true);
+    // Never posts anywhere else, even with an address kept from before they were checked.
+    const v = await makeVapid();
+    expect(await sendPush({ endpoint: 'https://example.com/hook' }, v, { now: Date.now(), subject: 'https://tabiya.test', fetcher: (async () => { throw new Error('asked'); }) as typeof fetch })).toBe(410);
+    expect(posted).toEqual([]);
+  });
+
+  it('drops a watcher kept from before with an address that is not a push service', async () => {
+    const { w, storage } = setup();
+    await call(w, 'key');
+    await watch(w);
+    await storage.put('sub', { endpoint: 'https://example.com/hook' });
+    await w.alarm();
+    expect(storage.data.size).toBe(0);
+    expect(storage.alarm).toBeUndefined();
+  });
+
+  it('sends a test notification at most once a minute', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const t0 = Date.UTC(2026, 11, 3, 14);
+    vi.setSystemTime(t0);
+    const { w, posted } = setup();
+    await call(w, 'key');
+    await watch(w);
+    expect(await (await call(w, 'test')).json()).toEqual({ status: 201 });
+    vi.setSystemTime(t0 + TEST_EVERY_MS - 1000);
+    const again = await call(w, 'test');
+    expect(again.status).toBe(429);
+    expect(await again.json()).toMatchObject({ retryAfter: 1 });
+    expect(posted).toHaveLength(1);
+    vi.setSystemTime(t0 + TEST_EVERY_MS);
+    expect(await (await call(w, 'test')).json()).toEqual({ status: 201 });
+    expect(posted).toHaveLength(2);
+  });
+
+  it('ends a month after the app last handed it its subscription, keeps its key, and starts again when the app does', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const t0 = Date.UTC(2026, 11, 3, 14);
+    vi.setSystemTime(t0);
+    const { w, storage } = setup();
+    const { publicKey } = await (await call(w, 'key')).json();
+    await watch(w);
+    // Renewed (the app opened) on day 20: still going on day 45.
+    vi.setSystemTime(t0 + 20 * 86_400_000);
+    await watch(w);
+    vi.setSystemTime(t0 + 45 * 86_400_000);
+    await w.alarm();
+    expect((await status(w)).watching).toBe(true);
+    expect(storage.alarm).toBeGreaterThan(Date.now());
+    // Not renewed for over 30 days: it ends.
+    const end = t0 + 20 * 86_400_000 + WATCH_TTL_MS + 60_000;
+    vi.setSystemTime(end);
+    await w.alarm();
+    const st = await status(w);
+    expect(st).toMatchObject({ watching: false, expired: end, last: null });
+    expect(storage.alarm).toBeUndefined();
+    expect([...storage.data.keys()].sort()).toEqual(['expired', 'vapid']);
+    // The app opens again: the same key, so the phone's subscription still works with it.
+    expect((await (await call(w, 'key')).json()).publicKey).toBe(publicKey);
+    await watch(w);
+    expect(await status(w)).toMatchObject({ watching: true });
+    expect((await status(w)).expired).toBeUndefined();
+  });
+
+  it('a watcher from before renewals were noted counts its month from its next look', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const t0 = Date.UTC(2026, 11, 3, 14);
+    vi.setSystemTime(t0);
+    const { w, storage } = setup();
+    await call(w, 'key');
+    await watch(w);
+    await storage.delete('renewed');
+    vi.setSystemTime(t0 + 60 * 86_400_000);
+    await w.alarm();
+    expect(storage.data.get('renewed')).toBe(t0 + 60 * 86_400_000);
+    expect((await status(w)).watching).toBe(true);
+  });
+
+  it('in the Worker: the right method, a real id and a small body, or it never reaches a watcher', async () => {
+    const reached: string[] = [];
+    const ns = {
+      idFromName: (n: string) => n,
+      get: () => ({ fetch: async (r: Request) => (reached.push(`${r.method} ${new URL(r.url).pathname} ${await r.text()}`), new Response('{}')) }),
+    };
+    const id = 'f47ac10b-58cc-4372-a567-0e02b2c3d479';
+    const req = (action: string, method: string, body?: string, qid = id) => new Request(`https://tabiya.test/api/push/${action}?id=${qid}`, { method, body });
+    expect((await handlePush(req('test', 'GET'), 'test', ns)).status).toBe(405);
+    expect((await handlePush(req('status', 'POST', '{}'), 'status', ns)).status).toBe(405);
+    expect((await handlePush(req('watch', 'POST', '{}', 'short'), 'watch', ns)).status).toBe(400);
+    expect((await handlePush(req('watch', 'POST', 'x'.repeat(9000)), 'watch', ns)).status).toBe(413);
+    expect(reached).toEqual([]);
+    expect((await handlePush(req('watch', 'POST', '{"a":1}'), 'watch', ns)).status).toBe(200);
+    expect((await handlePush(req('status', 'GET'), 'status', ns)).status).toBe(200);
+    expect(reached).toEqual(['POST /watch {"a":1}', 'GET /status ']);
   });
 });
 

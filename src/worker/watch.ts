@@ -7,7 +7,7 @@
  * when you open the Chess.com app; this catches the games you play without leaving it.
  */
 import { COOL_OFF, pointsLost, reasonsSentence, sinceText, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
-import { makeVapid, sendPush, type PushSub, type Vapid } from './push';
+import { isPushEndpoint, makeVapid, sendPush, type PushSub, type Vapid } from './push';
 import { loadDoc, runCheck, type AccountRule, type Fetcher } from './stop';
 import { accountStopRule } from './account';
 
@@ -35,6 +35,18 @@ export const IDLE_MS = 3 * 60_000;
 const DOC_MS = 10 * 60_000;
 /** How many of Chess.com's delays (a game's end to the watcher first seeing it) are kept. */
 const LAGS = 12;
+/**
+ * A watcher the app hasn't handed its subscription again for this long ends (the app does at least every
+ * 6 hours while it's opened: services/stopWatch): a phone that's gone, or Tabiya removed from it, isn't
+ * looked after for ever. Opening Tabiya again starts it again by itself.
+ */
+export const WATCH_TTL_MS = 30 * 86_400_000;
+/** A test notification at most this often (each one is a request to the phone's push service). */
+export const TEST_EVERY_MS = 60_000;
+/** The stop check's query (`acct=<user>/<key>`, or the rule and your names): short. */
+export const MAX_QUERY = 500;
+/** A request to the watcher: a subscription and a query, a few hundred characters. */
+const MAX_BODY = 8_000;
 
 /** What the app is told about the watcher. */
 export interface WatchInfo {
@@ -45,6 +57,8 @@ export interface WatchInfo {
   gone?: number;
   /** How late your games show up, typically (ms from a game's end to the watcher seeing it). */
   lagMs?: number;
+  /** It ended because the app hadn't handed it its subscription for WATCH_TTL_MS: when. */
+  expired?: number;
 }
 
 /** The middle one. */
@@ -149,12 +163,15 @@ export class StopWatch {
       case 'watch': {
         const body = (await req.json().catch(() => undefined)) as { subscription?: PushSub; query?: string; origin?: string } | undefined;
         const endpoint = body?.subscription?.endpoint;
-        if (!endpoint || !/^https:\/\//.test(endpoint) || typeof body?.query !== 'string') return json({ error: 'bad request' }, 400);
+        // Only a browser's push service: anything else would have the watcher posting wherever it's told.
+        if (!isPushEndpoint(endpoint) || typeof body?.query !== 'string' || body.query.length > MAX_QUERY) return json({ error: 'bad request' }, 400);
         if (!(await this.s.get<Vapid>('vapid'))) return json({ error: 'no key yet' }, 409);
         await this.s.put('sub', { endpoint });
         await this.s.delete('gone');
+        await this.s.delete('expired');
+        await this.s.put('renewed', now);
         await this.s.put('query', body.query);
-        await this.s.put('subject', /^https:\/\//.test(body.origin ?? '') ? body.origin : 'https://chess.oxagon.workers.dev');
+        await this.s.put('subject', /^https:\/\/[a-z0-9.-]{1,200}(:\d{1,5})?$/.test(body.origin ?? '') ? body.origin : 'https://chess.oxagon.workers.dev');
         await this.s.delete('doc');
         await this.s.setAlarm(now + 1000);
         return json({ ok: true });
@@ -164,7 +181,10 @@ export class StopWatch {
         await this.s.deleteAll();
         return json({ ok: true });
       case 'test': {
+        const tested = (await this.s.get<number>('tested')) ?? 0;
+        if (now - tested < TEST_EVERY_MS) return json({ error: 'too soon', retryAfter: Math.ceil((tested + TEST_EVERY_MS - now) / 1000) }, 429);
         const status = await this.push({ title: 'Notifications work', body: "Tabiya will tell you here when your stop rule says it's time to stop." }, now);
+        if (status) await this.s.put('tested', now);
         if (gone(status)) await this.lost(now);
         return json({ status });
       }
@@ -177,6 +197,7 @@ export class StopWatch {
           last: (await this.s.get<WatchInfo['last']>('last')) ?? null,
           gone: await this.s.get<number>('gone'),
           lagMs: lags.length ? median(lags) : undefined,
+          expired: await this.s.get<number>('expired'),
         };
         return json(info);
       }
@@ -188,8 +209,18 @@ export class StopWatch {
   /** Look at your games; tell you if it's time; look again in a minute (or a few). */
   async alarm(): Promise<void> {
     const query = await this.s.get<string>('query');
-    if (!(await this.s.get('sub')) || query === undefined) return;
+    const sub = await this.s.get<PushSub>('sub');
+    if (!sub || query === undefined) return;
     const now = Date.now();
+    // Not a browser's push service (handed over before they were checked): nothing to look after.
+    if (!isPushEndpoint(sub.endpoint)) {
+      await this.s.deleteAlarm();
+      return this.s.deleteAll();
+    }
+    // Watchers from before renewals were noted count from now.
+    const renewed = await this.s.get<number>('renewed');
+    if (renewed === undefined) await this.s.put('renewed', now);
+    else if (now - renewed > WATCH_TTL_MS) return this.expire(now);
     // The next look first: a look that fails or is cut short (a site that hangs, Cloudflare's CPU
     // limit) must never end the watching — Cloudflare gives up on a failing alarm after a few retries.
     await this.s.setAlarm(now + BUSY_MS);
@@ -243,6 +274,19 @@ export class StopWatch {
     await this.s.put('gone', now);
   }
 
+  /**
+   * The app hasn't handed over its subscription for WATCH_TTL_MS: stop, and keep only the key (a
+   * subscription made with it still works, so opening Tabiya again starts it without asking the phone
+   * for a new one) and when it ended.
+   */
+  private async expire(now: number): Promise<void> {
+    const vapid = await this.s.get<Vapid>('vapid');
+    await this.s.deleteAlarm();
+    await this.s.deleteAll();
+    if (vapid) await this.s.put('vapid', vapid);
+    await this.s.put('expired', now);
+  }
+
   /** Your rule and accounts (read again every few minutes). */
   private async doc(query: string, now: number): Promise<StopRuleDoc | undefined> {
     const cached = await this.s.get<{ at: number; doc: StopRuleDoc }>('doc');
@@ -260,4 +304,30 @@ export class StopWatch {
     await this.s.put('message', { ...m, at: now });
     return sendPush(sub, vapid, { now, subject: (await this.s.get<string>('subject')) ?? 'https://chess.oxagon.workers.dev', fetcher: this.fetcher as typeof fetch });
   }
+}
+
+/** The parts of a Durable Object namespace used here. */
+export interface WatchNamespace {
+  idFromName(name: string): unknown;
+  get(id: unknown): { fetch(request: Request): Promise<Response> };
+}
+
+export const PUSH_PATH = /^\/api\/push\/(key|watch|stop|test|message|status)$/;
+/** What the app (and its service worker) send each with: changes are POSTs, reads GETs. */
+const METHODS: Record<string, string> = { key: 'POST', watch: 'POST', stop: 'POST', test: 'POST', message: 'GET', status: 'GET' };
+
+/** /api/push/<action>?id=… in the Worker: checks the request and hands it to that phone's watcher. */
+export async function handlePush(request: Request, action: string, ns: WatchNamespace): Promise<Response> {
+  if (request.method !== METHODS[action]) return new Response(`${METHODS[action]} only`, { status: 405, headers: { allow: METHODS[action] } });
+  // A watcher's id: random, made by the phone (it's the only key to it).
+  const id = new URL(request.url).searchParams.get('id') ?? '';
+  if (!/^[A-Za-z0-9-]{20,64}$/.test(id)) return new Response('bad id', { status: 400 });
+  let body: string | undefined;
+  if (request.method === 'POST') {
+    if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY) return new Response('too big', { status: 413 });
+    body = await request.text();
+    if (body.length > MAX_BODY) return new Response('too big', { status: 413 });
+  }
+  const stub = ns.get(ns.idFromName(id));
+  return stub.fetch(new Request(`https://watch/${action}`, { method: request.method, headers: request.headers, body }));
 }

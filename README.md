@@ -58,11 +58,11 @@ It's a static site, hosted on **Cloudflare** (Workers static assets, free plan) 
 - **Project name:** `chess` (pre-filled from `wrangler.jsonc`; it becomes the first part of the address)
 - **Production branch:** `main`
 - **Build command:** `npm run build`
-- **Deploy command:** `npx wrangler deploy` (the default)
+- **Deploy command:** `npx wrangler deploy` (the default; it runs the Wrangler pinned in `package.json`)
 
 `wrangler.jsonc` tells Cloudflare to serve `dist/` (and runs `worker/index.ts` for `/api/…`: the phone stop check, the
 stop watcher and accounts for sync, all within the free plan); `public/_headers` sets caching so a new deploy reaches
-phones right away. Node 22 is pinned in `.node-version`. Every push to `main` deploys automatically; other
+phones right away, and keeps other sites from showing Tabiya in a frame. Node 22 is pinned in `.node-version`. Every push to `main` deploys automatically; other
 branches get their own preview URL. No rewrite rules are needed because the app uses `#/` URLs. The bottom
 of Settings shows which version (commit) is live.
 

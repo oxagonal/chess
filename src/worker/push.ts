@@ -9,6 +9,26 @@ export interface PushSub {
   keys?: { p256dh?: string; auth?: string };
 }
 
+/**
+ * The push services browsers subscribe with: Chrome, Android, Samsung Internet, Opera and Brave (FCM),
+ * Firefox (Mozilla's autopush), Safari on Mac, iPhone and iPad (web.push.apple.com) and Edge (WNS,
+ * e.g. wns2-par02p.notify.windows.com). A subscription anywhere else isn't a browser's: the watcher
+ * would only be posting to some address for whoever handed it over.
+ */
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|([a-z0-9-]+\.)+push\.apple\.com|([a-z0-9-]+\.)+notify\.windows\.com)$/;
+
+/** Is this a browser push service's address (https, the default port, no user name)? */
+export function isPushEndpoint(endpoint: unknown): endpoint is string {
+  if (typeof endpoint !== 'string' || endpoint.length > 2000) return false;
+  let u: URL;
+  try {
+    u = new URL(endpoint);
+  } catch {
+    return false;
+  }
+  return u.protocol === 'https:' && !u.port && !u.username && !u.password && PUSH_HOSTS.test(u.hostname);
+}
+
 export interface Vapid {
   /** The public key, raw (65 bytes), base64url: the app subscribes with it. */
   publicKey: string;
@@ -40,8 +60,12 @@ export async function vapidJwt(vapid: Vapid, endpoint: string, now: number, subj
   return `${header}.${claims}.${b64url(sig)}`;
 }
 
-/** Wake the subscription's service worker. Resolves with the push service's status (404/410: gone). */
+/**
+ * Wake the subscription's service worker. Resolves with the push service's status (404/410: gone); an
+ * address that isn't a push service's (kept from before they were checked) counts as gone, unasked.
+ */
 export async function sendPush(sub: PushSub, vapid: Vapid, opts: { now: number; subject: string; fetcher?: typeof fetch }): Promise<number> {
+  if (!isPushEndpoint(sub.endpoint)) return 410;
   const jwt = await vapidJwt(vapid, sub.endpoint, opts.now, opts.subject);
   const res = await (opts.fetcher ?? fetch)(sub.endpoint, {
     method: 'POST',

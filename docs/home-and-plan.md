@@ -125,7 +125,9 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   off by Cloudflare's limits), and when a phone drops its notifications the watcher keeps a note of it. Each
   time Tabiya opens it asks the watcher how it's doing, starts it again if it stopped looking, hands it a
   renewed subscription, and if only you can fix it (notifications turned off) says so on Home and the Plan
-  tab. The Plan tab also shows how late your games show up on Chess.com, since a notice can only come after.
+  tab. A watcher that Tabiya hasn't been opened on its phone to renew for 30 days ends by itself (the phone may be
+  gone); opening Tabiya there starts it again. The watcher only takes a browser's push service (Google's,
+  Mozilla's, Apple's or Microsoft's) as the address to notify, and *Send a test* works once a minute. The Plan tab also shows how late your games show up on Chess.com, since a notice can only come after.
 - **Ratings hidden** (Settings → Ratings, on by default) — yours, your opponents' and puzzles' ratings, and what
   you gained or lost, aren't shown anywhere: the games list, the game review, the Plan tab's sessions and look back,
   review picks and puzzles. A stop rule's "points down" is only offered while they're shown. After Noël Studer's
