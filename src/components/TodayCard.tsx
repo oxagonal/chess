@@ -18,7 +18,24 @@ import { href } from '../router';
 import { gameVs, reviewHref, toReviewTab, useGamesToReview } from './NextGameToReview';
 import { currentTrainSession } from '../services/trainSession';
 import { RUN_STRIKES, runCombo } from '../lib/puzzle';
-import { blockInProgress, endgameDue, endgameHref, getDrill, MODE_LABEL, nextEndgameHref, puzzleBlockHref, startPuzzlesHref, useCurrentExercise } from '../services/exercises';
+import type { TodayPosition } from '../lib/todayPosition';
+import {
+  blockHref,
+  blockInProgress,
+  endgameDue,
+  endgameHref,
+  gameBlockSize,
+  getBlock,
+  getDrill,
+  MODE_LABEL,
+  nextEndgameHref,
+  puzzleBlockHref,
+  startPuzzlesHref,
+  useCurrentExercise,
+} from '../services/exercises';
+import { inSessionBlock, sessionHref, sessionStep, useWinbackSession } from '../services/winbackSession';
+import { useStudyPosition } from './StudyPosition';
+import { cachedQueue, pickGameMistake, pickSolveAgain, puzzlePosition, TodayBoard, useCachedPuzzle, useSessionGame } from './TodayPositions';
 
 export type TodayId = Third;
 
@@ -47,6 +64,8 @@ export interface TodayStep {
   done: boolean;
   /** Something you started and left: its button says Resume. */
   resume?: boolean;
+  /** One position to work on, on a small board (not on a row that's done). */
+  position?: TodayPosition;
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -63,8 +82,16 @@ export function useToday(): TodayStep[] | undefined {
   const toReview = useGamesToReview();
   // A puzzle block or an endgame drill you left for another page (this keeps the list up to date with them).
   useCurrentExercise();
-  const block = blockInProgress();
+  const going = blockInProgress();
+  // (Win back, the beta: its daily session. A block of the session's under way is your games' Continue, not tactics' Resume.)
+  const winback = useWinbackSession();
+  const sessionPick = useSessionGame(winback);
+  const sessionBlock = settings.winBackBeta && inSessionBlock(going, winback) ? going : undefined;
+  const block = sessionBlock ? undefined : going;
   const drill = getDrill();
+  // The next puzzle from Lichess the Tactics page would serve, if it's already here (not fetched for Home).
+  const cached = useCachedPuzzle(cachedQueue(getBlock(), { angle: settings.puzzleAngle, level: settings.puzzleDifficulty ?? 'normal', run: settings.puzzleRun !== false }));
+  const studyPosition = useStudyPosition();
   const speeds = settings.trainingSpeeds;
   const data = useLiveQuery(async () => {
     const today = startOfToday();
@@ -87,12 +114,15 @@ export function useToday(): TodayStep[] | undefined {
       playing,
       toSolve: cards.filter((c) => c.source !== 'game').length,
       mistakes: cards.filter((c) => c.source === 'game').length,
+      // The ones Home shows: the first of each that's due, as the solvers would serve them.
+      mistake: pickGameMistake(cards, now),
+      solveAgain: pickSolveAgain(cards, now),
       endgamesDue,
       reviewedToday,
     };
   }, [now, speeds.join()]);
 
-  if (!settings.loaded || !toTrain || !data || !toReview || learnedToday === undefined) return undefined;
+  if (!settings.loaded || !toTrain || !data || !toReview || learnedToday === undefined || sessionPick === undefined) return undefined;
   const targets = dayTargets(settings.planSlots, settings.weeklyMinutes, weekday(now)).by;
   const steps: TodayStep[] = [];
   const t = String(now);
@@ -101,6 +131,14 @@ export function useToday(): TodayStep[] | undefined {
   const tactics = { done: data.time.tactics, target: targets.tactics };
   const tacticsDone = tactics.done >= tactics.target;
   const solveAgain: TodayChoice[] = data.toSolve ? [{ label: `Solve again · ${data.toSolve}`, href: puzzleBlockHref('missed') }] : [];
+  // Its puzzle, one tap from solving it: the one on the board of the block you left (a block of your game
+  // mistakes shows on your games' row; between two puzzles, none), else a puzzle you missed that's due
+  // again, in a block of those (a run mixes nothing in), else Lichess's next one for a block, if it's here.
+  const tacticsPuzzle = (): TodayPosition | undefined => {
+    if (block) return block.current && block.mode !== 'games' ? puzzlePosition(block.current.puzzle, block.current.card, blockHref(block), now) : undefined;
+    if (data.solveAgain) return puzzlePosition(data.solveAgain.puzzle, data.solveAgain, href('puzzles', { go: 'missed', start: '1' }), now);
+    return cached ? puzzlePosition(cached, undefined, href('puzzles', { go: 'all', start: '1', as: 'block' }), now) : undefined;
+  };
   if (block) {
     // A block or run you started and left: carry on with it.
     const left = block.run ? runCombo(block.attempts, block.strikes ?? RUN_STRIKES).left : block.size - block.attempts.length;
@@ -112,12 +150,15 @@ export function useToday(): TodayStep[] | undefined {
       time: tactics,
       action: 'Resume',
       next: block.run ? `Carry on with your run (${leftText})` : `Finish your block (${leftText})`,
-      href: puzzleBlockHref(block.mode, block.scope),
+      href: blockHref(block),
       choices: [],
       done: false,
       resume: true,
+      position: tacticsPuzzle(),
     });
-  } else if (tactics.target > 0 || tactics.done > 0)
+  } else if (tactics.target > 0 || tactics.done > 0) {
+    // (With the session's block under way, puzzles start a block of today's mix rather than carry that one on.)
+    const start = sessionBlock ? href('puzzles', { go: 'all', start: '1' }) : startPuzzlesHref();
     steps.push({
       id: 'tactics',
       title: 'Tactics',
@@ -125,10 +166,12 @@ export function useToday(): TodayStep[] | undefined {
       time: tactics,
       action: tacticsDone ? 'More' : 'Puzzles',
       next: `Puzzles (${fmtDuration(Math.max(0, tactics.target - tactics.done))} of tactics to go)`,
-      href: startPuzzlesHref(),
+      href: start,
       choices: tacticsDone ? [] : solveAgain,
       done: tacticsDone,
+      position: tacticsDone ? undefined : tacticsPuzzle(),
     });
+  }
 
   // 2. Your games: playing fills this third's time by itself, so it's done once today's picked games are
   // reviewed (Settings: how many a day) or none are left. The rest count as looked at.
@@ -141,23 +184,56 @@ export function useToday(): TodayStep[] | undefined {
     // (Win back, the beta: your game work in one place.)
     ...(settings.winBackBeta ? [{ label: 'Win back your points', href: href('winback') }] : []),
   ];
-  steps.push({
-    id: 'games',
-    title: 'Your games',
-    detail: [
-      !g ? 'Nothing picked to review' : reviewsDone ? `${data.reviewedToday} reviewed today` : `Review ${gameVs(g)} · ${data.reviewedToday} of ${perDay}`,
-      data.playing ? `played ${fmtDuration(data.playing)}` : '',
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    time: gamesTime,
-    action: !g ? (settings.winBackBeta ? 'Win back' : 'Games') : reviewsDone ? 'Another' : 'Review',
-    next: g ? `Review your game ${gameVs(g)}` : 'Your games',
-    href: g ? reviewHref(g.id) : settings.winBackBeta ? href('winback') : href('games'),
-    onClick: g ? toReviewTab : undefined,
-    choices: mistakes,
-    done: !g || reviewsDone,
-  });
+  const played = data.playing ? `played ${fmtDuration(data.playing)}` : '';
+  // Its position: a game mistake to solve, the one on the board of a block of them you left, else the
+  // first that's due (as the solver serves them).
+  const onBoard = settings.winBackBeta ? sessionBlock?.current?.card : going?.mode === 'games' && !going.scope ? going.current?.card : undefined;
+  const mistake = (onBoard?.source === 'game' ? onBoard : undefined) ?? data.mistake;
+  const mistakeAt = (at: string) => (mistake ? puzzlePosition(mistake.puzzle, mistake, at, now) : undefined);
+  if (settings.winBackBeta) {
+    // Win back's daily session: a short block of the mistakes that are due, then a game to review. Done
+    // once today's has ended, or with nothing due and nothing picked.
+    const due = data.mistakes;
+    const step = winback && sessionStep(winback, { due, block: getBlock(), reviewed: () => !sessionPick || !!sessionPick.reviewedAt });
+    const ended = step === 'end';
+    const k = Math.min(due, gameBlockSize(settings.puzzleBlock));
+    const plan = [k ? `${k} to solve again` : '', g ? `review ${gameVs(g)}` : ''].filter(Boolean).join(', then ');
+    const nothing = !winback && !plan;
+    const done = ended || nothing;
+    steps.push({
+      id: 'games',
+      title: 'Your games',
+      detail: [
+        winback ? (ended ? 'Today’s session done' : 'Today’s session: in progress') : nothing ? 'Nothing due to solve again or picked to review' : `Today’s session: ${plan}`,
+        played,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      time: gamesTime,
+      action: !winback ? (nothing ? 'Win back' : 'Start') : ended ? 'Another' : 'Continue',
+      next: winback ? 'Carry on with today’s session' : `Today’s session (${plan})`,
+      href: nothing ? href('winback') : sessionHref(),
+      choices: mistakes,
+      done,
+      resume: !!sessionBlock,
+      position: done ? undefined : mistakeAt(sessionHref()),
+    });
+  } else
+    steps.push({
+      id: 'games',
+      title: 'Your games',
+      detail: [!g ? 'Nothing picked to review' : reviewsDone ? `${data.reviewedToday} reviewed today` : `Review ${gameVs(g)} · ${data.reviewedToday} of ${perDay}`, played]
+        .filter(Boolean)
+        .join(' · '),
+      time: gamesTime,
+      action: !g ? 'Games' : reviewsDone ? 'Another' : 'Review',
+      next: g ? `Review your game ${gameVs(g)}` : 'Your games',
+      href: g ? reviewHref(g.id) : href('games'),
+      onClick: g ? toReviewTab : undefined,
+      choices: mistakes,
+      done: !g || reviewsDone,
+      position: !g || reviewsDone ? undefined : mistakeAt(href('mistakes', { start: '1' })),
+    });
 
   // 3. Study: your study focus first, the other topics to pick from; done once today's share is in.
   const study = { done: data.time.study, target: targets.study };
@@ -208,6 +284,7 @@ export function useToday(): TodayStep[] | undefined {
       href: main.href,
       choices: studyDone ? [] : others,
       done: studyDone,
+      position: studyDone ? undefined : (studyPosition ?? undefined),
     });
 
   return steps;
@@ -258,6 +335,11 @@ export function TodayCard() {
                 </span>
               )}
               <span className="muted small">{s.detail}</span>
+              {!s.done && s.position && (
+                <a className="today-caption small" href={s.position.href} onClick={s.position.onClick}>
+                  {s.position.caption}
+                </a>
+              )}
               {s.choices.length > 0 && (
                 <span className="today-choices small">
                   <span className="muted">or</span>
@@ -269,11 +351,14 @@ export function TodayCard() {
                 </span>
               )}
             </div>
-            {s !== next && (
-              <a className="btn small ghost" href={s.href} onClick={s.onClick}>
-                {s.action}
-              </a>
-            )}
+            <div className="today-side">
+              {!s.done && s.position && <TodayBoard p={s.position} />}
+              {s !== next && (
+                <a className="btn small ghost" href={s.href} onClick={s.onClick}>
+                  {s.action}
+                </a>
+              )}
+            </div>
           </li>
         ))}
       </ol>

@@ -2566,6 +2566,12 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .today-bar > .plan-fill { display: block; border-radius: 2px; }
 /* The other ways to spend the third ("or Solve again · 4 · Your mistakes · 2"). */
 .today-choices { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
+/* The third's one position (TodayPositions): a small board beside the text, what to do there under the detail. */
+.today-side { flex: none; display: flex; align-items: center; gap: 12px; }
+.today-side:empty { display: none; }
+.today-board { flex: none; display: block; width: 72px; height: 72px; border-radius: 4px; overflow: hidden; }
+.today-board:hover { box-shadow: 0 0 0 2px var(--accent); }
+.today-caption { width: fit-content; max-width: 100%; }
 .home-tally { margin-top: -6px; padding: 0 4px; }
 /* At the end of a step: the next one on today's list. */
 .today-next { align-self: flex-start; display: inline-flex; gap: 8px; align-items: baseline; }
@@ -2574,6 +2580,9 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
   .today-head { flex-wrap: wrap; }
   .today-start { width: 100%; justify-content: center; }
   .today-step { padding: 7px 6px; gap: 10px; }
+  /* (The row's button under its board: the text keeps the width.) */
+  .today-side { flex-direction: column; gap: 6px; }
+  .today-board { width: 64px; height: 64px; }
   .today-next { align-self: stretch; justify-content: center; }
 }
 /* A short "How it works" under a setting, instead of a paragraph beside it. */
