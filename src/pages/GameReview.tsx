@@ -66,7 +66,7 @@ import { SimilarGames } from '../components/SimilarGames';
 import { href, navigate } from '../router';
 import type { GameSource, StoredGame } from '../lib/types';
 import { markFound, saveThought, ThreeWhys } from '../components/ThreeWhys';
-import { holdsUp } from '../services/tactics';
+import { holdsUp, lookAhead } from '../services/tactics';
 import { isDone, pickMoments, thoughtText, type Moment } from '../lib/threeWhys';
 import { typingIn } from '../lib/typing';
 import { gamesListHref } from './gamesPlace';
@@ -862,6 +862,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const finish = <DoneReviewing game={game} />;
   const findFirst = finding && activeMoment && (
     <div className="whys col find-first">
+      <LookAhead at={keyOf(replay.positions[activeMoment.ply])} />
       <div className="small whys-head">
         <b>
           {moveNumberPrefix(activeMoment.ply, true)}
@@ -1346,6 +1347,12 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
 
 function moveNumber(ply: number): string {
   return `${Math.floor(ply / 2) + 1}${ply % 2 ? '…' : '.'}`;
+}
+
+/** While you look for a better move, Stockfish already looks at the position, so your try is judged as you play it. */
+function LookAhead({ at }: { at: string }) {
+  useEffect(() => lookAhead(at), [at]);
+  return null;
 }
 
 function PrepActions({ game, r, graph, since }: { game: StoredGame; r: PrepResult; graph: RepGraph | undefined; since?: AddedSince }) {
