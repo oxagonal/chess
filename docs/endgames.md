@@ -93,7 +93,10 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   the tablebase first (the same result, a move that would let it slip, and the mates far enough from mate), and the
   hint's squares move with it. **Another position** deals a new one; **Textbook position** goes back.
   The page opens on what's next (its position, what to do, and one button for everything due), with how many
-  you've learned and how many are due; chips jump to each section and fill with its progress, and every drill
+  you've learned and how many are due; chips jump to each section and fill with its progress. *From your games*
+  and *Your positions* say in a line what's there (none yet, or their cards; which games' endgames come is one tap
+  away), and each group of the classics is one line (its name, how many are learned, its bar) until opened: the
+  group of the drill up next starts open, and a chip opens the group it jumps to. Every drill
   is a card with its position, the side and the goal (win, draw or mate), and where it is: due, new, or a pip
   per clean finish in a row and when it's back.
   A drill has its own address (`#/endgames?drill=…`; `?drill=next` plays the next one due): leave it for another

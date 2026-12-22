@@ -3492,3 +3492,9 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .your-plan-form .segmented button { padding: 5px 10px; font-size: 13px; }
 .plan-fold > summary { cursor: pointer; padding: 10px 2px; list-style: revert; }
 .plan-fold[open] > summary { margin-bottom: 8px; }
+
+/* Endgames: each group of the classics one line until opened (the one you're on starts open). */
+.eg-fold-head { all: unset; display: block; width: 100%; cursor: pointer; box-sizing: border-box; }
+.eg-fold-head:focus-visible { outline: 2px solid var(--accent2); outline-offset: 4px; border-radius: 6px; }
+.eg-fold-chev { color: var(--muted); font-size: 14px; width: 14px; text-align: center; }
+.eg-fold:not(.open) { gap: 0; }

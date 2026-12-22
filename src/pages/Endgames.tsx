@@ -177,7 +177,12 @@ export function EndgamesPage({ route }: PageProps) {
   const up = next();
   // Nothing due or new: when the first comes back.
   const back = up ? undefined : Math.min(...all.map((p) => p.progress?.due ?? Infinity));
-  const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  // (A group folded to its line opens as you jump to it.)
+  const jump = (id: string) => {
+    const el = document.getElementById(id);
+    el?.querySelector<HTMLButtonElement>('.eg-fold-head[aria-expanded="false"]')?.click();
+    setTimeout(() => el?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+  };
   const sections = [{ name: 'From your games', id: 'eg-games', items: fromGames }, { name: 'Your positions', id: 'eg-yours', items: yours }, ...groups];
   const upDue = !!up && (isDue(up.progress, now) || ((up.game || up.custom) && !up.progress?.tries));
   return (
@@ -266,20 +271,27 @@ export function EndgamesPage({ route }: PageProps) {
             </button>
           )}
         </SectionHead>
-        <div className="muted small lead">
-          {scan.running
-            ? `Checking your games’ endgames…${scan.total ? ` ${scan.done} of ${scan.total}` : ''}${scan.found ? ` · ${scan.found} found` : ''}`
-            : held
-              ? 'The last check of your games was cut off before it finished, so it waits for you this time.'
-              : 'From your games of the last six months: with 7 pieces or fewer, where the tablebase says you let a win or a draw slip (or resigned, or agreed a draw, too soon); with more, from games the computer has reviewed, where you were clearly winning and didn’t win, or level and lost.'}
-          {scan.error && <span className="error-text"> {scan.error}</span>}
-        </div>
+        {(scan.running || held || scan.error) && (
+          <div className="muted small lead">
+            {scan.running
+              ? `Checking your games’ endgames…${scan.total ? ` ${scan.done} of ${scan.total}` : ''}${scan.found ? ` · ${scan.found} found` : ''}`
+              : held
+                ? 'The last check of your games was cut off before it finished, so it waits for you this time.'
+                : ''}
+            {scan.error && <span className="error-text"> {scan.error}</span>}
+          </div>
+        )}
         {scan.running && <div className="eg-scan" style={{ '--p': scan.total ? `${(100 * scan.done) / scan.total}%` : '0%' } as CSSProperties} />}
         {fromGames.length > 0 ? (
           <DrillCards items={fromGames} now={now} onPlay={setPlaying} />
         ) : (
-          !scan.running && <div className="muted small">{scan.total ? 'Nothing to practice in the games checked.' : 'Nothing yet.'}</div>
+          !scan.running && <div className="muted small">{scan.total ? 'Nothing to practice in the games checked.' : 'None yet: they show up here as your games are checked.'}</div>
         )}
+        <details className="how-it-works small muted">
+          <summary>Which ones come here</summary>
+          From your games of the last six months: with 7 pieces or fewer, where the tablebase says you let a win or a draw slip (or resigned, or agreed a
+          draw, too soon); with more, from games the computer has reviewed, where you were clearly winning and didn’t win, or level and lost.
+        </details>
       </section>
 
       <section className="col eg-section" id="eg-yours">
@@ -288,19 +300,20 @@ export function EndgamesPage({ route }: PageProps) {
             + Add
           </a>
         </SectionHead>
-        <div className="muted small lead">
-          Positions from videos, books and lessons: paste a FEN or a Lichess link, or set one up, with the idea in your words and the moves shown
-          (you guess your side’s before you play it out).
-        </div>
-        {yours.length > 0 && <DrillCards items={yours} now={now} onPlay={setPlaying} />}
+        {yours.length > 0 ? (
+          <DrillCards items={yours} now={now} onPlay={setPlaying} />
+        ) : (
+          <div className="muted small">
+            None yet: positions from videos, books and lessons, as a FEN, a Lichess link or set up by hand (<b>+ Add</b>).
+          </div>
+        )}
       </section>
 
       {groups.map((g) => (
-        <section key={g.id} className="col eg-section" id={g.id}>
-          <SectionHead name={g.name} items={g.items} learned={learned(g.items)} />
+        <FoldGroup key={g.id} id={g.id} name={g.name} items={g.items} learned={learned(g.items)} open={!!up && g.items.some((x) => x.id === up.id)}>
           {g.name === 'Trade or not' && <div className="muted small">Whether to go into a pawn ending (or out of one): count it out before you trade.</div>}
           <DrillCards items={g.items} now={now} onPlay={setPlaying} />
-        </section>
+        </FoldGroup>
       ))}
 
       <EndgameStatsPanel />
@@ -470,6 +483,26 @@ function Stat({ value, label, warn }: { value: string; label: string; warn?: boo
       <b className={warn ? 'warn-text' : undefined}>{value}</b>
       <span className="muted small">{label}</span>
     </div>
+  );
+}
+
+/**
+ * A group of the classics, as one line until it's opened (the one you're working on starts open): its name, how
+ * many are learned, its bar. The jump buttons above open the one they go to.
+ */
+function FoldGroup({ id, name, items, learned, open: startOpen, children }: { id: string; name: string; items: Playable[]; learned: number; open: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(startOpen);
+  return (
+    <section className={`col eg-section eg-fold ${open ? 'open' : ''}`} id={id}>
+      <button className="eg-fold-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <SectionHead name={name} items={items} learned={learned}>
+          <span className="eg-fold-chev" aria-hidden>
+            {open ? '▾' : '▸'}
+          </span>
+        </SectionHead>
+      </button>
+      {open && children}
+    </section>
   );
 }
 
