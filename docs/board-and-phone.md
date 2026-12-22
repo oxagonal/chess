@@ -34,8 +34,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   buttons and the arrows on that side in every layout. The choice is synced between your devices, like the thumb:
   it's how you like to work, each layout fits itself to the screen, and picking it once in Getting started (on a
   computer, say) carries to your phone, where it matters. On a computer every board has the studio's row of
-  move buttons under it (training, model games and puzzles too, and an endgame drill while it's shown how) and
-  its other buttons in the column beside it, whichever layout; on an iPad the studio shows the strip under the
+  move buttons under it (training, model games and their notes, puzzles, the over-the-board game you're entering,
+  and an endgame drill while it's shown how) and its other buttons in the column beside it, whichever layout; on an iPad the studio shows the strip under the
   board in Compact and the arrows in the others.
 
 - **Material** (builder, game review, puzzles): above and below the board, the pieces each side is up and
@@ -139,7 +139,11 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   keeps a layout of its own for narrow windows (the board as big as fits, Stockfish, the moves and the review
   or the explorer beside it, or under it when the window is taller than wide), saved apart from the
   full-width one; training, puzzles and the endgame drills keep their side column, and the board is never
-  taller than the window.
+  taller than the window (a puzzle's board leaves room for both players and the buttons under it, on an iPad
+  held sideways too). Held upright (a tablet in portrait, any window clearly taller than wide) their side column
+  goes under the board instead, as in the studio: one column as wide as the board, the board as big as leaves
+  room for what's under it, rather than a small board beside a narrow strip with half the screen empty. On a
+  tablet the Games list folds its Type column under the date and keeps an opening's name to two lines.
   Training and puzzles on a phone have the same grip under the board. *Buttons for your: Left thumb / Right
   thumb* (in Settings, training's options, the puzzles' settings and the builder's ⋯ → View) puts the main
   buttons of the bottom row on that side (Continue, Show move, Check, Next, Replay; + Add line in the builder),

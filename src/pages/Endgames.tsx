@@ -191,7 +191,7 @@ export function EndgamesPage({ route }: PageProps) {
             + Add a position
           </a>
         </div>
-        <p className="muted small" style={{ margin: 0 }}>
+        <p className="muted small lead" style={{ margin: 0 }}>
           Learn a short core of positions until you can play them cold, then spend your endgame time on real ones: from your own games, and positions
           you add. With 7 pieces or fewer you play against perfect defense from Lichess’s tablebase; with more, against Stockfish at your chosen
           strength, judged by the result. Each comes back later, sooner if it went wrong. Time here counts as study on the{' '}
@@ -265,7 +265,7 @@ export function EndgamesPage({ route }: PageProps) {
             </button>
           )}
         </SectionHead>
-        <div className="muted small">
+        <div className="muted small lead">
           {scan.running
             ? `Checking your games’ endgames…${scan.total ? ` ${scan.done} of ${scan.total}` : ''}${scan.found ? ` · ${scan.found} found` : ''}`
             : held
@@ -287,7 +287,7 @@ export function EndgamesPage({ route }: PageProps) {
             + Add
           </a>
         </SectionHead>
-        <div className="muted small">
+        <div className="muted small lead">
           Positions from videos, books and lessons: paste a FEN or a Lichess link, or set one up, with the idea in your words and the moves shown
           (you guess your side’s before you play it out).
         </div>
@@ -646,8 +646,8 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
   };
   const bar = (
     <div className="row">
-      <button className="small ghost" onClick={onBack}>
-        ‹ Endgames
+      <button className="small" onClick={onBack}>
+        ← Endgames
       </button>
       <span className="spacer" />
       {hasNext && (
@@ -1428,8 +1428,8 @@ function Drill({
       </div>
       <div className="col endgame-side" style={{ gap: 10 }}>
         <div className="row">
-          <button className="small ghost" onClick={onBack}>
-            ‹ Endgames
+          <button className="small" onClick={onBack}>
+            ← Endgames
           </button>
           <span className="spacer" />
           <ClockFace clock={clock} running={playing && !waiting && yourTurn} />

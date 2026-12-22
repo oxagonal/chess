@@ -95,8 +95,8 @@ export function PracticalDrill({ drill, onBack, onNext, hasNext, practice }: Pra
   if (!start)
     return (
       <div className="col" style={{ gap: 10 }}>
-        <button className="small ghost" onClick={onBack}>
-          ‹ {practice?.backLabel ?? 'Endgames'}
+        <button className="small" onClick={onBack} style={{ alignSelf: 'flex-start' }}>
+          ← {practice?.backLabel ?? 'Endgames'}
         </button>
         <div className="panel">This position can’t be played: it isn’t a legal position that’s still going.</div>
       </div>
@@ -446,8 +446,8 @@ function Practical({
       <div className="board-col col">{boardEl}</div>
       <div className="col endgame-side" style={{ gap: 10 }}>
         <div className="row">
-          <button className="small ghost" onClick={onBack}>
-            ‹ {backLabel}
+          <button className="small" onClick={onBack}>
+            ← {backLabel}
           </button>
           <span className="spacer" />
           <ClockFace clock={clock} running={playing && yourTurn} />

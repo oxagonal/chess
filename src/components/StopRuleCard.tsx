@@ -93,7 +93,7 @@ export function StopRuleCard() {
         </label>
       </div>
       <WhilePlaying link={link ?? (names ? plainStopCheckLink(s) : undefined)} names={names} />
-      <p className="muted small" style={{ margin: 0 }}>
+      <p className="muted small lead" style={{ margin: 0 }}>
         Games less than 45 minutes apart count as one session. Set a number to 0 to turn it off. Home will tell you when you hit
         your rule, and your phone can check every time you open Chess.com.{' '}
         <button className="linklike small" onClick={() => setShowSetup(!showSetup)} aria-expanded={showSetup}>

@@ -170,7 +170,7 @@ function Structures() {
     <div className="col positional-page" style={{ gap: 14 }}>
       <div className="col" style={{ gap: 4 }}>
         <h1 style={{ margin: 0 }}>Positional</h1>
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted lead" style={{ margin: 0 }}>
           The pawn structures your games reach from move 7 to move 20 ({rangeLabel(settings.gameRange).toLowerCase()}, as on the Games tab). In each: play a
           strong game with those pawns through, find the plan, or play your own game out against Stockfish; then put the plan in your own words.
         </p>
@@ -209,6 +209,13 @@ function Structures() {
         <Empty>
           No games in this period yet. They come from the <a href={href('games')}>Games</a> tab, once your Lichess or Chess.com username is in{' '}
           <a href={href('settings', { go: 'set-connections' })}>Settings</a>.
+        </Empty>
+      )}
+      {/* Games, but none of their structures common enough yet to make one of its own. */}
+      {games && games.length > 0 && !groups.length && read.done >= read.total && (
+        <Empty>
+          No pawn structure has come up in enough of your games here yet (three or more). It fills in as you play; a longer period on the{' '}
+          <a href={href('games')}>Games</a> tab brings in more of them.
         </Empty>
       )}
       <div className="col struct-list" style={{ gap: 10 }}>

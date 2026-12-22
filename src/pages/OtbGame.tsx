@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, uid } from '../db/db';
 import { updateSettings, useSettings } from '../db/settings';
 import { Board } from '../components/Board';
-import { PositionTools } from '../components/PositionTools';
+import { PositionButtons, PositionTools } from '../components/PositionTools';
+import { BoardControls, StepButtons } from '../components/BoardControls';
 import { LineView } from '../components/ui';
 import { MoveStrip } from '../components/MoveStrip';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
@@ -145,47 +146,60 @@ export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; in
   const names = [...new Set([...(players ?? []).map((p) => p.name), ...(pastOpponents ?? [])])].sort();
   const missing = !draft.sans.length ? 'Enter the moves first.' : !draft.opponent.trim() ? 'Add your opponent’s name.' : null;
 
+  const undoButton = (
+    <button
+      className={phone ? undefined : 'small bp-text'}
+      disabled={!draft.sans.length}
+      onClick={() => {
+        set({ sans: draft.sans.slice(0, -1) });
+        setCursor(Math.min(cursor, draft.sans.length - 1));
+      }}
+    >
+      {phone ? 'Undo' : 'Undo last move'}
+    </button>
+  );
+
   return (
     <div className="board-layout">
       <div className="board-col col">
         <Board pos={here.pos} orientation={draft.userColor} interactive lastMove={here.uci} onMove={onMove} />
-        <div className="row otb-nav">
-          {/* On a phone the builder's move strip (a wheel the board follows), else the arrows. */}
-          {phone && (
-            <MoveStrip
-              moves={draft.sans.map((san) => ({ san }))}
-              current={Math.min(cursor, line.length - 1)}
-              onSelect={setCursor}
-              onBack={() => setCursor(Math.max(0, cursor - 1))}
-              onForward={() => setCursor(Math.min(line.length - 1, cursor + 1))}
-            />
-          )}
-          {!phone && <>
-          <button onClick={() => setCursor(0)} aria-label="Start">
-            ⏮
-          </button>
-          <button onClick={() => setCursor(Math.max(0, cursor - 1))} aria-label="Back">
-            ◀
-          </button>
-          <button onClick={() => setCursor(Math.min(line.length - 1, cursor + 1))} aria-label="Forward">
-            ▶
-          </button>
-          <button onClick={() => setCursor(line.length - 1)} aria-label="End">
-            ⏭
-          </button>
-          <span className="spacer" />
-          </>}
-          <button
-            disabled={!draft.sans.length}
-            onClick={() => {
-              set({ sans: draft.sans.slice(0, -1) });
-              setCursor(Math.min(cursor, draft.sans.length - 1));
-            }}
+        {phone ? (
+          <>
+            <div className="row otb-nav">
+              {/* On a phone the builder's move strip (a wheel the board follows). */}
+              <MoveStrip
+                moves={draft.sans.map((san) => ({ san }))}
+                current={Math.min(cursor, line.length - 1)}
+                onSelect={setCursor}
+                onBack={() => setCursor(Math.max(0, cursor - 1))}
+                onForward={() => setCursor(Math.min(line.length - 1, cursor + 1))}
+              />
+              {undoButton}
+            </div>
+            <PositionTools pos={here.pos} ply={Math.min(cursor, line.length - 1)} orientation={draft.userColor} />
+          </>
+        ) : (
+          // Else the studio's row under the board, as on every other board: the move buttons, then Undo and the
+          // position in Lichess / Chessable / as a FEN.
+          <BoardControls
+            moves={
+              <StepButtons
+                first={() => setCursor(0)}
+                back={() => setCursor((c) => Math.max(0, Math.min(c, line.length - 1) - 1))}
+                forward={() => setCursor((c) => Math.min(line.length - 1, c + 1))}
+                last={() => setCursor(line.length - 1)}
+                atStart={Math.min(cursor, line.length - 1) === 0}
+                atEnd={cursor >= line.length - 1}
+                firstTitle="Start of the game"
+                lastTitle="End of the game"
+              />
+            }
           >
-            {phone ? 'Undo' : 'Undo last move'}
-          </button>
-        </div>
-        <PositionTools pos={here.pos} ply={Math.min(cursor, line.length - 1)} orientation={draft.userColor} />
+            {undoButton}
+            <span className="spacer" />
+            <PositionButtons pos={here.pos} ply={Math.min(cursor, line.length - 1)} orientation={draft.userColor} />
+          </BoardControls>
+        )}
       </div>
 
       <div className="col">

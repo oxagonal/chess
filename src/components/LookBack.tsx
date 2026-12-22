@@ -201,7 +201,7 @@ export function LookBack() {
           );
         })}
       </ul>
-      <div className="muted small">
+      <div className="muted small lead">
         The bars are tactics, your games and study; the line is your weekly hours. A session is games less than 45 minutes apart, checked
         against your stop rule as it is now. Ratings are as the sites report them, from your first game of the week to your last.
       </div>

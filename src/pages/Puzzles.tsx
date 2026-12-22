@@ -216,7 +216,7 @@ function PuzzleHome() {
               {/* (Nothing missed yet, as for someone new: what this page is, not what it doesn't have.) */}
               {waiting && b ? (b.run ? `Your run: ${b.attempts.length} puzzle${b.attempts.length === 1 ? '' : 's'} in` : `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done`) : due ? `${due} to solve again` : nextPuzzles ? 'Nothing to solve again today' : 'Puzzles'}
             </h1>
-            <p className="muted" style={{ margin: 0 }}>
+            <p className="muted lead" style={{ margin: 0 }}>
               {waiting
                 ? `Your ${b?.run ? 'run' : 'block'} is waiting where you left it.`
                 : due

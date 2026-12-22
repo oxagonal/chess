@@ -1249,7 +1249,8 @@ export function Builder({
           ✓ Done
         </span>
       )}
-      {!phone && <span className="muted small">{counts}</span>}
+      {/* (Also at the foot of ⋯: on a smaller screen they make room for the buttons.) */}
+      {!phone && <span className="muted small head-counts">{counts}</span>}
       {phone && <span className="spacer" />}
       {/* The Openings overview, in the middle (also ‹, or pull down from here). */}
       {withOverview && (
@@ -1312,7 +1313,13 @@ export function Builder({
           <a className="btn small" href={href('repertoire')} title="All your chapters, in the Openings overview">
             All
           </a>
-          {chapterActions && <MoreMenu label="Chapter">{chapterActions}</MoreMenu>}
+          {chapterActions && (
+            <MoreMenu label="Chapter">
+              {chapterActions}
+              {/* (As at the foot of the phone's ⋯: in the header too only where there's room.) */}
+              <div className="menu-note muted small">{counts}</div>
+            </MoreMenu>
+          )}
         </>
       )}
     </div>

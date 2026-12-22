@@ -190,8 +190,8 @@ export function AddEndgame({ editing, initialFen, onDone }: { editing?: EndgameP
   return (
     <div className="col add-endgame" style={{ gap: 14 }}>
       <div className="row">
-        <button className="small ghost" onClick={() => onDone()}>
-          ‹ Endgames
+        <button className="small" onClick={() => onDone()}>
+          ← Endgames
         </button>
       </div>
       <div className="col" style={{ gap: 4 }}>

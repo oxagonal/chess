@@ -14,6 +14,7 @@ import { editModelGame, useModelGame } from '../db/modelGames';
 import { Board } from '../components/Board';
 import { EnginePass, engineSan } from '../components/ModelGameEngine';
 import { MoveStrip } from '../components/MoveStrip';
+import { BoardControls, StepButtons } from '../components/BoardControls';
 import { Empty } from '../components/ui';
 import { modelGameHref, modelGamesHref } from '../components/ModelGames';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
@@ -119,9 +120,14 @@ function NotesEditor({ game }: { game: ModelGame }) {
       arrows={engineArrow && engineHere?.best ? [{ uci: engineHere.best, brush: 'paleBlue' }] : undefined}
     />
   );
-  const nav = (
+  const undoButton = own && !draft && (
+    <button className={phone ? undefined : 'small bp-text'} disabled={!sans.length} onClick={undo} title="Take the game's last move back (with its note)">
+      {phone ? 'Undo' : 'Undo last move'}
+    </button>
+  );
+  const nav = phone ? (
     <div className="row otb-nav">
-      {phone && !draft && (
+      {!draft && (
         <MoveStrip
           moves={sans.map((san, i) => ({ san: sanWithGlyphs(san, game.glyphs?.[i]) }))}
           current={cursor}
@@ -130,29 +136,26 @@ function NotesEditor({ game }: { game: ModelGame }) {
           onForward={() => setCursor(Math.min(sans.length, cursor + 1))}
         />
       )}
-      {!phone && !draft && (
-        <>
-          <button onClick={() => setCursor(0)} aria-label="Start">
-            ⏮
-          </button>
-          <button onClick={() => setCursor(Math.max(0, cursor - 1))} aria-label="Back">
-            ◀
-          </button>
-          <button onClick={() => setCursor(Math.min(sans.length, cursor + 1))} aria-label="Forward">
-            ▶
-          </button>
-          <button onClick={() => setCursor(sans.length)} aria-label="End">
-            ⏭
-          </button>
-          <span className="spacer" />
-        </>
-      )}
-      {own && !draft && (
-        <button disabled={!sans.length} onClick={undo} title="Take the game's last move back (with its note)">
-          {phone ? 'Undo' : 'Undo last move'}
-        </button>
-      )}
+      {undoButton}
     </div>
+  ) : (
+    // On a computer the studio's row under the board, as on the model game's own page and every other board.
+    <BoardControls
+      moves={
+        <StepButtons
+          first={() => setCursor(0)}
+          back={() => setCursor((c) => Math.max(0, c - 1))}
+          forward={() => setCursor((c) => Math.min(sans.length, c + 1))}
+          last={() => setCursor(sans.length)}
+          atStart={cursor === 0}
+          atEnd={cursor >= sans.length}
+          firstTitle="Start of the game"
+          lastTitle="End of the game"
+        />
+      }
+    >
+      {undoButton}
+    </BoardControls>
   );
 
   return (
@@ -187,7 +190,7 @@ function NotesEditor({ game }: { game: ModelGame }) {
         <div className="panel col" style={{ gap: 8 }}>
           <div className="row">
             <a className="btn small" href={modelGamesHref(game.chapterId)}>
-              ‹ Model games
+              ← Model games
             </a>
             <span className="spacer" />
             {sans.length > 0 && (

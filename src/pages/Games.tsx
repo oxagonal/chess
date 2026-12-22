@@ -382,7 +382,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                       <th>Opponent</th>
                       <th>Result</th>
                       <th title="✓ = review done, with what the game says to work on">Review</th>
-                      <th className="hide-sm">Type</th>
+                      <th className="hide-sm hide-md">Type</th>
                       <th className="hide-sm">Opening</th>
                       <th>Prep</th>
                     </tr>
@@ -401,6 +401,10 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                           <td className="small nowrap">
                             <span className="hide-sm">{fmtDate(g.playedAt)}</span>
                             <span className="show-sm">{shortDate(g.playedAt)}</span>
+                            {/* (On a tablet the Type column folds in here, to leave the opening room.) */}
+                            <span className="show-md muted">
+                              {g.source === 'otb' ? 'OTB' : sourceName(g.source)} · {g.timeClass}
+                            </span>
                           </td>
                           <td className="hide-sm">
                             <ColorPill color={g.userColor} />
@@ -432,10 +436,15 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                               </span>
                             ))}
                           </td>
-                          <td className="small muted hide-sm">
+                          <td className="small muted hide-sm hide-md">
                             {g.source === 'otb' ? 'OTB' : sourceName(g.source)} · {g.timeClass}
                           </td>
-                          <td className="small hide-sm">{openingOf(g) ?? ''}</td>
+                          <td className="small hide-sm">
+                            {/* (Two lines at most: a long name doesn't make the row tall.) */}
+                            <span className="clamp2" title={openingOf(g) ?? undefined}>
+                              {openingOf(g) ?? ''}
+                            </span>
+                          </td>
                           <td>
                             {r && (
                               <span className={`badge wrap prep-badge ${KIND_BADGE[r.kind]}`} title={r.ply !== undefined ? `Move ${Math.floor(r.ply / 2) + 1}` : ''}>

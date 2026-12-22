@@ -141,11 +141,12 @@ export function OutOfBookPage() {
     <div className="col oob-page" style={{ gap: 12 }}>
       <div className="row">
         <a className="btn small" href={href('repertoire')}>
-          ‹ Openings
+          ← Openings
         </a>
         <h1 style={{ margin: 0, fontSize: 20 }}>Out of book</h1>
         <span className="spacer" />
-        <span className="muted small">{done ? `${SET} of ${SET}` : `${round + 1} of ${SET}`}</span>
+        {/* (Not while there's no position to count.) */}
+        {(done || cur !== 'none') && <span className="muted small">{done ? `${SET} of ${SET}` : `${round + 1} of ${SET}`}</span>}
       </div>
       {done ? (
         <div className="col" style={{ gap: 12 }}>
@@ -184,7 +185,7 @@ export function OutOfBookPage() {
       ) : cur === 'none' ? (
         <div className="panel col" style={{ gap: 8 }}>
           <div>No position found. This needs chapters with lines and a Coverage run (it runs by itself), and Lichess's explorer.</div>
-          <button className="small" onClick={() => setAttempt((a) => a + 1)}>
+          <button className="small" style={{ alignSelf: 'flex-start' }} onClick={() => setAttempt((a) => a + 1)}>
             Try again
           </button>
         </div>

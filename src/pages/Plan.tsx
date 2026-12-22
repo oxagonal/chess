@@ -67,7 +67,7 @@ export function PlanPage() {
     <div className="col plan-page" style={{ gap: 14 }}>
       <div className="col" style={{ gap: 4 }}>
         <h1 style={{ margin: 0 }}>Plan</h1>
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted lead" style={{ margin: 0 }}>
           Your training week, a third each for tactics, your games and study: plan when, play by a stop rule, and see how it went.
         </p>
       </div>
@@ -616,7 +616,8 @@ function WeekPlan({
           {planned ? `${planned} min planned` : onlyToday ? 'Nothing planned for today' : 'Plan the days, times, thirds and exact tasks beforehand'}
         </span>
         <span className="spacer" />
-        <button className="small ghost" onClick={() => setWhole(!whole)}>
+        {/* (At the right end of its row, also when it wraps under the heading on a phone.) */}
+        <button className="small ghost" style={{ marginLeft: 'auto' }} onClick={() => setWhole(!whole)}>
           {whole ? 'Just today' : 'Whole week'}
         </button>
       </div>

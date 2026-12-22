@@ -139,7 +139,7 @@ export function StudyPage() {
     <div className="col study-page" style={{ gap: 14 }}>
       <div className="col" style={{ gap: 4 }}>
         <h1 style={{ margin: 0 }}>Study</h1>
-        <p className="muted" style={{ margin: 0 }}>
+        <p className="muted lead" style={{ margin: 0 }}>
           A third of your training, one topic at a time (tactics and your games are the other two thirds). Openings at most a third of your study.
         </p>
       </div>
