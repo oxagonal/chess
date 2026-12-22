@@ -888,7 +888,9 @@ function TimeToday() {
           All
         </button>
       </div>
-      {minutes ? <span className="muted small">min · the most overdue first</span> : <span className="muted small">min</span>}
+      <span className="muted small" title="A third each, the most overdue first; the rest stays due">
+        min
+      </span>
     </div>
   );
 }

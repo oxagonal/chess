@@ -59,7 +59,7 @@ function Session({ s, now, auto }: { s: SessionPicks; now: number; auto: boolean
             <b>{p.why}</b> <span className="muted">vs {opponent(p.game, hideRatings)}</span>
           </span>
           {!p.game.reviewedAt && (
-            <button className="small primary" onClick={() => openGameToReview(p.game.id)}>
+            <button className="small" onClick={() => openGameToReview(p.game.id)}>
               Review
             </button>
           )}
