@@ -125,13 +125,21 @@ function boardOf(fen: string): Position | undefined {
   return setup.isOk ? ({ board: setup.value.board } as unknown as Position) : undefined;
 }
 
-/** A Today row's position, small: one tap to work on it. */
-export function TodayBoard({ p }: { p: TodayPosition }) {
+/** A Today row's position, small: one tap to work on it. `bare`: just the board (inside a link of its own). */
+export function TodayBoard({ p, bare = false }: { p: TodayPosition; bare?: boolean }) {
   const pos = useMemo(() => boardOf(p.fen), [p.fen]);
-  if (!pos) return null;
+  if (!pos) return bare ? <EmptyBoard /> : null;
+  const board = <MiniBoard pos={pos} orientation={p.orientation} lastMove={p.lastMove} size="fill" />;
+  if (bare) return board;
   return (
     <a className="today-board" href={p.href} onClick={p.onClick} title={p.caption} aria-label={p.caption}>
-      <MiniBoard pos={pos} orientation={p.orientation} lastMove={p.lastMove} size="fill" />
+      {board}
     </a>
   );
 }
+
+/** A board with nothing on it: the place of a row's position when there's none to show. */
+export function EmptyBoard() {
+  return <MiniBoard pos={EMPTY} orientation="white" size="fill" />;
+}
+const EMPTY = { board: { [Symbol.iterator]: function* () {} } } as unknown as Position;

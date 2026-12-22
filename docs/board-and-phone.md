@@ -16,8 +16,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
     note), never under the board.
   - **What to do and how it went**: the box under the moves on a phone, the column beside the board on a computer.
 
-- **The buttons around the board** (Settings → Board, and the first step of Home's Getting started, with a small
-  drawing of each): three layouts, the same on every board (the builder, game review, the endgame analysis board,
+- **The buttons around the board** (asked the first time a board with buttons appears on a touch screen, as a sheet
+  over it, and in Settings → Board behind its ⋯ line, with a small drawing of each): three layouts, the same on every board (the builder, game review, the endgame analysis board,
   training, model games, puzzles and the endgame drills), so the same kinds of buttons are always in the same
   places: the step arrows (tap for a move, hold to keep going, faster the longer you hold, as in the Chess.com app), the main button (+ Add line, Show move, Check, Next, Replay, Take back after a slip,
   Continue), take back beside it, the ones used less (Solution, Skip, Help) at the far end, and ⋯ for the rest.
@@ -32,8 +32,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   An endgame drill has no strip to step through (you play on against the defense): its moves so far sit in the
   strip's place, with the buttons at their end in Compact. *Buttons for your: Left / Right thumb* puts the main
   buttons and the arrows on that side in every layout. The choice is synced between your devices, like the thumb:
-  it's how you like to work, each layout fits itself to the screen, and picking it once in Getting started (on a
-  computer, say) carries to your phone, where it matters. On a computer every board has the studio's row of
+  it's how you like to work, each layout fits itself to the screen, and picking it once (on a tablet, say) carries
+  to your phone, where it matters. The sheet asks until a layout is picked, or *Keep Compact* is tapped. On a computer every board has the studio's row of
   move buttons under it (training, model games and their notes, puzzles, the over-the-board game you're entering,
   and an endgame drill while it's shown how) and its other buttons in the column beside it, whichever layout; on an iPad the studio shows the strip under the
   board in Compact and the arrows in the others.

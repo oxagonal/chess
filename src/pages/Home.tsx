@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { TiltNote, WatchNote } from '../components/TiltNote';
 import { TodayCard } from '../components/TodayCard';
-import { GettingStarted } from '../components/GettingStarted';
+import { GettingStarted, Welcome } from '../components/GettingStarted';
 import { PracticeCreditNote } from '../components/PracticeCreditNote';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
@@ -28,6 +28,8 @@ import { agoShort } from '../components/ui';
 import type { InboxRow } from '../lib/prepPayoff';
 
 const NO_CHAPTERS: Chapter[] = [];
+/** A chapter you know less of than this is listed under Needs work. */
+const NEEDS_WORK_BELOW = 0.9;
 
 export function HomePage() {
   const reps = useRepertoires();
@@ -38,6 +40,7 @@ export function HomePage() {
   const settings = useSettings();
   const reviewsToday = useLiveQuery(() => db.reviewLog.where('reviewedAt').aboveOrEqual(startOfToday()).count(), []);
   const coverageCount = useLiveQuery(() => db.coverage.count(), []);
+  const puzzleCount = useLiveQuery(() => db.puzzleLog.limit(1).count(), []);
   // What Review and Learn would take (not a due card of a move you've taken out of training).
   const now = useNow();
   const toTrain = useLiveQuery(() => loadTrainCounts(now), [now]);
@@ -56,64 +59,78 @@ export function HomePage() {
   const guide = {
     chapters: reps.length,
     learned,
-    accounts: !!(settings.lichessUsername || settings.chesscomUsername),
     games: allGameCount ?? 0,
+    puzzles: puzzleCount ?? 0,
     coverage: coverageCount ?? 0,
   };
-  const allDone = guide.chapters > 0 && guide.learned > 0 && guide.accounts && guide.games > 0 && guide.coverage > 0;
+  const allDone = guide.chapters > 0 && guide.learned > 0 && guide.games > 0 && guide.puzzles > 0 && guide.coverage > 0;
   // First on Home until the first moves are learned (a chapter made, or the sample, shouldn't send it down
   // the page while its next step, Learn, is the one to do); after Today from then on.
   const guideFirst = !guide.chapters || !guide.learned;
+  // Today waits for something to work on: a chapter, or your games (until then the welcome's warm-up stands in).
+  const today = guide.chapters > 0 || guide.games > 0;
+
+  // The rest of Home, beside Today on a computer (under it on a phone).
+  const guideLater = !guideFirst && !allDone && !settings.hideGettingStarted;
+  const side = guideLater || reps.length > 0 || !!allGameCount || learned > 0;
 
   return (
-    <div className="col" style={{ gap: 16 }}>
-      <PracticeCreditNote />
-      <TiltNote />
-      <WatchNote />
-      {/* (Someone new: the guide first.) */}
-      {guideFirst && !settings.hideGettingStarted && <GettingStarted {...guide} />}
-      <TodayCard />
-      {learned > 0 && (
-        <div className="muted small home-tally">
-          {learned} moves learned · {mature} mature (reviewed 3+ weeks apart) · {reviewsToday ?? 0} reviews today
-        </div>
-      )}
+    <div className={`home ${side && today ? 'two-col' : ''}`}>
+      <div className="col home-main">
+        <PracticeCreditNote />
+        <TiltNote />
+        <WatchNote />
+        {/* (Someone new: the welcome, then the guide.) */}
+        {!guide.chapters && <Welcome />}
+        {guideFirst && !settings.hideGettingStarted && <GettingStarted {...guide} />}
+        {!guide.chapters && !today && (
+          <p className="muted small welcome-warm">
+            Or just warm up: <a href={href('puzzles', { go: 'new', as: 'run', start: '1' })}>a puzzle run →</a>
+          </p>
+        )}
+        {today && <TodayCard />}
+      </div>
 
-      {!guideFirst && !allDone && !settings.hideGettingStarted && <GettingStarted {...guide} />}
+      {side && (
+        <div className="col home-side">
+          {guideLater && <GettingStarted {...guide} />}
 
-      {reps.length > 0 && <RepertoireAtAGlance toTrain={toTrain} />}
+          {reps.length > 0 && <RepertoireAtAGlance toTrain={toTrain} />}
 
-      <div className="grid2">
-
-        <div className="panel">
-          <h2>Recent games vs your prep</h2>
-          {!allGameCount ? (
-            <p className="muted">
-              No games yet. <a href={href('games')}>Games</a>
-            </p>
-          ) : !recent || recent.games === 0 ? (
-            <div className="row">
-              <p className="muted">No games in this period.</p>
-              <GameRangeSelect />
-            </div>
-          ) : (
-            <>
-              <GameRangeSelect count={recent.games} />
-              <div className="grid3">
-                <Stat value={recent.byKind['you-deviated']} label="Forgot prep" />
-                <Stat value={recent.byKind['opponent-deviated']} label="They left your prep" />
-                <Stat value={(recent.avgBookPlies / 2).toFixed(1)} label="Avg moves in book" />
-              </div>
-              {recent.forgotten.length > 0 && (
-                <p style={{ marginTop: 10 }}>
-                  Most-forgotten: <b>{recent.forgotten[0].expected.join(', ')}</b> ({recent.forgotten[0].count}×).{' '}
-                  <a href={href('games')}>See all</a>
-                </p>
+          {/* (No games yet: the guide's Bring in your games, and Today's row, say so.) */}
+          {!!allGameCount && (
+            <div className="panel">
+              <h2>Recent games vs your prep</h2>
+              {!recent || recent.games === 0 ? (
+                <div className="row">
+                  <p className="muted">No games in this period.</p>
+                  <GameRangeSelect />
+                </div>
+              ) : (
+                <>
+                  <GameRangeSelect count={recent.games} />
+                  <div className="grid3">
+                    <Stat value={recent.byKind['you-deviated']} label="Forgot prep" />
+                    <Stat value={recent.byKind['opponent-deviated']} label="They left your prep" />
+                    <Stat value={(recent.avgBookPlies / 2).toFixed(1)} label="Avg moves in book" />
+                  </div>
+                  {recent.forgotten.length > 0 && (
+                    <p style={{ marginTop: 10 }}>
+                      Most-forgotten: <b>{recent.forgotten[0].expected.join(', ')}</b> ({recent.forgotten[0].count}×).{' '}
+                      <a href={href('games')}>See all</a>
+                    </p>
+                  )}
+                </>
               )}
-            </>
+            </div>
+          )}
+          {learned > 0 && (
+            <div className="muted small home-tally" title="Mature: reviewed 3+ weeks apart">
+              {learned} moves learned · {mature} mature · {reviewsToday ?? 0} reviews today
+            </div>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -145,6 +162,7 @@ function ColorGlance({
   color: Color;
   chapters: Chapter[];
   collections: Collection[];
+  /** Its moves due to review (Today starts them). */
   due: number;
   /** The first place From your games lists for this color, if any: shown instead of the biggest gap. */
   fromGames?: InboxRow;
@@ -160,8 +178,9 @@ function ColorGlance({
   // The Map's to-dos in brief: the likeliest gap (what's due is the Review button).
   const gap = scopeGaps(gapRun)[0];
   const count = chapters.filter((ch) => ch.color === color).length;
+  // The chapters that need work: not one you know 90% of already (nor a 100% one labeled "needs work").
   const weakest = maps
-    .filter((m) => m.lines.length)
+    .filter((m) => m.lines.length && m.ready < NEEDS_WORK_BELOW)
     .sort((a, b) => a.ready - b.ready)
     .slice(0, 3);
   return (
@@ -172,14 +191,11 @@ function ColorGlance({
           {count} chapter{count === 1 ? '' : 's'} · {allLines.length} line{allLines.length === 1 ? '' : 's'} · {moveCount} move{moveCount === 1 ? '' : 's'}
         </span>
         <span className="spacer" />
-        <a className="btn small" href={scopeHref(color)}>
-          Overview
+        {/* (What's due is Today's to start: here it's a count, and the overview has the color's Review.) */}
+        {due > 0 && <span className="muted small">{due} due</span>}
+        <a className="small" href={scopeHref(color)}>
+          Overview ›
         </a>
-        {due > 0 && (
-          <a className="btn small primary" href={href('train', { rep: color, mode: 'review', t: String(Date.now()) })}>
-            Review {due}
-          </a>
-        )}
       </div>
       {allLines.length > 0 && (
         <>

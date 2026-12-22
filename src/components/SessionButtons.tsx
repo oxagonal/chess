@@ -13,8 +13,8 @@ export function startSession(rep: string, mode: 'review' | 'learn', extra?: numb
 /**
  * Review and Learn for a scope (`rep`: 'all', a color, `set:<id>` or a chapter). `due`, `unlearned`:
  * its counts (db/training); `fresh`: the new moves today's limit still allows. Learn is never grayed
- * out: past the limit it learns another batch anyway, and with every move learned it opens the
- * builder to add more. `compact`: only the buttons that do something, smaller (a chapter's row).
+ * out: past the limit it learns another batch anyway, and with every move learned (or none yet) it's
+ * Add moves, which opens the builder. `compact`: only the buttons that do something, smaller (a chapter's row).
  */
 export function SessionButtons({ rep, due, fresh, unlearned, compact = false }: { rep: string; due: number; fresh: number; unlearned: number; compact?: boolean }) {
   const learn = () => {
@@ -22,7 +22,7 @@ export function SessionButtons({ rep, due, fresh, unlearned, compact = false }: 
     else if (unlearned) startSession(rep, 'learn', EXTRA_BATCH);
     else navigate(isGroup(rep) ? 'repertoire' : `repertoire/${rep}`);
   };
-  const learnLabel = fresh ? `Learn ${fresh}` : unlearned ? `Learn ${Math.min(EXTRA_BATCH, unlearned)} more` : 'Learn';
+  const learnLabel = fresh ? `Learn ${fresh}` : unlearned ? `Learn ${Math.min(EXTRA_BATCH, unlearned)} more` : 'Add moves';
   const learnTitle = fresh ? undefined : unlearned ? 'Today’s new-move limit is reached — learn more anyway' : 'Every move is learned — add new moves in the builder';
   if (compact)
     return (
@@ -39,12 +39,14 @@ export function SessionButtons({ rep, due, fresh, unlearned, compact = false }: 
         )}
       </span>
     );
+  // One colored button, the next step: Review while some are due, else Learn while there's something new (blue,
+  // as everywhere); with nothing new, Add moves (the builder) is a plain one.
   return (
     <div className="list-buttons">
-      <button className="primary small" disabled={!due} onClick={() => startSession(rep, 'review')}>
+      <button className={`small ${due ? 'primary' : ''}`} disabled={!due} onClick={() => startSession(rep, 'review')}>
         Review {due || ''}
       </button>
-      <button className="blue small" onClick={learn} title={learnTitle}>
+      <button className={`small ${!due && (fresh || unlearned) ? 'blue' : ''}`} onClick={learn} title={learnTitle}>
         {learnLabel}
       </button>
     </div>

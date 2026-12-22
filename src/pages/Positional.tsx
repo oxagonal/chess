@@ -21,7 +21,7 @@ import { playSan, startPos, type Color } from '../lib/chess';
 import { holderText, pawnsOnly, structureOf, STRUCTURES, yourPlans } from '../lib/structures';
 import { describeStructure, gameStructures, groupByStructure, type HeldStructure } from '../lib/structureKey';
 import type { StoredGame } from '../lib/types';
-import { Empty, fmtDate } from '../components/ui';
+import { Empty, fmtDate, PageHeader } from '../components/ui';
 import { href, navigate } from '../router';
 import { VideoFinder } from '../components/VideoFinder';
 import { StructureSearch } from '../components/StructureSearch';
@@ -179,11 +179,12 @@ function Structures({ initial }: { initial?: string }) {
   return (
     <div className="col positional-page" style={{ gap: 14 }}>
       <div className="col" style={{ gap: 4 }}>
-        <h1 style={{ margin: 0 }}>Positional</h1>
-        <p className="muted lead" style={{ margin: 0 }}>
-          The pawn structures your games reach from move 7 to move 20 ({rangeLabel(settings.gameRange).toLowerCase()}, as on the Games tab). In each: play a
-          strong game with those pawns through, find the plan, or play your own game out against Stockfish; then put the plan in your own words.
-        </p>
+        <PageHeader title="Positional" sub="The pawn structures your games reach, and the plan in each, in your own words." />
+        <details className="how-it-works small muted">
+          <summary>How it works</summary>
+          The structures come from your games from move 7 to move 20 ({rangeLabel(settings.gameRange).toLowerCase()}, as on the Games tab). In each:
+          play a strong game with those pawns through, find the plan, or play your own game out against Stockfish; then put the plan in your own words.
+        </details>
       </div>
       <RecallNotes
         onOpen={(color, key) => {

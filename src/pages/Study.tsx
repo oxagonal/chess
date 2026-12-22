@@ -1,0 +1,139 @@
+/**
+ * #/study, for when you land on the tab itself: Study's parts as cards (Openings, Positional, Endgames), each with
+ * what's due, one clear button for the next step and its other ways in, the rarer ones behind ⋯. The tab in the bar
+ * stays a menu of the parts (components/StudyMenu).
+ */
+import type { ReactNode } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/db';
+import { useSettings } from '../db/settings';
+import { COLORS, colorName, useChaptersAndSets } from '../db/scopes';
+import { loadTrainCounts } from '../db/training';
+import { useLearnedToday, useNow } from '../hooks';
+import { endgameDue, nextEndgameHref } from '../services/exercises';
+import { builderHref, href, scopeHref } from '../router';
+import { MoreMenu, PageHeader } from '../components/ui';
+import { PART_ICONS, STUDY_PARTS, type StudyPartId } from '../components/StudyMenu';
+import { choosePhoneTab } from '../components/PhoneStudio';
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export function StudyPage() {
+  const now = useNow(60_000);
+  const settings = useSettings();
+  const train = useLiveQuery(() => loadTrainCounts(now), [now]);
+  const learnedToday = useLearnedToday();
+  const endgames = useLiveQuery(() => db.endgames.filter((p) => endgameDue(p, now)).count(), [now]);
+  const notes = useLiveQuery(() => db.structureNotes.where('due').belowOrEqual(now).count(), [now]);
+  const { chapters } = useChaptersAndSets();
+  if (!train || !chapters || !settings.loaded) return null;
+  const t = String(now);
+  const due = train.all.due;
+  // New moves within today's limit (as Today and the overview count them).
+  const fresh = Math.min(train.all.fresh, Math.max(0, settings.newPerDay - (learnedToday ?? 0)));
+  const colors = COLORS.filter((c) => chapters.some((ch) => ch.color === c));
+  const first = colors[0] ?? 'white';
+  return (
+    <div className="col study-page" style={{ gap: 14 }}>
+      <PageHeader title="Study" sub="A third of your training, one topic at a time (tactics and your games are the other two thirds). Openings at most a third of your study." />
+      <div className="study-cards">
+        <StudyCard
+          id="openings"
+          count={due}
+          status={!chapters.length ? 'No chapters yet' : [due ? `${due} due` : 'Nothing due', fresh ? `${fresh} new to learn` : ''].filter(Boolean).join(' · ')}
+          go={
+            due ? (
+              <a className="btn primary" href={href('train', { rep: 'all', mode: 'review', t })}>
+                Review {due}
+              </a>
+            ) : fresh ? (
+              <a className="btn blue" href={href('train', { rep: 'all', mode: 'learn', t })}>
+                Learn {fresh}
+              </a>
+            ) : (
+              <a className={`btn ${chapters.length ? '' : 'primary'}`} href={href('repertoire')}>
+                {chapters.length ? 'Openings' : 'Add an opening'}
+              </a>
+            )
+          }
+          links={
+            <>
+              {colors.map((c) => (
+                <a key={c} href={scopeHref(c)}>
+                  {colorName(c)} · {train[c].due ? `${train[c].due} due` : plural(chapters.filter((ch) => ch.color === c).length, 'chapter')}
+                </a>
+              ))}
+              {chapters.length > 0 && (
+                <a href={builderHref(first)} onClick={() => choosePhoneTab('builder', 'explorer')}>
+                  Explorer
+                </a>
+              )}
+            </>
+          }
+          more={
+            <>
+              <a href={href('repertoire', { new: '1' })}>New chapter</a>
+              <a href={href('repertoire', { import: '1' })}>Import PGN or study</a>
+              {chapters.length > 0 && <a href={href('outofbook')}>Out of book</a>}
+              {chapters.length > 0 && <a href={href('linesmap')}>Map of your lines</a>}
+            </>
+          }
+        />
+        <StudyCard
+          id="positional"
+          count={notes ?? 0}
+          status={notes ? `${plural(notes, 'plan')} to recall` : 'Structures from your games'}
+          go={
+            <a className="btn" href={href('positional')}>
+              {notes ? `Recall ${plural(notes, 'plan')}` : 'Practice'}
+            </a>
+          }
+        />
+        <StudyCard
+          id="endgames"
+          count={endgames ?? 0}
+          status={endgames ? `${endgames} due` : 'Nothing due'}
+          go={
+            endgames ? (
+              <a className="btn" href={nextEndgameHref()}>
+                Practice {endgames} due
+              </a>
+            ) : (
+              <a className="btn" href={href('endgames')}>
+                Endgames
+              </a>
+            )
+          }
+          links={<a href={href('endgames', { add: '1' })}>+ Add a position</a>}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** A part of Study: its icon, name and line, what's due, one button for the next step, its other ways in, and ⋯. */
+function StudyCard({ id, count, status, go, links, more }: { id: StudyPartId; count: number; status: string; go: ReactNode; links?: ReactNode; more?: ReactNode }) {
+  const part = STUDY_PARTS.find((p) => p.id === id)!;
+  return (
+    <section className={`panel study-card k-${id}`}>
+      <div className="study-card-head">
+        <span className="study-part-icon">{PART_ICONS[id]}</span>
+        <a className="study-card-title" href={part.start}>
+          {part.label}
+        </a>
+        {count > 0 && <span className="badge due">{count}</span>}
+        {more && (
+          <span className="study-card-more">
+            <MoreMenu label={`More in ${part.label}`}>{more}</MoreMenu>
+          </span>
+        )}
+      </div>
+      <p className="muted small study-card-text">{part.text}</p>
+      <span className="small study-card-status">{status}</span>
+      <div className="study-card-go">
+        {go}
+        {links && <span className="study-card-links small">{links}</span>}
+      </div>
+    </section>
+  );
+}

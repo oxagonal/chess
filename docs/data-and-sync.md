@@ -2,14 +2,21 @@
 
 Where your data lives, backups, and keeping your devices in step.
 
-- **Sync between devices** — optional: sign in with Lichess on each device and they keep in step (see below).
+- **Sync between devices** — optional: turn it on on each device (it signs in with Lichess) and they keep in step (see below).
+- **What you use** (Settings → Data) — the last 30 days from what the app already records: the days you used it,
+  the time per page (the pages that keep time: puzzles, game review, your mistakes, opening training, the builder,
+  model games, Out of book, endgames, Positional) and per third, and how many opening moves were trained, puzzles
+  solved and games reviewed. *Copy* puts it on the clipboard as plain text: page names, minutes and counts only,
+  no usernames, games, opponents or notes (`src/lib/usage.ts`). Nothing is sent anywhere; *The text* shows what's
+  copied.
 
 All data lives in your browser (IndexedDB). Nothing is uploaded anywhere unless you sign in to sync, and then
 only to your account on Tabiya's server; usernames are only sent to lichess.org / chess.com to download your games.
 The video finder asks YouTube's API about the channels you list (and searches when you ask): with your own
 key straight from the browser, otherwise through Tabiya's server with its shared key, which sees your
 Lichess username and counts your units for the day (Settings → YouTube videos → *Privacy and YouTube's terms*).
-Use **Settings → Export backup** to keep a copy. Scouted players' downloaded games aren't in it: after a
+Use **Settings → Export backup** to keep a copy (Restore, clearing the explorer cache and deleting data are
+behind the ⋯ line under it). Scouted players' downloaded games aren't in it: after a
 restore they download again. The video index isn't either (it's YouTube's data, kept 30 days on each device),
 but the positions you tag in videos are: they're yours (each video's id, your positions and their seconds, in
 the `videoTags` table, one small row per video), and they sync like your notes.
@@ -17,9 +24,10 @@ the `videoTags` table, one small row per video), and they sync like your notes.
 ## Syncing your phone, tablet and computer
 
 Each device has its own copy of your data; **Settings → Connections → Sync between devices** keeps them in step.
-Tap **Sign in with Lichess** on each device, in any order. That's all: no sign-up, nothing to copy. A device
-already connected to Lichess (for the explorer or puzzles) signs in at once; one that isn't goes to lichess.org to
-approve Tabiya first, which connects Lichess on it too. The first sync on each device merges its data with the
+Tap **Turn on sync** on each device, in any order (or tick *Also sync my devices* when you tap **Connect Lichess**:
+one Lichess button does both). That's all: no sign-up, nothing to copy. A device already connected to Lichess (for
+the explorer or puzzles) signs in at once; one that isn't goes to lichess.org to approve Tabiya first, which
+connects Lichess on it too. The first sync on each device merges its data with the
 account's: nothing on it counts as deleted, nothing is lost. A device whose data came from another Lichess account
 (it last synced as someone else) asks before signing in as a different one, since the two can't be separated
 afterwards; cancel to keep its data as it is.

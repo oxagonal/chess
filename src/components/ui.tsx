@@ -159,6 +159,43 @@ export function ProgressBar({ value }: { value: number }) {
   );
 }
 
+/**
+ * The head of a top-level page, the same everywhere: the way back (a page under another, as Out of book under
+ * Openings), the title, small things beside it (`extra`: a ? or a count), the page's main action on the right, and
+ * an optional line under it.
+ */
+export function PageHeader({
+  title,
+  sub,
+  action,
+  extra,
+  back,
+  className = '',
+}: {
+  title: ReactNode;
+  sub?: ReactNode;
+  action?: ReactNode;
+  extra?: ReactNode;
+  back?: { href: string; label: string };
+  className?: string;
+}) {
+  return (
+    <header className={`page-head ${className}`}>
+      <div className="page-head-row">
+        {back && (
+          <a className="btn small ghost page-back" href={back.href} title={`Back to ${back.label}`} aria-label={`Back to ${back.label}`}>
+            ‹<span className="page-back-word"> {back.label}</span>
+          </a>
+        )}
+        <h1>{title}</h1>
+        {extra}
+        {action && <div className="page-head-action">{action}</div>}
+      </div>
+      {sub && <p className="muted page-sub">{sub}</p>}
+    </header>
+  );
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="empty">{children}</div>;
 }

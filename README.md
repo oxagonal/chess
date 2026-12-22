@@ -80,7 +80,7 @@ the app icon*): iPhone and iPad only show a web app's number once it may send no
 never sends any, and the number is updated whenever the app is open.
 
 **Moving to a new address:** browsers keep the data per website, so the new
-site starts empty. Sign in with Lichess ([docs/data-and-sync.md](docs/data-and-sync.md)) on the old site, then on the new one — or
+site starts empty. Turn on sync ([docs/data-and-sync.md](docs/data-and-sync.md)) on the old site, then on the new one — or
 use Settings → Export backup on the old site and Restore backup on the new one. Re-add the home-screen app
 from the new URL.
 

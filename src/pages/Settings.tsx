@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { PageProps } from '../App';
 import { navigate } from '../router';
 import { ThumbChoice } from '../components/ThumbChoice';
-import { BoardLayoutChoice } from '../components/BoardButtons';
+import { BOARD_LAYOUTS, BoardLayoutChoice } from '../components/BoardButtons';
 import { MoveIconsChoice } from '../components/PieceIcon';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
@@ -24,6 +24,9 @@ import { useSyncStatus } from '../services/cloudSync';
 import { AnswerTimerInput } from '../components/AnswerTimerInput';
 import { AppBadgeSetting } from '../components/AppBadgeSetting';
 import { YouTubeSettings } from '../components/YouTubeSettings';
+import { UsagePanel } from '../components/UsagePanel';
+import { PageHeader } from '../components/ui';
+import type { ReactNode } from 'react';
 
 const SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
 
@@ -39,6 +42,16 @@ const SECTIONS: [string, string][] = [
   ['set-data', 'Data'],
   ['set-about', 'About'],
 ];
+
+/** The rarer settings of a section, a tap away (collapsed). */
+function More({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <details className="settings-more">
+      <summary>{label}</summary>
+      <div className="col settings-more-body">{children}</div>
+    </details>
+  );
+}
 
 function toggle<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
@@ -90,7 +103,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
 
   return (
     <div className="col settings-page" style={{ gap: 16, maxWidth: 900 }}>
-      <h1>Settings</h1>
+      <PageHeader title="Settings" />
       {/* Six screens on a phone: jump to a section. */}
       <nav className="row settings-jump" aria-label="Sections">
         {SECTIONS.map(([id, label]) => (
@@ -146,14 +159,18 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
           Hide ratings
         </label>
         <p className="muted small" style={{ margin: 0 }}>
-          Yours, your opponents' and puzzles', and what you gained or lost, everywhere in Tabiya. A rating swings with
+          Yours, your opponents' and puzzles', and what you gained or lost, everywhere in Tabiya.
+        </p>
+        <details className="how-it-works small muted">
+          <summary>Why</summary>
+          A rating swings with
           every game and says little about how you're improving; your play does. As Noël Studer puts it: focus on
           learning and the rating follows (
           <a href="https://nextlevelchess.com/chess-rating-mindset/" target="_blank" rel="noreferrer">
             the rating mindset
           </a>
           ). The explorer's rating bands and Stockfish's strength in practical endgames stay: they're settings, not a score.
-        </p>
+        </details>
       </div>
 
       <div className="panel col" id="set-rating">
@@ -186,6 +203,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
         <div className="muted small">
           ≈ Lichess {toLichessRating(s.rating, s.ratingPool)} → explorer bands: <b>{effectiveBands(s).map(bandLabel).join(', ')}</b>
         </div>
+        <More label="More: rating bands, speeds, where the probabilities come from">
         <div className="row">
           <label className="check">
             <input type="checkbox" checked={s.bandsMode === 'manual'} onChange={(e) => set({ bandsMode: e.target.checked ? 'manual' : 'auto' })} />
@@ -224,19 +242,19 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
             </div>
           )}
         </div>
+        </More>
       </div>
 
       <div className="panel col" id="set-board">
         <h2>Board</h2>
         {/* How the buttons around a phone's board are laid out, on every board (components/BoardButtons). */}
-        <div className="col" style={{ gap: 6 }}>
-          <span>The buttons around the board on a phone or tablet</span>
+        <More label={`The buttons around the board on a phone or tablet: ${BOARD_LAYOUTS.find((l) => l.id === s.boardLayout)?.name ?? 'Compact'}`}>
           <BoardLayoutChoice />
           <small className="muted">
             The same on every board: the builder, game review, training, model games, puzzles and endgames. On a computer every board has the same
             row of arrows under it.
           </small>
-        </div>
+        </More>
         {/* On a phone: the main buttons on that side, and the move strip beside a smaller board. */}
         <ThumbChoice />
         {/* Moves written Nf3, or with the piece as an icon, like Chess.com's. */}
@@ -274,6 +292,9 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
             <input type="checkbox" checked={s.autoAnalyze} onChange={(e) => set({ autoAnalyze: e.target.checked })} />
             Analyze my new games in the background (to pick the ones worth reviewing)
           </label>
+        </div>
+        <More label="More: retention, intervals, the answer timer, opponent speed">
+        <div className="row">
           <label className="field">
             <span>Target retention</span>
             <select value={s.requestRetention} onChange={(e) => set({ requestRetention: Number(e.target.value) })}>
@@ -306,6 +327,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
             </select>
           </label>
         </div>
+        </More>
         <label className="check">
           <input type="checkbox" checked={s.trainOnlyLikely} onChange={(e) => set({ trainOnlyLikely: e.target.checked })} />
           Only learn new moves in positions as common as my coverage goal (moves I've learned keep coming up; rarer ones stay in my file, untrained)
@@ -342,6 +364,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
 
       <div className="panel col" id="set-data">
         <h2>Data</h2>
+        <UsagePanel />
         {s.hideGettingStarted && (
           <div className="row">
             <button className="small" onClick={() => void updateSettings({ hideGettingStarted: false }).then(() => navigate(''))}>
@@ -359,6 +382,9 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
           >
             Export backup
           </button>
+        </div>
+        <More label="Restore a backup, clear the cache, delete data">
+        <div className="row">
           <label className="btn">
             Restore backup…
             <input
@@ -401,6 +427,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
             Delete all data
           </button>
         </div>
+        </More>
         <p className="muted small">
           {synced
             ? 'Restoring a backup or deleting data here applies to all your synced devices.'

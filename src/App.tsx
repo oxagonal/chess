@@ -9,9 +9,10 @@ import { useNow, useWatchCheck } from './hooks';
 import { useSettings } from './db/settings';
 import { useRoute, href, scopeHref, type Route } from './router';
 import { HomePage } from './pages/Home';
-import { StudyMenu, StudyPage, STUDY_PARTS, studyPartOf } from './components/StudyMenu';
+import { StudyMenu, STUDY_PARTS, studyPartOf } from './components/StudyMenu';
 import { SyncIndicator } from './components/SyncPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { BoardLayoutAsk } from './components/BoardButtons';
 import { NAV_ICONS } from './components/icons';
 
 export interface PageProps {
@@ -58,6 +59,7 @@ const MistakesPage = page(() => import('./pages/Mistakes'), 'MistakesPage');
 const WinBackPage = page(() => import('./pages/WinBack'), 'WinBackPage');
 const PositionalPage = page(() => import('./pages/Positional'), 'PositionalPage');
 const LinesMapPage = page(() => import('./pages/LinesMapPage'), 'LinesMapPage');
+const StudyPage = page(() => import('./pages/Study'), 'StudyPage');
 
 /** Fetches every page's chunk once the first page has had time to show (and the page is idle). */
 function usePreloadPages() {
@@ -284,6 +286,7 @@ export function App() {
           <Suspense fallback={null}>{!moved && <Page route={route} />}</Suspense>
         </ErrorBoundary>
       </main>
+      <BoardLayoutAsk />
     </div>
   );
 }

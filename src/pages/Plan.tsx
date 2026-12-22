@@ -16,6 +16,7 @@ import type { Activity, StudyTopic, Third } from '../lib/types';
 import { focusFromTags } from '../lib/takeaways';
 import { logActivity } from '../services/activity';
 import { href } from '../router';
+import { PageHeader } from '../components/ui';
 import { StopRuleCard } from '../components/StopRuleCard';
 import { LookBack } from '../components/LookBack';
 import { useToday } from '../components/TodayCard';
@@ -65,12 +66,7 @@ export function PlanPage() {
 
   return (
     <div className="col plan-page" style={{ gap: 14 }}>
-      <div className="col" style={{ gap: 4 }}>
-        <h1 style={{ margin: 0 }}>Plan</h1>
-        <p className="muted lead" style={{ margin: 0 }}>
-          Your training week, a third each for tactics, your games and study: plan when, play by a stop rule, and see how it went.
-        </p>
-      </div>
+      <PageHeader title="Plan" sub="Your training week, a third each for tactics, your games and study: plan when, play by a stop rule, and see how it went." />
       <WeekPlan
         slots={settings.planSlots}
         activities={weekActivities}

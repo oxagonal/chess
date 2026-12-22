@@ -1270,11 +1270,17 @@ function Session({ setup }: { setup: SessionSetup }) {
   ) : (
     <span className="muted">Starting position</span>
   );
-  const notes = setup.notes.map((n) => (
-    <div key={n} className="note">
-      {n}
-    </div>
-  ));
+  // (What a session leaves in or out: a tap away, behind ⓘ, not a box over the work.)
+  const notes = setup.notes.length
+    ? [
+        <details key="notes" className="session-note small muted">
+          <summary aria-label="About this session">ⓘ About this session</summary>
+          {setup.notes.map((n) => (
+            <p key={n}>{n}</p>
+          ))}
+        </details>,
+      ]
+    : [];
   const feedbackBox = (
     <div className={`feedback ${waiting && !feedback ? '' : feedback?.kind ?? ''}`}>
       {phone && looking && <div className="muted small">Looking back. Turn the moves to the last (or ⌄) to carry on.</div>}

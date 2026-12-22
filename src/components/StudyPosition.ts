@@ -160,3 +160,17 @@ export function useStudyPosition(): TodayPosition | null | undefined {
   const pick = focus === 'openings' ? opening : focus === 'endgames' ? endgame : focus === 'positional' ? (note === undefined ? undefined : (note ?? structure)) : undefined;
   return useMemo(() => (pick ? todayOf(pick) : pick), [pick]);
 }
+
+/**
+ * Whether Positional has something to do for you (so Home offers it): a plan of yours to recall, or a structure
+ * your games in the Games tab's period reach often enough to group. undefined while it's being worked out.
+ */
+export function usePositionalReady(): boolean | undefined {
+  const settings = useSettings();
+  const notes = useLiveQuery(() => db.structureNotes.limit(1).count(), []);
+  // (Your games are read only when there's no plan: the same reading as a Positional study focus.)
+  const structure = useCommonestStructure(settings.loaded && notes === 0, settings.gameRange);
+  if (notes === undefined) return undefined;
+  if (notes > 0) return true;
+  return structure === undefined ? undefined : !!structure;
+}

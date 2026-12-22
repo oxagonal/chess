@@ -21,6 +21,7 @@ src/
     fastReplay.ts   replays games' moves quickly for the position index (chessops for anything unusual)
     importers/      Lichess NDJSON + Chess.com archive parsers/downloaders
     syncMerge.ts    merges two copies of the database row by row (device sync)
+    usage.ts        what you use: time per page, days used and counts, as plain text to copy (Settings → Data)
     videoText.ts    a YouTube video's duration, chapters, game links and episode number
     videoMatch.ts   which videos are about a line: opening names, moves, pawn structure
     videoTags.ts    follow-along tags: positions stamped with a video's time as it plays, and finding them
@@ -31,7 +32,7 @@ src/
                   syncFiles.ts: the synced copy's groups of rows), the YouTube index (youtube.ts, its own database,
                   never synced), YouTube's embedded player (ytPlayer.ts, its IFrame Player API) and
                   speedrun series (speedruns.ts)
-  components/     chessground Board, explorer panel, small UI pieces; the video finder (VideoFinder.tsx,
+  components/     chessground Board, explorer panel, small UI pieces (ui.tsx: PageHeader, the head of every top-level page); the video finder (VideoFinder.tsx,
                   VideoPlayer.tsx, VideoTagger.tsx)
   assets/         files bundled with the app (YouTube's logo, from YouTube's own download: its trademark,
                   not under the GPL)

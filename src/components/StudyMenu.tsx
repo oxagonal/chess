@@ -2,15 +2,10 @@
  * Study, a third of your training under the 1/3 rule, and its parts: Openings (your repertoire),
  * Positional (pawn structures and their plans) and Endgames. Each part is a page of its own; the Study
  * tab in the bar opens a menu of them (above the bar on a phone, under it on a computer), so the bar
- * keeps its six tabs. #/study lists them too.
+ * keeps its six tabs. #/study shows them as cards (pages/Study).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db';
-import { loadDueCount } from '../db/training';
-import { endgameDue } from '../services/exercises';
-import { useNow } from '../hooks';
 import { NAV_ICONS } from './icons';
 import { href, useRoute } from '../router';
 
@@ -22,7 +17,7 @@ function Svg({ children }: { children: ReactNode }) {
   );
 }
 
-const PART_ICONS = {
+export const PART_ICONS = {
   openings: NAV_ICONS.repertoire,
   // A pawn.
   positional: (
@@ -126,26 +121,5 @@ export function StudyMenu({ active, counts, hrefOf, current }: { active: boolean
           document.body,
         )}
     </span>
-  );
-}
-
-/** #/study: the parts, for when you land on the tab itself. */
-export function StudyPage() {
-  const now = useNow(60_000);
-  const due = useLiveQuery(() => loadDueCount(now), [now]);
-  const endgames = useLiveQuery(() => db.endgames.filter((p) => endgameDue(p, now)).count(), [now]);
-  const notes = useLiveQuery(() => db.structureNotes.where('due').belowOrEqual(now).count(), [now]);
-  return (
-    <div className="col study-page" style={{ gap: 14 }}>
-      <div className="col" style={{ gap: 4 }}>
-        <h1 style={{ margin: 0 }}>Study</h1>
-        <p className="muted lead" style={{ margin: 0 }}>
-          A third of your training, one topic at a time (tactics and your games are the other two thirds). Openings at most a third of your study.
-        </p>
-      </div>
-      <div className="panel">
-        <PartList counts={{ openings: due ?? 0, positional: notes ?? 0, endgames: endgames ?? 0 }} hrefOf={(_, start) => start} />
-      </div>
-    </div>
   );
 }

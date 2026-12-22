@@ -322,7 +322,7 @@ export function EndgameAnalysis({
         tabs={[
           { id: 'moves', label: 'Moves', kind: 'moves', icon: PANE_ICONS.moves, content: movesPanel },
           { id: 'tablebase', label: 'Tablebase', kind: 'tablebase', icon: PANE_ICONS.tablebase, content: tablebase },
-          ...(reviewPanel ? [{ id: 'review', label: 'Review', kind: 'review', icon: PANE_ICONS.review, content: reviewPanel }] : []),
+          ...(reviewPanel ? [{ id: 'review', label: 'Your tries', kind: 'review', icon: PANE_ICONS.review, content: reviewPanel }] : []),
         ]}
         initialTab={review?.open ? 'review' : 'tablebase'}
         controls={layout === 'compact' && tryAction && <StripButton icon={tryAction.icon} label={tryAction.label} primary={tryAction.primary} disabled={tryAction.disabled} onClick={tryAction.onClick!} />}
@@ -371,7 +371,7 @@ export function EndgameAnalysis({
     { type: 'stockfish', title: 'Stockfish', fitHeight: true, render: () => engine },
     { type: 'moves', title: 'Moves', render: () => movesPanel },
     { type: 'tablebase', title: 'Tablebase', render: () => tablebase },
-    ...(reviewPanel ? [{ type: 'review', title: 'Review', joins: 'tablebase', render: () => reviewPanel }] : []),
+    ...(reviewPanel ? [{ type: 'review', title: 'Your tries', joins: 'tablebase', render: () => reviewPanel }] : []),
   ];
   return (
     <div className="builder studio endgame-studio">
@@ -395,7 +395,7 @@ function defaultLayout(api: DockviewApi, narrow: boolean, withReview: boolean) {
   const add = (type: string, title: string, position?: Parameters<DockviewApi['addPanel']>[0]['position']) =>
     api.addPanel({ id: type, component: 'panel', title, params: { type }, ...(position ? { position } : {}) });
   // (The tries' review: a tab beside the tablebase, behind it.)
-  const review = () => withReview && api.addPanel({ id: 'review', component: 'panel', title: 'Review', params: { type: 'review' }, inactive: true, position: { referencePanel: 'tablebase', direction: 'within' } });
+  const review = () => withReview && api.addPanel({ id: 'review', component: 'panel', title: 'Your tries', params: { type: 'review' }, inactive: true, position: { referencePanel: 'tablebase', direction: 'within' } });
   if (narrow) {
     // The board's pane: the buttons, the position tools and the tab bar take ~150px.
     const board = Math.max(280, Math.min(api.height - 150, api.width - 320 - 16));

@@ -12,7 +12,7 @@ import { db } from '../db/db';
 import { updateSettings, useHideRatings, useSettings } from '../db/settings';
 import { useChaptersAndSets } from '../db/scopes';
 import { useOpeningIndex } from '../components/ChapterTree';
-import { Stat, TableWrap, fmtDate } from '../components/ui';
+import { PageHeader, Stat, TableWrap, fmtDate } from '../components/ui';
 import { PHONE_QUERY, startOfToday, useActivityClock, useChapterGraphs, useMediaQuery, useNow } from '../hooks';
 import { fmtDuration, weekStart } from '../lib/plan';
 import { chapterPosition } from '../lib/chapters';
@@ -223,13 +223,14 @@ function PuzzleHome() {
   const nextPuzzles = nextAt !== undefined ? `the next ${nextCount === 1 ? 'one comes' : `${nextCount} come`} back ${whenLabel(nextAt, now)}` : '';
   return (
     <div className="col puzzles-home" style={{ gap: 14 }}>
+      <PageHeader title="Tactics" />
       <div className="hero pz-hero">
         <div className="row">
           <div className="col" style={{ gap: 4 }}>
-            <h1 style={{ margin: 0 }}>
+            <h2 className="pz-hero-title">
               {/* (Nothing missed yet, as for someone new: what this page is, not what it doesn't have.) */}
               {waiting && b ? (b.run ? `Your run: ${b.attempts.length} puzzle${b.attempts.length === 1 ? '' : 's'} in` : `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done`) : due ? `${due} to solve again` : nextPuzzles ? 'Nothing to solve again today' : 'Puzzles'}
-            </h1>
+            </h2>
             <p className="muted lead" style={{ margin: 0 }}>
               {waiting
                 ? `Your ${b?.run ? 'run' : 'block'} is waiting where you left it.`
@@ -237,7 +238,7 @@ function PuzzleHome() {
                   ? `Puzzles you missed, mixed in with new ones.`
                   : nextPuzzles
                     ? `${nextPuzzles[0].toUpperCase()}${nextPuzzles.slice(1)}. Time for new puzzles.`
-                    : `Lichess puzzles in runs: they start easy and climb as you solve, and ${settings.runStrikes === 1 ? 'a miss ends' : `${settings.runStrikes} misses end`} a run. The ones you miss come back here to solve again. (Your games’ mistakes are on the Games tab.)`}
+                    : `Runs start easy and climb as you solve. The ones you miss come back here.`}
             </p>
           </div>
           <span className="spacer" />
@@ -388,7 +389,7 @@ function ConnectionNote({ connected, canRead }: { connected: boolean; canRead: b
       }
     >
       <span className="pz-connect-text">Puzzles at your Lichess rating</span>
-      <button className="small primary" disabled={status.busy} onClick={() => startLichessLogin()}>
+      <button className="small" disabled={status.busy} onClick={() => startLichessLogin()}>
         {status.busy ? 'Connecting…' : connected ? 'Reconnect' : 'Connect'}
       </button>
       <button className="small ghost pz-connect-x" onClick={hide} aria-label="Hide this note" title="Hide this note (on this device)">
@@ -555,6 +556,8 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
   // A block of another kind isn't carried on here: this one starts fresh (another mode, or a run when a block was
   // asked for, or a block for a run). One of this kind carries on where you were: the puzzle on the board (with
   // your line and its time), and Lichess's next ones.
+  // The puzzle on the board and the way it's being solved (see boardMode).
+  const pinned = useRef<{ at: number; mode: 'write' | 'play' }>(undefined);
   const [kept] = useState(() => {
     const b = getBlock();
     const other = !!b && (b.mode !== mode || (b.scope ?? '') !== (scope ?? '') || (!cardsOnly && !!as && !!b.run !== (as === 'run')));
@@ -899,12 +902,17 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
   };
   const solveMode = settings.puzzleWrite ? 'write' : 'play';
   const session = useWinbackSession();
+  // Switched Play / Write first on this puzzle: it starts again in the other way (what was kept of it is the other way's).
+  const [switchedAt, setSwitchedAt] = useState<number>();
+  const modeSwitch = <SolveModeSwitch onSwitch={() => cur && setSwitchedAt(cur.startedAt)} />;
 
   // The way back to the puzzles home, always at hand (the block's bar has it while solving).
   const bar = (
     <div className="row pz-toolbar">
       {back}
       <b>{inSessionBlock(b, session) ? "Today's session" : MODE_LABEL[mode]}</b>
+      <span className="spacer" />
+      {modeSwitch}
     </div>
   );
   if (b?.stage === 'summary')
@@ -1017,13 +1025,16 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
   // Has this puzzle's result gone into the block yet?
   const recorded = !!b?.attempts.some((a) => a.startedAt === cur.startedAt);
   const lastOne = !!b && !b.run && b.attempts.length + (recorded ? 0 : 1) >= b.size;
+  // The way this puzzle is being solved: the switch's, until its result is in (then the switch is for the next one).
+  if (!recorded || pinned.current?.at !== cur.startedAt) pinned.current = { at: cur.startedAt, mode: solveMode };
+  const boardMode = pinned.current.mode;
   return (
     <div className="col pz-session" style={{ gap: 8 }}>
-      {b ? <BlockProgress b={b} current={!recorded} review={cur.card} badge={b.run ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} back={back} /> : bar}
+      {b ? <BlockProgress b={b} current={!recorded} review={cur.card} badge={b.run ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} back={back} tools={modeSwitch} /> : bar}
       <PuzzleSolver
-        key={`${cur.puzzle.puzzle.id}|${cur.startedAt}`}
+        key={`${cur.puzzle.puzzle.id}|${cur.startedAt}|${boardMode}`}
         puzzle={cur.puzzle}
-        mode={solveMode}
+        mode={boardMode}
         report={report && !cur.card}
         review={!!cur.card}
         onReason={(r) => void saveReason(cur, r)}
@@ -1035,7 +1046,7 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
         onResult={(win, soft) => void finish(cur, win, soft)}
         onNext={next}
         nextLabel={lastOne ? (b?.size === 1 ? 'Done →' : 'End of the block →') : 'Next puzzle →'}
-        saved={kept?.current?.startedAt === cur.startedAt ? kept.current.solver : undefined}
+        saved={kept?.current?.startedAt === cur.startedAt && switchedAt !== cur.startedAt ? kept.current.solver : undefined}
         onKeep={keepCurrent}
       />
     </div>
@@ -1047,10 +1058,33 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
  * that fits the width whatever the block's size, and the count so far. A run has no set length: its bar
  * grows as you go, and it shows the level and the misses left.
  */
+/**
+ * How you solve, in sight on every puzzle: Play (each move judged as you play it, as on Lichess) or Write first (your
+ * line to the end before anything is checked). The setting of Tactics' settings; the default stays yours.
+ */
+function SolveModeSwitch({ onSwitch }: { onSwitch: () => void }) {
+  const write = useSettings().puzzleWrite;
+  const set = (w: boolean) => {
+    if (w === write) return;
+    void updateSettings({ puzzleWrite: w });
+    onSwitch();
+  };
+  return (
+    <div className="segmented pz-solve-switch" role="group" aria-label="How you solve">
+      <button className={`small ${!write ? 'active' : ''}`} aria-pressed={!write} onClick={() => set(false)} title="Play: each move is judged as you play it, as on Lichess">
+        Play
+      </button>
+      <button className={`small ${write ? 'active' : ''}`} aria-pressed={write} onClick={() => set(true)} title="Write first: your line to the end, your moves and their best replies, before anything is checked">
+        Write first
+      </button>
+    </div>
+  );
+}
+
 /** A run's puzzle's level, named (and its rating, with ratings shown). */
 const levelBadge = (rating: number, hide: boolean) => `${ratingBand(rating)}${hide ? '' : ` · ${rating}`}`;
 
-function BlockProgress({ b, current, review, badge, back }: { b: Block; current: boolean; review?: TacticCard; badge?: string; back: ReactNode }) {
+function BlockProgress({ b, current, review, badge, back, tools }: { b: Block; current: boolean; review?: TacticCard; badge?: string; back: ReactNode; tools?: ReactNode }) {
   const n = b.attempts.length + (current ? 1 : 0);
   const total = b.run ? n : Math.max(b.size, b.attempts.length);
   const wins = b.attempts.filter((a) => a.win).length;
@@ -1086,6 +1120,7 @@ function BlockProgress({ b, current, review, badge, back }: { b: Block; current:
             {misses > 0 && <span className="bad-text">{misses} ✗</span>}
           </span>
         )}
+        {tools}
       </div>
       {combo && <ComboRow combo={combo} done={!current} lost={gone} />}
       {total > 1 && !combo && <BlockTrack b={b} total={total} current={current} wins={wins} misses={misses} />}

@@ -3,8 +3,9 @@
 Pawn structures from your games, your notes on them, and reference games, with something to do in each: play a
 strong game with your pawns through, guessing your moves.
 
-- **Positional** (Study → Positional; counts as study, positional play) — the pawn structures your games
-  reach (the Games tab's period), found in your games rather than from a list and grouped by their exact
+- **Positional** (Study → Positional; counts as study, positional play; its page opens on a line and *How it
+  works*; Home's Today offers it once there's a plan to recall or a structure your games reach often) — the pawn
+  structures your games reach (the Games tab's period), found in your games rather than from a list and grouped by their exact
   pawns (`src/lib/structureKey.ts`): the d- and e-pawns on their squares, the c- and f-pawns once they've
   advanced or meet an enemy pawn, the flank files by how many pawns each has. So a3, h3 or ...h6 don't make
   a new structure, but a missing pawn does (after ...bxc6 the b-file is empty and a c-pawn appears), and
