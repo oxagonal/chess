@@ -30,6 +30,10 @@ branch: Cloudflare deploys every push to it.
 
 ## Things to keep in mind
 
+- When asked to speed something up, start with a benchmark: time each step of the slow path over about 100 runs
+  (as the player explorer's 100x benchmark did), find where the time goes, then fix that, and report the before and
+  after timings.
+
 - When a feature's behavior changes, update its page in docs/ (README.md only when the short feature list there
   changes). Keep README.md short: the pitch, what it does in a line per area, running and hosting it.
 
