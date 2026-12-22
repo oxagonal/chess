@@ -94,6 +94,7 @@ export function TrainPage({ route }: PageProps) {
         under={under}
         at={at}
         extra={Number(route.query.get('extra')) || undefined}
+        max={Number(route.query.get('max')) || undefined}
         missedFrom={route.query.get('missed') ?? undefined}
         t={t}
         address={href('train', Object.fromEntries(route.query))}
@@ -140,6 +141,7 @@ function SessionLoader({
   under,
   at,
   extra,
+  max,
   missedFrom,
   t,
   address,
@@ -149,6 +151,8 @@ function SessionLoader({
   under?: string;
   at?: string;
   extra?: number;
+  /** At most this many moves (Home's Today fitted to the time you have): a review's most pressing, or new ones. */
+  max?: number;
   /** Drill what you missed: the `t` of the session whose misses to drill. */
   missedFrom?: string;
   t: string;
@@ -283,15 +287,15 @@ function SessionLoader({
         // picked: a batch, even when today's are done.
         const left = extra ?? (at ? s.newPerDay : Math.max(0, s.newPerDay - (await learnedTodayCount())));
         const fromGames = new Set(reps.flatMap((r) => [...(met?.[r.color] ?? [])]));
-        finalQueue = metFirst(queue, fromGames).slice(0, left);
-      }
+        finalQueue = metFirst(queue, fromGames).slice(0, max ? Math.min(left, max) : left);
+      } else if (mode === 'review' && max) finalQueue = queue.slice(0, max);
       if (!cancelled)
         setSetup({ mode, repParam, t, address, reps: new Map(reps.map((r) => [r.id, r])), graphs, queue: finalQueue, settings: s, notes, probs, unlearned, within });
     })();
     return () => {
       cancelled = true;
     };
-  }, [mode, repParam, under, at, extra, missedFrom, t, address]);
+  }, [mode, repParam, under, at, extra, max, missedFrom, t, address]);
 
   if (!setup) return <div className="muted">Preparing session…</div>;
   if (!setup.queue.length && !setup.resume?.finished)

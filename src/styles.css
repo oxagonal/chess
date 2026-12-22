@@ -3467,3 +3467,8 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 
 /* The game review: Stockfish's lines wait while you answer a moment's questions; this brings them now. */
 .whys-engine { display: block; margin-top: 8px; color: var(--muted); }
+
+/* Home's Today: Time today, the minutes you have (the whole list by default). */
+.today-time-pick { gap: 8px; margin: 6px 0 2px; flex-wrap: wrap; }
+.today-time-pick .segmented button { padding: 4px 10px; font-size: 12.5px; }
+.today-time-pick .segmented button.active { background: var(--panel3); color: var(--text); }

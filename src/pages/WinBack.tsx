@@ -61,6 +61,7 @@ import {
 } from '../services/winbackSession';
 import { prepareDueGameCards } from '../services/tactics';
 import { puzzleStart } from '../lib/puzzle';
+import { todayGameWaits, todayMistakes } from '../services/todayTime';
 
 const DAY = 86_400_000;
 /** Games looked at: the last few weeks (the month bar is this month's; where the points went, the last 200 analyzed). */
@@ -322,10 +323,12 @@ function WinBackSession() {
   }, [view, session, idle]);
   // A session block whose last puzzle was done without reaching its summary counts as done here.
   useEffect(() => recordSessionBlock(block), [block, session]);
-  const step = session && view ? stepOf(session, block, view) : undefined;
+  // (Home's Time today: with no room for the game's review today, the session ends after its mistakes.)
+  const stepNow = session && view ? stepOf(session, block, view) : undefined;
+  const step = stepNow === 'review' && todayGameWaits() ? 'end' : stepNow;
   const gameId = session ? sessionGame(session) : undefined;
   useEffect(() => {
-    if (step === 'solve') replaceHash(sessionMistakesHref());
+    if (step === 'solve') replaceHash(sessionMistakesHref(todayMistakes()));
     else if (step === 'review' && gameId) {
       toReviewTab();
       replaceHash(reviewHref(gameId));
@@ -365,7 +368,7 @@ function WinBackSession() {
         <div className="panel col wb-today">
           <span className="wb-today-kicker">Today's session</span>
           {step === 'solve' ? (
-            <a className="btn primary wb-today-go" href={sessionMistakesHref()}>
+            <a className="btn primary wb-today-go" href={sessionMistakesHref(todayMistakes())}>
               Solve your mistakes
             </a>
           ) : (

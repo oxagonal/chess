@@ -31,6 +31,12 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   else a seventh of your weekly hours, a third each. The time is recorded either way, for the Plan tab and the week's
   split. With no games at all, Your games is neither done nor to do: it says so, with *Bring in your games*, and isn't
   counted. Today waits until there's a chapter or a game.
+  **Time today**, under the head line: 15, 30, 45 or 60 minutes, or *All* (the whole list, as above; the default
+  each day). A pick fits every part to it (`fitTo`): a third of the time each, the most overdue first within each
+  (mistakes before the game, reviews before new moves), and what one part doesn't need going to the others. So a
+  short day keeps every part, smaller ("5 puzzles", "6 moves"), and the game's review waits for a day with room for
+  it (about 12 minutes of the games' share). The parts open at that size: a block of that many puzzles or
+  mistakes, a review or Learn of that many moves; what isn't done stays due.
   Each third is a row: its position on a board (about a third of a phone's width), then its title, how far along it
   is on a bar ("4 of 10", or "12 min of 20 min" for a part measured by time; its time is in the bar's tooltip), what
   to do there, a line on it, and a quiet "or …" line with the other ways to spend it (Positional is offered once

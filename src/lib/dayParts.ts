@@ -53,10 +53,10 @@ export function gamesItems(at: { mistakesToday: number; mistakesDue: number; cap
  * Openings: the moves due to review (capped), then today's new moves (your new moves a day, none while the
  * reviews are piled up past LEARN_WAITS_OVER).
  */
-export function openingsItems(at: { reviewedToday: number; due: number; learnedToday: number; fresh: number; newPerDay: number }): Items & { reviews: Items; learn: Items } {
-  const reviews = planned(at.reviewedToday, at.due, REVIEW_CAP);
+export function openingsItems(at: { reviewedToday: number; due: number; learnedToday: number; fresh: number; newPerDay: number; reviewCap?: number; learnCap?: number }): Items & { reviews: Items; learn: Items } {
+  const reviews = planned(at.reviewedToday, at.due, at.reviewCap ?? REVIEW_CAP);
   const room = at.due > LEARN_WAITS_OVER ? 0 : Math.max(0, at.newPerDay - at.learnedToday);
-  const learn = planned(at.learnedToday, Math.min(at.fresh, room), Math.max(at.learnedToday, at.newPerDay));
+  const learn = planned(at.learnedToday, Math.min(at.fresh, room), at.learnCap ?? Math.max(at.learnedToday, at.newPerDay));
   return { ...add(reviews, learn), reviews, learn };
 }
 
@@ -84,5 +84,66 @@ export function weekDays(trained: ReadonlySet<number>, weekStart: number, today:
     const day = d.getTime();
     out.push({ day, trained: trained.has(day), today: day === today, future: day > today });
   }
+  return out;
+}
+
+/* ------------------------------------------------------------------ time today */
+
+/** The times a day's session can be fitted to ("Time today" on Home): undefined is the whole day's list. */
+export const TIME_CHOICES = [15, 30, 45, 60] as const;
+
+/** What today's session would do, by kind (each part's own: what's left of it). */
+export interface DayWant {
+  puzzles: number;
+  mistakes: number;
+  games: number;
+  reviews: number;
+  learn: number;
+  endgames: number;
+  recalls: number;
+}
+
+/** A game's review needs at least this much of the games' share of the time, or it waits for a longer day. */
+const GAME_NEEDS = 12;
+
+/**
+ * The day's session fitted to `minutes`: a third of the time each for tactics, your games and study (the 1/3
+ * rule), the most overdue first in each (a part's own order: mistakes before the game, reviews before new moves),
+ * and what one part doesn't need (nothing more due) going to the others. A short day keeps every part, smaller;
+ * what isn't done stays due for tomorrow.
+ */
+export function fitTo(minutes: number, want: DayWant): DayWant {
+  const per = MINUTES_PER;
+  const out: DayWant = { puzzles: 0, mistakes: 0, games: 0, reviews: 0, learn: 0, endgames: 0, recalls: 0 };
+  const fill = (share: number, part: 'tactics' | 'games' | 'study'): number => {
+    let left = share;
+    const take = (k: keyof DayWant, each: number, max = Infinity) => {
+      const n = Math.min(want[k] - out[k], max, Math.floor(left / each + 1e-9));
+      if (n > 0) {
+        out[k] += n;
+        left -= n * each;
+      }
+    };
+    if (part === 'tactics') take('puzzles', per.puzzle);
+    else if (part === 'games') {
+      // The game's review only with room for it beside a few mistakes; else the mistakes take the time.
+      if (want.games - out.games > 0 && left >= GAME_NEEDS) {
+        out.games += 1;
+        left -= per.game;
+      }
+      take('mistakes', per.mistake);
+    } else {
+      take('reviews', per.review);
+      take('learn', per.learn);
+      take('endgames', per.endgame);
+      take('recalls', per.recall);
+    }
+    return left;
+  };
+  const parts = ['tactics', 'games', 'study'] as const;
+  const left = parts.map((p) => fill(minutes / 3, p));
+  // What a part didn't need, to the others (once round is enough: a part that had spare had nothing more to do).
+  const spare = left.reduce((t, x) => t + x, 0);
+  if (spare >= 1) for (const p of parts) fill(spare / parts.length, p);
   return out;
 }

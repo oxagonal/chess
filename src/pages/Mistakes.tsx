@@ -19,5 +19,5 @@ export function MistakesPage({ route }: PageProps) {
     : then === 'winback'
       ? { href: href('winback'), label: 'Win back' }
       : { href: href('games'), label: 'Games' };
-  return <PuzzleSessionPage mode="games" start={route.query.get('start') === '1'} page="mistakes" scope={only} then={then} back={back} />;
+  return <PuzzleSessionPage mode="games" start={route.query.get('start') === '1'} page="mistakes" scope={only} then={then} size={Number(route.query.get('size')) || undefined} back={back} />;
 }

@@ -74,7 +74,8 @@ export function PuzzlesPage({ route }: PageProps) {
   const go = route.query.get('go') as PuzzleMode | null;
   if (!settings.loaded) return null;
   const as = route.query.get('as');
-  if (go && PUZZLE_MODES.includes(go)) return <SessionPage mode={go} start={route.query.get('start') === '1'} as={as === 'run' || as === 'block' ? as : undefined} />;
+  if (go && PUZZLE_MODES.includes(go))
+    return <SessionPage mode={go} start={route.query.get('start') === '1'} as={as === 'run' || as === 'block' ? as : undefined} size={Number(route.query.get('size')) || undefined} />;
   return <PuzzleHome />;
 }
 
@@ -83,8 +84,8 @@ export function PuzzlesPage({ route }: PageProps) {
  * kind carries on where you were; `start` (#/puzzles?go=all&start=1, e.g. from Home) begins a new one
  * unless one is under way. A finished block's summary isn't shown again.
  */
-function SessionPage({ mode, start, as }: { mode: PuzzleMode; start: boolean; as?: RunOrBlock }) {
-  return <PuzzleSessionPage mode={mode} start={start} as={as} page="puzzles" back={{ href: href('puzzles'), label: 'Tactics' }} />;
+function SessionPage({ mode, start, as, size }: { mode: PuzzleMode; start: boolean; as?: RunOrBlock; size?: number }) {
+  return <PuzzleSessionPage mode={mode} start={start} as={as} size={size} page="puzzles" back={{ href: href('puzzles'), label: 'Tactics' }} />;
 }
 
 /**
@@ -103,12 +104,15 @@ export function PuzzleSessionPage({
   as,
   scope,
   then,
+  size,
   page,
   back: to,
 }: {
   mode: PuzzleMode;
   start: boolean;
   as?: RunOrBlock;
+  /** A block of this many (Home's Today fitted to the time you have), instead of your block size. */
+  size?: number;
   /** Your game mistakes kept to one game's, or one of them (from its Win back page): see inScope. */
   scope?: string;
   /** Your game mistakes as the first step of Win back's daily session: a block started here is the session's. */
@@ -149,7 +153,7 @@ export function PuzzleSessionPage({
     <div className={`col puzzles ${phone ? 'phone' : ''}`} style={phone ? undefined : { gap: 14 }}>
       <div className="pz-live">
         {/* (Once your settings are in: the session settles run or block as it opens, from them.) */}
-        {settings.loaded && <PuzzleSession key={`${mode}|${settings.puzzleAngle}|${scope ?? ''}`} mode={mode} as={as} scope={scope} then={then} onGlicko={(g) => (lastGlicko = g)} back={back} />}
+        {settings.loaded && <PuzzleSession key={`${mode}|${settings.puzzleAngle}|${scope ?? ''}`} mode={mode} as={as} scope={scope} then={then} size={size} onGlicko={(g) => (lastGlicko = g)} back={back} />}
       </div>
     </div>
   );
@@ -553,8 +557,10 @@ const MAX_BATCH = 50;
  */
 const reachFor = new Map<string, number>();
 
-function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: PuzzleMode; as?: RunOrBlock; scope?: string; then?: 'winback'; onGlicko: (g: Glicko) => void; back: ReactNode }) {
+function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back }: { mode: PuzzleMode; as?: RunOrBlock; scope?: string; then?: 'winback'; size?: number; onGlicko: (g: Glicko) => void; back: ReactNode }) {
   const settings = useSettings();
+  // (As asked when the screen opened: the address loses it once the block is under way.)
+  const [asked] = useState(sizeAsked);
   /** Only what's due to solve again (no new puzzles from Lichess). */
   const cardsOnly = mode === 'games' || mode === 'missed';
   // A block of another kind isn't carried on here: this one starts fresh (another mode, or a run when a block was
@@ -808,12 +814,14 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
     // Your game mistakes: a block as long as what's due, up to your block size (at least 5: see gameBlockSize),
     // so 134 due is a short block, not a slog. One game's (a scope, from its Win back page): all of its slips.
     // Missed puzzles: a block as long as what's due (up to your block size).
+    // A size asked for (Home's Today, fitted to the time you have) takes the place of your block size.
+    const blockSize = asked ?? settings.puzzleBlock;
     const size =
       mode === 'games'
-        ? Math.max(1, scope ? left.length : Math.min(gameBlockSize(settings.puzzleBlock), left.length))
+        ? Math.max(1, scope ? left.length : Math.min(asked ?? gameBlockSize(settings.puzzleBlock), left.length))
         : cardsOnly
-          ? Math.max(1, Math.min(settings.puzzleBlock, left.length))
-          : settings.puzzleBlock;
+          ? Math.max(1, Math.min(blockSize, left.length))
+          : blockSize;
     if (card && (cardsOnly || !lastWasCard.current || !queue.length)) {
       // Ready (made ready ahead, while you solved the one before): straight onto the board.
       const ready = readyGameCard(card);
@@ -833,7 +841,7 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
       const bl = getBlock();
       if (cardsOnly && bl?.attempts.length && bl.stage === 'solve') setBlock({ ...bl, stage: 'summary' });
     }
-  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, mode, isRun, streakReady, streakIds, queues, allDone, loading, error, load]);
+  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, asked, mode, isRun, streakReady, streakIds, queues, allDone, loading, error, load]);
 
   const budgetMs = settings.puzzleBudgetMin * 60_000;
   const finish = async (c: Current, win: boolean, soft = false) => {

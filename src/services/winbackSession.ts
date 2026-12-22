@@ -152,5 +152,5 @@ export function sessionSolved(s: WinbackSession): { solved: number; tried: numbe
 
 /** The session's own page: it sends you on to the step that's next (see sessionStep), or shows its end. */
 export const sessionHref = () => href('winback/session');
-/** Its block of mistakes: the mistakes solver, starting a block marked as the session's. */
-export const sessionMistakesHref = () => href('mistakes', { start: '1', then: 'winback' });
+/** Its block of mistakes: the mistakes solver, starting a block marked as the session's (`size`: Home's Time today). */
+export const sessionMistakesHref = (size?: number) => href('mistakes', { start: '1', then: 'winback', ...(size ? { size: String(size) } : {}) });

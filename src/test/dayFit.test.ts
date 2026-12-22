@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { fitTo, type DayWant } from '../lib/dayParts';
+
+const full: DayWant = { puzzles: 10, mistakes: 12, games: 1, reviews: 40, learn: 10, endgames: 0, recalls: 0 };
+
+describe('a day fitted to the time you have', () => {
+  it('keeps every part, smaller, a third of the time each', () => {
+    const f = fitTo(30, full);
+    expect(f.puzzles).toBeGreaterThan(0);
+    expect(f.mistakes).toBeGreaterThan(0);
+    expect(f.reviews).toBeGreaterThan(0);
+    // 30 minutes: no room for a game's review beside the mistakes; it waits for a longer day.
+    expect(f.games).toBe(0);
+    expect(f.puzzles).toBeLessThan(full.puzzles);
+  });
+
+  it('takes the game once there is room for it, and never more than is due', () => {
+    const f = fitTo(60, full);
+    expect(f.games).toBe(1);
+    const big = fitTo(600, full);
+    expect(big).toEqual(full);
+  });
+
+  it("gives one part's spare time to the others", () => {
+    const fewPuzzles = { ...full, puzzles: 2 };
+    const a = fitTo(30, fewPuzzles), b = fitTo(30, full);
+    expect(a.learn + a.mistakes).toBeGreaterThan(b.learn + b.mistakes);
+  });
+
+  it('does reviews before new moves, and mistakes with what the game leaves', () => {
+    const f = fitTo(15, full);
+    expect(f.learn).toBe(0);
+    expect(f.reviews).toBeGreaterThan(0);
+    expect(f.mistakes).toBeGreaterThan(0);
+  });
+});
