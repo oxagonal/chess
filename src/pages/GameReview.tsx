@@ -64,6 +64,8 @@ import { Empty, MoreMenu, fmtDate } from '../components/ui';
 import type { StudioPanelDef } from '../components/Studio';
 import { SimilarGames } from '../components/SimilarGames';
 import { href, navigate } from '../router';
+import { FrameBar } from '../components/ExerciseFrame';
+import { openedFromToday } from '../services/fromToday';
 import type { GameSource, StoredGame } from '../lib/types';
 import { markFound, saveThought, ThreeWhys } from '../components/ThreeWhys';
 import { holdsUp, lookAhead } from '../services/tactics';
@@ -102,6 +104,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const visitedRef = useRef<{ id: string; plies: Set<number> }>({ id, plies: new Set() });
   if (visitedRef.current.id !== id) visitedRef.current = { id, plies: new Set() };
   const phone = useMediaQuery(PHONE_QUERY);
+  // Opened from Home's Today (its row, its button, the end of the part before): one of the day's exercises, so its
+  // top bar is the frame's, with the day's parts and the way back to Today. (Opened anywhere else, the studio's own.)
+  const [fromToday] = useState(() => openedFromToday(`#/games/${encodeURIComponent(id)}`));
   // The buttons around the board (Settings → Board): an iPad has the move strip under the board in the compact
   // layout, the arrows in the others; a phone, the bar at the foot in the bottom-bar layouts.
   const layout = useBoardLayout();
@@ -1221,15 +1226,25 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           className="review-phone"
           // The way back at the top-left, as in the builder (full screen: no tab bar).
           head={
-            <div className="builder-head review-head">
-              <a className="small ghost back-btn top-back" href={gamesListHref()} title="Back to your games" aria-label="Back to your games">
-                ‹
-              </a>
-              <b className="keep-case review-head-name">vs {game.userColor === 'white' ? game.black : game.white}</b>
-              <span className="muted small review-head-meta">
-                {[game.result, game.timeClass, new Date(game.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}
-              </span>
-            </div>
+            fromToday ? (
+              <FrameBar
+                part="games"
+                className="review-frame"
+                back={{ href: href(''), label: 'Today', title: 'Back to Today' }}
+                title={<span className="keep-case">Review · vs {game.userColor === 'white' ? game.black : game.white}</span>}
+                extras={<span className="muted small review-head-meta">{[game.result, game.timeClass, new Date(game.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}</span>}
+              />
+            ) : (
+              <div className="builder-head review-head">
+                <a className="small ghost back-btn top-back" href={gamesListHref()} title="Back to your games" aria-label="Back to your games">
+                  ‹
+                </a>
+                <b className="keep-case review-head-name">vs {game.userColor === 'white' ? game.black : game.white}</b>
+                <span className="muted small review-head-meta">
+                  {[game.result, game.timeClass, new Date(game.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })].filter(Boolean).join(' · ')}
+                </span>
+              </div>
+            )
           }
           top={strip(opposite(orientation))}
           board={board}
@@ -1345,20 +1360,42 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   ];
   return (
     <div className="builder studio review-studio">
-      <div className="builder-head">
-        <a href={gamesListHref()} className="btn small">
-          ← Games
-        </a>
-        <h1 className="keep-case">
-          {game.white} – {game.black}
-        </h1>
-        <span className="muted small">{fmtDate(game.playedAt)}</span>
-        <span className="spacer" />
-        <ActionButton a={phaseAction} style="labeled" className="small" />
-        <button className="small ghost" onClick={() => setLayoutVersion((v) => v + 1)} title="Back to the standard arrangement of panels">
-          Reset layout
-        </button>
-      </div>
+      {fromToday ? (
+        <FrameBar
+          part="games"
+          className="review-frame"
+          back={{ href: href(''), label: 'Today', title: 'Back to Today' }}
+          title={
+            <span className="keep-case">
+              Review · {game.white} – {game.black}
+            </span>
+          }
+          detail={fmtDate(game.playedAt)}
+          tools={
+            <>
+              <ActionButton a={phaseAction} style="labeled" className="small" />
+              <button className="small ghost" onClick={() => setLayoutVersion((v) => v + 1)} title="Back to the standard arrangement of panels">
+                Reset layout
+              </button>
+            </>
+          }
+        />
+      ) : (
+        <div className="builder-head">
+          <a href={gamesListHref()} className="btn small">
+            ← Games
+          </a>
+          <h1 className="keep-case">
+            {game.white} – {game.black}
+          </h1>
+          <span className="muted small">{fmtDate(game.playedAt)}</span>
+          <span className="spacer" />
+          <ActionButton a={phaseAction} style="labeled" className="small" />
+          <button className="small ghost" onClick={() => setLayoutVersion((v) => v + 1)} title="Back to the standard arrangement of panels">
+            Reset layout
+          </button>
+        </div>
+      )}
       <div className="studio-wrap">
         <Suspense fallback={<div className="muted small">Loading the studio…</div>}>
           <Studio storageKey="review-studio-v2" panels={panels} defaultLayout={defaultReviewLayout} resetSignal={layoutVersion} />

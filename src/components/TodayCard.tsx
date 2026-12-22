@@ -42,6 +42,14 @@ import {
 } from '../services/exercises';
 import { inSessionBlock, sessionHref, sessionStep, useWinbackSession } from '../services/winbackSession';
 import { usePositionalReady, useStudyPosition } from './StudyPosition';
+import { noteFromToday } from '../services/fromToday';
+import type { MouseEvent } from 'react';
+
+/** A link followed out of Today (a row, its board, the big button, the end of a part): noted, so the page knows (services/fromToday). */
+const noteLink = (e: MouseEvent) => {
+  const a = (e.target as Element | null)?.closest?.('a[href]');
+  if (a) noteFromToday(a.getAttribute('href') ?? '');
+};
 import { cachedQueue, EmptyBoard, pickGameMistake, pickSolveAgain, puzzlePosition, TodayBoard, useCachedPuzzle, useSessionGame } from './TodayPositions';
 
 export type TodayId = Third;
@@ -94,8 +102,14 @@ export const progressOf = (s: Pick<TodayStep, 'items' | 'time'>) => (s.items ? `
 /** Game mistakes' puzzles are marked so (lib/tacticCards): they're your games' part, not tactics'. */
 const isGameMistake = (a: { themes?: string[] }) => !!a.themes?.includes('your game');
 
-/** The day's steps, in order (undefined while loading). */
-export function useToday(): TodayStep[] | undefined {
+/** (No queue: nothing to look up.) */
+const NO_QUEUE: never[] = [];
+
+/**
+ * The day's steps, in order (undefined while loading). `boards: false` where only the parts and their counts are
+ * wanted (an exercise's top bar, the end of a part): the rows' positions aren't worked out (they read the most).
+ */
+export function useToday({ boards = true }: { boards?: boolean } = {}): TodayStep[] | undefined {
   const settings = useSettings();
   const now = useNow(60_000);
   const toTrain = useTrainCounts(now);
@@ -114,8 +128,8 @@ export function useToday(): TodayStep[] | undefined {
   const block = sessionBlock ? undefined : going;
   const drill = getDrill();
   // The next puzzle from Lichess the Tactics page would serve, if it's already here (not fetched for Home).
-  const cached = useCachedPuzzle(cachedQueue(getBlock(), { angle: settings.puzzleAngle, level: settings.puzzleDifficulty ?? 'normal', run: settings.puzzleRun !== false }));
-  const studyPosition = useStudyPosition();
+  const cached = useCachedPuzzle(boards ? cachedQueue(getBlock(), { angle: settings.puzzleAngle, level: settings.puzzleDifficulty ?? 'normal', run: settings.puzzleRun !== false }) : NO_QUEUE);
+  const studyPosition = useStudyPosition(boards);
   const speeds = settings.trainingSpeeds;
   const data = useLiveQuery(async () => {
     const today = startOfToday();
@@ -164,7 +178,7 @@ export function useToday(): TodayStep[] | undefined {
   }, [now, speeds.join()]);
   // Positional is offered once there's something to do there: a plan to recall, or a structure your games reach
   // often (not while that's worked out: the list doesn't wait for it).
-  const positionalReady = usePositionalReady() === true;
+  const positionalReady = usePositionalReady(boards) === true;
 
   if (!settings.loaded || !toTrain || !data || !toReview || learnedToday === undefined || sessionPick === undefined) return undefined;
   const targets = dayTargets(settings.planSlots, settings.weeklyMinutes, weekday(now), settings.trainDays).by;
@@ -597,7 +611,7 @@ export function TodayCard({ onShown }: { onShown?: () => void } = {}) {
   const next = steps.find((s) => s.resume) ?? steps.find((s) => !s.done && !s.idle);
   const started = steps.some((s) => s.done || s.time.done > 0 || (s.items?.done ?? 0) > 0);
   return (
-    <div className={`hero today-card ${allDone ? 'all-done' : ''}`}>
+    <div className={`hero today-card ${allDone ? 'all-done' : ''}`} onClickCapture={noteLink}>
       <div className="today-head">
         <h1 style={{ margin: 0 }}>Today</h1>
         <span className="muted small">{headLine(steps)}</span>
@@ -716,7 +730,7 @@ export function TodayNext({ after, className = '', panel = false, button = true 
   if (panel) {
     if (!next) return <DayDone steps={steps} className={className} button={button} />;
     return (
-      <div className={`panel part-done ${className}`}>
+      <div className={`panel part-done ${className}`} onClickCapture={noteLink}>
         {part && <PartHead part={part} />}
         <a className="part-next" href={next.href} onClick={next.onClick}>
           <span className={`today-dot ${next.id}`} aria-hidden />
@@ -748,7 +762,7 @@ export function TodayNext({ after, className = '', panel = false, button = true 
       </div>
     );
   return (
-    <span className={`today-next-line ${className}`}>
+    <span className={`today-next-line ${className}`} onClickCapture={noteLink}>
       {part?.done && <span className="good-text small">✓ {part.title} done</span>}
       <a className={`btn today-next ${className}`} href={next.href} onClick={next.onClick}>
         <span className="muted small">Next today</span> {next === part ? `${next.title}: ` : ''}

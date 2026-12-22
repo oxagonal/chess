@@ -13,7 +13,8 @@ import { makeFen, parseFen } from 'chessops/fen';
 import { Board } from './Board';
 import { useBoardScale } from './BoardGrip';
 import { EndgameAnalysis } from './EndgameAnalysis';
-import { AskFirst, ClockFace, DrillNote, LineQuiz, useDrillClock } from './EndgameParts';
+import { AskFirst, ClockFace, DrillNote, EndgameFrameSettings, LineQuiz, useDrillClock } from './EndgameParts';
+import { FrameBar } from './ExerciseFrame';
 import { BoardBar, BoardMenu, BoardRow, useBoardLayout, type BoardAction } from './BoardButtons';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
 import { TodayNext } from './TodayCard';
@@ -366,6 +367,12 @@ function Practical({
     </button>
   );
   const moreButtons = [
+    // (Once it's over, Next is the main button.)
+    !over && hasNext && (
+      <button key="skip" className="small ghost" onClick={onNext} title="Leave this one for now and play the next drill">
+        Next drill
+      </button>
+    ),
     playing && (
       <button key="give-up" className="small ghost" onClick={giveUp}>
         Give up
@@ -409,22 +416,21 @@ function Practical({
     },
   ];
 
+  // The frame's bar, the same on every exercise screen (Study lit: practice from Positional is study too).
+  const frameBar = (
+    <FrameBar
+      part="study"
+      back={{ label: backLabel, onClick: onBack }}
+      title={`Endgame · ${drill.title}`}
+      extras={<ClockFace clock={clock} running={playing && yourTurn} />}
+      settings={<EndgameFrameSettings practical />}
+    />
+  );
   if (phone)
     return (
       <div className="col puzzles phone endgame-drill">
         <div className="pz-live">
-          <div className="row pz-toolbar eg-bar">
-            <button className="btn small ghost" onClick={onBack}>
-              ‹ {backLabel}
-            </button>
-            <b className="eg-title">{drill.title}</b>
-            <ClockFace clock={clock} running={playing && yourTurn} />
-            {hasNext && (
-              <button className="small" onClick={onNext}>
-                Next ▸
-              </button>
-            )}
-          </div>
+          {frameBar}
           <div className={`puzzle-phone endgame-phone bb-${layout}`}>
             <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
               {boardEl}
@@ -442,21 +448,11 @@ function Practical({
     );
 
   return (
+    <div className="col endgame-frame" style={{ gap: 8 }}>
+      {frameBar}
     <div className="board-layout endgame-layout">
       <div className="board-col col">{boardEl}</div>
       <div className="col endgame-side" style={{ gap: 10 }}>
-        <div className="row">
-          <button className="small" onClick={onBack}>
-            ← {backLabel}
-          </button>
-          <span className="spacer" />
-          <ClockFace clock={clock} running={playing && yourTurn} />
-          {hasNext && (
-            <button className={`small ${over ? 'primary' : ''}`} onClick={onNext}>
-              Next ▸
-            </button>
-          )}
-        </div>
         <div className="panel col" style={{ gap: 8 }}>
           <h2 style={{ margin: 0 }}>{drill.title}</h2>
           <div className="muted small">
@@ -473,6 +469,11 @@ function Practical({
           </div>
           {info}
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {over && hasNext && (
+              <button className="primary small" onClick={onNext}>
+                Next ▸
+              </button>
+            )}
             {goOver}
             {takeBackButton}
             {helpButtons}
@@ -480,6 +481,7 @@ function Practical({
           </div>
         </div>
       </div>
+    </div>
     </div>
   );
 }

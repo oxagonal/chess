@@ -3528,3 +3528,109 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
   .whys-reasons { gap: 4px; }
   .whys-reasons .chip { min-height: 30px; padding: 3px 9px; font-size: 12.5px; }
 }
+
+/* ---------- One frame for every exercise (components/ExerciseFrame) ----------
+   The same top bar on every exercise screen: ‹, what you're doing, the day's three parts with the one you're in
+   lit, ⚙; a thin track under it for the exercise's own progress. Its height is the same everywhere (34px and the
+   track), so a board under it never moves when one exercise hands on to the next. */
+.frame-bar { flex: none; position: relative; z-index: 25; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fb-row { display: flex; align-items: center; gap: 8px; height: 34px; min-width: 0; flex-wrap: nowrap; white-space: nowrap; font-size: 14px; }
+.fb-back {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 11px 0 7px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--panel2); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.fb-back:hover { text-decoration: none; background: var(--panel3); border-color: #5a5650; }
+.fb-back-arrow { font-size: 18px; line-height: 1; margin-top: -2px; }
+.fb-what { flex: 0 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; }
+.fb-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+.fb-detail { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.fb-extras { flex: none; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.fb-extras .block-tally { margin-left: 0; }
+.fb-extras .badge { overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.fb-tools { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.fb-track { flex: none; height: 4px; }
+.fb-track > .block-track, .fb-track > .progress { height: 4px; }
+/* The day's three parts: a short bar each in the third's color, filled as far as it's come; the one you're in lit. */
+.day-strip { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 6px; border-radius: 8px; color: var(--muted); text-decoration: none; }
+.day-strip:hover { background: var(--panel2); text-decoration: none; color: var(--text); }
+.day-strip.pending { width: 76px; }
+.ds-parts { display: inline-flex; align-items: center; gap: 5px; }
+.ds-part { display: block; width: 20px; height: 8px; border-radius: 4px; overflow: hidden; opacity: 0.7; }
+.ds-part.tactics { background: rgba(220, 131, 30, 0.28); }
+.ds-part.games { background: rgba(45, 116, 202, 0.32); }
+.ds-part.study { background: rgba(133, 91, 205, 0.34); }
+.ds-part.here { height: 12px; border-radius: 5px; opacity: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px rgba(235, 232, 228, 0.9); }
+.ds-part.done { opacity: 1; }
+.ds-part.idle { opacity: 0.35; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0 3px, transparent 3px 5px); }
+.ds-fill { display: block; height: 100%; }
+.ds-part.tactics .ds-fill { background: #dc831e; }
+.ds-part.games .ds-fill { background: #2d74ca; }
+.ds-part.study .ds-fill { background: #855bcd; }
+.ds-text { font-size: 12px; font-variant-numeric: tabular-nums; }
+/* ⚙: the exercise's settings, a sheet hanging from the bar over the board. */
+.fb-settings { position: relative; flex: none; }
+.fb-gear { width: 32px; height: 30px; min-height: 0; padding: 0; justify-content: center; font-size: 16px; line-height: 1; }
+.fb-gear.active { background: var(--panel3); border-color: var(--accent2); }
+.fb-pop {
+  position: absolute; top: calc(100% + 6px); right: 0; width: min(380px, calc(100vw - 24px)); max-height: min(70dvh, 560px); overflow-y: auto;
+  z-index: 60; padding: 12px 14px; gap: 10px; font-size: 13.5px; white-space: normal; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+.fb-pop .check { align-items: flex-start; }
+.fb-pop-head { font-weight: 650; }
+@media (max-width: 700px) {
+  /* A phone: ‹ alone at the top-left (no tab bar on these screens), the day's parts without their words. */
+  .fb-back { min-width: 30px; height: 32px; padding: 0 6px; margin-left: -4px; border: none; background: none; justify-content: center; }
+  .fb-back:hover { background: none; }
+  .fb-back-arrow { font-size: 24px; }
+  .fb-back-label, .fb-detail, .ds-text { display: none; }
+  .ds-part { width: 16px; }
+  .day-strip { padding: 0 5px; gap: 0; }
+  .day-strip.pending { width: 68px; }
+  .fb-row { gap: 6px; }
+  .fb-extras { gap: 6px; }
+  /* The settings sheet hangs across the screen, from the bar. */
+  .fb-settings { position: static; }
+  .fb-pop { left: 0; right: 0; width: auto; max-height: min(72dvh, 600px); }
+}
+/* The exercise screens are full screen on a phone (‹ is the way back), their ends too. */
+@media (max-width: 700px) {
+  body:has(.frame-page) .topbar .nav { display: none !important; }
+  .main:has(> .frame-page) { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .frame-page { height: calc(100dvh - var(--safe-top) - 8px - 8px - env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
+}
+
+/* The feedback sheet: what to do and how it went (in the kind's color), what goes with it, and the main button at
+   its foot. One look on every exercise screen; on a phone it fills the room under the board, on a computer it's
+   the side column's last box, level with the board's foot. */
+.fs-sheet { min-width: 0; display: flex; flex-direction: column; }
+.fs-body { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.fs-kicker { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; font-weight: 650; min-width: 0; }
+.fs-kicker > h3 { margin: 0; font-size: 12.5px; color: var(--muted); font-weight: 650; }
+.fs-say { position: relative; padding: 9px 12px 9px 14px; border-radius: 10px; background: var(--panel2); box-shadow: inset 3px 0 0 var(--border); font-size: 14.5px; line-height: 1.42; }
+.fs-say.info { background: #1a2836; box-shadow: inset 3px 0 0 #3f75ad; }
+.fs-say.good { background: #1d2c18; box-shadow: inset 3px 0 0 var(--good); }
+.fs-say.bad { background: #311b1b; box-shadow: inset 3px 0 0 var(--bad); }
+.fs-say.hint { background: #31271a; box-shadow: inset 3px 0 0 var(--warn); }
+.fs-main { flex: none; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fs-main > .spacer { flex: 1; }
+/* A computer: a panel, the main button first in its row. */
+.fs-sheet { background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 12px; gap: 12px; }
+.frame-side { display: flex; flex-direction: column; gap: 10px; align-self: stretch; min-width: 0; }
+.frame-side > .fs-sheet { margin-top: auto; position: sticky; bottom: 12px; z-index: 3; }
+@media (max-width: 700px) {
+  /* A phone: the sheet takes the room under the board (the board's size never depends on it); what it says
+     scrolls in it, the main button stays at its foot, full width, under the thumb. */
+  .fs-sheet { flex: 1 1 0; min-height: 0; padding: 0; gap: 0; border-radius: 14px; overflow: hidden; }
+  .fs-sheet > .fs-body { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 8px; }
+  .fs-sheet > .fs-main { padding: 0 8px 8px; flex-wrap: nowrap; }
+  .fs-sheet > .fs-main > button, .fs-sheet > .fs-main > .btn { flex: 1 1 0; min-height: 44px; justify-content: center; font-size: 15px; white-space: nowrap; }
+  .fs-sheet > .fs-main > .ghost { flex: 0 1 auto; }
+  .fs-say { padding: 8px 10px 8px 12px; font-size: 13.5px; }
+  .frame-side > .fs-sheet { margin-top: 0; position: static; }
+  .thumb-right .fs-sheet > .fs-main { flex-direction: row-reverse; }
+}
+/* (A puzzle's screen between puzzles, and an endgame drill: the bar's gap to what's under it, as while solving.) */
+.pz-live > .frame-bar { margin-bottom: 6px; }
+.fb-extras .review-head-meta { white-space: nowrap; }
+/* A computer: the bar above the board comes out of the board's height (the board still fits the window). */
+.train-frame > .board-layout, .endgame-frame > .board-layout { --board-max: calc(100dvh - 56px - var(--safe-top) - 48px - 49px - var(--below-board, 56px)); }

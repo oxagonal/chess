@@ -13,7 +13,7 @@ import { db } from '../db/db';
 import { updateSettings, useSettings } from '../db/settings';
 import { AddEndgame } from '../components/AddEndgame';
 import { PracticalDrill } from '../components/PracticalDrill';
-import { AskFirst, ClockFace, DrillNote, LineQuiz, useDrillClock } from '../components/EndgameParts';
+import { AskFirst, ClockFace, DrillNote, EndgameFrameSettings, LineQuiz, useDrillClock } from '../components/EndgameParts';
 import { endgameStats, endgamesMatter, fmtSeconds } from '../lib/endgameGames';
 import { videoTime } from '../lib/endgameInput';
 import type { StoredGame } from '../lib/types';
@@ -37,6 +37,7 @@ import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
 import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
 import { TodayNext } from '../components/TodayCard';
+import { FrameBar } from '../components/ExerciseFrame';
 import type { PageProps } from '../App';
 
 /** A drill to play: a classic one, a position from your game, or one you added. */
@@ -678,19 +679,7 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
     },
     toTextbook: () => setWantVariant(false),
   };
-  const bar = (
-    <div className="row">
-      <button className="small" onClick={onBack}>
-        ← Endgames
-      </button>
-      <span className="spacer" />
-      {hasNext && (
-        <button className="small" onClick={onNext}>
-          Next ▸
-        </button>
-      )}
-    </div>
-  );
+  const bar = <FrameBar part="study" back={{ label: 'Endgames', onClick: onBack }} title={`Endgame · ${drill.title}`} tools={hasNext && <button className="small" onClick={onNext}>Next ▸</button>} />;
   if (wantVariant && variant === undefined)
     return (
       <div className="col" style={{ gap: 10 }}>
@@ -1328,8 +1317,13 @@ function Drill({
     ),
     !analysisUpFront && analysisButton,
   ];
-  // The rest: stop, from the top, another setup.
+  // The rest: on to the next drill (once it's over, Next is the main button), stop, from the top, another setup.
   const moreButtons = [
+    !over && !demo && hasNext && (
+      <button key="skip" className="small ghost" onClick={onNext} title="Leave this one for now and play the next drill">
+        Next drill
+      </button>
+    ),
     !over && !demo && (
       <button key="give-up" className="small ghost" onClick={giveUp} title="Stop here and see what keeps it (it comes back tomorrow)">
         Give up
@@ -1388,26 +1382,25 @@ function Drill({
   };
   const moreMenu = !demo && moreButtons;
 
-  // Phones: one screen, like a puzzle: a bar on top (the way back, the drill, Next), the board as big
-  // as the screen allows, the moves so far under it (with the buttons at their end in the compact layout),
+  // The frame's bar, the same on every exercise screen: the way back, the drill, its clock, the day's parts with
+  // Study lit, ⚙.
+  const frameBar = (
+    <FrameBar
+      part="study"
+      back={{ label: 'Endgames', onClick: onBack, title: 'Back to the endgames' }}
+      title={`Endgame · ${titleShown}`}
+      extras={<ClockFace clock={clock} running={playing && !waiting && yourTurn} />}
+      settings={<EndgameFrameSettings />}
+    />
+  );
+  // Phones: one screen, like a puzzle: the frame's bar on top, the board as big as the screen allows, the moves so far under it (with the buttons at their end in the compact layout),
   // what's happening in a box under that which scrolls on its own, and in the bottom-bar layouts the buttons
   // at the foot.
   if (phone)
     return (
       <div className="col puzzles phone endgame-drill">
         <div className="pz-live">
-          <div className="row pz-toolbar eg-bar">
-            <button className="btn small ghost" onClick={onBack} title="Back to the endgames">
-              ‹ Endgames
-            </button>
-            <b className="eg-title">{titleShown}</b>
-            <ClockFace clock={clock} running={playing && !waiting && yourTurn} />
-            {hasNext && (
-              <button className="small" onClick={onNext}>
-                Next ▸
-              </button>
-            )}
-          </div>
+          {frameBar}
           <div className={`puzzle-phone endgame-phone bb-${layout}`}>
             <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
               {boardEl}
@@ -1439,6 +1432,8 @@ function Drill({
     );
 
   return (
+    <div className="col endgame-frame" style={{ gap: 8 }}>
+      {frameBar}
     <div className="board-layout endgame-layout">
       <div className="board-col col">
         {boardEl}
@@ -1461,18 +1456,6 @@ function Drill({
         )}
       </div>
       <div className="col endgame-side" style={{ gap: 10 }}>
-        <div className="row">
-          <button className="small" onClick={onBack}>
-            ← Endgames
-          </button>
-          <span className="spacer" />
-          <ClockFace clock={clock} running={playing && !waiting && yourTurn} />
-          {hasNext && (
-            <button className={`small ${over ? 'primary' : ''}`} onClick={onNext}>
-              Next ▸
-            </button>
-          )}
-        </div>
         <div className="panel col" style={{ gap: 8 }}>
           <h2 style={{ margin: 0 }}>{titleShown}</h2>
           {asked && (
@@ -1498,6 +1481,11 @@ function Drill({
                 Take back
               </button>
             )}
+            {over && !demo && hasNext && (
+              <button className="primary small" onClick={onNext}>
+                Next ▸
+              </button>
+            )}
             {analysisUpFront && analysisButton}
             {helpButtons}
             {moreButtons}
@@ -1507,6 +1495,7 @@ function Drill({
         </div>
         {over && !demo && <TodayNext after="study" className="small" />}
       </div>
+    </div>
     </div>
   );
 }

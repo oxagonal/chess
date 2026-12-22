@@ -148,6 +148,7 @@ export function PuzzleSolver({
   betterMove,
   saved,
   onKeep,
+  kicker,
 }: {
   puzzle: LichessPuzzle;
   mode: 'write' | 'play';
@@ -186,6 +187,8 @@ export function PuzzleSolver({
   /** Where you were on this puzzle (it opens there), and a way to keep that as you go. */
   saved?: SolverSnapshot;
   onKeep?: (s: SolverSnapshot) => void;
+  /** Over what to do: where the puzzle is from (one you missed, your game), or a run's level. */
+  kicker?: ReactNode;
 }) {
   // (What it was opened with: later snapshots are only for keeping.)
   const [restored] = useState(() => saved);
@@ -930,20 +933,14 @@ export function PuzzleSolver({
   );
   const feedbackEl = (
     <div className={`feedback ${feedback?.kind ?? ''}`}>
+      {kicker && <div className="fs-kicker">{kicker}</div>}
       <div>{feedback?.text ?? '…'}</div>
       {!phone && doneDetails}
     </div>
   );
+  // (Arrows on or off: in ⚙ on the frame's bar, with the puzzle's other settings.)
   const writeTools = mode === 'write' && phase === 'solve' && (
     <>
-              {blind && (
-                <div className="row write-tools">
-                  <label className="check small" title="Show your line as numbered arrows on the board (off: all in your head)">
-                    <input type="checkbox" checked={settings.puzzleArrows} onChange={(e) => void updateSettings({ puzzleArrows: e.target.checked })} />
-                    Arrows
-                  </label>
-                </div>
-              )}
               {theirMove && answerable && (
                 <div className="row same-answer">
                   <span className="small muted">Same answer ({node.san}) to</span>

@@ -4,6 +4,7 @@ import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { San } from '../components/PieceIcon';
 import { BAR_ICONS } from '../components/icons';
 import { TodayNext } from '../components/TodayCard';
+import { FrameBar, FrameSettings, type FrameBack } from '../components/ExerciseFrame';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Chess } from 'chessops/chess';
 import type { PageProps } from '../App';
@@ -1069,10 +1070,10 @@ function Session({ setup }: { setup: SessionSetup }) {
   if (editing) return <Builder key={editing.line} repId={editing.chapterId} initialLine={editing.line} onDone={() => void finishEditing()} />;
 
   const modeName = line?.repeat ? 'Missed positions' : mode === 'learn' ? 'Learn' : mode === 'drill' ? 'Drill' : 'Review';
-  const counter =
+  const barCount =
     line?.repeat && repeatInfo
       ? `${repeatInfo.left} of ${repeatInfo.total} left${repeatInfo.round > 1 ? ` · round ${repeatInfo.round}` : ''}`
-      : `${total - pendingRef.current.size} / ${total}`;
+      : `${total - pendingRef.current.size} of ${total}`;
   // End drops the session (its address starts afresh); in the middle of a line it asks first.
   const midLine = !!line && !line.repeat && idx > 0 && idx < line.steps.length;
   const endSession = () => {
@@ -1086,13 +1087,10 @@ function Session({ setup }: { setup: SessionSetup }) {
       End
     </button>
   );
-  const optionsButton = (
-    <button className={`small ${showOptions ? 'primary' : ''}`} onClick={() => setShowOptions((v) => !v)} title="Training options" aria-expanded={showOptions}>
-      ⚙ Settings
-    </button>
-  );
-  const optionsPanel = showOptions && (
-    <div className="panel col train-options" style={{ gap: 10 }}>
+  // ⚙ on the frame's bar: the session's options, in a sheet over the board (nothing under it moves).
+  const optionsPanel = (
+    <div className="col train-options" style={{ gap: 10 }}>
+      <b className="fb-pop-head">Training options</b>
       <label className="check">
         <input type="checkbox" checked={live.trainAutoNext} onChange={(e) => updateSettings({ trainAutoNext: e.target.checked })} />
         <span>
@@ -1156,6 +1154,29 @@ function Session({ setup }: { setup: SessionSetup }) {
     </div>
   );
   const looking = viewed !== undefined;
+  // The frame's bar, the same on every exercise screen: the way back, what this is ("Review · 4 of 7"), the day's
+  // parts with Study lit, ⚙; the session's progress as its track.
+  const backText = backLabel(backHref);
+  const back: FrameBack = { href: backHref, label: backText === 'Back' ? 'Back' : backText.replace(/^Back to (the )?/, '').replace(/^./, (c) => c.toUpperCase()), title: backText };
+  const frameBar = (
+    <FrameBar
+      part="study"
+      back={back}
+      title={`${modeName} · ${barCount}`}
+      detail={rep?.name}
+      extras={
+        <span className="muted small" title="Right · missed">
+          ✓ {stats.correct} ✗ {stats.failed}
+        </span>
+      }
+      track={<ProgressBar value={progress} />}
+      settings={
+        <FrameSettings label="Training options" open={showOptions} onOpen={setShowOptions}>
+          {optionsPanel}
+        </FrameSettings>
+      }
+    />
+  );
   const board = (
     <Board
       pos={viewed?.pos ?? pos}
@@ -1367,10 +1388,7 @@ function Session({ setup }: { setup: SessionSetup }) {
         </>
       )}
       <span className="spacer" />
-      <span className="muted small">
-        ✓ {stats.correct} · ✗ {stats.failed}
-      </span>
-      {phone && endButton}
+      {endButton}
     </div>
   );
 
@@ -1455,28 +1473,9 @@ function Session({ setup }: { setup: SessionSetup }) {
   if (phone)
     return (
       <div className={`train-phone bb-${layout}`} ref={phoneBox}>
-        <div className="tp-status">
-          <div className="row">
-            <a className="small ghost back-btn top-back" href={backHref} title={backLabel(backHref)} aria-label={backLabel(backHref)}>
-              ‹
-            </a>
-            <b>{modeName}</b>
-            {rep && <span className="muted">{rep.name}</span>}
-            <span className="spacer" />
-            <span className="muted small" title="Right · missed">
-              ✓ {stats.correct} ✗ {stats.failed}
-            </span>
-            <span className="muted small">{counter}</span>
-            {optionsButton}
-          </div>
-          <ProgressBar value={progress} />
-        </div>
-        {/* ⚙ takes the board's place (the same size, so nothing else moves): all of it readable at once. */}
-        {optionsPanel ? (
-          <div className="tp-options" style={{ '--board-scale': boardSize.scale } as CSSProperties}>
-            {optionsPanel}
-          </div>
-        ) : (
+        {frameBar}
+        {/* (⚙ hangs from the bar over the board: the board stays where it is.) */}
+        {
           <>
             <div className={`tp-board-row ${beside ? (live.thumbRight ? 'right' : 'left') : ''}`}>
               {/* Beside a smaller board: the move strip on your thumb's side, its buttons above it; with room for both, the
@@ -1500,8 +1499,8 @@ function Session({ setup }: { setup: SessionSetup }) {
             </div>
             {boardSize.grip}
           </>
-        )}
-        {(!beside || optionsPanel) && (
+        }
+        {!beside && (
           <div className="tp-strip">
             {phoneStrip(false)}
             {!bars && phoneExtras}
@@ -1528,6 +1527,8 @@ function Session({ setup }: { setup: SessionSetup }) {
     );
 
   return (
+    <div className="col train-frame" style={{ gap: 8 }}>
+      {frameBar}
     <div className="board-layout">
       <div className="board-col col">
         {board}
@@ -1536,28 +1537,6 @@ function Session({ setup }: { setup: SessionSetup }) {
       </div>
       <div className="col">
         <div className="panel">
-          <div className="row">
-            <h2 style={{ margin: 0 }}>{modeName}</h2>
-            {rep && <span className="muted">{rep.name}</span>}
-            <span className="spacer" />
-            <span className="muted small">{counter}</span>
-            {optionsButton}
-            {endButton}
-          </div>
-          <div style={{ marginTop: 8 }}>
-            <ProgressBar value={progress} />
-          </div>
-          {(notes.length > 0 || dueSwitch) && (
-            <div className="col" style={{ marginTop: 8, gap: 8 }}>
-              {dueSwitch}
-              {notes}
-            </div>
-          )}
-        </div>
-
-        {optionsPanel}
-
-        <div className="panel">
           <div className="row" style={{ marginBottom: 8 }}>
             {lineLabel}
             {orderBadge}
@@ -1565,12 +1544,20 @@ function Session({ setup }: { setup: SessionSetup }) {
           <div className="mono" style={{ minHeight: 22 }}>
             {lineText}
           </div>
+          {(notes.length > 0 || dueSwitch) && (
+            <div className="row" style={{ marginTop: 10, gap: 12 }}>
+              {dueSwitch}
+              <span className="spacer" />
+              {notes}
+            </div>
+          )}
         </div>
 
         {feedbackBox}
         {note}
         {actions}
       </div>
+    </div>
     </div>
   );
 }
