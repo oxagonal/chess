@@ -26,6 +26,9 @@ import { href, navigate } from '../router';
 import { VideoFinder } from '../components/VideoFinder';
 import { playThrough, StructureSearch, useStrongGames } from '../components/StructureSearch';
 import { ProjectCard } from '../components/PositionalProject';
+import { AddPositionPage, PositionalTestPage } from './PositionalTest';
+import { TESTS_GOAL } from '../lib/positionalProject';
+import { isDue } from '../lib/positionTests';
 import { usePositional, startProject, finishProject } from '../db/positional';
 import { IN_STRUCTURE, projectProgress, type StructureCost } from '../lib/positionalProject';
 import { fmtPoints } from '../lib/winback';
@@ -35,6 +38,8 @@ import { gameMistakes } from '../lib/tacticCards';
 import { formatEvalShort } from '../lib/review';
 
 export function PositionalPage({ route }: PageProps) {
+  if (route.path[1] === 'test') return <PositionalTestPage />;
+  if (route.path[1] === 'add') return <AddPositionPage />;
   if (route.path[1] === 'play') return <PlayOut gameId={route.query.get('game') ?? ''} ply={Number(route.query.get('ply') ?? 0)} />;
   return <Structures initial={route.query.get('open') ?? undefined} />;
 }
@@ -205,6 +210,7 @@ function Structures({ initial }: { initial?: string }) {
           <a href={href('games')}>Games</a> tab brings in more of them.
         </Empty>
       )}
+      <TestsBlock />
       <div className="panel row pp-library">
         <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
           <b>Model games</b>
@@ -255,7 +261,14 @@ function Project({
 }) {
   const { group, rank } = item;
   const { name, pos } = nameOf(group);
-  const progress = projectProgress({ played: done?.played ?? 0, tests: { answered: 0, good: 0 }, plan: !!done?.plan });
+  // The test positions with its pawns you answered: the last TESTS_GOAL count (a bad start can be made up).
+  const tests = useLiveQuery(async () => {
+    const all = await db.testCards.toArray();
+    const mine = all.filter((c) => c.structure?.color === group.you && c.structure.key === group.key).flatMap((c) => c.attempts);
+    const last = mine.sort((a, b) => b.at - a.at).slice(0, TESTS_GOAL);
+    return { answered: last.length, good: last.filter((a) => a.verdict === 'good').length };
+  }, [group.you, group.key]);
+  const progress = projectProgress({ played: done?.played ?? 0, tests: tests ?? { answered: 0, good: 0 }, plan: !!done?.plan });
   const strong = useStrongGames(group.key, pos, group.you);
   const key = `${group.you}|${group.key}`;
   const openPlan = () => {
@@ -304,6 +317,15 @@ function Project({
                 ? 'No strong games with these pawns in the database: the test and your plan still count.'
                 : 'Looking for strong games with these pawns…'}
         </span>
+      </div>
+    );
+  } else if (progress.next === 'tests') {
+    action = (
+      <div className="col pp-next" style={{ gap: 4 }}>
+        <a className="btn primary" href={href('positional/test')}>
+          Take a test
+        </a>
+        <span className="muted small">Six positions with these pawns, picked for you: play your move, say why in a line, then see Stockfish's lines and what the game played.</span>
       </div>
     );
   } else {
@@ -521,5 +543,23 @@ function StructureMistakes({ items }: { items: Group['games'] }) {
         {list.length > 6 && <span className="muted small">and {list.length - 6} more in these games</span>}
       </div>
     </>
+  );
+}
+
+/** Positional tests: the button to one, and the missed positions back today. */
+function TestsBlock() {
+  const due = useLiveQuery(async () => (await db.testCards.toArray()).filter((c) => isDue(c) && c.attempts.length > 0).length, []);
+  return (
+    <div className="panel row pp-library">
+      <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+        <b>Positional tests</b>
+        <span className="muted small">
+          Six positions with your project's pawns, timed from your games' time control: a move and a reason each.{due ? ` ${due} missed before ${due === 1 ? 'is' : 'are'} back today.` : ''}
+        </span>
+      </div>
+      <a className="btn small" href={href('positional/test')}>
+        Take a test
+      </a>
+    </div>
   );
 }

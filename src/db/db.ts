@@ -8,6 +8,7 @@ import type { ModelGame } from '../lib/modelGames';
 import type { BucketRow, PartMeta } from '../lib/positionIndex';
 import type { VideoTagRow } from '../lib/videoTags';
 import type { EndgameTry } from '../lib/endgameTries';
+import type { CheckLine, TestCard } from '../lib/positionTests';
 
 export interface ExplorerCacheRow {
   key: string;
@@ -51,6 +52,21 @@ export interface PlayerIndexRow {
   row?: BucketRow;
 }
 
+/**
+ * Stockfish's look at a position offered for Positional's tests (services/positionTests): its two best lines, the
+ * depth its best move settled at, what passing would give away, and the verdict. A cache on this device: never
+ * synced, never in backups (it's worked out again).
+ */
+export interface TestCheckRow {
+  key: string;
+  lines: CheckLine[];
+  depth: number;
+  stable?: number;
+  passed?: { cp?: number; mate?: number };
+  kind?: 'quiet' | 'threat';
+  checkedAt: number;
+}
+
 /** This device's sync settings and bookkeeping. Never synced, never in backups. */
 export interface SyncStateRow {
   key: string;
@@ -81,6 +97,8 @@ export type ChessDB = Dexie & {
   playerIndex: EntityTable<PlayerIndexRow, 'id'>;
   videoTags: EntityTable<VideoTagRow, 'id'>;
   endgameTries: EntityTable<EndgameTry, 'id'>;
+  testCards: EntityTable<TestCard, 'id'>;
+  testChecks: EntityTable<TestCheckRow, 'key'>;
 };
 
 export function openDb(name = 'chess-prep'): ChessDB {
@@ -150,6 +168,9 @@ export function openDb(name = 'chess-prep'): ChessDB {
   db.version(15).stores({ endgameTries: 'id, drillId, at' });
   // Games by when you marked them reviewed: Home's Today counts today's reviews without reading every game.
   db.version(16).stores({ games: 'id, playedAt, source, account, userColor, reviewedAt' });
+  // Positional's tests: the positions you answered or added, missed ones coming back spaced (synced), and
+  // Stockfish's look at the positions offered (a cache on this device).
+  db.version(17).stores({ testCards: 'id, due', testChecks: 'key' });
   trackChanges(db);
   return db;
 }

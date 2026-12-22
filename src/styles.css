@@ -3703,3 +3703,13 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 @media (min-width: 701px) and (max-width: 1100px) and (max-aspect-ratio: 4/5) {
   .train-frame > .frame-bar, .endgame-frame > .frame-bar { width: 100%; max-width: var(--board-tall); margin-inline: auto; }
 }
+/* Positional tests. */
+.pt-intro button.chosen, .pt-intro button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.pt-clock { font-variant-numeric: tabular-nums; font-weight: 650; }
+.pt-clock.low { color: var(--warn); }
+.pt-clock.over { color: var(--bad); }
+.pt-reason { width: 100%; resize: vertical; }
+.pt-line { overflow-wrap: anywhere; }
+.pt-reveal > * { overflow-wrap: anywhere; }
+.pt-add-board { width: min(100%, 360px); }
+.pt-add input[type='text'] { width: 100%; }

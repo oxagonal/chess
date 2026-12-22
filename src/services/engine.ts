@@ -370,19 +370,19 @@ export function searchAhead(key: string, depth: number, multiPv: number, onUpdat
  * your game mistakes, made ready while you solve one): it never stops the Stockfish box's search, nor makes
  * a move of yours that's being judged wait behind it. Same answers, same cache.
  */
-export async function analyseInBackground(key: string, depth: number, multiPv: number, searchMoves?: string[]): Promise<EngineLine[]> {
+export async function analyseInBackground(key: string, depth: number, multiPv: number, searchMoves?: string[], onUpdate?: (lines: EngineLine[], depth: number) => void): Promise<EngineLine[]> {
   try {
-    return await searchOnce(reviewEngine, key, depth, multiPv, searchMoves);
+    return await searchOnce(reviewEngine, key, depth, multiPv, searchMoves, onUpdate);
   } finally {
     reviewEngine.releaseWhenIdle(30_000);
   }
 }
 
-async function searchOnce(sf: Stockfish, key: string, depth: number, multiPv: number, searchMoves?: string[]): Promise<EngineLine[]> {
+async function searchOnce(sf: Stockfish, key: string, depth: number, multiPv: number, searchMoves?: string[], onUpdate: (lines: EngineLine[], depth: number) => void = () => {}): Promise<EngineLine[]> {
   const cacheKey = `${key}|${depth}|${multiPv}|${searchMoves?.join(',') ?? ''}`;
   const cached = localCache.get(cacheKey);
   if (cached) return cached;
-  const lines = await new Promise<EngineLine[]>((resolve) => void sf.analyse({ fen: `${key} 0 1`, multiPv, depth, resolve, onUpdate: () => {}, keep: true, searchMoves }).catch(() => resolve([])));
+  const lines = await new Promise<EngineLine[]>((resolve) => void sf.analyse({ fen: `${key} 0 1`, multiPv, depth, resolve, onUpdate, keep: true, searchMoves }).catch(() => resolve([])));
   if (lines.length) localCache.set(cacheKey, lines);
   return lines;
 }
