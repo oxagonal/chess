@@ -348,7 +348,7 @@ export function useToday(): TodayStep[] | undefined {
     });
     // Today's Solve again: under way (its block, or one of its endgames, left half done), or over for today (what
     // it passed over counts as done: it's left for another day).
-    const step = gamesSession && sessionStep(gamesSession, { due: data.mistakes, block: going, played: (id) => (data.gameEndgameLast.get(id) ?? 0) >= gamesSession.startedAt });
+    const step = gamesSession && sessionStep(gamesSession, { due: data.mistakes, block: getBlock(), played: (id) => (data.gameEndgameLast.get(id) ?? 0) >= gamesSession.startedAt });
     const sessionOver = step?.kind === 'end';
     const solveDone = sessionOver || !it.solve.total || finished(it.solve);
     const reviewDone = !it.reviews.total || finished(it.reviews);
@@ -691,7 +691,7 @@ export function useTodayNext(after: TodayId): TodayStep | null | undefined {
 /**
  * At the end of a step (a puzzle block, a training session, a game review, an endgame): the part just worked on
  * ("✓ Tactics done"), and the next thing on today's list in one tap, or that the day is done. `panel`: the
- * roomy end of a session (a block's summary, a training session's end, Win back's session): the part's result,
+ * roomy end of a session (a block's summary, a training session's end, Solve again's end): the part's result,
  * what's next and Continue / Stop here, or the day's end (DayDone). Otherwise a line, for a pane's foot.
  * `button: false`: the page has its own Continue (a block's summary): just what's done and what's next.
  */

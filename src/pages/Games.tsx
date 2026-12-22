@@ -607,7 +607,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
         <SyncLine hideEmpty={games.length === 0} />
       </div>
       {/* Your games' two paths (Solve again, Review a game) and the score: points won back. */}
-      <GamesWork />
+      {games.length > 0 && <GamesWork />}
       {games.length === 0 && !hasAccounts ? (
         <BringInGames />
       ) : games.length === 0 ? (

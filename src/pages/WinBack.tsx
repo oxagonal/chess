@@ -194,7 +194,6 @@ export function GamesWork() {
     void pruneGameCards().then(() => prepareDueGameCards());
   }, []);
   if (!data || !settings.loaded || next === undefined) return null;
-  if (!data.games.length && !data.cards.length) return null;
   return (
     <div className="games-work">
       <Paths data={data} session={session} block={block} next={next} puzzleBlock={settings.puzzleBlock} />

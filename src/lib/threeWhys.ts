@@ -44,9 +44,9 @@ export interface MomentThought {
    * prefers another move later mustn't change "Why is Qd2 better?" under what you wrote.
    */
   better?: string;
-  /** Win back your points (beta): your one try at a better move in the review found one (or didn't). */
+  /** Your one try at a better move in the review found one (or didn't). */
   found?: boolean;
-  /** Win back (beta), an endgame slip: what you said the result was with best play. */
+  /** An endgame slip: what you said the result was with best play (no longer asked: the endgame's drill asks it). */
   result?: 'win' | 'draw';
 }
 
