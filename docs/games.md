@@ -28,7 +28,7 @@ Downloading your games, and reviewing them.
   game got down to 7 pieces (and who wins from there), then every move that changed the result ("Kd3 let
   the win slip: it's a draw now"), asked one position at a time in the background. "Done reviewing" turns your mistakes — the crucial
   swings, the missed tactics, your blunders they let you off, and the moves you marked ? or ?? yourself —
-  into puzzles that come back spaced (on the Games tab, *Your mistakes*).
+  into puzzles that come back spaced (on the Games tab, *Solve again*).
   **The only move**: once any puzzle is over and you play on, wherever the side that solved it has just one
   good move (Stockfish's best, every other move far worse: 19.gxf5 Nxf5 20.Qxb4!, +1.7 where the next best
   is −4.7), the board stops and asks you to find it before Stockfish's lines show. That's the move a tactic hangs
@@ -102,56 +102,52 @@ Downloading your games, and reviewing them.
   does (scalachess's Divider: the middlegame when 10 or fewer pieces besides kings and pawns are left, a back rank
   empties or the armies mix; the endgame at 6 or fewer), with the middlegame never starting before your prep is over:
   a game that left your prep early, on a rare move, stays in the opening until the position says otherwise.
-- **Win back your points (beta)** — off unless you tick *Try the new Win back your points (beta)* in Settings →
-  Data; then a card on the Games tab opens it (#/winback), with today's session's line and its button (*Start*,
-  *Continue*, or *Open* once it's done), and Home's Today card leads there for your games (and offers it among the games' choices). One page for your own games,
-  measured the way soccer uses expected goals, from the computer reviews' win chances and counted after the opening
-  (Lichess's division of the game). Each game gets three numbers: **points dropped** (the best result you had in
-  reach, a win at 70%+ to win or a draw at 40%+ for two of your moves in a row with 15 seconds or more on your
-  clock, minus the result), **expected points dropped** (every bit of win chance your moves gave away: always more
-  than you could save, since nobody plays like the engine), and **to win back**, the realistic part: only big slips
-  (0.10 of a point or more), not in a position already lost, not with under 10 seconds left (those count apart, as
-  time trouble), at most a point a game. The page starts with **today's session**: one *Start* button
-  (#/winback/session) runs a short session. First a block of your game mistakes that are due, capped at your block
-  size from the Tactics settings (at least 5: with 134 due it says "10 of your 134 to solve again"), in the mistakes
-  solver; then one picked game to review, in the game review; then what the session won back. The card says what it
-  holds and about how long it takes (a minute a mistake, eight for the game), with a line on the game (result, speed,
-  opponent); under way, what's next (*Solving: 3 of 10 done*, or *Next: review vs …*, with *Skip the game today*),
-  and *Continue*; done, what it won back, with *See it* and *Another block* while more are due; with nothing to do,
-  when the next mistake comes back. Under it, the endgames from your games that are due (*Endgames*) and the other
-  picked games (*Review* opens the game review itself, the row what slipped in it). The session's page only starts
-  it and sends you on, in place (Back never lands on it to be sent on again); at its end it shows the points won back
-  since it started (with nothing won back yet, it says plainly that a mistake's points count once it's solved cold
-  twice in a row, and how much got solved once today), the mistakes solved of those tried (and when the misses come
-  back), the game reviewed (its slips and when they come back, or that it was skipped), one of the game's "Next time
-  I will" answers, *Done* (back to the Games tab), today's next part on Home's list with *Continue* (or the day's
-  end), and, optionally, *Another block (N more due)* and *Another game
-  (N more picked)*. The session is kept on the device for the day it started. Then **Winning back**, the games you've
-  reviewed whose mistakes aren't all won back yet, most points left first; this month's points won back against the
-  points to win back in the games you reviewed (a slip's points count once its card is solved cold twice in a row;
-  a slip with no clear move to find has no card, and is won back by answering its four questions in the review);
-  **where your points went** (middlegame, endgames, under 10 seconds, opening; each share with its points), with one
-  line on what to work on and a button to it (Tactics, Endgames, Plan for time trouble, Openings); and, once 30 games
-  have a computer review, **points slipped a game against your opponents**: your big slips' cost a game, averaged
-  over 30 games at a time (oldest left, newest right, the values at the edge), against your opponents' under the same
-  rule in the same games (par, dashed), with a sentence saying where you stand (under par, over, level, and whether
-  it's going down) and *How to read it*. After *Done reviewing* in a game's review, a link goes back to its page
-  here, and after a session of your game mistakes, *See what's won back now*.
-  A game's page says what to do with it, as a checklist: review it (*Review* until you have); then win each slip
-  back its own way, with a dot per slip (empty, half for solved once, green for won back): solve it again, cold,
-  twice in a row a few days apart (*Solve these N now* runs a session of just this game's slips that are due, and
-  comes back here; or it says when the next one comes back), play an endgame out against Stockfish, say the result
-  with best play at an endgame slip, or, where there was nothing clear to find, answer its four questions in the
-  review (*Answer them*). Each slip's card says its own next step too (*Solve it* for just that one when it's due,
-  else when it's back, or *Play it out*). Then its
-  win-chance graph (the game review's, drawn at the width it's shown at: White up, your slips amber with their moves beside them, gray where they don't count, your best find green, the opening dimmed; a tap on a dot goes to its card), what's left to win back (with the points dropped and the expected points, yours and your
-  opponent's, in a line under it), what you did well (an only move you found), each slip with what came of it (and
-  *See it in the review*, at that move), an
-  endgame slip's result question (saved with the game), and your takeaways. Reviewing it is the game review's job:
-  with the beta on, the review asks at each mistake you haven't looked at yet for **a better move first**, one try
-  on the board (Stockfish's lines are hidden meanwhile; *Show it* skips). The engine's move, or one that holds up as
-  well, counts as found. A miss doesn't hold you up: the better move is shown, the questions go on as usual, and that
-  mistake's card is marked to come first when it's due. Once the game is reviewed, every counted slip is a card.
+- **Two paths, one score** (the top of the Games tab, and Today's games part the same way): everything your games
+  leave you to do is one of two things.
+  **Solve again · N due** is one queue for everything from your games that's due to redo: your game mistakes and the
+  endgames from your games (`src/lib/solveAgain.ts`, `src/services/winbackSession.ts`). *Start* runs it as one session
+  (#/solve): a block of the mistakes that are due, in the mistakes solver (your block size from the Tactics settings,
+  at least 5: with 134 due it holds 10), then the endgames from your games that are due, played out one by one in the
+  endgame drill (3 at most), then its end. Home's Time today fits it, as it fits each part: the block and the
+  endgames are what Today fitted into your games' share. The row says what it holds and about how long ("5
+  mistakes, then 2 endgames to play out · about 11 min"); under way, how far it is and *Continue*; done, what it won
+  back and *Another block* while more mistakes are due; with nothing due, when the next one is back. In an endgame of
+  the session, Next goes on with the session (an endgame passed over before it was played waits for another day).
+  The end says what the session won back, the mistakes solved of those tried and when the misses are back, the
+  endgames played clean, *Done* (back to the Games tab), today's next part on Home's list with *Continue* (or the
+  day's end), and *Another block (N more due)*. The session is kept on the device for the day it started.
+  **Review a game** is the next picked game (see Game picks), with its points to win back, opened in the game review.
+  Under the two paths, **the score**: "3.5 of 9.2 points won back this month", with a bar (the darker green: solved
+  once, coming back) and one line on where the points went ("Most went in the middlegame (65%): tactics are the
+  fix"). *Where they went* opens, in place, where your points went (middlegame, endgames, under 10 seconds, opening;
+  each share with its points) with one line on what to work on and a button to it (Tactics, Endgames, Plan, Openings),
+  and, once 30 games have a computer review, **points slipped a game against your opponents**: your big slips' cost a
+  game, averaged over 30 games at a time (oldest left, newest right, the values at the edge), against your opponents'
+  under the same rule in the same games (par, dashed), with a sentence saying where you stand (under par, over, level,
+  and whether it's going down) and *How to read it*. Each game in the list has its points to win back as a small
+  pill (what's left once it's reviewed; green once it's all won back).
+  The points are measured the way soccer uses expected goals, from the computer reviews' win chances and counted
+  after the opening (Lichess's division of the game; `src/lib/winback.ts`). Each game gets three numbers: **points
+  dropped** (the best result you had in reach, a win at 70%+ to win or a draw at 40%+ for two of your moves in a row
+  with 15 seconds or more on your clock, minus the result), **expected points dropped** (every bit of win chance your
+  moves gave away), and **to win back**, the realistic part: only big slips (0.10 of a point or more), not in a
+  position already lost, not with under 10 seconds left, at most a point a game. A slip is won back its own way: its
+  mistake solved again, cold, twice in a row on different days; at a slip in the endgame, the game's endgame played
+  out clean twice in a row (that drill asks what the result is with best play before each replay, so a separate
+  result question isn't needed); and where there was nothing clear to find (no card to solve), by answering its four
+  questions in the review. The app keeps those rules: what you see is when something comes back.
+  **A game's numbers are at the top of its review**, in one line: what's left to win back and the one thing that's
+  next for it, with a button to do it: "0.42 to win back · 21...f5 comes back tomorrow to solve again (0 of 2)", or
+  "13.Qxh7+ is due to solve again now" (*Solve it*), "the endgame from 31.Kd3 is due to play out" (*Play it out*),
+  "answer the questions at 24.Rd1 to win it back" (*Go there*); before the review, which slips come back once you're
+  done; and "0.49 won back" once it all is. Once a game is reviewed, every counted slip is a card to solve again.
+  Old addresses still work: #/winback opens the Games tab, #/winback/<game> that game's review, and
+  #/winback/session Solve again (or the Games tab with nothing to solve).
+- **A better move first** — the review asks at each mistake you haven't looked at yet for a better move before its
+  questions: one try on the board (Stockfish's lines are hidden meanwhile; *Show it* skips). The engine's move, or one
+  that holds up as well, counts as found. A miss doesn't hold you up: the better move is shown, the questions go on
+  as usual, and that mistake comes first when it's due to solve again. Settings → Training → *Find a better move
+  before the questions* turns it off.
   In a long run of puzzles (more than 30, such as all your game mistakes due at once) the track over the board is one
   bar, a stretch per run of results, instead of a tick each.
 

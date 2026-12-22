@@ -26,6 +26,14 @@ describe("Today's parts as positions", () => {
     expect(finished(later)).toBe(true);
   });
 
+  it("solves again your games' endgames after the mistakes, before the game", () => {
+    const g = gamesItems({ mistakesToday: 0, mistakesDue: 12, cap: 10, endgamesToday: 0, endgamesDue: 5, endgameCap: 3, reviewedToday: 0, games: 1, perDay: 1 });
+    expect([g.mistakes.total, g.endgames.total, g.solve.total, g.reviews.total, g.total]).toEqual([10, 3, 13, 1, 14]);
+    // Played one today: it holds still, two to go.
+    const later = gamesItems({ mistakesToday: 10, mistakesDue: 0, cap: 10, endgamesToday: 1, endgamesDue: 2, endgameCap: 3, reviewedToday: 0, games: 1, perDay: 1 });
+    expect([later.endgames.done, later.endgames.total, finished(later.solve)]).toEqual([1, 3, false]);
+  });
+
   it('reviews first, then new moves, none new while the reviews pile up', () => {
     const o = openingsItems({ reviewedToday: 0, due: 7, learnedToday: 0, fresh: 20, newPerDay: 3 });
     expect([o.reviews.total, o.learn.total]).toEqual([7, 3]);

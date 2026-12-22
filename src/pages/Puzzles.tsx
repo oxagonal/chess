@@ -31,7 +31,7 @@ import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
 import { MiniBoard } from '../components/MiniBoard';
 import { TodayContinue, TodayNext, useTodayNext } from '../components/TodayCard';
 import { FeedbackSheet, FrameBar, FrameSettings, type FrameBack, type SheetKind } from '../components/ExerciseFrame';
-import { href, navigate, replaceHash } from '../router';
+import { href, replaceHash } from '../router';
 import type { PageProps } from '../App';
 import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
 import { fetchPuzzle, fetchPuzzles, fetchStreak, hasScope, reportPuzzles, type Glicko } from '../services/puzzles';
@@ -52,7 +52,7 @@ import {
   type CurrentPuzzle,
   type PuzzleMode,
 } from '../services/exercises';
-import { getSession, inSessionBlock, recordSessionBlock, sessionGame, sessionHref, updateSession, useWinbackSession } from '../services/winbackSession';
+import { endgamesLeft, getSession, inSessionBlock, recordSessionBlock, sessionHref, updateSession, useWinbackSession } from '../services/winbackSession';
 
 const LICHESS = 'https://lichess.org';
 const DIFFICULTY_LABEL: Record<PuzzleDifficulty, string> = {
@@ -116,7 +116,7 @@ export function PuzzleSessionPage({
   size?: number;
   /** Your game mistakes kept to one game's, or one of them (from its Win back page): see inScope. */
   scope?: string;
-  /** Your game mistakes as the first step of Win back's daily session: a block started here is the session's. */
+  /** Your game mistakes as the first step of Solve again: a block started here is the session's. */
   then?: 'winback';
   page: string;
   back: { href: string; label: string };
@@ -962,13 +962,13 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
           <b>{scope ? 'Nothing from this game is due now.' : 'Nothing to solve again here today.'}</b>
           <span className="muted small">
             {scope
-              ? 'Its slips come back spaced out: its Win back page says when.'
+              ? 'Its slips come back spaced out: the line at the top of its review says when.'
               : mode === 'games'
                 ? 'Mistakes from the games you review come back here the next day, then spaced out.'
                 : 'Puzzles you miss come back here the next day, then spaced out.'}
           </span>
           <div className="row">
-            {/* (Win back's daily session: nothing to solve, so on to its next step.) */}
+            {/* (Solve again: nothing to solve, so on to its next step.) */}
             {then === 'winback' && session ? (
               <a className="btn primary small" href={sessionHref()} onClick={() => updateSession({ more: false })}>
                 On with today's session →
@@ -1112,8 +1112,8 @@ function BlockProgress({ b, current, name, part, back }: { b: Block; current: bo
 
 /** What the frame's bar calls a block: the kind of puzzles in it ("Tactics · 3 of 10"). */
 function kindName(mode: PuzzleMode, b: Block | null | undefined, session: boolean): string {
-  if (session) return "Today's session";
-  if (b?.scope) return 'Winning back a game';
+  if (session) return 'Solve again';
+  if (b?.scope) return "A game's mistakes";
   if (b?.run) return 'Run';
   return mode === 'games' ? 'Mistakes' : mode === 'missed' ? 'Missed puzzles' : mode === 'new' ? 'New puzzles' : 'Tactics';
 }
@@ -1249,18 +1249,22 @@ function ComboRow({ combo, done, lost }: { combo: ReturnType<typeof runCombo>; d
 function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; onAnother: () => void }) {
   const settings = useSettings();
   const nextToday = useTodayNext(b.mode === 'games' ? 'games' : 'tactics');
-  // Win back's daily session: its block is counted into it here, and its end leads on to the session's
-  // next step (its game to review, or what it won back), not to today's list.
+  // Solve again: its block is counted into it here, and its end leads on to the session's next step (its
+  // endgames to play out, or what it won back), not to today's list.
   const s = useWinbackSession();
   // (Widened, so the guard doesn't narrow this block to never where it isn't the session's.)
   const session = inSessionBlock(b as Block | null, s);
   useEffect(() => {
     recordSessionBlock(b);
   }, [b]);
-  const gameId = session ? sessionGame(s!) : undefined;
-  // (null: no such game, e.g. deleted since.)
-  const game = useLiveQuery(() => (gameId ? db.games.get(gameId).then((g) => g ?? null) : null), [gameId]);
-  const reviewNext = !!game && !s?.skipped && !game.reviewedAt;
+  const sessionEndgames = session ? s!.endgames.join() : '';
+  // The session's endgames still to play (undefined while that's looked up).
+  const endgamesNext = useLiveQuery(async () => {
+    if (!session || !s) return 0;
+    const rows = await db.endgames.bulkGet(s.endgames);
+    return endgamesLeft(s, (id) => (rows.find((r) => r?.id === id)?.lastAt ?? 0) >= s.startedAt).length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, sessionEndgames, s?.skipped?.length]);
   // Another block of your game mistakes (not the session's: it has its own end): how many are still due,
   // as the solver counts them (this block's are done, and due again later).
   const moreDue = useLiveQuery(
@@ -1270,24 +1274,9 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
         : 0,
     [b.mode, session, b.scope],
   );
-  const sessionActions = reviewNext ? (
-    <>
-      <a className="btn primary" href={sessionHref()}>
-        Next: review one game →
-      </a>
-      <button
-        className="ghost"
-        onClick={() => {
-          updateSession({ skipped: true });
-          navigate('winback/session');
-        }}
-      >
-        Skip the game today
-      </button>
-    </>
-  ) : (
-    <a className="btn primary" href={sessionHref()} style={gameId && game === undefined ? { visibility: 'hidden' } : undefined}>
-      See what you won back →
+  const sessionActions = (
+    <a className="btn primary" href={sessionHref()} style={endgamesNext === undefined ? { visibility: 'hidden' } : undefined}>
+      {endgamesNext ? `Next: ${endgamesNext} endgame${endgamesNext === 1 ? '' : 's'} to play out →` : 'See what you won back →'}
     </a>
   );
   // The end of a block in the frame's feedback sheet, as every exercise's end: how it went (its headline in the
@@ -1456,12 +1445,6 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
       </div>
       {/* Today's session: this part done (or how far it is), and the next one (the button is the summary's), or the day's end. */}
       {!session && nextToday !== undefined && <TodayNext after={b.mode === 'games' ? 'games' : 'tactics'} panel button={false} className="pz-part-done" />}
-      {/* (Win back, the beta: back to where your game work is, to see what's won back now. The session shows it at its end.) */}
-      {games && !session && settings.winBackBeta && (
-        <a className="small" href={href('winback')}>
-          See what's won back now →
-        </a>
-      )}
     </div>,
     actions,
   );

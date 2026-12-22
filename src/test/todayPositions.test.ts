@@ -64,7 +64,7 @@ describe('a position for the row', () => {
   });
   it('a better move to find: before your move, the move you played shown', () => {
     const card = gameCard('lichess:abc', { puzzle: { game: { id: 'lichess:abc', pgn: sans.slice(0, 5).join(' ') }, puzzle: { id: 'g:lichess:abc:5', rating: 0, solution: ['g7g6'], themes: [], initialPly: 4 } } });
-    const p = puzzlePosition(card.puzzle, card, '#/winback/session', noon)!;
+    const p = puzzlePosition(card.puzzle, card, '#/solve', noon)!;
     expect(p).toMatchObject({ orientation: 'black', lastMove: 'g8f6', caption: 'Find a better move than 3...Nf6' });
     expect(p.fen.split(' ')[1]).toBe('b');
   });
@@ -72,10 +72,10 @@ describe('a position for the row', () => {
     const day = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
     expect(puzzlePosition(puzzle('n'), undefined, '#/puzzles', noon)).toMatchObject({ orientation: 'black', lastMove: 'g1f3', caption: 'Solve this one' });
     const missed = missedCard(puzzle('m'), noon - 2 * DAY);
-    expect(puzzlePosition(missed.puzzle, missed, '#/puzzles', noon)?.caption).toBe(`Solve again: you missed it on ${day.format(noon - 2 * DAY)}`);
+    expect(puzzlePosition(missed.puzzle, missed, '#/puzzles', noon)?.caption).toBe(`Try it again: you missed it on ${day.format(noon - 2 * DAY)}`);
     // Solved once since: the miss known is the first.
     const solved = reviewed(missed, true, noon - DAY);
-    expect(puzzlePosition(solved.puzzle, solved, '#/puzzles', noon)?.caption).toBe(`Solve again: you missed it on ${day.format(noon - 2 * DAY)}`);
+    expect(puzzlePosition(solved.puzzle, solved, '#/puzzles', noon)?.caption).toBe(`Try it again: you missed it on ${day.format(noon - 2 * DAY)}`);
     expect(puzzlePosition(puzzle('bad', 'e4 e4'), undefined, '#/puzzles', noon)).toBeUndefined();
   });
 });

@@ -27,7 +27,7 @@ export async function saveThought(gameId: string, ply: number, patch: Partial<Mo
 }
 
 /**
- * Your one try at a better move at a moment (Win back): found or not. A miss also marks the moment's
+ * Your one try at a better move at a moment: found or not. A miss also marks the moment's
  * card, if it has one already, to come first when due (a card made later is marked as it's made).
  */
 export async function markFound(gameId: string, ply: number, found: boolean) {

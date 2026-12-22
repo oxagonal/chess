@@ -72,6 +72,7 @@ import { holdsUp, lookAhead } from '../services/tactics';
 import { isDone, pickMoments, thoughtText, type Moment } from '../lib/threeWhys';
 import { typingIn } from '../lib/typing';
 import { gamesListHref } from './gamesPlace';
+import { PointsLine } from './WinBack';
 
 /** Outline piece symbols for the material balance (text presentation, never emoji). */
 
@@ -125,9 +126,10 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const [whysClosed, setWhysClosed] = useState<number | undefined>(undefined);
   /** The moment whose questions you asked to answer with Stockfish's lines on screen (they're hidden till then). */
   const [engineAt, setEngineAt] = useState<number | undefined>(undefined);
-  /** Win back (beta): your one try at a better move at a moment, while it's being checked. */
+  /** Your one try at a better move at a moment, while it's being checked. */
   const [checking, setChecking] = useState<number | undefined>(undefined);
-  const winBack = !!useSettings().winBackBeta;
+  // A better move first, at each mistake (Settings → Training turns it off).
+  const findFirstOn = useSettings().findBetterFirst !== false;
   const [layoutVersion, setLayoutVersion] = useState(0);
   /** Where the board is in a side line (`at` = moves into it), or null when it's on the game itself. */
   const [sel, setSel] = useState<{ id: string; at: number } | null>(left?.sel ?? null);
@@ -413,7 +415,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     if (finding && activeMoment && !inLine && cur === activeMoment.ply && checking === undefined) void tryBetter(activeMoment.ply, played.uci);
     playLine([played.san]);
   };
-  /** Your try at a better move (Win back): the engine's, or one that holds up as well; then back to the moment, its better move shown. */
+  /** Your try at a better move: the engine's, or one that holds up as well; then back to the moment, its better move shown. */
   const tryBetter = async (ply: number, uci: string) => {
     setChecking(ply);
     let ok = uci === activeBest;
@@ -464,11 +466,11 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     return openedBest.current.get(mo.ply) ?? mo.best;
   };
   const activeBest = activeMoment && fixedBest(activeMoment);
-  // Win back (beta): at a mistake not looked at yet, one try at a better move before it's shown. A
-  // miss doesn't hold you up: the move is shown and the mistake comes first when it's due as a card.
+  // At a mistake not looked at yet, one try at a better move before it's shown (unless it's turned off in
+  // Settings). A miss doesn't hold you up: the move is shown and the mistake comes first when it's due as a card.
   const activeThought = activeMoment ? game.thinking?.[String(activeMoment.ply)] : undefined;
   const finding =
-    winBack &&
+    findFirstOn &&
     !!activeMoment &&
     !!activeBest &&
     activeBest !== replay.ucis[activeMoment.ply] &&
@@ -1019,7 +1021,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       run={reviewRun}
     />
   );
-  // (Out of sight while you look for a better move at a mistake: Win back's one try.)
+  // (Out of sight while you look for a better move at a mistake: your one try.)
   const engineHidden = finding && !inLine && cur === activeMoment?.ply ? 'Hidden while you look for a better move' : answering ? 'Hidden while you answer' : undefined;
   const engine = <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} />;
   // The tablebase on the board's position (the game's, or a line you're trying), with the game's move marked.
@@ -1152,8 +1154,11 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   // Your takeaways, what to work on, and "Done reviewing" (the ✓ on the Games tab).
   const takeaways = <TakeawaysPanel key={game.id} game={game} sans={replay.sans} onGo={goTo} />;
   // The studio's one review pane: the game and the quick review, the computer review, your takeaways.
+  // The game's points, one line at the top of the review's own content: what's left to win back, and what's next.
+  const pointsLine = <PointsLine game={game} onGo={goTo} />;
   const reviewPane = (
     <div className="col review-pane">
+      {pointsLine}
       {gamePanel}
       {reviewPanel}
       {takeaways}
@@ -1265,6 +1270,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
               mark: game.reviewedAt ? <span className="ps-mark" title="Reviewed">✓</span> : undefined,
               content: (
                 <>
+                  {pointsLine}
                   {quick}
                   {takeaways}
                   {reviewPanel}

@@ -38,6 +38,7 @@ import { href, navigate, replaceHash } from '../router';
 import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
 import { goOn, TodayContinue, TodayNext, useTodayOn } from '../components/TodayCard';
 import { FeedbackSheet, FrameBar, SheetMain, type SheetKind } from '../components/ExerciseFrame';
+import { sessionHref, skipSessionEndgame, useWinbackSession } from '../services/winbackSession';
 import type { PageProps } from '../App';
 
 /** A drill to play: a classic one, a position from your game, or one you added. */
@@ -91,13 +92,17 @@ const KIND_TAG: Record<NonNullable<NonNullable<EndgameProgress['game']>['kind']>
 
 /**
  * The list, or a drill: #/endgames?drill=<id> plays it, picking it up where you were if you'd left it
- * (services/exercises keeps its moves for the session); ?drill=next plays the next one due; ?add=1
- * adds a position of your own, ?edit=<id> changes one.
+ * (services/exercises keeps its moves for the session); ?drill=next plays the next one due (with &of=study,
+ * not one from your games: those are your games' third, in Solve again); ?add=1 adds a position of your own,
+ * ?edit=<id> changes one. A drill that's one of today's Solve again goes on with that session (Next).
  */
 export function EndgamesPage({ route }: PageProps) {
   const rows = useLiveQuery(() => db.endgames.toArray(), []);
   const now = useNow();
   const drillId = route.query.get('drill') ?? undefined;
+  // Today's study part: the next one that's study's (not from your games).
+  const studyOnly = route.query.get('of') === 'study';
+  const solveAgain = useWinbackSession();
   const adding = route.query.get('add') === '1';
   const editId = route.query.get('edit') ?? undefined;
   const scan = useScan();
@@ -124,7 +129,7 @@ export function EndgamesPage({ route }: PageProps) {
   const fresh = all.filter((p) => !p.game && !p.custom && !p.progress?.tries);
   const next = (skip?: string) => [...due, ...fresh].find((p) => p.id !== skip);
   // "The next one": its own address in its place (the list if there's none).
-  const nextId = rows && drillId === 'next' ? (next()?.id ?? '') : undefined;
+  const nextId = rows && drillId === 'next' ? ((studyOnly ? [...due, ...fresh].find((p) => !p.game) : next())?.id ?? '') : undefined;
   useEffect(() => {
     if (nextId !== undefined) replaceHash(nextId ? endgameHref(nextId) : href('endgames'));
   }, [nextId]);
@@ -149,12 +154,21 @@ export function EndgamesPage({ route }: PageProps) {
       />
     );
   if (playing) {
+    // One of today's Solve again (services/winbackSession): Next goes on with it.
+    const inSession = !!solveAgain?.endgames.includes(playing.id);
     const back = () => {
-      // Left on purpose: nothing to pick up again.
+      // Left on purpose: nothing to pick up again. (One of Solve again's: back to the session.)
       keepDrill(null);
-      navigate('endgames');
+      if (inSession) replaceHash(sessionHref());
+      else navigate('endgames');
     };
+    const backLabel = inSession ? 'Solve again' : 'Endgames';
     const onNext = () => {
+      if (inSession) {
+        // (Passed over before it was played: the session goes on without it.)
+        if ((playing.progress?.lastAt ?? 0) < solveAgain!.startedAt) skipSessionEndgame(playing.id);
+        return replaceHash(sessionHref());
+      }
       const n = next(playing.id);
       if (n) replaceHash(endgameHref(n.id));
     };
@@ -165,10 +179,11 @@ export function EndgamesPage({ route }: PageProps) {
           drill={{ ...playing, url: playing.custom?.url, line: playing.custom?.line, editHref: playing.custom ? href('endgames', { edit: playing.id }) : undefined }}
           onBack={back}
           onNext={onNext}
-          hasNext={!!next(playing.id)}
+          hasNext={inSession || !!next(playing.id)}
+          backLabel={backLabel}
         />
       );
-    return <Player key={playing.id} drill={playing} onBack={back} onNext={onNext} hasNext={!!next(playing.id)} />;
+    return <Player key={playing.id} drill={playing} onBack={back} onNext={onNext} hasNext={inSession || !!next(playing.id)} backLabel={backLabel} />;
   }
 
   const learned = (ps: Playable[]) => ps.filter((p) => (p.progress?.clean ?? 0) > 0).length;
@@ -642,7 +657,7 @@ interface Setups {
   toTextbook: () => void;
 }
 
-function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: () => void; onNext: () => void; hasNext: boolean }) {
+function Player({ drill, onBack, onNext, hasNext, backLabel = 'Endgames' }: { drill: Playable; onBack: () => void; onNext: () => void; hasNext: boolean; backLabel?: string }) {
   // Where you were in this drill, if you'd left it this session: the same position, your moves on it.
   const [saved] = useState(() => getDrill(drill.id));
   // A classic drill is the textbook position the first time; after that, set up another way (checked
@@ -679,7 +694,7 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
     },
     toTextbook: () => setWantVariant(false),
   };
-  const bar = <FrameBar part="study" back={{ label: 'Endgames', onClick: onBack }} title={`Endgame · ${drill.title}`} tools={hasNext && <button className="small" onClick={onNext}>Next ▸</button>} />;
+  const bar = <FrameBar part={drill.game ? 'games' : 'study'} back={{ label: backLabel, onClick: onBack }} title={`Endgame · ${drill.title}`} tools={hasNext && <button className="small" onClick={onNext}>Next ▸</button>} />;
   if (wantVariant && variant === undefined)
     return (
       <div className="col" style={{ gap: 10 }}>
@@ -708,6 +723,7 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
       onBack={onBack}
       onNext={onNext}
       hasNext={hasNext}
+      backLabel={backLabel}
     />
   );
 }
@@ -733,6 +749,7 @@ function Drill({
   onBack,
   onNext,
   hasNext,
+  backLabel = 'Endgames',
 }: {
   start: Chess;
   drill: Playable;
@@ -745,6 +762,8 @@ function Drill({
   onBack: () => void;
   onNext: () => void;
   hasNext: boolean;
+  /** The way back's name: Endgames, or Solve again for one of its endgames. */
+  backLabel?: string;
 }) {
   // You play the side to move in the drill's position.
   const you = start.turn;
@@ -789,7 +808,9 @@ function Drill({
   const boardSize = useBoardScale('endgames');
   // Today's study, for the hand-off once a drill is over: with the part done, on to today's next part (as at the
   // end of every exercise); else on to the next drill.
-  const today = useTodayOn('study');
+  // (An endgame from your own games belongs to your games' part of the day; the rest to study.)
+  const part = drill.game ? 'games' : 'study';
+  const today = useTodayOn(part);
   // Kept as you go, so leaving (another tab, the app in the background) and coming back opens it where you were.
   useEffect(() => {
     keepDrill({
@@ -1355,7 +1376,7 @@ function Drill({
 
   // Over, with today's study done: the end hands on to today's next part, the same way every exercise's end does.
   const handOn = over && !demo && !!today?.partDone;
-  const todayEnd = over && !demo && (handOn ? <TodayNext after="study" panel button={false} className="pz-part-done" /> : <TodayNext after="study" className="small" />);
+  const todayEnd = over && !demo && (handOn ? <TodayNext after={part} panel button={false} className="pz-part-done" /> : <TodayNext after={part} className="small" />);
   // The same buttons for a phone's layout (Settings → Board): the one that matters now (Take back after a slip, Next or
   // Start again at the end, Continue to today's next part once its study is done), See why / Go over it, Help (a menu) at the far end, and ⋯ for the rest; watching it played,
   // back and on with Play / Pause and Try it yourself.
@@ -1397,8 +1418,8 @@ function Drill({
   // Study lit, ⚙.
   const frameBar = (
     <FrameBar
-      part="study"
-      back={{ label: 'Endgames', onClick: onBack, title: 'Back to the endgames' }}
+      part={part}
+      back={{ label: backLabel, onClick: onBack, title: backLabel === 'Endgames' ? 'Back to the endgames' : `Back to ${backLabel}` }}
       title={`Endgame · ${titleShown}`}
       extras={<ClockFace clock={clock} running={playing && !waiting && yourTurn} />}
       settings={<EndgameFrameSettings />}
@@ -1492,7 +1513,7 @@ function Drill({
                   Take back
                 </button>
               )}
-              {handOn && <TodayContinue after="study" className="btn primary small" />}
+              {handOn && <TodayContinue after={part} className="btn primary small" />}
               {over && !demo && hasNext && (
                 <button className={`small ${handOn ? '' : 'primary'}`} onClick={onNext}>
                   {handOn ? 'Next drill' : 'Next ▸'}

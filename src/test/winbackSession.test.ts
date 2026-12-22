@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Block, BlockAttempt } from '../services/exercises';
-import { clearSession, getSession, recordSessionBlock, sessionGame, sessionSolved, sessionStep, startSession, updateSession } from '../services/winbackSession';
+import { clearSession, endgamesLeft, getSession, recordSessionBlock, sessionSolved, sessionStep, skipSessionEndgame, startSession, updateSession } from '../services/winbackSession';
 
 const HOUR = 3_600_000;
 // Noon today, so an hour either way stays on the same day.
@@ -8,34 +8,58 @@ const noon = new Date().setHours(12, 0, 0, 0);
 
 const attempt = (win: boolean): BlockAttempt => ({ win, ms: 1000, rated: false }) as BlockAttempt;
 const block = (part: Partial<Block>): Block => ({ mode: 'games', size: 10, startedAt: noon + 1000, attempts: [], resumeAt: 0, stage: 'solve', then: 'winback', ...part });
+const start = (mistakes: number, endgames: string[] = []) => startSession({ mistakes, endgames, wonAtStart: 0, onceAtStart: 0 }, noon);
+const kind = (s: ReturnType<typeof sessionStep>) => (s.kind === 'endgame' ? `endgame:${s.id}` : s.kind);
 
 beforeEach(() => clearSession());
 
-describe("Win back's daily session", () => {
+describe('Solve again, as one session', () => {
   it('is for the day it started', () => {
-    startSession({ games: ['g1'], wonAtStart: 1, onceAtStart: 0 }, noon);
-    expect(getSession(noon + HOUR)?.games).toEqual(['g1']);
+    start(10, ['g:a']);
+    expect(getSession(noon + HOUR)?.endgames).toEqual(['g:a']);
     expect(getSession(noon + 24 * HOUR)).toBeNull();
   });
 
-  it('solves first while mistakes are due, then reviews its game, then ends', () => {
-    const s = startSession({ games: ['g1'], wonAtStart: 0, onceAtStart: 0 }, noon);
-    const reviewed = new Set<string>();
-    const at = (due: number, b: Block | null) => sessionStep(getSession(noon)!, { due, block: b, reviewed: (id) => reviewed.has(id) });
+  it('solves the block of mistakes first, then plays the endgames one by one, then ends', () => {
+    start(10, ['g:a', 'p:b']);
+    const played = new Set<string>();
+    const at = (due: number, b: Block | null) => kind(sessionStep(getSession(noon)!, { due, block: b, played: (id) => played.has(id) }));
     expect(at(12, null)).toBe('solve');
     // Under way, even with the last one on the board (nothing else due).
     expect(at(0, block({ attempts: [attempt(true)] }))).toBe('solve');
-    // Its end, counted: on to the game, though more are due.
+    // Its end, counted: on to the endgames, though more mistakes are due.
     const done = block({ attempts: [attempt(true), attempt(false)], stage: 'summary' });
     recordSessionBlock(done, noon);
-    expect(at(10, done)).toBe('review');
-    reviewed.add('g1');
+    expect(at(10, done)).toBe('endgame:g:a');
+    played.add('g:a');
+    expect(at(10, done)).toBe('endgame:p:b');
+    played.add('p:b');
     expect(at(10, done)).toBe('end');
-    expect(sessionGame(s)).toBe('g1');
+  });
+
+  it('goes straight to the endgames with no mistakes in it, and ends with nothing left', () => {
+    start(0, ['g:a']);
+    const step = (due: number) => kind(sessionStep(getSession(noon)!, { due, block: null, played: () => false }));
+    // (No block in it: mistakes that came due since don't start one.)
+    expect(step(3)).toBe('endgame:g:a');
+    start(0, []);
+    expect(step(3)).toBe('end');
+  });
+
+  it('goes on without an endgame passed over before it was played', () => {
+    start(0, ['g:a', 'g:b']);
+    skipSessionEndgame('g:a', noon);
+    skipSessionEndgame('g:a', noon);
+    // (Not one of the session's: nothing changes.)
+    skipSessionEndgame('g:zzz', noon);
+    const s = getSession(noon)!;
+    expect(s.skipped).toEqual(['g:a']);
+    expect(endgamesLeft(s, () => false)).toEqual(['g:b']);
+    expect(kind(sessionStep(s, { due: 0, block: null, played: () => false }))).toBe('endgame:g:b');
   });
 
   it('counts a block once, and only its own', () => {
-    startSession({ games: [], wonAtStart: 0, onceAtStart: 0 }, noon);
+    start(10);
     const done = block({ attempts: [attempt(true), attempt(true), attempt(false)], stage: 'summary' });
     recordSessionBlock(done, noon);
     recordSessionBlock(done, noon);
@@ -47,21 +71,11 @@ describe("Win back's daily session", () => {
     expect(sessionSolved(getSession(noon)!)).toEqual({ solved: 2, tried: 3 });
   });
 
-  it('goes straight to the game with nothing due, and ends with no game', () => {
-    startSession({ games: ['g1'], wonAtStart: 0, onceAtStart: 0 }, noon);
-    const step = () => sessionStep(getSession(noon)!, { due: 0, block: null, reviewed: () => false });
-    expect(step()).toBe('review');
-    updateSession({ skipped: true }, noon);
-    expect(step()).toBe('end');
-    startSession({ games: [], wonAtStart: 0, onceAtStart: 0 }, noon);
-    expect(step()).toBe('end');
-  });
-
   it('another block: solving again until that block ends', () => {
-    startSession({ games: [], wonAtStart: 0, onceAtStart: 0 }, noon);
+    start(10, ['g:a']);
     const first = block({ attempts: [attempt(true)], stage: 'summary' });
     recordSessionBlock(first, noon);
-    const step = (due: number, b: Block | null) => sessionStep(getSession(noon)!, { due, block: b, reviewed: () => true });
+    const step = (due: number, b: Block | null) => kind(sessionStep(getSession(noon)!, { due, block: b, played: () => true }));
     expect(step(5, first)).toBe('end');
     updateSession({ more: true }, noon);
     expect(step(5, first)).toBe('solve');
@@ -84,20 +98,29 @@ describe('where a block carries on', () => {
     // (Your game mistakes carry on under Games, not Tactics.)
     expect(blockHref({ mode: 'games' })).toBe('#/mistakes');
   });
+
+  it('is its own page for the session, and study has its own next endgame', async () => {
+    const { sessionHref, sessionMistakesHref } = await import('../services/winbackSession');
+    const { nextEndgameHref } = await import('../services/exercises');
+    expect(sessionHref()).toBe('#/solve');
+    expect(sessionMistakesHref(6)).toBe('#/mistakes?start=1&then=winback&size=6');
+    expect(nextEndgameHref()).toBe('#/endgames?drill=next');
+    expect(nextEndgameHref(true)).toBe('#/endgames?drill=next&of=study');
+  });
 });
 
 describe('a session block left without its summary', () => {
   it('counts once its last puzzle is done, and the session moves on', () => {
-    startSession({ games: ['g1'], wonAtStart: 0, onceAtStart: 0 }, noon);
-    // Ten of ten done, the summary never reached (the app closed, or Back).
+    start(2, ['g:a']);
+    // Two of two done, the summary never reached (the app closed, or Back).
     const over = block({ size: 2, attempts: [attempt(true), attempt(false)] });
-    expect(sessionStep(getSession(noon)!, { due: 8, block: over, reviewed: () => false })).toBe('review');
+    expect(kind(sessionStep(getSession(noon)!, { due: 8, block: over, played: () => false }))).toBe('endgame:g:a');
     recordSessionBlock(over, noon);
     expect(sessionSolved(getSession(noon)!)).toEqual({ solved: 1, tried: 2 });
   });
 
   it('counts what was done when another block takes its place half done', () => {
-    startSession({ games: ['g1'], wonAtStart: 0, onceAtStart: 0 }, noon);
+    start(10);
     const half = block({ attempts: [attempt(true), attempt(true), attempt(false)] });
     recordSessionBlock(half, noon);
     expect(getSession(noon)!.blocks).toEqual([]);

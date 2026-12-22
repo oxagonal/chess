@@ -11,7 +11,7 @@
 
 /** At most this many opening moves to review in a day's session (about ten minutes). */
 export const REVIEW_CAP = 40;
-/** Endgames due, at most this many a day. */
+/** Endgames due, at most this many a day (study's, and your games' endgames in Solve again). */
 export const ENDGAME_CAP = 3;
 /** Plans of pawn structures to recall, at most this many a day. */
 export const RECALL_CAP = 5;
@@ -40,13 +40,26 @@ export function tacticsItems(size: number, doneToday: number): Items {
 }
 
 /**
- * Your games: the game mistakes that are due (capped at a block), then the games picked to review (up to your
+ * Your games, two steps: Solve again (the game mistakes that are due, capped at a block, then the endgames from
+ * your games that are due, ENDGAME_CAP at most), then Review a game (the games picked to review, up to your
  * reviews a day). `games`: picked and not reviewed yet.
  */
-export function gamesItems(at: { mistakesToday: number; mistakesDue: number; cap: number; reviewedToday: number; games: number; perDay: number }): Items & { mistakes: Items; reviews: Items } {
+export function gamesItems(at: {
+  mistakesToday: number;
+  mistakesDue: number;
+  cap: number;
+  endgamesToday?: number;
+  endgamesDue?: number;
+  endgameCap?: number;
+  reviewedToday: number;
+  games: number;
+  perDay: number;
+}): Items & { mistakes: Items; endgames: Items; solve: Items; reviews: Items } {
   const mistakes = planned(at.mistakesToday, at.mistakesDue, at.cap);
+  const endgames = planned(at.endgamesToday ?? 0, at.endgamesDue ?? 0, at.endgameCap ?? ENDGAME_CAP);
+  const solve = add(mistakes, endgames);
   const reviews = planned(at.reviewedToday, at.games, Math.max(1, at.perDay));
-  return { ...add(mistakes, reviews), mistakes, reviews };
+  return { ...add(solve, reviews), mistakes, endgames, solve, reviews };
 }
 
 /**
@@ -96,6 +109,8 @@ export const TIME_CHOICES = [15, 30, 45, 60] as const;
 export interface DayWant {
   puzzles: number;
   mistakes: number;
+  /** The endgames from your games that are due (your games' third: Solve again plays them after the mistakes). */
+  gameEndgames: number;
   games: number;
   reviews: number;
   learn: number;
@@ -108,13 +123,14 @@ const GAME_NEEDS = 12;
 
 /**
  * The day's session fitted to `minutes`: a third of the time each for tactics, your games and study (the 1/3
- * rule), the most overdue first in each (a part's own order: mistakes before the game, reviews before new moves),
+ * rule), the most overdue first in each (a part's own order: mistakes, then your games' endgames, with the game's
+ * review when there's room for it; reviews before new moves),
  * and what one part doesn't need (nothing more due) going to the others. A short day keeps every part, smaller;
  * what isn't done stays due for tomorrow.
  */
 export function fitTo(minutes: number, want: DayWant): DayWant {
   const per = MINUTES_PER;
-  const out: DayWant = { puzzles: 0, mistakes: 0, games: 0, reviews: 0, learn: 0, endgames: 0, recalls: 0 };
+  const out: DayWant = { puzzles: 0, mistakes: 0, gameEndgames: 0, games: 0, reviews: 0, learn: 0, endgames: 0, recalls: 0 };
   const fill = (share: number, part: 'tactics' | 'games' | 'study'): number => {
     let left = share;
     const take = (k: keyof DayWant, each: number, max = Infinity) => {
@@ -132,6 +148,7 @@ export function fitTo(minutes: number, want: DayWant): DayWant {
         left -= per.game;
       }
       take('mistakes', per.mistake);
+      take('gameEndgames', per.endgame);
     } else {
       take('reviews', per.review);
       take('learn', per.learn);
@@ -145,7 +162,7 @@ export function fitTo(minutes: number, want: DayWant): DayWant {
     p === 'tactics'
       ? out.puzzles < want.puzzles
       : p === 'games'
-        ? out.games < want.games || out.mistakes < want.mistakes
+        ? out.games < want.games || out.mistakes < want.mistakes || out.gameEndgames < want.gameEndgames
         : out.reviews < want.reviews || out.learn < want.learn || out.endgames < want.endgames || out.recalls < want.recalls;
   let spare = parts.map((p) => fill(minutes / 3, p)).reduce((t, x) => t + x, 0);
   // What a part didn't need, to the parts that still have something to do, until it's used up (a few rounds: a

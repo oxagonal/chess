@@ -7,7 +7,7 @@ Puzzles, and the mistakes from your games as puzzles.
   of session (remembered): a **block** (*Block of 10*: the puzzles you missed that are due first, then new ones
   at your level) or a **run** (below). *Puzzles you missed* is a row of its own, for a block of only those; then
   this week's tactics time against its share of your week, your settings (connecting Lichess, for puzzles at
-  your Lichess rating, is in them) and history. Your games' mistakes are on the Games tab (*Your mistakes*: how many are due, *Solve them*, and the
+  your Lichess rating, is in them) and history. Your games' mistakes are on the Games tab (*Solve again*: how many are due, *Start*, and the
   reviewed games whose mistakes aren't cards yet); a kind with nothing due today says when the next one comes
   back. A block keeps your place: leave it for another tab (or reload) and its address
   (`#/puzzles?go=…`) opens it on the same puzzle, with the line you'd written and the time on it. Puzzles
@@ -51,13 +51,13 @@ Puzzles, and the mistakes from your games as puzzles.
   positions where you went wrong): "Done reviewing" a game turns your mistakes into the same cards, of two
   kinds. Only real mistakes count: a move that cost at least a mistake's worth of win chance (two pawns given
   back at +9 changes nothing), wasn't the engine's own move and wasn't made in a position already lost (about
-  −2.3 or worse with best play, where every move loses), or one you marked ? yourself. *Your game
-  mistakes* on the Games tab come in blocks too (your block size, at least 5; "Another block" at the end while more
-  are due), without the breathers, and time there counts as reviewing your games. One game's slips, from its Win back
-  page, come all together.
+  −2.3 or worse with best play, where every move loses), or one you marked ? yourself. Your game
+  mistakes come in blocks too, as the first part of the Games tab's *Solve again* (your block size, at least 5;
+  "Another block" at the end while more are due), without the breathers, and time there counts as reviewing your
+  games. One game's slips, from the line at the top of its review, come all together.
   Each position comes straight after the last: a card's solution (Stockfish's line, below) takes a few searches to
   work out, once per card, so the next few are worked out in the background on the review's own Stockfish while
-  you solve (and the first ones already when the Games tab or Win back shows them due). Only a position solved
+  you solve (and the first ones already when the Games tab shows them due). Only a position solved
   quicker than the next could get ready waits, with *Getting the next position ready…*. A missed tactic — one move stood out (above the second best), or you were clearly better — asks
   "what should you have played?": the engine's move or any other that Stockfish says holds up; the line
   goes on, as on Lichess, while your next move is the only good one, so a check that only works with its

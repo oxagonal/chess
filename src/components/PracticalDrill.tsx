@@ -53,6 +53,8 @@ export interface PracticalProps {
    * try), nothing said about it coming back, and the way back named.
    */
   practice?: { backLabel: string; goalText?: string };
+  /** The way back's name when it isn't Endgames (one of Solve again's endgames: Solve again). Recorded as usual. */
+  backLabel?: string;
 }
 
 interface Ply {
@@ -85,7 +87,7 @@ function boardEnd(pos: Chess, hist: Ply[], you: Color, goal: 'win' | 'draw'): Pr
   return goal === 'draw' ? { result: 'done', why: `${drawn}: drawn. You held it.` } : { result: 'slipped', why: `${drawn}: it’s a draw, and the win is gone.` };
 }
 
-export function PracticalDrill({ drill, onBack, onNext, hasNext, practice }: PracticalProps) {
+export function PracticalDrill({ drill, onBack, onNext, hasNext, practice, backLabel }: PracticalProps) {
   const settings = useSettings();
   const start = useMemo(() => startOf(drill.fen), [drill.fen]);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -97,13 +99,13 @@ export function PracticalDrill({ drill, onBack, onNext, hasNext, practice }: Pra
     return (
       <div className="col" style={{ gap: 10 }}>
         <button className="small" onClick={onBack} style={{ alignSelf: 'flex-start' }}>
-          ← {practice?.backLabel ?? 'Endgames'}
+          ← {practice?.backLabel ?? backLabel ?? 'Endgames'}
         </button>
         <div className="panel">This position can’t be played: it isn’t a legal position that’s still going.</div>
       </div>
     );
   if (!quizDone) return <LineQuiz start={start} line={drill.line!} title={drill.title} onDone={() => setQuizDone(true)} onSkip={() => setQuizDone(true)} />;
-  return <Practical key={drill.fen} start={start} drill={drill} elo={settings.endgameElo} timedOn={settings.endgameClock} phone={phone} boardSize={boardSize} onBack={onBack} onNext={onNext} hasNext={hasNext} practice={practice} />;
+  return <Practical key={drill.fen} start={start} drill={drill} elo={settings.endgameElo} timedOn={settings.endgameClock} phone={phone} boardSize={boardSize} onBack={onBack} onNext={onNext} hasNext={hasNext} practice={practice} backLabel={backLabel} />;
 }
 
 function Practical({
@@ -117,10 +119,11 @@ function Practical({
   onNext,
   hasNext,
   practice,
+  backLabel: backName,
 }: PracticalProps & { start: Chess; elo: number; timedOn: boolean; phone: boolean; boardSize: ReturnType<typeof useBoardScale> }) {
   const you = start.turn;
   const goalText = practice?.goalText ?? `${sideName(you)} to play and ${drill.goal}`;
-  const backLabel = practice?.backLabel ?? 'Endgames';
+  const backLabel = practice?.backLabel ?? backName ?? 'Endgames';
   const reviewing = (drill.progress?.tries ?? 0) > 0;
   const [asked, setAsked] = useState(!reviewing);
   const [line, setLine] = useState<Ply[]>([{ pos: start }]);
@@ -148,7 +151,9 @@ function Practical({
   const layout = useBoardLayout();
   // Today's study, for the hand-off once it's over: with the part done, on to today's next part (as at the end of
   // every exercise); else on to the next drill.
-  const today = useTodayOn('study');
+  // (An endgame from your own games belongs to your games' part of the day; the rest to study.)
+  const part = drill.game ? 'games' : 'study';
+  const today = useTodayOn(part);
   const handOn = over && !!today?.partDone;
 
   useEffect(() => {
@@ -350,7 +355,7 @@ function Practical({
       {over && drill.game && (
         <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />
       )}
-      {over && (handOn ? <TodayNext after="study" panel button={false} className="pz-part-done" /> : <TodayNext after="study" className="small" />)}
+      {over && (handOn ? <TodayNext after={part} panel button={false} className="pz-part-done" /> : <TodayNext after={part} className="small" />)}
     </>
   );
   const helpButtons = [
@@ -429,7 +434,7 @@ function Practical({
   // The frame's bar, the same on every exercise screen (Study lit: practice from Positional is study too).
   const frameBar = (
     <FrameBar
-      part="study"
+      part={part}
       back={{ label: backLabel, onClick: onBack }}
       title={`Endgame · ${drill.title}`}
       extras={<ClockFace clock={clock} running={playing && yourTurn} />}
@@ -484,7 +489,7 @@ function Practical({
           say={say}
           main={
             <>
-              {handOn && <TodayContinue after="study" className="btn primary small" />}
+              {handOn && <TodayContinue after={part} className="btn primary small" />}
               {over && hasNext && (
                 <button className={`small ${handOn ? '' : 'primary'}`} onClick={onNext}>
                   {handOn ? 'Next drill' : 'Next ▸'}

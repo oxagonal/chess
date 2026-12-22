@@ -1,5 +1,5 @@
 /**
- * Win back your points (beta): what a game cost, the way soccer counts expected goals. Three numbers a
+ * Your points to win back: what a game cost, the way soccer counts expected goals. Three numbers a
  * game, all from the computer review's win chances (Lichess's curve, winChanceOf) and counted after the
  * opening (Lichess's division of the game):
  *
