@@ -1,4 +1,4 @@
-import Dexie, { type EntityTable } from 'dexie';
+import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { Collection, CoverageResult, Player, PlayerGame, PositionStats, PuzzleAttempt, Repertoire, RepMove, ReviewCard, ReviewLogEntry, StoredGame, Activity, OpeningNickname, StructureNote } from '../lib/types';
 import { migrateCardRows } from '../lib/chapters';
 import { trackChanges } from './changes';
@@ -148,11 +148,19 @@ export function openDb(name = 'chess-prep'): ChessDB {
   db.version(14).stores({ videoTags: 'id' });
   // Endgame tries kept, with your moves judged and your answers (lib/endgameTries).
   db.version(15).stores({ endgameTries: 'id, drillId, at' });
+  // Games by when you marked them reviewed: Home's Today counts today's reviews without reading every game.
+  db.version(16).stores({ games: 'id, playedAt, source, account, userColor, reviewedAt' });
   trackChanges(db);
   return db;
 }
 
 export const db: ChessDB = openDb();
+
+/**
+ * 1 if the table has a row, else 0, from one row: a count, even of limit(1), counts every row (all your games
+ * took 20 ms). (One row, not one key: a live query of keys alone doesn't run again when a row is added.)
+ */
+export const anyRows = (table: Table) => table.limit(1).toArray().then((rows) => Math.min(1, rows.length));
 
 export function uid(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID().slice(0, 12);

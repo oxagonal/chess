@@ -1,6 +1,5 @@
-import { useMemo } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
+import { keepFor, sharedRead } from './live';
 import { patchSettings } from '../lib/settingsMerge';
 import { DEFAULT_STOP_RULE, type StopRule } from '../lib/stopRule';
 import { DEEPER } from '../lib/coverage';
@@ -384,9 +383,14 @@ export function useHideRatings(): boolean {
   return useSettings().hideRatings;
 }
 
+/** The settings, read once for everything on screen (db/live). */
+const liveSettings = sharedRead(getSettings);
+const NOT_LOADED = { ...DEFAULT_SETTINGS, loaded: false };
+const loadedSettings = keepFor((s: AppSettings) => ({ ...s, loaded: true }));
+
 export function useSettings(): AppSettings & { loaded: boolean } {
-  const s = useLiveQuery(getSettings, []);
+  const s = liveSettings.use();
   // The same object until the settings change: what's worked out from them (a scope, its union graph)
   // isn't worked out again on every render.
-  return useMemo(() => (s ? { ...s, loaded: true } : { ...DEFAULT_SETTINGS, loaded: false }), [s]);
+  return s ? loadedSettings(s) : NOT_LOADED;
 }

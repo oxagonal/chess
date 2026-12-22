@@ -13,10 +13,10 @@
  */
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db';
+import { anyRows, db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { loadTrainCounts } from '../db/training';
-import { startOfToday, useLearnedToday, useNow } from '../hooks';
+import { startOfToday, useLearnedToday, useNow, useTrainCounts } from '../hooks';
 import { dayTargets, fmtDuration, gameDurationMs, planTotals, weekStart, weekday, THIRD_LABEL, THIRDS, TOPIC_LABEL } from '../lib/plan';
 import type { Third } from '../lib/types';
 import { href } from '../router';
@@ -97,7 +97,7 @@ const isGameMistake = (a: { themes?: string[] }) => !!a.themes?.includes('your g
 export function useToday(): TodayStep[] | undefined {
   const settings = useSettings();
   const now = useNow(60_000);
-  const toTrain = useLiveQuery(() => loadTrainCounts(now), [now]);
+  const toTrain = useTrainCounts(now);
   const learnedToday = useLearnedToday();
   // Games to review: the Games tab's period, at the speeds you train at (the same as "Done reviewing" offers next).
   const toReview = useGamesToReview();
@@ -116,17 +116,19 @@ export function useToday(): TodayStep[] | undefined {
   const speeds = settings.trainingSpeeds;
   const data = useLiveQuery(async () => {
     const today = startOfToday();
-    const [cards, activity, played, endgames, reviewedGames, anyGame, puzzlesToday, logsToday, notes] = await Promise.all([
-      db.tacticCards.where('due').belowOrEqual(now).filter((c) => !c.retired).toArray(),
+    const [due, activity, played, endgames, reviewedGames, anyGame, puzzlesToday, logsToday, notes] = await Promise.all([
+      db.tacticCards.where('due').belowOrEqual(now).toArray(),
       db.activity.where('start').aboveOrEqual(today).toArray(),
       db.games.where('playedAt').aboveOrEqual(today).toArray(),
       db.endgames.toArray(),
-      db.games.filter((g) => (g.reviewedAt ?? 0) >= today).count(),
-      db.games.limit(1).count(),
+      db.games.where('reviewedAt').aboveOrEqual(today).count(),
+      anyRows(db.games),
       db.puzzleLog.where('startedAt').aboveOrEqual(today).toArray(),
       db.reviewLog.where('reviewedAt').aboveOrEqual(today).toArray(),
       db.structureNotes.toArray(),
     ]);
+    // (Read whole and sorted out here: a filter reads a row at a time, each behind everything else Home reads.)
+    const cards = due.filter((c) => !c.retired);
     const time: Record<Third, number> = { tactics: 0, games: 0, study: 0 };
     for (const a of activity) time[a.third] += a.ms;
     // Games you played count toward your games' third (as on the Plan tab).
@@ -476,7 +478,8 @@ function useTomorrow(on: boolean): string | undefined {
   return useLiveQuery(async () => {
     if (!on) return undefined;
     const end = startOfToday() + 2 * 86_400_000;
-    const [cards, train] = await Promise.all([db.tacticCards.where('due').below(end).filter((c) => !c.retired).count(), loadTrainCounts(end - 1)]);
+    const [due, train] = await Promise.all([db.tacticCards.where('due').below(end).toArray(), loadTrainCounts(end - 1)]);
+    const cards = due.filter((c) => !c.retired).length;
     const parts = [cards ? `${cards} to solve again` : '', train.all.due ? `${plural(train.all.due, 'opening move')} due` : ''].filter(Boolean);
     return parts.length ? `Tomorrow: ${parts.join(', ')}` : 'Nothing comes due tomorrow';
     // (Today's misses come back from tomorrow, so they're in it.)
@@ -502,10 +505,15 @@ function RowBoard({ s, kept }: { s: TodayStep; kept?: KeptBoard }) {
   );
 }
 
-/** At the top of Home: the day's thirds, a row each with its position, and one big button for the next. */
-export function TodayCard() {
+/** At the top of Home: the day's thirds, a row each with its position, and one big button for the next. `onShown`: once it's on screen. */
+export function TodayCard({ onShown }: { onShown?: () => void } = {}) {
   const steps = useToday();
   const kept = useKeptBoards(steps);
+  const shown = !!steps;
+  useEffect(() => {
+    if (shown) onShown?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
   const allDone = !!steps && steps.every((s) => s.done || s.idle);
   const tomorrow = useTomorrow(allDone);
   if (!steps) return <div className="hero today-card" style={{ minHeight: 120 }} />;

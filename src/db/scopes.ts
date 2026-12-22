@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { updateSettings, useSettings, type AppSettings } from './settings';
+import { chaptersByColor, liveChapters, liveCollections } from './live';
 import { trainable, unionGraph } from '../lib/chapters';
 import type { Color } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
@@ -88,9 +89,9 @@ export async function setScopeTarget(scope: Scope, n: number) {
 
 /** Live list of chapters and repertoires. */
 export function useChaptersAndSets(): { chapters?: Chapter[]; collections?: Collection[] } {
-  const chapters = useLiveQuery(() => db.repertoires.orderBy('color').toArray(), []);
-  const collections = useLiveQuery(() => db.collections.toArray(), []);
-  return { chapters, collections };
+  const chapters = liveChapters.use();
+  const collections = liveCollections.use();
+  return { chapters: chapters && chaptersByColor(chapters), collections };
 }
 
 /**

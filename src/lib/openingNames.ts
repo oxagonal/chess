@@ -3,7 +3,8 @@
  * replayed once, so a position gets its name however it's reached.
  */
 import type { Position } from 'chessops/chess';
-import { playSan, START_KEY, startPos } from './chess';
+import { parseSan } from 'chessops/san';
+import { keyOf, START_KEY, startPos } from './chess';
 
 /** Position key → opening name, e.g. "Sicilian Defense: Four Knights Variation"; `eco` → its ECO code (B45). */
 export class OpeningIndex extends Map<string, string> {
@@ -31,6 +32,18 @@ export function buildOpeningIndex(entries: readonly (readonly [string, string, s
 type Reached = { pos: Position; key: string } | null;
 
 /**
+ * A book move, for the position it reaches (as playSan plays it, without writing the move out as SAN and UCI,
+ * which the index doesn't need: a third of the time it took on every Home).
+ */
+function reach(pos: Position, san: string): Reached {
+  const move = parseSan(pos, san.replace(/[!?]+$/g, '').replace(/^\d+\.+/, '').trim());
+  if (!move) return null;
+  const next = pos.clone();
+  next.play(move);
+  return { pos: next, key: keyOf(next) };
+}
+
+/**
  * Lines from..to into the index. The lines share most of their moves (37,700 moves, 8,800 positions):
  * each position is worked out once, by the moves leading to it, and reused.
  */
@@ -48,8 +61,7 @@ function addLines(index: OpeningIndex, entries: readonly (readonly [string, stri
       path = path ? `${path} ${san}` : san;
       let next = memo.get(path);
       if (next === undefined) {
-        const r = playSan(at.pos, san);
-        next = r ? { pos: r.pos, key: r.key } : null;
+        next = reach(at.pos, san);
         memo.set(path, next);
       }
       at = next;

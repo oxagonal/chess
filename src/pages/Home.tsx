@@ -1,16 +1,15 @@
-import { useMemo } from 'react';
+import { memo, startTransition, useMemo, useState } from 'react';
 import { TiltNote, WatchNote } from '../components/TiltNote';
 import { TodayCard, WeekPanel } from '../components/TodayCard';
 import { GettingStarted, Welcome } from '../components/GettingStarted';
 import { PracticeCreditNote } from '../components/PracticeCreditNote';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db';
+import { anyRows, db } from '../db/db';
 import { useSettings } from '../db/settings';
-import { useAllGraphs, useCards, useNow, useRecentGames, useRepertoires, startOfToday } from '../hooks';
+import { useAllGraphs, useCards, useNow, useRecentGames, useRepertoires, useTrainCounts, startOfToday } from '../hooks';
 import { GameRangeSelect } from '../components/GameRangeSelect';
 import { analyzeAsPlayed, summarize } from '../lib/prep';
 import { isMature, isNew } from '../lib/srs';
-import { loadTrainCounts, type TrainCounts } from '../db/training';
 import { Stat } from '../components/ui';
 import { href, navigate, scopeHref } from '../router';
 import { COLORS, colorName, useChaptersAndSets } from '../db/scopes';
@@ -31,27 +30,25 @@ const NO_CHAPTERS: Chapter[] = [];
 /** A chapter you know less of than this is listed under Needs work. */
 const NEEDS_WORK_BELOW = 0.9;
 
-export function HomePage() {
+/**
+ * (Kept from drawing again when only the app around it does, as its clock ticks: Home's own parts follow the
+ * clock themselves.)
+ */
+export const HomePage = memo(function HomePage() {
   const reps = useRepertoires();
   const cards = useCards();
-  const games = useRecentGames();
-  const allGameCount = useLiveQuery(() => db.games.count(), []);
-  const graphs = useAllGraphs();
+  // (Whether you have any games: counting them all read every game.)
+  const anyGames = useLiveQuery(() => anyRows(db.games), []);
   const settings = useSettings();
   const reviewsToday = useLiveQuery(() => db.reviewLog.where('reviewedAt').aboveOrEqual(startOfToday()).count(), []);
   const coverageCount = useLiveQuery(() => db.coverage.count(), []);
-  const puzzleCount = useLiveQuery(() => db.puzzleLog.limit(1).count(), []);
-  // What Review and Learn would take (not a due card of a move you've taken out of training).
-  const now = useNow();
-  const toTrain = useLiveQuery(() => loadTrainCounts(now), [now]);
+  const puzzleCount = useLiveQuery(() => anyRows(db.puzzleLog), []);
+  // The rest of Home waits until Today is on screen: what it reads and works out (each color's lines, your
+  // games against your prep, the opening names) used to hold Today up.
+  const [todayShown, setTodayShown] = useState(false);
 
-  const recent = useMemo(() => {
-    if (!games || !graphs) return undefined;
-    const results = new Map(games.map((g) => [g.id, analyzeAsPlayed(g, graphs)]));
-    return summarize(games, results);
-  }, [games, graphs]);
-
-  if (!reps || !cards || !toTrain) return null;
+  // (Today doesn't wait for the counts of the color cards beside it: it reads its own.)
+  if (!reps || !cards || anyGames === undefined || puzzleCount === undefined || coverageCount === undefined) return null;
   const mature = cards.filter(isMature).length;
   const learned = cards.filter((c) => !isNew(c)).length;
 
@@ -59,9 +56,9 @@ export function HomePage() {
   const guide = {
     chapters: reps.length,
     learned,
-    games: allGameCount ?? 0,
-    puzzles: puzzleCount ?? 0,
-    coverage: coverageCount ?? 0,
+    games: anyGames,
+    puzzles: puzzleCount,
+    coverage: coverageCount,
   };
   const allDone = guide.chapters > 0 && guide.learned > 0 && guide.games > 0 && guide.puzzles > 0 && guide.coverage > 0;
   // First on Home until the first moves are learned (a chapter made, or the sample, shouldn't send it down
@@ -72,7 +69,7 @@ export function HomePage() {
 
   // The rest of Home, beside Today on a computer (under it on a phone).
   const guideLater = !guideFirst && !allDone && !settings.hideGettingStarted;
-  const side = guideLater || reps.length > 0 || !!allGameCount || learned > 0;
+  const side = guideLater || reps.length > 0 || !!anyGames || learned > 0;
 
   return (
     <div className={`home ${side && today ? 'two-col' : ''}`}>
@@ -88,44 +85,20 @@ export function HomePage() {
             Or just warm up: <a href={href('puzzles', { go: 'new', as: 'run', start: '1' })}>a puzzle run →</a>
           </p>
         )}
-        {today && <TodayCard />}
+        {/* (Once Today is up, the rest is drawn in a transition, a piece at a time: Today's boards still come in meanwhile.) */}
+        {today && <TodayCard onShown={() => startTransition(() => setTodayShown(true))} />}
         {/* (The time-based 1/3 split, by the week: under Today, with Plan for the detail.) */}
         {today && <WeekPanel />}
       </div>
 
-      {side && (
+      {side && (todayShown || !today) && (
         <div className="col home-side">
           {guideLater && <GettingStarted {...guide} />}
 
-          {reps.length > 0 && <RepertoireAtAGlance toTrain={toTrain} />}
+          {reps.length > 0 && <RepertoireAtAGlance />}
 
           {/* (No games yet: the guide's Bring in your games, and Today's row, say so.) */}
-          {!!allGameCount && (
-            <div className="panel">
-              <h2>Recent games vs your prep</h2>
-              {!recent || recent.games === 0 ? (
-                <div className="row">
-                  <p className="muted">No games in this period.</p>
-                  <GameRangeSelect />
-                </div>
-              ) : (
-                <>
-                  <GameRangeSelect count={recent.games} />
-                  <div className="grid3">
-                    <Stat value={recent.byKind['you-deviated']} label="Forgot prep" />
-                    <Stat value={recent.byKind['opponent-deviated']} label="They left your prep" />
-                    <Stat value={(recent.avgBookPlies / 2).toFixed(1)} label="Avg moves in book" />
-                  </div>
-                  {recent.forgotten.length > 0 && (
-                    <p style={{ marginTop: 10 }}>
-                      Most-forgotten: <b>{recent.forgotten[0].expected.join(', ')}</b> ({recent.forgotten[0].count}×).{' '}
-                      <a href={href('games')}>See all</a>
-                    </p>
-                  )}
-                </>
-              )}
-            </div>
-          )}
+          {!!anyGames && <RecentVsPrep />}
           {learned > 0 && (
             <div className="muted small home-tally" title="Mature: reviewed 3+ weeks apart">
               {learned} moves learned · {mature} mature · {reviewsToday ?? 0} reviews today
@@ -135,15 +108,55 @@ export function HomePage() {
       )}
     </div>
   );
+});
+
+/** Your games in the Games tab's period against your prep: how often you forgot it, they left it, how long you stayed in it. */
+function RecentVsPrep() {
+  const games = useRecentGames();
+  const graphs = useAllGraphs();
+  const recent = useMemo(() => {
+    if (!games || !graphs) return undefined;
+    const results = new Map(games.map((g) => [g.id, analyzeAsPlayed(g, graphs)]));
+    return summarize(games, results);
+  }, [games, graphs]);
+  return (
+    <div className="panel">
+      <h2>Recent games vs your prep</h2>
+      {!recent || recent.games === 0 ? (
+        <div className="row">
+          <p className="muted">No games in this period.</p>
+          <GameRangeSelect />
+        </div>
+      ) : (
+        <>
+          <GameRangeSelect count={recent.games} />
+          <div className="grid3">
+            <Stat value={recent.byKind['you-deviated']} label="Forgot prep" />
+            <Stat value={recent.byKind['opponent-deviated']} label="They left your prep" />
+            <Stat value={(recent.avgBookPlies / 2).toFixed(1)} label="Avg moves in book" />
+          </div>
+          {recent.forgotten.length > 0 && (
+            <p style={{ marginTop: 10 }}>
+              Most-forgotten: <b>{recent.forgotten[0].expected.join(', ')}</b> ({recent.forgotten[0].count}×).{' '}
+              <a href={href('games')}>See all</a>
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  );
 }
 
 /** Each color at a glance: how much you know well, what's due, and the chapters that need work. */
-function RepertoireAtAGlance({ toTrain }: { toTrain: Record<Color, TrainCounts> }) {
+function RepertoireAtAGlance() {
+  // What Review and Learn would take (not a due card of a move you've taken out of training).
+  const now = useNow();
+  const toTrain = useTrainCounts(now);
   const { chapters, collections } = useChaptersAndSets();
   // What your recent games say to do (the overview's From your games): its first place, per color.
   const prepGames = usePrepGames(chapters ?? NO_CHAPTERS);
   const rows = useInboxRows(chapters ? prepGames : undefined);
-  if (!chapters || !collections) return null;
+  if (!chapters || !collections || !toTrain) return null;
   const colors = COLORS.filter((c) => chapters.some((ch) => ch.color === c));
   return (
     <div className="grid2">

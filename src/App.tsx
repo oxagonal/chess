@@ -1,11 +1,10 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
-import { loadDueCount } from './db/training';
 import { endgameDue } from './services/exercises';
 import { currentTrainSession } from './services/trainSession';
 import { setDueBadge } from './services/appBadge';
-import { useNow, useWatchCheck } from './hooks';
+import { useNow, useTrainCounts, useWatchCheck } from './hooks';
 import { useSettings } from './db/settings';
 import { useRoute, href, scopeHref, type Route } from './router';
 import { HomePage } from './pages/Home';
@@ -214,14 +213,19 @@ export function App() {
   // Phones: the main buttons on the right, for your right thumb.
   const { thumbRight, tabBadges } = useSettings();
   // What a review would actually have — not a due card of a move you've taken out of training.
-  const due = useLiveQuery(() => loadDueCount(now), [now]);
+  const due = useTrainCounts(now)?.all.due;
   // Due today, by where it is: missed puzzles (Tactics), your games' mistakes (Games), endgame drills
   // (Study's Endgames; reviews, `due`, are Study's Openings).
   const counts = useLiveQuery(async () => {
-    const cards = await db.tacticCards.where('due').belowOrEqual(now).filter((c) => !c.retired).toArray();
-    const endgames = await db.endgames.filter((p) => endgameDue(p, now)).count();
-    // Your plans for pawn structures due for recall (Study's Positional).
-    const notes = await db.structureNotes.where('due').belowOrEqual(now).count();
+    // (Read whole and sorted out here: a filter reads a row at a time, each waiting behind the page's other reads.)
+    const [due, progress, notes] = await Promise.all([
+      db.tacticCards.where('due').belowOrEqual(now).toArray(),
+      db.endgames.toArray(),
+      // Your plans for pawn structures due for recall (Study's Positional).
+      db.structureNotes.where('due').belowOrEqual(now).count(),
+    ]);
+    const cards = due.filter((c) => !c.retired);
+    const endgames = progress.filter((p) => endgameDue(p, now)).length;
     return { puzzles: cards.filter((c) => c.source !== 'game').length, mistakes: cards.filter((c) => c.source === 'game').length, endgames, notes };
   }, [now]);
   const homeCount = (due ?? 0) + (counts ? counts.puzzles + counts.mistakes + counts.endgames + counts.notes : 0);

@@ -27,7 +27,8 @@ src/
     videoMatch.ts   which videos are about a line: opening names, moves, pawn structure
     videoTags.ts    follow-along tags: positions stamped with a video's time as it plays, and finding them
     speedrunAlign.ts  which speedrun video a game is in, and where (links, then lining up the times)
-  db/             Dexie (IndexedDB) schema, settings, repertoire mutations, change stamps for sync
+  db/             Dexie (IndexedDB) schema, settings, repertoire mutations, change stamps for sync; live.ts:
+                  the reads everything on screen shares (chapters, moves, cards, settings…), read once
   services/       network + persistence glue: explorer cache, game sync, coverage runner, backup,
                   device sync (cloudSync.ts) through your account (account.ts: Sign in with Lichess;
                   syncFiles.ts: the synced copy's groups of rows), the YouTube index (youtube.ts, its own database,
@@ -94,5 +95,17 @@ background, so a tab still opens at once and the service worker has them for off
 is in is rendered as it is, not through Suspense (which holds a fallback for 300 ms). To measure opening:
 `node scripts/bench-load.cjs` against `vite preview` of a build (100 loads as a returning user, the CPU slowed
 4x: Home's content in 563 ms instead of 611, script 289 ms instead of 310).
+
+Home's own reads: the tables most of the app wants (your chapters, moves, cards, repertoires, coverage runs,
+the settings) are each read once and shared by everything on screen, live (`src/db/live.ts`), with what's
+worked out from them (graphs, the counts of what's due) kept while they stay the same arrays; so the clock
+ticking only counts again. A query that filters (`.filter()`, `anyOf`) reads a row at a time, each waiting its
+turn behind everything else the page reads, so Home reads whole ranges and sorts them out itself; a count reads
+every row too (`anyRows` in `src/db/db.ts` asks whether there's one). Today comes first: the rest of Home is
+drawn once it's up. To measure: `node scripts/bench-home.cjs` (seeds a made-up heavy or new profile, then
+times 100 loads of Home: Today shown, its boards filled, the page settled, the long tasks; and the main
+thread's work as the clock ticks and after a write). With 3,000 reviewed games and 1,500 moves (a production
+build, the median of 100 loads): Today in 258 ms instead of 1,037, its boards filled in 312 instead of 1,037,
+and a minute of Home left open 123 ms of the main thread instead of 530.
 
 [← Back to the README](../README.md)

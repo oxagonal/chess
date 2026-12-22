@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { byPressing, commonestStructure, drillPick, endgamePick, gapPick, notePick, structurePick, studyFocusOf, type DueCard } from '../lib/studyPick';
+import { byPressing, commonestStructure, drillPick, endgamePick, gapPick, notePick, openingPick, structurePick, studyFocusOf, type DueCard } from '../lib/studyPick';
+import { RepGraph } from '../lib/graph';
 import { keyFromFen, startPos, playSan, fenOf } from '../lib/chess';
 import type { EndgameProgress } from '../lib/endgame';
 import type { HeldStructure } from '../lib/structureKey';
@@ -80,6 +81,43 @@ describe('an opening position to add to', () => {
 
   it('leaves out a line that isn’t legal', () => {
     expect(gapPick({ color: 'white', path: ['e4', 'e4'], san: 'e4' })).toBeUndefined();
+  });
+});
+
+describe('the opening position Today shows', () => {
+  // A White chapter: 1.e4 c5 2.Nf3 (your moves: e4, Nf3).
+  const moves = [
+    { san: 'e4', from: [] as string[] },
+    { san: 'c5', from: ['e4'] },
+    { san: 'Nf3', from: ['e4', 'c5'] },
+  ].map(({ san, from }) => {
+    const before = keyFromFen(fenOf(after(from)));
+    const pos = after([...from, san]);
+    return { id: `w|${before}|${san}`, repId: 'w', fromKey: before, toKey: keyFromFen(fenOf(pos)), san, uci: playSan(after(from), san)!.uci, mine: from.length % 2 === 0, createdAt: NOW };
+  });
+  const graph = new RepGraph('white', moves);
+  const cardOf = (i: number, lapses = 0, due = NOW - DAY) => ({ id: `${moves[i].fromKey}|${moves[i].san}`, color: 'white' as const, fromKey: moves[i].fromKey, due, lapses });
+  const gap = { color: 'white' as const, path: ['e4', 'e5'], san: 'e5' };
+
+  it('drills the most pressing review that’s due in your lines, without asking for the gaps', () => {
+    let asked = false;
+    const pick = openingPick([cardOf(0), cardOf(2, 1)], new Map(), (c) => (c === 'white' ? graph : undefined), () => ((asked = true), [gap]))!;
+    expect(pick.go).toEqual({ to: 'review', color: 'white', at: moves[2].fromKey });
+    expect(pick.caption).toBe('Your move after 1...c5: due to review');
+    expect(asked).toBe(false);
+  });
+
+  it('takes the misses in the log into account', () => {
+    const pick = openingPick([cardOf(0), cardOf(2, 1)], new Map([[cardOf(0).id, 3]]), () => graph, () => [])!;
+    expect(pick.go).toEqual({ to: 'review', color: 'white', at: moves[0].fromKey });
+  });
+
+  it('else the first gap that plays: a due card no chapter has, or a color without a graph, doesn’t count', () => {
+    const stray = { id: 'k|Nc3', color: 'white' as const, fromKey: 'k', due: NOW, lapses: 5 };
+    const black = { ...cardOf(0), id: 'b', color: 'black' as const };
+    const pick = openingPick([stray, black], new Map(), (c) => (c === 'white' ? graph : undefined), () => [{ color: 'white', path: ['e4', 'e4'], san: 'e4' }, gap])!;
+    expect(pick.go).toEqual({ to: 'builder', color: 'white', line: ['e4', 'e5'] });
+    expect(openingPick([], new Map(), () => graph, () => [])).toBeUndefined();
   });
 });
 
