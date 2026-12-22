@@ -407,3 +407,41 @@ describe('signing in and out', () => {
     expect(await db.repertoires.count()).toBe(1);
   });
 });
+
+describe('the account size limit and made-up sessions', () => {
+  const signIn = async (acct: Account) => {
+    const r = await acct.fetch(new Request('https://account/signin', { method: 'POST', body: JSON.stringify({ id: 'someone', username: 'someone' }) }));
+    return { authorization: `Bearer ${((await r.json()) as { session: string }).session}` };
+  };
+
+  it('holds against many saves just under the old "big upload" size, the 1-in-100 tidy one included', async () => {
+    const acct = new Account({ storage: sqliteStorage() });
+    const auth = await signIn(acct);
+    const piece = 'x'.repeat(999_000);
+    const groups: Record<string, { enc: 'json'; h: string; n: number }> = {};
+    let version: string | null = null;
+    let refused: number | undefined;
+    for (let i = 0; i < 80; i++) {
+      const g = `g${i}`;
+      const h = `h${String(i).padStart(10, '0')}`;
+      groups[g] = { enc: 'json', h, n: 1 };
+      const res = await acct.fetch(new Request('https://account/write', { method: 'POST', headers: auth, body: JSON.stringify({ expected: version, manifest: { format: 3, savedAt: 1, groups }, chunks: { [`${g}@${h}.0`]: piece } }) }));
+      if (res.status === 413) {
+        refused = i;
+        break;
+      }
+      version = ((await res.json()) as { version: string }).version;
+    }
+    // Refused once the next piece would take it past 64 MB (64 of them fit).
+    expect(refused).toBe(64);
+  });
+
+  it('a made-up session or stop key for a name that never signed in leaves no account behind', async () => {
+    const storage = sqliteStorage();
+    const acct = new Account({ storage });
+    const res = await acct.fetch(new Request('https://account/head', { headers: { authorization: `Bearer nobody.${'a'.repeat(43)}` } }));
+    expect(res.status).toBe(401);
+    expect((await acct.fetch(new Request('https://account/stop-rule?key=abcdefghijklmnop'))).status).toBe(404);
+    expect(storage.dump()).toBe('');
+  });
+});

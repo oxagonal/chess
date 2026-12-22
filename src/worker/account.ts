@@ -131,6 +131,11 @@ export class Account {
     this.ready = true;
   }
 
+  /** The tables are there: someone signed in here (and hasn't deleted the account). */
+  private exists(): boolean {
+    return this.q("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'sessions'").length > 0;
+  }
+
   private meta<T>(k: string): T | undefined {
     const [row] = this.q('SELECT v FROM meta WHERE k = ?', k);
     return row ? (JSON.parse(row.v as string) as T) : undefined;
@@ -145,6 +150,9 @@ export class Account {
   async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
     const action = url.pathname.slice(1);
+    // (Nothing is made for a request that isn't a sign-in until it's known to be someone's: a made-up session or
+    // stop key for a name that never signed in leaves no account behind.)
+    if (action !== 'signin' && !this.ready && !this.exists()) return action === 'stop-rule' ? fail(404, 'not found') : fail(401, 'signed out');
     this.schema();
     try {
       // From the Worker, once it has checked the Lichess token: a new session for this device.
@@ -256,24 +264,55 @@ export class Account {
     return Number(row?.total ?? 0);
   }
 
-  /** Validate pieces to store: keys, sizes; the account's size limit after big uploads and now and then (`check`). */
-  private pieces(chunks: unknown, check: boolean): [string, string][] | Response {
+  /**
+   * Every piece's size together: kept as pieces come and go (counted from the table once, when it isn't kept
+   * yet), so the account's size limit is checked on every save without reading the whole table.
+   */
+  private total(): number {
+    const kept = this.meta<number>('bytes');
+    if (kept !== undefined) return kept;
+    const n = this.storedBytes();
+    this.setMeta('bytes', n);
+    return n;
+  }
+  private addBytes(d: number) {
+    if (d) this.setMeta('bytes', this.total() + d);
+  }
+  private has(key: string): boolean {
+    return this.q('SELECT 1 FROM chunks WHERE key = ?', key).length > 0;
+  }
+  /** A piece stored (counted), or only its time moved on when it's there already (the same key: the same contents). */
+  private storePiece(k: string, data: string, now: number, live: 0 | 1) {
+    if (this.has(k)) this.q('UPDATE chunks SET at = ?, live = MAX(live, ?) WHERE key = ?', now, live, k);
+    else {
+      this.q('INSERT INTO chunks (key, data, size, at, live) VALUES (?, ?, ?, ?, ?)', k, data, data.length, now, live);
+      this.addBytes(data.length);
+    }
+  }
+  private dropPiece(k: string) {
+    const [row] = this.q('SELECT size FROM chunks WHERE key = ?', k);
+    if (!row) return;
+    this.q('DELETE FROM chunks WHERE key = ?', k);
+    this.addBytes(-Number(row.size));
+  }
+
+  /** Validate pieces to store: keys, sizes, and the account's size limit (what's new counts: pieces it has cost nothing). */
+  private pieces(chunks: unknown): [string, string][] | Response {
     if (chunks === undefined) return [];
     if (!chunks || typeof chunks !== 'object') return fail(400, 'bad request');
     const out = Object.entries(chunks as Record<string, unknown>);
     if (out.length > MAX_GROUPS) return fail(400, 'bad request');
-    let size = 0;
+    let fresh = 0;
     for (const [k, v] of out) {
       if (!KEY.test(k) || typeof v !== 'string' || v.length > MAX_CHUNK_CHARS) return fail(400, 'bad piece');
-      size += v.length;
+      if (!this.has(k)) fresh += v.length;
     }
-    if (size && (check || size > 1_000_000) && this.storedBytes() + size > MAX_ACCOUNT_BYTES) return fail(413, 'too big');
+    if (fresh && this.total() + fresh > MAX_ACCOUNT_BYTES) return fail(413, 'too big');
     return out as [string, string][];
   }
 
   private stage(pieces: [string, string][], now: number) {
-    for (const [k, data] of pieces)
-      this.q('INSERT INTO chunks (key, data, size, at, live) VALUES (?, ?, ?, ?, 0) ON CONFLICT(key) DO UPDATE SET at = excluded.at', k, data, data.length, now);
+    for (const [k, data] of pieces) this.storePiece(k, data, now, 0);
     // Leftovers, if the save never comes: tidied up at a later save.
     if (pieces.length) this.setMeta('uploads', now);
   }
@@ -283,7 +322,7 @@ export class Account {
    * them. A key stored already has the same contents: only its time is updated.
    */
   private put(body: { chunks?: unknown }): Response {
-    const pieces = this.pieces(body?.chunks, true);
+    const pieces = this.pieces(body?.chunks);
     if (pieces instanceof Response) return pieces;
     const now = this.now();
     this.storage.transactionSync(() => this.stage(pieces, now));
@@ -301,7 +340,7 @@ export class Account {
     const manifest = body.manifest as AccountManifest;
     const head = this.head();
     const tidy = (head.version + 1) % TIDY_EVERY === 0;
-    const pieces = this.pieces(body.chunks, tidy);
+    const pieces = this.pieces(body.chunks);
     if (pieces instanceof Response) return pieces;
     const now = this.now();
     return this.storage.transactionSync(() => {
@@ -315,16 +354,14 @@ export class Account {
         this.stage(pieces, now); // kept for the retry, so they needn't come again
         return fail(409, 'missing', { missing });
       }
-      for (const [k, data] of pieces) {
-        const live = after.has(k) ? 1 : 0;
-        this.q('INSERT INTO chunks (key, data, size, at, live) VALUES (?, ?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET at = excluded.at, live = excluded.live', k, data, data.length, now, live);
-      }
+      for (const [k, data] of pieces) this.storePiece(k, data, now, after.has(k) ? 1 : 0);
       for (const k of added) if (!sent.has(k)) this.q('UPDATE chunks SET live = 1 WHERE key = ?', k);
-      for (const k of before) if (!after.has(k)) this.q('DELETE FROM chunks WHERE key = ?', k);
+      for (const k of before) if (!after.has(k)) this.dropPiece(k);
       // Uploads for a save that never came (the only scan of the table: after uploads, and now and then).
       const uploads = this.meta<number>('uploads');
       if (tidy || (uploads !== undefined && now - uploads > UPLOAD_TTL_MS)) {
         this.q('DELETE FROM chunks WHERE live = 0 AND at < ?', now - UPLOAD_TTL_MS);
+        this.setMeta('bytes', this.storedBytes());
         if (uploads !== undefined && now - uploads > UPLOAD_TTL_MS) this.q('DELETE FROM meta WHERE k = ?', 'uploads');
       }
       const version = head.version + 1;
