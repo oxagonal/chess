@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyn
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
-import { useHideRatings, useSettings } from '../db/settings';
+import { updateSettings, useHideRatings, useSettings } from '../db/settings';
 import { lineTarget, markForgotten } from '../db/repertoire';
 import { sourcesOf } from '../lib/chapters';
 import { useAllGraphs, useGames, useNow, usePositionSearch } from '../hooks';
@@ -85,7 +85,7 @@ const names = (sources: GameSource[]) => sources.map((x) => SITE_NAME[x]).join('
  * tab looks by itself (no more than every 10 minutes, or a minute after a try that failed); a try
  * that failed says so. The accounts themselves are set in Settings.
  */
-function SyncLine() {
+function SyncLine({ hideEmpty = false }: { hideEmpty?: boolean }) {
   const settings = useSettings();
   const users: Partial<Record<GameSource, string>> = { lichess: settings.lichessUsername.trim(), chesscom: settings.chesscomUsername.trim() };
   const sources = (['lichess', 'chesscom'] as const).filter((x) => users[x]);
@@ -106,8 +106,9 @@ function SyncLine() {
   };
 
   if (!settings.loaded) return null;
+  // (No accounts: the list's place asks for them, or with games already, a line here.)
   if (!sources.length)
-    return (
+    return hideEmpty ? null : (
       <div className="sync-line muted small">
         To download your games, add your Lichess or Chess.com username in <a href={href('settings')}>Settings</a>.
       </div>
@@ -152,6 +153,46 @@ function SyncLine() {
       <button className="linklike small" onClick={() => void checkNow()}>
         {failed.length ? 'Try again' : 'Check now'}
       </button>
+    </div>
+  );
+}
+
+/**
+ * The Games tab with no games and no accounts yet: your usernames right here (as in Settings → Connections), and
+ * Bring in my games, which saves them and starts the download.
+ */
+function BringInGames() {
+  const settings = useSettings();
+  const [lichess, setLichess] = useState('');
+  const [chesscom, setChesscom] = useState('');
+  const go = async () => {
+    const patch = { ...(lichess.trim() ? { lichessUsername: lichess.trim() } : {}), ...(chesscom.trim() ? { chesscomUsername: chesscom.trim() } : {}) };
+    if (!Object.keys(patch).length) return;
+    // (The list's sync line then sees the accounts and looks for your games by itself.)
+    await updateSettings(patch);
+  };
+  if (!settings.loaded) return null;
+  return (
+    <div className="panel col bring-games">
+      <h2 style={{ margin: 0 }}>Where do you play?</h2>
+      <p className="muted" style={{ margin: 0 }}>
+        Your games show where they left your openings, and your mistakes come back as puzzles.
+      </p>
+      <label className="field">
+        <span>Lichess username</span>
+        <input value={lichess} onChange={(e) => setLichess(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} onKeyDown={(e) => e.key === 'Enter' && void go()} />
+      </label>
+      <label className="field">
+        <span>Chess.com username</span>
+        <input value={chesscom} onChange={(e) => setChesscom(e.target.value)} autoComplete="off" autoCapitalize="off" spellCheck={false} onKeyDown={(e) => e.key === 'Enter' && void go()} />
+      </label>
+      <button className="primary bring-games-go" disabled={!lichess.trim() && !chesscom.trim()} onClick={() => void go()}>
+        Bring in my games
+      </button>
+      <p className="muted small" style={{ margin: 0 }}>
+        Only your public games are read. <a href={href('settings', { go: 'set-connections' })}>Connect Lichess</a> in Settings for more: the full
+        explorer, and puzzles at your rating. Played over the board? <a href={href('games/new')}>Add a game</a>.
+      </p>
     </div>
   );
 }
@@ -454,7 +495,8 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
   const setFilter = (patch: Partial<GameFilters>) => replaceHash(href('games', withFilters(query, { ...f, ...patch })));
   const here = window.location.hash;
   useEffect(() => rememberGamesList(here), [here]);
-  const { gameRange: rangeSetting, trainingSpeeds } = useSettings();
+  const { gameRange: rangeSetting, trainingSpeeds, lichessUsername, chesscomUsername } = useSettings();
+  const hasAccounts = !!(lichessUsername.trim() || chesscomUsername.trim());
   // Opened from the explorer's 🔍: only games that reached its position (and played its move), over
   // the explorer's period, so the list matches the count you clicked.
   const at = query.get('at') ?? undefined;
@@ -560,11 +602,13 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
             + Over-the-board game
           </a>
         </div>
-        <SyncLine />
+        <SyncLine hideEmpty={games.length === 0} />
       </div>
       <GameMistakesCard />
       <WinBackCard />
-      {games.length === 0 ? (
+      {games.length === 0 && !hasAccounts ? (
+        <BringInGames />
+      ) : games.length === 0 ? (
         <Empty>
           No games yet. Once your Lichess or Chess.com username is in <a href={href('settings')}>Settings</a>, they download here, or{' '}
           <a href={href('games/new')}>add a game you played over the board</a>. Each one then shows where it left your prep, with a short

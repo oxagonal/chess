@@ -39,8 +39,10 @@ Puzzles, and the mistakes from your games as puzzles.
   on the puzzle while you tap or drag a move as things stand in your line; your line shows as
   numbered arrows along a color gradient (yours green to lime, theirs deep blue to sky blue), the latest at the bright end; other replies are optional branches ("same answer to every king move / every other
   reply" in two clicks). If Lichess's line goes another way, it's played to that reply and you answer it on
-  the board: find the rest and it's a soft pass (✓~), a wrong move a miss. Unchecking "Write the line first"
-  gives move-by-move solving. Afterwards the puzzle is a small study: the game from move 1 with the players'
+  the board: find the rest and it's a soft pass (✓~), a wrong move a miss. **Play / Write first**, in every
+  puzzle's header, switches to move-by-move solving and back (the same setting as "Write the line first" in
+  Tactics' settings; Write first stays the default). Switching restarts the puzzle on the board the other way, until
+  its result is in; after that it's for the next one. Afterwards the puzzle is a small study: the game from move 1 with the players'
   names, titles and ratings, Stockfish (at the top, where every board has it: on a phone the studio's row above
   the board with its bar upright on the board's left, as in the builder; on a computer the top of the column beside it), any move you like. After a miss: one tap for why (didn't see the
   move · missed their defense · miscalculated · didn't calculate far enough · misjudged the end · rushed), then you replay the solution

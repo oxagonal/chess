@@ -1,11 +1,13 @@
-import type { ReactNode } from 'react';
+import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
+import { useMediaQuery } from '../hooks';
+import { TOUCH_QUERY } from './BoardControls';
 import { ACTION_ICONS, STEP_ICONS } from './icons';
 import { MoreMenu } from './ui';
 import { HoldButton } from './HoldButton';
 
 /**
- * How the buttons around a phone's board are laid out (Settings → Board, and Home's Getting started). Every board
+ * How the buttons around a phone's board are laid out (Settings → Board, and asked on the first board: BoardLayoutAsk). Every board
  * that has them puts the same kinds of buttons in the same places: the step arrows, the main action (Check,
  * Show move, + Add line, Continue…), take back, the rarer ones and the menu.
  *
@@ -28,9 +30,51 @@ export const BOARD_LAYOUTS: { id: BoardLayout; name: string; line: string }[] = 
   { id: 'named', name: 'Named buttons', line: 'Every button named, in a bar along the bottom. Similar to the Chess.com app.' },
 ];
 
+/** The layout's id, as a board takes it (anything else is compact). */
+const layoutOf = (l: string | undefined): BoardLayout => (l === 'bar' || l === 'named' ? l : 'compact');
+
+/** For a board with buttons: the layout chosen. (Its being on screen is what asks for a choice the first time: BoardLayoutAsk.) */
 export function useBoardLayout(): BoardLayout {
   const l = useSettings().boardLayout;
-  return l === 'bar' || l === 'named' ? l : 'compact';
+  useEffect(() => {
+    boardsShown++;
+    tellBoards();
+    return () => {
+      boardsShown--;
+      tellBoards();
+    };
+  }, []);
+  return layoutOf(l);
+}
+
+/** How many boards with buttons are on screen. */
+let boardsShown = 0;
+const boardWatchers = new Set<() => void>();
+const tellBoards = () => boardWatchers.forEach((f) => f());
+const watchBoards = (f: () => void) => (boardWatchers.add(f), () => void boardWatchers.delete(f));
+
+/**
+ * The first time a board with buttons appears on a touch screen, before a layout has been chosen: a sheet over it
+ * with the three layouts, and Keep this one. A tap on either is the choice. Settings → Board later.
+ */
+export function BoardLayoutAsk() {
+  const s = useSettings();
+  const shown = useSyncExternalStore(watchBoards, () => boardsShown > 0);
+  const touch = useMediaQuery(TOUCH_QUERY);
+  if (!s.loaded || s.boardLayoutPicked || !shown || !touch) return null;
+  const current = BOARD_LAYOUTS.find((l) => l.id === layoutOf(s.boardLayout))!;
+  return (
+    <div className="bl-ask" role="dialog" aria-label="How the board's buttons look">
+      <div className="bl-ask-box col">
+        <b className="bl-ask-title">How should the board’s buttons look?</b>
+        <span className="muted small">Pick the one that looks easiest. Settings → Board changes it any time.</span>
+        <BoardLayoutChoice className="bl-ask-choice" />
+        <button className="primary" onClick={() => void updateSettings({ boardLayoutPicked: true })}>
+          Keep {current.name}
+        </button>
+      </div>
+    </div>
+  );
 }
 
 /** One of a board's buttons, described once and drawn for the layout chosen. */
@@ -353,8 +397,9 @@ export function LayoutPreview({ layout }: { layout: BoardLayout }) {
 }
 
 /** Choose the layout: three cards, each with a drawing of it, its name and a line on what it's like. */
-export function BoardLayoutChoice({ className = '' }: { className?: string }) {
-  const current = useBoardLayout();
+export function BoardLayoutChoice({ className = '', pick = true }: { className?: string; pick?: boolean }) {
+  // (Not useBoardLayout: a choice isn't a board, and shouldn't ask for itself.)
+  const current = layoutOf(useSettings().boardLayout);
   return (
     <div className={`bl-choice ${className}`} role="radiogroup" aria-label="The buttons around the board">
       {BOARD_LAYOUTS.map((l) => (
@@ -364,7 +409,7 @@ export function BoardLayoutChoice({ className = '' }: { className?: string }) {
           role="radio"
           aria-checked={current === l.id}
           className={`bl-option ${current === l.id ? 'active' : ''}`}
-          onClick={() => void updateSettings({ boardLayout: l.id, boardLayoutPicked: true })}
+          onClick={() => void updateSettings({ boardLayout: l.id, ...(pick ? { boardLayoutPicked: true } : {}) })}
         >
           <LayoutPreview layout={l.id} />
           <span className="bl-text">

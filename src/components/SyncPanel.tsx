@@ -49,7 +49,8 @@ function PrivacyNote() {
 }
 
 /**
- * Sync between devices: Sign in with Lichess (your account on Tabiya's server).
+ * Sync between devices: your account on Tabiya's server, signed in with your Lichess account (Turn on sync here,
+ * or Connect Lichess with "Also sync my devices").
  * `embedded`: drawn inside another panel (Settings → Connections) with a smaller heading.
  */
 export function SyncPanel({ embedded = false }: { embedded?: boolean }) {
@@ -64,7 +65,7 @@ export function SyncPanel({ embedded = false }: { embedded?: boolean }) {
   );
 }
 
-/** Signed in: who, when it last synced, Sign out and Delete account. Else the Sign in with Lichess button. */
+/** Signed in: who, when it last synced, Sign out and Delete account. Else Turn on sync (not a second green Lichess button). */
 function AccountSync({ st }: { st: SyncStatus }) {
   const login = useLichessLoginStatus();
   const [busy, setBusy] = useState(false);
@@ -133,8 +134,8 @@ function AccountSync({ st }: { st: SyncStatus }) {
         {error && <div className="note bad">{error}</div>}
         <p className="muted small">
           Repertoires, notes, training progress, games and settings sync by themselves when you open the app, about 20 seconds after you
-          change something, and when you switch away from it. To add a device, open Tabiya there → Settings → Sync and tap <i>Sign in with
-          Lichess</i>.
+          change something, and when you switch away from it. To add a device, open Tabiya there → Settings → Connections and tap{' '}
+          <i>Turn on sync</i>.
         </p>
         <PrivacyNote />
       </>
@@ -144,12 +145,12 @@ function AccountSync({ st }: { st: SyncStatus }) {
   return (
     <>
       <p className="muted small">
-        Use Tabiya on your phone, tablet and computer with the same repertoires, notes, training progress, games and settings: sign in with
-        your Lichess account (free) on each of them. That’s all.
+        Use Tabiya on your phone, tablet and computer with the same repertoires, notes, training progress, games and settings: turn on sync
+        on each of them. It signs in with your Lichess account (free); that’s all.
       </p>
       <div className="row">
-        <button className="primary" disabled={busy || !!st.signingIn || !!login.busy} onClick={() => void start()}>
-          {st.signingIn || login.busy ? 'Signing in…' : 'Sign in with Lichess'}
+        <button disabled={busy || !!st.signingIn || !!login.busy} onClick={() => void start()}>
+          {st.signingIn || login.busy ? 'Signing in…' : 'Turn on sync'}
         </button>
       </div>
       {st.notice && <div className="note">{st.notice}</div>}

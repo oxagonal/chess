@@ -192,11 +192,14 @@ export function EndgamesPage({ route }: PageProps) {
           </a>
         </div>
         <p className="muted small lead" style={{ margin: 0 }}>
-          Learn a short core of positions until you can play them cold, then spend your endgame time on real ones: from your own games, and positions
-          you add. With 7 pieces or fewer you play against perfect defense from Lichess’s tablebase; with more, against Stockfish at your chosen
-          strength, judged by the result. Each comes back later, sooner if it went wrong. Time here counts as study on the{' '}
-          <a href={href('plan')}>Plan</a> tab (your games’ endgames count as reviewing your games).
+          A short core until you can play it cold, then real endgames: from your games, and positions you add.
         </p>
+        <details className="how-it-works small muted">
+          <summary>How it works</summary>
+          With 7 pieces or fewer you play against perfect defense from Lichess’s tablebase; with more, against Stockfish at your chosen strength,
+          judged by the result. Each comes back later, sooner if it went wrong. Time here counts as study on the <a href={href('plan')}>Plan</a> tab
+          (your games’ endgames count as reviewing your games).
+        </details>
       </div>
 
       <div className="panel eg-hero">

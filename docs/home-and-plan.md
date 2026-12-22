@@ -2,23 +2,22 @@
 
 Where a session starts (Home), how the tabs are laid out, and the Plan tab: your week, the 1/3 split, game picks and the stop rule.
 
-- **Getting started** (Home) — for someone new: no account, everything stays in the browser. Five steps that tick
-  themselves off (make a first chapter, learn its moves, your accounts and rating, bring in your games, fill your
-  gaps), each opening to say how and with a button there (Settings opens at the right section). Before them it
-  asks how the buttons around the board should look on a phone or tablet: Compact, Bottom bar or Named buttons,
-  each drawn small (ticked once you pick; Settings → Board changes it; see [the board](board-and-phone.md)). A first chapter:
-  paste PGN with *Import* (each game becomes a chapter), or *+ New chapter* and play the moves in the builder,
-  then *+ Add line*; *Try a sample chapter* adds a small Italian Game and Caro-Kann to try everything on (deleted
-  like any chapter, from its ⋯ menu). The accounts step says what Connect Lichess does (sign in on lichess.org and
-  approve; no key to copy) and has buttons to Accounts and to your rating. *Optional extras*: sign in with Lichess to
-  sync your devices (Settings → Sync, then the same on each device), YouTube channels (signed in with Lichess, the
-  shared key does the rest), adding it to a phone's home screen, and where the data lives. It comes first on Home
-  until your first moves are learned, then after Today until its steps are done; Hide puts it away (Settings → Data
-  brings it back). The key guides themselves are where the keys go: Settings → Connections (Lichess, Chess.com,
-  Sign in with Lichess for sync) and Settings → YouTube videos (signed in with Lichess: add channels, *Agree and
-  update the index*; your own key is optional: a Google Cloud project, enable YouTube Data API v3, *Create
-  credentials → API key* restricted to this site and that API, paste the `AIza…` key). Pages with nothing in
-  them yet say what they're for and how to start.
+- **Welcome and Your first week** (Home) — for someone new: no account, everything stays in the browser. With no
+  chapters yet, Home opens on a short welcome with one green button, **Try a sample opening** (a small Italian Game
+  and Caro-Kann to try everything on, deleted like any chapter from its ⋯ menu), and beside it *Make my own* (Openings
+  with + New chapter open) and *Paste PGN* (Openings with Import open), then "Or just warm up: a puzzle run". Under
+  it, **Your first week**: five steps that tick themselves off (add an opening, learn its first moves, bring in your
+  games, solve your first puzzles, check your gaps), each with a line on it, and the next one with a button there.
+  With one step left it's a single line ("One setup step left: check your gaps · Do it"). *Optional extras*: sync
+  your devices (Connect Lichess with *Also sync my devices*, then the same on each device), YouTube channels (signed
+  in with Lichess, the shared key does the rest), adding it to a phone's home screen, and where the data lives. It
+  comes first on Home until your first moves are learned, then after Today until its steps are done; Hide puts it
+  away (Settings → Data brings it back). How the buttons around the board look is asked the first time a board
+  appears ([the board](board-and-phone.md)). The key guides themselves are where the keys go: Settings → Connections
+  (Lichess, Chess.com, sync) and Settings → YouTube videos (signed in with Lichess: add channels, *Agree and update
+  the index*; your own key is optional: a Google Cloud project, enable YouTube Data API v3, *Create credentials → API
+  key* restricted to this site and that API, paste the `AIza…` key). Pages with nothing in them yet say what they're
+  for and how to start: Openings has the sample, Games asks for your usernames.
 - **Today** (Home) — the day's training as the three thirds of the 1/3 rule, each sized by time so the list
   weighs them as the plan does: today's planned time (your week plan's slots for today, else a seventh of your
   weekly hours, a third each), and a bar per third with the time recorded today against its share. **Tactics**
@@ -26,7 +25,17 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   that are due, then new ones only once those are done, so a backlog doesn't grow; or the endgames or positional
   play instead) check themselves off once their share of time is in. **Your games** checks off once today's picked
   games are reviewed (3 a day unless you change it in Settings), or when none are left, since playing fills that
-  third's time by itself (*Your mistakes* is the other choice there). One button goes to the next third not done.
+  third's time by itself (*Your mistakes* is the other choice there). With no games at all it's neither done nor to
+  do: it says so, with *Bring in your games*, and isn't counted. Today waits until there's a chapter or a game.
+  Each third is a row: its position on a board (about a third of a phone's width), then its title, its time on a
+  bar ("12 min of 20 min"), what to do there, a line on it, and a quiet "or …" line with the other ways to spend
+  it (Positional is offered once there's something to do there: a plan to recall, or a structure your games reach
+  often). The row up next is lit, and one big **Start** (then *Next*, or *Resume*) at the foot of the card goes to
+  it; on a computer the rows sit side by side and the button is at the top. A row that's done shows a check and
+  keeps its last position, dimmed (kept on this device for the day), with what was done ("24 puzzles · 19 right")
+  and *More puzzles*, *Another game* or the study topics as its "or". With everything done, the card says so and
+  what comes due tomorrow ("Tomorrow: 6 to solve again, 14 opening moves due"). The head line says how many thirds
+  are left and the time planned, or left once you've started.
   Something you started and left (a training session, a puzzle block, an endgame drill) turns its third into
   Resume, and the end of each step offers the next third on the list (the same one again if its time isn't in
   yet): a puzzle block's main button is the next thing today, not more puzzles. Each third not done yet shows one
@@ -42,11 +51,13 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   block size), *Start*, then *Continue* while it's under way and *Another* once it's done; it checks off once
   today's session has ended, or with nothing due and nothing picked, and its board opens the session. A block of
   the session's that you left is Your games' Resume, not Tactics'.
-- **Each color at a glance** (Home, under Today) — how much of your games go down lines you know well, the
-  chapters that need work and one thing to do next: the top item of the overview's *From your games* for that
+- **Each color at a glance** (Home, under Today) — how much of your games go down lines you know well, what's due
+  (a count: Today and the color's overview start it), the chapters that need work (under 90% known) and one thing
+  to do next: the top item of the overview's *From your games* for that
   color, as "From your games: Italian · answer 6...h6" (or *review 5...a6* where you forgot your move, *extend
   after 9.Be3* where your line ended). With nothing from your games, the biggest gap instead ("Biggest gap: 1.e4
-  c5 2.c3 · 1 in 40"). Tapping it opens the builder at that position.
+  c5 2.c3 · 1 in 40"). Tapping it opens the builder at that position. At the foot of Home: moves learned, mature
+  (reviewed 3+ weeks apart) and reviews today.
 - **The tabs follow the 1/3 rule** (tactics · your games · study): **Home · Study · Tactics · Games · Plan ·
   Settings**. *Study* opens a menu of its parts, each a page of its own: **Openings** (your repertoire:
   chapters, the builder, training, model games, Out of book), **Positional** (the pawn structures your games

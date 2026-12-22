@@ -30,7 +30,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
     the game; ✕ puts a place away yourself (it comes back if another game gets there). Under it, when you have
     5+ losses with an evaluation: how many you came out of the opening level or better from ("Those were
     lost later: tactics and going over your games will help more than new lines").
-  - *Today*: what's due, what's new within your daily limit, Review / Learn all of it, and "only learn new moves as common as your goal" (on by
+  - *Today*: what's due, what's new within your daily limit, Review / Learn all of it (one colored button, the
+    next step: Review while some are due, else Learn; with nothing new it's a plain *Add moves*, the builder), and "only learn new moves as common as your goal" (on by
     default: new moves in positions rarer than your coverage goal stay in your file but aren't learned, the ones
     you add after a game included (the one-move rule is about adding them); moves you've already learned keep coming up in reviews however rare, and a review line
     stops before a rare position whose move you haven't learned). When more than 60 moves are due, Learn waits until you've caught up (Solon: stop adding when

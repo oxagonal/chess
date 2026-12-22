@@ -25,6 +25,7 @@ import { ALL_SCOPE, colorName, colorsWithChapters, scopeOf, useChaptersAndSets, 
 import { updateSettings, useSettings } from '../db/settings';
 import { learnedTodayCount, loadTrainingData, trainCounts, type TrainCounts, type TrainingData } from '../db/training';
 import { SessionButtons } from '../components/SessionButtons';
+import { SampleButton } from '../components/GettingStarted';
 import { gapTarget } from '../db/repertoire';
 import { defaultScope, ScopeSelect } from '../components/ScopeSelect';
 import { ColorHead, Empty } from '../components/ui';
@@ -103,7 +104,8 @@ export function RepertoireHub({
 }) {
   const { chapters, collections } = useChaptersAndSets();
   const settings = useSettings();
-  const [wizard, setWizard] = useState(false);
+  // (#/repertoire?import=1, Home's Paste PGN: the import open from the start.)
+  const [wizard, setWizard] = useState(() => route.query.get('import') === '1');
   // The view: the one in the address, else the one you last looked at (on this device).
   const askedView = route.query.get('view');
   const [view, setView] = useState<ViewKind>(() => (isView(askedView) ? askedView : (remembered(VIEW_KEY) as ViewKind | null) ?? 'overview'));
@@ -146,14 +148,24 @@ export function RepertoireHub({
       {(whole || part === 'chapters') && (
         <div className="row rep-head">
           {!part && <h1 style={{ margin: 0 }}>Openings</h1>}
-          <RepertoireActions color={color} colors={allColors} chapter={chapter} here={builder} empty={chapters.length === 0} onImport={() => setWizard(true)} />
+          <RepertoireActions
+            color={color}
+            colors={allColors}
+            chapter={chapter}
+            here={builder}
+            empty={chapters.length === 0}
+            onImport={() => setWizard(true)}
+            newOpen={route.query.get('new') === '1'}
+          />
         </div>
       )}
       {wizard && <ImportWizard chapters={chapters} onClose={() => setWizard(false)} />}
       {!scopeId ? (
         <Empty>
           No chapters yet. Paste your moves as PGN or bring in a Lichess study with Import, or make a New chapter and play its moves on the board.
-          Just looking? Home’s Getting started has a sample chapter.
+          <div className="row empty-go">
+            <SampleButton className="primary">Try a sample opening</SampleButton>
+          </div>
         </Empty>
       ) : (
         <MapTraining>

@@ -43,14 +43,17 @@ export function RepertoireActions({
   here,
   empty,
   onImport,
+  newOpen,
 }: {
   color: Color;
   colors?: Color[];
   chapter?: Chapter;
   here?: string;
-  /** No chapters yet: nothing to open, so + New chapter is the main button. */
+  /** No chapters yet: nothing to open, so + New chapter is the main button (or the sample, under it). */
   empty?: boolean;
   onImport: () => void;
+  /** New chapter's box open from the start (Home's Make my own). */
+  newOpen?: boolean;
 }) {
   const others = colors?.filter((c) => c !== here);
   return (
@@ -80,7 +83,7 @@ export function RepertoireActions({
           </a>
         )
       )}
-      <NewChapterButton color={color} primary={empty} />
+      <NewChapterButton color={color} startOpen={newOpen} />
       <button onClick={onImport} title="Import a Lichess study (yours too, private or unlisted) or a PGN">
         Import
       </button>
@@ -155,8 +158,8 @@ export function RepertoireSets({ color }: { color: Color }) {
  * stay on screen (on a phone the button can wrap to either side, and a box lined up with its right
  * edge went off the left of the screen).
  */
-function usePopover() {
-  const [open, setOpen] = useState(false);
+function usePopover(startOpen = false) {
+  const [open, setOpen] = useState(startOpen);
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const pop = open ? box.current?.querySelector<HTMLElement>('.pop-box') : undefined;
@@ -186,8 +189,8 @@ function usePopover() {
   return { open, setOpen, box };
 }
 
-function NewChapterButton({ color: initial, primary }: { color: Color; primary?: boolean }) {
-  const { open, setOpen, box } = usePopover();
+function NewChapterButton({ color: initial, primary, startOpen }: { color: Color; primary?: boolean; startOpen?: boolean }) {
+  const { open, setOpen, box } = usePopover(startOpen);
   const [name, setName] = useState('');
   const [color, setColor] = useState<Color>(initial);
   useEffect(() => setColor(initial), [initial]);

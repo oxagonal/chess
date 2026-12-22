@@ -21,6 +21,7 @@ src/
     fastReplay.ts   replays games' moves quickly for the position index (chessops for anything unusual)
     importers/      Lichess NDJSON + Chess.com archive parsers/downloaders
     syncMerge.ts    merges two copies of the database row by row (device sync)
+    usage.ts        what you use: time per page, days used and counts, as plain text to copy (Settings → Data)
     videoText.ts    a YouTube video's duration, chapters, game links and episode number
     videoMatch.ts   which videos are about a line: opening names, moves, pawn structure
     videoTags.ts    follow-along tags: positions stamped with a video's time as it plays, and finding them

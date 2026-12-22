@@ -1,6 +1,7 @@
 # Endgames
 
-The endgames worth knowing, drills against perfect defense, and endgames from your games.
+The endgames worth knowing, drills against perfect defense, and endgames from your games. The page opens on a line
+("A short core until you can play it cold, then real endgames") and *How it works* for the rest.
 
 - **Endgames: learn a small core, then play real ones** (from a look at how Naroditsky, Solon, Studer, Toth and the
   classic endgame authors say to study them: read, solve, then play it out against resistance with a clock).
@@ -60,7 +61,7 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   done, **Go over it** opens the same board. **Try from here** carries the drill on from the analysis board's
   position, on your move while the goal still holds (before you're done it's help; once done, it's practice and
   the drill's result stands).
-  Every try is kept (`src/services/endgameTries.ts`; synced, in backups), and the analysis board has a **Review**
+  Every try is kept (`src/services/endgameTries.ts`; synced, in backups), and the analysis board has a **Your tries**
   tab (beside the Tablebase; it opens on it once a drill is done): your tries apart, newest first, and in each
   your moves marked inaccuracy ?!, mistake ? or blunder ??. In a drill against the tablebase those are the moves
   you took back, judged as you played them (a win thrown to a draw is a mistake, to a loss a blunder; a third

@@ -171,9 +171,13 @@ function Structures() {
       <div className="col" style={{ gap: 4 }}>
         <h1 style={{ margin: 0 }}>Positional</h1>
         <p className="muted lead" style={{ margin: 0 }}>
-          The pawn structures your games reach from move 7 to move 20 ({rangeLabel(settings.gameRange).toLowerCase()}, as on the Games tab). In each: play a
-          strong game with those pawns through, find the plan, or play your own game out against Stockfish; then put the plan in your own words.
+          The pawn structures your games reach, and the plan in each, in your own words.
         </p>
+        <details className="how-it-works small muted">
+          <summary>How it works</summary>
+          The structures come from your games from move 7 to move 20 ({rangeLabel(settings.gameRange).toLowerCase()}, as on the Games tab). In each:
+          play a strong game with those pawns through, find the plan, or play your own game out against Stockfish; then put the plan in your own words.
+        </details>
       </div>
       <RecallNotes
         onOpen={(color, key) => {

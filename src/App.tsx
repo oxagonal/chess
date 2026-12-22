@@ -12,6 +12,7 @@ import { HomePage } from './pages/Home';
 import { StudyMenu, StudyPage, STUDY_PARTS, studyPartOf } from './components/StudyMenu';
 import { SyncIndicator } from './components/SyncPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { BoardLayoutAsk } from './components/BoardButtons';
 import { NAV_ICONS } from './components/icons';
 
 export interface PageProps {
@@ -284,6 +285,7 @@ export function App() {
           <Suspense fallback={null}>{!moved && <Page route={route} />}</Suspense>
         </ErrorBoundary>
       </main>
+      <BoardLayoutAsk />
     </div>
   );
 }

@@ -3,10 +3,11 @@
  * by time, so the list weighs them as the plan does. Tactics and study are done once their share of today's
  * planned time is in (your week plan's slots for today, else a third each of a seventh of your weekly hours);
  * your games are done once today's picked games are reviewed (playing fills that third's time on its own).
- * Each third has a main button and, where there's more than one way to spend it, the others to pick from.
- * One button at the top goes to the next third not done, and the end of each step offers the next
- * (TodayNext).
+ * Each third is a row with its position on a board (a done row keeps the last one, dimmed), what to do
+ * there, its time on a bar, and, where there's more than one way to spend it, the others to pick from.
+ * One big button goes to the next third not done, and the end of each step offers the next (TodayNext).
  */
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
@@ -34,8 +35,8 @@ import {
   useCurrentExercise,
 } from '../services/exercises';
 import { inSessionBlock, sessionHref, sessionStep, useWinbackSession } from '../services/winbackSession';
-import { useStudyPosition } from './StudyPosition';
-import { cachedQueue, pickGameMistake, pickSolveAgain, puzzlePosition, TodayBoard, useCachedPuzzle, useSessionGame } from './TodayPositions';
+import { usePositionalReady, useStudyPosition } from './StudyPosition';
+import { cachedQueue, EmptyBoard, pickGameMistake, pickSolveAgain, puzzlePosition, TodayBoard, useCachedPuzzle, useSessionGame } from './TodayPositions';
 
 export type TodayId = Third;
 
@@ -66,8 +67,15 @@ export interface TodayStep {
   resume?: boolean;
   /** One position to work on, on a small board (not on a row that's done). */
   position?: TodayPosition;
+  /**
+   * Nothing to do here yet, so neither done nor to do (your games, with no games at all): left out of the
+   * count and the big button, with the way to start in its choices.
+   */
+  idle?: boolean;
 }
 
+/** "White to play", from a position's FEN. */
+const toPlay = (fen: string) => `${fen.split(' ')[1] === 'b' ? 'Black' : 'White'} to play`;
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 /** "12 of 40 min", "1 h 5 min of 40 min". */
 const ofTime = (done: number, target: number) => `${fmtDuration(done)} of ${fmtDuration(target)}`;
@@ -95,12 +103,15 @@ export function useToday(): TodayStep[] | undefined {
   const speeds = settings.trainingSpeeds;
   const data = useLiveQuery(async () => {
     const today = startOfToday();
-    const [cards, activity, played, endgames, reviewedToday] = await Promise.all([
+    const [cards, activity, played, endgames, reviewedToday, anyGame, puzzlesToday, movesToday] = await Promise.all([
       db.tacticCards.where('due').belowOrEqual(now).filter((c) => !c.retired).toArray(),
       db.activity.where('start').aboveOrEqual(today).toArray(),
       db.games.where('playedAt').aboveOrEqual(today).toArray(),
       db.endgames.toArray(),
       db.games.filter((g) => (g.reviewedAt ?? 0) >= today).count(),
+      db.games.limit(1).count(),
+      db.puzzleLog.where('startedAt').aboveOrEqual(today).toArray(),
+      db.reviewLog.where('reviewedAt').aboveOrEqual(today).count(),
     ]);
     const time: Record<Third, number> = { tactics: 0, games: 0, study: 0 };
     for (const a of activity) time[a.third] += a.ms;
@@ -119,8 +130,15 @@ export function useToday(): TodayStep[] | undefined {
       solveAgain: pickSolveAgain(cards, now),
       endgamesDue,
       reviewedToday,
+      noGames: !anyGame,
+      // What a done row says it was: today's puzzles (and how many right), opening moves reviewed or learned.
+      puzzles: { n: puzzlesToday.length, right: puzzlesToday.filter((a) => a.win).length },
+      movesToday,
     };
   }, [now, speeds.join()]);
+  // Positional is offered once there's something to do there: a plan to recall, or a structure your games reach
+  // often (not while that's worked out: the list doesn't wait for it).
+  const positionalReady = usePositionalReady() === true;
 
   if (!settings.loaded || !toTrain || !data || !toReview || learnedToday === undefined || sessionPick === undefined) return undefined;
   const targets = dayTargets(settings.planSlots, settings.weeklyMinutes, weekday(now)).by;
@@ -157,19 +175,24 @@ export function useToday(): TodayStep[] | undefined {
       position: tacticsPuzzle(),
     });
   } else if (tactics.target > 0 || tactics.done > 0) {
+    const tacticsPosition = tacticsDone ? undefined : tacticsPuzzle();
     // (With the session's block under way, puzzles start a block of today's mix rather than carry that one on.)
     const start = sessionBlock ? href('puzzles', { go: 'all', start: '1' }) : startPuzzlesHref();
     steps.push({
       id: 'tactics',
       title: 'Tactics',
-      detail: tacticsDone ? 'Today’s share is in' : `Puzzles: ${fmtDuration(tactics.target - tactics.done)} to go`,
+      detail: tacticsDone
+        ? data.puzzles.n
+          ? `${plural(data.puzzles.n, 'puzzle')} · ${data.puzzles.right} right`
+          : 'Today’s share is in'
+        : [tacticsPosition ? toPlay(tacticsPosition.fen) : 'Puzzles', data.puzzles.n ? `${plural(data.puzzles.n, 'puzzle')} so far` : ''].filter(Boolean).join(' · '),
       time: tactics,
-      action: tacticsDone ? 'More' : 'Puzzles',
+      action: tacticsDone ? 'More puzzles' : 'Puzzles',
       next: `Puzzles (${fmtDuration(Math.max(0, tactics.target - tactics.done))} of tactics to go)`,
       href: start,
-      choices: tacticsDone ? [] : solveAgain,
+      choices: tacticsDone ? [{ label: 'More puzzles', href: start }] : solveAgain,
       done: tacticsDone,
-      position: tacticsDone ? undefined : tacticsPuzzle(),
+      position: tacticsPosition,
     });
   }
 
@@ -190,7 +213,21 @@ export function useToday(): TodayStep[] | undefined {
   const onBoard = settings.winBackBeta ? sessionBlock?.current?.card : going?.mode === 'games' && !going.scope ? going.current?.card : undefined;
   const mistake = (onBoard?.source === 'game' ? onBoard : undefined) ?? data.mistake;
   const mistakeAt = (at: string) => (mistake ? puzzlePosition(mistake.puzzle, mistake, at, now) : undefined);
-  if (settings.winBackBeta) {
+  if (data.noGames) {
+    // No games at all: nothing to review yet, so not a third to tick off (nor done, as it used to be).
+    steps.push({
+      id: 'games',
+      title: 'Your games',
+      detail: 'No games yet. Bring in yours from Lichess or Chess.com, or add one played over the board.',
+      time: gamesTime,
+      action: 'Games',
+      next: 'Your games',
+      href: href('games'),
+      choices: [{ label: 'Bring in your games', href: href('games') }],
+      done: false,
+      idle: true,
+    });
+  } else if (settings.winBackBeta) {
     // Win back's daily session: a short block of the mistakes that are due, then a game to review. Done
     // once today's has ended, or with nothing due and nothing picked.
     const due = data.mistakes;
@@ -210,7 +247,7 @@ export function useToday(): TodayStep[] | undefined {
         .filter(Boolean)
         .join(' · '),
       time: gamesTime,
-      action: !winback ? (nothing ? 'Win back' : 'Start') : ended ? 'Another' : 'Continue',
+      action: !winback ? (nothing ? 'Win back' : 'Start') : ended ? 'Another block' : 'Continue',
       next: winback ? 'Carry on with today’s session' : `Today’s session (${plan})`,
       href: nothing ? href('winback') : sessionHref(),
       choices: mistakes,
@@ -222,15 +259,18 @@ export function useToday(): TodayStep[] | undefined {
     steps.push({
       id: 'games',
       title: 'Your games',
-      detail: [!g ? 'Nothing picked to review' : reviewsDone ? `${data.reviewedToday} reviewed today` : `Review ${gameVs(g)} · ${data.reviewedToday} of ${perDay}`, played]
+      detail: [
+        reviewsDone || (!g && data.reviewedToday) ? `${plural(data.reviewedToday, 'game')} reviewed today` : !g ? 'Nothing picked to review' : `Game review ${gameVs(g)} · ${data.reviewedToday} of ${perDay}`,
+        played,
+      ]
         .filter(Boolean)
         .join(' · '),
       time: gamesTime,
-      action: !g ? 'Games' : reviewsDone ? 'Another' : 'Review',
-      next: g ? `Review your game ${gameVs(g)}` : 'Your games',
+      action: !g ? 'Games' : reviewsDone ? 'Another game' : 'Game review',
+      next: g ? `Game review ${gameVs(g)}` : 'Your games',
       href: g ? reviewHref(g.id) : href('games'),
       onClick: g ? toReviewTab : undefined,
-      choices: mistakes,
+      choices: !g || reviewsDone ? [...(g ? [{ label: 'Another game', href: reviewHref(g.id), onClick: toReviewTab }] : []), ...mistakes] : mistakes,
       done: !g || reviewsDone,
       position: !g || reviewsDone ? undefined : mistakeAt(href('mistakes', { start: '1' })),
     });
@@ -253,7 +293,7 @@ export function useToday(): TodayStep[] | undefined {
   const topics = { openings, endgames, positional };
   const focus = settings.studyFocus in topics ? (settings.studyFocus as keyof typeof topics) : 'openings';
   const main = topics[focus];
-  const others = (Object.keys(topics) as (keyof typeof topics)[]).filter((k) => k !== focus).map((k) => topics[k]);
+  const others = (Object.keys(topics) as (keyof typeof topics)[]).filter((k) => k !== focus && (k !== 'positional' || positionalReady)).map((k) => topics[k]);
   const session = currentTrainSession();
   const playing = drill && !drill.over ? drill : undefined;
   if (session || playing) {
@@ -276,13 +316,15 @@ export function useToday(): TodayStep[] | undefined {
       id: 'study',
       title: 'Study',
       detail: studyDone
-        ? 'Today’s share is in'
-        : `${TOPIC_LABEL[focus]}: ${main.what} · ${fmtDuration(study.target - study.done)} to go`,
+        ? focus === 'openings' && data.movesToday
+          ? `${plural(data.movesToday, 'opening move')} trained today`
+          : 'Today’s share is in'
+        : `${TOPIC_LABEL[focus]}: ${main.what}`,
       time: study,
       action: studyDone ? 'More' : main.label.split(' · ')[0],
       next: `${TOPIC_LABEL[focus]}: ${main.what}`,
       href: main.href,
-      choices: studyDone ? [] : others,
+      choices: studyDone ? [main, ...others].map(({ label, href: to }) => ({ label, href: to })) : others,
       done: studyDone,
       position: studyDone ? undefined : (studyPosition ?? undefined),
     });
@@ -290,59 +332,134 @@ export function useToday(): TodayStep[] | undefined {
   return steps;
 }
 
-/** At the top of Home: the day's thirds and one button for the next. */
+/* ------------------------------------------------------------- the card */
+
+/** Where each row's last position is kept for the day, so a row that's done keeps its board (dimmed). */
+const BOARDS_KEY = 'tabiya:todayBoards';
+type KeptBoard = Pick<TodayPosition, 'fen' | 'orientation' | 'lastMove'>;
+
+function readBoards(): { day: number; boards: Partial<Record<TodayId, KeptBoard>> } | undefined {
+  try {
+    const kept = JSON.parse(localStorage.getItem(BOARDS_KEY) ?? 'null');
+    return kept && kept.day === startOfToday() ? kept : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Each row's position as it's shown, for later today (on this device only: a convenience, nothing synced). */
+function useKeptBoards(steps: TodayStep[] | undefined): Partial<Record<TodayId, KeptBoard>> {
+  const [kept, setKept] = useState(() => readBoards()?.boards ?? {});
+  const shown = (steps ?? []).filter((s) => s.position).map((s) => `${s.id}|${s.position!.fen}`).join(',');
+  useEffect(() => {
+    if (!steps) return;
+    const boards = { ...(readBoards()?.boards ?? {}) };
+    for (const s of steps) if (s.position) boards[s.id] = { fen: s.position.fen, orientation: s.position.orientation, lastMove: s.position.lastMove };
+    setKept(boards);
+    try {
+      localStorage.setItem(BOARDS_KEY, JSON.stringify({ day: startOfToday(), boards }));
+    } catch {
+      /* storage unavailable: kept until the page reloads */
+    }
+    // `shown` stands for the positions.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown]);
+  return kept;
+}
+
+/** "3 of 3 thirds to go · 1 h planned", "2 of 3 thirds to go · 34 min left", "Everything on today's list is done · 1 h 13 min". */
+function headLine(steps: TodayStep[]): string {
+  const counted = steps.filter((s) => !s.idle);
+  const left = counted.filter((s) => !s.done).length;
+  const planned = steps.reduce((t, s) => t + s.time.target, 0);
+  const spent = steps.reduce((t, s) => t + s.time.done, 0);
+  if (!left) return `Everything on today’s list is done${spent ? ` · ${fmtDuration(spent)}` : ''}`;
+  const toGo = steps.filter((s) => !s.done && !s.idle).reduce((t, s) => t + Math.max(0, s.time.target - s.time.done), 0);
+  const time = !planned ? '' : spent ? (toGo ? ` · ${fmtDuration(toGo)} left` : '') : ` · ${fmtDuration(planned)} planned`;
+  return `${left} of ${plural(steps.length, 'third')} to go${time}`;
+}
+
+/** Tomorrow's work, in a line, once today's is done: what comes due to solve again and to review. */
+function useTomorrow(on: boolean): string | undefined {
+  const now = useNow(60_000);
+  return useLiveQuery(async () => {
+    if (!on) return undefined;
+    const end = startOfToday() + 2 * 86_400_000;
+    const [cards, train] = await Promise.all([db.tacticCards.where('due').below(end).filter((c) => !c.retired).count(), loadTrainCounts(end - 1)]);
+    const parts = [cards ? `${cards} to solve again` : '', train.all.due ? `${plural(train.all.due, 'opening move')} due` : ''].filter(Boolean);
+    return parts.length ? `Tomorrow: ${parts.join(', ')}` : 'Nothing comes due tomorrow';
+  }, [on, now]);
+}
+
+/** A row's board: its position, one tap to work on it; a done row's last one, dimmed and checked; else an empty board. */
+function RowBoard({ s, kept }: { s: TodayStep; kept?: KeptBoard }) {
+  if (s.done)
+    return (
+      <a className="today-board done" href={s.href} onClick={s.onClick} aria-label={`${s.title}: done`}>
+        {kept ? <TodayBoard p={{ ...kept, caption: '', href: s.href }} bare /> : <EmptyBoard />}
+        <span className="today-board-check" aria-hidden>
+          ✓
+        </span>
+      </a>
+    );
+  if (s.position) return <TodayBoard p={s.position} />;
+  return (
+    <a className={`today-board blank ${s.idle ? 'idle' : ''}`} href={s.href} onClick={s.onClick} aria-label={s.title}>
+      <EmptyBoard />
+    </a>
+  );
+}
+
+/** At the top of Home: the day's thirds, a row each with its position, and one big button for the next. */
 export function TodayCard() {
   const steps = useToday();
+  const kept = useKeptBoards(steps);
+  const allDone = !!steps && steps.every((s) => s.done || s.idle);
+  const tomorrow = useTomorrow(allDone);
   if (!steps) return <div className="hero today-card" style={{ minHeight: 120 }} />;
   // Something you started and left comes first; else the first third not done yet.
-  const next = steps.find((s) => s.resume) ?? steps.find((s) => !s.done);
+  const next = steps.find((s) => s.resume) ?? steps.find((s) => !s.done && !s.idle);
   const started = steps.some((s) => s.done || s.time.done > 0);
-  const left = steps.filter((s) => !s.done).length;
-  const planned = steps.reduce((t, s) => t + s.time.target, 0);
   return (
-    <div className="hero today-card">
-      <div className="row today-head">
-        <div className="col" style={{ gap: 2 }}>
-          <h1 style={{ margin: 0 }}>Today</h1>
-          <span className="muted small">
-            {left ? `${left} of ${plural(steps.length, 'third')} to go` : 'Everything on today’s list is done'}
-            {planned ? ` · ${fmtDuration(planned)} planned` : ''}
-          </span>
-        </div>
-        <span className="spacer" />
-        {next ? (
-          <a className="btn primary today-start" href={next.href} onClick={next.onClick}>
-            {next.resume ? 'Resume' : started ? 'Next' : 'Start'}: {next.title} →
-          </a>
-        ) : (
-          <span className="good-text today-start">✓ All done</span>
-        )}
+    <div className={`hero today-card ${allDone ? 'all-done' : ''}`}>
+      <div className="today-head">
+        <h1 style={{ margin: 0 }}>Today</h1>
+        <span className="muted small">{headLine(steps)}</span>
       </div>
-      <ol className="today-steps">
-        {steps.map((s, i) => (
-          <li key={s.id} className={`today-step ${s.done ? 'done' : ''} ${s === next ? 'current' : ''}`}>
-            <span className="today-mark" aria-label={s.done ? 'Done' : undefined}>
-              {s.done ? '✓' : i + 1}
-            </span>
+      <ol className="today-rows">
+        {steps.map((s) => (
+          <li key={s.id} className={`today-row ${s.done ? 'done' : ''} ${s.idle ? 'idle' : ''} ${s === next ? 'current' : ''}`}>
+            <RowBoard s={s} kept={kept[s.id]} />
             <div className="today-text">
               <a className="today-title" href={s.href} onClick={s.onClick}>
+                {s.done ? (
+                  <span className="today-check" aria-label="Done">
+                    ✓
+                  </span>
+                ) : (
+                  <span className={`today-dot ${s.id}`} aria-hidden />
+                )}
                 <b>{s.title}</b>
-                {s.time.target > 0 && <span className="muted small today-time">{ofTime(s.time.done, s.time.target)}</span>}
               </a>
               {s.time.target > 0 && (
-                <span className="today-bar" aria-hidden>
-                  <span className={`plan-fill ${s.id}`} style={{ width: `${Math.min(100, (100 * s.time.done) / s.time.target)}%` }} />
+                <span className="today-tline">
+                  <span className="today-bar" aria-hidden>
+                    <span className={`plan-fill ${s.id}`} style={{ width: `${Math.min(100, (100 * s.time.done) / s.time.target)}%` }} />
+                  </span>
+                  <span className="muted small today-time">{ofTime(s.time.done, s.time.target)}</span>
                 </span>
               )}
-              <span className="muted small">{s.detail}</span>
               {!s.done && s.position && (
-                <a className="today-caption small" href={s.position.href} onClick={s.position.onClick}>
+                <a className="today-caption" href={s.position.href} onClick={s.position.onClick}>
                   {s.position.caption}
                 </a>
               )}
+              <span className="muted small today-detail">
+                {s.resume && !s.done ? <InProgress text={s.detail} /> : s.detail}
+              </span>
               {s.choices.length > 0 && (
                 <span className="today-choices small">
-                  <span className="muted">or</span>
+                  <span className="faint">or</span>
                   {s.choices.map((c) => (
                     <a key={c.label} href={c.href} onClick={c.onClick}>
                       {c.label}
@@ -351,18 +468,33 @@ export function TodayCard() {
                 </span>
               )}
             </div>
-            <div className="today-side">
-              {!s.done && s.position && <TodayBoard p={s.position} />}
-              {s !== next && (
-                <a className="btn small ghost" href={s.href} onClick={s.onClick}>
-                  {s.action}
-                </a>
-              )}
-            </div>
           </li>
         ))}
       </ol>
+      {next ? (
+        <a className="btn primary today-go" href={next.href} onClick={next.onClick}>
+          {next.resume ? 'Resume' : started ? 'Next' : 'Start'}: {next.title} →
+        </a>
+      ) : (
+        <div className="today-done">
+          <b>✓ All done for today</b>
+          {tomorrow && <span className="muted small">{tomorrow}</span>}
+        </div>
+      )}
     </div>
+  );
+}
+
+/** "Block in progress: 3 left" with its first words picked out (the amber of something left half done). */
+function InProgress({ text }: { text: string }) {
+  const i = text.indexOf(' in progress');
+  if (i < 0) return <>{text}</>;
+  const cut = i + ' in progress'.length + (text[i + ' in progress'.length] === ':' ? 1 : 0);
+  return (
+    <>
+      <span className="warn-text">{text.slice(0, cut)}</span>
+      {text.slice(cut)}
+    </>
   );
 }
 
@@ -376,7 +508,7 @@ export function useTodayNext(after: TodayId): TodayStep | null | undefined {
   const i = steps.findIndex((s) => s.id === after);
   // The others first, then the same third again if it isn't done yet (a block can end before its time is in).
   const rest = i < 0 ? steps : [...steps.slice(i + 1), ...steps.slice(0, i), steps[i]];
-  return rest.find((s) => !s.done) ?? null;
+  return rest.find((s) => !s.done && !s.idle) ?? null;
 }
 
 /**
