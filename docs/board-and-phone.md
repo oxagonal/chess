@@ -50,7 +50,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
 - **The buttons around the board** (asked the first time a board with buttons appears on a touch screen, as a sheet
   over it, and in Settings → Board behind its ⋯ line, with a small drawing of each): three layouts, the same on every board (the builder, game review, the endgame analysis board,
   training, model games, puzzles and the endgame drills), so the same kinds of buttons are always in the same
-  places: the step arrows (tap for a move, hold to keep going, faster the longer you hold, as in the Chess.com app), the main button (+ Add line, Show move, Check, Next, Replay, Take back after a slip,
+  places: the step arrows (tap for a move, hold to keep going, faster the longer you hold, as in the Chess.com app; in the builder a held ▶ stops at a branch and opens the variation picker, a sheet from the bottom on a phone), the main button (+ Add line, Show move, Check, Next, Replay, Take back after a slip,
   Continue), take back beside it, the ones used less (Solution, Skip, Help) at the far end, and ⋯ for the rest.
   - **Compact** (the default): the most room for the board, as described below. The moves are a strip you flick
     (it is the step arrows), the buttons small icons at its end on your thumb's side, and made small with the grip
@@ -201,7 +201,9 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   enlarged after turning back).
 
 - **Keys** (a computer): the board screens share them, the same key doing the same thing wherever it works: ← →
-  step, Home and End go to the ends, x flips the board (builder, game review), Enter goes on (a puzzle's check
+  step (in the builder → at a branch opens the variation picker: ↑↓ choose, → or Enter play, 1–9 a row, ← or Esc
+  close; outside it ↑↓ switch to the other moves from the same position), Home and End go to the ends, x flips the
+  board (builder, game review), Enter goes on (a puzzle's check
   and next, training's Continue). **?** anywhere lists them, this screen's first (`src/lib/boardKeys.ts`). Keys
   don't act while you type in a box.
 

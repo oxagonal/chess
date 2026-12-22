@@ -84,7 +84,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
 - **The Overview pane** (the builder on a computer or an iPad) — the same overview as the phone's pull-down, as
   one of the builder's panes, for the builder's chapter or color: from your games, today's reviews, the chapters,
   gaps, the map and the rest, with Memory, Coverage and In games. It starts as a tab beside Chapters (beside the
-  explorer), so it takes no room from the board; the **+** of any pane adds it back once closed, and a layout
+  explorer), so it takes no room from the board, and it's drawn only while it's in sight (as are Chapters, Videos and
+  Similar games): behind its tab it used to be worked out again at every move; the **+** of any pane adds it back once closed, and a layout
   saved before it existed gets it beside Chapters once. *Add a move* (and anything else there that moves the
   builder to a position) brings the Board to the front when it's a tab in the same pane. It has no chapter
   picker of its own (the builder's header has one). Its scope picker, where shown, opens that chapter's builder (or the
@@ -150,6 +151,19 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   `.pgn` files or public Lichess studies; export back to PGN. The address keeps the chapter and the
   position you're on, so the Openings tab takes you back there after another tab (as the Games tab does
   with the game you were reviewing), and so does reloading; tap the tab again for the overview.
+- **The variation picker** (the builder) — → (and ▶) go on along the line you're on, then down the chapter's
+  commonest continuation (the scoresheet shows it). At a branch you haven't gone down (the line you're on stops at
+  a position where the chapter has two or more moves) → opens a small **Variations** box instead of picking one:
+  a row per move, the commonest first and already chosen (so → → or → Enter goes on at once), each with how often
+  it's played there at your level (your own moves: as often as you play each) and how far your lines go after it
+  (*to move 14 · 6 lines*, or *no answer yet*). Every choice is an arrow on the board, the chosen one bold, with its
+  row's number on the square it goes to. ↑↓ choose, → or Enter play the choice, 1–9 play that row, ← or Esc close
+  it; a click on a row plays it. It sits over the board's lower part, or its upper part when the arrows are there
+  (your own moves start from your side). Where the line goes on past a branch, → just follows it; with one move, →
+  plays it. Outside the box, ↑↓ switch to the other moves from the same position (in the same order) without
+  stepping back. On a phone, ▶ at a branch opens it as a sheet from the bottom, under the board, with big rows;
+  holding ▶ to run through the moves stops at a branch and opens it. Not while you play from memory: it would give
+  the answers away.
 - **Opening names** (builder, game review, the Games list): above the moves, the opening the board's line is
   in, as Lichess names it (ECO code too, e.g. *D10 Slav Defense: Exchange Variation, Boor Attack*), however
   the position was reached. ✎ gives the position on the board your own name (*Naroditsky Variation* for

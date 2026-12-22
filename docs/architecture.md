@@ -115,4 +115,18 @@ thread's work as the clock ticks and after a write). With 3,000 reviewed games a
 build, the median of 100 loads): Today in 258 ms instead of 1,037, its boards filled in 312 instead of 1,037,
 and a minute of Home left open 123 ms of the main thread instead of 530.
 
+The builder reads a chapter's or a scope's moves (and the plans, and the explorer's usual moves) from the one shared
+read of all moves (`movesByChapter` in `src/db/live.ts`), not with live queries of its own: a live query through an
+index keeps every row's key it read (to know when to read again), which took over a second of the main thread after
+each edit with a big repertoire. Studio panes behind another tab can be left undrawn (`whileVisible` in
+`src/components/Studio.tsx`: the Overview, a whole page, was drawn again at every move). A coverage run keeps each
+position's legal moves as hashes of where they lead (`successorsOf` in `src/lib/coverage.ts`), so finding
+transpositions after an edit doesn't play every move again. To measure: `node scripts/bench-builder.cjs` (seeds four
+made-up chapters with 1,600 lines and 2,000 games, stubs Lichess's explorer, then times 100 runs of each step: a move
+played on the board until the move list, the explorer, Stockfish's first line and the coverage figure show it; ← and
+→; opening a chapter or a color; Add line and the explorer's +; `prof` says where a step's time goes). A production
+build, the median of 100 runs on a computer: adding a line shows in 32 ms instead of 1,040 and its gaps are worked
+out again in 1.3 s instead of 4.8; the explorer's + 24 ms instead of 1,465; opening all of a color 91 ms instead of
+631, a chapter 92 instead of 293; Stockfish's first line after a move 84 ms instead of 312.
+
 [← Back to the README](../README.md)
