@@ -906,17 +906,12 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
   };
   const solveMode = settings.puzzleWrite ? 'write' : 'play';
   const session = useWinbackSession();
-  // Switched Play / Write first on this puzzle: it starts again in the other way (what was kept of it is the other way's).
-  const [switchedAt, setSwitchedAt] = useState<number>();
-  const modeSwitch = <SolveModeSwitch onSwitch={() => cur && setSwitchedAt(cur.startedAt)} />;
 
   // The way back to the puzzles home, always at hand (the block's bar has it while solving).
   const bar = (
     <div className="row pz-toolbar">
       {back}
       <b>{inSessionBlock(b, session) ? "Today's session" : MODE_LABEL[mode]}</b>
-      <span className="spacer" />
-      {modeSwitch}
     </div>
   );
   if (b?.stage === 'summary')
@@ -1034,7 +1029,7 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
   const boardMode = pinned.current.mode;
   return (
     <div className="col pz-session" style={{ gap: 8 }}>
-      {b ? <BlockProgress b={b} current={!recorded} review={cur.card} badge={b.run ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} back={back} tools={modeSwitch} /> : bar}
+      {b ? <BlockProgress b={b} current={!recorded} review={cur.card} badge={b.run ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} back={back} /> : bar}
       <PuzzleSolver
         key={`${cur.puzzle.puzzle.id}|${cur.startedAt}|${boardMode}`}
         puzzle={cur.puzzle}
@@ -1050,7 +1045,7 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
         onResult={(win, soft) => void finish(cur, win, soft)}
         onNext={next}
         nextLabel={lastOne ? (b?.size === 1 ? 'Done →' : 'End of the block →') : 'Next puzzle →'}
-        saved={kept?.current?.startedAt === cur.startedAt && switchedAt !== cur.startedAt ? kept.current.solver : undefined}
+        saved={kept?.current?.startedAt === cur.startedAt ? kept.current.solver : undefined}
         onKeep={keepCurrent}
       />
     </div>
@@ -1062,29 +1057,6 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
  * that fits the width whatever the block's size, and the count so far. A run has no set length: its bar
  * grows as you go, and it shows the level and the misses left.
  */
-/**
- * How you solve, in sight on every puzzle: Play (each move judged as you play it, as on Lichess) or Write first (your
- * line to the end before anything is checked). The setting of Tactics' settings; the default stays yours.
- */
-function SolveModeSwitch({ onSwitch }: { onSwitch: () => void }) {
-  const write = useSettings().puzzleWrite;
-  const set = (w: boolean) => {
-    if (w === write) return;
-    void updateSettings({ puzzleWrite: w });
-    onSwitch();
-  };
-  return (
-    <div className="segmented pz-solve-switch" role="group" aria-label="How you solve">
-      <button className={`small ${!write ? 'active' : ''}`} aria-pressed={!write} onClick={() => set(false)} title="Play: each move is judged as you play it, as on Lichess">
-        Play
-      </button>
-      <button className={`small ${write ? 'active' : ''}`} aria-pressed={write} onClick={() => set(true)} title="Write first: your line to the end, your moves and their best replies, before anything is checked">
-        Write first
-      </button>
-    </div>
-  );
-}
-
 /** A run's puzzle's level, named (and its rating, with ratings shown). */
 const levelBadge = (rating: number, hide: boolean) => `${ratingBand(rating)}${hide ? '' : ` · ${rating}`}`;
 

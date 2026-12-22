@@ -674,9 +674,6 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 .pz-live > .pz-session > .block-track { height: 5px; margin-top: -2px; }
 .pz-toolbar { flex: none; min-height: 32px; margin-bottom: 6px; }
 /* Play / Write first, in the puzzle's header: the one in use lit, not green (the green is the board's next step). */
-.pz-solve-switch { flex: none; margin-left: auto; }
-.pz-solve-switch button { padding: 4px 9px; font-size: 12.5px; }
-.pz-solve-switch button.active { background: var(--panel3); color: var(--text); }
 .block-tally + .pz-solve-switch { margin-left: 0; }
 /* "Getting the next position ready…" only when there's a wait: a position made ready ahead comes on at once, without the words flashing up. */
 .pz-wait { animation: pz-wait-in 0s 0.4s both; }
