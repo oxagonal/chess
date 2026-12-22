@@ -13,10 +13,11 @@ import { makeFen, parseFen } from 'chessops/fen';
 import { Board } from './Board';
 import { useBoardScale } from './BoardGrip';
 import { EndgameAnalysis } from './EndgameAnalysis';
-import { AskFirst, ClockFace, DrillNote, LineQuiz, useDrillClock } from './EndgameParts';
+import { AskFirst, ClockFace, DrillNote, EndgameFrameSettings, LineQuiz, useDrillClock } from './EndgameParts';
+import { FeedbackSheet, FrameBar, SheetMain, type SheetKind } from './ExerciseFrame';
 import { BoardBar, BoardMenu, BoardRow, useBoardLayout, type BoardAction } from './BoardButtons';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
-import { TodayNext } from './TodayCard';
+import { goOn, TodayContinue, TodayNext, useTodayOn } from './TodayCard';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
 import { clockFor, evalFor, opponentText, whiteSide, outcomeOf, practicalByTablebase, practicalVerdict, TB_PIECES, timedNow, type EndgameProgress, type PracticalVerdict } from '../lib/endgame';
 import { fmtSeconds } from '../lib/endgameGames';
@@ -145,6 +146,10 @@ function Practical({
   const yourMoves = line.filter((_, i) => i > 0 && line[i - 1].pos.turn === you).length;
   const startPly = (start.fullmoves - 1) * 2 + (start.turn === 'black' ? 1 : 0);
   const layout = useBoardLayout();
+  // Today's study, for the hand-off once it's over: with the part done, on to today's next part (as at the end of
+  // every exercise); else on to the next drill.
+  const today = useTodayOn('study');
+  const handOn = over && !!today?.partDone;
 
   useEffect(() => {
     if (clock.out && !over) {
@@ -310,21 +315,23 @@ function Practical({
     <Board pos={cur.pos} orientation={you} interactive={playing && yourTurn && !thinking} lastMove={cur.uci} onMove={(u) => void onMove(u)} arrows={arrow ? [{ uci: arrow, brush: 'green' }] : undefined} />
   );
   const lastEval = evals[evals.length - 1];
+  // What to do and how it went, as the frame's feedback sheet says it: the result to say first, then how it's going.
+  const sayKind: SheetKind = !asked ? 'info' : feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : 'info';
+  const say = !asked ? (
+    <AskFirst
+      side={you}
+      goal={drill.goal}
+      onDone={(a) => {
+        wrongAnswer.current = !a.ok;
+        setAsked(true);
+        setFeedback({ kind: a.ok ? 'good' : 'bad', text: `${a.text} ${opponentText(elo)}.` });
+      }}
+    />
+  ) : (
+    feedback.text
+  );
   const info = (
     <>
-      {!asked ? (
-        <AskFirst
-          side={you}
-          goal={drill.goal}
-          onDone={(a) => {
-            wrongAnswer.current = !a.ok;
-            setAsked(true);
-            setFeedback({ kind: a.ok ? 'good' : 'bad', text: `${a.text} ${opponentText(elo)}.` });
-          }}
-        />
-      ) : (
-        <div className={`feedback ${feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : ''}`}>{feedback.text}</div>
-      )}
       {error && (
         <div className="error small row" style={{ gap: 8 }}>
           <span>{error}</span>
@@ -343,7 +350,7 @@ function Practical({
       {over && drill.game && (
         <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />
       )}
-      {over && <TodayNext after="study" className="small" />}
+      {over && (handOn ? <TodayNext after="study" panel button={false} className="pz-part-done" /> : <TodayNext after="study" className="small" />)}
     </>
   );
   const helpButtons = [
@@ -366,6 +373,12 @@ function Practical({
     </button>
   );
   const moreButtons = [
+    // (Once it's over, Next is the main button.)
+    !over && hasNext && (
+      <button key="skip" className="small ghost" onClick={onNext} title="Leave this one for now and play the next drill">
+        Next drill
+      </button>
+    ),
     playing && (
       <button key="give-up" className="small ghost" onClick={giveUp}>
         Give up
@@ -389,12 +402,16 @@ function Practical({
   // The same buttons for a phone's layout (Settings → Board): Next or Start again at the end, Go over it, take back,
   // Help (a menu) at the far end, and ⋯ for the rest.
   const phoneActions: (BoardAction | false | undefined)[] = [
-    over && hasNext
+    over && handOn
+      ? { id: 'continue', label: `${today!.label}${today!.next ? ' →' : ''}`, short: today!.next ? 'Continue' : 'Home', icon: BAR_ICONS.next, primary: true, onClick: () => goOn(today!) }
+      : over && hasNext
       ? { id: 'next', label: 'Next', icon: BAR_ICONS.next, primary: true, onClick: onNext }
       : over
       ? { id: 'restart', label: 'Start again', icon: ACTION_ICONS.restart, primary: true, onClick: restart }
       : undefined,
     over && { id: 'analysis', label: 'Go over it', icon: ACTION_ICONS.analysis, onClick: () => setAnalysis(true) },
+    // (Handing on to today's next part: the next drill is still a tap away.)
+    over && handOn && hasNext && { id: 'next', label: 'Next drill', icon: ACTION_ICONS.restart, side: true, onClick: onNext },
     canTakeBack && { id: 'takeback', label: 'Take your last move back (then it isn’t clean)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: thinking, onClick: takeBack },
     helpButtons.some(Boolean) && {
       id: 'help',
@@ -409,32 +426,31 @@ function Practical({
     },
   ];
 
+  // The frame's bar, the same on every exercise screen (Study lit: practice from Positional is study too).
+  const frameBar = (
+    <FrameBar
+      part="study"
+      back={{ label: backLabel, onClick: onBack }}
+      title={`Endgame · ${drill.title}`}
+      extras={<ClockFace clock={clock} running={playing && yourTurn} />}
+      settings={<EndgameFrameSettings practical />}
+    />
+  );
   if (phone)
     return (
       <div className="col puzzles phone endgame-drill">
         <div className="pz-live">
-          <div className="row pz-toolbar eg-bar">
-            <button className="btn small ghost" onClick={onBack}>
-              ‹ {backLabel}
-            </button>
-            <b className="eg-title">{drill.title}</b>
-            <ClockFace clock={clock} running={playing && yourTurn} />
-            {hasNext && (
-              <button className="small" onClick={onNext}>
-                Next ▸
-              </button>
-            )}
-          </div>
+          {frameBar}
           <div className={`puzzle-phone endgame-phone bb-${layout}`}>
             <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
               {boardEl}
             </div>
             {boardSize.grip}
             <BoardRow layout={layout} line={sans.length ? formatLine(sans, startPly) : <span className="muted">No moves yet</span>} actions={phoneActions} menu={moreButtons} />
-            <div className="pp-info">
+            <FeedbackSheet kind={sayKind} say={say} bodyClass="pp-info" main={layout === 'compact' && <SheetMain actions={phoneActions} />}>
               {info}
               {fromGame && <div className="muted small">{fromGame}</div>}
-            </div>
+            </FeedbackSheet>
             {layout !== 'compact' && <BoardBar layout={layout} actions={phoneActions} menu={moreButtons} />}
           </div>
         </div>
@@ -442,21 +458,11 @@ function Practical({
     );
 
   return (
+    <div className="col endgame-frame" style={{ gap: 8 }}>
+      {frameBar}
     <div className="board-layout endgame-layout">
       <div className="board-col col">{boardEl}</div>
-      <div className="col endgame-side" style={{ gap: 10 }}>
-        <div className="row">
-          <button className="small" onClick={onBack}>
-            ← {backLabel}
-          </button>
-          <span className="spacer" />
-          <ClockFace clock={clock} running={playing && yourTurn} />
-          {hasNext && (
-            <button className={`small ${over ? 'primary' : ''}`} onClick={onNext}>
-              Next ▸
-            </button>
-          )}
-        </div>
+      <div className="col endgame-side frame-side" style={{ gap: 10 }}>
         <div className="panel col" style={{ gap: 8 }}>
           <h2 style={{ margin: 0 }}>{drill.title}</h2>
           <div className="muted small">
@@ -471,15 +477,30 @@ function Practical({
               </>
             )}
           </div>
-          {info}
-          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            {goOver}
-            {takeBackButton}
-            {helpButtons}
-            {moreButtons}
-          </div>
         </div>
+        {/* The frame's feedback sheet, low in the column: what's happening, and the buttons of the moment. */}
+        <FeedbackSheet
+          kind={sayKind}
+          say={say}
+          main={
+            <>
+              {handOn && <TodayContinue after="study" className="btn primary small" />}
+              {over && hasNext && (
+                <button className={`small ${handOn ? '' : 'primary'}`} onClick={onNext}>
+                  {handOn ? 'Next drill' : 'Next ▸'}
+                </button>
+              )}
+              {goOver}
+              {takeBackButton}
+              {helpButtons}
+              {moreButtons}
+            </>
+          }
+        >
+          {info}
+        </FeedbackSheet>
       </div>
+    </div>
     </div>
   );
 }

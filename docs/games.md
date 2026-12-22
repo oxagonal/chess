@@ -89,6 +89,12 @@ Downloading your games, and reviewing them.
   it as you left it; a game still to review says *To review*. Recent games scroll inside their
   box (its header staying on top, more coming in as you near the end), so what's under it is close.
 
+- **A review opened from Today** (its Your games row, its big button, the end of the part before) is one of the day's
+  exercises, so its top bar is the one every exercise shares ([the board](board-and-phone.md)): ‹ back to Today, "Review
+  · vs …" with the result, the speed and the date, and the day's three parts with Your games lit (on a computer the
+  one button below and Reset layout sit in it too). Opened anywhere else it keeps its own header, ‹ back to your
+  games; the rest of the review is the same either way.
+
 - **One button for where you are in the game** (game review: by the move strip or in the bottom bar on a phone, in the
   header on a computer): **Builder** in the opening (the position in your repertoire), **Positional** in the
   middlegame (the pawn structures your games reach) and **Endgame** in the endgame (the position added to your

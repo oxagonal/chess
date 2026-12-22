@@ -34,9 +34,15 @@ How your moves are learned and reviewed.
   leave it for another tab, press Back or reload, and its address picks it up where you were (End asks first
   in the middle of a line). On a phone the line is the same move strip as the builder's (turn it back to look
   at an earlier position, to the last move to carry on), with slim icon buttons at its end or under it: *Show
-  move*, *Skip line* and *End* (at a line's end *Continue*, *Edit line* and *Chessable* / *Copy FEN*); ✓ and ✗ counts sit
-  at the top, and ⚙ opens in the board's place. At the end, how it went in one line ("32 moves, missed e4", a miss on the way to a due move counts
-  too), one button for what's next (Review what's due, else Learn new moves, else Drill what you missed; at
-  the bottom on a phone) and the lines you played as cards.
+  move*, *Skip line* and *End* (at a line's end *Continue*, *Edit line* and *Chessable* / *Copy FEN*); the session is in
+  the frame every exercise shares ([the board](board-and-phone.md)): its bar on top ("Review · 4 of 7", the ✓ and ✗
+  counts, the day's three parts with Study lit, and ⚙, whose options hang over the board so nothing under it moves;
+  the session's progress is the bar's track), and what to do in the feedback sheet under the board (on a computer
+  the last box beside it, with Show move, Skip line and End, or Continue and Edit line, in its row; in Compact on a
+  phone *Continue* is full width at its foot at a line's end). At the end, in the same frame: how it went in one
+  line ("32 moves, missed e4", a miss on the way to a due move counts too), Study done for today (or how far it is)
+  and what's next on today's list, with **Continue** to it (Home once the day is done) as the main button, then
+  what's next here (Review what's due, else Learn new moves, else Drill what you missed) and the way back, and the
+  lines you played as cards.
 
 [← Back to the README](../README.md)

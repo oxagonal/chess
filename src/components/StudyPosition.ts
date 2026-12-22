@@ -153,11 +153,12 @@ function todayOf({ go, ...pick }: StudyPick): TodayPosition {
   return { ...pick, href: hrefOf(go), ...(go.to === 'builder' ? { onClick: () => choosePhoneTab('builder', 'explorer') } : {}) };
 }
 
-export function useStudyPosition(): TodayPosition | null | undefined {
+/** `on`: false where only Today's counts are wanted (an exercise's top bar): nothing is read. */
+export function useStudyPosition(on = true): TodayPosition | null | undefined {
   const settings = useSettings();
   // Asked again each minute (what's come due), and whenever what's read changes: as of then.
   const tick = useNow(60_000);
-  const focus = settings.loaded ? studyFocusOf(settings.studyFocus) : undefined;
+  const focus = settings.loaded && on ? studyFocusOf(settings.studyFocus) : undefined;
   const opening = useOpeningPick(focus === 'openings', tick);
   const endgame = useLiveQuery(async () => (focus === 'endgames' ? (endgamePick(await endgameRows(), ENDGAME_DRILLS, Date.now()) ?? null) : null), [focus, tick]);
   const note = useLiveQuery(() => (focus === 'positional' ? notePickDue(Date.now()) : null), [focus, tick]);
@@ -171,11 +172,12 @@ export function useStudyPosition(): TodayPosition | null | undefined {
  * Whether Positional has something to do for you (so Home offers it): a plan of yours to recall, or a structure
  * your games in the Games tab's period reach often enough to group. undefined while it's being worked out.
  */
-export function usePositionalReady(): boolean | undefined {
+export function usePositionalReady(on = true): boolean | undefined {
   const settings = useSettings();
-  const notes = useLiveQuery(() => anyRows(db.structureNotes), []);
+  const notes = useLiveQuery(() => (on ? anyRows(db.structureNotes) : -1), [on]);
   // (Your games are read only when there's no plan: the same reading as a Positional study focus.)
   const structure = useCommonestStructure(settings.loaded && notes === 0, settings.gameRange);
+  if (notes === -1) return false;
   if (notes === undefined) return undefined;
   if (notes > 0) return true;
   return structure === undefined ? undefined : !!structure;

@@ -40,7 +40,7 @@ Puzzles, and the mistakes from your games as puzzles.
   numbered arrows along a color gradient (yours green to lime, theirs deep blue to sky blue), the latest at the bright end; other replies are optional branches ("same answer to every king move / every other
   reply" in two clicks). If Lichess's line goes another way, it's played to that reply and you answer it on
   the board: find the rest and it's a soft pass (✓~), a wrong move a miss. Move-by-move solving instead is
-  "Write the line first" turned off in Tactics' settings (Write first is the default). Afterwards the puzzle is a small study: the game from move 1 with the players'
+  "Write the line first" turned off in Tactics' settings or ⚙ on the puzzle's bar (Write first is the default). Afterwards the puzzle is a small study: the game from move 1 with the players'
   names, titles and ratings, Stockfish (at the top, where every board has it: on a phone the studio's row above
   the board with its bar upright on the board's left, as in the builder; on a computer the top of the column beside it), any move you like. After a miss: one tap for why (didn't see the
   move · missed their defense · miscalculated · didn't calculate far enough · misjudged the end · rushed), then you replay the solution
@@ -74,13 +74,18 @@ Puzzles, and the mistakes from your games as puzzles.
   until the block ends; three misses in a row, or a quick miss right after a miss, bring up a breather (a run needs
   none: three misses end it, and it starts easy after each). With Lichess connected they're picked around your
   Lichess puzzle rating and, if you let them, count toward it. Every puzzle is kept in your history with
-  the time it took (synced), for the balance of the three. On a phone a block is one screen, like training:
-  the block's bar (with the way back to the home), the board as big as the screen allows (your clock in your
-  player strip), the move strip under it or, where there's room, beside it (a wheel, as in the builder: a flick back through your line stops at the puzzle's position, and scrolling again goes on into the game), a box with what to do and your line, and the buttons where the board
-  layout puts them (Settings → Board: small icons at the strip's end in Compact, named in a bar along the bottom
-  with the arrows in the others): Check, Take back beside it, Solution at the far end. "Show the solution?" takes
-  their place while it asks. In Compact, once your line has a move, the instructions give way to a full-width
-  **Check my line ✓** under the move strip, where the thumb is (the ✓ at the strip's end still works). The whole
+  the time it took (synced), for the balance of the three. On a phone a block is one screen, like training,
+  in the frame every exercise shares ([the board](board-and-phone.md)): its bar ("Tactics · 3 of 10", with the way
+  back to the home, the day's three parts and ⚙ for how you solve: write the line first, the arrows, your time per
+  puzzle, which thumb; the badge of a puzzle you missed or from your game, or a run's level, sits over what to do), the board as big as the screen allows (your clock in your
+  player strip), the move strip under it or, where there's room, beside it (a wheel, as in the builder: a flick back through your line stops at the puzzle's position, and scrolling again goes on into the game), the feedback sheet with what to do and your line, and the buttons
+  where the board layout puts them (Settings → Board: small icons at the strip's end in Compact, named in a bar
+  along the bottom with the arrows in the others): Check, Take back beside it, Solution at the far end. "Show the
+  solution?" takes their place while it asks. In Compact the main button of the moment is full width at the
+  sheet's foot, where the thumb is: once your line has a move the instructions give way to **Check my line ✓**
+  (the ✓ at the strip's end still works), then *Next puzzle* or *Replay the solution*. On a computer the sheet is
+  the last box beside the board, level with its foot, with Check, Take back and Show solution (then Next or
+  Replay) in its row. The whole
   how-to is for the first puzzle of a sitting (six hours, kept on the device, so a phone reloading a page it put
   away doesn't bring it back mid-block); after that what to do is one line, "White to play · write your whole
   line, then check it", with ⓘ for the rest, and after 20 lines checked (synced) it's always the one line. On a
