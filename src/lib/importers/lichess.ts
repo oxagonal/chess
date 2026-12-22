@@ -22,6 +22,7 @@ export interface LichessGameJson {
   moves?: string;
   clocks?: number[];
   initialFen?: string;
+  clock?: { initial: number; increment: number };
 }
 
 function playerName(p: LichessPlayer): string {
@@ -52,6 +53,7 @@ export function parseLichessGame(g: LichessGameJson, account: string): StoredGam
     result,
     userScore: scoreFor(result, userColor),
     timeClass: normalizeTimeClass(g.speed),
+    ...(g.clock ? { timeControl: `${g.clock.initial}+${g.clock.increment}` } : {}),
     rated: g.rated,
     playedAt: g.createdAt,
     eco: g.opening?.eco,

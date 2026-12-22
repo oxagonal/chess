@@ -19,7 +19,9 @@ import { GameMistakesCard } from '../components/GameMistakesCard';
 import { WinBackCard } from './WinBack';
 import { href, navigate, replaceHash } from '../router';
 import { rangeCutoff } from '../lib/gameRange';
-import { hasFilters, passes, readFilters, withFilters, type GameFilters } from '../lib/gameFilters';
+import { hasFilters, PANEL_KEYS, passes, readFilters, sortGames, withFilters, type GameFilters, type GameSort } from '../lib/gameFilters';
+import { parseSearch, searchMatches, termLabel, withoutTerm, type SearchTerm } from '../lib/gameSearch';
+import { keyOf, posFromFen } from '../lib/chess';
 import { needsReview } from '../lib/toReview';
 import { PlayerGames } from './PlayerGames';
 import { PositionFilterNote, PositionSearchProgress } from '../components/PositionFilterNote';
@@ -167,11 +169,11 @@ function tally(games: StoredGame[]) {
 }
 
 /**
- * The box to search the list for an opponent. What you type goes into the address a moment after you
- * stop (so a game opened from the list comes back to it), and the box follows the address when it's
- * changed elsewhere (Clear filters).
+ * The search box (lib/gameSearch: anything, read as what it looks like). What you type goes into the address a
+ * moment after you stop (so a game opened from the list comes back to it), and the box follows the address when
+ * it's changed elsewhere (a chip's ✕, Clear).
  */
-function PlayerSearch({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
+function SearchBox({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
   const [text, setText] = useState(value ?? '');
   const wrote = useRef(value);
   useEffect(() => {
@@ -193,11 +195,253 @@ function PlayerSearch({ value, onChange }: { value?: string; onChange: (v: strin
     <input
       type="search"
       className="games-search"
-      placeholder="Search a player…"
-      aria-label="Search your games for an opponent"
+      placeholder="Search: blitz, won, Caro-Kann, Nxe5, 3+0, >2000, march…"
+      aria-label="Search your games: a time control, result, opening, a move played, a name, a date, a rating…"
       value={text}
       onChange={(e) => setText(e.target.value)}
     />
+  );
+}
+
+const TC_CHOICES: [string, string][] = [
+  ['bullet', 'Bullet'],
+  ['blitz', 'Blitz'],
+  ['rapid', 'Rapid'],
+  ['classical', 'Classical'],
+  ['correspondence', 'Daily'],
+];
+const END_CHOICES: [NonNullable<GameFilters['end']>, string][] = [
+  ['mate', 'Checkmate'],
+  ['resign', 'Resignation'],
+  ['time', 'On time'],
+  ['draw', 'A draw'],
+  ['abandoned', 'Abandoned'],
+];
+const SORT_CHOICES: [GameSort | '', string][] = [
+  ['', 'Newest first'],
+  ['old', 'Oldest first'],
+  ['strong', 'Strongest opponents'],
+  ['weak', 'Weakest opponents'],
+  ['long', 'Longest games'],
+  ['short', 'Shortest games'],
+];
+const RESULT_LABEL = { win: 'Won', draw: 'Drawn', loss: 'Lost' } as const;
+
+/** The Filters panel's choices as chips: their words, and what clears each. */
+function filterChips(f: GameFilters): { label: string; clear: Partial<GameFilters> }[] {
+  const out: { label: string; clear: Partial<GameFilters> }[] = [];
+  if (f.site) out.push({ label: sourceName(f.site), clear: { site: undefined } });
+  if (f.color) out.push({ label: f.color === 'white' ? 'As White' : 'As Black', clear: { color: undefined } });
+  const tcs = f.tc?.split(',') ?? [];
+  for (const t of tcs) out.push({ label: TC_CHOICES.find(([v]) => v === t)?.[1] ?? t, clear: { tc: tcs.filter((x) => x !== t).join(',') || undefined } });
+  if (f.result) out.push({ label: RESULT_LABEL[f.result], clear: { result: undefined } });
+  if (f.rated) out.push({ label: f.rated === 'yes' ? 'Rated' : 'Unrated', clear: { rated: undefined } });
+  if (f.end) out.push({ label: END_CHOICES.find(([v]) => v === f.end)?.[1] ?? f.end, clear: { end: undefined } });
+  if (f.rmin || f.rmax) out.push({ label: `Opponent ${f.rmin && f.rmax ? `${f.rmin}–${f.rmax}` : f.rmin ? `${f.rmin}+` : `up to ${f.rmax}`}`, clear: { rmin: undefined, rmax: undefined } });
+  if (f.from || f.to) out.push({ label: f.from && f.to ? `${f.from} to ${f.to}` : f.from ? `From ${f.from}` : `Up to ${f.to}`, clear: { from: undefined, to: undefined } });
+  if (f.prep) out.push({ label: PREP_LABEL[f.prep], clear: { prep: undefined } });
+  if (f.review) out.push({ label: f.review === 'done' ? 'Reviewed' : 'Not reviewed', clear: { review: undefined } });
+  if (f.vs) out.push({ label: `vs ${f.vs}`, clear: { vs: undefined } });
+  return out;
+}
+
+/** Two boxes for a range of numbers, kept when you leave them (or press Enter). */
+function RangeInputs({ min, max, onChange, placeholder }: { min?: string; max?: string; onChange: (min?: string, max?: string) => void; placeholder: [string, string] }) {
+  const [lo, setLo] = useState(min ?? '');
+  const [hi, setHi] = useState(max ?? '');
+  useEffect(() => setLo(min ?? ''), [min]);
+  useEffect(() => setHi(max ?? ''), [max]);
+  const save = () => onChange(lo.trim() || undefined, hi.trim() || undefined);
+  const box = (v: string, set: (v: string) => void, ph: string) => (
+    <input inputMode="numeric" value={v} placeholder={ph} onChange={(e) => set(e.target.value.replace(/\D/g, '').slice(0, 4))} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && save()} />
+  );
+  return (
+    <span className="row gf-range">
+      {box(lo, setLo, placeholder[0])}
+      {box(hi, setHi, placeholder[1])}
+    </span>
+  );
+}
+
+/**
+ * The search box over the list (anything: a time control, result, opening, a move played, a name, a date, a
+ * rating; lib/gameSearch), how it was read as chips (each with ✕), and the Filters panel (Chess.com's choices).
+ */
+function GameSearchBar({
+  f,
+  terms,
+  setFilter,
+  clearHref,
+  counts,
+  searchingAll,
+}: {
+  f: GameFilters;
+  terms: SearchTerm[];
+  setFilter: (patch: Partial<GameFilters>) => void;
+  clearHref: string;
+  counts: { notReviewed: number; reviewed: number; byKind: Record<PrepKind, number> };
+  /** A search or a filter is on: all your games, not the period's. */
+  searchingAll: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const panelCount = PANEL_KEYS.filter((k) => f[k] !== undefined).length;
+  const chips = [
+    ...terms.filter((t) => t.kind !== 'fen').map((t) => ({ label: termLabel(t), clear: () => setFilter({ q: withoutTerm(f.q ?? '', t) || undefined }) })),
+    ...filterChips(f).map((c) => ({ label: c.label, clear: () => setFilter(c.clear) })),
+  ];
+  const seg = <K extends keyof GameFilters>(key: K, choices: [GameFilters[K] | undefined, string][]) => (
+    <div className="segmented">
+      {choices.map(([v, label]) => (
+        <button key={label} className={f[key] === v ? 'active' : ''} onClick={() => setFilter({ [key]: v } as Partial<GameFilters>)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  const tcs = f.tc?.split(',') ?? [];
+  return (
+    <div className="col games-searchbar">
+      <div className="row games-search-row">
+        <SearchBox value={f.q} onChange={(q) => setFilter({ q })} />
+        <button className={`small gf-toggle ${open || panelCount ? 'active' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open}>
+          Filters{panelCount ? ` · ${panelCount}` : ''}
+        </button>
+        <select className="gf-sort" value={f.sort ?? ''} onChange={(e) => setFilter({ sort: (e.target.value || undefined) as GameSort | undefined })} aria-label="Order">
+          {SORT_CHOICES.map(([v, label]) => (
+            <option key={v} value={v}>
+              {label}
+            </option>
+          ))}
+        </select>
+        {hasFilters({ ...f, sort: undefined }) && (
+          <a className="small" href={clearHref} title="Every game of the period again">
+            Clear
+          </a>
+        )}
+      </div>
+      {chips.length > 0 && (
+        <div className="row games-chips">
+          {chips.map((c, i) => (
+            <span key={`${c.label}${i}`} className="gf-chip">
+              {c.label}
+              <button className="linklike" onClick={c.clear} aria-label={`Remove ${c.label}`} title="Remove">
+                ✕
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+      {open && (
+        <div className="panel gf-panel">
+          <div className="field gf-wide">
+            <span>Time control</span>
+            <div className="row gf-checks">
+              {TC_CHOICES.map(([v, label]) => (
+                <button
+                  key={v}
+                  className={`small ${tcs.includes(v) ? 'active' : ''}`}
+                  aria-pressed={tcs.includes(v)}
+                  onClick={() => setFilter({ tc: (tcs.includes(v) ? tcs.filter((x) => x !== v) : [...tcs, v]).join(',') || undefined })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <span>Result</span>
+            {seg('result', [
+              [undefined, 'Any'],
+              ['win', 'Won'],
+              ['draw', 'Drawn'],
+              ['loss', 'Lost'],
+            ])}
+          </div>
+          <div className="field">
+            <span>Your color</span>
+            {seg('color', [
+              [undefined, 'Any'],
+              ['white', 'White'],
+              ['black', 'Black'],
+            ])}
+          </div>
+          <div className="field">
+            <span>Rated</span>
+            {seg('rated', [
+              [undefined, 'Any'],
+              ['yes', 'Rated'],
+              ['no', 'Unrated'],
+            ])}
+          </div>
+          <label className="field">
+            <span>Site</span>
+            <select value={f.site ?? ''} onChange={(e) => setFilter({ site: (e.target.value || undefined) as GameSource | undefined })}>
+              <option value="">All sites</option>
+              <option value="lichess">Lichess</option>
+              <option value="chesscom">Chess.com</option>
+              <option value="otb">Over the board</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>How it ended</span>
+            <select value={f.end ?? ''} onChange={(e) => setFilter({ end: (e.target.value || undefined) as GameFilters['end'] })}>
+              <option value="">Any way</option>
+              {END_CHOICES.map(([v, label]) => (
+                <option key={v} value={v}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="field">
+            <span>Opponent's rating</span>
+            <RangeInputs min={f.rmin} max={f.rmax} placeholder={['Min', 'Max']} onChange={(rmin, rmax) => setFilter({ rmin, rmax })} />
+          </div>
+          <div className="field">
+            <span>Played</span>
+            <span className="row gf-range">
+              <input type="date" value={f.from ?? ''} aria-label="From" onChange={(e) => setFilter({ from: e.target.value || undefined })} />
+              <input type="date" value={f.to ?? ''} aria-label="To" onChange={(e) => setFilter({ to: e.target.value || undefined })} />
+            </span>
+          </div>
+          <div className="field">
+            <span>Period</span>
+            {/* The period is the shared setting, unless the list was opened for a period of its own; a search looks
+                through every game (Played narrows it). */}
+            {searchingAll ? (
+              <span className="small muted">All your games while you search or filter (the period is for the plain list; Played narrows it)</span>
+            ) : (
+              <GameRangeSelect value={f.range} onChange={f.range ? (range) => setFilter({ range }) : undefined} />
+            )}
+          </div>
+          <label className="field">
+            <span>Your prep</span>
+            <select value={f.prep ?? ''} onChange={(e) => setFilter({ prep: (e.target.value || undefined) as PrepKind | undefined })}>
+              <option value="">Any</option>
+              {(Object.keys(PREP_LABEL) as PrepKind[]).map((k) => (
+                <option key={k} value={k}>
+                  {PREP_LABEL[k]} ({counts.byKind[k]})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Reviewed</span>
+            <select value={f.review ?? ''} onChange={(e) => setFilter({ review: (e.target.value || undefined) as GameFilters['review'] })}>
+              <option value="">Reviewed or not</option>
+              <option value="todo">Not reviewed ({counts.notReviewed})</option>
+              <option value="done">Reviewed ({counts.reviewed})</option>
+            </select>
+          </label>
+          <div className="gf-wide small muted">
+            The search box reads anything too: <i>blitz</i>, <i>3+0</i>, <i>won</i>, <i>as black</i>, <i>lichess</i>, <i>checkmate</i>, <i>on time</i>,{' '}
+            <i>2025</i>, <i>march</i>, <i>this week</i>, <i>&gt;2000</i>, <i>1800-2000</i>, <i>under 30 moves</i>, a move (<i>Nxe5</i>, <i>O-O-O</i>), a line
+            (<i>e4 e5 Nf3</i>, or <i>1.e4 c6 2.d4</i> from the start; commas keep moves apart: <i>Bf5, gxf4</i>), a position (paste its FEN), and
+            any opening, ECO code, name or event.
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -228,19 +472,43 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
   const [applyMsg, setApplyMsg] = useState<string | null>(null);
   const [openNote, setOpenNote] = useState<string | null>(null);
 
+  // A search (or a filter) looks through all your games, as Chess.com's does: the period is for the plain list
+  // (unless the list was opened for a period of its own; the Played dates narrow a search).
+  const searchingAll = !f.range && !!(f.q || f.vs || f.site || f.color || f.tc || f.result || f.rated || f.end || f.rmin || f.rmax || f.from || f.to);
   const filtered = useMemo(() => {
     if (!games) return [];
-    const cutoff = rangeCutoff(gameRange);
+    const cutoff = searchingAll ? 0 : rangeCutoff(gameRange);
     // (the prep outcome, whether it's reviewed and the player searched for pick from these below: the
     // counts beside them, and the numbers under the list, are of these)
     return games.filter((g) => passes(g, { ...f, review: undefined, vs: undefined }) && (at === undefined || !!paths?.has(g.id)) && g.playedAt >= cutoff);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [games, f.site, f.color, f.tc, gameRange, at, paths]);
+  }, [games, f.site, f.color, f.tc, f.result, f.rated, f.end, f.rmin, f.rmax, f.from, f.to, gameRange, at, paths, searchingAll]);
+  // The search box, read (a position pasted in goes to the position search, as the explorer's 🔍 does).
+  const terms = useMemo(() => parseSearch(f.q ?? ''), [f.q]);
+  const fen = terms.find((t) => t.kind === 'fen');
+  useEffect(() => {
+    if (!fen || fen.kind !== 'fen') return;
+    const pos = posFromFen(fen.fen);
+    replaceHash(href('games', { ...withFilters(query, { ...f, q: withoutTerm(f.q ?? '', fen) || undefined }), ...(pos ? { at: keyOf(pos), move: undefined } : {}) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fen?.raw]);
+  // Each game's opening for the search, worked out once (only when the search has words to look for).
+  const openingCache = useMemo(() => new Map<string, string | undefined>(), [openingIndex, nicknames]);
+  const searchCtx = {
+    openingOf: (g: StoredGame) => {
+      if (!openingCache.has(g.id)) openingCache.set(g.id, openingOf(g));
+      return openingCache.get(g.id);
+    },
+  };
   // Your prep in just the games listed.
   const results = usePrepResults(filtered, graphs);
   const summary = useMemo(() => summarize(filtered, results), [filtered, results]);
-  const shown = filtered.filter((g) => (!f.prep || results.get(g.id)?.kind === f.prep) && passes(g, { review: f.review, vs: f.vs }));
-  const score = f.vs ? tally(shown) : undefined;
+  const shown = sortGames(
+    filtered.filter((g) => (!f.prep || results.get(g.id)?.kind === f.prep) && passes(g, { review: f.review, vs: f.vs }) && searchMatches(g, terms, searchCtx)),
+    f.sort,
+  );
+  const searched = hasFilters({ ...f, range: undefined, sort: undefined });
+  const score = searched ? tally(shown) : undefined;
   const notReviewed = filtered.filter((g) => !g.reviewedAt).length;
 
   if (!games || !graphs) return at !== undefined ? <PositionSearchProgress /> : <div className="muted">Loading…</div>;
@@ -304,34 +572,14 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
         </Empty>
       ) : (
         <>
-          <div className="row games-filters">
-            <select value={f.site ?? 'all'} onChange={(e) => setFilter({ site: e.target.value === 'all' ? undefined : (e.target.value as GameSource) })}>
-              <option value="all">All sites</option>
-              <option value="lichess">Lichess</option>
-              <option value="chesscom">Chess.com</option>
-              <option value="otb">Over the board</option>
-            </select>
-            <select value={f.color ?? 'all'} onChange={(e) => setFilter({ color: e.target.value === 'all' ? undefined : (e.target.value as 'white') })}>
-              <option value="all">Both colors</option>
-              <option value="white">As White</option>
-              <option value="black">As Black</option>
-            </select>
-            <select value={f.tc ?? 'all'} onChange={(e) => setFilter({ tc: e.target.value === 'all' ? undefined : e.target.value })}>
-              <option value="all">All time controls</option>
-              {['bullet', 'blitz', 'rapid', 'classical', 'correspondence'].map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-            {/* The period is the shared setting, unless the list was opened for a period of its own. */}
-            <GameRangeSelect value={f.range} onChange={f.range ? (range) => setFilter({ range }) : undefined} />
-            {hasFilters(f) && (
-              <a className="small" href={href('games', withFilters(query, {}))} title="Show every game of the period again">
-                Clear filters
-              </a>
-            )}
-          </div>
+          <GameSearchBar
+            f={f}
+            terms={terms}
+            setFilter={setFilter}
+            clearHref={href('games', withFilters(query, {}))}
+            counts={{ notReviewed, reviewed: filtered.length - notReviewed, byKind: summary.byKind }}
+            searchingAll={searchingAll}
+          />
           {searching ? (
             <PositionSearchProgress done={search.done} total={search.total} />
           ) : (
@@ -342,29 +590,16 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
             <>
               <div className="panel">
                 <div className="row recent-head">
-                  <h2 style={{ margin: 0 }}>Recent games</h2>
-                  <PlayerSearch value={f.vs} onChange={(vs) => setFilter({ vs })} />
-                  <span className="spacer" />
-                  <select value={f.prep ?? 'all'} onChange={(e) => setFilter({ prep: e.target.value === 'all' ? undefined : (e.target.value as PrepKind) })}>
-                    <option value="all">Any prep</option>
-                    {(Object.keys(PREP_LABEL) as PrepKind[]).map((k) => (
-                      <option key={k} value={k}>
-                        {PREP_LABEL[k]} ({summary.byKind[k]})
-                      </option>
-                    ))}
-                  </select>
-                  <select value={f.review ?? 'all'} onChange={(e) => setFilter({ review: e.target.value === 'all' ? undefined : (e.target.value as 'todo') })}>
-                    <option value="all">Reviewed or not</option>
-                    <option value="todo">Not reviewed ({notReviewed})</option>
-                    <option value="done">Reviewed ({filtered.length - notReviewed})</option>
-                  </select>
+                  <h2 style={{ margin: 0 }}>{searched ? 'Found' : 'Recent games'}</h2>
+                  {score && (
+                    <span className="muted small">
+                      {score.games.toLocaleString()} game{score.games === 1 ? '' : 's'}
+                      {score.games > 0 && ` · ${score.won} won, ${score.drawn} drawn, ${score.lost} lost`}
+                      {score.games > 0 && ` (${Math.round((100 * (score.won + score.drawn / 2)) / score.games)}%)`}
+                      {searchingAll ? ' · in all your games' : ''}
+                    </span>
+                  )}
                 </div>
-                {score && (
-                  <div className="muted small" style={{ marginTop: 6 }}>
-                    {score.games} game{score.games === 1 ? '' : 's'} against “{f.vs}”
-                    {score.games > 0 && `: ${score.won} won, ${score.drawn} drawn, ${score.lost} lost`}
-                  </div>
-                )}
                 {/* The list scrolls in its box (more coming in as you near the end), so what's under it is near. */}
                 <div
                   className="recent-games"
@@ -460,7 +695,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                   </tbody>
                 </table>
                 </TableWrap>
-                {!shown.length && <Empty>{f.vs ? `No games against “${f.vs}” with these filters.` : 'No games match these filters.'}</Empty>}
+                {!shown.length && <Empty>{f.vs ? `No games against “${f.vs}” with these filters.` : 'No games match this search.'}</Empty>}
                 {shown.length > limit && (
                   <div style={{ textAlign: 'center', margin: '8px 0' }}>
                     <button onClick={() => setLimit(limit + 200)}>Show more ({shown.length - limit} left)</button>

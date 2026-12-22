@@ -62,6 +62,7 @@ import { AnnotationMenu, type AnnotationTarget } from '../components/AnnotationM
 import { annotateProps } from '../components/NotePopover';
 import { Empty, MoreMenu, fmtDate } from '../components/ui';
 import type { StudioPanelDef } from '../components/Studio';
+import { SimilarGames } from '../components/SimilarGames';
 import { href, navigate } from '../router';
 import type { GameSource, StoredGame } from '../lib/types';
 import { markFound, saveThought, ThreeWhys } from '../components/ThreeWhys';
@@ -1231,6 +1232,19 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
               ),
             },
             { id: 'explorer', label: 'Explorer', kind: 'explorer', icon: PANE_ICONS.explorer, content: explorerIn('review') },
+            // Strong games with the pawn structure on the board, from any opening (position search; worked out only while open).
+            {
+              id: 'similar',
+              label: 'Similar',
+              kind: 'similar',
+              icon: PANE_ICONS.similar,
+              lazy: true,
+              content: (
+                <div className="videos-pane">
+                  <SimilarGames fenKey={key} you={game.userColor} />
+                </div>
+              ),
+            },
             // Only for a game that gets down to the tablebase's 7 pieces.
             ...(tbFrom !== undefined ? [{ id: 'tablebase', label: 'Tablebase', kind: 'tablebase', icon: PANE_ICONS.tablebase, content: tablebase }] : []),
           ]}
@@ -1288,6 +1302,16 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     { type: 'review', title: 'Review', absorbs: ['game', 'takeaways'], render: () => reviewPane },
     { type: 'moves', title: 'Moves', render: () => movesPanel },
     { type: 'explorer', title: 'Explorer', multiple: true, render: (api) => explorerIn(`review:${api.id}`) },
+    // Strong games with the pawn structure on the board, from any opening (position search), added from the + menu.
+    {
+      type: 'similar',
+      title: 'Similar games',
+      render: () => (
+        <div className="videos-pane">
+          <SimilarGames fenKey={key} you={game.userColor} />
+        </div>
+      ),
+    },
     // Lichess's tablebase (7 pieces or fewer): a tab beside the moves, in the right column where the builder has its
     // explorer (added once to layouts saved before it).
     { type: 'tablebase', title: 'Tablebase', joins: ['moves', 'review'], render: () => tablebase },
