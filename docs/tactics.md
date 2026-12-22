@@ -52,7 +52,11 @@ Puzzles, and the mistakes from your games as puzzles.
   kinds. Only real mistakes count: a move that cost at least a mistake's worth of win chance (two pawns given
   back at +9 changes nothing), wasn't the engine's own move and wasn't made in a position already lost (about
   −2.3 or worse with best play, where every move loses), or one you marked ? yourself. *Your game
-  mistakes* on the Games tab gives you all that are due in one go (time there counts as reviewing your games), without the blocks' breathers. A missed tactic — one move stood out (above the second best), or you were clearly better — asks
+  mistakes* on the Games tab gives you all that are due in one go (time there counts as reviewing your games), without the blocks' breathers.
+  Each position comes straight after the last: a card's solution (Stockfish's line, below) takes a few searches to
+  work out, once per card, so the next few are worked out in the background on the review's own Stockfish while
+  you solve (and the first ones already when the Games tab or Win back shows them due). Only a position solved
+  quicker than the next could get ready waits, with *Getting the next position ready…*. A missed tactic — one move stood out (above the second best), or you were clearly better — asks
   "what should you have played?": the engine's move or any other that Stockfish says holds up; the line
   goes on, as on Lichess, while your next move is the only good one, so a check that only works with its
   follow-up (25...Qb1+ 26.Kh2 Qf5) asks for both, whether or not it wins material. A blunder

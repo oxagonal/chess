@@ -8,7 +8,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { useNow } from '../hooks';
 import { gameMistakes, isDueCard } from '../lib/tacticCards';
-import { addGameCards, pruneGameCards } from '../services/tactics';
+import { addGameCards, prepareDueGameCards, pruneGameCards } from '../services/tactics';
 import { href } from '../router';
 
 const DAY = 86_400_000;
@@ -16,9 +16,10 @@ const DAY = 86_400_000;
 export function GameMistakesCard() {
   const now = useNow(60_000);
   const cards = useLiveQuery(() => db.tacticCards.filter((c) => c.source === 'game' && !c.retired).toArray(), []);
-  // Cards an older rule made that aren't real mistakes: gone.
+  // Cards an older rule made that aren't real mistakes: gone. Then those due made ready ahead (the engine's
+  // line for each), so Solve them goes straight from one position to the next.
   useEffect(() => {
-    void pruneGameCards();
+    void pruneGameCards().then(() => prepareDueGameCards());
   }, []);
   // Games you've reviewed whose mistakes aren't cards yet (reviewed before this, or the computer review came later).
   const unadded = useLiveQuery(async () => {
