@@ -51,14 +51,12 @@ export function PlanPage() {
   if (!settings.loaded || !activities || !games || !weekActivities || !weekGames) return <div className="muted">Loading…</div>;
 
   const totals = planTotals(activities, games, from, to, settings.trainingSpeeds);
-  // Today: what your week plan has for today, by third — else a day's share of your weekly hours.
-  const todayIndex = (new Date(now).getDay() + 6) % 7;
-  const todaySlots = settings.planSlots.filter((x) => x.day === todayIndex);
-  const planned = period === 'today' && todaySlots.length ? todaySlots : undefined;
-  const target = planned ? planned.reduce((t, x) => t + x.minutes * 60_000, 0) : (settings.weeklyMinutes * 60_000 * days) / 7;
-  const thirdTargets = Object.fromEntries(
-    THIRDS.map((t) => [t, planned ? planned.filter((x) => x.third === t).reduce((m, x) => m + x.minutes * 60_000, 0) : target / 3]),
-  ) as Record<Third, number>;
+  // Today: what your week plan has for today, by third, else today's share of your weekly hours (over your
+  // training days, as Home's Today has it: none on a day off). Longer periods: their share of the week.
+  const today = period === 'today' ? dayTargets(settings.planSlots, settings.weeklyMinutes, weekday(now), settings.trainDays) : undefined;
+  const planned = !!today?.planned;
+  const target = today ? today.total : (settings.weeklyMinutes * 60_000 * days) / 7;
+  const thirdTargets = Object.fromEntries(THIRDS.map((t) => [t, today ? today.by[t] : target / 3])) as Record<Third, number>;
 
   // With nothing planned for today: the third furthest behind this week, to do next.
   const weekTotals = planTotals(weekActivities, weekGames, week, week + 7 * DAY_MS, settings.trainingSpeeds);
@@ -111,7 +109,7 @@ export function PlanPage() {
           ))}
         </div>
       </div>
-      <Balance totals={totals} target={target} thirdTargets={thirdTargets} planned={!!planned} focus={settings.studyFocus} period={period} />
+      <Balance totals={totals} target={target} thirdTargets={thirdTargets} planned={planned} focus={settings.studyFocus} period={period} />
       <YourDays now={now} donut={(p) => <PlanDonut {...p} focus={settings.studyFocus} />} />
       <LookBack />
       <LogTime focus={settings.studyFocus} />

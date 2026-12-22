@@ -33,4 +33,14 @@ describe('a day fitted to the time you have', () => {
     expect(f.reviews).toBeGreaterThan(0);
     expect(f.mistakes).toBeGreaterThan(0);
   });
+
+  it('gives spare time only to the parts that still have something to do', () => {
+    const none: DayWant = { puzzles: 0, mistakes: 0, games: 0, reviews: 0, learn: 0, endgames: 0, recalls: 0 };
+    // Only reviews due: the whole hour is theirs (0.25 min each).
+    expect(fitTo(60, { ...none, reviews: 1000 }).reviews).toBe(240);
+    // Only a game to review: half an hour has room for it.
+    expect(fitTo(30, { ...none, games: 1 }).games).toBe(1);
+    // Nothing is ever more than what's due.
+    expect(fitTo(60, { ...none, puzzles: 3, reviews: 10 })).toEqual({ ...none, puzzles: 3, reviews: 10 });
+  });
 });

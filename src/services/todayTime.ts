@@ -9,9 +9,25 @@ const KEY = 'chess-prep:todayTime';
 
 const dayOf = (t: number) => new Date(t).toDateString();
 
+/**
+ * Each part's cap for the day (what's done plus what fits), worked out once when the time is picked: it's
+ * the session you picked, so finishing a part doesn't make room for more of it.
+ */
+export interface TodayCaps {
+  puzzles: number;
+  mistakes: number;
+  reviews: number;
+  learn: number;
+  endgames: number;
+  recalls: number;
+  /** The game to review waits for a longer day (no room for it in the time picked). */
+  gameWaits: boolean;
+}
+
 interface Kept {
   day: string;
   minutes?: number;
+  caps?: TodayCaps;
   mistakes?: number;
   /** The game to review waits for a longer day (no room for it in the time picked). */
   gameWaits?: boolean;
@@ -65,6 +81,22 @@ export function keepTodayFit(mistakes: number | undefined, gameWaits: boolean) {
     localStorage.setItem(KEY, JSON.stringify({ ...k, mistakes, gameWaits }));
   } catch {
     /* as above */
+  }
+}
+
+/** The caps fitted when today's time was picked (undefined: not yet worked out, or the whole list). */
+export function todayCaps(): TodayCaps | undefined {
+  const k = read();
+  return k?.minutes ? k.caps : undefined;
+}
+/** Kept quietly (while Today renders: nothing to tell, it's what's on screen already). */
+export function keepTodayCaps(caps: TodayCaps) {
+  const k = read();
+  if (!k?.minutes) return;
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ ...k, caps }));
+  } catch {
+    /* as above: worked out again next time */
   }
 }
 

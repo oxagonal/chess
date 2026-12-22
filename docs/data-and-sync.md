@@ -11,7 +11,8 @@ Where your data lives, backups, and keeping your devices in step.
   copied. It also lists **buttons**: the ones you press most, and the ones shown 10 or more times that you never
   press, each with its page. Each device counts its own (a press, and a button shown once per visit to a page) and
   keeps them a day at a time for 60 days, in its own row of the synced settings table, so the list adds up your
-  devices. A button is known by its words, numbers folded ("Review 7" and "Review 12" are one) and an opponent's
+  devices. The row is written quietly: pressing buttons never starts a sync of its own, and the counts go up with
+  the next one something else starts. A tap on a checkbox's label counts once. A button is known by its words, numbers folded ("Review 7" and "Review 12" are one) and an opponent's
   name cut (`src/lib/buttonUsage.ts`).
 
 All data lives in your browser (IndexedDB). Nothing is uploaded anywhere unless you sign in to sync, and then

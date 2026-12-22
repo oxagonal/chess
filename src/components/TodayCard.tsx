@@ -25,7 +25,7 @@ import { currentTrainSession } from '../services/trainSession';
 import { RUN_STRIKES, runCombo } from '../lib/puzzle';
 import type { TodayPosition } from '../lib/todayPosition';
 import { aboutMinutes, ENDGAME_CAP, estimate, finished, fitTo, gamesItems, openingsItems, planned, RECALL_CAP, tacticsItems, TIME_CHOICES, weekDays, type Items } from '../lib/dayParts';
-import { keepTodayFit, setTodayMinutes, useTodayMinutes } from '../services/todayTime';
+import { keepTodayCaps, keepTodayFit, setTodayMinutes, todayCaps, useTodayMinutes } from '../services/todayTime';
 import {
   blockHref,
   blockInProgress,
@@ -195,25 +195,42 @@ export function useToday(): TodayStep[] | undefined {
     const o0 = openingsItems({ reviewedToday: data.reviewedToday, due: toTrain.all.due, learnedToday, fresh: toTrain.all.fresh, newPerDay: settings.newPerDay });
     const e0 = planned(data.endgamesToday, data.endgamesDue, ENDGAME_CAP);
     const r0 = planned(data.notesToday, data.notesDue, RECALL_CAP);
-    const f = fitTo(minutes, {
-      puzzles: left(t0),
-      mistakes: left(m0),
-      games: gameLeft,
-      reviews: focusKey === 'openings' ? left(o0.reviews) : 0,
-      learn: focusKey === 'openings' ? left(o0.learn) : 0,
-      endgames: focusKey === 'endgames' ? left(e0) : 0,
-      recalls: focusKey === 'positional' ? left(r0) : 0,
-    });
+    // Fitted once, when the time is picked, and kept for the day: worked out again from what's left at each visit,
+    // every part done would make room for another of it, and 15 minutes would become the whole list.
+    let caps = todayCaps();
+    if (!caps) {
+      const f = fitTo(minutes, {
+        puzzles: left(t0),
+        mistakes: left(m0),
+        games: gameLeft,
+        reviews: focusKey === 'openings' ? left(o0.reviews) : 0,
+        learn: focusKey === 'openings' ? left(o0.learn) : 0,
+        endgames: focusKey === 'endgames' ? left(e0) : 0,
+        recalls: focusKey === 'positional' ? left(r0) : 0,
+      });
+      caps = {
+        puzzles: t0.done + f.puzzles,
+        mistakes: m0.done + f.mistakes,
+        reviews: o0.reviews.done + f.reviews,
+        learn: o0.learn.done + f.learn,
+        endgames: e0.done + f.endgames,
+        recalls: r0.done + f.recalls,
+        gameWaits: gameLeft > 0 && f.games === 0,
+      };
+      keepTodayCaps(caps);
+    }
     return {
-      ...f,
-      puzzlesCap: t0.done + f.puzzles,
-      mistakesCap: m0.done + f.mistakes,
-      reviewsCap: o0.reviews.done + f.reviews,
-      learnCap: o0.learn.done + f.learn,
-      endgamesCap: e0.done + f.endgames,
-      recallsCap: r0.done + f.recalls,
+      // What's left of each cap: the next block's size.
+      puzzles: Math.max(0, caps.puzzles - t0.done),
+      mistakes: Math.max(0, caps.mistakes - m0.done),
+      puzzlesCap: caps.puzzles,
+      mistakesCap: caps.mistakes,
+      reviewsCap: caps.reviews,
+      learnCap: caps.learn,
+      endgamesCap: caps.endgames,
+      recallsCap: caps.recalls,
       /** A game was to be reviewed today, and waits for a longer day. */
-      gameWaits: gameLeft > 0 && f.games === 0,
+      gameWaits: caps.gameWaits,
     };
   })();
   // (Win back's session opens its block of mistakes from its own page: it takes the size from here.)

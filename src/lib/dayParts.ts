@@ -141,9 +141,21 @@ export function fitTo(minutes: number, want: DayWant): DayWant {
     return left;
   };
   const parts = ['tactics', 'games', 'study'] as const;
-  const left = parts.map((p) => fill(minutes / 3, p));
-  // What a part didn't need, to the others (once round is enough: a part that had spare had nothing more to do).
-  const spare = left.reduce((t, x) => t + x, 0);
-  if (spare >= 1) for (const p of parts) fill(spare / parts.length, p);
+  const open = (p: (typeof parts)[number]) =>
+    p === 'tactics'
+      ? out.puzzles < want.puzzles
+      : p === 'games'
+        ? out.games < want.games || out.mistakes < want.mistakes
+        : out.reviews < want.reviews || out.learn < want.learn || out.endgames < want.endgames || out.recalls < want.recalls;
+  let spare = parts.map((p) => fill(minutes / 3, p)).reduce((t, x) => t + x, 0);
+  // What a part didn't need, to the parts that still have something to do, until it's used up (a few rounds: a
+  // part can fill up with its share and give some back).
+  for (let round = 0; round < 6 && spare >= 0.25; round++) {
+    const still = parts.filter(open);
+    if (!still.length) break;
+    const next = still.map((p) => fill(spare / still.length, p)).reduce((t, x) => t + x, 0);
+    if (next >= spare - 1e-9) break;
+    spare = next;
+  }
   return out;
 }

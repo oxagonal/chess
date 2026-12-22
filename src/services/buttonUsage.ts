@@ -1,9 +1,11 @@
 /**
  * Counting buttons (lib/buttonUsage): one listener for presses and a look at what's on the page after each
  * address change; kept in memory and written to this device's own row (`buttons:<device>` in kv, synced like
- * the rest, so What you use adds up your devices) every half minute and when the app goes to the background.
+ * the rest, so What you use adds up your devices) every half minute and when the app goes to the background:
+ * quietly, so it goes up with the next sync rather than starting one.
  */
 import { db } from '../db/db';
+import { markQuiet } from '../db/changes';
 import { addCounts, buttonWords, dayKey, pageOf, type ButtonCounts, type DayCounts } from '../lib/buttonUsage';
 
 const DEVICE_KEY = 'chess-prep:deviceId';
@@ -56,10 +58,13 @@ async function flush() {
   const key = BUTTONS_PREFIX + deviceId();
   const now = Date.now();
   try {
-    await db.transaction('rw', db.kv, async () => {
+    // Quietly: a press isn't a change worth a device sync of its own (one every half minute while you use the app).
+    // The row is stamped here instead, so it goes up with the next sync something else starts.
+    await db.transaction('rw', db.kv, async (tx) => {
+      markQuiet(tx);
       const row = await db.kv.get(key);
       const counts = (row?.value as { days?: ButtonCounts } | undefined)?.days ?? {};
-      await db.kv.put({ key, value: { since: (row?.value as { since?: number } | undefined)?.since ?? now, days: addCounts(counts, dayKey(now), add, now) } });
+      await db.kv.put({ key, value: { since: (row?.value as { since?: number } | undefined)?.since ?? now, days: addCounts(counts, dayKey(now), add, now) }, modifiedAt: now });
     });
   } catch {
     /* storage unavailable: these counts are let go */
@@ -77,6 +82,8 @@ export function startButtonUsage() {
     'click',
     (e) => {
       const el = (e.target as Element | null)?.closest?.(BUTTON);
+      // A tap on a checkbox's label clicks the label, then the box: counted once, at the box.
+      if (el instanceof HTMLLabelElement && el.control && e.target !== el.control) return;
       const k = el && keyOf(el);
       if (k) bump(k, 1);
     },

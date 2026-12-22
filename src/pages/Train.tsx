@@ -288,7 +288,12 @@ function SessionLoader({
         const left = extra ?? (at ? s.newPerDay : Math.max(0, s.newPerDay - (await learnedTodayCount())));
         const fromGames = new Set(reps.flatMap((r) => [...(met?.[r.color] ?? [])]));
         finalQueue = metFirst(queue, fromGames).slice(0, max ? Math.min(left, max) : left);
-      } else if (mode === 'review' && max) finalQueue = queue.slice(0, max);
+      } else if (mode === 'review' && max && queue.length > max) {
+        // Fitted to Home's Time today: the most overdue, whichever color (the queue is White's, then Black's), then
+        // in the session's own order.
+        const keep = new Set([...queue].sort((a, b) => a.due - b.due).slice(0, max).map((c) => c.id));
+        finalQueue = queue.filter((c) => keep.has(c.id));
+      }
       if (!cancelled)
         setSetup({ mode, repParam, t, address, reps: new Map(reps.map((r) => [r.id, r])), graphs, queue: finalQueue, settings: s, notes, probs, unlearned, within });
     })();

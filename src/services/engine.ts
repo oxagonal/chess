@@ -282,9 +282,12 @@ export function analysePosition(key: string, depth: number, multiPv: number, rep
     let cloud: EngineLine[] | undefined;
     let cloudDepth = 0;
     let localDepth = 0;
+    // Once the search has said it's done, a late cloud answer would change the box after that (and differ from
+    // what coming back to the position shows): it's let go.
+    let settled = false;
     void cloudLines(key, ctrl.signal)
       .then((c) => {
-        if (cancelled || !c?.length) return;
+        if (cancelled || settled || !c?.length) return;
         cloud = c.slice(0, multiPv);
         cloudDepth = cloud[0].eval.depth;
         if (cloudDepth > localDepth) onUpdate(cloud, { depth: cloudDepth, done: false, source: 'cloud' });
@@ -309,6 +312,7 @@ export function analysePosition(key: string, depth: number, multiPv: number, rep
       if (final.length) {
         const best = cloud?.length && cloudDepth > final[0].eval.depth ? cloud : final;
         if (depth > 0) localCache.set(cacheKey, best);
+        settled = true;
         onUpdate(best, { depth: best[0].eval.depth, done: true, source: best[0].eval.source });
       }
     } catch (e) {
