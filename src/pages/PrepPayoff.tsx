@@ -101,7 +101,7 @@ export function PrepPayoff({
   weighed?: WeighedData;
   onOpen: (sans: string[]) => void;
 }) {
-  const { gameRange } = useSettings();
+  const { gameRange, lichessToken } = useSettings();
   const [allExits, setAllExits] = useState(false);
   const inScope = useMemo(() => all && prepInScope(all, scope), [all, scope]);
   // The positions to look up: those without the game's own evaluation.
@@ -172,7 +172,14 @@ export function PrepPayoff({
           </div>
         )
       )}
-      {weighed.noData && <div className="muted small">Some positions have no results at your level yet (is your Lichess account connected?).</div>}
+      {/* (Asked about Lichess only where it isn't connected: connected, the gap is rare positions or lookups still to come.) */}
+      {weighed.noData && (
+        <div className="muted small">
+          {lichessToken
+            ? 'Some chapters have no games at your level to compare with yet (a rare position, or still being looked up).'
+            : 'Some positions have no results at your level yet: connect Lichess (Settings → Connections) for its explorer.'}
+        </div>
+      )}
     </>
   );
   if (!inScope.length)
