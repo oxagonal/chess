@@ -88,17 +88,29 @@ Downloading your games, and reviewing them.
   empties or the armies mix; the endgame at 6 or fewer), with the middlegame never starting before your prep is over:
   a game that left your prep early, on a rare move, stays in the opening until the position says otherwise.
 - **Win back your points (beta)** — off unless you tick *Try the new Win back your points (beta)* in Settings →
-  Data; then a card on the Games tab opens it (#/winback), saying what's waiting there (moments to solve, games
-  to review), and Home's Today card leads there for your games (and offers it among the games' choices). One page for your own games,
+  Data; then a card on the Games tab opens it (#/winback), with today's session's line and its button (*Start*,
+  *Continue*, or *Open* once it's done), and Home's Today card leads there for your games (and offers it among the games' choices). One page for your own games,
   measured the way soccer uses expected goals, from the computer reviews' win chances and counted after the opening
   (Lichess's division of the game). Each game gets three numbers: **points dropped** (the best result you had in
   reach, a win at 70%+ to win or a draw at 40%+ for two of your moves in a row with 15 seconds or more on your
   clock, minus the result), **expected points dropped** (every bit of win chance your moves gave away: always more
   than you could save, since nobody plays like the engine), and **to win back**, the realistic part: only big slips
   (0.10 of a point or more), not in a position already lost, not with under 10 seconds left (those count apart, as
-  time trouble), at most a point a game. The page starts with what to do: **Next**, the moments due to solve (*Solve*;
-  the ones you missed in a review first; else when the next comes back) and the games to review (the game picks:
-  *Review* opens the game review itself, the row what slipped in it); then **Winning back**, the games you've
+  time trouble), at most a point a game. The page starts with **today's session**: one *Start* button
+  (#/winback/session) runs a short session. First a block of your game mistakes that are due, capped at your block
+  size from the Tactics settings (at least 5: with 134 due it says "10 of your 134 to solve again"), in the mistakes
+  solver; then one picked game to review, in the game review; then what the session won back. The card says what it
+  holds and about how long it takes (a minute a mistake, eight for the game), with a line on the game (result, speed,
+  opponent); under way, what's next (*Solving: 3 of 10 done*, or *Next: review vs …*, with *Skip the game today*),
+  and *Continue*; done, what it won back, with *See it* and *Another block* while more are due; with nothing to do,
+  when the next mistake comes back. Under it, the endgames from your games that are due (*Endgames*) and the other
+  picked games (*Review* opens the game review itself, the row what slipped in it). The session's page only starts
+  it and sends you on, in place (Back never lands on it to be sent on again); at its end it shows the points won back
+  since it started (with nothing won back yet, it says plainly that a mistake's points count once it's solved cold
+  twice in a row, and how much got solved once today), the mistakes solved of those tried (and when the misses come
+  back), the game reviewed (its slips and when they come back, or that it was skipped), one of the game's "Next time
+  I will" answers, *Done* (back to the Games tab), and, optionally, *Another block (N more due)* and *Another game
+  (N more picked)*. The session is kept on the device for the day it started. Then **Winning back**, the games you've
   reviewed whose mistakes aren't all won back yet, most points left first; this month's points won back against the
   points to win back in the games you reviewed (a slip's points count once its card is solved cold twice in a row;
   a slip with no clear move to find has no card, and is won back by answering its four questions in the review);

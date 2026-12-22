@@ -3255,6 +3255,23 @@ a.wb-q.wb-q-text:hover, .wb-q a.wb-q-text:hover { background: color-mix(in srgb,
 .wb-focus { gap: 10px; align-items: center; }
 .wb-good { border-color: #3c5a30; }
 .wb-note { font-style: italic; background: var(--panel2); border-left: 3px solid var(--accent); padding: 6px 8px; border-radius: 0 6px 6px 0; font-size: 12.5px; }
+/* The Games tab's entry: the text opens Win back, the button today's session. */
+a.wb-entry-text { color: inherit; text-decoration: none; gap: 2px; flex: 1; min-width: 0; }
+a.wb-entry-text:hover { text-decoration: none; }
+/* Today's session: the home's card, and the session's end. */
+.wb-today { gap: 8px; border-color: #3c5a30; background: linear-gradient(180deg, #1f2c19, var(--panel) 85%); }
+.wb-today.off { border-color: var(--border-soft); background: var(--panel); }
+.wb-today-kicker { color: var(--accent); font-size: 13px; }
+.wb-today-big { font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+.wb-today > .btn.wb-today-go { justify-content: center; padding: 10px 14px; font-size: 15px; margin-top: 4px; }
+.wb-today > .wb-today-skip { align-self: center; }
+.wb-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wb-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: rgba(0, 0, 0, 0.22); }
+.wb-stat > b { font-size: 19px; }
+.wb-lesson { padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(0, 0, 0, 0.22); overflow-wrap: anywhere; }
+/* A label between the rows under it ("Also picked to review"). */
+.wb-q + .wb-q-label { border-top: 1px solid var(--border-soft); padding-top: 10px; }
+.wb-q-label + .wb-q { border-top: 0; padding-top: 6px; }
 /* An endgame drill's tries, reviewed (the analysis board's Review tab). */
 .endgame-review { gap: 8px; }
 .eg-tries { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
