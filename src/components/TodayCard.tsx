@@ -711,8 +711,68 @@ function nextAfter(steps: TodayStep[], after: TodayId): TodayStep | null {
 }
 
 export function useTodayNext(after: TodayId): TodayStep | null | undefined {
-  const steps = useToday();
+  // (The rows' boards aren't wanted at the end of a part: what's next and how far each part is.)
+  const steps = useToday({ boards: false });
   return steps && nextAfter(steps, after);
+}
+
+/**
+ * The end of a part's way on: the next thing on today's list (that part again while it isn't done: "Finish
+ * tactics"), or Home once the day is done; and whether the part just worked on is done. The main button of every
+ * exercise's end (TodayContinue, or a board's main button), so each one hands on the same way.
+ */
+export interface TodayOn {
+  label: string;
+  href: string;
+  onClick: () => void;
+  /** The part just worked on is done for today (or has nothing to do): its end hands on to the next part. */
+  partDone: boolean;
+  next: TodayStep | null;
+}
+
+export function useTodayOn(after: TodayId): TodayOn | undefined {
+  const steps = useToday({ boards: false });
+  if (!steps) return undefined;
+  const part = steps.find((s) => s.id === after);
+  const next = nextAfter(steps, after);
+  const to = next ? next.href : href('');
+  return {
+    label: !next ? 'Home' : next === part ? `Finish ${next.title.toLowerCase()}` : `Continue: ${next.title}`,
+    href: to,
+    onClick: () => {
+      // (Followed out of today's list: the page it opens knows, as from Home.)
+      if (next) noteFromToday(to);
+      next?.onClick?.();
+    },
+    partDone: !part || part.done || !!part.idle,
+    next,
+  };
+}
+
+/** Follow a TodayOn from a button (a board's main button, where a link can't be). */
+export function goOn(on: TodayOn) {
+  on.onClick();
+  window.location.hash = on.href;
+}
+
+/**
+ * The main button at the end of every exercise: Continue to the next part of today's session (or Home, the day
+ * done), at the foot of the feedback sheet. Its room is kept while the day is counted, so nothing moves.
+ */
+export function TodayContinue({ after, className = 'btn primary' }: { after: TodayId; className?: string }) {
+  const on = useTodayOn(after);
+  if (!on)
+    return (
+      <a className={className} style={{ visibility: 'hidden' }} aria-hidden>
+        Continue →
+      </a>
+    );
+  return (
+    <a className={className} href={on.href} onClick={on.onClick}>
+      {on.label}
+      {on.next ? ' →' : ''}
+    </a>
+  );
 }
 
 /**
@@ -723,7 +783,7 @@ export function useTodayNext(after: TodayId): TodayStep | null | undefined {
  * `button: false`: the page has its own Continue (a block's summary): just what's done and what's next.
  */
 export function TodayNext({ after, className = '', panel = false, button = true }: { after: TodayId; className?: string; panel?: boolean; button?: boolean }) {
-  const steps = useToday();
+  const steps = useToday({ boards: false });
   if (!steps) return null;
   const part = steps.find((s) => s.id === after);
   const next = nextAfter(steps, after);

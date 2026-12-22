@@ -35,7 +35,8 @@ src/
                   never synced), YouTube's embedded player (ytPlayer.ts, its IFrame Player API) and
                   speedrun series (speedruns.ts)
   components/     chessground Board, explorer panel, small UI pieces (ui.tsx: PageHeader, the head of every top-level page); the video finder (VideoFinder.tsx,
-                  VideoPlayer.tsx, VideoTagger.tsx)
+                  VideoPlayer.tsx, VideoTagger.tsx); ExerciseFrame.tsx: one frame for every exercise (the top bar with
+                  the day's parts, lib/dayStrip.ts; the feedback sheet), TodayCard.tsx's TodayNext / TodayContinue its ends
   assets/         files bundled with the app (YouTube's logo, from YouTube's own download: its trademark,
                   not under the GPL)
   pages/          one component per tab

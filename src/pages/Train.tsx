@@ -3,7 +3,7 @@ import { ThumbChoice } from '../components/ThumbChoice';
 import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { San } from '../components/PieceIcon';
 import { BAR_ICONS } from '../components/icons';
-import { TodayNext } from '../components/TodayCard';
+import { TodayContinue, TodayNext } from '../components/TodayCard';
 import { FeedbackSheet, FrameBar, FrameSettings, type FrameBack, type SheetKind } from '../components/ExerciseFrame';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Chess } from 'chessops/chess';
@@ -56,6 +56,12 @@ const backLabel = (h: string) => {
   if (top === 'plan') return 'Back to Plan';
   return 'Back';
 };
+
+/** The frame's way back to where a session was started ("‹ Openings", "‹ Home"). */
+function frameBack(h: string): FrameBack {
+  const text = backLabel(h);
+  return { href: h, label: text === 'Back' ? 'Back' : text.replace(/^Back to (the )?/, '').replace(/^./, (c) => c.toUpperCase()), title: text };
+}
 
 function sessionBack(t: string, fallback: string): string {
   const key = (t: string) => `chess-prep:trainFrom:${t}`;
@@ -1062,7 +1068,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   const progress = total ? (total - pendingRef.current.size) / total : 1;
   const [backHref] = useState(() => sessionBack(setup.t, mapHref(reps.size === 1 ? [...reps.keys()][0] : 'all')));
 
-  if (finished) return <SessionDone setup={setup} answered={answeredRef.current} played={[...playedRef.current.values()]} backHref={backHref} phone={phone} />;
+  if (finished) return <SessionDone setup={setup} answered={answeredRef.current} played={[...playedRef.current.values()]} backHref={backHref} phone={phone} total={total} />;
 
   const prevStep = line && idx > 0 ? line.steps[idx - 1] : undefined;
   const pathSoFar = line ? line.steps.slice(0, idx).map((s) => s.move.san) : [];
@@ -1156,8 +1162,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   const looking = viewed !== undefined;
   // The frame's bar, the same on every exercise screen: the way back, what this is ("Review · 4 of 7"), the day's
   // parts with Study lit, ⚙; the session's progress as its track.
-  const backText = backLabel(backHref);
-  const back: FrameBack = { href: backHref, label: backText === 'Back' ? 'Back' : backText.replace(/^Back to (the )?/, '').replace(/^./, (c) => c.toUpperCase()), title: backText };
+  const back = frameBack(backHref);
   const frameBar = (
     <FrameBar
       part="study"
@@ -1582,9 +1587,10 @@ function Session({ setup }: { setup: SessionSetup }) {
 }
 
 /**
- * The end of a session: how it went in one line, and the one thing to do next (review what's due, else
- * learn new moves, else drill what you missed), with a quiet way back. On a phone the button sits at
- * the bottom, under your thumb, and the lines you played scroll above it.
+ * The end of a session, in the frame like every exercise's end (the same bar, on a phone full screen): how it went
+ * in one line, the part done and what's next on today's list, and at the foot Continue (today's next part, or Home
+ * once the day is done), then the one thing to do next here (review what's due, else learn new moves, else drill
+ * what you missed) and the way back. The lines you played as cards: in the sheet on a phone, under it on a computer.
  */
 function SessionDone({
   setup,
@@ -1592,12 +1598,14 @@ function SessionDone({
   played,
   backHref,
   phone,
+  total,
 }: {
   setup: SessionSetup;
   answered: Answered;
   played: { scopeId: string; path: RepMove[]; missed: Set<string> }[];
   backHref: string;
   phone: boolean;
+  total: number;
 }) {
   const { mode, repParam, t } = setup;
   const counts = useLiveQuery(() => loadScopeCounts(repParam), [repParam]);
@@ -1616,35 +1624,43 @@ function SessionDone({
     else if (missed.length)
       next = { label: 'Drill what you missed', go: () => navigate('train', { rep: repParam, mode: 'drill', missed: t, t: String(Date.now()) }) };
   }
+  const modeName = mode === 'learn' ? 'Learn' : mode === 'drill' ? 'Drill' : 'Review';
+  const reps = [...setup.reps.values()];
+  // (Plain: the green one is today's Continue, first. Hidden, not left out, until the counts are in: the buttons
+  // don't change under your finger.)
   const actions = (
-    // Hidden, not left out, until the counts are in: the button doesn't change under your finger.
-    <div className={`row session-next${phone ? ' phone' : ''}`} style={{ visibility: ready ? undefined : 'hidden' }}>
-      {/* (Plain: the green one is today's Continue, under it.) */}
-      {next ? (
-        <button onClick={next.go}>{next.label}</button>
-      ) : (
-        <a className="btn" href={backHref}>
-          {backLabel(backHref)}
-        </a>
-      )}
-      {next && (
+    <>
+      <TodayContinue after="study" />
+      <span className="spacer" />
+      <span className="row session-more" style={{ visibility: ready ? undefined : 'hidden', gap: 8 }}>
+        {next && <button onClick={next.go}>{next.label}</button>}
         <a className="btn ghost" href={backHref}>
           {backLabel(backHref)}
         </a>
-      )}
-    </div>
+      </span>
+    </>
   );
+  const cards = <SessionCards played={played} reps={setup.reps} />;
   return (
-    <div className="col session-done" style={{ maxWidth: played.length ? 1100 : 640 }}>
-      <div className="hero session-done-head">
-        <h1>Session complete</h1>
-        <p className="session-summary">{sessionSummary(answered.size, [...new Set(missed)])}.</p>
-        {!phone && actions}
-      </div>
-      {/* Today's session: on to its next part (or the day's end). */}
-      <TodayNext after="study" panel />
-      <SessionCards played={played} reps={setup.reps} />
-      {phone && actions}
+    <div className={`col session-end ${phone ? 'frame-page' : ''}`} style={{ gap: 8 }}>
+      <FrameBar
+        part="study"
+        back={frameBack(backHref)}
+        title={`${modeName} · done`}
+        detail={reps.length === 1 ? reps[0].name : undefined}
+        extras={
+          <span className="muted small">
+            {total} of {total}
+          </span>
+        }
+        track={<ProgressBar value={1} />}
+      />
+      <FeedbackSheet className="session-end-sheet" kind="good" say={<><b>Session complete.</b> {sessionSummary(answered.size, [...new Set(missed)])}.</>} main={actions}>
+        {/* Today's session: this part done (or how far it is), and the next one (the button is the sheet's). */}
+        <TodayNext after="study" panel button={false} className="pz-part-done" />
+        {phone && cards}
+      </FeedbackSheet>
+      {!phone && cards}
     </div>
   );
 }

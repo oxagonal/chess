@@ -407,7 +407,7 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .run-lives > span { width: 9px; height: 9px; border-radius: 50%; background: var(--bad, #c0504d); }
 .run-lives > span.gone { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .soft-text { color: var(--good); opacity: 0.75; }
-.breather { border-left: 4px solid #c98b2e; }
+.breather:not(.fs-sheet) { border-left: 4px solid #c98b2e; }
 .block-summary .grid3 { margin: 0; }
 .miss-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
 .miss-card { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.02); font-size: 13px; }
@@ -3622,9 +3622,9 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
      scrolls in it, the main button stays at its foot, full width, under the thumb. */
   .fs-sheet { flex: 1 1 0; min-height: 0; padding: 0; gap: 0; border-radius: 14px; overflow: hidden; }
   .fs-sheet > .fs-body { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 8px; }
-  .fs-sheet > .fs-main { padding: 0 8px 8px; flex-wrap: nowrap; }
-  .fs-sheet > .fs-main > button, .fs-sheet > .fs-main > .btn { flex: 1 1 0; min-height: 44px; justify-content: center; font-size: 15px; white-space: nowrap; }
-  .fs-sheet > .fs-main > .ghost { flex: 0 1 auto; }
+  .fs-sheet > .fs-main { padding: 0 8px 8px; }
+  .fs-sheet > .fs-main > button, .fs-sheet > .fs-main > .btn { flex: 1 1 auto; min-height: 44px; justify-content: center; font-size: 15px; white-space: nowrap; }
+  .fs-sheet > .fs-main > .spacer { display: none; }
   .fs-say { padding: 8px 10px 8px 12px; font-size: 13.5px; }
   .frame-side > .fs-sheet { margin-top: 0; position: static; }
   .thumb-right .fs-sheet > .fs-main { flex-direction: row-reverse; }
@@ -3639,3 +3639,13 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .fs-sheet .puzzle-note { margin-top: 2px !important; }
 .fs-say > .fs-kicker { margin-bottom: 4px; }
 .fs-body > .tp-foot { margin-top: auto; }
+.pz-summary-head { font-size: 17px; }
+@media (max-width: 700px) { .pz-summary-head { font-size: 16px; } }
+/* A training session's end: the sheet (how it went, what's next today, Continue) as wide as reads well. */
+@media (min-width: 701px) { .session-end > .fs-sheet { max-width: 760px; } }
+.fb-gear-gap { flex: none; width: 32px; height: 30px; }
+.fs-sheet .day-done { padding: 0; border: 0; background: none; box-shadow: none; }
+/* A tablet held upright: the bar keeps to the board's column, as a puzzle's does. */
+@media (min-width: 701px) and (max-width: 1100px) and (max-aspect-ratio: 4/5) {
+  .train-frame > .frame-bar, .endgame-frame > .frame-bar { width: 100%; max-width: var(--board-tall); margin-inline: auto; }
+}

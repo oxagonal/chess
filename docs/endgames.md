@@ -101,11 +101,16 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   per clean finish in a row and when it's back.
   A drill has its own address (`#/endgames?drill=…`; `?drill=next` plays the next one due): leave it for another
   tab, or let the phone put the page away, and it opens where you were: the same position, your moves and
-  what had been said (kept for the session). On a phone a drill is one screen, like a puzzle: a bar on top (‹
-  Endgames, the drill, Next), the board, your moves so far under it (where other boards have the move strip), a
-  box with what's happening, and the buttons where the board layout puts them (Settings → Board: small icons at the
-  end of the moves in Compact, along the bottom in the others): Take back or Next, **Help** (Show a move, Hint, Show
-  me how, Analysis board) and ⋯ (Give up, Start again, Another position); while it's shown how, back and on, Play
+  what had been said (kept for the session). On a phone a drill is one screen, like a puzzle, in the frame every
+  exercise shares ([the board](board-and-phone.md)): its bar on top (‹ Endgames, "Endgame · Lucena", the clock, the
+  day's three parts with Study lit, and ⚙: the clock for drills you know, how Stockfish defends a practical one,
+  which thumb), the board, your moves so far under it (where other boards have the move strip), the
+  feedback sheet with what's happening (in Compact the main button of the moment full width at its foot), and the
+  buttons where the board layout puts them (Settings → Board: small icons at the end of the moves in Compact, along
+  the bottom in the others): Take back or Next, **Help** (Show a move, Hint, Show me how, Analysis board) and ⋯
+  (Next drill, while you play; Give up, Start again, Another position); once a drill is over with today's study
+  done, the end hands on to today's next part as every exercise's does (Study done, what's next, **Continue**; Next
+  drill beside it); while it's shown how, back and on, Play
   and Try it yourself (on a computer, back and on are the move buttons under the board). In a practical endgame
   Take back sits beside the main button, as everywhere, not under Help (it still counts as help).
 

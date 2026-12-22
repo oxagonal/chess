@@ -52,11 +52,14 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   and *More puzzles*, *Another game* or the study topics as its "or" (a block or session still open is there to carry
   on with). With everything done, the card says so, what comes due tomorrow ("Tomorrow: 6 to solve again, 14 opening
   moves due") and that a day off doesn't reset anything.
-  **The end of each part** offers the next: a puzzle block's summary, a training session's end and Win back's
-  session end show the part done ("✓ Tactics done for today · 10 puzzles · 9 right"), what's next with about how long,
-  and *Continue* (the one green button) or *Stop here for now*. A part that isn't finished yet (a run that ended
-  early) comes first again ("Finish tactics"). Shorter ends (a game review, an endgame drill) have it in a line: "✓
-  Tactics done · Next today …". After the last part, **Done for today**: what each part came to, this week's days, what
+  **The end of each part** offers the next: a puzzle block's summary (your game mistakes' too), a training session's
+  end, an endgame drill once today's study is done, and Win back's session end show the part done ("✓ Tactics done for
+  today · 10 puzzles · 9 right") and what's next with about how long, with **Continue: (the next part)** as the main
+  button at the foot of the exercise's feedback sheet, the same on every exercise, and the bar on top stays where it
+  was ([one frame for every exercise](board-and-phone.md)). A part that isn't finished yet (a run that ended early)
+  comes first again ("Finish tactics"). Shorter ends (a game review, an endgame drill before the part is done) have it
+  in a line: "✓ Tactics done · Next today …". Every exercise's bar shows the day's three parts, the one it counts
+  toward lit, however it was started. After the last part, **Done for today**: what each part came to, this week's days, what
   tomorrow holds, and Home.
   Something you started and left (a training session, a puzzle block, an endgame drill) turns its third into
   Resume. Each third not done yet shows one position on a small board, with what to do there under its line; a tap

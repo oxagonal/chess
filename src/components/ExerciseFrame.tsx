@@ -156,7 +156,8 @@ export function FrameBar({
         <span className="spacer" />
         {tools && <span className="fb-tools">{tools}</span>}
         <DayProgress part={part} />
-        {settings}
+        {/* (No settings here: ⚙'s room is kept, so the day's parts are in the same place on every screen.) */}
+        {settings ?? <span className="fb-gear-gap" aria-hidden />}
       </div>
       <div className="fb-track">{track}</div>
     </div>
@@ -225,7 +226,8 @@ interface MainAction {
 export function SheetMain({ actions }: { actions: (MainAction | false | undefined | null)[] }) {
   const main = actions.find((a): a is MainAction => !!a && !!a.primary);
   if (!main || main.disabled || (!main.onClick && !main.href)) return null;
-  const text = `${main.short ?? main.label}${main.id === 'next' || main.id === 'continue' ? ' →' : ''}`;
+  // (Continue says where it goes in full: "Continue: Your games →".)
+  const text = main.id === 'continue' ? main.label : `${main.short ?? main.label}${main.id === 'next' ? ' →' : ''}`;
   if (main.href)
     return (
       <a className="btn primary" href={main.href} title={main.label}>

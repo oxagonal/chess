@@ -36,7 +36,7 @@ import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
 import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
-import { TodayNext } from '../components/TodayCard';
+import { goOn, TodayContinue, TodayNext, useTodayOn } from '../components/TodayCard';
 import { FeedbackSheet, FrameBar, SheetMain, type SheetKind } from '../components/ExerciseFrame';
 import type { PageProps } from '../App';
 
@@ -787,6 +787,9 @@ function Drill({
   const phone = useMediaQuery(PHONE_QUERY);
   const layout = useBoardLayout();
   const boardSize = useBoardScale('endgames');
+  // Today's study, for the hand-off once a drill is over: with the part done, on to today's next part (as at the
+  // end of every exercise); else on to the next drill.
+  const today = useTodayOn('study');
   // Kept as you go, so leaving (another tab, the app in the background) and coming back opens it where you were.
   useEffect(() => {
     keepDrill({
@@ -1350,8 +1353,11 @@ function Drill({
     ),
   ];
 
+  // Over, with today's study done: the end hands on to today's next part, the same way every exercise's end does.
+  const handOn = over && !demo && !!today?.partDone;
+  const todayEnd = over && !demo && (handOn ? <TodayNext after="study" panel button={false} className="pz-part-done" /> : <TodayNext after="study" className="small" />);
   // The same buttons for a phone's layout (Settings → Board): the one that matters now (Take back after a slip, Next or
-  // Start again at the end), See why / Go over it, Help (a menu) at the far end, and ⋯ for the rest; watching it played,
+  // Start again at the end, Continue to today's next part once its study is done), See why / Go over it, Help (a menu) at the far end, and ⋯ for the rest; watching it played,
   // back and on with Play / Pause and Try it yourself.
   const togglePlay = () => setDemo((d) => d && { ...d, playing: !d.playing, at: !d.playing && demoDone ? 0 : d.at });
   const demoSteps: BoardSteps | undefined = demo && { back: () => step(-1), forward: () => step(1), canBack: !!demo.at, canForward: demo.at < demo.plies.length };
@@ -1363,12 +1369,16 @@ function Drill({
     : [
         slipped && !over
           ? { id: 'takeback', label: 'Take back', icon: ACTION_ICONS.takeBack, primary: true, onClick: takeBack }
+          : over && handOn
+          ? { id: 'continue', label: `${today!.label}${today!.next ? ' →' : ''}`, short: today!.next ? 'Continue' : 'Home', icon: BAR_ICONS.next, primary: true, onClick: () => goOn(today!) }
           : over && hasNext
           ? { id: 'next', label: 'Next', icon: BAR_ICONS.next, primary: true, onClick: onNext }
           : over
           ? { id: 'restart', label: 'Start again', icon: ACTION_ICONS.restart, primary: true, onClick: restart }
           : undefined,
         analysisUpFront && { id: 'analysis', label: slippedHere ? 'See why' : 'Go over it', icon: ACTION_ICONS.analysis, onClick: analyse },
+        // (Handing on to today's next part: the next drill is still a tap away.)
+        over && handOn && hasNext && { id: 'next', label: 'Next drill', icon: ACTION_ICONS.restart, side: true, onClick: onNext },
       ];
   const helpAction: BoardAction | false = helpButtons.some(Boolean) && {
     id: 'help',
@@ -1424,7 +1434,7 @@ function Drill({
               {sourceEl && <div className="small">{sourceEl}</div>}
               {helpedEl}
               {writeNoteEl}
-              {over && !demo && <TodayNext after="study" className="small" />}
+              {todayEnd}
             </FeedbackSheet>
             {layout !== 'compact' && <BoardBar layout={layout} steps={demoSteps} actions={[...phoneActions, helpAction]} menu={moreMenu} />}
           </div>
@@ -1482,9 +1492,10 @@ function Drill({
                   Take back
                 </button>
               )}
+              {handOn && <TodayContinue after="study" className="btn primary small" />}
               {over && !demo && hasNext && (
-                <button className="primary small" onClick={onNext}>
-                  Next ▸
+                <button className={`small ${handOn ? '' : 'primary'}`} onClick={onNext}>
+                  {handOn ? 'Next drill' : 'Next ▸'}
                 </button>
               )}
               {analysisUpFront && analysisButton}
@@ -1497,7 +1508,7 @@ function Drill({
           {waitingEl}
           {helpedEl}
           {writeNoteEl}
-          {over && !demo && <TodayNext after="study" className="small" />}
+          {todayEnd}
         </FeedbackSheet>
       </div>
     </div>
