@@ -8,7 +8,11 @@ Where your data lives, backups, and keeping your devices in step.
   model games, Out of book, endgames, Positional) and per third, and how many opening moves were trained, puzzles
   solved and games reviewed. *Copy* puts it on the clipboard as plain text: page names, minutes and counts only,
   no usernames, games, opponents or notes (`src/lib/usage.ts`). Nothing is sent anywhere; *The text* shows what's
-  copied.
+  copied. It also lists **buttons**: the ones you press most, and the ones shown 10 or more times that you never
+  press, each with its page. Each device counts its own (a press, and a button shown once per visit to a page) and
+  keeps them a day at a time for 60 days, in its own row of the synced settings table, so the list adds up your
+  devices. A button is known by its words, numbers folded ("Review 7" and "Review 12" are one) and an opponent's
+  name cut (`src/lib/buttonUsage.ts`).
 
 All data lives in your browser (IndexedDB). Nothing is uploaded anywhere unless you sign in to sync, and then
 only to your account on Tabiya's server; usernames are only sent to lichess.org / chess.com to download your games.

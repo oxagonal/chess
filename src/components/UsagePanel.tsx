@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { placeOf, summarizeUsage, USAGE_DAYS, usageText, usageTime } from '../lib/usage';
+import { buttonRows, buttonText, NEVER_MIN_SEEN, pageLabel, type ButtonCounts, type ButtonRow } from '../lib/buttonUsage';
+import { BUTTONS_PREFIX } from '../services/buttonUsage';
 
 /**
  * Settings → Data: what you use, the last 30 days (lib/usage): time per page, the days you used Tabiya, and how
@@ -28,9 +30,17 @@ export function UsagePanel() {
       now,
     });
   }, []);
+  // The buttons, from every device's own row (counted as you use the app: services/buttonUsage).
+  const buttons = useLiveQuery(async () => {
+    const rows = await db.kv.where('key').startsWith(BUTTONS_PREFIX).toArray();
+    const devices = rows.map((r) => r.value as { since?: number; days?: ButtonCounts });
+    const since = Math.min(...devices.map((d) => d.since ?? Date.now()));
+    return { rows: buttonRows(devices.map((d) => d.days ?? {}), Date.now(), USAGE_DAYS), since: devices.length ? since : undefined };
+  }, []);
   if (!summary) return null;
+  const allText = () => `${usageText(summary)}${buttons ? `\n\n${buttonText(buttons.rows, buttons.since)}` : ''}`;
   const copy = async () => {
-    const text = usageText(summary);
+    const text = allText();
     try {
       await navigator.clipboard.writeText(text);
       setCopied('Copied. Only page names, minutes and counts.');
@@ -74,13 +84,39 @@ export function UsagePanel() {
           No time recorded yet.
         </p>
       )}
+      {buttons && <ButtonLists rows={buttons.rows} />}
       <details className="how-it-works small muted">
         <summary>The text</summary>
-        <pre className="usage-text">{usageText(summary)}</pre>
+        <pre className="usage-text">{allText()}</pre>
       </details>
       <p className="muted small" style={{ margin: 0 }}>
-        Only page names, minutes and counts: no usernames, games, opponents or notes. It stays here unless you copy it.
+        Only page names, button words, minutes and counts: no usernames, games, opponents or notes. It stays here unless you copy it.
       </p>
+    </div>
+  );
+}
+
+/** The buttons you press most, and the ones shown often that you never press (each with its page). */
+function ButtonLists({ rows }: { rows: readonly ButtonRow[] }) {
+  const pressed = rows.filter((r) => r.pressed > 0).slice(0, 8);
+  const never = rows.filter((r) => r.pressed === 0 && r.seen >= NEVER_MIN_SEEN).sort((a, b) => b.seen - a.seen).slice(0, 8);
+  if (!rows.length) return <p className="muted small" style={{ margin: 0 }}>Buttons: counting starts now, as you use the app.</p>;
+  const item = (r: ButtonRow) => (
+    <li key={`${r.page}|${r.words}`}>
+      <span className="usage-name">
+        {r.words} <span className="muted small">· {pageLabel(r.page)}</span>
+      </span>
+      <span className="small usage-time">
+        {r.pressed} of {r.seen}
+      </span>
+    </li>
+  );
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      <b className="small">Buttons you press most</b>
+      {pressed.length ? <ol className="usage-list">{pressed.map(item)}</ol> : <span className="muted small">None pressed yet.</span>}
+      <b className="small">Shown {NEVER_MIN_SEEN}+ times, never pressed</b>
+      {never.length ? <ol className="usage-list">{never.map(item)}</ol> : <span className="muted small">None yet.</span>}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { signIn, startAutoSync } from './services/cloudSync';
 import { creditPracticedMoves } from './services/practiceCredit';
 import { startAutoCoverage } from './services/autoCoverage';
 import { startBackgroundReview } from './services/backgroundReview';
+import { startButtonUsage } from './services/buttonUsage';
 import { lowerChapterGoal } from './services/chapterGoal';
 import { resumePlayerDownloads } from './services/players';
 import { watchConnection } from './db/idbHealth';
@@ -43,6 +44,9 @@ void startAutoSync()
     // And analyze your recent games, to pick the ones worth reviewing.
     startBackgroundReview();
   });
+
+// Which buttons you press, and which you never do (Settings → Data → What you use).
+startButtonUsage();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
