@@ -1,19 +1,22 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityClock, type ActivitySpec } from './services/activity';
 import { checkWatch, currentWatchHealth, onWatchHealth, type WatchHealth } from './services/stopWatch';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
 import { RepGraph } from './lib/graph';
-import type { Repertoire, RepMove, StoredGame } from './lib/types';
+import type { Repertoire, RepMove, ReviewCard, StoredGame } from './lib/types';
 import { positionFinder } from './lib/mygames';
 import { trainable, unionGraph } from './lib/chapters';
 import { COLORS, colorName } from './db/scopes';
 import type { RepWithGraph } from './lib/prep';
 import { useSettings } from './db/settings';
-import { rangeCutoff } from './lib/gameRange';
+import { rangeCutoff, type GameRange } from './lib/gameRange';
+import { chaptersByColor, keepFor, liveCards, liveChapters, liveCollections, liveCoverage, liveMoves, notYet, sharedReadBy } from './db/live';
+import { trainCountsAt, type TrainCounts, type TrainingData } from './db/training';
 
 export function useRepertoires(): Repertoire[] | undefined {
-  return useLiveQuery(() => db.repertoires.orderBy('color').toArray(), []);
+  const chapters = liveChapters.use();
+  return chapters && chaptersByColor(chapters);
 }
 
 export function useRepGraph(repId: string | undefined) {
@@ -30,17 +33,18 @@ export function useRepGraph(repId: string | undefined) {
  * your prep: a game is in your prep if any chapter of your color has it.
  */
 export function useAllGraphs(): RepWithGraph[] | undefined {
-  const reps = useLiveQuery(() => db.repertoires.toArray(), []);
-  const moves = useLiveQuery(() => db.moves.toArray(), []);
-  return useMemo(() => {
-    if (!reps || !moves) return undefined;
-    const colorOf = new Map(reps.map((r) => [r.id, r.color]));
-    return COLORS.map((color) => ({
-      rep: { id: color, name: `All ${colorName(color)} chapters`, color },
-      graph: unionGraph(color, trainable(color, moves.filter((m: RepMove) => colorOf.get(m.repId) === color))),
-    }));
-  }, [reps, moves]);
+  const reps = liveChapters.use();
+  const moves = liveMoves.use();
+  return reps && moves ? allGraphs(reps, moves) : undefined;
 }
+// (Worked out once for every component that wants them, while the chapters and moves stay the same.)
+const allGraphs = keepFor((reps: readonly Repertoire[], moves: readonly RepMove[]): RepWithGraph[] => {
+  const colorOf = new Map(reps.map((r) => [r.id, r.color]));
+  return COLORS.map((color) => ({
+    rep: { id: color, name: `All ${colorName(color)} chapters`, color },
+    graph: unionGraph(color, trainable(color, moves.filter((m: RepMove) => colorOf.get(m.repId) === color))),
+  }));
+});
 
 /**
  * All your chapters of one color as one graph of trained moves: your move in a position, whichever
@@ -57,25 +61,50 @@ export function useColorGraph(color: Repertoire['color'] | undefined): RepGraph 
 
 /** Each chapter's own graph, by chapter id (for per-chapter counts; cardsOf gives its cards). */
 export function useChapterGraphs(): Map<string, RepGraph> | undefined {
-  const reps = useLiveQuery(() => db.repertoires.toArray(), []);
-  const moves = useLiveQuery(() => db.moves.toArray(), []);
-  return useMemo(() => {
-    if (!reps || !moves) return undefined;
-    const by = new Map<string, RepMove[]>();
-    for (const m of moves) {
-      const arr = by.get(m.repId);
-      if (arr) arr.push(m);
-      else by.set(m.repId, [m]);
-    }
-    // Trained moves only: these are for counts, the map and organizing (the builder reads its own).
-    return new Map(reps.map((r) => [r.id, new RepGraph(r.color, trainable(r.color, by.get(r.id) ?? []))]));
-  }, [reps, moves]);
+  const reps = liveChapters.use();
+  const moves = liveMoves.use();
+  return reps && moves ? chapterGraphs(reps, moves) : undefined;
 }
+const chapterGraphs = keepFor((reps: readonly Repertoire[], moves: readonly RepMove[]): Map<string, RepGraph> => {
+  const by = new Map<string, RepMove[]>();
+  for (const m of moves) {
+    const arr = by.get(m.repId);
+    if (arr) arr.push(m);
+    else by.set(m.repId, [m]);
+  }
+  // Trained moves only: these are for counts, the map and organizing (the builder reads its own).
+  return new Map(reps.map((r) => [r.id, new RepGraph(r.color, trainable(r.color, by.get(r.id) ?? []))]));
+});
 
 /** Every card (filter to a graph's with cardsOf). */
-export function useCards() {
-  return useLiveQuery(() => db.cards.toArray(), []);
+export function useCards(): ReviewCard[] | undefined {
+  return liveCards.use();
 }
+
+/**
+ * What there is to train, everything and per color, as of `now` (db/training trainCountsAt): from the reads
+ * everything on screen shares, so a new `now` (the clock ticking) only counts again.
+ */
+export function useTrainCounts(now: number): Record<'all' | Repertoire['color'], TrainCounts> | undefined {
+  const settings = useSettings();
+  const chapters = liveChapters.use();
+  const collections = liveCollections.use();
+  const moves = liveMoves.use();
+  const cards = liveCards.use();
+  const runs = liveCoverage.use();
+  const data = settings.loaded && chapters && collections && moves && cards && runs ? trainingData(settings, chapters, collections, moves, cards, runs) : undefined;
+  return useMemo(() => data && trainCountsAt(data, now), [data, now]);
+}
+const trainingData = keepFor(
+  (
+    settings: TrainingData['settings'],
+    chapters: TrainingData['chapters'],
+    collections: TrainingData['collections'],
+    moves: TrainingData['moves'],
+    cards: TrainingData['cards'],
+    runs: NonNullable<TrainingData['runs']>,
+  ): TrainingData => ({ settings, chapters, collections, moves, cards, runs }),
+);
 
 /** The stored coverage run of a scope ('white', 'black', a chapter or `set:<id>`). */
 export function useCoverage(scopeId: string | undefined) {
@@ -87,14 +116,16 @@ export function useGames() {
 }
 
 /** Your games within the shared date filter (Settings → gameRange), newest first. */
-export function useRecentGames(which: 'gameRange' | 'opponentRange' = 'gameRange') {
+export function useRecentGames(which: 'gameRange' | 'opponentRange' = 'gameRange'): StoredGame[] | undefined {
   const s = useSettings();
-  const range = s[which];
-  return useLiveQuery(
-    async () => (s.loaded ? db.games.where('playedAt').aboveOrEqual(rangeCutoff(range)).reverse().sortBy('playedAt') : undefined),
-    [range, s.loaded],
-  );
+  const games = (s.loaded ? recentGames(s[which]) : notYet).use();
+  // (Another period: the last one's games until its own are read, as a live query keeps its last answer.)
+  const last = useRef(games);
+  if (games) last.current = games;
+  return games ?? last.current;
 }
+/** (One read per period, for everything on screen.) */
+const recentGames = sharedReadBy((range: GameRange) => db.games.where('playedAt').aboveOrEqual(rangeCutoff(range)).reverse().sortBy('playedAt'));
 
 export function startOfToday(): number {
   const d = new Date();

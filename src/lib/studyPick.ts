@@ -16,6 +16,8 @@ import { groupByStructure, type HeldStructure } from './structureKey';
 import { structureOf, STRUCTURES } from './structures';
 import type { StoredGame, StructureNote } from './types';
 import type { EndgameDrill } from '../data/endgames';
+import { cardsOf } from './chapters';
+import type { RepGraph } from './graph';
 
 export type StudyFocus = 'openings' | 'endgames' | 'positional';
 
@@ -119,6 +121,38 @@ export function gapPick(gap: { color: Color; path: readonly string[]; san?: stri
     caption: gap.san && at ? `Add your answer to ${at}` : at ? `Add your move after ${at}` : 'Add your first move',
     go: { to: 'builder', color: gap.color, line: [...gap.path] },
   };
+}
+
+/**
+ * Openings' position: the position before your move on the most pressing review that's due (byPressing), among
+ * your trained lines (`graphOf` a color: its chapters' graph of trained moves, as the due counts take them);
+ * else the first gap of `gaps` that plays (the likeliest first; only asked for when nothing due is in your lines).
+ */
+export function openingPick<C extends DueCard>(
+  due: readonly C[],
+  misses: ReadonlyMap<string, number>,
+  graphOf: (color: Color) => RepGraph | undefined,
+  gaps: () => readonly { color: Color; path: readonly string[]; san?: string }[],
+): StudyPick | undefined {
+  const graphs = new Map<Color, RepGraph | undefined>();
+  const graph = (color: Color) => {
+    if (!graphs.has(color)) graphs.set(color, graphOf(color));
+    return graphs.get(color);
+  };
+  const colors = (['white', 'black'] as Color[]).filter((color) => due.some((c) => c.color === color));
+  const trained = colors.flatMap((color) => {
+    const g = graph(color);
+    return g ? cardsOf(g, due.filter((c) => c.color === color)) : [];
+  });
+  for (const card of byPressing(trained, misses)) {
+    const path = graph(card.color)?.pathTo(card.fromKey);
+    if (path) return drillPick(card, path);
+  }
+  for (const gap of gaps()) {
+    const pick = gapPick(gap);
+    if (pick) return pick;
+  }
+  return undefined;
 }
 
 /* -------------------------------------------------------------- endgames */

@@ -122,11 +122,15 @@ export async function learnedTodayCount(): Promise<number> {
   return new Set(logs.filter((l) => l.state === 0).map((l) => l.cardId)).size;
 }
 
-/** What there is to train, everything and per color (for live queries: Home). */
-export async function loadTrainCounts(now = Date.now()): Promise<Record<'all' | Color, TrainCounts>> {
-  const data = await loadTrainingData();
+/** What there is to train, everything and per color. */
+export function trainCountsAt(data: TrainingData, now = Date.now()): Record<'all' | Color, TrainCounts> {
   const [white, black] = COLORS.map((c) => trainCounts(c, data, now));
   return { all: { due: white.due + black.due, fresh: white.fresh + black.fresh }, white, black };
+}
+
+/** What there is to train, everything and per color (for live queries; on screen, useTrainCounts shares the reads). */
+export async function loadTrainCounts(now = Date.now()): Promise<Record<'all' | Color, TrainCounts>> {
+  return trainCountsAt(await loadTrainingData(), now);
 }
 
 /** What there is to train in one scope (a Train link's: 'all', a color, `set:<id>` or a chapter). */

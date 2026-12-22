@@ -19,7 +19,7 @@ export function UsagePanel() {
       db.activity.where('start').aboveOrEqual(from).toArray(),
       db.reviewLog.where('reviewedAt').aboveOrEqual(from).toArray(),
       db.puzzleLog.where('startedAt').aboveOrEqual(from).toArray(),
-      db.games.filter((g) => (g.reviewedAt ?? 0) >= from).count(),
+      db.games.where('reviewedAt').aboveOrEqual(from).count(),
     ]);
     // Only what the summary reads: page, time, counts (not a note, nor the game a visit was about).
     return summarizeUsage({
