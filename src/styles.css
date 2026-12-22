@@ -3658,3 +3658,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 @media (min-width: 701px) and (max-width: 1100px) and (max-aspect-ratio: 4/5) {
   .train-frame > .frame-bar, .endgame-frame > .frame-bar { width: 100%; max-width: var(--board-tall); margin-inline: auto; }
 }
+/* The game review's third phone tab: explorer, similar games or tablebase, by the game's stage, the others a tap away. */
+.look-pick { display: flex; margin: 2px 0 8px; }
+.look-pick button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look-pick button.active { background: var(--panel3); color: var(--text); }
