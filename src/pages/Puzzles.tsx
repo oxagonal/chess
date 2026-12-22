@@ -144,7 +144,8 @@ export function PuzzleSessionPage({
   return (
     <div className={`col puzzles ${phone ? 'phone' : ''}`} style={phone ? undefined : { gap: 14 }}>
       <div className="pz-live">
-        <PuzzleSession key={`${mode}|${settings.puzzleAngle}|${scope ?? ''}`} mode={mode} as={as} scope={scope} then={then} onGlicko={(g) => (lastGlicko = g)} back={back} />
+        {/* (Once your settings are in: the session settles run or block as it opens, from them.) */}
+        {settings.loaded && <PuzzleSession key={`${mode}|${settings.puzzleAngle}|${scope ?? ''}`} mode={mode} as={as} scope={scope} then={then} onGlicko={(g) => (lastGlicko = g)} back={back} />}
       </div>
     </div>
   );
