@@ -1,11 +1,13 @@
 /**
  * Win back your points (beta, Settings → Data; #/winback): one place for your own games. The points
  * that slipped in them (lib/winback: points dropped, expected points dropped, and the big slips to win
- * back), the games to review next, the moments to solve again (your game mistakes' cards and the
- * endgames from your games), and what you've won back: a slip's points count once its card is solved
- * cold twice in a row. #/winback/<gameId> is one game: what's next for it (review it, then solve its
- * slips as they come due), its slips and what came of them. The review itself is the game review's
- * (with its one try at a better move at each mistake).
+ * back), today's session, the moments to solve again (your game mistakes' cards and the endgames from
+ * your games), and what you've won back: a slip's points count once its card is solved cold twice in a
+ * row. #/winback/session is today's session (services/winbackSession): a block of your game mistakes
+ * that are due, then one picked game to review, then what it won back; the page itself only starts it
+ * and sends you on to its next step. #/winback/<gameId> is one game: what's next for it (review it, then
+ * solve its slips as they come due), its slips and what came of them. The review itself is the game
+ * review's (with its one try at a better move at each mistake).
  */
 import { useEffect, useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -13,7 +15,7 @@ import type { PageProps } from '../App';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { useActivityClock, useNow } from '../hooks';
-import { href } from '../router';
+import { href, navigate, replaceHash } from '../router';
 import { moveNumberPrefix } from '../lib/chess';
 import { WinChanceGraph, type GraphMark } from '../components/WinChanceGraph';
 import { analyzed, pickReason, reviewQueue } from '../lib/gamePicks';
@@ -22,7 +24,7 @@ import { formatEvalShort, judge, JUDGEMENT_GLYPH, ONLY_MOVE_GAP, onlyMoveGap, wi
 import { cardReady, gameCard, isDueCard, mistakeAt, worthACard, type TacticCard } from '../lib/tacticCards';
 import type { EndgameProgress } from '../lib/endgame';
 import type { StoredGame } from '../lib/types';
-import type { MomentThought } from '../lib/threeWhys';
+import { momentLessons, type MomentThought } from '../lib/threeWhys';
 import {
   fmtPoints,
   gamePoints,
@@ -40,13 +42,29 @@ import {
   type Slip,
 } from '../lib/winback';
 import { saveThought } from '../components/ThreeWhys';
-import { reviewHref } from '../components/NextGameToReview';
-import { gameScope } from '../services/exercises';
+import { reviewHref, toReviewTab } from '../components/NextGameToReview';
+import { gameBlockSize, gameScope, useBlock, type Block } from '../services/exercises';
+import {
+  inSessionBlock,
+  sessionGame,
+  sessionHref,
+  sessionMistakesHref,
+  sessionSolved,
+  sessionStep,
+  startSession,
+  updateSession,
+  useWinbackSession,
+  type SessionStep,
+  type WinbackSession,
+} from '../services/winbackSession';
 
 const DAY = 86_400_000;
-/** Games looked at: the last few weeks (the tally is this month's; where the points went, the last 200 analyzed). */
+/** Games looked at: the last few weeks (the month bar is this month's; where the points went, the last 200 analyzed). */
 const LOOK_DAYS = 45;
 const RECENT = 200;
+/** A session's length, roughly: a minute a mistake, eight for the game's review. */
+const MIN_A_MISTAKE = 1;
+const MIN_A_GAME = 8;
 
 const BUCKET: Record<Bucket, { label: string; color: string }> = {
   middlegame: { label: 'Middlegame', color: 'var(--warn)' },
@@ -55,42 +73,36 @@ const BUCKET: Record<Bucket, { label: string; color: string }> = {
   opening: { label: 'Opening', color: '#8a8580' },
 };
 
-/** The way in, on the Games tab (only with the beta on): what's waiting there. */
-export function WinBackCard() {
-  const s = useSettings();
-  const now = useNow(60_000);
-  const waiting = useLiveQuery(async () => {
-    if (!s.winBackBeta) return undefined;
-    const due = (await db.tacticCards.where('due').belowOrEqual(Date.now()).toArray()).filter((c) => c.source === 'game' && isDueCard(c, Date.now())).length;
-    const games = await db.games.where('playedAt').aboveOrEqual(Date.now() - LOOK_DAYS * DAY).toArray();
-    return { due, toReview: reviewQueue(games, s.trainingSpeeds, rangeCutoff(s.gameRange), Date.now()).length };
-  }, [s.winBackBeta, s.trainingSpeeds, s.gameRange, now]);
-  if (!s.winBackBeta) return null;
-  const parts = waiting ? [waiting.due ? `${waiting.due} moment${waiting.due === 1 ? '' : 's'} to solve` : '', waiting.toReview ? `${waiting.toReview} game${waiting.toReview === 1 ? '' : 's'} to review` : ''].filter(Boolean) : [];
-  return (
-    <a className="panel row wb-entry" href={href('winback')}>
-      <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-        <b>
-          Win back your points <span className="wb-beta">beta</span>
-        </b>
-        <span className="muted small">{parts.length ? `${parts.join(' · ')}.` : 'Review your games, then solve their mistakes as they come back.'}</span>
-      </div>
-      <span className={`btn ${parts.length ? 'primary' : ''}`}>Open</span>
-    </a>
-  );
+/* ------------------------------------------------------------------ what it works from */
+
+/**
+ * What Win back works from: the last few weeks' games, your game mistakes' cards, the endgames from your
+ * games, how many game mistakes are due now (counted as the mistakes solver counts them), and today's
+ * session's games by id (`ids`; undefined in `picked`: not here any more).
+ */
+interface WinBackData {
+  games: StoredGame[];
+  cards: TacticCard[];
+  endgames: EndgameProgress[];
+  due: number;
+  picked: Map<string, StoredGame | undefined>;
+  now: number;
 }
 
-export function WinBackPage({ route }: PageProps) {
-  const s = useSettings();
-  const id = route.path[1];
-  if (!s.loaded) return null;
-  if (!s.winBackBeta)
-    return (
-      <div className="panel">
-        Win back your points is a beta: turn it on in <a href={href('settings')}>Settings → Data</a>.
-      </div>
-    );
-  return id ? <WinBackGame id={id} /> : <WinBackHome />;
+function useWinBackData(ids: readonly string[] | undefined, on: boolean): WinBackData | undefined {
+  const tick = useNow(60_000);
+  const key = (ids ?? []).join('\n');
+  return useLiveQuery(async () => {
+    if (!on) return undefined;
+    const now = Date.now();
+    const games = await db.games.where('playedAt').aboveOrEqual(now - LOOK_DAYS * DAY).toArray();
+    const cards = await db.tacticCards.where('id').startsWith('g:').toArray();
+    const endgames = await db.endgames.filter((e) => e.source === 'game').toArray();
+    const due = (await db.tacticCards.where('due').belowOrEqual(now).toArray()).filter((c) => isDueCard(c, now) && c.source === 'game').length;
+    const asked = key ? key.split('\n') : [];
+    const got = asked.length ? await db.games.bulkGet(asked) : [];
+    return { games, cards, endgames, due, picked: new Map(asked.map((id, i) => [id, got[i]])), now };
+  }, [on, key, tick]);
 }
 
 /**
@@ -109,6 +121,109 @@ function stateOf(game: StoredGame, slip: Slip, cards: Map<string, TacticCard>, e
 /** All four questions answered at a moment (skipping doesn't count). */
 const answered = (t: MomentThought | undefined) => !!t && !!t.note?.trim() && !!t.wrong?.trim() && !!t.works?.trim() && !!t.next?.trim();
 
+/** A reviewed game: its slips with what came of each, and its points by state (won back, solved once, left). */
+interface ReviewedGame {
+  game: StoredGame;
+  points: GamePoints;
+  states: (Slip & { state: MomentState })[];
+  t: { won: number; once: number; left: number };
+}
+
+/** Win back's reviewed games (of those analyzed), each tallied: what the home, a session's start and its end count from. */
+function reviewedGames(games: readonly StoredGame[], pointsOf: (g: StoredGame) => GamePoints | undefined, cards: Map<string, TacticCard>, endgames: Map<string, EndgameProgress>): ReviewedGame[] {
+  const out: ReviewedGame[] = [];
+  for (const game of games) {
+    if (!game.reviewedAt || !analyzed(game)) continue;
+    const points = pointsOf(game);
+    if (!points) continue;
+    const states = points.slips.map((sl) => ({ ...sl, state: stateOf(game, sl, cards, endgames).state }));
+    out.push({ game, points, states, t: tally(points.toWinBack, states) });
+  }
+  return out;
+}
+
+/**
+ * The points won back across Win back's reviewed games (all of the last few weeks', not just this month's), and
+ * the points solved once (coming back). A session keeps both from its start: what it won back is the difference.
+ */
+function wonBack(rows: readonly ReviewedGame[]): { won: number; once: number } {
+  return rows.reduce((a, r) => ({ won: a.won + r.t.won, once: a.once + r.t.once }), { won: 0, once: 0 });
+}
+
+/** Win back's data worked out: the reviewed games and what they've won back, the games to review, when the next mistake comes back. */
+function viewOf(data: WinBackData, speeds: readonly string[], range: Parameters<typeof rangeCutoff>[0]) {
+  // A game's points, worked out once for everything on the page.
+  const points = new Map<string, GamePoints | undefined>();
+  const pointsOf = (g: StoredGame) => {
+    if (!points.has(g.id)) points.set(g.id, gamePoints(g));
+    return points.get(g.id);
+  };
+  const cards = new Map(data.cards.map((c) => [c.id, c]));
+  const endgames = new Map(data.endgames.filter((e) => e.game).map((e) => [e.game!.id, e]));
+  const reviewed = reviewedGames(data.games, pointsOf, cards, endgames);
+  const queue = reviewQueue(data.games, speeds, rangeCutoff(range), data.now);
+  const next: number | undefined = data.cards
+    .filter((c) => c.source === 'game' && !c.retired && !isDueCard(c, data.now))
+    .map((c) => c.due)
+    .sort((a, b) => a - b)[0];
+  return { ...data, ...wonBack(reviewed), pointsOf, reviewed, queue, next };
+}
+type WinBackView = ReturnType<typeof viewOf>;
+
+/** Win back's data and today's session, kept up to date. */
+function useWinBack() {
+  const s = useSettings();
+  const session = useWinbackSession();
+  const block = useBlock();
+  const data = useWinBackData(session?.games, s.loaded && s.winBackBeta);
+  const view = useMemo(() => data && viewOf(data, s.trainingSpeeds, s.gameRange), [data, s.trainingSpeeds, s.gameRange]);
+  const today = view && todayOf(session, block, view, s.puzzleBlock);
+  return { s, session, block, view, today };
+}
+
+/** The session's next step, once its games are loaded (a game not here any more counts as reviewed: nothing to open). */
+function stepOf(s: WinbackSession, block: Block | null, v: Pick<WinBackView, 'due' | 'picked'>): SessionStep | undefined {
+  if (!s.games.every((id) => v.picked.has(id))) return undefined;
+  return sessionStep(s, { due: v.due, block, reviewed: (id) => !v.picked.get(id) || !!v.picked.get(id)!.reviewedAt });
+}
+
+/**
+ * Today's session as the home's card and the Games tab's entry show it: not started (what it holds), under way
+ * (what's next), done (what it won back), or nothing to do (when the next mistake comes back).
+ */
+type Today =
+  | { kind: 'start'; solve: number; due: number; game?: StoredGame; minutes: number }
+  | { kind: 'on'; step: 'solve' | 'review'; solve: number; solving?: { done: number; size: number }; game?: StoredGame }
+  | { kind: 'done'; won: number; due: number }
+  | { kind: 'none'; next?: number };
+
+function todayOf(s: WinbackSession | null, block: Block | null, v: WinBackView, puzzleBlock: number): Today | undefined {
+  const solve = Math.min(v.due, gameBlockSize(puzzleBlock));
+  if (!s) {
+    const game = v.queue[0];
+    if (!solve && !game) return { kind: 'none', next: v.next };
+    return { kind: 'start', solve, due: v.due, game, minutes: Math.max(1, solve * MIN_A_MISTAKE + (game ? MIN_A_GAME : 0)) };
+  }
+  const step = stepOf(s, block, v);
+  if (!step) return undefined;
+  if (step === 'end') return { kind: 'done', won: Math.max(0, v.won - s.wonAtStart), due: v.due };
+  const b = inSessionBlock(block, s) && block.stage !== 'summary' ? block : undefined;
+  const id = sessionGame(s);
+  return { kind: 'on', step, solve, solving: b && { done: b.attempts.length, size: b.size }, game: id ? v.picked.get(id) : undefined };
+}
+
+/** "10 of your 134 to solve again, then 1 game to review". */
+function sessionLine(solve: number, due: number, game: boolean): string {
+  const mistakes = solve ? `${due > solve ? `${solve} of your ${due}` : solve} to solve again` : '';
+  return mistakes && game ? `${mistakes}, then 1 game to review` : mistakes || '1 game to review';
+}
+
+const opponent = (g: StoredGame) => (g.userColor === 'white' ? g.black : g.white);
+const resultWord = (g: StoredGame) => (scoreOf(g) === 1 ? 'Won' : scoreOf(g) === 0.5 ? 'Drew' : scoreOf(g) === 0 ? 'Lost' : 'Unfinished');
+/** "Lost · blitz · vs someone". */
+const gameShort = (g: StoredGame) => `${resultWord(g)} · ${g.timeClass} · vs ${opponent(g)}`;
+const pointsText = (x: number) => `${fmtPoints(x)} point${fmtPoints(x) === '1' ? '' : 's'}`;
+
 /** When a card comes back, in words: "tomorrow", "on Friday", "on 28 Dec". */
 function backOn(t: number, now: number): string {
   const day = (x: number) => new Date(x).setHours(0, 0, 0, 0);
@@ -119,34 +234,332 @@ function backOn(t: number, now: number): string {
   return `on ${new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
 }
 
-const resultWord = (g: StoredGame) => (scoreOf(g) === 1 ? 'Won' : scoreOf(g) === 0.5 ? 'Drew' : scoreOf(g) === 0 ? 'Lost' : 'Unfinished');
+/** "Another block": the session solves again (the page sends you on). */
+function anotherBlock() {
+  updateSession({ more: true });
+  navigate('winback/session');
+}
+
+/* ------------------------------------------------------------------ the Games tab's entry */
+
+/** The way in, on the Games tab (only with the beta on): today's session, and its button. */
+export function WinBackCard() {
+  const { s, today } = useWinBack();
+  if (!s.winBackBeta) return null;
+  let line = 'Review your games, then solve their mistakes as they come back.';
+  let go = href('winback');
+  let label = 'Open';
+  if (today?.kind === 'start') {
+    line = `Today's session: ${sessionLine(today.solve, today.due, !!today.game)}.`;
+    go = sessionHref();
+    label = 'Start';
+  } else if (today?.kind === 'on') {
+    line = today.solving
+      ? `Today's session: solving, ${today.solving.done} of ${today.solving.size} done.`
+      : today.step === 'solve'
+        ? `Today's session: next, ${today.solve} to solve again.`
+        : `Today's session: next, review${today.game ? ` vs ${opponent(today.game)}` : ' a game'}.`;
+    go = sessionHref();
+    label = 'Continue';
+  } else if (today?.kind === 'done') {
+    line = today.won > 0.005 ? `Done for today: +${pointsText(today.won)} won back.` : 'Done for today: nothing won back yet.';
+    go = sessionHref();
+  } else if (today?.kind === 'none' && today.next) {
+    line = `Nothing to do today: the next mistake comes back ${backOn(today.next, Date.now())}.`;
+  }
+  return (
+    <div className="panel row wb-entry">
+      <a className="col wb-entry-text" href={href('winback')}>
+        <b>
+          Win back your points <span className="wb-beta">beta</span>
+        </b>
+        <span className="muted small">{line}</span>
+      </a>
+      <a className={`btn ${today?.kind === 'start' || today?.kind === 'on' ? 'primary' : ''}`} href={go}>
+        {label}
+      </a>
+    </div>
+  );
+}
+
+export function WinBackPage({ route }: PageProps) {
+  const s = useSettings();
+  const id = route.path[1];
+  if (!s.loaded) return null;
+  if (!s.winBackBeta)
+    return (
+      <div className="panel">
+        Win back your points is a beta: turn it on in <a href={href('settings')}>Settings → Data</a>.
+      </div>
+    );
+  if (id === 'session') return <WinBackSession />;
+  return id ? <WinBackGame id={id} /> : <WinBackHome />;
+}
+
+/* ------------------------------------------------------------------ today's session */
+
+/**
+ * #/winback/session: starts today's session when there's something to do, then sends you on, in place, to its
+ * next step (the mistakes solver, then the game's review), so Back from there never lands here to be sent on
+ * again. At its end, what it won back.
+ */
+function WinBackSession() {
+  const { session, block, view } = useWinBack();
+  const idle = !!view && !session && !view.due && !view.queue.length;
+  // No session today: one starts once the data is in.
+  useEffect(() => {
+    if (!view || session || idle) return;
+    startSession({ games: view.queue[0] ? [view.queue[0].id] : [], wonAtStart: view.won, onceAtStart: view.once });
+  }, [view, session, idle]);
+  const step = session && view ? stepOf(session, block, view) : undefined;
+  const gameId = session ? sessionGame(session) : undefined;
+  useEffect(() => {
+    if (step === 'solve') replaceHash(sessionMistakesHref());
+    else if (step === 'review' && gameId) {
+      toReviewTab();
+      replaceHash(reviewHref(gameId));
+    }
+  }, [step, gameId]);
+
+  if (!view) return null;
+  const back = (
+    <div className="row">
+      <a className="small ghost" href={href('winback')}>
+        ‹ Win back your points
+      </a>
+    </div>
+  );
+  if (idle)
+    return (
+      <div className="col wb" style={{ gap: 12 }}>
+        {back}
+        <div className="panel col wb-today off">
+          <span className="wb-today-big">Nothing to do today</span>
+          <span className="small muted">
+            No game mistakes are due and no picked game is waiting to be reviewed.
+            {view.next ? ` The next mistake comes back ${backOn(view.next, view.now)}.` : ' Review a game, and its mistakes come back here to solve.'}
+          </span>
+          <a className="btn wb-today-go" href={href('winback')}>
+            Back to Win back
+          </a>
+        </div>
+      </div>
+    );
+  if (!session || !step) return null;
+  // On the way to the next step (should the address not change, the link does it).
+  if (step !== 'end')
+    return (
+      <div className="col wb" style={{ gap: 12 }}>
+        {back}
+        <div className="panel col wb-today">
+          <span className="wb-today-kicker">Today's session</span>
+          {step === 'solve' ? (
+            <a className="btn primary wb-today-go" href={sessionMistakesHref()}>
+              Solve your mistakes
+            </a>
+          ) : (
+            <a className="btn primary wb-today-go" href={gameId ? reviewHref(gameId) : href('winback')} onClick={toReviewTab}>
+              Review the game
+            </a>
+          )}
+        </div>
+      </div>
+    );
+  return (
+    <div className="col wb" style={{ gap: 12 }}>
+      {back}
+      <SessionEnd session={session} view={view} />
+    </div>
+  );
+}
+
+/** The session's end: what it won back, the mistakes solved, the game reviewed, one thing you'll do next time, and the ways to carry on. */
+function SessionEnd({ session, view }: { session: WinbackSession; view: WinBackView }) {
+  const now = view.now;
+  const won = Math.max(0, view.won - session.wonAtStart);
+  const once = view.once - session.onceAtStart;
+  const { solved, tried } = sessionSolved(session);
+  // The ones missed in it: back to the start, and back tomorrow.
+  const missedBack = view.cards
+    .filter((c) => c.source === 'game' && !c.retired && c.streak === 0 && (c.lastAt ?? 0) >= session.startedAt && c.due > now)
+    .map((c) => c.due)
+    .sort((a, b) => a - b)[0];
+  const games = session.games.map((id) => view.picked.get(id)).filter((g): g is StoredGame => !!g);
+  const reviewed = games.filter((g) => g.reviewedAt);
+  const ids = new Set(reviewed.map((g) => g.id));
+  const theirCards = view.cards.filter((c) => ids.has(c.id.replace(/^g:(.*):\d+$/, '$1')));
+  const slips = reviewed.reduce((n, g) => n + (view.pointsOf(g)?.slips.filter((x) => x.counts).length ?? theirCards.filter((c) => c.id.startsWith(`g:${g.id}:`)).length), 0);
+  const slipsBack = theirCards
+    .filter((c) => !c.retired && c.due > now)
+    .map((c) => c.due)
+    .sort((a, b) => a - b)[0];
+  const lesson = [...reviewed].reverse().flatMap((g) => momentLessons(g.thinking))[0];
+  const moreGames = view.queue.filter((g) => !session.games.includes(g.id));
+  const anotherGame = () => {
+    updateSession({ games: [...session.games, moreGames[0].id], skipped: false });
+    navigate('winback/session');
+  };
+  return (
+    <>
+      <div className="panel col wb-today">
+        <span className="wb-today-kicker">Done for today</span>
+        {won > 0.005 ? (
+          <span className="wb-today-big">+{pointsText(won)} won back</span>
+        ) : (
+          <>
+            <span className="wb-today-big">Nothing won back yet</span>
+            <span className="small muted">
+              A mistake's points count once you've solved it cold twice in a row, a few days apart.
+              {once > 0.005 ? ` Solved once today: ${pointsText(once)}, which count when you solve them cold again.` : ''}
+            </span>
+          </>
+        )}
+        <div className="wb-stats">
+          <div className="wb-stat">
+            {tried ? (
+              <>
+                <b>
+                  {solved} of {tried}
+                </b>
+                <span className="small muted">
+                  solved cold
+                  {tried > solved ? ` (${tried - solved} back ${missedBack ? backOn(missedBack, now) : 'soon'})` : ''}
+                </span>
+              </>
+            ) : (
+              <>
+                <b>No mistakes</b>
+                <span className="small muted">were due to solve</span>
+              </>
+            )}
+          </div>
+          <div className="wb-stat">
+            {reviewed.length ? (
+              <>
+                <b>
+                  {reviewed.length} game{reviewed.length === 1 ? '' : 's'}
+                </b>
+                <span className="small muted">
+                  reviewed: {slips ? `${slips} slip${slips === 1 ? '' : 's'}` : 'no big slips'}
+                  {slips && slipsBack ? `, back ${backOn(slipsBack, now)}` : ''}
+                  {session.skipped ? '; the last one skipped' : ''}
+                </span>
+              </>
+            ) : session.skipped ? (
+              <>
+                <b>Game skipped</b>
+                <span className="small muted">left for another day</span>
+              </>
+            ) : (
+              <>
+                <b>No game</b>
+                <span className="small muted">none picked to review</span>
+              </>
+            )}
+          </div>
+        </div>
+        {lesson && <div className="wb-lesson">Next time I will: {lesson.next}</div>}
+        <a className="btn primary wb-today-go" href={href('games')}>
+          Done
+        </a>
+      </div>
+      {(view.due > 0 || moreGames.length > 0) && (
+        <div className="panel col" style={{ gap: 0 }}>
+          <span className="small muted wb-q-label">Optional</span>
+          {view.due > 0 && (
+            <div className="wb-q">
+              <span style={{ flex: 1, minWidth: 0 }}>Another block ({view.due} more due)</span>
+              <button className="small" onClick={anotherBlock}>
+                Solve
+              </button>
+            </div>
+          )}
+          {moreGames.length > 0 && (
+            <div className="wb-q">
+              <span style={{ flex: 1, minWidth: 0 }}>Another game ({moreGames.length} more picked)</span>
+              <button className="small" onClick={anotherGame}>
+                Review
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The home's card: today's session, as todayOf has it. */
+function TodayPanel({ today, now }: { today: Today; now: number }) {
+  if (today.kind === 'none')
+    return (
+      <div className="panel col wb-today off">
+        <span className="wb-today-kicker">Today's session</span>
+        <span className="wb-today-big">Nothing to do today</span>
+        <span className="small muted">{today.next ? `The next mistake comes back ${backOn(today.next, now)}.` : 'Review a game, and its mistakes come back here to solve.'}</span>
+      </div>
+    );
+  if (today.kind === 'start')
+    return (
+      <div className="panel col wb-today">
+        <span className="wb-today-kicker">Today's session · about {today.minutes} min</span>
+        <span className="wb-today-big">{sessionLine(today.solve, today.due, !!today.game)}</span>
+        {today.game && <span className="small muted">{gameShort(today.game)}</span>}
+        <a className="btn primary wb-today-go" href={sessionHref()}>
+          Start
+        </a>
+      </div>
+    );
+  if (today.kind === 'on')
+    return (
+      <div className="panel col wb-today">
+        <span className="wb-today-kicker">Today's session</span>
+        <span className="wb-today-big">
+          {today.solving
+            ? `Solving: ${today.solving.done} of ${today.solving.size} done`
+            : today.step === 'solve'
+              ? `Next: ${today.solve} to solve again`
+              : `Next: review${today.game ? ` vs ${opponent(today.game)}` : ' the game'}`}
+        </span>
+        {today.step === 'review' && today.game && <span className="small muted">{gameShort(today.game)}</span>}
+        <a className="btn primary wb-today-go" href={sessionHref()}>
+          Continue
+        </a>
+        {today.step === 'review' && (
+          <button className="small ghost wb-today-skip" onClick={() => updateSession({ skipped: true })} title="Leave the game for another day: the session ends here">
+            Skip the game today
+          </button>
+        )}
+      </div>
+    );
+  return (
+    <div className="panel col wb-today">
+      <span className="wb-today-kicker">Today's session</span>
+      <span className="wb-today-big">{today.won > 0.005 ? `Done for today: +${pointsText(today.won)} won back` : 'Done for today'}</span>
+      {today.won <= 0.005 && <span className="small muted">Nothing won back yet: a mistake's points count once it's solved cold twice in a row.</span>}
+      <div className="row" style={{ gap: 8 }}>
+        <a className="btn" href={sessionHref()}>
+          See it
+        </a>
+        {today.due > 0 && (
+          <button onClick={anotherBlock} title={`${today.due} more due`}>
+            Another block
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /* ------------------------------------------------------------------ the page */
 
 function WinBackHome() {
   useActivityClock({ third: 'games', what: 'review' });
-  const s = useSettings();
-  const now = useNow(60_000);
-  const data = useLiveQuery(async () => {
-    const games = await db.games.where('playedAt').aboveOrEqual(Date.now() - LOOK_DAYS * DAY).toArray();
-    const cards = await db.tacticCards.where('id').startsWith('g:').toArray();
-    const endgames = await db.endgames.filter((e) => e.source === 'game').toArray();
-    return { games, cards, endgames };
-  }, []);
-  const view = useMemo(() => {
-    if (!data) return undefined;
-    const cards = new Map(data.cards.map((c) => [c.id, c]));
-    const endgames = new Map(data.endgames.filter((e) => e.game).map((e) => [e.game!.id, e]));
-    const done = data.games.filter(analyzed).sort((a, b) => b.playedAt - a.playedAt);
-    const points = new Map<string, GamePoints>();
-    const pointsOf = (g: StoredGame) => {
-      if (!points.has(g.id)) {
-        const p = gamePoints(g);
-        if (p) points.set(g.id, p);
-      }
-      return points.get(g.id);
-    };
-    const recent = done.slice(0, RECENT).map(pointsOf).filter((p): p is GamePoints => !!p);
+  const { session, view, today } = useWinBack();
+  const more = useMemo(() => {
+    if (!view) return undefined;
+    const now = view.now;
+    const done = view.games.filter(analyzed).sort((a, b) => b.playedAt - a.playedAt);
+    const recent = done.slice(0, RECENT).map(view.pointsOf).filter((p): p is GamePoints => !!p);
     // This month's reviewed games: their points, won back or not.
     const month = new Date(now);
     month.setDate(1);
@@ -154,14 +567,9 @@ function WinBackHome() {
     let won = 0;
     let once = 0;
     let total = 0;
-    const reviewed = done.filter((g) => (g.reviewedAt ?? 0) >= month.getTime());
     // Reviewed and not all won back yet (the last few weeks): where the points still are.
     const winning: { game: StoredGame; left: number; solved: number; slips: number }[] = [];
-    for (const g of done.filter((x) => x.reviewedAt)) {
-      const p = pointsOf(g);
-      if (!p) continue;
-      const states = p.slips.map((sl) => ({ ...sl, state: stateOf(g, sl, cards, endgames).state }));
-      const t = tally(p.toWinBack, states);
+    for (const { game: g, points: p, states, t } of view.reviewed) {
       if ((g.reviewedAt ?? 0) >= month.getTime()) {
         won += t.won;
         once += t.once;
@@ -170,32 +578,28 @@ function WinBackHome() {
       const counted = states.filter((x) => x.counts);
       if (t.left + t.once > 0.005) winning.push({ game: g, left: t.left + t.once, solved: counted.filter((x) => x.state === 'won').length, slips: counted.length });
     }
-    const gameCards = data.cards.filter((c) => c.source === 'game');
-    const queue = reviewQueue(data.games, s.trainingSpeeds, rangeCutoff(s.gameRange), now).slice(0, 3);
-    const upcoming = gameCards.filter((c) => !c.retired && !isDueCard(c, now)).map((c) => c.due).sort((a, b) => a - b)[0];
     return {
       won,
       once,
       total,
-      reviewedCount: reviewed.length,
-      dueCards: gameCards.filter((c) => isDueCard(c, now)).length,
-      dueEndgames: data.endgames.filter((e) => e.game && e.due !== undefined && e.due <= now).length,
-      upcoming,
-      queue: queue.map((g) => ({ game: g, why: pickReason(g)?.why, points: pointsOf(g) })),
+      reviewedCount: done.filter((g) => (g.reviewedAt ?? 0) >= month.getTime()).length,
+      dueEndgames: view.endgames.filter((e) => e.game && e.due !== undefined && e.due <= now).length,
       winning: winning.sort((a, b) => b.left - a.left).slice(0, 5),
       where: whereWent(recent),
       par: parLine([...recent].reverse()),
       analyzedCount: recent.length,
       monthName: month.toLocaleDateString(undefined, { month: 'long' }),
     };
-  }, [data, now, s.trainingSpeeds, s.gameRange]);
+  }, [view]);
 
-  if (!view) return null;
-  const pct = (x: number) => (view.total ? `${(x / view.total) * 100}%` : '0%');
-  const due = view.dueCards + view.dueEndgames;
-  const slipsTotal = view.where.reduce((t, b) => t + b.value, 0);
-  const top = view.where.find((b) => b.value > 0);
-  const gameLine = (game: StoredGame) => `${resultWord(game)} · ${game.timeClass} · you had ${game.userColor === 'white' ? 'White' : 'Black'} · vs ${game.userColor === 'white' ? game.black : game.white} · ${new Date(game.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  if (!view || !more || !today) return null;
+  const pct = (x: number) => (more.total ? `${(x / more.total) * 100}%` : '0%');
+  const slipsTotal = more.where.reduce((t, b) => t + b.value, 0);
+  const top = more.where.find((b) => b.value > 0);
+  const gameLine = (game: StoredGame) => `${resultWord(game)} · ${game.timeClass} · you had ${game.userColor === 'white' ? 'White' : 'Black'} · vs ${opponent(game)} · ${new Date(game.playedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+  // The other picked games: not the session's (or the one it would start with).
+  const inSession = today.kind === 'start' && today.game ? [today.game.id] : (session?.games ?? []);
+  const others = view.queue.filter((g) => !inSession.includes(g.id)).slice(0, 3);
   return (
     <div className="col wb" style={{ gap: 12 }}>
       <div className="row">
@@ -208,67 +612,55 @@ function WinBackHome() {
       </h1>
       <p className="muted small" style={{ margin: 0 }}>
         The loop: review a game (find a better move at each mistake), then solve its mistakes as they come back. A mistake's points are won back once you've
-        solved it cold twice in a row.
+        solved it cold twice in a row. Today's session does both, a short block at a time.
       </p>
 
-      {/* What to do now first: the moments due, then the games to review. */}
-      <div className="panel col" style={{ gap: 0 }}>
-        <h3 style={{ margin: '0 0 4px' }}>Next</h3>
-        {due > 0 ? (
-          <div className="wb-q">
-            <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-              <span>
-                <b>{due}</b> moment{due === 1 ? '' : 's'} due to solve
+      <TodayPanel today={today} now={view.now} />
+
+      {/* Besides the session: the endgames from your games that are due, and the other picked games. */}
+      {(more.dueEndgames > 0 || others.length > 0) && (
+        <div className="panel col" style={{ gap: 0 }}>
+          {more.dueEndgames > 0 && (
+            <div className="wb-q">
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <b>{more.dueEndgames}</b> endgame{more.dueEndgames === 1 ? '' : 's'} from your games due
               </span>
-              <span className="small muted">
-                {view.dueCards} from your game mistakes{view.dueEndgames ? ` · ${view.dueEndgames} endgame${view.dueEndgames === 1 ? '' : 's'} from your games` : ''}. The ones you missed in a review come
-                first.
-              </span>
+              <a className="btn small" href={href('endgames', { drill: 'next' })}>
+                Endgames
+              </a>
             </div>
-            <div className="col" style={{ gap: 6 }}>
-              {view.dueCards > 0 && (
-                <a className="btn primary small" href={href('mistakes', { start: '1' })}>
-                  Solve
+          )}
+          {others.length > 0 && <span className="small muted wb-q-label">Also picked to review</span>}
+          {others.map((game) => {
+            const p = view.pointsOf(game);
+            const slips = p ? p.slips.filter((x) => x.counts).length : 0;
+            return (
+              <div key={game.id} className="wb-q">
+                <a className="col wb-q-text" style={{ gap: 2, flex: 1, minWidth: 0 }} href={href(`winback/${encodeURIComponent(game.id)}`)} title="What slipped in it">
+                  <span className="small muted">{gameLine(game)}</span>
+                  <span>{pickReason(game)?.why ?? 'Worth a look'}</span>
+                  {p && p.toWinBack > 0 && (
+                    <span>
+                      <span className="wb-chip">
+                        {fmtPoints(p.toWinBack)} to win back · {slips} slip{slips === 1 ? '' : 's'}
+                      </span>
+                    </span>
+                  )}
                 </a>
-              )}
-              {view.dueEndgames > 0 && (
-                <a className="btn small" href={href('endgames', { drill: 'next' })}>
-                  Endgames
+                <a className="btn small" href={reviewHref(game.id)} onClick={toReviewTab} title="Open its review: a better move at each mistake, then the questions">
+                  Review
                 </a>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="wb-q small muted">
-            Nothing due to solve today{view.upcoming ? `: the next comes back ${new Date(view.upcoming).toLocaleDateString(undefined, { weekday: 'long' })}` : ''}.
-          </div>
-        )}
-        {view.queue.map(({ game, why, points }) => (
-          <div key={game.id} className="wb-q">
-            <a className="col wb-q-text" style={{ gap: 2, flex: 1, minWidth: 0 }} href={href(`winback/${encodeURIComponent(game.id)}`)} title="What slipped in it">
-              <span className="small muted">{gameLine(game)}</span>
-              <span>{why ?? 'Worth a look'}</span>
-              {points && points.toWinBack > 0 && (
-                <span>
-                  <span className="wb-chip">
-                    {fmtPoints(points.toWinBack)} to win back · {points.slips.filter((x) => x.counts).length} slip{points.slips.filter((x) => x.counts).length === 1 ? '' : 's'}
-                  </span>
-                </span>
-              )}
-            </a>
-            <a className={`btn small ${due ? '' : 'primary'}`} href={reviewHref(game.id)} title="Open its review: a better move at each mistake, then the questions">
-              Review
-            </a>
-          </div>
-        ))}
-        {!view.queue.length && <div className="muted small wb-q">No picked games waiting to be reviewed.</div>}
-      </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Where the points still are: games reviewed, mistakes not all won back. */}
-      {view.winning.length > 0 && (
+      {more.winning.length > 0 && (
         <div className="panel col" style={{ gap: 0 }}>
           <h3 style={{ margin: '0 0 4px' }}>Winning back</h3>
-          {view.winning.map(({ game, left, solved, slips }) => (
+          {more.winning.map(({ game, left, solved, slips }) => (
             <a key={game.id} className="wb-q wb-q-text" href={href(`winback/${encodeURIComponent(game.id)}`)}>
               <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
                 <span className="small muted">{gameLine(game)}</span>
@@ -284,35 +676,35 @@ function WinBackHome() {
 
       <div className="panel col" style={{ gap: 6 }}>
         <div className="row" style={{ alignItems: 'baseline', gap: 6, flexWrap: 'wrap' }}>
-          <span className="wb-big">{view.won.toFixed(1)}</span>
+          <span className="wb-big">{more.won.toFixed(1)}</span>
           <span className="muted">
-            of {view.total.toFixed(1)} points won back in {view.monthName}
+            of {more.total.toFixed(1)} points won back in {more.monthName}
           </span>
         </div>
-        <div className="wb-bar" title={`${view.won.toFixed(1)} won back, ${view.once.toFixed(1)} solved once and coming back`}>
-          <span style={{ width: pct(view.won), background: 'var(--accent)' }} />
-          <span style={{ width: pct(view.once), background: '#3f5e33' }} />
+        <div className="wb-bar" title={`${more.won.toFixed(1)} won back, ${more.once.toFixed(1)} solved once and coming back`}>
+          <span style={{ width: pct(more.won), background: 'var(--accent)' }} />
+          <span style={{ width: pct(more.once), background: '#3f5e33' }} />
         </div>
         <span className="small faint">
-          From the {view.reviewedCount} game{view.reviewedCount === 1 ? '' : 's'} you've reviewed this month: what their big slips cost, and how much of it you've won back
-          {view.once > 0 ? ` (the darker green, ${view.once.toFixed(1)}: solved once, coming back).` : '.'}
+          From the {more.reviewedCount} game{more.reviewedCount === 1 ? '' : 's'} you've reviewed this month: what their big slips cost, and how much of it you've won back
+          {more.once > 0 ? ` (the darker green, ${more.once.toFixed(1)}: solved once, coming back).` : '.'}
         </span>
       </div>
 
       <div className="panel col" style={{ gap: 6 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h3 style={{ margin: 0 }}>Where your points went</h3>
-          <span className="small faint">last {view.analyzedCount} analyzed games</span>
+          <span className="small faint">last {more.analyzedCount} analyzed games</span>
         </div>
         {slipsTotal > 0 ? (
           <>
             <div className="wb-bar" style={{ height: 12 }}>
-              {view.where.map((b) => (
+              {more.where.map((b) => (
                 <span key={b.bucket} style={{ width: `${b.share * 100}%`, background: BUCKET[b.bucket].color }} />
               ))}
             </div>
             <div className="wb-legend">
-              {view.where
+              {more.where
                 .filter((b) => b.value > 0)
                 .map((b) => (
                   <span key={b.bucket}>
@@ -332,11 +724,11 @@ function WinBackHome() {
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h3 style={{ margin: 0 }}>Points slipped a game, against your opponents</h3>
         </div>
-        {view.par ? (
-          <ParChart par={view.par} />
+        {more.par ? (
+          <ParChart par={more.par} />
         ) : (
           <span className="muted small">
-            Shows once {PAR_MIN_GAMES} of your games have a computer review ({view.analyzedCount} so far): the points your big slips cost you a game, against what your
+            Shows once {PAR_MIN_GAMES} of your games have a computer review ({more.analyzedCount} so far): the points your big slips cost you a game, against what your
             opponents' cost them in the same games.
           </span>
         )}
