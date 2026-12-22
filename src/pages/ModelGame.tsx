@@ -213,7 +213,8 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
       setChecking(null);
       setMarks((m) => (at in m ? m : { ...m, [at]: v?.good ? 'good' : 'missed' }));
       flashFor(v?.good ? 'good' : 'bad');
-      const evals = v ? ` (${formatEvalShort(v.guess)} against ${formatEvalShort(v.game)})` : '';
+      // (Both evaluations, White's view: yours, then the game's.)
+      const evals = v ? ` (${r.san} ${formatEvalShort(v.guess)}, the game's ${formatEvalShort(v.game)})` : '';
       setFeedback(
         v?.good
           ? {

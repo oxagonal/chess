@@ -16,7 +16,7 @@ import { positionAt } from '../lib/modelGames';
 
 /** Stockfish's depth for checking a guess (both moves at once) and for a stop's line. */
 const GUESS_DEPTH = 14;
-const STOP_DEPTH = 14;
+const STOP_DEPTH = 12;
 
 /** Stockfish's verdict on a guess against the game's move (both searched at once). */
 export async function checkGuess(pos: Position, guessUci: string, gameUci: string): Promise<{ good: boolean; loss: number; guess: Score; game: Score } | undefined> {
