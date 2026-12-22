@@ -45,7 +45,8 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   Each third is a row: its position on a board (about a third of a phone's width), then its title, how far along it
   is on a bar ("4 of 10", or "12 min of 20 min" for a part measured by time; its time is in the bar's tooltip), what
   to do there, a line on it, and a quiet "or …" line with the other ways to spend it (Positional is offered once
-  there's something to do there: a plan to recall, or a structure your games reach often). The head line says how
+  there's something to do there: a plan to recall, or a structure your games reach often; its position is your
+  Positional project's, once you've started one). The head line says how
   many positions and about how long ("28 positions · about 35 min"), then how many thirds are left. The row up next
   is lit, and one big **Start today's session** (then *Continue: Your games*, or *Resume*) at the foot of the card
   runs the day part after part, "or tap a part to do just that one"; on a computer the rows sit side by side and the

@@ -47,3 +47,26 @@ describe('find the plan', () => {
     expect(others).not.toContain('b2–b3');
   });
 });
+
+describe('Find the plan for pieces', () => {
+  it('offers where strong players’ pieces went (pieces you have, squares not yours) and others to choose from', async () => {
+    const { pieceOptions } = await import('../lib/structurePractice');
+    const { playSan, startPos } = await import('../lib/chess');
+    let pos = startPos();
+    for (const san of 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 c6 e3 Be7 Bd3 Nbd7 Qc2 O-O'.split(' ')) pos = playSan(pos, san)!.pos;
+    const opts = pieceOptions(pos, 'white', [
+      { move: 'Nge2', games: 40, score: 0.55 },
+      { move: 'Nf3', games: 30, score: 0.5 },
+      { move: 'Bd3', games: 20, score: 0.5 }, // a bishop of yours is already there: left out
+      { move: 'Kg2', games: 10, score: 0.5 }, // kings aren't asked about
+    ].map((i) => ({ ...i, move: i.move.length === 4 ? `${i.move[0]}${i.move.slice(-2)}` : i.move })));
+    const keys = opts.map((o) => o.key);
+    expect(keys).toContain('Ne2');
+    expect(keys).toContain('Nf3');
+    expect(keys).not.toContain('Bd3');
+    expect(keys).not.toContain('Kg2');
+    expect(opts.filter((o) => !o.idea).length).toBeGreaterThanOrEqual(1);
+    expect(opts.length).toBeLessThanOrEqual(4);
+    expect(opts.find((o) => o.key === 'Ne2')!.label).toBe('knight to e2');
+  });
+});

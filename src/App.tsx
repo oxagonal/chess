@@ -59,6 +59,7 @@ const MistakesPage = page(() => import('./pages/Mistakes'), 'MistakesPage');
 const WinBackPage = page(() => import('./pages/WinBack'), 'WinBackPage');
 const SolveAgainPage = page(() => import('./pages/WinBack'), 'SolveAgainPage');
 const PositionalPage = page(() => import('./pages/Positional'), 'PositionalPage');
+const ModelLibraryPage = page(() => import('./pages/ModelLibrary'), 'ModelLibraryPage');
 const LinesMapPage = page(() => import('./pages/LinesMapPage'), 'LinesMapPage');
 const StudyPage = page(() => import('./pages/Study'), 'StudyPage');
 
@@ -97,6 +98,8 @@ const TABS: Tab[] = [
   { path: 'train', label: 'Train', page: TrainPage, under: 'study' },
   // Playing a chapter's model game through (#/model/<id>).
   { path: 'model', label: 'Model game', page: ModelGamePage, under: 'study' },
+  // Every model game in one library (a chapter's, with your pawns, in your prep, your own), the next one picked.
+  { path: 'library', label: 'Model games', page: ModelLibraryPage, under: 'study' },
   // The map of your lines: the whole repertoire as branches (the circle unwrapped), zooming in on one.
   { path: 'linesmap', label: 'Map of your lines', page: LinesMapPage, under: 'study' },
   // Reading positions after an opponent's rare reply in your openings, checked by the engine.

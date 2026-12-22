@@ -22,8 +22,9 @@ your devices.
   [More](docs/tactics.md)
 - **Endgames**: a small core of endgames drilled against perfect defense, and practical ones from your games.
   [More](docs/endgames.md)
-- **Positional**: the pawn structures your games reach, with practice in each (play a strong game through,
-  find the plan, play your own game out against Stockfish), your plans for them, and reference games.
+- **Positional**: one pawn structure at a time, the one that costs you the most points, as a project with a finish
+  line: strong games with those pawns guessed through (Stockfish judges your guesses, with stops to think), timed
+  tests on positions the app picks, and your plan in your own words. Every model game in one library.
   [More](docs/positional.md)
 - **Explorer**: Lichess at your rating, Masters, over-the-board games, your own games and players you scout, plus
   videos about the position, where you can tag the moment a video reaches each position as it plays.
@@ -97,7 +98,9 @@ Board: [chessground](https://github.com/lichess-org/chessground); chess logic:
 [chessops](https://github.com/niklasf/chessops); engine: [Stockfish](https://github.com/nmrugg/stockfish.js)
 (all GPL-3.0). Piece images: Colin M.L. Burnett (GPL-2.0-or-later). Scheduling:
 [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT); storage: Dexie (Apache-2.0); UI: React (MIT);
-font: Inter (OFL). Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
+font: Inter (OFL). Positional's tests also use positions from the
+[Strategic Test Suite](https://www.chessprogramming.org/Strategic_Test_Suite) by Dann Corbit and Swaminathan Natarajan,
+with scores by Ferdinand Mosca's [STS-Rating](https://github.com/fsmosca/STS-Rating), in `public/sts/`. Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
 (public domain / CC0), in `src/data/openings.json` (rebuilt by `scripts/openings-from-lichess.mjs`). The YouTube
 logo in `src/assets/youtube/` is a trademark of Google LLC, from YouTube's own download, shown as YouTube's branding
 guidelines ask; it isn't covered by Tabiya's license.

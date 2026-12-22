@@ -114,3 +114,62 @@ export function otherPawnSteps(pos: Position, side: Color, not: ReadonlySet<stri
   return out;
 }
 
+
+const ROLE_OF: Record<string, 'knight' | 'bishop' | 'rook' | 'queen' | 'king'> = { N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' };
+const PIECE_WORD: Record<string, string> = { N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' };
+
+/** A piece's square as an answer: "Nd5" shown as "knight to d5". */
+export interface PieceOption {
+  key: string;
+  letter: string;
+  to: string;
+  label: string;
+  /** How often strong players' pieces went there, when they did. */
+  idea?: { games: number; score: number };
+}
+
+/**
+ * Find the plan for pieces: which piece you'd improve, and to where. The squares strong players' pieces went to with
+ * these pawns (the position search's next-8-moves counts, "Nd2"), where you have a piece of that kind and the square
+ * isn't one of your pawns' or already your piece's of that kind; and, to choose from, squares a piece of yours could go to now that they didn't.
+ */
+export function pieceOptions(pos: Position, side: Color, ideas: readonly { move: string; games: number; score: number }[], max = 4): PieceOption[] {
+  const has = (letter: string) => [...pos.board.pieces(side, ROLE_OF[letter])].length > 0;
+  // (A square one of your pieces of that kind is on already isn't a plan; one your other piece is on can be, once it
+  // moves away; one your pawn is on isn't.)
+  const blocked = (letter: string, sq: string) => {
+    const p = pos.board.get(parseSquare(sq)!);
+    return !!p && p.color === side && (p.role === 'pawn' || p.role === ROLE_OF[letter]);
+  };
+  const top: PieceOption[] = [];
+  for (const i of ideas) {
+    const letter = i.move[0];
+    const to = i.move.slice(-2);
+    if (!ROLE_OF[letter] || letter === 'K' || !has(letter) || blocked(letter, to) || top.some((o) => o.key === i.move)) continue;
+    top.push({ key: i.move, letter, to, label: `${PIECE_WORD[letter]} to ${to}`, idea: { games: i.games, score: i.score } });
+    if (top.length >= Math.min(3, max - 1)) break;
+  }
+  // Others to choose from: a piece of yours stepping to an empty square (a knight's jump or a short slide), not one of theirs.
+  const others: PieceOption[] = [];
+  const taken = new Set(top.map((o) => o.key));
+  for (const [sq, p] of pos.board) {
+    if (p.color !== side || p.role === 'pawn' || p.role === 'king') continue;
+    const letter = Object.keys(ROLE_OF).find((k) => ROLE_OF[k] === p.role)!;
+    const f = sq & 7;
+    const r = sq >> 3;
+    const steps = p.role === 'knight' ? [[1, 2], [2, 1], [-1, 2], [-2, 1], [1, -2], [2, -1], [-1, -2], [-2, -1]] : [[0, 1], [1, 1], [-1, 1], [0, 2], [1, 0], [-1, 0]];
+    for (const [df, dr] of steps) {
+      const ff = f + df;
+      const rr = r + (side === 'white' ? dr : -dr);
+      if (ff < 0 || ff > 7 || rr < 0 || rr > 7) continue;
+      const to = makeSquare(rr * 8 + ff);
+      const key = `${letter}${to}`;
+      if (pos.board.get(rr * 8 + ff) || taken.has(key) || others.some((o) => o.key === key)) continue;
+      if (p.role === 'bishop' && Math.abs(df) !== Math.abs(dr)) continue;
+      if (p.role === 'rook' && df !== 0 && dr !== 0) continue;
+      others.push({ key, letter, to, label: `${PIECE_WORD[letter]} to ${to}` });
+    }
+  }
+  const pick = others.sort((a, b) => a.key.localeCompare(b.key)).filter((_, i) => i % 3 === 0).slice(0, Math.max(1, max - top.length));
+  return [...top, ...pick].sort((a, b) => a.to.localeCompare(b.to));
+}

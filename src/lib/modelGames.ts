@@ -12,6 +12,7 @@ import type { RepGraph } from './graph';
 import type { RepMove, StoredGame, TopGame } from './types';
 import { mergeGlyphs, mergeNote, type PastedLine } from './pasteLine';
 import { swings, type GameReview, type Swing } from './review';
+import type { StopNote } from './modelStudy';
 
 /** A master game attached to a chapter (the `modelGames` table, synced). */
 export interface ModelGame {
@@ -40,8 +41,10 @@ export interface ModelGame {
   plan?: string;
   /** When you last played it through to the end. */
   studiedAt?: number;
-  /** How many of your side's moves you guessed then, of how many. */
-  guesses?: { right: number; total: number };
+  /** How many of your side's moves you guessed then (the game's move, or one Stockfish rates about as good), of how many; `good`: of them, the ones about as good. */
+  guesses?: { right: number; total: number; good?: number };
+  /** What you wrote at the game's stops (lib/modelStudy), by the ply of the move it stopped before. */
+  stops?: Record<number, StopNote>;
   /** Before the first move: a book's or a course's introduction to the game. */
   intro?: string;
   /** Notes on the game's moves, by ply (0 = White's first move; the note is after it): pasted from a course, or yours. */
@@ -525,8 +528,11 @@ export function studyStart(g: Pick<ModelGame, 'sans' | 'branch'>, inLines = 0): 
   return Math.min(g.sans.length, Math.max(g.branch.length, inLines));
 }
 
-/** Your moves, by ply: guessed right, or missed (a wrong guess, or "Show the move"). */
-export type Marks = Readonly<Record<number, 'right' | 'missed'>>;
+/**
+ * Your moves, by ply: guessed right (the game's move), good (another move Stockfish rates about as good,
+ * lib/modelStudy), or missed (a wrong guess, or "Show the move").
+ */
+export type Marks = Readonly<Record<number, 'right' | 'good' | 'missed'>>;
 
 export interface Guess {
   right: boolean;
@@ -550,9 +556,16 @@ export function reveal(marks: Marks, ply: number): Marks {
   return ply in marks ? marks : { ...marks, [ply]: 'missed' };
 }
 
-export function countGuesses(marks: Marks): { right: number; total: number } {
+/** `right`: the game's move or one about as good; `good`: of those, the ones about as good. */
+export function countGuesses(marks: Marks): { right: number; total: number; good: number } {
   const v = Object.values(marks);
-  return { right: v.filter((x) => x === 'right').length, total: v.length };
+  const good = v.filter((x) => x === 'good').length;
+  return { right: v.filter((x) => x === 'right').length + good, total: v.length, good };
+}
+
+/** A wrong guess Stockfish rated about as good as the game's move: counted good instead of missed. */
+export function markGood(marks: Marks, ply: number): Marks {
+  return { ...marks, [ply]: 'good' };
 }
 
 /** The same move, however it's written (by the position it leads to). */

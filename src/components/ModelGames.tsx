@@ -171,6 +171,9 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
           that one. Add a game puts in one you have from a book or a course.
         </HowCounted>
         <span className="spacer" />
+        <a className="small" href={href('library', { chapter: chapter.id })} title="Every model game in one library (this chapter's, games with your pawns, games in your prep, your own), with the next one picked">
+          Library
+        </a>
         {games.length > 0 && !finding && (
           <button className="small" onClick={() => setFinding(true)}>
             Find model games

@@ -15,6 +15,12 @@ src/
     coverage.ts     "1 in N" reach-probability analysis
     prep.ts         compares games with repertoires (forgot prep / they left your prep / end of prep)
     modelGames.ts   model games: a chapter's main branches, choosing master games, guessing a game's moves
+    modelStudy.ts   playing one through: a guess scored by Stockfish, the 3–5 stops and what you write there
+    modelLibrary.ts the one library of model games: where each comes from, the next one to play
+    positionalProject.ts  Positional's project: structures ranked by what they cost you, its finish line and
+                    trend, Knowledge or skill?, the rating that sets the page's order
+    positionTests.ts  Positional tests: which positions qualify, scoring a move, spaced misses, difficulty, sessions
+    sts.ts          the Strategic Test Suite pool (public/sts/, read at run time): which positions, partial credit
     insights.ts     mastery scores per move and per line
     mygames.ts      opening explorer built from your games
     positionIndex.ts  a scouted player's games as a position index kept in the database (explorer's Players tab)

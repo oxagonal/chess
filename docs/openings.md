@@ -241,7 +241,16 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   Continue; ⚙ Recall plans turns it off) — or write one if it has none. Plans are found by position, so
   transposed lines share them, and go into PGN exports as "[Plan] …" comments (and come back on import).
 - **Model games** (a chapter's overview) — a few master games kept with a chapter, about one per main
-  branch of its opening: you forget lines, but a whole game sticks. *Find model games* looks for them as deep
+  branch of its opening: you forget lines, but a whole game sticks. **The library** (`#/library`, *Library* on a
+  chapter's model games, *Open the library* on Positional, and a link on each structure's card;
+  `src/lib/modelLibrary.ts`) has every model game in one place: a chapter's, strong games with your pawns (Positional's,
+  closest to your newest game with them first), strong games that keep to your prep (games in the structure index for
+  your commonest structures whose first 12 moves are one of your lines' move orders, found by their stored moves
+  without replaying them; one becomes the model game of the chapter it follows), and your own wins with your project's
+  pawns where nothing slipped. **Next up** is picked for you: the closest not played yet to your project's pawns
+  (exactly before a near variant, then the most pieces on your squares), else the one that keeps to your prep longest,
+  else a kept game not played yet. Filters (All, Chapters, With your pawns, Your games), the games to play by kind,
+  and the kept ones (not played first). *Find model games* looks for them as deep
   down your lines as master games go (Lichess masters database, so it needs your Lichess account): for each main
   branch it follows your line (your move, or the reply in your lines that masters play most) while the database
   still has a few games there, and takes the games from the deepest position up. A game is offered only when it
@@ -276,10 +285,23 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   out. A kept game says how far it keeps to your prep too, where it leaves through a gap (*Answer it* opens the
   builder there), or where it leaves on your move or belongs with another chapter (*Move it there*), and the
   study page says so at that move; on a phone it also shows the opening moves played for you. *Study*
-  plays one through: the other side's moves play by themselves and you guess your side's (a wrong guess shows the
-  game's move and goes on). At the end you write what it teaches in two or three ideas, a sentence each (the plan
+  plays one through (**playing a game through**, `src/lib/modelStudy.ts`; the same for every model game, a
+  chapter's, a strong game with your pawns from Positional, one in your prep or one of your own): the other side's
+  moves play by themselves and you guess your side's. A guess that isn't the game's move is checked by Stockfish
+  (both moves at once, depth 14): within 5 points of win chance of the game's move or better (less than Lichess's
+  inaccuracy, about half a pawn around level) it counts as good, shown with both evaluations (✓ *Nd2 is about as
+  good as the game's Rc1 (Nd2 +0.3, the game's +0.4)*, a blue arrow for yours beside the game's green one, the move blue in
+  the list); otherwise the game's move is shown and the game goes on. At **3 to 5 stops** a game, before a key move of
+  yours (your pawn breaks first, then a swing in the evaluation on the opponent's move when the game has the engine
+  pass, the opponent's break you now answer, and a piece going to a square strong players' pieces went to with the
+  game's pawns; at least three moves apart, with the start and spread-out moves making up three in a quiet game), the
+  game stops: who's better (+−, ±, =, ∓, −+, from White's side), your plan in a line, and the opponent's idea if you
+  see one; then *Now find the move*, and after your guess what was played and Stockfish's evaluation and line
+  (depth 12, found while you write) beside your words. What you write at each stop is kept with the game (synced). At
+  the end, your stops beside Stockfish's view, and what it teaches in two or three ideas, a sentence each (the plan
   your side plays for, a typical move or break, a motif to remember; a fourth box appears once three are written,
-  and they show as a list on the game), which can also go on the end of your line
+  and they show as a list on the game), which is optional: *No clear lesson* is fine (a wrong lesson is worse than
+  none). The ideas can also go on the end of your line
   the game reached, and *Analyze on Lichess* is there for the engine check. Not drilled move by move. A new
   chapter opens on its page, where the model games come first (Andras Toth: start an opening with a few model
   games, then the lines). After a recent game you came out of the opening level or better from and were then

@@ -93,6 +93,11 @@ function sourceName(source: GameSource): string {
  * the computer review, explorers), or one column on phones. The moves are always the game itself —
  * nothing you click changes them — and right-click (long-press on touch) annotates a move.
  */
+/** The phone's third tab: what the position calls for. */
+type Look = 'explorer' | 'similar' | 'tablebase';
+const LOOKS: Look[] = ['explorer', 'similar', 'tablebase'];
+const LOOK_LABEL: Record<Look, string> = { explorer: 'Explorer', similar: 'Similar games', tablebase: 'Tablebase' };
+
 export function GameReview({ id, initialPly }: { id: string; initialPly?: number }) {
   const game = useLiveQuery(() => db.games.get(id), [id]);
   const graphs = useAllGraphs();
@@ -119,6 +124,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const left = reviewPlaces.get(place);
   const [cursor, setCursor] = useState<number | null>(left ? left.cursor : (initialPly ?? null));
   const [flipped, setFlipped] = useState(left?.flipped ?? false);
+  /** The phone's third tab (explorer, similar games or tablebase, by the game's stage): one picked by hand, for that stage. */
+  const [lookPick, setLookPick] = useState<{ stage: Look; pick: Look }>();
   const [menu, setMenu] = useState<AnnotationTarget | null>(null);
   /** Phones: the card about your prep, closed with its ✕ until the board leaves that move. */
   const [prepClosed, setPrepClosed] = useState(false);
@@ -1030,6 +1037,16 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     : cur > 0
       ? { pos: replay.positions[cur - 1], uci: replay.ucis[cur - 1], san: replay.sans[cur - 1] }
       : undefined;
+  // The game's stage here, for the phone's third tab: 7 pieces or fewer is the tablebase's (at 8 it's a tap away);
+  // else the opening
+  // (Lichess's division of the game; a game it never divides, its first 12 moves) is the explorer's; the rest
+  // is strong games with these pawns. Picked by hand, it stays for the stage it was picked in.
+  const pieces = key.split(' ')[0].replace(/[^a-zA-Z]/g, '').length;
+  const openingUntil = replay.division.middle ?? replay.division.end ?? 24;
+  const stage: Look = pieces <= 7 ? 'tablebase' : plyHere < openingUntil ? 'explorer' : 'similar';
+  // (The tablebase is a choice from 8 pieces, where it knows the captures; picked there, it gives way above 8.)
+  const picked = lookPick && lookPick.stage === stage ? lookPick.pick : undefined;
+  const look: Look = picked && (picked !== 'tablebase' || pieces <= 8) ? picked : stage;
   const tablebase = (
     <TablebasePanel
       pos={pos}
@@ -1277,22 +1294,37 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
                 </>
               ),
             },
-            { id: 'explorer', label: 'Explorer', kind: 'explorer', icon: PANE_ICONS.explorer, content: explorerIn('review') },
-            // Strong games with the pawn structure on the board, from any opening (position search; worked out only while open).
+            // One tab for what the position calls for: the explorer in the opening, strong games with these pawns
+            // (position search) after it, the tablebase at 7 pieces or fewer; the other two a tap away inside it.
+            // (Its id stays "explorer", the tab a game used to open on.)
             {
-              id: 'similar',
-              label: 'Similar',
-              kind: 'similar',
-              icon: PANE_ICONS.similar,
-              lazy: true,
+              id: 'explorer',
+              label: LOOK_LABEL[look],
+              kind: look,
+              icon: PANE_ICONS[look],
+              // (Similar games are worked out only while they're shown.)
+              lazy: look === 'similar',
               content: (
-                <div className="videos-pane">
-                  <SimilarGames fenKey={key} you={game.userColor} />
-                </div>
+                <>
+                  <div className="segmented look-pick" role="group" aria-label="Explorer, similar games or tablebase">
+                    {LOOKS.filter((l) => l !== 'tablebase' || pieces <= 8).map((l) => (
+                      <button key={l} className={`small ${look === l ? 'active' : ''}`} aria-pressed={look === l} onClick={() => setLookPick({ stage, pick: l })}>
+                        {LOOK_LABEL[l]}
+                      </button>
+                    ))}
+                  </div>
+                  {look === 'explorer' ? (
+                    explorerIn('review')
+                  ) : look === 'similar' ? (
+                    <div className="videos-pane">
+                      <SimilarGames fenKey={key} you={game.userColor} />
+                    </div>
+                  ) : (
+                    tablebase
+                  )}
+                </>
               ),
             },
-            // Only for a game that gets down to the tablebase's 7 pieces.
-            ...(tbFrom !== undefined ? [{ id: 'tablebase', label: 'Tablebase', kind: 'tablebase', icon: PANE_ICONS.tablebase, content: tablebase }] : []),
           ]}
           popup={whysCard || prepCard || undefined}
           // The three whys over the review and the moves (the ways you go through the game); where

@@ -2,6 +2,8 @@
  * About & credits (Settings). Tabiya uses GPL-3.0 libraries, so the app is GPL-3.0-or-later too:
  * this panel is its "Appropriate Legal Notices" — copyright, no warranty, the license and the source.
  */
+import { STS_LINKS } from '../lib/sts';
+
 const REPO = 'https://github.com/oxagonal/chess';
 const LICENSE_URL = `${REPO}/blob/main/LICENSE`;
 
@@ -68,7 +70,15 @@ export function AboutPanel() {
           <a href="https://lumbrasgigabase.com" target="_blank" rel="noreferrer">
             Lumbra’s Gigabase
           </a>{' '}
-          (CC BY-NC 4.0). Videos come from YouTube, through the YouTube API Services, and play in YouTube’s own player; the YouTube logo is
+          (CC BY-NC 4.0). Positional's tests also use positions from the{' '}
+          <a href={STS_LINKS.suite} target="_blank" rel="noreferrer">
+            Strategic Test Suite
+          </a>{' '}
+          by Dann Corbit and Swaminathan Natarajan, with scores by Ferdinand Mosca’s{' '}
+          <a href={STS_LINKS.scores} target="_blank" rel="noreferrer">
+            STS-Rating
+          </a>
+          . Videos come from YouTube, through the YouTube API Services, and play in YouTube’s own player; the YouTube logo is
           a trademark of Google LLC, shown as YouTube’s branding guidelines ask and not covered by Tabiya’s license. Not affiliated with
           Lichess, Chess.com, Lumbra’s Gigabase or YouTube.
         </p>

@@ -16,6 +16,7 @@ import {
   chapterBranches,
   chapterFollowed,
   countGuesses,
+  markGood,
   followLines,
   guessAt,
   inChapter,
@@ -281,8 +282,10 @@ describe('playing a game through', () => {
     marks = reveal(marks, 4);
     expect(reveal(marks, 6)).toBe(marks);
     expect(marks).toEqual({ 4: 'missed', 6: 'right', 8: 'missed' });
-    expect(countGuesses(marks)).toEqual({ right: 1, total: 3 });
-    expect(countGuesses({})).toEqual({ right: 0, total: 0 });
+    expect(countGuesses(marks)).toEqual({ right: 1, total: 3, good: 0 });
+    expect(countGuesses({})).toEqual({ right: 0, total: 0, good: 0 });
+    // A move Stockfish rated about as good as the game's counts as found, and is told apart.
+    expect(countGuesses(markGood(marks, 8))).toEqual({ right: 2, total: 3, good: 1 });
   });
 
   it('takes a move however it is written', () => {

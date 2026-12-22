@@ -212,6 +212,11 @@ describe('a pawn structure', () => {
     expect(group.game.id).toBe('w2');
     // Fewer than three games: no group.
     expect(commonestStructure(games.slice(3), (id) => held.get(id))).toBeUndefined();
+    // Your Positional project instead, while your games reach it.
+    const more = [...games, game('b3', NOW - DAY, 'black')];
+    const project = commonestStructure(more, (id) => held.get(id) ?? (id === 'b3' ? { key: 'B other', ply: 20, plies: 8 } : undefined), { color: 'black', key: 'B other' })!;
+    expect(project).toMatchObject({ key: 'B other', you: 'black', project: true });
+    expect(structurePick(project)!.caption).toMatch(/^Your project/);
   });
 
   it('shows it from your move where it appeared, as Play your game out starts, and opens that', () => {

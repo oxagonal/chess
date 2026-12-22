@@ -19,6 +19,11 @@ import { PHONE_QUERY, useActivityClock, useColorGraph, useMediaQuery } from '../
 import { structureOfChapter } from '../lib/structurePractice';
 import { saveNote, useStructureNote } from '../db/structureNotes';
 import { appendPlan, planIdeas, planOf } from '../lib/modelGames';
+import { checkGuess, engineLine, StopAsk, StopReveal, useStops } from '../components/ModelStops';
+import { EVAL_GUESSES, evalWords, type StopNote } from '../lib/modelStudy';
+import { saveStop } from '../db/modelGames';
+import { formatEvalShort } from '../lib/review';
+import { href } from '../router';
 import { IdeasFields } from '../components/ModelGameIdeas';
 import type { Color } from '../lib/chess';
 import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
@@ -113,6 +118,20 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
         }
       : null,
   );
+  // The stops (lib/modelStudy): what you wrote at each this time, the ones answered or skipped, the one whose
+  // move is being shown beside your words; and a wrong guess being checked by Stockfish.
+  const stops = useStops(sans, start, game.color, game.engine?.evals, structure?.key);
+  const stopAt = useMemo(() => new Map(stops.map((s) => [s.ply, s])), [stops]);
+  const [stopNotes, setStopNotes] = useState<Record<number, Partial<StopNote>>>({});
+  const notesRef = useRef(stopNotes);
+  notesRef.current = stopNotes;
+  const [asked, setAsked] = useState<ReadonlySet<number>>(new Set());
+  const [revealAt, setRevealAt] = useState<number | null>(null);
+  const revealAtRef = useRef(revealAt);
+  revealAtRef.current = revealAt;
+  const [checking, setChecking] = useState<number | null>(null);
+  // A wrong guess, shown with an arrow beside the game's move.
+  const [tried, setTried] = useState<{ ply: number; uci: string } | null>(null);
   const [flash, setFlash] = useState<'good' | 'bad' | 'hint' | null>(null);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const flashFor = (f: 'good' | 'bad' | 'hint') => {
@@ -129,49 +148,104 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const viewPos = useMemo(() => (view === null ? undefined : positionAt(sans, view)), [sans, view]);
   const counts = countGuesses(marks);
   const you = shortName(game.color === 'white' ? game.white : game.black);
+  const stop = yours && shown === null && !looking && !(ply in marks) && !asked.has(ply) ? stopAt.get(ply) : undefined;
+  // At a stop: Stockfish's line there, found while you think (shown beside your words after the move; once a stop,
+  // and kept when it comes in after you've moved on).
+  const asking = useRef(new Set<number>());
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!stop || asking.current.has(ply)) return;
+    asking.current.add(ply);
+    const at = ply;
+    void engineLine(positionAt(sans, at)).then((r) => {
+      if (!mounted.current || !r) return;
+      const note = { ...notesRef.current[at], engine: r.eval, line: r.line };
+      setStopNotes((n) => ({ ...n, [at]: { ...n[at], engine: r.eval, line: r.line } }));
+      // Already answered and moved on: kept with what you wrote.
+      const s = stopAt.get(at);
+      if (s && (note.eval || note.plan) && revealAtRef.current !== at && asking.current.has(-at - 1)) void saveStop(game.id, at, { ...note, kind: s.kind, at: Date.now() });
+    });
+  }, [stop, ply, sans]);
 
   // The other side's moves play by themselves, and so does a move of yours once it's been shown. Not
   // while you look back.
   useEffect(() => {
-    if (done || looking || (yours && shown !== ply)) return;
+    if (done || looking || revealAt !== null || checking !== null || (yours && shown !== ply)) return;
     const t = setTimeout(
       () => {
         setPly(ply + 1);
         setShown(null);
       },
-      yours ? 1300 : ply === start ? 450 : 650,
+      yours ? (marks[ply] === 'good' ? 2200 : 1300) : ply === start ? 450 : 650,
     );
     return () => clearTimeout(t);
-  }, [ply, yours, shown, done, looking, start]);
+  }, [ply, yours, shown, done, looking, start, revealAt, checking, marks]);
 
   const moveLabel = (p: number) => compactLine([sans[p]], p);
   const onMove = (uci: string) => {
-    if (!yours || shown !== null || looking) return;
+    if (!yours || shown !== null || looking || stop || checking !== null) return;
     const r = playUci(pos, uci);
     if (!r) return;
     const g = guessAt(game, ply, r.san, marks);
-    setMarks(g.marks);
+    const atStop = stopAt.has(ply);
     if (g.right) {
+      setMarks(g.marks);
       flashFor('good');
       setFeedback({ kind: 'good', text: <b>✓ {moveLabel(ply)}</b> });
-      setPly(ply + 1);
-    } else {
-      flashFor('bad');
-      setShown(ply);
-      setFeedback({
-        kind: 'bad',
-        text: (
-          <>
-            <b>✗ {r.san}.</b> The game went <b>{moveLabel(ply)}</b>.
-          </>
-        ),
-      });
+      if (atStop) {
+        setShown(ply);
+        setRevealAt(ply);
+      } else setPly(ply + 1);
+      return;
     }
+    // Not the game's move: Stockfish says whether it's about as good (lib/modelStudy GOOD_GUESS).
+    const at = ply;
+    setChecking(at);
+    setTried({ ply: at, uci });
+    setFeedback({ kind: 'info', text: <>Checking {r.san} with Stockfish…</> });
+    void checkGuess(pos, uci, ucis[at]).then((v) => {
+      setChecking(null);
+      setMarks((m) => (at in m ? m : { ...m, [at]: v?.good ? 'good' : 'missed' }));
+      flashFor(v?.good ? 'good' : 'bad');
+      // (Both evaluations, White's view: yours, then the game's.)
+      const evals = v ? ` (${r.san} ${formatEvalShort(v.guess)}, the game's ${formatEvalShort(v.game)})` : '';
+      setFeedback(
+        v?.good
+          ? {
+              kind: 'good',
+              text: (
+                <>
+                  <b>✓ {r.san} is about as good</b> as the game's <b>{moveLabel(at)}</b>
+                  {evals}.
+                </>
+              ),
+            }
+          : {
+              kind: 'bad',
+              text: (
+                <>
+                  <b>✗ {r.san}.</b> The game went <b>{moveLabel(at)}</b>
+                  {evals || '.'}
+                  {v ? '.' : ''}
+                </>
+              ),
+            },
+      );
+      setShown(at);
+      if (atStop) setRevealAt(at);
+    });
   };
   const showMove = () => {
-    if (!yours || shown !== null || looking) return;
+    if (!yours || shown !== null || looking || stop || checking !== null) return;
     setMarks((m) => reveal(m, ply));
     setShown(ply);
+    if (stopAt.has(ply)) setRevealAt(ply);
     flashFor('hint');
     setFeedback({
       kind: 'hint',
@@ -185,7 +259,28 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const skipToEnd = () => {
     setView(null);
     setShown(null);
+    setRevealAt(null);
     setPly(len);
+  };
+  // A stop's questions answered (kept with the game as you go), or skipped.
+  const stopDone = (skip = false) => {
+    const s = stopAt.get(ply);
+    if (!s) return;
+    setAsked((a) => new Set(a).add(ply));
+    if (!skip) void saveStop(game.id, ply, { ...stopNotes[ply], kind: s.kind, at: Date.now() });
+  };
+  const continueFromStop = () => {
+    const at = revealAt;
+    if (at === null) return;
+    const note = stopNotes[at];
+    const s = stopAt.get(at);
+    if (s && note && (note.eval || note.plan)) void saveStop(game.id, at, { ...note, kind: s.kind, at: Date.now() });
+    // (Stockfish's line, if it comes after this, is kept with it then: marked by -ply-1.)
+    asking.current.add(-at - 1);
+    setRevealAt(null);
+    setShown(null);
+    setTried(null);
+    setPly(at + 1);
   };
 
   // The end: when you studied it and how many moves you guessed (once; the plan is saved with Save).
@@ -194,7 +289,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
     if (!done || savedRef.current) return;
     savedRef.current = true;
     const c = countGuesses(marks);
-    if (c.total) void updateModelGame(game.id, { studiedAt: Date.now(), guesses: c });
+    if (c.total) void updateModelGame(game.id, { studiedAt: Date.now(), guesses: { right: c.right, total: c.total, ...(c.good ? { good: c.good } : {}) } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done]);
 
@@ -230,12 +325,15 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const { beside, wide: besideWide } = useStripBeside(phoneBox, boardSize.boardRef);
   const thumbRight = useSettings().thumbRight;
 
-  const arrows: Arrow[] = shown !== null && !looking && ucis[shown] ? [{ uci: ucis[shown], brush: 'green' }] : [];
+  const arrows: Arrow[] =
+    shown !== null && !looking && ucis[shown]
+      ? [...(tried?.ply === shown && tried.uci !== ucis[shown] ? [{ uci: tried.uci, brush: marks[shown] === 'good' ? 'blue' : 'red' } as Arrow] : []), { uci: ucis[shown], brush: 'green' }]
+      : [];
   const board = (
     <Board
       pos={viewPos ?? pos}
       orientation={game.color}
-      interactive={yours && shown === null && !looking}
+      interactive={yours && shown === null && !looking && !stop && checking === null}
       lastMove={(view ?? ply) > 0 ? ucis[(view ?? ply) - 1] : undefined}
       onMove={onMove}
       arrows={arrows}
@@ -259,7 +357,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const moveList = ply ? (
     sans.slice(0, ply).map((san, i) => {
       const n = moveNumberPrefix(i);
-      const cls = [i < start ? 'mg-book' : '', marks[i] === 'right' ? 'mg-right' : marks[i] === 'missed' ? 'mg-missed' : '', view !== null && i >= view ? 'line-later' : '']
+      const cls = [i < start ? 'mg-book' : '', marks[i] === 'right' ? 'mg-right' : marks[i] === 'good' ? 'mg-good' : marks[i] === 'missed' ? 'mg-missed' : '', view !== null && i >= view ? 'line-later' : '']
         .filter(Boolean)
         .join(' ');
       return (
@@ -301,7 +399,23 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const note = notePly >= 0 ? game.notes?.[notePly] : notePly === -1 ? game.intro : undefined;
   const [noteOpen, setNoteOpen] = useState<number | null>(null);
   const noteWaits = yours && shown === null && !looking && noteOpen !== notePly;
-  const feedbackBox = (
+  const stopBox = stop ? (
+    <div className="feedback info">
+      <StopAsk
+        stop={stop}
+        note={stopNotes[ply] ?? {}}
+        before={pos}
+        onChange={(n) => setStopNotes((all) => ({ ...all, [ply]: n }))}
+        onDone={() => stopDone()}
+        onSkip={() => stopDone(true)}
+      />
+    </div>
+  ) : revealAt !== null && revealAt === ply ? (
+    <div className={`feedback ${feedback?.kind ?? ''}`}>
+      <StopReveal note={stopNotes[revealAt] ?? {}} played={sans[revealAt]} ply={revealAt} verdict={feedback?.text} onContinue={continueFromStop} />
+    </div>
+  ) : null;
+  const feedbackBox = stopBox ?? (
     <div className={`feedback ${feedback?.kind ?? ''}`}>
       {phone && looking && <div className="muted small">Looking back. Turn the moves to the last (or ⌄) to carry on.</div>}
       {feedback && <div style={{ marginBottom: 4 }}>{feedback.text}</div>}
@@ -317,7 +431,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
             {notePly >= 0 && <b>{moveLabel(notePly)}</b>} {note}
           </div>
         ))}
-      {yours && shown === null && !looking && (
+      {yours && shown === null && !looking && checking === null && (
         <>
           <b>
             Your move: what did <span className="keep-case">{you}</span> play?
@@ -327,13 +441,19 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
               Your lines play {off.yours.map((x) => compactLine([x], ply)).join(' or ')} here, so from this move on the game isn't your line.
             </div>
           )}
-          {!counts.total && <div className="muted small">Say the idea behind it to yourself, then make the move.</div>}
+          {!counts.total && (
+            <div className="muted small">
+              Say the idea behind it to yourself, then make the move. A move Stockfish rates about as good as the game's counts too; at {stops.length} key moments the game stops for your
+              evaluation and plan.
+            </div>
+          )}
+          {asked.has(ply) && stopNotes[ply]?.plan && <div className="muted small">Your plan: {stopNotes[ply]!.plan}</div>}
         </>
       )}
       {!yours && !done && !feedback && <span className="muted">…</span>}
     </div>
   );
-  const end = done && <EndOfGame game={game} guesses={counts} follow={follow} back={back} chapterName={structure ? 'Positional' : rep?.name} structure={structure} />;
+  const end = done && <EndOfGame game={game} guesses={counts} follow={follow} back={back} chapterName={structure ? 'Positional' : rep?.name} structure={structure} stopNotes={stopNotes} />;
   const actions = (
     <div className="row train-actions">
       {done ? (
@@ -342,7 +462,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
         </a>
       ) : (
         <>
-          <button onClick={showMove} disabled={!yours || shown !== null || looking}>
+          <button onClick={showMove} disabled={!yours || shown !== null || looking || !!stop || checking !== null}>
             Show the move
           </button>
           <button className="small" onClick={skipToEnd} title="Play the rest of the game without guessing">
@@ -369,7 +489,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
       vertical={vertical}
       moves={sans.slice(0, ply).map((san, i) => ({
         san,
-        className: [i < start ? 'mg-book' : '', marks[i] === 'right' ? 'mg-right' : marks[i] === 'missed' ? 'mg-missed' : '', view !== null && i >= view ? 'later' : ''].filter(Boolean).join(' ') || undefined,
+        className: [i < start ? 'mg-book' : '', marks[i] === 'right' ? 'mg-right' : marks[i] === 'good' ? 'mg-good' : marks[i] === 'missed' ? 'mg-missed' : '', view !== null && i >= view ? 'later' : ''].filter(Boolean).join(' ') || undefined,
       }))}
       current={view ?? ply}
       onSelect={(n) => setView(n >= ply ? null : n)}
@@ -387,7 +507,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
           {BAR_ICONS.next}
         </a>
       ) : (
-        <StripButton icon={BAR_ICONS.hint} label="Show the move" onClick={showMove} disabled={!yours || shown !== null || looking} />
+        <StripButton icon={BAR_ICONS.hint} label="Show the move" onClick={showMove} disabled={!yours || shown !== null || looking || !!stop || checking !== null} />
       )}
     </div>
   );
@@ -418,7 +538,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
         done
           ? [{ id: 'back', label: `Back to ${backName}`, short: structure ? 'Positional' : 'The chapter', icon: BAR_ICONS.next, primary: true, href: back }]
           : [
-              { id: 'show', label: 'Show the move', short: 'Show move', icon: BAR_ICONS.hint, onClick: showMove, disabled: !yours || shown !== null || looking },
+              { id: 'show', label: 'Show the move', short: 'Show move', icon: BAR_ICONS.hint, onClick: showMove, disabled: !yours || shown !== null || looking || !!stop || checking !== null },
               { id: 'skip', label: 'Skip to end: play the rest of the game without guessing', short: 'Skip to end', icon: BAR_ICONS.skip, side: true, onClick: skipToEnd },
             ]
       }
@@ -530,9 +650,12 @@ function EndOfGame({
   back,
   chapterName,
   structure,
+  stopNotes,
 }: {
   game: ModelGame;
-  guesses: { right: number; total: number };
+  guesses: { right: number; total: number; good?: number };
+  /** What you wrote at the stops this time. */
+  stopNotes: Record<number, Partial<StopNote>>;
   follow: { inLines: number; lineEnd?: RepMove };
   back: string;
   chapterName?: string;
@@ -547,7 +670,12 @@ function EndOfGame({
   const note = useStructureNote(structure?.color ?? 'white', structure?.key ?? '');
   const [toNote, setToNote] = useState(true);
   const [saved, setSaved] = useState(false);
-  const save = async () => {
+  const save = async (noLesson = false) => {
+    if (noLesson) {
+      await saveStudy(game.id, { plan: '', guesses });
+      setSaved(true);
+      return;
+    }
     await saveStudy(game.id, { plan, guesses, lineEnd: toLine && lineEnd ? lineEnd.id : undefined });
     // Onto your plan for these pawns (after what it says), the one Positional asks you to recall.
     if (structure && toNote && plan.trim() && !note?.plan.includes(plan.trim())) await saveNote(structure.color, structure.key, appendPlan(note?.plan, plan.trim()) ?? plan.trim());
@@ -558,11 +686,16 @@ function EndOfGame({
     <div className="feedback mg-end">
       <div>
         <b>Game over: {resultLabel(game.result)}.</b>{' '}
-        {guesses.total ? `You guessed ${guesses.right} of ${guesses.total} of ${colorName(game.color)}'s moves.` : ''}
+        {guesses.total
+          ? `You found ${guesses.right} of ${guesses.total} of ${colorName(game.color)}'s moves${guesses.good ? ` (${guesses.good} of them another move about as good as the game's)` : ''}.`
+          : ''}
       </div>
+      <StopsRecap game={game} notes={stopNotes} />
       <div className="col" style={{ gap: 4 }}>
-        <b className="small">What this game teaches: two or three ideas</b>
-        <span className="muted small">How does it help you play this opening? A sentence each.</span>
+        <b className="small">What this game teaches, if anything: two or three ideas</b>
+        <span className="muted small">
+          How does it help you {structure ? 'with these pawns' : 'play this opening'}? A sentence each. Nothing clear? That's fine: a wrong lesson is worse than none.
+        </span>
         <IdeasFields
           ideas={ideas}
           onChange={(next) => {
@@ -588,9 +721,14 @@ function EndOfGame({
         </label>
       )}
       <div className="row">
-        <button className="primary small" onClick={() => void save()} disabled={saved}>
+        <button className="primary small" onClick={() => void save()} disabled={saved || !plan.trim()}>
           {saved ? 'Saved ✓' : 'Save'}
         </button>
+        {!saved && (
+          <button className="small" onClick={() => void save(true)}>
+            No clear lesson
+          </button>
+        )}
         <a className="small" href={lichessGameUrl(game)} target="_blank" rel="noreferrer" title="Check the game with the engine">
           Analyze on Lichess
         </a>
@@ -600,6 +738,41 @@ function EndOfGame({
           </a>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The stops of this play-through: your evaluation and plan beside Stockfish's, and the move played. */
+function StopsRecap({ game, notes }: { game: ModelGame; notes: Record<number, Partial<StopNote>> }) {
+  const plies = Object.keys(notes)
+    .map(Number)
+    .filter((p) => notes[p].eval || notes[p].plan)
+    .sort((a, b) => a - b);
+  if (!plies.length) return null;
+  const label = (k?: string) => EVAL_GUESSES.find((e) => e.key === k)?.label ?? '—';
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      <b className="small">Your stops</b>
+      {plies.map((p) => {
+        const n = notes[p];
+        const sf = n.engine ? evalWords(n.engine) : undefined;
+        return (
+          <div key={p} className="small mg-stop-line">
+            <b>{compactLine([game.sans[p]], p)}</b> · you: {label(n.eval)}
+            {n.engine ? (
+              <span className={sf === n.eval ? 'good-text' : 'muted'}>
+                {' '}
+                (Stockfish {formatEvalShort(n.engine)}
+                {sf === n.eval ? ', the same' : ''})
+              </span>
+            ) : null}
+            {n.plan ? <span className="muted"> · {n.plan}</span> : null}
+          </div>
+        );
+      })}
+      <a className="small" href={href('library')}>
+        More model games
+      </a>
     </div>
   );
 }

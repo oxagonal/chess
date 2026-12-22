@@ -1036,6 +1036,7 @@ button.linklike.cc-name { color: var(--text); font-weight: 650; }
 .mg-book { color: var(--faint); }
 .mg-right { color: var(--mine); }
 .mg-missed { color: #f1a7a5; }
+.mg-good { color: var(--theirs); }
 .mg-end { display: flex; flex-direction: column; gap: 10px; }
 .mg-end textarea { min-height: 0; }
 .mg-phone .tp-status .row > .mg-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
@@ -1925,6 +1926,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 /* (Model games: your side's moves green when guessed, red when missed; the opening played for you dimmed.) */
 .mstrip .ms-move.mg-right { color: var(--mine); }
 .mstrip .ms-move.mg-missed { color: #f1a7a5; }
+.mstrip .ms-move.mg-good { color: var(--theirs); }
 .mstrip .ms-move.mg-book:not(.current) { color: var(--faint); }
 .mstrip.v { flex: 1 1 0; height: 100%; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; }
 .mstrip.v .ms-list {
@@ -3534,6 +3536,49 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
   .whys-reasons .chip { min-height: 30px; padding: 3px 9px; font-size: 12.5px; }
 }
 
+/* ---------- Positional's project ---------- */
+.pp-card { border-color: #3c5a30; }
+.pp-head { display: flex; gap: 12px; align-items: flex-start; }
+.pp-board { flex: none; border-radius: 4px; overflow: hidden; }
+.pp-name { font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.pp-step { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--border-soft); }
+.pp-step:last-child { border-bottom: none; }
+.pp-step.done .small:not(.muted) { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+.pp-step.next .small:not(.muted) { font-weight: 650; }
+.pp-check { flex: none; width: 1.2em; text-align: center; color: var(--muted); }
+.pp-step.done .pp-check { color: var(--good); }
+.pp-step.next .pp-check { color: var(--accent); }
+.pp-next > button { align-self: flex-start; }
+.pp-trend { width: 100%; max-width: 520px; height: auto; display: block; }
+.pp-trend .pp-axis { stroke: var(--border); stroke-width: 1; }
+.pp-trend .pp-grid { stroke: var(--border-soft); stroke-width: 1; stroke-dasharray: 2 3; }
+.pp-trend .pp-start { stroke: var(--accent2); stroke-width: 1; stroke-dasharray: 3 3; }
+.pp-trend .pp-line { fill: none; stroke: var(--warn); stroke-width: 2; stroke-linejoin: round; }
+.pp-trend .pp-dot { fill: var(--warn); }
+.pp-trend .pp-tick { fill: var(--muted); font-size: 9px; }
+.pp-losses > summary { cursor: pointer; color: var(--accent2); }
+.pp-open { align-self: flex-start; text-align: left; white-space: normal; max-width: 100%; padding-left: 0; padding-right: 0; }
+.struct-card.in-project { overflow: visible; }
+.struct-card.in-project > .struct-body { padding: 4px 0 0; }
+.struct-others > summary { cursor: pointer; padding: 4px 0; }
+
+/* A model game's stops: your evaluation and plan before the move, then beside what was played. */
+.mg-stop input[type='text'] { width: 100%; }
+.mg-eval-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.mg-eval-chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 320px; }
+.mg-eval-chips > button { padding: 6px 0; font-size: 15px; font-weight: 650; }
+.mg-eval-chips > button.chosen { border-color: var(--accent); color: var(--accent); background: rgba(116, 185, 90, 0.12); }
+.mg-stop-grid { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items: baseline; }
+.mg-stop-grid > * { min-width: 0; overflow-wrap: anywhere; }
+.mg-stop-line { overflow-wrap: anywhere; }
+/* The model-game library. */
+.lib-filters { flex-wrap: wrap; gap: 6px; align-items: center; }
+.lib-filters > button.chosen, .lib-filters > button[aria-selected='true'] { border-color: var(--accent); color: var(--accent); }
+.lib-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; color: var(--text); }
+.lib-row:hover { background: var(--panel2); text-decoration: none; }
+.lib-row .keep-case, .lib-row .muted { overflow-wrap: anywhere; }
+.lib-next { border-color: #3c5a30; }
+.pp-library { align-items: center; gap: 12px; flex-wrap: wrap; }
 /* ---------- One frame for every exercise (components/ExerciseFrame) ----------
    The same top bar on every exercise screen: ‹, what you're doing, the day's three parts with the one you're in
    lit, ⚙; a thin track under it for the exercise's own progress. Its height is the same everywhere (34px and the
@@ -3658,3 +3703,23 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 @media (min-width: 701px) and (max-width: 1100px) and (max-aspect-ratio: 4/5) {
   .train-frame > .frame-bar, .endgame-frame > .frame-bar { width: 100%; max-width: var(--board-tall); margin-inline: auto; }
 }
+/* Positional tests. */
+.pt-intro button.chosen, .pt-intro button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent); }
+.pt-clock { font-variant-numeric: tabular-nums; font-weight: 650; }
+.pt-clock.low { color: var(--warn); }
+.pt-clock.over { color: var(--bad); }
+.pt-reason { width: 100%; resize: vertical; }
+.pt-line { overflow-wrap: anywhere; }
+.pt-reveal > * { overflow-wrap: anywhere; }
+.pt-add-board { width: min(100%, 360px); }
+.pt-add input[type='text'] { width: 100%; }
+.ks-line { align-items: center; gap: 10px 12px; flex-wrap: wrap; }
+.pp-basics .row > button { white-space: nowrap; }
+.pt-sts-moves { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.pt-sts-moves > span { font-variant-numeric: tabular-nums; }
+.pt-sts-moves > span.mine { font-weight: 700; text-decoration: underline; }
+.pt-credit { font-size: 12px; }
+/* The game review's third phone tab: explorer, similar games or tablebase, by the game's stage, the others a tap away. */
+.look-pick { display: flex; margin: 2px 0 8px; }
+.look-pick button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look-pick button.active { background: var(--panel3); color: var(--text); }
