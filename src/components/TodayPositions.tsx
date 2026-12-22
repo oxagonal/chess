@@ -1,0 +1,137 @@
+/**
+ * The position on each row of Home's Today list (lib/todayPosition): for your games, the first game
+ * mistake that's due, as the mistakes solver would serve it; for tactics, a puzzle you missed that's due
+ * again, else the next puzzle the Tactics page would serve, if it's already here (Home never asks Lichess
+ * just to draw a board). The pickers are pure; the hooks look up what they need.
+ */
+import { useMemo } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import type { Position } from 'chessops/chess';
+import { parseFen } from 'chessops/fen';
+import { db } from '../db/db';
+import { fenOf, moveNumberPrefix, playSan, posFromFen } from '../lib/chess';
+import { puzzleStart, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
+import { isDueCard, type TacticCard } from '../lib/tacticCards';
+import type { TodayPosition } from '../lib/todayPosition';
+import type { StoredGame } from '../lib/types';
+import { blockInProgress, type Block } from '../services/exercises';
+import { sessionGame, type WinbackSession } from '../services/winbackSession';
+import { MiniBoard } from './MiniBoard';
+
+/* ------------------------------------------------------------- picking */
+
+/**
+ * The first due card of a kind, in the solver's order: the mistakes you tried to find a better move for
+ * in a review and missed first, then by when they came due.
+ */
+function firstDue(cards: TacticCard[], now: number, games: boolean): TacticCard | undefined {
+  const due = cards.filter((c) => isDueCard(c, now) && (c.source === 'game') === games);
+  return due.sort((x, y) => Number(!!y.game?.missed) - Number(!!x.game?.missed) || x.due - y.due || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))[0];
+}
+
+/** The first of your game mistakes that's due, as the mistakes solver would serve it. */
+export const pickGameMistake = (cards: TacticCard[], now: number) => firstDue(cards, now, true);
+
+/** The first puzzle you missed that's due to solve again (today's mix serves it first). */
+export const pickSolveAgain = (cards: TacticCard[], now: number) => firstDue(cards, now, false);
+
+/**
+ * Lichess's next puzzles the Tactics page would serve from what's kept on this device: those of a block
+ * under way, or of the last block when a new one would start. None for a run (Lichess's streak is
+ * fetched as it goes), for a block of only cards, or for a block kept for another angle.
+ */
+export function cachedQueue(b: Block | null | undefined, at: { angle: string; level: PuzzleDifficulty; run: boolean }): LichessPuzzle[] {
+  const going = blockInProgress(b ?? null);
+  if (going ? going.run || going.mode === 'games' || going.mode === 'missed' : at.run) return [];
+  const q = b?.queues;
+  return q && q.angle === at.angle ? (q.byLevel[at.level] ?? []) : [];
+}
+
+/* ------------------------------------------------------------- captions */
+
+const SHORT_DATE = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const LONG_DATE = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+/** "Dec 3" (with the year when it isn't this one). */
+const dayOf = (t: number, now: number) => (new Date(t).getFullYear() === new Date(now).getFullYear() ? SHORT_DATE : LONG_DATE).format(new Date(t));
+
+/** A missed puzzle's card: when you last missed it (solved since, the first miss is the one known). */
+const missedOn = (c: TacticCard) => (c.streak > 0 ? c.createdAt : (c.lastAt ?? c.createdAt));
+
+/** Your move in the game a mistake's card is about ("26...Qxa4"). */
+export function playedMove(card: TacticCard): string | undefined {
+  const g = card.game;
+  if (!g?.played) return undefined;
+  // A punishment's position is after your move; a best move's, before it.
+  const ply = g.kind === 'punish' ? card.puzzle.puzzle.initialPly : card.puzzle.puzzle.initialPly + 1;
+  return `${moveNumberPrefix(ply, true)}${g.played}`;
+}
+
+/**
+ * A puzzle (or a card) as a Today position: its position from your side, the move that led there (for
+ * a mistake you'd find a better move for, the move you played), and what to do there.
+ */
+export function puzzlePosition(p: LichessPuzzle, card: TacticCard | undefined, href: string, now: number): TodayPosition | undefined {
+  const start = puzzleStart(p);
+  if (!start) return undefined;
+  const g = card?.game;
+  if (card && g) {
+    const move = playedMove(card);
+    const punish = g.kind === 'punish';
+    const played = !punish && g.played ? playSan(start.pos, g.played)?.uci : undefined;
+    return {
+      fen: fenOf(start.pos),
+      orientation: g.you,
+      lastMove: played ?? start.lastMove,
+      caption: !move ? 'Find a better move' : punish ? `How could they punish ${move}?` : `Find a better move than ${move}`,
+      href,
+    };
+  }
+  return {
+    fen: fenOf(start.pos),
+    orientation: start.color,
+    lastMove: start.lastMove,
+    caption: card ? `Solve again: you missed it on ${dayOf(missedOn(card), now)}` : 'Solve this one',
+    href,
+  };
+}
+
+/* ------------------------------------------------------------- hooks */
+
+/** The first of `queue` not done before (Lichess can send the same ones again): null when there's none. */
+export function useCachedPuzzle(queue: LichessPuzzle[]): LichessPuzzle | null | undefined {
+  const head = queue.slice(0, 5);
+  const ids = head.map((p) => p.puzzle.id);
+  return useLiveQuery(async () => {
+    if (!head.length) return null;
+    const done = new Set((await db.puzzleLog.where('puzzleId').anyOf(ids).toArray()).map((a) => a.puzzleId));
+    return head.find((p) => !done.has(p.puzzle.id)) ?? null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids.join()]);
+}
+
+/** The game Win back's session is on (null with no session, or none picked). */
+export function useSessionGame(s: WinbackSession | null): StoredGame | null | undefined {
+  const id = s ? sessionGame(s) : undefined;
+  return useLiveQuery(async () => (id ? ((await db.games.get(id)) ?? null) : null), [id]);
+}
+
+/* ------------------------------------------------------------- the board */
+
+/** A FEN's board (a pawn structure without kings still shows, though chessops won't play from it). */
+function boardOf(fen: string): Position | undefined {
+  const pos = posFromFen(fen);
+  if (pos) return pos;
+  const setup = parseFen(fen.trim().split(/\s+/).length === 4 ? `${fen.trim()} 0 1` : fen.trim());
+  return setup.isOk ? ({ board: setup.value.board } as unknown as Position) : undefined;
+}
+
+/** A Today row's position, small: one tap to work on it. */
+export function TodayBoard({ p }: { p: TodayPosition }) {
+  const pos = useMemo(() => boardOf(p.fen), [p.fen]);
+  if (!pos) return null;
+  return (
+    <a className="today-board" href={p.href} onClick={p.onClick} title={p.caption} aria-label={p.caption}>
+      <MiniBoard pos={pos} orientation={p.orientation} lastMove={p.lastMove} size="fill" />
+    </a>
+  );
+}

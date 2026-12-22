@@ -29,7 +29,19 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   third's time by itself (*Your mistakes* is the other choice there). One button goes to the next third not done.
   Something you started and left (a training session, a puzzle block, an endgame drill) turns its third into
   Resume, and the end of each step offers the next third on the list (the same one again if its time isn't in
-  yet): a puzzle block's main button is the next thing today, not more puzzles.
+  yet): a puzzle block's main button is the next thing today, not more puzzles. Each third not done yet shows one
+  position on a small board, with what to do there under its line; a tap on either opens it. **Your games**: the
+  first of your game mistakes that's due, as the mistakes solver serves them (the ones you missed in a review
+  first), from your side with your move marked: "Find a better move than 26...Qxa4", or for a blunder "How could
+  they punish 26...Qxa4?". **Tactics**: the puzzle on the board of a block you left, else a puzzle you missed
+  that's due again ("Solve again: you missed it on Dec 3", opening a block of the puzzles you missed, since a run
+  mixes nothing in), else the next one Lichess already sent for a block ("Solve this one"). Home never asks Lichess for a puzzle just to show one, so with runs (fetched as they go)
+  there's no board until something is due. **Study**: a position from your study focus to drill or add to
+  (openings), or an endgame or a pawn structure. With Win back (the beta) on, **Your games** is Win back's daily
+  session instead: "Today's session: 10 to solve again, then review vs X" (the mistakes that are due, up to your
+  block size), *Start*, then *Continue* while it's under way and *Another* once it's done; it checks off once
+  today's session has ended, or with nothing due and nothing picked, and its board opens the session. A block of
+  the session's that you left is Your games' Resume, not Tactics'.
 - **Each color at a glance** (Home, under Today) — how much of your games go down lines you know well, the
   chapters that need work and one thing to do next: the top item of the overview's *From your games* for that
   color, as "From your games: Italian · answer 6...h6" (or *review 5...a6* where you forgot your move, *extend
