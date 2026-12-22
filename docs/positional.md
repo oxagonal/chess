@@ -56,7 +56,9 @@ choosing (which structure, which games, which test positions, whether an answer 
   [Model games](openings.md), *Playing a game through*). The games played are kept as model games under the
   structure (`src/lib/structurePractice.ts`; synced) and are in the [library](openings.md). Above the list, what each
   side did in the next 8 moves of those games: pawn moves and the squares the pieces went to, with how many games and
-  the score.
+  the score. The same search runs on any position in the builder's and the game review's *Similar games* pane (on a
+  computer, add it from a pane's **+**; in a game review on a phone it's the third tab once the game is past the
+  opening, or a tap away in it).
 - **Find the plan** (quick, on your own position at the structure): which pawn move you'd aim for, out of four (the
   ones strong players with these pawns played, and others a pawn of yours could make); then **which piece you'd
   improve, and to where** (the squares strong players' pieces went to, where you have a piece of that kind and the

@@ -7,7 +7,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
-import { opposite, type Color } from '../lib/chess';
+import { opposite, playUci, type Color } from '../lib/chess';
+import { makeSquare } from 'chessops/util';
 import { mateIn, moveEffect, movesByOutcome, outcomeOf, pieceCount, rankByDistance, TB_PIECES, type Outcome, type TbAnswer, type TbMove } from '../lib/endgame';
 import { HowCounted } from './HowCounted';
 import { TableWrap } from './ui';
@@ -43,6 +44,27 @@ export function effectText(san: string, before: TbAnswer, uci: string): { good: 
 }
 
 const fenOf = (p: Position) => makeFen(p.toSetup());
+
+/**
+ * One piece over the tablebase's 7: its captures each leave 7, so what they lead to is known (as on Lichess); the
+ * other moves aren't. Each capture with the position it leaves (a pawn reaching the last rank becomes a queen).
+ */
+export function capturesIntoTablebase(pos: Position): { uci: string; san: string; fen: string }[] {
+  const out: { uci: string; san: string; fen: string }[] = [];
+  for (const [from, tos] of pos.allDests()) {
+    const piece = pos.board.get(from);
+    for (const to of tos) {
+      const takes = pos.board.get(to);
+      const enPassant = piece?.role === 'pawn' && pos.epSquare === to;
+      if ((!takes || takes.color === pos.turn) && !enPassant) continue;
+      const lastRank = piece?.role === 'pawn' && (to >> 3 === 7 || to >> 3 === 0);
+      const uci = `${makeSquare(from)}${makeSquare(to)}${lastRank ? 'q' : ''}`;
+      const r = playUci(pos, uci);
+      if (r && pieceCount(r.pos) <= TB_PIECES) out.push({ uci, san: r.san, fen: fenOf(r.pos) });
+    }
+  }
+  return out;
+}
 
 /** Where a game's positions get down to the tablebase's 7 pieces (the first such position's index), if they do. */
 export function tablebaseFrom(positions: readonly Position[]): number | undefined {
@@ -107,18 +129,21 @@ export function TablebasePanel({
 }) {
   const fen = useMemo(() => fenOf(pos), [pos]);
   const known = pieceCount(pos) <= TB_PIECES;
+  // One piece more: the captures' positions are asked instead (each leaves 7), the rest is unknown.
+  const captures = useMemo(() => (pieceCount(pos) === TB_PIECES + 1 ? capturesIntoTablebase(pos) : []), [pos]);
+  const eight = captures.length > 0;
   const beforeFen = useMemo(() => (before && pieceCount(before.pos) <= TB_PIECES ? fenOf(before.pos) : undefined), [before?.pos]);
   const [answers, setAnswers] = useState<Record<string, TbAnswer>>({});
   const [error, setError] = useState<{ message: string; retryAt?: number }>();
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     setError(undefined);
-    if (!known) return;
+    if (!known && !eight) return;
     const c = new AbortController();
     // A moment after you stop stepping: Lichess takes one question at a time.
     const t = setTimeout(async () => {
       try {
-        for (const f of [pos.isEnd() ? undefined : fen, beforeFen]) {
+        for (const f of eight ? captures.map((x) => x.fen) : [pos.isEnd() ? undefined : fen, beforeFen]) {
           if (!f) continue;
           const a = await probe(f, c.signal);
           setAnswers((k) => (k[f] ? k : { ...k, [f]: a }));
@@ -141,7 +166,7 @@ export function TablebasePanel({
     return () => clearTimeout(t);
   }, [error]);
 
-  if (!known)
+  if (!known && !eight)
     return (
       <div className="panel col tb-panel" style={{ gap: 8 }}>
         <div className="muted small">
@@ -151,7 +176,22 @@ export function TablebasePanel({
       </div>
     );
 
-  const tb = answers[fen];
+  // At 8 pieces: an answer made of the captures' (each move's category is for the side to move after it, as the
+  // tablebase gives it), with the position itself unknown.
+  const tb: TbAnswer | undefined = eight
+    ? {
+        category: 'unknown',
+        dtz: null,
+        dtm: null,
+        checkmate: false,
+        stalemate: false,
+        insufficient_material: false,
+        moves: captures.flatMap((x) => {
+          const a = answers[x.fen];
+          return a ? [{ uci: x.uci, san: x.san, category: a.category, dtz: a.dtz, dtm: a.dtm, checkmate: a.checkmate, stalemate: a.stalemate }] : [];
+        }),
+      }
+    : answers[fen];
   const side = pos.turn;
   const verdict = verdictText(pos, tb);
   const prior = beforeFen ? answers[beforeFen] : undefined;
@@ -197,7 +237,16 @@ export function TablebasePanel({
   return (
     <div className="panel col tb-panel" style={{ gap: 8 }}>
       {lastMove && <div className={`small ${lastMove.good ? 'good-text' : 'bad-text'}`}>{lastMove.text}</div>}
-      {verdict ? <div className="tb-verdict">{verdict}</div> : !error && <div className="muted small">Asking Lichess’s tablebase…</div>}
+      {eight ? (
+        <div className="muted small">
+          8 pieces: the tablebase knows the captures (each leaves 7). The other moves are unknown.
+          {tb && tb.moves.length < captures.length && !error ? ' Asking about the captures…' : ''}
+        </div>
+      ) : verdict ? (
+        <div className="tb-verdict">{verdict}</div>
+      ) : (
+        !error && <div className="muted small">Asking Lichess’s tablebase…</div>
+      )}
       {error && (
         <div className="error small row" style={{ gap: 8 }}>
           <span>{error.retryAt ? 'Lichess’s tablebase asked to slow down. Trying again in a minute.' : error.message}</span>

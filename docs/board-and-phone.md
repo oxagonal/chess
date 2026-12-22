@@ -124,7 +124,11 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   row at the top folds away (its switch and ⚙ move to the end of the first line), so the tabs get that height;
   the tabs under the board are a strip like the overview's views, each with its icon and color (Moves
   green, Explorer pink, Coverage blue, Videos red, the same colors as the studio's pane tabs on a computer);
-  Coverage's "reached 1 in N" sits under its name (just "1 in N" on a narrow phone) so all four names fit. In the
+  Coverage's "reached 1 in N" sits under its name (just "1 in N" on a narrow phone) so all four names fit. A game's
+  review has three: Moves, Review, and one for what the position calls for, named after it: **Explorer** in the
+  opening (Lichess's division of the game), **Similar games** after it, **Tablebase** at 7 pieces or fewer. The others
+  are a tap away at its top (the tablebase from 8 pieces, where it knows the captures, each of which leaves 7, and
+  says the other moves are unknown, as on Lichess); one picked by hand stays until the game moves into another stage. In the
   builder the line's moves are a **strip like Chess.com's apps**, a wheel you turn: scroll it and the board
   follows, the move in the middle (boxed) being the position on the board. It scrolls freely, as far as your
   swipe throws it (a flick goes a long way, a slow drag a move at a time: no snapping while it moves, which on
@@ -154,8 +158,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   it and then the line, in italics) and one slim button beside it, ⋯ (the game: when and where, its links, Flip
   the board, and the position in Lichess / Chessable / as a FEN); **‹** back to your games is at the top, at the
   start of the opponent's bar. Its tabs look like the builder's (each with its icon and color): *Moves*, *Review*
-  (the quick review, your takeaways, then the computer review: one place) and *Explorer* (and *Tablebase* when
-  the game gets down to 7 pieces). Its material stays beside the players' names. The top row is ‹, the chapter
+  (the quick review, your takeaways, then the computer review: one place) and a third named for what the position
+  calls for: *Explorer*, *Similar games* or *Tablebase* (see the tabs above). Its material stays beside the players' names. The top row is ‹, the chapter
   switcher, the Overview icon and ⋯ (no color chip: the board's side says it). *Next gap* is with the buttons by the
   move wheel in the compact layout (a target with how many are left under it), at the top in the bottom-bar ones.
   In the upright wheel a move too long for it (♖f5xf7#, bxc8=♕#) is made smaller, just enough to fit whole; the rest
