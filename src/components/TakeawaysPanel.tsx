@@ -9,10 +9,8 @@ import { momentLessons } from '../lib/threeWhys';
 import { moveNumberPrefix } from '../lib/chess';
 import type { StoredGame } from '../lib/types';
 import { fmtDate } from './ui';
-import { href } from '../router';
 import { TodayNext } from './TodayCard';
 import { NextGameLink } from './NextGameToReview';
-import { sessionGame, sessionHref, useWinbackSession } from '../services/winbackSession';
 
 /** "Done reviewing": the ✓ on the Games tab, and your crucial mistakes come back as puzzles. */
 export function markReviewed(game: StoredGame, takeaways?: string) {
@@ -21,43 +19,17 @@ export function markReviewed(game: StoredGame, takeaways?: string) {
   void addGameCards(game);
 }
 
-/** Win back's daily session (the beta) is on this game today: its review is the session's step. */
-function useSessionGame(game: StoredGame): boolean {
-  const winBack = !!useSettings().winBackBeta;
-  const s = useWinbackSession();
-  return winBack && !!s && sessionGame(s) === game.id;
-}
-
-/** Back to Win back's daily session once its game is reviewed: on to what the session won back. */
-function FinishSessionLink() {
-  // (Wraps in a narrow pane, as the next game's link does.)
-  return (
-    <a className="btn small primary" href={sessionHref()} style={{ whiteSpace: 'normal', textAlign: 'left' }}>
-      Finish today's session →
-    </a>
-  );
-}
-
 /**
  * The end of a review, wherever it's reached (the quick review, the last moment, the takeaways):
- * "Done reviewing", then the next game to review (or, for the game of Win back's session, the session first).
+ * "Done reviewing", then the next game to review, and the next thing on today's list.
  */
 export function DoneReviewing({ game, takeaways }: { game: StoredGame; takeaways?: string }) {
-  const winBack = !!useSettings().winBackBeta;
-  const today = useSessionGame(game);
   if (game.reviewedAt)
     return (
       <span className="done-next">
-        <span>Reviewed.</span> {today && <FinishSessionLink />}
-        <NextGameLink except={game.id} className={today ? 'btn small' : undefined} />
-        {/* Win back (beta): back to the game's page there (its mistakes are cards now, to solve as they come back). */}
-        {winBack && (
-          <a className="small" href={href(`winback/${encodeURIComponent(game.id)}`)}>
-            Win back its points →
-          </a>
-        )}
-        {/* (The session's game: the session has its own end, not today's list.) */}
-        {!today && <TodayNext after="games" className="small" />}
+        <span>Reviewed.</span>
+        <NextGameLink except={game.id} />
+        <TodayNext after="games" className="small" />
       </span>
     );
   return (
@@ -76,7 +48,6 @@ export function DoneReviewing({ game, takeaways }: { game: StoredGame; takeaways
 export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: readonly string[]; onGo?: (ply: number) => void }) {
   const lessons = momentLessons(game.thinking);
   const settings = useSettings();
-  const today = useSessionGame(game);
   const [text, setText] = useState(game.takeaways ?? '');
   const [adding, setAdding] = useState('');
   const latest = useRef({ text, saved: game.takeaways ?? '' });
@@ -177,8 +148,7 @@ export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: 
       </div>
       {game.reviewedAt && (
         <div className="row">
-          {today && <FinishSessionLink />}
-          <NextGameLink except={game.id} className={today ? 'btn small' : undefined} />
+          <NextGameLink except={game.id} />
         </div>
       )}
     </div>
@@ -195,8 +165,8 @@ function MistakeCards({ game }: { game: StoredGame }) {
   const possible = gameMistakes(game).length;
   if (have)
     return (
-      <span className="muted small mistake-cards" title="In your puzzle blocks from the next day, then spaced out until you solve each twice in a row">
-        ↻ {have} of your mistakes here come back as puzzles
+      <span className="muted small mistake-cards" title="In Solve again (Games tab, and Today's games part) from the next day, then further apart each time">
+        ↻ {have} of your mistakes here come back to solve again
       </span>
     );
   if (!possible)

@@ -121,7 +121,7 @@ describe('picking up where you were in the Exercises', () => {
   });
 });
 
-describe('one game’s mistakes (from its Win back page)', () => {
+describe('one game’s mistakes (from the line at the top of its review)', () => {
   it('keeps a block to the game’s cards, or to one of them, whatever colons the game’s id has', () => {
     const scope = gameScope('chesscom:5f57f106-f9e2');
     expect([inScope('g:chesscom:5f57f106-f9e2:19', scope), inScope('g:chesscom:5f57f106-f9e2:27', scope), inScope('g:lichess:abc:19', scope), inScope('p:00Abc', undefined)]).toEqual([true, true, false, true]);

@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { KeysHelp } from './components/KeysHelp';
 import { db } from './db/db';
-import { endgameDue } from './services/exercises';
+import { gameEndgameDue, studyEndgameDue } from './services/exercises';
 import { currentTrainSession } from './services/trainSession';
 import { setDueBadge } from './services/appBadge';
 import { useNow, useTrainCounts, useWatchCheck } from './hooks';
@@ -57,6 +57,7 @@ const OutOfBookPage = page(() => import('./pages/OutOfBook'), 'OutOfBookPage');
 const SettingsPage = page(() => import('./pages/Settings'), 'SettingsPage');
 const MistakesPage = page(() => import('./pages/Mistakes'), 'MistakesPage');
 const WinBackPage = page(() => import('./pages/WinBack'), 'WinBackPage');
+const SolveAgainPage = page(() => import('./pages/WinBack'), 'SolveAgainPage');
 const PositionalPage = page(() => import('./pages/Positional'), 'PositionalPage');
 const ModelLibraryPage = page(() => import('./pages/ModelLibrary'), 'ModelLibraryPage');
 const LinesMapPage = page(() => import('./pages/LinesMapPage'), 'LinesMapPage');
@@ -112,8 +113,10 @@ const TABS: Tab[] = [
   // Your games, a third of their own: playing and reviewing them, and their mistakes to solve again.
   { path: 'games', label: 'Games', page: GamesPage },
   { path: 'mistakes', label: 'Your mistakes', page: MistakesPage, under: 'games' },
-  // Win back your points (beta, Settings → Data): the points that slipped in your games, to win back.
-  { path: 'winback', label: 'Win back your points', page: WinBackPage, under: 'games' },
+  // Solve again: your games' mistakes and endgames that are due, as one session.
+  { path: 'solve', label: 'Solve again', page: SolveAgainPage, under: 'games' },
+  // Win back your points' old pages (#/winback…), sent on to the Games tab, a game's review or Solve again.
+  { path: 'winback', label: 'Games', page: WinBackPage, under: 'games' },
   // Your training time against the 1/3 rule, and your week's plan.
   { path: 'plan', label: 'Plan', page: PlanPage },
   { path: 'settings', label: 'Settings', page: SettingsPage },
@@ -218,8 +221,8 @@ export function App() {
   const { thumbRight, tabBadges } = useSettings();
   // What a review would actually have — not a due card of a move you've taken out of training.
   const due = useTrainCounts(now)?.all.due;
-  // Due today, by where it is: missed puzzles (Tactics), your games' mistakes (Games), endgame drills
-  // (Study's Endgames; reviews, `due`, are Study's Openings).
+  // Due today, by where it is: missed puzzles (Tactics), your games' mistakes and endgames (Games: Solve again),
+  // endgame drills (Study's Endgames; reviews, `due`, are Study's Openings).
   const counts = useLiveQuery(async () => {
     // (Read whole and sorted out here: a filter reads a row at a time, each waiting behind the page's other reads.)
     const [due, progress, notes] = await Promise.all([
@@ -229,8 +232,9 @@ export function App() {
       db.structureNotes.where('due').belowOrEqual(now).count(),
     ]);
     const cards = due.filter((c) => !c.retired);
-    const endgames = progress.filter((p) => endgameDue(p, now)).length;
-    return { puzzles: cards.filter((c) => c.source !== 'game').length, mistakes: cards.filter((c) => c.source === 'game').length, endgames, notes };
+    const endgames = progress.filter((p) => studyEndgameDue(p, now)).length;
+    const gameEndgames = progress.filter((p) => gameEndgameDue(p, now)).length;
+    return { puzzles: cards.filter((c) => c.source !== 'game').length, mistakes: cards.filter((c) => c.source === 'game').length + gameEndgames, endgames, notes };
   }, [now]);
   const homeCount = (due ?? 0) + (counts ? counts.puzzles + counts.mistakes + counts.endgames + counts.notes : 0);
   const moved = movedTo(route);

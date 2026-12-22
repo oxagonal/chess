@@ -22,6 +22,7 @@ import { MISS_REASONS, type MissReason } from '../lib/tacticCards';
 import { parseSquare } from 'chessops/util';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { onControl, typingIn } from '../lib/typing';
+import { FeedbackSheet } from './ExerciseFrame';
 import { lookAhead, onlyMoveIn } from '../services/tactics';
 
 const LICHESS = 'https://lichess.org';
@@ -148,6 +149,7 @@ export function PuzzleSolver({
   betterMove,
   saved,
   onKeep,
+  kicker,
 }: {
   puzzle: LichessPuzzle;
   mode: 'write' | 'play';
@@ -186,6 +188,8 @@ export function PuzzleSolver({
   /** Where you were on this puzzle (it opens there), and a way to keep that as you go. */
   saved?: SolverSnapshot;
   onKeep?: (s: SolverSnapshot) => void;
+  /** Over what to do: where the puzzle is from (one you missed, your game), or a run's level. */
+  kicker?: ReactNode;
 }) {
   // (What it was opened with: later snapshots are only for keeping.)
   const [restored] = useState(() => saved);
@@ -928,22 +932,12 @@ export function PuzzleSolver({
           )}
     </>
   );
-  const feedbackEl = (
-    <div className={`feedback ${feedback?.kind ?? ''}`}>
-      <div>{feedback?.text ?? '…'}</div>
-      {!phone && doneDetails}
-    </div>
-  );
+  // What to do now, and how it went: the frame's feedback sheet says it (below), the same on every exercise.
+  // While you write a line on a phone, the instructions step aside: room for your line.
+  const writingLine = mode === 'write' && phase === 'solve' && writtenMain.length > 0 && feedback?.kind === 'info';
+  // (Arrows on or off: in ⚙ on the frame's bar, with the puzzle's other settings.)
   const writeTools = mode === 'write' && phase === 'solve' && (
     <>
-              {blind && (
-                <div className="row write-tools">
-                  <label className="check small" title="Show your line as numbered arrows on the board (off: all in your head)">
-                    <input type="checkbox" checked={settings.puzzleArrows} onChange={(e) => void updateSettings({ puzzleArrows: e.target.checked })} />
-                    Arrows
-                  </label>
-                </div>
-              )}
               {theirMove && answerable && (
                 <div className="row same-answer">
                   <span className="small muted">Same answer ({node.san}) to</span>
@@ -1070,14 +1064,8 @@ export function PuzzleSolver({
               </div>
             )}
             {reason && <div className="small muted">{MISS_REASONS.find((r) => r.key === reason)!.tip}</div>}
-            {relearn === 'todo' && !phone && (
-              <div className="row">
-                <button className="primary" onClick={startRelearn}>
-                  Replay the solution
-                </button>
-                <span className="muted small">You play your moves, their replies come by themselves — doing it sticks better than watching.</span>
-              </div>
-            )}
+            {/* (Replay the solution is the sheet's main button.) */}
+            {relearn === 'todo' && !phone && <span className="muted small">Then replay the solution: you play your moves, their replies come by themselves. Doing it sticks better than watching.</span>}
           </div>
         );
   // Stockfish once it's all over — not while a better move is still to find (it would give it away), nor
@@ -1241,15 +1229,17 @@ export function PuzzleSolver({
                 {compact && mains}
               </div>
             )}
-        <div className="pp-info" ref={infoRef}>
-          {/* The instructions step aside once you've started writing: room for your line, and (compact buttons) the
-              check as a button you can't miss, under your thumb rather than a small icon at the strip's end. */}
-          {!(mode === 'write' && phase === 'solve' && writtenMain.length > 0 && feedback?.kind === 'info') && feedbackEl}
-          {compact && !!checkBtn && writtenMain.length > 0 && !confirmGiveUp && (
-            <button className="primary pp-check" disabled={checking} onClick={check} title="When you've written your line to the end (Enter)">
-              Check my line ✓
-            </button>
-          )}
+        {/* The frame's feedback sheet: what to do and how it went, your line, why you missed it; the instructions step
+            aside once you've started writing (room for your line). In Compact the main button of the moment (Check my
+            line, then Next or Replay) is at its foot, full width under your thumb, as well as the small icon by the strip. */}
+        <FeedbackSheet
+          kind={feedback?.kind}
+          kicker={!writingLine && kicker}
+          say={writingLine ? undefined : (feedback?.text ?? '…')}
+          bodyClass="pp-info"
+          bodyRef={infoRef}
+          main={compact && !(confirmGiveUp && phase === 'solve') && <SheetMain actions={list} check={checkBtn ? check : undefined} />}
+        >
           {error && <div className="error small">{error}</div>}
           <div className="pp-tree">{treeEl}</div>
           {/* (Replaying the solution: room for what to do; why you missed it comes back after.) */}
@@ -1262,7 +1252,7 @@ export function PuzzleSolver({
               {lichessLink}
             </div>
           )}
-        </div>
+        </FeedbackSheet>
         {layout !== 'compact' &&
           (giveUpConfirm || (
             <BoardBar
@@ -1301,31 +1291,43 @@ export function PuzzleSolver({
           </button>
         </BoardControls>
       </div>
-      <div className="col puzzle-side" style={{ gap: 10 }}>
+      <div className="col puzzle-side frame-side" style={{ gap: 10 }}>
         {engineEl}
         {clockEl}
-        {feedbackEl}
         {onlyEl}
-        {error && <div className="error small">{error}</div>}
         <div className="panel col puzzle-tree" style={{ gap: 8 }}>
           {treeEl}
           {writeTools}
-          {phase === 'solve' &&
-            (giveUpConfirm || (
-              <div className="row">
-                {checkBtn}
-                {takeBack}
+        </div>
+        {/* The frame's feedback sheet, low in the column (level with the board's foot): what to do and how it went,
+            why you missed it, and the buttons of the moment, the main one first. */}
+        <FeedbackSheet
+          kind={feedback?.kind}
+          kicker={kicker}
+          say={feedback?.text ?? '…'}
+          main={
+            phase === 'solve' ? (
+              giveUpConfirm || (
+                <>
+                  {checkBtn}
+                  {takeBack}
+                  <span className="spacer" />
+                  {showSolutionBtn}
+                </>
+              )
+            ) : (
+              <>
+                {replayBtn || (relearning && showMoveBtn)}
+                {!replayBtn && nextBtn}
                 <span className="spacer" />
-                {showSolutionBtn}
-              </div>
-            ))}
-        </div>
-        {missReview}
-        <div className="row" style={{ gap: 6 }}>
-          {nextBtn}
-          <span className="spacer" />
-          {lichessLink}
-        </div>
+                {lichessLink}
+              </>
+            )
+          }
+        >
+          {doneDetails}
+          {error && <div className="error small">{error}</div>}
+          {missReview}
         <p className="muted small puzzle-note" style={{ margin: 0 }}>
           {review && betterMove
             ? 'A blunder from one of your games (not rated). Find how they punish it, then a better move. You need both. Get it right twice in a row in time and it’s retired.'
@@ -1337,6 +1339,7 @@ export function PuzzleSolver({
             ? 'Counted toward your Lichess puzzle rating — the first time you play a puzzle, as on Lichess.'
             : 'Kept here only (with the time it took) — your Lichess rating isn’t touched.'}
         </p>
+        </FeedbackSheet>
       </div>
     </div>
   );
@@ -1380,5 +1383,26 @@ function PuzzleClock({ timer, running, compact = false }: { timer: { elapsed: ()
       </span>
       {over && running && <span className="small">Over your time — commit to your best line, or see the solution.</span>}
     </div>
+  );
+}
+
+/**
+ * The feedback sheet's main button on a phone in Compact: the main button of the moment, full width at the sheet's
+ * foot (the board's buttons keep their small icon by the strip). Check shows once your line has a move; a main
+ * button that can't be pressed yet (Next, until the solution is replayed) isn't shown: the one to press is.
+ */
+function SheetMain({ actions, check }: { actions: BoardAction[]; check?: () => void }) {
+  const main = actions.find((a) => a.primary);
+  if (!main || main.disabled) return null;
+  if (main.id === 'check')
+    return (
+      <button className="primary pp-check" onClick={check} title="When you've written your line to the end (Enter)">
+        Check my line ✓
+      </button>
+    );
+  return (
+    <button className="primary" onClick={main.onClick} title={main.label}>
+      {main.id === 'next' ? `${main.label} →` : main.id === 'better' ? 'Find a better move →' : main.id === 'replay' ? 'Replay the solution' : main.short ?? main.label}
+    </button>
   );
 }

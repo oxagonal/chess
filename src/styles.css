@@ -407,7 +407,7 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .run-lives > span { width: 9px; height: 9px; border-radius: 50%; background: var(--bad, #c0504d); }
 .run-lives > span.gone { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .soft-text { color: var(--good); opacity: 0.75; }
-.breather { border-left: 4px solid #c98b2e; }
+.breather:not(.fs-sheet) { border-left: 4px solid #c98b2e; }
 .block-summary .grid3 { margin: 0; }
 .miss-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
 .miss-card { display: flex; gap: 12px; align-items: flex-start; padding: 10px; border: 1px solid var(--border-soft); border-radius: var(--radius-sm); background: rgba(255, 255, 255, 0.02); font-size: 13px; }
@@ -3052,7 +3052,6 @@ a.study-part.current { background: var(--panel3); box-shadow: inset 3px 0 0 var(
 }
 
 /* Games: your games' mistakes to solve again. */
-.game-mistakes { padding: 12px 14px; }
 
 /* Openings overview: the way into Out of book. */
 a.oob-link { align-items: center; gap: 12px; color: var(--text); text-decoration: none; }
@@ -3377,33 +3376,17 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .bl-ask-choice { margin: 4px 0; }
 .bl-ask-box > .primary { justify-content: center; padding: 11px; }
 
-/* Win back your points (beta, pages/WinBack.tsx) */
-.wb-entry { color: inherit; text-decoration: none; gap: 12px; align-items: center; }
-.wb-beta { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 999px; background: #2a2116; color: #f3c47e; border: 1px solid #5b4523; vertical-align: 2px; }
-.wb-big { font-size: 30px; font-weight: 700; }
+/* Your games' points and their two paths (pages/WinBack.tsx). */
+.wb-big { font-size: 30px; font-weight: 700; color: var(--warn); }
 .wb-bar { height: 8px; background: var(--panel3); border-radius: 5px; overflow: hidden; display: flex; }
 .wb-bar > span { display: block; height: 100%; }
 .wb-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
 .wb-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
 .wb-q { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border-soft); }
 .wb-q:first-of-type { border-top: 0; }
-.wb-chip { display: inline-block; white-space: nowrap; font-size: 11.5px; padding: 2px 7px; border-radius: 999px; color: #f3c47e; border: 1px solid #5b4523; background: #2a2116; }
-.wb-chip.off { color: var(--muted); border-color: var(--border); background: var(--panel2); }
-/* One game: the one thing to do next for it. */
-.wb-next { gap: 6px; border-color: #3c5a30; }
-.wb-next > .btn { align-self: flex-start; }
-.wb-spark { display: block; width: 100%; }
-.evalgraph.wb-graph { margin-top: 0; }
-.wb-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-.wb-steps > li { padding-left: 2px; }
-.wb-steps > li > .btn { margin-top: 6px; }
-.wb-steps > li.done { color: var(--muted); }
-.wb-steps > li.done::marker { content: '✓  '; color: var(--accent); }
-.wb-dots { display: inline-flex; gap: 4px; }
-.wb-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--warn); }
-.wb-dot.once { background: linear-gradient(90deg, var(--warn) 50%, transparent 50%); }
-.wb-dot.won { background: var(--accent); border-color: var(--accent); }
-.wb-spark { height: 72px; }
+.wb-chip { display: inline-block; white-space: nowrap; font-size: 11.5px; padding: 2px 7px; border-radius: 999px; color: #f3c47e; border: 1px solid #5b4523; background: #2a2116; font-variant-numeric: tabular-nums; }
+.wb-chip.won { color: var(--accent); border-color: #3c5a30; background: #1b2616; }
+.wb-spark { display: block; width: 100%; height: 72px; }
 /* The par chart: the line, its top and bottom values at the left edge. */
 .wb-chart { position: relative; padding-left: 34px; }
 .wb-axis { position: absolute; left: 0; font-size: 10.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
@@ -3412,27 +3395,49 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .wb-legend i.dashed { background: none; border-top: 2px dashed var(--faint); height: 0; width: 14px; vertical-align: 3px; border-radius: 0; }
 .wb-how > summary { cursor: pointer; color: var(--muted); }
 .wb-how { line-height: 1.45; }
-/* A game's row: the row itself opens what slipped in it. */
-a.wb-q-text { color: inherit; text-decoration: none; }
-a.wb-q.wb-q-text:hover, .wb-q a.wb-q-text:hover { background: color-mix(in srgb, var(--panel2) 60%, transparent); }
 .wb-focus { gap: 10px; align-items: center; }
-.wb-good { border-color: #3c5a30; }
-.wb-note { font-style: italic; background: var(--panel2); border-left: 3px solid var(--accent); padding: 6px 8px; border-radius: 0 6px 6px 0; font-size: 12.5px; }
-/* The Games tab's entry: the text opens Win back, the button today's session. */
-a.wb-entry-text { color: inherit; text-decoration: none; gap: 2px; flex: 1; min-width: 0; }
-a.wb-entry-text:hover { text-decoration: none; }
-/* Today's session: the home's card, and the session's end. */
+/* The Games tab: Solve again and Review a game, a row each with its button; the score beside them where there's room. */
+.games-work { display: flex; flex-direction: column; gap: 16px; }
+.games-work > .panel { margin: 0; }
+@media (min-width: 900px) {
+  .games-work { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+}
+/* Solve again's own page (its end): a readable width. */
+.wb { max-width: 720px; }
+.games-paths { gap: 0; padding-top: 6px; padding-bottom: 6px; }
+.gp-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; }
+.gp-row + .gp-row { border-top: 1px solid var(--border-soft); }
+.gp-text { gap: 2px; flex: 1; min-width: 0; }
+.gp-text > b { overflow-wrap: anywhere; }
+.gp-row > .btn { flex: none; min-width: 84px; justify-content: center; }
+.gp-note { padding: 8px 0 4px; border-top: 1px solid var(--border-soft); }
+/* The score: points won back this month, where they went folded under it. */
+.points-card { gap: 8px; }
+.points-head { align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.points-fold > summary { cursor: pointer; color: var(--accent2); font-size: 13px; list-style: none; }
+.points-fold > summary::-webkit-details-marker { display: none; }
+.points-fold > summary::after { content: ' ›'; }
+.points-fold[open] > summary::after { content: ' ⌄'; }
+.points-fold[open] { display: flex; flex-direction: column; gap: 14px; }
+.points-par { border-top: 1px solid var(--border-soft); padding-top: 12px; }
+/* The games list: a game's points to win back. */
+.wb-pill { margin-left: 4px; vertical-align: 1px; }
+/* A game's line at the top of its review. */
+.points-line { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid #5b4523; line-height: 1.4; }
+.points-line > span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.points-line > span > b { color: #f3c47e; }
+.points-line.won { border-color: #3c5a30; }
+.points-line.won > span > b { color: var(--accent); }
+.points-line > .btn, .points-line > button { flex: none; }
+/* Solve again: its end. */
 .wb-today { gap: 8px; border-color: #3c5a30; background: linear-gradient(180deg, #1f2c19, var(--panel) 85%); }
-.wb-today.off { border-color: var(--border-soft); background: var(--panel); }
 .wb-today-kicker { color: var(--accent); font-size: 13px; }
 .wb-today-big { font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
 .wb-today > .btn.wb-today-go { justify-content: center; padding: 10px 14px; font-size: 15px; margin-top: 4px; }
-.wb-today > .wb-today-skip { align-self: center; }
 .wb-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .wb-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 10px 12px; border-radius: var(--radius-sm); background: rgba(0, 0, 0, 0.22); }
 .wb-stat > b { font-size: 19px; }
-.wb-lesson { padding: 8px 12px; border-radius: var(--radius-sm); background: rgba(0, 0, 0, 0.22); overflow-wrap: anywhere; }
-/* A label between the rows under it ("Also picked to review"). */
+/* A label over the rows under it ("Optional"). */
 .wb-q + .wb-q-label { border-top: 1px solid var(--border-soft); padding-top: 10px; }
 .wb-q-label + .wb-q { border-top: 0; padding-top: 6px; }
 /* An endgame drill's tries, reviewed (the analysis board's Review tab). */
@@ -3574,3 +3579,127 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .lib-row .keep-case, .lib-row .muted { overflow-wrap: anywhere; }
 .lib-next { border-color: #3c5a30; }
 .pp-library { align-items: center; gap: 12px; flex-wrap: wrap; }
+/* ---------- One frame for every exercise (components/ExerciseFrame) ----------
+   The same top bar on every exercise screen: ‹, what you're doing, the day's three parts with the one you're in
+   lit, ⚙; a thin track under it for the exercise's own progress. Its height is the same everywhere (34px and the
+   track), so a board under it never moves when one exercise hands on to the next. */
+.frame-bar { flex: none; position: relative; z-index: 25; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.fb-row { display: flex; align-items: center; gap: 8px; height: 34px; min-width: 0; flex-wrap: nowrap; white-space: nowrap; font-size: 14px; }
+.fb-back {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 11px 0 7px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--panel2); color: var(--text); font-size: 13px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.fb-back:hover { text-decoration: none; background: var(--panel3); border-color: #5a5650; }
+.fb-back-arrow { font-size: 18px; line-height: 1; margin-top: -2px; }
+.fb-what { flex: 0 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; }
+.fb-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+.fb-detail { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.fb-extras { flex: none; display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.fb-extras .block-tally { margin-left: 0; }
+.fb-extras .badge { overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.fb-tools { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.fb-track { flex: none; height: 4px; }
+.fb-track > .block-track, .fb-track > .progress { height: 4px; }
+/* The day's three parts: a short bar each in the third's color, filled as far as it's come; the one you're in lit. */
+.day-strip { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 6px; border-radius: 8px; color: var(--muted); text-decoration: none; }
+.day-strip:hover { background: var(--panel2); text-decoration: none; color: var(--text); }
+.day-strip.pending { width: 76px; }
+.ds-parts { display: inline-flex; align-items: center; gap: 5px; }
+.ds-part { display: block; width: 20px; height: 8px; border-radius: 4px; overflow: hidden; opacity: 0.7; }
+.ds-part.tactics { background: rgba(220, 131, 30, 0.28); }
+.ds-part.games { background: rgba(45, 116, 202, 0.32); }
+.ds-part.study { background: rgba(133, 91, 205, 0.34); }
+.ds-part.here { height: 12px; border-radius: 5px; opacity: 1; box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px rgba(235, 232, 228, 0.9); }
+.ds-part.done { opacity: 1; }
+.ds-part.idle { opacity: 0.35; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.2) 0 3px, transparent 3px 5px); }
+.ds-fill { display: block; height: 100%; }
+.ds-part.tactics .ds-fill { background: #dc831e; }
+.ds-part.games .ds-fill { background: #2d74ca; }
+.ds-part.study .ds-fill { background: #855bcd; }
+.ds-text { font-size: 12px; font-variant-numeric: tabular-nums; }
+/* ⚙: the exercise's settings, a sheet hanging from the bar over the board. */
+.fb-settings { position: relative; flex: none; }
+.fb-gear { width: 32px; height: 30px; min-height: 0; padding: 0; justify-content: center; font-size: 16px; line-height: 1; }
+.fb-gear.active { background: var(--panel3); border-color: var(--accent2); }
+.fb-pop {
+  position: absolute; top: calc(100% + 6px); right: 0; width: min(380px, calc(100vw - 24px)); max-height: min(70dvh, 560px); overflow-y: auto;
+  z-index: 60; padding: 12px 14px; gap: 10px; font-size: 13.5px; white-space: normal; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+}
+.fb-pop .check { align-items: flex-start; }
+.fb-pop-head { font-weight: 650; }
+@media (max-width: 700px) {
+  /* A phone: ‹ alone at the top-left (no tab bar on these screens), the day's parts without their words. */
+  .fb-back { min-width: 30px; height: 32px; padding: 0 6px; margin-left: -4px; border: none; background: none; justify-content: center; }
+  .fb-back:hover { background: none; }
+  .fb-back-arrow { font-size: 24px; }
+  .fb-back-label, .fb-detail, .ds-text { display: none; }
+  .ds-part { width: 16px; }
+  .day-strip { padding: 0 5px; gap: 0; }
+  .day-strip.pending { width: 68px; }
+  .fb-row { gap: 6px; }
+  .fb-extras { gap: 6px; }
+  /* The settings sheet hangs across the screen, from the bar. */
+  .fb-settings { position: static; }
+  .fb-pop { left: 0; right: 0; width: auto; max-height: min(72dvh, 600px); }
+}
+/* The exercise screens are full screen on a phone (‹ is the way back), their ends too. */
+@media (max-width: 700px) {
+  body:has(.frame-page) .topbar .nav { display: none !important; }
+  .main:has(> .frame-page) { padding-top: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .frame-page { height: calc(100dvh - var(--safe-top) - 8px - 8px - env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
+}
+
+/* The feedback sheet: what to do and how it went (in the kind's color), what goes with it, and the main button at
+   its foot. One look on every exercise screen; on a phone it fills the room under the board, on a computer it's
+   the side column's last box, level with the board's foot. */
+.fs-sheet { min-width: 0; display: flex; flex-direction: column; }
+.fs-body { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.fs-kicker { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; font-weight: 650; min-width: 0; }
+.fs-kicker > h3 { margin: 0; font-size: 12.5px; color: var(--muted); font-weight: 650; }
+.fs-say { position: relative; padding: 9px 12px 9px 14px; border-radius: 10px; background: var(--panel2); box-shadow: inset 3px 0 0 var(--border); font-size: 14.5px; line-height: 1.42; }
+.fs-say.info { background: #1a2836; box-shadow: inset 3px 0 0 #3f75ad; }
+.fs-say.good { background: #1d2c18; box-shadow: inset 3px 0 0 var(--good); }
+.fs-say.bad { background: #311b1b; box-shadow: inset 3px 0 0 var(--bad); }
+.fs-say.hint { background: #31271a; box-shadow: inset 3px 0 0 var(--warn); }
+.fs-main { flex: none; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.fs-main > .spacer { flex: 1; }
+/* A computer: a panel, the main button first in its row. */
+.fs-sheet { background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 12px; gap: 12px; }
+.frame-side { display: flex; flex-direction: column; gap: 10px; align-self: stretch; min-width: 0; }
+.frame-side > .fs-sheet { margin-top: auto; position: sticky; bottom: 12px; z-index: 3; }
+@media (max-width: 700px) {
+  /* A phone: the sheet takes the room under the board (the board's size never depends on it); what it says
+     scrolls in it, the main button stays at its foot, full width, under the thumb. */
+  .fs-sheet { flex: 1 1 0; min-height: 0; padding: 0; gap: 0; border-radius: 14px; overflow: hidden; }
+  .fs-sheet > .fs-body { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 8px; }
+  .fs-sheet > .fs-main { padding: 0 8px 8px; }
+  .fs-sheet > .fs-main > button, .fs-sheet > .fs-main > .btn { flex: 1 1 auto; min-height: 44px; justify-content: center; font-size: 15px; white-space: nowrap; }
+  .fs-sheet > .fs-main > .spacer { display: none; }
+  .fs-say { padding: 8px 10px 8px 12px; font-size: 13.5px; }
+  .frame-side > .fs-sheet { margin-top: 0; position: static; }
+  .thumb-right .fs-sheet > .fs-main { flex-direction: row-reverse; }
+}
+/* (A puzzle's screen between puzzles, and an endgame drill: the bar's gap to what's under it, as while solving.) */
+.pz-live > .frame-bar { margin-bottom: 6px; }
+.fb-extras .review-head-meta { white-space: nowrap; }
+/* A computer: the bar above the board comes out of the board's height (the board still fits the window); the
+   page's top margin gives some of it back. */
+@media (min-width: 701px) {
+  .main:has(.frame-bar):not(:has(.studio)) { padding-top: 12px; }
+}
+.train-frame > .board-layout, .endgame-frame > .board-layout { --board-max: calc(100dvh - 56px - var(--safe-top) - 36px - 49px - var(--below-board, 56px)); }
+/* (In the sheet, why you missed it is part of it, not a box of its own.) */
+.fs-sheet .miss-review { padding: 0; background: none; border: none; box-shadow: none; }
+.fs-sheet .puzzle-note { margin-top: 2px !important; }
+.fs-say > .fs-kicker { margin-bottom: 4px; }
+.fs-body > .tp-foot { margin-top: auto; }
+.pz-summary-head { font-size: 17px; }
+@media (max-width: 700px) { .pz-summary-head { font-size: 16px; } }
+/* A training session's end: the sheet (how it went, what's next today, Continue) as wide as reads well. */
+@media (min-width: 701px) { .session-end > .fs-sheet { max-width: 760px; } }
+.fb-gear-gap { flex: none; width: 32px; height: 30px; }
+.fs-sheet .day-done { padding: 0; border: 0; background: none; box-shadow: none; }
+/* A tablet held upright: the bar keeps to the board's column, as a puzzle's does. */
+@media (min-width: 701px) and (max-width: 1100px) and (max-aspect-ratio: 4/5) {
+  .train-frame > .frame-bar, .endgame-frame > .frame-bar { width: 100%; max-width: var(--board-tall); margin-inline: auto; }
+}

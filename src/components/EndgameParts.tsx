@@ -12,7 +12,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { Chess } from 'chessops/chess';
 import { Board } from './Board';
 import { formatLine, playUci, type Color } from '../lib/chess';
-import { fmtClock, type DrillClock } from '../lib/endgame';
+import { BEST_DEFENSE, fmtClock, type DrillClock } from '../lib/endgame';
+import { updateSettings, useSettings } from '../db/settings';
+import { PHONE_QUERY, useMediaQuery } from '../hooks';
+import { FrameSettings } from './ExerciseFrame';
+import { ThumbChoice } from './ThumbChoice';
 import { parseSan } from 'chessops/san';
 import { makeUci } from 'chessops/util';
 
@@ -267,5 +271,39 @@ export function LineQuiz({ start, line, title, onDone, onSkip }: { start: Chess;
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * ⚙ on an endgame drill's bar: the clock for drills you know, how Stockfish defends a practical endgame
+ * (`practical`), which thumb. The same as the Endgames page's settings, at hand while you play.
+ */
+export function EndgameFrameSettings({ practical = false }: { practical?: boolean }) {
+  const s = useSettings();
+  const phone = useMediaQuery(PHONE_QUERY);
+  return (
+    <FrameSettings label="Endgame settings">
+      <b className="fb-pop-head">Endgame settings</b>
+      <label className="check">
+        <input type="checkbox" checked={s.endgameClock} onChange={(e) => void updateSettings({ endgameClock: e.target.checked })} />
+        <span>
+          <b>A clock for drills I know.</b> After 2 clean finishes in a row: a minute plus 3 seconds a move (more for the long ones). From the next drill.
+        </span>
+      </label>
+      {practical && (
+        <label className="field small">
+          <span>How Stockfish defends (more than 7 pieces)</span>
+          <select value={s.endgameElo >= BEST_DEFENSE ? BEST_DEFENSE : s.endgameElo} onChange={(e) => void updateSettings({ endgameElo: Number(e.target.value) })}>
+            <option value={BEST_DEFENSE}>Its best moves (the most testing)</option>
+            {[2400, 2200, 2000, 1800, 1600, 1400].map((e) => (
+              <option key={e} value={e}>
+                About {e} (small slips, never a hung piece)
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {phone && <ThumbChoice className="small" />}
+    </FrameSettings>
   );
 }

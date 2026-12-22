@@ -13,7 +13,7 @@ import { db } from '../db/db';
 import { updateSettings, useSettings } from '../db/settings';
 import { AddEndgame } from '../components/AddEndgame';
 import { PracticalDrill } from '../components/PracticalDrill';
-import { AskFirst, ClockFace, DrillNote, LineQuiz, useDrillClock } from '../components/EndgameParts';
+import { AskFirst, ClockFace, DrillNote, EndgameFrameSettings, LineQuiz, useDrillClock } from '../components/EndgameParts';
 import { endgameStats, endgamesMatter, fmtSeconds } from '../lib/endgameGames';
 import { videoTime } from '../lib/endgameInput';
 import type { StoredGame } from '../lib/types';
@@ -36,7 +36,9 @@ import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
 import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
-import { TodayNext } from '../components/TodayCard';
+import { goOn, TodayContinue, TodayNext, useTodayOn } from '../components/TodayCard';
+import { FeedbackSheet, FrameBar, SheetMain, type SheetKind } from '../components/ExerciseFrame';
+import { sessionHref, skipSessionEndgame, useWinbackSession } from '../services/winbackSession';
 import type { PageProps } from '../App';
 
 /** A drill to play: a classic one, a position from your game, or one you added. */
@@ -90,13 +92,17 @@ const KIND_TAG: Record<NonNullable<NonNullable<EndgameProgress['game']>['kind']>
 
 /**
  * The list, or a drill: #/endgames?drill=<id> plays it, picking it up where you were if you'd left it
- * (services/exercises keeps its moves for the session); ?drill=next plays the next one due; ?add=1
- * adds a position of your own, ?edit=<id> changes one.
+ * (services/exercises keeps its moves for the session); ?drill=next plays the next one due (with &of=study,
+ * not one from your games: those are your games' third, in Solve again); ?add=1 adds a position of your own,
+ * ?edit=<id> changes one. A drill that's one of today's Solve again goes on with that session (Next).
  */
 export function EndgamesPage({ route }: PageProps) {
   const rows = useLiveQuery(() => db.endgames.toArray(), []);
   const now = useNow();
   const drillId = route.query.get('drill') ?? undefined;
+  // Today's study part: the next one that's study's (not from your games).
+  const studyOnly = route.query.get('of') === 'study';
+  const solveAgain = useWinbackSession();
   const adding = route.query.get('add') === '1';
   const editId = route.query.get('edit') ?? undefined;
   const scan = useScan();
@@ -123,7 +129,7 @@ export function EndgamesPage({ route }: PageProps) {
   const fresh = all.filter((p) => !p.game && !p.custom && !p.progress?.tries);
   const next = (skip?: string) => [...due, ...fresh].find((p) => p.id !== skip);
   // "The next one": its own address in its place (the list if there's none).
-  const nextId = rows && drillId === 'next' ? (next()?.id ?? '') : undefined;
+  const nextId = rows && drillId === 'next' ? ((studyOnly ? [...due, ...fresh].find((p) => !p.game) : next())?.id ?? '') : undefined;
   useEffect(() => {
     if (nextId !== undefined) replaceHash(nextId ? endgameHref(nextId) : href('endgames'));
   }, [nextId]);
@@ -148,12 +154,21 @@ export function EndgamesPage({ route }: PageProps) {
       />
     );
   if (playing) {
+    // One of today's Solve again (services/winbackSession): Next goes on with it.
+    const inSession = !!solveAgain?.endgames.includes(playing.id);
     const back = () => {
-      // Left on purpose: nothing to pick up again.
+      // Left on purpose: nothing to pick up again. (One of Solve again's: back to the session.)
       keepDrill(null);
-      navigate('endgames');
+      if (inSession) replaceHash(sessionHref());
+      else navigate('endgames');
     };
+    const backLabel = inSession ? 'Solve again' : 'Endgames';
     const onNext = () => {
+      if (inSession) {
+        // (Passed over before it was played: the session goes on without it.)
+        if ((playing.progress?.lastAt ?? 0) < solveAgain!.startedAt) skipSessionEndgame(playing.id);
+        return replaceHash(sessionHref());
+      }
       const n = next(playing.id);
       if (n) replaceHash(endgameHref(n.id));
     };
@@ -164,10 +179,11 @@ export function EndgamesPage({ route }: PageProps) {
           drill={{ ...playing, url: playing.custom?.url, line: playing.custom?.line, editHref: playing.custom ? href('endgames', { edit: playing.id }) : undefined }}
           onBack={back}
           onNext={onNext}
-          hasNext={!!next(playing.id)}
+          hasNext={inSession || !!next(playing.id)}
+          backLabel={backLabel}
         />
       );
-    return <Player key={playing.id} drill={playing} onBack={back} onNext={onNext} hasNext={!!next(playing.id)} />;
+    return <Player key={playing.id} drill={playing} onBack={back} onNext={onNext} hasNext={inSession || !!next(playing.id)} backLabel={backLabel} />;
   }
 
   const learned = (ps: Playable[]) => ps.filter((p) => (p.progress?.clean ?? 0) > 0).length;
@@ -641,7 +657,7 @@ interface Setups {
   toTextbook: () => void;
 }
 
-function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: () => void; onNext: () => void; hasNext: boolean }) {
+function Player({ drill, onBack, onNext, hasNext, backLabel = 'Endgames' }: { drill: Playable; onBack: () => void; onNext: () => void; hasNext: boolean; backLabel?: string }) {
   // Where you were in this drill, if you'd left it this session: the same position, your moves on it.
   const [saved] = useState(() => getDrill(drill.id));
   // A classic drill is the textbook position the first time; after that, set up another way (checked
@@ -678,19 +694,7 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
     },
     toTextbook: () => setWantVariant(false),
   };
-  const bar = (
-    <div className="row">
-      <button className="small" onClick={onBack}>
-        ← Endgames
-      </button>
-      <span className="spacer" />
-      {hasNext && (
-        <button className="small" onClick={onNext}>
-          Next ▸
-        </button>
-      )}
-    </div>
-  );
+  const bar = <FrameBar part={drill.game ? 'games' : 'study'} back={{ label: backLabel, onClick: onBack }} title={`Endgame · ${drill.title}`} tools={hasNext && <button className="small" onClick={onNext}>Next ▸</button>} />;
   if (wantVariant && variant === undefined)
     return (
       <div className="col" style={{ gap: 10 }}>
@@ -719,6 +723,7 @@ function Player({ drill, onBack, onNext, hasNext }: { drill: Playable; onBack: (
       onBack={onBack}
       onNext={onNext}
       hasNext={hasNext}
+      backLabel={backLabel}
     />
   );
 }
@@ -744,6 +749,7 @@ function Drill({
   onBack,
   onNext,
   hasNext,
+  backLabel = 'Endgames',
 }: {
   start: Chess;
   drill: Playable;
@@ -756,6 +762,8 @@ function Drill({
   onBack: () => void;
   onNext: () => void;
   hasNext: boolean;
+  /** The way back's name: Endgames, or Solve again for one of its endgames. */
+  backLabel?: string;
 }) {
   // You play the side to move in the drill's position.
   const you = start.turn;
@@ -798,6 +806,11 @@ function Drill({
   const phone = useMediaQuery(PHONE_QUERY);
   const layout = useBoardLayout();
   const boardSize = useBoardScale('endgames');
+  // Today's study, for the hand-off once a drill is over: with the part done, on to today's next part (as at the
+  // end of every exercise); else on to the next drill.
+  // (An endgame from your own games belongs to your games' part of the day; the rest to study.)
+  const part = drill.game ? 'games' : 'study';
+  const today = useTodayOn(part);
   // Kept as you go, so leaving (another tab, the app in the background) and coming back opens it where you were.
   useEffect(() => {
     keepDrill({
@@ -1252,15 +1265,16 @@ function Drill({
   );
   // Until you've said the result: the kind of endgame, not its name (names give the method away).
   const titleShown = asked ? drill.title : drill.group ? `${drill.group}: what’s the result?` : 'What’s the result?';
-  const feedbackEl = !asked ? askEl : demo ? (
-    <div className="feedback">
-      {demoDone
+  // What to do and how it went, as the frame's feedback sheet says it (below): first the result to say, then the
+  // tablebase showing how, or how your moves went.
+  const sayKind: SheetKind = !asked || demo ? 'info' : feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : 'info';
+  const feedbackEl = !asked
+    ? askEl
+    : demo
+      ? demoDone
         ? `${demo.end || 'That’s the idea.'} Now try it yourself.`
-        : `The tablebase plays both sides from where you were${demo.at ? ` (move ${demo.at} of ${demo.end !== undefined ? demo.plies.length : `${demo.plies.length}…`})` : ''}. Watch how it’s done.`}
-    </div>
-  ) : (
-    <div className={`feedback ${feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : ''}`}>{feedback.text}</div>
-  );
+        : `The tablebase plays both sides from where you were${demo.at ? ` (move ${demo.at} of ${demo.end !== undefined ? demo.plies.length : `${demo.plies.length}…`})` : ''}. Watch how it’s done.`
+      : feedback.text;
   const errorEl = error && (
     <div className="error small row" style={{ gap: 8 }}>
       <span>{error.retryAt ? `Lichess’s tablebase asked to slow down. Trying again in ${waitSecs} s.` : error.message}</span>
@@ -1328,8 +1342,13 @@ function Drill({
     ),
     !analysisUpFront && analysisButton,
   ];
-  // The rest: stop, from the top, another setup.
+  // The rest: on to the next drill (once it's over, Next is the main button), stop, from the top, another setup.
   const moreButtons = [
+    !over && !demo && hasNext && (
+      <button key="skip" className="small ghost" onClick={onNext} title="Leave this one for now and play the next drill">
+        Next drill
+      </button>
+    ),
     !over && !demo && (
       <button key="give-up" className="small ghost" onClick={giveUp} title="Stop here and see what keeps it (it comes back tomorrow)">
         Give up
@@ -1355,8 +1374,11 @@ function Drill({
     ),
   ];
 
+  // Over, with today's study done: the end hands on to today's next part, the same way every exercise's end does.
+  const handOn = over && !demo && !!today?.partDone;
+  const todayEnd = over && !demo && (handOn ? <TodayNext after={part} panel button={false} className="pz-part-done" /> : <TodayNext after={part} className="small" />);
   // The same buttons for a phone's layout (Settings → Board): the one that matters now (Take back after a slip, Next or
-  // Start again at the end), See why / Go over it, Help (a menu) at the far end, and ⋯ for the rest; watching it played,
+  // Start again at the end, Continue to today's next part once its study is done), See why / Go over it, Help (a menu) at the far end, and ⋯ for the rest; watching it played,
   // back and on with Play / Pause and Try it yourself.
   const togglePlay = () => setDemo((d) => d && { ...d, playing: !d.playing, at: !d.playing && demoDone ? 0 : d.at });
   const demoSteps: BoardSteps | undefined = demo && { back: () => step(-1), forward: () => step(1), canBack: !!demo.at, canForward: demo.at < demo.plies.length };
@@ -1368,12 +1390,16 @@ function Drill({
     : [
         slipped && !over
           ? { id: 'takeback', label: 'Take back', icon: ACTION_ICONS.takeBack, primary: true, onClick: takeBack }
+          : over && handOn
+          ? { id: 'continue', label: `${today!.label}${today!.next ? ' →' : ''}`, short: today!.next ? 'Continue' : 'Home', icon: BAR_ICONS.next, primary: true, onClick: () => goOn(today!) }
           : over && hasNext
           ? { id: 'next', label: 'Next', icon: BAR_ICONS.next, primary: true, onClick: onNext }
           : over
           ? { id: 'restart', label: 'Start again', icon: ACTION_ICONS.restart, primary: true, onClick: restart }
           : undefined,
         analysisUpFront && { id: 'analysis', label: slippedHere ? 'See why' : 'Go over it', icon: ACTION_ICONS.analysis, onClick: analyse },
+        // (Handing on to today's next part: the next drill is still a tap away.)
+        over && handOn && hasNext && { id: 'next', label: 'Next drill', icon: ACTION_ICONS.restart, side: true, onClick: onNext },
       ];
   const helpAction: BoardAction | false = helpButtons.some(Boolean) && {
     id: 'help',
@@ -1388,26 +1414,25 @@ function Drill({
   };
   const moreMenu = !demo && moreButtons;
 
-  // Phones: one screen, like a puzzle: a bar on top (the way back, the drill, Next), the board as big
-  // as the screen allows, the moves so far under it (with the buttons at their end in the compact layout),
+  // The frame's bar, the same on every exercise screen: the way back, the drill, its clock, the day's parts with
+  // Study lit, ⚙.
+  const frameBar = (
+    <FrameBar
+      part={part}
+      back={{ label: backLabel, onClick: onBack, title: backLabel === 'Endgames' ? 'Back to the endgames' : `Back to ${backLabel}` }}
+      title={`Endgame · ${titleShown}`}
+      extras={<ClockFace clock={clock} running={playing && !waiting && yourTurn} />}
+      settings={<EndgameFrameSettings />}
+    />
+  );
+  // Phones: one screen, like a puzzle: the frame's bar on top, the board as big as the screen allows, the moves so far under it (with the buttons at their end in the compact layout),
   // what's happening in a box under that which scrolls on its own, and in the bottom-bar layouts the buttons
   // at the foot.
   if (phone)
     return (
       <div className="col puzzles phone endgame-drill">
         <div className="pz-live">
-          <div className="row pz-toolbar eg-bar">
-            <button className="btn small ghost" onClick={onBack} title="Back to the endgames">
-              ‹ Endgames
-            </button>
-            <b className="eg-title">{titleShown}</b>
-            <ClockFace clock={clock} running={playing && !waiting && yourTurn} />
-            {hasNext && (
-              <button className="small" onClick={onNext}>
-                Next ▸
-              </button>
-            )}
-          </div>
+          {frameBar}
           <div className={`puzzle-phone endgame-phone bb-${layout}`}>
             <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
               {boardEl}
@@ -1420,8 +1445,8 @@ function Drill({
               actions={[...phoneActions, helpAction]}
               menu={moreMenu}
             />
-            <div className="pp-info">
-              {feedbackEl}
+            {/* The frame's feedback sheet: what's happening, and in Compact the main button of the moment at its foot. */}
+            <FeedbackSheet kind={sayKind} say={feedbackEl} bodyClass="pp-info" main={layout === 'compact' && <SheetMain actions={phoneActions} />}>
               {errorEl}
               {waitingEl}
               {hintEl}
@@ -1430,8 +1455,8 @@ function Drill({
               {sourceEl && <div className="small">{sourceEl}</div>}
               {helpedEl}
               {writeNoteEl}
-              {over && !demo && <TodayNext after="study" className="small" />}
-            </div>
+              {todayEnd}
+            </FeedbackSheet>
             {layout !== 'compact' && <BoardBar layout={layout} steps={demoSteps} actions={[...phoneActions, helpAction]} menu={moreMenu} />}
           </div>
         </div>
@@ -1439,6 +1464,8 @@ function Drill({
     );
 
   return (
+    <div className="col endgame-frame" style={{ gap: 8 }}>
+      {frameBar}
     <div className="board-layout endgame-layout">
       <div className="board-col col">
         {boardEl}
@@ -1460,19 +1487,7 @@ function Drill({
           />
         )}
       </div>
-      <div className="col endgame-side" style={{ gap: 10 }}>
-        <div className="row">
-          <button className="small" onClick={onBack}>
-            ← Endgames
-          </button>
-          <span className="spacer" />
-          <ClockFace clock={clock} running={playing && !waiting && yourTurn} />
-          {hasNext && (
-            <button className={`small ${over ? 'primary' : ''}`} onClick={onNext}>
-              Next ▸
-            </button>
-          )}
-        </div>
+      <div className="col endgame-side frame-side" style={{ gap: 10 }}>
         <div className="panel col" style={{ gap: 8 }}>
           <h2 style={{ margin: 0 }}>{titleShown}</h2>
           {asked && (
@@ -1481,32 +1496,43 @@ function Drill({
               {sourceEl && <> {sourceEl}</>}
             </div>
           )}
-          {feedbackEl}
-          {errorEl}
-          {waitingEl}
           {lineEl}
           {hintEl}
           {noteEl}
-          {demo && (
-            <div className="row" style={{ gap: 6 }}>
+        </div>
+        {/* The frame's feedback sheet, low in the column (level with the board's foot): what's happening, and the
+            buttons of the moment, the main one first. */}
+        <FeedbackSheet
+          kind={sayKind}
+          say={feedbackEl}
+          main={
+            <>
               {demoButtons}
-            </div>
-          )}
-          <div className="row" style={{ gap: 6 }}>
-            {slipped && !over && (
-              <button className="primary small" onClick={takeBack}>
-                Take back
-              </button>
-            )}
-            {analysisUpFront && analysisButton}
-            {helpButtons}
-            {moreButtons}
-          </div>
+              {slipped && !over && (
+                <button className="primary small" onClick={takeBack}>
+                  Take back
+                </button>
+              )}
+              {handOn && <TodayContinue after={part} className="btn primary small" />}
+              {over && !demo && hasNext && (
+                <button className={`small ${handOn ? '' : 'primary'}`} onClick={onNext}>
+                  {handOn ? 'Next drill' : 'Next ▸'}
+                </button>
+              )}
+              {analysisUpFront && analysisButton}
+              {helpButtons}
+              {moreButtons}
+            </>
+          }
+        >
+          {errorEl}
+          {waitingEl}
           {helpedEl}
           {writeNoteEl}
-        </div>
-        {over && !demo && <TodayNext after="study" className="small" />}
+          {todayEnd}
+        </FeedbackSheet>
       </div>
+    </div>
     </div>
   );
 }

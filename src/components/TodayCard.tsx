@@ -1,8 +1,8 @@
 /**
  * Today: the day's training as the three thirds of the 1/3 rule (tactics · your games · study), each a part
- * with a number of positions and a finish line (lib/dayParts): a block of puzzles; your game mistakes that are
- * due, then the game to review (Win back's daily session, with the beta on); the opening moves due, then today's
- * new ones (or the endgames or plans due, for another study focus). Each part is capped, so a backlog waits for
+ * with a number of positions and a finish line (lib/dayParts): a block of puzzles; your games' two steps, Solve
+ * again (the game mistakes that are due, then the endgames from your games that are due) and then the game to
+ * review; the opening moves due, then today's new ones (or the endgames or plans due, for another study focus). Each part is capped, so a backlog waits for
  * tomorrow. A part with nothing to count is measured by its share of today's planned time instead (your week
  * plan's slots for today, else a third each of a seventh of your weekly hours); the time is recorded either way,
  * for the Plan tab and the week's 1/3 split (WeekPanel).
@@ -21,6 +21,7 @@ import { dayTargets, fmtDuration, gameDurationMs, planTotals, weekStart, weekday
 import type { Third } from '../lib/types';
 import { href } from '../router';
 import { gameVs, reviewHref, toReviewTab, useGamesToReview } from './NextGameToReview';
+import { planText } from '../lib/solveAgain';
 import { currentTrainSession } from '../services/trainSession';
 import { RUN_STRIKES, runCombo } from '../lib/puzzle';
 import type { TodayPosition } from '../lib/todayPosition';
@@ -29,20 +30,29 @@ import { keepTodayCaps, keepTodayFit, setTodayMinutes, todayCaps, useTodayMinute
 import {
   blockHref,
   blockInProgress,
-  endgameDue,
   endgameHref,
   gameBlockSize,
+  gameEndgameDue,
   getBlock,
   getDrill,
   MODE_LABEL,
   nextEndgameHref,
   puzzleBlockHref,
   startPuzzlesHref,
+  studyEndgameDue,
   useCurrentExercise,
 } from '../services/exercises';
-import { inSessionBlock, sessionHref, sessionStep, useWinbackSession } from '../services/winbackSession';
+import { inSessionBlock, sessionHref, sessionStep, updateSession, useWinbackSession } from '../services/winbackSession';
 import { usePositionalReady, useStudyPosition } from './StudyPosition';
-import { cachedQueue, EmptyBoard, pickGameMistake, pickSolveAgain, puzzlePosition, TodayBoard, useCachedPuzzle, useSessionGame } from './TodayPositions';
+import { noteFromToday } from '../services/fromToday';
+import type { MouseEvent } from 'react';
+
+/** A link followed out of Today (a row, its board, the big button, the end of a part): noted, so the page knows (services/fromToday). */
+const noteLink = (e: MouseEvent) => {
+  const a = (e.target as Element | null)?.closest?.('a[href]');
+  if (a) noteFromToday(a.getAttribute('href') ?? '');
+};
+import { cachedQueue, EmptyBoard, endgamePosition, pickGameMistake, pickSolveAgain, puzzlePosition, TodayBoard, useCachedPuzzle } from './TodayPositions';
 
 export type TodayId = Third;
 
@@ -94,8 +104,14 @@ export const progressOf = (s: Pick<TodayStep, 'items' | 'time'>) => (s.items ? `
 /** Game mistakes' puzzles are marked so (lib/tacticCards): they're your games' part, not tactics'. */
 const isGameMistake = (a: { themes?: string[] }) => !!a.themes?.includes('your game');
 
-/** The day's steps, in order (undefined while loading). */
-export function useToday(): TodayStep[] | undefined {
+/** (No queue: nothing to look up.) */
+const NO_QUEUE: never[] = [];
+
+/**
+ * The day's steps, in order (undefined while loading). `boards: false` where only the parts and their counts are
+ * wanted (an exercise's top bar, the end of a part): the rows' positions aren't worked out (they read the most).
+ */
+export function useToday({ boards = true }: { boards?: boolean } = {}): TodayStep[] | undefined {
   const settings = useSettings();
   const now = useNow(60_000);
   const toTrain = useTrainCounts(now);
@@ -105,17 +121,18 @@ export function useToday(): TodayStep[] | undefined {
   // A puzzle block or an endgame drill you left for another page (this keeps the list up to date with them).
   useCurrentExercise();
   const going = blockInProgress();
-  // (Win back, the beta: its daily session. A block of the session's under way is your games' Continue, not tactics' Resume.)
-  const winback = useWinbackSession();
-  const sessionPick = useSessionGame(winback);
+  // Solve again, your games' session: a block of it under way is your games' Resume, not tactics'; so is one of
+  // the endgames from your games left half played (study's Resume is for the rest).
+  const gamesSession = useWinbackSession();
   // Time today, when you picked one: each part fitted to it (below).
   const minutes = useTodayMinutes();
-  const sessionBlock = settings.winBackBeta && inSessionBlock(going, winback) ? going : undefined;
+  const sessionBlock = inSessionBlock(going, gamesSession) ? going : undefined;
   const block = sessionBlock ? undefined : going;
   const drill = getDrill();
+  const gameDrill = drill && !drill.over && /^[gp]:/.test(drill.id) ? drill : undefined;
   // The next puzzle from Lichess the Tactics page would serve, if it's already here (not fetched for Home).
-  const cached = useCachedPuzzle(cachedQueue(getBlock(), { angle: settings.puzzleAngle, level: settings.puzzleDifficulty ?? 'normal', run: settings.puzzleRun !== false }));
-  const studyPosition = useStudyPosition();
+  const cached = useCachedPuzzle(boards ? cachedQueue(getBlock(), { angle: settings.puzzleAngle, level: settings.puzzleDifficulty ?? 'normal', run: settings.puzzleRun !== false }) : NO_QUEUE);
+  const studyPosition = useStudyPosition(boards);
   const speeds = settings.trainingSpeeds;
   const data = useLiveQuery(async () => {
     const today = startOfToday();
@@ -148,8 +165,12 @@ export function useToday(): TodayStep[] | undefined {
       // The ones Home shows: the first of each that's due, as the solvers would serve them.
       mistake: pickGameMistake(cards, now),
       solveAgain: pickSolveAgain(cards, now),
-      endgamesDue: endgames.filter((p) => endgameDue(p, now)).length,
-      endgamesToday: endgames.filter((p) => (p.lastAt ?? 0) >= today && !p.id.startsWith('scan:') && !p.id.startsWith('pscan:')).length,
+      // Study's endgames: the classics and your own positions. Those from your games are your games' (Solve again).
+      endgamesDue: endgames.filter((p) => studyEndgameDue(p, now)).length,
+      endgamesToday: endgames.filter((p) => p.source !== 'game' && (p.lastAt ?? 0) >= today).length,
+      gameEndgamesDue: endgames.filter((p) => gameEndgameDue(p, now)).sort((a, b) => (a.due ?? 0) - (b.due ?? 0)),
+      gameEndgamesToday: endgames.filter((p) => p.source === 'game' && !!p.fen && (p.lastAt ?? 0) >= today).length,
+      gameEndgameLast: new Map(endgames.filter((p) => p.source === 'game').map((p) => [p.id, p.lastAt ?? 0])),
       notesDue: notes.filter((n) => n.due <= now).length,
       notesToday: notes.filter((n) => (n.lastReviewed ?? 0) >= today).length,
       reviewedGames,
@@ -164,9 +185,9 @@ export function useToday(): TodayStep[] | undefined {
   }, [now, speeds.join()]);
   // Positional is offered once there's something to do there: a plan to recall, or a structure your games reach
   // often (not while that's worked out: the list doesn't wait for it).
-  const positionalReady = usePositionalReady() === true;
+  const positionalReady = usePositionalReady(boards) === true;
 
-  if (!settings.loaded || !toTrain || !data || !toReview || learnedToday === undefined || sessionPick === undefined) return undefined;
+  if (!settings.loaded || !toTrain || !data || !toReview || learnedToday === undefined) return undefined;
   const targets = dayTargets(settings.planSlots, settings.weeklyMinutes, weekday(now), settings.trainDays).by;
   const steps: TodayStep[] = [];
   const t = String(now);
@@ -181,19 +202,8 @@ export function useToday(): TodayStep[] | undefined {
     const left = (i: Items) => Math.max(0, i.total - i.done);
     const t0 = tacticsItems(settings.puzzleBlock, data.puzzles.n);
     const m0 = planned(data.mistakesToday.length, data.mistakes, gameBlockSize(settings.puzzleBlock));
-    const gameLeft = data.noGames
-      ? 0
-      : settings.winBackBeta
-        ? winback
-          ? sessionPick && !winback.skipped && !sessionPick.reviewedAt
-            ? 1
-            : 0
-          : toReview.length
-            ? 1
-            : 0
-        : toReview.length && data.reviewedGames < Math.max(1, settings.gameReviewsPerDay)
-          ? 1
-          : 0;
+    const g0 = planned(data.gameEndgamesToday, data.gameEndgamesDue.length, ENDGAME_CAP);
+    const gameLeft = !data.noGames && toReview.length && data.reviewedGames < Math.max(1, settings.gameReviewsPerDay) ? 1 : 0;
     const o0 = openingsItems({ reviewedToday: data.reviewedToday, due: toTrain.all.due, learnedToday, fresh: toTrain.all.fresh, newPerDay: settings.newPerDay });
     const e0 = planned(data.endgamesToday, data.endgamesDue, ENDGAME_CAP);
     const r0 = planned(data.notesToday, data.notesDue, RECALL_CAP);
@@ -204,6 +214,7 @@ export function useToday(): TodayStep[] | undefined {
       const f = fitTo(minutes, {
         puzzles: left(t0),
         mistakes: left(m0),
+        gameEndgames: left(g0),
         games: gameLeft,
         reviews: focusKey === 'openings' ? left(o0.reviews) : 0,
         learn: focusKey === 'openings' ? left(o0.learn) : 0,
@@ -213,6 +224,7 @@ export function useToday(): TodayStep[] | undefined {
       caps = {
         puzzles: t0.done + f.puzzles,
         mistakes: m0.done + f.mistakes,
+        gameEndgames: g0.done + f.gameEndgames,
         reviews: o0.reviews.done + f.reviews,
         learn: o0.learn.done + f.learn,
         endgames: e0.done + f.endgames,
@@ -225,8 +237,10 @@ export function useToday(): TodayStep[] | undefined {
       // What's left of each cap: the next block's size.
       puzzles: Math.max(0, caps.puzzles - t0.done),
       mistakes: Math.max(0, caps.mistakes - m0.done),
+      gameEndgames: Math.max(0, (caps.gameEndgames ?? ENDGAME_CAP) - g0.done),
       puzzlesCap: caps.puzzles,
       mistakesCap: caps.mistakes,
+      gameEndgamesCap: caps.gameEndgames ?? ENDGAME_CAP,
       reviewsCap: caps.reviews,
       learnCap: caps.learn,
       endgamesCap: caps.endgames,
@@ -235,8 +249,8 @@ export function useToday(): TodayStep[] | undefined {
       gameWaits: caps.gameWaits,
     };
   })();
-  // (Win back's session opens its block of mistakes from its own page: it takes the size from here.)
-  keepTodayFit(fit?.mistakes, !!fit?.gameWaits);
+  // (Solve again starts from its own page: it takes its sizes from here.)
+  keepTodayFit(fit?.mistakes, !!fit?.gameWaits, fit?.gameEndgames);
 
   // 1. Tactics: a block's worth of puzzles (your missed ones that are due first, then new ones).
   const tactics = { done: data.time.tactics, target: targets.tactics };
@@ -245,7 +259,7 @@ export function useToday(): TodayStep[] | undefined {
   const againIn = Math.min(data.toSolve, tItems.total - tItems.done);
   const tacticsPlan = `${plural(tItems.total, 'puzzle')}${againIn ? `: ${againIn} to solve again, ${tItems.total - againIn} new` : ''}`;
   const tacticsLeft = estimate({ puzzle: tItems.total - tItems.done });
-  const solveAgain: TodayChoice[] = data.toSolve ? [{ label: `Solve again · ${data.toSolve}`, href: puzzleBlockHref('missed') }] : [];
+  const missedAgain: TodayChoice[] = data.toSolve ? [{ label: `Missed puzzles · ${data.toSolve}`, href: puzzleBlockHref('missed') }] : [];
   // Its puzzle, one tap from solving it: the one on the board of the block you left (a block of your game
   // mistakes shows on your games' row; between two puzzles, none), else a puzzle you missed that's due
   // again, in a block of those (a run mixes nothing in), else Lichess's next one for a block, if it's here.
@@ -298,30 +312,25 @@ export function useToday(): TodayStep[] | undefined {
       next: tItems.done ? `${tItems.total - tItems.done} more puzzles` : tacticsPlan,
       href: block ? blockHref(block) : start,
       // (Done for today with a block or run still open: it's there to carry on with.)
-      choices: tacticsDone ? [block ? { label: block.run ? 'Carry on with your run' : 'Finish your block', href: blockHref(block) } : { label: 'More puzzles', href: start }] : solveAgain,
+      choices: tacticsDone ? [block ? { label: block.run ? 'Carry on with your run' : 'Finish your block', href: blockHref(block) } : { label: 'More puzzles', href: start }] : missedAgain,
       done: tacticsDone,
       position: tacticsPosition,
     });
   }
 
-  // 2. Your games: the game mistakes that are due (a block's worth at most), then the game picked to review
-  // (your reviews a day). Playing fills this third's time by itself.
+  // 2. Your games, two steps: Solve again (the game mistakes that are due, a block's worth at most, then the
+  // endgames from your games that are due, as one session: services/winbackSession), then Review a game (the game
+  // picked to review, up to your reviews a day). Playing fills this third's time by itself.
   const g = toReview[0];
   const perDay = Math.max(1, settings.gameReviewsPerDay);
   const gamesTime = { done: data.time.games, target: targets.games };
   const cap = fit?.mistakesCap ?? gameBlockSize(settings.puzzleBlock);
   const waits = fit?.gameWaits ? 'the game waits for a longer day' : '';
-  const mistakes: TodayChoice[] = [
-    ...(data.mistakes ? [{ label: `Your mistakes · ${data.mistakes}`, href: puzzleBlockHref('games') }] : []),
-    // (Win back, the beta: your game work in one place.)
-    ...(settings.winBackBeta ? [{ label: 'Win back your points', href: href('winback') }] : []),
-  ];
   const played = data.playing ? `played ${fmtDuration(data.playing)}` : '';
-  // Its position: a game mistake to solve, the one on the board of a block of them you left, else the
-  // first that's due (as the solver serves them).
-  const onBoard = settings.winBackBeta ? sessionBlock?.current?.card : going?.mode === 'games' && !going.scope ? going.current?.card : undefined;
+  // Its position: the mistake on the board of the session's block you left, else the first that's due (as the
+  // solver serves them), else the first endgame from your games that's due.
+  const onBoard = (sessionBlock ?? (going?.mode === 'games' && !going.scope ? going : undefined))?.current?.card;
   const mistake = (onBoard?.source === 'game' ? onBoard : undefined) ?? data.mistake;
-  const mistakeAt = (at: string) => (mistake ? puzzlePosition(mistake.puzzle, mistake, at, now) : undefined);
   const solvedToday = data.mistakesToday.length;
   const solvedRight = data.mistakesToday.filter((a) => a.win).length;
   if (data.noGames) {
@@ -339,80 +348,71 @@ export function useToday(): TodayStep[] | undefined {
       done: false,
       idle: true,
     });
-  } else if (settings.winBackBeta) {
-    // Win back's daily session: a short block of the mistakes that are due, then a game to review. Done
-    // once today's has ended, or with nothing due and nothing picked.
-    const step = winback && sessionStep(winback, { due: data.mistakes, block: getBlock(), reviewed: () => !sessionPick || !!sessionPick.reviewedAt });
-    const ended = step === 'end';
-    const reviewedOne = !!sessionPick?.reviewedAt && sessionPick.reviewedAt >= startOfToday();
-    const game = (winback ? !!sessionPick && !winback.skipped : !!g) && !fit?.gameWaits;
-    const m = planned(solvedToday, data.mistakes, cap);
-    const plan = [m.total ? plural(m.total, 'mistake') : '', game ? (winback ? 'the game' : `the game ${gameVs(g!)}`) : ''].filter(Boolean).join(', then ');
-    const nothing = !winback && !m.total && !game;
-    const done = ended || nothing;
-    const size = m.total + (game ? 1 : 0);
-    const items: Items | undefined = !size ? undefined : { done: done ? size : m.done + (reviewedOne ? 1 : 0), total: size };
-    steps.push({
-      id: 'games',
-      title: 'Your games',
-      detail: [
-        ended
-          ? [solvedToday ? `${solvedRight} of ${solvedToday} solved again` : '', reviewedOne ? '1 game reviewed' : ''].filter(Boolean).join(', ') || 'Today’s session done'
-          : nothing
-            ? 'Nothing due to solve again or picked to review'
-            : winback
-              ? `Today’s session in progress: ${m.done} of ${m.total} solved${game ? ', then the game' : ''}`
-              : plan,
-        ended || nothing ? '' : waits,
-        played,
-      ]
-        .filter(Boolean)
-        .join(' · '),
-      time: gamesTime,
-      items,
-      minutesLeft: done ? 0 : estimate({ mistake: m.total - m.done, game: game && !reviewedOne ? 1 : 0 }),
-      action: !winback ? (nothing ? 'Win back' : 'Start') : ended ? 'Another block' : 'Continue',
-      next: winback ? 'Carry on with today’s session' : `Today’s session: ${plan}`,
-      href: nothing ? href('winback') : sessionHref(),
-      choices: mistakes,
-      done,
-      resume: !!sessionBlock,
-      position: done ? undefined : mistakeAt(sessionHref()),
-    });
   } else {
-    // Without the beta: the same two steps, the mistakes solver then the game review.
-    const it = gamesItems({ mistakesToday: solvedToday, mistakesDue: data.mistakes, cap, reviewedToday: data.reviewedGames, games: fit?.gameWaits ? 0 : toReview.length, perDay });
+    const it = gamesItems({
+      mistakesToday: solvedToday,
+      mistakesDue: data.mistakes,
+      cap,
+      endgamesToday: data.gameEndgamesToday,
+      endgamesDue: data.gameEndgamesDue.length,
+      endgameCap: fit?.gameEndgamesCap ?? ENDGAME_CAP,
+      reviewedToday: data.reviewedGames,
+      games: fit?.gameWaits ? 0 : toReview.length,
+      perDay,
+    });
+    // Today's Solve again: under way (its block, or one of its endgames, left half done), or over for today (what
+    // it passed over counts as done: it's left for another day).
+    const step = gamesSession && sessionStep(gamesSession, { due: data.mistakes, block: getBlock(), played: (id) => (data.gameEndgameLast.get(id) ?? 0) >= gamesSession.startedAt });
+    const sessionOver = step?.kind === 'end';
+    const solveDone = sessionOver || !it.solve.total || finished(it.solve);
+    const reviewDone = !it.reviews.total || finished(it.reviews);
     const counted = it.total > 0;
-    const done = counted ? finished(it) : !g;
-    const solveFirst = !finished(it.mistakes) && data.mistakes > 0;
-    const plan = [it.mistakes.total - it.mistakes.done ? plural(it.mistakes.total - it.mistakes.done, 'mistake') : '', !finished(it.reviews) && g ? `the game ${gameVs(g)}` : '']
+    const done = counted ? solveDone && reviewDone : !g;
+    const solveItems = sessionOver ? { done: it.solve.total, total: it.solve.total } : it.solve;
+    const items: Items | undefined = counted ? { done: solveItems.done + it.reviews.done, total: it.total } : undefined;
+    const solveLeft = { mistakes: it.mistakes.total - it.mistakes.done, endgames: it.endgames.total - it.endgames.done };
+    const solvePlan = solveDone ? '' : `${planText(solveLeft) || 'what’s left'} to solve again`;
+    const game = !reviewDone && g ? `the game ${gameVs(g)}` : '';
+    const plan = [solvePlan, game].filter(Boolean).join(', then ');
+    const resume = !!sessionBlock || (!!gameDrill && !solveDone);
+    const doneLine = [
+      solvedToday ? `${solvedRight} of ${solvedToday} solved again` : '',
+      data.gameEndgamesToday ? `${plural(data.gameEndgamesToday, 'endgame')} played` : '',
+      data.reviewedGames ? `${plural(data.reviewedGames, 'game')} reviewed` : '',
+    ]
       .filter(Boolean)
-      .join(', then ');
+      .join(', ');
+    const anotherGame: TodayChoice[] = g ? [{ label: 'Another game', href: reviewHref(g.id), onClick: toReviewTab }] : [];
+    const moreSolve: TodayChoice[] = data.mistakes ? [{ label: `Solve again · ${data.mistakes}`, href: sessionHref(), onClick: gamesSession ? () => updateSession({ more: true }) : undefined }] : [];
     steps.push({
       id: 'games',
       title: 'Your games',
       detail: [
         done
-          ? [solvedToday ? `${solvedRight} of ${solvedToday} solved again` : '', data.reviewedGames ? `${plural(data.reviewedGames, 'game')} reviewed` : ''].filter(Boolean).join(', ') ||
-            'Nothing due to solve again or picked to review'
-          : it.done
-            ? `${it.done} of ${it.total} done · next, ${plan}`
-            : plan,
+          ? doneLine || 'Nothing due to solve again or picked to review'
+          : resume
+            ? `Solve again in progress: ${solveItems.done} of ${solveItems.total} done`
+            : items?.done
+              ? `${items.done} of ${items.total} done · next, ${plan}`
+              : plan,
         done ? '' : waits,
         played,
       ]
         .filter(Boolean)
         .join(' · '),
       time: gamesTime,
-      items: counted ? it : undefined,
-      minutesLeft: done ? 0 : estimate({ mistake: it.mistakes.total - it.mistakes.done, game: it.reviews.total - it.reviews.done }),
-      action: done ? 'Another game' : solveFirst ? 'Solve' : 'Game review',
+      items,
+      minutesLeft: done ? 0 : estimate({ mistake: solveDone ? 0 : solveLeft.mistakes, endgame: solveDone ? 0 : solveLeft.endgames, game: it.reviews.total - it.reviews.done }),
+      action: done ? 'Another game' : !solveDone ? 'Solve again' : 'Review a game',
       next: plan || 'Your games',
-      href: solveFirst ? href('mistakes', { start: '1', ...(fit ? { size: String(Math.max(1, fit.mistakes)) } : {}) }) : g && !fit?.gameWaits ? reviewHref(g.id) : href('games'),
-      onClick: !solveFirst && g ? toReviewTab : undefined,
-      choices: done ? [...(g ? [{ label: 'Another game', href: reviewHref(g.id), onClick: toReviewTab }] : []), ...mistakes] : mistakes,
+      // (An endgame from your games left half played carries on where it was.)
+      href: !solveDone ? (gameDrill && !sessionBlock ? endgameHref(gameDrill.id) : sessionHref()) : g && !reviewDone ? reviewHref(g.id) : href('games'),
+      onClick: solveDone && g && !reviewDone ? toReviewTab : undefined,
+      // The other path, or more of either once both are done.
+      choices: done ? [...anotherGame, ...moreSolve] : !solveDone && g && !reviewDone ? [{ label: 'Review a game', href: reviewHref(g.id), onClick: toReviewTab }] : [],
       done,
-      position: done ? undefined : mistakeAt(href('mistakes', { start: '1' })),
+      resume,
+      position: done || solveDone ? undefined : mistake ? puzzlePosition(mistake.puzzle, mistake, sessionHref(), now) : data.gameEndgamesDue[0] ? endgamePosition(data.gameEndgamesDue[0], sessionHref()) : undefined,
     });
   }
 
@@ -431,7 +431,7 @@ export function useToday(): TodayStep[] | undefined {
       : { label: 'Openings', what: 'your repertoire', href: href('repertoire'), items: oItems.total ? oItems : undefined, minutes: 0 };
   const eItems = planned(data.endgamesToday, data.endgamesDue, fit?.endgamesCap ?? ENDGAME_CAP);
   const endgames: TodayChoice & { what: string; items?: Items; minutes: number } = data.endgamesDue
-    ? { label: `Endgames · ${data.endgamesDue} due`, what: `${plural(eItems.total - eItems.done, 'endgame')} due`, href: nextEndgameHref(), items: eItems, minutes: estimate({ endgame: eItems.total - eItems.done }) }
+    ? { label: `Endgames · ${data.endgamesDue} due`, what: `${plural(eItems.total - eItems.done, 'endgame')} due`, href: nextEndgameHref(true), items: eItems, minutes: estimate({ endgame: eItems.total - eItems.done }) }
     : { label: 'Endgames', what: 'the endgames', href: href('endgames'), minutes: 0 };
   const rItems = planned(data.notesToday, data.notesDue, fit?.recallsCap ?? RECALL_CAP);
   const positional: TodayChoice & { what: string; items?: Items; minutes: number } = data.notesDue
@@ -446,7 +446,8 @@ export function useToday(): TodayStep[] | undefined {
   const studyLeft = sItems ? main.minutes : Math.max(0, Math.round((study.target - study.done) / 60_000));
   const others = (Object.keys(topics) as (keyof typeof topics)[]).filter((k) => k !== focus && (k !== 'positional' || positionalReady)).map((k) => topics[k]);
   const session = currentTrainSession();
-  const playing = drill && !drill.over ? drill : undefined;
+  // (An endgame from your games left half played is your games' Resume.)
+  const playing = drill && !drill.over && !gameDrill ? drill : undefined;
   if ((session || playing) && !studyDone) {
     // Something you started and left: carry on with it.
     const title = session ? `${session.label} (${session.name}): ${plural(session.left, 'move')} left` : `${playing!.variant?.title ?? playing!.title}`;
@@ -597,7 +598,7 @@ export function TodayCard({ onShown }: { onShown?: () => void } = {}) {
   const next = steps.find((s) => s.resume) ?? steps.find((s) => !s.done && !s.idle);
   const started = steps.some((s) => s.done || s.time.done > 0 || (s.items?.done ?? 0) > 0);
   return (
-    <div className={`hero today-card ${allDone ? 'all-done' : ''}`}>
+    <div className={`hero today-card ${allDone ? 'all-done' : ''}`} onClickCapture={noteLink}>
       <div className="today-head">
         <h1 style={{ margin: 0 }}>Today</h1>
         <span className="muted small">{headLine(steps)}</span>
@@ -697,26 +698,86 @@ function nextAfter(steps: TodayStep[], after: TodayId): TodayStep | null {
 }
 
 export function useTodayNext(after: TodayId): TodayStep | null | undefined {
-  const steps = useToday();
+  // (The rows' boards aren't wanted at the end of a part: what's next and how far each part is.)
+  const steps = useToday({ boards: false });
   return steps && nextAfter(steps, after);
+}
+
+/**
+ * The end of a part's way on: the next thing on today's list (that part again while it isn't done: "Finish
+ * tactics"), or Home once the day is done; and whether the part just worked on is done. The main button of every
+ * exercise's end (TodayContinue, or a board's main button), so each one hands on the same way.
+ */
+export interface TodayOn {
+  label: string;
+  href: string;
+  onClick: () => void;
+  /** The part just worked on is done for today (or has nothing to do): its end hands on to the next part. */
+  partDone: boolean;
+  next: TodayStep | null;
+}
+
+export function useTodayOn(after: TodayId): TodayOn | undefined {
+  const steps = useToday({ boards: false });
+  if (!steps) return undefined;
+  const part = steps.find((s) => s.id === after);
+  const next = nextAfter(steps, after);
+  const to = next ? next.href : href('');
+  return {
+    label: !next ? 'Home' : next === part ? `Finish ${next.title.toLowerCase()}` : `Continue: ${next.title}`,
+    href: to,
+    onClick: () => {
+      // (Followed out of today's list: the page it opens knows, as from Home.)
+      if (next) noteFromToday(to);
+      next?.onClick?.();
+    },
+    partDone: !part || part.done || !!part.idle,
+    next,
+  };
+}
+
+/** Follow a TodayOn from a button (a board's main button, where a link can't be). */
+export function goOn(on: TodayOn) {
+  on.onClick();
+  window.location.hash = on.href;
+}
+
+/**
+ * The main button at the end of every exercise: Continue to the next part of today's session (or Home, the day
+ * done), at the foot of the feedback sheet. Its room is kept while the day is counted, so nothing moves.
+ */
+export function TodayContinue({ after, className = 'btn primary' }: { after: TodayId; className?: string }) {
+  const on = useTodayOn(after);
+  if (!on)
+    return (
+      <a className={className} style={{ visibility: 'hidden' }} aria-hidden>
+        Continue →
+      </a>
+    );
+  return (
+    <a className={className} href={on.href} onClick={on.onClick}>
+      {on.label}
+      {on.next ? ' →' : ''}
+    </a>
+  );
 }
 
 /**
  * At the end of a step (a puzzle block, a training session, a game review, an endgame): the part just worked on
  * ("✓ Tactics done"), and the next thing on today's list in one tap, or that the day is done. `panel`: the
- * roomy end of a session (a block's summary, a training session's end, Win back's session): the part's result,
+ * roomy end of a session (a block's summary, a training session's end, Solve again's end): the part's result,
  * what's next and Continue / Stop here, or the day's end (DayDone). Otherwise a line, for a pane's foot.
  * `button: false`: the page has its own Continue (a block's summary): just what's done and what's next.
  */
 export function TodayNext({ after, className = '', panel = false, button = true }: { after: TodayId; className?: string; panel?: boolean; button?: boolean }) {
-  const steps = useToday();
+  const steps = useToday({ boards: false });
   if (!steps) return null;
   const part = steps.find((s) => s.id === after);
   const next = nextAfter(steps, after);
   if (panel) {
     if (!next) return <DayDone steps={steps} className={className} button={button} />;
     return (
-      <div className={`panel part-done ${className}`}>
+      <div className={`panel part-done ${className}`} onClickCapture={noteLink}>
         {part && <PartHead part={part} />}
         <a className="part-next" href={next.href} onClick={next.onClick}>
           <span className={`today-dot ${next.id}`} aria-hidden />
@@ -748,7 +809,7 @@ export function TodayNext({ after, className = '', panel = false, button = true 
       </div>
     );
   return (
-    <span className={`today-next-line ${className}`}>
+    <span className={`today-next-line ${className}`} onClickCapture={noteLink}>
       {part?.done && <span className="good-text small">✓ {part.title} done</span>}
       <a className={`btn today-next ${className}`} href={next.href} onClick={next.onClick}>
         <span className="muted small">Next today</span> {next === part ? `${next.title}: ` : ''}

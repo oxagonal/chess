@@ -55,8 +55,8 @@ export interface AppSettings {
   gameReviewsPerDay: number;
   /** Analyze your recent games in the background (services/backgroundReview), to pick the ones worth reviewing. */
   autoAnalyze: boolean;
-  /** Try the new Win back your points (beta): a card on the Games tab and its page (#/winback). */
-  winBackBeta: boolean;
+  /** Game review: at each mistake you haven't looked at yet, one try at a better move before its questions. */
+  findBetterFirst: boolean;
   /** Endgame drills you know (2 clean in a row) are played against a clock (lib/endgame clockFor). */
   endgameClock: boolean;
   /** How Stockfish plays in practical endgames (more than 7 pieces): about this rating, or its best (BEST_DEFENSE). */
@@ -272,7 +272,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   newPerDay: 15,
   gameReviewsPerDay: 3,
   autoAnalyze: true,
-  winBackBeta: false,
+  findBetterFirst: true,
   endgameClock: true,
   // The most testing defense: Stockfish's best move every time.
   endgameElo: 3200,

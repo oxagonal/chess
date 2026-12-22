@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { fitTo, type DayWant } from '../lib/dayParts';
 
-const full: DayWant = { puzzles: 10, mistakes: 12, games: 1, reviews: 40, learn: 10, endgames: 0, recalls: 0 };
+const full: DayWant = { puzzles: 10, mistakes: 12, gameEndgames: 0, games: 1, reviews: 40, learn: 10, endgames: 0, recalls: 0 };
 
 describe('a day fitted to the time you have', () => {
   it('keeps every part, smaller, a third of the time each', () => {
@@ -34,8 +34,21 @@ describe('a day fitted to the time you have', () => {
     expect(f.mistakes).toBeGreaterThan(0);
   });
 
+  it("fits your games' endgames after the mistakes, into the games' third", () => {
+    const want = { ...full, mistakes: 4, gameEndgames: 3 };
+    // 30 minutes: 10 for your games, the 4 mistakes (a minute each), then 2 endgames (3 minutes each).
+    const f = fitTo(30, want);
+    expect(f.mistakes).toBe(4);
+    expect(f.gameEndgames).toBeGreaterThanOrEqual(2);
+    expect(f.gameEndgames).toBeLessThanOrEqual(3);
+    // Mistakes come first: with a dozen due, the short day has no room for an endgame.
+    expect(fitTo(15, { ...full, gameEndgames: 3 }).gameEndgames).toBe(0);
+    // A long day takes them all.
+    expect(fitTo(600, want).gameEndgames).toBe(3);
+  });
+
   it('gives spare time only to the parts that still have something to do', () => {
-    const none: DayWant = { puzzles: 0, mistakes: 0, games: 0, reviews: 0, learn: 0, endgames: 0, recalls: 0 };
+    const none: DayWant = { puzzles: 0, mistakes: 0, gameEndgames: 0, games: 0, reviews: 0, learn: 0, endgames: 0, recalls: 0 };
     // Only reviews due: the whole hour is theirs (0.25 min each).
     expect(fitTo(60, { ...none, reviews: 1000 }).reviews).toBe(240);
     // Only a game to review: half an hour has room for it.

@@ -13,9 +13,8 @@ import { fenOf, moveNumberPrefix, playSan, posFromFen } from '../lib/chess';
 import { puzzleStart, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
 import { isDueCard, type TacticCard } from '../lib/tacticCards';
 import type { TodayPosition } from '../lib/todayPosition';
-import type { StoredGame } from '../lib/types';
+import type { EndgameProgress } from '../lib/endgame';
 import { blockInProgress, type Block } from '../services/exercises';
-import { sessionGame, type WinbackSession } from '../services/winbackSession';
 import { MiniBoard } from './MiniBoard';
 
 /* ------------------------------------------------------------- picking */
@@ -90,9 +89,19 @@ export function puzzlePosition(p: LichessPuzzle, card: TacticCard | undefined, h
     fen: fenOf(start.pos),
     orientation: start.color,
     lastMove: start.lastMove,
-    caption: card ? `Solve again: you missed it on ${dayOf(missedOn(card), now)}` : 'Solve this one',
+    caption: card ? `Try it again: you missed it on ${dayOf(missedOn(card), now)}` : 'Solve this one',
     href,
   };
+}
+
+/**
+ * An endgame from your games as a Today position (your games' row, when no mistake is due): its position from your
+ * side and what to do there ("Play it out: White to win").
+ */
+export function endgamePosition(e: EndgameProgress, href: string): TodayPosition | undefined {
+  if (!e.fen || !e.goal || !e.game) return undefined;
+  const side = e.fen.split(' ')[1] === 'b' ? 'Black' : 'White';
+  return { fen: e.fen, orientation: e.game.you, caption: `Play it out: ${side} to ${e.goal === 'win' ? 'win' : 'draw'}`, href };
 }
 
 /* ------------------------------------------------------------- hooks */
@@ -109,11 +118,6 @@ export function useCachedPuzzle(queue: LichessPuzzle[]): LichessPuzzle | null | 
   }, [ids.join()]);
 }
 
-/** The game Win back's session is on (null with no session, or none picked). */
-export function useSessionGame(s: WinbackSession | null): StoredGame | null | undefined {
-  const id = s ? sessionGame(s) : undefined;
-  return useLiveQuery(async () => (id ? ((await db.games.get(id)) ?? null) : null), [id]);
-}
 
 /* ------------------------------------------------------------- the board */
 

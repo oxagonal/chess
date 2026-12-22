@@ -15,8 +15,9 @@ your devices.
 - **Training**: every move you prepared is a spaced-repetition card. Learn new lines, review the due ones, drill
   the weakest. [More](docs/training.md)
 - **Your games**: downloads your Lichess and Chess.com games (and takes over-the-board ones), shows where each
-  left your prep, and keeps the review short: a 5-minute quick review, your takeaways and the computer's. Your
-  mistakes come back as puzzles. [More](docs/games.md)
+  left your prep, and keeps the review short: a 5-minute quick review, your takeaways and the computer's. Two
+  paths: *Solve again* (your mistakes and endgames as they come due) and *Review a game*, with the points you've won
+  back as the score. [More](docs/games.md)
 - **Tactics**: Lichess puzzles in runs that start easy, climb as you solve and end at three misses (no clock to beat), with your misses coming back spaced out.
   [More](docs/tactics.md)
 - **Endgames**: a small core of endgames drilled against perfect defense, and practical ones from your games.

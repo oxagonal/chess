@@ -3,7 +3,8 @@ import { ThumbChoice } from '../components/ThumbChoice';
 import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { San } from '../components/PieceIcon';
 import { BAR_ICONS } from '../components/icons';
-import { TodayNext } from '../components/TodayCard';
+import { TodayContinue, TodayNext } from '../components/TodayCard';
+import { FeedbackSheet, FrameBar, FrameSettings, type FrameBack, type SheetKind } from '../components/ExerciseFrame';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Chess } from 'chessops/chess';
 import type { PageProps } from '../App';
@@ -55,6 +56,12 @@ const backLabel = (h: string) => {
   if (top === 'plan') return 'Back to Plan';
   return 'Back';
 };
+
+/** The frame's way back to where a session was started ("‹ Openings", "‹ Home"). */
+function frameBack(h: string): FrameBack {
+  const text = backLabel(h);
+  return { href: h, label: text === 'Back' ? 'Back' : text.replace(/^Back to (the )?/, '').replace(/^./, (c) => c.toUpperCase()), title: text };
+}
 
 function sessionBack(t: string, fallback: string): string {
   const key = (t: string) => `chess-prep:trainFrom:${t}`;
@@ -1061,7 +1068,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   const progress = total ? (total - pendingRef.current.size) / total : 1;
   const [backHref] = useState(() => sessionBack(setup.t, mapHref(reps.size === 1 ? [...reps.keys()][0] : 'all')));
 
-  if (finished) return <SessionDone setup={setup} answered={answeredRef.current} played={[...playedRef.current.values()]} backHref={backHref} phone={phone} />;
+  if (finished) return <SessionDone setup={setup} answered={answeredRef.current} played={[...playedRef.current.values()]} backHref={backHref} phone={phone} total={total} />;
 
   const prevStep = line && idx > 0 ? line.steps[idx - 1] : undefined;
   const pathSoFar = line ? line.steps.slice(0, idx).map((s) => s.move.san) : [];
@@ -1069,10 +1076,10 @@ function Session({ setup }: { setup: SessionSetup }) {
   if (editing) return <Builder key={editing.line} repId={editing.chapterId} initialLine={editing.line} onDone={() => void finishEditing()} />;
 
   const modeName = line?.repeat ? 'Missed positions' : mode === 'learn' ? 'Learn' : mode === 'drill' ? 'Drill' : 'Review';
-  const counter =
+  const barCount =
     line?.repeat && repeatInfo
       ? `${repeatInfo.left} of ${repeatInfo.total} left${repeatInfo.round > 1 ? ` · round ${repeatInfo.round}` : ''}`
-      : `${total - pendingRef.current.size} / ${total}`;
+      : `${total - pendingRef.current.size} of ${total}`;
   // End drops the session (its address starts afresh); in the middle of a line it asks first.
   const midLine = !!line && !line.repeat && idx > 0 && idx < line.steps.length;
   const endSession = () => {
@@ -1086,13 +1093,10 @@ function Session({ setup }: { setup: SessionSetup }) {
       End
     </button>
   );
-  const optionsButton = (
-    <button className={`small ${showOptions ? 'primary' : ''}`} onClick={() => setShowOptions((v) => !v)} title="Training options" aria-expanded={showOptions}>
-      ⚙ Settings
-    </button>
-  );
-  const optionsPanel = showOptions && (
-    <div className="panel col train-options" style={{ gap: 10 }}>
+  // ⚙ on the frame's bar: the session's options, in a sheet over the board (nothing under it moves).
+  const optionsPanel = (
+    <div className="col train-options" style={{ gap: 10 }}>
+      <b className="fb-pop-head">Training options</b>
       <label className="check">
         <input type="checkbox" checked={live.trainAutoNext} onChange={(e) => updateSettings({ trainAutoNext: e.target.checked })} />
         <span>
@@ -1156,6 +1160,28 @@ function Session({ setup }: { setup: SessionSetup }) {
     </div>
   );
   const looking = viewed !== undefined;
+  // The frame's bar, the same on every exercise screen: the way back, what this is ("Review · 4 of 7"), the day's
+  // parts with Study lit, ⚙; the session's progress as its track.
+  const back = frameBack(backHref);
+  const frameBar = (
+    <FrameBar
+      part="study"
+      back={back}
+      title={`${modeName} · ${barCount}`}
+      detail={rep?.name}
+      extras={
+        <span className="muted small" title="Right · missed">
+          ✓ {stats.correct} ✗ {stats.failed}
+        </span>
+      }
+      track={<ProgressBar value={progress} />}
+      settings={
+        <FrameSettings label="Training options" open={showOptions} onOpen={setShowOptions}>
+          {optionsPanel}
+        </FrameSettings>
+      }
+    />
+  );
   const board = (
     <Board
       pos={viewed?.pos ?? pos}
@@ -1305,8 +1331,10 @@ function Session({ setup }: { setup: SessionSetup }) {
       <span>Play the whole line myself</span>
     </label>
   );
+  // What to do and how it went: the frame's feedback sheet says it (below), the same on every exercise.
+  const sheetKind: SheetKind = waiting && !feedback ? '' : feedback?.kind === 'show' ? 'info' : (feedback?.kind ?? '');
   const feedbackBox = (
-    <div className={`feedback ${waiting && !feedback ? '' : feedback?.kind ?? ''}`}>
+    <>
       {phone && looking && <div className="muted small">Looking back. Turn the moves to the last (or ⌄) to carry on.</div>}
       {planUpFront && (
         <div className="train-plan ahead small">
@@ -1337,10 +1365,10 @@ function Session({ setup }: { setup: SessionSetup }) {
       {/* A missed move's note goes with what to do, as every board keeps notes beside the moves, never under the board: on
           a phone inside the feedback, on a computer right under it. */}
       {phone && note}
-    </div>
+    </>
   );
   const actions = (
-    <div className="row train-actions">
+    <>
       {holdAtEnd ? (
         <>
           <button className="primary" onClick={continueAfterLine} autoFocus={false}>
@@ -1367,11 +1395,8 @@ function Session({ setup }: { setup: SessionSetup }) {
         </>
       )}
       <span className="spacer" />
-      <span className="muted small">
-        ✓ {stats.correct} · ✗ {stats.failed}
-      </span>
-      {phone && endButton}
-    </div>
+      {endButton}
+    </>
   );
 
   // On a phone, slim icon buttons with the move strip (on your thumb's side): no bottom bar. The main ones
@@ -1455,28 +1480,9 @@ function Session({ setup }: { setup: SessionSetup }) {
   if (phone)
     return (
       <div className={`train-phone bb-${layout}`} ref={phoneBox}>
-        <div className="tp-status">
-          <div className="row">
-            <a className="small ghost back-btn top-back" href={backHref} title={backLabel(backHref)} aria-label={backLabel(backHref)}>
-              ‹
-            </a>
-            <b>{modeName}</b>
-            {rep && <span className="muted">{rep.name}</span>}
-            <span className="spacer" />
-            <span className="muted small" title="Right · missed">
-              ✓ {stats.correct} ✗ {stats.failed}
-            </span>
-            <span className="muted small">{counter}</span>
-            {optionsButton}
-          </div>
-          <ProgressBar value={progress} />
-        </div>
-        {/* ⚙ takes the board's place (the same size, so nothing else moves): all of it readable at once. */}
-        {optionsPanel ? (
-          <div className="tp-options" style={{ '--board-scale': boardSize.scale } as CSSProperties}>
-            {optionsPanel}
-          </div>
-        ) : (
+        {frameBar}
+        {/* (⚙ hangs from the bar over the board: the board stays where it is.) */}
+        {
           <>
             <div className={`tp-board-row ${beside ? (live.thumbRight ? 'right' : 'left') : ''}`}>
               {/* Beside a smaller board: the move strip on your thumb's side, its buttons above it; with room for both, the
@@ -1500,20 +1506,35 @@ function Session({ setup }: { setup: SessionSetup }) {
             </div>
             {boardSize.grip}
           </>
-        )}
-        {(!beside || optionsPanel) && (
+        }
+        {!beside && (
           <div className="tp-strip">
             {phoneStrip(false)}
             {!bars && phoneExtras}
             {!bars && phoneButtons}
           </div>
         )}
-        <div className="tp-info">
-          <div className="tp-line-head">
-            {lineLabel}
-            {orderBadge}
-          </div>
-          {feedbackBox}
+        {/* The frame's feedback sheet: what the line is, what to do and how it went (a missed move's note with it), and
+            in Compact the main button of the moment (Continue, at a line's end) at its foot under your thumb. */}
+        <FeedbackSheet
+          kind={sheetKind}
+          kicker={
+            <>
+              {lineLabel}
+              {orderBadge}
+            </>
+          }
+          say={feedbackBox}
+          bodyClass="tp-info"
+          main={
+            !bars &&
+            holdAtEnd && (
+              <button className="primary" onClick={continueAfterLine}>
+                Continue →
+              </button>
+            )
+          }
+        >
           {tools}
           {(dueSwitch || notes.length > 0) && (
             <div className="row tp-foot">
@@ -1522,41 +1543,21 @@ function Session({ setup }: { setup: SessionSetup }) {
               {dueSwitch}
             </div>
           )}
-        </div>
+        </FeedbackSheet>
         {bar}
       </div>
     );
 
   return (
+    <div className="col train-frame" style={{ gap: 8 }}>
+      {frameBar}
     <div className="board-layout">
       <div className="board-col col">
         {board}
         {navBar}
         {tools}
       </div>
-      <div className="col">
-        <div className="panel">
-          <div className="row">
-            <h2 style={{ margin: 0 }}>{modeName}</h2>
-            {rep && <span className="muted">{rep.name}</span>}
-            <span className="spacer" />
-            <span className="muted small">{counter}</span>
-            {optionsButton}
-            {endButton}
-          </div>
-          <div style={{ marginTop: 8 }}>
-            <ProgressBar value={progress} />
-          </div>
-          {(notes.length > 0 || dueSwitch) && (
-            <div className="col" style={{ marginTop: 8, gap: 8 }}>
-              {dueSwitch}
-              {notes}
-            </div>
-          )}
-        </div>
-
-        {optionsPanel}
-
+      <div className="col frame-side">
         <div className="panel">
           <div className="row" style={{ marginBottom: 8 }}>
             {lineLabel}
@@ -1565,20 +1566,31 @@ function Session({ setup }: { setup: SessionSetup }) {
           <div className="mono" style={{ minHeight: 22 }}>
             {lineText}
           </div>
+          {(notes.length > 0 || dueSwitch) && (
+            <div className="row" style={{ marginTop: 10, gap: 12 }}>
+              {dueSwitch}
+              <span className="spacer" />
+              {notes}
+            </div>
+          )}
         </div>
 
-        {feedbackBox}
-        {note}
-        {actions}
+        {/* The frame's feedback sheet, low in the column (level with the board's foot): what to do and how it went, a
+            missed move's note, and the buttons of the moment, the main one first. */}
+        <FeedbackSheet kind={sheetKind} say={feedbackBox} main={actions}>
+          {note}
+        </FeedbackSheet>
       </div>
+    </div>
     </div>
   );
 }
 
 /**
- * The end of a session: how it went in one line, and the one thing to do next (review what's due, else
- * learn new moves, else drill what you missed), with a quiet way back. On a phone the button sits at
- * the bottom, under your thumb, and the lines you played scroll above it.
+ * The end of a session, in the frame like every exercise's end (the same bar, on a phone full screen): how it went
+ * in one line, the part done and what's next on today's list, and at the foot Continue (today's next part, or Home
+ * once the day is done), then the one thing to do next here (review what's due, else learn new moves, else drill
+ * what you missed) and the way back. The lines you played as cards: in the sheet on a phone, under it on a computer.
  */
 function SessionDone({
   setup,
@@ -1586,12 +1598,14 @@ function SessionDone({
   played,
   backHref,
   phone,
+  total,
 }: {
   setup: SessionSetup;
   answered: Answered;
   played: { scopeId: string; path: RepMove[]; missed: Set<string> }[];
   backHref: string;
   phone: boolean;
+  total: number;
 }) {
   const { mode, repParam, t } = setup;
   const counts = useLiveQuery(() => loadScopeCounts(repParam), [repParam]);
@@ -1610,35 +1624,43 @@ function SessionDone({
     else if (missed.length)
       next = { label: 'Drill what you missed', go: () => navigate('train', { rep: repParam, mode: 'drill', missed: t, t: String(Date.now()) }) };
   }
+  const modeName = mode === 'learn' ? 'Learn' : mode === 'drill' ? 'Drill' : 'Review';
+  const reps = [...setup.reps.values()];
+  // (Plain: the green one is today's Continue, first. Hidden, not left out, until the counts are in: the buttons
+  // don't change under your finger.)
   const actions = (
-    // Hidden, not left out, until the counts are in: the button doesn't change under your finger.
-    <div className={`row session-next${phone ? ' phone' : ''}`} style={{ visibility: ready ? undefined : 'hidden' }}>
-      {/* (Plain: the green one is today's Continue, under it.) */}
-      {next ? (
-        <button onClick={next.go}>{next.label}</button>
-      ) : (
-        <a className="btn" href={backHref}>
-          {backLabel(backHref)}
-        </a>
-      )}
-      {next && (
+    <>
+      <TodayContinue after="study" />
+      <span className="spacer" />
+      <span className="row session-more" style={{ visibility: ready ? undefined : 'hidden', gap: 8 }}>
+        {next && <button onClick={next.go}>{next.label}</button>}
         <a className="btn ghost" href={backHref}>
           {backLabel(backHref)}
         </a>
-      )}
-    </div>
+      </span>
+    </>
   );
+  const cards = <SessionCards played={played} reps={setup.reps} />;
   return (
-    <div className="col session-done" style={{ maxWidth: played.length ? 1100 : 640 }}>
-      <div className="hero session-done-head">
-        <h1>Session complete</h1>
-        <p className="session-summary">{sessionSummary(answered.size, [...new Set(missed)])}.</p>
-        {!phone && actions}
-      </div>
-      {/* Today's session: on to its next part (or the day's end). */}
-      <TodayNext after="study" panel />
-      <SessionCards played={played} reps={setup.reps} />
-      {phone && actions}
+    <div className={`col session-end ${phone ? 'frame-page' : ''}`} style={{ gap: 8 }}>
+      <FrameBar
+        part="study"
+        back={frameBack(backHref)}
+        title={`${modeName} · done`}
+        detail={reps.length === 1 ? reps[0].name : undefined}
+        extras={
+          <span className="muted small">
+            {total} of {total}
+          </span>
+        }
+        track={<ProgressBar value={1} />}
+      />
+      <FeedbackSheet className="session-end-sheet" kind="good" say={<><b>Session complete.</b> {sessionSummary(answered.size, [...new Set(missed)])}.</>} main={actions}>
+        {/* Today's session: this part done (or how far it is), and the next one (the button is the sheet's). */}
+        <TodayNext after="study" panel button={false} className="pz-part-done" />
+        {phone && cards}
+      </FeedbackSheet>
+      {!phone && cards}
     </div>
   );
 }

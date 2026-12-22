@@ -1,7 +1,7 @@
 /**
  * Time today (Home's Today): how many minutes you have for today's session, picked on the card, for today
  * only (tomorrow starts with the whole list again). Kept on this device; nothing to sync. Also the sizes Today
- * worked out from it, for a page a part opens that can't be told in its address (Win back's session).
+ * worked out from it, for a page a part opens that can't be told in its address (Solve again, your games' session).
  */
 import { useSyncExternalStore } from 'react';
 
@@ -16,6 +16,8 @@ const dayOf = (t: number) => new Date(t).toDateString();
 export interface TodayCaps {
   puzzles: number;
   mistakes: number;
+  /** The endgames from your games (Solve again plays them after the mistakes). */
+  gameEndgames?: number;
   reviews: number;
   learn: number;
   endgames: number;
@@ -29,6 +31,7 @@ interface Kept {
   minutes?: number;
   caps?: TodayCaps;
   mistakes?: number;
+  gameEndgames?: number;
   /** The game to review waits for a longer day (no room for it in the time picked). */
   gameWaits?: boolean;
 }
@@ -70,15 +73,20 @@ export function todayMistakes(): number | undefined {
   const k = read();
   return k?.minutes ? k.mistakes : undefined;
 }
+/** The endgames from your games Today fitted to your time (undefined: as many as are due, up to the day's cap). */
+export function todayGameEndgames(): number | undefined {
+  const k = read();
+  return k?.minutes ? k.gameEndgames : undefined;
+}
 export function todayGameWaits(): boolean {
   const k = read();
   return !!k?.minutes && !!k.gameWaits;
 }
-export function keepTodayFit(mistakes: number | undefined, gameWaits: boolean) {
+export function keepTodayFit(mistakes: number | undefined, gameWaits: boolean, gameEndgames?: number) {
   const k = read();
-  if (!k?.minutes || (k.mistakes === mistakes && !!k.gameWaits === gameWaits)) return;
+  if (!k?.minutes || (k.mistakes === mistakes && !!k.gameWaits === gameWaits && k.gameEndgames === gameEndgames)) return;
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...k, mistakes, gameWaits }));
+    localStorage.setItem(KEY, JSON.stringify({ ...k, mistakes, gameWaits, gameEndgames }));
   } catch {
     /* as above */
   }

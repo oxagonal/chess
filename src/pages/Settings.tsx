@@ -292,6 +292,10 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
             <input type="checkbox" checked={s.autoAnalyze} onChange={(e) => set({ autoAnalyze: e.target.checked })} />
             Analyze my new games in the background (to pick the ones worth reviewing)
           </label>
+          <label className="check" title="In a game's review, at each mistake you haven't looked at yet: one try on the board at a better move before its questions (Stockfish's lines wait meanwhile). A miss is fine: the move is shown, and that mistake comes first when it's due to solve again.">
+            <input type="checkbox" checked={s.findBetterFirst} onChange={(e) => set({ findBetterFirst: e.target.checked })} />
+            Find a better move before the questions (game review)
+          </label>
         </div>
         <More label="More: retention, intervals, the answer timer, opponent speed">
         <div className="row">
@@ -380,10 +384,6 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
             </button>
           </div>
         )}
-        <label className="check" title="A new page for your own games: the points that slipped in them, the moments to solve again and what you've won back. Nothing else changes.">
-          <input type="checkbox" checked={s.winBackBeta} onChange={(e) => void updateSettings({ winBackBeta: e.target.checked })} />
-          Try the new Win back your points (beta)
-        </label>
         <div className="row">
           <button
             onClick={async () => download(`tabiya-backup-${new Date().toISOString().slice(0, 10)}.json`, await exportBackup())}

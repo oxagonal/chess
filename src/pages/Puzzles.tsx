@@ -29,8 +29,9 @@ import { formatEvalShort } from '../lib/review';
 import { WHY_REASONS } from '../lib/threeWhys';
 import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
 import { MiniBoard } from '../components/MiniBoard';
-import { TodayNext, useTodayNext } from '../components/TodayCard';
-import { href, navigate, replaceHash } from '../router';
+import { TodayContinue, TodayNext, useTodayNext } from '../components/TodayCard';
+import { FeedbackSheet, FrameBar, FrameSettings, type FrameBack, type SheetKind } from '../components/ExerciseFrame';
+import { href, replaceHash } from '../router';
 import type { PageProps } from '../App';
 import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
 import { fetchPuzzle, fetchPuzzles, fetchStreak, hasScope, reportPuzzles, type Glicko } from '../services/puzzles';
@@ -51,7 +52,7 @@ import {
   type CurrentPuzzle,
   type PuzzleMode,
 } from '../services/exercises';
-import { getSession, inSessionBlock, recordSessionBlock, sessionGame, sessionHref, updateSession, useWinbackSession } from '../services/winbackSession';
+import { endgamesLeft, getSession, inSessionBlock, recordSessionBlock, sessionHref, updateSession, useWinbackSession } from '../services/winbackSession';
 
 const LICHESS = 'https://lichess.org';
 const DIFFICULTY_LABEL: Record<PuzzleDifficulty, string> = {
@@ -115,7 +116,7 @@ export function PuzzleSessionPage({
   size?: number;
   /** Your game mistakes kept to one game's, or one of them (from its Win back page): see inScope. */
   scope?: string;
-  /** Your game mistakes as the first step of Win back's daily session: a block started here is the session's. */
+  /** Your game mistakes as the first step of Solve again: a block started here is the session's. */
   then?: 'winback';
   page: string;
   back: { href: string; label: string };
@@ -138,17 +139,8 @@ export function PuzzleSessionPage({
   }, [start, mode, page, scope, then]);
   const settings = useSettings();
   const phone = useMediaQuery(PHONE_QUERY);
-  // The way back at the top-left, as on every board screen (full screen on a phone: no tab bar).
-  const back = phone ? (
-    <a className="small ghost back-btn top-back" href={to.href} title={`Back to ${to.label} (your block is kept)`} aria-label={`Back to ${to.label}`}>
-      ‹
-    </a>
-  ) : (
-    // (On a computer, as the game review's and the analysis board's: ← and where it goes.)
-    <a className="btn small" href={to.href} title={`Back to ${to.label} (your block is kept)`}>
-      ← {to.label}
-    </a>
-  );
+  // The way back at the top-left of the frame's bar, as on every exercise screen (full screen on a phone: no tab bar).
+  const back: FrameBack = { href: to.href, label: to.label, title: `Back to ${to.label} (your block is kept)` };
   return (
     <div className={`col puzzles ${phone ? 'phone' : ''}`} style={phone ? undefined : { gap: 14 }}>
       <div className="pz-live">
@@ -557,7 +549,7 @@ const MAX_BATCH = 50;
  */
 const reachFor = new Map<string, number>();
 
-function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back }: { mode: PuzzleMode; as?: RunOrBlock; scope?: string; then?: 'winback'; size?: number; onGlicko: (g: Glicko) => void; back: ReactNode }) {
+function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back }: { mode: PuzzleMode; as?: RunOrBlock; scope?: string; then?: 'winback'; size?: number; onGlicko: (g: Glicko) => void; back: FrameBack }) {
   const settings = useSettings();
   // (As asked when the screen opened: the address loses it once the block is under way.)
   const [asked] = useState(sizeAsked);
@@ -915,13 +907,17 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
   const solveMode = settings.puzzleWrite ? 'write' : 'play';
   const session = useWinbackSession();
 
-  // The way back to the puzzles home, always at hand (the block's bar has it while solving).
-  const bar = (
-    <div className="row pz-toolbar">
-      {back}
-      <b>{inSessionBlock(b, session) ? "Today's session" : MODE_LABEL[mode]}</b>
-    </div>
-  );
+  // The frame's bar, always at hand: the way back, what this is, the day's parts and ⚙ (while solving, the block's
+  // bar has the puzzle's number and the track too).
+  const part = mode === 'games' ? 'games' : 'tactics';
+  const name = kindName(mode, b, inSessionBlock(b, session));
+  // (Between two puzzles of a block, its bar as while solving: the next one's number, so nothing changes under you.)
+  const bar =
+    b && b.stage === 'solve' ? (
+      <BlockProgress b={b} current name={name} part={part} back={back} />
+    ) : (
+      <FrameBar part={part} back={back} title={b?.stage === 'summary' ? `${name} · done` : b?.stage === 'breather' ? `${name} · a breather` : name} settings={<PuzzleFrameSettings />} />
+    );
   if (b?.stage === 'summary')
     return (
       <>
@@ -932,23 +928,29 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
   if (b?.stage === 'breather')
     return (
       <>
-      {bar}
-      <div className="panel col breather" style={{ gap: 10 }}>
-        <h2 style={{ margin: 0 }}>Take a breather</h2>
-        <p style={{ margin: 0 }}>
-          <b>{b.reason ? b.reason[0].toUpperCase() + b.reason.slice(1) : 'Time for a pause'}.</b> This is where puzzles turn into guessing, and the urge to win one back makes it worse. Stand up, get some
-          water, come back calm — or stop here. Your misses come back tomorrow, to solve again cold.
-        </p>
-        <div className="row">
-          <button className="primary" onClick={() => setBlock({ ...b, stage: 'summary' })}>
-            End the block here
-          </button>
-          <span className="spacer" />
-          <button className="small ghost" onClick={() => setBlock({ ...b, stage: 'solve', reason: undefined, resumeAt: b.attempts.length })}>
-            Keep going anyway
-          </button>
-        </div>
-      </div>
+        {bar}
+        {/* (In the frame's feedback sheet, as everything that stops a block: what to do, and its buttons at the foot.) */}
+        <FeedbackSheet
+          className="breather"
+          kind="hint"
+          say={<b className="pz-summary-head">Take a breather</b>}
+          main={
+            <>
+              <button className="primary" onClick={() => setBlock({ ...b, stage: 'summary' })}>
+                End the block here
+              </button>
+              <span className="spacer" />
+              <button className="ghost" onClick={() => setBlock({ ...b, stage: 'solve', reason: undefined, resumeAt: b.attempts.length })}>
+                Keep going anyway
+              </button>
+            </>
+          }
+        >
+          <p style={{ margin: 0 }}>
+            <b>{b.reason ? b.reason[0].toUpperCase() + b.reason.slice(1) : 'Time for a pause'}.</b> This is where puzzles turn into guessing, and the urge to win one back makes it worse. Stand up, get some
+            water, come back calm — or stop here. Your misses come back tomorrow, to solve again cold.
+          </p>
+        </FeedbackSheet>
       </>
     );
 
@@ -960,13 +962,13 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
           <b>{scope ? 'Nothing from this game is due now.' : 'Nothing to solve again here today.'}</b>
           <span className="muted small">
             {scope
-              ? 'Its slips come back spaced out: its Win back page says when.'
+              ? 'Its slips come back spaced out: the line at the top of its review says when.'
               : mode === 'games'
                 ? 'Mistakes from the games you review come back here the next day, then spaced out.'
                 : 'Puzzles you miss come back here the next day, then spaced out.'}
           </span>
           <div className="row">
-            {/* (Win back's daily session: nothing to solve, so on to its next step.) */}
+            {/* (Solve again: nothing to solve, so on to its next step.) */}
             {then === 'winback' && session ? (
               <a className="btn primary small" href={sessionHref()} onClick={() => updateSession({ more: false })}>
                 On with today's session →
@@ -1037,7 +1039,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
   const boardMode = pinned.current.mode;
   return (
     <div className="col pz-session" style={{ gap: 8 }}>
-      {b ? <BlockProgress b={b} current={!recorded} review={cur.card} badge={b.run ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} back={back} /> : bar}
+      {b ? <BlockProgress b={b} current={!recorded} name={name} part={part} back={back} /> : bar}
       <PuzzleSolver
         key={`${cur.puzzle.puzzle.id}|${cur.startedAt}|${boardMode}`}
         puzzle={cur.puzzle}
@@ -1055,6 +1057,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
         nextLabel={lastOne ? (b?.size === 1 ? 'Done →' : 'End of the block →') : 'Next puzzle →'}
         saved={kept?.current?.startedAt === cur.startedAt ? kept.current.solver : undefined}
         onKeep={keepCurrent}
+        kicker={<PuzzleKicker review={cur.card} level={b?.run && !cur.card ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} />}
       />
     </div>
   );
@@ -1068,7 +1071,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
 /** A run's puzzle's level, named (and its rating, with ratings shown). */
 const levelBadge = (rating: number, hide: boolean) => `${ratingBand(rating)}${hide ? '' : ` · ${rating}`}`;
 
-function BlockProgress({ b, current, review, badge, back, tools }: { b: Block; current: boolean; review?: TacticCard; badge?: string; back: ReactNode; tools?: ReactNode }) {
+function BlockProgress({ b, current, name, part, back }: { b: Block; current: boolean; name: string; part: 'tactics' | 'games'; back: FrameBack }) {
   const n = b.attempts.length + (current ? 1 : 0);
   const total = b.run ? n : Math.max(b.size, b.attempts.length);
   const wins = b.attempts.filter((a) => a.win).length;
@@ -1078,37 +1081,100 @@ function BlockProgress({ b, current, review, badge, back, tools }: { b: Block; c
   const gone = combo ? lives - combo.left : misses;
   return (
     <>
-      <div className="row puzzle-block-bar">
-        {back}
-        <b>{b.size === 1 ? 'One puzzle' : b.run ? `Puzzle ${n}` : `Puzzle ${Math.min(n, b.size)} of ${b.size}`}</b>
-        {b.run && badge && !review && (
-          <span className="badge" title="A run is Lichess's Puzzle Streak: from beginner level up, harder with every puzzle. It doesn't count toward your Lichess puzzle rating.">
-            {badge}
-          </span>
-        )}
-        {b.run && (
-          <span className="run-lives" title={`${lives} misses end the run: ${lives - gone} left (every ${COMBO_LIFE} clean solves in a row give one back)`} aria-label={`${lives - gone} misses left`}>
-            {Array.from({ length: lives }, (_, i) => (
-              <span key={i} className={i < gone ? 'gone' : ''} />
-            ))}
-          </span>
-        )}
-        {review && (
-          <span className="badge" title={`${review.game ? (review.game.kind === 'punish' ? 'A blunder from your game: find their punishment, then a better move' : 'A mistake from your game') : 'You missed it'} ${fmtDate(review.createdAt)}${review.streak ? ` — solved again ${review.streak}× since` : ''}: solve it from scratch`}>
-            {review.game ? `↻ ${review.game.kind === 'punish' ? 'your blunder' : 'from your game'} vs ${review.game.opponent}` : '↻ one you missed'}
-          </span>
-        )}
-        {b.attempts.length > 0 && (
-          <span className="block-tally" title={`${wins} solved, ${misses} missed`}>
-            <span className="good-text">{wins} ✓</span>
-            {misses > 0 && <span className="bad-text">{misses} ✗</span>}
-          </span>
-        )}
-        {tools}
-      </div>
+      <FrameBar
+        part={part}
+        back={back}
+        title={`${name} · ${b.size === 1 ? 'one puzzle' : b.run ? `Puzzle ${n}` : `${Math.min(n, b.size)} of ${b.size}`}`}
+        extras={
+          <>
+            {b.run && (
+              <span className="run-lives" title={`${lives} misses end the run: ${lives - gone} left (every ${COMBO_LIFE} clean solves in a row give one back)`} aria-label={`${lives - gone} misses left`}>
+                {Array.from({ length: lives }, (_, i) => (
+                  <span key={i} className={i < gone ? 'gone' : ''} />
+                ))}
+              </span>
+            )}
+            {b.attempts.length > 0 && (
+              <span className="block-tally" title={`${wins} solved, ${misses} missed`}>
+                <span className="good-text">{wins} ✓</span>
+                {misses > 0 && <span className="bad-text">{misses} ✗</span>}
+              </span>
+            )}
+          </>
+        }
+        track={total > 1 && !combo ? <BlockTrack b={b} total={total} current={current} wins={wins} misses={misses} /> : undefined}
+        settings={<PuzzleFrameSettings />}
+      />
       {combo && <ComboRow combo={combo} done={!current} lost={gone} />}
-      {total > 1 && !combo && <BlockTrack b={b} total={total} current={current} wins={wins} misses={misses} />}
     </>
+  );
+}
+
+/** What the frame's bar calls a block: the kind of puzzles in it ("Tactics · 3 of 10"). */
+function kindName(mode: PuzzleMode, b: Block | null | undefined, session: boolean): string {
+  if (session) return 'Solve again';
+  if (b?.scope) return "A game's mistakes";
+  if (b?.run) return 'Run';
+  return mode === 'games' ? 'Mistakes' : mode === 'missed' ? 'Missed puzzles' : mode === 'new' ? 'New puzzles' : 'Tactics';
+}
+
+/** Over the puzzle's instructions: where it's from (one you missed, your game), or a run's level. */
+function PuzzleKicker({ review, level }: { review?: TacticCard; level?: string }) {
+  if (review)
+    return (
+      <span
+        className="badge"
+        title={`${review.game ? (review.game.kind === 'punish' ? 'A blunder from your game: find their punishment, then a better move' : 'A mistake from your game') : 'You missed it'} ${fmtDate(review.createdAt)}${review.streak ? ` — solved again ${review.streak}× since` : ''}: solve it from scratch`}
+      >
+        {review.game ? `↻ ${review.game.kind === 'punish' ? 'your blunder' : 'from your game'} vs ${review.game.opponent}` : '↻ one you missed'}
+      </span>
+    );
+  if (level)
+    return (
+      <span className="badge" title="A run is Lichess's Puzzle Streak: from beginner level up, harder with every puzzle. It doesn't count toward your Lichess puzzle rating.">
+        {level}
+      </span>
+    );
+  return null;
+}
+
+/**
+ * ⚙ on a puzzle's bar: how you solve (write the line first, its arrows), your time per puzzle, which thumb; the
+ * rest (where puzzles come from, a block's size, a run's misses) on the Tactics page.
+ */
+function PuzzleFrameSettings() {
+  const settings = useSettings();
+  const phone = useMediaQuery(PHONE_QUERY);
+  return (
+    <FrameSettings label="Puzzle settings">
+      <b className="fb-pop-head">Puzzle settings</b>
+      <label className="check" title="Write your line to the end — your moves and their best replies — before anything is checked (other replies optional); off: move by move, as on Lichess">
+        <input type="checkbox" checked={settings.puzzleWrite} onChange={(e) => void updateSettings({ puzzleWrite: e.target.checked })} />
+        <span>
+          <b>Write the line first.</b> Your moves and their best replies, then check (off: move by move). From the next puzzle.
+        </span>
+      </label>
+      <label className="check" title="Show your line as numbered arrows on the board (off: all in your head)">
+        <input type="checkbox" checked={settings.puzzleArrows} disabled={!settings.puzzleWrite} onChange={(e) => void updateSettings({ puzzleArrows: e.target.checked })} />
+        <span>
+          <b>Arrows.</b> Your line as numbered arrows on the board (off: all in your head).
+        </span>
+      </label>
+      <label className="field small" title="The time you aim to spend per puzzle — pick puzzles hard enough that you solve about 70% within it (Solon: 5–10 min; Studer: go easier past 15)">
+        <span>Time per puzzle</span>
+        <select value={settings.puzzleBudgetMin} onChange={(e) => void updateSettings({ puzzleBudgetMin: Number(e.target.value) })}>
+          {[1, 2, 3, 5, 10, 15].map((m) => (
+            <option key={m} value={m}>
+              {m} min
+            </option>
+          ))}
+        </select>
+      </label>
+      {phone && <ThumbChoice className="small" />}
+      <a className="small" href={href('puzzles')}>
+        More on the Tactics page (where puzzles come from, a block's size, a run's misses)
+      </a>
+    </FrameSettings>
   );
 }
 
@@ -1176,25 +1242,29 @@ function ComboRow({ combo, done, lost }: { combo: ReturnType<typeof runCombo>; d
 }
 
 /**
- * The end of a block: how it went, your misses, and a break before anything else. On a phone its
- * buttons stay at the bottom of the screen, as while solving; what's above them scrolls.
+ * The end of a block: how it went, your misses, and a break before anything else, in the frame's feedback sheet
+ * like every exercise's end: on a phone its buttons stay at the foot of the screen, as while solving (Continue to
+ * today's next part first); what's above them scrolls.
  */
 function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; onAnother: () => void }) {
   const settings = useSettings();
   const nextToday = useTodayNext(b.mode === 'games' ? 'games' : 'tactics');
-  const phone = useMediaQuery(PHONE_QUERY);
-  // Win back's daily session: its block is counted into it here, and its end leads on to the session's
-  // next step (its game to review, or what it won back), not to today's list.
+  // Solve again: its block is counted into it here, and its end leads on to the session's next step (its
+  // endgames to play out, or what it won back), not to today's list.
   const s = useWinbackSession();
   // (Widened, so the guard doesn't narrow this block to never where it isn't the session's.)
   const session = inSessionBlock(b as Block | null, s);
   useEffect(() => {
     recordSessionBlock(b);
   }, [b]);
-  const gameId = session ? sessionGame(s!) : undefined;
-  // (null: no such game, e.g. deleted since.)
-  const game = useLiveQuery(() => (gameId ? db.games.get(gameId).then((g) => g ?? null) : null), [gameId]);
-  const reviewNext = !!game && !s?.skipped && !game.reviewedAt;
+  const sessionEndgames = session ? s!.endgames.join() : '';
+  // The session's endgames still to play (undefined while that's looked up).
+  const endgamesNext = useLiveQuery(async () => {
+    if (!session || !s) return 0;
+    const rows = await db.endgames.bulkGet(s.endgames);
+    return endgamesLeft(s, (id) => (rows.find((r) => r?.id === id)?.lastAt ?? 0) >= s.startedAt).length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, sessionEndgames, s?.skipped?.length]);
   // Another block of your game mistakes (not the session's: it has its own end): how many are still due,
   // as the solver counts them (this block's are done, and due again later).
   const moreDue = useLiveQuery(
@@ -1204,35 +1274,18 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
         : 0,
     [b.mode, session, b.scope],
   );
-  const sessionActions = reviewNext ? (
-    <>
-      <a className="btn primary" href={sessionHref()}>
-        Next: review one game →
-      </a>
-      <button
-        className="ghost"
-        onClick={() => {
-          updateSession({ skipped: true });
-          navigate('winback/session');
-        }}
-      >
-        Skip the game today
-      </button>
-    </>
-  ) : (
-    <a className="btn primary" href={sessionHref()} style={gameId && game === undefined ? { visibility: 'hidden' } : undefined}>
-      See what you won back →
+  const sessionActions = (
+    <a className="btn primary" href={sessionHref()} style={endgamesNext === undefined ? { visibility: 'hidden' } : undefined}>
+      {endgamesNext ? `Next: ${endgamesNext} endgame${endgamesNext === 1 ? '' : 's'} to play out →` : 'See what you won back →'}
     </a>
   );
-  const laidOut = (body: ReactNode, actions: ReactNode) =>
-    phone ? (
-      <div className="pz-summary">
-        {body}
-        <div className="pp-actions pz-summary-actions">{actions}</div>
-      </div>
-    ) : (
-      <>{body}</>
-    );
+  // The end of a block in the frame's feedback sheet, as every exercise's end: how it went (its headline in the
+  // kind's color), the part done and what's next on today's list, and the buttons at its foot (Continue first).
+  const laidOut = (kind: SheetKind, headline: ReactNode, body: ReactNode, actions: ReactNode) => (
+    <FeedbackSheet className="pz-summary-sheet" kind={kind} say={<b className="pz-summary-head">{headline}</b>} main={actions}>
+      {body}
+    </FeedbackSheet>
+  );
   const n = b.attempts.length;
   // The block's numbers count every puzzle; the difficulty advice (a set number of puzzles, not a run,
   // which finds its own level) leaves out the easy warm-up of blocks from before runs.
@@ -1254,21 +1307,21 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
   // Just one puzzle: how it went, and another if you like — no block's worth of numbers or break.
   if (b.size === 1 && n === 1) {
     const a = b.attempts[0];
+    // (On to today's next part first, as at the end of every exercise; another puzzle if you'd like one.)
     const actions = session ? (
       sessionActions
     ) : (
       <>
-        <button className="primary" onClick={onAnother}>
+        <TodayContinue after={b.mode === 'games' ? 'games' : 'tactics'} />
+        <button className="ghost" onClick={onAnother}>
           Another puzzle
         </button>
-        <a className="btn ghost" href={href(b.mode === 'games' ? 'games' : 'puzzles')}>
-          Back to {b.mode === 'games' ? 'Games' : 'Tactics'}
-        </a>
       </>
     );
     return laidOut(
-      <div className="panel col block-summary" style={{ gap: 10 }}>
-        <h2 style={{ margin: 0 }}>{a.win ? (a.soft ? '✓ Solved (soft)' : '✓ Solved') : '✗ Missed'}</h2>
+      a.win ? 'good' : 'bad',
+      a.win ? (a.soft ? '✓ Solved (soft)' : '✓ Solved') : '✗ Missed',
+      <div className="col block-summary" style={{ gap: 10 }}>
         <p className="small" style={{ margin: 0 }}>
           {fmtClock(a.ms)}
           {a.overTime ? ` — over your ${budgetMin} min` : ''}
@@ -1280,7 +1333,7 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           )}
           {!a.win && ' · it comes back from tomorrow, to solve again from scratch'}
         </p>
-        {!phone && <div className="row">{actions}</div>}
+        {!session && <TodayNext after={b.mode === 'games' ? 'games' : 'tactics'} panel button={false} className="pz-part-done" />}
       </div>,
       actions,
     );
@@ -1295,20 +1348,8 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
     sessionActions
   ) : (
     <>
-      {nextToday ? (
-        <a className="btn primary" href={nextToday.href} onClick={nextToday.onClick}>
-          Continue: {nextToday.title} →
-        </a>
-      ) : nextToday === null ? (
-        // (The day is done: its end shows above.)
-        <a className="btn primary" href={href('')}>
-          Home
-        </a>
-      ) : (
-        <a className="btn primary" href={href(games ? 'games' : 'puzzles')} style={{ visibility: 'hidden' }}>
-          Back to {games ? 'Games' : 'Tactics'}
-        </a>
-      )}
+      {/* (Continue: today's next part, the same button at the end of every exercise; Home once the day is done.) */}
+      <TodayContinue after={games ? 'games' : 'tactics'} />
       {nextToday === null && (
         <a className="btn ghost" href={href(games ? 'games' : 'puzzles')}>
           Back to {games ? 'Games' : 'Tactics'}
@@ -1328,18 +1369,17 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
     </>
   );
   return laidOut(
-    <div className="panel col block-summary" style={{ gap: 12 }}>
-      <h2 style={{ margin: 0 }}>
-        {games
-          ? `Done: ${n} mistake${n === 1 ? '' : 's'} from your games`
-          : run
-            ? run.left === 0
-              ? `Run over: ${wins} solved`
-              : `Run ended after ${n} puzzle${n === 1 ? '' : 's'}`
-            : n >= b.size
-              ? 'Block done'
-              : `Block ended after ${n} puzzle${n === 1 ? '' : 's'}`}
-      </h2>
+    games || (!run && n >= b.size) ? 'good' : 'info',
+    games
+      ? `Done: ${n} mistake${n === 1 ? '' : 's'} from your games`
+      : run
+        ? run.left === 0
+          ? `Run over: ${wins} solved`
+          : `Run ended after ${n} puzzle${n === 1 ? '' : 's'}`
+        : n >= b.size
+          ? 'Block done'
+          : `Block ended after ${n} puzzle${n === 1 ? '' : 's'}`,
+    <div className="col block-summary" style={{ gap: 12 }}>
       <div className="grid3 pz-summary-stats">
         {run && <Stat value={topSolved ? levelBadge(topSolved, settings.hideRatings) : '—'} label="Hardest solved" hint="A run gets harder with every puzzle: the hardest one you solved." />}
         {run && <Stat value={run.best} label="Best combo" hint={`Clean solves in a row: the whole line right the first time, within your time. Every ${COMBO_LIFE} gave back a miss.`} />}
@@ -1405,13 +1445,6 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
       </div>
       {/* Today's session: this part done (or how far it is), and the next one (the button is the summary's), or the day's end. */}
       {!session && nextToday !== undefined && <TodayNext after={b.mode === 'games' ? 'games' : 'tactics'} panel button={false} className="pz-part-done" />}
-      {/* (Win back, the beta: back to where your game work is, to see what's won back now. The session shows it at its end.) */}
-      {games && !session && settings.winBackBeta && (
-        <a className="small" href={href('winback')}>
-          See what's won back now →
-        </a>
-      )}
-      {!phone && <div className="row">{actions}</div>}
     </div>,
     actions,
   );
