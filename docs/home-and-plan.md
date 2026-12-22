@@ -21,11 +21,13 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
 - **Today** (Home) — today's session: the three thirds of the 1/3 rule as parts with a number of positions and a
   finish line (`src/lib/dayParts.ts`), each capped so a backlog waits for tomorrow instead of making the day long.
   **Tactics**: a block's worth of puzzles (your block size; "10 puzzles: 3 to solve again, 7 new"), the puzzles you
-  missed that are due first; a run counts its puzzles toward it too. **Your games**: the game mistakes that are due
-  (a block's worth at most), then the game picked to review ("10 mistakes, then the game vs X"; your reviews a day,
-  Settings → Training); with Win back (the beta) on, that's Win back's daily session, *Start*, then *Continue*
-  while it's under way. **Study**: your study focus, the opening moves due (40 at most), then today's new moves (none
-  while more than 60 are due), or the endgames due (3 at most) or the plans to recall (5 at most). A part's size is
+  missed that are due first; a run counts its puzzles toward it too. **Your games**: the Games tab's two paths, in
+  order. *Solve again*, one session: the game mistakes that are due (a block's worth at most), then the endgames from
+  your games that are due (3 at most); then *Review a game*, the game picked to review (your reviews a day, Settings →
+  Training): "5 mistakes, then 2 endgames to solve again, then the game vs X". The row's button says which is next
+  (*Solve again*, then *Review a game*), and its "or" the other one. **Study**: your study focus, the opening moves
+  due (40 at most), then today's new moves (none while more than 60 are due), or the endgames due (3 at most; the
+  classics and your own positions: those from your games are your games' part) or the plans to recall (5 at most). A part's size is
   what's done today plus what's left, so it holds still as you go. A part with nothing to count (nothing due, nothing
   new) is measured by its share of today's planned time instead, as the plan does: your week plan's slots for today,
   else a seventh of your weekly hours, a third each. The time is recorded either way, for the Plan tab and the week's
@@ -33,7 +35,7 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   counted. Today waits until there's a chapter or a game.
   **Time today**, under the head line: 15, 30, 45 or 60 minutes, or *All* (the whole list, as above; the default
   each day). A pick fits every part to it (`fitTo`): a third of the time each, the most overdue first within each
-  (mistakes before the game, reviews before new moves), and what one part doesn't need going to the parts that
+  (mistakes, then your games' endgames, before the game; reviews before new moves), and what one part doesn't need going to the parts that
   still have something to do. So a short day keeps every part, smaller ("5 puzzles", "6 moves"), and the game's
   review waits for a day with room for it (about 12 minutes of the games' share). The parts open at that size: a
   block of that many puzzles or mistakes, a review or Learn of that many moves (the most overdue, whichever
@@ -48,26 +50,28 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   is lit, and one big **Start today's session** (then *Continue: Your games*, or *Resume*) at the foot of the card
   runs the day part after part, "or tap a part to do just that one"; on a computer the rows sit side by side and the
   button is at the top. A row that's done shows a check and keeps its last position, dimmed (kept on this device for
-  the day), with what was done ("10 puzzles · 9 right", "9 of 10 solved again, 1 game reviewed", "7 moves reviewed")
+  the day), with what was done ("10 puzzles · 9 right", "9 of 10 solved again, 1 endgame played, 1 game reviewed", "7 moves reviewed")
   and *More puzzles*, *Another game* or the study topics as its "or" (a block or session still open is there to carry
   on with). With everything done, the card says so, what comes due tomorrow ("Tomorrow: 6 to solve again, 14 opening
   moves due") and that a day off doesn't reset anything.
-  **The end of each part** offers the next: a puzzle block's summary, a training session's end and Win back's
-  session end show the part done ("✓ Tactics done for today · 10 puzzles · 9 right"), what's next with about how long,
+  **The end of each part** offers the next: a puzzle block's summary, a training session's end and Solve again's
+  end show the part done ("✓ Tactics done for today · 10 puzzles · 9 right"), what's next with about how long,
   and *Continue* (the one green button) or *Stop here for now*. A part that isn't finished yet (a run that ended
   early) comes first again ("Finish tactics"). Shorter ends (a game review, an endgame drill) have it in a line: "✓
   Tactics done · Next today …". After the last part, **Done for today**: what each part came to, this week's days, what
   tomorrow holds, and Home.
   Something you started and left (a training session, a puzzle block, an endgame drill) turns its third into
-  Resume. Each third not done yet shows one position on a small board, with what to do there under its line; a tap
-  on either opens it. **Your games**: the first of your game mistakes that's due, as the mistakes solver serves them
-  (the ones you missed in a review first), from your side with your move marked: "Find a better move than
-  26...Qxa4", or for a blunder "How could they punish 26...Qxa4?". **Tactics**: the puzzle on the board of a block
-  you left, else a puzzle you missed that's due again ("Solve again: you missed it on Dec 3", opening a block of the
+  Resume (Solve again's block, or an endgame from your games, is Your games' Resume). Each third not done yet shows
+  one position on a small board, with what to do there under its line; a tap on either opens it. **Your games**: the
+  first of your game mistakes that's due, as the mistakes solver serves them (the ones you missed in a review
+  first), from your side with your move marked: "Find a better move than 26...Qxa4", or for a blunder "How could
+  they punish 26...Qxa4?"; with none due, the first endgame from your games that's due ("Play it out: White to
+  win"). **Tactics**: the puzzle on the board of a block
+  you left, else a puzzle you missed that's due again ("Try it again: you missed it on Dec 3", opening a block of the
   puzzles you missed, since a run mixes nothing in), else the next one Lichess already sent for a block ("Solve this
   one"). Home never asks Lichess for a puzzle just to show one, so with runs (fetched as they go) there's no board
   until something is due. **Study**: a position from your study focus to drill or add to (openings), or an endgame or
-  a pawn structure. A block of Win back's session that you left is Your games' Resume, not Tactics'.
+  a pawn structure.
 - **This week** (Home, under Today) — the days you trained this week as seven squares (today outlined; "4 of 7
   days"), and the week's time split between tactics, your games and study as one bar against the 1/3 rule, with the
   week's time against your weekly hours and the Plan tab for the detail (its per-third targets are unchanged).

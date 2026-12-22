@@ -24,7 +24,9 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   (in the background or by you): an endgame (pieces worth 20 or less, both sides) where you were clearly winning
   (+2.5) and didn't win, from the move where it stopped being simple (under +1.2), or one about level that you lost.
   The tablebase check of your games also catches positions you **resigned** that it says you could hold, and **draws
-  agreed** in won ones (a game lost on time isn't one). A position from your game says how long you had on your clock
+  agreed** in won ones (a game lost on time isn't one). They're your games' part: they come due in the Games tab's
+  *Solve again* (after your game mistakes, 3 a day at most, fitted to Home's Time today), count toward Today's games
+  part and not its study part, and Next in one of them goes on with that session. A position from your game says how long you had on your clock
   there, and after the try asks **what went wrong and what the plan is**: your note is shown before you play it next
   time. **Your positions**: add one from a video, a book or a lesson (*+ Add a position*): paste a FEN, a Lichess
   analysis link or a PGN from the position, or set it up on a board (pick a piece, tap squares); say what the side
