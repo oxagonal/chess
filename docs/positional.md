@@ -25,7 +25,7 @@ strong game with your pawns through, guessing your moves.
   (`src/lib/structureSearch.ts`). Above them, what each side did in the next 8 moves of those games: the pawn
   moves (the breaks and levers) and the squares the pieces went to, each with how many games and the score of
   the side that played it. Tap a game for its position at the structure and the moves after it. The same
-  search runs on any position in the builder's *Similar games* pane (on a computer, add it from a pane's **+**).
+  search runs on any position in the builder's and the game review's *Similar games* pane (on a computer, add it from a pane's **+**; in a game review on a phone it's the *Similar* tab, beside the explorer).
   **Practice** comes first on each card: **Play a strong game through** opens the closest of those games you
   haven't played yet (the same pawns exactly before a near variant) on the model game page, played for you up to
   where the structure appears; then you guess your side's moves (a wrong guess shows the game's move), and at the
