@@ -20,7 +20,7 @@ import { modelGameHref } from './ModelGames';
 import type { ModelGame } from '../lib/modelGames';
 
 /** A strong game played through: kept as a model game (once), then opened to guess your moves. */
-async function playThrough(color: Color, structure: string, m: StructureMatch) {
+export async function playThrough(color: Color, structure: string, m: StructureMatch) {
   const g = structureModelGame(color, structure, m.game, m.sans);
   if (!(await db.modelGames.get(g.id))) await db.modelGames.put(g);
   window.location.hash = modelGameHref(g.id);
@@ -176,12 +176,13 @@ function GameRow({ m, you, open, onToggle, played, onPlay }: { m: StructureMatch
   );
 }
 
-export function StructureSearch({ structure, pos, you, only }: { structure: string; pos: Position; you: Color; /** Just the button to play the next one through, or just what they did and the games. */ only?: 'practice' | 'games' }) {
+/**
+ * The strong games with a structure (the structure index), matched to your position, the ones you've played
+ * through, and the next to play: the closest of these pawns exactly (else a near variant) not played through yet.
+ */
+export function useStrongGames(structure: string, pos: Position, you: Color) {
   const [games, setGames] = useState<StructureGame[]>();
   const [error, setError] = useState<string>();
-  const [open, setOpen] = useState<number>();
-  const [more, setMore] = useState(false);
-  const [planOpen, setPlanOpen] = useState(false);
   useEffect(() => {
     let off = false;
     setGames(undefined);
@@ -201,6 +202,18 @@ export function StructureSearch({ structure, pos, you, only }: { structure: stri
   const exact = useMemo(() => matches?.filter((m) => !m.distance) ?? [], [matches]);
   // What was played next: in the games with exactly these pawns, or the near ones too when there are few.
   const ideas = useMemo(() => (matches ? nextIdeas(exact.length >= 8 ? exact : matches) : undefined), [matches, exact]);
+  const playedOf = (m: StructureMatch) => played.get(`lumbra:${m.game[0]}`);
+  const next = matches && [...exact, ...matches].find((m) => !playedOf(m)?.studiedAt);
+  const tally = practiceTally(playedRows ?? []);
+  const ideaGames = exact.length >= 8 ? exact.length : (matches?.length ?? 0);
+  return { matches, exact, ideas, ideaGames, error, next, tally, playedOf, playedRows };
+}
+
+export function StructureSearch({ structure, pos, you, only }: { structure: string; pos: Position; you: Color; /** Just the button to play the next one through, or just what they did and the games. */ only?: 'practice' | 'games' }) {
+  const [open, setOpen] = useState<number>();
+  const [more, setMore] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
+  const { matches, exact, ideas, ideaGames, error, next, tally, playedOf } = useStrongGames(structure, pos, you);
   if (error) return <div className="muted small">{only === 'practice' ? 'The strong games with these pawns aren’t reachable right now (offline?), so there’s nothing to play through yet.' : error}</div>;
   if (!matches) return <div className="muted small">Looking for strong games with these pawns…</div>;
   if (!matches.length)
@@ -208,11 +221,6 @@ export function StructureSearch({ structure, pos, you, only }: { structure: stri
   const me = you === 'white' ? 'White' : 'Black';
   const them = you === 'white' ? 'Black' : 'White';
   const shown = more ? matches.slice(0, 30) : matches.slice(0, 6);
-  const playedOf = (m: StructureMatch) => played.get(`lumbra:${m.game[0]}`);
-  // The next to play: the closest of these pawns exactly (else a near variant) you haven't played through.
-  const next = [...exact, ...matches].find((m) => !playedOf(m)?.studiedAt);
-  const tally = practiceTally(playedRows ?? []);
-  const ideaGames = exact.length >= 8 ? exact.length : matches.length;
   const findPlan = only === 'practice' && ideas && (
     planOpen ? (
       <FindPlan pos={pos} you={you} ideas={ideas} total={ideaGames} onClose={() => setPlanOpen(false)} />

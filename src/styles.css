@@ -3528,3 +3528,29 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
   .whys-reasons { gap: 4px; }
   .whys-reasons .chip { min-height: 30px; padding: 3px 9px; font-size: 12.5px; }
 }
+
+/* ---------- Positional's project ---------- */
+.pp-card { border-color: #3c5a30; }
+.pp-head { display: flex; gap: 12px; align-items: flex-start; }
+.pp-board { flex: none; border-radius: 4px; overflow: hidden; }
+.pp-name { font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
+.pp-step { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--border-soft); }
+.pp-step:last-child { border-bottom: none; }
+.pp-step.done .small:not(.muted) { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
+.pp-step.next .small:not(.muted) { font-weight: 650; }
+.pp-check { flex: none; width: 1.2em; text-align: center; color: var(--muted); }
+.pp-step.done .pp-check { color: var(--good); }
+.pp-step.next .pp-check { color: var(--accent); }
+.pp-next > button { align-self: flex-start; }
+.pp-trend { width: 100%; max-width: 520px; height: auto; display: block; }
+.pp-trend .pp-axis { stroke: var(--border); stroke-width: 1; }
+.pp-trend .pp-grid { stroke: var(--border-soft); stroke-width: 1; stroke-dasharray: 2 3; }
+.pp-trend .pp-start { stroke: var(--accent2); stroke-width: 1; stroke-dasharray: 3 3; }
+.pp-trend .pp-line { fill: none; stroke: var(--warn); stroke-width: 2; stroke-linejoin: round; }
+.pp-trend .pp-dot { fill: var(--warn); }
+.pp-trend .pp-tick { fill: var(--muted); font-size: 9px; }
+.pp-losses > summary { cursor: pointer; color: var(--accent2); }
+.pp-open { align-self: flex-start; text-align: left; white-space: normal; max-width: 100%; }
+.struct-card.in-project { overflow: visible; }
+.struct-card.in-project > .struct-body { padding: 4px 0 0; }
+.struct-others > summary { cursor: pointer; padding: 4px 0; }
