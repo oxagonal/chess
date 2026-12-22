@@ -21,7 +21,7 @@ import { clock as fmtClock } from '../lib/quickReview';
 import { MISS_REASONS, type MissReason } from '../lib/tacticCards';
 import { parseSquare } from 'chessops/util';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
-import { typingIn } from '../lib/typing';
+import { onControl, typingIn } from '../lib/typing';
 import { lookAhead, onlyMoveIn } from '../services/tactics';
 
 const LICHESS = 'https://lichess.org';
@@ -47,8 +47,50 @@ export interface SolverSnapshot {
   better?: 'todo' | 'active' | 'done';
 }
 
-/** The long "how to write your line" is for the first puzzle of the session; after that, a line. */
+/**
+ * The long "how to write your line" is for the first puzzle of a sitting; after that, a line with ⓘ. A sitting
+ * is kept on the device (a phone reloads a page it put away, which mustn't bring the how-to back mid-run), and
+ * once you've checked WRITE_HOW_TO_UNTIL written lines it's never long again.
+ */
+export const WRITE_HOW_TO_UNTIL = 20;
+const TOLD_KEY = 'tabiya:toldHowToWrite';
+const SITTING_MS = 6 * 3600_000;
 let toldHowToWrite = false;
+function toldThisSitting(): boolean {
+  if (toldHowToWrite) return true;
+  try {
+    return Date.now() - Number(localStorage.getItem(TOLD_KEY) || 0) < SITTING_MS;
+  } catch {
+    return false;
+  }
+}
+function markTold() {
+  toldHowToWrite = true;
+  try {
+    localStorage.setItem(TOLD_KEY, String(Date.now()));
+  } catch {
+    /* private mode: this page's memory only */
+  }
+}
+
+/** The how-to once you've had it: one line, the rest behind ⓘ. */
+function HowToLine({ side }: { side: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <b>{side} to play</b> · write your whole line, then check it{' '}
+      <button className="how-to-i" onClick={() => setOpen((o) => !o)} aria-expanded={open} title="How writing your line works">
+        ⓘ
+      </button>
+      {open && (
+        <div className="small how-to-more">
+          Tap or drag each move as things stand in your line: the board stays on the puzzle. Write your moves and their best replies until the
+          outcome is clear; other replies are optional. Nothing is checked until you say so.
+        </div>
+      )}
+    </>
+  );
+}
 
 /** The puzzle's game as a tree, up to the opponent's move that sets it up. */
 function buildTree(p: LichessPuzzle) {
@@ -215,8 +257,12 @@ export function PuzzleSolver({
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const later = (f: () => void, ms: number) => timers.current.push(setTimeout(f, ms));
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  // The whole how-to the first time; after that, a line.
-  const [howTo] = useState(() => !toldHowToWrite);
+  // The whole how-to the first time; after that, a line (ⓘ for the rest). How many lines you've checked is read
+  // when the instructions come up (settings are still loading on the first render).
+  // (Whether you've had it this sitting is read once, at the first render, before anything marks it.)
+  const [told] = useState(toldThisSitting);
+  const linesDone = useRef(0);
+  linesDone.current = settings.writeLinesDone ?? 0;
   const side = you === 'white' ? 'White' : 'Black';
   /**
    * Once it's over, playing on: where the side that solved has only one good move (Stockfish's best, every
@@ -254,10 +300,11 @@ export function PuzzleSolver({
 
   // The opponent's move that sets it up, then your turn. (Picked up again: straight where you were.)
   useEffect(() => {
-    if (mode === 'write') toldHowToWrite = true;
+    if (mode === 'write') markTold();
     if (restored && restored.phase === 'done') return setFeedback(doneFeedback());
     const t = setTimeout(
       () => {
+        const howTo = !told && linesDone.current < WRITE_HOW_TO_UNTIL;
         if (!restored) setCursor((c) => (c === built.beforeId ? startId : c));
         setFeedback({
           kind: failed.current ? 'bad' : 'info',
@@ -267,9 +314,7 @@ export function PuzzleSolver({
               {mode === 'write' ? ' Tap or drag their moves.' : ''}
             </>
           ) : mode === 'write' && !howTo ? (
-            <>
-              Your turn ({side}). <b>Write your whole line, then Check.</b>
-            </>
+            <HowToLine side={side} />
           ) : mode === 'write' && phone ? (
             <>
               Your turn ({side}). <b>Write your line to the end</b> — tap or drag each move as things stand in your line (the board stays put).
@@ -419,6 +464,9 @@ export function PuzzleSolver({
     return ok;
   };
   const check = async () => {
+    // (Counted toward keeping the how-to short for good.)
+    const done = settings.writeLinesDone ?? 0;
+    if (done < WRITE_HOW_TO_UNTIL) void updateSettings({ writeLinesDone: done + 1 });
     const g = gradeWritten(tree, startId, solution);
     if (!g.win && g.wrongAt?.yours && g.wrongAt.nodeId === startId && judgeAlt) {
       const first = tree.children(startId).find((k) => k.tags.includes('mine'));
@@ -749,14 +797,20 @@ export function PuzzleSolver({
     setCursor(parent);
     bump();
   };
-  const nav = useRef({ back, forward, takeBack: takeBackMove });
-  nav.current = { back, forward, takeBack: takeBackMove };
+  // The keys every board screen shares (lib/boardKeys, ? lists them). Enter, Home, End and s are set further
+  // down, once what they press is known.
+  const nav = useRef({ back, forward, takeBack: takeBackMove, first: () => {}, last: () => {}, enter: () => {}, solution: () => {} });
+  nav.current = { ...nav.current, back, forward, takeBack: takeBackMove };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
       if (e.key === 'ArrowLeft') nav.current.back();
       else if (e.key === 'ArrowRight') nav.current.forward();
       else if (e.key === 'Backspace' || e.key === 'Delete') nav.current.takeBack();
+      else if (e.key === 'Home') nav.current.first();
+      else if (e.key === 'End') nav.current.last();
+      else if (e.key === 'Enter' && !onControl(e.target)) nav.current.enter();
+      else if (e.key === 's' || e.key === 'S') nav.current.solution();
       else return;
       e.preventDefault();
     };
@@ -915,8 +969,8 @@ export function PuzzleSolver({
     </button>
   );
   const checkBtn = mode === 'write' && phase === 'solve' && (
-    <button className="primary" disabled={!writtenMain.length || checking} onClick={check} title="When you've written your line to the end">
-      {phone ? 'Check' : 'Check my solution'}
+    <button className="primary" disabled={!writtenMain.length || checking} onClick={check} title="When you've written your line to the end (Enter)">
+      {phone ? 'Check' : 'Check my line'}
     </button>
   );
   const showSolutionBtn = phase === 'solve' && !confirmGiveUp && (
@@ -977,6 +1031,17 @@ export function PuzzleSolver({
     !!takeBack && { id: 'takeback', label: 'Take back this move and what follows (Backspace)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: !hasMine, onClick: () => nav.current.takeBack() },
     !!showSolutionBtn && { id: 'solution', label: 'Show the solution (it counts as a miss)', short: 'Solution', icon: ACTION_ICONS.solution, side: true, onClick: () => setConfirmGiveUp(true) },
   ];
+  // Enter presses the main button of the moment, as the phone's bar has it: Check, then Replay, Better move or Next.
+  nav.current.enter = () => {
+    const main = phoneActions.find((a): a is BoardAction => !!a && !!a.primary);
+    if (main && !main.disabled) main.onClick?.();
+  };
+  nav.current.solution = () => showSolutionBtn && setConfirmGiveUp(true);
+  // (While solving, Home is the puzzle's position: the game's start would leave End nowhere to go back to.)
+  nav.current.first = () => go(phase === 'done' ? tree.root : startId);
+  nav.current.last = () => {
+    if (stripLine.length) go(stripLine[stripLine.length - 1].id);
+  };
   // (Only a Lichess puzzle is on Lichess: not a position from your game.)
   const lichessLink = /^[A-Za-z0-9]{5}$/.test(p.id) && (
     <a className="btn small" href={`${LICHESS}/training/${p.id}`} target="_blank" rel="noreferrer">
@@ -1177,8 +1242,14 @@ export function PuzzleSolver({
               </div>
             )}
         <div className="pp-info" ref={infoRef}>
-          {/* The instructions step aside once you've started writing: room for your line. */}
+          {/* The instructions step aside once you've started writing: room for your line, and (compact buttons) the
+              check as a button you can't miss, under your thumb rather than a small icon at the strip's end. */}
           {!(mode === 'write' && phase === 'solve' && writtenMain.length > 0 && feedback?.kind === 'info') && feedbackEl}
+          {compact && !!checkBtn && writtenMain.length > 0 && !confirmGiveUp && (
+            <button className="primary pp-check" disabled={checking} onClick={check} title="When you've written your line to the end (Enter)">
+              Check my line ✓
+            </button>
+          )}
           {error && <div className="error small">{error}</div>}
           <div className="pp-tree">{treeEl}</div>
           {/* (Replaying the solution: room for what to do; why you missed it comes back after.) */}

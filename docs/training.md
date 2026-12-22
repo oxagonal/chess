@@ -21,11 +21,14 @@ How your moves are learned and reviewed.
   moves you play at once — in the first quarter of the time, 2 s at most — that are already in regular reviews
   and that you didn't miss last time; never right after a miss or while a move is still being learned.
   By default a session goes straight on to the next line (it still stops after a miss, for your note) and
-  plays the moves you've already played in it for you (⚙ Auto-advance, Skip repeats). Which of your moves a
-  review asks is a three-way choice in ⚙: **All moves** (every one, from move 1 to the end of the branch),
-  **Skip repeats** (the default), or **Due only**: only the due moves are asked, the rest of the line plays
-  itself quickly up to them, and the line stops after the last due move in its branch (several due in one
-  branch come in one line), to get through a pile. Whichever you pick, a move you've never learned is shown first
+  asks only your due moves (⚙ Auto-advance, Due only). Which of your moves a review asks is a three-way choice
+  in ⚙: **All moves** (every one, from move 1 to the end of the branch), **Skip repeats** (moves you've played
+  this session are played for you), or **Due only** (the default): only the due moves are asked, the rest of the
+  line plays itself quickly up to them, so you still see the moves that lead there, and the line stops after the
+  last due move in its branch (several due in one branch come in one line). A review has the choice on its
+  screen too, as one switch beside *About this session*: **Play the whole line myself** (Skip repeats), from the
+  next line on. Keys on a computer: ← → look back through the line and come back, Home and End go to its start
+  and back to where you are, h shows the move, Enter is Continue at a line's end. Whichever you pick, a move you've never learned is shown first
   (then replayed from memory at the line's end), never asked cold: drilling a line you just added teaches its new
   moves. It keeps your place:
   leave it for another tab, press Back or reload, and its address picks it up where you were (End asks first

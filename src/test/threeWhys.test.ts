@@ -42,6 +42,9 @@ describe('3×3 review', () => {
     expect(isDone({ note: 'a', wrong: 'b' })).toBe(false);
     expect(isDone({ note: 'a', wrong: 'b', works: 'c' })).toBe(true);
     expect(isDone({ skipped: true })).toBe(true);
+    // A reason tapped answers why it isn't ideal (the words under it are optional).
+    expect(isDone({ note: 'a', reason: 'calc', works: 'c' })).toBe(true);
+    expect(isDone({ note: 'a', reason: 'calc' })).toBe(false);
   });
 
   it('puts the whys under the move, with next time', () => {
@@ -49,6 +52,8 @@ describe('3×3 review', () => {
       "Why I played Rb8: defend b4\nWhy it's not ideal: too passive\nWhy Ra2 is better: wins b2 by force\nNext time: look for attacking moves first",
     );
     expect(thoughtText({ dropped: true }, 'Rb8')).toBeUndefined();
+    expect(thoughtText({ reason: 'defence' }, 'Rb8')).toBe("Why it's not ideal: Missed their reply");
+    expect(thoughtText({ reason: 'calc', wrong: 'missed Qxb2' }, 'Rb8')).toBe("Why it's not ideal: Miscalculated. missed Qxb2");
   });
 
   it('keeps what you wrote on either device when they sync', () => {

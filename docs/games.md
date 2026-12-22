@@ -36,7 +36,11 @@ Downloading your games, and reviewing them.
   **3×3** (after Noël Studer, part of the quick review): the moments of a game — every mistake and blunder of
   yours (a cleaner game makes up three with its biggest inaccuracies), or a move you pick because something
   felt wrong (take one out with *Not this moment*) — and three whys at
-  each: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. One
+  each: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. Why isn't
+  it ideal is a tap first: didn't see it, missed their reply, miscalculated, stopped too soon, misjudged it, too
+  fast, no time (two rows on a phone), with a few words under it optional (the reason alone answers it, and shows
+  under the move in the scoresheet); the reason's tip is then one tap away
+  as your *Next time I will…* (as a miss's reason is in puzzles, and a missed mistake's puzzle shows it). One
   line says how long you took over the move and what Stockfish preferred. Can't see why the better move is
   better? Skip it: a wrong lesson is worse than none. While you answer, Stockfish's lines wait (your own thinking
   first), until the moment's questions are done; *Show Stockfish's lines* brings them now. What you write saves as you type and shows under the move

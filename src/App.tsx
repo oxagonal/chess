@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { KeysHelp } from './components/KeysHelp';
 import { db } from './db/db';
 import { endgameDue } from './services/exercises';
 import { currentTrainSession } from './services/trainSession';
@@ -301,6 +302,7 @@ export function App() {
         </ErrorBoundary>
       </main>
       <BoardLayoutAsk />
+      <KeysHelp />
     </div>
   );
 }

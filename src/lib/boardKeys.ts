@@ -1,0 +1,75 @@
+/**
+ * The keys of the board screens, in one place: the same key does the same thing wherever it works (← → step,
+ * Home End to the ends, Enter goes on), and ? lists them (components/KeysHelp). Each screen handles its own;
+ * this is what they promise, so a key added to a screen goes here too.
+ */
+export type KeyScreen = 'builder' | 'review' | 'puzzle' | 'train' | 'endgame';
+
+export interface KeyRow {
+  keys: string[];
+  what: string;
+}
+
+export const BOARD_KEYS: { screen: KeyScreen; title: string; rows: KeyRow[] }[] = [
+  {
+    screen: 'puzzle',
+    title: 'A puzzle',
+    rows: [
+      { keys: ['←', '→'], what: 'Step back and forward' },
+      { keys: ['Home', 'End'], what: 'The puzzle’s position (once it’s over, the game’s start), the end of your line' },
+      { keys: ['Backspace'], what: 'Take back the move you wrote' },
+      { keys: ['Enter'], what: 'Check your line, then the next puzzle (or Replay the solution)' },
+      { keys: ['s'], what: 'Show the solution (it asks first)' },
+    ],
+  },
+  {
+    screen: 'train',
+    title: 'Opening training',
+    rows: [
+      { keys: ['←', '→'], what: 'Look back through the line, and come back' },
+      { keys: ['Home', 'End'], what: 'The line’s start, back to where you are' },
+      { keys: ['h'], what: 'Show the move' },
+      { keys: ['Enter'], what: 'Continue, at a line’s end' },
+    ],
+  },
+  {
+    screen: 'review',
+    title: 'A game’s review',
+    rows: [
+      { keys: ['←', '→'], what: 'Step back and forward' },
+      { keys: ['Home', 'End'], what: 'The game’s start and end' },
+      { keys: ['x'], what: 'Flip the board' },
+      { keys: ['Esc'], what: 'Back to the game from a line you tried' },
+    ],
+  },
+  {
+    screen: 'builder',
+    title: 'The builder',
+    rows: [
+      { keys: ['←', '→'], what: 'Step back and forward' },
+      { keys: ['Home', 'End'], what: 'The start, the end of the line' },
+      { keys: ['x'], what: 'Flip the board' },
+    ],
+  },
+  {
+    screen: 'endgame',
+    title: 'An endgame',
+    rows: [
+      { keys: ['←', '→'], what: 'Step back and forward' },
+      { keys: ['Home', 'End'], what: 'The start, the end of the line' },
+    ],
+  },
+];
+
+/** Which board screen an address is (`#/games/<id>`, `#/puzzles?go=…`), for ? to list its keys first. */
+export function keyScreen(hash: string): KeyScreen | undefined {
+  const [path, query = ''] = hash.replace(/^#\/?/, '').split('?');
+  const [top, sub] = path.split('/');
+  const q = new URLSearchParams(query);
+  if (top === 'train') return 'train';
+  if (top === 'repertoire' && sub) return 'builder';
+  if (top === 'games' && sub) return 'review';
+  if ((top === 'puzzles' && q.has('go')) || (top === 'mistakes' && q.has('start'))) return 'puzzle';
+  if (top === 'endgames' && q.has('drill')) return 'endgame';
+  return undefined;
+}

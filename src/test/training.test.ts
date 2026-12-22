@@ -184,7 +184,7 @@ describe('moves you never learned that reviews had you play', () => {
 });
 
 describe('training options by default', () => {
-  it('has Auto-advance and Skip repeats on, unless you turned them off', async () => {
+  it('has Auto-advance on and asks only the due moves, unless you chose otherwise', async () => {
     // Someone who changed other settings but never these gets the new defaults.
     await updateSettings({ newPerDay: 20 });
     let s = await getSettings();
@@ -192,7 +192,7 @@ describe('training options by default', () => {
     await updateSettings({ trainAutoNext: false });
     s = await getSettings();
     expect([s.trainAutoNext, s.trainSkipRepeats]).toEqual([false, true]);
-    expect(s.trainMoves).toBe('skip');
+    expect(s.trainMoves).toBe('due');
     // Skip repeats turned off before there were three choices: all moves.
     await updateSettings({ trainSkipRepeats: false });
     expect((await getSettings()).trainMoves).toBe('all');

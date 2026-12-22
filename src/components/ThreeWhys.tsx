@@ -10,7 +10,7 @@ import { db } from '../db/db';
 import { moveNumberPrefix, playSan, playUci } from '../lib/chess';
 import { formatMoveTime } from '../lib/clocks';
 import { formatEvalShort, JUDGEMENT_GLYPH, type Score } from '../lib/review';
-import type { Moment, MomentThought } from '../lib/threeWhys';
+import { WHY_REASONS, type Moment, type MomentThought, type WhyReason } from '../lib/threeWhys';
 import type { StoredGame } from '../lib/types';
 import type { Position } from 'chessops/chess';
 import type { NoteMove } from '../lib/noteMoves';
@@ -156,8 +156,33 @@ export function ThreeWhys({
     return { bases: after ? [after, pos] : [pos], game: positions };
   }, [pos, played, positions]);
 
+  // What went wrong, in a tap (Why isn't it ideal?): words under it are optional. Its tip is a ready answer to
+  // Next time I will… (one tap to use it).
+  const [reason, setReason] = useState<WhyReason | undefined>(t.reason);
+  const pick = (r: WhyReason) => {
+    const v = reason === r ? undefined : r;
+    setReason(v);
+    save({ reason: v, ...(!t.better && best ? { better: best } : {}) });
+  };
+  const reasonChips = (
+    <div className="row whys-reasons" role="group" aria-label="What went wrong">
+      {WHY_REASONS.map((r) => (
+        <button key={r.key} className={`small chip ${reason === r.key ? 'active' : ''}`} aria-pressed={reason === r.key} aria-label={r.label} title={`${r.label}. ${r.tip}`} onMouseDown={keepFocus} onClick={() => pick(r.key)}>
+          {r.short}
+        </button>
+      ))}
+    </div>
+  );
+  const tip = reason && WHY_REASONS.find((r) => r.key === reason)?.tip;
+  const useTip = tip && !drafts.next.trim() && (
+    <button className="linklike small whys-tip" onMouseDown={keepFocus} onClick={() => edit('next', tip)} title="Put this in Next time I will…">
+      Use: “{tip}”
+    </button>
+  );
+  const answered = (f: Field) => !!drafts[f].trim() || (f === 'wrong' && !!reason);
+
   // One question at a time: the first one not answered yet.
-  const [step, setStep] = useState(() => Math.max(0, FIELDS.findIndex((f) => !(t[f] ?? '').trim())));
+  const [step, setStep] = useState(() => Math.max(0, FIELDS.findIndex((f) => !(t[f] ?? '').trim() && !(f === 'wrong' && t.reason))));
   const box = useRef<HTMLTextAreaElement>(null);
   const goStep = (i: number) => {
     flush();
@@ -233,11 +258,13 @@ export function ThreeWhys({
               {step === 0 && notThis}
               {step === 2 && skip("Can't see why? Skip it")}
             </div>
+            {q.field === 'wrong' && reasonChips}
             <textarea
               id={`why-${m.ply}`}
               ref={box}
               className="whys-box"
-              rows={2}
+              rows={q.field === 'wrong' ? 1 : 2}
+              placeholder={q.field === 'wrong' ? 'A few words (optional)' : undefined}
               value={drafts[q.field]}
               // The keyboard's return key goes on to the next question (answers are a line or two).
               enterKeyHint={step < questions.length - 1 ? 'next' : 'done'}
@@ -250,6 +277,7 @@ export function ThreeWhys({
               onChange={(e) => edit(q.field, e.target.value)}
               onBlur={flush}
             />
+            {q.field === 'next' && useTip}
           </>
         )}
         <div className="row small whys-foot">
@@ -258,7 +286,7 @@ export function ThreeWhys({
               {questions.map((x, i) => (
                 <button
                   key={x.field}
-                  className={`whys-step ${i === step ? 'on' : ''} ${drafts[x.field].trim() ? 'filled' : ''}`}
+                  className={`whys-step ${i === step ? 'on' : ''} ${answered(x.field) ? 'filled' : ''}`}
                   aria-label={`Question ${i + 1}: ${x.text}`}
                   aria-current={i === step ? 'step' : undefined}
                   title={x.text}
@@ -288,17 +316,25 @@ export function ThreeWhys({
       {head}
       {skipped ||
         questions.map((q) => (
-          <NoteBox
-            key={q.field}
-            className="whys-box"
-            placeholder={q.text}
-            value={drafts[q.field]}
-            onChange={(v) => edit(q.field, v)}
-            onBlur={flush}
-            ctx={noteCtx}
-            orientation={orientation}
-            onShow={onShowMove}
-          />
+          <div key={q.field} className="col whys-field">
+            {q.field === 'wrong' && (
+              <>
+                <span className="small muted">{q.text}</span>
+                {reasonChips}
+              </>
+            )}
+            <NoteBox
+              className="whys-box"
+              placeholder={q.field === 'wrong' ? 'A few words (optional)' : q.text}
+              value={drafts[q.field]}
+              onChange={(v) => edit(q.field, v)}
+              onBlur={flush}
+              ctx={noteCtx}
+              orientation={orientation}
+              onShow={onShowMove}
+            />
+            {q.field === 'next' && useTip}
+          </div>
         ))}
       <div className="row small whys-foot">
         {!t.skipped && skip(`Can't see why ${better ?? 'it'}'s better? Skip it`)}

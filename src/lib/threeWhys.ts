@@ -12,14 +12,15 @@ import { swings, type GameReview, type Judgement } from './review';
 /** What went wrong in your thinking at a moment (one tap). */
 export type WhyReason = 'unseen' | 'defence' | 'calc' | 'short' | 'eval' | 'rushed' | 'time';
 
-export const WHY_REASONS: { key: WhyReason; label: string; tip: string }[] = [
-  { key: 'unseen', label: "Didn't see it", tip: 'Before you move, look at your candidates: every check, capture, threat and pawn break — yours first.' },
-  { key: 'defence', label: 'Missed their reply', tip: "Before you move, ask what your opponent will do after it: their checks, captures and threats." },
-  { key: 'calc', label: 'Miscalculated', tip: 'Calculate to the end of the line, one move at a time, and picture each position before going on.' },
-  { key: 'short', label: "Didn't calculate far enough", tip: "Don't stop at a capture or a check: go on until nothing hangs and they have no checks, captures or threats left, then judge the position." },
-  { key: 'eval', label: 'Misjudged it', tip: 'At the end of a line, count the material and look for their counterplay before calling it good.' },
-  { key: 'rushed', label: 'Played too fast', tip: 'At a critical moment (a capture, a check, a change in the pawns), slow down and look at your candidates.' },
-  { key: 'time', label: 'Short of time', tip: 'Spend less early on: keep time for the critical moments (and play faster in the opening you know).' },
+/** `short`: the chip's word or two, where a phone has two rows for all of them. */
+export const WHY_REASONS: { key: WhyReason; label: string; short: string; tip: string }[] = [
+  { key: 'unseen', label: "Didn't see it", short: "Didn't see it", tip: 'Before you move, look at your candidates: every check, capture, threat and pawn break — yours first.' },
+  { key: 'defence', label: 'Missed their reply', short: 'Missed their reply', tip: "Before you move, ask what your opponent will do after it: their checks, captures and threats." },
+  { key: 'calc', label: 'Miscalculated', short: 'Miscalculated', tip: 'Calculate to the end of the line, one move at a time, and picture each position before going on.' },
+  { key: 'short', label: "Didn't calculate far enough", short: 'Stopped too soon', tip: "Don't stop at a capture or a check: go on until nothing hangs and they have no checks, captures or threats left, then judge the position." },
+  { key: 'eval', label: 'Misjudged it', short: 'Misjudged it', tip: 'At the end of a line, count the material and look for their counterplay before calling it good.' },
+  { key: 'rushed', label: 'Played too fast', short: 'Too fast', tip: 'At a critical moment (a capture, a check, a change in the pawns), slow down and look at your candidates.' },
+  { key: 'time', label: 'Short of time', short: 'No time', tip: 'Spend less early on: keep time for the critical moments (and play faster in the opening you know).' },
 ];
 
 /** What you wrote at one moment of a game (by its move's index on the game). */
@@ -89,9 +90,9 @@ export function pickMoments(review: GameReview | undefined, you: Color, thinking
   return [...chosen.values()].sort((a, b) => a.ply - b.ply);
 }
 
-/** All three whys answered — or skipped, as one you can't learn from yet. */
+/** All three whys answered (a reason tapped answers why it isn't ideal) — or skipped, as one you can't learn from yet. */
 export function isDone(t: MomentThought | undefined): boolean {
-  return !!t && (!!t.skipped || !!(t.note?.trim() && t.wrong?.trim() && t.works?.trim()));
+  return !!t && (!!t.skipped || !!(t.note?.trim() && (t.wrong?.trim() || t.reason) && t.works?.trim()));
 }
 
 /** What you wrote at a moment, for the scoresheet (under the move, like a comment). */
@@ -99,7 +100,8 @@ export function thoughtText(t: MomentThought | undefined, played: string, best?:
   if (!t) return undefined;
   const parts = [
     t.note?.trim() && `Why I played ${played}: ${t.note.trim()}`,
-    t.wrong?.trim() && `Why it's not ideal: ${t.wrong.trim()}`,
+    (t.wrong?.trim() || t.reason) &&
+      `Why it's not ideal: ${[t.reason && WHY_REASONS.find((r) => r.key === t.reason)?.label, t.wrong?.trim()].filter(Boolean).join('. ')}`,
     t.works?.trim() && `Why ${best ?? 'the better move'} is better: ${t.works.trim()}`,
     t.next?.trim() && `Next time: ${t.next.trim()}`,
   ].filter(Boolean);

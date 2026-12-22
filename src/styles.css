@@ -3498,3 +3498,33 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .eg-fold-head:focus-visible { outline: 2px solid var(--accent2); outline-offset: 4px; border-radius: 6px; }
 .eg-fold-chev { color: var(--muted); font-size: 14px; width: 14px; text-align: center; }
 .eg-fold:not(.open) { gap: 0; }
+
+/* Puzzles, writing your line: the how-to in a line once you've had it (ⓘ for the rest), and on a phone with
+   compact buttons, Check as a button you can't miss once your line has a move. */
+.how-to-i { padding: 0 4px; min-height: 0; height: auto; border: none; background: none; color: var(--muted); font-size: 15px; line-height: 1; vertical-align: baseline; }
+.how-to-more { margin-top: 6px; color: var(--muted); }
+.pp-check { flex: none; width: 100%; min-height: 46px; font-size: 15.5px; }
+
+/* ? anywhere: the board screens' keys. */
+.keys-help { width: min(760px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; gap: 12px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55); }
+.keys-help-head { align-items: center; }
+.keys-help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px 22px; }
+.keys-help-grid section { min-width: 0; }
+.keys-help-grid section.here { order: -1; }
+.keys-help-grid h4 { margin: 0 0 6px; font-size: 14px; }
+.keys-row { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 8px; align-items: baseline; font-size: 13.5px; padding: 2px 0; }
+.keys-keys { display: flex; gap: 4px; flex-wrap: wrap; }
+kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 6px; border-radius: 5px; background: var(--panel3); border: 1px solid var(--border); border-bottom-width: 2px; font: inherit; font-size: 12px; line-height: 1.5; }
+/* A review's one switch (Play the whole line myself), beside About this session. */
+.tp-foot { gap: 8px; align-items: center; flex-wrap: wrap; flex: none; }
+.due-switch { margin: 0; }
+/* A moment's questions: what went wrong in a tap (Why isn't it ideal?), and its tip for Next time. */
+.whys-field { gap: 4px; }
+.whys-reasons { gap: 5px; flex-wrap: wrap; }
+.whys-reasons .chip { border-radius: 999px; padding: 3px 10px; background: var(--panel2); }
+.whys-reasons button.chip.active, .whys-reasons button.chip.active:hover { background: var(--accent2); color: #fff; }
+.whys-tip { text-align: left; white-space: normal; }
+@media (max-width: 700px) {
+  .whys-reasons { gap: 4px; }
+  .whys-reasons .chip { min-height: 30px; padding: 3px 9px; font-size: 12.5px; }
+}

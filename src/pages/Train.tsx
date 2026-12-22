@@ -37,7 +37,7 @@ import { Builder } from './Repertoire';
 import { computeInsights, movesForLine, movesUnder, weakestAcross, type MoveInsight } from '../lib/insights';
 import { formatInterval, isDue, isNew, Rating, type Grade } from '../lib/srs';
 import type { RepMove, ReviewCard } from '../lib/types';
-import { typingIn } from '../lib/typing';
+import { onControl, typingIn } from '../lib/typing';
 import { dropTrainSession, loadTrainSession, saveTrainSession, sessionSummary, type SavedTrainSession, type SessionMode } from '../services/trainSession';
 
 /** Where a session goes back to: the Openings overview of what it trained ('all': as you left it). */
@@ -985,17 +985,24 @@ function Session({ setup }: { setup: SessionSetup }) {
   }, [view, line]);
   const stepBack = useCallback(() => setView((v) => Math.max(0, (v ?? idx) - 1)), [idx]);
   const stepForward = useCallback(() => setView((v) => (v === null || v + 1 >= idx ? null : v + 1)), [idx]);
+  // The keys every board screen shares (lib/boardKeys, ? lists them): ← → Home End, Enter to go on, h for the move.
+  const keys = useRef({ cont: () => {}, show: () => {} });
+  keys.current = {
+    cont: () => holdAtEnd && continueAfterLine(),
+    show: () => line?.phase === 'quiz' && waiting && !hint && step?.kind !== 'show' && showAnswer(),
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // While a line is being edited the builder's own keys move through it.
       if (editing || e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
-      if (e.key === 'ArrowLeft') {
-        e.preventDefault();
-        stepBack();
-      } else if (e.key === 'ArrowRight') {
-        e.preventDefault();
-        stepForward();
-      }
+      if (e.key === 'ArrowLeft') stepBack();
+      else if (e.key === 'ArrowRight') stepForward();
+      else if (e.key === 'Home') setView(0);
+      else if (e.key === 'End') setView(null);
+      else if (e.key === 'Enter' && !onControl(e.target)) keys.current.cont();
+      else if (e.key === 'h' || e.key === 'H') keys.current.show();
+      else return;
+      e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1290,6 +1297,14 @@ function Session({ setup }: { setup: SessionSetup }) {
         </details>,
       ]
     : [];
+  // A review's one switch, on the screen rather than in ⚙: only the due moves (the rest of the line plays itself up
+  // to them, so you still see the moves that lead there), or the whole line. From the next line on.
+  const dueSwitch = mode === 'review' && (
+    <label className="check small due-switch" title="On: you play your moves from move 1 (Skip repeats; ⚙ has every move). From the next line on.">
+      <input type="checkbox" checked={live.trainMoves !== 'due'} onChange={(e) => void updateSettings({ trainMoves: e.target.checked ? 'skip' : 'due' })} />
+      <span>Play the whole line myself</span>
+    </label>
+  );
   const feedbackBox = (
     <div className={`feedback ${waiting && !feedback ? '' : feedback?.kind ?? ''}`}>
       {phone && looking && <div className="muted small">Looking back. Turn the moves to the last (or ⌄) to carry on.</div>}
@@ -1500,7 +1515,13 @@ function Session({ setup }: { setup: SessionSetup }) {
           </div>
           {feedbackBox}
           {tools}
-          {notes}
+          {(dueSwitch || notes.length > 0) && (
+            <div className="row tp-foot">
+              {notes}
+              <span className="spacer" />
+              {dueSwitch}
+            </div>
+          )}
         </div>
         {bar}
       </div>
@@ -1526,8 +1547,9 @@ function Session({ setup }: { setup: SessionSetup }) {
           <div style={{ marginTop: 8 }}>
             <ProgressBar value={progress} />
           </div>
-          {notes.length > 0 && (
+          {(notes.length > 0 || dueSwitch) && (
             <div className="col" style={{ marginTop: 8, gap: 8 }}>
+              {dueSwitch}
               {notes}
             </div>
           )}

@@ -13,3 +13,9 @@ export function typingIn(target: EventTarget | null): boolean {
   const input = el.closest('input');
   return !!input && !NOT_TYPING.has(input.type);
 }
+
+/** On a button, link or other control: Enter and Space there press it, so the page's own Enter and Space leave it alone. */
+export function onControl(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return !!el?.closest?.('button, a[href], summary, [role=button], [role=tab], [role=textbox], input, label');
+}

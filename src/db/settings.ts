@@ -102,6 +102,8 @@ export interface AppSettings {
   puzzleDifficulty: 'easiest' | 'easier' | 'normal' | 'harder' | 'hardest';
   /** Puzzles: write the whole solution first (with the opponent's other replies) before it's checked. */
   puzzleWrite: boolean;
+  /** Puzzles written first and checked, counted up to WRITE_HOW_TO_UNTIL: after that the how-to stays behind ⓘ. */
+  writeLinesDone?: number;
   /** Touch screens: draw arrows and circles with two fingers (one held on the board, the other drawing). */
   twoFingerDraw: boolean;
   /** Pieces glide to their squares on the board; off, they jump straight there. */
@@ -284,7 +286,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   // reaches everyone who never set them.
   trainAutoNext: true,
   trainSkipRepeats: true,
-  trainMoves: 'skip',
+  // Due only: what spaced repetition asks for, the rest of the line playing itself up to it (the review's own
+  // switch, Play the whole line myself, is Skip repeats).
+  trainMoves: 'due',
   trainRepeatUntilRight: false,
   trainAnswerSeconds: 10,
   puzzleRated: true,

@@ -165,6 +165,11 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   after the screen turns; text keeps its size (iOS otherwise enlarges it sideways and sometimes keeps it
   enlarged after turning back).
 
+- **Keys** (a computer): the board screens share them, the same key doing the same thing wherever it works: ← →
+  step, Home and End go to the ends, x flips the board (builder, game review), Enter goes on (a puzzle's check
+  and next, training's Continue). **?** anywhere lists them, this screen's first (`src/lib/boardKeys.ts`). Keys
+  don't act while you type in a box.
+
 - **The way back** is the same on every board screen on a phone: **‹** at the top-left of its first row (the
   builder's header, game review's header with the opponent, the result, the speed and the date, a puzzle block's
   bar, a training session's and a model game's top row). These screens are full screen, like the builder: no tab
