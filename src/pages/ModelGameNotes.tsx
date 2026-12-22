@@ -20,7 +20,8 @@ import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { sanWithGlyphs } from '../lib/annotations';
 import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
 import { formatEvalShort } from '../lib/review';
-import { gameUcis, isOwnGame, isYourPly, positionAt, resultLabel, variationSide, withPastedNotes, type ModelGame, type ModelVariation } from '../lib/modelGames';
+import { gameUcis, isOwnGame, isYourPly, planIdeas, planOf, positionAt, resultLabel, variationSide, withPastedNotes, type ModelGame, type ModelVariation } from '../lib/modelGames';
+import { IdeasFields } from '../components/ModelGameIdeas';
 import { readPastedLine } from '../lib/pasteLine';
 import { typingIn } from '../lib/typing';
 import type { StoredGame } from '../lib/types';
@@ -210,6 +211,7 @@ function NotesEditor({ game }: { game: ModelGame }) {
           <h3 style={{ margin: 0 }}>The game</h3>
           <GameText game={game} current={draft ? undefined : cursor - 1} open={draft?.id} onGo={(ply) => { setDraft(null); setCursor(ply); }} onOpen={(v) => setDraft({ ply: v.ply, sans: v.sans, why: v.why ?? '', id: v.id })} onRemove={removeVariation} />
         </div>
+        {sans.length > 0 && <GameIdeas game={game} />}
         {sans.length > 0 && (
           <EnginePass
             game={game}
@@ -464,6 +466,24 @@ function PasteNotes({ game }: { game: ModelGame }) {
         pasted && (pasted.byNumber || pasted.moves.length > 0) && <div className="muted small">Nothing new to add.</div>
       )}
       {said && <div className="small good-text">{said}</div>}
+    </div>
+  );
+}
+
+/** What the game teaches, in two or three ideas (its plan, one idea a line): the same as at the end of the study. */
+function GameIdeas({ game }: { game: ModelGame }) {
+  const [ideas, setIdeas] = useState(() => planIdeas(game.plan));
+  // (Written elsewhere meanwhile, at the end of the study: taken on.)
+  useEffect(() => setIdeas(planIdeas(game.plan)), [game.plan]);
+  const save = () => {
+    const plan = planOf(ideas);
+    if ((plan ?? '') !== (game.plan ?? '')) void editModelGame(game.id, { plan });
+  };
+  return (
+    <div className="panel col" style={{ gap: 6 }}>
+      <h3 style={{ margin: 0 }}>What this game teaches</h3>
+      <span className="muted small">Two or three ideas, a sentence each: how does it help you play this opening?</span>
+      <IdeasFields ideas={ideas} onChange={setIdeas} onBlur={save} />
     </div>
   );
 }

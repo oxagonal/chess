@@ -2,7 +2,7 @@
  * Practice in a pawn structure (Positional): a strong game with the same pawns (the structure index, Lumbra's
  * Gigabase) played through as a model game, guessing your side's moves from where the structure starts. Kept as
  * a model game (db.modelGames, synced) under a "chapter" of its own for the structure and your color, so the
- * model game page plays it, keeps your guesses and the plan in a sentence. And Find the plan: which pawn move
+ * model game page plays it, keeps your guesses and what it teaches (two or three ideas). And Find the plan: which pawn move
  * strong players went for, on your position. Pure.
  */
 import type { Position } from 'chessops/chess';

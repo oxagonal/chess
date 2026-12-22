@@ -961,7 +961,9 @@ button.linklike.cc-name { color: var(--text); font-weight: 650; }
 .mg-engine .evalgraph { margin-top: 0; }
 .mg-study-note { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--accent2); background: var(--panel2); border-radius: 4px; white-space: pre-wrap; line-height: 1.45; }
 .mg-opening { line-height: 1.5; }
-.mg-plan { font-size: 13px; white-space: pre-wrap; border-left: 3px solid var(--accent-strong); padding: 1px 0 1px 9px; margin-top: 3px; }
+.mg-plan { font-size: 13px; border-left: 3px solid var(--accent-strong); padding: 1px 0 1px 9px; margin: 3px 0 0; list-style: none; }
+.mg-plan li + li { margin-top: 2px; }
+.mg-plan li::before { content: '•'; color: var(--muted); margin-right: 6px; }
 .mg-buttons { flex: none; display: flex; align-items: center; gap: 6px; }
 .mg-finder { display: flex; flex-direction: column; gap: 12px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
 .mg-finder h3 { margin: 0; }

@@ -36,7 +36,7 @@ export interface ModelGame {
   sans: string[];
   /** The moves to the position it was found from (one of the chapter's branches). */
   branch: string[];
-  /** Your takeaway: the plan in a sentence. */
+  /** What it teaches: two or three ideas, one a line (planIdeas). */
   plan?: string;
   /** When you last played it through to the end. */
   studiedAt?: number;
@@ -583,6 +583,28 @@ export function gameUcis(sans: readonly string[]): string[] {
 }
 
 /* ------------------------------------------------------------------ plans */
+
+/**
+ * A game's plan as its ideas: what it teaches about the opening, one idea a line, two or three of them (Andras
+ * Toth: the plan your side plays for, a typical move or break, a motif you won't forget). A plan written as one
+ * sentence before is one idea.
+ */
+export function planIdeas(plan: string | undefined): string[] {
+  return (plan ?? '')
+    .split(/\n+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** Ideas back into the plan kept with the game (one a line; empty ones left out). */
+export function planOf(ideas: readonly string[]): string | undefined {
+  return (
+    ideas
+      .map((s) => s.replace(/\s*\n\s*/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n') || undefined
+  );
+}
 
 /** A plan added to one already there: as a new paragraph (not twice). */
 export function appendPlan(existing: string | undefined, text: string): string {

@@ -19,6 +19,7 @@ import {
   modelGameFromPgn,
   modelGameId,
   ownGameId,
+  planIdeas,
   prepExit,
   rankByPrep,
   rankGames,
@@ -161,7 +162,7 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
         <HowCounted label="Why model games?">
           You forget lines, but a whole game sticks. Keep about one game per main branch of the opening, won by your side and played by a
           strong player, ideally a specialist who plays the line again and again. Play it through guessing your side's moves and saying the
-          idea behind each, check it with an engine, then write the plan in a sentence. When one of your games in this opening goes wrong
+          idea behind each, then write down what it teaches in two or three ideas and check it with the engine pass. When one of your games in this opening goes wrong
           after the opening, go back to one. The games come from the Lichess masters database, one set per main branch, looked up as
           deep down your line as master games go: the ones that keep to your prep longest first, then your side's wins, then the
           strongest players. Only games that play your moves wherever you have one (in any of your chapters) until your line ends or the
@@ -316,7 +317,13 @@ function ModelGameRow({ game, exit, other }: { game: ModelGame; exit?: PrepExit;
             return n || v ? <span>{[n && `${n} note${n === 1 ? '' : 's'}`, v && `${v} variation${v === 1 ? '' : 's'}`].filter(Boolean).join(' · ')}</span> : null;
           })()}
         </div>
-        {g.plan && <div className="mg-plan">{g.plan}</div>}
+        {g.plan && (
+          <ul className="mg-plan">
+            {planIdeas(g.plan).map((idea, i) => (
+              <li key={i}>{idea}</li>
+            ))}
+          </ul>
+        )}
         {other && (
           <div className="mg-off small">
             It turns into your <b>{other.name}</b> chapter's lines, so it's a model game for that chapter.{' '}

@@ -240,7 +240,7 @@ export function StructureSearch({ structure, pos, you, only }: { structure: stri
             ▶ Play a strong game through
           </button>
           <span className="muted small">
-            {next.game[1]} – {next.game[2]}, from move {Math.ceil(next.game[7] / 2)}: you guess {me}'s moves, then sum up the plan in a sentence.
+            {next.game[1]} – {next.game[2]}, from move {Math.ceil(next.game[7] / 2)}: you guess {me}'s moves, then sum up what it teaches in two or three ideas.
             {tally.played ? ` Played through so far: ${tally.played} game${tally.played === 1 ? '' : 's'}${tally.total ? `, ${Math.round((100 * tally.right) / tally.total)}% of your moves guessed` : ''}.` : ''}
           </span>
         </div>

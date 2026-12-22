@@ -29,7 +29,7 @@ strong game with your pawns through, guessing your moves.
   **Practice** comes first on each card: **Play a strong game through** opens the closest of those games you
   haven't played yet (the same pawns exactly before a near variant) on the model game page, played for you up to
   where the structure appears; then you guess your side's moves (a wrong guess shows the game's move), and at the
-  end you sum up the plan in a sentence, which can go onto your plan for those pawns (the one that comes back to
+  end you sum up what it teaches in two or three ideas, which can go onto your plan for those pawns (the one that comes back to
   recall). Any game in the list has **Play it through** too, and says once you have (and how many moves you
   guessed). The games played are kept as model games under the structure (`src/lib/structurePractice.ts`;
   synced). **Find the plan** is the quick one: on your own position at the structure, which pawn move you'd aim

@@ -24,7 +24,7 @@ import { fmtPawns, inboxRows, lossesAfterTheOpening, ownEval, revisits, type Inb
 import { useModelGames } from '../db/modelGames';
 import { modelGameHref } from '../components/ModelGames';
 import { GameModelFinder } from '../components/GameModelFinder';
-import type { ModelGame } from '../lib/modelGames';
+import { planIdeas, type ModelGame } from '../lib/modelGames';
 import { scoreFor } from '../lib/tradeoffs';
 import type { Chapter, PositionStats } from '../lib/types';
 import { usePrepEvals } from '../services/prepEvals';
@@ -330,7 +330,7 @@ function RevisitItem({ r, chapter, model }: { r: Revisit; chapter: string; model
             'A model game shows how strong players go on from here.'
           )}
         </span>
-        {model?.plan && <span className="small muted">Your plan: {model.plan}</span>}
+        {model?.plan && <span className="small muted">What it teaches: {planIdeas(model.plan).join(' · ')}</span>}
       </span>
       <span className="inbox-act">
         {model ? (

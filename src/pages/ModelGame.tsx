@@ -18,7 +18,8 @@ import { useSettings } from '../db/settings';
 import { PHONE_QUERY, useActivityClock, useColorGraph, useMediaQuery } from '../hooks';
 import { structureOfChapter } from '../lib/structurePractice';
 import { saveNote, useStructureNote } from '../db/structureNotes';
-import { appendPlan } from '../lib/modelGames';
+import { appendPlan, planIdeas, planOf } from '../lib/modelGames';
+import { IdeasFields } from '../components/ModelGameIdeas';
 import type { Color } from '../lib/chess';
 import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
 import { RepGraph } from '../lib/graph';
@@ -518,9 +519,9 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
 }
 
 /**
- * The end of the game: how many moves you guessed, the plan in a sentence (kept with the game, and,
- * when the game went to the end of one of your lines, on that line's end too), and the game on Lichess
- * for the engine check.
+ * The end of the game: how many moves you guessed, what it teaches in two or three ideas (kept with the game as
+ * its plan, one idea a line, and, when the game went to the end of one of your lines, on that line's end too),
+ * and the game on Lichess for the engine check.
  */
 function EndOfGame({
   game,
@@ -539,7 +540,8 @@ function EndOfGame({
   structure?: { color: Color; key: string };
 }) {
   const lineEnd = follow.lineEnd;
-  const [plan, setPlan] = useState(game.plan ?? '');
+  const [ideas, setIdeas] = useState(() => planIdeas(game.plan));
+  const plan = planOf(ideas) ?? '';
   // On by default where your line has no plan yet (a line end without one is on your to-do list).
   const [toLine, setToLine] = useState(() => !!lineEnd && !lineEnd.plan?.trim());
   const note = useStructureNote(structure?.color ?? 'white', structure?.key ?? '');
@@ -558,24 +560,22 @@ function EndOfGame({
         <b>Game over: {resultLabel(game.result)}.</b>{' '}
         {guesses.total ? `You guessed ${guesses.right} of ${guesses.total} of ${colorName(game.color)}'s moves.` : ''}
       </div>
-      <label className="field">
-        <span>The plan in a sentence</span>
-        <textarea
-          rows={4}
-          value={plan}
-          placeholder="When they … , aim for … (pawn breaks, where the pieces go, what to attack)"
-          onChange={(e) => {
-            setPlan(e.target.value);
+      <div className="col" style={{ gap: 4 }}>
+        <b className="small">What this game teaches: two or three ideas</b>
+        <span className="muted small">How does it help you play this opening? A sentence each.</span>
+        <IdeasFields
+          ideas={ideas}
+          onChange={(next) => {
+            setIdeas(next);
             setSaved(false);
           }}
-          onKeyDown={(e) => e.stopPropagation()}
         />
-      </label>
+      </div>
       {structure && (
         <label className="check small">
           <input type="checkbox" checked={toNote} onChange={(e) => (setToNote(e.target.checked), setSaved(false))} />
           <span>
-            Also add it to your plan for these pawns <span className="muted">(Positional{note?.plan ? ', after what it says' : ''}: it comes back to recall)</span>
+            Also add them to your plan for these pawns <span className="muted">(Positional{note?.plan ? ', after what it says' : ''}: it comes back to recall)</span>
           </span>
         </label>
       )}
@@ -583,7 +583,7 @@ function EndOfGame({
         <label className="check small">
           <input type="checkbox" checked={toLine} onChange={(e) => (setToLine(e.target.checked), setSaved(false))} />
           <span>
-            Also make it the plan at the end of your line <span className="muted">(after {where}{lineEnd.plan?.trim() ? ', after the plan it has' : ''})</span>
+            Also make them the plan at the end of your line <span className="muted">(after {where}{lineEnd.plan?.trim() ? ', after the plan it has' : ''})</span>
           </span>
         </label>
       )}

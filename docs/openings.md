@@ -259,7 +259,7 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   wait for them), and the move you're on has a note box for your own. A different move anywhere in the game is
   a variation: instead of one of your side's moves it asks why the game's move rather than this one, and which
   is better; instead of one of theirs, your reply (played on the board) and why. More moves on the board go on
-  the variation. The game shows as a book would, each move with its note and its variations under it. While you
+  the variation. The game shows as a book would, each move with its note and its variations under it, and *What this game teaches* (its two or three ideas, as at the end of the study) can be written there too. While you
   study, a move's note shows once it's on the board (while you guess your next move, behind *Read the note*, as
   a note can give the plan away). **Engine pass** there (Andras Toth's third time through, with the engine on:
   could the other side have defended better, did the winner miss anything): Stockfish goes through every position
@@ -274,7 +274,9 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   builder there), or where it leaves on your move or belongs with another chapter (*Move it there*), and the
   study page says so at that move; on a phone it also shows the opening moves played for you. *Study*
   plays one through: the other side's moves play by themselves and you guess your side's (a wrong guess shows the
-  game's move and goes on). At the end you write the plan in a sentence, which can also go on the end of your line
+  game's move and goes on). At the end you write what it teaches in two or three ideas, a sentence each (the plan
+  your side plays for, a typical move or break, a motif to remember; a fourth box appears once three are written,
+  and they show as a list on the game), which can also go on the end of your line
   the game reached, and *Analyze on Lichess* is there for the engine check. Not drilled move by move. A new
   chapter opens on its page, where the model games come first (Andras Toth: start an opening with a few model
   games, then the lines). After a recent loss you came out of the opening level or better from, *From your

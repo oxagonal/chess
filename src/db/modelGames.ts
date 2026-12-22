@@ -33,14 +33,14 @@ export async function updateModelGame(id: string, patch: Partial<Pick<ModelGame,
  */
 export async function editModelGame(
   id: string,
-  patch: Partial<Pick<ModelGame, 'notes' | 'glyphs' | 'variations' | 'intro' | 'sans' | 'white' | 'black' | 'whiteElo' | 'blackElo' | 'year' | 'result' | 'winner' | 'engine'>>,
+  patch: Partial<Pick<ModelGame, 'notes' | 'glyphs' | 'variations' | 'intro' | 'sans' | 'white' | 'black' | 'whiteElo' | 'blackElo' | 'year' | 'result' | 'winner' | 'engine' | 'plan'>>,
 ): Promise<void> {
   await db.modelGames.update(id, patch);
 }
 
 /**
  * The end of playing a game through: when, how many of your moves you guessed (kept from last time
- * when you guessed none), and the plan in a sentence. With `lineEnd` (one of the chapter's moves the
+ * when you guessed none), and what it teaches (its ideas, one a line). With `lineEnd` (one of the chapter's moves the
  * game reached the end of a line with), the plan also goes on that move, after any plan it has.
  */
 export async function saveStudy(id: string, study: { plan: string; guesses?: { right: number; total: number }; lineEnd?: string }): Promise<void> {

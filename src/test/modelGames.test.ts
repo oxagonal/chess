@@ -32,6 +32,8 @@ import {
   engineFindings,
   branchesWithout,
   gameReaches,
+  planIdeas,
+  planOf,
   rankByPrep,
   rankGames,
   reveal,
@@ -466,5 +468,14 @@ describe('the engine pass and the branches left', () => {
     expect(gameReaches(split('Nf3 Nc6 e4 e5 Bc4 Bc5 c3 Nf6'), bs[0].key)).toBe(true);
     expect(branchesWithout(bs, [{ sans: split('e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4') }]).map((b) => b.sans.at(-1))).toEqual(['d3']);
     expect(branchesWithout(bs, [])).toHaveLength(2);
+  });
+});
+
+describe('what a model game teaches: two or three ideas', () => {
+  it('keeps them one a line in the plan, and a plan written as one sentence before is one idea', () => {
+    expect(planOf(['Pressure on h7 and f7.', '', ' g4 wins the pawn back.\nThen Bg2. ', 'Bd5 hits f7.'])).toBe('Pressure on h7 and f7.\ng4 wins the pawn back. Then Bg2.\nBd5 hits f7.');
+    expect(planIdeas('Pressure on h7 and f7.\ng4 wins the pawn back. Then Bg2.\n\nBd5 hits f7.')).toEqual(['Pressure on h7 and f7.', 'g4 wins the pawn back. Then Bg2.', 'Bd5 hits f7.']);
+    expect(planIdeas('Play for the f5 break.')).toEqual(['Play for the f5 break.']);
+    expect([planIdeas(undefined), planOf(['', ' '])]).toEqual([[], undefined]);
   });
 });
