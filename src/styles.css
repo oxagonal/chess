@@ -1036,6 +1036,7 @@ button.linklike.cc-name { color: var(--text); font-weight: 650; }
 .mg-book { color: var(--faint); }
 .mg-right { color: var(--mine); }
 .mg-missed { color: #f1a7a5; }
+.mg-good { color: var(--theirs); }
 .mg-end { display: flex; flex-direction: column; gap: 10px; }
 .mg-end textarea { min-height: 0; }
 .mg-phone .tp-status .row > .mg-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
@@ -1925,6 +1926,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 /* (Model games: your side's moves green when guessed, red when missed; the opening played for you dimmed.) */
 .mstrip .ms-move.mg-right { color: var(--mine); }
 .mstrip .ms-move.mg-missed { color: #f1a7a5; }
+.mstrip .ms-move.mg-good { color: var(--theirs); }
 .mstrip .ms-move.mg-book:not(.current) { color: var(--faint); }
 .mstrip.v { flex: 1 1 0; height: 100%; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border-soft); border-radius: 10px; overflow: hidden; }
 .mstrip.v .ms-list {
@@ -3554,3 +3556,21 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .struct-card.in-project { overflow: visible; }
 .struct-card.in-project > .struct-body { padding: 4px 0 0; }
 .struct-others > summary { cursor: pointer; padding: 4px 0; }
+
+/* A model game's stops: your evaluation and plan before the move, then beside what was played. */
+.mg-stop input[type='text'] { width: 100%; }
+.mg-eval-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.mg-eval-chips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); max-width: 320px; }
+.mg-eval-chips > button { padding: 6px 0; font-size: 15px; font-weight: 650; }
+.mg-eval-chips > button.chosen { border-color: var(--accent); color: var(--accent); background: rgba(116, 185, 90, 0.12); }
+.mg-stop-grid { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; align-items: baseline; }
+.mg-stop-grid > * { min-width: 0; overflow-wrap: anywhere; }
+.mg-stop-line { overflow-wrap: anywhere; }
+/* The model-game library. */
+.lib-filters { flex-wrap: wrap; gap: 6px; align-items: center; }
+.lib-filters > button.chosen, .lib-filters > button[aria-selected='true'] { border-color: var(--accent); color: var(--accent); }
+.lib-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; color: var(--text); }
+.lib-row:hover { background: var(--panel2); text-decoration: none; }
+.lib-row .keep-case, .lib-row .muted { overflow-wrap: anywhere; }
+.lib-next { border-color: #3c5a30; }
+.pp-library { align-items: center; gap: 12px; flex-wrap: wrap; }

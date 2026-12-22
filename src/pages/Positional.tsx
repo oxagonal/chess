@@ -17,9 +17,9 @@ import { MiniBoard } from '../components/MiniBoard';
 import { useActivityClock, useRecentGames } from '../hooks';
 import { useSettings } from '../db/settings';
 import { rangeLabel } from '../lib/gameRange';
-import { playSan, startPos, type Color } from '../lib/chess';
 import { holderText, pawnsOnly, structureOf, STRUCTURES, yourPlans } from '../lib/structures';
-import { describeStructure, gameStructures, groupByStructure, type HeldStructure } from '../lib/structureKey';
+import { describeStructure } from '../lib/structureKey';
+import { costOf, positionAt, useStructureGroups, type Group } from '../components/structureGroups';
 import type { StoredGame } from '../lib/types';
 import { Empty, fmtDate, PageHeader } from '../components/ui';
 import { href, navigate } from '../router';
@@ -27,75 +27,12 @@ import { VideoFinder } from '../components/VideoFinder';
 import { playThrough, StructureSearch, useStrongGames } from '../components/StructureSearch';
 import { ProjectCard } from '../components/PositionalProject';
 import { usePositional, startProject, finishProject } from '../db/positional';
-import { IN_STRUCTURE, projectProgress, rankByCost, slippedIn, type StructureCost } from '../lib/positionalProject';
-import { fmtPoints, gamePoints } from '../lib/winback';
+import { IN_STRUCTURE, projectProgress, type StructureCost } from '../lib/positionalProject';
+import { fmtPoints } from '../lib/winback';
 import { NoteEditor, RecallNotes } from '../components/StructureNotebook';
 import { keyOf, moveNumberPrefix } from '../lib/chess';
 import { gameMistakes } from '../lib/tacticCards';
 import { formatEvalShort } from '../lib/review';
-
-/** Read once per game per visit to the app (a game's moves don't change). */
-const readCache = new Map<string, HeldStructure | null>();
-/** What a reviewed game slipped with its structure on the board, by game and review (a review can come later or go deeper). */
-const costCache = new Map<string, number | null>();
-const costKey = (game: StoredGame) => `${game.id}|${game.review?.analyzedAt ?? 0}|${Object.keys(game.liveEvals ?? {}).length}`;
-
-/** The points a game slipped in its structure (from `ply`), when it has a computer review (lib/positionalProject). */
-function costOf(game: StoredGame, ply: number): number | undefined {
-  if (!game.review) return undefined;
-  const k = costKey(game);
-  if (!costCache.has(k)) {
-    const points = gamePoints(game);
-    costCache.set(k, points ? slippedIn(points, ply) : null);
-  }
-  return costCache.get(k) ?? undefined;
-}
-
-/** Your games' structures, read a slice at a time so the page stays responsive. */
-function useStructures(games: readonly StoredGame[] | undefined) {
-  const [done, setDone] = useState(0);
-  useEffect(() => {
-    if (!games) return;
-    let i = 0;
-    let stop = false;
-    const step = () => {
-      if (stop) return;
-      const end = Math.min(games.length, i + 60);
-      for (; i < end; i++) {
-        const g = games[i];
-        if (!readCache.has(g.id)) readCache.set(g.id, gameStructures(g.sans).main ?? null);
-        const s = readCache.get(g.id);
-        if (s) costOf(g, s.ply);
-      }
-      setDone(i);
-      if (i < games.length) setTimeout(step, 0);
-    };
-    step();
-    return () => {
-      stop = true;
-    };
-  }, [games]);
-  return { done, total: games?.length ?? 0 };
-}
-
-interface Group {
-  key: string;
-  you: Color;
-  /** Your games with it (newest first), each with the ply it first holds at. */
-  games: { game: StoredGame; s: HeldStructure }[];
-  /** Rarer structures within a small difference, folded in. */
-  merged: number;
-}
-
-function positionAt(sans: readonly string[], ply: number): Position {
-  let pos: Position = startPos();
-  for (let i = 0; i < ply && i < sans.length; i++) {
-    const r: { pos: Position } | undefined = playSan(pos, sans[i]);
-    if (!r) break;
-    pos = r.pos;
-  }
-  return pos;
-}
 
 export function PositionalPage({ route }: PageProps) {
   if (route.path[1] === 'play') return <PlayOut gameId={route.query.get('game') ?? ''} ply={Number(route.query.get('ply') ?? 0)} />;
@@ -170,41 +107,9 @@ function Structures({ initial }: { initial?: string }) {
     return byKey;
   }, []);
   const games = useRecentGames();
-  const read = useStructures(games);
+  const { read, groups, rare, ranked } = useStructureGroups(games);
   const [open, setOpen] = useState<string | undefined>(initial);
   const [othersOpen, setOthersOpen] = useState(false);
-  const { groups, rare } = useMemo(() => {
-    // By exact structure (lib/structureKey), apart for each of your colors (the plans aren't the same):
-    // a structure with a few of your games is a group; rarer ones join a near one, else count as rare.
-    const read = (games ?? []).flatMap((game) => {
-      const s = readCache.get(game.id);
-      return s ? [{ key: s.key, item: { game, s } }] : [];
-    });
-    const min = Math.max(3, Math.round(read.length * 0.002));
-    const out: Group[] = [];
-    let rare = 0;
-    for (const you of ['white', 'black'] as Color[]) {
-      const g = groupByStructure(
-        read.filter((x) => x.item.game.userColor === you),
-        min,
-      );
-      for (const x of g.groups) out.push({ key: x.key, you, games: x.items.sort((a, b) => b.game.playedAt - a.game.playedAt), merged: x.merged.length });
-      rare += g.rare.length;
-    }
-    return { groups: out.sort((a, b) => b.games.length - a.games.length), rare };
-    // `read.done` re-reads the cache as it fills.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [games, read.done]);
-  // Each structure by what it costs you: points slipped a game in it × how often you reach it.
-  const ranked = useMemo(() => {
-    const total = (games ?? []).filter((g) => readCache.has(g.id)).length;
-    const byKey = new Map(groups.map((g) => [`${g.you}|${g.key}`, g]));
-    return rankByCost(
-      groups.map((g) => ({ key: g.key, you: g.you, games: g.games.length, costs: g.games.flatMap(({ game, s }) => (costOf(game, s.ply) ?? []) as number[]) })),
-      total,
-    ).map((rank) => ({ rank, group: byKey.get(`${rank.you}|${rank.key}`)! }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups, read.done]);
   // The project: the one you started (while your games still reach it), else the costliest, proposed.
   const stored = state?.project;
   const projectItem = (stored && ranked.find((r) => r.rank.you === stored.color && r.rank.key === stored.key)) || (!stored ? ranked[0] : undefined);
@@ -300,6 +205,15 @@ function Structures({ initial }: { initial?: string }) {
           <a href={href('games')}>Games</a> tab brings in more of them.
         </Empty>
       )}
+      <div className="panel row pp-library">
+        <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+          <b>Model games</b>
+          <span className="muted small">Every strong game to guess through in one place, with the next one picked for you.</span>
+        </div>
+        <a className="btn small" href={href('library')}>
+          Open the library
+        </a>
+      </div>
       {others.length > 0 && (
         <details className="struct-others" open={othersOpen} onToggle={(e) => setOthersOpen((e.target as HTMLDetailsElement).open)}>
           <summary>
@@ -499,6 +413,9 @@ function StructureCard({
       <div className="struct-label">Your plan{plans ? ', in your own words' : ''}</div>
       <NoteEditor color={you} structure={g.key} fenKey={keyOf(pos)} />
       <div className="struct-label">Strong games with these pawns</div>
+      <a className="small" href={href('library', { structure: k })}>
+        Model games with these pawns, in the library
+      </a>
       <StructureSearch structure={g.key} pos={pos} you={you} only="games" />
       <div className="struct-label">Videos</div>
       <VideoFinder fenKey={keyOf(pos)} sans={first.game.sans.slice(0, first.s.ply)} structureLabel={info?.name} limit={5} />
