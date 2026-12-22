@@ -52,9 +52,24 @@ export function cloudHasNot(key: string): boolean {
   return cloudCache.has(key) && cloudCache.get(key) === null;
 }
 
+/** Asked and not answered yet (without a way to cancel): a second ask waits for the same answer. */
+const cloudAsking = new Map<string, Promise<EngineLine[] | undefined>>();
+
 export async function cloudLines(key: string, signal?: AbortSignal): Promise<EngineLine[] | undefined> {
   if (cloudCache.has(key)) return cloudCache.get(key) ?? undefined;
   if (Date.now() < cloudPausedUntil) return undefined;
+  if (!signal) {
+    let p = cloudAsking.get(key);
+    if (!p) {
+      p = askCloud(key).finally(() => cloudAsking.delete(key));
+      cloudAsking.set(key, p);
+    }
+    return p;
+  }
+  return askCloud(key, signal);
+}
+
+async function askCloud(key: string, signal?: AbortSignal): Promise<EngineLine[] | undefined> {
   const fen = `${key} 0 1`;
   try {
     const res = await fetch(`https://lichess.org/api/cloud-eval?${new URLSearchParams({ fen, multiPv: '5' })}`, { signal });
@@ -114,6 +129,8 @@ class Stockfish {
   /** Waiting to run: one-off searches (kept, in order), then at most one of the box's. */
   private waiting: Job[] = [];
   private idleTimer?: ReturnType<typeof setTimeout>;
+  /** The position of the last search (see run). */
+  private lastFen?: string;
 
   private start(): Promise<void> {
     clearTimeout(this.idleTimer);
@@ -164,7 +181,10 @@ class Stockfish {
   private run(job: Job) {
     const w = this.worker!;
     this.current = { ...job, lines: new Map(), whiteToMove: job.fen.split(' ')[1] !== 'b' };
-    w.postMessage('ucinewgame');
+    // A new position starts Stockfish afresh; the same one again (a search ahead, then the question about your
+    // move there) keeps what it found, so the second search starts most of the way there.
+    if (job.fen !== this.lastFen) w.postMessage('ucinewgame');
+    this.lastFen = job.fen;
     w.postMessage(`setoption name MultiPV value ${Math.max(1, job.multiPv)}`);
     w.postMessage(`position fen ${job.fen}`);
     // depth 0 = unlimited: search until stopped (the position changes or the box closes).
@@ -196,6 +216,7 @@ class Stockfish {
       this.worker.terminate();
       this.worker = undefined;
       this.ready = undefined;
+      this.lastFen = undefined;
     }, ms);
   }
 
@@ -290,6 +311,35 @@ export function analysePosition(key: string, depth: number, multiPv: number, rep
  */
 export function analyseOnce(key: string, depth: number, multiPv: number, searchMoves?: string[]): Promise<EngineLine[]> {
   return searchOnce(engine, key, depth, multiPv, searchMoves);
+}
+
+/**
+ * A search ahead of a question about this position (does the move you're about to play hold?), while you think:
+ * to `depth`, `multiPv` lines, on analyseOnce's Stockfish. Anything else takes the engine over from it (the
+ * Stockfish box, or the question itself, which then starts from what this one found). `onUpdate` gets the lines
+ * as they deepen; it resolves with the last ones, done or cut short. Done, they're kept for analyseOnce too.
+ */
+export function searchAhead(key: string, depth: number, multiPv: number, onUpdate: (lines: EngineLine[]) => void): Promise<EngineLine[]> {
+  const cacheKey = `${key}|${depth}|${multiPv}|`;
+  const cached = localCache.get(cacheKey);
+  if (cached) {
+    onUpdate(cached);
+    return Promise.resolve(cached);
+  }
+  return new Promise<EngineLine[]>((resolve) =>
+    void engine
+      .analyse({
+        fen: `${key} 0 1`,
+        multiPv,
+        depth,
+        onUpdate,
+        resolve: (lines) => {
+          if (lines.length > 0 && lines.every((l) => (l.eval.depth ?? 0) >= depth)) localCache.set(cacheKey, lines);
+          resolve(lines);
+        },
+      })
+      .catch(() => resolve([])),
+  );
 }
 
 /**

@@ -11,7 +11,7 @@ import { isOnlyMove, onlyMovesLine, type TopTwo } from '../lib/lineGain';
 import type { Position } from 'chessops/chess';
 import { puzzleStart } from '../lib/puzzle';
 import type { StoredGame } from '../lib/types';
-import { analyseInBackground, analyseOnce, cloudLines } from './engine';
+import { analyseInBackground, analyseOnce, cloudLines, searchAhead, type EngineLine } from './engine';
 
 /** A Stockfish search, once: analyseOnce, or analyseInBackground for work done ahead. */
 type Search = typeof analyseOnce;
@@ -167,6 +167,35 @@ export async function holdsUp(key: string, uci: string, best: Score | undefined,
   return (await judgeAgainstBest(key, uci, best, you, engineBest, maxLoss)).ok;
 }
 
+/*
+ * The search ahead: while you look for a better move, Stockfish already looks at the position (its best few
+ * moves, to the depth a move of yours is judged at), so your move is usually judged as you play it: it's among
+ * those moves, or worse than all of them. Otherwise the question about it starts from what this search found.
+ */
+/** How many of the position's best moves the search ahead keeps: most moves that hold are among them. */
+export const AHEAD_PV = 4;
+let lookingAt: { key: string; lines: EngineLine[]; done: boolean } | undefined;
+
+/** Starts the search ahead on this position (where a move of yours is about to be judged), and asks Lichess's cloud about it. */
+export function lookAhead(key: string): void {
+  if (lookingAt?.key === key) return;
+  const a = { key, lines: [] as EngineLine[], done: false };
+  lookingAt = a;
+  void cloudLines(key).catch(() => undefined);
+  void searchAhead(key, JUDGE_DEPTH, AHEAD_PV, (lines) => (a.lines = lines)).then((lines) => {
+    if (lines.length) a.lines = lines;
+    a.done = true;
+    // (Cut short: the next look at this position starts again.)
+    if (lookingAt === a && !lines.every((l) => (l.eval.depth ?? 0) >= JUDGE_DEPTH)) lookingAt = undefined;
+  });
+}
+
+/** The search ahead's lines for this position, if it went all the way. */
+function aheadLines(key: string): EngineLine[] | undefined {
+  const a = lookingAt?.key === key && lookingAt.done ? lookingAt.lines : undefined;
+  return a?.length && a.every((l) => (l.eval.depth ?? 0) >= JUDGE_DEPTH) ? a : undefined;
+}
+
 /** holdsUp, with the evaluations it went by (White's view): your move's, and the one it's compared with. */
 export async function judgeAgainstBest(
   key: string,
@@ -183,6 +212,17 @@ export async function judgeAgainstBest(
   const engine = engineBest && pos ? playUci(pos, engineBest) : undefined;
   if (engine?.uci === played.uci) return { ok: true };
   const lossOf = (ref: Score, after: Score) => (you === 'white' ? winChanceOf(ref) - winChanceOf(after) : winChanceOf(after) - winChanceOf(ref));
+  // The search ahead, done: your move against the engine's choice (else its best) from its lines, at once.
+  const lines = aheadLines(key);
+  const refLine = lines && (engine ? lines.find((l) => l.moves[0] === engine.uci) : lines[0]);
+  if (lines && refLine) {
+    const ref = refLine.eval;
+    const mine = lines.find((l) => l.moves[0] === played.uci)?.eval;
+    if (mine) return { ok: lossOf(ref, mine) < maxLoss, mine, ref };
+    // Not among its best few: no better than the last of them. If even that one doesn't hold, yours doesn't.
+    const last = lines[lines.length - 1].eval;
+    if (lines.length >= AHEAD_PV && lossOf(ref, last) >= maxLoss) return { ok: false, ref };
+  }
   if (engine) {
     const both = await sideBySide(key, played.uci, engine.uci);
     if (both) return { ok: lossOf(both.best, both.mine) < maxLoss, mine: both.mine, ref: both.best };

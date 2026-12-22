@@ -22,7 +22,7 @@ import { MISS_REASONS, type MissReason } from '../lib/tacticCards';
 import { parseSquare } from 'chessops/util';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { typingIn } from '../lib/typing';
-import { onlyMoveIn } from '../services/tactics';
+import { lookAhead, onlyMoveIn } from '../services/tactics';
 
 const LICHESS = 'https://lichess.org';
 
@@ -341,6 +341,12 @@ export function PuzzleSolver({
       ),
     });
   };
+  // While you look for it (and for the first move of a position from your game, where another good move counts
+  // too), Stockfish already looks at the position, so your try is judged as you play it.
+  const lookAtKey = better === 'active' ? tree.get(built.beforeId).key : judgeAlt && phase === 'solve' && cursor === startId ? tree.get(startId).key : undefined;
+  useEffect(() => {
+    if (lookAtKey) lookAhead(lookAtKey);
+  }, [lookAtKey]);
   const betterMoveTry = async (uci: string) => {
     const from = tree.get(built.beforeId);
     const played = playUci(from.pos, uci);
