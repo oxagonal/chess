@@ -261,7 +261,16 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   is better; instead of one of theirs, your reply (played on the board) and why. More moves on the board go on
   the variation. The game shows as a book would, each move with its note and its variations under it. While you
   study, a move's note shows once it's on the board (while you guess your next move, behind *Read the note*, as
-  a note can give the plan away). None of this is trained yet. A kept game says how far it keeps to your prep too, where it leaves through a gap (*Answer it* opens the
+  a note can give the plan away). **Engine pass** there (Andras Toth's third time through, with the engine on:
+  could the other side have defended better, did the winner miss anything): Stockfish goes through every position
+  in your browser (kept with the game, picked up where it stopped), then the game's win-chance graph and two
+  lists, what your side's player missed and where the other side could have done better, each move with the
+  engine's instead: *Your reply* opens their better move as a variation for your answer, *Why not?* asks why the
+  game's move rather than the engine's. While you step through the game, the position's evaluation and the
+  engine's move (an arrow, which can be turned off) show under the board. None of this is trained yet. Once a
+  chapter has model games, its main branches that none of them reach are named under them (*No model game yet
+  for the branch 5...d6 6.O-O*, with *Find one*): Toth checks the explorer for popular replies his games leave
+  out. A kept game says how far it keeps to your prep too, where it leaves through a gap (*Answer it* opens the
   builder there), or where it leaves on your move or belongs with another chapter (*Move it there*), and the
   study page says so at that move; on a phone it also shows the opening moves played for you. *Study*
   plays one through: the other side's moves play by themselves and you guess your side's (a wrong guess shows the

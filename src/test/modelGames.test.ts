@@ -29,6 +29,9 @@ import {
   prepExit,
   variationSide,
   withPastedNotes,
+  engineFindings,
+  branchesWithout,
+  gameReaches,
   rankByPrep,
   rankGames,
   reveal,
@@ -438,5 +441,30 @@ describe('a model game’s notes, from your course', () => {
 
   it('a variation is one of yours or one of theirs by the move it replaces', () => {
     expect([variationSide({ ply: 10 }, 'white'), variationSide({ ply: 11 }, 'white'), variationSide({ ply: 11 }, 'black')]).toEqual(['yours', 'theirs', 'yours']);
+  });
+});
+
+describe('the engine pass and the branches left', () => {
+  it('splits what the engine found into your side’s misses and their better defenses, the engine’s own moves aside', () => {
+    const sans = split('e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5');
+    // Before each move: level, then White's Nxe5 (ply 6) gives a lot away and Black's 3...Nd4 (ply 5) a little.
+    const evals = [20, 20, 20, 20, 20, 30, 250, -300, -310].map((cp) => ({ cp }));
+    const best = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'd4d5', null, null];
+    const f = engineFindings({ sans, color: 'white', engine: { depth: 16, analyzedAt: 1, evals, best } });
+    expect(f.yours.map((x) => [x.ply, x.judgement])).toEqual([[6, 'blunder']]);
+    expect(f.theirs.map((x) => x.ply)).toEqual([5]);
+    // Your moves that were the engine's own lose nothing, whatever the next look says.
+    const same = engineFindings({ sans, color: 'white', engine: { depth: 16, analyzedAt: 1, evals, best: best.map((b, i) => (i === 6 ? 'f3e5' : b)) } });
+    expect(same.yours).toEqual([]);
+    expect(engineFindings({ sans, color: 'white' })).toEqual({ yours: [], theirs: [] });
+  });
+
+  it('the main branches no kept game reaches, by any move order', () => {
+    const g = graphOf('white', ['e4 e5 Nf3 Nc6 Bc4 Bc5 c3', 'e4 e5 Nf3 Nc6 Bc4 Nf6 d3']);
+    const bs = chapterBranches(g);
+    expect(bs.map((b) => b.sans.at(-1))).toEqual(['c3', 'd3']);
+    expect(gameReaches(split('Nf3 Nc6 e4 e5 Bc4 Bc5 c3 Nf6'), bs[0].key)).toBe(true);
+    expect(branchesWithout(bs, [{ sans: split('e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4') }]).map((b) => b.sans.at(-1))).toEqual(['d3']);
+    expect(branchesWithout(bs, [])).toHaveLength(2);
   });
 });

@@ -11,6 +11,7 @@ import { compactLine, playSan, startPos, type Color } from './chess';
 import type { RepGraph } from './graph';
 import type { RepMove, StoredGame, TopGame } from './types';
 import { mergeGlyphs, mergeNote, type PastedLine } from './pasteLine';
+import { swings, type GameReview, type Swing } from './review';
 
 /** A master game attached to a chapter (the `modelGames` table, synced). */
 export interface ModelGame {
@@ -49,6 +50,8 @@ export interface ModelGame {
   glyphs?: Record<number, string[]>;
   /** Other moves at the game's moves, and what you made of them. */
   variations?: ModelVariation[];
+  /** The engine pass: Stockfish's evaluation and best move at every position (see engineFindings). */
+  engine?: ModelEngine;
   createdAt: number;
   /** Set on every write (for sync). */
   modifiedAt?: number;
@@ -69,6 +72,22 @@ export interface ModelVariation {
   sans: string[];
   why?: string;
   createdAt: number;
+}
+
+/** The engine pass's results: as a game review keeps them (evals[i]: the position before move i), without its extras. */
+export type ModelEngine = Pick<GameReview, 'depth' | 'analyzedAt' | 'evals' | 'best' | 'complete'>;
+
+/**
+ * What the engine pass found: the moves that gave something away (an inaccuracy or worse), your side's (what the
+ * game's winner, or your side's player, missed) and the other side's (where they could have defended better), each
+ * with the engine's move instead.
+ */
+export function engineFindings(g: Pick<ModelGame, 'sans' | 'color' | 'engine'>): { yours: Swing[]; theirs: Swing[] } {
+  if (!g.engine) return { yours: [], theirs: [] };
+  // (The engine's own move is never a mistake, whatever its next look says.)
+  const review: GameReview = { ...g.engine, played: gameUcis(g.sans) };
+  const found = swings(review).filter((s) => s.judgement && s.best);
+  return { yours: found.filter((s) => s.mover === g.color), theirs: found.filter((s) => s.mover !== g.color) };
 }
 
 /** A variation instead of one of your side's moves, or one of theirs. */
@@ -204,6 +223,23 @@ export function chapterBranches(graph: RepGraph, start: { key: string; sans: rea
     const answers = graph.isMyTurn(b.key) ? graph.childrenOf(b.key) : [];
     return answers.length === 1 ? { ...b, sans: [...b.sans, answers[0].san], key: answers[0].toKey } : b;
   });
+}
+
+/** Does a game reach a position (by any move order)? */
+export function gameReaches(sans: readonly string[], key: string): boolean {
+  let pos = startPos();
+  for (const san of sans) {
+    const r = playSan(pos, san);
+    if (!r) return false;
+    if (r.key === key) return true;
+    pos = r.pos;
+  }
+  return false;
+}
+
+/** A chapter's main branches (chapterBranches) that none of its model games reach: where one is still missing. */
+export function branchesWithout(branches: readonly Branch[], games: readonly Pick<ModelGame, 'sans'>[]): Branch[] {
+  return branches.filter((b) => !games.some((g) => gameReaches(g.sans, b.key)));
 }
 
 /** "3...Bc5 4.c3": the moves that name a branch (from where the chapter forks). */

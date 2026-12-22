@@ -12,12 +12,14 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { uid } from '../db/db';
 import { editModelGame, useModelGame } from '../db/modelGames';
 import { Board } from '../components/Board';
+import { EnginePass, engineSan } from '../components/ModelGameEngine';
 import { MoveStrip } from '../components/MoveStrip';
 import { Empty } from '../components/ui';
 import { modelGameHref, modelGamesHref } from '../components/ModelGames';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { sanWithGlyphs } from '../lib/annotations';
 import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
+import { formatEvalShort } from '../lib/review';
 import { gameUcis, isOwnGame, isYourPly, positionAt, resultLabel, variationSide, withPastedNotes, type ModelGame, type ModelVariation } from '../lib/modelGames';
 import { readPastedLine } from '../lib/pasteLine';
 import { typingIn } from '../lib/typing';
@@ -53,6 +55,11 @@ function NotesEditor({ game }: { game: ModelGame }) {
   const pos = useMemo(() => positionAt(shown, shown.length), [shown]);
   const lastMove = useMemo(() => gameUcis(shown).at(-1), [shown]);
   const you = shortName(game.color === 'white' ? game.white : game.black);
+  // After the engine pass: the position's evaluation, and the engine's move (an arrow, unless turned off).
+  const [engineArrow, setEngineArrow] = useState(true);
+  const engineHere = !draft && game.engine && cursor < game.engine.evals.length ? { score: game.engine.evals[cursor], best: game.engine.best[cursor], san: engineSan(game, cursor) } : undefined;
+  // (On a phone the board is above the panels: back up to it.)
+  const toBoard = () => phone && document.querySelector('.mg-notes .board-col')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
   // ← / → step through the game (not while making a variation).
   useEffect(() => {
@@ -101,7 +108,16 @@ function NotesEditor({ game }: { game: ModelGame }) {
     if (draft?.id === v.id) setDraft(null);
   };
 
-  const board = <Board pos={pos} orientation={game.color} interactive lastMove={lastMove} onMove={onMove} />;
+  const board = (
+    <Board
+      pos={pos}
+      orientation={game.color}
+      interactive
+      lastMove={lastMove}
+      onMove={onMove}
+      arrows={engineArrow && engineHere?.best ? [{ uci: engineHere.best, brush: 'paleBlue' }] : undefined}
+    />
+  );
   const nav = (
     <div className="row otb-nav">
       {phone && !draft && (
@@ -142,7 +158,24 @@ function NotesEditor({ game }: { game: ModelGame }) {
     <div className="board-layout mg-notes">
       <div className="board-col col">
         {board}
-        {nav}
+        {!draft && nav}
+        {engineHere?.score && (
+          <div className="row small mg-engine-here">
+            <span>
+              Engine: <b>{formatEvalShort(engineHere.score)}</b>
+              {engineHere.san && (
+                <>
+                  {' '}
+                  · its move <span className="mono">{compactLine([engineHere.san], cursor)}</span>
+                </>
+              )}
+            </span>
+            <label className="check small">
+              <input type="checkbox" checked={engineArrow} onChange={(e) => setEngineArrow(e.target.checked)} />
+              arrow
+            </label>
+          </div>
+        )}
         {draft ? (
           <VariationForm game={game} draft={draft} you={you} onChange={setDraft} onSave={(d) => void saveDraft(d)} onCancel={() => setDraft(null)} />
         ) : (
@@ -177,6 +210,21 @@ function NotesEditor({ game }: { game: ModelGame }) {
           <h3 style={{ margin: 0 }}>The game</h3>
           <GameText game={game} current={draft ? undefined : cursor - 1} open={draft?.id} onGo={(ply) => { setDraft(null); setCursor(ply); }} onOpen={(v) => setDraft({ ply: v.ply, sans: v.sans, why: v.why ?? '', id: v.id })} onRemove={removeVariation} />
         </div>
+        {sans.length > 0 && (
+          <EnginePass
+            game={game}
+            onGo={(i) => {
+              setDraft(null);
+              setCursor(i);
+              toBoard();
+            }}
+            onVariation={(ply, san) => {
+              setCursor(ply);
+              setDraft({ ply, sans: [san], why: '' });
+              toBoard();
+            }}
+          />
+        )}
         <PasteNotes game={game} />
       </div>
     </div>

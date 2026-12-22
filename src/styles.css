@@ -954,6 +954,11 @@ button.linklike.cc-name { color: var(--text); font-weight: 650; }
 .mg-var.open > .linklike.mono { background: var(--panel3); border-radius: 4px; }
 .mg-var-why { color: var(--text); white-space: pre-wrap; line-height: 1.45; margin-bottom: 4px; }
 .mg-note-field textarea, .mg-variation-form textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; }
+.mg-missing { color: var(--warn); padding-top: 8px; border-top: 1px solid var(--border-soft); }
+.mg-finding { line-height: 1.9; }
+.mg-finding > button.small { margin-left: 4px; padding: 2px 8px; min-height: 0; }
+.mg-engine-here { justify-content: space-between; color: var(--muted); }
+.mg-engine .evalgraph { margin-top: 0; }
 .mg-study-note { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--accent2); background: var(--panel2); border-radius: 4px; white-space: pre-wrap; line-height: 1.45; }
 .mg-opening { line-height: 1.5; }
 .mg-plan { font-size: 13px; white-space: pre-wrap; border-left: 3px solid var(--accent-strong); padding: 1px 0 1px 9px; margin-top: 3px; }

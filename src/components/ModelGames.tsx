@@ -8,6 +8,7 @@ import { RepGraph } from '../lib/graph';
 import { chapterPosition, trainable } from '../lib/chapters';
 import {
   branchLabel,
+  branchesWithout,
   branchTail,
   chapterBranches,
   followsPrep,
@@ -138,6 +139,14 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
   const { graph: own } = useTrainedGraph(chapter);
   const others = useOtherChapters(chapter);
   const isGap = useGaps(chapter.color);
+  // The chapter's main branches that no kept game reaches (Toth: check none of the popular replies is left out).
+  const names = useOpeningIndex();
+  const missing = useMemo(() => {
+    if (!own || !names || !games?.length) return [];
+    const pos = chapterPosition(own, names, chapter.name);
+    const branches = chapterBranches(own, { key: pos.key, sans: pos.moves.map((m) => m.san) });
+    return branches.length > 1 ? branchesWithout(branches, games.filter((g) => g.sans.length)) : [];
+  }, [own, names, games, chapter.name]);
   const [finding, setFinding] = useState(false);
   const [pasting, setPasting] = useState(false);
   useEffect(() => {
@@ -198,6 +207,23 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
               other={own && others ? others.find((c) => c.id === intoOtherChapter(g.sans, own, others)) : undefined}
             />
           ))}
+        </div>
+      )}
+      {missing.length > 0 && !finding && (
+        <div className="mg-missing small">
+          <span>
+            No model game yet for {missing.length === 1 ? 'the branch' : 'the branches'}{' '}
+            {missing.map((b, i) => (
+              <span key={b.key}>
+                {i > 0 && (i === missing.length - 1 ? ' and ' : ', ')}
+                <b className="mono">{branchLabel(b)}</b>
+              </span>
+            ))}
+            .
+          </span>{' '}
+          <button className="linklike small" onClick={() => setFinding(true)}>
+            Find one
+          </button>
         </div>
       )}
       {finding && <ModelGameFinder chapter={chapter} kept={games} onClose={() => setFinding(false)} />}

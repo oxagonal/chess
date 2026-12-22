@@ -33,7 +33,7 @@ export async function updateModelGame(id: string, patch: Partial<Pick<ModelGame,
  */
 export async function editModelGame(
   id: string,
-  patch: Partial<Pick<ModelGame, 'notes' | 'glyphs' | 'variations' | 'intro' | 'sans' | 'white' | 'black' | 'whiteElo' | 'blackElo' | 'year' | 'result' | 'winner'>>,
+  patch: Partial<Pick<ModelGame, 'notes' | 'glyphs' | 'variations' | 'intro' | 'sans' | 'white' | 'black' | 'whiteElo' | 'blackElo' | 'year' | 'result' | 'winner' | 'engine'>>,
 ): Promise<void> {
   await db.modelGames.update(id, patch);
 }
