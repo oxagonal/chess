@@ -118,6 +118,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const [prepClosed, setPrepClosed] = useState(false);
   /** Phones: the three whys at a moment, likewise. */
   const [whysClosed, setWhysClosed] = useState<number | undefined>(undefined);
+  /** The moment whose questions you asked to answer with Stockfish's lines on screen (they're hidden till then). */
+  const [engineAt, setEngineAt] = useState<number | undefined>(undefined);
   /** Win back (beta): your one try at a better move at a moment, while it's being checked. */
   const [checking, setChecking] = useState<number | undefined>(undefined);
   const winBack = !!useSettings().winBackBeta;
@@ -886,6 +888,14 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       </div>
     </div>
   );
+  // While you answer a moment's questions, your own thinking first: Stockfish's lines wait until they're done
+  // (or until you ask for them), as they do while you look for a better move.
+  const answering = !finding && !!activeMoment && !inLine && cur === activeMoment.ply && !isDone(game.thinking?.[String(activeMoment.ply)]) && engineAt !== activeMoment.ply;
+  const showEngine = answering && (
+    <button className="linklike small whys-engine" onClick={() => setEngineAt(activeMoment!.ply)}>
+      Show Stockfish's lines
+    </button>
+  );
   const whys = activeMoment && (findFirst || (
     <ThreeWhys
       key={activeMoment.ply}
@@ -906,6 +916,12 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       onShowMove={showNote}
     />
   ));
+  const whysShown = whys && (
+    <>
+      {whys}
+      {!findFirst && showEngine}
+    </>
+  );
   const quick = (
     <QuickReview
       timeClass={game.timeClass}
@@ -929,7 +945,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           ? () => void saveThought(game.id, cur, { picked: true, dropped: undefined })
           : undefined
       }
-      whys={phone ? undefined : whys}
+      whys={phone ? undefined : whysShown}
       visited={visitedRef.current.plies}
       takeaway={!!game.takeaways?.trim() || Object.values(game.thinking ?? {}).some((t) => !t.dropped && !!t.next?.trim())}
       done={!!game.reviewedAt}
@@ -991,7 +1007,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     />
   );
   // (Out of sight while you look for a better move at a mistake: Win back's one try.)
-  const engineHidden = finding && !inLine && cur === activeMoment?.ply ? 'Hidden while you look for a better move' : undefined;
+  const engineHidden = finding && !inLine && cur === activeMoment?.ply ? 'Hidden while you look for a better move' : answering ? 'Hidden while you answer' : undefined;
   const engine = <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} />;
   // The tablebase on the board's position (the game's, or a line you're trying), with the game's move marked.
   const tbBefore = inLine
@@ -1151,7 +1167,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
         <button className="ghost small ps-popup-close" onClick={() => setWhysClosed(activeMoment.ply)} aria-label="Close" title="Close (it comes back when you return to this move)">
           ✕
         </button>
-        <div className="ps-popup-body">{whys}</div>
+        <div className="ps-popup-body">{whysShown}</div>
       </>
     );
     const prepCard = atPrep && !prepClosed && (

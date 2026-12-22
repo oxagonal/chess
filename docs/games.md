@@ -38,7 +38,8 @@ Downloading your games, and reviewing them.
   felt wrong (take one out with *Not this moment*) — and three whys at
   each: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. One
   line says how long you took over the move and what Stockfish preferred. Can't see why the better move is
-  better? Skip it: a wrong lesson is worse than none. What you write saves as you type and shows under the move
+  better? Skip it: a wrong lesson is worse than none. While you answer, Stockfish's lines wait (your own thinking
+  first), until the moment's questions are done; *Show Stockfish's lines* brings them now. What you write saves as you type and shows under the move
   in the scoresheet, and each *Next time I will…* heads the game's takeaways, with a box under them for the
   overall lesson. The better move a moment asks about stays the one you opened it with (and is kept with your
   answers), even when a deeper search prefers another. On a phone the questions come one at a time (the

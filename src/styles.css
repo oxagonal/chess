@@ -3467,3 +3467,6 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .pz-settings-box .pz-connect { margin: 10px 0 4px; }
 /* (The chosen kind in gray, not green: green on this page is Start.) */
 .pz-kind button.active { background: var(--panel3); color: var(--text); }
+
+/* The game review: Stockfish's lines wait while you answer a moment's questions; this brings them now. */
+.whys-engine { display: block; margin-top: 8px; color: var(--muted); }
