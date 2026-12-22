@@ -30,7 +30,7 @@ import { WHY_REASONS } from '../lib/threeWhys';
 import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
 import { MiniBoard } from '../components/MiniBoard';
 import { TodayNext, useTodayNext } from '../components/TodayCard';
-import { href, replaceHash } from '../router';
+import { href, navigate, replaceHash } from '../router';
 import type { PageProps } from '../App';
 import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
 import { fetchPuzzle, fetchPuzzles, fetchStreak, hasScope, reportPuzzles, type Glicko } from '../services/puzzles';
@@ -38,6 +38,7 @@ import {
   blockActive,
   blockInProgress,
   blockOver,
+  gameBlockSize,
   getBlock,
   inScope,
   keepBlockState,
@@ -50,6 +51,7 @@ import {
   type CurrentPuzzle,
   type PuzzleMode,
 } from '../services/exercises';
+import { getSession, inSessionBlock, recordSessionBlock, sessionGame, sessionHref, updateSession, useWinbackSession } from '../services/winbackSession';
 
 const LICHESS = 'https://lichess.org';
 const DIFFICULTY_LABEL: Record<PuzzleDifficulty, string> = {
@@ -100,6 +102,7 @@ export function PuzzleSessionPage({
   start,
   as,
   scope,
+  then,
   page,
   back: to,
 }: {
@@ -108,17 +111,23 @@ export function PuzzleSessionPage({
   as?: RunOrBlock;
   /** Your game mistakes kept to one game's, or one of them (from its Win back page): see inScope. */
   scope?: string;
+  /** Your game mistakes as the first step of Win back's daily session: a block started here is the session's. */
+  then?: 'winback';
   page: string;
   back: { href: string; label: string };
 }) {
   useState(() => {
     const b = getBlock();
-    if (start && b && (blockOver(b) || b.mode !== mode || (b.scope ?? '') !== (scope ?? ''))) setBlock(null, true);
+    if (!start || !b) return;
+    // (A session block left from an earlier session today isn't this one's: a new one starts.)
+    const s = getSession();
+    const stale = then === 'winback' && !!s && !inSessionBlock(b, s);
+    if (blockOver(b) || b.mode !== mode || (b.scope ?? '') !== (scope ?? '') || (b.then ?? '') !== (then ?? '') || stale) setBlock(null, true);
   });
-  // (Then the address is the block's own, the one to come back to.)
+  // (Then the address is the block's own, the one to come back to: a session block's keeps `then`, so a reload keeps it.)
   useEffect(() => {
-    if (start) replaceHash(page === 'puzzles' ? href('puzzles', { go: mode }) : href(page, scope ? { only: scope } : undefined));
-  }, [start, mode, page, scope]);
+    if (start) replaceHash(page === 'puzzles' ? href('puzzles', { go: mode }) : href(page, scope ? { only: scope } : then ? { then } : undefined));
+  }, [start, mode, page, scope, then]);
   const settings = useSettings();
   const phone = useMediaQuery(PHONE_QUERY);
   // The way back at the top-left, as on every board screen (full screen on a phone: no tab bar).
@@ -135,7 +144,7 @@ export function PuzzleSessionPage({
   return (
     <div className={`col puzzles ${phone ? 'phone' : ''}`} style={phone ? undefined : { gap: 14 }}>
       <div className="pz-live">
-        <PuzzleSession key={`${mode}|${settings.puzzleAngle}|${scope ?? ''}`} mode={mode} as={as} scope={scope} onGlicko={(g) => (lastGlicko = g)} back={back} />
+        <PuzzleSession key={`${mode}|${settings.puzzleAngle}|${scope ?? ''}`} mode={mode} as={as} scope={scope} then={then} onGlicko={(g) => (lastGlicko = g)} back={back} />
       </div>
     </div>
   );
@@ -534,7 +543,7 @@ const MAX_BATCH = 50;
  */
 const reachFor = new Map<string, number>();
 
-function PuzzleSession({ mode, as, scope, onGlicko, back }: { mode: PuzzleMode; as?: RunOrBlock; scope?: string; onGlicko: (g: Glicko) => void; back: ReactNode }) {
+function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: PuzzleMode; as?: RunOrBlock; scope?: string; then?: 'winback'; onGlicko: (g: Glicko) => void; back: ReactNode }) {
   const settings = useSettings();
   /** Only what's due to solve again (no new puzzles from Lichess). */
   const cardsOnly = mode === 'games' || mode === 'missed';
@@ -711,12 +720,22 @@ function PuzzleSession({ mode, as, scope, onGlicko, back }: { mode: PuzzleMode; 
         return;
       }
       setResult(undefined);
+      // (A session block is all that's due, never one game's: a scope wins over `then`.)
       if (!getBlock())
-        setBlock({ mode, size: isRun ? RUN_CAP : size, startedAt: Date.now(), attempts: [], resumeAt: 0, stage: 'solve', ...(isRun ? { run: true, strikes: settings.runStrikes } : {}), ...(scope ? { scope } : {}) });
+        setBlock({
+          mode,
+          size: isRun ? RUN_CAP : size,
+          startedAt: Date.now(),
+          attempts: [],
+          resumeAt: 0,
+          stage: 'solve',
+          ...(isRun ? { run: true, strikes: settings.runStrikes } : {}),
+          ...(scope ? { scope } : then ? { then } : {}),
+        });
       setCur({ puzzle: p, startedAt: Date.now(), card, ...(lv ? { level: lv } : {}) });
       clock.reset();
     },
-    [clock, settings.puzzleBlock, settings.runStrikes, mode, isRun, drop, scope],
+    [clock, settings.puzzleBlock, settings.runStrikes, mode, isRun, drop, scope, then],
   );
   // Puzzles you missed before and your games' mistakes, due to solve again: mixed in, every other
   // puzzle (or only them, or none).
@@ -768,9 +787,15 @@ function PuzzleSession({ mode, as, scope, onGlicko, back }: { mode: PuzzleMode; 
     // (The mistakes you tried to find a better move for in a review and missed go first.)
     const left = due.filter((c) => !doneCards.current.has(c.id)).sort((x, y) => Number(!!y.game?.missed) - Number(!!x.game?.missed));
     const card = left[0];
-    // Your game mistakes: all that are due, in one go (quick to solve, and nothing rated to tilt over).
+    // Your game mistakes: a block as long as what's due, up to your block size (at least 5: see gameBlockSize),
+    // so 134 due is a short block, not a slog. One game's (a scope, from its Win back page): all of its slips.
     // Missed puzzles: a block as long as what's due (up to your block size).
-    const size = mode === 'games' ? Math.max(1, left.length) : cardsOnly ? Math.max(1, Math.min(settings.puzzleBlock, left.length)) : settings.puzzleBlock;
+    const size =
+      mode === 'games'
+        ? Math.max(1, scope ? left.length : Math.min(gameBlockSize(settings.puzzleBlock), left.length))
+        : cardsOnly
+          ? Math.max(1, Math.min(settings.puzzleBlock, left.length))
+          : settings.puzzleBlock;
     if (card && (cardsOnly || !lastWasCard.current || !queue.length)) {
       if (!needsUpgrade(card) && !needsLine(card)) return begin(card.puzzle, card, size);
       // Made before blunders became punishment cards (sorted again), or before cards asked for the
@@ -854,18 +879,19 @@ function PuzzleSession({ mode, as, scope, onGlicko, back }: { mode: PuzzleMode; 
     const bl = getBlock();
     if (!bl) return;
     if (bl.run ? runCombo(bl.attempts, bl.strikes).over : bl.attempts.length >= bl.size) return setBlock({ ...bl, current: undefined, stage: 'summary' });
-    // (No breathers in your game mistakes, which you go through all at once, nor in a run, which three
-    // misses end anyway and which starts easy again after each one.)
+    // (No breathers in your game mistakes, quick to solve and nothing rated to tilt over, nor in a run,
+    // which three misses end anyway and which starts easy again after each one.)
     const reason = bl.mode === 'games' || bl.run ? undefined : puzzleTilt(bl.attempts.slice(bl.resumeAt));
     if (reason) setBlock({ ...bl, current: undefined, stage: 'breather', reason });
   };
   const solveMode = settings.puzzleWrite ? 'write' : 'play';
+  const session = useWinbackSession();
 
   // The way back to the puzzles home, always at hand (the block's bar has it while solving).
   const bar = (
     <div className="row pz-toolbar">
       {back}
-      <b>{MODE_LABEL[mode]}</b>
+      <b>{inSessionBlock(b, session) ? "Today's session" : MODE_LABEL[mode]}</b>
     </div>
   );
   if (b?.stage === 'summary')
@@ -912,9 +938,16 @@ function PuzzleSession({ mode, as, scope, onGlicko, back }: { mode: PuzzleMode; 
                 : 'Puzzles you miss come back here the next day, then spaced out.'}
           </span>
           <div className="row">
-            <a className="btn primary small" href={href('puzzles', { go: 'new' })}>
-              New puzzles instead
-            </a>
+            {/* (Win back's daily session: nothing to solve, so on to its next step.) */}
+            {then === 'winback' && session ? (
+              <a className="btn primary small" href={sessionHref()}>
+                On with today's session →
+              </a>
+            ) : (
+              <a className="btn primary small" href={href('puzzles', { go: 'new' })}>
+                New puzzles instead
+              </a>
+            )}
           </div>
         </div>
       </>
@@ -1110,6 +1143,47 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
   const settings = useSettings();
   const nextToday = useTodayNext(b.mode === 'games' ? 'games' : 'tactics');
   const phone = useMediaQuery(PHONE_QUERY);
+  // Win back's daily session: its block is counted into it here, and its end leads on to the session's
+  // next step (its game to review, or what it won back), not to today's list.
+  const s = useWinbackSession();
+  // (Widened, so the guard doesn't narrow this block to never where it isn't the session's.)
+  const session = inSessionBlock(b as Block | null, s);
+  useEffect(() => {
+    recordSessionBlock(b);
+  }, [b]);
+  const gameId = session ? sessionGame(s!) : undefined;
+  // (null: no such game, e.g. deleted since.)
+  const game = useLiveQuery(() => (gameId ? db.games.get(gameId).then((g) => g ?? null) : null), [gameId]);
+  const reviewNext = !!game && !s?.skipped && !game.reviewedAt;
+  // Another block of your game mistakes (not the session's: it has its own end): how many are still due,
+  // as the solver counts them (this block's are done, and due again later).
+  const moreDue = useLiveQuery(
+    async () =>
+      b.mode === 'games' && !session
+        ? (await db.tacticCards.where('due').belowOrEqual(Date.now()).toArray()).filter((c) => c.source === 'game' && isDueCard(c, Date.now()) && inScope(c.id, b.scope)).length
+        : 0,
+    [b.mode, session, b.scope],
+  );
+  const sessionActions = reviewNext ? (
+    <>
+      <a className="btn primary" href={sessionHref()}>
+        Next: review one game →
+      </a>
+      <button
+        className="ghost"
+        onClick={() => {
+          updateSession({ skipped: true });
+          navigate('winback/session');
+        }}
+      >
+        Skip the game today
+      </button>
+    </>
+  ) : (
+    <a className="btn primary" href={sessionHref()} style={gameId && game === undefined ? { visibility: 'hidden' } : undefined}>
+      See what you won back →
+    </a>
+  );
   const laidOut = (body: ReactNode, actions: ReactNode) =>
     phone ? (
       <div className="pz-summary">
@@ -1140,7 +1214,9 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
   // Just one puzzle: how it went, and another if you like — no block's worth of numbers or break.
   if (b.size === 1 && n === 1) {
     const a = b.attempts[0];
-    const actions = (
+    const actions = session ? (
+      sessionActions
+    ) : (
       <>
         <button className="primary" onClick={onAnother}>
           Another puzzle
@@ -1174,7 +1250,10 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
   // level climbs and falls with you).
   const fresh = !b.run && b.attempts.some((a) => !a.card);
   // After the break: the next thing on today's list (not more puzzles), else back to Tactics (or Games, for your games' mistakes).
-  const actions = (
+  // Your game mistakes come in blocks: another one while more are due. A session block: the session's next step.
+  const actions = session ? (
+    sessionActions
+  ) : (
     <>
       {nextToday ? (
         <a className="btn primary" href={nextToday.href} onClick={nextToday.onClick}>
@@ -1185,10 +1264,16 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           Back to {games ? 'Games' : 'Tactics'}
         </a>
       )}
-      {!games && (
+      {!games ? (
         <button className="ghost" onClick={onAnother}>
           {b.run ? 'Another run' : 'Another block'}
         </button>
+      ) : (
+        !!moreDue && (
+          <button className="ghost" onClick={onAnother}>
+            Another block ({moreDue} more due)
+          </button>
+        )
       )}
     </>
   );
@@ -1268,9 +1353,9 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           </>
         )}
       </div>
-      {nextToday === null && <TodayNext after={b.mode === 'games' ? 'games' : 'tactics'} className="small" />}
-      {/* (Win back, the beta: back to where your game work is, to see what's won back now.) */}
-      {games && settings.winBackBeta && (
+      {!session && nextToday === null && <TodayNext after={b.mode === 'games' ? 'games' : 'tactics'} className="small" />}
+      {/* (Win back, the beta: back to where your game work is, to see what's won back now. The session shows it at its end.) */}
+      {games && !session && settings.winBackBeta && (
         <a className="small" href={href('winback')}>
           See what's won back now →
         </a>
