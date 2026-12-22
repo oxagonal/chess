@@ -52,7 +52,9 @@ Puzzles, and the mistakes from your games as puzzles.
   kinds. Only real mistakes count: a move that cost at least a mistake's worth of win chance (two pawns given
   back at +9 changes nothing), wasn't the engine's own move and wasn't made in a position already lost (about
   −2.3 or worse with best play, where every move loses), or one you marked ? yourself. *Your game
-  mistakes* on the Games tab gives you all that are due in one go (time there counts as reviewing your games), without the blocks' breathers.
+  mistakes* on the Games tab come in blocks too (your block size, at least 5; "Another block" at the end while more
+  are due), without the breathers, and time there counts as reviewing your games. One game's slips, from its Win back
+  page, come all together.
   Each position comes straight after the last: a card's solution (Stockfish's line, below) takes a few searches to
   work out, once per card, so the next few are worked out in the background on the review's own Stockfish while
   you solve (and the first ones already when the Games tab or Win back shows them due). Only a position solved

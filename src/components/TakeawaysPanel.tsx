@@ -12,6 +12,7 @@ import { fmtDate } from './ui';
 import { href } from '../router';
 import { TodayNext } from './TodayCard';
 import { NextGameLink } from './NextGameToReview';
+import { sessionGame, sessionHref, useWinbackSession } from '../services/winbackSession';
 
 /** "Done reviewing": the ✓ on the Games tab, and your crucial mistakes come back as puzzles. */
 export function markReviewed(game: StoredGame, takeaways?: string) {
@@ -20,23 +21,43 @@ export function markReviewed(game: StoredGame, takeaways?: string) {
   void addGameCards(game);
 }
 
+/** Win back's daily session (the beta) is on this game today: its review is the session's step. */
+function useSessionGame(game: StoredGame): boolean {
+  const winBack = !!useSettings().winBackBeta;
+  const s = useWinbackSession();
+  return winBack && !!s && sessionGame(s) === game.id;
+}
+
+/** Back to Win back's daily session once its game is reviewed: on to what the session won back. */
+function FinishSessionLink() {
+  // (Wraps in a narrow pane, as the next game's link does.)
+  return (
+    <a className="btn small primary" href={sessionHref()} style={{ whiteSpace: 'normal', textAlign: 'left' }}>
+      Finish today's session →
+    </a>
+  );
+}
+
 /**
  * The end of a review, wherever it's reached (the quick review, the last moment, the takeaways):
- * "Done reviewing", then the next game to review.
+ * "Done reviewing", then the next game to review (or, for the game of Win back's session, the session first).
  */
 export function DoneReviewing({ game, takeaways }: { game: StoredGame; takeaways?: string }) {
   const winBack = !!useSettings().winBackBeta;
+  const today = useSessionGame(game);
   if (game.reviewedAt)
     return (
       <span className="done-next">
-        <span>Reviewed.</span> <NextGameLink except={game.id} />
+        <span>Reviewed.</span> {today && <FinishSessionLink />}
+        <NextGameLink except={game.id} className={today ? 'btn small' : undefined} />
         {/* Win back (beta): back to the game's page there (its mistakes are cards now, to solve as they come back). */}
         {winBack && (
           <a className="small" href={href(`winback/${encodeURIComponent(game.id)}`)}>
             Win back its points →
           </a>
         )}
-        <TodayNext after="games" className="small" />
+        {/* (The session's game: the session has its own end, not today's list.) */}
+        {!today && <TodayNext after="games" className="small" />}
       </span>
     );
   return (
@@ -55,6 +76,7 @@ export function DoneReviewing({ game, takeaways }: { game: StoredGame; takeaways
 export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: readonly string[]; onGo?: (ply: number) => void }) {
   const lessons = momentLessons(game.thinking);
   const settings = useSettings();
+  const today = useSessionGame(game);
   const [text, setText] = useState(game.takeaways ?? '');
   const [adding, setAdding] = useState('');
   const latest = useRef({ text, saved: game.takeaways ?? '' });
@@ -155,7 +177,8 @@ export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: 
       </div>
       {game.reviewedAt && (
         <div className="row">
-          <NextGameLink except={game.id} />
+          {today && <FinishSessionLink />}
+          <NextGameLink except={game.id} className={today ? 'btn small' : undefined} />
         </div>
       )}
     </div>

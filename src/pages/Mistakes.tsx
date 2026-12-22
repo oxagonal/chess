@@ -12,6 +12,12 @@ export function MistakesPage({ route }: PageProps) {
   // From a game's Win back page: just that game's mistakes (or one of them), and back there after.
   const only = route.query.get('only') ?? undefined;
   const gameId = only?.match(/^g:(.+?)(?::\d+)?$/)?.[1];
-  const back = gameId ? { href: href(`winback/${encodeURIComponent(gameId)}`), label: 'Win back' } : { href: href('games'), label: 'Games' };
-  return <PuzzleSessionPage mode="games" start={route.query.get('start') === '1'} page="mistakes" scope={only} back={back} />;
+  // From Win back's daily session (#/mistakes?then=winback): its block, and back to Win back. Never one game's.
+  const then = route.query.get('then') === 'winback' && !only ? 'winback' : undefined;
+  const back = gameId
+    ? { href: href(`winback/${encodeURIComponent(gameId)}`), label: 'Win back' }
+    : then === 'winback'
+      ? { href: href('winback'), label: 'Win back' }
+      : { href: href('games'), label: 'Games' };
+  return <PuzzleSessionPage mode="games" start={route.query.get('start') === '1'} page="mistakes" scope={only} then={then} back={back} />;
 }
