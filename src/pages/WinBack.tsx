@@ -16,6 +16,7 @@ import { db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { useActivityClock, useNow } from '../hooks';
 import { href, navigate, replaceHash } from '../router';
+import { TodayNext } from '../components/TodayCard';
 import { moveNumberPrefix } from '../lib/chess';
 import { WinChanceGraph, type GraphMark } from '../components/WinChanceGraph';
 import { analyzed, pickReason, reviewQueue } from '../lib/gamePicks';
@@ -469,10 +470,12 @@ function SessionEnd({ session, view }: { session: WinbackSession; view: WinBackV
           </div>
         </div>
         {lesson && <div className="wb-lesson">Next time I will: {lesson.next}</div>}
-        <a className="btn primary wb-today-go" href={href('games')}>
+        <a className="btn wb-today-go" href={href('games')}>
           Done
         </a>
       </div>
+      {/* Today's session on Home: your games done, on to the next part (or the day's end). */}
+      <TodayNext after="games" panel />
       {(view.due > 0 || moreGames.length > 0) && (
         <div className="panel col" style={{ gap: 0 }}>
           <span className="small muted wb-q-label">Optional</span>

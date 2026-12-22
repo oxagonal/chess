@@ -1582,12 +1582,11 @@ function SessionDone({
   const actions = (
     // Hidden, not left out, until the counts are in: the button doesn't change under your finger.
     <div className={`row session-next${phone ? ' phone' : ''}`} style={{ visibility: ready ? undefined : 'hidden' }}>
+      {/* (Plain: the green one is today's Continue, under it.) */}
       {next ? (
-        <button className="primary" onClick={next.go}>
-          {next.label}
-        </button>
+        <button onClick={next.go}>{next.label}</button>
       ) : (
-        <a className="btn primary" href={backHref}>
+        <a className="btn" href={backHref}>
           {backLabel(backHref)}
         </a>
       )}
@@ -1603,9 +1602,10 @@ function SessionDone({
       <div className="hero session-done-head">
         <h1>Session complete</h1>
         <p className="session-summary">{sessionSummary(answered.size, [...new Set(missed)])}.</p>
-        <TodayNext after="study" className="small" />
         {!phone && actions}
       </div>
+      {/* Today's session: on to its next part (or the day's end). */}
+      <TodayNext after="study" panel />
       <SessionCards played={played} reps={setup.reps} />
       {phone && actions}
     </div>

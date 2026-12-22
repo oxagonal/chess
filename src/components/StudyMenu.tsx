@@ -69,7 +69,7 @@ function PartList({ counts, hrefOf, current, onPick }: { counts: Counts; hrefOf:
 }
 
 /** The Study tab in the bar: a menu of its parts. */
-export function StudyMenu({ active, counts, hrefOf, current }: { active: boolean; counts: Counts; hrefOf: (id: string, start: string) => string; current?: string }) {
+export function StudyMenu({ active, counts, hrefOf, current, badge = true }: { active: boolean; counts: Counts; hrefOf: (id: string, start: string) => string; current?: string; badge?: boolean }) {
   // Where the menu opens: under the tab (a computer), or null for above the bar (a phone, by CSS).
   const [open, setOpen] = useState<{ top: number; left: number } | null | false>(false);
   const box = useRef<HTMLSpanElement>(null);
@@ -111,7 +111,7 @@ export function StudyMenu({ active, counts, hrefOf, current }: { active: boolean
       >
         <span className="nav-icon">{NAV_ICONS.repertoire}</span>
         <span className="nav-label">Study</span>
-        {total > 0 && <span className="badge due">{total}</span>}
+        {badge && total > 0 && <span className="badge due">{total}</span>}
       </a>
       {open !== false &&
         createPortal(

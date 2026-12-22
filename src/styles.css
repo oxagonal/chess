@@ -2638,7 +2638,9 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 38px; height: 38px; border-radius: 50%; z-index: 4;
   display: grid; place-items: center; background: var(--good); color: #0e1a0a; font-weight: 800; font-size: 20px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
 }
-.today-go { grid-area: go; justify-content: center; padding: 11px 22px; font-size: 16px; border-radius: 10px; }
+.today-go-box { grid-area: go; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.today-go { justify-content: center; padding: 11px 22px; font-size: 16px; border-radius: 10px; }
+.today-go-or { text-align: center; }
 .today-done {
   grid-area: go; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 16px; border-radius: 10px; text-align: center;
   background: rgba(116, 185, 90, 0.1); border: 1px solid rgba(116, 185, 90, 0.28);
@@ -2655,6 +2657,37 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 /* At the end of a step: the next one on today's list. */
 .today-next { align-self: flex-start; display: inline-flex; gap: 8px; align-items: baseline; }
 .today-next.done { color: var(--good); }
+.today-next-line { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+/* The end of a part (TodayNext as a panel): what it came to, the next one, Continue / Stop here. */
+.part-done { display: flex; flex-direction: column; gap: 10px; }
+/* (Inside a block's summary, which is a panel already.) */
+.part-done.pz-part-done { padding: 0; border: 0; background: none; box-shadow: none; }
+.part-head { display: flex; align-items: center; gap: 10px; }
+.part-head .today-dot { margin: 0 6px; }
+.part-next { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--panel2); color: var(--text); }
+.part-next:hover { text-decoration: none; box-shadow: inset 0 0 0 1px var(--border); }
+.part-next .today-dot { margin-top: 7px; }
+.part-next-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.part-go { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.part-go .btn.primary { padding: 10px 22px; font-size: 15px; }
+/* The day's end (DayDone) and the week (WeekDots, WeekPanel). */
+.day-done { gap: 12px; }
+.day-done-head { display: flex; flex-direction: column; gap: 2px; }
+.day-done-title { font-size: 20px; }
+.day-done-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.day-done-parts li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: 8px; }
+.day-done-parts li > .muted { text-align: right; }
+.week-dots-box { display: flex; flex-direction: column; gap: 8px; }
+.week-head { gap: 8px; }
+.week-dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 360px; }
+.week-dot { display: grid; place-items: center; height: 30px; border-radius: 7px; font-size: 12px; font-weight: 650; background: var(--panel2); color: var(--muted); }
+.week-dot.on { background: #34502a; color: #cfeec0; }
+.week-dot.today { box-shadow: inset 0 0 0 2px var(--accent); }
+.week-dot.future { opacity: 0.55; }
+.week-panel { gap: 10px; }
+.week-split { display: flex; gap: 3px; height: 6px; border-radius: 3px; overflow: hidden; }
+.week-split > .plan-fill { display: block; height: 100%; border-radius: 0; min-width: 4px; }
+.week-split-legend { gap: 4px 14px; flex-wrap: wrap; }
 @media (max-width: 700px) {
   .today-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'rows' 'go'; gap: 12px; padding: 16px; }
   .today-card .today-head h1 { font-size: 24px; }

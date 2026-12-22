@@ -1313,10 +1313,20 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
     <>
       {nextToday ? (
         <a className="btn primary" href={nextToday.href} onClick={nextToday.onClick}>
-          Next: {nextToday.title} →
+          Continue: {nextToday.title} →
+        </a>
+      ) : nextToday === null ? (
+        // (The day is done: its end shows above.)
+        <a className="btn primary" href={href('')}>
+          Home
         </a>
       ) : (
-        <a className="btn primary" href={href(games ? 'games' : 'puzzles')} style={nextToday === undefined ? { visibility: 'hidden' } : undefined}>
+        <a className="btn primary" href={href(games ? 'games' : 'puzzles')} style={{ visibility: 'hidden' }}>
+          Back to {games ? 'Games' : 'Tactics'}
+        </a>
+      )}
+      {nextToday === null && (
+        <a className="btn ghost" href={href(games ? 'games' : 'puzzles')}>
           Back to {games ? 'Games' : 'Tactics'}
         </a>
       )}
@@ -1409,7 +1419,8 @@ function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; 
           </>
         )}
       </div>
-      {!session && nextToday === null && <TodayNext after={b.mode === 'games' ? 'games' : 'tactics'} className="small" />}
+      {/* Today's session: this part done (or how far it is), and the next one (the button is the summary's), or the day's end. */}
+      {!session && nextToday !== undefined && <TodayNext after={b.mode === 'games' ? 'games' : 'tactics'} panel button={false} className="pz-part-done" />}
       {/* (Win back, the beta: back to where your game work is, to see what's won back now. The session shows it at its end.) */}
       {games && !session && settings.winBackBeta && (
         <a className="small" href={href('winback')}>
