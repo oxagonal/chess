@@ -32,6 +32,13 @@ export const MODE_LABEL: Record<PuzzleMode, string> = { all: "Today's puzzles", 
  */
 export const puzzleBlockHref = (mode: PuzzleMode = 'all', scope?: string) => (scope ? href('mistakes', { only: scope }) : href('puzzles', { go: mode }));
 
+/**
+ * Your game mistakes come in blocks too (not all that's due at once: 134 due is a long slog): your block
+ * size from the Tactics settings, at least 5. A block kept to one game (a scope) takes all of its slips.
+ */
+export const GAME_BLOCK_MIN = 5;
+export const gameBlockSize = (puzzleBlock: number) => Math.max(GAME_BLOCK_MIN, puzzleBlock);
+
 /** A game's mistakes as a block's scope (`g:<game id>`), or one of them (its card's id). */
 export const gameScope = (gameId: string) => `g:${gameId}`;
 /** A card in a block's scope: the scope's own card, or one of the game's. */
@@ -140,6 +147,8 @@ export interface Block {
   streak?: string[];
   /** Your game mistakes kept to one game's (or one of them): see inScope. */
   scope?: string;
+  /** Your game mistakes as the first step of Win back's daily session (services/winbackSession): its end leads on to the session's next step. */
+  then?: 'winback';
   /** Lichess's next puzzles for the angle they were asked for, by level. */
   queues?: { angle: string; byLevel: Partial<Record<PuzzleDifficulty, LichessPuzzle[]>> };
   touchedAt?: number;
