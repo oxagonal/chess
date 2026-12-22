@@ -49,8 +49,10 @@ export const inScope = (cardId: string, scope: string | undefined) => !scope || 
  */
 export const startPuzzlesHref = () => {
   const b = blockInProgress();
-  return b ? puzzleBlockHref(b.mode, b.scope) : href('puzzles', { go: 'all', start: '1' });
+  return b ? blockHref(b) : href('puzzles', { go: 'all', start: '1' });
 };
+/** Where a block under way carries on: Win back's daily session's own address for its block, else its kind's. */
+export const blockHref = (b: Pick<Block, 'mode' | 'scope' | 'then'>) => (b.then === 'winback' ? href('mistakes', { then: 'winback' }) : puzzleBlockHref(b.mode, b.scope));
 /** The next endgame drill: what's due (your games' first), else the next classic you haven't done. */
 export const nextEndgameHref = () => href('endgames', { drill: 'next' });
 export const endgameHref = (id: string) => href('endgames', { drill: id });
@@ -275,8 +277,8 @@ export function currentExercise(): CurrentExercise | undefined {
   const b = blockInProgress();
   const d = currentDrill && !currentDrill.over ? currentDrill : undefined;
   const block: CurrentExercise | undefined = b && {
-    href: puzzleBlockHref(b.mode, b.scope),
-    label: `${b.scope ? 'Winning back a game' : MODE_LABEL[b.mode]}: ${b.size === 1 ? 'one puzzle' : `puzzle ${Math.min(b.size, b.attempts.length + 1)} of ${b.size}`}`,
+    href: blockHref(b),
+    label: `${b.then === 'winback' ? "Today's session" : b.scope ? 'Winning back a game' : MODE_LABEL[b.mode]}: ${b.size === 1 ? 'one puzzle' : `puzzle ${Math.min(b.size, b.attempts.length + 1)} of ${b.size}`}`,
     left: b.size - b.attempts.length,
   };
   const drill: CurrentExercise | undefined = d && { href: endgameHref(d.id), label: `Endgame: ${d.variant?.title ?? d.title}` };

@@ -74,3 +74,12 @@ describe("Win back's daily session", () => {
     expect(step(0, second)).toBe('end');
   });
 });
+
+describe('where a block carries on', () => {
+  it("is the session's address for a session block", async () => {
+    const { blockHref } = await import('../services/exercises');
+    expect(blockHref({ mode: 'games', then: 'winback' })).toBe('#/mistakes?then=winback');
+    expect(blockHref({ mode: 'games', scope: 'g:x' })).toBe('#/mistakes?only=g%3Ax');
+    expect(blockHref({ mode: 'all' })).toBe('#/puzzles?go=all');
+  });
+});
