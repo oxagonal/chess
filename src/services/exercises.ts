@@ -278,7 +278,7 @@ export function currentExercise(): CurrentExercise | undefined {
   const d = currentDrill && !currentDrill.over ? currentDrill : undefined;
   const block: CurrentExercise | undefined = b && {
     href: blockHref(b),
-    label: `${b.then === 'winback' ? "Today's session" : b.scope ? 'Winning back a game' : MODE_LABEL[b.mode]}: ${b.size === 1 ? 'one puzzle' : `puzzle ${Math.min(b.size, b.attempts.length + 1)} of ${b.size}`}`,
+    label: `${b.then === 'winback' && b.startedAt >= new Date().setHours(0, 0, 0, 0) ? "Today's session" : b.scope ? 'Winning back a game' : MODE_LABEL[b.mode]}: ${b.size === 1 ? 'one puzzle' : `puzzle ${Math.min(b.size, b.attempts.length + 1)} of ${b.size}`}`,
     left: b.size - b.attempts.length,
   };
   const drill: CurrentExercise | undefined = d && { href: endgameHref(d.id), label: `Endgame: ${d.variant?.title ?? d.title}` };

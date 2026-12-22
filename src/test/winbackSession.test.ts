@@ -83,3 +83,26 @@ describe('where a block carries on', () => {
     expect(blockHref({ mode: 'all' })).toBe('#/puzzles?go=all');
   });
 });
+
+describe('a session block left without its summary', () => {
+  it('counts once its last puzzle is done, and the session moves on', () => {
+    startSession({ games: ['g1'], wonAtStart: 0, onceAtStart: 0 }, noon);
+    // Ten of ten done, the summary never reached (the app closed, or Back).
+    const over = block({ size: 2, attempts: [attempt(true), attempt(false)] });
+    expect(sessionStep(getSession(noon)!, { due: 8, block: over, reviewed: () => false })).toBe('review');
+    recordSessionBlock(over, noon);
+    expect(sessionSolved(getSession(noon)!)).toEqual({ solved: 1, tried: 2 });
+  });
+
+  it('counts what was done when another block takes its place half done', () => {
+    startSession({ games: ['g1'], wonAtStart: 0, onceAtStart: 0 }, noon);
+    const half = block({ attempts: [attempt(true), attempt(true), attempt(false)] });
+    recordSessionBlock(half, noon);
+    expect(getSession(noon)!.blocks).toEqual([]);
+    recordSessionBlock(half, noon, true);
+    expect(sessionSolved(getSession(noon)!)).toEqual({ solved: 2, tried: 3 });
+    // (Nothing done: nothing to count.)
+    recordSessionBlock(block({ startedAt: noon + 9000 }), noon, true);
+    expect(getSession(noon)!.blocks.length).toBe(1);
+  });
+});

@@ -11,7 +11,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { href } from '../router';
-import type { Block } from './exercises';
+import { blockOver, type Block } from './exercises';
 
 const KEY = 'chess-prep:winbackSession';
 
@@ -112,11 +112,13 @@ export function inSessionBlock(b: Block | null | undefined, s: WinbackSession | 
 
 /**
  * A session block at its end, counted into the session (once: called again for the same block, nothing
- * changes). Clears "Another block" asked for, since that block is this one. Called by the block's summary.
+ * changes). Clears "Another block" asked for, since that block is this one. Called by the block's summary, by
+ * the session's page (a block whose last puzzle was done but whose summary wasn't reached), and, with
+ * `partial`, before another block takes its place half done (what was done counts, and the session moves on).
  */
-export function recordSessionBlock(b: Block, now = Date.now()) {
+export function recordSessionBlock(b: Block | null | undefined, now = Date.now(), partial = false) {
   const s = getSession(now);
-  if (!inSessionBlock(b, s) || b.stage !== 'summary') return;
+  if (!inSessionBlock(b, s) || !(blockOver(b) || (partial && b.attempts.length > 0))) return;
   if (s!.blocks.some((x) => x.startedAt === b.startedAt)) return;
   const solved = b.attempts.filter((a) => a.win).length;
   save({ ...s!, blocks: [...s!.blocks, { startedAt: b.startedAt, solved, tried: b.attempts.length }], more: false });
@@ -134,8 +136,10 @@ export const sessionGame = (s: WinbackSession): string | undefined => s.games[s.
  */
 export function sessionStep(s: WinbackSession, at: { due: number; block: Block | null | undefined; reviewed: (gameId: string) => boolean }): SessionStep {
   const b = at.block;
-  if (inSessionBlock(b, s) && b.stage !== 'summary' && !s.blocks.some((x) => x.startedAt === b.startedAt)) return 'solve';
-  if (at.due > 0 && (s.blocks.length === 0 || s.more)) return 'solve';
+  // A session block not counted yet: under way (solve on), or over without its summary (it counts as done).
+  const pending = inSessionBlock(b, s) && !s.blocks.some((x) => x.startedAt === b.startedAt);
+  if (pending && !blockOver(b)) return 'solve';
+  if (at.due > 0 && (s.blocks.length + (pending ? 1 : 0) === 0 || (s.more && !pending))) return 'solve';
   const g = sessionGame(s);
   if (g && !s.skipped && !at.reviewed(g)) return 'review';
   return 'end';

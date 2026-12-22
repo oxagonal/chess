@@ -86,16 +86,20 @@ function keysOf(game: StoredGame): string[] {
   return keys;
 }
 
-/** What the engine hasn't looked at yet: the move to find before yours, their reply after it. */
-async function fillFromEngine(m: GameMistake, keys: string[], search: Search = analyseOnce) {
+/** What the engine hasn't looked at yet: the move to find before yours, their reply after it. False if it couldn't say (no answer). */
+async function fillFromEngine(m: GameMistake, keys: string[], search: Search = analyseOnce): Promise<boolean> {
+  let answered = true;
   if ((!m.best || !m.before) && keys[m.ply]) {
     const e = await engineAt(keys[m.ply], search);
     if (e) [m.best, m.before] = [m.best ?? e.best, m.before ?? e.eval];
+    else answered = false;
   }
   if ((m.kind === 'punish' ? !m.reply || !m.after : !m.after) && keys[m.ply + 1]) {
     const e = await engineAt(keys[m.ply + 1], search);
     if (e) [m.reply, m.after] = [m.reply ?? e.best, m.after ?? e.eval];
+    else answered = false;
   }
+  return answered;
 }
 
 /**
@@ -108,7 +112,8 @@ export async function upgradeGameCard(card: TacticCard, search: Search = analyse
   let next: TacticCard = { ...card, game: { ...card.game!, kind: 'best' } };
   if (game) {
     const m = mistakeAt(game, cardPly(card));
-    await fillFromEngine(m, keysOf(game), search).catch(() => undefined);
+    // (No answer, e.g. Stockfish wouldn't start offline: as it was, unsaved, to be done again next time.)
+    if (!(await fillFromEngine(m, keysOf(game), search).catch(() => false))) return card;
     if (cardReady(m)) next = gameCard(game, m, card.createdAt);
   }
   // (With its progress as it is now: it may have been solved, or synced, while the engine looked.)
@@ -200,6 +205,8 @@ export async function engineLine(key: string, first: string, search: Search = an
   const hit = cloud?.find((l) => l.moves[0] === r.uci);
   if (hit && hit.moves.length >= 3) return hit.moves;
   const after = (await cloudLines(r.key).catch(() => undefined))?.[0]?.moves ?? (await search(r.key, 16, 1))[0]?.moves ?? [];
+  // (No answer in a position still in play: not a line to keep.)
+  if (!after.length && !r.pos.isEnd()) throw new Error("Stockfish didn't answer");
   return [r.uci, ...after];
 }
 
@@ -211,7 +218,10 @@ async function topTwo(pos: Position, search: Search = analyseOnce): Promise<TopT
   const cloud = await cloudLines(key).catch(() => undefined);
   const lines = cloud && (cloud.length >= 2 || n < 2) ? cloud : await search(key, 16, 2);
   const [a, b] = lines;
-  if (!a?.moves[0]) return undefined;
+  if (!a?.moves[0]) {
+    if (n) throw new Error("Stockfish didn't answer");
+    return undefined;
+  }
   return { best: { uci: a.moves[0], cp: a.eval.cp, mate: a.eval.mate }, ...(b ? { second: { cp: b.eval.cp, mate: b.eval.mate } } : {}) };
 }
 

@@ -46,6 +46,7 @@ import { reviewHref, toReviewTab } from '../components/NextGameToReview';
 import { gameBlockSize, gameScope, useBlock, type Block } from '../services/exercises';
 import {
   inSessionBlock,
+  recordSessionBlock,
   sessionGame,
   sessionHref,
   sessionMistakesHref,
@@ -58,6 +59,7 @@ import {
   type WinbackSession,
 } from '../services/winbackSession';
 import { prepareDueGameCards } from '../services/tactics';
+import { puzzleStart } from '../lib/puzzle';
 
 const DAY = 86_400_000;
 /** Games looked at: the last few weeks (the month bar is this month's; where the points went, the last 200 analyzed). */
@@ -99,7 +101,8 @@ function useWinBackData(ids: readonly string[] | undefined, on: boolean): WinBac
     const games = await db.games.where('playedAt').aboveOrEqual(now - LOOK_DAYS * DAY).toArray();
     const cards = await db.tacticCards.where('id').startsWith('g:').toArray();
     const endgames = await db.endgames.filter((e) => e.source === 'game').toArray();
-    const due = (await db.tacticCards.where('due').belowOrEqual(now).toArray()).filter((c) => isDueCard(c, now) && c.source === 'game').length;
+    // (Only those the solver can put on the board: one it can't would send the session back and forth.)
+    const due = (await db.tacticCards.where('due').belowOrEqual(now).toArray()).filter((c) => isDueCard(c, now) && c.source === 'game' && !!puzzleStart(c.puzzle)).length;
     const asked = key ? key.split('\n') : [];
     const got = asked.length ? await db.games.bulkGet(asked) : [];
     return { games, cards, endgames, due, picked: new Map(asked.map((id, i) => [id, got[i]])), now };
@@ -316,6 +319,8 @@ function WinBackSession() {
     if (!view || session || idle) return;
     startSession({ games: view.queue[0] ? [view.queue[0].id] : [], wonAtStart: view.won, onceAtStart: view.once });
   }, [view, session, idle]);
+  // A session block whose last puzzle was done without reaching its summary counts as done here.
+  useEffect(() => recordSessionBlock(block), [block, session]);
   const step = session && view ? stepOf(session, block, view) : undefined;
   const gameId = session ? sessionGame(session) : undefined;
   useEffect(() => {

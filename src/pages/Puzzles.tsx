@@ -122,7 +122,11 @@ export function PuzzleSessionPage({
     // (A session block left from an earlier session today isn't this one's: a new one starts.)
     const s = getSession();
     const stale = then === 'winback' && !!s && !inSessionBlock(b, s);
-    if (blockOver(b) || b.mode !== mode || (b.scope ?? '') !== (scope ?? '') || (b.then ?? '') !== (then ?? '') || stale) setBlock(null, true);
+    if (blockOver(b) || b.mode !== mode || (b.scope ?? '') !== (scope ?? '') || (b.then ?? '') !== (then ?? '') || stale) {
+      // (Today's session's block, over without its summary or left half done: what was done counts in the session.)
+      recordSessionBlock(b, Date.now(), true);
+      setBlock(null, true);
+    }
   });
   // (Then the address is the block's own, the one to come back to: a session block's keeps `then`, so a reload keeps it.)
   useEffect(() => {
@@ -949,7 +953,7 @@ function PuzzleSession({ mode, as, scope, then, onGlicko, back }: { mode: Puzzle
           <div className="row">
             {/* (Win back's daily session: nothing to solve, so on to its next step.) */}
             {then === 'winback' && session ? (
-              <a className="btn primary small" href={sessionHref()}>
+              <a className="btn primary small" href={sessionHref()} onClick={() => updateSession({ more: false })}>
                 On with today's session →
               </a>
             ) : (
