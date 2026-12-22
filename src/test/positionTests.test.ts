@@ -135,3 +135,15 @@ describe('difficulty and sessions', () => {
     expect(mainTimeClass([{ timeClass: 'blitz' }, { timeClass: 'rapid' }, { timeClass: 'rapid' }])).toBe('rapid');
   });
 });
+
+describe('partial credit for suite positions', () => {
+  it('turns points into a verdict and a session score', async () => {
+    const { stsVerdict, sessionScore } = await import('../lib/positionTests');
+    expect(stsVerdict(100)).toBe('good');
+    expect(stsVerdict(70)).toBe('good');
+    expect(stsVerdict(46)).toBe('inaccuracy');
+    expect(stsVerdict(20)).toBe('mistake');
+    expect(stsVerdict(0)).toBe('blunder');
+    expect(sessionScore([{ verdict: 'good' }, { verdict: 'mistake' }, { verdict: 'inaccuracy', points: 46 }, { verdict: 'good', points: 100 }])).toBeCloseTo(2.46);
+  });
+});

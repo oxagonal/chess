@@ -98,7 +98,9 @@ Board: [chessground](https://github.com/lichess-org/chessground); chess logic:
 [chessops](https://github.com/niklasf/chessops); engine: [Stockfish](https://github.com/nmrugg/stockfish.js)
 (all GPL-3.0). Piece images: Colin M.L. Burnett (GPL-2.0-or-later). Scheduling:
 [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT); storage: Dexie (Apache-2.0); UI: React (MIT);
-font: Inter (OFL). Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
+font: Inter (OFL). Positional's tests also use positions from the
+[Strategic Test Suite](https://www.chessprogramming.org/Strategic_Test_Suite) by Dann Corbit and Swaminathan Natarajan,
+with scores by Ferdinand Mosca's [STS-Rating](https://github.com/fsmosca/STS-Rating), in `public/sts/`. Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
 (public domain / CC0), in `src/data/openings.json` (rebuilt by `scripts/openings-from-lichess.mjs`). The YouTube
 logo in `src/assets/youtube/` is a trademark of Google LLC, from YouTube's own download, shown as YouTube's branding
 guidelines ask; it isn't covered by Tabiya's license.

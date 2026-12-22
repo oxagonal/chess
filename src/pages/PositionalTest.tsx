@@ -31,12 +31,15 @@ import {
   minutesFor,
   pickSession,
   scoreMove,
+  sessionScore,
   strongMoments,
+  stsVerdict,
   type Moment,
   type TestCard,
   type TestVerdict,
 } from '../lib/positionTests';
-import { addOwnPosition, ensureChecked, mistakeMoments, moveEval, newCard, revealLines, saveAnswer } from '../services/positionTests';
+import { addOwnPosition, ensureChecked, loadSts, mistakeMoments, moveEval, newCard, revealLines, saveAnswer, stsCard } from '../services/positionTests';
+import { pickSts, STS_LINKS, stsPoints, type StsPosition } from '../lib/sts';
 import type { EngineLine } from '../services/engine';
 
 const VERDICT_TEXT: Record<TestVerdict, string> = { good: 'Good', inaccuracy: 'An inaccuracy', mistake: 'A mistake', blunder: 'A blunder' };
@@ -111,9 +114,21 @@ export function PositionalTestPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [moments, checks, tag]);
   const due = useMemo(() => (cards ?? []).filter((c) => isDue(c)).map((c) => ({ ...c, key: c.id.replace(/^t:/, ''), level: c.level ?? 3 })), [cards]);
+  const answeredKeys = useMemo(() => new Set([...answered].map((id) => id.replace(/^t:/, ''))), [answered]);
+  const ready = useMemo(() => pickSession(due, pool.map((p) => ({ ...p, level: p.level ?? 3 })), level, answeredKeys), [due, pool, level, answeredKeys]);
+  // Short of six: the Strategic Test Suite makes up the rest (fetched only then), after yours and your project's.
+  const short = !loading && !!cards && ready.length < 6;
+  const [sts, setSts] = useState<StsPosition[] | null>();
+  useEffect(() => {
+    if (short && sts === undefined) loadSts().then(setSts, () => setSts(null));
+  }, [short, sts]);
+  const fill = useMemo(
+    () => (short && sts ? pickSts(sts, 6 - ready.length, { side: group?.you, structure: group?.key, level, answered: answeredKeys }).map((p) => ({ ...stsCard(p, p.key), key: p.key })) : []),
+    [short, sts, ready.length, group, level, answeredKeys],
+  );
   if (session) return <Session cards={session} minutes={minutes} name={name} onDone={() => setSession(undefined)} />;
   if (loading || !cards) return <div className="muted">Loading…</div>;
-  const ready = pickSession(due, pool.map((p) => ({ ...p, level: p.level ?? 3 })), level, new Set([...answered].map((id) => id.replace(/^t:/, ''))));
+  const all = [...ready, ...fill];
   const checking = moments && checks ? moments.length - checks.length : undefined;
   return (
     <div className="col pt-intro" style={{ gap: 14 }}>
@@ -138,15 +153,18 @@ export function PositionalTestPage() {
             answer: it's noted.
           </span>
           <span className="small">
-            {ready.length >= 6
-              ? `Ready: ${ready.length} positions${due.length ? `, ${Math.min(2, due.length)} of them missed before and back` : ''}. Level ${level} of 5 (it moves to keep you at 60–80% good).`
+            {all.length >= 6
+              ? `Ready: ${all.length} positions${due.length ? `, ${Math.min(2, due.length)} of them missed before and back` : ''}${fill.length ? `, ${fill.length} from the Strategic Test Suite to make up six` : ''}. Level ${level} of 5 (it moves to keep you at 60–80% good).`
               : moments && checking !== undefined && checking > 0
-                ? `Stockfish is picking positions in the background: ${ready.length} of 6 ready…`
-                : `${ready.length} position${ready.length === 1 ? '' : 's'} ready.`}
+                ? `Stockfish is picking positions in the background: ${all.length} of 6 ready…`
+                : `${all.length} position${all.length === 1 ? '' : 's'} ready.`}
           </span>
+          {fill.length > 0 && moments && checking !== undefined && checking > 0 && (
+            <span className="muted small">Stockfish is still looking for positions with your pawns ({ready.length} so far): they take the suite's places as they come.</span>
+          )}
           <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
-            <button className="primary" disabled={!ready.length} onClick={() => setSession(ready)}>
-              {ready.length >= 6 ? 'Start the test' : ready.length ? `Start with ${ready.length}` : 'Start the test'}
+            <button className="primary" disabled={!all.length} onClick={() => setSession(all)}>
+              {all.length >= 6 ? 'Start the test' : all.length ? `Start with ${all.length}` : 'Start the test'}
             </button>
             <a className="small" href={href('positional/add')}>
               Add a position from a book of yours
@@ -162,6 +180,8 @@ interface Answer {
   card: TestCard;
   san: string;
   verdict?: TestVerdict;
+  /** A suite position's points. */
+  points?: number;
 }
 
 /** The session: one position at a time, the reveal after each, the result at the end. */
@@ -224,7 +244,7 @@ function TestPosition({
   const [reason, setReason] = useState('');
   const [phase, setPhase] = useState<'think' | 'checking' | 'reveal'>('think');
   const [lines, setLines] = useState<EngineLine[]>();
-  const [mine, setMine] = useState<{ score?: Score; loss: number; verdict: TestVerdict }>();
+  const [mine, setMine] = useState<{ score?: Score; loss: number; verdict: TestVerdict; points?: number }>();
   const clock = useCountdown(minutes * 60, phase === 'think');
   // Stockfish's lines for the reveal, found while you think (on the engine that answers at once).
   const linesP = useRef<Promise<EngineLine[]>>(undefined);
@@ -236,16 +256,31 @@ function TestPosition({
     if (!move) return;
     const seconds = clock.spent();
     setPhase('checking');
-    const ls = (await linesP.current) ?? [];
+    let ls = (await linesP.current) ?? [];
+    // (Stockfish couldn't answer the first time: once more, a little shallower.)
+    if (!ls.length) {
+      ls = await revealLines(key, 12);
+      setLines(ls);
+    }
     const best = ls[0]?.eval;
     const inLines = ls.find((l) => l.moves[0] === move.uci)?.eval;
     const own = inLines ?? (await moveEval(key, move.uci))?.eval;
     const scored = best && own ? scoreMove(best, own, you) : { loss: 0, verdict: 'good' as TestVerdict };
-    // (Your own position, with your answer: that move counts as good too.)
-    const verdict = card.source === 'own' && card.answer === move.san ? 'good' : scored.verdict;
-    setMine({ score: own, loss: scored.loss, verdict });
-    await saveAnswer(card, { at: Date.now(), san: move.san, ...(reason.trim() ? { reason: reason.trim() } : {}), verdict, loss: Math.round(scored.loss * 10) / 10, seconds, ...(seconds > minutes * 60 ? { overTime: true } : {}) });
-    onAnswered({ card, san: move.san, verdict });
+    // (Your own position, with your answer: that move counts as good too. A suite position: its points, partial credit.)
+    const points = card.sts ? stsPoints(card.sts, move.uci) : undefined;
+    const verdict = points !== undefined ? stsVerdict(points) : card.source === 'own' && card.answer === move.san ? 'good' : scored.verdict;
+    setMine({ score: own, loss: scored.loss, verdict, ...(points !== undefined ? { points } : {}) });
+    await saveAnswer(card, {
+      at: Date.now(),
+      san: move.san,
+      ...(reason.trim() ? { reason: reason.trim() } : {}),
+      verdict,
+      loss: Math.round(scored.loss * 10) / 10,
+      ...(points !== undefined ? { points } : {}),
+      seconds,
+      ...(seconds > minutes * 60 ? { overTime: true } : {}),
+    });
+    onAnswered({ card, san: move.san, verdict, ...(points !== undefined ? { points } : {}) });
     setPhase('reveal');
   };
   const played = card.from?.played;
@@ -294,7 +329,11 @@ function TestPosition({
         : (
             <>
               <b>{VERDICT_TEXT[mine!.verdict]}</b>: {compactLine([move!.san], plyOf(start))}
-              {mine?.score && lines?.[0] ? ` (${formatEvalShort(mine.score)}, against ${formatEvalShort(lines[0].eval)} for Stockfish's best)` : ''}
+              {mine?.points !== undefined
+                ? `, ${mine.points} of 100 points`
+                : mine?.score && lines?.[0]
+                  ? ` (${formatEvalShort(mine.score)}, against ${formatEvalShort(lines[0].eval)} for Stockfish's best)`
+                  : ''}
               {mine!.verdict !== 'good' ? '. It comes back tomorrow.' : '.'}
             </>
           );
@@ -332,6 +371,7 @@ function TestPosition({
           </div>
         )}
         {card.threat && <div className="muted">There was a threat to meet here.</div>}
+        {card.sts && <StsReveal sts={card.sts} start={start} mine={move?.uci} />}
         <div className="muted">Stockfish:</div>
         {lines?.length ? (
           lines.map((l, k) => (
@@ -410,13 +450,15 @@ const sq = (n: number) => `${'abcdefgh'[n & 7]}${(n >> 3) + 1}`;
 
 function Result({ answers, name, onDone, phone }: { answers: Answer[]; name?: string; onDone: () => void; phone: boolean }) {
   const good = answers.filter((a) => a.verdict === 'good').length;
-  const pct = answers.length ? Math.round((100 * good) / answers.length) : 0;
+  // (Partial credit: a suite position counts its points, out of 100.)
+  const score = sessionScore(answers);
+  const pct = answers.length ? Math.round((100 * score) / answers.length) : 0;
   return (
     <div className={`col pt-result ${phone ? 'phone' : ''}`} style={{ gap: 12 }}>
       <FrameBar part="study" back={{ label: 'Positional', href: href('positional') }} title="Test · done" />
       <div className="panel col" style={{ gap: 8 }}>
         <b style={{ fontSize: 18 }}>
-          {good} of {answers.length} good ({pct}%)
+          {good} of {answers.length} good · score {Math.round(score * 10) / 10} of {answers.length} ({pct}%)
         </b>
         <span className="muted small">
           {pct >= 70 ? 'Passed: 70% or better.' : 'Under 70% this time.'} {answers.length - good ? `The ${answers.length - good} missed come${answers.length - good === 1 ? 's' : ''} back tomorrow, then spaced out.` : ''}{' '}
@@ -425,7 +467,14 @@ function Result({ answers, name, onDone, phone }: { answers: Answer[]; name?: st
         {answers.map((a, k) => (
           <div key={k} className="small">
             {k + 1}. <b>{a.san}</b> · <span className={a.verdict === 'good' ? 'good-text' : a.verdict === 'inaccuracy' ? 'warn-text' : 'bad-text'}>{VERDICT_TEXT[a.verdict ?? 'good']}</span>
-            {a.card.source === 'mistake' ? <span className="muted"> · from your game</span> : a.card.source === 'own' ? <span className="muted"> · one of yours</span> : null}
+            {a.points !== undefined ? <span className="muted"> · {a.points}/100</span> : null}
+            {a.card.source === 'mistake' ? (
+              <span className="muted"> · from your game</span>
+            ) : a.card.source === 'own' ? (
+              <span className="muted"> · one of yours</span>
+            ) : a.card.sts ? (
+              <span className="muted"> · {a.card.sts.theme} (Strategic Test Suite)</span>
+            ) : null}
           </div>
         ))}
         <div className="row" style={{ gap: 10 }}>
@@ -506,6 +555,36 @@ export function AddPositionPage() {
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/** A suite position at the reveal: its theme (kept back until now: it gives the kind of answer away), its scored moves, and the credit. */
+function StsReveal({ sts, start, mine }: { sts: NonNullable<TestCard['sts']>; start: Position; mine?: string }) {
+  const san = (u: string) => playUci(start, u)?.san ?? u;
+  return (
+    <div className="col pt-sts" style={{ gap: 3 }}>
+      <div>
+        <span className="muted">Theme: </span>
+        <b>{sts.theme}</b> <span className="muted">(no. {sts.id.split('.').pop()} of its theme)</span>
+      </div>
+      <div className="pt-sts-moves">
+        {sts.moves.slice(0, 6).map((u, i) => (
+          <span key={u} className={u === mine ? 'mine' : undefined}>
+            {san(u)} {sts.points[i]}
+          </span>
+        ))}
+      </div>
+      <div className="muted pt-credit">
+        <a href={STS_LINKS.suite} target="_blank" rel="noreferrer">
+          Strategic Test Suite
+        </a>{' '}
+        by Dann Corbit and Swaminathan Natarajan; scores by Ferdinand Mosca’s{' '}
+        <a href={STS_LINKS.scores} target="_blank" rel="noreferrer">
+          STS-Rating
+        </a>
+        .
+      </div>
     </div>
   );
 }

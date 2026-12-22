@@ -27,6 +27,7 @@ import { gamePoints } from '../lib/winback';
 import { IN_STRUCTURE } from '../lib/positionalProject';
 import type { StoredGame } from '../lib/types';
 import type { Position } from 'chessops/chess';
+import { readSts, STS_FILE, stsLevel, type StsFile, type StsPosition } from '../lib/sts';
 
 /**
  * How deep Stockfish looks at a candidate: a quick look first (two lines), then, where the best move might stand
@@ -134,7 +135,9 @@ export async function moveEval(key: string, uci: string, depth = 14): Promise<En
 
 /** Your answer at a position: kept with its card (a new card the first time), and the card's next due date. */
 export async function saveAnswer(card: TestCard, attempt: TestAttempt): Promise<TestCard> {
-  const next = afterAnswer(card, attempt);
+  // (A session's card carries its pool key along: not kept.)
+  const { key: _key, ...clean } = card as TestCard & { key?: string };
+  const next = afterAnswer(clean, attempt);
   await db.testCards.put(next);
   return next;
 }
@@ -174,4 +177,33 @@ export async function addOwnPosition(fen: string, answer: string | undefined, no
   };
   await db.testCards.put(card);
   return card;
+}
+
+let stsLoad: Promise<StsPosition[]> | undefined;
+/** The Strategic Test Suite (public/sts), fetched the first time a test needs it. */
+export function loadSts(): Promise<StsPosition[]> {
+  stsLoad ??= fetch(`${import.meta.env.BASE_URL}${STS_FILE}`)
+    .then((r) => (r.ok ? (r.json() as Promise<StsFile>) : Promise.reject(new Error(`${r.status}`))))
+    .then(readSts)
+    .catch((e) => {
+      stsLoad = undefined;
+      throw e;
+    });
+  return stsLoad;
+}
+
+/** A card for a suite position (stored once you answer it). */
+export function stsCard(p: StsPosition, key: string): TestCard {
+  return {
+    id: testCardId(key),
+    source: 'sts',
+    fen: p.fen,
+    sts: { id: p.id, theme: p.theme, moves: p.moves, points: p.points },
+    level: stsLevel(p),
+    attempts: [],
+    step: 0,
+    streak: 0,
+    due: Date.now(),
+    createdAt: Date.now(),
+  };
 }

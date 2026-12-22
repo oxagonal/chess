@@ -3715,3 +3715,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .pt-add input[type='text'] { width: 100%; }
 .ks-line { align-items: center; gap: 10px 12px; flex-wrap: wrap; }
 .pp-basics .row > button { white-space: nowrap; }
+.pt-sts-moves { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.pt-sts-moves > span { font-variant-numeric: tabular-nums; }
+.pt-sts-moves > span.mine { font-weight: 700; text-decoration: underline; }
+.pt-credit { font-size: 12px; }

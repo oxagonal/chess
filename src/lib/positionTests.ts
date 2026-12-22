@@ -14,7 +14,7 @@ import { winChanceOf, type Score } from './review';
 
 /* ------------------------------------------------------------------ cards (synced) */
 
-export type TestSource = 'own' | 'mistake' | 'strong';
+export type TestSource = 'own' | 'mistake' | 'strong' | 'sts';
 export type TestVerdict = 'good' | 'inaccuracy' | 'mistake' | 'blunder';
 
 export interface TestAttempt {
@@ -25,6 +25,8 @@ export interface TestAttempt {
   verdict: TestVerdict;
   /** Win chance (0–100) your move gave away against Stockfish's best. */
   loss: number;
+  /** A Strategic Test Suite position: the suite's points for your move (1–100; 0 for one outside its ten). */
+  points?: number;
   seconds: number;
   overTime?: boolean;
 }
@@ -40,6 +42,8 @@ export interface TestCard {
   structure?: { color: Color; key: string };
   /** Where it's from: your game or a strong game, and the move played there (SAN). */
   from?: { gameId?: string; white: string; black: string; year?: number; ply: number; played?: string };
+  /** A Strategic Test Suite position: its id, theme (shown at the reveal only) and scored moves (UCI, best first). */
+  sts?: { id: string; theme: string; moves: string[]; points: number[] };
   /** One you added: your answer (SAN) and notes (from a book of yours: kept on your devices only). */
   answer?: string;
   notes?: string;
@@ -304,7 +308,7 @@ export function mainTimeClass(games: readonly { timeClass: string }[]): string |
 export interface Moment {
   key: string;
   fen: string;
-  source: Exclude<TestSource, 'own'>;
+  source: Exclude<TestSource, 'own' | 'sts'>;
   from: NonNullable<TestCard['from']>;
 }
 
@@ -355,4 +359,17 @@ export function interleave<T>(a: readonly T[], b: readonly T[]): T[] {
     if (i < b.length) out.push(b[i]);
   }
   return out;
+}
+
+/** A Strategic Test Suite answer's verdict from its points: most of the credit (70+) good, half or so an inaccuracy. */
+export function stsVerdict(points: number): TestVerdict {
+  if (points >= 70) return 'good';
+  if (points >= 40) return 'inaccuracy';
+  if (points >= 15) return 'mistake';
+  return 'blunder';
+}
+
+/** A session's score with partial credit: a good answer 1, a suite position its points / 100, else 0. */
+export function sessionScore(answers: readonly { verdict?: TestVerdict; points?: number }[]): number {
+  return answers.reduce((t, a) => t + (a.points !== undefined ? a.points / 100 : a.verdict === 'good' ? 1 : 0), 0);
 }

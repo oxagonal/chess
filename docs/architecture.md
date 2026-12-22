@@ -20,6 +20,7 @@ src/
     positionalProject.ts  Positional's project: structures ranked by what they cost you, its finish line and
                     trend, Knowledge or skill?, the rating that sets the page's order
     positionTests.ts  Positional tests: which positions qualify, scoring a move, spaced misses, difficulty, sessions
+    sts.ts          the Strategic Test Suite pool (public/sts/, read at run time): which positions, partial credit
     insights.ts     mastery scores per move and per line
     mygames.ts      opening explorer built from your games
     positionIndex.ts  a scouted player's games as a position index kept in the database (explorer's Players tab)

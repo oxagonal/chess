@@ -78,6 +78,17 @@ choosing (which structure, which games, which test positions, whether an answer 
   it's done once. Quiet moves that stand out are rare in strong games (a few positions in a hundred), which is why it
   looks at many. Your own mistakes needn't have one move that stands out, as long as the position is open and quiet.
   The test page says how many are ready and starts with what there is.
+  - **The Strategic Test Suite** (STS, by Dann Corbit and Swaminathan Natarajan) makes up the six when the positions
+    above run short, after them: Ferdinand Mosca's re-scored file from STS-Rating (`epd/STS1-STS15_LAN_v6.epd`: 1,188
+    positions where the best move is at least 10 centipawns ahead of the second, each with Stockfish 15's ten best
+    moves scored 1–100, the best 100), shipped as a data file (`public/sts/sts-v6.json`, `src/lib/sts.ts`) fetched
+    only when a test needs it. A position is used when its best move stands out: the second best scores 75 or less
+    (684 of them). Your side to move first, then the nearest your project's pawns, then the nearest your level (one
+    move scoring half or more: 4, two: 3, more: 2), themes mixed. Its theme (Undermine, Knight outposts…) gives the
+    kind of answer away, so it shows only at the reveal, with the suite's scored moves and the credit. Partial
+    credit: your move gets its points (the best 100, the others their share, a move outside the ten none); 70 or more
+    counts as good, 40 or more an inaccuracy, 15 or more a mistake. The session's score adds a suite position's
+    points out of 100 and 1 for each other good answer. Credited in Settings → About too.
   - **Time**: a limit a position from your main time control (the one most of your games are played at: 15 minutes
     for classical, 5 for rapid, 1 for blitz, as Studer suggests), with shorter ones on offer (kept, synced). Over time
     you can still answer; it's noted.
@@ -94,7 +105,8 @@ choosing (which structure, which games, which test positions, whether an answer 
     stopped changing (a move a quick look finds is easier than one that only shows itself deep down: up to depth 4 is
     1, 5–7 is 2, 8–10 is 3, 11–12 is 4, deeper 5). Your level starts at 3 and, after every five answers, goes up when
     more than 80% of your last ten were good and down under 60%; a session takes the positions nearest it.
-  - **The result**: how many were good (70% passes), which come back, and that they count toward the project.
+  - **The result**: how many were good and the score with partial credit (70% passes), which come back, and that
+    they count toward the project.
   - On the same frame as every exercise: the top bar (back to Positional, *Test · 2 of 6*, the clock, the day's parts
     with study lit, the session's track) and the feedback sheet with *Check* or *Next position* at its foot.
 - **Add a position** (`#/positional/add`): a position from a book you own: its FEN, the answer (played on the board,
