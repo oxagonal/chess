@@ -6,7 +6,7 @@
 import { db, type EngineCacheRow } from '../db/db';
 import { legalDests, posFromFen, turnOfKey } from '../lib/chess';
 import { isSharp, movesThatHold, QUIET_MOVES } from '../lib/sharp';
-import { analyseOnce, cloudHasNot, cloudLines } from './engine';
+import { analyseInBackground, cloudHasNot, cloudLines } from './engine';
 
 /** How long a cached answer is trusted. */
 const MAX_AGE = 90 * 86400_000;
@@ -82,7 +82,8 @@ export async function engineLines(key: string, opts: { local?: boolean; signal?:
     if (cloudHasNot(key) || cloud?.length) memory.set(key, null);
     return undefined;
   }
-  const local = await analyseOnce(key, LOCAL_DEPTH, QUIET_MOVES);
+  // (On the background Stockfish: a Coverage run's checks never make the Stockfish box, or a move being judged, wait.)
+  const local = await analyseInBackground(key, LOCAL_DEPTH, QUIET_MOVES);
   if (!local.length) return undefined;
   return keep(
     local.map((l) => ({ uci: l.moves[0], cp: l.eval.cp, mate: l.eval.mate })),

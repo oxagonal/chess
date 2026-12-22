@@ -69,10 +69,18 @@ export async function cloudLines(key: string, signal?: AbortSignal): Promise<Eng
   return askCloud(key, signal);
 }
 
+/** Lichess's cloud gets this long to answer; slower (a busy moment, a bad connection), Stockfish here does without it. */
+const CLOUD_TIMEOUT_MS = 2500;
+
 async function askCloud(key: string, signal?: AbortSignal): Promise<EngineLine[] | undefined> {
   const fen = `${key} 0 1`;
+  // (Its own signal, for the time limit; the caller's cancel still cancels it.)
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), CLOUD_TIMEOUT_MS);
+  const onAbort = () => ctrl.abort();
+  signal?.addEventListener('abort', onAbort);
   try {
-    const res = await fetch(`https://lichess.org/api/cloud-eval?${new URLSearchParams({ fen, multiPv: '5' })}`, { signal });
+    const res = await fetch(`https://lichess.org/api/cloud-eval?${new URLSearchParams({ fen, multiPv: '5' })}`, { signal: ctrl.signal });
     if (res.status === 404) {
       cloudCache.set(key, null);
       return undefined;
@@ -84,8 +92,12 @@ async function askCloud(key: string, signal?: AbortSignal): Promise<EngineLine[]
     cloudCache.set(key, lines);
     return lines;
   } catch (e) {
-    if ((e as Error).name === 'AbortError') throw e;
+    // Canceled by the caller: as before. Out of time: no answer this time (not remembered as "not there").
+    if ((e as Error).name === 'AbortError' && signal?.aborted) throw e;
     return undefined;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', onAbort);
   }
 }
 
@@ -264,15 +276,20 @@ export function analysePosition(key: string, depth: number, multiPv: number, rep
       onUpdate(cached, { depth, done: true, source: 'local' });
       return;
     }
+    // Stockfish starts at once and Lichess's cloud is asked alongside (its answer used to come first, so the box
+    // waited for it, every move, a quarter of a second or more): the cloud's lines show once they're deeper than
+    // Stockfish's so far, and Stockfish's take over once they're deeper still.
     let cloud: EngineLine[] | undefined;
-    try {
-      cloud = (await cloudLines(key, ctrl.signal))?.slice(0, multiPv);
-      if (cancelled) return;
-      if (cloud?.length) onUpdate(cloud, { depth: cloud[0].eval.depth, done: false, source: 'cloud' });
-    } catch {
-      return; // aborted
-    }
-    const cloudDepth = cloud?.[0]?.eval.depth ?? 0;
+    let cloudDepth = 0;
+    let localDepth = 0;
+    void cloudLines(key, ctrl.signal)
+      .then((c) => {
+        if (cancelled || !c?.length) return;
+        cloud = c.slice(0, multiPv);
+        cloudDepth = cloud[0].eval.depth;
+        if (cloudDepth > localDepth) onUpdate(cloud, { depth: cloudDepth, done: false, source: 'cloud' });
+      })
+      .catch(() => undefined);
     try {
       const final = await new Promise<EngineLine[]>((resolve) =>
         engine.analyse({
@@ -281,7 +298,9 @@ export function analysePosition(key: string, depth: number, multiPv: number, rep
           depth,
           resolve,
           onUpdate: (lines, d) => {
-            if (cancelled || (cloud?.length && d < cloudDepth)) return;
+            if (cancelled) return;
+            localDepth = d;
+            if (cloud?.length && d < cloudDepth) return;
             onUpdate(lines, { depth: d, done: false, source: 'local' });
           },
         }),
