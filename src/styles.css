@@ -2505,6 +2505,10 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 }
 @media (min-width: 701px) and (max-width: 1100px) and (max-aspect-ratio: 4/5) {
   .puzzle-layout > .board-col { max-width: none; }
+  /* (Under the board, what you act on comes first: how it went and "Next puzzle", then Stockfish's lines, which
+     pushed them off the screen.) */
+  .puzzle-side > :has(.engine-lines) { order: 1; }
+  .puzzle-side > .puzzle-note { order: 2; }
 }
 
 /* Plan → Stop rule: the phone check's link and steps. */
