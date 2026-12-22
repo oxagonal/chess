@@ -62,7 +62,7 @@ export function MoveStrip({
   current: number;
   onSelect: (plies: number) => void;
   onBack: () => void;
-  onForward: () => void;
+  onForward: () => void | boolean;
   canBack?: boolean;
   canForward?: boolean;
   vertical?: boolean;

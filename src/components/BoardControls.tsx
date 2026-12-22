@@ -58,7 +58,7 @@ export function StepButtons({
 }: {
   first: () => void;
   back: () => void;
-  forward: () => void;
+  forward: () => void | boolean;
   last: () => void;
   atStart?: boolean;
   atEnd?: boolean;

@@ -46,9 +46,14 @@ export const BOARD_KEYS: { screen: KeyScreen; title: string; rows: KeyRow[] }[] 
     screen: 'builder',
     title: 'The builder',
     rows: [
-      { keys: ['←', '→'], what: 'Step back and forward' },
+      { keys: ['←', '→'], what: 'Step back and forward (at a branch, → lists the moves: the variation picker)' },
+      { keys: ['↑', '↓'], what: 'The other moves from the same position, without stepping back' },
       { keys: ['Home', 'End'], what: 'The start, the end of the line' },
       { keys: ['x'], what: 'Flip the board' },
+      { keys: ['↑', '↓'], what: 'In the variation picker: choose a move' },
+      { keys: ['→', 'Enter'], what: 'In the variation picker: play it' },
+      { keys: ['1–9'], what: 'In the variation picker: play that row' },
+      { keys: ['←', 'Esc'], what: 'In the variation picker: close it' },
     ],
   },
   {

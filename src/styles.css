@@ -3723,3 +3723,52 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .look-pick { display: flex; margin: 2px 0 8px; }
 .look-pick button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .look-pick button.active { background: var(--panel3); color: var(--text); }
+/* The builder's variation picker (components/VariationPicker): over the board on a computer, a sheet from the bottom on a phone. */
+.vp-anchor { position: relative; }
+.vp { display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); z-index: 6; }
+.vp-board { position: absolute; left: 7%; right: 7%; max-height: 56%; border-radius: var(--radius); container-type: inline-size; }
+.vp-board.vp-bottom { bottom: 3%; }
+.vp-board.vp-top { top: 3%; }
+.vp-head { display: flex; align-items: center; gap: 8px; padding: 6px 6px 4px 12px; flex: none; }
+.vp-keys { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.vp-close { padding: 2px 8px; }
+.vp-list { overflow-y: auto; min-height: 0; padding: 0 4px 4px; display: flex; flex-direction: column; gap: 1px; }
+.vp-row {
+  display: grid; grid-template-columns: 22px minmax(56px, auto) minmax(70px, 1fr) auto; align-items: center; gap: 8px;
+  width: 100%; padding: 4px 8px; border: 0; border-left: 3px solid transparent; border-radius: var(--radius-sm);
+  background: none; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; font-weight: 450;
+}
+.vp-row:hover { background: var(--panel2); }
+.vp-row.chosen { background: rgba(74, 144, 217, 0.18); border-left-color: var(--accent2); }
+.vp-row.mine.chosen { background: rgba(116, 185, 90, 0.16); border-left-color: var(--accent); }
+.vp-n { min-width: 0; padding: 0 4px; font-size: 11px; color: var(--muted); }
+.vp-san { font-weight: 650; white-space: nowrap; }
+.vp-row.mine .vp-san { color: var(--mine); }
+.vp-row.theirs .vp-san { color: var(--theirs); }
+.vp-num { color: var(--faint); font-weight: 450; margin-right: 2px; }
+.vp-share { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.vp-bar { flex: 1 1 auto; height: 6px; min-width: 24px; max-width: 120px; border-radius: 3px; background: var(--panel3); overflow: hidden; }
+.vp-bar > i { display: block; height: 100%; background: var(--muted); border-radius: 3px; }
+.vp-row.chosen .vp-bar > i { background: var(--text); }
+.vp-pct { font-variant-numeric: tabular-nums; font-size: 12.5px; min-width: 3ch; text-align: right; }
+.vp-depth { font-size: 12px; white-space: nowrap; text-align: right; }
+/* A small board: the keys' hint and the lines' count give way. */
+@container (max-width: 330px) {
+  .vp-board .vp-row { grid-template-columns: 18px auto 1fr auto; gap: 6px; }
+  .vp-board .vp-bar { display: none; }
+}
+.vp-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; max-height: 60vh; z-index: 60;
+  border-radius: 16px 16px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom);
+  animation: vp-up .16s ease-out;
+}
+@keyframes vp-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+.vp-sheet .vp-head { padding: 10px 8px 6px 16px; font-size: 16px; }
+.vp-sheet .vp-close { min-width: 44px; min-height: 40px; font-size: 16px; }
+.vp-sheet .vp-list { padding: 0 8px 8px; gap: 2px; }
+.vp-sheet .vp-row { min-height: 52px; font-size: 16px; grid-template-columns: minmax(72px, auto) minmax(60px, 1fr) auto; gap: 12px; padding: 6px 12px; }
+.vp-sheet .vp-depth { font-size: 13px; }
+.vp-sheet .vp-n { display: none; }
+@media (prefers-reduced-motion: reduce) { .vp-sheet { animation: none; } }
+/* (A touch screen: no keys to tell of.) */
+@media (pointer: coarse) { .vp-keys, .vp-n { display: none; } .vp-board .vp-row { grid-template-columns: auto 1fr auto; } }

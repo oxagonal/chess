@@ -29,7 +29,7 @@ function noteCtxOf(m: { fromKey: string; toKey: string }): NoteContext | undefin
 
 const Studio = lazy(() => import('../components/Studio').then((m) => ({ default: m.Studio })));
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
-import { Board } from '../components/Board';
+import { Board, type Arrow, type SquareLabel } from '../components/Board';
 import { MaterialBalance } from '../components/MaterialBalance';
 import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { MoveIconsChoice } from '../components/PieceIcon';
@@ -80,6 +80,8 @@ import { PastePanel } from '../components/PastePanel';
 import type { PastedLine } from '../lib/pasteLine';
 import { choicePositions, evenSplit, shareChange } from '../lib/choices';
 import { RepGraph } from '../lib/graph';
+import { opensPicker, orderedChoices, pickerPlace, pickerRows, siblingMove } from '../lib/variationPicker';
+import { VariationPicker } from '../components/VariationPicker';
 import { confetti } from '../components/Confetti';
 import { typingIn } from '../lib/typing';
 
@@ -559,10 +561,7 @@ export function Builder({
   const [memory, setMemory] = useState<{ startKey: string; startPath: MemoryStep[]; startProb: number } | null>(null);
   // Replies most common first once coverage knows how often they're played.
   const navProbs = coverage?.probs;
-  const orderKids = useCallback(
-    (kids: RepMove[]) => (navProbs ? [...kids].sort((a, b) => (navProbs[b.toKey] ?? 0) - (navProbs[a.toKey] ?? 0)) : kids),
-    [navProbs],
-  );
+  const orderKids = useCallback((kids: RepMove[]) => orderedChoices(kids, navProbs), [navProbs]);
   // The scoresheet shows your line and then carries on down the repertoire's main continuation to the
   // end of the line, like a game score. Not in Play from memory: that would give the answers away.
   const display = useMemo(() => {
@@ -600,7 +599,43 @@ export function Builder({
     if (plies > line.length) setLine(display.slice(0, plies));
     setCursor(plies);
   };
-  const forward = () => (cursor < display.length ? goTo(cursor + 1) : !memory && children[0] && play(children[0].san));
+  /* ---- The variation picker: at a branch you haven't gone down, → lists the moves instead of picking one ---- */
+  // Where it's open (it closes by itself once the board shows another position), and the row chosen.
+  const [picker, setPicker] = useState<{ key: string; at: number; selected: number } | null>(null);
+  const pickerOpen = !!picker && !memory && picker.key === key && picker.at === cursor;
+  const branch = useMemo(() => (graph ? orderKids(graph.childrenOf(key)) : []), [graph, key, orderKids]);
+  const pickerRowsHere = useMemo(() => (pickerOpen && graph ? pickerRows(graph, key, navProbs, cursor) : []), [pickerOpen, graph, key, navProbs, cursor]);
+  const closePicker = () => setPicker(null);
+  const choosePick = (i: number) => setPicker((p) => (p ? { ...p, selected: Math.max(0, Math.min(branch.length - 1, i)) } : p));
+  const playPick = (i: number) => {
+    const m = branch[i];
+    setPicker(null);
+    if (m) void play(m.san);
+  };
+  /**
+   * → (▶): plays the choice when the picker is open; at a branch you haven't gone down (the line you're on ends
+   * here, and the chapter has two or more moves) it opens the picker, and says so (false: a held ▶ stops there);
+   * else on along the line, then down the chapter's commonest continuation.
+   */
+  const forward = (): boolean | void => {
+    if (pickerOpen) return playPick(picker.selected);
+    if (opensPicker({ cursor, lineLength: line.length, choices: branch.length, memory: !!memory })) {
+      setPicker({ key, at: cursor, selected: 0 });
+      return false;
+    }
+    if (cursor < display.length) goTo(cursor + 1);
+    else if (!memory && children[0]) void play(children[0].san);
+  };
+  /** ← (◀): closes the picker when it's open, else a move back. */
+  const back = () => (pickerOpen ? closePicker() : setCursor((c) => Math.max(0, c - 1)));
+  /** ↑↓ (the picker closed): the move before or after the one you're on, from the same position, without stepping back. */
+  const sibling = (dir: 1 | -1) => {
+    if (memory || !graph || cursor === 0) return false;
+    const m = siblingMove(graph, navProbs, line[cursor - 1], dir);
+    if (!m) return false;
+    setLine([...line.slice(0, cursor - 1), { san: m.san, uci: m.uci, fromKey: m.fromKey, key: m.toKey }]);
+    return true;
+  };
   const [memSkip, setMemSkip] = useState<Set<string>>(new Set());
   const [memState, setMemState] = useState<{ status: 'searching' | 'waiting' | 'done' | 'error'; targetKey?: string; prob?: number; error?: string }>({
     status: 'searching',
@@ -837,9 +872,29 @@ export function Builder({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target)) return;
-      if (e.key === 'ArrowLeft') setCursor((c) => Math.max(0, c - 1));
+      if (pickerOpen && picker) {
+        // The picker's keys: ↑↓ choose, → or Enter play, ← or Esc close, 1–9 play that row.
+        const n = /^[1-9]$/.test(e.key) ? Number(e.key) - 1 : -1;
+        if (e.key === 'ArrowUp') choosePick(picker.selected - 1);
+        else if (e.key === 'ArrowDown') choosePick(picker.selected + 1);
+        else if (e.key === 'ArrowRight' || e.key === 'Enter') playPick(picker.selected);
+        else if (e.key === 'ArrowLeft' || e.key === 'Escape') closePicker();
+        else if (n >= 0 && n < branch.length) playPick(n);
+        else if (e.key === 'Home' || e.key === 'End') {
+          closePicker();
+          if (e.key === 'Home') setCursor(0);
+          else goTo(display.length);
+        } else if (e.key === 'x' || e.key === 'X') setFlipped((f) => !f);
+        else return;
+        e.preventDefault();
+        return;
+      }
+      if (e.key === 'ArrowLeft') back();
       else if (e.key === 'ArrowRight') forward();
-      else if (e.key === 'Home') setCursor(0);
+      else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        // (Nothing to switch to: the page scrolls as it would.)
+        if (!sibling(e.key === 'ArrowUp' ? -1 : 1)) return;
+      } else if (e.key === 'Home') setCursor(0);
       else if (e.key === 'End') goTo(display.length);
       else if (e.key === 'x' || e.key === 'X') setFlipped((f) => !f);
       else return;
@@ -1635,14 +1690,26 @@ export function Builder({
       {inColor && doneFrom(coverage?.coverage?.[key]) && !(live.running || live.stale) && <span className="good-text"> ✓</span>}
     </span>
   );
-  const board = (
-    <Board
-      pos={pos}
-      orientation={orientation}
-      interactive
-      lastMove={lastMove}
-      onMove={onBoardMove}
-      arrows={zen ? [] : children.map((c) => ({ uci: c.uci, brush: c.mine ? 'green' : 'paleBlue' }))}
+  // With the variation picker open: every choice as an arrow, the chosen one bold, and each row's number on the square
+  // its move goes to (the keys 1–9).
+  const chosen = pickerOpen ? picker.selected : -1;
+  const arrows: Arrow[] = zen
+    ? []
+    : pickerOpen
+      ? branch.map((c, i) => ({ uci: c.uci, paint: { color: c.mine ? '#15781B' : '#1f5fc4', opacity: i === chosen ? 0.95 : 0.42, lineWidth: i === chosen ? 15 : 7 } }))
+      : children.map((c) => ({ uci: c.uci, brush: c.mine ? 'green' : 'paleBlue' }));
+  const pickerLabels = pickerOpen ? numberLabels(branch.slice(0, 9).map((c) => c.uci), chosen) : undefined;
+  const board = <Board pos={pos} orientation={orientation} interactive lastMove={lastMove} onMove={onBoardMove} arrows={arrows} squareLabels={pickerLabels} />;
+  const pickerShown = pickerOpen && (
+    <VariationPicker
+      rows={pickerRowsHere}
+      selected={chosen}
+      ply={cursor}
+      sheet={phone}
+      place={pickerPlace(branch.map((c) => c.uci), orientation)}
+      onChoose={choosePick}
+      onPlay={playPick}
+      onClose={closePicker}
     />
   );
   // Like Lichess beside the players: the pieces each side is up, and +points for the side ahead.
@@ -1660,7 +1727,11 @@ export function Builder({
       <div className="board-fit" ref={boardWidth}>
         <div className="board-stack">
           {materialStrip(opposite(orientation))}
-          {board}
+          {/* (Always this box, so the board isn't drawn anew when the picker opens over it.) */}
+          <div className="vp-anchor">
+            {board}
+            {!phone && pickerShown}
+          </div>
           {materialStrip(orientation)}
         </div>
       </div>
@@ -1672,14 +1743,14 @@ export function Builder({
               moves={display.map((m) => ({ san: m.san, className: inChapter(m.fromKey, m.san) ? undefined : 'out' }))}
               current={cursor}
               onSelect={goTo}
-              onBack={() => setCursor(Math.max(0, cursor - 1))}
+              onBack={back}
               onForward={forward}
               canForward={cursor < display.length || (!memory && !!children[0])}
             />
           ) : (
             <StepButtons
               first={() => setCursor(0)}
-              back={() => setCursor(Math.max(0, cursor - 1))}
+              back={back}
               forward={forward}
               last={() => goTo(display.length)}
               atStart={cursor === 0}
@@ -1790,7 +1861,7 @@ export function Builder({
             moves={display.map((m) => ({ san: m.san, className: inChapter(m.fromKey, m.san) ? undefined : 'out' }))}
             current={cursor}
             onSelect={goTo}
-            onBack={() => setCursor(Math.max(0, cursor - 1))}
+            onBack={back}
             onForward={forward}
             canForward={cursor < display.length || (!memory && !!children[0])}
           />
@@ -1862,7 +1933,7 @@ export function Builder({
               layout={layout as 'bar' | 'named'}
               steps={{
                 first: () => setCursor(0),
-                back: () => setCursor(Math.max(0, cursor - 1)),
+                back,
                 forward,
                 last: () => goTo(display.length),
                 canBack: cursor > 0,
@@ -1889,6 +1960,8 @@ export function Builder({
         />
       )}
       {builtHere && allChapters && <OpenFromGames scope={repId} color={rep.color} chapters={allChapters} onCount={setOpenInGames} />}
+      {/* The variation picker: a sheet from the bottom, under the board. */}
+      {pickerShown}
       </>
     );
 
@@ -2008,6 +2081,13 @@ function CardBadge({ state, due }: { state: number; due: number }) {
   if (due <= Date.now()) return <span className="badge due">due</span>;
   const days = Math.round((due - Date.now()) / 86_400_000);
   return <span className="badge" title={`Next review ${new Date(due).toLocaleString()}`}>{days < 1 ? '<1d' : `${days}d`}</span>;
+}
+
+/** The picker's row numbers on the squares their moves go to (two moves to one square share it: "1·3"); the chosen one lit. */
+function numberLabels(ucis: string[], chosen: number): SquareLabel[] {
+  const by = new Map<string, number[]>();
+  ucis.forEach((u, i) => by.set(u.slice(2, 4), [...(by.get(u.slice(2, 4)) ?? []), i]));
+  return [...by].map(([square, rows]) => ({ square, text: rows.map((i) => i + 1).join('·'), color: rows.includes(chosen) ? 'var(--accent-strong)' : undefined }));
 }
 
 function countBelow(graph: RepGraph, moveId: string): number {

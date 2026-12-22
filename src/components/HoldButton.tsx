@@ -7,8 +7,9 @@ const REPEAT_FASTEST = 55;
 
 /**
  * A step button (back, forward): a tap steps once; held, it keeps stepping through the moves, faster the longer
- * it's held, as in the Chess.com app, until you let go or it can't go further. A keyboard press (Enter, Space)
- * steps once.
+ * it's held, as in the Chess.com app, until you let go or it can't go further (or the step says to stop by returning
+ * false: the builder's forward stops at a branch, where it opens the variation picker). A keyboard press (Enter,
+ * Space) steps once.
  */
 export function HoldButton({
   onStep,
@@ -18,7 +19,8 @@ export function HoldButton({
   label,
   children,
 }: {
-  onStep: () => void;
+  /** One step; false: stop here, even if still held. */
+  onStep: () => void | boolean;
   disabled?: boolean;
   className?: string;
   title?: string;
@@ -46,7 +48,7 @@ export function HoldButton({
   const start = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (off.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
     stop();
-    step.current();
+    if (step.current() === false) return;
     // (Let go anywhere: the button can be disabled under the finger once the start or the end is reached.)
     window.addEventListener('pointerup', stopRef.current);
     window.addEventListener('pointercancel', stopRef.current);
@@ -54,7 +56,7 @@ export function HoldButton({
     let every = REPEAT_START;
     const tick = () => {
       if (off.current) return stop();
-      step.current();
+      if (step.current() === false) return stop();
       every = Math.max(REPEAT_FASTEST, every * 0.85);
       timer.current = setTimeout(tick, every);
     };

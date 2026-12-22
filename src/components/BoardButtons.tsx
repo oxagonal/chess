@@ -103,7 +103,7 @@ export type ButtonStyle = 'slim' | 'labeled' | 'cell';
 export interface BoardSteps {
   first?: () => void;
   back: () => void;
-  forward: () => void;
+  forward: () => void | boolean;
   last?: () => void;
   canBack: boolean;
   canForward: boolean;
