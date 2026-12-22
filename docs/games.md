@@ -60,10 +60,24 @@ Downloading your games, and reviewing them.
   it on purpose* marks the game so: it counts as a different opening, not forgotten prep (no drill, not in the
   Forgot prep counts or the prep payoff), and *No, I forgot it* undoes it. One line at the top says when your games
   were last looked for (*Check now*); opening the tab looks by itself (at most every 10 minutes, or a minute
-  after a try that failed, which it says), and the accounts are set in Settings. The list's filters (site,
-  color, time control, prep outcome, *Not reviewed*, and a search for an opponent: any part of the name, in any
-  order, ignoring case and accents, with your score against them) are kept in its address, so coming back from
-  a game finds them as you left them; a game still to review says *To review*. Recent games scroll inside their
+  after a try that failed, which it says), and the accounts are set in Settings. **Search** (`src/lib/gameSearch.ts`):
+  type anything in the box over the list and it's read as what it looks like, every part having to hold: a time
+  control (*blitz*) or a clock (*3+0*, *180+2*, *10 min*; kept from each game since this, worked out from the first
+  clock readings for older ones), your result (*won*, *lost*, *draw*), color (*white*, *as black*), site (*lichess*,
+  *chess.com*, *otb*), how it ended (*checkmate*, *resigned*, *on time*, *stalemate*, *repetition*), *rated* or
+  *unrated*, *reviewed* or *not reviewed*, a year, month or *today*, *this week*, *last month*, the opponent's
+  rating (*>2000*, *<1800*, *1800-2000*, *2100+*), the length (*under 30 moves*), a move played by either side at
+  any point (*Nxe5*, *O-O-O*; *Ne5* finds Nxe5 and Nfe5 too, what you type has to hold), a line in that order
+  (*e4 e5 Nf3*; numbered, from that move of the game: *1.e4 c6 2.d4*; commas keep moves apart: *Bf5, gxf4*), a
+  position (paste its FEN: the explorer's position search, any move order), and anything else as the opponent's
+  name, the opening (the book's name, its ECO code, or your own name for it) or the event (*"caro kann"* in quotes
+  stays together; *vs* before a word keeps it to the opponent). Under the box, chips say how it was read, each
+  with ✕. **Filters** opens Chess.com's choices: time controls (any of them), result, your color, rated, site, how
+  it ended, the opponent's rating, the days played, your prep, reviewed or not; beside it, the order (newest or
+  oldest first, the strongest or weakest opponents, the longest or shortest games). A search or a filter looks
+  through all your games (the period is for the plain list; *Played* narrows it), and the list's head says how
+  many it found and your score in them. All of it is kept in the list's address, so coming back from a game finds
+  it as you left it; a game still to review says *To review*. Recent games scroll inside their
   box (its header staying on top, more coming in as you near the end), so what's under it is close.
 
 - **One button for where you are in the game** (game review: by the move strip or in the bottom bar on a phone, in the

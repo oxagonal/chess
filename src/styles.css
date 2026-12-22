@@ -200,16 +200,32 @@ table.data { width: 100%; border-collapse: collapse; }
 .recent-games > .table-wrap { overflow: visible; margin: 0; padding: 0; }
 .recent-games table.data { margin-top: 0 !important; }
 .recent-games thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
-.games-search { flex: 0 1 220px; min-width: 140px; }
-/* Phones: the period and filters two by two, evenly; the list's search on a line of its own and its two
-   filters side by side under it (not a row each). */
+/* The Games list's search: the box across, Filters and the order beside it; how it was read as chips under it;
+   the Filters panel a grid of fields (a column on a phone). */
+.games-searchbar { gap: 8px; }
+.games-search-row { gap: 8px; flex-wrap: nowrap; }
+.games-search { flex: 1 1 auto; min-width: 0; font-size: 15px; padding: 9px 12px; }
+.games-search-row > .gf-toggle, .games-search-row > .gf-sort { flex: none; }
+.gf-toggle.active { border-color: var(--accent); color: var(--accent); }
+.games-chips { gap: 6px; flex-wrap: wrap; }
+.gf-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border); font-size: 13px; }
+.gf-chip > button { padding: 0 6px; min-height: 0; font-size: 12px; color: var(--muted); }
+.gf-panel { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px 16px; }
+.gf-panel .field { min-width: 0; }
+.gf-panel .gf-wide { grid-column: 1 / -1; }
+.gf-checks { gap: 6px; flex-wrap: wrap; }
+.gf-checks > button.active { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+.gf-range { gap: 6px; flex-wrap: nowrap; }
+.gf-range > input { flex: 1 1 0; min-width: 0; }
+.gf-panel .segmented { display: flex; }
+.gf-panel .segmented > button { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; }
 @media (max-width: 640px) {
-  .games-filters > select, .games-filters > span.row { flex: 1 1 calc(50% - 6px); min-width: 0; }
-  .games-filters > span.row > select { flex: 1 1 auto; min-width: 0; }
+  .games-search-row { flex-wrap: wrap; }
+  .games-search { flex: 1 1 100%; }
+  .games-search-row > .gf-toggle { flex: 1 1 0; }
+  .games-search-row > .gf-sort { flex: 1 1 0; min-width: 0; }
+  .gf-panel { grid-template-columns: 1fr; }
   .recent-head > h2 { flex: 1 1 100%; }
-  .recent-head > .games-search { flex: 1 1 100%; }
-  .recent-head > .spacer { display: none; }
-  .recent-head > select { flex: 1 1 0; min-width: 0; }
 }
 td.line-cell { min-width: 9.5em; }
 table.data th {

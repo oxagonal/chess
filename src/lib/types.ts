@@ -144,6 +144,8 @@ export interface StoredGame {
   /** 1 win, 0.5 draw, 0 loss from the user's perspective. */
   userScore?: number;
   timeClass: string; // bullet | blitz | rapid | classical | daily | correspondence
+  /** The clock, as "<seconds>+<increment>" ("180+2"): kept since the Games search reads it (older games: see lib/gameSearch clockOf). */
+  timeControl?: string;
   rated: boolean;
   playedAt: number;
   eco?: string;

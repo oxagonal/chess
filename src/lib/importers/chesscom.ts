@@ -72,6 +72,8 @@ export function parseChessComGame(g: ChessComGameJson, account: string): StoredG
     result,
     userScore: scoreFor(result, userColor),
     timeClass: normalizeTimeClass(g.time_class),
+    // ("180", "180+2"; a daily game's "1/86400" isn't a clock)
+    ...(g.time_control && /^\d+(\+\d+)?$/.test(g.time_control) ? { timeControl: g.time_control.includes('+') ? g.time_control : `${g.time_control}+0` } : {}),
     rated: g.rated ?? true,
     playedAt: g.end_time * 1000,
     eco: game.headers.get('ECO'),
