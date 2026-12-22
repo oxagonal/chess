@@ -29,8 +29,9 @@ import { ProjectCard } from '../components/PositionalProject';
 import { AddPositionPage, PositionalTestPage } from './PositionalTest';
 import { TESTS_GOAL } from '../lib/positionalProject';
 import { isDue } from '../lib/positionTests';
-import { usePositional, startProject, finishProject } from '../db/positional';
-import { IN_STRUCTURE, projectProgress, type StructureCost } from '../lib/positionalProject';
+import { usePositional, startProject, finishProject, updatePositional } from '../db/positional';
+import { IN_STRUCTURE, knowledgeOrSkill, LIBRARY_RATING, projectProgress, yourRating, type StructureCost } from '../lib/positionalProject';
+import { toLichessRating, type RatingPool } from '../lib/ratings';
 import { fmtPoints } from '../lib/winback';
 import { NoteEditor, RecallNotes } from '../components/StructureNotebook';
 import { keyOf, moveNumberPrefix } from '../lib/chess';
@@ -114,7 +115,11 @@ function Structures({ initial }: { initial?: string }) {
   const games = useRecentGames();
   const { read, groups, rare, ranked } = useStructureGroups(games);
   const [open, setOpen] = useState<string | undefined>(initial);
-  const [othersOpen, setOthersOpen] = useState(false);
+  const [othersOpen, setOthersOpen] = useState<boolean>();
+  const [planFirst, setPlanFirst] = useState(false);
+  const rating = useMemo(() => (games ? yourRating(games, (r, pool) => toLichessRating(r, pool as RatingPool)) : undefined), [games]);
+  // Knowledge or skill? From the 3×3 answers in your last reviewed losses.
+  const ks = useMemo(() => knowledgeOrSkill((games ?? []).filter((g) => g.reviewedAt && g.userScore === 0)), [games]);
   // The project: the one you started (while your games still reach it), else the costliest, proposed.
   const stored = state?.project;
   const projectItem = (stored && ranked.find((r) => r.rank.you === stored.color && r.rank.key === stored.key)) || (!stored ? ranked[0] : undefined);
@@ -132,6 +137,15 @@ function Structures({ initial }: { initial?: string }) {
     card.scrollIntoView({ block: 'start' });
   }, [initial, groups, projectKey, othersOpen]);
   if (!settings.loaded || !state) return null;
+  // Below about 2000 the project and the basics lead; from 2000 the full library (nothing is left out, only the order).
+  const layout = state.layout ?? (rating !== undefined && rating >= LIBRARY_RATING ? 'library' : 'basics');
+  const projectName = projectItem ? nameOf(projectItem.group).name : undefined;
+  const openProjectStructure = (plan = false) => {
+    if (!projectKey) return;
+    setPlanFirst(plan);
+    setOpen(projectKey);
+    requestAnimationFrame(() => document.querySelector(`[data-struct="${CSS.escape(projectKey)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  };
   const cardOf = (g: Group, rank?: StructureCost, opts: { inProject?: boolean } = {}) => (
     <StructureCard
       key={`${g.you}|${g.key}`}
@@ -141,6 +155,7 @@ function Structures({ initial }: { initial?: string }) {
       isOpen={open === `${g.you}|${g.key}`}
       onToggle={() => setOpen(open === `${g.you}|${g.key}` ? undefined : `${g.you}|${g.key}`)}
       inProject={opts.inProject}
+      planFirst={opts.inProject && planFirst}
       onMakeProject={() => {
         void startProject(g.you, g.key);
         setOpen(undefined);
@@ -159,14 +174,22 @@ function Structures({ initial }: { initial?: string }) {
           strong games with those pawns through, pass a test on positions with them, and write your plan. The app picks each next step; the other structures are under the project.
         </details>
       </div>
-      <RecallNotes
-        onOpen={(color, key) => {
-          const k = `${color}|${key}`;
-          setOpen(k);
-          if (k !== projectKey) setOthersOpen(true);
-          requestAnimationFrame(() => document.querySelector(`[data-struct="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
-        }}
-      />
+      {ks && (
+        <div className="panel row ks-line">
+          <span className="small" style={{ flex: '1 1 220px', minWidth: 0 }}>
+            <b>Knowledge or skill?</b> {ks.text}
+          </span>
+          {ks.verdict === 'skill' ? (
+            <a className="btn small" href={href('positional/test')}>
+              Take a test
+            </a>
+          ) : (
+            <button className="small" onClick={() => openProjectStructure()} disabled={!projectKey}>
+              Study {projectName ?? 'the structure'}
+            </button>
+          )}
+        </div>
+      )}
       {read.total > 0 && read.done < read.total && (
         <div className="muted small">
           Reading your games: {read.done.toLocaleString()} of {read.total.toLocaleString()}…
@@ -210,18 +233,52 @@ function Structures({ initial }: { initial?: string }) {
           <a href={href('games')}>Games</a> tab brings in more of them.
         </Empty>
       )}
-      <TestsBlock />
-      <div className="panel row pp-library">
-        <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
-          <b>Model games</b>
-          <span className="muted small">Every strong game to guess through in one place, with the next one picked for you.</span>
-        </div>
-        <a className="btn small" href={href('library')}>
-          Open the library
-        </a>
-      </div>
+      {layout === 'basics' ? (
+        <>
+          {projectItem && <Basics onFindPlan={() => openProjectStructure(true)} onPlayOut={() => openProjectStructure()} />}
+          <RecallNotes
+            onOpen={(color, key) => {
+              const k = `${color}|${key}`;
+              setOpen(k);
+              if (k !== projectKey) setOthersOpen(true);
+              requestAnimationFrame(() => document.querySelector(`[data-struct="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+            }}
+          />
+          <TestsBlock />
+          <div className="panel row pp-library">
+            <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+              <b>Model games</b>
+              <span className="muted small">Every strong game to guess through in one place, with the next one picked for you.</span>
+            </div>
+            <a className="btn small" href={href('library')}>
+              Open the library
+            </a>
+          </div>
+        </>
+      ) : (
+        <>
+          <RecallNotes
+            onOpen={(color, key) => {
+              const k = `${color}|${key}`;
+              setOpen(k);
+              if (k !== projectKey) setOthersOpen(true);
+              requestAnimationFrame(() => document.querySelector(`[data-struct="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+            }}
+          />
+          <div className="panel row pp-library">
+            <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+              <b>Model games</b>
+              <span className="muted small">Every strong game to guess through in one place, with the next one picked for you.</span>
+            </div>
+            <a className="btn small" href={href('library')}>
+              Open the library
+            </a>
+          </div>
+          <TestsBlock />
+        </>
+      )}
       {others.length > 0 && (
-        <details className="struct-others" open={othersOpen} onToggle={(e) => setOthersOpen((e.target as HTMLDetailsElement).open)}>
+        <details className="struct-others" open={othersOpen ?? layout === 'library'} onToggle={(e) => setOthersOpen((e.target as HTMLDetailsElement).open)}>
           <summary>
             <b>Your other structures</b> <span className="muted small">({others.length}, costliest first)</span>
           </summary>
@@ -229,6 +286,14 @@ function Structures({ initial }: { initial?: string }) {
             {others.map((r) => cardOf(r.group, r.rank))}
           </div>
         </details>
+      )}
+      {rating !== undefined && (
+        <div className="muted small">
+          {layout === 'basics' ? `Laid out for a rating under ${LIBRARY_RATING} (yours: about ${rating}): your project and the basics first.` : `Laid out for a rating of ${LIBRARY_RATING} and up (yours: about ${rating}): the full library first.`}{' '}
+          <button className="link-btn small" onClick={() => void updatePositional({ layout: layout === 'basics' ? 'library' : 'basics' })}>
+            {layout === 'basics' ? 'The full library first instead' : 'The project and the basics first instead'}
+          </button>
+        </div>
       )}
       {rare > 0 && read.done >= read.total && (
         <div className="muted small">
@@ -366,6 +431,7 @@ function StructureCard({
   isOpen,
   onToggle,
   inProject,
+  planFirst,
   onMakeProject,
 }: {
   g: Group;
@@ -375,6 +441,8 @@ function StructureCard({
   onToggle: () => void;
   /** Shown inside the project's card: no head of its own. */
   inProject?: boolean;
+  /** Open Find the plan straight away (the basics' button). */
+  planFirst?: boolean;
   onMakeProject: () => void;
 }) {
   const k = `${g.you}|${g.key}`;
@@ -398,7 +466,7 @@ function StructureCard({
       )}
       {/* Something to do first: a strong game with these pawns to play through (guess your moves). */}
       <div className="struct-label">Practice</div>
-      <StructureSearch structure={g.key} pos={pos} you={you} only="practice" />
+      <StructureSearch key={planFirst ? 'plan' : 'practice'} structure={g.key} pos={pos} you={you} only="practice" planFirst={planFirst} />
       <div className="ss-practice">
         <a className="btn small" href={href('positional/play', { game: first.game.id, ply: String(first.s.ply) })}>
           ▶ Play your game out
@@ -560,6 +628,24 @@ function TestsBlock() {
       <a className="btn small" href={href('positional/test')}>
         Take a test
       </a>
+    </div>
+  );
+}
+
+/** The basics with your project's pawns (the page leads with them below about 2000): Find the plan, and your game played out. */
+function Basics({ onFindPlan, onPlayOut }: { onFindPlan: () => void; onPlayOut: () => void }) {
+  return (
+    <div className="panel col pp-basics" style={{ gap: 6 }}>
+      <b>The basics with your project's pawns</b>
+      <span className="muted small">Quick ones between the project's steps: the pawn break you'd aim for and where a piece goes, then your own game played out against Stockfish.</span>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+        <button className="small" onClick={onFindPlan}>
+          Find the plan
+        </button>
+        <button className="small" onClick={onPlayOut}>
+          Play your game out
+        </button>
+      </div>
     </div>
   );
 }

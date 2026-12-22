@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beforeAfter, costTrend, projectProgress, rankByCost, slippedIn, TESTS_GOAL } from '../lib/positionalProject';
+import { beforeAfter, costTrend, knowledgeOrSkill, projectProgress, rankByCost, slippedIn, TESTS_GOAL, yourRating } from '../lib/positionalProject';
 import type { Slip } from '../lib/winback';
 
 const slip = (ply: number, value: number, scramble = false): Slip => ({ ply, value, before: { cp: 0 }, after: { cp: -100 }, phase: 'middlegame', scramble, counts: !scramble });
@@ -95,5 +95,40 @@ describe('the trend', () => {
     ];
     expect(beforeAfter(g, 4)).toEqual({ before: expect.closeTo(0.3), after: 0.1, afterGames: 1 });
     expect(beforeAfter(g, 10).after).toBeUndefined();
+  });
+});
+
+describe('knowledge or skill?', () => {
+  it('reads the 3×3 answers of your last reviewed losses', () => {
+    const skill = knowledgeOrSkill([
+      { thinking: { 20: { works: 'It stops ...c5', reason: 'unseen' }, 30: { works: 'Wins the d5 square', reason: 'calc' } } },
+      { thinking: { 24: { works: 'Keeps the knight out', reason: 'unseen' }, 40: { skipped: true, reason: 'eval' } } },
+    ])!;
+    expect(skill.verdict).toBe('skill');
+    expect(skill.moments).toBe(4);
+    expect(skill.explained).toBe(3);
+    expect(skill.text).toMatch(/^Mostly skill: .* 3 of 4 moments \(didn't see it 2/);
+    const knowledge = knowledgeOrSkill([{ thinking: { 20: { skipped: true, reason: 'eval' }, 22: { reason: 'eval' }, 30: { works: 'x' }, 31: { dropped: true, works: 'y' } } }])!;
+    expect(knowledge.verdict).toBe('knowledge');
+    expect(knowledge.moments).toBe(3);
+    expect(knowledge.text).toMatch(/couldn't say why the better move was better at 2 of 3 moments \(misjudged it 2\)/);
+    // Too few answers: nothing said.
+    expect(knowledgeOrSkill([{ thinking: { 20: { works: 'x' } } }])).toBeUndefined();
+    expect(knowledgeOrSkill([])).toBeUndefined();
+  });
+
+  it('only reads the last ten losses', () => {
+    const lots = Array.from({ length: 12 }, (_, i) => ({ thinking: { 20: i < 10 ? { works: 'yes' } : { skipped: true } } }));
+    expect(knowledgeOrSkill(lots)!.moments).toBe(10);
+  });
+});
+
+describe('your rating', () => {
+  const g = (elo: number, source = 'lichess', playedAt = 0) => ({ userColor: 'white' as const, whiteElo: elo, rated: true, source, timeClass: 'blitz', playedAt });
+  it('takes the middle of your last rated online games, Chess.com turned into Lichess', () => {
+    expect(yourRating([g(1800, 'lichess', 1), g(1900, 'lichess', 2), g(2400, 'lichess', 3)], (r) => r)).toBe(1900);
+    expect(yourRating([g(1500, 'chesscom')], (r) => r + 100)).toBe(1600);
+    expect(yourRating([{ ...g(2000, 'otb'), rated: true }], (r) => r)).toBeUndefined();
+    expect(yourRating([], (r) => r)).toBeUndefined();
   });
 });

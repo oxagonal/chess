@@ -3713,3 +3713,5 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .pt-reveal > * { overflow-wrap: anywhere; }
 .pt-add-board { width: min(100%, 360px); }
 .pt-add input[type='text'] { width: 100%; }
+.ks-line { align-items: center; gap: 10px 12px; flex-wrap: wrap; }
+.pp-basics .row > button { white-space: nowrap; }

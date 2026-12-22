@@ -6,6 +6,7 @@
  * written) and a trend: points slipped a game in it over time. Pure.
  */
 import type { GamePoints } from './winback';
+import { WHY_REASONS, type MomentThought, type WhyReason } from './threeWhys';
 
 /** How far past the structure's start a slip still counts as made in it (plies): the structure's middlegame. */
 export const IN_STRUCTURE = 30;
@@ -149,5 +150,82 @@ export interface PositionalState {
   finished?: { color: 'white' | 'black'; key: string; at: number }[];
   /** Minutes a test position, when you picked a shorter one than your time control's. */
   testMinutes?: number;
+  /** The page's order, when you chose it (else from your rating: the basics first below about 2000). */
+  layout?: 'basics' | 'library';
 }
 export const POSITIONAL_KV = 'positional';
+
+/* ------------------------------------------------------------------ knowledge or skill */
+
+
+/** Your last this many reviewed losses are read for "Knowledge or skill?". */
+export const KS_LOSSES = 10;
+/** At least this many answered moments before it says anything. */
+export const KS_MIN_MOMENTS = 3;
+/** Could say why the better move is better at this share of moments or more: mostly skill. */
+export const KS_SKILL_SHARE = 0.6;
+
+export interface KnowledgeOrSkill {
+  verdict: 'skill' | 'knowledge';
+  /** Moments answered, and of them: could say why the better move is better, couldn't (skipped). */
+  moments: number;
+  explained: number;
+  skipped: number;
+  /** The reasons you tapped, most common first. */
+  reasons: { reason: WhyReason; label: string; count: number }[];
+  /** The line to show. */
+  text: string;
+}
+
+/**
+ * Knowledge or skill? (Studer's self-diagnosis, from the 3×3 answers in your last KS_LOSSES reviewed losses.) Where
+ * you could say why the better move is better once you saw it, you knew it and didn't find it at the board: skill
+ * (tests, tactics). Where you couldn't (skipped, or wrote nothing for it), it's knowledge: study the structure. One
+ * line, with the reasons you tapped; undefined until KS_MIN_MOMENTS moments are answered.
+ */
+export function knowledgeOrSkill(losses: readonly { thinking?: Record<string, MomentThought> }[]): KnowledgeOrSkill | undefined {
+  let moments = 0;
+  let explained = 0;
+  let skipped = 0;
+  const n = new Map<WhyReason, number>();
+  for (const g of losses.slice(0, KS_LOSSES)) {
+    for (const t of Object.values(g.thinking ?? {})) {
+      if (t.dropped) continue;
+      const answered = !!(t.skipped || t.works?.trim() || t.reason);
+      if (!answered) continue;
+      moments++;
+      if (t.works?.trim()) explained++;
+      else skipped++;
+      if (t.reason) n.set(t.reason, (n.get(t.reason) ?? 0) + 1);
+    }
+  }
+  if (moments < KS_MIN_MOMENTS) return undefined;
+  const reasons = [...n].map(([reason, count]) => ({ reason, count, label: WHY_REASONS.find((r) => r.key === reason)?.short.toLowerCase() ?? reason })).sort((a, b) => b.count - a.count);
+  const why = reasons.length ? ` (${reasons.slice(0, 3).map((r) => `${r.label} ${r.count}`).join(', ')})` : '';
+  const verdict = explained / moments >= KS_SKILL_SHARE ? 'skill' : 'knowledge';
+  const text =
+    verdict === 'skill'
+      ? `Mostly skill: in your last losses you could say why the better move was better at ${explained} of ${moments} moments${why}. You know it; find it at the board.`
+      : `Mostly knowledge: in your last losses you couldn't say why the better move was better at ${moments - explained} of ${moments} moments${why}. Study the structure.`;
+  return { verdict, moments, explained, skipped, reasons, text };
+}
+
+/* ------------------------------------------------------------------ rating-aware */
+
+/** Below about this rating, Positional leads with the project and the basics; from it, the full library. */
+export const LIBRARY_RATING = 2000;
+
+/** Your rating: the middle one of your last rated online games (Chess.com's turned into Lichess's scale), if any. */
+export function yourRating(games: readonly { userColor: 'white' | 'black'; whiteElo?: number; blackElo?: number; rated: boolean; source: string; timeClass: string; playedAt: number }[], toLichess: (r: number, pool: string) => number, last = 20): number | undefined {
+  const rs = [...games]
+    .filter((g) => g.rated && (g.source === 'lichess' || g.source === 'chesscom'))
+    .sort((a, b) => b.playedAt - a.playedAt)
+    .slice(0, last)
+    .flatMap((g) => {
+      const r = g.userColor === 'white' ? g.whiteElo : g.blackElo;
+      if (!r) return [];
+      return [g.source === 'chesscom' ? toLichess(r, `chesscom-${g.timeClass === 'rapid' ? 'rapid' : g.timeClass === 'bullet' ? 'bullet' : 'blitz'}`) : r];
+    })
+    .sort((a, b) => a - b);
+  return rs.length ? rs[Math.floor(rs.length / 2)] : undefined;
+}
