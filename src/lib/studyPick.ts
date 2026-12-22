@@ -35,7 +35,9 @@ export type StudyGo =
   /** Positional, where the plans due for recall come first. */
   | { to: 'recall' }
   /** Your game's position where the structure appeared, played out against Stockfish. */
-  | { to: 'playout'; gameId: string; ply: number };
+  | { to: 'playout'; gameId: string; ply: number }
+  /** A structure's card on Positional (its Practice). */
+  | { to: 'structure'; color: Color; key: string };
 
 /** A position to show, what to do there, and where the tap goes. */
 export interface StudyPick {
@@ -216,8 +218,8 @@ export function commonestStructure(games: readonly StructureGame[], held: (id: s
 }
 
 /**
- * Your commonest structure on your newest game with it, from your move where it appeared (where Play your
- * game out starts: the structure's ply, or the one after it), to play it out.
+ * Your commonest structure on your newest game with it, from your move where it appeared (the structure's
+ * ply, or the one after it); the tap opens the structure's card on Positional, to practice it.
  */
 export function structurePick(group: StructureGroupPick): StudyPick | undefined {
   const r = replay(group.game.sans.slice(0, group.ply));
@@ -237,6 +239,6 @@ export function structurePick(group: StructureGroupPick): StudyPick | undefined 
     orientation: group.you,
     lastMove: last?.uci,
     caption: name ? `${name}: your plan here?` : 'Your commonest structure: your plan here?',
-    go: { to: 'playout', gameId: group.game.id, ply: group.ply },
+    go: { to: 'structure', color: group.you, key: group.key },
   };
 }

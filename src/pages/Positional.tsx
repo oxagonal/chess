@@ -4,7 +4,7 @@
  * has a name (lib/structures), its plans for both sides. Read on this device from your games (nothing
  * extra syncs). Reference games from any opening with the same structure come with the games database.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { makeFen } from 'chessops/fen';
 import { db } from '../db/db';
@@ -79,7 +79,7 @@ function positionAt(sans: readonly string[], ply: number): Position {
 
 export function PositionalPage({ route }: PageProps) {
   if (route.path[1] === 'play') return <PlayOut gameId={route.query.get('game') ?? ''} ply={Number(route.query.get('ply') ?? 0)} />;
-  return <Structures />;
+  return <Structures initial={route.query.get('open') ?? undefined} />;
 }
 
 /**
@@ -124,7 +124,8 @@ function PlayOut({ gameId, ply }: { gameId: string; ply: number }) {
   );
 }
 
-function Structures() {
+/** `initial`: a structure's card to open (`<color>|<key>`, e.g. from Home's Today), as Practice would. */
+function Structures({ initial }: { initial?: string }) {
   useActivityClock({ third: 'study', topic: 'positional', what: 'structures' });
   const settings = useSettings();
   // What you've done in each structure: your plan written, strong games played through (by color and key).
@@ -142,7 +143,7 @@ function Structures() {
   }, []);
   const games = useRecentGames();
   const read = useStructures(games);
-  const [open, setOpen] = useState<string>();
+  const [open, setOpen] = useState<string | undefined>(initial);
   const { groups, rare } = useMemo(() => {
     // By exact structure (lib/structureKey), apart for each of your colors (the plans aren't the same):
     // a structure with a few of your games is a group; rarer ones join a near one, else count as rare.
@@ -165,6 +166,15 @@ function Structures() {
     // `read.done` re-reads the cache as it fills.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [games, read.done]);
+  // (A card opened from the address: brought into view once your games are read and it's on the page.)
+  const shown = useRef(false);
+  useEffect(() => {
+    if (!initial || shown.current) return;
+    const card = document.querySelector(`[data-struct="${CSS.escape(initial)}"]`);
+    if (!card) return;
+    shown.current = true;
+    card.scrollIntoView({ block: 'start' });
+  }, [initial, groups]);
   if (!settings.loaded) return null;
   return (
     <div className="col positional-page" style={{ gap: 14 }}>

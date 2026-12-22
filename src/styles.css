@@ -2426,7 +2426,9 @@ button.whys-step.filled { color: var(--good); border-color: rgba(116, 185, 90, 0
 button.whys-step.on { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
 /* The review's end: "Done reviewing", then the next game to review. */
 .qr-steps li.qr-finish { color: var(--text); }
-.done-next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.done-next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+/* (In the narrow Review pane, "Next today" wraps rather than running past the pane's edge.) */
+.done-next > .today-next { white-space: normal; max-width: 100%; min-width: 0; }
 .btn.next-game { white-space: normal; text-align: left; }
 .qr-active { font-weight: 700; }
 .qr-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }

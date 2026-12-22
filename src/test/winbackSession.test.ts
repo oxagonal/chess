@@ -81,6 +81,8 @@ describe('where a block carries on', () => {
     expect(blockHref({ mode: 'games', then: 'winback' })).toBe('#/mistakes?then=winback');
     expect(blockHref({ mode: 'games', scope: 'g:x' })).toBe('#/mistakes?only=g%3Ax');
     expect(blockHref({ mode: 'all' })).toBe('#/puzzles?go=all');
+    // (Your game mistakes carry on under Games, not Tactics.)
+    expect(blockHref({ mode: 'games' })).toBe('#/mistakes');
   });
 });
 

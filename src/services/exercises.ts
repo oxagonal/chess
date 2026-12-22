@@ -51,8 +51,9 @@ export const startPuzzlesHref = () => {
   const b = blockInProgress();
   return b ? blockHref(b) : href('puzzles', { go: 'all', start: '1' });
 };
-/** Where a block under way carries on: Win back's daily session's own address for its block, else its kind's. */
-export const blockHref = (b: Pick<Block, 'mode' | 'scope' | 'then'>) => (b.then === 'winback' ? href('mistakes', { then: 'winback' }) : puzzleBlockHref(b.mode, b.scope));
+/** Where a block under way carries on: Win back's daily session's own address for its block, your game mistakes' under Games, else its kind's. */
+export const blockHref = (b: Pick<Block, 'mode' | 'scope' | 'then'>) =>
+  b.then === 'winback' ? href('mistakes', { then: 'winback' }) : b.mode === 'games' && !b.scope ? href('mistakes') : puzzleBlockHref(b.mode, b.scope);
 /** The next endgame drill: what's due (your games' first), else the next classic you haven't done. */
 export const nextEndgameHref = () => href('endgames', { drill: 'next' });
 export const endgameHref = (id: string) => href('endgames', { drill: id });

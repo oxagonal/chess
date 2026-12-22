@@ -183,7 +183,7 @@ describe('a pawn structure', () => {
     expect(pick.lastMove).toBe('f8e8');
     expect(pick.orientation).toBe('white');
     expect(pick.caption).toBe('Carlsbad: your plan here?');
-    expect(pick.go).toEqual({ to: 'playout', gameId: 'g1', ply: 17 });
+    expect(pick.go).toEqual({ to: 'structure', color: 'white', key: 'W carlsbad' });
     // As Black at the same ply, it's already your move.
     const black = structurePick({ key: 'W carlsbad', you: 'black', game: { id: 'g2', playedAt: NOW, userColor: 'black', sans: carlsbad }, ply: 17, games: 3 })!;
     expect(black.fen).toBe(fenOf(after(carlsbad.slice(0, 17))));

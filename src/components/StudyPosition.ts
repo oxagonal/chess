@@ -137,6 +137,8 @@ function hrefOf(go: StudyGo): string {
       return href('positional');
     case 'playout':
       return href('positional/play', { game: go.gameId, ply: String(go.ply) });
+    case 'structure':
+      return href('positional', { open: `${go.color}|${go.key}` });
   }
 }
 
