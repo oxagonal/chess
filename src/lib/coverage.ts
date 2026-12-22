@@ -7,7 +7,9 @@
  * Positions reached in at least 1 of N games are the ones worth knowing cold; opponent moves that
  * show up that often but are missing from the repertoire are gaps.
  */
-import { isPromotion, legalDests, playUci, posFromFen } from './chess';
+import { keyOf, playUci, posFromFen } from './chess';
+import type { Chess } from 'chessops/chess';
+import { makeSquare } from 'chessops/util';
 import type { RepGraph } from './graph';
 import { moveGames, type CoverageGap, type CoverageNode, type CoverageResult, type GapBoost, type PositionStats, type ProbabilitySource } from './types';
 
@@ -403,22 +405,29 @@ function keepMinor<T extends { prob: number }>(list: T[], item: T) {
  */
 export function withTranspositions(graph: RepGraph): { kidsOf: (key: string) => Edge[]; order: string[] } {
   const reachable = graph.reachableKeys();
+  // Every legal move of every opponent's position is looked at (tens of thousands of moves in a big repertoire, after
+  // every edit): by the hash of the position each leads to (successorsOf, kept between runs), and only a move whose
+  // hash is a position you have is played out (its SAN, its key checked) — a hash can match by chance.
+  const hashes = new Set<number>();
+  for (const k of reachable) hashes.add(keyHash(k));
   const extra = new Map<string, Edge[]>();
   for (const key of reachable) {
     if (graph.isMyTurn(key)) continue;
-    const pos = posFromFen(key);
-    if (!pos) continue;
-    const saved = new Set(graph.childrenOf(key).map((m) => m.san));
-    const seen = new Set<string>();
-    for (const [orig, dests] of legalDests(pos)) {
-      for (const dest of dests) {
-        const r = playUci(pos, orig + dest + (isPromotion(pos, orig, dest) ? 'q' : ''));
-        if (!r || saved.has(r.san) || seen.has(r.san) || !reachable.has(r.key)) continue;
-        seen.add(r.san);
-        const list = extra.get(key) ?? [];
-        list.push({ san: r.san, toKey: r.key });
-        extra.set(key, list);
-      }
+    const next = successorsOf(key);
+    if (!next) continue;
+    let pos: Chess | undefined;
+    let saved: Set<string> | undefined;
+    for (let i = 0; i < next.length; i += 2) {
+      if (!hashes.has(next[i])) continue;
+      pos ??= posFromFen(key);
+      if (!pos) break;
+      const r = playUci(pos, uciOf(pos, next[i + 1]));
+      if (!r || !reachable.has(r.key)) continue;
+      saved ??= new Set(graph.childrenOf(key).map((m) => m.san));
+      if (saved.has(r.san)) continue;
+      const list = extra.get(key) ?? [];
+      if (!list.some((e) => e.san === r.san)) list.push({ san: r.san, toKey: r.key });
+      extra.set(key, list);
     }
   }
   const all = (key: string): Edge[] => [...graph.childrenOf(key), ...(extra.get(key) ?? [])];
@@ -446,6 +455,51 @@ export function withTranspositions(graph: RepGraph): { kidsOf: (key: string) => 
     }
   }
   return { kidsOf: (key) => all(key).filter((e) => !back.has(`${key}|${e.san}`)), order: post.reverse() };
+}
+
+/** FNV-1a of a position key, 32 bits. */
+function keyHash(key: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/**
+ * A position's legal moves (promotions to a queen), each as two numbers: the hash of the position it leads to
+ * (keyHash) and its squares (from × 64 + to; castling as the king taking its rook). Positions don't change, so
+ * these are kept (a few hundred bytes each, at most SUCCESSORS_KEPT positions): a coverage run after an edit
+ * finds the transpositions without playing every move again.
+ */
+const successors = new Map<string, Uint32Array | null>();
+const SUCCESSORS_KEPT = 40_000;
+function successorsOf(key: string): Uint32Array | undefined {
+  const known = successors.get(key);
+  if (known !== undefined) return known ?? undefined;
+  const pos = posFromFen(key);
+  let out: Uint32Array | null = null;
+  if (pos) {
+    const list: number[] = [];
+    for (const [from, dests] of pos.allDests()) {
+      const pawn = pos.board.get(from)?.role === 'pawn';
+      for (const to of dests) {
+        const next = pos.clone();
+        next.play(pawn && (to >> 3 === 0 || to >> 3 === 7) ? { from, to, promotion: 'queen' } : { from, to });
+        list.push(keyHash(keyOf(next)), from * 64 + to);
+      }
+    }
+    out = Uint32Array.from(list);
+  }
+  if (successors.size >= SUCCESSORS_KEPT) successors.clear();
+  successors.set(key, out);
+  return out ?? undefined;
+}
+
+/** A move kept by successorsOf, as UCI (a pawn reaching the last rank promotes to a queen). */
+function uciOf(pos: Chess, squares: number): string {
+  const from = Math.floor(squares / 64);
+  const to = squares % 64;
+  const promotes = pos.board.get(from)?.role === 'pawn' && (to >> 3 === 0 || to >> 3 === 7);
+  return `${makeSquare(from)}${makeSquare(to)}${promotes ? 'q' : ''}`;
 }
 
 function isGameOver(key: string): boolean {

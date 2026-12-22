@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Position } from 'chessops/chess';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
@@ -11,6 +11,8 @@ import { SideEvalBar } from './PhoneStudio';
 const PLIES_SHOWN = 10;
 /** The preview board shown over a move in a line. */
 const PREVIEW = 220;
+/** Another position this soon after the last one: you're stepping through a line (the search waits a moment). */
+const STEPPING_MS = 250;
 /** 0 = unlimited (keeps searching until you move on). */
 const DEPTHS = [12, 15, 18, 21, 24, 0];
 
@@ -68,16 +70,22 @@ export function EnginePanel({
   const [preview, setPreview] = useState<{ key: string; pos: Position; uci: string; x: number; y: number }>();
   useEffect(() => setPreview(undefined), [fenKey]);
 
+  // When the position last changed: stepping quickly through a line waits a moment before each search.
+  const changedAt = useRef(-Infinity);
   useEffect(() => {
     setFound(undefined);
     if (!on) return;
     const pos = posFromFen(fenKey);
     if (!pos || pos.isEnd()) return;
     let stop: (() => void) | undefined;
-    // Small delay so stepping quickly through a line doesn't start (and abort) a search per move.
+    // A small delay while you step quickly through a line, so it doesn't start (and abort) a search per move; a move
+    // on its own (or the first of a run) starts it at once.
+    const now = performance.now();
+    const stepping = now - changedAt.current < STEPPING_MS;
+    changedAt.current = now;
     const t = setTimeout(() => {
       stop = analysePosition(fenKey, depth, lineCount, (l, s) => setFound({ key: fenKey, lines: l, status: s }));
-    }, 200);
+    }, stepping ? 200 : 0);
     return () => {
       clearTimeout(t);
       stop?.();

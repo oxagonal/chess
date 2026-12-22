@@ -48,6 +48,13 @@ export interface StudioPanelDef {
    * opened where the first of them was (if it isn't open already).
    */
   absorbs?: string[];
+  /**
+   * Drawn only while it's in sight: a pane behind another tab in its group (the builder's Overview and Chapters)
+   * isn't in the page, but it used to be drawn all the same, again at every change, and the Overview is a whole
+   * page. (Shown again, it's drawn afresh.) Without it a pane stays drawn behind its tab, as for an engine or
+   * a review that keeps working there.
+   */
+  whileVisible?: boolean;
   render: (api: DockviewPanelApi) => ReactNode;
 }
 
@@ -85,6 +92,12 @@ function PanelBody({ api, params }: IDockviewPanelProps<{ type: string }>) {
   const { defs } = useContext(Ctx);
   const def = defs.get(params.type);
   const inner = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(() => api.isVisible);
+  useEffect(() => {
+    setVisible(api.isVisible);
+    const sub = api.onDidVisibilityChange((e) => setVisible(e.isVisible));
+    return () => sub.dispose();
+  }, [api]);
 
   // A fitHeight pane (Stockfish, Coverage) is one height, whatever the position: sized to its content
   // once — the tallest it gets in the first moments, tab bar included — then fixed (it can't be dragged
@@ -139,7 +152,7 @@ function PanelBody({ api, params }: IDockviewPanelProps<{ type: string }>) {
       }}
     >
       <div ref={inner} className="studio-inner">
-        {def.render(api)}
+        {(visible || !def.whileVisible) && def.render(api)}
       </div>
     </div>
   );

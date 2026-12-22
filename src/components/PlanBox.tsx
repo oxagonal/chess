@@ -4,25 +4,34 @@ import { db } from '../db/db';
 import { setMovePlan, setPlanStill } from '../db/repertoire';
 import { moveNumberPrefix, type Color } from '../lib/chess';
 import { planCover, plansByKey, type PlanRef } from '../lib/plans';
-import type { RepMove, TopGame } from '../lib/types';
+import type { Repertoire, RepMove, TopGame } from '../lib/types';
+import { keepFor, liveChapters, liveMoves, movesOfChapters } from '../db/live';
 import { masterGames } from '../services/explorer';
 import { sourcesOf } from '../lib/chapters';
 import { lichessGameUrl } from '../lib/modelGames';
 
 /** Every plan in a color's chapters, by position (transposed lines share them). */
 export function usePlans(color: Color | undefined): Map<string, PlanRef> | undefined {
-  return useLiveQuery(async () => {
-    if (!color) return new Map<string, PlanRef>();
-    const reps = await db.repertoires.where('color').equals(color).primaryKeys();
-    const moves = reps.length ? await db.moves.where('repId').anyOf(reps).filter((m) => !!m.plan?.trim()).toArray() : [];
-    return plansByKey(moves);
-  }, [color]);
+  // (From the reads everything shares, not a query of its own: one that filters reads a row at a time.)
+  const chapters = liveChapters.use();
+  const moves = liveMoves.use();
+  if (!color) return NO_PLANS;
+  return chapters && moves ? plansOfColor[color](chapters, moves) : undefined;
 }
+const NO_PLANS = new Map<string, PlanRef>();
+/** (As the chapters' moves are read, by chapter: the first plan for a position wins, as before.) */
+const plansIn = (color: Color) =>
+  keepFor((chapters: readonly Repertoire[], moves: readonly RepMove[]) =>
+    plansByKey(movesOfChapters(moves, chapters.filter((c) => c.color === color).map((c) => c.id)).filter((m) => !!m.plan?.trim())),
+  );
+const plansOfColor: Record<Color, (chapters: readonly Repertoire[], moves: readonly RepMove[]) => Map<string, PlanRef>> = { white: plansIn('white'), black: plansIn('black') };
 
 /** Every plan, in all your chapters, by position (training sessions can mix colors). */
 export function useAllPlans(): Map<string, PlanRef> | undefined {
-  return useLiveQuery(async () => plansByKey(await db.moves.filter((m) => !!m.plan?.trim()).toArray()), []);
+  const moves = liveMoves.use();
+  return moves ? allPlans(moves) : undefined;
 }
+const allPlans = keepFor((moves: readonly RepMove[]) => plansByKey(moves.filter((m) => !!m.plan?.trim())));
 
 /** "after 9.Re1" — where a plan was written (`ply`: the move's index in its line). */
 export function afterMove(m: { san: string }, ply: number): string {

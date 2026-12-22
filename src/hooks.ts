@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityClock, type ActivitySpec } from './services/activity';
 import { checkWatch, currentWatchHealth, onWatchHealth, type WatchHealth } from './services/stopWatch';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -11,7 +11,7 @@ import { COLORS, colorName } from './db/scopes';
 import type { RepWithGraph } from './lib/prep';
 import { useSettings } from './db/settings';
 import { rangeCutoff, type GameRange } from './lib/gameRange';
-import { chaptersByColor, keepFor, liveCards, liveChapters, liveCollections, liveCoverage, liveMoves, notYet, sharedReadBy } from './db/live';
+import { chaptersByColor, keepFor, liveCards, liveChapters, liveCollections, liveCoverage, liveMoves, movesByChapter, movesOfChapters, notYet, sharedReadBy } from './db/live';
 import { trainCountsAt, type TrainCounts, type TrainingData } from './db/training';
 
 export function useRepertoires(): Repertoire[] | undefined {
@@ -19,14 +19,18 @@ export function useRepertoires(): Repertoire[] | undefined {
   return chapters && chaptersByColor(chapters);
 }
 
+/** A chapter and its graph (every move, those marked not to train too), from the reads everything shares. */
 export function useRepGraph(repId: string | undefined) {
-  // null = loaded but missing, undefined = still loading
-  const found = useLiveQuery(async () => (repId ? ((await db.repertoires.get(repId)) ?? null) : null), [repId]);
-  const moves = useLiveQuery(() => (repId ? db.moves.where('repId').equals(repId).toArray() : []), [repId]);
-  const rep = found ?? undefined;
-  const graph = useMemo(() => (rep && moves ? new RepGraph(rep.color, moves) : undefined), [rep, moves]);
-  return { rep, graph, loading: found === undefined || moves === undefined };
+  const chapters = liveChapters.use();
+  const all = liveMoves.use();
+  const rep = repId ? chapters?.find((c) => c.id === repId) : undefined;
+  // (The chapter's own moves: the same array until a move changes, whatever else is saved.)
+  const moves = repId && all ? (movesByChapter(all).get(repId) ?? NO_MOVES) : undefined;
+  const color = rep?.color;
+  const graph = useMemo(() => (color && moves ? new RepGraph(color, moves) : undefined), [color, moves]);
+  return { rep, graph, loading: !!repId && (!chapters || !all) };
 }
+const NO_MOVES: RepMove[] = [];
 
 /**
  * Each color's chapters as one union graph (scope 'white' / 'black'), for checking games against
@@ -51,12 +55,13 @@ const allGraphs = keepFor((reps: readonly Repertoire[], moves: readonly RepMove[
  * chapter has it (a game can transpose from one chapter's opening into another's).
  */
 export function useColorGraph(color: Repertoire['color'] | undefined): RepGraph | undefined {
-  const moves = useLiveQuery(async () => {
-    if (!color) return undefined;
-    const ids = await db.repertoires.where('color').equals(color).primaryKeys();
-    return db.moves.where('repId').anyOf(ids).toArray();
-  }, [color]);
-  return useMemo(() => (color && moves ? unionGraph(color, trainable(color, moves)) : undefined), [color, moves]);
+  // (From the reads everything shares, as useRepGraph.)
+  const chapters = liveChapters.use();
+  const all = liveMoves.use();
+  return useMemo(
+    () => (color && chapters && all ? unionGraph(color, trainable(color, movesOfChapters(all, chapters.filter((c) => c.color === color).map((c) => c.id)))) : undefined),
+    [color, chapters, all],
+  );
 }
 
 /** Each chapter's own graph, by chapter id (for per-chapter counts; cardsOf gives its cards). */
@@ -93,7 +98,10 @@ export function useTrainCounts(now: number): Record<'all' | Repertoire['color'],
   const cards = liveCards.use();
   const runs = liveCoverage.use();
   const data = settings.loaded && chapters && collections && moves && cards && runs ? trainingData(settings, chapters, collections, moves, cards, runs) : undefined;
-  return useMemo(() => data && trainCountsAt(data, now), [data, now]);
+  // (Counted again after what an edit changed is drawn, not before: counting every chapter's cards held up the
+  // builder's redraw after each move added by a tenth of a second.)
+  const later = useDeferredValue(data);
+  return useMemo(() => later && trainCountsAt(later, now), [later, now]);
 }
 const trainingData = keepFor(
   (

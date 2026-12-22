@@ -11,7 +11,7 @@
 import { liveQuery, type Subscription } from 'dexie';
 import { useSyncExternalStore } from 'react';
 import { db } from './db';
-import type { Repertoire } from '../lib/types';
+import type { Repertoire, RepMove } from '../lib/types';
 
 /** How long a read stays live once nothing uses it. */
 const KEEP_MS = 5_000;
@@ -125,6 +125,29 @@ export const liveCards = sharedRead(() => db.cards.toArray());
 export const liveCollections = sharedRead(() => db.collections.toArray());
 /** Every stored coverage run. */
 export const liveCoverage = sharedRead(() => db.coverage.toArray());
+
+/**
+ * Every chapter's moves, by chapter (each in the order the table keeps them: by id), from the one read of all your
+ * moves. Pages read a chapter's or a scope's moves from here rather than with a query of their own: a live query
+ * through an index (`where('repId')`) keeps every row's key it read, to know when to read again, which took a
+ * second and more of the main thread after each edit with a big repertoire, and a filtered one reads a row at a time.
+ */
+export const movesByChapter = keepFor((moves: readonly RepMove[]): Map<string, RepMove[]> => {
+  const by = new Map<string, RepMove[]>();
+  for (const m of moves) {
+    const arr = by.get(m.repId);
+    if (arr) arr.push(m);
+    else by.set(m.repId, [m]);
+  }
+  return by;
+});
+
+/** The moves of some chapters, as a query by chapter (`where('repId').anyOf(ids)`) gives them: by chapter id, then by id. */
+export function movesOfChapters(moves: readonly RepMove[], chapterIds: readonly string[]): RepMove[] {
+  const by = movesByChapter(moves);
+  const ids = [...new Set(chapterIds)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  return ids.length === 1 ? (by.get(ids[0]) ?? []) : ids.flatMap((id) => by.get(id) ?? []);
+}
 
 /** Chapters by color, as `orderBy('color')` lists them (by color, then by id). */
 export const chaptersByColor = keepFor((chapters: readonly Repertoire[]): Repertoire[] =>

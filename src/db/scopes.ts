@@ -1,8 +1,7 @@
 import { useMemo } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
 import { updateSettings, useSettings, type AppSettings } from './settings';
-import { chaptersByColor, liveChapters, liveCollections } from './live';
+import { chaptersByColor, liveChapters, liveCollections, liveMoves, movesOfChapters } from './live';
 import { trainable, unionGraph } from '../lib/chapters';
 import type { Color } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
@@ -60,9 +59,16 @@ export async function loadScope(id: string): Promise<Scope | undefined> {
   return scopeOf(id, chapters, collections, { scopeTargets: s.scopeTargets ?? {} });
 }
 
-async function movesOf(chapterIds: string[]): Promise<RepMove[]> {
-  return chapterIds.length ? db.moves.where('repId').anyOf(chapterIds).toArray() : [];
+/**
+ * The moves of some chapters, by chapter id, then by id (as `where('repId').anyOf(ids)` gives them): one range read
+ * per chapter, as `anyOf` steps through the index a row at a time.
+ */
+export async function movesOfChapterIds(chapterIds: readonly string[]): Promise<RepMove[]> {
+  const ids = [...new Set(chapterIds)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const parts = await Promise.all(ids.map((id) => db.moves.where('repId').equals(id).toArray()));
+  return parts.flat();
 }
+const movesOf = movesOfChapterIds;
 
 /** A scope and the union graph of its chapters. */
 export async function loadScopeGraph(id: string): Promise<{ scope: Scope; graph: RepGraph } | undefined> {
@@ -105,8 +111,11 @@ export function useScopeGraph(id: string | undefined, opts: { all?: boolean } = 
     () => (id && chapters && collections && settings.loaded ? scopeOf(id, chapters, collections, settings) : undefined),
     [id, chapters, collections, settings],
   );
+  // (From the read of all your moves that everything shares: see movesByChapter.)
+  const everyMove = liveMoves.use();
   const key = scope?.chapterIds.join(',') ?? '';
-  const moves = useLiveQuery(() => (scope ? movesOf(scope.chapterIds) : Promise.resolve(undefined)), [key, !!scope]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const moves = useMemo(() => (scope && everyMove ? movesOfChapters(everyMove, scope.chapterIds) : undefined), [key, !!scope, everyMove]);
   const all = !!opts.all;
   const graph = useMemo(() => (scope && moves ? unionGraph(scope.color, all ? moves : trainable(scope.color, moves), scope.id) : undefined), [scope, moves, all]);
   return { scope, graph, loading: !chapters || !collections || !settings.loaded || (!!scope && !moves) };

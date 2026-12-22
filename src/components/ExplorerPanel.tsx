@@ -12,8 +12,6 @@ import { moveGames, type MoveStat, type PositionStats, type TopGame } from '../l
 import { opposite, playUci, posFromFen, turnOfKey, type Color } from '../lib/chess';
 import { EQUAL_MARGIN, QUIET_MOVES } from '../lib/sharp';
 import { holdingAfter } from '../services/sharpness';
-import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db';
 import { PlayersBar, filterBySource, scoutFilter, useHeldGames, usePlayerGames, useScoutIndex, useScoutPlayerId, type ScoutSource } from './PlayersScout';
 import { MISS, lookupPlayerPosition, lookupPlayerPositionNow, prefetchPlayerPosition } from '../services/playerIndex';
 import { accountsOf, siteName } from '../lib/players';
@@ -27,7 +25,8 @@ import { href } from '../router';
 import { LocalGames, SampleGames } from './ExplorerGames';
 import { SOURCE_ICONS, VIEW_ICONS } from './paneIcons';
 import type { RepGraph } from '../lib/graph';
-import type { RepMove } from '../lib/types';
+import type { Repertoire, RepMove } from '../lib/types';
+import { keepFor, liveChapters, liveMoves, movesOfChapters } from '../db/live';
 import { useWeights } from './Weigh';
 
 type Tab = 'lichess' | 'masters' | 'otb' | 'mine' | 'players';
@@ -317,10 +316,12 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   const [waitUntil, setWaitUntil] = useState<number | undefined>();
   const games = useRecentGames('opponentRange');
   // Rebuilt only when the games' moves or results change — not whenever a game's notes, side lines or
-  // computer review are saved (a review saves as it goes; replaying every game again each time lags).
-  const gamesKey = games?.map((g) => `${g.id}:${g.sans.length}:${g.result}:${g.userColor}:${g.playedAt}`).join('|');
+  // computer review are saved (a review saves as it goes; replaying every game again each time lags). And only
+  // for the My games tab: replaying thousands of games took a tenth of a second whenever an explorer opened.
+  const onMine = tab === 'mine';
+  const gamesKey = useMemo(() => (onMine ? games?.map((g) => `${g.id}:${g.sans.length}:${g.result}:${g.userColor}:${g.playedAt}`).join('|') : undefined), [games, onMine]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const mine = useMemo(() => (games ? new GameStatsIndex(games, { color }) : undefined), [gamesKey, color]);
+  const mine = useMemo(() => (onMine && games ? new GameStatsIndex(games, { color }) : undefined), [gamesKey, color, onMine]);
   // Players tab: what a scouted player plays here — by default with the color your opponents have.
   const [playerId, setPlayerId] = useScoutPlayerId();
   const [playerAs, setPlayerAs] = useState<Color>(opposite(color));
@@ -1003,9 +1004,15 @@ const bareSan = (san: string) => san.replace(/[+#]$/, '');
  * each position, and what you answer each of their moves with (their SAN → your SAN → the positions).
  */
 function useUsualMoves(color: Color) {
-  return useLiveQuery(async () => {
-    const reps = await db.repertoires.where('color').equals(color).primaryKeys();
-    const all = reps.length ? await db.moves.where('repId').anyOf(reps).toArray() : [];
+  // (From the reads everything shares: a live query of its own through the chapters' index read a row at a time,
+  // keeping each row's key, a second and more of the main thread after each edit with a big repertoire.)
+  const chapters = liveChapters.use();
+  const moves = liveMoves.use();
+  return chapters && moves ? usualMovesOf[color](chapters, moves) : undefined;
+}
+const usualIn = (color: Color) =>
+  keepFor((chapters: readonly Repertoire[], every: readonly RepMove[]) => {
+    const all = movesOfChapters(every, chapters.filter((c) => c.color === color).map((c) => c.id));
     const moves = new Map<string, Set<string>>();
     const into = new Map<string, Set<string>>();
     for (const m of all) {
@@ -1032,6 +1039,6 @@ function useUsualMoves(color: Color) {
       }
     }
     return { moves, into, answers };
-  }, [color]);
-}
+  });
+const usualMovesOf = { white: usualIn('white'), black: usualIn('black') };
 

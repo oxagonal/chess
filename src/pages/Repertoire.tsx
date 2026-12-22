@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
@@ -171,6 +171,8 @@ function lineFromSans(sans: string[]): LineMove[] {
   return out;
 }
 
+const NOTHING_SAVING: ReadonlySet<string> = new Set();
+
 const toEdges = (l: LineMove[]) => l.map((m) => ({ fromKey: m.fromKey, toKey: m.key, san: m.san, uci: m.uci }));
 
 /** Another chapter's own part of the tree (chapterTerritory), with the chapter and its graph. */
@@ -239,6 +241,12 @@ export function Builder({
     other: Territory;
     resolve: (choice: 'there' | 'here' | 'cancel') => void;
   } | null>(null);
+  /**
+   * Moves being saved (Add line, the explorer's +): shown as in the chapter straight away, not once the chapter's
+   * lines have been read again and everything worked out from them is redrawn (a quarter of a second and more with a
+   * big repertoire). Dropped once the chapter has them (or the save failed).
+   */
+  const [saving, setSaving] = useState<ReadonlySet<string>>(NOTHING_SAVING);
   /** Chapters you said to add into this one anyway (this visit): not asked about again. */
   const addHereAnyway = useRef(new Set<string>());
   const territoriesRef = useRef<Territory[]>([]);
@@ -297,7 +305,13 @@ export function Builder({
     }
     const target = colorMode ? await chapterForNewLine(repId as Color, path.map((m) => m.san), askChapter) : repId;
     if (!target) return { added: 0, mineAdded: 0 };
-    return addEdges(target, toEdges(path), opts);
+    setSaving(new Set(path.map((m) => `${m.fromKey}|${m.san}`)));
+    try {
+      return await addEdges(target, toEdges(path), opts);
+    } catch (e) {
+      setSaving(NOTHING_SAVING);
+      throw e;
+    }
   };
   const allCards = useCards();
   // The cards you train here: moves marked not to train (and what only they lead to) don't count.
@@ -378,18 +392,22 @@ export function Builder({
   // This chapter's lines that belong in another chapter (misfiledLines): through its opening (Semi-Slav
   // lines in "Queen's Pawn Game: Other lines"), or into its opening another way (1.Nf3 d5 2.d4 Nf6
   // 3.c4 c6 in a Zukertort chapter is the Slav's 3.Nf3 Nf6).
+  // (After an edit, with the lines as they were for a moment: worked out once the board and the moves show it.)
+  const laterGraph = useDeferredValue(graph);
   const misfiled = useMemo<Misfiled[]>(() => {
-    if (!graph || !rep || colorMode) return [];
+    const g = laterGraph;
+    if (!g || !rep || colorMode) return [];
     const byId = new Map(territories.map((t) => [t.chapter.id, t]));
     const others = territories.map((t) => ({ id: t.chapter.id, name: t.chapter.name, key: t.key, moves: t.moves, keys: t.keys }));
     const groups = new Map<string, Misfiled>();
-    for (const { id, key } of misfiledLines(graph, openingNames, rep.name, others)) {
-      const g = groups.get(id) ?? { territory: byId.get(id)!, entries: [] };
-      g.entries.push({ key, path: graph.pathTo(key) ?? [], after: keysFrom(graph, key) });
-      groups.set(id, g);
+    for (const { id, key } of misfiledLines(g, openingNames, rep.name, others)) {
+      const m = groups.get(id) ?? { territory: byId.get(id)!, entries: [] };
+      m.entries.push({ key, path: g.pathTo(key) ?? [], after: keysFrom(g, key) });
+      groups.set(id, m);
     }
     return [...groups.values()];
-  }, [graph, rep, colorMode, openingNames, territories]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [laterGraph, rep?.name, colorMode, openingNames, territories]);
   // Positions a line that reaches this chapter's opening passes on the way (1.d4 for a Semi-Slav):
   // shared with the chapter that starts there, not "part of" it.
   const headsHome = (key: string) => {
@@ -491,7 +509,13 @@ export function Builder({
   // one with just the move into it): said under the board, instead of "End of line".
   const elsewhere = territories.filter((t) => theirsHere(t, key) && !misfiled.some((m) => m.territory === t) && !headsHome(key));
   const cardById = useMemo(() => new Map((cards ?? []).map((c) => [c.id, c])), [cards]);
-  const lineInRep = line.map((m) => !!graph?.edge(m.fromKey, m.san));
+  /** In the chapter, or being saved to it. */
+  const inChapter = (fromKey: string, san: string) => !!graph?.edge(fromKey, san) || saving.has(`${fromKey}|${san}`);
+  // The moves being saved are in the chapter now: shown as it has them.
+  useEffect(() => {
+    if (saving.size && graph && [...saving].every((k) => !!graph.edge(k.slice(0, k.lastIndexOf('|')), k.slice(k.lastIndexOf('|') + 1)))) setSaving(NOTHING_SAVING);
+  }, [graph, saving]);
+  const lineInRep = line.map((m) => inChapter(m.fromKey, m.san));
   const missingUpToCursor = line.slice(0, cursor).some((_, i) => !lineInRep[i]);
 
   const play = async (san: string, add = false) => {
@@ -674,11 +698,14 @@ export function Builder({
   const lastCoverage = !freshCoverage && colorScope && settings.loaded && coverageMatchesSettings(coverage, colorScope, settings) ? coverage : undefined;
   // Every hole, those to answer down to your goal first ("Next gap" goes through them), then the rarer
   // ones ("Go deeper"). (All of a color's chapters: the whole repertoire's holes, not one opening's.)
+  // (Worked out after an edit shows: see laterGraph.)
+  const laterColorGraph = useDeferredValue(colorGraph);
   const holes = useMemo(() => {
-    const cov = freshCoverage ?? (lastCoverage && graph ? withoutFilled(lastCoverage, colorGraph ?? graph) : undefined);
-    if (!cov || !graph) return undefined;
-    return { list: chapterHoles(graph, cov, openingNames, rep?.name, colorMode, otherParts), provisional: !freshCoverage };
-  }, [freshCoverage, lastCoverage, graph, colorGraph, openingNames, rep?.name, colorMode, otherParts]);
+    const g = laterGraph;
+    const cov = freshCoverage ?? (lastCoverage && g ? withoutFilled(lastCoverage, laterColorGraph ?? g) : undefined);
+    if (!cov || !g) return undefined;
+    return { list: chapterHoles(g, cov, openingNames, rep?.name, colorMode, otherParts), provisional: !freshCoverage };
+  }, [freshCoverage, lastCoverage, laterGraph, laterColorGraph, openingNames, rep?.name, colorMode, otherParts]);
   const biggestGap = holes?.list[0];
   /** Holes left to answer down to your goal. */
   const gapsLeft = holes?.list.filter((h) => !h.beyondTarget).length;
@@ -825,11 +852,11 @@ export function Builder({
   // Your choices (ChoicesReview): positions where you play more than one move and haven't said how
   // often you play each — all of the color's here, or (in a chapter) those touching the chapter.
   const choicesLeft = useMemo(() => {
-    const g = colorMode ? graph : colorGraph;
+    const g = colorMode ? laterGraph : laterColorGraph;
     if (!g || !rep || onDone) return 0;
     return choicePositions(g, { chapter: colorMode ? undefined : rep.id }).filter((c) => !c.settled).length;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [colorMode, graph, colorGraph, rep?.id, onDone]);
+  }, [colorMode, laterGraph, laterColorGraph, rep?.id, onDone]);
 
   // Opened from another builder's place (`keep`): once the tree is loaded, at the position you were on there if
   // it has it (before anything is drawn: React redraws at once, nothing shows the start first).
@@ -844,6 +871,22 @@ export function Builder({
     }
   }
 
+  // What to train here, and how big the chapter is: worked out when the cards, the lines or the position change, not
+  // at every redraw (the chapter's lines took a few milliseconds a move with hundreds of them).
+  const { dueCount, newCount } = useMemo(() => ({ dueCount: (cards ?? []).filter((c) => isDue(c)).length, newCount: (cards ?? []).filter(isNew).length }), [cards]);
+  // The same, from this position on (the line to it and everything after it): Train from here.
+  const branchCounts = useMemo(() => {
+    if (!cards || !graph) return { learn: 0, review: 0, all: 0 };
+    const ids = new Set<string>();
+    for (const id of movesForLine(graph, key)) {
+      const m = graph.byId.get(id);
+      if (m) ids.add(cardIdOf(m));
+    }
+    const here = cards.filter((c) => ids.has(c.id));
+    return { learn: here.filter(isNew).length, review: here.filter((c) => isDue(c)).length, all: here.length };
+  }, [cards, graph, key]);
+  const sizes = useMemo(() => ({ moves: graph?.myMoves().length ?? 0, lines: graph?.leaves().length ?? 0 }), [graph]);
+
   if (loading) return <div className="muted">Loading…</div>;
   if (!rep || !graph) return <Empty>Chapter not found. <a href={href('repertoire')}>Back to Openings</a></Empty>;
 
@@ -857,19 +900,6 @@ export function Builder({
   // Play from memory is "zen mode": just the board and the line — no explorer, arrows, notes,
   // engine or stats. If you can't find the move without the explorer, you don't really know it.
   const zen = !!memory;
-  const dueCount = (cards ?? []).filter((c) => isDue(c)).length;
-  const newCount = (cards ?? []).filter(isNew).length;
-  // The same, from this position on (the line to it and everything after it): Train from here.
-  const branchCounts = (() => {
-    if (!cards) return { learn: 0, review: 0, all: 0 };
-    const ids = new Set<string>();
-    for (const id of movesForLine(graph, key)) {
-      const m = graph.byId.get(id);
-      if (m) ids.add(cardIdOf(m));
-    }
-    const here = cards.filter((c) => ids.has(c.id));
-    return { learn: here.filter(isNew).length, review: here.filter((c) => isDue(c)).length, all: here.length };
-  })();
   const nav = settings.builderNav === 'inline' ? 'inline' : 'scoresheet';
   // Right-click (long-press on touch) a saved move to annotate it: symbols and a note, like a Lichess
   // study. Not in Play from memory. `ply` is the move's place from the start (for its move number).
@@ -932,7 +962,7 @@ export function Builder({
       });
   };
 
-  const counts = `${plural(graph.myMoves().length, 'move')} · ${plural(graph.leaves().length, 'line')}`;
+  const counts = `${plural(sizes.moves, 'move')} · ${plural(sizes.lines, 'line')}`;
   // The chapter itself (not when browsing all of a color's chapters).
   const chapterActions = !colorMode && (
     <>
@@ -1504,7 +1534,7 @@ export function Builder({
         {zen && phone ? (
           // Play from memory on a phone: the line as a few lines of text, not a tall scoresheet.
           <LineView
-            items={display.map((m) => ({ san: m.san, className: graph.edge(m.fromKey, m.san) ? undefined : 'out' }))}
+            items={display.map((m) => ({ san: m.san, className: inChapter(m.fromKey, m.san) ? undefined : 'out' }))}
             current={cursor}
             onSelect={goTo}
           />
@@ -1518,8 +1548,8 @@ export function Builder({
               return {
                 san: (s?.san ?? m.san) + (auto?.glyph ?? ''),
                 // Only moves you've played that aren't saved stand out (gray, italic).
-                className: `${e ? (s?.className ?? '') : 'out'} ${auto ? `${glyphClass(auto.glyph)} auto-judged` : ''}`,
-                title: [e ? s?.title : 'Not in your repertoire yet', auto?.title].filter(Boolean).join(' · ') || undefined,
+                className: `${e ? (s?.className ?? '') : inChapter(m.fromKey, m.san) ? '' : 'out'} ${auto ? `${glyphClass(auto.glyph)} auto-judged` : ''}`,
+                title: [e ? s?.title : inChapter(m.fromKey, m.san) ? undefined : 'Not in your repertoire yet', auto?.title].filter(Boolean).join(' · ') || undefined,
                 comment: zen || !e?.comment ? undefined : noteOf(e.comment, e),
                 menu: annotate(e, i),
               };
@@ -1639,7 +1669,7 @@ export function Builder({
           touch ? (
             <MoveStrip
               className="bp-strip"
-              moves={display.map((m) => ({ san: m.san, className: graph.edge(m.fromKey, m.san) ? undefined : 'out' }))}
+              moves={display.map((m) => ({ san: m.san, className: inChapter(m.fromKey, m.san) ? undefined : 'out' }))}
               current={cursor}
               onSelect={goTo}
               onBack={() => setCursor(Math.max(0, cursor - 1))}
@@ -1757,7 +1787,7 @@ export function Builder({
         strip={(vertical) => (
           <MoveStrip
             vertical={vertical}
-            moves={display.map((m) => ({ san: m.san, className: graph.edge(m.fromKey, m.san) ? undefined : 'out' }))}
+            moves={display.map((m) => ({ san: m.san, className: inChapter(m.fromKey, m.san) ? undefined : 'out' }))}
             current={cursor}
             onSelect={goTo}
             onBack={() => setCursor(Math.max(0, cursor - 1))}
@@ -1880,12 +1910,13 @@ export function Builder({
     },
     { type: 'explorer', title: 'Explorer', multiple: true, render: (api) => (zen ? hidden : explorerIn(`builder:${api.id}`)) },
     // YouTube videos about the position (from the channels in Settings), added from the + menu.
-    { type: 'videos', title: 'Videos', render: () => (zen ? hidden : <div className="videos-pane"><VideoFinder fenKey={key} sans={line.slice(0, cursor).map((m) => m.san)} limit={12} /></div>) },
+    { type: 'videos', title: 'Videos', whileVisible: true, render: () => (zen ? hidden : <div className="videos-pane"><VideoFinder fenKey={key} sans={line.slice(0, cursor).map((m) => m.san)} limit={12} /></div>) },
     // Strong games with the pawn structure on the board, from any opening (position search), added from the + menu.
-    { type: 'similar', title: 'Similar games', render: () => (zen ? hidden : <div className="videos-pane"><SimilarGames fenKey={key} you={rep.color} /></div>) },
+    { type: 'similar', title: 'Similar games', whileVisible: true, render: () => (zen ? hidden : <div className="videos-pane"><SimilarGames fenKey={key} you={rep.color} /></div>) },
     {
       type: 'chapters',
       title: 'Chapters',
+      whileVisible: true,
       render: () => (zen ? hidden : <ChaptersPanel color={rep.color} line={line.slice(0, cursor).map((m) => m.san)} current={colorMode ? undefined : rep.id} />),
     },
     {
@@ -1896,7 +1927,8 @@ export function Builder({
     },
     // The Openings overview of this chapter or color (the phone's pull-down overview): a tab beside Chapters (in
     // layouts saved before it, added there once, else beside the explorer or the moves).
-    { type: 'overview', title: 'Overview', joins: ['chapters', 'explorer', 'moves'], render: () => (zen ? hidden : <OverviewPane builder={repId} />) },
+    // (Behind its tab it isn't drawn: it's a whole page, and it was drawn again at every move and edit.)
+    { type: 'overview', title: 'Overview', joins: ['chapters', 'explorer', 'moves'], whileVisible: true, render: () => (zen ? hidden : <OverviewPane builder={repId} />) },
   ];
 
   return (
@@ -2073,6 +2105,8 @@ interface LineReach {
   viaRepertoire?: boolean;
   loading: boolean;
   error?: string;
+  /** The position the figure is for. */
+  key?: string;
 }
 
 function useLineReach(
@@ -2087,11 +2121,16 @@ function useLineReach(
   const lineSig = path.map((m) => m.san).join(' ');
   const key = path.length ? path[path.length - 1].key : START_KEY;
   const sig = `${lineSig}|${color}|${graph?.size}|${sourceLabel(settings)}|${known?.computedAt ?? 0}`;
+  // When it last changed: stepping quickly through a line waits a moment before each lookup; a move on its own doesn't.
+  const changedAt = useRef(-Infinity);
   useEffect(() => {
     if (!color || !settings.loaded) return;
     const ctrl = new AbortController();
     // Drop the previous position's figure at once — showing it while the new one loads is misleading.
     setState({ loading: true });
+    const now = performance.now();
+    const stepping = now - changedAt.current < 250;
+    changedAt.current = now;
     const t = setTimeout(async () => {
       try {
         const provider = await statsProvider(settings, color, ctrl.signal);
@@ -2115,11 +2154,11 @@ function useLineReach(
         }
         const prob = base * (await reachAlongLine(path.slice(start), color, provider, myShare));
         const here = turnOfKey(key) !== color ? await provider(key) : undefined;
-        if (!ctrl.signal.aborted) setState({ prob, here, loading: false, viaRepertoire: start > 0 });
+        if (!ctrl.signal.aborted) setState({ prob, here, loading: false, viaRepertoire: start > 0, key });
       } catch (e) {
         if ((e as Error).name !== 'AbortError') setState({ loading: false, error: (e as Error).message });
       }
-    }, 120);
+    }, stepping ? 120 : 0);
     return () => {
       clearTimeout(t);
       ctrl.abort();
@@ -2176,7 +2215,8 @@ function CoverageBox({
   const err = reach.error ?? error;
   const done = inRep && doneFrom(score) && !running;
   return (
-    <div className={`panel coverage-box ${done ? 'done' : ''}`}>
+    // (`data-at`: the position the figure is for, as the builder's benchmark checks it: scripts/bench-builder.cjs.)
+    <div className={`panel coverage-box ${done ? 'done' : ''}`} data-at={reach.loading ? undefined : reach.key}>
       {/* One row, short labels: the box keeps its height from move to move (the board beside it doesn't jump). */}
       <div className="cov-stats">
       <div

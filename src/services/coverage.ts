@@ -1,7 +1,7 @@
 import { db } from '../db/db';
 import { sharpProvider } from './sharpness';
 import { getSettings, repTarget, type AppSettings } from '../db/settings';
-import { loadScope, loadScopeGraph } from '../db/scopes';
+import { loadScope, loadScopeGraph, movesOfChapterIds } from '../db/scopes';
 import { computeCoverage, COVERAGE_ALGO, deeperFactor, likelyPositions, OLD_DEEPER } from '../lib/coverage';
 import { GameStatsIndex } from '../lib/mygames';
 import { bandsForRating, toLichessRating } from '../lib/ratings';
@@ -175,7 +175,7 @@ async function chapterAnchors(scopeId: string, color: Color): Promise<string[]> 
   const scope = await loadScope(scopeId);
   const ids = scope?.chapterIds ?? [];
   if (!ids.length) return [];
-  const [chapters, moves, names] = await Promise.all([db.repertoires.bulkGet(ids), db.moves.where('repId').anyOf(ids).toArray(), loadOpeningIndex().catch(() => undefined)]);
+  const [chapters, moves, names] = await Promise.all([db.repertoires.bulkGet(ids), movesOfChapterIds(ids), loadOpeningIndex().catch(() => undefined)]);
   const out: string[] = [];
   for (const c of chapters) {
     if (!c) continue;
