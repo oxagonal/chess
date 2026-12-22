@@ -1,52 +1,111 @@
 # Positional
 
-Pawn structures from your games, your notes on them, and reference games, with something to do in each: play a
-strong game with your pawns through, guessing your moves.
+One pawn structure at a time: the one that costs you the most points, worked on until it's done. The app does the
+choosing (which structure, which games, which test positions, whether an answer was good); you do the work.
 
-- **Positional** (Study → Positional; counts as study, positional play; its page opens on a line and *How it
-  works*; Home's Today offers it once there's a plan to recall or a structure your games reach often) — the pawn
-  structures your games reach (the Games tab's period), found in your games rather than from a list and grouped by their exact
-  pawns (`src/lib/structureKey.ts`): the d- and e-pawns on their squares, the c- and f-pawns once they've
-  advanced or meet an enemy pawn, the flank files by how many pawns each has. So a3, h3 or ...h6 don't make
-  a new structure, but a missing pawn does (after ...bxc6 the b-file is empty and a c-pawn appears), and
-  structures that only look alike stay apart (e5 against c6–d5–e6 with no White d-pawn is not a French). A
-  structure counts in a game once it has held for 6 plies from move 6 on; a game's own is the first from
-  move 8 on. A structure with at least three of your games (or 0.2% of them) is a group, for each of your
-  colors; a rarer one joins a group that's only a pawn or two different, else it counts as rare (about a
-  third of games are). Each group: a pawns-only diagram, what it is in words ("White e5 (no d-pawn) against
-  Black d5–e6 (no b-pawn)"), as which color, your games and score, and those games opened where it starts.
-  Where the position is a named structure (isolated queen's pawn, hanging pawns, Carlsbad both ways,
-  Caro-Kann/Slav, French chain, Stonewall, Maróczy, Hedgehog, Dragon, Scheveningen, the Boleslavsky hole, the
-  closed King's Indian center, Benoni, the Italian/Ruy center, symmetrical, open center; `src/lib/structures.ts`)
-  it has its name, which side has it, and the plans for you and your opponent (short summaries in our own
-  words). **Strong games with these pawns** (position search): games between two 2200+ players from Lumbra's
-  Gigabase that held the same structure, from any opening (the structure index, `gamesdb/POSITIONS.md`),
-  with near variants (a flank pawn more or less, a c- or f-pawn on another square) after the exact ones. They're
-  ordered by how many of your pieces stand on the same squares, then the same material, then the ratings
-  (`src/lib/structureSearch.ts`). Above them, what each side did in the next 8 moves of those games: the pawn
-  moves (the breaks and levers) and the squares the pieces went to, each with how many games and the score of
-  the side that played it. Tap a game for its position at the structure and the moves after it. The same
-  search runs on any position in the builder's and the game review's *Similar games* pane (on a computer, add it from a pane's **+**; in a game review on a phone it's the *Similar* tab, beside the explorer).
-  **Practice** comes first on each card: **Play a strong game through** opens the closest of those games you
-  haven't played yet (the same pawns exactly before a near variant) on the model game page, played for you up to
-  where the structure appears; then you guess your side's moves (a wrong guess shows the game's move), and at the
-  end you sum up what it teaches in two or three ideas, which can go onto your plan for those pawns (the one that comes back to
-  recall). Any game in the list has **Play it through** too, and says once you have (and how many moves you
-  guessed). The games played are kept as model games under the structure (`src/lib/structurePractice.ts`;
-  synced). **Find the plan** is the quick one: on your own position at the structure, which pawn move you'd aim
-  for in the next few moves, out of four (the ones strong players with these pawns played, and others a pawn of
-  yours could make), then which your opponent will; the answer shows the one played most (green on the board),
-  and how often each was played in those games and how they scored. The top of the page points to your commonest
-  structure to start with, and each structure's header says what you've done in it (your plan written, strong games
-  played through). **Play your game out** (and *▶ Play it out* beside each of your games with it) puts your
-  game's position where the structure appeared against Stockfish at your practice strength (the endgames' practical
-  drill, Settings → Endgames, recording nothing here): clearly better there, convert it; otherwise keep it level for
-  20 moves, then go over it on the analysis board. **Your mistakes with these pawns** lists the moves the computer review marks in your
-  games of the structure (after it appeared), the worst first, each opening the review at that move. Each card
-  also lists YouTube videos about the position (Settings → YouTube videos). **Your plan** (the notebook): write
-  the plan for a structure in your own words on its card (for each color you meet it as; saved when you click
-  away, synced). A plan comes back to recall at the top of the page, *Recall your plans*: the structure's pawns,
-  say your plan, *Show my plan*, then *I had it* (next time about 2.5 times later: a day, then 3, 8, 20 days…)
-  or *I'd forgotten* (tomorrow again); *Practice in it* opens that structure's card. Plans due count in the Study tab's badge, under Positional.
+- **The page** (Study → Positional; counts as study, positional play; Home's Today offers it once there's a plan to
+  recall or a structure your games reach often). Your structures come from your games (the Games tab's period),
+  found in the games rather than from a list and grouped by their exact pawns (`src/lib/structureKey.ts`): the d-
+  and e-pawns on their squares, the c- and f-pawns once they've advanced or meet an enemy pawn, the flank files by
+  how many pawns each has. A structure counts in a game once it has held for 6 plies from move 6 on; a game's own is
+  the first from move 8 on. A structure with at least three of your games (or 0.2% of them) is a group, for each of
+  your colors; a rarer one joins a group that's only a pawn or two different, else it counts as rare. Where the
+  position is a named structure (isolated queen's pawn, hanging pawns, Carlsbad, French chain, Stonewall, Maróczy,
+  Hedgehog, and so on; `src/lib/structures.ts`) it has its name and short plans for both sides.
+- **What a structure costs you** (`src/lib/positionalProject.ts`, after Noël Studer: how often × what it costs).
+  For each of your games with a computer review, the points your big slips gave away with its structure on the
+  board: Win back's slips (`src/lib/winback.ts`: a move that gives away 0.10 of a point of win chance or more, not in
+  a position already lost), from where the structure appeared to 30 plies on, not under 10 seconds on your clock, at
+  most a point a game. A structure's points a game is its reviewed games' average, pulled toward the average of all
+  your structures while it has few (three games' worth), so one bad game doesn't make a project. Times the share of
+  your games that reach it, that's what it costs you over all your games; the structures are ranked by it.
+- **Your project**: the costliest structure is proposed (*Start this project*, or *Pick another structure*); once
+  started it stays your project until it's done, even if the ranking shifts. Its card says what it costs (about 0.21
+  points a game it comes up in, in 13 of your 41 games), the **finish line** and one button for what's next, which the
+  app picks in this order:
+  1. *Guess through 3 strong games with these pawns* (▶ *Play a strong game through*: the closest game with your
+     pawns you haven't played, below);
+  2. *Pass a test: 70% on 10 positions with these pawns* (*Take a test*; the last 10 answers count, so a bad start
+     can be made up);
+  3. *Write your plan for it, in your own words* (it opens the structure's plan box).
+  Done, it says so and offers the next costliest as the next project (finished ones are kept). Under it, the **trend**:
+  points slipped a game with these pawns, averaged five games at a time, oldest left, with the project's start
+  dashed and a line on before and since; and **your last 10 losses** with these pawns (folded), each opening the
+  review where the structure appeared, with what slipped there. *The structure* opens its full card in place. A
+  project your games of the period no longer reach says so, with a way to start on the costliest one.
+- **Your other structures** stay one tap away under the project, folded, costliest first, each with what it costs
+  (a game it comes up in, and how many games are reviewed) and *Make this my project* inside. A structure's card:
+  **Practice** (play a strong game through, Find the plan, play your own game out), its plans, **your plan** (the
+  notebook), **strong games with these pawns** (and a link to them in the model-game library), videos, **your mistakes
+  with these pawns**, and your games with it.
+- **Laid out for your rating** (report idea 10): below about 2000 (the middle rating of your last 20 rated online
+  games, Chess.com's turned into Lichess's scale), the page leads with the project and **the basics** (Find the plan
+  and your game played out, on the project's pawns), then your plans to recall, tests, the library, and the other
+  structures folded. From 2000, the project, your plans to recall, the full library, tests, and the other structures
+  open. Nothing is left out, only the order; a link at the foot swaps it (kept, synced).
+- **Knowledge or skill?** (Studer's self-diagnosis): one line from the 3×3 answers in your last 10 reviewed losses.
+  Where you could say why the better move is better once you saw it, you knew it and didn't find it at the board:
+  *Mostly skill* (60% of the moments or more), with *Take a test*. Where you couldn't (you skipped it, or wrote no
+  why), *Mostly knowledge*, with *Study* the project's structure. The reasons you tapped come with it (misjudged it 6,
+  didn't see it 5…). It needs three answered moments.
+- **Play a strong game through**: strong games (both players 2200+) from Lumbra's Gigabase with the same structure,
+  from any opening (the structure index, `gamesdb/POSITIONS.md`; near variants after the exact ones), ordered by how
+  many of your pieces stand on the same squares, then the same material, then the ratings
+  (`src/lib/structureSearch.ts`). The game opens on the model game page, played for you to where the structure
+  appears; then you guess your side's moves, with Stockfish judging and a few stops to think (see
+  [Model games](openings.md), *Playing a game through*). The games played are kept as model games under the
+  structure (`src/lib/structurePractice.ts`; synced) and are in the [library](openings.md). Above the list, what each
+  side did in the next 8 moves of those games: pawn moves and the squares the pieces went to, with how many games and
+  the score.
+- **Find the plan** (quick, on your own position at the structure): which pawn move you'd aim for, out of four (the
+  ones strong players with these pawns played, and others a pawn of yours could make); then **which piece you'd
+  improve, and to where** (the squares strong players' pieces went to, where you have a piece of that kind and the
+  square isn't your pawn's or already your piece's of that kind, and squares a piece of yours could step to that they
+  didn't); then which pawn move your opponent will aim for. Each answer shows the one played most (green on the board),
+  and how often each was played in those games and how they scored.
+- **Positional tests** (`#/positional/test`; `src/lib/positionTests.ts`, `src/services/positionTests.ts`; after
+  Studer's: game-like, mixed, no hint which kind, timed, a written decision). Six positions with your project's pawns,
+  picked by the app:
+  - **your quiet mistakes** with those pawns: the computer review's big slips there whose better move is quiet;
+  - **moments in strong games** with those pawns (three a game, from two to eleven moves after the structure appears,
+    your side to move, the 60 closest games) where Stockfish finds a quiet best move that stands out: the position
+    isn't decided (within 2.5 pawns, no mate), the second best gives away at least 4 points of win chance (about 0.4
+    of a pawn around level), and the best move is no capture or check, with no capture in the first 4 plies of its line;
+  - about **one in five with a threat** to meet instead: passing would give away 15 points of win chance or more.
+  Stockfish looks at the moments in the background on the computer review's own engine (a quick look at depth 10,
+  then depth 14 where the best move might stand out, and depth 10 for passing), one at a time while Positional or the
+  test is open, until 24 qualify, and keeps what it found on this device (the `testChecks` table, never synced), so
+  it's done once. Quiet moves that stand out are rare in strong games (a few positions in a hundred), which is why it
+  looks at many. Your own mistakes needn't have one move that stands out, as long as the position is open and quiet.
+  The test page says how many are ready and starts with what there is.
+  - **Time**: a limit a position from your main time control (the one most of your games are played at: 15 minutes
+    for classical, 5 for rapid, 1 for blitz, as Studer suggests), with shorter ones on offer (kept, synced). Over time
+    you can still answer; it's noted.
+  - **Each position**: play the move you'd play (*Take the move back* to change it), write why in a line, *Check*.
+    Then the reveal: how your move scores against Stockfish's best (Good under 5 points of win chance, an inaccuracy
+    under 10, a mistake under 15, else a blunder: Lichess's lines), Stockfish's three best lines (found while you
+    think, at depth 16), what the strong game played (or what you played in your game, or your book's answer), your
+    reason, and whether there was a threat. Arrows: Stockfish's best green, the game's blue, yours red when it wasn't
+    good.
+  - **Misses come back** spaced like tactic cards: tomorrow, then 3, 7 and 30 days later while you answer them well,
+    done after two good answers in a row (missed again, tomorrow again). A position answered well the first time is
+    done. Up to two missed positions come back in a session; the Positional page says how many are back today.
+  - **Difficulty** keeps you at 60–80%: each position's level (1–5) is the depth from which Stockfish's best move
+    stopped changing (a move a quick look finds is easier than one that only shows itself deep down: up to depth 4 is
+    1, 5–7 is 2, 8–10 is 3, 11–12 is 4, deeper 5). Your level starts at 3 and, after every five answers, goes up when
+    more than 80% of your last ten were good and down under 60%; a session takes the positions nearest it.
+  - **The result**: how many were good (70% passes), which come back, and that they count toward the project.
+  - On the same frame as every exercise: the top bar (back to Positional, *Test · 2 of 6*, the clock, the day's parts
+    with study lit, the session's track) and the feedback sheet with *Check* or *Next position* at its foot.
+- **Add a position** (`#/positional/add`): a position from a book you own: its FEN, the answer (played on the board,
+  optional) and your notes. It's kept in your browser like your other data (synced to your devices, in backups), never
+  in the app itself, and comes up in your next test (your book's answer counts as good too).
+- **Play your game out** (and *▶ Play it out* beside each of your games with it) puts your game's position where the
+  structure appeared against Stockfish at your practice strength (the endgames' practical drill, recording nothing
+  here): clearly better there, convert it; otherwise keep it level for 20 moves, then go over it.
+- **Your plan** (the notebook): write the plan for a structure in your own words on its card (saved when you click
+  away, synced). A plan comes back to recall at the top of the page, *Recall your plans*: the structure's pawns, say
+  your plan, *Show my plan*, then *I had it* (next time about 2.5 times later) or *I'd forgotten* (tomorrow again).
+  Plans due count in the Study tab's badge, under Positional.
 
 [← Back to the README](../README.md)

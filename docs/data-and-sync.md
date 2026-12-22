@@ -55,7 +55,10 @@ all when no other device has synced since). Changes merge record by record (the 
 deletions carry over), so training on two devices between syncs loses nothing: when two devices save at the same
 moment, the second is told the account changed, reads it again and merges. A game keeps what you added on either
 device (your review, takeaways, what to work on, notes, the engine's findings), even when the other one downloaded
-it later. With sync on, **Restore backup** and **Delete all data** apply to every device.
+it later. With sync on, **Restore backup** and **Delete all data** apply to every device. Positional's test
+positions (the ones you answered, and the ones you added from your own books) sync and go into backups like the
+rest; Stockfish's look at the positions it offers stays on each device (it's worked out again). What you write at a
+model game's stops is kept with the game, and your Positional project in the synced settings table.
 
 ### Sync before accounts
 

@@ -3557,7 +3557,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .pp-trend .pp-dot { fill: var(--warn); }
 .pp-trend .pp-tick { fill: var(--muted); font-size: 9px; }
 .pp-losses > summary { cursor: pointer; color: var(--accent2); }
-.pp-open { align-self: flex-start; text-align: left; white-space: normal; max-width: 100%; }
+.pp-open { align-self: flex-start; text-align: left; white-space: normal; max-width: 100%; padding-left: 0; padding-right: 0; }
 .struct-card.in-project { overflow: visible; }
 .struct-card.in-project > .struct-body { padding: 4px 0 0; }
 .struct-others > summary { cursor: pointer; padding: 4px 0; }

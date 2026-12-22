@@ -24,6 +24,7 @@ import { href } from '../router';
 import { isCoverageFresh } from '../services/coverage';
 import { endgameHref } from '../services/exercises';
 import { choosePhoneTab } from './PhoneStudio';
+import { POSITIONAL_KV, type PositionalState } from '../lib/positionalProject';
 
 /** Your reviews that are due (not new moves), and how many times you missed each (answered Again, in the review log). */
 async function dueReviews(now: number): Promise<{ due: ReviewCard[]; misses: Map<string, number> }> {
@@ -97,6 +98,8 @@ const heldOf = new Map<string, HeldStructure | null>();
  * your games read a slice at a time so Home stays responsive: undefined while they're read, null for none.
  */
 function useCommonestStructure(on: boolean, range: GameRange): StudyPick | null | undefined {
+  // (Your Positional project, when you've started one: its structure instead.)
+  const project = useLiveQuery(async () => ((await db.kv.get(POSITIONAL_KV))?.value as PositionalState | undefined)?.project ?? null, []) ?? undefined;
   const games = useLiveQuery(async (): Promise<StoredGame[] | null> => (on ? db.games.where('playedAt').aboveOrEqual(rangeCutoff(range)).toArray() : null), [on, range]);
   const [read, setRead] = useState(0);
   useEffect(() => {
@@ -122,11 +125,11 @@ function useCommonestStructure(on: boolean, range: GameRange): StudyPick | null 
     if (games === undefined) return undefined;
     if (!games) return null;
     if (!games.every((g) => heldOf.has(g.id))) return undefined;
-    const group = commonestStructure(games, (id) => heldOf.get(id));
+    const group = commonestStructure(games, (id) => heldOf.get(id), project);
     return (group && structurePick(group)) ?? null;
     // `read` changes once every game is read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [games, read]);
+  }, [games, read, project]);
 }
 
 /** Where a tap goes. */

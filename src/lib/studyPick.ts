@@ -222,6 +222,8 @@ export interface StructureGroupPick {
   game: StructureGame;
   ply: number;
   games: number;
+  /** It's your Positional project. */
+  project?: boolean;
 }
 
 /**
@@ -230,7 +232,12 @@ export interface StructureGroupPick {
  * ones joining a near group; the biggest, with its newest game. `held`: each game's main structure (lib/
  * structureKey gameStructures), null for none.
  */
-export function commonestStructure(games: readonly StructureGame[], held: (id: string) => HeldStructure | null | undefined): StructureGroupPick | undefined {
+export function commonestStructure(
+  games: readonly StructureGame[],
+  held: (id: string) => HeldStructure | null | undefined,
+  /** Your Positional project: its group instead, while your games still reach it. */
+  prefer?: { color: Color; key: string },
+): StructureGroupPick | undefined {
   const read = [...games]
     .sort((a, b) => b.playedAt - a.playedAt)
     .flatMap((game) => {
@@ -240,10 +247,16 @@ export function commonestStructure(games: readonly StructureGame[], held: (id: s
   const min = Math.max(3, Math.round(read.length * 0.002));
   let best: StructureGroupPick | undefined;
   for (const you of ['white', 'black'] as Color[]) {
-    const g = groupByStructure(
+    const all = groupByStructure(
       read.filter((x) => x.item.game.userColor === you),
       min,
-    ).groups[0];
+    ).groups;
+    const mine = prefer?.color === you ? all.find((x) => x.key === prefer.key) : undefined;
+    if (mine) {
+      const first = [...mine.items].sort((a, b) => b.game.playedAt - a.game.playedAt)[0];
+      return { key: mine.key, you, game: first.game, ply: first.s.ply, games: mine.items.length, project: true };
+    }
+    const g = all[0];
     if (!g || (best && best.games >= g.items.length)) continue;
     const first = [...g.items].sort((a, b) => b.game.playedAt - a.game.playedAt)[0];
     best = { key: g.key, you, game: first.game, ply: first.s.ply, games: g.items.length };
@@ -272,7 +285,7 @@ export function structurePick(group: StructureGroupPick): StudyPick | undefined 
     fen: fenOf(pos),
     orientation: group.you,
     lastMove: last?.uci,
-    caption: name ? `${name}: your plan here?` : 'Your commonest structure: your plan here?',
+    caption: group.project ? `Your project${name ? `, ${name}` : ''}: your plan here?` : name ? `${name}: your plan here?` : 'Your commonest structure: your plan here?',
     go: { to: 'structure', color: group.you, key: group.key },
   };
 }
