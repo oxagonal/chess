@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+import { byPressing, commonestStructure, drillPick, endgamePick, gapPick, notePick, structurePick, studyFocusOf, type DueCard } from '../lib/studyPick';
+import { keyFromFen, startPos, playSan, fenOf } from '../lib/chess';
+import type { EndgameProgress } from '../lib/endgame';
+import type { HeldStructure } from '../lib/structureKey';
+import type { Position } from 'chessops/chess';
+
+const DAY = 86_400_000;
+const NOW = 1_700_000_000_000;
+
+/** The position after some moves from the start. */
+function after(sans: string[]): Position {
+  let pos: Position = startPos();
+  for (const san of sans) pos = playSan(pos, san)!.pos;
+  return pos;
+}
+
+describe('the study focus', () => {
+  it('reads the setting as Today’s Study row does: anything else is openings', () => {
+    expect(studyFocusOf('endgames')).toBe('endgames');
+    expect(studyFocusOf('positional')).toBe('positional');
+    expect(studyFocusOf('openings')).toBe('openings');
+    expect(studyFocusOf('other')).toBe('openings');
+    expect(studyFocusOf(undefined)).toBe('openings');
+  });
+});
+
+describe('an opening position to drill', () => {
+  const card = (id: string, lapses: number, due: number): DueCard => ({ id, color: 'white', fromKey: `k${id}`, due, lapses });
+
+  it('takes the most lapses or misses first, then the longest overdue', () => {
+    const cards = [card('a', 0, NOW - DAY), card('b', 2, NOW - 1000), card('c', 0, NOW - 3 * DAY), card('d', 1, NOW - 2 * DAY)];
+    // c has three misses in the log (answered Again while learning): more than b's two lapses.
+    expect(byPressing(cards, new Map([['c', 3]])).map((c) => c.id)).toEqual(['c', 'b', 'd', 'a']);
+    // Without misses: lapses, then the longest overdue.
+    expect(byPressing(cards, new Map()).map((c) => c.id)).toEqual(['b', 'd', 'c', 'a']);
+  });
+
+  it('shows the position before your move, the move that led there, and opens a review from it', () => {
+    const pos = after(['e4', 'c5']);
+    const fromKey = keyFromFen(fenOf(pos));
+    const pick = drillPick(
+      { id: `${fromKey}|Nf3`, color: 'white', fromKey, due: NOW, lapses: 0 },
+      [
+        { san: 'e4', uci: 'e2e4' },
+        { san: 'c5', uci: 'c7c5' },
+      ],
+    );
+    expect(pick.fen).toBe(`${fromKey} 0 2`);
+    expect(pick.orientation).toBe('white');
+    expect(pick.lastMove).toBe('c7c5');
+    expect(pick.caption).toBe('Your move after 1...c5: due to review');
+    expect(pick.go).toEqual({ to: 'review', color: 'white', at: fromKey });
+  });
+
+  it('says so when it’s your first move', () => {
+    const fromKey = keyFromFen(fenOf(startPos()));
+    const pick = drillPick({ id: `${fromKey}|e4`, color: 'white', fromKey, due: NOW, lapses: 1 }, []);
+    expect(pick.lastMove).toBeUndefined();
+    expect(pick.caption).toBe('Your first move: due to review');
+    expect(pick.fen).toBe(`${fromKey} 0 1`);
+  });
+});
+
+describe('an opening position to add to', () => {
+  it('shows the opponent’s move you have no answer to, and opens the builder there', () => {
+    const pick = gapPick({ color: 'black', path: ['e4', 'c5', 'Nf3', 'd6', 'c3'], san: 'c3' })!;
+    expect(pick.fen).toBe(fenOf(after(['e4', 'c5', 'Nf3', 'd6', 'c3'])));
+    expect(pick.orientation).toBe('black');
+    expect(pick.lastMove).toBe('c2c3');
+    expect(pick.caption).toBe('Add your answer to 3.c3');
+    expect(pick.go).toEqual({ to: 'builder', color: 'black', line: ['e4', 'c5', 'Nf3', 'd6', 'c3'] });
+  });
+
+  it('writes a Black move with its dots, and a position with nothing prepared as your move', () => {
+    expect(gapPick({ color: 'white', path: ['d4', 'Nf6', 'c4', 'e6', 'Nf3', 'b6'], san: 'b6' })!.caption).toBe('Add your answer to 3...b6');
+    expect(gapPick({ color: 'white', path: ['d4', 'Nf6', 'c4', 'e6'] })!.caption).toBe('Add your move after 2...e6');
+    expect(gapPick({ color: 'white', path: [] })!.caption).toBe('Add your first move');
+  });
+
+  it('leaves out a line that isn’t legal', () => {
+    expect(gapPick({ color: 'white', path: ['e4', 'e4'], san: 'e4' })).toBeUndefined();
+  });
+});
+
+describe('the next endgame', () => {
+  const drills = [
+    { id: 'mate-q', title: 'Queen mate', fen: '8/8/8/3k4/8/8/8/Q3K3 w - - 0 1', goal: 'win' as const },
+    { id: 'lucena', title: 'Lucena position', fen: '1K1k4/1P6/8/8/8/8/r7/2R5 w - - 0 1', goal: 'win' as const },
+    { id: 'philidor', title: 'Philidor: third-rank defense', fen: '4k3/7r/8/3KP3/8/8/8/R7 b - - 0 1', goal: 'draw' as const },
+  ];
+  const tried = (id: string, due: number): EndgameProgress => ({ id, source: 'set', tries: 2, clean: 1, streak: 1, step: 1, due });
+  const fromGame = (id: string, playedAt: number, tries = 0): EndgameProgress => ({
+    id,
+    source: 'game',
+    fen: '8/8/4k3/8/8/4K3/4P3/8 w - - 0 50',
+    goal: 'win',
+    game: { id: id.slice(2), opponent: `Opponent ${id.slice(2)}`, playedAt, you: 'white', ply: 98, played: 'Kd3', best: ['Kf3'] },
+    tries,
+    clean: 0,
+    streak: 0,
+    step: 0,
+    ...(tries ? { due: NOW + DAY } : {}),
+  });
+
+  it('takes a classic that’s due', () => {
+    const pick = endgamePick([tried('mate-q', NOW + DAY), tried('lucena', NOW - 1000)], drills, NOW)!;
+    expect(pick.caption).toBe('Lucena position: due again');
+    expect(pick.fen).toBe(drills[1].fen);
+    expect(pick.orientation).toBe('white');
+    expect(pick.go).toEqual({ to: 'endgame', id: 'lucena' });
+  });
+
+  it('puts a dot before what to do when the title has a colon of its own', () => {
+    expect(endgamePick([tried('philidor', NOW - 1000)], drills, NOW)!.caption).toBe('Philidor: third-rank defense · due again');
+  });
+
+  it('takes your games’ endgames first, the newest first, while you haven’t played them', () => {
+    const rows = [tried('lucena', NOW - 1000), fromGame('g:older', NOW - 5 * DAY), fromGame('g:newer', NOW - DAY), fromGame('g:done', NOW, 1)];
+    const pick = endgamePick(rows, drills, NOW)!;
+    expect(pick.go).toEqual({ to: 'endgame', id: 'g:newer' });
+    expect(pick.caption).toBe('Your game vs Opponent newer: White to play and win');
+  });
+
+  it('takes a position you added before the classics', () => {
+    const custom: EndgameProgress = {
+      id: 'c:1',
+      source: 'custom',
+      fen: drills[2].fen,
+      goal: 'draw',
+      custom: { title: 'A rook ending from a book', addedAt: NOW - DAY },
+      tries: 0,
+      clean: 0,
+      streak: 0,
+      step: 0,
+    };
+    const pick = endgamePick([tried('lucena', NOW - 1000), custom], drills, NOW)!;
+    expect(pick.caption).toBe('A rook ending from a book: Black to play and draw');
+    expect(pick.orientation).toBe('black');
+  });
+
+  it('else the next classic you haven’t played, and nothing once they’re all played and none is due', () => {
+    expect(endgamePick([tried('mate-q', NOW + DAY)], drills, NOW)).toMatchObject({ caption: 'Lucena position: next to learn', go: { to: 'endgame', id: 'lucena' } });
+    expect(endgamePick([tried('mate-q', NOW + DAY), tried('lucena', NOW + DAY), tried('philidor', NOW + DAY)], drills, NOW)).toBeUndefined();
+  });
+});
+
+describe('a pawn structure', () => {
+  // A Carlsbad: White d4 and e3 with no c-pawn, Black c6 and d5 with no e-pawn.
+  const carlsbad = ['d4', 'd5', 'c4', 'e6', 'Nc3', 'Nf6', 'cxd5', 'exd5', 'Bg5', 'c6', 'e3', 'Be7', 'Bd3', 'O-O', 'Qc2', 'Nbd7', 'Nf3', 'Re8', 'O-O', 'Nf8'];
+
+  it('asks for your plan on a note that’s due, on its position', () => {
+    const key = keyFromFen(fenOf(after(carlsbad.slice(0, 18))));
+    const pick = notePick({ color: 'white', fenKey: key })!;
+    expect(pick.caption).toBe('Carlsbad: your plan here?');
+    expect(pick.orientation).toBe('white');
+    expect(pick.go).toEqual({ to: 'recall' });
+    expect(notePick({ color: 'black' })).toBeUndefined();
+  });
+
+  it('finds your commonest structure as the Positional page groups them, with its newest game', () => {
+    const game = (id: string, playedAt: number, userColor: 'white' | 'black') => ({ id, playedAt, userColor, sans: carlsbad });
+    const games = [game('w1', NOW - 3 * DAY, 'white'), game('w2', NOW - DAY, 'white'), game('w3', NOW - 2 * DAY, 'white'), game('b1', NOW, 'black'), game('b2', NOW, 'black'), game('x', NOW, 'white')];
+    const held = new Map<string, HeldStructure | null>([
+      ['w1', { key: 'W carlsbad', ply: 17, plies: 10 }],
+      ['w2', { key: 'W carlsbad', ply: 17, plies: 10 }],
+      ['w3', { key: 'W carlsbad', ply: 17, plies: 10 }],
+      ['b1', { key: 'B other', ply: 20, plies: 8 }],
+      ['b2', { key: 'B other', ply: 20, plies: 8 }],
+      ['x', null],
+    ]);
+    const group = commonestStructure(games, (id) => held.get(id))!;
+    expect(group).toMatchObject({ key: 'W carlsbad', you: 'white', ply: 17, games: 3 });
+    expect(group.game.id).toBe('w2');
+    // Fewer than three games: no group.
+    expect(commonestStructure(games.slice(3), (id) => held.get(id))).toBeUndefined();
+  });
+
+  it('shows it from your move where it appeared, as Play your game out starts, and opens that', () => {
+    // Ply 17 is after 9.Nf3 (Black to move): your move as White is after 9...Re8.
+    const pick = structurePick({ key: 'W carlsbad', you: 'white', game: { id: 'g1', playedAt: NOW, userColor: 'white', sans: carlsbad }, ply: 17, games: 3 })!;
+    expect(pick.fen).toBe(fenOf(after(carlsbad.slice(0, 18))));
+    expect(pick.lastMove).toBe('f8e8');
+    expect(pick.orientation).toBe('white');
+    expect(pick.caption).toBe('Carlsbad: your plan here?');
+    expect(pick.go).toEqual({ to: 'playout', gameId: 'g1', ply: 17 });
+    // As Black at the same ply, it's already your move.
+    const black = structurePick({ key: 'W carlsbad', you: 'black', game: { id: 'g2', playedAt: NOW, userColor: 'black', sans: carlsbad }, ply: 17, games: 3 })!;
+    expect(black.fen).toBe(fenOf(after(carlsbad.slice(0, 17))));
+    expect(black.lastMove).toBe('g1f3');
+  });
+});
