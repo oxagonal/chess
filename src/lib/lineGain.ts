@@ -8,7 +8,7 @@ import { playUci, type Color } from './chess';
 import { materialBalance } from './material';
 
 /** Points `side` is ahead (behind: negative). */
-function pointsFor(pos: Position, side: Color): number {
+export function pointsFor(pos: Position, side: Color): number {
   const m = materialBalance(pos);
   return side === 'white' ? m.white.plus - m.black.plus : m.black.plus - m.white.plus;
 }

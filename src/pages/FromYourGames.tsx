@@ -6,10 +6,10 @@
  *   you played something other than your move  → Drill (until you've reviewed it right since)
  *   your line ended                            → Add a move
  * With, where Lichess has enough games, how players at your level score from there against how you did.
- * Then, after a loss you came out of the opening fine from, going back over one of the chapter's model
+ * Then, after a game you came out of the opening fine from and were outplayed in (lib/howItWent), going back over one of the chapter's model
  * games (Toth); and one line on whether the opening is what loses your games.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
@@ -21,6 +21,8 @@ import { choosePhoneTab } from '../components/PhoneStudio';
 import { agoShort } from '../components/ui';
 import { moveNumberPrefix, playSan, posFromFen, type Color } from '../lib/chess';
 import { fmtPawns, inboxRows, lossesAfterTheOpening, ownEval, revisits, type InboxRow, type PrepGame, type Revisit } from '../lib/prepPayoff';
+import type { GameTurn } from '../lib/howItWent';
+import { formatEvalShort } from '../lib/review';
 import { useModelGames } from '../db/modelGames';
 import { modelGameHref } from '../components/ModelGames';
 import { GameModelFinder } from '../components/GameModelFinder';
@@ -126,7 +128,7 @@ export function FromYourGames({
   const evalKeys = useMemo(() => [...new Set((games ?? []).filter((g) => g.game.userScore === 0 && g.outKey && !ownEval(g)).map((g) => g.outKey!))], [games]);
   const { version } = usePrepEvals(evalKeys);
   const losses = useMemo(() => (games ? lossesAfterTheOpening(games, evalOf) : undefined), [games, version]);
-  // Chapters to go back over a model game in: a recent loss you came out of the opening fine from.
+  // Chapters to go back over a model game in: a recent game you came out of the opening fine from and were outplayed in.
   const models = useModelGames();
   const revisit = useMemo(() => {
     if (!games || !models) return [];
@@ -293,7 +295,42 @@ function InboxItem({ x, chapter, level }: { x: InboxRow; chapter: string; level?
   );
 }
 
-/** A recent loss you came out of the opening fine from: go back over the chapter's model game (or find one). */
+/** How a game you were outplayed in went (its shape, and how you lost ground), in a sentence. */
+function outplayedText(r: Revisit): ReactNode {
+  const g = r.game.game;
+  const at = <b>{fmtPawns(g.userColor === 'white' ? r.cp : -r.cp)}</b>;
+  const t = r.turn;
+  if (!t) return <>You lost after coming out of the opening at {at}.</>;
+  const result = g.userScore === 1 ? 'You won in the end, but' : g.userScore === 0.5 ? 'You drew, but' : 'You lost:';
+  const by = `by move ${Math.ceil((t.lowAt + 1) / 2)}`;
+  const slip = t.biggest && !t.biggest.tactic ? `${moveNumberPrefix(t.biggest.ply, true)}${g.sans[t.biggest.ply]}` : undefined;
+  const lowScore = g.review?.evals[t.lowAt] ?? undefined;
+  return (
+    <>
+      {result} you came out of the opening at {at} and{' '}
+      {t.how === 'positional' && slip ? (
+        <>
+          one positional mistake turned it, <b className="mono">{slip}</b> (nothing tactical in it)
+        </>
+      ) : (
+        <>were outplayed bit by bit, no single blunder</>
+      )}
+      , down to {lowScore ? <b>{formatEvalShort(lowScore)}</b> : `a ${Math.round(t.low)}% chance`} {by}
+      {t.tactical >= 12 ? ' (a tactic finished it)' : ''}. <span className="muted">{SHAPE_WORD[t.shape]}</span>
+    </>
+  );
+}
+
+/** The game's shape in a few words (as Chess.com's Game Review once labelled games). */
+const SHAPE_WORD: Record<GameTurn['shape'], string> = {
+  smooth: 'Shape: smooth (one side took over and kept it).',
+  balanced: 'Shape: balanced (close all the way).',
+  sudden: 'Shape: sudden (close until one move decided it).',
+  giveaway: 'Shape: a giveaway (a winning position let go).',
+  wild: 'Shape: wild (the lead changed hands).',
+};
+
+/** A recent game you were outplayed in after coming out of the opening fine: go back over the chapter's model game (or find one). */
 function RevisitItem({ r, chapter, model }: { r: Revisit; chapter: string; model?: ModelGame }) {
   const g = r.game.game;
   const pos = r.game.outKey ? posFromFen(r.game.outKey) : undefined;
@@ -317,7 +354,7 @@ function RevisitItem({ r, chapter, model }: { r: Revisit; chapter: string; model
           {chapter} · <a href={href(`games/${encodeURIComponent(g.id)}`)}>vs {opp}</a> · {agoShort(g.playedAt)}
         </span>
         <span className="inbox-what">
-          You lost after coming out of the opening at <b>{fmtPawns(g.userColor === 'white' ? r.cp : -r.cp)}</b>.{' '}
+          {outplayedText(r)}{' '}
           {model ? (
             <>
               Go back over your model game,{' '}

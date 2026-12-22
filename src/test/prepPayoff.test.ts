@@ -188,6 +188,29 @@ describe('prep payoff', () => {
     expect(revisits(pg, evalOf, () => undefined, 201)).toEqual([]);
   });
 
+  it('with a computer review: when you were outplayed, whatever the result, not when a tactic decided it', () => {
+    // You're Black. After the Najdorf's 6.f3 e5 (where your prep ends):
+    const reviewed = (sans: string, cp: (i: number) => number) => {
+      const n = sans.split(' ').length;
+      return { depth: 16, analyzedAt: 1, evals: Array.from({ length: n + 1 }, (_, i) => ({ cp: cp(i) })), best: Array.from({ length: n }, () => null), complete: true };
+    };
+    // A draw you were squeezed in: the knights go out and back, and White's edge grows with each move of yours, to +3.
+    const squeeze = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 f3 e5 Nb3 Nc6 Nd4 Nb8 Nb3 Nc6 Nd4 Nb8 Nb3 Nc6 Nd4 Nb8';
+    // A loss to a tactic out of nowhere: 6...Ng4?? 7.fxg4, a knight gone.
+    const blunder = 'e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 f3 e5 Nb3 Ng4 fxg4 Nc6 Nc3 Be7';
+    const pg = prepGames(
+      [
+        game(squeeze, 0.5, { playedAt: 100, review: reviewed(squeeze, (i) => (i <= 10 ? 0 : Math.min(300, 60 * Math.floor((i - 10) / 2)))) }),
+        game(blunder, 0, { playedAt: 200, review: reviewed(blunder, (i) => (i <= 11 ? 0 : 350)) }),
+      ],
+      colorGraphs,
+      chapters,
+    );
+    const evalOf = () => ({ cp: 0 });
+    const r = revisits(pg, evalOf, () => undefined, 0);
+    expect(r.map((x) => [x.game.game.playedAt, x.turn?.how])).toEqual([[100, 'gradual']]);
+  });
+
   it('says when a chapter goes far deeper than its games', () => {
     const deep = before(movesFromLines('naj', 'black', ['e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O O-O-O Nbd7 g4 b5 g5 b4']));
     const deepChapters = [{ ...chapters[0], graph: new RepGraph('black', deep) }, chapters[1]];

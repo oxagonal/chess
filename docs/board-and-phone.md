@@ -42,6 +42,10 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   +points for the side ahead, like Lichess, drawn as the board's own pieces in one color (the pieces taken, in
   their color: solid for White's, an outline for Black's). In the builder on a phone it sits at the ends of the
   evaluation bar (below).
+- **Promoting**: moving a pawn to the last rank brings up the pieces on that square's column (queen on the square,
+  then knight, rook, bishop), as on Lichess and Chess.com. Only a tap that starts on a piece after the column is up
+  chooses it, and nothing in its first quarter second counts: the end of the drag that brought it up (a finger often
+  lets go a little below the square) used to land on the knight.
 - **Moves with piece icons**: *Moves as Nf3 / ♘f3* (Settings, and the builder's ⋯ → View) writes moves with
   figurines instead of letters, like Chess.com: the board's pieces in one color with their inner lines cut out,
   solid for White's moves and an outline for Black's, in the move lists, the move strip and training's line.

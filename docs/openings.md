@@ -279,8 +279,19 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   and they show as a list on the game), which can also go on the end of your line
   the game reached, and *Analyze on Lichess* is there for the engine check. Not drilled move by move. A new
   chapter opens on its page, where the model games come first (Andras Toth: start an opening with a few model
-  games, then the lines). After a recent loss you came out of the opening level or better from, *From your
-  games* points back to the chapter's model game (the one studied longest ago, until you go over one), or to
+  games, then the lines). After a recent game you came out of the opening level or better from and were then
+  **outplayed** (Toth: when you got outplayed, or felt out of your depth), whatever the result, *From your games*
+  points back to the chapter's model game. Outplayed is told from the computer review (`src/lib/howItWent.ts`):
+  from where the game left your prep down to your lowest win chance after, a slip of yours is tactical when the
+  engine's line for them after it (or the win you missed, its line for you before it) mates or wins material it
+  keeps, or when you actually lost material within a couple of moves; the rest of that fall is positional (one
+  big slip with nothing to win in it, or small losses that each look like nothing). Positional losses of 20 points
+  of win chance or more are being outplayed, even if a tactic finished it; a game decided by a tactic alone is
+  Win back's (a card to solve), not a model game's. The row says which (*one positional mistake turned it, 23...f6*,
+  or *outplayed bit by bit, no single blunder*) and the game's shape, as Chess.com's Game Review once labelled
+  games: smooth (one side took over and kept it), balanced, sudden (close until one move decided it), a giveaway
+  or wild. A game without a computer review counts when it was a loss, as before. It points to the model game
+  studied longest ago (until you go over one), or to
   finding one for that game: *Find one* lists strong games that went the way yours did, to the position where it
   left your prep, and what they played from there (`src/lib/gameModels.ts`): the masters database's games
   through that position, and Lumbra's games between 2200+ players that played exactly the same moves (the

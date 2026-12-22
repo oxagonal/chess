@@ -9,6 +9,8 @@ import type { RepGraph } from './graph';
 import { analyzeGame, gameKeys, type PrepKind, type RepWithGraph } from './prep';
 import type { Score } from './review';
 import type { StoredGame } from './types';
+import { howItWent, outplayed, type GameTurn } from './howItWent';
+import { keysAlong } from './pgn';
 
 /** A chapter to sort games into: its moves, and the position its opening starts at. */
 export interface ChapterRef {
@@ -348,30 +350,37 @@ export function depthCheck(graph: RepGraph, games: readonly PrepGame[]): DepthCh
   return { lineMove, leaveMove, games: left.length, tooDeep: left.length >= DEPTH_MIN_GAMES && lineMove - leaveMove >= DEEP_GAP };
 }
 
-/** A loss you came out of the opening fine from: worth going back over the chapter's model game (Toth). */
+/** A game you were outplayed in after coming out of the opening fine: worth going back over the chapter's model game (Toth). */
 export interface Revisit {
   chapterId: string;
-  /** The latest such loss in the chapter. */
+  /** The latest such game in the chapter. */
   game: PrepGame;
   /** The evaluation where it left your prep, your side (centipawns). */
   cp: number;
+  /** How it went from there (with a computer review): outplayed, and how (lib/howItWent). */
+  turn?: GameTurn;
 }
 
 /**
- * Chapters to go back over a model game in: those with a loss since `since` you came out of the opening
- * level or better from (it was lost later, in the middlegame a model game shows), newest first — unless
- * you've gone over one of its model games since (`studiedAt`: the latest, per chapter).
+ * Chapters to go back over a model game in: those with a game since `since` you came out of the opening level or
+ * better from and were then outplayed (Toth: when you got outplayed, or felt out of your depth) — newest first,
+ * unless you've gone over one of its model games since (`studiedAt`: the latest, per chapter). With a computer
+ * review, outplayed is told from the evaluations (howItWent: your positional losses, whatever the result; a game
+ * decided by a tactic is Win back's, not a model game's); without one, a loss counts.
  */
 export function revisits(games: readonly PrepGame[], evalOf: EvalOf, studiedAt: (chapterId: string) => number | undefined, since: number): Revisit[] {
   const by = new Map<string, Revisit>();
   for (const g of games) {
-    if (g.game.userScore !== 0 || !g.chapterId || g.game.playedAt < since) continue;
+    if (!g.chapterId || g.game.playedAt < since) continue;
     const s = evalOf(g);
     if (!s) continue;
     const cp = yourCp(s, g.game.userColor);
     if (cp <= -CLEAR / 2) continue;
+    const review = g.game.review;
+    const turn = review && review.complete !== false ? howItWent(review, keysAlong([...g.game.sans]).ucis, g.game.userColor, Math.min(g.outIndex ?? g.bookPlies, g.game.sans.length)) : undefined;
+    if (turn ? !outplayed(turn) : g.game.userScore !== 0) continue;
     const had = by.get(g.chapterId);
-    if (!had || had.game.game.playedAt < g.game.playedAt) by.set(g.chapterId, { chapterId: g.chapterId, game: g, cp });
+    if (!had || had.game.game.playedAt < g.game.playedAt) by.set(g.chapterId, { chapterId: g.chapterId, game: g, cp, ...(turn ? { turn } : {}) });
   }
   return [...by.values()].filter((r) => (studiedAt(r.chapterId) ?? 0) < r.game.game.playedAt).sort((a, b) => b.game.game.playedAt - a.game.game.playedAt);
 }

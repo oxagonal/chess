@@ -90,6 +90,9 @@ type PromoRole = 'q' | 'r' | 'b' | 'n';
  * Chessground board driven entirely by a chessops Position.
  * After every user move we re-apply the props, so a move the parent rejects snaps back.
  */
+/** After the promotion column comes up, taps this soon don't count (the end of the move that brought it up). */
+const PROMO_SETTLE_MS = 250;
+
 export function Board({ pos, orientation, interactive = false, lastMove, arrows, onMove, flash, markSquare, coordinates = true, circles, squareLabels, onSquareClick, onSquareDrag, promotion }: BoardProps) {
   const el = useRef<HTMLDivElement>(null);
   const pendingShapes = useRef<DrawShape[] | null>(null);
@@ -218,15 +221,44 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
   // that square toward the middle of the board — queen, knight, rook, bishop. A click elsewhere cancels.
   // (A move made on the board, or one the page asks about: a move written by tapping squares.)
   const ask = promo ? { square: promo.dest, color: turn, onChoose: choose, onCancel: cancelPromo } : promotion;
+  // On a phone the finger that dragged the pawn up often lets go a little below the square, and the tap it ends with
+  // lands on the piece that has just appeared under it (the knight, one square in from the queen). So a piece is
+  // chosen only by a tap that starts on it after the column is up (and nothing in the first moments counts, a
+  // cancel included); the keyboard chooses as before.
+  const promoAt = useRef(0);
+  const armed = useRef<PromoRole | null>(null);
+  const promoKey = ask ? `${ask.square}|${ask.color}` : '';
+  useEffect(() => {
+    promoAt.current = promoKey ? performance.now() : 0;
+    armed.current = null;
+  }, [promoKey]);
+  const settled = () => performance.now() - promoAt.current > PROMO_SETTLE_MS;
   const promoColumn = ask && (() => {
     const file = 'abcdefgh'.indexOf(ask.square[0]);
     const col = orientation === 'white' ? file : 7 - file;
     const atTop = (ask.square[1] === '8') === (orientation === 'white');
     return (
-      <div className="promo-overlay" onClick={ask.onCancel}>
+      <div className="promo-overlay" onClick={() => settled() && ask.onCancel()}>
         <div className={`promo-column cg-wrap ${atTop ? 'top' : 'bottom'}`} style={{ left: `${col * 12.5}%` }} onClick={(e) => e.stopPropagation()}>
           {(['q', 'n', 'r', 'b'] as const).map((r) => (
-            <button key={r} className="promo-btn" onClick={() => ask.onChoose(r)} title={`Promote to ${roleName(r)}`} aria-label={`Promote to ${roleName(r)}`}>
+            <button
+              key={r}
+              className="promo-btn"
+              onPointerDown={() => {
+                armed.current = settled() ? r : null;
+              }}
+              onPointerUp={() => {
+                if (armed.current === r && settled()) ask.onChoose(r);
+                armed.current = null;
+              }}
+              onPointerLeave={() => {
+                if (armed.current === r) armed.current = null;
+              }}
+              // (The keyboard: Enter or Space on a focused piece.)
+              onClick={(e) => e.detail === 0 && ask.onChoose(r)}
+              title={`Promote to ${roleName(r)}`}
+              aria-label={`Promote to ${roleName(r)}`}
+            >
               {createElement('piece', { className: `${roleName(r)} ${ask.color}` })}
             </button>
           ))}
