@@ -18,6 +18,15 @@ branch: Cloudflare deploys every push to it.
 4. To confirm a deploy went live, the bottom of Settings shows the commit it was built from ("Version
    abc1234"); the same string is in the site's main JS bundle.
 
+## Working with agents
+
+- Reuse an agent (send it a message) for follow-ups in an area it already knows, while its history is still
+  modest. Start a new one only for a new area, or when the old one's history has grown large: every step of
+  a reused agent re-reads its whole history.
+- Keep few agents running at once, and do small tasks in the main session. The owner is weighing agent work
+  against doing it all in one session, so when an agent finishes, note its token count (from its completion
+  notice) in the summary.
+
 ## Checks
 
 - `npm test` — vitest unit tests (src/test)
