@@ -3460,3 +3460,10 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .find-plan-options > button.good { border-color: var(--accent); color: var(--accent); opacity: 1; }
 .find-plan-options > button.okish { border-color: #4a7ab8; color: #8db7ec; opacity: 1; }
 .find-plan-options > button.bad { border-color: var(--bad); color: var(--bad); opacity: 1; }
+
+/* Tactics: the kind of session (a block or a run) as a switch under today's puzzles, not a way in of its own. */
+.pz-kind { margin-top: 8px; align-self: flex-start; }
+.pz-kind button { padding: 5px 12px; font-size: 13px; }
+.pz-settings-box .pz-connect { margin: 10px 0 4px; }
+/* (The chosen kind in gray, not green: green on this page is Start.) */
+.pz-kind button.active { background: var(--panel3); color: var(--text); }

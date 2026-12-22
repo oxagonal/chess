@@ -3,11 +3,11 @@
 Puzzles, and the mistakes from your games as puzzles.
 
 - **Tactics** (puzzles) — the tactics third of the 1/3 rule (tactics · your games and their review · study). The
-  Tactics tab opens on its home: how many positions you have to solve again today (also on the tab, with the counts on each tab; before you've
-  missed any, just *Puzzles* and a line on how a run works), and a
-  block in one tap — today's mix (the puzzles you missed that are due, and new ones), only puzzles you
-  missed, or only new puzzles; this week's tactics time against its share of your week; your settings and
-  history. Your games' mistakes are on the Games tab (*Your mistakes*: how many are due, *Solve them*, and the
+  Tactics tab opens on its home: today's puzzles and one **Start**. Under the title, a switch picks the kind
+  of session (remembered): a **block** (*Block of 10*: the puzzles you missed that are due first, then new ones
+  at your level) or a **run** (below). *Puzzles you missed* is a row of its own, for a block of only those; then
+  this week's tactics time against its share of your week, your settings (connecting Lichess, for puzzles at
+  your Lichess rating, is in them) and history. Your games' mistakes are on the Games tab (*Your mistakes*: how many are due, *Solve them*, and the
   reviewed games whose mistakes aren't cards yet); a kind with nothing due today says when the next one comes
   back. A block keeps your place: leave it for another tab (or reload) and its address
   (`#/puzzles?go=…`) opens it on the same puzzle, with the line you'd written and the time on it. Puzzles
@@ -29,7 +29,7 @@ Puzzles, and the mistakes from your games as puzzles.
   of 5 or more that breaks gets a calm line, nothing more. Only the best this run is kept: no record to chase. Leave
   in the middle of a run and it's kept on the device: Home's *Resume* (or Tactics) picks it up where you were the
   next time you open the app, the puzzle on the board included (a block is kept until the next day); picking the
-  other kind on Tactics (a run while a block waits, or a block while a run does) starts that one fresh. Or start **a block** instead (the Tactics page offers both): a set number at your level
+  other kind on Tactics (a run while a block waits, or a block while a run does) starts that one fresh. Or pick **Block** on the switch instead: a set number at your level
   (Tactics settings: 3 to 30, or just one), then a short break, your misses and a step easier or harder if that's off.
   A run ends with the hardest
   puzzle you solved, how many you solved in time, and a card for each miss: the position, what you played there (your games) or the

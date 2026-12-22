@@ -169,9 +169,9 @@ function whenLabel(t: number, now: number): string {
 }
 
 /**
- * The puzzles home: how many positions you have to solve again today — your games' mistakes and the
- * puzzles you missed — and a block of any of them, or of new puzzles, in a tap; how your tactics time
- * is going this week; your settings and history.
+ * The puzzles home: today's puzzles in one Start (a block, with the ones you missed first, or a run, as
+ * the switch under it says), the puzzles you missed on their own, how your tactics time is going this
+ * week, your settings (connecting Lichess among them) and history.
  */
 function PuzzleHome() {
   const settings = useSettings();
@@ -221,30 +221,54 @@ function PuzzleHome() {
   const spent = (week ?? []).filter((a) => a.third === 'tactics').reduce((t, a) => t + a.ms, 0);
 
   const nextPuzzles = nextAt !== undefined ? `the next ${nextCount === 1 ? 'one comes' : `${nextCount} come`} back ${whenLabel(nextAt, now)}` : '';
+  // A run or a block: one switch, remembered (the puzzle screen reads it from the address as it opens).
+  const run = settings.puzzleRun !== false;
+  const size = settings.puzzleBlock;
+  const strikes = settings.runStrikes === 1 ? 'one miss ends it' : `${settings.runStrikes} misses end it`;
+  const title = waiting && b
+    ? b.run
+      ? `Your run: ${b.attempts.length} puzzle${b.attempts.length === 1 ? '' : 's'} in`
+      : `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done`
+    : run
+      ? 'A puzzle run'
+      : size === 1
+        ? 'One puzzle'
+        : `${size} puzzles`;
+  const line = waiting
+    ? `Your ${b?.run ? 'run' : 'block'} is waiting where you left it.`
+    : run
+      ? `From easy up, harder with every puzzle; ${strikes}.${due ? ` Your ${due} to solve again wait for a block.` : ''}`
+      : due
+        ? `${Math.min(due, size)} you missed come${Math.min(due, size) === 1 ? 's' : ''} first, then new ones at your level.`
+        : nextPuzzles
+          ? `New ones at your level · ${nextPuzzles}.`
+          : 'New ones at your level, then a short break and your misses.';
   return (
     <div className="col puzzles-home" style={{ gap: 14 }}>
       <PageHeader title="Tactics" />
       <div className="hero pz-hero">
         <div className="row">
           <div className="col" style={{ gap: 4 }}>
-            <h2 className="pz-hero-title">
-              {/* (Nothing missed yet, as for someone new: what this page is, not what it doesn't have.) */}
-              {waiting && b ? (b.run ? `Your run: ${b.attempts.length} puzzle${b.attempts.length === 1 ? '' : 's'} in` : `${MODE_LABEL[b.mode]}: ${b.attempts.length} of ${b.size} done`) : due ? `${due} to solve again` : nextPuzzles ? 'Nothing to solve again today' : 'Puzzles'}
-            </h2>
+            <h2 className="pz-hero-title">{title}</h2>
             <p className="muted lead" style={{ margin: 0 }}>
-              {waiting
-                ? `Your ${b?.run ? 'run' : 'block'} is waiting where you left it.`
-                : due
-                  ? `Puzzles you missed, mixed in with new ones.`
-                  : nextPuzzles
-                    ? `${nextPuzzles[0].toUpperCase()}${nextPuzzles.slice(1)}. Time for new puzzles.`
-                    : `Runs start easy and climb as you solve. The ones you miss come back here.`}
+              {line}
             </p>
+            {/* (One Start: the kind of session is a choice under it, not another way in.) */}
+            {!waiting && (
+              <div className="segmented pz-kind" role="group" aria-label="A block or a run">
+                <button className={run ? '' : 'active'} aria-pressed={!run} onClick={() => void updateSettings({ puzzleRun: false })}>
+                  {size === 1 ? 'Just one' : `Block of ${size}`}
+                </button>
+                <button className={run ? 'active' : ''} aria-pressed={run} onClick={() => void updateSettings({ puzzleRun: true })}>
+                  Run
+                </button>
+              </div>
+            )}
           </div>
           <span className="spacer" />
           <div className="pz-hero-go">
-            <a className="btn primary" href={href('puzzles', { go: waiting && b ? b.mode : 'all' })}>
-              {waiting ? 'Continue' : due ? 'Start' : 'New puzzles'}
+            <a className="btn primary" href={waiting && b ? href('puzzles', { go: b.mode }) : href('puzzles', { go: 'all', as: run ? 'run' : 'block' })}>
+              {waiting ? 'Continue' : 'Start'}
             </a>
           </div>
         </div>
@@ -268,43 +292,23 @@ function PuzzleHome() {
         </div>
       </div>
 
-      <ConnectionNote connected={!!settings.lichessToken} canRead={hasScope(settings, 'puzzle:read')} />
-
       <div className="panel pz-modes">
         <ModeRow href={href('puzzles', { go: 'missed' })} due={missed.due} later={later(missed.soon)} nextAt={missed.nextAt} now={now}>
           <b>Puzzles you missed</b>
           <span className="muted small">Solved again from scratch, after 1, 3, 7 and 30 days, until you get one twice in a row.</span>
         </ModeRow>
-        {/* New puzzles, two ways to go: a run (from easy up, until your misses run out) or a block (a set number). */}
-        <a className="pz-mode" href={href('puzzles', { go: 'new', as: 'run' })} onClick={() => void updateSettings({ puzzleRun: true })}>
-          <span className="pz-mode-text">
-            <b>New puzzles: a run</b>
-            <span className="muted small">
-              From beginner up, harder with every puzzle, like Lichess's Puzzle Streak and Chess.com's Puzzle Rush;{' '}
-              {settings.runStrikes === 1 ? 'one miss ends it' : `${settings.runStrikes} misses end it`} · no clock to beat
-            </span>
-          </span>
-          <span className="pz-mode-go">›</span>
-        </a>
-        <a className="pz-mode" href={href('puzzles', { go: 'new', as: 'block' })} onClick={() => void updateSettings({ puzzleRun: false })}>
-          <span className="pz-mode-text">
-            <b>New puzzles: a block</b>
-            <span className="muted small">
-              {settings.puzzleBlock === 1 ? 'One puzzle' : `${settings.puzzleBlock} puzzles`} at your level, then a short break and your misses · {angle} · from Lichess
-            </span>
-          </span>
-          <span className="pz-mode-go">›</span>
-        </a>
       </div>
 
       <details className="panel pz-settings-box">
         <summary>
           <b>Settings</b>{' '}
           <span className="muted small">
-            · runs end at {settings.runStrikes} {settings.runStrikes === 1 ? 'miss' : 'misses'} · blocks of {settings.puzzleBlock} · {settings.puzzleBudgetMin} min each
+            · {angle} · runs end at {settings.runStrikes} {settings.runStrikes === 1 ? 'miss' : 'misses'} · blocks of {settings.puzzleBlock} · {settings.puzzleBudgetMin} min each
             {settings.puzzleWrite ? ' · write the line first' : ''}
+            {!hasScope(settings, 'puzzle:read') ? ' · not at your Lichess rating yet' : ''}
           </span>
         </summary>
+        <ConnectionNote connected={!!settings.lichessToken} canRead={hasScope(settings, 'puzzle:read')} />
         <PuzzlePicker canWrite={hasScope(settings, 'puzzle:write')} />
       </details>
 
