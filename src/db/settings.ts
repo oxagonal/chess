@@ -128,8 +128,13 @@ export interface AppSettings {
    * picks the strip (compact) or the arrows under a studio's board. Synced, like the thumb.
    */
   boardLayout: 'compact' | 'bar' | 'named';
-  /** A layout was picked (Getting started ticks its step). */
+  /** A layout was picked (asked on the first board until it is: BoardLayoutAsk). */
   boardLayoutPicked: boolean;
+  /**
+   * The counts of what's due in the tab bar: `home`, one on Home (everything due today, together); `tabs`, each on
+   * its tab (Study, Tactics, Games); `none`.
+   */
+  tabBadges: 'home' | 'tabs' | 'none';
   /** Moves written with piece icons (figurines, like Chess.com's) instead of letters: Nf3 as ♘f3. */
   moveIcons: boolean;
   /**
@@ -296,6 +301,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   thumbRight: false,
   boardLayout: 'compact',
   boardLayoutPicked: false,
+  tabBadges: 'home',
   moveIcons: false,
   hideRatings: true,
   hideGettingStarted: false,

@@ -113,7 +113,8 @@ Downloading your games, and reviewing them.
   since it started (with nothing won back yet, it says plainly that a mistake's points count once it's solved cold
   twice in a row, and how much got solved once today), the mistakes solved of those tried (and when the misses come
   back), the game reviewed (its slips and when they come back, or that it was skipped), one of the game's "Next time
-  I will" answers, *Done* (back to the Games tab), and, optionally, *Another block (N more due)* and *Another game
+  I will" answers, *Done* (back to the Games tab), today's next part on Home's list with *Continue* (or the day's
+  end), and, optionally, *Another block (N more due)* and *Another game
   (N more picked)*. The session is kept on the device for the day it started. Then **Winning back**, the games you've
   reviewed whose mistakes aren't all won back yet, most points left first; this month's points won back against the
   points to win back in the games you reviewed (a slip's points count once its card is solved cold twice in a row;

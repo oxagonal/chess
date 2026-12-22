@@ -332,6 +332,14 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
           <input type="checkbox" checked={s.trainOnlyLikely} onChange={(e) => set({ trainOnlyLikely: e.target.checked })} />
           Only learn new moves in positions as common as my coverage goal (moves I've learned keep coming up; rarer ones stay in my file, untrained)
         </label>
+        <label className="field">
+          <span>Counts of what's due in the tab bar</span>
+          <select value={s.tabBadges} onChange={(e) => set({ tabBadges: e.target.value as AppSettings['tabBadges'] })}>
+            <option value="home">One on Home, everything due today together</option>
+            <option value="tabs">On each tab (Study, Tactics, Games)</option>
+            <option value="none">None</option>
+          </select>
+        </label>
         <AppBadgeSetting />
       </div>
 

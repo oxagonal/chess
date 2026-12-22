@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { TiltNote, WatchNote } from '../components/TiltNote';
-import { TodayCard } from '../components/TodayCard';
+import { TodayCard, WeekPanel } from '../components/TodayCard';
 import { GettingStarted, Welcome } from '../components/GettingStarted';
 import { PracticeCreditNote } from '../components/PracticeCreditNote';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -89,6 +89,8 @@ export function HomePage() {
           </p>
         )}
         {today && <TodayCard />}
+        {/* (The time-based 1/3 split, by the week: under Today, with Plan for the detail.) */}
+        {today && <WeekPanel />}
       </div>
 
       {side && (

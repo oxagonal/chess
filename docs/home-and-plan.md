@@ -18,39 +18,53 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   the index*; your own key is optional: a Google Cloud project, enable YouTube Data API v3, *Create credentials → API
   key* restricted to this site and that API, paste the `AIza…` key). Pages with nothing in them yet say what they're
   for and how to start: Openings has the sample, Games asks for your usernames.
-- **Today** (Home) — the day's training as the three thirds of the 1/3 rule, each sized by time so the list
-  weighs them as the plan does: today's planned time (your week plan's slots for today, else a seventh of your
-  weekly hours, a third each), and a bar per third with the time recorded today against its share. **Tactics**
-  (puzzles, or *Solve again* for the ones you missed) and **Study** (your study focus first: the opening moves
-  that are due, then new ones only once those are done, so a backlog doesn't grow; or the endgames or positional
-  play instead) check themselves off once their share of time is in. **Your games** checks off once today's picked
-  games are reviewed (3 a day unless you change it in Settings), or when none are left, since playing fills that
-  third's time by itself (*Your mistakes* is the other choice there). With no games at all it's neither done nor to
-  do: it says so, with *Bring in your games*, and isn't counted. Today waits until there's a chapter or a game.
-  Each third is a row: its position on a board (about a third of a phone's width), then its title, its time on a
-  bar ("12 min of 20 min"), what to do there, a line on it, and a quiet "or …" line with the other ways to spend
-  it (Positional is offered once there's something to do there: a plan to recall, or a structure your games reach
-  often). The row up next is lit, and one big **Start** (then *Next*, or *Resume*) at the foot of the card goes to
-  it; on a computer the rows sit side by side and the button is at the top. A row that's done shows a check and
-  keeps its last position, dimmed (kept on this device for the day), with what was done ("24 puzzles · 19 right")
-  and *More puzzles*, *Another game* or the study topics as its "or". With everything done, the card says so and
-  what comes due tomorrow ("Tomorrow: 6 to solve again, 14 opening moves due"). The head line says how many thirds
-  are left and the time planned, or left once you've started.
+- **Today** (Home) — today's session: the three thirds of the 1/3 rule as parts with a number of positions and a
+  finish line (`src/lib/dayParts.ts`), each capped so a backlog waits for tomorrow instead of making the day long.
+  **Tactics**: a block's worth of puzzles (your block size; "10 puzzles: 3 to solve again, 7 new"), the puzzles you
+  missed that are due first; a run counts its puzzles toward it too. **Your games**: the game mistakes that are due
+  (a block's worth at most), then the game picked to review ("10 mistakes, then the game vs X"; your reviews a day,
+  Settings → Training); with Win back (the beta) on, that's Win back's daily session, *Start*, then *Continue*
+  while it's under way. **Study**: your study focus, the opening moves due (40 at most), then today's new moves (none
+  while more than 60 are due), or the endgames due (3 at most) or the plans to recall (5 at most). A part's size is
+  what's done today plus what's left, so it holds still as you go. A part with nothing to count (nothing due, nothing
+  new) is measured by its share of today's planned time instead, as the plan does: your week plan's slots for today,
+  else a seventh of your weekly hours, a third each. The time is recorded either way, for the Plan tab and the week's
+  split. With no games at all, Your games is neither done nor to do: it says so, with *Bring in your games*, and isn't
+  counted. Today waits until there's a chapter or a game.
+  Each third is a row: its position on a board (about a third of a phone's width), then its title, how far along it
+  is on a bar ("4 of 10", or "12 min of 20 min" for a part measured by time; its time is in the bar's tooltip), what
+  to do there, a line on it, and a quiet "or …" line with the other ways to spend it (Positional is offered once
+  there's something to do there: a plan to recall, or a structure your games reach often). The head line says how
+  many positions and about how long ("28 positions · about 35 min"), then how many thirds are left. The row up next
+  is lit, and one big **Start today's session** (then *Continue: Your games*, or *Resume*) at the foot of the card
+  runs the day part after part, "or tap a part to do just that one"; on a computer the rows sit side by side and the
+  button is at the top. A row that's done shows a check and keeps its last position, dimmed (kept on this device for
+  the day), with what was done ("10 puzzles · 9 right", "9 of 10 solved again, 1 game reviewed", "7 moves reviewed")
+  and *More puzzles*, *Another game* or the study topics as its "or" (a block or session still open is there to carry
+  on with). With everything done, the card says so, what comes due tomorrow ("Tomorrow: 6 to solve again, 14 opening
+  moves due") and that a day off doesn't reset anything.
+  **The end of each part** offers the next: a puzzle block's summary, a training session's end and Win back's
+  session end show the part done ("✓ Tactics done for today · 10 puzzles · 9 right"), what's next with about how long,
+  and *Continue* (the one green button) or *Stop here for now*. A part that isn't finished yet (a run that ended
+  early) comes first again ("Finish tactics"). Shorter ends (a game review, an endgame drill) have it in a line: "✓
+  Tactics done · Next today …". After the last part, **Done for today**: what each part came to, this week's days, what
+  tomorrow holds, and Home.
   Something you started and left (a training session, a puzzle block, an endgame drill) turns its third into
-  Resume, and the end of each step offers the next third on the list (the same one again if its time isn't in
-  yet): a puzzle block's main button is the next thing today, not more puzzles. Each third not done yet shows one
-  position on a small board, with what to do there under its line; a tap on either opens it. **Your games**: the
-  first of your game mistakes that's due, as the mistakes solver serves them (the ones you missed in a review
-  first), from your side with your move marked: "Find a better move than 26...Qxa4", or for a blunder "How could
-  they punish 26...Qxa4?". **Tactics**: the puzzle on the board of a block you left, else a puzzle you missed
-  that's due again ("Solve again: you missed it on Dec 3", opening a block of the puzzles you missed, since a run
-  mixes nothing in), else the next one Lichess already sent for a block ("Solve this one"). Home never asks Lichess for a puzzle just to show one, so with runs (fetched as they go)
-  there's no board until something is due. **Study**: a position from your study focus to drill or add to
-  (openings), or an endgame or a pawn structure. With Win back (the beta) on, **Your games** is Win back's daily
-  session instead: "Today's session: 10 to solve again, then review vs X" (the mistakes that are due, up to your
-  block size), *Start*, then *Continue* while it's under way and *Another* once it's done; it checks off once
-  today's session has ended, or with nothing due and nothing picked, and its board opens the session. A block of
-  the session's that you left is Your games' Resume, not Tactics'.
+  Resume. Each third not done yet shows one position on a small board, with what to do there under its line; a tap
+  on either opens it. **Your games**: the first of your game mistakes that's due, as the mistakes solver serves them
+  (the ones you missed in a review first), from your side with your move marked: "Find a better move than
+  26...Qxa4", or for a blunder "How could they punish 26...Qxa4?". **Tactics**: the puzzle on the board of a block
+  you left, else a puzzle you missed that's due again ("Solve again: you missed it on Dec 3", opening a block of the
+  puzzles you missed, since a run mixes nothing in), else the next one Lichess already sent for a block ("Solve this
+  one"). Home never asks Lichess for a puzzle just to show one, so with runs (fetched as they go) there's no board
+  until something is due. **Study**: a position from your study focus to drill or add to (openings), or an endgame or
+  a pawn structure. A block of Win back's session that you left is Your games' Resume, not Tactics'.
+- **This week** (Home, under Today) — the days you trained this week as seven squares (today outlined; "4 of 7
+  days"), and the week's time split between tactics, your games and study as one bar against the 1/3 rule, with the
+  week's time against your weekly hours and the Plan tab for the detail (its per-third targets are unchanged).
+- **The counts in the tab bar** — by default one count on Home: everything due today together (opening moves, missed
+  puzzles, your game mistakes, endgames, plans). Settings → Training puts them back on each tab (Study, Tactics,
+  Games) or turns them off. The browser tab's title and the home-screen icon keep their own count.
 - **Each color at a glance** (Home, under Today) — how much of your games go down lines you know well, what's due
   (a count: Today and the color's overview start it), the chapters that need work (under 90% known) and one thing
   to do next: the top item of the overview's *From your games* for that
@@ -63,7 +77,8 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
 - **The tabs follow the 1/3 rule** (tactics · your games · study): **Home · Study · Tactics · Games · Plan ·
   Settings**. *Study* opens a menu of its parts, each a page of its own: **Openings** (your repertoire:
   chapters, the builder, training, model games, Out of book), **Positional** (the pawn structures your games
-  reach and their plans) and **Endgames**; each shows what's due in it, and the Study tab the total. The Study page
+  reach and their plans) and **Endgames**; each shows what's due in it (and, with the counts on each tab, the Study
+  tab the total). The Study page
   itself (#/study) shows them as cards: what's due in each, one button for the next step (*Review*, else *Learn*;
   *Recall* the plans that are due, else *Practice*; *Practice N due* endgames), the other ways in under it (each color's
   overview, the Explorer, *+ Add a position*) and ⋯ for the rarer ones (New chapter, Import, Out of book, Map of your

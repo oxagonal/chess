@@ -212,7 +212,7 @@ export function App() {
   const route = useRoute();
   const now = useNow();
   // Phones: the main buttons on the right, for your right thumb.
-  const thumbRight = useSettings().thumbRight;
+  const { thumbRight, tabBadges } = useSettings();
   // What a review would actually have — not a due card of a move you've taken out of training.
   const due = useLiveQuery(() => loadDueCount(now), [now]);
   // Due today, by where it is: missed puzzles (Tactics), your games' mistakes (Games), endgame drills
@@ -224,6 +224,7 @@ export function App() {
     const notes = await db.structureNotes.where('due').belowOrEqual(now).count();
     return { puzzles: cards.filter((c) => c.source !== 'game').length, mistakes: cards.filter((c) => c.source === 'game').length, endgames, notes };
   }, [now]);
+  const homeCount = (due ?? 0) + (counts ? counts.puzzles + counts.mistakes + counts.endgames + counts.notes : 0);
   const moved = movedTo(route);
   useEffect(() => {
     if (moved) window.location.replace(moved);
@@ -265,13 +266,22 @@ export function App() {
         <nav className="nav row" style={{ flexWrap: 'nowrap' }}>
           {TABS.filter((t) => !t.under).map((t) =>
             t.path === 'study' ? (
-              <StudyMenu key="study" active={t === shownTab} counts={{ openings: due ?? 0, positional: counts?.notes ?? 0, endgames: counts?.endgames ?? 0 }} hrefOf={partHref} current={here} />
+              <StudyMenu
+                key="study"
+                active={t === shownTab}
+                counts={{ openings: due ?? 0, positional: counts?.notes ?? 0, endgames: counts?.endgames ?? 0 }}
+                hrefOf={partHref}
+                current={here}
+                badge={tabBadges === 'tabs'}
+              />
             ) : (
               <a key={t.path} href={tabHref(t)} className={t === shownTab ? 'active' : ''} aria-current={t === shownTab ? 'page' : undefined}>
                 <span className="nav-icon">{NAV_ICONS[t.path]}</span>
                 <span className="nav-label">{t.label}</span>
-                {t.path === 'puzzles' && !!counts?.puzzles && <span className="badge due">{counts.puzzles}</span>}
-                {t.path === 'games' && !!counts?.mistakes && <span className="badge due">{counts.mistakes}</span>}
+                {/* What's due: one count on Home (all of today's, together), or each on its tab (Settings → Training). */}
+                {t.path === '' && tabBadges === 'home' && !!homeCount && <span className="badge due">{homeCount}</span>}
+                {t.path === 'puzzles' && tabBadges === 'tabs' && !!counts?.puzzles && <span className="badge due">{counts.puzzles}</span>}
+                {t.path === 'games' && tabBadges === 'tabs' && !!counts?.mistakes && <span className="badge due">{counts.mistakes}</span>}
                 {t.path === 'settings' && <SyncIndicator inNav />}
               </a>
             ),

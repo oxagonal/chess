@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest';
+import { aboutMinutes, estimate, finished, gamesItems, LEARN_WAITS_OVER, openingsItems, planned, REVIEW_CAP, tacticsItems, weekDays } from '../lib/dayParts';
+
+describe("Today's parts as positions", () => {
+  it('holds a part’s size still as you go: one solved moves from left to done', () => {
+    expect(planned(0, 7, 10)).toEqual({ done: 0, total: 7 });
+    expect(planned(3, 4, 10)).toEqual({ done: 3, total: 7 });
+    expect(finished(planned(7, 0, 10))).toBe(true);
+    // A backlog waits for tomorrow.
+    expect(planned(0, 134, 10)).toEqual({ done: 0, total: 10 });
+    expect(finished(planned(10, 124, 10))).toBe(true);
+    // Nothing to count: not finished (the part is measured by its time then).
+    expect(finished(planned(0, 0, 10))).toBe(false);
+  });
+
+  it('counts a block of puzzles, runs included', () => {
+    expect(tacticsItems(10, 4)).toEqual({ done: 4, total: 10 });
+    expect(finished(tacticsItems(10, 14))).toBe(true);
+    expect(tacticsItems(0, 0).total).toBe(1);
+  });
+
+  it('puts your game mistakes before the game to review', () => {
+    const g = gamesItems({ mistakesToday: 0, mistakesDue: 12, cap: 10, reviewedToday: 0, games: 2, perDay: 1 });
+    expect([g.mistakes.total, g.reviews.total, g.total]).toEqual([10, 1, 11]);
+    const later = gamesItems({ mistakesToday: 10, mistakesDue: 2, cap: 10, reviewedToday: 1, games: 1, perDay: 1 });
+    expect(finished(later)).toBe(true);
+  });
+
+  it('reviews first, then new moves, none new while the reviews pile up', () => {
+    const o = openingsItems({ reviewedToday: 0, due: 7, learnedToday: 0, fresh: 20, newPerDay: 3 });
+    expect([o.reviews.total, o.learn.total]).toEqual([7, 3]);
+    const piled = openingsItems({ reviewedToday: 0, due: LEARN_WAITS_OVER + 1, learnedToday: 0, fresh: 20, newPerDay: 3 });
+    expect([piled.reviews.total, piled.learn.total]).toEqual([REVIEW_CAP, 0]);
+    // Learned more than a day's worth (another batch): all of it counts.
+    expect(openingsItems({ reviewedToday: 0, due: 0, learnedToday: 13, fresh: 5, newPerDay: 10 }).learn).toEqual({ done: 13, total: 13 });
+  });
+
+  it('estimates the time and lays out the week', () => {
+    expect(estimate({ puzzle: 10, mistake: 10, game: 1, review: 7, learn: 3 })).toBe(36);
+    expect(aboutMinutes(36)).toBe('about 36 min');
+    expect(aboutMinutes(70)).toBe('about 1 h 10 min');
+    const monday = new Date(2026, 11, 21).getTime();
+    const wednesday = new Date(2026, 11, 23).getTime();
+    const days = weekDays(new Set([monday, wednesday]), monday, wednesday);
+    expect(days.map((d) => d.trained)).toEqual([true, false, true, false, false, false, false]);
+    expect(days.findIndex((d) => d.today)).toBe(2);
+    expect(days.filter((d) => d.future).length).toBe(4);
+  });
+});
