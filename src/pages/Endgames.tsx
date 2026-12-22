@@ -36,6 +36,7 @@ import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
 import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
+import { sessionHref, skipSessionEndgame, useWinbackSession } from '../services/winbackSession';
 import { TodayNext } from '../components/TodayCard';
 import type { PageProps } from '../App';
 
@@ -90,13 +91,17 @@ const KIND_TAG: Record<NonNullable<NonNullable<EndgameProgress['game']>['kind']>
 
 /**
  * The list, or a drill: #/endgames?drill=<id> plays it, picking it up where you were if you'd left it
- * (services/exercises keeps its moves for the session); ?drill=next plays the next one due; ?add=1
- * adds a position of your own, ?edit=<id> changes one.
+ * (services/exercises keeps its moves for the session); ?drill=next plays the next one due (with &of=study,
+ * not one from your games: those are your games' third, in Solve again); ?add=1 adds a position of your own,
+ * ?edit=<id> changes one. A drill that's one of today's Solve again goes on with that session (Next).
  */
 export function EndgamesPage({ route }: PageProps) {
   const rows = useLiveQuery(() => db.endgames.toArray(), []);
   const now = useNow();
   const drillId = route.query.get('drill') ?? undefined;
+  // Today's study part: the next one that's study's (not from your games).
+  const studyOnly = route.query.get('of') === 'study';
+  const solveAgain = useWinbackSession();
   const adding = route.query.get('add') === '1';
   const editId = route.query.get('edit') ?? undefined;
   const scan = useScan();
@@ -123,7 +128,7 @@ export function EndgamesPage({ route }: PageProps) {
   const fresh = all.filter((p) => !p.game && !p.custom && !p.progress?.tries);
   const next = (skip?: string) => [...due, ...fresh].find((p) => p.id !== skip);
   // "The next one": its own address in its place (the list if there's none).
-  const nextId = rows && drillId === 'next' ? (next()?.id ?? '') : undefined;
+  const nextId = rows && drillId === 'next' ? ((studyOnly ? [...due, ...fresh].find((p) => !p.game) : next())?.id ?? '') : undefined;
   useEffect(() => {
     if (nextId !== undefined) replaceHash(nextId ? endgameHref(nextId) : href('endgames'));
   }, [nextId]);
@@ -148,12 +153,19 @@ export function EndgamesPage({ route }: PageProps) {
       />
     );
   if (playing) {
+    // One of today's Solve again (services/winbackSession): Next goes on with it.
+    const inSession = !!solveAgain?.endgames.includes(playing.id);
     const back = () => {
       // Left on purpose: nothing to pick up again.
       keepDrill(null);
       navigate('endgames');
     };
     const onNext = () => {
+      if (inSession) {
+        // (Passed over before it was played: the session goes on without it.)
+        if ((playing.progress?.lastAt ?? 0) < solveAgain!.startedAt) skipSessionEndgame(playing.id);
+        return replaceHash(sessionHref());
+      }
       const n = next(playing.id);
       if (n) replaceHash(endgameHref(n.id));
     };
@@ -164,10 +176,10 @@ export function EndgamesPage({ route }: PageProps) {
           drill={{ ...playing, url: playing.custom?.url, line: playing.custom?.line, editHref: playing.custom ? href('endgames', { edit: playing.id }) : undefined }}
           onBack={back}
           onNext={onNext}
-          hasNext={!!next(playing.id)}
+          hasNext={inSession || !!next(playing.id)}
         />
       );
-    return <Player key={playing.id} drill={playing} onBack={back} onNext={onNext} hasNext={!!next(playing.id)} />;
+    return <Player key={playing.id} drill={playing} onBack={back} onNext={onNext} hasNext={inSession || !!next(playing.id)} />;
   }
 
   const learned = (ps: Playable[]) => ps.filter((p) => (p.progress?.clean ?? 0) > 0).length;
@@ -1430,7 +1442,7 @@ function Drill({
               {sourceEl && <div className="small">{sourceEl}</div>}
               {helpedEl}
               {writeNoteEl}
-              {over && !demo && <TodayNext after="study" className="small" />}
+              {over && !demo && <TodayNext after={drill.game ? 'games' : 'study'} className="small" />}
             </div>
             {layout !== 'compact' && <BoardBar layout={layout} steps={demoSteps} actions={[...phoneActions, helpAction]} menu={moreMenu} />}
           </div>
@@ -1505,7 +1517,7 @@ function Drill({
           {helpedEl}
           {writeNoteEl}
         </div>
-        {over && !demo && <TodayNext after="study" className="small" />}
+        {over && !demo && <TodayNext after={drill.game ? 'games' : 'study'} className="small" />}
       </div>
     </div>
   );

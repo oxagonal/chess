@@ -15,8 +15,7 @@ import { formatLine } from '../lib/chess';
 import type { GameSource, StoredGame } from '../lib/types';
 import { MoveNote } from '../components/MoveNote';
 import { ColorPill, Empty, PageHeader, Stat, TableWrap, fmtDate, timeAgo } from '../components/ui';
-import { GameMistakesCard } from '../components/GameMistakesCard';
-import { WinBackCard } from './WinBack';
+import { GamesWork, usePointsPills } from './WinBack';
 import { href, navigate, replaceHash } from '../router';
 import { rangeCutoff } from '../lib/gameRange';
 import { hasFilters, PANEL_KEYS, passes, readFilters, sortGames, withFilters, type GameFilters, type GameSort } from '../lib/gameFilters';
@@ -489,6 +488,8 @@ function GameSearchBar({
 function GamesOverview({ query }: { query: URLSearchParams }) {
   const hideRatings = useHideRatings();
   const games = useGames();
+  // Each game's points to win back, as a pill in its row.
+  const pill = usePointsPills();
   const graphs = useAllGraphs();
   // The filters live in the address (lib/gameFilters), so coming back from a game finds them set.
   const f = readFilters(query);
@@ -605,8 +606,8 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
         />
         <SyncLine hideEmpty={games.length === 0} />
       </div>
-      <GameMistakesCard />
-      <WinBackCard />
+      {/* Your games' two paths (Solve again, Review a game) and the score: points won back. */}
+      <GamesWork />
       {games.length === 0 && !hasAccounts ? (
         <BringInGames />
       ) : games.length === 0 ? (
@@ -710,6 +711,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                                 ✓
                               </span>
                             )}
+                            {pill(g)}
                             {g.workOn?.map((t) => (
                               <span key={t} className="badge work-tag">
                                 {t}

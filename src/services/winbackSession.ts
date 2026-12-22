@@ -1,19 +1,20 @@
 /**
- * Win back's daily session (#/winback/session, the beta): one Start button runs a short session. First a
- * block of your game mistakes that are due (capped at gameBlockSize, so 134 due is still a short one),
- * then one picked game to review in the game review, then what the session won back. "Another block"
- * and "Another game" at the end carry on.
+ * Solve again (#/solve): your games' one queue of things due to redo, run as one session. First a block of
+ * your game mistakes that are due (capped at gameBlockSize, so 134 due is still a short one, or what Home's
+ * Time today fitted), then the endgames from your games that are due, played out one by one in the endgame
+ * drill, then its end: what it won back. "Another block" at the end carries on. (Reviewing a game is the other
+ * path, apart: lib/solveAgain.)
  *
- * Kept on this device for the day it started (localStorage, not synced: it's a few minutes' plan, not
- * data; everything it counts lives in the synced tables). The pieces it strings together stay as they
- * are: the mistakes solver (#/mistakes, its block marked `then: 'winback'`), the game review's studio
- * (its "Done reviewing" offers the way back here) and Win back's page.
+ * Kept on this device for the day it started (localStorage, not synced: it's a few minutes' plan, not data;
+ * everything it counts lives in the synced tables). The pieces it strings together stay as they are: the
+ * mistakes solver (#/mistakes, its block marked `then: 'winback'`, the points it wins back) and the endgame
+ * drill (#/endgames?drill=…, which goes on with the session when its drill is one of the session's).
  */
 import { useSyncExternalStore } from 'react';
 import { href } from '../router';
 import { blockOver, type Block } from './exercises';
 
-const KEY = 'chess-prep:winbackSession';
+const KEY = 'chess-prep:solveAgain';
 
 /** A block of mistakes finished in the session: how many were solved of how many tried. */
 export interface SessionBlock {
@@ -24,11 +25,13 @@ export interface SessionBlock {
 
 export interface WinbackSession {
   startedAt: number;
-  /** The games picked to review in it, in order: the last is the one on now ("Another game" adds one). */
-  games: string[];
-  /** Today's game left for another day ("Skip the game"). */
-  skipped?: boolean;
-  /** Points won back, and solved once (coming back), across Win back's games when it started: the end shows what the session added. */
+  /** Its block of mistakes, how many (0: none, straight to the endgames). */
+  mistakes: number;
+  /** The endgames from your games it plays after the mistakes, in order (their drill ids), fixed when it starts. */
+  endgames: string[];
+  /** Endgames passed over with Next before they were played (left for another day). */
+  skipped?: string[];
+  /** Points won back, and solved once (coming back), across your games when it started: the end shows what it added. */
   wonAtStart: number;
   onceAtStart: number;
   /** The blocks of mistakes finished in it (see recordSessionBlock). */
@@ -37,7 +40,7 @@ export interface WinbackSession {
   more?: boolean;
 }
 
-export type SessionStep = 'solve' | 'review' | 'end';
+export type SessionStep = { kind: 'solve' } | { kind: 'endgame'; id: string } | { kind: 'end' };
 
 function startOfDay(now: number): number {
   const d = new Date(now);
@@ -48,7 +51,8 @@ function startOfDay(now: number): number {
 function load(): WinbackSession | null {
   try {
     const v = localStorage.getItem(KEY);
-    return v ? (JSON.parse(v) as WinbackSession) : null;
+    const s = v ? (JSON.parse(v) as WinbackSession) : null;
+    return s && Array.isArray(s.endgames) ? s : null;
   } catch {
     return null;
   }
@@ -76,8 +80,8 @@ export function getSession(now = Date.now()): WinbackSession | null {
 }
 
 /** A new session for today (replacing any other). */
-export function startSession(s: Pick<WinbackSession, 'games' | 'wonAtStart' | 'onceAtStart'>, now = Date.now()): WinbackSession {
-  const fresh: WinbackSession = { startedAt: now, games: s.games, wonAtStart: s.wonAtStart, onceAtStart: s.onceAtStart, blocks: [] };
+export function startSession(s: Pick<WinbackSession, 'mistakes' | 'endgames' | 'wonAtStart' | 'onceAtStart'>, now = Date.now()): WinbackSession {
+  const fresh: WinbackSession = { startedAt: now, mistakes: s.mistakes, endgames: s.endgames, wonAtStart: s.wonAtStart, onceAtStart: s.onceAtStart, blocks: [] };
   save(fresh);
   return fresh;
 }
@@ -124,25 +128,33 @@ export function recordSessionBlock(b: Block | null | undefined, now = Date.now()
   save({ ...s!, blocks: [...s!.blocks, { startedAt: b.startedAt, solved, tried: b.attempts.length }], more: false });
 }
 
-/** The game the session is on (the last picked), if any. */
-export const sessionGame = (s: WinbackSession): string | undefined => s.games[s.games.length - 1];
+/** The session's endgames still to play: not played since it started (`played`), nor passed over. */
+export function endgamesLeft(s: WinbackSession, played: (id: string) => boolean): string[] {
+  return s.endgames.filter((id) => !s.skipped?.includes(id) && !played(id));
+}
+
+/** An endgame passed over with Next before it was played: the session goes on without it. */
+export function skipSessionEndgame(id: string, now = Date.now()) {
+  const s = getSession(now);
+  if (s && s.endgames.includes(id) && !s.skipped?.includes(id)) save({ ...s, skipped: [...(s.skipped ?? []), id] });
+}
 
 /**
  * Where the session goes next, from what's due and done:
- * - solve: a session block is under way, or game mistakes are due and none has been done yet in it
- *   (or "Another block" was asked for);
- * - review: its game isn't reviewed yet (and wasn't skipped);
+ * - solve: a session block is under way, or game mistakes are due and its block hasn't been done yet (or
+ *   "Another block" was asked for);
+ * - endgame: the next of its endgames not played since it started (`played`: tried since `startedAt`);
  * - end: the summary.
  */
-export function sessionStep(s: WinbackSession, at: { due: number; block: Block | null | undefined; reviewed: (gameId: string) => boolean }): SessionStep {
+export function sessionStep(s: WinbackSession, at: { due: number; block: Block | null | undefined; played: (id: string) => boolean }): SessionStep {
   const b = at.block;
   // A session block not counted yet: under way (solve on), or over without its summary (it counts as done).
   const pending = inSessionBlock(b, s) && !s.blocks.some((x) => x.startedAt === b.startedAt);
-  if (pending && !blockOver(b)) return 'solve';
-  if (at.due > 0 && (s.blocks.length + (pending ? 1 : 0) === 0 || (s.more && !pending))) return 'solve';
-  const g = sessionGame(s);
-  if (g && !s.skipped && !at.reviewed(g)) return 'review';
-  return 'end';
+  if (pending && !blockOver(b)) return { kind: 'solve' };
+  const blocks = s.blocks.length + (pending ? 1 : 0);
+  if (at.due > 0 && ((s.mistakes > 0 && blocks === 0) || (s.more && !pending))) return { kind: 'solve' };
+  const next = endgamesLeft(s, at.played)[0];
+  return next ? { kind: 'endgame', id: next } : { kind: 'end' };
 }
 
 /** Solved of tried, across the session's blocks. */
@@ -151,6 +163,6 @@ export function sessionSolved(s: WinbackSession): { solved: number; tried: numbe
 }
 
 /** The session's own page: it sends you on to the step that's next (see sessionStep), or shows its end. */
-export const sessionHref = () => href('winback/session');
-/** Its block of mistakes: the mistakes solver, starting a block marked as the session's (`size`: Home's Time today). */
+export const sessionHref = () => href('solve');
+/** Its block of mistakes: the mistakes solver, starting a block marked as the session's (`size`: its block). */
 export const sessionMistakesHref = (size?: number) => href('mistakes', { start: '1', then: 'winback', ...(size ? { size: String(size) } : {}) });
