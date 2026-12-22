@@ -75,7 +75,7 @@ export function GameMistakesCard() {
         )}
       </div>
       {due > 0 && !winBack && (
-        <a className="btn primary" href={href('mistakes', { start: '1' })}>
+        <a className="btn" href={href('mistakes', { start: '1' })}>
           Solve them
         </a>
       )}

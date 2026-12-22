@@ -28,7 +28,7 @@ export function SessionButtons({ rep, due, fresh, unlearned, compact = false }: 
     return (
       <span className="row session-buttons-compact">
         {due > 0 && (
-          <button className="primary small" onClick={() => startSession(rep, 'review')}>
+          <button className="small" onClick={() => startSession(rep, 'review')}>
             Review {due}
           </button>
         )}
@@ -39,11 +39,11 @@ export function SessionButtons({ rep, due, fresh, unlearned, compact = false }: 
         )}
       </span>
     );
-  // One colored button, the next step: Review while some are due, else Learn while there's something new (blue,
-  // as everywhere); with nothing new, Add moves (the builder) is a plain one.
+  // Plain buttons: green is for today's session, on Home (it does these too). Learn is blue while there's
+  // something new and nothing due, as everywhere; with nothing new, Add moves (the builder).
   return (
     <div className="list-buttons">
-      <button className={`small ${due ? 'primary' : ''}`} disabled={!due} onClick={() => startSession(rep, 'review')}>
+      <button className="small" disabled={!due} onClick={() => startSession(rep, 'review')}>
         Review {due || ''}
       </button>
       <button className={`small ${!due && (fresh || unlearned) ? 'blue' : ''}`} onClick={learn} title={learnTitle}>

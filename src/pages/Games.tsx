@@ -762,7 +762,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                     <h2 style={{ margin: 0 }}>Where you forget your prep</h2>
                     <span className="spacer" />
                     {pendingApply > 0 && (
-                      <button className="primary small" onClick={applyAll} title="Grade each forgotten move as 'Again' so it comes back for review">
+                      <button className="small" onClick={applyAll} title="Grade each forgotten move as 'Again' so it comes back for review">
                         Schedule forgotten moves ({pendingApply})
                       </button>
                     )}
@@ -798,7 +798,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                             <td className="num hide-sm">{f.count}</td>
                             <td>
                               <div className="list-actions">
-                                <button className="small primary" onClick={() => drill(f.repId, f.key)}>
+                                <button className="small" onClick={() => drill(f.repId, f.key)}>
                                   Drill
                                 </button>
                                 <button
@@ -862,7 +862,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                               <td className="num">{Math.round(s.score * 100)}%</td>
                               <td>
                                 <button
-                                  className="small primary"
+                                  className="small"
                                   onClick={async () => {
                                     const g = graphOf(s.repId);
                                     if (!g) return;

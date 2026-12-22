@@ -356,30 +356,34 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
       {/* A session left part-way, to pick up again (when there is one). */}
       <TodayResume />
       <PracticeCreditNote />
+      {/* (Today's session, on Home, does these: here a line saying so, and the buttons to do just your openings.) */}
       <div className="row today-head">
-        <h2 style={{ margin: 0 }}>Today</h2>
-        <span className="muted small">{bothColors ? 'all your chapters, both colors' : 'all your chapters'}</span>
-        <span className="spacer" />
+        <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+          <b>
+            {all ? (
+              <>
+                {all.due} due · {Math.min(train.newLeft, all.fresh)} new of {settings.newPerDay} a day
+              </>
+            ) : (
+              '…'
+            )}
+          </b>
+          <span className="muted small">
+            {bothColors ? 'All your chapters, both colors' : 'All your chapters'} · in today's session ·{' '}
+            <a href={href('')}>Today ›</a>
+          </span>
+        </div>
         {all && <SessionButtons rep="all" due={all.due} fresh={Math.min(all.fresh, train.newLeft)} unlearned={all.fresh} />}
       </div>
-      <div className="muted small">
-        {all ? (
-          <>
-            <b>{all.due}</b> due · <b>{Math.min(train.newLeft, all.fresh)}</b> new of {settings.newPerDay} a day · <b>{train.learnedToday ?? 0}</b> learned
-            today
-            {train.backlog && all.fresh > 0 && (
-              <div className="backlog-note">Over {BACKLOG} reviews are waiting: catch up on them before learning new moves.</div>
-            )}
-          </>
-        ) : (
-          '…'
-        )}
-      </div>
-      {/* Learn to your coverage goal: a move 1 in 100,000 games deep isn't worth learning (what you know stays). */}
-      <label className="check" title="Needs a Coverage run for the color or repertoire; without one, every new move is learned">
-        <input type="checkbox" checked={settings.trainOnlyLikely} onChange={(e) => updateSettings({ trainOnlyLikely: e.target.checked })} />
-        <span className="small">Only learn new moves as common as your goal</span>
-      </label>
+      {all && train.backlog && all.fresh > 0 && <div className="backlog-note small">Over {BACKLOG} reviews are waiting: catch up on them before learning new moves.</div>}
+      <details className="how-it-works small">
+        <summary>Learn and Review: how they work, and a setting</summary>
+        {/* Learn to your coverage goal: a move 1 in 100,000 games deep isn't worth learning (what you know stays). */}
+        <label className="check" title="Needs a Coverage run for the color or repertoire; without one, every new move is learned">
+          <input type="checkbox" checked={settings.trainOnlyLikely} onChange={(e) => updateSettings({ trainOnlyLikely: e.target.checked })} />
+          <span className="small">Only learn new moves as common as your goal</span>
+        </label>
+        <div className="muted small" style={{ marginTop: 4 }}>{train.learnedToday ?? 0} learned today.</div>
       <div className="how-row">
         <HowCounted label="How do Learn and Review work?">
           <b>Learn</b> shows you new moves line by line, then has you replay them from memory; moves you already know are played for you.
@@ -396,6 +400,7 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
           builder.
         </HowCounted>
       </div>
+      </details>
     </div>
   );
 }

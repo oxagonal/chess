@@ -62,13 +62,13 @@ export function RepertoireActions({
       <span className="spacer" />
       {empty ? null : chapter ? (
         chapter.id !== here && (
-          <a className="btn primary" href={builderHref(chapter.id)} title={`“${chapter.name}” in the builder`}>
+          <a className="btn" href={builderHref(chapter.id)} title={`“${chapter.name}” in the builder`}>
             Open in builder
           </a>
         )
       ) : others?.length ? (
         // (Two buttons don't fit beside the title on a phone: one, with a color each in its menu.)
-        <MoreMenu label="Open a color's chapters in the builder, as one tree" trigger="Open in builder ▾" triggerClass="primary rep-open">
+        <MoreMenu label="Open a color's chapters in the builder, as one tree" trigger="Open in builder ▾" triggerClass="rep-open">
           {others.map((c) => (
             <button key={c} onClick={() => openBuilder(c)}>
               All {colorName(c)} chapters
@@ -78,7 +78,7 @@ export function RepertoireActions({
       ) : (
         !colors &&
         color !== here && (
-          <a className="btn primary" href={builderHref(color)} title={`Every ${colorName(color)} chapter as one tree, in the builder — new moves go into the chapter they belong to`}>
+          <a className="btn" href={builderHref(color)} title={`Every ${colorName(color)} chapter as one tree, in the builder — new moves go into the chapter they belong to`}>
             Open all {colorName(color)}
           </a>
         )

@@ -43,7 +43,7 @@ export function StudyPage() {
           status={!chapters.length ? 'No chapters yet' : [due ? `${due} due` : 'Nothing due', fresh ? `${fresh} new to learn` : ''].filter(Boolean).join(' · ')}
           go={
             due ? (
-              <a className="btn primary" href={href('train', { rep: 'all', mode: 'review', t })}>
+              <a className="btn" href={href('train', { rep: 'all', mode: 'review', t })}>
                 Review {due}
               </a>
             ) : fresh ? (
