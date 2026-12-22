@@ -4,7 +4,7 @@ import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { San } from '../components/PieceIcon';
 import { BAR_ICONS } from '../components/icons';
 import { TodayNext } from '../components/TodayCard';
-import { FrameBar, FrameSettings, type FrameBack } from '../components/ExerciseFrame';
+import { FeedbackSheet, FrameBar, FrameSettings, type FrameBack, type SheetKind } from '../components/ExerciseFrame';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Chess } from 'chessops/chess';
 import type { PageProps } from '../App';
@@ -1326,8 +1326,10 @@ function Session({ setup }: { setup: SessionSetup }) {
       <span>Play the whole line myself</span>
     </label>
   );
+  // What to do and how it went: the frame's feedback sheet says it (below), the same on every exercise.
+  const sheetKind: SheetKind = waiting && !feedback ? '' : feedback?.kind === 'show' ? 'info' : (feedback?.kind ?? '');
   const feedbackBox = (
-    <div className={`feedback ${waiting && !feedback ? '' : feedback?.kind ?? ''}`}>
+    <>
       {phone && looking && <div className="muted small">Looking back. Turn the moves to the last (or ⌄) to carry on.</div>}
       {planUpFront && (
         <div className="train-plan ahead small">
@@ -1358,10 +1360,10 @@ function Session({ setup }: { setup: SessionSetup }) {
       {/* A missed move's note goes with what to do, as every board keeps notes beside the moves, never under the board: on
           a phone inside the feedback, on a computer right under it. */}
       {phone && note}
-    </div>
+    </>
   );
   const actions = (
-    <div className="row train-actions">
+    <>
       {holdAtEnd ? (
         <>
           <button className="primary" onClick={continueAfterLine} autoFocus={false}>
@@ -1389,7 +1391,7 @@ function Session({ setup }: { setup: SessionSetup }) {
       )}
       <span className="spacer" />
       {endButton}
-    </div>
+    </>
   );
 
   // On a phone, slim icon buttons with the move strip (on your thumb's side): no bottom bar. The main ones
@@ -1507,12 +1509,27 @@ function Session({ setup }: { setup: SessionSetup }) {
             {!bars && phoneButtons}
           </div>
         )}
-        <div className="tp-info">
-          <div className="tp-line-head">
-            {lineLabel}
-            {orderBadge}
-          </div>
-          {feedbackBox}
+        {/* The frame's feedback sheet: what the line is, what to do and how it went (a missed move's note with it), and
+            in Compact the main button of the moment (Continue, at a line's end) at its foot under your thumb. */}
+        <FeedbackSheet
+          kind={sheetKind}
+          kicker={
+            <>
+              {lineLabel}
+              {orderBadge}
+            </>
+          }
+          say={feedbackBox}
+          bodyClass="tp-info"
+          main={
+            !bars &&
+            holdAtEnd && (
+              <button className="primary" onClick={continueAfterLine}>
+                Continue →
+              </button>
+            )
+          }
+        >
           {tools}
           {(dueSwitch || notes.length > 0) && (
             <div className="row tp-foot">
@@ -1521,7 +1538,7 @@ function Session({ setup }: { setup: SessionSetup }) {
               {dueSwitch}
             </div>
           )}
-        </div>
+        </FeedbackSheet>
         {bar}
       </div>
     );
@@ -1535,7 +1552,7 @@ function Session({ setup }: { setup: SessionSetup }) {
         {navBar}
         {tools}
       </div>
-      <div className="col">
+      <div className="col frame-side">
         <div className="panel">
           <div className="row" style={{ marginBottom: 8 }}>
             {lineLabel}
@@ -1553,9 +1570,11 @@ function Session({ setup }: { setup: SessionSetup }) {
           )}
         </div>
 
-        {feedbackBox}
-        {note}
-        {actions}
+        {/* The frame's feedback sheet, low in the column (level with the board's foot): what to do and how it went, a
+            missed move's note, and the buttons of the moment, the main one first. */}
+        <FeedbackSheet kind={sheetKind} say={feedbackBox} main={actions}>
+          {note}
+        </FeedbackSheet>
       </div>
     </div>
     </div>

@@ -205,3 +205,36 @@ export function FeedbackSheet({
     </section>
   );
 }
+
+/** What SheetMain needs of a board button (BoardButtons' BoardAction has it). */
+interface MainAction {
+  id: string;
+  label: string;
+  short?: string;
+  primary?: boolean;
+  disabled?: boolean;
+  onClick?: () => void;
+  href?: string;
+}
+
+/**
+ * A phone's main button at the foot of the feedback sheet, in Compact: the board's main button of the moment
+ * (Take back after a slip, Next, Continue…), full width under the thumb; its small icon by the strip stays. One
+ * that can't be pressed yet isn't shown.
+ */
+export function SheetMain({ actions }: { actions: (MainAction | false | undefined | null)[] }) {
+  const main = actions.find((a): a is MainAction => !!a && !!a.primary);
+  if (!main || main.disabled || (!main.onClick && !main.href)) return null;
+  const text = `${main.short ?? main.label}${main.id === 'next' || main.id === 'continue' ? ' →' : ''}`;
+  if (main.href)
+    return (
+      <a className="btn primary" href={main.href} title={main.label}>
+        {text}
+      </a>
+    );
+  return (
+    <button className="primary" onClick={main.onClick} title={main.label}>
+      {text}
+    </button>
+  );
+}

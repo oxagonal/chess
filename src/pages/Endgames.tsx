@@ -37,7 +37,7 @@ import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
 import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
 import { TodayNext } from '../components/TodayCard';
-import { FrameBar } from '../components/ExerciseFrame';
+import { FeedbackSheet, FrameBar, SheetMain, type SheetKind } from '../components/ExerciseFrame';
 import type { PageProps } from '../App';
 
 /** A drill to play: a classic one, a position from your game, or one you added. */
@@ -1241,15 +1241,16 @@ function Drill({
   );
   // Until you've said the result: the kind of endgame, not its name (names give the method away).
   const titleShown = asked ? drill.title : drill.group ? `${drill.group}: what’s the result?` : 'What’s the result?';
-  const feedbackEl = !asked ? askEl : demo ? (
-    <div className="feedback">
-      {demoDone
+  // What to do and how it went, as the frame's feedback sheet says it (below): first the result to say, then the
+  // tablebase showing how, or how your moves went.
+  const sayKind: SheetKind = !asked || demo ? 'info' : feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : 'info';
+  const feedbackEl = !asked
+    ? askEl
+    : demo
+      ? demoDone
         ? `${demo.end || 'That’s the idea.'} Now try it yourself.`
-        : `The tablebase plays both sides from where you were${demo.at ? ` (move ${demo.at} of ${demo.end !== undefined ? demo.plies.length : `${demo.plies.length}…`})` : ''}. Watch how it’s done.`}
-    </div>
-  ) : (
-    <div className={`feedback ${feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : ''}`}>{feedback.text}</div>
-  );
+        : `The tablebase plays both sides from where you were${demo.at ? ` (move ${demo.at} of ${demo.end !== undefined ? demo.plies.length : `${demo.plies.length}…`})` : ''}. Watch how it’s done.`
+      : feedback.text;
   const errorEl = error && (
     <div className="error small row" style={{ gap: 8 }}>
       <span>{error.retryAt ? `Lichess’s tablebase asked to slow down. Trying again in ${waitSecs} s.` : error.message}</span>
@@ -1413,8 +1414,8 @@ function Drill({
               actions={[...phoneActions, helpAction]}
               menu={moreMenu}
             />
-            <div className="pp-info">
-              {feedbackEl}
+            {/* The frame's feedback sheet: what's happening, and in Compact the main button of the moment at its foot. */}
+            <FeedbackSheet kind={sayKind} say={feedbackEl} bodyClass="pp-info" main={layout === 'compact' && <SheetMain actions={phoneActions} />}>
               {errorEl}
               {waitingEl}
               {hintEl}
@@ -1424,7 +1425,7 @@ function Drill({
               {helpedEl}
               {writeNoteEl}
               {over && !demo && <TodayNext after="study" className="small" />}
-            </div>
+            </FeedbackSheet>
             {layout !== 'compact' && <BoardBar layout={layout} steps={demoSteps} actions={[...phoneActions, helpAction]} menu={moreMenu} />}
           </div>
         </div>
@@ -1455,7 +1456,7 @@ function Drill({
           />
         )}
       </div>
-      <div className="col endgame-side" style={{ gap: 10 }}>
+      <div className="col endgame-side frame-side" style={{ gap: 10 }}>
         <div className="panel col" style={{ gap: 8 }}>
           <h2 style={{ margin: 0 }}>{titleShown}</h2>
           {asked && (
@@ -1464,36 +1465,40 @@ function Drill({
               {sourceEl && <> {sourceEl}</>}
             </div>
           )}
-          {feedbackEl}
-          {errorEl}
-          {waitingEl}
           {lineEl}
           {hintEl}
           {noteEl}
-          {demo && (
-            <div className="row" style={{ gap: 6 }}>
+        </div>
+        {/* The frame's feedback sheet, low in the column (level with the board's foot): what's happening, and the
+            buttons of the moment, the main one first. */}
+        <FeedbackSheet
+          kind={sayKind}
+          say={feedbackEl}
+          main={
+            <>
               {demoButtons}
-            </div>
-          )}
-          <div className="row" style={{ gap: 6 }}>
-            {slipped && !over && (
-              <button className="primary small" onClick={takeBack}>
-                Take back
-              </button>
-            )}
-            {over && !demo && hasNext && (
-              <button className="primary small" onClick={onNext}>
-                Next ▸
-              </button>
-            )}
-            {analysisUpFront && analysisButton}
-            {helpButtons}
-            {moreButtons}
-          </div>
+              {slipped && !over && (
+                <button className="primary small" onClick={takeBack}>
+                  Take back
+                </button>
+              )}
+              {over && !demo && hasNext && (
+                <button className="primary small" onClick={onNext}>
+                  Next ▸
+                </button>
+              )}
+              {analysisUpFront && analysisButton}
+              {helpButtons}
+              {moreButtons}
+            </>
+          }
+        >
+          {errorEl}
+          {waitingEl}
           {helpedEl}
           {writeNoteEl}
-        </div>
-        {over && !demo && <TodayNext after="study" className="small" />}
+          {over && !demo && <TodayNext after="study" className="small" />}
+        </FeedbackSheet>
       </div>
     </div>
     </div>

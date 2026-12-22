@@ -14,7 +14,7 @@ import { Board } from './Board';
 import { useBoardScale } from './BoardGrip';
 import { EndgameAnalysis } from './EndgameAnalysis';
 import { AskFirst, ClockFace, DrillNote, EndgameFrameSettings, LineQuiz, useDrillClock } from './EndgameParts';
-import { FrameBar } from './ExerciseFrame';
+import { FeedbackSheet, FrameBar, SheetMain, type SheetKind } from './ExerciseFrame';
 import { BoardBar, BoardMenu, BoardRow, useBoardLayout, type BoardAction } from './BoardButtons';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
 import { TodayNext } from './TodayCard';
@@ -311,21 +311,23 @@ function Practical({
     <Board pos={cur.pos} orientation={you} interactive={playing && yourTurn && !thinking} lastMove={cur.uci} onMove={(u) => void onMove(u)} arrows={arrow ? [{ uci: arrow, brush: 'green' }] : undefined} />
   );
   const lastEval = evals[evals.length - 1];
+  // What to do and how it went, as the frame's feedback sheet says it: the result to say first, then how it's going.
+  const sayKind: SheetKind = !asked ? 'info' : feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : 'info';
+  const say = !asked ? (
+    <AskFirst
+      side={you}
+      goal={drill.goal}
+      onDone={(a) => {
+        wrongAnswer.current = !a.ok;
+        setAsked(true);
+        setFeedback({ kind: a.ok ? 'good' : 'bad', text: `${a.text} ${opponentText(elo)}.` });
+      }}
+    />
+  ) : (
+    feedback.text
+  );
   const info = (
     <>
-      {!asked ? (
-        <AskFirst
-          side={you}
-          goal={drill.goal}
-          onDone={(a) => {
-            wrongAnswer.current = !a.ok;
-            setAsked(true);
-            setFeedback({ kind: a.ok ? 'good' : 'bad', text: `${a.text} ${opponentText(elo)}.` });
-          }}
-        />
-      ) : (
-        <div className={`feedback ${feedback.kind === 'bad' ? 'bad' : feedback.kind === 'done' || feedback.kind === 'good' ? 'good' : ''}`}>{feedback.text}</div>
-      )}
       {error && (
         <div className="error small row" style={{ gap: 8 }}>
           <span>{error}</span>
@@ -437,10 +439,10 @@ function Practical({
             </div>
             {boardSize.grip}
             <BoardRow layout={layout} line={sans.length ? formatLine(sans, startPly) : <span className="muted">No moves yet</span>} actions={phoneActions} menu={moreButtons} />
-            <div className="pp-info">
+            <FeedbackSheet kind={sayKind} say={say} bodyClass="pp-info" main={layout === 'compact' && <SheetMain actions={phoneActions} />}>
               {info}
               {fromGame && <div className="muted small">{fromGame}</div>}
-            </div>
+            </FeedbackSheet>
             {layout !== 'compact' && <BoardBar layout={layout} actions={phoneActions} menu={moreButtons} />}
           </div>
         </div>
@@ -452,7 +454,7 @@ function Practical({
       {frameBar}
     <div className="board-layout endgame-layout">
       <div className="board-col col">{boardEl}</div>
-      <div className="col endgame-side" style={{ gap: 10 }}>
+      <div className="col endgame-side frame-side" style={{ gap: 10 }}>
         <div className="panel col" style={{ gap: 8 }}>
           <h2 style={{ margin: 0 }}>{drill.title}</h2>
           <div className="muted small">
@@ -467,19 +469,27 @@ function Practical({
               </>
             )}
           </div>
-          {info}
-          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            {over && hasNext && (
-              <button className="primary small" onClick={onNext}>
-                Next ▸
-              </button>
-            )}
-            {goOver}
-            {takeBackButton}
-            {helpButtons}
-            {moreButtons}
-          </div>
         </div>
+        {/* The frame's feedback sheet, low in the column: what's happening, and the buttons of the moment. */}
+        <FeedbackSheet
+          kind={sayKind}
+          say={say}
+          main={
+            <>
+              {over && hasNext && (
+                <button className="primary small" onClick={onNext}>
+                  Next ▸
+                </button>
+              )}
+              {goOver}
+              {takeBackButton}
+              {helpButtons}
+              {moreButtons}
+            </>
+          }
+        >
+          {info}
+        </FeedbackSheet>
       </div>
     </div>
     </div>
