@@ -25,7 +25,7 @@ import { BoardControls, StepButtons } from '../components/BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from '../components/icons';
 import { EndgameAnalysis } from '../components/EndgameAnalysis';
 import { MiniBoard } from '../components/MiniBoard';
-import { fmtDate } from '../components/ui';
+import { fmtDate, PageHeader } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, methodChoices, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
 import { BEST_DEFENSE, bestReplies, clockFor, finished, isDue, timedNow, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
@@ -183,17 +183,15 @@ export function EndgamesPage({ route }: PageProps) {
   return (
     <div className="col endgames-page" style={{ gap: 14 }}>
       <div className="col" style={{ gap: 4 }}>
-        {/* (The page's button beside its title, as on Openings and Games.) */}
-        <div className="row">
-          <h1 style={{ margin: 0 }}>Endgames</h1>
-          <span className="spacer" />
-          <a className="btn" href={href('endgames', { add: '1' })}>
-            + Add a position
-          </a>
-        </div>
-        <p className="muted small lead" style={{ margin: 0 }}>
-          A short core until you can play it cold, then real endgames: from your games, and positions you add.
-        </p>
+        <PageHeader
+          title="Endgames"
+          sub="A short core until you can play it cold, then real endgames: from your games, and positions you add."
+          action={
+            <a className="btn" href={href('endgames', { add: '1' })}>
+              + Add a position
+            </a>
+          }
+        />
         <details className="how-it-works small muted">
           <summary>How it works</summary>
           With 7 pieces or fewer you play against perfect defense from Lichess’s tablebase; with more, against Stockfish at your chosen strength,

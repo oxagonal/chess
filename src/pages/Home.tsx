@@ -70,57 +70,65 @@ export function HomePage() {
   // Today waits for something to work on: a chapter, or your games (until then the welcome's warm-up stands in).
   const today = guide.chapters > 0 || guide.games > 0;
 
+  // The rest of Home, beside Today on a computer (under it on a phone).
+  const guideLater = !guideFirst && !allDone && !settings.hideGettingStarted;
+  const side = guideLater || reps.length > 0 || !!allGameCount || learned > 0;
+
   return (
-    <div className="col" style={{ gap: 16 }}>
-      <PracticeCreditNote />
-      <TiltNote />
-      <WatchNote />
-      {/* (Someone new: the welcome, then the guide.) */}
-      {!guide.chapters && <Welcome />}
-      {guideFirst && !settings.hideGettingStarted && <GettingStarted {...guide} />}
-      {!guide.chapters && !today && (
-        <p className="muted small welcome-warm">
-          Or just warm up: <a href={href('puzzles', { go: 'new', as: 'run', start: '1' })}>a puzzle run →</a>
-        </p>
-      )}
-      {today && <TodayCard />}
-
-      {!guideFirst && !allDone && !settings.hideGettingStarted && <GettingStarted {...guide} />}
-
-      {reps.length > 0 && <RepertoireAtAGlance toTrain={toTrain} />}
-
-      {/* (No games yet: the guide's Bring in your games, and Today's row, say so.) */}
-      {!!allGameCount && (
-      <div className="grid2">
-        <div className="panel">
-          <h2>Recent games vs your prep</h2>
-          {!recent || recent.games === 0 ? (
-            <div className="row">
-              <p className="muted">No games in this period.</p>
-              <GameRangeSelect />
-            </div>
-          ) : (
-            <>
-              <GameRangeSelect count={recent.games} />
-              <div className="grid3">
-                <Stat value={recent.byKind['you-deviated']} label="Forgot prep" />
-                <Stat value={recent.byKind['opponent-deviated']} label="They left your prep" />
-                <Stat value={(recent.avgBookPlies / 2).toFixed(1)} label="Avg moves in book" />
-              </div>
-              {recent.forgotten.length > 0 && (
-                <p style={{ marginTop: 10 }}>
-                  Most-forgotten: <b>{recent.forgotten[0].expected.join(', ')}</b> ({recent.forgotten[0].count}×).{' '}
-                  <a href={href('games')}>See all</a>
-                </p>
-              )}
-            </>
-          )}
-        </div>
+    <div className={`home ${side && today ? 'two-col' : ''}`}>
+      <div className="col home-main">
+        <PracticeCreditNote />
+        <TiltNote />
+        <WatchNote />
+        {/* (Someone new: the welcome, then the guide.) */}
+        {!guide.chapters && <Welcome />}
+        {guideFirst && !settings.hideGettingStarted && <GettingStarted {...guide} />}
+        {!guide.chapters && !today && (
+          <p className="muted small welcome-warm">
+            Or just warm up: <a href={href('puzzles', { go: 'new', as: 'run', start: '1' })}>a puzzle run →</a>
+          </p>
+        )}
+        {today && <TodayCard />}
       </div>
-      )}
-      {learned > 0 && (
-        <div className="muted small home-tally" title="Mature: reviewed 3+ weeks apart">
-          {learned} moves learned · {mature} mature · {reviewsToday ?? 0} reviews today
+
+      {side && (
+        <div className="col home-side">
+          {guideLater && <GettingStarted {...guide} />}
+
+          {reps.length > 0 && <RepertoireAtAGlance toTrain={toTrain} />}
+
+          {/* (No games yet: the guide's Bring in your games, and Today's row, say so.) */}
+          {!!allGameCount && (
+            <div className="panel">
+              <h2>Recent games vs your prep</h2>
+              {!recent || recent.games === 0 ? (
+                <div className="row">
+                  <p className="muted">No games in this period.</p>
+                  <GameRangeSelect />
+                </div>
+              ) : (
+                <>
+                  <GameRangeSelect count={recent.games} />
+                  <div className="grid3">
+                    <Stat value={recent.byKind['you-deviated']} label="Forgot prep" />
+                    <Stat value={recent.byKind['opponent-deviated']} label="They left your prep" />
+                    <Stat value={(recent.avgBookPlies / 2).toFixed(1)} label="Avg moves in book" />
+                  </div>
+                  {recent.forgotten.length > 0 && (
+                    <p style={{ marginTop: 10 }}>
+                      Most-forgotten: <b>{recent.forgotten[0].expected.join(', ')}</b> ({recent.forgotten[0].count}×).{' '}
+                      <a href={href('games')}>See all</a>
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          )}
+          {learned > 0 && (
+            <div className="muted small home-tally" title="Mature: reviewed 3+ weeks apart">
+              {learned} moves learned · {mature} mature · {reviewsToday ?? 0} reviews today
+            </div>
+          )}
         </div>
       )}
     </div>

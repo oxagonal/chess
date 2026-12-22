@@ -25,6 +25,7 @@ import { AnswerTimerInput } from '../components/AnswerTimerInput';
 import { AppBadgeSetting } from '../components/AppBadgeSetting';
 import { YouTubeSettings } from '../components/YouTubeSettings';
 import { UsagePanel } from '../components/UsagePanel';
+import { PageHeader } from '../components/ui';
 import type { ReactNode } from 'react';
 
 const SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
@@ -102,7 +103,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
 
   return (
     <div className="col settings-page" style={{ gap: 16, maxWidth: 900 }}>
-      <h1>Settings</h1>
+      <PageHeader title="Settings" />
       {/* Six screens on a phone: jump to a section. */}
       <nav className="row settings-jump" aria-label="Sections">
         {SECTIONS.map(([id, label]) => (

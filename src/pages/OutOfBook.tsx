@@ -19,6 +19,7 @@ import { forYou, readText, verdictOf, type Read, type Verdict } from '../lib/out
 import type { EngineLine } from '../services/engine';
 import { bestMoves, findOutOfBook, moveScore, type OutOfBookPosition } from '../services/outOfBook';
 import { href } from '../router';
+import { PageHeader } from '../components/ui';
 import { Builder } from './Repertoire';
 
 /** Positions in a set. */
@@ -139,15 +140,12 @@ export function OutOfBookPage() {
 
   return (
     <div className="col oob-page" style={{ gap: 12 }}>
-      <div className="row">
-        <a className="btn small" href={href('repertoire')}>
-          ← Openings
-        </a>
-        <h1 style={{ margin: 0, fontSize: 20 }}>Out of book</h1>
-        <span className="spacer" />
-        {/* (Not while there's no position to count.) */}
-        {(done || cur !== 'none') && <span className="muted small">{done ? `${SET} of ${SET}` : `${round + 1} of ${SET}`}</span>}
-      </div>
+      <PageHeader
+        back={{ href: href('repertoire'), label: 'Openings' }}
+        title="Out of book"
+        // (Not while there's no position to count.)
+        action={(done || cur !== 'none') && <span className="muted small">{done ? `${SET} of ${SET}` : `${round + 1} of ${SET}`}</span>}
+      />
       {done ? (
         <div className="col" style={{ gap: 12 }}>
           <div className="panel col" style={{ gap: 10 }}>

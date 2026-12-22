@@ -14,7 +14,7 @@ import { useNicknames } from '../db/nicknames';
 import { formatLine } from '../lib/chess';
 import type { GameSource, StoredGame } from '../lib/types';
 import { MoveNote } from '../components/MoveNote';
-import { ColorPill, Empty, Stat, TableWrap, fmtDate, timeAgo } from '../components/ui';
+import { ColorPill, Empty, PageHeader, Stat, TableWrap, fmtDate, timeAgo } from '../components/ui';
 import { GameMistakesCard } from '../components/GameMistakesCard';
 import { WinBackCard } from './WinBack';
 import { href, navigate, replaceHash } from '../router';
@@ -595,13 +595,14 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
   return (
     <div className="col" style={{ gap: 16 }}>
       <div className="col games-head">
-        <div className="row">
-          <h1 style={{ margin: 0 }}>Games</h1>
-          <span className="spacer" />
-          <a className="btn" href={href('games/new')}>
-            + Over-the-board game
-          </a>
-        </div>
+        <PageHeader
+          title="Games"
+          action={
+            <a className="btn" href={href('games/new')}>
+              + Over-the-board game
+            </a>
+          }
+        />
         <SyncLine hideEmpty={games.length === 0} />
       </div>
       <GameMistakesCard />

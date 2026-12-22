@@ -57,11 +57,17 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   color, as "From your games: Italian · answer 6...h6" (or *review 5...a6* where you forgot your move, *extend
   after 9.Be3* where your line ended). With nothing from your games, the biggest gap instead ("Biggest gap: 1.e4
   c5 2.c3 · 1 in 40"). Tapping it opens the builder at that position. At the foot of Home: moves learned, mature
-  (reviewed 3+ weeks apart) and reviews today.
+  (reviewed 3+ weeks apart) and reviews today. On a wide screen Home is two columns: Today (and anything that needs
+  you now: a note, the guide while it comes first) in the first, the rest (the guide later on, each color at a
+  glance, recent games against your prep, the tally) in the second; on a phone, one column in that order.
 - **The tabs follow the 1/3 rule** (tactics · your games · study): **Home · Study · Tactics · Games · Plan ·
   Settings**. *Study* opens a menu of its parts, each a page of its own: **Openings** (your repertoire:
   chapters, the builder, training, model games, Out of book), **Positional** (the pawn structures your games
-  reach and their plans) and **Endgames**; each shows what's due in it, and the Study tab the total. *Tactics*
+  reach and their plans) and **Endgames**; each shows what's due in it, and the Study tab the total. The Study page
+  itself (#/study) shows them as cards: what's due in each, one button for the next step (*Review*, else *Learn*;
+  *Recall* the plans that are due, else *Practice*; *Practice N due* endgames), the other ways in under it (each color's
+  overview, the Explorer, *+ Add a position*) and ⋯ for the rarer ones (New chapter, Import, Out of book, Map of your
+  lines). *Tactics*
   is puzzles and the ones you missed. *Games* is your games, their reviews and their mistakes to solve again.
   Each tab, and each part of Study, takes you back to where you were in it; old addresses (#/repertoire,
   #/puzzles, #/endgames) still work.

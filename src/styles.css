@@ -131,6 +131,17 @@ code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
 /* A page's or a section's lines of explanation keep to a readable length on a wide screen (about 80 characters,
    not the width of the screen). */
 .lead { max-width: 80ch; }
+/* A top-level page's head (PageHeader): one title size, the way back before it, the main action at the right. */
+.page-head { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.page-head-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; min-width: 0; }
+.page-head h1 { margin: 0; font-size: 24px; min-width: 0; overflow-wrap: anywhere; }
+.page-head-action { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.page-sub { margin: 0; max-width: 80ch; }
+.page-back { flex: none; padding-left: 6px; padding-right: 8px; }
+@media (max-width: 700px) {
+  .page-head h1 { font-size: 22px; }
+  .page-back-word { display: none; }
+}
 /* Two lines at most, then … (a long opening name in a table row). */
 .clamp2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 /* A tablet's width (wider than a phone, narrower than a computer): what a table folds away or into another column. */
@@ -141,7 +152,7 @@ code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
 }
 .mono { font-family: ui-monospace, 'Cascadia Mono', SFMono-Regular, Menlo, Consolas, monospace; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
-.grid2 > .panel + .panel { margin-top: 0; }
+.grid2 > .panel + .panel, .study-cards > .panel + .panel, .home-main > .panel + .panel, .home-side > .panel + .panel { margin-top: 0; }
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .stat {
   background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius);
@@ -674,7 +685,7 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 .puzzle-block-bar > b, .pz-toolbar > b { white-space: nowrap; }
 .puzzle-block-bar > .btn, .pz-toolbar > .btn { flex: none; padding-left: 8px; padding-right: 10px; }
 /* The puzzles home: what's due, a row per kind of block, this week's tactics time. */
-.pz-hero h1 { font-size: 26px; }
+.pz-hero h1, .pz-hero .pz-hero-title { font-size: 22px; margin: 0; }
 .pz-week { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
 .pz-week-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 .pz-week-bar > span { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
@@ -709,7 +720,7 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 .pz-settings-box .puzzle-picker { border: none; padding: 0; background: none; box-shadow: none; }
 @media (max-width: 700px) {
   .pz-hero { padding: 18px; }
-  .pz-hero h1 { font-size: 22px; }
+  .pz-hero h1, .pz-hero .pz-hero-title { font-size: 20px; }
   .pz-hero > .row { flex-wrap: wrap; }
   .pz-hero > .row > .pz-hero-go { flex: 1 1 100%; }
   .pz-hero-go > .btn { flex: 1 1 0; justify-content: center; white-space: nowrap; }
@@ -2634,6 +2645,13 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 }
 .today-done b { color: var(--good); font-size: 15px; }
 .home-tally { padding: 0 4px; }
+/* Home: one column; on a wide screen, Today in the first and the rest beside it. */
+.home { display: flex; flex-direction: column; gap: 16px; }
+.home-main, .home-side { gap: 16px; min-width: 0; }
+@media (min-width: 1100px) {
+  .home.two-col { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
+  .home.two-col .home-side .grid2 { grid-template-columns: minmax(0, 1fr); }
+}
 /* At the end of a step: the next one on today's list. */
 .today-next { align-self: flex-start; display: inline-flex; gap: 8px; align-items: baseline; }
 .today-next.done { color: var(--good); }
@@ -2979,7 +2997,20 @@ a.study-part.current { background: var(--panel3); box-shadow: inset 3px 0 0 var(
 .study-part-icon { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: color-mix(in srgb, var(--kc) 80%, var(--text)); background: color-mix(in srgb, var(--kc) 18%, var(--panel)); }
 .study-part-icon svg { width: 19px; height: 19px; }
 .study-part-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; line-height: 1.3; }
-.study-page .panel { padding: 6px; }
+/* #/study: the parts as cards (pages/Study), three across on a computer. */
+.study-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; align-items: stretch; }
+.study-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; min-width: 0; }
+.study-card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.study-card-title { font-weight: 650; font-size: 16px; color: var(--text); }
+.study-card-more { margin-left: auto; }
+.study-card-text { margin: 0; line-height: 1.4; }
+.study-card-status { color: var(--text); }
+.study-card-go { margin-top: auto; padding-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.study-card-links { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.study-card-links a { color: var(--muted); text-decoration: underline; text-decoration-color: rgba(154, 149, 142, 0.35); text-underline-offset: 2px; }
+.study-card-links a:hover { color: var(--text); }
+.study-card .menu-pop a { display: block; padding: 9px 11px; color: var(--text); border-radius: 6px; white-space: nowrap; }
+.study-card .menu-pop a:hover { background: var(--panel3); text-decoration: none; }
 @media (max-width: 700px) {
   .topbar .nav > .study-item { display: flex; }
   .topbar .nav > .study-item > a { width: 100%; }
