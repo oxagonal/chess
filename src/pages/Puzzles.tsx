@@ -23,8 +23,8 @@ import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puz
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
-import { BETTER_MOVE_OK_LOSS, cardId, isDueCard, missedCard, MISS_REASONS, needsLine, needsUpgrade, reviewed, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
-import { holdsUp, judgeAgainstBest, prepareGameCard, pruneGameCards } from '../services/tactics';
+import { BETTER_MOVE_OK_LOSS, cardId, inSessionOrder, isDueCard, missedCard, MISS_REASONS, reviewed, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
+import { holdsUp, judgeAgainstBest, prepareGameCard, prepareGameCards, pruneGameCards, readyGameCard } from '../services/tactics';
 import { formatEvalShort } from '../lib/review';
 import { WHY_REASONS } from '../lib/threeWhys';
 import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
@@ -739,6 +739,12 @@ function PuzzleSession({ mode, as, scope, onGlicko, back }: { mode: PuzzleMode; 
       setPruned(true);
     });
   }, []);
+  // Your game mistakes: the next ones made ready while you solve this one (the engine's line for each takes a
+  // few searches), so each comes straight onto the board.
+  const onBoard = cur?.card?.id;
+  useEffect(() => {
+    if (mode === 'games' && due) prepareGameCards(inSessionOrder(due.filter((c) => !doneCards.current.has(c.id) && c.id !== onBoard)));
+  }, [mode, due, onBoard]);
 
   useEffect(() => {
     if (cardsOnly || isRun) return;
@@ -766,15 +772,17 @@ function PuzzleSession({ mode, as, scope, onGlicko, back }: { mode: PuzzleMode; 
       return;
     }
     // (The mistakes you tried to find a better move for in a review and missed go first.)
-    const left = due.filter((c) => !doneCards.current.has(c.id)).sort((x, y) => Number(!!y.game?.missed) - Number(!!x.game?.missed));
+    const left = inSessionOrder(due.filter((c) => !doneCards.current.has(c.id)));
     const card = left[0];
     // Your game mistakes: all that are due, in one go (quick to solve, and nothing rated to tilt over).
     // Missed puzzles: a block as long as what's due (up to your block size).
     const size = mode === 'games' ? Math.max(1, left.length) : cardsOnly ? Math.max(1, Math.min(settings.puzzleBlock, left.length)) : settings.puzzleBlock;
     if (card && (cardsOnly || !lastWasCard.current || !queue.length)) {
-      if (!needsUpgrade(card) && !needsLine(card)) return begin(card.puzzle, card, size);
-      // Made before blunders became punishment cards (sorted again), or before cards asked for the
-      // engine's whole line: brought up to date first.
+      // Ready (made ready ahead, while you solved the one before): straight onto the board.
+      const ready = readyGameCard(card);
+      if (ready) return begin(ready.puzzle, ready, size);
+      // Not yet (the first, or one solved quicker than the next got ready): sorted by today's rules and given
+      // the engine's whole line first.
       upgrading.current = true;
       void prepareGameCard(card)
         .catch(() => card)
@@ -954,7 +962,15 @@ function PuzzleSession({ mode, as, scope, onGlicko, back }: { mode: PuzzleMode; 
             </button>
           </div>
         ) : (
-          <div className="muted">Getting puzzles from Lichess…</div>
+          <div className={`muted ${cardsOnly ? 'pz-wait' : ''}`}>
+            {mode === 'games'
+              ? b?.attempts.length
+                ? 'Getting the next position ready…'
+                : 'Getting your first position ready…'
+              : cardsOnly
+                ? 'Getting your puzzles ready…'
+                : 'Getting puzzles from Lichess…'}
+          </div>
         )}
       </div>
       </>

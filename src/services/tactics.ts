@@ -6,16 +6,19 @@
 import { db } from '../db/db';
 import { keyOf, legalDests, playSan, playUci, posFromFen, startPos, type Color } from '../lib/chess';
 import { winChanceOf, type Score } from '../lib/review';
-import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, LINE_VERSION, mistakeAt, needsLine, needsUpgrade, solutionLine, staleGameCard, worthACard, type GameMistake, type TacticCard } from '../lib/tacticCards';
+import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, inSessionOrder, isDueCard, LINE_VERSION, mistakeAt, needsLine, needsUpgrade, solutionLine, staleGameCard, worthACard, type GameMistake, type TacticCard } from '../lib/tacticCards';
 import { isOnlyMove, onlyMovesLine, type TopTwo } from '../lib/lineGain';
 import type { Position } from 'chessops/chess';
 import { puzzleStart } from '../lib/puzzle';
 import type { StoredGame } from '../lib/types';
-import { analyseOnce, cloudLines } from './engine';
+import { analyseInBackground, analyseOnce, cloudLines } from './engine';
+
+/** A Stockfish search, once: analyseOnce, or analyseInBackground for work done ahead. */
+type Search = typeof analyseOnce;
 
 /** The engine's best move in a position, and its evaluation (White's view): Lichess's cloud analysis, else here. */
-async function engineAt(key: string): Promise<{ best: string; eval: Score } | undefined> {
-  const lines = (await cloudLines(key).catch(() => undefined)) ?? (await analyseOnce(key, 16, 1));
+async function engineAt(key: string, search: Search = analyseOnce): Promise<{ best: string; eval: Score } | undefined> {
+  const lines = (await cloudLines(key).catch(() => undefined)) ?? (await search(key, 16, 1));
   const top = lines?.[0];
   return top?.moves[0] ? { best: top.moves[0], eval: { cp: top.eval.cp, mate: top.eval.mate } } : undefined;
 }
@@ -84,13 +87,13 @@ function keysOf(game: StoredGame): string[] {
 }
 
 /** What the engine hasn't looked at yet: the move to find before yours, their reply after it. */
-async function fillFromEngine(m: GameMistake, keys: string[]) {
+async function fillFromEngine(m: GameMistake, keys: string[], search: Search = analyseOnce) {
   if ((!m.best || !m.before) && keys[m.ply]) {
-    const e = await engineAt(keys[m.ply]);
+    const e = await engineAt(keys[m.ply], search);
     if (e) [m.best, m.before] = [m.best ?? e.best, m.before ?? e.eval];
   }
   if ((m.kind === 'punish' ? !m.reply || !m.after : !m.after) && keys[m.ply + 1]) {
-    const e = await engineAt(keys[m.ply + 1]);
+    const e = await engineAt(keys[m.ply + 1], search);
     if (e) [m.reply, m.after] = [m.reply ?? e.best, m.after ?? e.eval];
   }
 }
@@ -100,19 +103,31 @@ async function fillFromEngine(m: GameMistake, keys: string[]) {
  * where many moves held becomes their punishment to find — keeping its progress (saved). As it was if
  * its game is gone or the engine can't say.
  */
-export async function upgradeGameCard(card: TacticCard): Promise<TacticCard> {
+export async function upgradeGameCard(card: TacticCard, search: Search = analyseOnce): Promise<TacticCard> {
   const game = card.game && (await db.games.get(card.game.id));
   let next: TacticCard = { ...card, game: { ...card.game!, kind: 'best' } };
   if (game) {
     const m = mistakeAt(game, cardPly(card));
-    await fillFromEngine(m, keysOf(game)).catch(() => undefined);
-    if (cardReady(m)) {
-      const fresh = gameCard(game, m, card.createdAt);
-      next = { ...fresh, step: card.step, streak: card.streak, due: card.due, createdAt: card.createdAt, lastAt: card.lastAt, reason: card.reason, retired: card.retired };
-    }
+    await fillFromEngine(m, keysOf(game), search).catch(() => undefined);
+    if (cardReady(m)) next = gameCard(game, m, card.createdAt);
   }
-  await db.tacticCards.put(next);
-  return next;
+  // (With its progress as it is now: it may have been solved, or synced, while the engine looked.)
+  return saveOver(card.id, (now) => ({ ...next, step: now.step, streak: now.streak, due: now.due, createdAt: now.createdAt, lastAt: now.lastAt, reason: now.reason, retired: now.retired }), next);
+}
+
+/**
+ * A card brought up to date by `change`, from the one stored now — not the copy the engine started from,
+ * so what happened meanwhile (solved, synced from another device) stays. One deleted meanwhile (pruned)
+ * isn't brought back: `gone` is what to go on with.
+ */
+async function saveOver(id: string, change: (now: TacticCard) => TacticCard | undefined, gone: TacticCard): Promise<TacticCard> {
+  return db.transaction('rw', db.tacticCards, async () => {
+    const now = await db.tacticCards.get(id);
+    const next = now && change(now);
+    if (!now || !next) return now ?? gone;
+    await db.tacticCards.put(next);
+    return next;
+  });
 }
 
 /** How deep Stockfish looks here to judge a move of yours (deep enough for a trap a few moves on). */
@@ -177,24 +192,24 @@ export async function judgeAgainstBest(
 }
 
 /** The engine's line from `key` starting with `first`: Lichess's cloud analysis, else Stockfish after that move. */
-export async function engineLine(key: string, first: string): Promise<string[]> {
+export async function engineLine(key: string, first: string, search: Search = analyseOnce): Promise<string[]> {
   const pos = posFromFen(key);
   const r = pos && playUci(pos, first);
   if (!r) return [first];
   const cloud = await cloudLines(key).catch(() => undefined);
   const hit = cloud?.find((l) => l.moves[0] === r.uci);
   if (hit && hit.moves.length >= 3) return hit.moves;
-  const after = (await cloudLines(r.key).catch(() => undefined))?.[0]?.moves ?? (await analyseOnce(r.key, 16, 1))[0]?.moves ?? [];
+  const after = (await cloudLines(r.key).catch(() => undefined))?.[0]?.moves ?? (await search(r.key, 16, 1))[0]?.moves ?? [];
   return [r.uci, ...after];
 }
 
 /** The engine's two best moves in a position: Lichess's cloud analysis, else Stockfish here. */
-async function topTwo(pos: Position): Promise<TopTwo | undefined> {
+async function topTwo(pos: Position, search: Search = analyseOnce): Promise<TopTwo | undefined> {
   const key = keyOf(pos);
   let n = 0;
   for (const d of legalDests(pos).values()) n += d.length;
   const cloud = await cloudLines(key).catch(() => undefined);
-  const lines = cloud && (cloud.length >= 2 || n < 2) ? cloud : await analyseOnce(key, 16, 2);
+  const lines = cloud && (cloud.length >= 2 || n < 2) ? cloud : await search(key, 16, 2);
   const [a, b] = lines;
   if (!a?.moves[0]) return undefined;
   return { best: { uci: a.moves[0], cp: a.eval.cp, mate: a.eval.mate }, ...(b ? { second: { cp: b.eval.cp, mate: b.eval.mate } } : {}) };
@@ -218,26 +233,88 @@ export async function onlyMoveIn(pos: Position): Promise<{ uci: string; best: Sc
  * follow-up (25...Qb1+ 26.Kh2 Qf5). Done once per card (saved); as it was if the
  * engine can't say.
  */
-export async function withSolutionLine(card: TacticCard): Promise<TacticCard> {
+export async function withSolutionLine(card: TacticCard, search: Search = analyseOnce): Promise<TacticCard> {
   if (!needsLine(card)) return card;
   const start = puzzleStart(card.puzzle);
   const first = card.puzzle.puzzle.solution[0];
   if (!start || !first) return card;
   let line: string[];
   try {
-    line = solutionLine(start.pos, await engineLine(keyOf(start.pos), first));
+    line = solutionLine(start.pos, await engineLine(keyOf(start.pos), first, search));
     if (!line.length || line[0] !== first) line = [first];
-    line = await onlyMovesLine(start.pos, line, topTwo);
+    line = await onlyMovesLine(start.pos, line, (pos) => topTwo(pos, search));
   } catch {
     return card;
   }
-  const next: TacticCard = { ...card, puzzle: { ...card.puzzle, puzzle: { ...card.puzzle.puzzle, solution: line } }, game: { ...card.game!, lineChecked: LINE_VERSION } };
-  await db.tacticCards.put(next);
-  return next;
+  const withLine = (c: TacticCard): TacticCard => ({ ...c, puzzle: { ...c.puzzle, puzzle: { ...c.puzzle.puzzle, solution: line } }, game: { ...c.game!, lineChecked: LINE_VERSION } });
+  // (Only onto the same position and first move: a card sorted again meanwhile is another puzzle.)
+  const same = (c: TacticCard) => !!c.game && c.puzzle.puzzle.initialPly === card.puzzle.puzzle.initialPly && c.puzzle.puzzle.solution[0] === first;
+  return saveOver(card.id, (now) => (same(now) ? withLine(now) : undefined), withLine(card));
+}
+
+/*
+ * Your game mistakes made ready ahead (sorted by today's rules, with the engine's whole line: some
+ * Stockfish searches each, seconds on a phone), so a session of them goes from one position straight to
+ * the next: while you solve one, the next ones get ready, on the review's own Stockfish. Each card once,
+ * however many ask for it.
+ */
+const preparing = new Map<string, Promise<TacticCard>>();
+/** Made ready since the app opened, as far as the engine could (what's stored may not have caught up yet). */
+const prepared = new Map<string, TacticCard>();
+
+/** The card as it's to be solved, if there's nothing (more) to do for it; else undefined. */
+export function readyGameCard(card: TacticCard): TacticCard | undefined {
+  return !needsUpgrade(card) && !needsLine(card) ? card : prepared.get(card.id);
 }
 
 /** A game card ready to solve: sorted by today's rules, with the engine's whole line. */
-export async function prepareGameCard(card: TacticCard): Promise<TacticCard> {
-  const sorted = needsUpgrade(card) ? await upgradeGameCard(card) : card;
-  return withSolutionLine(sorted);
+export function prepareGameCard(card: TacticCard): Promise<TacticCard> {
+  const ready = readyGameCard(card);
+  if (ready) return Promise.resolve(ready);
+  let p = preparing.get(card.id);
+  if (!p) {
+    p = (async () => {
+      const sorted = needsUpgrade(card) ? await upgradeGameCard(card, analyseInBackground) : card;
+      const c = await withSolutionLine(sorted, analyseInBackground);
+      prepared.set(card.id, c);
+      return c;
+    })().finally(() => preparing.delete(card.id));
+    preparing.set(card.id, p);
+  }
+  return p;
+}
+
+/**
+ * How many cards ahead are made ready: enough to keep ahead of your solving (a card takes a few
+ * searches), few enough that the review's Stockfish isn't kept busy for long if you open a game's review.
+ */
+export const READY_AHEAD = 3;
+/** What's still to make ready, in order, and whether that's under way. */
+let ahead: TacticCard[] = [];
+let working = false;
+
+/**
+ * Makes the first few of these game cards (READY_AHEAD) ready, one after another, in this order (the order
+ * they'll be solved in), in the background. A later call takes over with its own list: what's on screen
+ * now goes first.
+ */
+export function prepareGameCards(cards: readonly TacticCard[]): void {
+  ahead = cards.slice(0, READY_AHEAD).filter((c) => c.source === 'game' && !readyGameCard(c));
+  if (working || !ahead.length) return;
+  working = true;
+  void (async () => {
+    for (let c = ahead.shift(); c; c = ahead.shift()) await prepareGameCard(c).catch(() => undefined);
+    working = false;
+  })();
+}
+
+/**
+ * The game mistakes due now made ready ahead, on the way to a session of them (the Games tab, Win back):
+ * in the order a session takes them, one game's first when it's that game's page.
+ */
+export async function prepareDueGameCards(gameId?: string): Promise<void> {
+  const now = Date.now();
+  const due = inSessionOrder((await db.tacticCards.where('due').belowOrEqual(now).toArray()).filter((c) => c.source === 'game' && isDueCard(c, now)));
+  const its = (c: TacticCard) => c.game?.id === gameId;
+  prepareGameCards(gameId ? [...due.filter(its), ...due.filter((c) => !its(c))] : due);
 }

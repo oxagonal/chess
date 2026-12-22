@@ -285,13 +285,31 @@ export function analysePosition(key: string, depth: number, multiPv: number, rep
 
 /**
  * Stockfish's best `multiPv` lines at `depth`, once (no cloud): for background work like the coverage
- * run's sharpness checks. Resolves with [] if another search takes the engine over first.
+ * run's sharpness checks. Resolves with [] if another search takes the engine over first, or Stockfish
+ * won't start.
  */
-export async function analyseOnce(key: string, depth: number, multiPv: number, searchMoves?: string[]): Promise<EngineLine[]> {
+export function analyseOnce(key: string, depth: number, multiPv: number, searchMoves?: string[]): Promise<EngineLine[]> {
+  return searchOnce(engine, key, depth, multiPv, searchMoves);
+}
+
+/**
+ * analyseOnce on the review's own Stockfish, for work done ahead in the background (the next positions of
+ * your game mistakes, made ready while you solve one): it never stops the Stockfish box's search, nor makes
+ * a move of yours that's being judged wait behind it. Same answers, same cache.
+ */
+export async function analyseInBackground(key: string, depth: number, multiPv: number, searchMoves?: string[]): Promise<EngineLine[]> {
+  try {
+    return await searchOnce(reviewEngine, key, depth, multiPv, searchMoves);
+  } finally {
+    reviewEngine.releaseWhenIdle(30_000);
+  }
+}
+
+async function searchOnce(sf: Stockfish, key: string, depth: number, multiPv: number, searchMoves?: string[]): Promise<EngineLine[]> {
   const cacheKey = `${key}|${depth}|${multiPv}|${searchMoves?.join(',') ?? ''}`;
   const cached = localCache.get(cacheKey);
   if (cached) return cached;
-  const lines = await new Promise<EngineLine[]>((resolve) => void engine.analyse({ fen: `${key} 0 1`, multiPv, depth, resolve, onUpdate: () => {}, keep: true, searchMoves }));
+  const lines = await new Promise<EngineLine[]>((resolve) => void sf.analyse({ fen: `${key} 0 1`, multiPv, depth, resolve, onUpdate: () => {}, keep: true, searchMoves }).catch(() => resolve([])));
   if (lines.length) localCache.set(cacheKey, lines);
   return lines;
 }

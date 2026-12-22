@@ -117,6 +117,9 @@ export function reviewed(card: TacticCard, ok: boolean, now: number): TacticCard
 
 export const isDueCard = (c: TacticCard, now: number) => !c.retired && c.due <= now;
 
+/** Cards in the order a session takes them: the mistakes you tried to find a better move for in a review and missed first, else as they come. */
+export const inSessionOrder = (cards: readonly TacticCard[]) => [...cards].sort((x, y) => Number(!!y.game?.missed) - Number(!!x.game?.missed));
+
 /** A mistake of yours in a game worth bringing back. */
 export interface GameMistake {
   /** The move's index in the game. */

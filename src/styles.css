@@ -658,6 +658,9 @@ button.chip:hover:not(:disabled) { background: var(--border); }
 .pz-session .puzzle-block-bar .badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pz-live > .pz-session > .block-track { height: 5px; margin-top: -2px; }
 .pz-toolbar { flex: none; min-height: 32px; margin-bottom: 6px; }
+/* "Getting the next position ready…" only when there's a wait: a position made ready ahead comes on at once, without the words flashing up. */
+.pz-wait { animation: pz-wait-in 0s 0.4s both; }
+@keyframes pz-wait-in { from { visibility: hidden; } to { visibility: visible; } }
 .pz-toolbar, .puzzle-block-bar { gap: 8px; }
 .puzzle-block-bar > b, .pz-toolbar > b { white-space: nowrap; }
 .puzzle-block-bar > .btn, .pz-toolbar > .btn { flex: none; padding-left: 8px; padding-right: 10px; }

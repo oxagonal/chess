@@ -42,6 +42,7 @@ import {
 import { saveThought } from '../components/ThreeWhys';
 import { reviewHref } from '../components/NextGameToReview';
 import { gameScope } from '../services/exercises';
+import { prepareDueGameCards } from '../services/tactics';
 
 const DAY = 86_400_000;
 /** Games looked at: the last few weeks (the tally is this month's; where the points went, the last 200 analyzed). */
@@ -83,6 +84,10 @@ export function WinBackCard() {
 export function WinBackPage({ route }: PageProps) {
   const s = useSettings();
   const id = route.path[1];
+  // The moments due made ready ahead (this game's first), so Solve goes straight from one to the next.
+  useEffect(() => {
+    if (s.winBackBeta) void prepareDueGameCards(id);
+  }, [s.winBackBeta, id]);
   if (!s.loaded) return null;
   if (!s.winBackBeta)
     return (
