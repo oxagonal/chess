@@ -39,6 +39,7 @@ import {
   blockInProgress,
   blockOver,
   getBlock,
+  inScope,
   keepBlockState,
   MODE_LABEL,
   PUZZLE_MODES,
@@ -94,15 +95,30 @@ type RunOrBlock = 'run' | 'block';
  * A block of puzzles on its own screen. Tactics (#/puzzles?go=…) and your games' mistakes on the
  * Games tab (#/mistakes) both use it, each with its own address and way back.
  */
-export function PuzzleSessionPage({ mode, start, as, page, back: to }: { mode: PuzzleMode; start: boolean; as?: RunOrBlock; page: string; back: { href: string; label: string } }) {
+export function PuzzleSessionPage({
+  mode,
+  start,
+  as,
+  scope,
+  page,
+  back: to,
+}: {
+  mode: PuzzleMode;
+  start: boolean;
+  as?: RunOrBlock;
+  /** Your game mistakes kept to one game's, or one of them (from its Win back page): see inScope. */
+  scope?: string;
+  page: string;
+  back: { href: string; label: string };
+}) {
   useState(() => {
     const b = getBlock();
-    if (start && b && (blockOver(b) || b.mode !== mode)) setBlock(null, true);
+    if (start && b && (blockOver(b) || b.mode !== mode || (b.scope ?? '') !== (scope ?? ''))) setBlock(null, true);
   });
   // (Then the address is the block's own, the one to come back to.)
   useEffect(() => {
-    if (start) replaceHash(page === 'puzzles' ? href('puzzles', { go: mode }) : href(page));
-  }, [start, mode, page]);
+    if (start) replaceHash(page === 'puzzles' ? href('puzzles', { go: mode }) : href(page, scope ? { only: scope } : undefined));
+  }, [start, mode, page, scope]);
   const settings = useSettings();
   const phone = useMediaQuery(PHONE_QUERY);
   // The way back at the top-left, as on every board screen (full screen on a phone: no tab bar).
@@ -119,7 +135,7 @@ export function PuzzleSessionPage({ mode, start, as, page, back: to }: { mode: P
   return (
     <div className={`col puzzles ${phone ? 'phone' : ''}`} style={phone ? undefined : { gap: 14 }}>
       <div className="pz-live">
-        <PuzzleSession key={`${mode}|${settings.puzzleAngle}`} mode={mode} as={as} onGlicko={(g) => (lastGlicko = g)} back={back} />
+        <PuzzleSession key={`${mode}|${settings.puzzleAngle}|${scope ?? ''}`} mode={mode} as={as} scope={scope} onGlicko={(g) => (lastGlicko = g)} back={back} />
       </div>
     </div>
   );
@@ -518,7 +534,7 @@ const MAX_BATCH = 50;
  */
 const reachFor = new Map<string, number>();
 
-function PuzzleSession({ mode, as, onGlicko, back }: { mode: PuzzleMode; as?: RunOrBlock; onGlicko: (g: Glicko) => void; back: ReactNode }) {
+function PuzzleSession({ mode, as, scope, onGlicko, back }: { mode: PuzzleMode; as?: RunOrBlock; scope?: string; onGlicko: (g: Glicko) => void; back: ReactNode }) {
   const settings = useSettings();
   /** Only what's due to solve again (no new puzzles from Lichess). */
   const cardsOnly = mode === 'games' || mode === 'missed';
@@ -527,7 +543,7 @@ function PuzzleSession({ mode, as, onGlicko, back }: { mode: PuzzleMode; as?: Ru
   // your line and its time), and Lichess's next ones.
   const [kept] = useState(() => {
     const b = getBlock();
-    const other = !!b && (b.mode !== mode || (!cardsOnly && !!as && !!b.run !== (as === 'run')));
+    const other = !!b && (b.mode !== mode || (b.scope ?? '') !== (scope ?? '') || (!cardsOnly && !!as && !!b.run !== (as === 'run')));
     if (other) setBlock(null, true);
     // (As it was now: the block's puzzle on the board is kept in place as it changes.)
     return b && !other ? { ...b, current: b.current && { ...b.current } } : undefined;
@@ -696,18 +712,20 @@ function PuzzleSession({ mode, as, onGlicko, back }: { mode: PuzzleMode; as?: Ru
       }
       setResult(undefined);
       if (!getBlock())
-        setBlock({ mode, size: isRun ? RUN_CAP : size, startedAt: Date.now(), attempts: [], resumeAt: 0, stage: 'solve', ...(isRun ? { run: true, strikes: settings.runStrikes } : {}) });
+        setBlock({ mode, size: isRun ? RUN_CAP : size, startedAt: Date.now(), attempts: [], resumeAt: 0, stage: 'solve', ...(isRun ? { run: true, strikes: settings.runStrikes } : {}), ...(scope ? { scope } : {}) });
       setCur({ puzzle: p, startedAt: Date.now(), card, ...(lv ? { level: lv } : {}) });
       clock.reset();
     },
-    [clock, settings.puzzleBlock, settings.runStrikes, mode, isRun, drop],
+    [clock, settings.puzzleBlock, settings.runStrikes, mode, isRun, drop, scope],
   );
   // Puzzles you missed before and your games' mistakes, due to solve again: mixed in, every other
   // puzzle (or only them, or none).
   const due = useLiveQuery(
     async () =>
-      mode === 'new' ? [] : (await db.tacticCards.where('due').belowOrEqual(Date.now()).toArray()).filter((c) => isDueCard(c, Date.now()) && (c.source === 'game') === (mode === 'games')),
-    [mode],
+      mode === 'new'
+        ? []
+        : (await db.tacticCards.where('due').belowOrEqual(Date.now()).toArray()).filter((c) => isDueCard(c, Date.now()) && (c.source === 'game') === (mode === 'games') && inScope(c.id, scope)),
+    [mode, scope],
   );
   // (Picked up again: the cards already done in this block, and whether the last one was a card.)
   const doneCards = useRef(new Set<string>(kept?.attempts.flatMap((a) => (a.card ? [a.card.id] : [])) ?? []));
@@ -885,8 +903,14 @@ function PuzzleSession({ mode, as, onGlicko, back }: { mode: PuzzleMode; as?: Ru
       <>
         {bar}
         <div className="panel col" style={{ gap: 10 }}>
-          <b>Nothing to solve again here today.</b>
-          <span className="muted small">{mode === 'games' ? 'Mistakes from the games you review come back here the next day, then spaced out.' : 'Puzzles you miss come back here the next day, then spaced out.'}</span>
+          <b>{scope ? 'Nothing from this game is due now.' : 'Nothing to solve again here today.'}</b>
+          <span className="muted small">
+            {scope
+              ? 'Its slips come back spaced out: its Win back page says when.'
+              : mode === 'games'
+                ? 'Mistakes from the games you review come back here the next day, then spaced out.'
+                : 'Puzzles you miss come back here the next day, then spaced out.'}
+          </span>
           <div className="row">
             <a className="btn primary small" href={href('puzzles', { go: 'new' })}>
               New puzzles instead

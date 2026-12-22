@@ -4,7 +4,7 @@ import { MoveTree, restoreTree, snapshotTree } from '../lib/moveTree';
 import { ENDGAME_DRILLS } from '../data/endgames';
 import { newProgress } from '../lib/endgame';
 import type { LichessPuzzle } from '../lib/puzzle';
-import { currentExercise, endgameDue, keepDrill, setBlock, startPuzzlesHref, type Block, type DrillSnapshot } from '../services/exercises';
+import { currentExercise, endgameDue, gameScope, inScope, keepDrill, puzzleBlockHref, setBlock, startPuzzlesHref, type Block, type DrillSnapshot } from '../services/exercises';
 
 const DAY = 86_400_000;
 
@@ -118,5 +118,16 @@ describe('picking up where you were in the Exercises', () => {
     expect(currentExercise()).toEqual({ href: '#/puzzles?go=missed', label: 'Puzzles you missed: puzzle 1 of 5', left: 5 });
     setBlock(null);
     keepDrill(null);
+  });
+});
+
+describe('one game’s mistakes (from its Win back page)', () => {
+  it('keeps a block to the game’s cards, or to one of them, whatever colons the game’s id has', () => {
+    const scope = gameScope('chesscom:5f57f106-f9e2');
+    expect([inScope('g:chesscom:5f57f106-f9e2:19', scope), inScope('g:chesscom:5f57f106-f9e2:27', scope), inScope('g:lichess:abc:19', scope), inScope('p:00Abc', undefined)]).toEqual([true, true, false, true]);
+    expect([inScope('g:chesscom:5f57f106-f9e2:19', `${scope}:19`), inScope('g:chesscom:5f57f106-f9e2:190', `${scope}:19`)]).toEqual([true, false]);
+    // Carried on from Home: on the mistakes page, kept to the game.
+    expect(puzzleBlockHref('games', scope)).toBe('#/mistakes?only=g%3Achesscom%3A5f57f106-f9e2');
+    expect(puzzleBlockHref('games')).toBe('#/puzzles?go=games');
   });
 });

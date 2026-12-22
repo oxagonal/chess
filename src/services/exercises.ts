@@ -26,15 +26,23 @@ export type PuzzleMode = 'all' | 'games' | 'missed' | 'new';
 export const PUZZLE_MODES: PuzzleMode[] = ['all', 'games', 'missed', 'new'];
 export const MODE_LABEL: Record<PuzzleMode, string> = { all: "Today's puzzles", games: 'Your game mistakes', missed: 'Puzzles you missed', new: 'New puzzles' };
 
-/** A block of that kind: carries on the one under way (same kind), or starts one. */
-export const puzzleBlockHref = (mode: PuzzleMode = 'all') => href('puzzles', { go: mode });
+/**
+ * A block of that kind: carries on the one under way (same kind), or starts one. `scope`: one game's mistakes (or
+ * one of them), from its Win back page: on the Games tab's mistakes page, kept to them (see inScope).
+ */
+export const puzzleBlockHref = (mode: PuzzleMode = 'all', scope?: string) => (scope ? href('mistakes', { only: scope }) : href('puzzles', { go: mode }));
+
+/** A game's mistakes as a block's scope (`g:<game id>`), or one of them (its card's id). */
+export const gameScope = (gameId: string) => `g:${gameId}`;
+/** A card in a block's scope: the scope's own card, or one of the game's. */
+export const inScope = (cardId: string, scope: string | undefined) => !scope || cardId === scope || cardId.startsWith(`${scope}:`);
 /**
  * Today's block, straight away: carries on the block under way (of any kind), else starts a new one of
  * today's mix. A finished block's summary isn't shown again (`start=1`).
  */
 export const startPuzzlesHref = () => {
   const b = blockInProgress();
-  return b ? puzzleBlockHref(b.mode) : href('puzzles', { go: 'all', start: '1' });
+  return b ? puzzleBlockHref(b.mode, b.scope) : href('puzzles', { go: 'all', start: '1' });
 };
 /** The next endgame drill: what's due (your games' first), else the next classic you haven't done. */
 export const nextEndgameHref = () => href('endgames', { drill: 'next' });
@@ -130,6 +138,8 @@ export interface Block {
   strikes?: number;
   /** A run's puzzles still to come: the ids of its Lichess Puzzle Streak, in order. */
   streak?: string[];
+  /** Your game mistakes kept to one game's (or one of them): see inScope. */
+  scope?: string;
   /** Lichess's next puzzles for the angle they were asked for, by level. */
   queues?: { angle: string; byLevel: Partial<Record<PuzzleDifficulty, LichessPuzzle[]>> };
   touchedAt?: number;
@@ -256,8 +266,8 @@ export function currentExercise(): CurrentExercise | undefined {
   const b = blockInProgress();
   const d = currentDrill && !currentDrill.over ? currentDrill : undefined;
   const block: CurrentExercise | undefined = b && {
-    href: puzzleBlockHref(b.mode),
-    label: b.size === 1 ? `${MODE_LABEL[b.mode]}: one puzzle` : `${MODE_LABEL[b.mode]}: puzzle ${Math.min(b.size, b.attempts.length + 1)} of ${b.size}`,
+    href: puzzleBlockHref(b.mode, b.scope),
+    label: `${b.scope ? 'Winning back a game' : MODE_LABEL[b.mode]}: ${b.size === 1 ? 'one puzzle' : `puzzle ${Math.min(b.size, b.attempts.length + 1)} of ${b.size}`}`,
     left: b.size - b.attempts.length,
   };
   const drill: CurrentExercise | undefined = d && { href: endgameHref(d.id), label: `Endgame: ${d.variant?.title ?? d.title}` };

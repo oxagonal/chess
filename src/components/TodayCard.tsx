@@ -112,7 +112,7 @@ export function useToday(): TodayStep[] | undefined {
       time: tactics,
       action: 'Resume',
       next: block.run ? `Carry on with your run (${leftText})` : `Finish your block (${leftText})`,
-      href: puzzleBlockHref(block.mode),
+      href: puzzleBlockHref(block.mode, block.scope),
       choices: [],
       done: false,
       resume: true,

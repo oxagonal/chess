@@ -95,8 +95,13 @@ Downloading your games, and reviewing them.
   rule in the same games (par, dashed), with a sentence saying where you stand (under par, over, level, and whether
   it's going down) and *How to read it*. After *Done reviewing* in a game's review, a link goes back to its page
   here, and after a session of your game mistakes, *See what's won back now*.
-  A game's page says the one
-  thing to do next (review it; then how many of its slips are won back, with *Solve what's due* when some are), its
+  A game's page says what to do with it, as a checklist: review it (*Review* until you have); then win each slip
+  back its own way, with a dot per slip (empty, half for solved once, green for won back): solve it again, cold,
+  twice in a row a few days apart (*Solve these N now* runs a session of just this game's slips that are due, and
+  comes back here; or it says when the next one comes back), play an endgame out against Stockfish, say the result
+  with best play at an endgame slip, or, where there was nothing clear to find, answer its four questions in the
+  review (*Answer them*). Each slip's card says its own next step too (*Solve it* for just that one when it's due,
+  else when it's back, or *Play it out*). Then its
   win-chance graph (the game review's, drawn at the width it's shown at: White up, your slips amber with their moves beside them, gray where they don't count, your best find green, the opening dimmed; a tap on a dot goes to its card), what's left to win back (with the points dropped and the expected points, yours and your
   opponent's, in a line under it), what you did well (an only move you found), each slip with what came of it (and
   *See it in the review*, at that move), an

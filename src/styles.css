@@ -3176,6 +3176,15 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .wb-next > .btn { align-self: flex-start; }
 .wb-spark { display: block; width: 100%; }
 .evalgraph.wb-graph { margin-top: 0; }
+.wb-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.wb-steps > li { padding-left: 2px; }
+.wb-steps > li > .btn { margin-top: 6px; }
+.wb-steps > li.done { color: var(--muted); }
+.wb-steps > li.done::marker { content: '✓  '; color: var(--accent); }
+.wb-dots { display: inline-flex; gap: 4px; }
+.wb-dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--warn); }
+.wb-dot.once { background: linear-gradient(90deg, var(--warn) 50%, transparent 50%); }
+.wb-dot.won { background: var(--accent); border-color: var(--accent); }
 .wb-spark { height: 72px; }
 /* The par chart: the line, its top and bottom values at the left edge. */
 .wb-chart { position: relative; padding-left: 34px; }

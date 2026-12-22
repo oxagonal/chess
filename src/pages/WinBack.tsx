@@ -41,6 +41,7 @@ import {
 } from '../lib/winback';
 import { saveThought } from '../components/ThreeWhys';
 import { reviewHref } from '../components/NextGameToReview';
+import { gameScope } from '../services/exercises';
 
 const DAY = 86_400_000;
 /** Games looked at: the last few weeks (the tally is this month's; where the points went, the last 200 analyzed). */
@@ -107,6 +108,16 @@ function stateOf(game: StoredGame, slip: Slip, cards: Map<string, TacticCard>, e
 
 /** All four questions answered at a moment (skipping doesn't count). */
 const answered = (t: MomentThought | undefined) => !!t && !!t.note?.trim() && !!t.wrong?.trim() && !!t.works?.trim() && !!t.next?.trim();
+
+/** When a card comes back, in words: "tomorrow", "on Friday", "on 28 Dec". */
+function backOn(t: number, now: number): string {
+  const day = (x: number) => new Date(x).setHours(0, 0, 0, 0);
+  const days = Math.round((day(t) - day(now)) / DAY);
+  if (days <= 0) return 'later today';
+  if (days === 1) return 'tomorrow';
+  if (days < 7) return `on ${new Date(t).toLocaleDateString(undefined, { weekday: 'long' })}`;
+  return `on ${new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}`;
+}
 
 const resultWord = (g: StoredGame) => (scoreOf(g) === 1 ? 'Won' : scoreOf(g) === 0.5 ? 'Drew' : scoreOf(g) === 0 ? 'Lost' : 'Unfinished');
 
@@ -496,12 +507,27 @@ function WinBackGame({ id }: { id: string }) {
   const states = new Map(points.slips.map((sl) => [sl.ply, stateOf(game, sl, cards, endgames)]));
   const wonCount = counted.filter((sl) => states.get(sl.ply)?.state === 'won').length;
   const now = Date.now();
-  const dueNow = counted.filter((sl) => {
-    const st = states.get(sl.ply);
-    return st && st.state !== 'won' && st.due !== undefined && st.due <= now;
-  }).length;
+  // How each counted slip is won back: its card (solved cold twice), the game's endgame drill (played out), or
+  // (nothing clear to find) its four questions answered in the review.
+  const left = counted.filter((sl) => states.get(sl.ply)?.state !== 'won');
+  const withCard = left.filter((sl) => cards.has(`g:${game.id}:${sl.ply}`));
+  const dueCards = withCard.filter((sl) => (states.get(sl.ply)?.due ?? Infinity) <= now);
+  const drills = left.filter((sl) => !cards.has(`g:${game.id}:${sl.ply}`) && states.get(sl.ply)?.drill);
+  const toAnswer = left.filter((sl) => states.get(sl.ply)?.state === 'none');
+  const resultsLeft = counted.filter((sl) => sl.phase === 'endgame' && !game.thinking?.[String(sl.ply)]?.result);
+  const nextBack = Math.min(...[...withCard, ...drills].map((sl) => states.get(sl.ply)?.due ?? Infinity).filter((d) => d > now));
   const doneWell = bestFind(game, replay, points);
-  // What's next for this game: one thing to do (review it, then solve its slips as they come due).
+  const moves = (slips: Slip[]) =>
+    slips.map((sl, i) => (
+      <span key={sl.ply}>
+        {i > 0 && (i === slips.length - 1 ? ' and ' : ', ')}
+        <button className="linklike mono" onClick={() => document.getElementById(`wb-slip-${sl.ply}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+          {moveNumberPrefix(sl.ply, true)}
+          {game.sans[sl.ply]}
+        </button>
+      </span>
+    ));
+  // What's next for this game, as a checklist: review it, then win each slip back its own way.
   const next = !game.reviewedAt ? (
     <div className="panel col wb-next">
       <b>Next: review this game</b>
@@ -514,21 +540,51 @@ function WinBackGame({ id }: { id: string }) {
     </div>
   ) : !counted.length ? null : wonCount === counted.length ? (
     <div className="panel wb-next">
-      <b>All {counted.length === 1 ? 'of it' : counted.length} won back.</b>
+      <b>All {counted.length === 1 ? 'of it' : counted.length} won back ✓</b>
     </div>
   ) : (
-    <div className="panel col wb-next">
-      <b>
-        {wonCount} of {counted.length} slip{counted.length === 1 ? '' : 's'} won back
-      </b>
-      <span className="small muted">
-        Each comes back as a card; solve it cold twice in a row and its points are won back.{dueNow ? '' : ' None due today.'}
-      </span>
-      {dueNow > 0 && (
-        <a className="btn primary" href={href('mistakes', { start: '1' })}>
-          Solve what's due
-        </a>
-      )}
+    <div className="panel col wb-next" style={{ gap: 8 }}>
+      <div className="row" style={{ gap: 10 }}>
+        <b>
+          Winning this game back: {wonCount} of {counted.length}
+        </b>
+        <span className="wb-dots" aria-hidden="true">
+          {counted.map((sl) => (
+            <span key={sl.ply} className={`wb-dot ${states.get(sl.ply)?.state ?? 'none'}`} />
+          ))}
+        </span>
+      </div>
+      <ol className="wb-steps">
+        <li className="done">Reviewed: a better move at each slip, and what you'll do next time.</li>
+        {(withCard.length > 0 || drills.length > 0) && (
+          <li>
+            <div>
+              Solve each slip again, cold, twice in a row, a few days apart: then its points are won back.{' '}
+              {dueCards.length ? (
+                <b>{dueCards.length === withCard.length ? (withCard.length === 1 ? 'Due now.' : 'All due now.') : `${dueCards.length} due now:`}</b>
+              ) : Number.isFinite(nextBack) ? (
+                <span className="muted">Nothing due now: the next comes back {backOn(nextBack, now)}.</span>
+              ) : null}
+              {dueCards.length > 0 && dueCards.length < withCard.length && <> {moves(dueCards)}.</>}
+            </div>
+            {dueCards.length > 0 && (
+              <a className="btn primary small" href={href('mistakes', { start: '1', only: gameScope(game.id) })}>
+                Solve {dueCards.length === 1 ? 'it' : `these ${dueCards.length}`} now
+              </a>
+            )}
+            {drills.length > 0 && <div className="small">{moves(drills)}: play the endgame out against Stockfish (on its card below).</div>}
+          </li>
+        )}
+        {resultsLeft.length > 0 && <li>Say the result with best play at {moves(resultsLeft)} (on its card below).</li>}
+        {toAnswer.length > 0 && (
+          <li>
+            Nothing clear to find at {moves(toAnswer)}: answer its four questions in the review to win it back.{' '}
+            <a className="small" href={href(`games/${encodeURIComponent(game.id)}`, { ply: String(toAnswer[0].ply) })}>
+              Answer them
+            </a>
+          </li>
+        )}
+      </ol>
     </div>
   );
   return (
@@ -623,20 +679,25 @@ function SlipCard({ game, replay, slip, turning, st }: { game: StoredGame; repla
   const j = judge(slip.value * 100);
   const best = replay.review?.best[slip.ply] ?? undefined;
   const result = winFor(slip.before, game.userColor) >= 70 ? 'win' : 'draw';
+  const now = Date.now();
+  const due = st.due !== undefined && st.due <= now;
+  const when = st.due === undefined ? '' : due ? 'due now' : `back ${backOn(st.due, now)}`;
   const status =
     st.state === 'won'
       ? st.byAnswers
-        ? 'Won back: its questions answered'
-        : 'Won back'
-      : st.state === 'once'
-        ? `Solved cold 1 of 2${st.due ? ` · back ${new Date(st.due).toLocaleDateString()}` : ''}`
-        : st.state === 'open'
-          ? `A card${st.due ? ` · due ${new Date(st.due).toLocaleDateString()}` : ''}`
-          : slip.counts
-            ? game.reviewedAt
-              ? 'Nothing clear to find here, so no card: answer its four questions in the review to win it back'
-              : 'Becomes a card when you finish reviewing'
-            : '';
+        ? '✓ Won back: its questions answered'
+        : '✓ Won back'
+      : st.drill
+        ? `Play the endgame out against Stockfish${when ? ` · ${when}` : ''}`
+        : st.state === 'once'
+          ? `Solved cold 1 of 2 · ${when}`
+          : st.state === 'open'
+            ? `Solve it cold: 0 of 2 · ${when}`
+            : slip.counts
+              ? game.reviewedAt
+                ? 'Nothing clear to find here, so no card: answer its four questions in the review to win it back'
+                : 'Becomes a card when you finish reviewing'
+              : '';
   return (
     <div className="panel col wb-slip" id={`wb-slip-${slip.ply}`} style={{ gap: 4 }}>
       <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
@@ -675,13 +736,19 @@ function SlipCard({ game, replay, slip, turning, st }: { game: StoredGame; repla
       )}
       {t?.next && <div className="wb-note">Next time I will: {t.next}</div>}
       <div className="row small" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
-        <span className="muted">{status}</span>
+        <span className={st.state === 'won' ? 'good-text' : due ? '' : 'muted'}>{status}</span>
+        <span className="spacer" />
         <a className="small" href={href(`games/${encodeURIComponent(game.id)}`, { ply: String(slip.ply) })}>
           See it in the review
         </a>
+        {st.state !== 'won' && due && !st.drill && (
+          <a className="btn small primary" href={href('mistakes', { start: '1', only: `${gameScope(game.id)}:${slip.ply}` })}>
+            Solve it
+          </a>
+        )}
         {st.drill && (
-          <a className="btn small" href={href('endgames', { drill: st.drill })}>
-            Play it out (optional)
+          <a className={`btn small ${due && st.state !== 'won' ? 'primary' : ''}`} href={href('endgames', { drill: st.drill })}>
+            Play it out
           </a>
         )}
       </div>
