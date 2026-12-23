@@ -161,8 +161,24 @@ export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: 
  */
 function MistakeCards({ game }: { game: StoredGame }) {
   const have = useLiveQuery(() => db.tacticCards.where('id').startsWith(`g:${game.id}:`).count(), [game.id]);
-  if (have === undefined) return null;
   const possible = gameMistakes(game).length;
+  // A reviewed game's mistakes become cards by themselves (Done reviewing does it; a computer review that came
+  // later is caught here): asked once, and said plainly if Stockfish couldn't set them up.
+  const [adding, setAdding] = useState<'busy' | 'failed'>();
+  const add = () => {
+    setAdding('busy');
+    void addGameCards(game)
+      .catch(() => 0)
+      .then((n) => setAdding(n ? undefined : 'failed'));
+  };
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current || have !== 0 || !possible || !game.reviewedAt) return;
+    asked.current = true;
+    add();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [have, possible, game.reviewedAt]);
+  if (have === undefined) return null;
   if (have)
     return (
       <span className="muted small mistake-cards" title="In Solve again (Games tab, and Today's games part) from the next day, then further apart each time">
@@ -177,9 +193,14 @@ function MistakeCards({ game }: { game: StoredGame }) {
           : 'Run the computer review — or mark your mistakes with ? or ?? (right-click the move) — to bring them back as puzzles.'}
       </span>
     );
+  if (adding !== 'failed')
+    return <span className="muted small mistake-cards">Setting up your {possible === 1 ? 'mistake' : `${possible} mistakes`} to solve again…</span>;
   return (
-    <button className="small mistake-cards" onClick={() => void addGameCards(game)} title="Positions where you went wrong, to solve again from tomorrow">
-      ↻ Bring my {possible} mistakes back as puzzles
-    </button>
+    <span className="muted small mistake-cards">
+      Couldn't set up {possible === 1 ? 'your mistake' : `your ${possible} mistakes`} to solve again (Stockfish didn't answer).{' '}
+      <button className="linklike small" onClick={add}>
+        Try again
+      </button>
+    </span>
   );
 }

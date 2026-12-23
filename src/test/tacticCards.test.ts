@@ -275,3 +275,15 @@ describe('isOnlyMove', () => {
     expect(isOnlyMove({ best: { uci: 'e8f8', cp: -50 } })).toBe(false);
   });
 });
+
+describe('a move that ends the game', () => {
+  // Sam Loyd's ten-move stalemate: 10.Qe6 leaves Black no move.
+  const sans = 'e3 a5 Qh5 Ra6 Qxa5 h5 h4 Rah6 Qxc7 f6 Qxd7+ Kf7 Qxb7 Qd3 Qxb8 Qh7 Qxc8 Kg6 Qe6'.split(' ');
+  it('has no reply to punish it with, so its card is the better move to find', async () => {
+    const { endsTheGame, mistakeAt } = await import('../lib/tacticCards');
+    expect(endsTheGame({ sans }, 18)).toBe(true);
+    expect(endsTheGame({ sans }, 16)).toBe(false);
+    const game = { id: 'g', sans, userColor: 'white' } as unknown as Parameters<typeof mistakeAt>[0];
+    expect(mistakeAt(game, 18).kind).toBe('best');
+  });
+});

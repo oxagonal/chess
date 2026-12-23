@@ -218,12 +218,24 @@ export function mistakeAt(game: StoredGame, ply: number, kind?: GameMistake['kin
   const stoodOut = gap !== undefined ? gap >= ONLY_MOVE_GAP : before !== undefined && winFor(before, game.userColor) >= WAS_BETTER;
   return {
     ply,
-    kind: kind ?? (stoodOut ? 'best' : 'punish'),
+    // (A move that ended the game, such as a stalemate, has no reply to punish it with: find the better move instead.)
+    kind: kind ?? (stoodOut || endsTheGame(game, ply) ? 'best' : 'punish'),
     best: merged?.best[ply] ?? undefined,
     before,
     reply: merged?.best[ply + 1] ?? undefined,
     after: merged?.evals[ply + 1] ?? undefined,
   };
+}
+
+/** Your move at `ply` ended the game (stalemate, mate, nothing left to mate with): no reply comes after it. */
+export function endsTheGame(game: Pick<StoredGame, 'sans'>, ply: number): boolean {
+  let pos = startPos();
+  for (let i = 0; i <= ply && i < game.sans.length; i++) {
+    const r = playSan(pos, game.sans[i]);
+    if (!r) return false;
+    pos = r.pos;
+  }
+  return ply < game.sans.length && pos.isEnd();
 }
 
 /** The game's moves in standard UCI. */
