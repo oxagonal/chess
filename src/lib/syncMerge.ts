@@ -14,6 +14,7 @@ import type { Color } from './chess';
 import type { RepMove } from './types';
 import { mergeSettings } from './settingsMerge';
 import { cardIdOf, migrateCardRows } from './chapters';
+import { isStructureChapter } from './structurePractice';
 
 /**
  * Not scouted players' games (playerGames): tens of thousands of them (one player had 30,000) made
@@ -358,8 +359,9 @@ function danglingRows(merged: Snapshot, local: Snapshot, remote: Snapshot): [Syn
   for (const k of merged.cards.keys()) if (!known.has(k)) out.push(['cards', k]);
   const scopes = new Set(['white', 'black', ...reps.keys(), ...[...merged.collections.keys()].map((id) => `set:${id}`)]);
   for (const [k, c] of merged.coverage) if (!scopes.has(c.repId)) out.push(['coverage', k]);
-  // Model games of chapters that are gone.
-  for (const [k, g] of merged.modelGames) if (!reps.has(g.chapterId)) out.push(['modelGames', k]);
+  // Model games of chapters that are gone. (A pawn structure's games, from Positional and the library, have a
+  // structure for their "chapter": never gone.)
+  for (const [k, g] of merged.modelGames) if (!reps.has(g.chapterId) && !isStructureChapter(String(g.chapterId))) out.push(['modelGames', k]);
   return out;
 }
 

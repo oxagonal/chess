@@ -416,6 +416,14 @@ describe('model games in sync', () => {
     expect(result.deletes.modelGames).toEqual(['gone|g']);
     expect(result.doc.tables.modelGames.rows.map((r) => r.id)).toEqual(['kept|g']);
   });
+  it("keeps a pawn structure's model games (from Positional and the library): their chapter is a structure", () => {
+    const local = emptySnapshot();
+    const id = 'pos:white:e4.d4|lumbra:123';
+    local.modelGames.set(id, row('pos:white:e4.d4', 'lumbra:123'));
+    const result = mergeSync({ local, remote: null, base: null, now: 100 });
+    expect(result.deletes.modelGames ?? []).toEqual([]);
+    expect(result.doc.tables.modelGames.rows.map((r) => r.id)).toEqual([id]);
+  });
 });
 
 describe('a model game’s notes, from your course', () => {

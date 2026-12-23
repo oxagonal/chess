@@ -16,7 +16,7 @@ import { San } from '../components/PieceIcon';
 import { BAR_ICONS } from '../components/icons';
 import { useSettings } from '../db/settings';
 import { PHONE_QUERY, useActivityClock, useColorGraph, useMediaQuery } from '../hooks';
-import { structureOfChapter } from '../lib/structurePractice';
+import { isStructureChapter, structureOfChapter } from '../lib/structurePractice';
 import { saveNote, useStructureNote } from '../db/structureNotes';
 import { appendPlan, planIdeas, planOf } from '../lib/modelGames';
 import { checkGuess, engineLine, StopAsk, StopReveal, useStops } from '../components/ModelStops';
@@ -76,7 +76,8 @@ function ModelGameStudyPage({ id }: { id: string }) {
   if (game === null)
     return (
       <Empty>
-        This model game isn't here any more. <a href={scopeHref()}>Back to your repertoire</a>
+        This model game isn't here any more.{' '}
+        {isStructureChapter(id.split('|')[0]) ? <a href={href('positional')}>Back to Positional</a> : <a href={scopeHref()}>Back to your repertoire</a>}
       </Empty>
     );
   if (!game || chapter?.chapterId !== game.chapterId || !allLines) return <div className="muted">Loading…</div>;
