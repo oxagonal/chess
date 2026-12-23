@@ -235,9 +235,12 @@ function Paths({ data, session, block, next, puzzleBlock }: { data: GamesData; s
     };
   } else if (session && step?.kind === 'end') {
     const won = Math.max(0, data.won - session.wonAtStart);
+    // Solved once today: their points count when they're solved again, cold, on another day. (A mistake gone from once
+    // to won back moved its points out of `once`: added back here.)
+    const halfway = Math.max(0, data.once - session.onceAtStart + won);
     solve = {
       title: 'Solve again · done today',
-      line: [won > 0.005 ? `+${pointsText(won)} won back` : '', data.mistakesDue ? `${data.mistakesDue} more due` : data.nextBack ? `next back ${backOn(data.nextBack, data.now)}` : ''].filter(Boolean).join(' · ') || 'Nothing more due',
+      line: [won > 0.005 ? `+${pointsText(won)} won back` : '', halfway > 0.005 ? `+${pointsText(halfway)} halfway` : '', data.mistakesDue ? `${data.mistakesDue} more due` : data.nextBack ? `next back ${backOn(data.nextBack, data.now)}` : ''].filter(Boolean).join(' · ') || 'Nothing more due',
       go: data.mistakesDue
         ? {
             label: 'Another block',
@@ -680,6 +683,8 @@ export function SolveAgainPage() {
 function SessionEnd({ session, data }: { session: WinbackSession; data: GamesData }) {
   const now = data.now;
   const won = Math.max(0, data.won - session.wonAtStart);
+  // Solved once since the session started (see the Games tab's row): they count when solved again, on another day.
+  const halfway = Math.max(0, data.once - session.onceAtStart + won);
   const { solved, tried } = sessionSolved(session);
   const mine = data.cards.filter((c) => c.source === 'game' && !c.retired && (c.lastAt ?? 0) >= session.startedAt && c.due > now);
   const soonest = (xs: number[]) => xs.sort((a, b) => a - b)[0];
@@ -698,7 +703,12 @@ function SessionEnd({ session, data }: { session: WinbackSession; data: GamesDat
       <div className="panel col wb-today">
         <span className="wb-today-kicker">Solve again · done for today</span>
         <span className="wb-today-big">{won > 0.005 ? `+${pointsText(won)} won back` : tried ? `${solved} of ${tried} solved` : endgames.length ? `${plural(endgames.length, 'endgame')} played` : 'Nothing to solve'}</span>
-        {won <= 0.005 && solvedBack && <span className="small muted">The ones you solved are back {backOn(solvedBack, now)}: solve them then and their points count.</span>}
+        {halfway > 0.005 && (
+          <span className="small muted">
+            +{pointsText(halfway)} halfway: solved once{solvedBack ? `, back ${backOn(solvedBack, now)}` : ''}. Solve them again then and their points count as won back.
+          </span>
+        )}
+        {won <= 0.005 && halfway <= 0.005 && solvedBack && <span className="small muted">The ones you solved are back {backOn(solvedBack, now)}: solve them then and their points count.</span>}
         <div className="wb-stats">
           <div className="wb-stat">
             {tried ? (

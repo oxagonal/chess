@@ -117,7 +117,9 @@ Downloading your games, and reviewing them.
   mistakes, then 2 endgames to play out · about 11 min"); under way, how far it is and *Continue*; done, what it won
   back and *Another block* while more mistakes are due; with nothing due, when the next one is back. In an endgame of
   the session, Next goes on with the session (an endgame passed over before it was played waits for another day).
-  The end says what the session won back, the mistakes solved of those tried and when the misses are back, the
+  The end says what the session won back (a mistake's points count once it's solved cold twice in a row, on different
+  days) and what's halfway (solved once today: "+2.40 halfway", counted when they come back and are solved again;
+  the Games tab's row says both too), the mistakes solved of those tried and when the misses are back, the
   endgames played clean, *Done* (back to the Games tab), today's next part on Home's list with *Continue* (or the
   day's end), and *Another block (N more due)*. The session is kept on the device for the day it started.
   **Review a game** is the next picked game (see Game picks), with its points to win back, opened in the game review.
