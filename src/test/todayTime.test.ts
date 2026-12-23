@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { keepTodayCaps, setTodayMinutes, todayCaps, type TodayCaps } from '../services/todayTime';
+import { keepGoing, keepTodayCaps, setTodayMinutes, todayCaps, todayExtra, todayMinutes, type TodayCaps } from '../services/todayTime';
 
 const caps: TodayCaps = { puzzles: 6, mistakes: 5, reviews: 40, learn: 0, endgames: 0, recalls: 0, gameWaits: true };
 
@@ -22,5 +22,18 @@ describe('Time today', () => {
     setTodayMinutes(undefined);
     keepTodayCaps(caps);
     expect(todayCaps()).toBeUndefined();
+  });
+
+  it('keeps going after the session: a round fitted afresh, kept through a new time, ended by All', () => {
+    setTodayMinutes(undefined);
+    keepGoing(37);
+    expect([todayMinutes(), todayExtra(), todayCaps()]).toEqual([37, true, undefined]);
+    // Another time picked during the round: still the round, fitted again.
+    keepTodayCaps(caps);
+    setTodayMinutes(15);
+    expect([todayMinutes(), todayExtra(), todayCaps()]).toEqual([15, true, undefined]);
+    // The whole list: back to the day's plan.
+    setTodayMinutes(undefined);
+    expect(todayExtra()).toBe(false);
   });
 });

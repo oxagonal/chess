@@ -29,6 +29,8 @@ export interface TodayCaps {
 interface Kept {
   day: string;
   minutes?: number;
+  /** Keep going: a round after the day's session, fitted from what's still due rather than the day's plan. */
+  extra?: boolean;
   caps?: TodayCaps;
   mistakes?: number;
   gameEndgames?: number;
@@ -63,9 +65,22 @@ export function todayMinutes(): number | undefined {
   return read()?.minutes;
 }
 
-/** Today's time (undefined: the whole list). */
+/** Today's time (undefined: the whole list). Picked during a round after the session, it stays that round. */
 export function setTodayMinutes(minutes: number | undefined) {
-  write(minutes ? { day: dayOf(Date.now()), minutes } : undefined);
+  write(minutes ? { day: dayOf(Date.now()), minutes, ...(read()?.extra ? { extra: true } : {}) } : undefined);
+}
+
+/**
+ * Keep going (the day's session done, your daily goal not yet): another round of the three parts, fitted to
+ * `minutes` from now out of everything still due (Today's caps open up again).
+ */
+export function keepGoing(minutes: number) {
+  write({ day: dayOf(Date.now()), minutes, extra: true });
+}
+
+/** A round after the day's session is under way (Keep going). */
+export function todayExtra(): boolean {
+  return !!read()?.extra;
 }
 
 /** The block of game mistakes Today fitted to your time (undefined: your usual block). */

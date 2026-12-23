@@ -26,7 +26,7 @@ import { currentTrainSession } from '../services/trainSession';
 import { RUN_STRIKES, runCombo } from '../lib/puzzle';
 import type { TodayPosition } from '../lib/todayPosition';
 import { aboutMinutes, ENDGAME_CAP, estimate, finished, fitTo, gamesItems, openingsItems, planned, RECALL_CAP, tacticsItems, TIME_CHOICES, weekDays, type Items } from '../lib/dayParts';
-import { keepTodayCaps, keepTodayFit, setTodayMinutes, todayCaps, useTodayMinutes } from '../services/todayTime';
+import { keepGoing, keepTodayCaps, keepTodayFit, setTodayMinutes, todayCaps, todayExtra, useTodayMinutes } from '../services/todayTime';
 import {
   blockHref,
   blockInProgress,
@@ -211,16 +211,33 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
     // every part done would make room for another of it, and 15 minutes would become the whole list.
     let caps = todayCaps();
     if (!caps) {
-      const f = fitTo(minutes, {
-        puzzles: left(t0),
-        mistakes: left(m0),
-        gameEndgames: left(g0),
-        games: gameLeft,
-        reviews: focusKey === 'openings' ? left(o0.reviews) : 0,
-        learn: focusKey === 'openings' ? left(o0.learn) : 0,
-        endgames: focusKey === 'endgames' ? left(e0) : 0,
-        recalls: focusKey === 'positional' ? left(r0) : 0,
-      });
+      // Keep going (a round after the day's session): out of everything still due, not the day's plan; new puzzles
+      // never run out.
+      const extra = todayExtra();
+      const f = fitTo(
+        minutes,
+        extra
+          ? {
+              puzzles: Math.max(left(t0), 60),
+              mistakes: data.mistakes,
+              gameEndgames: data.gameEndgamesDue.length,
+              games: !data.noGames && toReview.length ? 1 : 0,
+              reviews: focusKey === 'openings' ? toTrain.all.due : 0,
+              learn: focusKey === 'openings' ? left(o0.learn) : 0,
+              endgames: focusKey === 'endgames' ? data.endgamesDue : 0,
+              recalls: focusKey === 'positional' ? data.notesDue : 0,
+            }
+          : {
+              puzzles: left(t0),
+              mistakes: left(m0),
+              gameEndgames: left(g0),
+              games: gameLeft,
+              reviews: focusKey === 'openings' ? left(o0.reviews) : 0,
+              learn: focusKey === 'openings' ? left(o0.learn) : 0,
+              endgames: focusKey === 'endgames' ? left(e0) : 0,
+              recalls: focusKey === 'positional' ? left(r0) : 0,
+            },
+      );
       caps = {
         puzzles: t0.done + f.puzzles,
         mistakes: m0.done + f.mistakes,
@@ -592,11 +609,27 @@ export function TodayCard({ onShown }: { onShown?: () => void } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown]);
   const allDone = !!steps && steps.every((s) => s.done || s.idle);
+  // Keep going: the round is fitted (Today's parts open up again), then straight on to its first part.
+  const [going, setGoing] = useState(false);
+  const keepGoingNow = (m: number) => {
+    keepGoing(m);
+    setGoing(true);
+  };
+  useEffect(() => {
+    if (!going || !steps) return;
+    const first = steps.find((s) => !s.done && !s.idle);
+    if (!first) return;
+    setGoing(false);
+    window.location.hash = first.href.replace(/^#/, '');
+  }, [going, steps]);
   const tomorrow = useTomorrow(allDone);
   if (!steps) return <div className="hero today-card" style={{ minHeight: 120 }} />;
   // Something you started and left comes first; else the first third not done yet.
   const next = steps.find((s) => s.resume) ?? steps.find((s) => !s.done && !s.idle);
   const started = steps.some((s) => s.done || s.time.done > 0 || (s.items?.done ?? 0) > 0);
+  // Your daily goal (the plan's minutes for today) against today's time, in minutes.
+  const goalMs = steps.reduce((t, s) => t + s.time.target, 0);
+  const goalLeft = Math.round((goalMs - steps.reduce((t, s) => t + s.time.done, 0)) / 60_000);
   return (
     <div className={`hero today-card ${allDone ? 'all-done' : ''}`} onClickCapture={noteLink}>
       <div className="today-head">
@@ -659,6 +692,19 @@ export function TodayCard({ onShown }: { onShown?: () => void } = {}) {
       ) : (
         <div className="today-done">
           <b>✓ Done for today</b>
+          {/* Short of your daily goal: another round, fitted to what's left of it (the app picks what's in it). */}
+          {goalLeft >= 5 ? (
+            <>
+              <span className="muted small">About {goalLeft} min to your daily goal of {fmtDuration(goalMs)}.</span>
+              <button className="btn primary today-go" onClick={() => keepGoingNow(goalLeft)}>
+                Keep going: {goalLeft} min →
+              </button>
+            </>
+          ) : (
+            <button className="linklike small" onClick={() => keepGoingNow(15)} title="Another round of the three parts, about 15 minutes, from what's still due">
+              More today? About 15 min
+            </button>
+          )}
           {tomorrow && <span className="muted small">{tomorrow}</span>}
           <span className="muted small">A day off doesn’t reset anything.</span>
         </div>

@@ -54,7 +54,11 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   the day), with what was done ("10 puzzles · 9 right", "9 of 10 solved again, 1 endgame played, 1 game reviewed", "7 moves reviewed")
   and *More puzzles*, *Another game* or the study topics as its "or" (a block or session still open is there to carry
   on with). With everything done, the card says so, what comes due tomorrow ("Tomorrow: 6 to solve again, 14 opening
-  moves due") and that a day off doesn't reset anything.
+  moves due") and that a day off doesn't reset anything. Done before your daily goal (the plan's minutes for today),
+  it offers **Keep going: N min** (the minutes left of the goal): one tap and the card fits another round of the
+  three parts to those minutes, out of everything still due (mistakes, opening moves, endgames, new puzzles) rather
+  than the day's plan, and opens its first part. Past the goal, or on a day off, a quieter *More today? About 15 min*
+  does the same.
   **The end of each part** offers the next: a puzzle block's summary (your game mistakes' too), a training session's
   end, an endgame drill once its part is done, and Solve again's end show the part done ("✓ Tactics done for
   today · 10 puzzles · 9 right") and what's next with about how long, with **Continue: (the next part)** as the main
