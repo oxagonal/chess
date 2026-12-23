@@ -2767,7 +2767,7 @@ td .alt-count::before { content: ''; display: inline-block; width: 6px; height: 
 .k-overview { --kc: #9f86f0; }
 /* The Overview pane (components/OpeningsOverview.tsx): the phone's pull-down overview in a studio pane. */
 .ov-pane { padding: 10px 12px 16px; }
-.videos-pane { padding: 8px 10px; }
+.videos-pane { padding: 8px 10px; min-width: 0; overflow-wrap: break-word; }
 /* Games' results in the explorer's colors (.wdl): White's wins, draws, Black's wins — light, mid and
    dark, told apart by lightness alone, the number of games inside each part. */
 :root {
@@ -3083,17 +3083,18 @@ button.struct-head { white-space: normal; }
 /* The notebook: your plan for a structure, and recalling the plans that are due. */
 .sn-editor textarea { width: 100%; min-height: 64px; resize: vertical; font: inherit; line-height: 1.45; }
 .sn-plan { white-space: pre-wrap; line-height: 1.5; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--panel2); border-radius: 6px; }
-.ss-ideas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px 16px; }
+.ss-ideas-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 6px 16px; }
 .ss-ideas { display: flex; flex-direction: column; gap: 4px; }
 .ss-chips { display: flex; flex-wrap: wrap; gap: 4px; }
 .ss-chip { padding: 2px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--border-soft); white-space: nowrap; }
 .ss-game { border-radius: 8px; }
 .ss-game.open { background: var(--panel2); }
-.ss-game-head { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; text-align: left; padding: 5px 8px; background: transparent; border: none; border-radius: 8px; }
+.ss-game-head { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; min-width: 0; text-align: left; padding: 5px 8px; background: transparent; border: none; border-radius: 8px; white-space: normal; overflow-wrap: anywhere; }
+.ss-game-head > span { max-width: 100%; }
 .ss-game-head:hover { background: var(--panel2); }
 .ss-names { font-weight: 650; color: var(--text); }
 .ss-game-body { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 8px 10px; align-items: flex-start; }
-.ss-next { flex: 1; min-width: 180px; line-height: 1.6; }
+.ss-next { flex: 1; min-width: min(100%, 180px); line-height: 1.6; }
 a.struct-game { color: var(--text); padding: 3px 0; }
 /* A game of yours with the structure: its review, and Play it out from there. */
 .struct-game-row { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }

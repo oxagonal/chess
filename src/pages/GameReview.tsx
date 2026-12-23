@@ -902,16 +902,22 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       </div>
     </div>
   );
-  // While you answer a moment's questions, your own thinking first: Stockfish's lines wait until they're done
-  // (or until you ask for them), as they do while you look for a better move. Not with the questions closed (a
-  // phone's ✕): the button that shows them went with them.
+  // Before you've answered anything at a moment, your own thinking first: Stockfish's lines wait (or until you
+  // ask for them), as they do while you look for a better move. Once you've answered (tried for the better move,
+  // or written an answer) the better move is out anyway, so they show. Not with the questions closed (a phone's
+  // ✕): the button that shows them went with them.
+  const answeredHere =
+    activeThought?.found !== undefined ||
+    isDone(activeThought) ||
+    (['note', 'wrong', 'works', 'next'] as const).some((f) => activeThought?.[f]?.trim()) ||
+    !!activeThought?.reason;
   const answering =
     !finding &&
     !!activeMoment &&
     !inLine &&
     cur === activeMoment.ply &&
     whysClosed !== activeMoment.ply &&
-    !isDone(game.thinking?.[String(activeMoment.ply)]) &&
+    !answeredHere &&
     engineAt !== activeMoment.ply;
   const showEngine = answering && (
     <button className="linklike small whys-engine" onClick={() => setEngineAt(activeMoment!.ply)}>
