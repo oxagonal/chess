@@ -207,6 +207,16 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
     const o0 = openingsItems({ reviewedToday: data.reviewedToday, due: toTrain.all.due, learnedToday, fresh: toTrain.all.fresh, newPerDay: settings.newPerDay });
     const e0 = planned(data.endgamesToday, data.endgamesDue, ENDGAME_CAP);
     const r0 = planned(data.notesToday, data.notesDue, RECALL_CAP);
+    // What's done today in each part, whatever the plan was.
+    const done = {
+      puzzles: data.puzzles.n,
+      mistakes: data.mistakesToday.length,
+      gameEndgames: data.gameEndgamesToday,
+      reviews: data.reviewedToday,
+      learn: learnedToday,
+      endgames: data.endgamesToday,
+      recalls: data.notesToday,
+    };
     // Fitted once, when the time is picked, and kept for the day: worked out again from what's left at each visit,
     // every part done would make room for another of it, and 15 minutes would become the whole list.
     let caps = todayCaps();
@@ -238,23 +248,25 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
               recalls: focusKey === 'positional' ? left(r0) : 0,
             },
       );
+      // (From what's actually done today, not the plan's share of it: past the plan, a part's count stops at the plan
+      // (18 puzzles show as 8 of 8), and a round built on that would already be done.)
       caps = {
-        puzzles: t0.done + f.puzzles,
-        mistakes: m0.done + f.mistakes,
-        gameEndgames: g0.done + f.gameEndgames,
-        reviews: o0.reviews.done + f.reviews,
-        learn: o0.learn.done + f.learn,
-        endgames: e0.done + f.endgames,
-        recalls: r0.done + f.recalls,
+        puzzles: done.puzzles + f.puzzles,
+        mistakes: done.mistakes + f.mistakes,
+        gameEndgames: done.gameEndgames + f.gameEndgames,
+        reviews: done.reviews + f.reviews,
+        learn: done.learn + f.learn,
+        endgames: done.endgames + f.endgames,
+        recalls: done.recalls + f.recalls,
         gameWaits: gameLeft > 0 && f.games === 0,
       };
       keepTodayCaps(caps);
     }
     return {
       // What's left of each cap: the next block's size.
-      puzzles: Math.max(0, caps.puzzles - t0.done),
-      mistakes: Math.max(0, caps.mistakes - m0.done),
-      gameEndgames: Math.max(0, (caps.gameEndgames ?? ENDGAME_CAP) - g0.done),
+      puzzles: Math.max(0, caps.puzzles - done.puzzles),
+      mistakes: Math.max(0, caps.mistakes - done.mistakes),
+      gameEndgames: Math.max(0, (caps.gameEndgames ?? ENDGAME_CAP) - done.gameEndgames),
       puzzlesCap: caps.puzzles,
       mistakesCap: caps.mistakes,
       gameEndgamesCap: caps.gameEndgames ?? ENDGAME_CAP,
