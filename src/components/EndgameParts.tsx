@@ -108,7 +108,7 @@ export function AskFirst({ side, goal, method, onDone }: { side: Color; goal: 'w
             {(['win', 'draw'] as const).map((v) => (
               <button
                 key={v}
-                className="primary"
+                className="eg-choice"
                 onClick={() => {
                   if (method) setVerdict(v);
                   else finish(v);

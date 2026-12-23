@@ -3772,3 +3772,9 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 @media (prefers-reduced-motion: reduce) { .vp-sheet { animation: none; } }
 /* (A touch screen: no keys to tell of.) */
 @media (pointer: coarse) { .vp-keys, .vp-n { display: none; } .vp-board .vp-row { grid-template-columns: auto 1fr auto; } }
+
+/* The endgame's "what's the result?" inside the frame's feedback sheet: the sheet is its box (no second one inside
+   it), and the two answers are equal choices, not a green main button each. */
+.fs-say .eg-ask { padding: 0; background: none; border: 0; border-radius: 0; }
+.eg-choice { min-height: 44px; padding: 8px 16px; font-weight: 600; background: var(--panel3); border-color: var(--border); }
+.eg-choice:hover:not(:disabled) { background: var(--border); }
