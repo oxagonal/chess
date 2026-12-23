@@ -101,14 +101,26 @@ export function VariationPicker({
   );
 }
 
-/** How far your lines go after a move: "to move 14 · 6 lines", or that they stop there. */
-function depthText(r: PickerRow): string {
+/** Moves (a move each side) from plies, at least one. */
+const movesOf = (plies: number) => Math.max(1, Math.round(plies / 2));
+
+/** How far your lines go after a move: "avg 6 moves · 282 lines", "3 moves · 1 line", or that they stop there. */
+export function depthText(r: Pick<PickerRow, 'plies' | 'mine' | 'lines' | 'avgPlies'>): string {
   if (r.plies === 0) return r.mine ? 'ends here' : 'no answer yet';
-  return `to move ${r.toMove}${r.lines > 1 ? ` · ${r.lines} lines` : ''}`;
+  const n = movesOf(r.lines > 1 ? r.avgPlies : r.plies);
+  const moves = `${n} move${n === 1 ? '' : 's'}`;
+  return r.lines > 1 ? `avg ${moves} · ${r.lines} lines` : `${moves} · 1 line`;
 }
 
 function rowTitle(r: PickerRow): string {
   const often = r.share === undefined ? '' : r.mine ? `You play it in ${shareText(r.share)} of your games here. ` : `Played in ${shareText(r.share)} of the games here at your level. `;
-  const far = r.plies === 0 ? (r.mine ? 'Your line ends with it.' : 'You have no answer to it yet.') : `Your lines go on to move ${r.toMove}${r.lines > 1 ? `, ${r.lines} of them` : ''}.`;
+  const far =
+    r.plies === 0
+      ? r.mine
+        ? 'Your line ends with it.'
+        : 'You have no answer to it yet.'
+      : r.lines > 1
+        ? `Your ${r.lines} lines go on about ${movesOf(r.avgPlies)} moves after it on average, the deepest to move ${r.toMove}.`
+        : `Your line goes on to move ${r.toMove}.`;
   return often + far;
 }

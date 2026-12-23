@@ -156,7 +156,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   a position where the chapter has two or more moves) → opens a small **Variations** box instead of picking one:
   a row per move, the commonest first and already chosen (so → → or → Enter goes on at once), each with how often
   it's played there at your level (your own moves: as often as you play each) and how far your lines go after it
-  (*to move 14 · 6 lines*, or *no answer yet*). Every choice is an arrow on the board, the chosen one bold, with its
+  (*avg 6 moves · 282 lines*: how many moves your lines go on after it on average, and how many there are; *3 moves ·
+  1 line*; or *no answer yet*; the deepest move is in the row's tooltip). Every choice is an arrow on the board, the chosen one bold, with its
   row's number on the square it goes to. ↑↓ choose, → or Enter play the choice, 1–9 play that row, ← or Esc close
   it; a click on a row plays it. It sits over the board's lower part, or its upper part when the arrows are there
   (your own moves start from your side). Where the line goes on past a branch, → just follows it; with one move, →

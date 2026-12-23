@@ -3,6 +3,7 @@ import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
 import { keyOf, playSan, startPos } from '../lib/chess';
 import { depthAfter, linesAfter, opensPicker, orderedChoices, pickerPlace, pickerRows, shareText, siblingMove } from '../lib/variationPicker';
+import { depthText } from '../components/VariationPicker';
 
 /** The position after some moves, as a key. */
 function at(sans: string): string {
@@ -65,6 +66,10 @@ describe('the variation picker: its rows', () => {
     expect(rows[1]).toMatchObject({ plies: 3, toMove: 3, lines: 1 });
     // 1...e6 2.d4: your move ends the line.
     expect(rows[2]).toMatchObject({ plies: 1, toMove: 2, lines: 1 });
+    // On average: 1...c5's three lines go on 7, 3 and 2 plies (4, two moves); 1...e5's one goes on 3 plies.
+    expect(rows[0].avgPlies).toBe(4);
+    expect(rows.map((r) => depthText(r))).toEqual(['avg 2 moves · 3 lines', '2 moves · 1 line', '1 move · 1 line']);
+    expect(depthText({ plies: 0, mine: false, lines: 0, avgPlies: 0 })).toBe('no answer yet');
   });
 
   it('gives your own moves as often as you play each', () => {

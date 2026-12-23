@@ -43,6 +43,8 @@ export interface PickerRow {
   toMove: number;
   /** How many lines go on from it (the positions they end on). */
   lines: number;
+  /** How many moves your lines go on for after it, on average over their ends (plies). */
+  avgPlies: number;
 }
 
 /** How far a position's lines go, worked out once per graph (a chapter can have thousands of positions). */
@@ -80,6 +82,34 @@ export function depthAfter(graph: RepGraph, key: string): number {
   return memo.get(key) ?? 0;
 }
 
+/**
+ * Your lines from a position on: how many end there (positions with nothing after them) and how far they go on average,
+ * in plies, each end counted once at its nearest (a transposition doesn't count twice).
+ */
+export function lineStats(graph: RepGraph, key: string): { lines: number; avgPlies: number } {
+  const seen = new Set<string>([key]);
+  let level = [key];
+  let ends = 0;
+  let total = 0;
+  for (let d = 0; level.length; d++) {
+    const next: string[] = [];
+    for (const k of level) {
+      const kids = graph.childrenOf(k);
+      if (!kids.length && d > 0) {
+        ends++;
+        total += d;
+      }
+      for (const m of kids) {
+        if (seen.has(m.toKey)) continue;
+        seen.add(m.toKey);
+        next.push(m.toKey);
+      }
+    }
+    level = next;
+  }
+  return { lines: ends, avgPlies: ends ? total / ends : 0 };
+}
+
 /** How many line ends (positions with nothing after them) there are from a position on. */
 export function linesAfter(graph: RepGraph, key: string): number {
   const seen = new Set<string>([key]);
@@ -106,6 +136,7 @@ export function pickerRows(graph: RepGraph, key: string, reach: Reach, ply: numb
   return orderedChoices(graph.childrenOf(key), reach).map((m) => {
     const after = reach?.[m.toKey];
     const plies = depthAfter(graph, m.toKey);
+    const stats = lineStats(graph, m.toKey);
     return {
       san: m.san,
       uci: m.uci,
@@ -115,6 +146,7 @@ export function pickerRows(graph: RepGraph, key: string, reach: Reach, ply: numb
       // (The move itself is ply `ply`, counting from 0; the deepest one `plies` after it.)
       toMove: Math.floor((ply + plies) / 2) + 1,
       lines: linesAfter(graph, m.toKey),
+      avgPlies: stats.avgPlies,
     };
   });
 }
