@@ -287,7 +287,9 @@ export function analysePosition(key: string, depth: number, multiPv: number, rep
     let settled = false;
     void cloudLines(key, ctrl.signal)
       .then((c) => {
-        if (cancelled || settled || !c?.length) return;
+        // (The cloud often keeps only one line for a position: with fewer than were asked for, Stockfish's lines
+        // here, all of them, are shown instead, however deep the cloud's one goes.)
+        if (cancelled || settled || !c?.length || c.length < multiPv) return;
         cloud = c.slice(0, multiPv);
         cloudDepth = cloud[0].eval.depth;
         if (cloudDepth > localDepth) onUpdate(cloud, { depth: cloudDepth, done: false, source: 'cloud' });

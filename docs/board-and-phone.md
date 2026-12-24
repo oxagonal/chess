@@ -94,7 +94,10 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   (an iPad) with the Compact layout the move strip, the phone's wheel, takes the move buttons' place: flick it to
   go through the line.
 - **Stockfish's lines**: click a line to play its first move, or a move in it to play the line up to there. With a
-  mouse, pointing at a move in a line shows a small board with the position after it, turned like yours.
+  mouse, pointing at a move in a line shows a small board with the position after it, turned like yours. How many
+  lines is in ⚙ (phones and computers each keep their own). Lichess's cloud analysis is used when it goes deeper
+  than Stockfish here and has as many lines as you asked for; it often keeps only one, and then Stockfish's own
+  lines show.
 - **On a phone** the builder is full screen, like the Lichess app's analysis board: no tab bar at the bottom;
   **‹** at the top left opens the Overview (below), which has the way back to the page you came from;
   opened from a training session, ‹ goes back to it.
