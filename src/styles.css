@@ -2565,6 +2565,20 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 @media (min-width: 701px) {
   .puzzle-layout > .board-col { max-width: max(320px, calc(100dvh - 290px - var(--safe-top))); }
 }
+/* Beside the board, the side column is as tall as the board, no taller: the moves' box gives up room to what's
+   under it (scrolling in itself), and the feedback sheet sits at the column's foot under it. Pinned to the window's
+   foot in a column taller than the window (a split screen with Stockfish's lines on), the sheet lay over the last
+   of the moves, and scrolling over them scrolled only their box. (Too short for even the rest: the column scrolls.) */
+@media (min-width: 701px) and (min-aspect-ratio: 4/5), (min-width: 1101px) {
+  .puzzle-layout > .puzzle-side { height: 0; min-height: 100%; overflow: hidden; }
+  .puzzle-layout > .puzzle-side > * { flex: none; }
+  /* (Short of room, the moves and the sheet's words share it, each scrolling in itself; the sheet's buttons stay.) */
+  .puzzle-layout > .puzzle-side > .puzzle-tree { flex: 0 1 auto; min-height: 96px; overflow: hidden; }
+  .puzzle-layout > .puzzle-side > .puzzle-tree > .move-tree { flex: 1 1 auto; min-height: 0; max-height: none; }
+  .puzzle-layout > .puzzle-side > .fs-sheet { position: static; margin-top: auto; flex: 0 1 auto; min-height: 150px; overflow: hidden; }
+  .puzzle-layout > .puzzle-side > .fs-sheet > .fs-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .puzzle-layout > .puzzle-side > .fs-sheet > .fs-main { flex: none; }
+}
 @media (min-width: 701px) and (max-width: 1100px) and (max-aspect-ratio: 4/5) {
   .puzzle-layout > .board-col { max-width: none; }
   /* (Under the board, what you act on comes first: how it went and "Next puzzle", then Stockfish's lines, which
