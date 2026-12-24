@@ -246,6 +246,8 @@ function TestPosition({
   const [move, setMove] = useState<{ uci: string; san: string; pos: Position }>();
   const [reason, setReason] = useState('');
   const [phase, setPhase] = useState<'think' | 'checking' | 'reveal'>('think');
+  /** Stockfish couldn't judge the move: said under it, and Check asks again. */
+  const [checkFailed, setCheckFailed] = useState(false);
   const [lines, setLines] = useState<EngineLine[]>();
   const [mine, setMine] = useState<{ score?: Score; loss: number; verdict: TestVerdict; points?: number }>();
   const clock = useCountdown(minutes * 60, phase === 'think');
@@ -268,10 +270,19 @@ function TestPosition({
     const best = ls[0]?.eval;
     const inLines = ls.find((l) => l.moves[0] === move.uci)?.eval;
     const own = inLines ?? (await moveEval(key, move.uci))?.eval;
-    const scored = best && own ? scoreMove(best, own, you) : { loss: 0, verdict: 'good' as TestVerdict };
     // (Your own position, with your answer: that move counts as good too. A suite position: its points, partial credit.)
     const points = card.sts ? stsPoints(card.sts, move.uci) : undefined;
-    const verdict = points !== undefined ? stsVerdict(points) : card.source === 'own' && card.answer === move.san ? 'good' : scored.verdict;
+    const knownGood = card.source === 'own' && card.answer === move.san;
+    // Stockfish couldn't judge it (it didn't answer, or not for your move): nothing is scored or saved, and you can
+    // ask again. It used to count as good, and every such move went into the score and the project as a good one.
+    if (!(best && own) && points === undefined && !knownGood) {
+      setCheckFailed(true);
+      setPhase('think');
+      return;
+    }
+    setCheckFailed(false);
+    const scored = best && own ? scoreMove(best, own, you) : { loss: 0, verdict: 'good' as TestVerdict };
+    const verdict = points !== undefined ? stsVerdict(points) : knownGood ? 'good' : scored.verdict;
     setMine({ score: own, loss: scored.loss, verdict, ...(points !== undefined ? { points } : {}) });
     await saveAnswer(card, {
       at: Date.now(),
@@ -307,7 +318,10 @@ function TestPosition({
       arrows={arrows}
       onMove={(uci) => {
         const r = playUci(start, uci);
-        if (r) setMove({ uci, san: r.san, pos: r.pos });
+        if (r) {
+          setMove({ uci, san: r.san, pos: r.pos });
+          setCheckFailed(false);
+        }
       }}
     />
   );
@@ -351,6 +365,7 @@ function TestPosition({
           </button>
         )}
         {clock.left <= 0 && <span className="small warn-text">Time's up: play your move now (it's noted that it took longer).</span>}
+        {checkFailed && <span className="small warn-text">Stockfish couldn't judge that move just now, so nothing is scored yet. Try again.</span>}
       </div>
     ) : phase === 'reveal' ? (
       <div className="col pt-reveal small" style={{ gap: 6 }}>

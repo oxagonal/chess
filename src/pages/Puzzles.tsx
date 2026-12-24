@@ -596,6 +596,8 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
   const [streakReady, setStreakReady] = useState<LichessPuzzle[]>([]);
   const streakAsked = useRef(false);
   const streakFetching = useRef(false);
+  // (Bumped by Try again after Lichess didn't send the streak: it's asked for again.)
+  const [streakTry, setStreakTry] = useState(0);
   useEffect(() => {
     if (!isRun || streakIds || streakAsked.current) return;
     streakAsked.current = true;
@@ -604,8 +606,18 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
         setStreakReady([first]);
         setStreakIds(ids);
       })
-      .catch((e) => setError((e as Error).message));
-  }, [isRun, streakIds]);
+      .catch((e) => {
+        streakAsked.current = false;
+        setError((e as Error).message);
+      });
+  }, [isRun, streakIds, streakTry]);
+  /** Try again after an error: a run asks for its streak again (not a block's puzzles, which a run never shows). */
+  const retry = () => {
+    if (isRun && !streakIds) {
+      setError(undefined);
+      setStreakTry((n) => n + 1);
+    } else void load(level);
+  };
   useEffect(() => {
     if (!isRun || !streakIds || streakFetching.current || streakReady.length >= 2 || !streakIds.length) return;
     streakFetching.current = true;
@@ -1012,7 +1024,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
         {error ? (
           <div className="col" style={{ gap: 8 }}>
             <div className="error">{error}</div>
-            <button className="small" style={{ alignSelf: 'flex-start' }} onClick={() => void load(level)}>
+            <button className="small" style={{ alignSelf: 'flex-start' }} onClick={retry}>
               Try again
             </button>
           </div>

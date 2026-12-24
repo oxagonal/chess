@@ -99,7 +99,8 @@ choosing (which structure, which games, which test positions, whether an answer 
     under 10, a mistake under 15, else a blunder: Lichess's lines), Stockfish's three best lines (found while you
     think, at depth 16), what the strong game played (or what you played in your game, or your book's answer), your
     reason, and whether there was a threat. Arrows: Stockfish's best green, the game's blue, yours red when it wasn't
-    good.
+    good. If Stockfish can't judge your move (it doesn't answer), nothing is scored or saved: it says so, and *Check*
+    asks again.
   - **Misses come back** spaced like tactic cards: tomorrow, then 3, 7 and 30 days later while you answer them well,
     done after two good answers in a row (missed again, tomorrow again). A position answered well the first time is
     done. Up to two missed positions come back in a session; the Positional page says how many are back today.
