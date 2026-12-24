@@ -244,6 +244,26 @@ export function ThreeWhys({
 
   if (stepped) {
     const q = questions[step];
+    // 1 2 3 4: under the box, and on the question's line while you type (PhoneStudio's typing screen, which has room
+    // for no more than the box above the keyboard): from one question to another without closing the keyboard.
+    const steps = (where: 'foot' | 'line') =>
+      !t.skipped && (
+        <span className={`whys-steps ${where === 'line' ? 'on-line' : ''}`}>
+          {questions.map((x, i) => (
+            <button
+              key={x.field}
+              className={`whys-step ${i === step ? 'on' : ''} ${answered(x.field) ? 'filled' : ''}`}
+              aria-label={`Question ${i + 1}: ${x.text}`}
+              aria-current={i === step ? 'step' : undefined}
+              title={x.text}
+              onMouseDown={keepFocus}
+              onClick={() => goStep(i)}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </span>
+      );
     return (
       <div className="whys col stepped">
         {head}
@@ -255,8 +275,9 @@ export function ThreeWhys({
               </label>
               <span className="spacer" />
               {/* (the less used ways out, where they apply) */}
-              {step === 0 && notThis}
-              {step === 2 && skip("Can't see why? Skip it")}
+              {step === 0 && <span className="whys-way-out">{notThis}</span>}
+              {step === 2 && <span className="whys-way-out">{skip("Can't see why? Skip it")}</span>}
+              {steps('line')}
             </div>
             {q.field === 'wrong' && reasonChips}
             <textarea
@@ -281,23 +302,7 @@ export function ThreeWhys({
           </>
         )}
         <div className="row small whys-foot">
-          {!t.skipped && (
-            <span className="whys-steps">
-              {questions.map((x, i) => (
-                <button
-                  key={x.field}
-                  className={`whys-step ${i === step ? 'on' : ''} ${answered(x.field) ? 'filled' : ''}`}
-                  aria-label={`Question ${i + 1}: ${x.text}`}
-                  aria-current={i === step ? 'step' : undefined}
-                  title={x.text}
-                  onMouseDown={keepFocus}
-                  onClick={() => goStep(i)}
-                >
-                  {i + 1}
-                </button>
-              ))}
-            </span>
-          )}
+          {steps('foot')}
           <span className="spacer" />
           {!t.skipped && step < questions.length - 1 ? (
             <button className="small primary" onMouseDown={keepFocus} onClick={() => goStep(step + 1)}>

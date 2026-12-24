@@ -2195,6 +2195,12 @@ a.strip-btn:hover { text-decoration: none; }
   .phone-studio.typing .ps-popup-body > *, .phone-studio.typing .whys > * { flex: none; }
   .phone-studio.typing .ps-popup-body > .whys, .phone-studio.typing .whys > .whys-box { flex: 0 1 auto; min-height: 0; }
   .phone-studio.typing .whys > .whys-box { min-height: calc(2 * 1.4em + 16px); overflow-y: auto; }
+  /* 1 2 3 4 on the question's line, where there's room above the keyboard (the row under the box would be under
+     it): the less used ways out and Next question (the keyboard's return key goes on) wait for the keyboard to go. */
+  .phone-studio.typing .whys.stepped .whys-steps.on-line { display: inline-flex; flex: none; }
+  .phone-studio.typing .whys.stepped .whys-way-out, .phone-studio.typing .whys.stepped > .whys-foot, .phone-studio.typing .whys-engine { display: none; }
+  .phone-studio.typing .whys.stepped .whys-q-row { flex-wrap: nowrap; }
+  .phone-studio.typing .whys.stepped .whys-q { min-width: 0; }
   /* The buttons beside a smaller board, in a column on your thumb's side, low down where the thumb reaches. */
   .ps-side-controls { flex: none; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; min-width: 0; }
   .ps-side-controls > button, .ps-side-controls > .btn, .ps-side-controls > .menu > .menu-trigger { flex: 1 1 0; min-height: 30px; max-height: 50px; width: 100%; justify-content: center; padding: 0 2px; font-size: 15px; }
@@ -2467,6 +2473,8 @@ button.engine-switch.on > span { left: 17px; background: #fff; }
 .whys-q-row { gap: 4px 10px; flex-wrap: wrap; align-items: baseline; }
 .whys.stepped .whys-foot { gap: 8px; align-items: center; }
 .whys-steps { display: inline-flex; gap: 4px; }
+/* (On the question's line only while typing on a phone: see .phone-studio.typing.) */
+.whys-steps.on-line { display: none; }
 button.whys-step { min-width: 26px; min-height: 26px; padding: 0; border-radius: 999px; font-size: 12px; justify-content: center; color: var(--muted); }
 button.whys-step.filled { color: var(--good); border-color: rgba(116, 185, 90, 0.5); }
 button.whys-step.on { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }

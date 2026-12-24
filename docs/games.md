@@ -53,7 +53,8 @@ Downloading your games, and reviewing them.
   overall lesson. The better move a moment asks about stays the one you opened it with (and is kept with your
   answers), even when a deeper search prefers another. On a phone the questions come one at a time (the
   keyboard's return key goes on to the next). While you type, the screen above the keyboard holds just the
-  question with its box and Next, at the top where the keyboard can't cover what you type, and the whole
+  question with its box, 1 2 3 4 on the question's line (to go from one question to another without closing the
+  keyboard; Next question and the less used links wait for it to go), at the top where the keyboard can't cover what you type, and the whole
   board under it, as big as fits (when the phone doesn't say how tall its keyboard is, it counts on the usual
   share of the screen). A long answer doesn't shrink the board: it keeps almost half that space, and past that the
   answer scrolls in its box; Stockfish, the tabs, the move buttons and the tab bar come back when the keyboard goes. *Done reviewing* is the
