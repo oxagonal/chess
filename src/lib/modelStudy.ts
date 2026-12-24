@@ -26,7 +26,12 @@ export function judgeGuess(game: Score | undefined, guess: Score | undefined, mo
 
 /* ------------------------------------------------------------------ stops */
 
-export type StopKind = 'start' | 'break' | 'their-break' | 'reroute' | 'swing' | 'step';
+/**
+ * Why the game stops. `threat`: the opponent threatens mate in one (a moment that's anything but quiet); `step` and
+ * `moment`: your moves spread over the game when it has too few key moments, `step` only when it really is quiet
+ * (not in check, no capture or check just played, no threat), else `moment`.
+ */
+export type StopKind = 'start' | 'break' | 'their-break' | 'reroute' | 'swing' | 'threat' | 'step' | 'moment';
 
 export interface Stop {
   /** The ply of your move it stops before. */
@@ -42,7 +47,33 @@ export const STOP_GAP = 6;
 /** The opponent's move swung the evaluation this much (win chance): a moment to make use of. */
 export const STOP_SWING = 10;
 
-const WEIGHT: Record<StopKind, number> = { break: 3, swing: 2.5, 'their-break': 2, reroute: 2, start: 1, step: 0 };
+const WEIGHT: Record<StopKind, number> = { threat: 3.5, break: 3, swing: 2.5, 'their-break': 2, reroute: 2, start: 1, step: 0, moment: 0 };
+
+/**
+ * The side not to move could mate in one if it were its turn: its threat, the move you must meet. (Not while the
+ * side to move is in check: then there's no passing the move to see it, and the check is what's in the air.)
+ */
+export function threatensMate(pos: Position): boolean {
+  if (pos.isCheck()) return false;
+  const them = pos.clone();
+  them.turn = pos.turn === 'white' ? 'black' : 'white';
+  them.epSquare = undefined;
+  for (const [from, dests] of them.allDests()) {
+    for (const to of dests) {
+      const promotes = them.board.get(from)?.role === 'pawn' && (to >> 3 === 0 || to >> 3 === 7);
+      const after = them.clone();
+      after.play({ from, to, ...(promotes ? { promotion: 'queen' as const } : {}) });
+      // (A check first: cheap, and most moves aren't one.)
+      if (after.isCheck() && after.isCheckmate()) return true;
+    }
+  }
+  return false;
+}
+
+/** A spread-out stop that's quiet: not in check, no threat, and the move just played wasn't a capture or a check. */
+function isQuiet(pos: Position, justPlayed: string | undefined): boolean {
+  return !pos.isCheck() && !(justPlayed && /[x+#]/.test(justPlayed)) && !threatensMate(pos);
+}
 
 /** A pawn break: a pawn capture, or a pawn move that then attacks an enemy pawn (a lever). */
 export function isPawnBreak(before: Position, san: string): boolean {
@@ -103,6 +134,7 @@ export function pickStops(g: { sans: readonly string[]; start: number; color: Co
     if (p - 1 >= start && isPawnBreak(positions[p - 1], sans[p - 1])) kinds.push('their-break');
     const t = pieceTarget(sans[p]);
     if (t && g.targets?.has(t)) kinds.push('reroute');
+    if (threatensMate(positions[p])) kinds.push('threat');
     if (kinds.length) cands.push({ ply: p, kind: kinds.sort((x, y) => WEIGHT[y] - WEIGHT[x])[0] });
   }
   const chosen: Stop[] = [];
@@ -118,7 +150,7 @@ export function pickStops(g: { sans: readonly string[]; start: number; color: Co
   for (let k = 1; chosen.length < MIN_STOPS && k < 8; k++) {
     for (let j = 1; j <= k && chosen.length < MIN_STOPS; j++) {
       const p = yours[Math.round((j * (yours.length - 1)) / (k + 1))];
-      if (p !== undefined && fits(p)) chosen.push({ ply: p, kind: 'step' });
+      if (p !== undefined && fits(p)) chosen.push({ ply: p, kind: isQuiet(positions[p], sans[p - 1]) ? 'step' : 'moment' });
     }
   }
   return chosen.sort((x, y) => x.ply - y.ply);
@@ -131,7 +163,9 @@ export const STOP_WHY: Record<StopKind, string> = {
   'their-break': 'they just broke with a pawn',
   reroute: 'a piece is about to find its square',
   swing: 'their last move changed the evaluation',
+  threat: 'they threaten mate',
   step: 'a quiet moment',
+  moment: 'a moment to take stock',
 };
 
 /** Your evaluation at a stop (always from White's side, like every evaluation in the app). */

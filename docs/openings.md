@@ -308,9 +308,11 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   inaccuracy, about half a pawn around level) it counts as good, shown with both evaluations (✓ *Nd2 is about as
   good as the game's Rc1 (Nd2 +0.3, the game's +0.4)*, a blue arrow for yours beside the game's green one, the move blue in
   the list); otherwise the game's move is shown and the game goes on. At **3 to 5 stops** a game, before a key move of
-  yours (your pawn breaks first, then a swing in the evaluation on the opponent's move when the game has the engine
-  pass, the opponent's break you now answer, and a piece going to a square strong players' pieces went to with the
-  game's pawns; at least three moves apart, with the start and spread-out moves making up three in a quiet game), the
+  yours (a mate in one the opponent threatens first, then your pawn breaks, a swing in the evaluation on the
+  opponent's move when the game has the engine pass, the opponent's break you now answer, and a piece going to a
+  square strong players' pieces went to with the game's pawns; at least three moves apart, with the start and
+  spread-out moves making up three in a quiet game: one of those is called "a quiet moment" only when it is, with no
+  check, no capture or check just played and no threat, else "a moment to take stock"), the
   game stops: who's better (+−, ±, =, ∓, −+, from White's side), your plan in a line, and the opponent's idea if you
   see one; then *Now find the move*, and after your guess what was played and Stockfish's evaluation and line
   (depth 12, found while you write) beside your words. What you write at each stop is kept with the game (synced). At

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { evalWords, GOOD_GUESS, isPawnBreak, judgeGuess, MAX_STOPS, MIN_STOPS, pickStops, pieceTarget, STOP_GAP } from '../lib/modelStudy';
-import { playSan, startPos } from '../lib/chess';
+import { evalWords, GOOD_GUESS, isPawnBreak, judgeGuess, MAX_STOPS, MIN_STOPS, pickStops, pieceTarget, STOP_GAP, threatensMate } from '../lib/modelStudy';
+import { playSan, posFromFen, startPos } from '../lib/chess';
 
 const after = (line: string) => {
   let pos = startPos();
@@ -73,5 +73,21 @@ describe('stops at the key moments', () => {
     const stops = pickStops({ sans: quiet, start: 6, color: 'white' });
     expect(stops.length).toBe(MIN_STOPS);
     expect(stops[0]).toEqual({ ply: 6, kind: 'start' });
+  });
+});
+
+describe('a stop under a mate threat', () => {
+  // Black to move; White threatens Nh6 mate (the queen on f6 covers g7 and h8).
+  const threat = posFromFen('5rk1/pp1r1p1p/1q2nQp1/8/6N1/7P/PP3PP1/2R1R1K1 b - -')!;
+  it('knows the threat', () => {
+    expect(threatensMate(threat)).toBe(true);
+    expect(threatensMate(posFromFen('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -')!)).toBe(false);
+  });
+  it('a game stops there, as "they threaten mate", never as a quiet moment', () => {
+    // Scholar's mate set up: after 3.Qf3 (threatening Qxf7#), Black to move.
+    const sans = ['e4', 'e5', 'Bc4', 'Nc6', 'Qf3', 'a6', 'Qb3', 'Nf6', 'd3', 'h6', 'Nf3', 'd6'];
+    const stops = pickStops({ sans, start: 1, color: 'black' });
+    expect(stops.find((s) => s.ply === 5)?.kind).toBe('threat');
+    expect(stops.every((s) => s.kind !== 'step' || s.ply !== 5)).toBe(true);
   });
 });
