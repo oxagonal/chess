@@ -20,6 +20,7 @@ import { rangeLabel } from '../lib/gameRange';
 import { holderText, pawnsOnly, structureOf, STRUCTURES, yourPlans } from '../lib/structures';
 import { describeStructure } from '../lib/structureKey';
 import { costOf, positionAt, useStructureGroups, type Group } from '../components/structureGroups';
+import { fianchettosAround, type Fianchettos } from '../lib/structureSearch';
 import type { StoredGame } from '../lib/types';
 import { Empty, fmtDate, PageHeader } from '../components/ui';
 import { href, navigate } from '../router';
@@ -88,10 +89,12 @@ function PlayOut({ gameId, ply }: { gameId: string; ply: number }) {
 }
 
 /** A structure's name: its standard one where it has one, else its pawns in words. */
-function nameOf(g: Group): { name: string; pos: Position; named: ReturnType<typeof structureOf> } {
+function nameOf(g: Group): { name: string; pos: Position; named: ReturnType<typeof structureOf>; fianchettos?: Fianchettos } {
   const pos = positionAt(g.games[0].game.sans, g.games[0].s.ply);
   const named = structureOf(pos);
-  return { name: named ? STRUCTURES[named.id].name : describeStructure(g.key), pos, named };
+  // (Your fianchettos with these pawns, one played a few moves in too: strong games matched against them.)
+  const fianchettos = fianchettosAround(g.games[0].game.sans, g.games[0].s.ply);
+  return { name: named ? STRUCTURES[named.id].name : describeStructure(g.key), pos, named, fianchettos };
 }
 
 /** `initial`: a structure's card to open (`<color>|<key>`, e.g. from Home's Today), as Practice would. */
@@ -325,7 +328,7 @@ function Project({
   card: ReactNode;
 }) {
   const { group, rank } = item;
-  const { name, pos } = nameOf(group);
+  const { name, pos, fianchettos } = nameOf(group);
   // The test positions with its pawns you answered: the last TESTS_GOAL count (a bad start can be made up).
   const tests = useLiveQuery(async () => {
     const all = await db.testCards.toArray();
@@ -333,7 +336,7 @@ function Project({
     const last = mine.sort((a, b) => b.at - a.at).slice(0, TESTS_GOAL);
     return { answered: last.length, good: last.filter((a) => a.verdict === 'good').length };
   }, [group.you, group.key]);
-  const strong = useStrongGames(group.key, pos, group.you);
+  const strong = useStrongGames(group.key, pos, group.you, fianchettos);
   // (A rare structure with fewer strong games than the goal: those are the goal, so the project can still finish.)
   const progress = projectProgress({ played: done?.played ?? 0, gamesAvailable: strong.matches?.length, tests: tests ?? { answered: 0, good: 0 }, plan: !!done?.plan });
   const key = `${group.you}|${group.key}`;
@@ -449,7 +452,7 @@ function StructureCard({
   const k = `${g.you}|${g.key}`;
   const first = g.games[0];
   const you = g.you;
-  const { pos, named } = nameOf(g);
+  const { pos, named, fianchettos } = nameOf(g);
   // A named structure (lib/structures) when the position is one: its name and plans.
   const info = named && STRUCTURES[named.id];
   const score = g.games.reduce((t, x) => t + (x.game.userScore ?? 0.5), 0);
@@ -467,7 +470,7 @@ function StructureCard({
       )}
       {/* Something to do first: a strong game with these pawns to play through (guess your moves). */}
       <div className="struct-label">Practice</div>
-      <StructureSearch key={planFirst ? 'plan' : 'practice'} structure={g.key} pos={pos} you={you} only="practice" planFirst={planFirst} />
+      <StructureSearch key={planFirst ? 'plan' : 'practice'} structure={g.key} pos={pos} fianchettos={fianchettos} you={you} only="practice" planFirst={planFirst} />
       <div className="ss-practice">
         <a className="btn small" href={href('positional/play', { game: first.game.id, ply: String(first.s.ply) })}>
           ▶ Play your game out
@@ -507,7 +510,7 @@ function StructureCard({
       <a className="small" href={href('library', { structure: k })}>
         Model games with these pawns, in the library
       </a>
-      <StructureSearch structure={g.key} pos={pos} you={you} only="games" />
+      <StructureSearch structure={g.key} pos={pos} fianchettos={fianchettos} you={you} only="games" />
       <div className="struct-label">Videos</div>
       <VideoFinder fenKey={keyOf(pos)} sans={first.game.sans.slice(0, first.s.ply)} structureLabel={info?.name} limit={5} />
       <StructureMistakes items={g.games} />

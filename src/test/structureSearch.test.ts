@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { encodeMoves } from '../lib/gamesdb';
 import { playSan, startPos } from '../lib/chess';
 import { gameStructures } from '../lib/structureKey';
-import { matchStructure, nextIdeas, notAReference } from '../lib/structureSearch';
+import { fianchettosAround, fianchettosOf, matchStructure, nextIdeas, notAReference } from '../lib/structureSearch';
 import type { StructureGame } from '../lib/otbExplorer';
 import type { Position } from 'chessops/chess';
 
@@ -53,5 +53,29 @@ describe('position search', () => {
     expect(notAReference(g('Engine 2 CPU', 'Someone'))).toBe(true);
     expect(notAReference(g('Carlsen, Magnus', 'Caruana, Fabiano'))).toBe(false);
     expect(notAReference(g('Maurer, Fritz', 'Rybka, Simon'))).toBe(false);
+  });
+});
+
+describe('a fianchetto counts', () => {
+  // The same Carlsbad pawns, but Black's g-pawn on g6: the structure's key can't tell (flank pawns count by number).
+  const QGD_G6 = 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6 Bd3 Nbd7 Qc2 O-O Nge2 Re8 O-O g6 f3 Nf8 Rae1 Be6 Kh1 Rc8 Bxe7 Qxe7 e4';
+  it('knows a fianchetto by its pawn, the bishop there or not', () => {
+    expect(fianchettosOf(at('Nf3 d5 g3 c5 Bg2 Nc6', 6))).toEqual({ white: { g: true, b: false }, black: { g: false, b: false } });
+    expect(fianchettosOf(at('d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O', 10)).black.g).toBe(true);
+    expect(fianchettosOf(startPos()).white.g).toBe(false);
+  });
+  it('a game with a fianchetto yours lacks is a near variant, said, behind the ones like yours', () => {
+    const a = entry(QGD, 'A', 2500, 1);
+    const g = entry(QGD_G6, 'G', 2800, 1);
+    expect(g[0]).toBe(a[0]);
+    const found = matchStructure([g, a], a[0], at(QGD, a[7]));
+    const mg = found.find((m) => m.game[1] === 'G')!;
+    expect(mg.distance).toBe(2);
+    expect(mg.fianchetto).toBe('with …g6 (fianchetto)');
+    expect(found.find((m) => m.game[1] === 'A')!.distance).toBe(0);
+    // And from the fianchetto's side (…g6 a few moves after the structure began: it counts), yours lacks it.
+    const mine = fianchettosAround(QGD_G6.split(' '), g[7])!;
+    expect(mine.black.g).toBe(true);
+    expect(matchStructure([a], a[0], at(QGD_G6, g[7]), 200, mine)[0].fianchetto).toBe('without your …g6 (fianchetto)');
   });
 });

@@ -20,7 +20,7 @@ import { compactLine, keyOf, playUci, posFromFen, type Color } from '../lib/ches
 import { formatEvalShort, type Score } from '../lib/review';
 import { structureOf, STRUCTURES } from '../lib/structures';
 import { describeStructure } from '../lib/structureKey';
-import { matchStructure } from '../lib/structureSearch';
+import { fianchettosAround, matchStructure } from '../lib/structureSearch';
 import { structureGames } from '../services/otbExplorer';
 import {
   currentLevel,
@@ -62,7 +62,7 @@ function useProjectMoments() {
     structureGames(group.key)
       .then((g) => {
         if (off) return;
-        const matches = matchStructure(g, group.key, positionAt(first.game.sans, first.s.ply), 80).filter((m) => m.distance === 0);
+        const matches = matchStructure(g, group.key, positionAt(first.game.sans, first.s.ply), 80, fianchettosAround(first.game.sans, first.s.ply)).filter((m) => m.distance === 0);
         setStrong(strongMoments(matches, group.you));
       })
       .catch(() => !off && setStrong([]));

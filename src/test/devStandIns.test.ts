@@ -52,7 +52,8 @@ describe('the made-up games', () => {
     for (const g of games.slice(0, -1)) {
       const pos = positionsOf(g.game.sans)[36];
       const matches = matchStructure(entries, structureKey(pos), pos);
-      expect(matches.filter((m) => !m.distance).length).toBeGreaterThanOrEqual(6);
+      // (Some of the made-up games fianchetto where yours don't: near variants since a fianchetto counts.)
+      expect(matches.filter((m) => !m.distance).length).toBeGreaterThanOrEqual(5);
       expect(matches.some((m) => m.distance > 0)).toBe(true);
       expect(gameStructures(g.game.sans).main!.key).toBe(structureKey(pos));
     }

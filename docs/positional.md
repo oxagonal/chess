@@ -49,7 +49,11 @@ choosing (which structure, which games, which test positions, whether an answer 
   why), *Mostly knowledge*, with *Study* the project's structure. The reasons you tapped come with it (misjudged it 6,
   didn't see it 5…). It needs three answered moments.
 - **Play a strong game through**: strong games (both players 2200+) from Lumbra's Gigabase with the same structure,
-  from any opening (the structure index, `gamesdb/POSITIONS.md`; near variants after the exact ones), ordered by how
+  from any opening (the structure index, `gamesdb/POSITIONS.md`; near variants after the exact ones). A fianchetto
+  counts as part of the structure: the structure's key counts flank pawns only by number, so a g- or b-pawn on its
+  third rank (g3, …g6, b3, …b6, at the structure or within six moves of it, the bishop still there or not) on one
+  side only makes a game a near variant, said in its row ("with …g6 (fianchetto)", "without your g3"): an IQP with a
+  fianchettoed bishop, or a Modern Benoni's …g6 against …Be7, is played differently. Ordered by how
   many of your pieces stand on the same squares, then the same material, then the ratings
   (`src/lib/structureSearch.ts`). The game opens on the model game page, played for you to where the structure
   appears; then you guess your side's moves, with Stockfish judging and a few stops to think (see

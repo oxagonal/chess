@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { Position } from 'chessops/chess';
 import type { Color } from '../lib/chess';
-import { matchStructure, nextIdeas, NEXT_PLIES, type NextIdea, type StructureMatch } from '../lib/structureSearch';
+import { matchStructure, nextIdeas, NEXT_PLIES, type Fianchettos, type NextIdea, type StructureMatch } from '../lib/structureSearch';
 import { structureGames } from '../services/otbExplorer';
 import type { StructureGame } from '../lib/otbExplorer';
 import { MiniBoard } from './MiniBoard';
@@ -197,7 +197,7 @@ function GameRow({ m, you, open, onToggle, played, onPlay }: { m: StructureMatch
         </span>
         <span className="muted">
           {RESULT[result]} · {[event, year || ''].filter(Boolean).join(' ')} · from move {Math.ceil(ply / 2)}
-          {m.distance ? ' · near variant' : ''}
+          {m.fianchetto ? ` · ${m.fianchetto}` : m.distance ? ' · near variant' : ''}
           {m.placement >= 0.5 ? ` · ${Math.round(100 * m.placement)}% of pieces on your squares` : ''}
           {played?.studiedAt ? ` · played through${played.guesses?.total ? `: ${played.guesses.right} of ${played.guesses.total} guessed` : ''}` : ''}
         </span>
@@ -232,7 +232,7 @@ function GameRow({ m, you, open, onToggle, played, onPlay }: { m: StructureMatch
  * The strong games with a structure (the structure index), matched to your position, the ones you've played
  * through, and the next to play: the closest of these pawns exactly (else a near variant) not played through yet.
  */
-export function useStrongGames(structure: string, pos: Position, you: Color) {
+export function useStrongGames(structure: string, pos: Position, you: Color, fianchettos?: Fianchettos) {
   const [games, setGames] = useState<StructureGame[]>();
   const [error, setError] = useState<string>();
   useEffect(() => {
@@ -247,7 +247,13 @@ export function useStrongGames(structure: string, pos: Position, you: Color) {
       off = true;
     };
   }, [structure]);
-  const matches = useMemo(() => (games ? matchStructure(games, structure, pos) : undefined), [games, structure, pos]);
+  // (Your fianchettos: as given, from your game's moves after the structure began, else the position's own.)
+  const fKey = fianchettos ? JSON.stringify(fianchettos) : '';
+  const matches = useMemo(
+    () => (games ? matchStructure(games, structure, pos, 200, fianchettos) : undefined),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [games, structure, pos, fKey],
+  );
   // The games of this structure you've played through (model games under the structure's "chapter"), by their games' own ids.
   const playedRows = useLiveQuery(() => db.modelGames.where('chapterId').equals(structureChapterId(you, structure)).toArray(), [you, structure]);
   const keptOf = useMemo(() => keptGames(playedRows ?? []), [playedRows]);
@@ -264,12 +270,15 @@ export function useStrongGames(structure: string, pos: Position, you: Color) {
 export function StructureSearch({
   structure,
   pos,
+  fianchettos,
   you,
   only,
   planFirst,
 }: {
   structure: string;
   pos: Position;
+  /** Your fianchettos with these pawns, when known past `pos` (structureSearch's fianchettosAround). */
+  fianchettos?: Fianchettos;
   you: Color;
   /** Just the button to play the next one through, or just what they did and the games. */
   only?: 'practice' | 'games';
@@ -279,7 +288,7 @@ export function StructureSearch({
   const [open, setOpen] = useState<number>();
   const [more, setMore] = useState(false);
   const [planOpen, setPlanOpen] = useState(!!planFirst);
-  const { matches, exact, ideas, ideaGames, error, next, tally, playedOf } = useStrongGames(structure, pos, you);
+  const { matches, exact, ideas, ideaGames, error, next, tally, playedOf } = useStrongGames(structure, pos, you, fianchettos);
   if (error) return <div className="muted small">{only === 'practice' ? 'The strong games with these pawns aren’t reachable right now (offline?), so there’s nothing to play through yet.' : error}</div>;
   if (!matches) return <div className="muted small">Looking for strong games with these pawns…</div>;
   if (!matches.length)
@@ -325,7 +334,7 @@ export function StructureSearch({
       <div className="muted small">
         {exact.length ? `${exact.length.toLocaleString()} game${exact.length === 1 ? '' : 's'}` : 'No games'} between 2200+ players with these exact pawns
         {matches.length > exact.length
-          ? `${exact.length ? ', and' : '; '} ${(matches.length - exact.length).toLocaleString()} with a near variant (a flank pawn more or less, or a c- or f-pawn on another square)`
+          ? `${exact.length ? ', and' : '; '} ${(matches.length - exact.length).toLocaleString()} with a near variant (a flank pawn more or less, a c- or f-pawn on another square, or a fianchetto on one side only)`
           : ''}
         , from any opening. In the next {NEXT_PLIES / 2} moves:
       </div>

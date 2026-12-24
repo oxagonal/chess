@@ -20,7 +20,7 @@ import { chapterFollowed, followLines, modelGameId, resultLabel, type ModelGame 
 import { strongGameIdOf, structureChapterId, structureModelGame, structureOfChapter } from '../lib/structurePractice';
 import { describeStructure, structureDistance } from '../lib/structureKey';
 import { structureOf, STRUCTURES } from '../lib/structures';
-import { matchStructure, notAReference, type StructureMatch } from '../lib/structureSearch';
+import { fianchettosAround, matchStructure, notAReference, type StructureMatch } from '../lib/structureSearch';
 import { structureGames } from '../services/otbExplorer';
 import { decodeMoves } from '../lib/gamesdb';
 import type { Color } from '../lib/chess';
@@ -79,7 +79,7 @@ function strongToPlay(matches: readonly StructureMatch[], group: Group, label: s
       year: Math.floor(m.game[5] / 10000) || undefined,
       result: RESULT[m.game[6]],
       color: group.you,
-      why: `${m.distance ? 'A near variant of your pawns' : 'Exactly your pawns'} in ${label}${m.placement >= 0.5 ? `, ${Math.round(m.placement * 100)}% of the pieces on your squares` : ''}`,
+      why: `${m.fianchetto ? `Your pawns ${m.fianchetto}` : m.distance ? 'A near variant of your pawns' : 'Exactly your pawns'} in ${label}${m.placement >= 0.5 ? `, ${Math.round(m.placement * 100)}% of the pieces on your squares` : ''}`,
       make: () => structureModelGame(group.you, group.key, m.game, m.sans),
     };
   });
@@ -118,7 +118,7 @@ export function ModelLibraryPage({ route }: PageProps) {
     let off = false;
     const first = focus.games[0];
     structureGames(focus.key)
-      .then((g) => !off && setStrong(matchStructure(g, focus.key, positionAt(first.game.sans, first.s.ply), 120)))
+      .then((g) => !off && setStrong(matchStructure(g, focus.key, positionAt(first.game.sans, first.s.ply), 120, fianchettosAround(first.game.sans, first.s.ply))))
       .catch(() => !off && setStrong([]));
     return () => {
       off = true;

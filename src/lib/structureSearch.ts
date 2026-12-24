@@ -11,8 +11,10 @@ import type { StructureGame } from './otbExplorer';
 
 export interface StructureMatch {
   game: StructureGame;
-  /** 0: the same structure; more: a near variant (lib/structureKey's distance). */
+  /** 0: the same structure; more: a near variant (lib/structureKey's distance, and a fianchetto that differs). */
   distance: number;
+  /** A fianchetto that differs from yours, said: "with …g6", "without your g3". */
+  fianchetto?: string;
   /** Share of the pieces (not pawns) standing on the same squares as in your position, 0–1. */
   placement: number;
   /** Material (not pawns) equal to yours. */
@@ -69,8 +71,70 @@ export function notAReference(game: StructureGame): boolean {
   return [game[1], game[2]].some((n) => /^(nn|n\.n\.|\?|unknown)$/i.test(n.trim()) || /\bx(64|86)\b|\b\d*\s?cpus?\b/i.test(n));
 }
 
-/** The games near `key` (distance up to 2), best first: same structure, then the closest placement and the same material, then the strongest. */
-export function matchStructure(games: readonly StructureGame[], key: string, mine: Position, limit = 200): StructureMatch[] {
+/**
+ * The fianchettos in a position, by their pawns: a g- or b-pawn on its third rank (g3, b3; …g6, …b6), its bishop's
+ * long diagonal opened. The structure's key counts flank pawns only (g2 and g3 are the same there), but a fianchetto
+ * changes the plans (Modern Benoni's …g6 and …Bg7 against an Old Benoni's …Be7; an IQP with a fianchettoed bishop
+ * on it): it counts here, whether the bishop is still there or not (traded later, the plans were made with it).
+ */
+export type Fianchettos = { white: { g: boolean; b: boolean }; black: { g: boolean; b: boolean } };
+export function fianchettosOf(pos: Position): Fianchettos {
+  const pawn = (color: Color, sq: number) => {
+    const p = pos.board.get(sq);
+    return !!p && p.role === 'pawn' && p.color === color;
+  };
+  // (On the third rank and not also on the second: a doubled pawn isn't a fianchetto.)
+  const has = (color: Color, file: number) => (color === 'white' ? pawn('white', 16 + file) && !pawn('white', 8 + file) : pawn('black', 40 + file) && !pawn('black', 48 + file));
+  return { white: { g: has('white', 6), b: has('white', 1) }, black: { g: has('black', 6), b: has('black', 1) } };
+}
+
+/** How far past the structure's start a fianchetto still counts as part of it (one often comes a few moves later). */
+export const FIANCHETTO_WINDOW = 12;
+
+/** The fianchettos a game has at a structure: at its start or within FIANCHETTO_WINDOW plies of it. */
+export function fianchettosAround(sans: readonly string[], ply: number, at?: Position): Fianchettos | undefined {
+  // (`at`: the position at `ply`, when it's been played to already.)
+  let pos = at ?? playTo(sans, ply);
+  if (!pos) return undefined;
+  const out = fianchettosOf(pos);
+  for (let i = ply; i < Math.min(sans.length, ply + FIANCHETTO_WINDOW); i++) {
+    const r: { pos: Position } | undefined = playSan(pos, sans[i]);
+    if (!r) break;
+    pos = r.pos;
+    const f = fianchettosOf(pos);
+    for (const c of ['white', 'black'] as const) for (const w of ['g', 'b'] as const) out[c][w] ||= f[c][w];
+  }
+  return out;
+}
+
+/** A fianchetto on one side and not the other costs as much as a c- or f-pawn on another square. */
+const FIANCHETTO_COST = 2;
+
+/** How a game's fianchettos differ from yours: the cost, and in words ("with …g6", "without your g3"). */
+function fianchettoDiff(a: Fianchettos, b: Fianchettos): { cost: number; words?: string } {
+  const words: string[] = [];
+  for (const color of ['white', 'black'] as const) {
+    for (const wing of ['g', 'b'] as const) {
+      if (a[color][wing] === b[color][wing]) continue;
+      const pawn = `${color === 'black' ? '…' : ''}${wing}${color === 'white' ? 3 : 6}`;
+      words.push(b[color][wing] ? `with ${pawn}` : `without your ${pawn}`);
+    }
+  }
+  return { cost: words.length * FIANCHETTO_COST, ...(words.length ? { words: `${words.join(', ')} (fianchetto)` } : {}) };
+}
+
+/**
+ * The games near `key` (distance up to 2, a fianchetto that differs counting too), best first: same structure, then
+ * the closest placement and the same material, then the strongest.
+ */
+export function matchStructure(
+  games: readonly StructureGame[],
+  key: string,
+  mine: Position,
+  limit = 200,
+  /** Your fianchettos, when known past `mine` (your game's moves after its structure began: fianchettosAround). */
+  mineFianchettos: Fianchettos = fianchettosOf(mine),
+): StructureMatch[] {
   const near = games
     .filter((game) => !notAReference(game))
     .map((game) => ({ game, distance: structureDistance(game[0], key) }))
@@ -79,11 +143,14 @@ export function matchStructure(games: readonly StructureGame[], key: string, min
     .slice(0, limit);
   const myMaterial = material(mine);
   const out: StructureMatch[] = [];
-  for (const { game, distance } of near) {
+  for (const { game, distance: pawns } of near) {
     const sans = decodeMoves(game[9]);
     const pos = playTo(sans, game[7]);
     if (!pos) continue;
-    out.push({ game, distance, placement: placementOf(mine, pos), sameMaterial: material(pos) === myMaterial, sans, pos });
+    const f = fianchettoDiff(mineFianchettos, fianchettosAround(sans, game[7], pos) ?? fianchettosOf(pos));
+    const distance = pawns + f.cost;
+    if (distance > 2) continue;
+    out.push({ game, distance, ...(f.words ? { fianchetto: f.words } : {}), placement: placementOf(mine, pos), sameMaterial: material(pos) === myMaterial, sans, pos });
   }
   const rank = (m: StructureMatch) => m.placement + (m.sameMaterial ? 0.25 : 0) - m.distance * 0.2;
   return out.sort((a, b) => rank(b) - rank(a) || b.game[3] + b.game[4] - (a.game[3] + a.game[4]));

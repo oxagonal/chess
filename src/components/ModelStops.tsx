@@ -10,7 +10,7 @@ import { compactLine, keyOf, playUci, type Color } from '../lib/chess';
 import { EVAL_GUESSES, evalWords, judgeGuess, pickStops, STOP_WHY, type Stop, type StopNote } from '../lib/modelStudy';
 import { formatEvalShort, type Score } from '../lib/review';
 import { structureGames } from '../services/otbExplorer';
-import { matchStructure, nextIdeas } from '../lib/structureSearch';
+import { fianchettosAround, matchStructure, nextIdeas } from '../lib/structureSearch';
 import { gameStructures } from '../lib/structureKey';
 import { positionAt } from '../lib/modelGames';
 
@@ -59,7 +59,7 @@ export function useStops(sans: readonly string[], start: number, color: Color, e
       .then((games) => {
         if (off || !games.length) return;
         const at = positionAt(sans, main.ply);
-        const ideas = nextIdeas(matchStructure(games, main.key, at, 120));
+        const ideas = nextIdeas(matchStructure(games, main.key, at, 120, fianchettosAround(sans, main.ply)));
         const targets = new Set(ideas[color].pieces.map((i) => i.move));
         setWithTargets(pickStops({ sans, start, color, evals, targets }));
       })
