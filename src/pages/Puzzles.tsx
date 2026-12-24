@@ -130,7 +130,7 @@ export function PuzzleSessionPage({
     if (blockOver(b) || b.mode !== mode || (b.scope ?? '') !== (scope ?? '') || (b.then ?? '') !== (then ?? '') || stale) {
       // (Today's session's block, over without its summary or left half done: what was done counts in the session.)
       recordSessionBlock(b, Date.now(), true);
-      setBlock(null, true);
+      dropBlock(b);
     }
   });
   // (Then the address is the block's own, the one to come back to: a session block's keeps `then`, so a reload keeps it.)
@@ -563,7 +563,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
   const [kept] = useState(() => {
     const b = getBlock();
     const other = !!b && (b.mode !== mode || (b.scope ?? '') !== (scope ?? '') || (!cardsOnly && !!as && !!b.run !== (as === 'run')));
-    if (other) setBlock(null, true);
+    if (other) dropBlock(b);
     // (As it was now: the block's puzzle on the board is kept in place as it changes.)
     return b && !other ? { ...b, current: b.current && { ...b.current } } : undefined;
   });
@@ -910,7 +910,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
     setCur(undefined);
     const bl = getBlock();
     if (!bl) return;
-    if (bl.run ? runCombo(bl.attempts, bl.strikes).over : bl.attempts.length >= bl.size) return setBlock({ ...bl, current: undefined, stage: 'summary' });
+    if (bl.endAfter || (bl.run ? runCombo(bl.attempts, bl.strikes).over : bl.attempts.length >= bl.size)) return setBlock({ ...bl, current: undefined, stage: 'summary', endAfter: undefined });
     // (No breathers in your game mistakes, quick to solve and nothing rated to tilt over, nor in a run,
     // which three misses end anyway and which starts easy again after each one.)
     const reason = bl.mode === 'games' || bl.run ? undefined : puzzleTilt(bl.attempts.slice(bl.resumeAt));
@@ -1049,9 +1049,27 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
   // The way this puzzle is being solved: the switch's, until its result is in (then the switch is for the next one).
   if (!recorded || pinned.current?.at !== cur.startedAt) pinned.current = { at: cur.startedAt, mode: solveMode };
   const boardMode = pinned.current.mode;
+  // End early: never in the middle of a puzzle. Asked for during one, the block ends once it's done (solved, or its
+  // solution shown: a miss that comes back to solve again); with this one's result in, it ends now.
+  const endEarly =
+    b && b.stage === 'solve'
+      ? {
+          armed: !!b.endAfter,
+          arm: () => {
+            const bl = getBlock();
+            if (!bl) return;
+            setBlock({ ...bl, endAfter: true });
+            if (recorded) next();
+          },
+          undo: () => {
+            const bl = getBlock();
+            if (bl) setBlock({ ...bl, endAfter: undefined });
+          },
+        }
+      : undefined;
   return (
     <div className="col pz-session" style={{ gap: 8 }}>
-      {b ? <BlockProgress b={b} current={!recorded} name={name} part={part} back={back} /> : bar}
+      {b ? <BlockProgress b={b} current={!recorded} name={name} part={part} back={back} endEarly={endEarly} /> : bar}
       <PuzzleSolver
         key={`${cur.puzzle.puzzle.id}|${cur.startedAt}|${boardMode}`}
         puzzle={cur.puzzle}
@@ -1066,7 +1084,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
         timer={{ elapsed: clock.elapsed, budgetMs }}
         onResult={(win, soft) => void finish(cur, win, soft)}
         onNext={next}
-        nextLabel={lastOne ? (b?.size === 1 ? 'Done →' : 'End of the block →') : 'Next puzzle →'}
+        nextLabel={b?.endAfter ? (b.run ? 'End the run →' : 'End the block →') : lastOne ? (b?.size === 1 ? 'Done →' : 'End of the block →') : 'Next puzzle →'}
         saved={kept?.current?.startedAt === cur.startedAt ? kept.current.solver : undefined}
         onKeep={keepCurrent}
         kicker={<PuzzleKicker review={cur.card} level={b?.run && !cur.card ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} />}
@@ -1083,7 +1101,21 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
 /** A run's puzzle's level, named (and its rating, with ratings shown). */
 const levelBadge = (rating: number, hide: boolean) => `${ratingBand(rating)}${hide ? '' : ` · ${rating}`}`;
 
-function BlockProgress({ b, current, name, part, back }: { b: Block; current: boolean; name: string; part: 'tactics' | 'games'; back: FrameBack }) {
+function BlockProgress({
+  b,
+  current,
+  name,
+  part,
+  back,
+  endEarly,
+}: {
+  b: Block;
+  current: boolean;
+  name: string;
+  part: 'tactics' | 'games';
+  back: FrameBack;
+  endEarly?: { armed: boolean; arm: () => void; undo: () => void };
+}) {
   const n = b.attempts.length + (current ? 1 : 0);
   const total = b.run ? n : Math.max(b.size, b.attempts.length);
   const wins = b.attempts.filter((a) => a.win).length;
@@ -1112,14 +1144,59 @@ function BlockProgress({ b, current, name, part, back }: { b: Block; current: bo
                 {misses > 0 && <span className="bad-text">{misses} ✗</span>}
               </span>
             )}
+            {/* (One puzzle on its own has nothing to end early.) */}
+            {endEarly && !endEarly.armed && b.size !== 1 && (
+              <button
+                className="small ghost pz-end-early"
+                onClick={endEarly.arm}
+                title={current ? 'End after this puzzle: finish it first (solve it, or show the solution: a miss that comes back to solve again)' : `End the ${b.run ? 'run' : 'block'} here`}
+              >
+                End early
+              </button>
+            )}
           </>
         }
         track={total > 1 && !combo ? <BlockTrack b={b} total={total} current={current} wins={wins} misses={misses} /> : undefined}
         settings={<PuzzleFrameSettings />}
       />
       {combo && <ComboRow combo={combo} done={!current} lost={gone} />}
+      {endEarly?.armed && current && (
+        <div className="row small pz-ending">
+          <span>
+            <b>Ending after this one.</b> <span className="muted">Finish it first: solve it, or show the solution (a miss, back to solve again).</span>
+          </span>
+          <button className="linklike small" onClick={endEarly.undo}>
+            Keep going
+          </button>
+        </div>
+      )}
     </>
   );
+}
+
+/**
+ * Let a block go for another (another kind started over it). The puzzle on its board, if it was shown and not
+ * answered yet, goes as a miss, back to solve again: a puzzle shown is a puzzle answered, not one to get rid of by
+ * starting something else (a reload brings the same one back).
+ */
+function dropBlock(b: Block) {
+  if (b.current && b.stage === 'solve' && !b.attempts.some((a) => a.startedAt === b.current!.startedAt)) void countAsMissed(b.current);
+  setBlock(null, true);
+}
+
+/**
+ * A puzzle that was on the board and is being let go unanswered (another kind of block started over it): a miss,
+ * back to solve again from tomorrow, like a solution shown. A card of yours (a missed puzzle, a game mistake) as a
+ * miss on it; a new puzzle becomes one. Logged as a miss with the time it had.
+ */
+async function countAsMissed(c: CurrentPuzzle) {
+  const now = Date.now();
+  try {
+    if (c.card) await db.tacticCards.put(reviewed((await db.tacticCards.get(c.card.id)) ?? c.card, false, now));
+    else await db.tacticCards.put(missedCard(c.puzzle, now, await db.tacticCards.get(cardId(c.puzzle.puzzle.id))));
+  } catch {
+    /* the database is unavailable: nothing to be done about it here */
+  }
 }
 
 /** What the frame's bar calls a block: the kind of puzzles in it ("Tactics · 3 of 10"). */

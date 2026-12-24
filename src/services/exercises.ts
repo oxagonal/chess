@@ -155,6 +155,11 @@ export interface Block {
   scope?: string;
   /** Your game mistakes as the first step of Solve again (services/winbackSession): its end leads on to the session's next step. */
   then?: 'winback';
+  /**
+   * End early, asked for: the block ends once the puzzle on the board is done (solved, or its solution shown: a
+   * miss, back to solve again), never in the middle of it. Kept with the block, so a reload doesn't lose it.
+   */
+  endAfter?: boolean;
   /** Lichess's next puzzles for the angle they were asked for, by level. */
   queues?: { angle: string; byLevel: Partial<Record<PuzzleDifficulty, LichessPuzzle[]>> };
   touchedAt?: number;

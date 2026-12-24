@@ -72,7 +72,11 @@ Puzzles, and the mistakes from your games as puzzles.
   puzzles to solve again guard against tilt: a bar under the block's name has a piece per puzzle (solved, missed,
   this one, to come) that shares the width, with the count solved and missed beside it; your rating stays hidden
   until the block ends; three misses in a row, or a quick miss right after a miss, bring up a breather (a run needs
-  none: three misses end it, and it starts easy after each). With Lichess connected they're picked around your
+  none: three misses end it, and it starts easy after each). *End early* in the bar ends a block or a run before its
+  end, but never in the middle of a puzzle: asked for during one, the puzzle on the board is finished first (solve
+  it, or show the solution: a miss, back to solve again), then the block ends, so a hard puzzle can't be skipped by
+  ending. A reload brings back the same puzzle, and starting another kind of block over one that's on the board
+  counts it as a miss, back to solve again: a puzzle shown is a puzzle answered. With Lichess connected they're picked around your
   Lichess puzzle rating and, if you let them, count toward it. Every puzzle is kept in your history with
   the time it took (synced), for the balance of the three. On a phone a block is one screen, like training,
   in the frame every exercise shares ([the board](board-and-phone.md)): its bar ("Tactics · 3 of 10", with the way
