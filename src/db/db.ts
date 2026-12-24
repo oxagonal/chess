@@ -181,7 +181,16 @@ export function openDb(name = 'chess-prep'): ChessDB {
     .upgrade(async (tx) => {
       markQuiet(tx);
       const table = tx.table('modelGames');
-      const { rows, moved } = ownGameIds((await table.toArray()) as ModelGame[]);
+      // (Worked out before anything is written: a row it can't make sense of leaves them all as they were, rather
+      // than the upgrade failing, and the app with it.)
+      let out: { rows: ModelGame[]; moved: Map<string, string> };
+      try {
+        out = ownGameIds((await table.toArray()) as ModelGame[]);
+      } catch (e) {
+        console.warn(e);
+        return;
+      }
+      const { rows, moved } = out;
       if (!moved.size) return;
       const to = new Set(moved.values());
       await table.bulkDelete([...moved.keys()]);
