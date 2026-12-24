@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDone, pickMoments, thoughtText } from '../lib/threeWhys';
+import { allAnswered, isDone, pickMoments, thoughtText } from '../lib/threeWhys';
 import { mergeGame } from '../lib/syncMerge';
 import type { GameReview } from '../lib/review';
 
@@ -45,6 +45,16 @@ describe('3×3 review', () => {
     // A reason tapped answers why it isn't ideal (the words under it are optional).
     expect(isDone({ note: 'a', reason: 'calc', works: 'c' })).toBe(true);
     expect(isDone({ note: 'a', reason: 'calc' })).toBe(false);
+  });
+
+  it('wins a slip back with all four answered, a reason tapped counting for why it is not ideal', () => {
+    expect(allAnswered({ note: 'a', wrong: 'b', works: 'c', next: 'd' })).toBe(true);
+    // The words under the reason are optional: the reason answers it.
+    expect(allAnswered({ note: 'a', reason: 'calc', works: 'c', next: 'd' })).toBe(true);
+    expect(allAnswered({ note: 'a', reason: 'calc', works: 'c' })).toBe(false);
+    expect(allAnswered({ note: 'a', works: 'c', next: 'd' })).toBe(false);
+    expect(allAnswered({ skipped: true })).toBe(false);
+    expect(allAnswered(undefined)).toBe(false);
   });
 
   it('puts the whys under the move, with next time', () => {

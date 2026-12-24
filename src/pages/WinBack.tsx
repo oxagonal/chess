@@ -28,7 +28,7 @@ import { estimate } from '../lib/dayParts';
 import { cardReady, gameCard, gameMistakes, isDueCard, mistakeAt, worthACard, type TacticCard } from '../lib/tacticCards';
 import { isDrillRow, type EndgameProgress } from '../lib/endgame';
 import type { StoredGame } from '../lib/types';
-import type { MomentThought } from '../lib/threeWhys';
+import { allAnswered } from '../lib/threeWhys';
 import { fmtPoints, gamePoints, momentState, parLine, PAR_MIN_GAMES, tally, whereWent, type Bucket, type GamePoints, type MomentState, type Slip } from '../lib/winback';
 import { backOn, oldWinBackPath, planSolveAgain, planText, reviewLine, type LineSlip } from '../lib/solveAgain';
 import { reviewHref, toReviewTab, useNextGameToReview } from '../components/NextGameToReview';
@@ -83,8 +83,8 @@ function momentsOf(cards: readonly TacticCard[], endgames: readonly EndgameProgr
 /** The endgames from your games (drills, not the notes that a game was checked). */
 const gameEndgameRows = () => db.endgames.where('id').startsWithAnyOf(['g:', 'p:']).filter((e) => e.source === 'game' && isDrillRow(e)).toArray();
 
-/** All four questions answered at a moment (skipping doesn't count). */
-const answered = (t: MomentThought | undefined) => !!t && !!t.note?.trim() && !!t.wrong?.trim() && !!t.works?.trim() && !!t.next?.trim();
+/** All four questions answered at a moment (a reason tapped answers why it isn't ideal; skipping doesn't count). */
+const answered = allAnswered;
 
 /**
  * A slip and what came of it: its card (solved again), else in the endgame the game's endgame (played out), else

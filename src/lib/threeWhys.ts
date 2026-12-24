@@ -90,6 +90,14 @@ export function pickMoments(review: GameReview | undefined, you: Color, thinking
   return [...chosen.values()].sort((a, b) => a.ply - b.ply);
 }
 
+/**
+ * All four questions answered at a moment, next time included (a reason tapped answers why it isn't ideal, as in
+ * isDone): what wins back a slip with nothing clear to find there (WinBack). Skipping doesn't count.
+ */
+export function allAnswered(t: MomentThought | undefined): boolean {
+  return !!t && !!t.note?.trim() && (!!t.wrong?.trim() || !!t.reason) && !!t.works?.trim() && !!t.next?.trim();
+}
+
 /** All three whys answered (a reason tapped answers why it isn't ideal) — or skipped, as one you can't learn from yet. */
 export function isDone(t: MomentThought | undefined): boolean {
   return !!t && (!!t.skipped || !!(t.note?.trim() && (t.wrong?.trim() || t.reason) && t.works?.trim()));

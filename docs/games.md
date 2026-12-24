@@ -143,7 +143,7 @@ Downloading your games, and reviewing them.
   mistake solved again, cold, twice in a row on different days; at a slip in the endgame, the game's endgame played
   out clean twice in a row (that drill asks what the result is with best play before each replay, so a separate
   result question isn't needed); and where there was nothing clear to find (no card to solve), by answering its four
-  questions in the review. The app keeps those rules: what you see is when something comes back.
+  questions in the review (a reason tapped answers why it isn't ideal, the words under it optional). The app keeps those rules: what you see is when something comes back.
   **A game's numbers are at the top of its review**, in one line: what's left to win back and the one thing that's
   next for it, with a button to do it: "0.42 to win back · 21...f5 comes back tomorrow to solve again (0 of 2)", or
   "13.Qxh7+ is due to solve again now" (*Solve it*), "the endgame from 31.Kd3 is due to play out" (*Play it out*),
