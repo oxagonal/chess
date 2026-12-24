@@ -1,0 +1,161 @@
+/**
+ * The sample profile (dev server only): made-up user data, so the views that need it can be visited locally and
+ * in the phone check (scripts/phone-overflow.cjs). Everything comes from src/dev/fixtures.ts. Seeding twice
+ * changes nothing: the rows have fixed ids (the chapters are found by name).
+ *
+ *   - your repertoire: two chapters with branches (the variation picker);
+ *   - your games (Lichess, Chess.com, over the board), each with a computer review, some reviewed already;
+ *   - your mistakes in them as puzzle cards, due now (Solve again), and two missed Lichess puzzles;
+ *   - an endgame from a game you've tried before (the "what's the result?" question), due;
+ *   - Positional's project on your Queen's Gambit structure, and model games: one played through, one not;
+ *   - your usernames (made up, answered by the stand-ins) and a made-up Lichess token, so the explorer is asked.
+ */
+import { makeFen } from 'chessops/fen';
+import { db } from '../db/db';
+import { addLine, createRepertoire } from '../db/repertoire';
+import { updateSettings } from '../db/settings';
+import { startProject } from '../db/positional';
+import { gameDrillId, newProgress } from '../lib/endgame';
+import { modelGameId } from '../lib/modelGames';
+import { structureModelGame } from '../lib/structurePractice';
+import { gameStructures } from '../lib/structureKey';
+import { gameCards, missedCard } from '../lib/tacticCards';
+import type { StoredGame } from '../lib/types';
+import { fakeOutcome, fakeReview, fakeTablebase, OPENINGS, PICKER_LINE, positionsOf, PUZZLES, REPERTOIRE_LINES, strongGames, structureEntry, YOU, yourGames } from './fixtures';
+
+const DAY = 86_400_000;
+
+export interface Seeded {
+  chapters: { qgd: string; caro: string };
+  /** Games to open in the review, and where. */
+  review: { opening: { id: string; ply: number }; middlegame: { id: string; ply: number }; eight: { id: string; ply: number }; seven: { id: string; ply: number }; unreviewed: string };
+  /** The endgame drill (#/endgames?drill=…). */
+  drill: string;
+  /** A model game played through, and a chapter's (#/model/…). */
+  modelGames: { played: string; chapter: string };
+  /** Where the builder's variation picker opens (#/repertoire/<qgd>?line=…). */
+  pickerLine: string;
+  counts: Record<string, number>;
+}
+
+async function chapter(name: string, color: 'white' | 'black'): Promise<string> {
+  const had = (await db.repertoires.toArray()).find((r) => r.name === name);
+  return had?.id ?? (await createRepertoire(name, color)).id;
+}
+
+export async function seedSample(): Promise<Seeded> {
+  const now = Date.now();
+  await updateSettings({ lichessUsername: YOU, chesscomUsername: YOU, lichessToken: 'fixture-token', lichessAccount: YOU, lichessScopes: '' });
+
+  // Your repertoire.
+  const qgd = await chapter(OPENINGS.qgd.name, 'white');
+  const caro = await chapter(OPENINGS.caro.name, 'black');
+  for (const l of REPERTOIRE_LINES) await addLine(l.startsWith('e4') ? caro : qgd, l.split(' '));
+
+  // Your games, each with a computer review; the ones marked reviewed with takeaways.
+  const { games, endgame } = yourGames(now);
+  const rows: StoredGame[] = games.map((g, i) => ({
+    ...g.game,
+    review: fakeReview(g, now),
+    ...(g.reviewed
+      ? {
+          reviewedAt: now - (i + 1) * 3_600_000,
+          takeaways: 'Traded the wrong pair of minor pieces and drifted into a worse structure; next time look for the minority attack before castling queenside, and keep an eye on the clock after move 25.',
+          workOn: ['Tactics', 'Time management'],
+        }
+      : {}),
+  }));
+  // (And one over-the-board game for each repertoire line, against an opponent with a long name, as the phone check had.)
+  REPERTOIRE_LINES.forEach((l, i) => {
+    const white = !l.startsWith('e4');
+    const sans = l.split(' ');
+    rows.push({
+      id: `otb:chk${i}`,
+      source: 'otb',
+      account: 'otb',
+      url: '',
+      white: white ? 'Me' : 'A. Very-Long-Opponent-Name',
+      black: white ? 'A. Very-Long-Opponent-Name' : 'Me',
+      userColor: white ? 'white' : 'black',
+      result: '1/2-1/2',
+      userScore: 0.5,
+      timeClass: 'classical',
+      rated: true,
+      playedAt: now - (20 + i) * DAY,
+      sans,
+      review: fakeReview({ game: { sans, userColor: white ? 'white' : 'black' }, mistakes: [] }, now),
+    });
+  });
+  await db.games.bulkPut(rows);
+
+  // Your mistakes as puzzle cards, due now; and two Lichess puzzles you missed.
+  const cards = rows.flatMap((g) => gameCards(g, now - 3 * DAY)).map((c) => ({ ...c, due: now - DAY }));
+  await db.tacticCards.bulkPut([...cards, ...PUZZLES.slice(2, 4).map((p) => ({ ...missedCard(p, now - 2 * DAY), due: now - DAY }))]);
+
+  // The endgame from your game: tried once, due again.
+  const eg = games[games.length - 1].game;
+  const at = positionsOf(eg.sans)[endgame.drill];
+  const drill = gameDrillId(eg.id);
+  await db.endgames.put({
+    ...newProgress(drill, 'game'),
+    fen: makeFen(at.toSetup()),
+    goal: fakeOutcome(at) === 'win' ? 'win' : 'draw',
+    game: { id: eg.id, opponent: eg.black, playedAt: eg.playedAt, you: 'white', ply: endgame.drill, played: eg.sans[endgame.drill], best: fakeTablebase(at).moves.slice(0, 2).map((m) => m.san) },
+    note: 'Pushed the pawn too early: the king belongs in front of it first.',
+    tries: 1,
+    clean: 0,
+    streak: 0,
+    step: 0,
+    due: now - DAY,
+    lastAt: now - 2 * DAY,
+    lastClean: false,
+  });
+
+  // Positional: your Queen's Gambit structure as the project, and a strong game in it played through.
+  const qgdGame = games[0].game;
+  const structure = gameStructures(qgdGame.sans).main!.key;
+  await startProject('white', structure);
+  const strong = strongGames().filter((g) => g.opening === 'qgd' && !g.near);
+  const entry = structureEntry(strong[0])!;
+  const played = {
+    ...structureModelGame('white', entry[0], entry, strong[0].sans, now - 4 * DAY),
+    studiedAt: now - 3 * DAY,
+    guesses: { right: 9, total: 14, good: 2 },
+    plan: 'Minority attack: b4–b5 to make a weak c-pawn, then the knight to c5. Keep the light-squared bishops on.\nDon’t hurry e4.',
+  };
+  // A chapter's model game (from the masters database), not played yet.
+  const master = strong[1];
+  const chapterGame = {
+    id: modelGameId(qgd, master.id),
+    chapterId: qgd,
+    color: 'white' as const,
+    white: master.white,
+    black: master.black,
+    whiteElo: master.whiteElo,
+    blackElo: master.blackElo,
+    year: Math.floor(master.date / 10000),
+    result: master.result === 1 ? ('1-0' as const) : master.result === 2 ? ('0-1' as const) : ('1/2-1/2' as const),
+    ...(master.result === 1 ? { winner: 'white' as const } : master.result === 2 ? { winner: 'black' as const } : {}),
+    gameId: master.id,
+    sans: master.sans,
+    branch: master.sans.slice(0, 18),
+    createdAt: now - 5 * DAY,
+  };
+  await db.modelGames.bulkPut([played, chapterGame]);
+
+  const mid = games[0].game;
+  return {
+    chapters: { qgd, caro },
+    review: {
+      opening: { id: mid.id, ply: 8 },
+      middlegame: { id: mid.id, ply: 36 },
+      eight: { id: eg.id, ply: endgame.eight },
+      seven: { id: eg.id, ply: endgame.drill },
+      unreviewed: games.find((g) => !g.reviewed)!.game.id,
+    },
+    drill,
+    modelGames: { played: played.id, chapter: chapterGame.id },
+    pickerLine: PICKER_LINE,
+    counts: { games: await db.games.count(), cards: await db.tacticCards.count(), modelGames: await db.modelGames.count(), endgames: await db.endgames.count(), moves: await db.moves.count() },
+  };
+}
