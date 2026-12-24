@@ -133,6 +133,15 @@ export function endgamesLeft(s: WinbackSession, played: (id: string) => boolean)
   return s.endgames.filter((id) => !s.skipped?.includes(id) && !played(id));
 }
 
+/**
+ * Where Back from one of the session's endgames goes: once it's played, the session (its next step, or its end);
+ * before that, the Games tab, where Solve again carries on. (The session's page would send you straight back to
+ * an endgame not played yet: Back would open the same drill again.)
+ */
+export function sessionEndgameBackHref(s: WinbackSession, lastAt: number | undefined): string {
+  return (lastAt ?? 0) >= s.startedAt ? sessionHref() : href('games');
+}
+
 /** An endgame passed over with Next before it was played: the session goes on without it. */
 export function skipSessionEndgame(id: string, now = Date.now()) {
   const s = getSession(now);

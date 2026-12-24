@@ -38,7 +38,7 @@ import { href, navigate, replaceHash } from '../router';
 import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
 import { goOn, TodayContinue, TodayNext, useTodayOn } from '../components/TodayCard';
 import { FeedbackSheet, FrameBar, SheetMain, type SheetKind } from '../components/ExerciseFrame';
-import { sessionHref, skipSessionEndgame, useWinbackSession } from '../services/winbackSession';
+import { sessionEndgameBackHref, sessionHref, skipSessionEndgame, useWinbackSession } from '../services/winbackSession';
 import type { PageProps } from '../App';
 
 /** A drill to play: a classic one, a position from your game, or one you added. */
@@ -157,9 +157,10 @@ export function EndgamesPage({ route }: PageProps) {
     // One of today's Solve again (services/winbackSession): Next goes on with it.
     const inSession = !!solveAgain?.endgames.includes(playing.id);
     const back = () => {
-      // Left on purpose: nothing to pick up again. (One of Solve again's: back to the session.)
+      // Left on purpose: nothing to pick up again. (One of Solve again's: back to the session once it's played,
+      // else to the Games tab, since the session would open this same drill again.)
       keepDrill(null);
-      if (inSession) replaceHash(sessionHref());
+      if (inSession) replaceHash(sessionEndgameBackHref(solveAgain!, playing.progress?.lastAt));
       else navigate('endgames');
     };
     const backLabel = inSession ? 'Solve again' : 'Endgames';

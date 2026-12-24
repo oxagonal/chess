@@ -117,7 +117,8 @@ Downloading your games, and reviewing them.
   endgames are what Today fitted into your games' share. The row says what it holds and about how long ("5
   mistakes, then 2 endgames to play out · about 11 min"); under way, how far it is and *Continue*; done, what it won
   back and *Another block* while more mistakes are due; with nothing due, when the next one is back. In an endgame of
-  the session, Next goes on with the session (an endgame passed over before it was played waits for another day).
+  the session, Next goes on with the session (an endgame passed over before it was played waits for another day), and
+  its way back (*Solve again*) does too once it's played; before that, it's the Games tab, where the row says *Continue*.
   The end says what the session won back (a mistake's points count once it's solved cold twice in a row, on different
   days) and what's halfway (solved once today: "+2.40 halfway", counted when they come back and are solved again;
   the Games tab's row says both too), the mistakes solved of those tried and when the misses are back, the

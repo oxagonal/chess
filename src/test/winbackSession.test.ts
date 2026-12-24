@@ -87,6 +87,19 @@ describe('Solve again, as one session', () => {
     updateSession({ more: true }, noon);
     expect(step(0, second)).toBe('end');
   });
+
+  it('Back from one of its endgames not played yet leaves for the Games tab, not the same drill again', async () => {
+    const { sessionEndgameBackHref } = await import('../services/winbackSession');
+    start(0, ['g:a', 'g:b']);
+    const s = getSession(noon)!;
+    // The session would send you straight back to it: its next step is that endgame.
+    expect(kind(sessionStep(s, { due: 0, block: null, played: () => false }))).toBe('endgame:g:a');
+    expect(sessionEndgameBackHref(s, undefined)).toBe('#/games');
+    expect(sessionEndgameBackHref(s, noon - HOUR)).toBe('#/games');
+    // Played: back to the session, which goes on to the next.
+    expect(sessionEndgameBackHref(s, noon + HOUR)).toBe('#/solve');
+    expect(kind(sessionStep(s, { due: 0, block: null, played: (id) => id === 'g:a' }))).toBe('endgame:g:b');
+  });
 });
 
 describe('where a block carries on', () => {
