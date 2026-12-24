@@ -1,6 +1,6 @@
 /// <reference types="vitest/config" />
 import { execSync } from 'node:child_process';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 
 /** Commit being built, shown in Settings to tell which version is live. */
@@ -15,9 +15,22 @@ function buildCommit(): string {
   }
 }
 
+/**
+ * The dev server's stand-ins for the network data local testing can't reach (src/dev/fakeNetwork.ts: off
+ * until switched on with ?fake, or by the phone check). Only the dev server's page gets the script: a build
+ * never runs this plugin, so nothing under src/dev is in dist/.
+ */
+function devStandIns(): Plugin {
+  return {
+    name: 'tabiya-dev-stand-ins',
+    apply: 'serve',
+    transformIndexHtml: () => [{ tag: 'script', attrs: { type: 'module', src: '/src/dev/fakeNetwork.ts' }, injectTo: 'head' }],
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [react()],
+  plugins: [react(), devStandIns()],
   define: {
     __BUILD_COMMIT__: JSON.stringify(buildCommit()),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),

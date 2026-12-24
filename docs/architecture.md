@@ -47,6 +47,7 @@ src/
                   not under the GPL)
   pages/          one component per tab
   workers/        web workers: countParts.ts counts a scouted player's games into the position index
+  dev/            dev server only, never in a build: stand-ins for the network data and a sample profile (below)
   worker/         the Cloudflare Worker's routes, run by worker/index.ts: the phone stop check (stop.ts,
                   /api/stop), the stop watcher (watch.ts, /api/push/…), accounts for sync (account.ts,
                   /api/account/…) and the shared YouTube key (/api/yt/…: ytProxy.ts, the Lichess sign-in
@@ -60,6 +61,45 @@ Tabs are registered in the `TABS` array in `src/App.tsx`; add a page component u
 entry there. Games are stored with full move lists and, when available, clock times (`StoredGame.clocks`),
 and `GameViewer` in `src/pages/Games.tsx` already replays games on a board — a Stockfish (WASM) review
 would plug into that viewer or a new `review` tab.
+
+## Testing with made-up data (dev server only)
+
+Local testing can't reach some of the network data the app reads, so the panes built on it never drew in the dev
+server or in the phone check. `src/dev/` has stand-ins for it and a sample profile, all made up:
+
+- `fakeNetwork.ts` is the switch. vite.config.ts's `devStandIns` plugin (`apply: 'serve'`) adds it to the dev
+  server's page; a build never runs the plugin, and nothing else imports `src/dev` (`src/test/devStandIns.test.ts`
+  checks that), so none of it is in `dist/`. It does nothing until switched on in that browser: `?fake` in the dev
+  server's address (it sticks; `?fake=0` turns it off), or localStorage `tabiya:fake-network` = `1`. Then it answers
+  the app's `fetch` to the hosts in `hosts.ts`; everything else goes to the network.
+- `answers.ts` answers in each site's own format: the strong-games sites (the over-the-board explorer and
+  structure index, `POSITIONS.md`; the games database, `SPEC.md`), Lichess's opening explorer (masters and Lichess,
+  their games' PGN), tablebase, puzzles and cloud eval (always "not there", so Stockfish in the page answers), and
+  game imports and ratings for the made-up account `sample.player` (Lichess's game export, Chess.com's archives).
+- `fixtures.ts` makes the data: three opening lines (your Queen's Gambit and Italian as White, Caro-Kann as Black),
+  each played on with seeded random legal moves into your games and 30 strong games. Each line ends with the pawn
+  move that sets the games' main structure, so your games' structures are in the structure index. Players, events
+  and usernames are invented, some very long to stress layouts (usernames have a dot, which no real account can).
+  The tablebase goes by material, a move's verdict looking one move past it, the position's the best of its moves'.
+- `seed.ts` fills the browser's database with a sample profile: two chapters with branches, ten of your games with
+  computer reviews (some reviewed) and one over the board for each of the chapters' lines, their mistakes as puzzle
+  cards due now, an endgame from a game tried once, Positional's project and two model games, and the made-up
+  usernames with a made-up Lichess token (the explorer is only asked with one). `?seed` in the address runs it (and
+  switches the stand-ins on); seeding again changes nothing.
+
+Not faked: YouTube (the video finder lists its own index, which needs a YouTube key to fill), the Worker's `/api`
+routes (sync, the stop watcher, the shared YouTube key: the dev server answers them with its page, which the app
+takes as "not there"), signing in with Lichess and its studies, our own copy of the Lichess explorer (asked only
+without a token) and the speedrun index. Their panes show the states they show anyone without them.
+
+The phone check (`scripts/phone-overflow.cjs`) switches the stand-ins on, seeds the profile and, after the pages,
+visits the views that need the data, each with what must show (a view whose data doesn't show fails): the game
+review's tabs in the opening (the explorer's Lichess, Masters with its games, OTB), Similar games in the middlegame
+with a game opened and more games, the tablebase at 8 pieces and at 7, the endgame's "what's the result?", Solve
+again, new Lichess puzzles, Review a game, Positional with Find the plan and the project's strong games, the model
+games and the builder's variation picker. A box may scroll sideways only if its CSS sets `overflow-x` (as
+`.table-wrap` does): one that scrolls only because of its `overflow-y` (a phone tab) is reported, which is how the
+Similar games pane's long rows were missed before. `SHOTS=<folder>` saves a screenshot of each page and view.
 
 ## Accounts and sync on Cloudflare
 

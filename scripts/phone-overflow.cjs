@@ -1,86 +1,210 @@
 /*
  * Phone check (a standing rule, see CLAUDE.md): at 390x844 no page may scroll sideways, and nothing may spill
- * out of its box. Seeds a deep repertoire and some games, visits every page (and any extra hash routes given),
- * and lists offenders. Needs the dev server (npm run dev) and Playwright's Chromium (preinstalled in Claude's
- * cloud sessions):  node scripts/phone-overflow.cjs [baseUrl] [route ...]
+ * out of its box. Needs the dev server (npm run dev) and Playwright's Chromium (preinstalled in Claude's cloud
+ * sessions):  node scripts/phone-overflow.cjs [baseUrl] [route ...]
+ *
+ * It switches on the dev server's stand-ins for the network data (src/dev/fakeNetwork.ts: the strong-games
+ * database, Lichess's explorer, tablebase and puzzles, answered from made-up games) and seeds the sample profile
+ * (src/dev/seed.ts: a repertoire, games with reviews, their mistakes, an endgame, Positional's project, model
+ * games). Then it visits every page (and any extra hash routes given), and the views that need that data: the
+ * game review's phone tabs at each stage (Explorer, Similar games with a game opened, Tablebase at 8 and at 7
+ * pieces), the endgame's "what's the result?", Solve again, Lichess puzzles, Review a game, Positional, the model
+ * games and the builder's variation picker. A view whose data doesn't show counts as failed too. SHOTS=<folder> saves a
+ * screenshot of each.
  * Safari can be stricter than Chromium: anything spilling past its box here can drag the page sideways there.
  */
 const { chromium, devices } = require('playwright');
 const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173';
 const extra = process.argv.slice(process.argv[2]?.startsWith('http') ? 3 : 2);
 const ROUTES = ['', 'study', 'repertoire', 'linesmap', 'outofbook', 'positional', 'endgames', 'puzzles', 'games', 'mistakes', 'plan', 'settings', ...extra];
-const LINES = [
-  'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 O-O Bd3 Nbd7 Qc2 Re8 Nge2 Nf8 O-O c6 f3 Ne6 Bh4 Nh5 Bxe7 Qxe7',
-  'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 c6 Qc2 Be7 e3 Nbd7 Bd3 O-O Nge2 Re8 O-O Nf8 f3 Be6 Rad1 Rc8',
-  'd4 d5 c4 e6 Nf3 Nf6 Nc3 c5 cxd5 Nxd5 e3 Nc6 Bd3 cxd4 exd4 Be7 O-O O-O Re1 Nf6 Bg5 b6 Rc1 Bb7',
-  'd4 Nf6 c4 e6 Nc3 Bb4 Qc2 O-O a3 Bxc3+ Qxc3 b6 Bg5 Bb7 f3 h6 Bh4 d5 e3 Nbd7 cxd5 Nxd5 Bxd8 Nxc3',
-  'e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5 Be3 cxd4 Nxd4 Ne7 c4 Nbc6 Qa4 Be4 O-O Nc8 Nc3 Bg6 Rad1 a6',
-  'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6 Bd2 Ngf6 O-O-O Be7',
-];
+/** SHOTS=<folder>: a screenshot of each page and view there too. */
+const SHOTS = process.env.SHOTS;
+const enc = encodeURIComponent;
+
+/** What spills on the page now (run in the page). */
+function measure() {
+  const W = document.documentElement.clientWidth;
+  const sw = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
+  const out = [];
+  const name = (el) => el.tagName.toLowerCase() + '.' + String(el.className.baseVal ?? el.className).trim().split(/\s+/).slice(0, 2).join('.');
+  // A box scrolls sideways on purpose when a rule (or its style) sets its overflow-x; one whose overflow-x is auto
+  // only because its overflow-y is (a phone tab, a sheet: CSS makes the other axis auto too) mustn't: its sideways
+  // scroll is a bug, as the Similar games pane's was.
+  const rules = [];
+  const collect = (list) => {
+    for (const r of list) {
+      if (r instanceof CSSMediaRule && !matchMedia(r.media.mediaText).matches) continue;
+      if (r instanceof CSSStyleRule && /^(auto|scroll)$/.test(r.style.overflowX)) rules.push(r.selectorText);
+      if (r.cssRules) collect(r.cssRules);
+    }
+  };
+  for (const sheet of document.styleSheets) {
+    try {
+      collect(sheet.cssRules);
+    } catch {
+      /* another site's sheet */
+    }
+  }
+  const onPurpose = new Map();
+  const sidewaysOnPurpose = (el) => {
+    if (!onPurpose.has(el)) {
+      let yes = /^(auto|scroll)$/.test(el.style.overflowX);
+      for (const sel of rules) {
+        if (yes) break;
+        try {
+          yes = el.matches(sel);
+        } catch {
+          /* a selector matches() can't read */
+        }
+      }
+      onPurpose.set(el, yes);
+    }
+    return onPurpose.get(el);
+  };
+  for (const el of document.querySelectorAll('body *')) {
+    const rc = el.getBoundingClientRect();
+    if (!rc.width || !rc.height || el.closest('svg') || getComputedStyle(el).visibility === 'hidden') continue;
+    const cs = getComputedStyle(el);
+    // A vertical scroll box that scrolls sideways too.
+    if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && !sidewaysOnPurpose(el) && el.scrollWidth > el.clientWidth + 2) {
+      out.push(`scrolls sideways: ${name(el)} ${el.clientWidth} < ${el.scrollWidth}`);
+    }
+    // Inside a box that scrolls sideways on purpose, or one that cuts it off (a line ending in …) and is itself
+    // on screen: fine.
+    let scroller = false;
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const ox = getComputedStyle(a).overflowX;
+      if ((ox === 'auto' || ox === 'scroll') && sidewaysOnPurpose(a)) {
+        scroller = true;
+        break;
+      }
+      if (ox === 'hidden' || ox === 'clip') {
+        const box = a.getBoundingClientRect();
+        if (box.right <= document.documentElement.clientWidth + 1 && box.left >= -1) {
+          scroller = true;
+          break;
+        }
+      }
+    }
+    if (scroller) continue;
+    // Sticking out of the screen, or its content spilling out of its own box.
+    if (rc.right > W + 1 || rc.left < -1) out.push(`off screen: ${name(el)} ${Math.round(rc.left)}..${Math.round(rc.right)}`);
+    else if (cs.overflowX === 'visible' && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0 && cs.display !== 'inline') {
+      // (and which child sticks out)
+      const right = rc.left + el.clientLeft + el.clientWidth;
+      const kid = [...el.children].map((k) => [k, k.getBoundingClientRect().right]).sort((a, b) => b[1] - a[1])[0];
+      // (A child pulled out to the screen's edge on purpose, a negative margin, still on screen: fine.)
+      if (kid && kid[1] > right + 1 && kid[1] <= W + 1) continue;
+      // (…or a grandchild's few pixels of such a bleed.)
+      if (el.scrollWidth - el.clientWidth <= 6 && rc.left + el.scrollWidth <= W + 1) continue;
+      out.push(`spills: ${name(el)} ${el.clientWidth} < ${el.scrollWidth}${kid && kid[1] > right + 1 ? ` (${name(kid[0])} ends ${Math.round(kid[1] - right)}px past it)` : ' (its text runs past it)'}`);
+    }
+  }
+  return { W, sw, out };
+}
+
+/**
+ * The views that need the seeded data or the stand-ins, in order (each goes on from the one before unless it
+ * has `go`). `tab`: the phone studio's tab to open (by its label, or its place); `label`: what that tab must be
+ * called (the review's third tab is named for the game's stage); `click` (one or a list), `clickIf` (when it's
+ * there) and `key`: what to do then; `expect`: what must show (the data), else the view fails.
+ */
+function views(s) {
+  const game = (g) => `games/${enc(g.id)}?ply=${g.ply}`;
+  return [
+    { name: 'review in the opening: Moves', go: game(s.review.opening), tab: 'Moves', expect: '.ps-tab:not([hidden]) *' },
+    { name: 'review in the opening: Review', tab: 'Review', expect: '.ps-tab:not([hidden]) *' },
+    { name: 'review in the opening: Explorer (Lichess)', tab: 3, label: 'Explorer', expect: '.ps-tab:not([hidden]) table.data tbody tr' },
+    { name: 'review in the opening: Explorer (Masters)', click: '.ps-tab:not([hidden]) .src-tab.s-masters', expect: '.ps-tab:not([hidden]) table.data tbody tr' },
+    { name: 'review in the opening: Explorer (Masters, its games)', click: '.ps-tab:not([hidden]) .ex-view button[aria-label="List"]', expect: '.ps-tab:not([hidden]) .ex-games-table tr' },
+    { name: 'review in the opening: Explorer (OTB)', click: ['.ps-tab:not([hidden]) .ex-view button[aria-label="Table"]', '.ps-tab:not([hidden]) .src-tab.s-otb'], expect: '.ps-tab:not([hidden]) table.data tbody tr' },
+    { name: 'review in the opening: Explorer (back to Lichess)', click: '.ps-tab:not([hidden]) .src-tab.s-lichess', expect: '.ps-tab:not([hidden]) table.data tbody tr' },
+    { name: 'review in the middlegame: Similar games', go: game(s.review.middlegame), tab: 3, label: 'Similar games', expect: '.ps-tab:not([hidden]) .ss-game' },
+    { name: 'review in the middlegame: Similar games, a game opened', click: '.ps-tab:not([hidden]) .ss-game-head >> nth=0', expect: '.ps-tab:not([hidden]) .ss-game.open .ss-game-body' },
+    { name: 'review in the middlegame: Similar games, more games', click: '.ps-tab:not([hidden]) .ss button.link-btn:has-text("More games")', expect: '.ps-tab:not([hidden]) .ss-game >> nth=7' },
+    // (At 8 pieces the third tab is still the middlegame's, with the tablebase a tap away: it knows the captures.)
+    { name: 'review at 8 pieces: Similar games', go: game(s.review.eight), tab: 3, label: 'Similar games', expect: '.ps-tab:not([hidden]) .look-pick button:text-is("Tablebase")' },
+    { name: 'review at 8 pieces: Tablebase picked', click: '.ps-tab:not([hidden]) .look-pick button:text-is("Tablebase")', expect: '.ps-tab:not([hidden]) .tb-row' },
+    { name: 'review at 7 pieces or fewer: Tablebase', go: game(s.review.seven), tab: 3, label: 'Tablebase', expect: '.ps-tab:not([hidden]) .tb-row' },
+    { name: 'review at 7 pieces or fewer: Moves', tab: 'Moves', expect: '.ps-tab:not([hidden]) *' },
+    { name: "endgame from a game: what's the result?", go: `endgames?drill=${enc(s.drill)}`, expect: '.eg-ask .eg-choice' },
+    { name: 'Solve again', go: 'solve', expect: '.cg-wrap' },
+    { name: 'Tactics: new Lichess puzzles', go: 'puzzles?go=new', expect: '.cg-wrap' },
+    { name: 'Games: Review a game', go: 'games', expect: '.games-paths a.btn' },
+    { name: 'Review a game: the review', click: '.games-paths .gp-row >> nth=1 >> a.btn', expect: '.ps-tabs' },
+    { name: 'Positional', go: 'positional', expect: '[data-struct]' },
+    { name: 'Positional: Find the plan', click: 'button:text-is("Find the plan")', expect: '.find-plan .find-plan-options button' },
+    // (Find the plan opened the project's structure; the button opens it if not.)
+    { name: "Positional: the project's structure, its strong games", clickIf: 'button.pp-open[aria-expanded="false"]', expect: '.struct-body .ss-game' },
+    { name: 'Model games (the library)', go: 'library', expect: '.lib-page' },
+    { name: 'a model game played through', go: `model/${enc(s.modelGames.played)}`, expect: '.cg-wrap' },
+    { name: "a chapter's model game", go: `model/${enc(s.modelGames.chapter)}`, expect: '.cg-wrap' },
+    { name: 'the builder: the variation picker', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc(s.pickerLine)}`, key: 'ArrowRight', expect: '.vp-list' },
+  ];
+}
+
 (async () => {
   const br = await chromium.launch();
   const ctx = await br.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 } });
+  // The stand-ins on (they answer the other sites in the page); everything else off the network.
+  await ctx.addInitScript(() => localStorage.setItem('tabiya:fake-network', '1'));
   await ctx.route('**/*', (r) => (new URL(r.request().url()).hostname === new URL(base).hostname ? r.continue() : r.abort()));
   const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.log(`    (page error: ${e.message.split('\n')[0]})`));
   await page.goto(base + '/');
   await page.waitForTimeout(1500);
-  await page.evaluate(async (lines) => {
-    const m = await import('/src/db/repertoire.ts');
-    const { db } = await import('/src/db/db.ts');
-    const w = await m.createRepertoire("Queen's Gambit Declined with a long chapter name", 'white');
-    const b = await m.createRepertoire('Caro-Kann', 'black');
-    let i = 0;
-    for (const l of [...lines, ...lines]) {
-      const white = !l.startsWith('e4');
-      await m.addLine(white ? w.id : b.id, l.split(' '));
-      await db.games.add({ id: 'otb:chk' + i, source: 'otb', account: 'otb', url: '', white: white ? 'Me' : 'A. Very-Long-Opponent-Name', black: white ? 'A. Very-Long-Opponent-Name' : 'Me', userColor: white ? 'white' : 'black', result: '1/2-1/2', timeClass: 'classical', rated: true, playedAt: Date.now() - i * 86400000, sans: l.split(' ') });
-      i++;
-    }
-  }, LINES);
+  const seeded = await page.evaluate(async () => {
+    const m = await import('/src/dev/seed.ts');
+    return m.seedSample();
+  });
   let bad = 0;
+  let shot = 0;
+  const report = async (label) => {
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++shot).padStart(2, '0')}-${label.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home'}.png` });
+    const res = await page.evaluate(measure);
+    const sideways = res.sw > res.W;
+    if (sideways || res.out.length) bad++;
+    console.log(`${label}: ${sideways ? `SCROLLS SIDEWAYS (${res.sw}px)` : 'no sideways scroll'}${res.out.length ? `, ${res.out.length} spilling` : ''}`);
+    for (const o of res.out.slice(0, 8)) console.log('    ' + o);
+  };
   for (const r of ROUTES) {
     await page.evaluate((r) => (window.location.hash = '#/' + r), r);
     await page.waitForTimeout(2500);
-    const res = await page.evaluate(() => {
-      const W = document.documentElement.clientWidth;
-      const sw = Math.max(document.documentElement.scrollWidth, document.body.scrollWidth);
-      const out = [];
-      const name = (el) => el.tagName.toLowerCase() + '.' + String(el.className.baseVal ?? el.className).trim().split(/\s+/).slice(0, 2).join('.');
-      for (const el of document.querySelectorAll('body *')) {
-        const rc = el.getBoundingClientRect();
-        if (!rc.width || !rc.height || el.closest('svg') || getComputedStyle(el).visibility === 'hidden') continue;
-        // Inside a box that scrolls sideways on purpose, or one that cuts it off (a line ending in …) and is itself
-        // on screen: fine.
-        let scroller = false;
-        for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
-          const ox = getComputedStyle(a).overflowX;
-          if (ox === 'auto' || ox === 'scroll') { scroller = true; break; }
-          if (ox === 'hidden' || ox === 'clip') {
-            const box = a.getBoundingClientRect();
-            if (box.right <= document.documentElement.clientWidth + 1 && box.left >= -1) { scroller = true; break; }
-          }
-        }
-        if (scroller) continue;
-        const cs = getComputedStyle(el);
-        // Sticking out of the screen, or its content spilling out of its own box.
-        if (rc.right > W + 1 || rc.left < -1) out.push(`off screen: ${name(el)} ${Math.round(rc.left)}..${Math.round(rc.right)}`);
-        else if (cs.overflowX === 'visible' && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 0 && cs.display !== 'inline') {
-          // (and which child sticks out)
-          const right = rc.left + el.clientLeft + el.clientWidth;
-          const kid = [...el.children].map((k) => [k, k.getBoundingClientRect().right]).sort((a, b) => b[1] - a[1])[0];
-          // (A child pulled out to the screen's edge on purpose, a negative margin, still on screen: fine.)
-          if (kid && kid[1] > right + 1 && kid[1] <= W + 1) continue;
-          // (…or a grandchild's few pixels of such a bleed.)
-          if (el.scrollWidth - el.clientWidth <= 6 && rc.left + el.scrollWidth <= W + 1) continue;
-          out.push(`spills: ${name(el)} ${el.clientWidth} < ${el.scrollWidth}${kid && kid[1] > right + 1 ? ` (${name(kid[0])} ends ${Math.round(kid[1] - right)}px past it)` : ' (its text runs past it)'}`);
+    await report(`#/${r}`);
+  }
+
+  // The views with data. (The question about the board's buttons, which the pages above showed, answered: it
+  // would cover them.)
+  await page.evaluate(async () => (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true }));
+  for (const v of views(seeded)) {
+    let problem = '';
+    try {
+      if (v.go) {
+        await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
+        await page.waitForTimeout(1500);
+      }
+      if (v.tab !== undefined) {
+        const tab = typeof v.tab === 'number' ? page.locator('.ps-tabs [role=tab]').nth(v.tab - 1) : page.locator('.ps-tabs [role=tab]', { hasText: v.tab }).first();
+        await tab.click({ timeout: 5000 });
+        if (v.label) {
+          const label = (await tab.innerText()).trim();
+          if (!label.includes(v.label)) problem = `its tab says "${label}", not "${v.label}"`;
         }
       }
-      return { W, sw, out };
-    });
-    const sideways = res.sw > res.W;
-    if (sideways || res.out.length) bad++;
-    console.log(`#/${r}: ${sideways ? `SCROLLS SIDEWAYS (${res.sw}px)` : 'no sideways scroll'}${res.out.length ? `, ${res.out.length} spilling` : ''}`);
-    for (const o of res.out.slice(0, 8)) console.log('    ' + o);
+      for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 5000 });
+      if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 5000 });
+      if (v.key) await page.keyboard.press(v.key);
+      if (v.expect) await page.locator(v.expect).first().waitFor({ state: 'attached', timeout: 10000 });
+      await page.waitForTimeout(800);
+    } catch (e) {
+      problem ||= `didn't show (${e.message.split('\n')[0]})`;
+    }
+    if (problem) {
+      bad++;
+      console.log(`${v.name}: NOT CHECKED: ${problem}`);
+      continue;
+    }
+    await report(v.name);
   }
   await br.close();
   process.exitCode = bad ? 1 : 0;
