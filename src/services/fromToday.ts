@@ -26,3 +26,17 @@ export function openedFromToday(to: string, now = Date.now()): boolean {
     return false;
   }
 }
+
+/**
+ * The page now (`to`, its address): once you've gone on to another page, the one Today opened isn't Today's any
+ * more. Coming back to it another way (the Games tab, which goes back to the last place you were in it) its way back
+ * is its own, to your games, not Today: Home, then the Games tab, then back, then Home again went round in a circle.
+ */
+export function leftFromToday(to: string) {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { path: string } | null;
+    if (kept && kept.path !== pathOf(to)) sessionStorage.removeItem(KEY);
+  } catch {
+    /* as above */
+  }
+}

@@ -16,6 +16,7 @@ import { BoardLayoutAsk } from './components/BoardButtons';
 import { NAV_ICONS } from './components/icons';
 import { SafeModeNote } from './components/SafeModeNote';
 import { safeMode } from './services/crashGuard';
+import { leftFromToday } from './services/fromToday';
 
 export interface PageProps {
   route: Route;
@@ -172,6 +173,8 @@ function useLastPlaces(route: Route): Record<string, string> {
     return out;
   });
   useEffect(() => {
+    // (A page opened from Today stays Today's only until you go on to another.)
+    leftFromToday(window.location.hash);
     const [top, sub] = route.path;
     // A page under a tab (a training session, an endgame drill) is that tab's place; a part of Study is its part's.
     const tab = TABS.find((t) => t.path === top);

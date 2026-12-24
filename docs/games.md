@@ -98,7 +98,8 @@ Downloading your games, and reviewing them.
   exercises, so its top bar is the one every exercise shares ([the board](board-and-phone.md)): ‹ back to Today, "Review
   · vs …" with the result, the speed and the date, and the day's three parts with Your games lit (on a computer the
   one button below and Reset layout sit in it too). Opened anywhere else it keeps its own header, ‹ back to your
-  games; the rest of the review is the same either way.
+  games; the rest of the review is the same either way. It's Today's only until you go on to another page: come back
+  to it another way (the Games tab returns to the last place you were in it) and ‹ goes to your games.
 
 - **One button for where you are in the game** (game review: by the move strip or in the bottom bar on a phone, in the
   header on a computer): **Builder** in the opening (the position in your repertoire), **Positional** in the
