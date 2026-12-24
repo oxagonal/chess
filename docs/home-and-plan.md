@@ -49,8 +49,10 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   Positional project's, once you've started one). The head line says how
   many positions and about how long ("28 positions · about 35 min"), then how many thirds are left. The row up next
   is lit, and one big **Start today's session** (then *Continue: Your games*, or *Resume*) at the foot of the card
-  runs the day part after part, "or tap a part to do just that one"; on a computer the rows sit side by side and the
-  button is at the top. A row that's done shows a check and keeps its last position, dimmed (kept on this device for
+  runs the day part after part, "or tap a part to do just that one"; on a computer the three rows sit side by side (a
+  smaller board in a narrow column, the words under it when there's no room beside), and the button is at the top,
+  beside the title; the day's end there is a strip, its words beside *Keep going* (on its own line under the title
+  where the card is narrow). A row that's done shows a check and keeps its last position, dimmed (kept on this device for
   the day), with what was done ("10 puzzles · 9 right", "9 of 10 solved again, 1 endgame played, 1 game reviewed", "7 moves reviewed")
   and *More puzzles*, *Another game* or the study topics as its "or" (a block or session still open is there to carry
   on with). With everything done, the card says so, what comes due tomorrow ("Tomorrow: 6 to solve again, 14 opening

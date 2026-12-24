@@ -2698,6 +2698,32 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .week-split { display: flex; gap: 3px; height: 6px; border-radius: 3px; overflow: hidden; }
 .week-split > .plan-fill { display: block; height: 100%; border-radius: 0; min-width: 4px; }
 .week-split-legend { gap: 4px 14px; flex-wrap: wrap; }
+/* A computer: the title on the left, and beside it, filling the rest of the line, what's next (the big button) or the
+   day's end as a strip, its words beside its button (stacked above it, they left the space under the title empty);
+   Time today under the title. Then the three parts side by side (two columns left one empty), each with its board
+   beside its words, a smaller board in a narrow column, and the words under it when there's no room beside. */
+@media (min-width: 701px) {
+  .today-card { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'head go' 'time go' 'rows rows'; }
+  .today-card > .today-time-pick { grid-area: time; margin: 0; }
+  .today-go-box { justify-self: end; align-self: center; }
+  .today-rows { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .today-row { flex-wrap: wrap; align-content: flex-start; container: today-row / inline-size; }
+  .today-text { flex: 1 1 150px; }
+  .today-done { justify-self: stretch; align-self: center; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 18px; text-align: left; padding: 12px 16px; }
+  .today-done > * { grid-column: 1; }
+  .today-done > .today-go, .today-done > button.linklike { grid-column: 2; grid-row: 1 / span 4; }
+}
+/* (Where the card is narrower, a small window or Home's first column beside the rest: the day's end on its own line
+   under the title, its words beside its button, rather than squeezed beside the title.) */
+@media (min-width: 701px) and (max-width: 900px) {
+  .today-card:has(> .today-done) { grid-template-areas: 'head head' 'time time' 'go go' 'rows rows'; }
+}
+@media (min-width: 1100px) {
+  .home.two-col .today-card:has(> .today-done) { grid-template-areas: 'head head' 'time time' 'go go' 'rows rows'; }
+}
+@container today-row (max-width: 359px) {
+  .today-board { width: 112px; height: 112px; }
+}
 @media (max-width: 700px) {
   .today-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'rows' 'go'; gap: 12px; padding: 16px; }
   .today-card .today-head h1 { font-size: 24px; }
