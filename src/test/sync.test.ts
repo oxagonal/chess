@@ -4,7 +4,10 @@ import { db, openDb, type ChessDB } from '../db/db';
 import { addLine, createRepertoire, deleteMove, deleteRepertoire, gradeCard, setMoveComment } from '../db/repertoire';
 import { updateSettings } from '../db/settings';
 import { Rating } from '../lib/srs';
-import { mergeSync, emptyDoc, emptySnapshot, rowKey, SYNC_FORMAT, SYNC_TABLES, type Row, type SyncDoc, type SyncTable } from '../lib/syncMerge';
+import { mergeSync, emptyDoc, emptySnapshot, rowKey, SYNC_FORMAT, SYNC_TABLES, upgradeSyncDoc, type Row, type SyncDoc, type SyncTable } from '../lib/syncMerge';
+import { structureChapterId, structureModelGame, withOwnGameId } from '../lib/structurePractice';
+import { modelGameId, type ModelGame } from '../lib/modelGames';
+import type { StructureGame } from '../lib/otbExplorer';
 import { syncOnce } from '../services/cloudSync';
 import { RemoteChangedError, decode, docGroups, encode, type Transport } from '../services/syncFiles';
 import { exportBackup, importBackup } from '../services/backup';
@@ -473,5 +476,59 @@ describe('a sync the browser stops', () => {
     expect(wasStopped(new Dexie.TransactionInactiveError())).toBe(true);
     expect(wasStopped(new Dexie.AbortError(new DOMException('Quota exceeded', 'QuotaExceededError')))).toBe(false);
     expect(wasStopped(new Error('Load failed'))).toBe(false);
+  });
+});
+
+describe('strong games kept under their structure’s id, in the synced copy', () => {
+  // A made-up strong game, kept as the app did before each had its own id: under `lumbra:<its pawns>`.
+  const KEY = 'W a b d4 e2 f~ g h | B a b c~ d5 f~ g h';
+  const sans = 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6'.split(' ');
+  const game: StructureGame = [KEY, 'Ostrova, Mila', 'Brandt, Jonas', 2510, 2475, 20190300, 1, 8, 'Made-up Open', ''];
+  const chapterId = structureChapterId('white', KEY);
+  const old = (extra: Partial<ModelGame>): ModelGame => ({
+    ...structureModelGame('white', KEY, game, sans, 1_000),
+    id: modelGameId(chapterId, `lumbra:${KEY}`),
+    gameId: `lumbra:${KEY}`,
+    ...extra,
+  });
+  const ownId = structureModelGame('white', KEY, game, sans).id;
+
+  it('moves the rows of a copy saved before, and saves it in today’s form', () => {
+    const doc = { ...emptyDoc(1), format: 3 };
+    doc.tables.modelGames.rows = [old({ studiedAt: 900, guesses: { right: 7, total: 11 }, modifiedAt: 950 })];
+    const up = upgradeSyncDoc(doc);
+    expect(up.format).toBe(SYNC_FORMAT);
+    expect(up.tables.modelGames.rows.map((r) => [r.id, r.studiedAt, r.guesses.right, r.modifiedAt])).toEqual([[ownId, 900, 7, 950]]);
+  });
+
+  it('a row an older version sent lands on the row this device moved it to: one game, the newer play-through', async () => {
+    // This device kept the game before and synced; the upgrade moved it (quietly: its modifiedAt as it was).
+    const before = old({ studiedAt: 900, guesses: { right: 7, total: 11 }, modifiedAt: 950 });
+    await db.transaction('rw', db.modelGames, async (tx) => {
+      markQuiet(tx);
+      await db.modelGames.put(withOwnGameId(before)!);
+    });
+    const base = Object.fromEntries(SYNC_TABLES.map((t) => [t, t === 'modelGames' ? [before.id] : []]));
+    await db.syncState.put({ key: 'book', value: { base, lastVersion: '1' } });
+    // Meanwhile a device still on the older version played it through again and synced, under the old id.
+    const doc = { ...emptyDoc(1), format: 3 };
+    doc.tables.modelGames.rows = [old({ studiedAt: 3_000, guesses: { right: 9, total: 11 }, modifiedAt: 3_000 })];
+    remote.json = JSON.stringify(doc);
+    remote.version = 1;
+
+    await sync(db);
+    const rows = await db.modelGames.toArray();
+    expect(rows.map((r) => [r.id, r.studiedAt, r.guesses?.right])).toEqual([[ownId, 3_000, 9]]);
+    // The synced copy: the game once, under its own id, in a form older versions stop at (they can't send the old id again).
+    expect(remote.doc.format).toBe(SYNC_FORMAT);
+    expect(remote.doc.tables.modelGames.rows.map((r) => r.id)).toEqual([ownId]);
+    // Another device, on this version, gets the one row.
+    await sync(phone);
+    expect((await phone.modelGames.toArray()).map((r) => r.id)).toEqual([ownId]);
+  });
+
+  it('moves them in a backup saved before', async () => {
+    await importBackup(JSON.stringify({ app: 'chess-prep', version: 2, modelGames: [old({ studiedAt: 900, plan: 'Minority attack' })] }));
+    expect((await db.modelGames.toArray()).map((r) => [r.id, r.plan])).toEqual([[ownId, 'Minority attack']]);
   });
 });

@@ -17,7 +17,7 @@ import { modelGameHref } from '../components/ModelGames';
 import { Empty, fmtDate, PageHeader } from '../components/ui';
 import { closeness, gamePrefix, pickNext, prepPrefixes, SOURCE_LABEL, sourceOf, type Candidate, type LibrarySource } from '../lib/modelLibrary';
 import { chapterFollowed, followLines, modelGameId, resultLabel, type ModelGame } from '../lib/modelGames';
-import { structureChapterId, structureModelGame, structureOfChapter } from '../lib/structurePractice';
+import { strongGameIdOf, structureChapterId, structureModelGame, structureOfChapter } from '../lib/structurePractice';
 import { describeStructure, structureDistance } from '../lib/structureKey';
 import { structureOf, STRUCTURES } from '../lib/structures';
 import { matchStructure, notAReference, type StructureMatch } from '../lib/structureSearch';
@@ -38,6 +38,8 @@ interface ToPlay extends Candidate {
   result: StoredGame['result'];
   color: Color;
   chapterId: string;
+  /** The game's own id, whichever chapter it's kept under: played through under one, it's played. */
+  gameId: string;
   /** Why it's offered, in a few words. */
   why: string;
   make: () => ModelGame;
@@ -53,15 +55,21 @@ const RESULT = { 1: '1-0', 2: '0-1', 3: '1/2-1/2' } as const;
 const surname = (name: string) => name.split(/[ ,]/)[0].toLowerCase();
 
 /** Strong games with a structure's pawns, closest first, as games to play (the ones you've played marked). */
-function strongToPlay(matches: readonly StructureMatch[], group: Group, label: string, kept: ReadonlyMap<string, ModelGame>): ToPlay[] {
+function strongToPlay(matches: readonly StructureMatch[], group: Group, label: string, played: (t: Pick<ToPlay, 'id' | 'gameId'>) => boolean): ToPlay[] {
   const chapterId = structureChapterId(group.you, group.key);
-  return matches.slice(0, 40).map((m) => {
-    const id = modelGameId(chapterId, `lumbra:${m.game[0]}`);
+  const seen = new Set<string>();
+  return matches.slice(0, 40).flatMap((m) => {
+    // (Each game under its own id; one the database has twice, letter for letter, once.)
+    const gameId = strongGameIdOf(m.game, m.sans);
+    const id = modelGameId(chapterId, gameId);
+    if (seen.has(id)) return [];
+    seen.add(id);
     return {
       id,
       chapterId,
+      gameId,
       source: 'pawns' as const,
-      played: !!kept.get(id)?.studiedAt,
+      played: played({ id, gameId }),
       distance: m.distance,
       placement: m.placement,
       white: m.game[1],
@@ -90,6 +98,11 @@ export function ModelLibraryPage({ route }: PageProps) {
   const state = usePositional();
   const [filter, setFilter] = useState<'all' | LibrarySource>(focusChapter ? 'chapter' : 'all');
   const kept = useMemo(() => new Map((keptRows ?? []).map((g) => [g.id, g])), [keptRows]);
+  // A game played through under one chapter (a strong game under its pawns, say) is played under any other too.
+  const isPlayed = useMemo(() => {
+    const games = new Set((keptRows ?? []).filter((g) => g.studiedAt).map((g) => g.gameId));
+    return (t: Pick<ToPlay, 'id' | 'gameId'>) => !!kept.get(t.id)?.studiedAt || games.has(t.gameId);
+  }, [keptRows, kept]);
 
   // The structure in focus: the one asked for, else your project (the one you started, else the costliest).
   const focus = useMemo(() => {
@@ -143,11 +156,13 @@ export function ModelLibraryPage({ route }: PageProps) {
           const sans = decodeMoves(sg[9]);
           const inPrep = followLines(graphs[g.you], sans).inLines;
           const chapterId = chapterFollowed(sans, chs) ?? structureChapterId(g.you, g.key);
-          const id = modelGameId(chapterId, `lumbra:${sg[0]}`);
+          const gameId = strongGameIdOf(sg, sans);
+          const id = modelGameId(chapterId, gameId);
           const chapterName = chapters!.find((c) => c.id === chapterId)?.name;
           out.push({
             id,
             chapterId,
+            gameId,
             source: 'prep',
             played: false,
             inPrep,
@@ -182,13 +197,15 @@ export function ModelLibraryPage({ route }: PageProps) {
       .filter(({ game, s }) => game.userScore === 1 && (costOf(game, s.ply) ?? 1) <= 0.05)
       .slice(0, 5)
       .map(({ game, s }) => {
-        const id = modelGameId(chapterId, `mine:${game.id}`);
+        const gameId = `mine:${game.id}`;
+        const id = modelGameId(chapterId, gameId);
         const opp = game.userColor === 'white' ? game.black : game.white;
         return {
           id,
           chapterId,
+          gameId,
           source: 'yours' as const,
-          played: !!kept.get(id)?.studiedAt,
+          played: isPlayed({ id, gameId }),
           white: game.white,
           black: game.black,
           whiteElo: game.whiteElo,
@@ -208,17 +225,17 @@ export function ModelLibraryPage({ route }: PageProps) {
             year: new Date(game.playedAt).getFullYear(),
             result: game.result,
             winner: game.userColor,
-            gameId: `mine:${game.id}`,
+            gameId,
             sans: [...game.sans],
             branch: game.sans.slice(0, s.ply),
             createdAt: Date.now(),
           }),
         };
       });
-  }, [focus, kept]);
+  }, [focus, isPlayed]);
 
-  const strongList = useMemo(() => (focus && strong ? strongToPlay(strong, focus, focusName ?? '', kept) : []), [focus, strong, focusName, kept]);
-  const prepList = useMemo(() => (prep ?? []).map((t) => ({ ...t, played: !!kept.get(t.id)?.studiedAt })), [prep, kept]);
+  const strongList = useMemo(() => (focus && strong ? strongToPlay(strong, focus, focusName ?? '', isPlayed) : []), [focus, strong, focusName, isPlayed]);
+  const prepList = useMemo(() => (prep ?? []).map((t) => ({ ...t, played: isPlayed(t) })), [prep, isPlayed]);
   // Kept games as candidates too (a chapter's not played yet; one with the focus pawns counts as close).
   const keptCands = useMemo(
     () =>

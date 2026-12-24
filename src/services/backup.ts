@@ -1,6 +1,7 @@
 import { db } from '../db/db';
 import { noteLocalDataReplaced } from './cloudSync';
 import { migrateCardRows } from '../lib/chapters';
+import { ownGameIds } from '../lib/structurePractice';
 import { notePlayerGamesGone } from './scoutGames';
 import { clearIndex } from './youtube';
 
@@ -48,6 +49,9 @@ export async function importBackup(json: string): Promise<void> {
     data.reviewLog = next.logs;
     data.coverage = [];
   }
+  // Strong games kept under their pawn structure's id (a file saved before each had its own): moved to their own,
+  // as the database's upgrade does.
+  if (Array.isArray(data.modelGames)) data.modelGames = ownGameIds(data.modelGames as object[]).rows;
   await db.transaction('rw', [...TABLES.map((t) => db.table(t)), db.playerIndex, db.syncState], async () => {
     const current = (await db.kv.get(SETTINGS_KEY))?.value as Record<string, unknown> | undefined;
     // Scouted players' games go (they aren't in backups), and their position index with them.
