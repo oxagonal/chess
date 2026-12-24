@@ -57,8 +57,8 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   moves due") and that a day off doesn't reset anything. Done before your daily goal (the plan's minutes for today),
   it offers **Keep going: N min** (the minutes left of the goal): one tap and the card fits another round of the
   three parts to those minutes, out of everything still due (mistakes, opening moves, endgames, new puzzles) rather
-  than the day's plan, and opens its first part (with Solve again done for today, your games' part is another block
-  of it, the size fitted; so after a longer time picked once it's done). Past the goal, or on a day off, a quieter *More today? About 15 min*
+  than the day's plan, and opens its first part (with Solve again already done today, your games' part is another
+  block of it, of the size fitted; the same when a longer time is picked once it's done). Past the goal, or on a day off, a quieter *More today? About 15 min*
   does the same.
   **The end of each part** offers the next: a puzzle block's summary (your game mistakes' too), a training session's
   end, an endgame drill once its part is done, and Solve again's end show the part done ("✓ Tactics done for
