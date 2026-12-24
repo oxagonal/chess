@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
@@ -1635,6 +1636,16 @@ export function Builder({
         {!zen && phone && gapNote('moves')}
         {!zen && rep && planPath && !untrainedHere && <PlanBox color={rep.color} path={planPath} lineEnd={lineEndHere} fenKey={key} />}
       </div>
+    </div>
+  );
+
+  // The menus and questions the moves and the explorer open (a note on a move, a line going into another chapter, which
+  // chapter a line goes in): at the page's own level, over everything, so they show whichever tab or pane is in front
+  // (inside the moves pane they were out of sight behind the phone's Explorer tab, and + waited for an answer
+  // there was no way to give). On the page's body, so no box around them (a phone tab's size containment) holds
+  // them in.
+  const dialogs = (
+    <>
       {noteTarget && (
         <RepAnnotationMenu
           target={noteTarget}
@@ -1663,7 +1674,7 @@ export function Builder({
           }}
         />
       )}
-    </div>
+    </>
   );
 
   const engine = <EnginePanel fenKey={key} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} orientation={orientation} />;
@@ -1840,6 +1851,7 @@ export function Builder({
   if (phone)
     return (
       <>
+      {createPortal(dialogs, document.body)}
       <PhoneStudio
         page="builder"
         className={`builder-phone ${zen ? 'zen' : ''} ${withOverview ? 'with-overview' : ''}`}
@@ -2006,6 +2018,7 @@ export function Builder({
 
   return (
     <div className="builder studio">
+      {createPortal(dialogs, document.body)}
       {!zen && header}
       {zen && <div className="builder-head" />}
       <div className="studio-wrap">
