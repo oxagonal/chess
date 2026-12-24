@@ -25,7 +25,7 @@ import { planText } from '../lib/solveAgain';
 import { currentTrainSession } from '../services/trainSession';
 import { RUN_STRIKES, runCombo } from '../lib/puzzle';
 import type { TodayPosition } from '../lib/todayPosition';
-import { aboutMinutes, ENDGAME_CAP, estimate, finished, fitTo, gamesItems, openingsItems, planned, RECALL_CAP, tacticsItems, TIME_CHOICES, weekDays, type Items } from '../lib/dayParts';
+import { aboutMinutes, ENDGAME_CAP, estimate, finished, fitTo, gamesItems, openingsItems, planned, RECALL_CAP, solveAgainDone, tacticsItems, TIME_CHOICES, weekDays, type Items } from '../lib/dayParts';
 import { keepGoing, keepTodayCaps, keepTodayFit, setTodayMinutes, todayCaps, todayExtra, useTodayMinutes } from '../services/todayTime';
 import {
   blockHref,
@@ -106,6 +106,9 @@ const isGameMistake = (a: { themes?: string[] }) => !!a.themes?.includes('your g
 
 /** (No queue: nothing to look up.) */
 const NO_QUEUE: never[] = [];
+
+/** A row's position with what its row does before following the link, too. */
+const withClick = (p: TodayPosition | undefined, onClick: (() => void) | undefined): TodayPosition | undefined => (p && onClick ? { ...p, onClick } : p);
 
 /**
  * The day's steps, in order (undefined while loading). `boards: false` where only the parts and their counts are
@@ -393,13 +396,16 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
     // it passed over counts as done: it's left for another day).
     const step = gamesSession && sessionStep(gamesSession, { due: data.mistakes, block: getBlock(), played: (id) => (data.gameEndgameLast.get(id) ?? 0) >= gamesSession.startedAt });
     const sessionOver = step?.kind === 'end';
-    const solveDone = sessionOver || !it.solve.total || finished(it.solve);
+    // Over, with more of your game mistakes in Time today's fit than it took (a longer time picked after it, or Keep
+    // going's round): another block of it, that size. (Its endgames passed over still count as done.)
+    const { done: solveDone, another } = solveAgainDone({ sessionOver, fitted: !!fit, mistakesDue: data.mistakes, mistakes: it.mistakes, solve: it.solve });
+    const anotherBlock = another ? () => updateSession({ more: true, moreSize: fit?.mistakes || undefined }) : undefined;
     const reviewDone = !it.reviews.total || finished(it.reviews);
     const counted = it.total > 0;
     const done = counted ? solveDone && reviewDone : !g;
-    const solveItems = sessionOver ? { done: it.solve.total, total: it.solve.total } : it.solve;
+    const solveItems = sessionOver ? { done: another ? it.mistakes.done + it.endgames.total : it.solve.total, total: it.solve.total } : it.solve;
     const items: Items | undefined = counted ? { done: solveItems.done + it.reviews.done, total: it.total } : undefined;
-    const solveLeft = { mistakes: it.mistakes.total - it.mistakes.done, endgames: it.endgames.total - it.endgames.done };
+    const solveLeft = { mistakes: it.mistakes.total - it.mistakes.done, endgames: another ? 0 : it.endgames.total - it.endgames.done };
     const solvePlan = solveDone ? '' : `${planText(solveLeft) || 'what’s left'} to solve again`;
     const game = !reviewDone && g ? `the game ${gameVs(g)}` : '';
     const plan = [solvePlan, game].filter(Boolean).join(', then ');
@@ -412,7 +418,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       .filter(Boolean)
       .join(', ');
     const anotherGame: TodayChoice[] = g ? [{ label: 'Another game', href: reviewHref(g.id), onClick: toReviewTab }] : [];
-    const moreSolve: TodayChoice[] = data.mistakes ? [{ label: `Solve again · ${data.mistakes}`, href: sessionHref(), onClick: gamesSession ? () => updateSession({ more: true }) : undefined }] : [];
+    const moreSolve: TodayChoice[] = data.mistakes ? [{ label: `Solve again · ${data.mistakes}`, href: sessionHref(), onClick: gamesSession ? () => updateSession({ more: true, moreSize: undefined }) : undefined }] : [];
     steps.push({
       id: 'games',
       title: 'Your games',
@@ -436,12 +442,12 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       next: plan || 'Your games',
       // (An endgame from your games left half played carries on where it was.)
       href: !solveDone ? (gameDrill && !sessionBlock ? endgameHref(gameDrill.id) : sessionHref()) : g && !reviewDone ? reviewHref(g.id) : href('games'),
-      onClick: solveDone && g && !reviewDone ? toReviewTab : undefined,
+      onClick: solveDone && g && !reviewDone ? toReviewTab : gameDrill && !sessionBlock ? undefined : anotherBlock,
       // The other path, or more of either once both are done.
       choices: done ? [...anotherGame, ...moreSolve] : !solveDone && g && !reviewDone ? [{ label: 'Review a game', href: reviewHref(g.id), onClick: toReviewTab }] : [],
       done,
       resume,
-      position: done || solveDone ? undefined : mistake ? puzzlePosition(mistake.puzzle, mistake, sessionHref(), now) : data.gameEndgamesDue[0] ? endgamePosition(data.gameEndgamesDue[0], sessionHref()) : undefined,
+      position: done || solveDone ? undefined : withClick(mistake ? puzzlePosition(mistake.puzzle, mistake, sessionHref(), now) : another ? undefined : data.gameEndgamesDue[0] ? endgamePosition(data.gameEndgamesDue[0], sessionHref()) : undefined, anotherBlock),
     });
   }
 
@@ -632,6 +638,8 @@ export function TodayCard({ onShown }: { onShown?: () => void } = {}) {
     const first = steps.find((s) => !s.done && !s.idle);
     if (!first) return;
     setGoing(false);
+    // (As a tap on it would: e.g. another block of Solve again, a game opening on its Review tab.)
+    first.onClick?.();
     window.location.hash = first.href.replace(/^#/, '');
   }, [going, steps]);
   const tomorrow = useTomorrow(allDone);

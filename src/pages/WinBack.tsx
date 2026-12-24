@@ -38,6 +38,7 @@ import {
   recordSessionBlock,
   sessionHref,
   sessionMistakesHref,
+  sessionBlockSize,
   sessionSolved,
   sessionStep,
   startSession,
@@ -245,7 +246,7 @@ function Paths({ data, session, block, next, puzzleBlock }: { data: GamesData; s
         ? {
             label: 'Another block',
             href: sessionHref(),
-            onClick: () => updateSession({ more: true }),
+            onClick: () => updateSession({ more: true, moreSize: undefined }),
             primary: false,
           }
         : { label: 'See it', href: sessionHref(), primary: false },
@@ -649,7 +650,7 @@ export function SolveAgainPage() {
   useEffect(() => recordSessionBlock(block), [block, session]);
   const played = (id: string) => (data?.endgames.find((e) => e.id === id)?.lastAt ?? 0) >= (session?.startedAt ?? Infinity);
   const step = session && data ? sessionStep(session, { due: data.mistakesDue, block, played }) : undefined;
-  const size = session ? (session.blocks.length ? gameBlockSize(settings.puzzleBlock) : session.mistakes || gameBlockSize(settings.puzzleBlock)) : undefined;
+  const size = session ? sessionBlockSize(session, gameBlockSize(settings.puzzleBlock)) : undefined;
   const to = step?.kind === 'solve' ? sessionMistakesHref(size) : step?.kind === 'endgame' ? endgameHref(step.id) : undefined;
   useEffect(() => {
     if (to) replaceHash(to);
@@ -695,7 +696,7 @@ function SessionEnd({ session, data }: { session: WinbackSession; data: GamesDat
   const endgameBack = soonest(endgames.filter((e) => !e.lastClean && e.due).map((e) => e.due!));
   const skipped = session.skipped?.length ?? 0;
   const anotherBlock = () => {
-    updateSession({ more: true });
+    updateSession({ more: true, moreSize: undefined });
     navigate('solve');
   };
   return (

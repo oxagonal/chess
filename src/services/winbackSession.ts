@@ -38,6 +38,8 @@ export interface WinbackSession {
   blocks: SessionBlock[];
   /** "Another block" asked for at the end: the next step is solving again. */
   more?: boolean;
+  /** That block's size, when Today fitted one (Time today; else your usual block). */
+  moreSize?: number;
 }
 
 export type SessionStep = { kind: 'solve' } | { kind: 'endgame'; id: string } | { kind: 'end' };
@@ -125,7 +127,7 @@ export function recordSessionBlock(b: Block | null | undefined, now = Date.now()
   if (!inSessionBlock(b, s) || !(blockOver(b) || (partial && b.attempts.length > 0))) return;
   if (s!.blocks.some((x) => x.startedAt === b.startedAt)) return;
   const solved = b.attempts.filter((a) => a.win).length;
-  save({ ...s!, blocks: [...s!.blocks, { startedAt: b.startedAt, solved, tried: b.attempts.length }], more: false });
+  save({ ...s!, blocks: [...s!.blocks, { startedAt: b.startedAt, solved, tried: b.attempts.length }], more: false, moreSize: undefined });
 }
 
 /** The session's endgames still to play: not played since it started (`played`), nor passed over. */
@@ -164,6 +166,15 @@ export function sessionStep(s: WinbackSession, at: { due: number; block: Block |
   if (at.due > 0 && ((s.mistakes > 0 && blocks === 0) || (s.more && !pending))) return { kind: 'solve' };
   const next = endgamesLeft(s, at.played)[0];
   return next ? { kind: 'endgame', id: next } : { kind: 'end' };
+}
+
+/**
+ * The size of the session's next block of mistakes: the one it started with, then your usual block (`usual`), or the
+ * size Today fitted to another one it asked for (moreSize).
+ */
+export function sessionBlockSize(s: WinbackSession, usual: number): number {
+  if (s.more && s.moreSize) return s.moreSize;
+  return s.blocks.length ? usual : s.mistakes || usual;
 }
 
 /** Solved of tried, across the session's blocks. */

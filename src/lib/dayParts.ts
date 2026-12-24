@@ -63,6 +63,17 @@ export function gamesItems(at: {
 }
 
 /**
+ * Whether your games' Solve again is done for today on Today's list. A session that's over closes it (what it passed
+ * over counts as done: it's left for another day), unless Time today (`fitted`) holds more of your game mistakes than
+ * it took, as after a longer time picked once it was over, or Keep going's round: then `another` block of it is next.
+ * Without a session over: its mistakes and endgames done, or none to do.
+ */
+export function solveAgainDone(at: { sessionOver: boolean; fitted: boolean; mistakesDue: number; mistakes: Items; solve: Items }): { done: boolean; another: boolean } {
+  const another = at.sessionOver && at.fitted && at.mistakesDue > 0 && at.mistakes.done < at.mistakes.total;
+  return { another, done: !another && (at.sessionOver || !at.solve.total || finished(at.solve)) };
+}
+
+/**
  * Openings: the moves due to review (capped), then today's new moves (your new moves a day, none while the
  * reviews are piled up past LEARN_WAITS_OVER).
  */

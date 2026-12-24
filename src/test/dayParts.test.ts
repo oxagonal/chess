@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aboutMinutes, estimate, finished, gamesItems, LEARN_WAITS_OVER, openingsItems, planned, REVIEW_CAP, tacticsItems, weekDays } from '../lib/dayParts';
+import { aboutMinutes, estimate, finished, gamesItems, LEARN_WAITS_OVER, openingsItems, planned, REVIEW_CAP, solveAgainDone, tacticsItems, weekDays } from '../lib/dayParts';
 
 describe("Today's parts as positions", () => {
   it('holds a part’s size still as you go: one solved moves from left to done', () => {
@@ -41,6 +41,21 @@ describe("Today's parts as positions", () => {
     expect([piled.reviews.total, piled.learn.total]).toEqual([REVIEW_CAP, 0]);
     // Learned more than a day's worth (another batch): all of it counts.
     expect(openingsItems({ reviewedToday: 0, due: 0, learnedToday: 13, fresh: 5, newPerDay: 10 }).learn).toEqual({ done: 13, total: 13 });
+  });
+
+  it("opens another block of Solve again when Time today holds more mistakes than its session took", () => {
+    // The session (a block of 10) is over; Keep going's round (or a longer time picked) fits 5 more of the 30 due.
+    const round = gamesItems({ mistakesToday: 10, mistakesDue: 30, cap: 15, endgamesToday: 0, endgamesDue: 1, reviewedToday: 0, games: 0, perDay: 1 });
+    expect(solveAgainDone({ sessionOver: true, fitted: true, mistakesDue: 30, mistakes: round.mistakes, solve: round.solve })).toEqual({ done: false, another: true });
+    // Without a time picked, the session's end closes it (what it passed over waits for another day).
+    const plain = gamesItems({ mistakesToday: 10, mistakesDue: 30, cap: 10, endgamesToday: 0, endgamesDue: 1, reviewedToday: 0, games: 0, perDay: 1 });
+    expect(solveAgainDone({ sessionOver: true, fitted: false, mistakesDue: 30, mistakes: round.mistakes, solve: round.solve })).toEqual({ done: true, another: false });
+    // The round's block done: closed, though an endgame it passed over is still due.
+    const after = gamesItems({ mistakesToday: 15, mistakesDue: 25, cap: 15, endgamesToday: 0, endgamesDue: 1, reviewedToday: 0, games: 0, perDay: 1 });
+    expect(solveAgainDone({ sessionOver: true, fitted: true, mistakesDue: 25, mistakes: after.mistakes, solve: after.solve })).toEqual({ done: true, another: false });
+    // No session over: done once its mistakes and endgames are.
+    expect(solveAgainDone({ sessionOver: false, fitted: false, mistakesDue: 30, mistakes: plain.mistakes, solve: plain.solve }).done).toBe(false);
+    expect(solveAgainDone({ sessionOver: false, fitted: false, mistakesDue: 0, mistakes: { done: 0, total: 0 }, solve: { done: 0, total: 0 } }).done).toBe(true);
   });
 
   it('estimates the time and lays out the week', () => {

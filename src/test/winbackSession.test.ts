@@ -88,6 +88,22 @@ describe('Solve again, as one session', () => {
     expect(step(0, second)).toBe('end');
   });
 
+  it("takes another block's size from Today when it asked for one, else the usual block", async () => {
+    const { sessionBlockSize } = await import('../services/winbackSession');
+    start(4);
+    expect(sessionBlockSize(getSession(noon)!, 10)).toBe(4);
+    recordSessionBlock(block({ size: 4, attempts: [attempt(true)], stage: 'summary' }), noon);
+    updateSession({ more: true }, noon);
+    expect(sessionBlockSize(getSession(noon)!, 10)).toBe(10);
+    updateSession({ more: true, moreSize: 3 }, noon);
+    expect(sessionBlockSize(getSession(noon)!, 10)).toBe(3);
+    // Counted: the next one asked for is the usual size again.
+    recordSessionBlock(block({ startedAt: noon + 7000, size: 3, attempts: [attempt(true)], stage: 'summary' }), noon);
+    expect(getSession(noon)!.moreSize).toBeUndefined();
+    updateSession({ more: true }, noon);
+    expect(sessionBlockSize(getSession(noon)!, 10)).toBe(10);
+  });
+
   it('Back from one of its endgames not played yet leaves for the Games tab, not the same drill again', async () => {
     const { sessionEndgameBackHref } = await import('../services/winbackSession');
     start(0, ['g:a', 'g:b']);
