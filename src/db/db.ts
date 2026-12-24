@@ -1,7 +1,8 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { Collection, CoverageResult, Player, PlayerGame, PositionStats, PuzzleAttempt, Repertoire, RepMove, ReviewCard, ReviewLogEntry, StoredGame, Activity, OpeningNickname, StructureNote } from '../lib/types';
 import { migrateCardRows } from '../lib/chapters';
-import { trackChanges } from './changes';
+import { markQuiet, trackChanges } from './changes';
+import { ownGameIds } from '../lib/structurePractice';
 import type { TacticCard } from '../lib/tacticCards';
 import type { EndgameProgress } from '../lib/endgame';
 import type { ModelGame } from '../lib/modelGames';
@@ -171,6 +172,21 @@ export function openDb(name = 'chess-prep'): ChessDB {
   // Positional's tests: the positions you answered or added, missed ones coming back spaced (synced), and
   // Stockfish's look at the positions offered (a cache on this device).
   db.version(17).stores({ testCards: 'id, due', testChecks: 'key' });
+  // Strong games played through (Positional, the library) were kept under an id made from their pawn structure,
+  // one for every game with those pawns: each moves to its game's own (lib/structurePractice's ownGameIds), with
+  // everything on it. Quietly: the row keeps its modifiedAt (moving it isn't an edit, and a device that upgrades
+  // late mustn't win over a newer play-through synced from another); sync sees the old id gone and the new one.
+  db.version(18)
+    .stores({})
+    .upgrade(async (tx) => {
+      markQuiet(tx);
+      const table = tx.table('modelGames');
+      const { rows, moved } = ownGameIds((await table.toArray()) as ModelGame[]);
+      if (!moved.size) return;
+      const to = new Set(moved.values());
+      await table.bulkDelete([...moved.keys()]);
+      await table.bulkPut(rows.filter((r) => to.has(r.id)));
+    });
   trackChanges(db);
   return db;
 }

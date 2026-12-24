@@ -264,8 +264,9 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   without replaying them; one becomes the model game of the chapter it follows), and your own wins with your project's
   pawns where nothing slipped. **Next up** is picked for you: the closest not played yet to your project's pawns
   (exactly before a near variant, then the most pieces on your squares), else the one that keeps to your prep longest,
-  else a kept game not played yet. Filters (All, Chapters, With your pawns, Your games), the games to play by kind,
-  and the kept ones (not played first). *Find model games* looks for them as deep
+  else a kept game not played yet. Filters (All, Chapters, With your pawns, Your games), the games to play by kind
+  (one you played through is played wherever it's offered: a strong game played on Positional isn't offered again
+  as one that keeps to your prep), and the kept ones (not played first). *Find model games* looks for them as deep
   down your lines as master games go (Lichess masters database, so it needs your Lichess account): for each main
   branch it follows your line (your move, or the reply in your lines that masters play most) while the database
   still has a few games there, and takes the games from the deepest position up. A game is offered only when it

@@ -53,8 +53,12 @@ choosing (which structure, which games, which test positions, whether an answer 
   many of your pieces stand on the same squares, then the same material, then the ratings
   (`src/lib/structureSearch.ts`). The game opens on the model game page, played for you to where the structure
   appears; then you guess your side's moves, with Stockfish judging and a few stops to think (see
-  [Model games](openings.md), *Playing a game through*). The games played are kept as model games under the
-  structure (`src/lib/structurePractice.ts`; synced) and are in the [library](openings.md). Above the list, what each
+  [Model games](openings.md), *Playing a game through*). Each game played is kept as a model game of its own under
+  the structure (`src/lib/structurePractice.ts`; synced), and only the games you played through say so in the list:
+  the structure index has no ids for its games, so a game is known by its players, its year and its first 20 moves.
+  (Before, every game with the same pawns had one id: playing one through marked them all, and another opened the
+  first. Games kept then moved to their own ids when the app updated, with your guesses, notes and stops.) They're
+  in the [library](openings.md). Above the list, what each
   side did in the next 8 moves of those games: pawn moves and the squares the pieces went to, with how many games and
   the score. The same search runs on any position in the builder's and the game review's *Similar games* pane (on a
   computer, add it from a pane's **+**; in a game review on a phone it's the third tab once the game is past the

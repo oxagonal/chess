@@ -58,7 +58,9 @@ device (your review, takeaways, what to work on, notes, the engine's findings), 
 it later. With sync on, **Restore backup** and **Delete all data** apply to every device. Positional's test
 positions (the ones you answered, and the ones you added from your own books) sync and go into backups like the
 rest; Stockfish's look at the positions it offers stays on each device (it's worked out again). What you write at a
-model game's stops is kept with the game, and your Positional project in the synced settings table.
+model game's stops is kept with the game, and your Positional project in the synced settings table. When a newer
+version of the app saves the synced data in a new form, a device still on an older one stops syncing and says to
+reload the app; once it has updated, it syncs again with nothing lost (its own changes are upgraded on the device first).
 
 ### Sync before accounts
 

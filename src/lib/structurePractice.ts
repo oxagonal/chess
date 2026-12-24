@@ -9,7 +9,7 @@ import type { Position } from 'chessops/chess';
 import { makeSquare, parseSquare } from 'chessops/util';
 import type { Color } from './chess';
 import { modelGameId, type ModelGame } from './modelGames';
-import type { StructureGame } from './otbExplorer';
+import { hashParts, hexOf, type StructureGame } from './otbExplorer';
 
 const PREFIX = 'pos:';
 
@@ -28,12 +28,29 @@ export function structureOfChapter(chapterId: string): { color: Color; key: stri
 
 const RESULT = { 1: '1-0', 2: '0-1', 3: '1/2-1/2' } as const;
 
+/** How many of a game's moves its id goes by: fewer than the structure index keeps (60 plies), so a rebuild keeping more or fewer doesn't change it. */
+const ID_PLIES = 40;
+
+/**
+ * A strong game's own id ("lumbra:" and 16 hex digits). The structure index has no ids for its games, so it's a
+ * fingerprint of what tells them apart, all of which a model game keeps: the players, the year and the first 20
+ * moves.
+ */
+export function strongGameId(white: string, black: string, year: number | undefined, sans: readonly string[]): string {
+  const [h1, h2] = hashParts(`${white}|${black}|${year ?? ''}|${sans.slice(0, ID_PLIES).join(' ')}`);
+  return `lumbra:${hexOf(h1, h2)}`;
+}
+const yearOf = (date: number) => (date ? Math.floor(date / 10000) : undefined);
+/** The same for a game of the structure index, with its moves (`sans`, decoded). */
+export const strongGameIdOf = (g: StructureGame, sans: readonly string[]) => strongGameId(g[1], g[2], yearOf(g[5]), sans);
+
 /** A strong game with your structure as a model game: guessing starts where the structure does (`ply`). */
 export function structureModelGame(color: Color, key: string, g: StructureGame, sans: readonly string[], now = Date.now()): ModelGame {
-  const [gameKey, white, black, whiteElo, blackElo, date, result, ply] = g;
+  const [, white, black, whiteElo, blackElo, date, result, ply] = g;
   const chapterId = structureChapterId(color, key);
-  const gameId = `lumbra:${gameKey}`;
+  const gameId = strongGameIdOf(g, sans);
   const res = RESULT[result] ?? '*';
+  const year = yearOf(date);
   return {
     id: modelGameId(chapterId, gameId),
     chapterId,
@@ -42,7 +59,7 @@ export function structureModelGame(color: Color, key: string, g: StructureGame, 
     black,
     ...(whiteElo ? { whiteElo } : {}),
     ...(blackElo ? { blackElo } : {}),
-    ...(date ? { year: Math.floor(date / 10000) } : {}),
+    ...(year !== undefined ? { year } : {}),
     result: res,
     ...(result === 1 ? { winner: 'white' as const } : result === 2 ? { winner: 'black' as const } : {}),
     gameId,
@@ -50,6 +67,70 @@ export function structureModelGame(color: Color, key: string, g: StructureGame, 
     branch: sans.slice(0, ply),
     createdAt: now,
   };
+}
+
+/**
+ * The id strong games were kept under before each had its own: "lumbra:" and the game's pawn structure
+ * (lib/structureKey's "W a b c~ d4 … | B …"), the same for every game with those pawns.
+ */
+export const isSharedStrongGameId = (gameId: unknown) => typeof gameId === 'string' && /^lumbra:W [a-h1-8~ ]*\| B [a-h1-8~ ]*$/.test(gameId);
+
+/** What the move reads of a model game (rows from the database, the synced copy or a backup: any shape). */
+type Kept = Partial<Pick<ModelGame, 'id' | 'chapterId' | 'gameId' | 'white' | 'black' | 'year' | 'sans' | 'createdAt' | 'modifiedAt'>>;
+
+/**
+ * A model game kept under the shared id, under its game's own (strongGameId, same chapter), every other field as it
+ * was: your guesses, notes, stops and when you played it. Undefined when it isn't one, or keeps too little to tell
+ * which game it was (no moves, no players): such a row stays as it is.
+ */
+export function withOwnGameId<T extends object>(row: T): T | undefined {
+  const g = row as Kept;
+  if (!isSharedStrongGameId(g.gameId) || typeof g.chapterId !== 'string' || typeof g.white !== 'string' || typeof g.black !== 'string') return undefined;
+  if (!Array.isArray(g.sans) || !g.sans.length) return undefined;
+  const gameId = strongGameId(g.white, g.black, g.year, g.sans);
+  return { ...row, gameId, id: modelGameId(g.chapterId, gameId) };
+}
+
+/** Two copies of one model game as one: the newer one's fields, the older one's where it has none (their notes and stops together). */
+function bothCopies<T extends object>(a: T, b: T): T {
+  const version = (g: Kept) => g.modifiedAt ?? g.createdAt ?? 0;
+  const [newer, older] = (version(b) > version(a) ? [b, a] : [a, b]) as Record<string, unknown>[];
+  const out: Record<string, unknown> = { ...newer };
+  for (const [k, v] of Object.entries(older)) if (out[k] === undefined && v !== undefined) out[k] = v;
+  for (const k of ['stops', 'notes', 'glyphs']) if (older[k] && newer[k]) out[k] = { ...(older[k] as object), ...(newer[k] as object) };
+  if (Array.isArray(older.variations) && Array.isArray(newer.variations)) {
+    const ids = new Set((newer.variations as { id: string }[]).map((v) => v.id));
+    out.variations = [...newer.variations, ...(older.variations as { id: string }[]).filter((v) => !ids.has(v.id))];
+  }
+  const born = [older.createdAt, newer.createdAt].filter((t): t is number => typeof t === 'number');
+  if (born.length) out.createdAt = Math.min(...born);
+  return out as T;
+}
+
+/**
+ * Model games kept under the shared id moved to their games' own (withOwnGameId), for the database's upgrade, the
+ * synced copy and backups. `moved`: old id → new. Two rows that end up with one id (the same game kept on two
+ * devices) become one. Rows the move doesn't concern come back as they were, in the same order.
+ */
+export function ownGameIds<T extends object>(rows: readonly T[]): { rows: T[]; moved: Map<string, string> } {
+  const moved = new Map<string, string>();
+  if (!rows.some((r) => isSharedStrongGameId((r as Kept).gameId))) return { rows: [...rows], moved };
+  const out = new Map<string, T>();
+  for (const r of rows) {
+    const own = withOwnGameId(r);
+    if (own) moved.set(String((r as Kept).id), String((own as Kept).id));
+    const next = own ?? r;
+    const id = String((next as Kept).id);
+    const there = out.get(id);
+    out.set(id, there ? bothCopies(there, next) : next);
+  }
+  return { rows: [...out.values()], moved };
+}
+
+/** The model game kept for each of a structure's strong games, if any: by the game's own id, so one played marks only itself. */
+export function keptGames<T extends Pick<ModelGame, 'gameId'>>(rows: readonly T[]): (g: StructureGame, sans: readonly string[]) => T | undefined {
+  const byGame = new Map(rows.map((r) => [r.gameId, r]));
+  return (g, sans) => byGame.get(strongGameIdOf(g, sans));
 }
 
 /** How the structure's games went when you played them through: games, and your moves guessed of how many. */

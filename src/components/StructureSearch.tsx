@@ -15,7 +15,7 @@ import { MiniBoard } from './MiniBoard';
 import { Board, type Arrow } from './Board';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { otherPawnSteps, pawnMoveOn, pieceOptions, practiceTally, structureChapterId, structureModelGame } from '../lib/structurePractice';
+import { keptGames, otherPawnSteps, pawnMoveOn, pieceOptions, practiceTally, structureChapterId, structureModelGame } from '../lib/structurePractice';
 import { modelGameHref } from './ModelGames';
 import type { ModelGame } from '../lib/modelGames';
 
@@ -248,13 +248,13 @@ export function useStrongGames(structure: string, pos: Position, you: Color) {
     };
   }, [structure]);
   const matches = useMemo(() => (games ? matchStructure(games, structure, pos) : undefined), [games, structure, pos]);
-  // The games of this structure you've played through (model games under the structure's "chapter").
+  // The games of this structure you've played through (model games under the structure's "chapter"), by their games' own ids.
   const playedRows = useLiveQuery(() => db.modelGames.where('chapterId').equals(structureChapterId(you, structure)).toArray(), [you, structure]);
-  const played = useMemo(() => new Map((playedRows ?? []).map((g) => [g.gameId, g])), [playedRows]);
+  const keptOf = useMemo(() => keptGames(playedRows ?? []), [playedRows]);
   const exact = useMemo(() => matches?.filter((m) => !m.distance) ?? [], [matches]);
   // What was played next: in the games with exactly these pawns, or the near ones too when there are few.
   const ideas = useMemo(() => (matches ? nextIdeas(exact.length >= 8 ? exact : matches) : undefined), [matches, exact]);
-  const playedOf = (m: StructureMatch) => played.get(`lumbra:${m.game[0]}`);
+  const playedOf = (m: StructureMatch) => keptOf(m.game, m.sans);
   const next = matches && [...exact, ...matches].find((m) => !playedOf(m)?.studiedAt);
   const tally = practiceTally(playedRows ?? []);
   const ideaGames = exact.length >= 8 ? exact.length : (matches?.length ?? 0);

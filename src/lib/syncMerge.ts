@@ -14,7 +14,7 @@ import type { Color } from './chess';
 import type { RepMove } from './types';
 import { mergeSettings } from './settingsMerge';
 import { cardIdOf, migrateCardRows } from './chapters';
-import { isStructureChapter } from './structurePractice';
+import { isStructureChapter, ownGameIds } from './structurePractice';
 
 /**
  * Not scouted players' games (playerGames): tens of thousands of them (one player had 30,000) made
@@ -29,9 +29,11 @@ export type Row = Record<string, any>;
 /**
  * 2: chapters — cards are per position and move (not per repertoire), coverage per color; repertoires
  * (collections) added. 3: scouted players' games no longer sync, nor what's downloaded of them (an
- * older version of the app reading a copy without them would put them all back).
+ * older version of the app reading a copy without them would put them all back). 4: strong games played
+ * through have ids of their own, not their pawn structure's (an older version would go on keeping them
+ * under the shared one, and put the old rows back).
  */
-export const SYNC_FORMAT = 3;
+export const SYNC_FORMAT = 4;
 
 /** Tombstones older than this are forgotten (a device that stays offline longer may bring deleted rows back). */
 export const TOMB_TTL_MS = 180 * 86_400_000;
@@ -139,11 +141,17 @@ function rowBirth(table: SyncTable, row: Row): number {
  * review log moved to per-position ids (as the database upgrade does on each device), old
  * per-repertoire coverage runs dropped; tombstones of the old ids can't match anything any more and
  * are dropped too. Before format 3: scouted players' games and what was downloaded of them dropped.
+ * Strong games kept under their pawn structure's id (before format 4) move to their own, as the
+ * database upgrade moves them on each device, so a row sent by a device that hadn't upgraded yet
+ * lands on the same row as everywhere else.
  */
 export function upgradeSyncDoc(doc: SyncDoc): SyncDoc {
   const tables = { ...doc.tables };
   // A table added since the copy was saved (by an older version of the app) starts empty.
   for (const t of SYNC_TABLES) tables[t] ??= { rows: [], tombs: {} };
+  // (Whatever the copy's format: it costs a look at each model game's id.)
+  const own = ownGameIds(tables.modelGames.rows);
+  if (own.moved.size) tables.modelGames = { ...tables.modelGames, rows: own.rows };
   // What each device has downloaded of a scouted player stays on that device (format 3).
   if (tables.players.rows.some((r) => 'covered' in r)) tables.players = { ...tables.players, rows: tables.players.rows.map(withoutDownloads) };
   if (doc.format >= SYNC_FORMAT) return { ...doc, tables };

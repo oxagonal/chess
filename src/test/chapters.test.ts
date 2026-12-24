@@ -10,7 +10,7 @@ import { buildOpeningIndex } from '../lib/openingNames';
 import { moveId, RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
 import { playSan, START_KEY, startPos } from '../lib/chess';
-import { emptyDoc, upgradeSyncDoc } from '../lib/syncMerge';
+import { emptyDoc, SYNC_FORMAT, upgradeSyncDoc } from '../lib/syncMerge';
 import { exportBackup, importBackup } from '../services/backup';
 import type { RepMove } from '../lib/types';
 
@@ -441,7 +441,7 @@ describe('moving to chapters', () => {
     doc.tables.reviewLog.rows = logs;
     doc.tables.cards.tombs = { [`r1|${k1}|e4`]: 5 };
     const up = upgradeSyncDoc(doc);
-    expect(up.format).toBe(3);
+    expect(up.format).toBe(SYNC_FORMAT);
     expect(up.tables.cards.rows.map((c) => c.id)).toEqual([`${k1}|Nf3`]);
     expect(up.tables.cards.tombs).toEqual({});
 
