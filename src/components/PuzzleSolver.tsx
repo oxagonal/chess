@@ -10,7 +10,7 @@ import { EvalBar } from './EvalBar';
 import { BoardBar, SlimButtons, useBoardLayout, type BoardAction } from './BoardButtons';
 import { BoardControls, StepButtons } from './BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
-import { isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Color } from '../lib/chess';
+import { illegalForTheKing, isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Color } from '../lib/chess';
 import { updateSettings, useSettings } from '../db/settings';
 import { gradeWritten, MoveTree, restoreTree, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
 import { judgeMove, type LichessPuzzle } from '../lib/puzzle';
@@ -597,10 +597,24 @@ export function PuzzleSolver({
     else write(from + to);
     return true;
   };
+  /**
+   * Why a move isn't legal in your line: only the kind of mistake when it's the king that stops it (it would leave
+   * the king in check, or the king is in check), never which piece pins or checks: finding that is the point.
+   */
+  const notLegal = (from: string, to: string) => {
+    const pos = node.pos;
+    const why = illegalForTheKing(pos, from, to);
+    const side = sideName(pos.turn);
+    return why === 'exposes'
+      ? `${from}–${to} isn't legal as things stand in your line: it would leave ${side}'s king in check.`
+      : why === 'check'
+        ? `${from}–${to} isn't legal as things stand in your line: ${side}'s king is in check there.`
+        : `${from}–${to} isn't legal as things stand in your line (${side} to play).`;
+  };
   /** Dragged on the board (like drawing an arrow): that move. */
   const drag = (from: string, to: string) => {
     setNotice(undefined);
-    if (!tryMove(from, to)) setNotice(`${from}–${to} isn't legal as things stand in your line (${sideName(node.pos.turn)} to play).`);
+    if (!tryMove(from, to)) setNotice(notLegal(from, to));
   };
   /** A tap on a square: pick a piece (as it stands in your line), then where it goes. */
   const tap = (sq: string) => {
@@ -612,7 +626,7 @@ export function PuzzleSolver({
     if (dests.has(sq)) return setPicked(sq);
     setNotice(
       picked
-        ? `${picked}–${sq} isn't legal as things stand in your line.`
+        ? notLegal(picked, sq)
         : `No ${sideName(pos.turn)} piece on ${sq} can move, as things stand in your line (${sideName(pos.turn)} to play).`,
     );
     setPicked(undefined);

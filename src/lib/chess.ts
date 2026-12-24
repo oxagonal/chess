@@ -9,7 +9,7 @@ import { Chess, castlingSide, normalizeMove } from 'chessops/chess';
 import type { Position } from 'chessops/chess';
 import { INITIAL_FEN, makeFen, parseFen } from 'chessops/fen';
 import { makeSan, parseSan } from 'chessops/san';
-import { kingCastlesTo, makeSquare, makeUci, parseUci } from 'chessops/util';
+import { kingCastlesTo, makeSquare, makeUci, parseSquare, parseUci } from 'chessops/util';
 import { chessgroundDests } from 'chessops/compat';
 import type { Move, NormalMove } from 'chessops/types';
 
@@ -108,6 +108,23 @@ export function normalizeSan(pos: Position, san: string): string | undefined {
 
 export function legalDests(pos: Position): Map<string, string[]> {
   return chessgroundDests(pos) as Map<string, string[]>;
+}
+
+/**
+ * Why a move from `orig` to `dest` isn't legal, when it's only the king that stops it: 'check' (the king is in
+ * check, and this doesn't deal with it) or 'exposes' (it would leave the king in check: a pinned piece, or the king
+ * onto an attacked square). undefined when it's legal, or when the piece couldn't go there anyway. Said as the kind
+ * of mistake only, never which piece pins or checks: finding that is the work.
+ */
+export function illegalForTheKing(pos: Position, orig: string, dest: string): 'check' | 'exposes' | undefined {
+  const from = parseSquare(orig);
+  const to = parseSquare(dest);
+  if (from === undefined || to === undefined) return undefined;
+  const ctx = pos.ctx();
+  if (pos.dests(from, ctx).has(to)) return undefined;
+  // (Its moves with no king to keep safe: what the piece could do otherwise.)
+  if (!pos.dests(from, { ...ctx, king: undefined }).has(to)) return undefined;
+  return ctx.checkers.nonEmpty() ? 'check' : 'exposes';
 }
 
 /** True if moving from orig to dest in `pos` is a pawn reaching the last rank. */

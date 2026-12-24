@@ -36,7 +36,9 @@ Puzzles, and the mistakes from your games as puzzles.
   puzzle's rating and themes, the answer, your time and why you missed it, and a link to the game or the
   puzzle. By default you write your line to the end before anything is checked, without
   moving the pieces (Studer: "any solution not written down until the end is not correct"): the board stays
-  on the puzzle while you tap or drag a move as things stand in your line; your line shows as
+  on the puzzle while you tap or drag a move as things stand in your line (a move that isn't legal there says so, and
+  when it's the king that stops it only the kind of mistake: "it would leave White's king in check", or "the king is
+  in check there", never which piece pins or checks; finding that is the visualizing); your line shows as
   numbered arrows along a color gradient (yours green to lime, theirs deep blue to sky blue), the latest at the bright end; other replies are optional branches ("same answer to every king move / every other
   reply" in two clicks). If Lichess's line goes another way, it's played to that reply and you answer it on
   the board: find the rest and it's a soft pass (✓~), a wrong move a miss. Move-by-move solving instead is
