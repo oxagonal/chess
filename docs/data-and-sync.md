@@ -69,3 +69,14 @@ there (the sync gist, and a small *Tabiya stop rule* one if you set up the phone
 for it can be revoked.
 
 [← Back to the README](../README.md)
+
+## Safe mode
+
+If the app closes by itself as it starts (a phone running out of memory, say) twice in a row, the next start is
+in safe mode. Sync, game analysis, Coverage, players' downloads and the other background work stay off, the
+puzzle run or endgame you were in is put aside, and it opens on Settings. A note at the top says what the app was
+doing when it last closed (the pages it was on and the jobs it had begun), for finding the cause. *Start normally*
+brings back what was put aside; *Start normally, without the run or endgame I was in* leaves it out, in case it's
+what made the app close. In a browser, adding `?safe` to the address (chess.oxagon.workers.dev/?safe) starts in
+safe mode too. (services/crashGuard.ts: each start notes it's under way and takes the note off once it has been
+up 45 seconds or you leave the app; a start that still finds the note knows the last one crashed.)

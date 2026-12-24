@@ -14,6 +14,8 @@ import { SyncIndicator } from './components/SyncPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BoardLayoutAsk } from './components/BoardButtons';
 import { NAV_ICONS } from './components/icons';
+import { SafeModeNote } from './components/SafeModeNote';
+import { safeMode } from './services/crashGuard';
 
 export interface PageProps {
   route: Route;
@@ -66,6 +68,8 @@ const StudyPage = page(() => import('./pages/Study'), 'StudyPage');
 /** Fetches every page's chunk once the first page has had time to show (and the page is idle). */
 function usePreloadPages() {
   useEffect(() => {
+    // (Not in safe mode: as little as can be while the app keeps closing by itself.)
+    if (safeMode()) return;
     let idle: number | undefined;
     const go = () => {
       for (const load of loaders) void load().catch(() => undefined);
@@ -303,6 +307,7 @@ export function App() {
         <SyncIndicator />
       </header>
       <main className="main">
+        {safeMode() && <SafeModeNote />}
         {/* A page that breaks shows the error, and the tab bar still works (a new page starts clean). */}
         <ErrorBoundary key={route.path[0] ?? ''}>
           <Suspense fallback={null}>{!moved && <Page route={route} />}</Suspense>

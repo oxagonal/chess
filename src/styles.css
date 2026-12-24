@@ -3779,3 +3779,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .fs-say .eg-ask { padding: 0; background: none; border: 0; border-radius: 0; }
 .eg-choice { min-height: 44px; padding: 8px 16px; font-weight: 600; background: var(--panel3); border-color: var(--border); }
 .eg-choice:hover:not(:disabled) { background: var(--border); }
+/* Safe mode's note (components/SafeModeNote). */
+.safe-mode { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; border-color: var(--warn); }
+.safe-mode .row button { white-space: normal; text-align: left; }
+.safe-mode-crumbs { margin: 4px 0 0; padding-left: 20px; overflow-wrap: anywhere; }

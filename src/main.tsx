@@ -1,3 +1,5 @@
+// First: notes this start, and puts aside what a crashed one was in (safe mode, services/crashGuard).
+import { crumb, safeMode } from './services/crashGuard';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'chessground/assets/chessground.base.css';
@@ -32,21 +34,29 @@ watchConnection(db);
 void completeLichessLogin().then((r) => (r?.then === 'signin' ? signIn(r.token).catch(() => {}) : undefined));
 // Ask the browser not to evict our IndexedDB data when the device is low on space.
 navigator.storage?.persist?.().catch(() => {});
-// Sync with your other devices (if connected in Settings) — then, up to date, one-time fixes.
-void startAutoSync()
-  .then((upToDate) => (upToDate ? Promise.all([creditPracticedMoves(), lowerChapterGoal()]) : undefined))
-  .catch(() => {})
-  // Then keep Coverage up to date in the background (Home's bars, the Map, the builder read it), and
-  // go on with downloads of scouted players' games that didn't finish.
-  .finally(() => {
-    startAutoCoverage();
-    void resumePlayerDownloads().catch(() => {});
-    // And analyze your recent games, to pick the ones worth reviewing.
-    startBackgroundReview();
-  });
+// (None of the background jobs in safe mode: the app kept closing by itself as it started.)
+if (!safeMode()) {
+  // Sync with your other devices (if connected in Settings) — then, up to date, one-time fixes.
+  crumb('syncing');
+  void startAutoSync()
+    .then((upToDate) => {
+      crumb('synced');
+      return upToDate ? Promise.all([creditPracticedMoves(), lowerChapterGoal()]) : undefined;
+    })
+    .catch(() => {})
+    // Then keep Coverage up to date in the background (Home's bars, the Map, the builder read it), and
+    // go on with downloads of scouted players' games that didn't finish.
+    .finally(() => {
+      startAutoCoverage();
+      crumb('player downloads');
+      void resumePlayerDownloads().catch(() => {});
+      // And analyze your recent games, to pick the ones worth reviewing.
+      startBackgroundReview();
+    });
 
-// Which buttons you press, and which you never do (Settings → Data → What you use).
-startButtonUsage();
+  // Which buttons you press, and which you never do (Settings → Data → What you use).
+  startButtonUsage();
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

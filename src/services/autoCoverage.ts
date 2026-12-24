@@ -10,6 +10,7 @@ import { liveQuery } from 'dexie';
 import { db } from '../db/db';
 import { getSettings, repTarget } from '../db/settings';
 import { loadScope } from '../db/scopes';
+import { crumb } from './crashGuard';
 import { coverageRunProgress, isCoverageFresh, runCoverage, sourceLabel } from './coverage';
 const COLORS = ['white', 'black'] as const;
 
@@ -39,7 +40,9 @@ export function startAutoCoverage() {
         if (tried.get(color) === sig) continue;
         tried.set(color, sig);
         // Lichess's cloud analysis only for sharp lines: the background mustn't take over Stockfish.
+        crumb(`coverage of ${color}`);
         await runCoverage(color, { localEngine: false }).catch(() => undefined);
+        crumb(`coverage of ${color} done`);
       }
     } finally {
       checking = false;

@@ -17,6 +17,7 @@ import type { StoredGame } from '../lib/types';
 import { evaluatePosition } from './engine';
 import { addGameCards } from './tactics';
 import { checkPracticalGame } from './endgames';
+import { crumb } from './crashGuard';
 
 /** Quick: enough to tell the swings and the missed chances in a blitz game. */
 const DEPTH = 10;
@@ -146,7 +147,9 @@ export function startBackgroundReview() {
         }
         const game = todo[0];
         set({ gameId: game.id, left: todo.length });
+        crumb(`analyzing a game (${todo.length} to go)`);
         const done = await analyzeGame(game);
+        crumb('analyzed it');
         if (done) {
           await puzzlesIfPicked(game.id, s.trainingSpeeds);
           await checkPracticalGame(game.id);
