@@ -75,6 +75,11 @@ export const TESTS_PASS = 0.7;
 export interface ProjectInput {
   /** Strong games with its pawns played through (to the end). */
   played: number;
+  /**
+   * How many strong games with its pawns there are at all (the structure index's, played or not), once known: with
+   * fewer than GAMES_GOAL, those are the goal (none: nothing to guess through), so a rare structure can still finish.
+   */
+  gamesAvailable?: number;
   /** Test positions with its pawns answered, and how many of them well. */
   tests: { answered: number; good: number };
   /** Your plan for it written. */
@@ -99,8 +104,14 @@ export interface ProjectProgress {
 export function projectProgress(p: ProjectInput): ProjectProgress {
   const rate = p.tests.answered ? p.tests.good / p.tests.answered : 0;
   const testsDone = p.tests.answered >= TESTS_GOAL && rate >= TESTS_PASS;
+  const goal = Math.min(GAMES_GOAL, p.gamesAvailable ?? GAMES_GOAL);
   const steps: ProjectProgress['steps'] = [
-    { id: 'games', done: p.played >= GAMES_GOAL, label: `Guess through ${GAMES_GOAL} strong games with these pawns`, detail: `${Math.min(p.played, GAMES_GOAL)} of ${GAMES_GOAL}` },
+    {
+      id: 'games',
+      done: p.played >= goal,
+      label: goal ? `Guess through ${goal} strong game${goal === 1 ? '' : 's'} with these pawns` : 'Guess through strong games with these pawns',
+      detail: goal ? `${Math.min(p.played, goal)} of ${goal}` : 'none in the database',
+    },
     {
       id: 'tests',
       done: testsDone,

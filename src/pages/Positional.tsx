@@ -333,8 +333,9 @@ function Project({
     const last = mine.sort((a, b) => b.at - a.at).slice(0, TESTS_GOAL);
     return { answered: last.length, good: last.filter((a) => a.verdict === 'good').length };
   }, [group.you, group.key]);
-  const progress = projectProgress({ played: done?.played ?? 0, tests: tests ?? { answered: 0, good: 0 }, plan: !!done?.plan });
   const strong = useStrongGames(group.key, pos, group.you);
+  // (A rare structure with fewer strong games than the goal: those are the goal, so the project can still finish.)
+  const progress = projectProgress({ played: done?.played ?? 0, gamesAvailable: strong.matches?.length, tests: tests ?? { answered: 0, good: 0 }, plan: !!done?.plan });
   const key = `${group.you}|${group.key}`;
   const openPlan = () => {
     if (!structureOpen) onToggleStructure();

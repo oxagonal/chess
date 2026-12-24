@@ -66,6 +66,20 @@ describe("the project's finish line", () => {
     expect(done.next).toBeUndefined();
   });
 
+  it('asks only for the strong games there are, so a rare structure can still finish', () => {
+    // None in the database: straight on to the test, and done once the test and the plan are.
+    const none = projectProgress({ played: 0, gamesAvailable: 0, tests: { answered: 0, good: 0 }, plan: false });
+    expect(none.next).toBe('tests');
+    expect(none.steps[0].detail).toBe('none in the database');
+    expect(projectProgress({ played: 0, gamesAvailable: 0, tests: { answered: TESTS_GOAL, good: 8 }, plan: true }).finished).toBe(true);
+    // Two there, both played.
+    expect(projectProgress({ played: 2, gamesAvailable: 2, tests: { answered: 0, good: 0 }, plan: false }).next).toBe('tests');
+    expect(projectProgress({ played: 1, gamesAvailable: 2, tests: { answered: 0, good: 0 }, plan: false }).next).toBe('games');
+    // Plenty, or not known yet (still looking, offline): three.
+    expect(projectProgress({ played: 2, gamesAvailable: 40, tests: { answered: 0, good: 0 }, plan: false }).next).toBe('games');
+    expect(projectProgress({ played: 2, tests: { answered: 0, good: 0 }, plan: false }).next).toBe('games');
+  });
+
   it('passes the test at 70% on ten positions', () => {
     expect(projectProgress({ played: 3, tests: { answered: 10, good: 6 }, plan: true }).finished).toBe(false);
     expect(projectProgress({ played: 3, tests: { answered: 10, good: 7 }, plan: true }).finished).toBe(true);

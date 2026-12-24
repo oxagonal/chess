@@ -24,7 +24,7 @@ choosing (which structure, which games, which test positions, whether an answer 
   points a game it comes up in, in 13 of your 41 games), the **finish line** and one button for what's next, which the
   app picks in this order:
   1. *Guess through 3 strong games with these pawns* (▶ *Play a strong game through*: the closest game with your
-     pawns you haven't played, below);
+     pawns you haven't played, below; with fewer than 3 in the database, those there are, and with none it's done);
   2. *Pass a test: 70% on 10 positions with these pawns* (*Take a test*; the last 10 answers count, so a bad start
      can be made up);
   3. *Write your plan for it, in your own words* (it opens the structure's plan box).
