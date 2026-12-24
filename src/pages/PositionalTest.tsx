@@ -129,6 +129,9 @@ export function PositionalTestPage() {
   if (session) return <Session cards={session} minutes={minutes} name={name} onDone={() => setSession(undefined)} />;
   if (loading || !cards) return <div className="muted">Loading…</div>;
   const all = [...ready, ...fill];
+  // (Of those: missed before and back, and your own positions not answered yet, which are due too.)
+  const missedBack = ready.filter((c) => c.attempts.length > 0).length;
+  const ownNew = ready.filter((c) => c.source === 'own' && !c.attempts.length).length;
   const checking = moments && checks ? moments.length - checks.length : undefined;
   return (
     <div className="col pt-intro" style={{ gap: 14 }}>
@@ -154,7 +157,7 @@ export function PositionalTestPage() {
           </span>
           <span className="small">
             {all.length >= 6
-              ? `Ready: ${all.length} positions${due.length ? `, ${Math.min(2, due.length)} of them missed before and back` : ''}${fill.length ? `, ${fill.length} from the Strategic Test Suite to make up six` : ''}. Level ${level} of 5 (it moves to keep you at 60–80% good).`
+              ? `Ready: ${all.length} positions${missedBack ? `, ${missedBack} of them missed before and back` : ''}${ownNew ? `, ${ownNew} of yours` : ''}${fill.length ? `, ${fill.length} from the Strategic Test Suite to make up six` : ''}. Level ${level} of 5 (it moves to keep you at 60–80% good).`
               : moments && checking !== undefined && checking > 0
                 ? `Stockfish is picking positions in the background: ${all.length} of 6 ready…`
                 : `${all.length} position${all.length === 1 ? '' : 's'} ready.`}
