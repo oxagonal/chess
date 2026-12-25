@@ -45,6 +45,18 @@ export function solutionLine(start: Position, pv: readonly string[]): string[] {
 }
 
 
+/** The most of their punishing line a miss plays on the board (plies: three of their moves). */
+export const PUNISH_SHOWN = 5;
+
+/**
+ * What a miss on a game card plays on the board after your move: their best line (`line`, from their reply, standard
+ * UCI) as far as it wins something (solutionLine, from their side), at most PUNISH_SHOWN plies, ending on their move.
+ */
+export function shownPunishment(after: Position, line: readonly string[]): string[] {
+  const cut = solutionLine(after, line);
+  return cut.length > PUNISH_SHOWN ? cut.slice(0, PUNISH_SHOWN) : cut;
+}
+
 /** The engine's two best moves in a position (evaluations, White's view); `second` absent: the only legal move. */
 export interface TopTwo {
   best: { uci: string; cp?: number; mate?: number };

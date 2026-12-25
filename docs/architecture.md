@@ -23,6 +23,9 @@ src/
     sts.ts          the Strategic Test Suite pool (public/sts/, read at run time): which positions, partial credit
     slipKinds.ts    what kind of slip each middlegame slip was (allowed, missed, miscalculated, positional, a
                     thrown win by rating, unclear), from the review's stored lines; the check against your tags
+    slipReveal.ts   a Solve again card's slip told once you've answered it ("In your game this was: …")
+    tacticCards.ts  missed puzzles and your game mistakes as spaced cards, every game card your position before
+                    the move; older punishment cards put that way (reformed)
     insights.ts     mastery scores per move and per line
     mygames.ts      opening explorer built from your games
     positionIndex.ts  a scouted player's games as a position index kept in the database (explorer's Players tab)

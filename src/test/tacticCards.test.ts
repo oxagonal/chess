@@ -38,7 +38,7 @@ describe('missed puzzles as spaced cards', () => {
 });
 
 describe('mistakes in your games as cards', () => {
-  it('a blunder where many moves held becomes their punishment to find (your crucial swings, not theirs)', () => {
+  it('a blunder where many moves held is put as every card is: your position before it, nothing said (your crucial swings, not theirs)', () => {
     // 1.e4 e5 2.Qh5 Nc6 3.Bc4 Nf6?? 4.Qxf7#. You are Black: 3...Nf6 is your blunder; 2.Qh5 isn't yours.
     const sans = ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'Nf6', 'Qxf7#'];
     const cp = (v: number) => ({ cp: v });
@@ -49,11 +49,13 @@ describe('mistakes in your games as cards', () => {
     const cards = gameCards(game, noon);
     expect(cards.map((c) => c.id)).toEqual(['g:lichess:abc:5']);
     const [c] = cards;
-    // About equal before 3...Nf6?? (many moves held): find White's punishment, 4.Qxf7#; then a better move than Nf6 (g6).
-    expect([c.game!.kind, c.game!.played, c.game!.opponent, c.puzzle.puzzle.solution, c.game!.betterMove]).toEqual(['punish', 'Nf6', 'Opp', ['h5f7'], 'g7g6']);
-    // It starts after your 3...Nf6, White to move (the board turned your way by the solver).
+    // About equal before 3...Nf6?? (many moves held): a move that holds to find (g6, or another), their punishment
+    // (4.Qxf7#) kept for a miss to play, and held kept for what a reason tapped means.
+    expect([c.game!.kind, c.game!.held, c.game!.played, c.game!.opponent, c.puzzle.puzzle.solution, c.game!.punishLine, c.game!.theyPlayed]).toEqual(['best', true, 'Nf6', 'Opp', ['g7g6'], ['h5f7'], 'Qxf7#']);
+    expect(c.game!.betterMove).toBeUndefined();
+    // It starts before your 3...Nf6, Black to move, after their 3.Bc4.
     const start = puzzleStart(c.puzzle)!;
-    expect([start.color, start.lastMove]).toEqual(['white', 'g8f6']);
+    expect([start.color, start.lastMove]).toEqual(['black', 'f1c4']);
     expect(c.due).toBe(startOfDay(noon) + DAY);
   });
 });
@@ -124,12 +126,13 @@ describe('mistakes you marked yourself', () => {
       liveEvals: { 2: { cp: 40, depth: 20, best: 'd2d4' } },
     } as unknown as StoredGame;
     // Ply 2 (2.Nf3?) is yours and marked; ply 3 is theirs; ply 4 is marked "!".
-    // About equal before it: a blunder — its card is their reply, which the engine hasn't seen yet.
+    // About equal before it: a blunder where many moves held. The engine's move before yours is known (the Stockfish
+    // box looked there): that's all its card needs.
     expect(gameMistakes(game)).toEqual([{ ply: 2, kind: 'punish', best: 'd2d4', before: { cp: 40, mate: undefined }, reply: undefined, after: undefined }]);
-    expect(gameCards(game, noon)).toEqual([]);
-    // With their reply known (the Stockfish box looked there too), it's a card.
+    expect(gameCards(game, noon).map((c) => [c.id, c.game!.kind, c.puzzle.puzzle.solution[0], c.game!.punishLine])).toEqual([['g:g2:2', 'best', 'd2d4', undefined]]);
+    // With their reply known too (the Stockfish box looked there), it comes along for a miss to play.
     const seen = { ...game, liveEvals: { ...game.liveEvals, 3: { cp: 250, depth: 20, best: 'f8c5' } } } as unknown as StoredGame;
-    expect(gameCards(seen, noon).map((c) => [c.id, c.game!.kind, c.puzzle.puzzle.solution[0], c.game!.played])).toEqual([['g:g2:2', 'punish', 'f8c5', 'Nf3']]);
+    expect(gameCards(seen, noon).map((c) => [c.id, c.game!.kind, c.puzzle.puzzle.solution[0], c.game!.played, c.game!.punishLine])).toEqual([['g:g2:2', 'best', 'd2d4', 'Nf3', ['f8c5']]]);
     // Marked where Stockfish hasn't looked: found, but without the engine's move yet (added when it's made a card).
     const unseen = { ...game, liveEvals: undefined } as StoredGame;
     expect(gameMistakes(unseen)).toEqual([{ ply: 2, kind: 'punish', best: undefined, before: undefined, reply: undefined, after: undefined }]);
@@ -161,13 +164,14 @@ describe('missed tactics', () => {
     // Far below: still a missed tactic, with how far it stood out.
     const far = { ...review, second: review.evals.map((_, i) => (i === 8 ? ev(30) : null)) };
     expect(missedTactics(far, ucis)[0].gap).toBeGreaterThan(20);
-    // Played as Black, it's their missed tactic: your 4...g6 was a blunder they let you off — its card is
-    // the punishment they missed (5.Nd5), from your side of the board.
+    // Played as Black, it's their missed tactic: your 4...g6 was a blunder they let you off. Its card is your
+    // position before it (the engine's 4...Bg7 to find, or another that holds), the punishment they missed (5.Nd5)
+    // kept for a miss to play.
     const game = {
       id: 'g3', white: 'Opp', black: 'Me', userColor: 'black', timeClass: 'blitz', playedAt: 1, sans, review: far,
     } as unknown as StoredGame;
     const cards = gameCards(game, noon);
-    expect(cards.map((c) => [c.id, c.game!.kind, c.game!.played, c.puzzle.puzzle.solution[0], c.game!.theyPlayed])).toContainEqual(['g:g3:7', 'punish', 'g6', 'c3d5', 'Nxe5']);
+    expect(cards.map((c) => [c.id, c.game!.kind, c.game!.held, c.game!.played, c.puzzle.puzzle.solution[0], c.game!.punishLine, c.game!.theyPlayed])).toContainEqual(['g:g3:7', 'best', true, 'g6', 'f8g7', ['c3d5'], 'Nxe5']);
     expect(cards.every((c) => Number(c.id.split(':').pop()) % 2 === 1)).toBe(true);
   });
 });

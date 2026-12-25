@@ -31,8 +31,9 @@ Downloading your games, and reviewing them.
   swings, the missed tactics, your blunders they let you off, and the moves you marked ? or ?? yourself —
   into puzzles that come back spaced (on the Games tab, *Solve again*), by themselves: a reviewed game whose
   computer review came later gets its puzzles when you next open it (a line says if Stockfish couldn't set one up,
-  with *Try again*). A move that ended the game, such as a stalemate, has no reply to punish it with, so its puzzle
-  is the better move to find instead.
+  with *Try again*). Every puzzle is your position before the move, as in the game, with nothing said about what kind
+  of mistake it was; any move that holds counts, and what kind of slip it was comes once you've answered
+  ([tactics](tactics.md)).
   **The only move**: once any puzzle is over and you play on, wherever the side that solved it has just one
   good move (Stockfish's best, every other move far worse: 19.gxf5 Nxf5 20.Qxb4!, +1.7 where the next best
   is −4.7), the board stops and asks you to find it before Stockfish's lines show. That's the move a tactic hangs
@@ -168,7 +169,7 @@ Downloading your games, and reviewing them.
   Two points (or a mate) is the line, the same one the review uses to call a missed tactic real.
   - *Allowed their tactic*: the two lines end 2 points or more apart, yours loses 2 or more, the better one doesn't
     win 2 itself, and your move was quiet. Fix: a blunder check before each move (their checks, captures and
-    threats), with *Solve again*, your game mistakes, among them the "How could they punish…?" positions.
+    threats), with *Solve again*, your game mistakes, each your position before the move with nothing said.
   - *Missed your tactic*: the lines 2 or more apart, the better line wins 2 or more (or mates) while yours loses
     less than 2, and the better move was forcing (a check, a capture, a promotion, or a threat: a piece of theirs
     newly attacked that's undefended or worth more than its attacker, or mate in one threatened) and stood out, 10
@@ -222,10 +223,10 @@ Downloading your games, and reviewing them.
   **Against your own tags**: the reasons you tap that clearly say how it went are matched to the kinds, the rest left
   out: in the review's *Why isn't it ideal?*, Missed their reply is *allowed*, Miscalculated and Stopped too soon are
   *miscalculated* (Didn't see it could be your move or theirs, Misjudged it the end of a line or the position, too
-  fast and no time say when, not how); on a game mistake's puzzle missed when solving it again, Didn't see the move is
-  *missed* on a find-the-move puzzle and *allowed* on a "How could they punish…?" one, Missed their defense and the
-  calculation ones *miscalculated* on a find-the-move puzzle (on a punish one they say how you solved the puzzle, not
-  how the game went). The review's reason comes first, else the puzzle's. Over the middlegame moments you tagged so, a
+  fast and no time say when, not how); on a game mistake's card missed when solving it again, Didn't see the move is
+  *missed* where one move stood out and *allowed* where many moves held (their reply not seen, as on the old "How
+  could they punish…?" cards, whose reasons keep that meaning), Missed their defense and the calculation ones
+  *miscalculated* where one move stood out (where many held they say how you solved it, not how the game went). The review's reason comes first, else the puzzle's. Over the middlegame moments you tagged so, a
   thrown win by its mechanism, those with no line left out and unclear ones counted as not agreeing, the panel says
   quietly "Matches your own tags on 7 of 10 moments", once there are 10 (fewer, and one moment moves it by more than
   ten points). On the sample profile it's 7 of 10 (the made-up review makes its slips one of each kind, and one with no

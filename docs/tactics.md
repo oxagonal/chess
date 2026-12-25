@@ -50,8 +50,8 @@ Puzzles, and the mistakes from your games as puzzles.
   puzzle; doing it sticks better than watching it. The missed puzzle then comes back to solve again cold,
   spaced (the next day, then 3, 7 and 30 days), mixed into your blocks and never rated; solved twice in a
   row within your time, it's done. Your own games' mistakes join them (Nate Solon's spaced review of the
-  positions where you went wrong): "Done reviewing" a game turns your mistakes into the same cards, of two
-  kinds. Only real mistakes count: a move that cost at least a mistake's worth of win chance (two pawns given
+  positions where you went wrong): "Done reviewing" a game turns your mistakes into the same cards. Only real
+  mistakes count: a move that cost at least a mistake's worth of win chance (two pawns given
   back at +9 changes nothing), wasn't the engine's own move and wasn't made in a position already lost (about
   −2.3 or worse with best play, where every move loses), or one you marked ? yourself. Your game
   mistakes come in blocks too, as the first part of the Games tab's *Solve again* (your block size, at least 5;
@@ -60,16 +60,37 @@ Puzzles, and the mistakes from your games as puzzles.
   Each position comes straight after the last: a card's solution (Stockfish's line, below) takes a few searches to
   work out, once per card, so the next few are worked out in the background on the review's own Stockfish while
   you solve (and the first ones already when the Games tab shows them due). Only a position solved
-  quicker than the next could get ready waits, with *Getting the next position ready…*. A missed tactic — one move stood out (above the second best), or you were clearly better — asks
-  "what should you have played?": the engine's move or any other that Stockfish says holds up; the line
-  goes on, as on Lichess, while your next move is the only good one, so a check that only works with its
-  follow-up (25...Qb1+ 26.Kh2 Qf5) asks for both, whether or not it wins material. A blunder
-  where many moves held asks for their punishment instead: the position after your move, solved from your
-  side of the board (practice seeing their resources), then a better move than yours — both right counts. A
-  better move has to be no worse than an inaccuracy next to Stockfish's pick, judged side by side in one search
-  (Lichess's cloud when it has both, else Stockfish to depth 20), and the verdict shows both evaluations.
-  Afterwards: what you played in the game (and whether they punished it), with a link to it, and what you
-  wrote about the move when you reviewed the game (the three whys and *next time I will…*). The Tactics tab
+  quicker than the next could get ready waits, with *Getting the next position ready…*.
+  **Every card is put the same way**, whatever the mistake was: your position before the move, "Your move, as in
+  your game vs … (move 17)", and nothing said about what's there. In a game nobody tells you there's a tactic, or
+  that something hangs; a card that asked for "the better move", or "How could they punish 17.Qa4?", said one or
+  the other. **Any move that holds counts**: Stockfish's, or one it rates no worse than an inaccuracy next to its
+  pick (the review's good-guess margin: 5 points of win chance, `GOOD_GUESS`), and the verdict shows both
+  evaluations. **Quickly**: while you think, Stockfish already looks at the position (its four best moves, deepening
+  to depth 20), and once that's at depth 14 a move is judged from it at once, whether it's among those moves or worse
+  than all of them; else (Lichess's cloud when it has both moves) Stockfish compares just your move and its pick, as
+  deep as it gets in 1.5 seconds (on a slow device, on to depth 14). Timed in the dev server (a computer's Chromium,
+  the sample profile, 20 tries each, from *Check* to the verdict): a move a second after the card shows, 44 ms
+  (median; at most 1.6 s, when it wasn't among those four nor worse than them), and 43 ms with a reasonable move
+  (Stockfish's second to fourth); after 8 seconds of thought, 42 ms; your game's move again, 35 ms. It used to wait
+  for depth 20 every time: 4.3 s right away (median of 15, at most 18 s), 2.9 s after 10 seconds of thought (median
+  of 9, at most 5.7 s). When Stockfish's move starts a forced line, a right first move
+  goes on as a puzzle, as on Lichess, while your next move is the only good one, so a check that only works with its
+  follow-up (25...Qb1+ 26.Kh2 Qf5) asks for both. **A miss shows what they'd have done**: your game's move again is a
+  miss without asking, and so is any move that doesn't hold; then your move and their best line after it are played
+  on the board (as far as it wins something, three of their moves at most: "They'd answer 17...Nxe4 18.Bxe4 Qxe4"),
+  with Stockfish's move in green. When Stockfish doesn't answer (offline, or it won't start), nothing is scored: it
+  says so, your line stays, and you check again, as Positional's test does. **The kind comes after you answer**,
+  never before: what you played in the game (and, where many moves held, whether they found the punishment), with
+  a link to it, then what kind of slip it was in the game, the Games tab's kinds ("In your game this was: Allowed
+  their tactic (17...Nxe4 won a piece)"; `src/lib/slipReveal.ts`). A review from before lines were kept gets them
+  from Stockfish first, kept with the game, so the Games tab tells that slip from then on too. Then what you wrote
+  about the move when you reviewed the game (the three whys and *next time I will…*).
+  **Cards made before**, which asked for the punishment from the position after your move, are put the new way the
+  first time Solve again (or the Games tab) opens, with everything they've done kept: when they're due, solved in a
+  row (won back at two), why you last missed them. Their punishment stays with them, for a miss with your game's
+  move to play. Each is stamped a millisecond after the copy it came from, so it takes that copy's place on your
+  other devices while anything done to the card there since is newer still and wins (and is put the new way in turn). The Tactics tab
   shows why you miss most often, with what to do about it, and how many cards are coming back. Blocks of
   puzzles to solve again guard against tilt: a bar under the block's name has a piece per puzzle (solved, missed,
   this one, to come) that shares the width, with the count solved and missed beside it; your rating stays hidden

@@ -31,6 +31,7 @@ import type { StoredGame } from '../lib/types';
 import { allAnswered } from '../lib/threeWhys';
 import { fmtPoints, gamePoints, momentState, parLine, PAR_MIN_GAMES, replayOf, tally, whereWent, type Bucket, type GamePoints, type MomentState, type Slip } from '../lib/winback';
 import { AGREE_MIN, clearWinPawns, kindsOver, tellGameSlips, type KindPart, type Mechanism, type SlipKind } from '../lib/slipKinds';
+import { tagCard } from '../lib/slipReveal';
 import { backOn, oldWinBackPath, planSolveAgain, planText, reviewLine, type LineSlip } from '../lib/solveAgain';
 import { reviewHref, toReviewTab, useNextGameToReview } from '../components/NextGameToReview';
 import { endgameHref, gameBlockSize, gameEndgameDue, gameScope, useBlock, type Block } from '../services/exercises';
@@ -373,7 +374,8 @@ function PointsCard({ data, puzzleWrite }: { data: GamesData; puzzleWrite: boole
     });
     const recent = rows.map((r) => r.points);
     // The middlegame by kind of slip (lib/slipKinds), and how often that matches your own tags.
-    const kinds = kindsOver(rows, (id) => data.m.cards.get(id));
+    // (A reason tapped where many moves held meant their reply not seen, as on the old punishment cards: lib/slipReveal tagCard.)
+    const kinds = kindsOver(rows, (id) => tagCard(data.m.cards.get(id)));
     return { won, once, total, reviewedCount, where: whereWent(recent), par: parLine([...recent].reverse()), analyzedCount: recent.length, kinds, games };
   }, [data]);
   const pct = (x: number) => (more.total ? `${Math.min(100, (x / more.total) * 100)}%` : '0%');
