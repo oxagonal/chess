@@ -64,7 +64,7 @@ export const PICKER_LINE = 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5';
 
 /** Strong players (made up): the first is the long name the request asked for, to stress layouts. */
 const MASTERS = [
-  'Vachier-Lagrave-Nepomniachtchi, Maximilian-Alexander',
+  'Abernathy-Castellanos-Whitlock, Maximilian-Alexander',
   'Okonkwo-Lindqvist, Theodora',
   'Brightwater, Elias',
   'Marchetti, Lucia',

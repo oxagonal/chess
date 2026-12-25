@@ -37,6 +37,10 @@ branch: Cloudflare deploys every push to it.
   just clips). Run it after any change to a page's layout, and add the hash route of any new page or view as an
   argument (e.g. `node scripts/phone-overflow.cjs linesmap?scope=white`). With the stand-ins on and a sample profile
   seeded it also checks the views that need data; add a new one to `views()` in the script.
+- To show a change on the real app (mockups, design rounds, before/after pairs, a stylesheet before it goes into
+  styles.css), use the `show-on-real-app` skill (.claude/skills/show-on-real-app/): one script takes the standard
+  screens at phone and computer size from a seeded profile, with the change injected. `THEME=<file.css>` runs the
+  phone check with a stylesheet injected; `VITE_CACHE_DIR=<dir>` gives a dev server its own cache, so several can run.
 - Stand-ins (dev server only, src/dev/): made-up answers for the network data local testing can't reach. Open the
   dev server with `?fake` to switch them on (`?fake=0` off), `?seed` to also seed that browser (docs/architecture.md).
 

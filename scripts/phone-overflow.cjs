@@ -11,7 +11,8 @@
  * pieces), the endgame's "what's the result?", Solve again and Lichess puzzles (each with the bar's ⋯ open), where your points went (the middlegame
  * by kind of slip), Review a game, Positional, the model
  * games, the builder's variation picker and Settings' sections. A view whose data doesn't show counts as failed too. SHOTS=<folder> saves a
- * screenshot of each.
+ * screenshot of each. THEME=<file.css> injects that stylesheet into every page (kept last in <head>), to check a
+ * proposed style before it's in src/styles.css (the show-on-real-app skill uses it).
  * Safari can be stricter than Chromium: anything spilling past its box here can drag the page sideways there.
  */
 const { chromium, devices } = require('playwright');
@@ -159,6 +160,16 @@ function views(s) {
   const ctx = await br.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 } });
   // The stand-ins on (they answer the other sites in the page); everything else off the network.
   await ctx.addInitScript(() => localStorage.setItem('tabiya:fake-network', '1'));
+  if (process.env.THEME) {
+    const css = require('fs').readFileSync(process.env.THEME, 'utf8');
+    await ctx.addInitScript((css) => {
+      const st = document.createElement('style');
+      st.textContent = css;
+      const keepLast = () => document.head && document.head.lastElementChild !== st && document.head.appendChild(st);
+      const start = () => { keepLast(); new MutationObserver(keepLast).observe(document.head, { childList: true }); };
+      if (document.head) start(); else document.addEventListener('DOMContentLoaded', start);
+    }, css);
+  }
   await ctx.route('**/*', (r) => (new URL(r.request().url()).hostname === new URL(base).hostname ? r.continue() : r.abort()));
   const page = await ctx.newPage();
   page.on('pageerror', (e) => console.log(`    (page error: ${e.message.split('\n')[0]})`));
