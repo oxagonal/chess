@@ -26,7 +26,9 @@ Puzzles, and the mistakes from your games as puzzles.
   has a dot for each miss left. A **combo** counts clean solves in a row (the whole line right the first time, within
   your time per puzzle; a soft pass or a slow solve neither adds nor breaks it, a miss does), shown between puzzles, not
   while you solve; every 5 in a row give back a miss you've lost (up to the number the run began with), and a combo
-  of 5 or more that breaks gets a calm line, nothing more. Only the best this run is kept: no record to chase. Leave
+  of 5 or more that breaks gets a calm line, nothing more. Until the run's first clean solve the combo line is
+  empty (its room is kept, so the board doesn't move when it appears), and it's the same height whether it says
+  "Combo" or "Combo 3". Only the best this run is kept: no record to chase. Leave
   in the middle of a run and it's kept on the device: Home's *Resume* (or Tactics) picks it up where you were the
   next time you open the app, the puzzle on the board included (a block is kept until the next day); picking the
   other kind on Tactics (a run while a block waits, or a block while a run does) starts that one fresh. Or pick **Block** on the switch instead: a set number at your level
@@ -110,7 +112,8 @@ Puzzles, and the mistakes from your games as puzzles.
   along the bottom with the arrows in the others): Check, Take back beside it, Solution at the far end. "Show the
   solution?" takes their place while it asks. In Compact the main button of the moment is full width at the
   sheet's foot, where the thumb is: once your line has a move the instructions give way to **Check my line ✓**
-  (the ✓ at the strip's end still works), then *Next puzzle* or *Replay the solution*. On a computer the sheet is
+  (the ✓ at the strip's end still works, plain while the big button shows: one green per step), then *Next puzzle*
+  or *Replay the solution*. On a computer the sheet is
   the last box beside the board, level with its foot, with Check, Take back and Show solution (then Next or
   Replay) in its row. The whole
   how-to is for the first puzzle of a sitting (six hours, kept on the device, so a phone reloading a page it put

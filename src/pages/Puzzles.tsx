@@ -1319,7 +1319,9 @@ function BlockTrack({ b, total, current, wins, misses }: { b: Block; total: numb
 /**
  * A run's combo: clean solves in a row (the whole line right the first time, within your time), filling toward
  * the next miss given back. The number shows between puzzles, not while you solve: the board is the thing to
- * look at then. A combo that breaks gets a calm line, not a fanfare; a miss given back, a small one.
+ * look at then. A combo that breaks gets a calm line, not a fanfare; a miss given back, a small one. Until the
+ * run's first clean solve there's nothing to show: its room is kept but empty, so the board doesn't move when it
+ * comes.
  */
 function ComboRow({ combo, done, lost }: { combo: ReturnType<typeof runCombo>; done: boolean; /** Misses lost now (none: nothing to give back). */ lost: number }) {
   const toNext = combo.combo % COMBO_LIFE;
@@ -1333,8 +1335,9 @@ function ComboRow({ combo, done, lost }: { combo: ReturnType<typeof runCombo>; d
         : combo.combo && lost > 0
           ? `${COMBO_LIFE - toNext} more clean for a miss back`
           : '';
+  const waiting = combo.best === 0;
   return (
-    <div className="combo" title={`Clean solves in a row: the whole line right the first time, within your time per puzzle. Every ${COMBO_LIFE} give back a miss you've lost.`}>
+    <div className={`combo ${waiting ? 'waiting' : ''}`} aria-hidden={waiting || undefined} title={`Clean solves in a row: the whole line right the first time, within your time per puzzle. Every ${COMBO_LIFE} give back a miss you've lost.`}>
       <div className="combo-row small">
         {done ? <b className="combo-n">Combo {combo.combo}</b> : <span className="muted">Combo</span>}
         <span className="muted combo-note">{note}</span>

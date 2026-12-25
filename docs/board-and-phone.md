@@ -37,7 +37,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
     line, why you missed it, a missed move's note), and the main button of the moment at its foot. On a phone the
     sheet takes the room under the board (the board's size never depends on it) and in Compact the main button is
     full width at its foot, under the thumb: *Check my line ✓*, *Next puzzle*, *Replay the solution*, *Continue* at
-    a line's end, *Take back* after a slip, *Next* (the small icon by the strip stays); in the bottom-bar layouts the
+    a line's end, *Take back* after a slip, *Next* (the small icon by the strip stays, plain in a puzzle while the big
+    button shows: one green per step); in the bottom-bar layouts the
     bar at the foot has it. On a computer the sheet is the side column's last box, level with the board's foot, its
     buttons in one row with the main one first.
   - **The end of a part** is the same everywhere (a block's summary, a training session's end, an endgame drill once
