@@ -23,7 +23,7 @@ import { shownPunishment } from '../lib/lineGain';
 import { parseSquare } from 'chessops/util';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { onControl, typingIn } from '../lib/typing';
-import { FeedbackSheet } from './ExerciseFrame';
+import { FeedbackSheet, useExerciseBoard } from './ExerciseFrame';
 import { AHEAD_PV, lookAhead, onlyMoveIn, PUNISH_MIN_PLIES, type MoveJudged } from '../services/tactics';
 
 const LICHESS = 'https://lichess.org';
@@ -1178,6 +1178,7 @@ export function PuzzleSolver({
     return () => ro.disconnect();
   }, [!!engineEl, phone]);
   const treeEl = <MoveTreeView tree={tree} cursor={cursor} onSelect={go} wrong={wrong} from={phone ? built.beforeId : undefined} />;
+  const exerciseBoard = useExerciseBoard();
 
   // A phone's move strip (the builder's wheel): the line to the board's position and on from it, as in the
   // builder and training: the moves you've played or written ahead stay on it, dimmed, so the wheel turns
@@ -1313,13 +1314,24 @@ export function PuzzleSolver({
     );
   }
 
+  // A computer: the board as big as the window allows, the column right beside it: Stockfish once it's over, the
+  // clock, the moves with the studio's move buttons under them (then the puzzle's position), and the frame's
+  // feedback sheet right under those.
   return (
-    <div className="board-layout puzzle-layout">
+    <div className="board-layout puzzle-layout ex-layout" ref={exerciseBoard}>
       <div className="board-col col puzzle-board">
         {strip(opposite(orientation ?? you))}
         {boardEl}
         {strip(orientation ?? you)}
-        {/* The studio's move buttons, then the puzzle's position. */}
+      </div>
+      <div className="col puzzle-side frame-side" style={{ gap: 10 }}>
+        {engineEl}
+        {clockEl}
+        {onlyEl}
+        <div className="panel col puzzle-tree" style={{ gap: 8 }}>
+          {treeEl}
+          {writeTools}
+        </div>
         <BoardControls
           moves={
             <StepButtons
@@ -1338,17 +1350,8 @@ export function PuzzleSolver({
             Puzzle
           </button>
         </BoardControls>
-      </div>
-      <div className="col puzzle-side frame-side" style={{ gap: 10 }}>
-        {engineEl}
-        {clockEl}
-        {onlyEl}
-        <div className="panel col puzzle-tree" style={{ gap: 8 }}>
-          {treeEl}
-          {writeTools}
-        </div>
-        {/* The frame's feedback sheet, low in the column (level with the board's foot): what to do and how it went,
-            why you missed it, and the buttons of the moment, the main one first. */}
+        {/* The frame's feedback sheet: what to do and how it went, why you missed it, and the buttons of the moment,
+            the main one first. */}
         <FeedbackSheet
           kind={feedback?.kind}
           kicker={kicker}

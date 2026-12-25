@@ -1161,17 +1161,18 @@ function BlockProgress({
                 {misses > 0 && <span className="bad-text">{misses} ✗</span>}
               </span>
             )}
-            {/* (One puzzle on its own has nothing to end early.) */}
-            {endEarly && !endEarly.armed && b.size !== 1 && (
-              <button
-                className="small ghost pz-end-early"
-                onClick={endEarly.arm}
-                title={current ? 'End after this puzzle: finish it first (solve it, or show the solution: a miss that comes back to solve again)' : `End the ${b.run ? 'run' : 'block'} here`}
-              >
-                End early
-              </button>
-            )}
           </>
+        }
+        // (One puzzle on its own has nothing to end early. On a phone it's in ⋯, with what it does.)
+        quit={
+          endEarly && !endEarly.armed && b.size !== 1
+            ? {
+                label: 'End early',
+                note: `End the ${b.run ? 'run' : 'block'} ${current ? 'after this puzzle' : 'here'}. What you solved is kept.`,
+                title: current ? 'End after this puzzle: finish it first (solve it, or show the solution: a miss that comes back to solve again)' : `End the ${b.run ? 'run' : 'block'} here`,
+                onClick: endEarly.arm,
+              }
+            : undefined
         }
         track={total > 1 && !combo ? <BlockTrack b={b} total={total} current={current} wins={wins} misses={misses} /> : undefined}
         settings={<PuzzleFrameSettings />}

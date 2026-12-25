@@ -119,7 +119,7 @@ choosing (which structure, which games, which test positions, whether an answer 
   - **The result**: how many were good and the score with partial credit (70% passes), which come back, and that
     they count toward the project.
   - On the same frame as every exercise: the top bar (back to Positional, *Test · 2 of 6*, the clock, the day's parts
-    with study lit, the session's track) and the feedback sheet with *Check* or *Next position* at its foot.
+    with study lit, in ⋯ on a phone, the session's track) and the feedback sheet with *Check* or *Next position* at its foot.
 - **Add a position** (`#/positional/add`): a position from a book you own: its FEN, the answer (played on the board,
   optional) and your notes. It's kept in your browser like your other data (synced to your devices, in backups), never
   in the app itself, and comes up in your next test (your book's answer counts as good too).

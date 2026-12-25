@@ -95,7 +95,7 @@ Puzzles, and the mistakes from your games as puzzles.
   puzzles to solve again guard against tilt: a bar under the block's name has a piece per puzzle (solved, missed,
   this one, to come) that shares the width, with the count solved and missed beside it; your rating stays hidden
   until the block ends; three misses in a row, or a quick miss right after a miss, bring up a breather (a run needs
-  none: three misses end it, and it starts easy after each). *End early* in the bar ends a block or a run before its
+  none: three misses end it, and it starts easy after each). *End early* in the bar (in ⋯ on a phone) ends a block or a run before its
   end, but never in the middle of a puzzle: asked for during one, the puzzle on the board is finished first (solve
   it, or show the solution: a miss, back to solve again), then the block ends, so a hard puzzle can't be skipped by
   ending. A reload brings back the same puzzle, and starting another kind of block over one that's on the board
@@ -103,16 +103,16 @@ Puzzles, and the mistakes from your games as puzzles.
   Lichess puzzle rating and, if you let them, count toward it. Every puzzle is kept in your history with
   the time it took (synced), for the balance of the three. On a phone a block is one screen, like training,
   in the frame every exercise shares ([the board](board-and-phone.md)): its bar ("Tactics · 3 of 10", with the way
-  back to the home, the day's three parts and ⚙ for how you solve: write the line first, the arrows, your time per
-  puzzle, which thumb; the badge of a puzzle you missed or from your game, or a run's level, sits over what to do), the board as big as the screen allows (your clock in your
+  back to the home, a run's misses left, and ⋯: the day's three parts, End early, and how you solve: write the line
+  first, the arrows, your time per puzzle, which thumb; the badge of a puzzle you missed or from your game, or a run's level, sits over what to do), the board as big as the screen allows (your clock in your
   player strip), the move strip under it or, where there's room, beside it (a wheel, as in the builder: a flick back through your line stops at the puzzle's position, and scrolling again goes on into the game), the feedback sheet with what to do and your line, and the buttons
   where the board layout puts them (Settings → Board: small icons at the strip's end in Compact, named in a bar
   along the bottom with the arrows in the others): Check, Take back beside it, Solution at the far end. "Show the
   solution?" takes their place while it asks. In Compact the main button of the moment is full width at the
   sheet's foot, where the thumb is: once your line has a move the instructions give way to **Check my line ✓**
-  (the ✓ at the strip's end still works), then *Next puzzle* or *Replay the solution*. On a computer the sheet is
-  the last box beside the board, level with its foot, with Check, Take back and Show solution (then Next or
-  Replay) in its row. The whole
+  (the ✓ at the strip's end still works), then *Next puzzle* or *Replay the solution*. On a computer the board is as big as the
+  window allows, and beside it come the moves, the step buttons under them and the sheet right under those, with
+  Check, Take back and Show solution (then Next or Replay) in its row. The whole
   how-to is for the first puzzle of a sitting (six hours, kept on the device, so a phone reloading a page it put
   away doesn't bring it back mid-block); after that what to do is one line, "White to play · write your whole
   line, then check it", with ⓘ for the rest, and after 20 lines checked (synced) it's always the one line. On a

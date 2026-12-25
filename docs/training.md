@@ -37,9 +37,10 @@ How your moves are learned and reviewed.
   move*, *Skip line* and *End* (at a line's end *Continue*, *Edit line* and *Chessable* / *Copy FEN*); the session is in
   the frame every exercise shares ([the board](board-and-phone.md)): its bar on top ("Review · 4 of 7", the ✓ and ✗
   counts, the day's three parts with Study lit, and ⚙, whose options hang over the board so nothing under it moves;
-  the session's progress is the bar's track), and what to do in the feedback sheet under the board (on a computer
-  the last box beside it, with Show move, Skip line and End, or Continue and Edit line, in its row; in Compact on a
-  phone *Continue* is full width at its foot at a line's end). At the end, in the same frame: how it went in one
+  on a phone the day's parts and the options are in ⋯; the session's progress is the bar's track), and what to do
+  in the feedback sheet under the board (on a computer the board as big as the window allows, and beside it the
+  line, the step buttons and the sheet right under them, with Show move, Skip line and End, or Continue and Edit
+  line, in its row; in Compact on a phone *Continue* is full width at its foot at a line's end). At the end, in the same frame: how it went in one
   line ("32 moves, missed e4", a miss on the way to a due move counts too), Study done for today (or how far it is)
   and what's next on today's list, with **Continue** to it (Home once the day is done) as the main button, then
   what's next here (Review what's due, else Learn new moves, else Drill what you missed) and the way back, and the

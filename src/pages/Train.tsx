@@ -4,7 +4,7 @@ import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { San } from '../components/PieceIcon';
 import { BAR_ICONS } from '../components/icons';
 import { TodayContinue, TodayNext } from '../components/TodayCard';
-import { FeedbackSheet, FrameBar, FrameSettings, type FrameBack, type SheetKind } from '../components/ExerciseFrame';
+import { FeedbackSheet, FrameBar, FrameSettings, useExerciseBoard, type FrameBack, type SheetKind } from '../components/ExerciseFrame';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Chess } from 'chessops/chess';
 import type { PageProps } from '../App';
@@ -517,6 +517,8 @@ function Session({ setup }: { setup: SessionSetup }) {
     },
     () => phoneBox.current?.clientWidth,
   );
+  // A computer: the board as big as the window allows, the side column right beside it.
+  const exerciseBoard = useExerciseBoard();
   // …and made small enough, the buttons go beside it (on your thumb's side) instead of under everything.
   const phoneBox = useRef<HTMLDivElement>(null);
   const [beside, setBeside] = useState(false);
@@ -1193,8 +1195,8 @@ function Session({ setup }: { setup: SessionSetup }) {
       flash={looking ? undefined : flash}
     />
   );
-  // Always there (grayed out before the first move), so nothing under the board moves when it's played.
-  // Under the board on a computer: the studio's move buttons (start, back, forward, back to where you are).
+  // Always there (grayed out before the first move), so nothing around it moves when it's played. On a computer
+  // the studio's move buttons (start, back, forward, back to where you are), under the line beside the board.
   const navBar = (
     <>
       <BoardControls
@@ -1551,12 +1553,8 @@ function Session({ setup }: { setup: SessionSetup }) {
   return (
     <div className="col train-frame" style={{ gap: 8 }}>
       {frameBar}
-    <div className="board-layout">
-      <div className="board-col col">
-        {board}
-        {navBar}
-        {tools}
-      </div>
+    <div className="board-layout ex-layout" ref={exerciseBoard}>
+      <div className="board-col col">{board}</div>
       <div className="col frame-side">
         <div className="panel">
           <div className="row" style={{ marginBottom: 8 }}>
@@ -1574,9 +1572,11 @@ function Session({ setup }: { setup: SessionSetup }) {
             </div>
           )}
         </div>
+        {navBar}
+        {tools}
 
-        {/* The frame's feedback sheet, low in the column (level with the board's foot): what to do and how it went, a
-            missed move's note, and the buttons of the moment, the main one first. */}
+        {/* The frame's feedback sheet, right under the line and its buttons: what to do and how it went, a missed
+            move's note, and the buttons of the moment, the main one first. */}
         <FeedbackSheet kind={sheetKind} say={feedbackBox} main={actions}>
           {note}
         </FeedbackSheet>

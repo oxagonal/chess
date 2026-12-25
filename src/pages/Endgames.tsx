@@ -37,7 +37,7 @@ import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
 import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
 import { goOn, TodayContinue, TodayNext, useTodayOn } from '../components/TodayCard';
-import { FeedbackSheet, FrameBar, SheetMain, type SheetKind } from '../components/ExerciseFrame';
+import { FeedbackSheet, FrameBar, SheetMain, useExerciseBoard, type SheetKind } from '../components/ExerciseFrame';
 import { sessionEndgameBackHref, sessionHref, skipSessionEndgame, useWinbackSession } from '../services/winbackSession';
 import type { PageProps } from '../App';
 
@@ -807,6 +807,8 @@ function Drill({
   const phone = useMediaQuery(PHONE_QUERY);
   const layout = useBoardLayout();
   const boardSize = useBoardScale('endgames');
+  // A computer: the board as big as the window allows, the side column right beside it.
+  const exerciseBoard = useExerciseBoard();
   // Today's study, for the hand-off once a drill is over: with the part done, on to today's next part (as at the
   // end of every exercise); else on to the next drill.
   // (An endgame from your own games belongs to your games' part of the day; the rest to study.)
@@ -1467,10 +1469,22 @@ function Drill({
   return (
     <div className="col endgame-frame" style={{ gap: 8 }}>
       {frameBar}
-    <div className="board-layout endgame-layout">
-      <div className="board-col col">
-        {boardEl}
-        {/* Watching it played: the studio's move buttons under the board. */}
+    <div className="board-layout endgame-layout ex-layout" ref={exerciseBoard}>
+      <div className="board-col col">{boardEl}</div>
+      <div className="col endgame-side frame-side" style={{ gap: 10 }}>
+        <div className="panel col" style={{ gap: 8 }}>
+          <h2 style={{ margin: 0 }}>{titleShown}</h2>
+          {asked && (
+            <div className="muted small">
+              {goalText(drill)}. The other side defends perfectly.{gameNote && <> {gameNote}</>}
+              {sourceEl && <> {sourceEl}</>}
+            </div>
+          )}
+          {lineEl}
+          {hintEl}
+          {noteEl}
+        </div>
+        {/* Watching it played: the studio's move buttons, under the moves. */}
         {demo && (
           <BoardControls
             moves={
@@ -1487,22 +1501,8 @@ function Drill({
             }
           />
         )}
-      </div>
-      <div className="col endgame-side frame-side" style={{ gap: 10 }}>
-        <div className="panel col" style={{ gap: 8 }}>
-          <h2 style={{ margin: 0 }}>{titleShown}</h2>
-          {asked && (
-            <div className="muted small">
-              {goalText(drill)}. The other side defends perfectly.{gameNote && <> {gameNote}</>}
-              {sourceEl && <> {sourceEl}</>}
-            </div>
-          )}
-          {lineEl}
-          {hintEl}
-          {noteEl}
-        </div>
-        {/* The frame's feedback sheet, low in the column (level with the board's foot): what's happening, and the
-            buttons of the moment, the main one first. */}
+        {/* The frame's feedback sheet, right under them: what's happening, and the buttons of the moment, the main
+            one first. */}
         <FeedbackSheet
           kind={sayKind}
           say={feedbackEl}

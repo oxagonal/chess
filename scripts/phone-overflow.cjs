@@ -8,7 +8,7 @@
  * (src/dev/seed.ts: a repertoire, games with reviews, their mistakes, an endgame, Positional's project, model
  * games). Then it visits every page (and any extra hash routes given), and the views that need that data: the
  * game review's phone tabs at each stage (Explorer, Similar games with a game opened, Tablebase at 8 and at 7
- * pieces), the endgame's "what's the result?", Solve again, Lichess puzzles, where your points went (the middlegame
+ * pieces), the endgame's "what's the result?", Solve again and Lichess puzzles (each with the bar's ⋯ open), where your points went (the middlegame
  * by kind of slip), Review a game, Positional, the model
  * games and the builder's variation picker. A view whose data doesn't show counts as failed too. SHOTS=<folder> saves a
  * screenshot of each.
@@ -130,7 +130,10 @@ function views(s) {
     { name: 'review at 7 pieces or fewer: Moves', tab: 'Moves', expect: '.ps-tab:not([hidden]) *' },
     { name: "endgame from a game: what's the result?", go: `endgames?drill=${enc(s.drill)}`, expect: '.eg-ask .eg-choice' },
     { name: 'Solve again', go: 'solve', expect: '.cg-wrap' },
+    // (The exercise bar's ⋯: the day's parts, End early, the settings, in a sheet over the board.)
+    { name: 'Solve again: ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-quit' },
     { name: 'Tactics: new Lichess puzzles', go: 'puzzles?go=new', expect: '.cg-wrap' },
+    { name: 'Tactics: a puzzle, ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-day' },
     { name: 'Games: where your points went, the middlegame by kind of slip', go: 'games', click: '.points-fold > summary', expect: '.wb-kinds .wb-focus a.btn' },
     { name: 'Games: Review a game', go: 'games', expect: '.games-paths a.btn' },
     { name: 'Review a game: the review', click: '.games-paths .gp-row >> nth=1 >> a.btn', expect: '.ps-tabs' },

@@ -13,7 +13,7 @@ import { usePositional, updatePositional } from '../db/positional';
 import { useActivityClock, useMediaQuery, PHONE_QUERY, useRecentGames } from '../hooks';
 import { useStructureGroups, positionAt } from '../components/structureGroups';
 import { Board, type Arrow } from '../components/Board';
-import { FeedbackSheet, FrameBar } from '../components/ExerciseFrame';
+import { FeedbackSheet, FrameBar, useExerciseBoard } from '../components/ExerciseFrame';
 import { Empty, PageHeader, ProgressBar } from '../components/ui';
 import { href, navigate } from '../router';
 import { compactLine, keyOf, playUci, posFromFen, type Color } from '../lib/chess';
@@ -251,6 +251,8 @@ function TestPosition({
   const [lines, setLines] = useState<EngineLine[]>();
   const [mine, setMine] = useState<{ score?: Score; loss: number; verdict: TestVerdict; points?: number }>();
   const clock = useCountdown(minutes * 60, phase === 'think');
+  // A computer: the board as big as the window allows, the side column right beside it.
+  const exerciseBoard = useExerciseBoard();
   // Stockfish's lines for the reveal, found while you think (on the engine that answers at once).
   const linesP = useRef<Promise<EngineLine[]>>(undefined);
   useEffect(() => {
@@ -441,7 +443,7 @@ function TestPosition({
   return (
     <div className="col endgame-frame pt-test" style={{ gap: 8 }} data-fen={card.fen}>
       {frameBar}
-      <div className="board-layout">
+      <div className="board-layout ex-layout" ref={exerciseBoard}>
         <div className="board-col col">{board}</div>
         <div className="col frame-side" style={{ gap: 10 }}>
           <FeedbackSheet kind={kind} say={say} main={mainBtn}>

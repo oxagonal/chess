@@ -414,7 +414,8 @@ cg-board square.selected { background-color: rgba(116, 185, 90, 0.5); }
 .pz-ending { flex: none; gap: 4px 12px; flex-wrap: wrap; align-items: baseline; padding: 6px 10px; border-radius: 8px; background: rgba(232, 161, 60, 0.1); border: 1px solid rgba(232, 161, 60, 0.3); }
 /* A run's combo: clean solves in a row, filling toward the next miss given back. */
 .combo { display: flex; flex-direction: column; gap: 3px; }
-.combo-row { display: flex; align-items: baseline; gap: 8px; min-height: 17px; }
+/* (As tall from the start as once its count shows, so the board under it doesn't move at the first solve.) */
+.combo-row { display: flex; align-items: baseline; gap: 8px; min-height: 21px; }
 .combo-n { color: var(--accent); font-size: 14px; }
 .combo-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .combo-bar { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
@@ -479,8 +480,8 @@ cg-board square.selected { background-color: rgba(116, 185, 90, 0.5); }
 .promo-btn { flex: 1 1 0; width: 100%; min-height: 0; padding: 7%; border: none; border-radius: 50%; background: radial-gradient(circle at center, #f1efe9 22%, #a9a49b 100%); cursor: pointer; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45); transition: border-radius 0.12s, background 0.12s; }
 .promo-btn:hover:not(:disabled) { border-radius: 8%; background: radial-gradient(circle at center, #ffffff 25%, #d68a3c 100%); border-color: transparent; }
 .promo-btn piece { display: block; width: 100%; height: 100%; background-size: cover; position: static !important; transform: none !important; }
-/* The control row under a board */
-.board-col > .row { background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 8px; box-shadow: var(--shadow); }
+/* The control row under a board (in an exercise on a computer, under the moves beside it) */
+.board-col > .row, .ex-layout > .frame-side > .row { background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius); padding: 8px; box-shadow: var(--shadow); }
 
 /* ---------- move list / line ---------- */
 .line { display: flex; flex-wrap: wrap; gap: 3px 2px; align-items: baseline; font-size: 15px; }
@@ -2589,27 +2590,33 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .tb-chip { display: inline-block; padding: 0 6px; margin-right: 4px; border-radius: 4px; font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; background: var(--panel3); color: var(--text); vertical-align: 1px; }
 .tb-chip.slip { background: color-mix(in srgb, var(--bad) 30%, var(--panel3)); }
 .puzzle-side { min-width: 0; }
-/* The board, both players and the buttons on screen together: the header, the page's padding, the puzzle's bar
-   and progress above the board (154px down to the top player) and the players and buttons (112px) come first. */
-@media (min-width: 701px) {
-  .puzzle-layout > .board-col { max-width: max(320px, calc(100dvh - 290px - var(--safe-top))); }
-}
-/* Beside the board, the side column is as tall as the board, no taller: the moves' box gives up room to what's
-   under it (scrolling in itself), and the feedback sheet sits at the column's foot under it. Pinned to the window's
-   foot in a column taller than the window (a split screen with Stockfish's lines on), the sheet lay over the last
-   of the moves, and scrolling over them scrolled only their box. (Too short for even the rest: the column scrolls.) */
+/* An exercise on a computer (components/ExerciseFrame useExerciseBoard): the board as big as the window allows under
+   what's above it (--ex-board, worked out from the window: lib/exerciseLayout), its column exactly the board's width
+   so the side column sits right beside it, and nothing scrolls. Beside the board, top-aligned: what the exercise
+   keeps there (Stockfish once a puzzle is over, the clock, the moves), the step buttons under the moves, then the
+   feedback sheet right under them, where the eye already is. (Until it's measured: the old allowance.) */
+.ex-layout { --ex-side-min: 340px; }
+@media (min-width: 701px) and (max-width: 900px) { .ex-layout { --ex-side-min: 260px; } }
 @media (min-width: 701px) and (min-aspect-ratio: 4/5), (min-width: 1101px) {
-  .puzzle-layout > .puzzle-side { height: 0; min-height: 100%; overflow: hidden; }
-  .puzzle-layout > .puzzle-side > * { flex: none; }
-  /* (Short of room, the moves and the sheet's words share it, each scrolling in itself; the sheet's buttons stay.) */
+  .board-layout.ex-layout { grid-template-columns: var(--ex-board, minmax(280px, min(640px, var(--board-max)))) minmax(var(--ex-side-min), 1fr); }
+  .ex-layout > .board-col { max-width: none; }
+  /* The side column is as tall as the board's, no taller: the moves' box gives up room to what's under it
+     (scrolling in itself), and so do the sheet's words; the sheet's buttons stay. (Too short for even the rest: the
+     column scrolls.) */
+  .ex-layout > .frame-side { height: 0; min-height: 100%; overflow: hidden; }
+  .ex-layout > .frame-side > * { flex: none; }
+  .ex-layout > .frame-side > .fs-sheet { position: static; margin-top: 0; flex: 0 1 auto; min-height: 120px; overflow: hidden; }
+  .ex-layout > .frame-side > .fs-sheet > .fs-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  .ex-layout > .frame-side > .fs-sheet > .fs-main { flex: none; }
+  .ex-layout > .frame-side > .bp-controls { width: 100%; align-self: stretch; }
   .puzzle-layout > .puzzle-side > .puzzle-tree { flex: 0 1 auto; min-height: 96px; overflow: hidden; }
   .puzzle-layout > .puzzle-side > .puzzle-tree > .move-tree { flex: 1 1 auto; min-height: 0; max-height: none; }
-  .puzzle-layout > .puzzle-side > .fs-sheet { position: static; margin-top: auto; flex: 0 1 auto; min-height: 150px; overflow: hidden; }
-  .puzzle-layout > .puzzle-side > .fs-sheet > .fs-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
-  .puzzle-layout > .puzzle-side > .fs-sheet > .fs-main { flex: none; }
+  .puzzle-layout > .puzzle-side > .fs-sheet { min-height: 150px; }
 }
 @media (min-width: 701px) and (max-width: 1100px) and (max-aspect-ratio: 4/5) {
   .puzzle-layout > .board-col { max-width: none; }
+  /* (With the column under the board, the step buttons first in it: right under the board, as in the studio.) */
+  .ex-layout > .frame-side > .bp-controls { order: -1; }
   /* (Under the board, what you act on comes first: how it went and "Next puzzle", then Stockfish's lines, which
      pushed them off the screen.) */
   .puzzle-side > :has(.engine-lines) { order: 1; }
@@ -3710,20 +3717,42 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .fb-pop .check { align-items: flex-start; }
 .fb-pop-head { font-weight: 650; }
 @media (max-width: 700px) {
-  /* A phone: ‹ alone at the top-left (no tab bar on these screens), the day's parts without their words. */
-  .fb-back { min-width: 30px; height: 32px; padding: 0 6px; margin-left: -4px; border: none; background: none; justify-content: center; }
+  /* A phone: back · the title in full · the exercise's progress · ⋯ (lib/exerciseLayout barItems). ‹ alone at the
+     top-left (no tab bar on these screens) and ⋯ at the right, each a 44px target in the bar's 34px: they reach into
+     the page's padding above and below it, and their marks keep to the screen's edges. */
+  .fb-back { width: 44px; min-width: 44px; height: 44px; padding: 0 0 0 2px; margin: -5px 0; border: none; border-radius: 10px; background: none; justify-content: flex-start; }
   .fb-back:hover { background: none; }
-  .fb-back-arrow { font-size: 24px; }
-  .fb-back-label, .fb-detail, .ds-text { display: none; }
-  .ds-part { width: 16px; }
-  .day-strip { padding: 0 5px; gap: 0; }
-  .day-strip.pending { width: 68px; }
+  .fb-back-arrow { font-size: 26px; margin-top: -3px; }
+  /* (A puzzle's screen scrolls in its own box, which would cut off what reaches above the bar: its top padding is
+     inside the box instead.) */
+  .puzzles.phone > .pz-live { margin-top: -5px; padding-top: 5px; }
   .fb-row { gap: 6px; }
   .fb-extras { gap: 6px; }
-  /* The settings sheet hangs across the screen, from the bar. */
+  /* (A block's track under the bar has its ✓ and ✗; a run's title has its number and the dots its misses.) */
+  .fb-extras .block-tally { display: none; }
+  /* ⋯'s sheet hangs across the screen, from the bar. */
   .fb-settings { position: static; }
   .fb-pop { left: 0; right: 0; width: auto; max-height: min(72dvh, 600px); }
 }
+/* ⋯ on a phone's bar, and its sheet: the day's three parts (the day strip's bars, drawn long), End early with what it
+   does, then the exercise's settings, each part of it ruled off from the one before. */
+.fb-more { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0 6px 1px 0; margin: -5px 0; justify-content: flex-end; border: none; border-radius: 10px; background: none; color: var(--text); font-size: 22px; line-height: 1; letter-spacing: 1px; }
+.fb-more:hover, .fb-more.active { background: var(--panel2); }
+.fb-more-gap { flex: none; width: 44px; }
+.fb-more-pop { gap: 12px; }
+.fb-sec + .fb-sec { border-top: 1px solid var(--border-soft); padding-top: 12px; }
+.fb-sec.col { gap: 10px; }
+.fb-day { display: flex; flex-direction: column; gap: 7px; }
+.fb-day-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.fb-day-row { display: grid; grid-template-columns: 86px minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 13px; }
+.fb-day-row.here .fb-day-name { font-weight: 650; }
+.fb-day-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-part.fb-day-bar { width: auto; height: 6px; border-radius: 3px; opacity: 1; box-shadow: none; }
+.ds-part.fb-day-bar.idle { opacity: 0.35; }
+.fb-day-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fb-day-open { align-self: flex-start; }
+.fb-quit { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fb-quit > button { flex: none; }
 /* The exercise screens are full screen on a phone (‹ is the way back), their ends too. */
 @media (max-width: 700px) {
   body:has(.frame-page) .topbar .nav { display: none !important; }

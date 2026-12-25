@@ -14,7 +14,7 @@ import { Board } from './Board';
 import { useBoardScale } from './BoardGrip';
 import { EndgameAnalysis } from './EndgameAnalysis';
 import { AskFirst, ClockFace, DrillNote, EndgameFrameSettings, LineQuiz, useDrillClock } from './EndgameParts';
-import { FeedbackSheet, FrameBar, SheetMain, type SheetKind } from './ExerciseFrame';
+import { FeedbackSheet, FrameBar, SheetMain, useExerciseBoard, type SheetKind } from './ExerciseFrame';
 import { BoardBar, BoardMenu, BoardRow, useBoardLayout, type BoardAction } from './BoardButtons';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
 import { goOn, TodayContinue, TodayNext, useTodayOn } from './TodayCard';
@@ -125,6 +125,8 @@ function Practical({
   const goalText = practice?.goalText ?? `${sideName(you)} to play and ${drill.goal}`;
   const backLabel = practice?.backLabel ?? backName ?? 'Endgames';
   const reviewing = (drill.progress?.tries ?? 0) > 0;
+  // A computer: the board as big as the window allows, the side column right beside it.
+  const exerciseBoard = useExerciseBoard();
   const [asked, setAsked] = useState(!reviewing);
   const [line, setLine] = useState<Ply[]>([{ pos: start }]);
   const [evals, setEvals] = useState<number[]>([]);
@@ -465,7 +467,7 @@ function Practical({
   return (
     <div className="col endgame-frame" style={{ gap: 8 }}>
       {frameBar}
-    <div className="board-layout endgame-layout">
+    <div className="board-layout endgame-layout ex-layout" ref={exerciseBoard}>
       <div className="board-col col">{boardEl}</div>
       <div className="col endgame-side frame-side" style={{ gap: 10 }}>
         <div className="panel col" style={{ gap: 8 }}>
@@ -483,7 +485,7 @@ function Practical({
             )}
           </div>
         </div>
-        {/* The frame's feedback sheet, low in the column: what's happening, and the buttons of the moment. */}
+        {/* The frame's feedback sheet, right under it: what's happening, and the buttons of the moment. */}
         <FeedbackSheet
           kind={sayKind}
           say={say}

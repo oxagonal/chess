@@ -14,32 +14,45 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
     a game that gets down to 7 pieces.
   - **Notes** go with the moves: in the move list in the studio, and with what to do in training (a missed move's
     note), never under the board.
-  - **What to do and how it went**: the feedback sheet (below), under the moves on a phone, the last box of the
-    column beside the board on a computer.
+  - **What to do and how it went**: the feedback sheet (below), under the moves on a phone, right under the moves in
+    the column beside the board on a computer.
 
 - **One frame for every exercise** (`src/components/ExerciseFrame.tsx`): puzzles, your game mistakes, opening
   training, the endgame drills, and a game's review opened from Today, look the same around the board, so you never
   have to work out where you are in the day or where the next button is (Tesler's law: the app keeps track, not you).
-  - **The bar on top**, the same height and place on a phone and a computer: **‹** at the top-left (the way back;
-    on a computer with where it goes), what you're doing ("Tactics · 3 of 10", "Mistakes · 2 of 6", "Review · 4 of
-    7", "Endgame · Queen mate"), the exercise's own small things (✓ and ✗ so far, a run's misses left, a drill's
-    clock), then **the day's three parts** (tactics, your games, study: a short bar each in its color, filled as
-    far as it's come today, the one this exercise counts toward lit; a tap opens Today; on a computer "1 of 3 done"
+  - **The bar on top**, the same height and place on a phone and a computer. On a computer: **‹** with where it goes
+    (the way back), what you're doing ("Tactics · 3 of 10", "Mistakes · 2 of 6", "Review · 4 of 7", "Endgame · Queen
+    mate"), the exercise's own small things (✓ and ✗ so far, a run's misses left, a drill's clock), *End early* in a
+    block of puzzles, then **the day's three parts** (tactics, your games, study: a short bar each in its color,
+    filled as far as it's come today, the one this exercise counts toward lit; a tap opens Today; "1 of 3 done"
     beside them) and **⚙**, this exercise's settings in a sheet that hangs over the board (a puzzle: write the line
     first, its arrows, your time per puzzle, which thumb; training: its options; an endgame: the clock, how
-    Stockfish defends a practical one, which thumb). Under the bar a thin track: a block's puzzles, a session's
-    moves. The day's parts show however the exercise was started (from Today, a tab, a link): what you do there
-    counts toward today's parts all the same, so the bar says where it puts you in the day (`src/lib/dayStrip.ts`,
-    worked out from Today's own list, so the two always agree). Before there's a chapter or a game (Home has no
-    Today yet) the bar leaves them out.
+    Stockfish defends a practical one, which thumb). On a phone the bar keeps to four things so the title fits in
+    full: **‹** (alone), the title ("Run · Puzzle 12"), the exercise's progress (a run's misses left, a drill's
+    clock; a block's ✓ and ✗ are on its track) and **⋯**, ‹ and ⋯ each a 44 px target. ⋯ opens one sheet over the
+    board: the day's three parts, each with its bar and how far it's come ("4 of 10 · here" for this one), and
+    *Open Today*; then *End early* with what it does ("End the run after this puzzle. What you solved is kept."),
+    where there is one; then the exercise's settings, the same as ⚙'s (`src/lib/exerciseLayout.ts` says which goes
+    where). Under the bar a thin track: a block's puzzles, a session's moves. The day's parts show however the
+    exercise was started (from Today, a tab, a link): what you do there counts toward today's parts all the same, so
+    the bar says where it puts you in the day (`src/lib/dayStrip.ts`, worked out from Today's own list, so the two
+    always agree). Before there's a chapter or a game (Home has no Today yet) the bar leaves them out.
+  - **On a computer** the board is as big as the window allows under what's above it (the bar, a run's Combo
+    line), with the side column right beside it (24 px away) and nothing scrolling: at 1280×800 a puzzle's board is
+    552 px and Win back's 584 (648 and 688 at 1440×900; at most 880 on a very large screen). Beside it, top-aligned:
+    Stockfish once a puzzle is over, the clock, the moves, the step buttons (|‹ ‹ › ›| and *Puzzle*, back to the
+    puzzle's position) under the moves rather than under the board, then the feedback sheet right under them, where
+    your eye already is (`useExerciseBoard` in `src/components/ExerciseFrame.tsx` measures what's above; the size
+    is in whole squares). The same for puzzles, Win back and your game mistakes, opening training, the endgame
+    drills and Positional's test.
   - **The feedback sheet** under the board: what to do now, right or wrong and why (a status block at its top, in
     the kind's color: what to do blue, right green, wrong red, a nudge or the answer amber), what goes with it (your
     line, why you missed it, a missed move's note), and the main button of the moment at its foot. On a phone the
     sheet takes the room under the board (the board's size never depends on it) and in Compact the main button is
     full width at its foot, under the thumb: *Check my line ✓*, *Next puzzle*, *Replay the solution*, *Continue* at
     a line's end, *Take back* after a slip, *Next* (the small icon by the strip stays); in the bottom-bar layouts the
-    bar at the foot has it. On a computer the sheet is the side column's last box, level with the board's foot, its
-    buttons in one row with the main one first.
+    bar at the foot has it. On a computer the sheet sits right under the moves and the step buttons beside the
+    board, its buttons in one row with the main one first.
   - **The end of a part** is the same everywhere (a block's summary, a training session's end, an endgame drill once
     today's study is done): the sheet says how it went, shows the part done and what's next on today's list, and its
     main button is **Continue: (the next part)**, or Home once the day is done. The bar stays where it was, so going
@@ -177,10 +190,10 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   keeps a layout of its own for narrow windows (the board as big as fits, Stockfish, the moves and the review
   or the explorer beside it, or under it when the window is taller than wide), saved apart from the
   full-width one; training, puzzles and the endgame drills keep their side column, and the board is never
-  taller than the window (a puzzle's board leaves room for both players and the buttons under it, on an iPad
-  held sideways too). Held upright (a tablet in portrait, any window clearly taller than wide) their side column
-  goes under the board instead, as in the studio: one column as wide as the board, the board as big as leaves
-  room for what's under it, rather than a small board beside a narrow strip with half the screen empty. On a
+  taller than the window (a puzzle's board leaves room for both players, on an iPad held sideways too). Held
+  upright (a tablet in portrait, any window clearly taller than wide) their side column goes under the board
+  instead, as in the studio: one column as wide as the board, the step buttons first in it, the board as big as
+  leaves room for what's under it, rather than a small board beside a narrow strip with half the screen empty. On a
   tablet the Games list folds its Type column under the date and keeps an opening's name to two lines.
   Training and puzzles on a phone have the same grip under the board. *Buttons for your: Left thumb / Right
   thumb* (in Settings, training's options, the puzzles' settings and the builder's ⋯ → View) puts the main
