@@ -850,7 +850,7 @@ button.danger-ghost { color: var(--warn); border-color: color-mix(in srgb, var(-
 .eg-jump { gap: 6px; position: sticky; top: calc(56px + var(--safe-top)); z-index: 5; padding: 6px 0; background: var(--bg); }
 .eg-jump .chip-btn {
   border-radius: 999px; padding: 3px 11px; min-height: 30px;
-  background: linear-gradient(90deg, var(--accent-a3) var(--p), var(--panel2) var(--p));
+  background: linear-gradient(90deg, var(--accent-a2) var(--p), var(--panel2) var(--p));
 }
 .eg-section { gap: 10px; scroll-margin-top: calc(110px + var(--safe-top)); }
 .eg-section-head { display: flex; flex-direction: column; gap: 6px; }

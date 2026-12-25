@@ -21,19 +21,20 @@ export function markReviewed(game: StoredGame, takeaways?: string) {
 
 /**
  * The end of a review, wherever it's reached (the quick review, the last moment, the takeaways):
- * "Done reviewing", then the next game to review, and the next thing on today's list.
+ * "Done reviewing", then the next game to review, and the next thing on today's list. `plain`: not the
+ * screen's green button (the takeaways' copy, when the quick review beside it has the green one).
  */
-export function DoneReviewing({ game, takeaways }: { game: StoredGame; takeaways?: string }) {
+export function DoneReviewing({ game, takeaways, plain = false }: { game: StoredGame; takeaways?: string; plain?: boolean }) {
   if (game.reviewedAt)
     return (
       <span className="done-next">
         <span>Reviewed.</span>
-        <NextGameLink except={game.id} />
+        <NextGameLink except={game.id} className={plain ? 'btn small' : undefined} />
         <TodayNext after="games" className="small" />
       </span>
     );
   return (
-    <button className="primary small" title="Mark the review finished: a ✓ and the tags appear beside the game on the Games tab" onClick={() => markReviewed(game, takeaways)}>
+    <button className={plain ? 'small' : 'primary small'} title="Mark the review finished: a ✓ and the tags appear beside the game on the Games tab" onClick={() => markReviewed(game, takeaways)}>
       ✓ Done reviewing
     </button>
   );
@@ -141,14 +142,15 @@ export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: 
           </>
         ) : (
           <>
-            <DoneReviewing game={game} takeaways={text} />
+            {/* (Plain: one green per screen, and the quick review's last step has it.) */}
+            <DoneReviewing game={game} takeaways={text} plain />
             <span className="muted small">A ✓ and the tags then show beside the game on the Games tab.</span>
           </>
         )}
       </div>
       {game.reviewedAt && (
         <div className="row">
-          <NextGameLink except={game.id} />
+          <NextGameLink except={game.id} className="btn small" />
         </div>
       )}
     </div>
