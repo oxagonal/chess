@@ -30,7 +30,7 @@ import { isDrillRow, type EndgameProgress } from '../lib/endgame';
 import type { StoredGame } from '../lib/types';
 import { allAnswered } from '../lib/threeWhys';
 import { fmtPoints, gamePoints, momentState, parLine, PAR_MIN_GAMES, replayOf, tally, whereWent, type Bucket, type GamePoints, type MomentState, type Slip } from '../lib/winback';
-import { AGREE_MIN, clearWinPawns, kindsOver, tellGameSlips, type KindPart, type Mechanism, type SlipKind } from '../lib/slipKinds';
+import { AGREE_MIN, clearWinPawns, kindsOver, tellGameSlips, UNCLEAR_WHY, type KindPart, type Mechanism, type SlipKind } from '../lib/slipKinds';
 import { backOn, oldWinBackPath, planSolveAgain, planText, reviewLine, type LineSlip } from '../lib/solveAgain';
 import { reviewHref, toReviewTab, useNextGameToReview } from '../components/NextGameToReview';
 import { endgameHref, gameBlockSize, gameEndgameDue, gameScope, useBlock, type Block } from '../services/exercises';
@@ -548,7 +548,7 @@ function KindFixes({
   agree: { agree: number; tagged: number };
 }) {
   const clear = clearWinPawns(rating);
-  const fix = (p: KindPart): { text: string; go?: { href: string; label: string } } => {
+  const fix = (p: KindPart): { text: string; title?: string; go?: { href: string; label: string } } => {
     switch (p.kind) {
       case 'allowed':
         return {
@@ -574,7 +574,10 @@ function KindFixes({
       case 'untold':
         return { text: `${plural(p.count, 'slip')} from reviews made before the engine’s lines were kept: Re-analyze in a game’s computer review tells them.` };
       default:
-        return { text: 'Mixed signals, a pawn’s worth, or a cost that only shows later: not labeled.' };
+        // Why they're unclear (lib/slipKinds), biggest first: what the rules could tell next.
+        return p.why?.length
+          ? { text: `Not labeled: ${p.why.map((w) => `${UNCLEAR_WHY[w.reason].label} ${share(w.value)}`).join(', ')}.`, title: p.why.map((w) => `${UNCLEAR_WHY[w.reason].label} (${plural(w.count, 'slip')}): ${UNCLEAR_WHY[w.reason].means}.`).join('\n') }
+          : { text: 'Mixed signals, a pawn’s worth, or a cost that only shows later: not labeled.' };
     }
   };
   return (
@@ -585,7 +588,7 @@ function KindFixes({
           const f = fix(p);
           return (
             <div key={p.kind} className="row wb-focus">
-              <span className="small muted" style={{ flex: 1, minWidth: 0 }}>
+              <span className="small muted" style={{ flex: 1, minWidth: 0 }} title={f.title}>
                 <i className="wb-kind-dot" style={{ background: KIND[p.kind].color }} />
                 <b className="wb-kind-name">
                   {KIND[p.kind].label} {share(p.value)}
