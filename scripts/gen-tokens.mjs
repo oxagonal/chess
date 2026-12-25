@@ -101,6 +101,7 @@ export function generate(contrast = INPUT.contrast) {
   const red = ramp(bad.h, bad.c);
   const amber = ramp(warn.h, warn.c);
   const groups = [
+    ['White for text on the fills; black for shadows, scrims and masks. The same at any contrast.', { white: '#ffffff', black: '#000000' }],
     ['Surfaces: even steps up from the page. A border is the next surface up.', s],
     ['Text, by contrast on --panel.', t],
     [
