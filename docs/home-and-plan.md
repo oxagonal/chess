@@ -89,15 +89,19 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
 - **The counts in the tab bar** — by default one count on Home: everything due today together (opening moves, missed
   puzzles, your game mistakes, endgames, plans). Settings → Training puts them back on each tab (Study, Tactics,
   Games) or turns them off. The browser tab's title and the home-screen icon keep their own count.
-- **Each color at a glance** (Home, under Today) — how much of your games go down lines you know well, what's due
-  (a count: Today and the color's overview start it), the chapters that need work (under 90% known) and one thing
-  to do next: the top item of the overview's *From your games* for that
-  color, as "From your games: Italian · answer 6...h6" (or *review 5...a6* where you forgot your move, *extend
-  after 9.Be3* where your line ended). With nothing from your games, the biggest gap instead ("Biggest gap: 1.e4
-  c5 2.c3 · 1 in 40"). Tapping it opens the builder at that position. At the foot of Home: moves learned, mature
-  (reviewed 3+ weeks apart) and reviews today. On a wide screen Home is two columns: Today (and anything that needs
-  you now: a note, the guide while it comes first) in the first, the rest (the guide later on, each color at a
-  glance, recent games against your prep, the tally) in the second; on a phone, one column in that order.
+- **Your openings** (Home, under Today) — one compact card, its figures smaller than Today's title and its labels in
+  plain case, so Today stays what the eye goes to. First each color at a glance: how much of your games go down
+  lines you know well, what's due (a count: Today and the color's overview start it), *Overview ›*, the chapters
+  that need work (under 90% known; each opens the builder) and one thing to do next: the top item of the overview's
+  *From your games* for that color, as "From your games: Italian · answer 6...h6" (or *review 5...a6* where you
+  forgot your move, *extend after 9.Be3* where your line ended). With nothing from your games, the biggest gap
+  instead ("Biggest gap: 1.e4 c5 2.c3 · 1 in 40") and *all gaps →*. Tapping it opens the builder at that position.
+  Then your recent games against your prep, in the Games tab's period: how often you forgot your prep, how often
+  they left it, and the average moves in book, with the most-forgotten move; when all three are 0, one line says
+  so instead ("None of the 16 games in this period went down your lines."). At the foot of Home: moves learned,
+  mature (reviewed 3+ weeks apart) and reviews today. On a wide screen Home is two columns: Today (and anything
+  that needs you now: a note, the guide while it comes first) in the first, the rest (the guide later on, Your
+  openings, the tally) in the second; on a phone, one column in that order.
 - **The tabs follow the 1/3 rule** (tactics · your games · study): **Home · Study · Tactics · Games · Plan ·
   Settings**. *Study* opens a menu of its parts, each a page of its own: **Openings** (your repertoire:
   chapters, the builder, training, model games, Out of book), **Positional** (the pawn structures your games

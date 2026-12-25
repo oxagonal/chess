@@ -8,9 +8,8 @@ import { anyRows, db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { useAllGraphs, useCards, useNow, useRecentGames, useRepertoires, useTrainCounts, startOfToday } from '../hooks';
 import { GameRangeSelect } from '../components/GameRangeSelect';
-import { analyzeAsPlayed, summarize } from '../lib/prep';
+import { analyzeAsPlayed, prepQuiet, summarize } from '../lib/prep';
 import { isMature, isNew } from '../lib/srs';
-import { Stat } from '../components/ui';
 import { href, navigate, scopeHref } from '../router';
 import { COLORS, colorName, useChaptersAndSets } from '../db/scopes';
 import { readyOf, useMapData, WeightedBar } from './RepertoireMap';
@@ -95,10 +94,9 @@ export const HomePage = memo(function HomePage() {
         <div className="col home-side">
           {guideLater && <GettingStarted {...guide} />}
 
-          {reps.length > 0 && <RepertoireAtAGlance />}
-
-          {/* (No games yet: the guide's Bring in your games, and Today's row, say so.) */}
-          {!!anyGames && <RecentVsPrep />}
+          {/* Each color at a glance and your recent games against your prep, in one card. (No games yet: the guide's
+              Bring in your games, and Today's row, say so.) */}
+          {(reps.length > 0 || !!anyGames) && <YourOpenings colors={reps.length > 0} games={!!anyGames} />}
           {learned > 0 && (
             <div className="muted small home-tally" title="Mature: reviewed 3+ weeks apart">
               {learned} moves learned · {mature} mature · {reviewsToday ?? 0} reviews today
@@ -110,7 +108,24 @@ export const HomePage = memo(function HomePage() {
   );
 });
 
-/** Your games in the Games tab's period against your prep: how often you forgot it, they left it, how long you stayed in it. */
+/**
+ * Your openings, one card under Today: each color at a glance, then your recent games against your prep. Its
+ * figures are smaller than Today's title, so Today stays the page's point.
+ */
+function YourOpenings({ colors, games }: { colors: boolean; games: boolean }) {
+  return (
+    <div className="panel col your-openings">
+      <h2 className="yo-title">Your openings</h2>
+      {colors && <RepertoireAtAGlance />}
+      {games && <RecentVsPrep />}
+    </div>
+  );
+}
+
+/**
+ * Your games in the Games tab's period against your prep: how often you forgot it, they left it, how long you stayed
+ * in it. With all three at 0, one line instead.
+ */
 function RecentVsPrep() {
   const games = useRecentGames();
   const graphs = useAllGraphs();
@@ -119,31 +134,40 @@ function RecentVsPrep() {
     const results = new Map(games.map((g) => [g.id, analyzeAsPlayed(g, graphs)]));
     return summarize(games, results);
   }, [games, graphs]);
+  const quiet = recent && prepQuiet(recent);
   return (
-    <div className="panel">
-      <h2>Recent games vs your prep</h2>
+    <section className="yo-part col">
+      <div className="yo-head">
+        <b className="yo-name">Recent games vs your prep</b>
+        <span className="spacer" />
+        <GameRangeSelect count={recent?.games || undefined} />
+      </div>
       {!recent || recent.games === 0 ? (
-        <div className="row">
-          <p className="muted">No games in this period.</p>
-          <GameRangeSelect />
-        </div>
+        <span className="muted small">No games in this period.</span>
+      ) : quiet ? (
+        <span className="muted small">{quiet}</span>
       ) : (
-        <>
-          <GameRangeSelect count={recent.games} />
-          <div className="grid3">
-            <Stat value={recent.byKind['you-deviated']} label="Forgot prep" />
-            <Stat value={recent.byKind['opponent-deviated']} label="They left your prep" />
-            <Stat value={(recent.avgBookPlies / 2).toFixed(1)} label="Avg moves in book" />
+        <div className="yo-stats">
+          <div className="yo-stat">
+            <b>{recent.byKind['you-deviated']}</b>
+            <span>Forgot prep</span>
           </div>
-          {recent.forgotten.length > 0 && (
-            <p style={{ marginTop: 10 }}>
-              Most-forgotten: <b>{recent.forgotten[0].expected.join(', ')}</b> ({recent.forgotten[0].count}×).{' '}
-              <a href={href('games')}>See all</a>
-            </p>
-          )}
-        </>
+          <div className="yo-stat">
+            <b>{recent.byKind['opponent-deviated']}</b>
+            <span>They left your prep</span>
+          </div>
+          <div className="yo-stat">
+            <b>{(recent.avgBookPlies / 2).toFixed(1)}</b>
+            <span>Avg moves in book</span>
+          </div>
+        </div>
       )}
-    </div>
+      {recent && recent.forgotten.length > 0 && (
+        <span className="small">
+          Most-forgotten: <b>{recent.forgotten[0].expected.join(', ')}</b> ({recent.forgotten[0].count}×). <a href={href('games')}>See all</a>
+        </span>
+      )}
+    </section>
   );
 }
 
@@ -159,11 +183,11 @@ function RepertoireAtAGlance() {
   if (!chapters || !collections || !toTrain) return null;
   const colors = COLORS.filter((c) => chapters.some((ch) => ch.color === c));
   return (
-    <div className="grid2">
+    <>
       {colors.map((c) => (
         <ColorGlance key={c} color={c} chapters={chapters} collections={collections} due={toTrain[c].due} fromGames={rows?.find((x) => x.color === c)} />
       ))}
-    </div>
+    </>
   );
 }
 
@@ -189,7 +213,7 @@ function ColorGlance({
     for (const ch of chapters) if (ch.color === color) for (const m of graphs?.get(ch.id)?.byId.values() ?? []) if (m.mine) ids.add(cardIdOf(m));
     return ids.size;
   }, [graphs, chapters, color]);
-  if (!maps) return <div className="panel" />;
+  if (!maps) return <section className="yo-part yo-wait" />;
   // The Map's to-dos in brief: the likeliest gap (what's due is the Review button).
   const gap = scopeGaps(gapRun)[0];
   const count = chapters.filter((ch) => ch.color === color).length;
@@ -199,9 +223,9 @@ function ColorGlance({
     .sort((a, b) => a.ready - b.ready)
     .slice(0, 3);
   return (
-    <div className="panel col glance" style={{ gap: 10 }}>
-      <div className="row">
-        <h2 style={{ margin: 0 }}>{colorName(color)}</h2>
+    <section className="yo-part col glance">
+      <div className="yo-head">
+        <b className="yo-name">{colorName(color)}</b>
         <span className="muted small">
           {count} chapter{count === 1 ? '' : 's'} · {allLines.length} line{allLines.length === 1 ? '' : 's'} · {moveCount} move{moveCount === 1 ? '' : 's'}
         </span>
@@ -253,7 +277,7 @@ function ColorGlance({
           )}
         </>
       )}
-    </div>
+    </section>
   );
 }
 

@@ -344,6 +344,17 @@ export interface PrepSummary {
   surprises: SurpriseGroup[];
 }
 
+/**
+ * Home's recent games against your prep in one line when there's nothing to count: no game where you forgot your
+ * prep, none where they left it, and no moves in book on average (Home would show three tiles of 0). Undefined
+ * when there is something: the figures say it then.
+ */
+export function prepQuiet(s: Pick<PrepSummary, 'games' | 'byKind' | 'avgBookPlies'>): string | undefined {
+  // (The moves in book as Home shows them, to a tenth: 0.04 moves is 0.0.)
+  if (!s.games || s.byKind['you-deviated'] || s.byKind['opponent-deviated'] || Math.round((s.avgBookPlies / 2) * 10)) return undefined;
+  return s.games === 1 ? 'The one game in this period didn’t go down your lines.' : `None of the ${s.games} games in this period went down your lines.`;
+}
+
 export function summarize(games: StoredGame[], results: Map<string, PrepResult>): PrepSummary {
   const byKind: Record<PrepKind, number> = {
     'no-repertoire': 0,

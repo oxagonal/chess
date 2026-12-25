@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
-import { addedSince, analyzeAsPlayed, analyzeGame } from '../lib/prep';
+import { addedSince, analyzeAsPlayed, analyzeGame, prepQuiet, type PrepSummary } from '../lib/prep';
 import type { StoredGame } from '../lib/types';
 
 const game = (sans: string, color: 'white' | 'black' = 'black'): StoredGame =>
@@ -91,5 +91,23 @@ describe('leaving your prep on purpose', () => {
     expect(analyzeAsPlayed(marked, reps)).toMatchObject({ kind: 'other-opening', onPurpose: true, played: 'Nc3', expected: ['Nf3'] });
     // An opponent leaving your prep isn't changed by it.
     expect(analyzeAsPlayed({ ...game('e4 d5 exd5', 'white'), playedAt: vienna.playedAt, prepOnPurpose: true }, reps).kind).toBe('opponent-deviated');
+  });
+});
+
+describe("Home's recent games against your prep", () => {
+  const byKind = (over: Partial<Record<string, number>> = {}) =>
+    ({ 'no-repertoire': 0, 'other-opening': 0, 'you-deviated': 0, 'opponent-deviated': 0, 'end-of-prep': 0, 'still-in-book': 0, ...over }) as PrepSummary['byKind'];
+
+  it('says it in one line when all three figures are 0', () => {
+    expect(prepQuiet({ games: 16, byKind: byKind({ 'no-repertoire': 16 }), avgBookPlies: 0 })).toBe('None of the 16 games in this period went down your lines.');
+    expect(prepQuiet({ games: 1, byKind: byKind(), avgBookPlies: 0.05 })).toMatch(/^The one game/);
+  });
+
+  it('leaves it to the figures when any of them is not 0', () => {
+    expect(prepQuiet({ games: 16, byKind: byKind(), avgBookPlies: 24.8 })).toBeUndefined();
+    expect(prepQuiet({ games: 16, byKind: byKind({ 'you-deviated': 1 }), avgBookPlies: 0 })).toBeUndefined();
+    expect(prepQuiet({ games: 16, byKind: byKind({ 'opponent-deviated': 2 }), avgBookPlies: 0 })).toBeUndefined();
+    // (No games: "No games in this period", not this line.)
+    expect(prepQuiet({ games: 0, byKind: byKind(), avgBookPlies: 0 })).toBeUndefined();
   });
 });
