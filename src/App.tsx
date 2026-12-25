@@ -13,7 +13,7 @@ import { StudyMenu, STUDY_PARTS, studyPartOf } from './components/StudyMenu';
 import { SyncIndicator } from './components/SyncPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BoardLayoutAsk } from './components/BoardButtons';
-import { NAV_ICONS } from './components/icons';
+import { BrandMark, NAV_ICONS } from './components/icons';
 import { SafeModeNote } from './components/SafeModeNote';
 import { safeMode } from './services/crashGuard';
 import { leftFromToday } from './services/fromToday';
@@ -280,7 +280,7 @@ export function App() {
     <div className={`app ${thumbRight ? 'thumb-right' : ''}`}>
       <header className="topbar">
         <a className="brand" href={href('')}>
-          <span>♞</span> Tabiya
+          <BrandMark /> Tabiya
         </a>
         <nav className="nav row" style={{ flexWrap: 'nowrap' }}>
           {TABS.filter((t) => !t.under).map((t) =>

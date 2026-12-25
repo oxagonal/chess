@@ -214,6 +214,19 @@ export const CHESSABLE_ROOK = 'https://images.chesscomfiles.com/uploads/v1/image
  * copied in: on the Analyze on Lichess buttons. Offline, a knight in its place.
  */
 export const LICHESS_LOGO = 'https://lichess1.org/assets/logo/lichess-white.svg';
+/** Tabiya's mark, "Dog-ear": a 2x2 board (a1 dark) whose far corner is folded in, green under the fold.
+ *  Drawn on whole pixels at 20 px; the favicon and app icons in public/ are the same drawing. */
+export function BrandMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+      <rect x="0" y="0" width="10" height="10" fill="#f0d9b5" />
+      <rect x="10" y="0" width="10" height="10" fill="#b58863" />
+      <rect x="0" y="10" width="10" height="10" fill="#b58863" />
+      <path d="M10 10H20L10 20Z" fill="var(--accent)" />
+    </svg>
+  );
+}
+
 export function LichessMark({ size = 20 }: { size?: number }) {
   const [failed, setFailed] = useState(false);
   return (
