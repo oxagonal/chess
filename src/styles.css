@@ -698,6 +698,8 @@ cg-board square.selected { background-color: var(--accent-a4); }
 .glance-ready { display: flex; align-items: baseline; gap: 10px; }
 .glance-ready b { font-size: 30px; font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; }
 .glance-weak { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* A long chapter name: one line ending in "…" (the whole name is its tooltip), not a two-line pill. */
+.glance-weak a.chip { max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 button.chip { border: none; min-height: 0; padding: 1px 8px; font-weight: 400; font-size: 12px; line-height: 1.5; white-space: normal; text-align: left; }
 button.chip:hover:not(:disabled) { background: var(--border); }
 /* ---------- the Puzzles tab ---------- */
@@ -2832,6 +2834,10 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .session-note > summary::-webkit-details-marker { display: none; }
 .session-note p { margin: 6px 0 0; }
 .how-it-works[open] > summary { margin-bottom: 4px; }
+/* ⓘ and "How it works": at least 32 px to tap, without changing the look (an invisible extension of the control). */
+.how-it-works > summary, .session-note > summary, .how-to-i { position: relative; }
+.how-it-works > summary::after, .session-note > summary::after { content: ''; position: absolute; inset: -7px 0; }
+.how-to-i::after { content: ''; position: absolute; inset: -9px -5px; }
 .lookback-empty { padding: 4px 0; }
 /* Settings: shortcuts to its sections, and one-line hints under a field. */
 /* A section's rarer settings, a tap away (Settings' More). */
