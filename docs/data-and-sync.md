@@ -5,12 +5,17 @@ Where your data lives, backups, and keeping your devices in step.
 - **Sync between devices** — optional: turn it on on each device (it signs in with Lichess) and they keep in step (see below).
 - **Settings, in five sections** — **Accounts** (Lichess, Chess.com, sync, game import), **Training** (training,
   your rating and where the explorer's probabilities come from, hidden ratings), **Board** (the buttons around a
-  phone's board, which thumb, piece icons, drawing, animation, Stockfish), **Videos** (YouTube) and **Data** (what
+  phone's board, which thumb, piece icons, drawing, animation, Higher contrast, Stockfish), **Videos** (YouTube) and **Data** (what
   you use, backups, deleting data, About & credits). One section at a time, picked in the bar at the top (kept there
   as you scroll on a computer); the same settings as before, each section a screen or two on a phone where the one
   page was six and a half. A link to a part of Settings (Home's Getting started, the video finder) opens its
   section at that part (`src/lib/settingsSections.ts`). The version the site was built from is at the foot of every
   section.
+- **Higher contrast** (Settings → Board) — the same colors further apart, everywhere in the app: lighter text (the
+  gray text reaches 7:1 on panels) and panels a step clearer from the page; the green, the buttons and the board
+  stay as they are. It's saved and synced with the other settings, and each device remembers it so a page opens in
+  it straight away. The colors come from the same generator as the normal ones, at a higher contrast
+  ([architecture](architecture.md#color-and-buttons)).
 - **What you use** (Settings → Data) — the last 30 days from what the app already records: the days you used it,
   the time per page (the pages that keep time: puzzles, game review, your mistakes, opening training, the builder,
   model games, Out of book, endgames, Positional) and per third, and how many opening moves were trained, puzzles
