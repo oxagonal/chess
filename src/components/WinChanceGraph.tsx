@@ -82,10 +82,10 @@ export function WinChanceGraph({
         onJump(Math.max(0, Math.min(n - 1, Math.round(((e.clientX - r.left) / r.width) * (n - 1)))));
       }}
     >
-      <rect width={W} height={H} fill="#262421" />
-      <path d={path} fill="#e8e6e3" />
-      {dimBefore !== undefined && dimBefore > 0 && <rect width={Math.min(W, x(dimBefore))} height={H} fill="#121110" opacity={0.55} />}
-      <line x1={0} x2={W} y1={H / 2} y2={H / 2} stroke="#8a8784" strokeWidth={1} strokeDasharray="4 4" />
+      <rect width={W} height={H} fill="var(--panel2)" />
+      <path d={path} fill="var(--text)" />
+      {dimBefore !== undefined && dimBefore > 0 && <rect width={Math.min(W, x(dimBefore))} height={H} fill="var(--bg)" opacity={0.55} />}
+      <line x1={0} x2={W} y1={H / 2} y2={H / 2} stroke="var(--r-draw)" strokeWidth={1} strokeDasharray="4 4" />
       {lines.map((l, i) => (
         <line key={i} x1={x(l.at)} x2={x(l.at)} y1={0} y2={H} stroke={l.color} strokeWidth={2} />
       ))}
@@ -98,7 +98,7 @@ export function WinChanceGraph({
             cy={dotY(m.ply + 1, r)}
             r={r}
             fill={m.color}
-            stroke="#121110"
+            stroke="var(--bg)"
             strokeWidth={1.5}
             className={m.onClick ? 'graph-dot' : undefined}
             onClick={
@@ -131,8 +131,8 @@ export function WinChanceGraph({
             lastRight = left + w;
             return (
               <g key={`t${m.ply}`} className="graph-label">
-                <rect x={left} y={top} width={w} height={17} rx={8.5} fill="#121110" opacity={0.85} />
-                <text x={left + w / 2} y={top + 12.5} textAnchor="middle" fill="#ebe8e4">
+                <rect x={left} y={top} width={w} height={17} rx={8.5} fill="var(--bg)" opacity={0.85} />
+                <text x={left + w / 2} y={top + 12.5} textAnchor="middle" fill="var(--text)">
                   {m.text}
                 </text>
               </g>

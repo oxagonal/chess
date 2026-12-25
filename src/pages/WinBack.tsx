@@ -709,7 +709,7 @@ function Spark({ line, lo, hi }: { line: { you: number; par: number }[]; lo: num
   const path = (k: 'you' | 'par') => line.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join('');
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="wb-spark" preserveAspectRatio="none" aria-label="Points slipped a game: you and your opponents, oldest left">
-      <path d={path('par')} fill="none" stroke="var(--faint, #6f6a64)" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+      <path d={path('par')} fill="none" stroke="var(--faint)" strokeWidth="1.5" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
       <path d={path('you')} fill="none" stroke="var(--accent)" strokeWidth="2" vectorEffect="non-scaling-stroke" />
     </svg>
   );

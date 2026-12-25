@@ -58,6 +58,7 @@ src/
                   /api/account/…) and the shared YouTube key (/api/yt/…: ytProxy.ts, the Lichess sign-in
                   check ytAuth.ts, the daily budget ytBudget.ts)
   App.tsx         tab registry + hash router
+  styles.css      every style; its first block is the color tokens, written by scripts/gen-tokens.mjs (below)
 ```
 
 ### Adding a tab (e.g. engine-powered game review)
@@ -66,6 +67,31 @@ Tabs are registered in the `TABS` array in `src/App.tsx`; add a page component u
 entry there. Games are stored with full move lists and, when available, clock times (`StoredGame.clocks`),
 and `GameViewer` in `src/pages/Games.tsx` already replays games on a board — a Stockfish (WASM) review
 would plug into that viewer or a new `review` tab.
+
+## Color and buttons
+
+- **Tokens come from the generator.** `scripts/gen-tokens.mjs` (with `scripts/color.mjs`) builds every color token
+  from three inputs, the way Linear generates its themes: a warm base hue for the grays, the green, and a contrast
+  value, in OKLCH (equal lightness looks equally light whatever the hue). It writes the block between
+  `/* tokens:start` and `/* tokens:end */` at the top of `src/styles.css`; never edit that block by hand: change the
+  inputs or rules in the script and run `node scripts/gen-tokens.mjs`. `src/test/tokens.test.ts` fails if the block
+  and the script disagree, and checks that the stop page (`src/worker/stop.ts`) and the page shown when the app fails
+  to start (`index.html`) use the same values. `node scripts/gen-tokens.mjs --contrast 1.25` prints a higher-contrast
+  set (for a later Higher contrast setting) without touching styles.css.
+- **Use the tokens, not new hex values:** surfaces `--bg` to `--panel3` (a border is the next surface up), text
+  `--text`, `--muted`, `--faint`; tinted boxes and chips `--good-bg`/`--good-border`, `--bad-bg`/`--bad-border`/
+  `--bad-soft`, `--info-bg`/`--info-border`, `--warn-bg`/`--warn-border`/`--warn-soft`; translucent green in four
+  strengths `--accent-a1` to `--accent-a4` (another token with an alpha: `color-mix(in srgb, var(--x) N%,
+  transparent)`); the three thirds `--third-tactics`, `--third-games`, `--third-study`; charts `--chart-1` to
+  `--chart-8`. Charts where any two colors can touch (the lines map) use only `--chart-1`, `--chart-4` and
+  `--chart-5`, and gray past those three: never cycle more hues.
+- **One green per screen.** A filled green button (`primary`) is the next step on that screen, and there is at most
+  one. A second choice is the plain button. Selected toggles (left or right thumb, Plan's Today and Month) aren't
+  buttons and keep their green.
+- **White text on green, never dark text.** The button green is `--accent-strong` (white at 3.08:1, accepted); hover
+  and press go deeper (`--accent-hover`, `--accent-press`), never lighter. A blue fill is `--blue-fill` (white at
+  3.09:1).
+- **Evaluations are always from White's side** (+ White is better, − Black is better), in text and in color.
 
 ## Testing with made-up data (dev server only)
 

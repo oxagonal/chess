@@ -17,8 +17,14 @@ import type { CoverageGap, CoverageNode, ReviewCard } from '../lib/types';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { MiniBoard } from './MiniBoard';
 
-// (No yellow: that's the holes', as for gaps on the Repertoire tab.)
-const HUES = ['#6aa9e9', '#c99be6', '#7cc47f', '#e07ab8', '#4fc1b4', '#f08a4b', '#9aa3f2', '#cfc9bf'];
+/**
+ * The three biggest families of lines get a color each (styles.css's chart-1, 4 and 5: the one triple of the chart
+ * family that stays apart for colorblind readers whichever two branches touch); the rest are gray, and the legend
+ * says so. Cycling more hues would put look-alike colors side by side.
+ */
+const HUES = ['var(--chart-1)', 'var(--chart-4)', 'var(--chart-5)'];
+/** Families past the three biggest. */
+const OTHER = 'var(--faint)';
 /** The trunk, before the lines split up. */
 const TRUNK = '#bdb6aa';
 const STRENGTH_COLOR: Record<Strength, string> = { new: '#6a655d', lapsed: 'var(--bad)', learning: 'var(--str-learning)', growing: 'var(--str-growing)', solid: 'var(--str-solid)' };
@@ -152,8 +158,9 @@ export function LinesMap({
   const fill = (n: MapNode) => {
     if (colorBy === 'memory') return n.mine ? STRENGTH_COLOR[strength(n) ?? 'new'] : '#8d877d';
     const f = families.get(n.id);
-    return f === undefined ? TRUNK : HUES[f % HUES.length];
+    return f === undefined ? TRUNK : (HUES[f] ?? OTHER);
   };
+  const grayFamilies = colorBy === 'opening' && [...families.values()].some((f) => f >= HUES.length);
 
   // Geometry of the view.
   const inner = height - HEAD - 6;
@@ -319,8 +326,8 @@ export function LinesMap({
           <svg width={svgWidth} height={height} viewBox={`0 0 ${svgWidth} ${height}`} role="img" aria-label="A map of your lines" onPointerLeave={() => setHover(undefined)}>
             <defs>
               <pattern id={`${uid}-hole`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                <rect width="7" height="7" fill="#3a2a14" />
-                <line x1="0" y1="0" x2="0" y2="7" stroke="#e8a13c" strokeWidth="2.4" />
+                <rect width="7" height="7" fill="var(--warn-bg)" />
+                <line x1="0" y1="0" x2="0" y2="7" stroke="var(--warn)" strokeWidth="2.4" />
               </pattern>
               <filter id={`${uid}-glow`} x="-30%" y="-30%" width="160%" height="160%">
                 <feGaussianBlur stdDeviation="3.5" result="b" />
@@ -371,6 +378,11 @@ export function LinesMap({
           {!phone && (
             <span>
               <span className="lm-key more" /> +5: too rare to show here (click to zoom in)
+            </span>
+          )}
+          {grayFamilies && (
+            <span>
+              <span className="lm-key other" /> {phone ? 'smaller lines' : 'gray: lines past the three biggest (zoom in to color them)'}
             </span>
           )}
           {!phone && <span>{map.byProb ? 'Thicker: you meet it more often (your last coverage run).' : 'Thicker: more of your lines (run coverage for how often you meet them).'}</span>}

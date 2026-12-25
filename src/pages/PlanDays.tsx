@@ -59,10 +59,10 @@ const VIEWS: [View, string][] = [
 const VIEW_KEY = 'plan-days-view';
 
 /**
- * A color per third (checked for the dark panel, color-blind readers included): the games third in
- * the reviewing blue, as the darker playing blue is too close to study's violet.
+ * A color per third (styles.css's --third-* tokens, checked for the dark panel, color-blind readers included):
+ * your games in the lighter blue, as the darker playing blue is too close to study's violet.
  */
-const THIRD_COLOR: Record<Third, string> = { tactics: '#dc831e', games: '#4caad7', study: '#855bcd' };
+const THIRD_COLOR: Record<Third, string> = { tactics: 'var(--third-tactics)', games: 'var(--third-games)', study: 'var(--third-study)' };
 /** A day split like your plan: the three colors mixed. */
 const EVEN_COLOR = '#e6e1d8';
 const SPEED_LABEL: Record<string, string> = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical', daily: 'Daily' };

@@ -1,0 +1,215 @@
+// Tabiya's colors from three inputs (a warm base hue, the green, a contrast value), the way Linear generates its
+// themes, in OKLCH: equal lightness looks equally light whatever the hue, and a blue keeps its hue as it gets
+// lighter or darker. The output is hex, so nothing about browser support changes.
+//
+//   node scripts/gen-tokens.mjs                    rewrites the token block at the top of src/styles.css
+//   node scripts/gen-tokens.mjs --check            fails if that block isn't what the inputs give
+//   node scripts/gen-tokens.mjs --contrast 1.25    prints a higher-contrast block (styles.css is left alone);
+//                                                  add --selector '…' to print it under another selector
+//
+// src/test/tokens.test.ts checks that styles.css holds this script's output for contrast 1, so a hand edit to a
+// token fails the tests: change the inputs or rules here instead, and run the script.
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import * as C from './color.mjs';
+
+export const INPUT = {
+  // 1. Base: one warm hue for every gray, its tint strongest in the mid grays and fading toward black and white.
+  base: { h: 75, peakC: 0.012, peakL: 0.66, fade: 0.0187 },
+  // 2. Accent: the one live color (the next step, the move you're on, what's live).
+  accent: { h: 138, c: 0.146 },
+  // 3. Contrast: 1 is the app's look. It scales the surface steps and each text level's distance from its surface.
+  contrast: 1,
+  // Fixed meanings, by hue only: their lightness comes from the same rules as the accent's.
+  status: { info: { h: 252, c: 0.122 }, bad: { h: 25, c: 0.164 }, warn: { h: 72, c: 0.14 }, alt: { h: 298, c: 0.124 } },
+};
+
+// The rules (the numbers are chosen so that contrast 1 lands on the look the app had before the generator).
+export const RULES = {
+  // Five even lightness steps up from the page color. A border is the next step up from what it sits on.
+  surfaces: { l0: 0.178, step: 0.0333, names: ['bg', 'bg2', 'panel', 'panel2', 'panel3'] },
+  // Text levels by WCAG contrast on --panel, the surface most text sits on (faint still gets 4.5:1 on --panel2).
+  text: { text: 13.45, muted: 6.18, faint: 5.07 },
+  // A fill carries white text at this ratio: the green buttons' 3.08:1, which the owner accepts.
+  fillWhite: 3.08,
+  // Above the fill, as OKLCH lightness offsets: the line step (green text, rings) and the soft step (light text).
+  line: 0.069, soft: 0.146,
+  // Hover and press on a fill go a touch deeper, so white text gets more contrast, not less.
+  hover: -0.03, press: -0.06,
+  // Tinted boxes and chips (Solved, an error, a hint, Won/Lost) and their borders: the same for every hue.
+  tintBg: { l: 0.27, c: 0.036 }, tintBorder: { l: 0.415, c: 0.07 }, tintText: { l: 0.8, c: 0.088 },
+  // Red and blue text at one lightness: equal lightness looks equally strong.
+  statusL: 0.675,
+  // Translucent green (rows, chips, rings, board squares): four steps.
+  overlay: [0.08, 0.16, 0.28, 0.5],
+  // The three thirds (tactics, your games, study): a documented palette, checked with the dataviz validator for
+  // all pairs, colorblind readers included, on --panel and --bg. Your games' lighter blue is Plan's; the darker
+  // #2d74ca Home used looked the same as the study purple to a deuteranope.
+  thirds: { tactics: '#dc831e', games: '#4caad7', study: '#855bcd' },
+  // A chart family at one lightness, hues ordered so neighbors stay apart for colorblind readers (passes the
+  // validator for adjacent pairs). Charts where any two colors can touch (the lines map) use chart-1, 4 and 5 only,
+  // the triple that passes for all pairs, and gray for the rest.
+  chart: { l: 0.665, slots: [[250, 0.13], [50, 0.15], [178, 0.115], [85, 0.14], [352, 0.15], [140, 0.15], [295, 0.14], [25, 0.16]] },
+};
+
+const neutralC = (L) => Math.max(0.002, INPUT.base.peakC - Math.abs(L - INPUT.base.peakL) * INPUT.base.fade);
+const gray = (L) => C.oklch(L, neutralC(L), INPUT.base.h);
+/** The x in [lo, hi] where f(x) reaches want (f rising or falling). */
+function solve(f, lo, hi, want, rising) {
+  for (let i = 0; i < 40; i++) {
+    const m = (lo + hi) / 2;
+    if ((f(m) < want) === rising) lo = m;
+    else hi = m;
+  }
+  return (lo + hi) / 2;
+}
+/** One hue's ramp: the fill (white text at the set ratio) and the steps around it. */
+function ramp(h, c) {
+  const fillL = solve((L) => C.contrast('#ffffff', C.oklch(L, c, h)), 0.3, 0.95, RULES.fillWhite, false);
+  return {
+    fill: C.oklch(fillL, c, h),
+    line: C.oklch(fillL + RULES.line, c, h),
+    soft: C.oklch(fillL + RULES.soft, c * 0.95, h),
+    hover: C.oklch(fillL + RULES.hover, c, h),
+    press: C.oklch(fillL + RULES.press, c, h),
+    tintBg: C.oklch(RULES.tintBg.l, RULES.tintBg.c, h),
+    tintBorder: C.oklch(RULES.tintBorder.l, RULES.tintBorder.c, h),
+    tintText: C.oklch(RULES.tintText.l, RULES.tintText.c, h),
+  };
+}
+const rgba = (hexColor, a) => {
+  const p = C.parse(hexColor);
+  return `rgba(${Math.round(p.r * 255)}, ${Math.round(p.g * 255)}, ${Math.round(p.b * 255)}, ${a})`;
+};
+
+/** Every token, in order, grouped: [group comment, { name: value }][]. */
+export function generate(contrast = INPUT.contrast) {
+  const k = contrast;
+  const S = RULES.surfaces;
+  const s = {};
+  S.names.forEach((n, i) => (s[n] = gray(S.l0 + i * S.step * k)));
+  s.border = s.panel3;
+  s['border-soft'] = s.panel2;
+  const t = {};
+  for (const [n, target] of Object.entries(RULES.text)) {
+    const want = Math.min(1 + (target - 1) * k, C.contrast('#ffffff', s.panel) - 0.01);
+    t[n] = gray(solve((L) => C.contrast(gray(L), s.panel), C.toOklch(s.panel).l, 1, want, true));
+  }
+  const { info, bad, warn, alt } = INPUT.status;
+  const green = ramp(INPUT.accent.h, INPUT.accent.c);
+  const blue = ramp(info.h, info.c);
+  const red = ramp(bad.h, bad.c);
+  const amber = ramp(warn.h, warn.c);
+  const groups = [
+    ['Surfaces: even steps up from the page. A border is the next surface up.', s],
+    ['Text, by contrast on --panel.', t],
+    [
+      'The green: a fill for white text (3.08:1), deeper on hover and press; green text and rings; light text; tints.',
+      {
+        'accent-strong': green.fill,
+        'accent-hover': green.hover,
+        'accent-press': green.press,
+        accent: green.line,
+        good: green.line,
+        mine: green.soft,
+        'good-bg': green.tintBg,
+        'good-border': green.tintBorder,
+        ...Object.fromEntries(RULES.overlay.map((a, i) => [`accent-a${i + 1}`, rgba(green.line, a)])),
+      },
+    ],
+    [
+      'Blue: links (5.6:1 on panels), a fill for white text, "theirs", tinted boxes.',
+      {
+        accent2: C.oklch(RULES.statusL, info.c, info.h),
+        'blue-fill': blue.fill,
+        'blue-hover': blue.hover,
+        theirs: C.oklch(RULES.statusL + 0.1, 0.079, info.h),
+        'info-bg': blue.tintBg,
+        'info-border': blue.tintBorder,
+      },
+    ],
+    ['Red: text, light text on its tint, tinted boxes.', { bad: C.oklch(RULES.statusL, bad.c, bad.h), 'bad-soft': red.tintText, 'bad-bg': red.tintBg, 'bad-border': red.tintBorder }],
+    [
+      'Amber carries dark text (white on amber can\'t reach 3:1).',
+      { warn: C.oklch(0.761, warn.c, warn.h), 'warn-soft': C.oklch(0.84, 0.1, warn.h), 'warn-bg': amber.tintBg, 'warn-border': amber.tintBorder },
+    ],
+    ['Purple: a scouted player\'s other accounts, and the like.', { alt: C.oklch(0.749, alt.c, alt.h) }],
+    [
+      'Charts: the three thirds, and a family at one lightness.',
+      {
+        ...Object.fromEntries(Object.entries(RULES.thirds).map(([n, v]) => [`third-${n}`, v])),
+        ...Object.fromEntries(RULES.chart.slots.map(([h, c], i) => [`chart-${i + 1}`, C.oklch(RULES.chart.l, c, h)])),
+      },
+    ],
+  ];
+  return groups;
+}
+
+/** The tokens as one flat { name: value } map. */
+export function tokens(contrast = INPUT.contrast) {
+  return Object.assign({}, ...generate(contrast).map(([, g]) => g));
+}
+
+const START = '/* tokens:start';
+const END = '/* tokens:end */';
+
+/** The tokens as one CSS rule. */
+export function tokenRule(contrast = INPUT.contrast, selector = ':root') {
+  const lines = [`${selector} {`];
+  for (const [comment, group] of generate(contrast)) {
+    lines.push(`  /* ${comment} */`);
+    for (const [name, value] of Object.entries(group)) {
+      const o = value.startsWith('#') ? C.toOklch(value) : null;
+      lines.push(`  --${name}: ${value};${o ? ` /* oklch(${o.l.toFixed(3)} ${o.c.toFixed(3)} ${o.h.toFixed(1)}) */` : ''}`);
+    }
+  }
+  lines.push('}');
+  return lines.join('\n');
+}
+
+/** The block styles.css holds: the rule for contrast 1, between its markers. */
+export function tokenBlock() {
+  return [`${START} (generated by scripts/gen-tokens.mjs: change its inputs and run it, never edit here) */`, tokenRule(), END].join('\n');
+}
+
+/** The token block as it is in a stylesheet's text (with its markers), or null. */
+export function blockIn(css) {
+  const a = css.indexOf(START);
+  const b = css.indexOf(END);
+  return a < 0 || b < a ? null : css.slice(a, b + END.length);
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const argv = process.argv.slice(2);
+  const opt = (name) => {
+    const i = argv.indexOf(name);
+    return i < 0 ? undefined : argv[i + 1];
+  };
+  const contrast = opt('--contrast') === undefined ? INPUT.contrast : Number(opt('--contrast'));
+  const file = new URL('../src/styles.css', import.meta.url);
+  if (contrast !== INPUT.contrast || opt('--selector')) {
+    console.log(tokenRule(contrast, opt('--selector') ?? ':root'));
+  } else {
+    const css = fs.readFileSync(file, 'utf8');
+    const now = blockIn(css);
+    const want = tokenBlock();
+    if (!now) {
+      console.error('No token block (/* tokens:start … tokens:end */) in src/styles.css.');
+      process.exit(1);
+    }
+    if (argv.includes('--check')) {
+      if (now !== want) {
+        console.error('src/styles.css has hand-edited tokens: run node scripts/gen-tokens.mjs.');
+        process.exit(1);
+      }
+      console.log('Tokens up to date.');
+    } else {
+      fs.writeFileSync(file, css.replace(now, want));
+      const T = tokens();
+      const r = (fg, bg) => C.contrast(fg, bg).toFixed(2);
+      console.log(now === want ? 'Tokens already up to date.' : 'Wrote the token block in src/styles.css.');
+      console.log(`white on accent-strong ${r('#fff', T['accent-strong'])}, hover ${r('#fff', T['accent-hover'])}, press ${r('#fff', T['accent-press'])}, blue-fill ${r('#fff', T['blue-fill'])}`);
+      console.log(`text ${r(T.text, T.panel)}, muted ${r(T.muted, T.panel)}, faint ${r(T.faint, T.panel)} on panel; faint ${r(T.faint, T.panel2)} on panel2`);
+    }
+  }
+}
