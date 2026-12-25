@@ -15,6 +15,11 @@
  * A reply left out ("Rf8 Rxf8. Then Qxh7": Kxf8 isn't written) is filled in when it's clear: the move written
  * is the same side's again, and only one reply makes it legal, or only one takes back on the square just
  * taken on.
+ * Whose move a move on its own is, as books write them: "...c5" is Black's; a bare "c5" starting a run is White's.
+ * When that side isn't the one to move after the note's move, it's either instead of the note's move (said with
+ * "better", "instead", "compared"…, or a numbered move) or a plan for later ("an eventual c5", "preparing e4"): a
+ * later move, shown on the position after the note's move as if the other side passed, and never played on the
+ * page's board. Without a word to tell, a bare White move is a plan for later and a "...Black" move is instead.
  */
 import type { Position } from 'chessops/chess';
 import { keyOf, legalMoves, playSan } from './chess';
@@ -36,6 +41,11 @@ export interface NoteMove {
   depth: number;
   /** The whole line in the note this move is part of (its moves after it too), from `from`: to step through. */
   full: string[];
+  /**
+   * A plan for later, not a move now: the side to move after the note's move passed (`from` is that position with
+   * the other side to move). Shown on the small board, never played on the page's.
+   */
+  later?: boolean;
 }
 
 export type NoteSegment = { text: string; move?: undefined } | { text: string; move: NoteMove };
@@ -62,6 +72,8 @@ interface Token {
   /** A move number standing alone ("20.", "19...") or in front of the move. */
   number?: { n: number; black: boolean };
   move?: string;
+  /** "...c5" without a number: Black's move. */
+  side?: 'black';
 }
 
 function tokenOf(raw: string): Token {
@@ -74,6 +86,8 @@ function tokenOf(raw: string): Token {
   body = body.slice(0, body.length - tail.length);
   const numbered = body.match(NUMBERED);
   if (numbered && SAN.test(numbered[3])) return { raw, lead, core: body, tail, number: { n: Number(numbered[1]), black: numbered[2] !== '.' }, move: numbered[3] };
+  const dotted = body.match(/^(?:\.\.\.|…)(.+)$/);
+  if (dotted && SAN.test(dotted[1])) return { raw, lead, core: body, tail, move: dotted[1], side: 'black' };
   return { raw, lead, core: body, tail, move: SAN.test(body) ? body : undefined };
 }
 
@@ -86,10 +100,26 @@ interface Line {
   positions: Position[];
   /** The plies played before `from` (so positions[k] is after startPly + k), when known. */
   startPly?: number;
+  /** A plan for later (from a position where the side to move passed). */
+  later?: boolean;
 }
 const lineFrom = (p: Position, startPly?: number): Line => ({ from: p, line: [], positions: [p], startPly });
 const plyOf = (n: { n: number; black: boolean }) => (n.n - 1) * 2 + (n.black ? 1 : 0);
 const posOf = (l: Line) => l.positions[l.positions.length - 1];
+
+/** The position with the other side to move (it passed): for a plan for later. Not when the side to move is in check. */
+function passed(p: Position): Position | undefined {
+  if (p.isCheck()) return undefined;
+  const q = p.clone();
+  q.turn = q.turn === 'white' ? 'black' : 'white';
+  q.epSquare = undefined;
+  return q;
+}
+/** Words before a move that make it a plan for later, or another try instead of the note's move. */
+const LATER = /\b(eventual(ly)?|later|plans?|planning|aims?|aiming|prepar\w*|support\w*|ideas?|follow\w*|intend\w*|next|soon|threat\w*|will|wants?|going)\b/i;
+const INSTEAD = /\b(better|best|instead|rather|should|could|alternative\w*|preferable|compared|than|possible|also)\b/i;
+/** Words that make a bare move the other side's answer now, convention or not ("the reply Nf6", "forced: Kh8"). */
+const REPLY = /\b(repl(y|ies|ied)|answer\w*|respon\w*|defen\w*|forced|meets?|met)\b/i;
 
 /** The note as words and moves. */
 export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
@@ -108,6 +138,8 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
     const stack: (Line | undefined)[] = [];
     let running = false;
     let pending: Token['number'];
+    /** The words since the sentence began (what a move on its own means: a plan for later, or instead). */
+    let words = '';
     /** Brackets around words ("(a quiet move)") open: their ")" isn't a variation's. */
     let plain = 0;
     /** ")" closes a variation: back to the line it branched from. */
@@ -133,6 +165,7 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
         pending = undefined;
         plain += part.split('(').length - 1;
         close(part);
+        words = /[.!?;:]$/.test(part) ? '' : `${words} ${part}`;
         continue;
       }
       // "(" in front of a move: a variation, instead of the line's last move.
@@ -149,9 +182,10 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
       const number = tok.number ?? pending;
       pending = undefined;
       const san = san0(tok.move);
-      // A move number must match where the line is (when it's known), else at least whose move it is.
+      // A move number must match where the line is (when it's known), else at least whose move it is; "...c5" is Black's.
       const fits = (l: Line) =>
         (!number || (l.startPly !== undefined ? l.startPly + l.line.length === plyOf(number) : (posOf(l).turn === 'black') === number.black)) &&
+        (!tok.side || posOf(l).turn === tok.side) &&
         !!playSan(posOf(l), san);
       // A numbered move going back in the line: instead of the move there (Chessable's way of writing it).
       const back = (l: Line | undefined): Line | undefined => {
@@ -182,7 +216,27 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
         }
         ctx.bases.forEach((b, k) => tries.push(lineFrom(b, ctx.basePlies?.[k])));
       }
-      let start = tries.find(fits);
+      let start: Line | undefined;
+      let later = false;
+      // A move on its own starting a run ("...c5" Black's, a bare "c5" White's) for the side that isn't to move after
+      // the note's move: instead of the note's move, or a plan for later (see the top).
+      const side = tok.side ?? (!number && !running && !REPLY.test(words) ? 'white' : undefined);
+      const after = ctx.bases[0];
+      if (side && !running && after && after.turn !== side) {
+        const instead = ctx.bases
+          .map((b, k) => lineFrom(b, ctx.basePlies?.[k]))
+          .find((l) => posOf(l).turn === side && !!playSan(posOf(l), san));
+        const pass = passed(after);
+        const plan = pass && playSan(pass, san) ? lineFrom(pass) : undefined;
+        const laterFirst = INSTEAD.test(words) ? false : LATER.test(words) ? true : !tok.side;
+        const pick = laterFirst ? (plan ? 'plan' : instead ? 'instead' : undefined) : instead ? 'instead' : plan ? 'plan' : undefined;
+        if (pick === 'plan') {
+          start = plan;
+          later = true;
+        } else if (pick === 'instead') start = instead;
+      }
+      // (A bare move no White move fits: whoever's it is, as before. "...c5" stays Black's.)
+      start ??= tries.find(fits);
       // Its number tells where the line is, if nothing did yet.
       if (start && number && start.startPly === undefined) start = { ...start, startPly: plyOf(number) - start.line.length };
       const played = start && playSan(posOf(start), san);
@@ -194,9 +248,12 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
       }
       const line = [...start.line, played.san];
       pushText(tok.lead);
-      out.push({ text: tok.core, move: { text: tok.core, san: played.san, uci: played.uci, pos: played.pos, before: posOf(start), line, from: start.from, depth: stack.length, full: line } });
+      // (A move after a plan for later goes on from it, a plan too.)
+      later ||= !!cont?.later && start.from === cont.from;
+      out.push({ text: tok.core, move: { text: tok.core, san: played.san, uci: played.uci, pos: played.pos, before: posOf(start), line, from: start.from, depth: stack.length, full: line, ...(later ? { later: true } : {}) } });
       pushText(tok.tail);
-      cont = { from: start.from, line, positions: [...start.positions, played.pos], startPly: start.startPly };
+      cont = { from: start.from, line, positions: [...start.positions, played.pos], startPly: start.startPly, ...(later ? { later: true } : {}) };
+      words = '';
       // A comma or the end of a sentence ends the run (the next move may start from elsewhere).
       running = !/[,.;:]/.test(tok.tail);
       close(tok);

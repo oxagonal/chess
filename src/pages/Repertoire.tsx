@@ -16,14 +16,21 @@ import { ALL_SCOPE, colorName, scopeOf, useChaptersAndSets, useScopeGraph } from
 import type { StudioPanelDef } from '../components/Studio';
 // The studio (dockview) loads only when the desktop builder opens it — phones never download it.
 
-/** Where a saved move's note reads its moves from (after the move, then before it), worked out once per move. */
+/**
+ * Where a saved move's note reads its moves from (after the move, then before it), worked out once per move and
+ * line: with the line to it (`lineKeys`, its positions from the start, the move's own "before" last) a move number
+ * in the note ("13.Qe2") is read against it, instead of whatever move of that side comes next.
+ */
 const noteCtxCache = new Map<string, NoteContext | null>();
-function noteCtxOf(m: { fromKey: string; toKey: string }): NoteContext | undefined {
-  const k = `${m.fromKey}|${m.toKey}`;
+function noteCtxOf(m: { fromKey: string; toKey: string }, lineKeys?: readonly string[]): NoteContext | undefined {
+  const k = `${m.fromKey}|${m.toKey}|${lineKeys?.length ?? ''}|${lineKeys?.[0] ?? ''}`;
   if (!noteCtxCache.has(k)) {
     const before = posFromFen(m.fromKey);
     const after = posFromFen(m.toKey);
-    noteCtxCache.set(k, before && after ? { bases: [after, before] } : null);
+    const game = lineKeys?.map((key) => posFromFen(key)).filter((p): p is NonNullable<typeof p> => !!p);
+    const ply = lineKeys && game?.length === lineKeys.length ? lineKeys.length - 1 : undefined;
+    noteCtxCache.set(k, before && after ? { bases: [after, before], ...(ply !== undefined ? { basePlies: [ply + 1, ply], game: [...game!, after] } : {}) } : null);
+    if (noteCtxCache.size > 2000) noteCtxCache.clear();
   }
   return noteCtxCache.get(k) ?? undefined;
 }
@@ -948,8 +955,14 @@ export function Builder({
 
   const orientation: Color = flipped ? (rep.color === 'white' ? 'black' : 'white') : rep.color;
   /** A move's note with its moves as links (point at one for its position, tap to keep it open). */
-  const noteOf = (text: string, m: { fromKey: string; toKey: string }) => {
-    const ctx = noteCtxOf(m);
+  // (The line to the move: on the line shown, else the chapter's way to it, for the note's move numbers.)
+  const lineTo = (m: { fromKey: string }, i?: number): string[] | undefined => {
+    if (i !== undefined && display[i]?.fromKey === m.fromKey) return [display[0]?.fromKey ?? START_KEY, ...display.slice(0, i).map((x) => x.key)];
+    const path = graph?.pathTo(m.fromKey);
+    return path ? [START_KEY, ...path.map((x) => x.toKey)] : undefined;
+  };
+  const noteOf = (text: string, m: { fromKey: string; toKey: string }, i?: number) => {
+    const ctx = noteCtxOf(m, lineTo(m, i));
     return ctx ? <NoteText text={text} ctx={ctx} orientation={orientation} /> : text;
   };
   const prob = coverage?.probs[key];
@@ -1606,7 +1619,7 @@ export function Builder({
                 // Only moves you've played that aren't saved stand out (gray, italic).
                 className: `${e ? (s?.className ?? '') : inChapter(m.fromKey, m.san) ? '' : 'out'} ${auto ? `${glyphClass(auto.glyph)} auto-judged` : ''}`,
                 title: [e ? s?.title : inChapter(m.fromKey, m.san) ? undefined : 'Not in your repertoire yet', auto?.title].filter(Boolean).join(' · ') || undefined,
-                comment: zen || !e?.comment ? undefined : noteOf(e.comment, e),
+                comment: zen || !e?.comment ? undefined : noteOf(e.comment, e, i),
                 menu: annotate(e, i),
               };
             })}

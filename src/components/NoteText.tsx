@@ -11,6 +11,9 @@ import { MiniBoard } from './MiniBoard';
 
 const PREVIEW = 180;
 
+/** Whose plan a move for later is: the side to move where it started (the other side passed). */
+const laterSide = (m: NoteMove) => (m.from.turn === 'white' ? 'White' : 'Black');
+
 export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx: NoteContext; orientation: Color; onShow?: (m: NoteMove) => void }) {
   const segs = useMemo(() => noteSegments(text, ctx), [text, ctx]);
   // Pointed at: the move's position. Kept open (a tap, or a click where there's no board to show it on): its
@@ -56,12 +59,13 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
             className={`note-move ${s.move.depth ? 'side' : ''} ${preview?.pinned && preview.m === s.move ? 'on' : ''}`}
             role="button"
             tabIndex={0}
-            title={s.move.line.length > 1 ? s.move.line.join(' ') : undefined}
+            title={s.move.later ? `${laterSide(s.move)}'s ${s.move.line.join(' ')}, later: a plan, not a move from here` : s.move.line.length > 1 ? s.move.line.join(' ') : undefined}
             onPointerEnter={(e) => hover(e, s.move!)}
             onPointerLeave={() => !preview?.pinned && setPreview(undefined)}
             onClick={(e) => {
               e.stopPropagation();
-              if (onShow) {
+              // (A plan for later isn't a move from here: its small board, never the page's.)
+              if (onShow && !s.move!.later) {
                 setPreview(undefined);
                 onShow(s.move!);
                 return;
@@ -70,7 +74,7 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
               setPreview((p) => (p?.pinned && p.m === s.move ? undefined : { m: s.move!, ...at(el), pinned: true, view: noteLineView(s.move!) }));
             }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && onShow) {
+              if (e.key === 'Enter' && onShow && !s.move!.later) {
                 e.stopPropagation();
                 onShow(s.move!);
               }
@@ -99,6 +103,11 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
               </>
             ) : (
               <MiniBoard pos={preview.m.pos} orientation={orientation} lastMove={preview.m.uci} size={PREVIEW} />
+            )}
+            {preview.m.later && (
+              <div className="note-preview-line small muted" style={{ width: PREVIEW }}>
+                {laterSide(preview.m)}'s {preview.m.line.join(' ')}, later (a plan)
+              </div>
             )}
           </div>,
           document.body,

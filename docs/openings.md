@@ -218,7 +218,14 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   (bxc6 d4 exd4) O-O and Black is fine"): nothing to mark. When the note isn't being edited, the moves that are
   legal from the note's position show as links (`src/lib/noteMoves.ts`): a run of moves is played from where
   the note's line left off, else from after the move the note is on, else from before it (another try there);
-  a move number ("20.Rad1", "19...Nc6") also finds that move of the game. Brackets after a move are a
+  a move number ("20.Rad1", "19...Nc6") also finds that move of the game, or of the line in the builder (a note on
+  13.Qc2 that says "compared to 13.Qe2" means 13.Qe2 instead of 13.Qc2, not a move after the note's). Whose move a
+  move on its own is goes as books write it: "...c5" is Black's, a bare "c5" starting a run White's. When that side
+  isn't the one to move after the note's move, it's a plan for later ("an eventual c5", "preparing e4", and with no
+  word to tell for a White move: shown on the position after the note's move as if the other side passed, said
+  "White's c5, later (a plan)", and never played on the board) or instead of the note's move ("better", "instead",
+  "compared"…, and with no word to tell for a "...Black" move). After "the reply", "forced", "answers"…, a bare move
+  is the side to move's, as is one only it can make. Brackets after a move are a
   variation instead of it, nested as deep as you like, and the line goes on after them; brackets around words
   stay words; a comma ends a run (a list of separate ideas) and a new line starts over. Point at a move for its
   position; in a game review, click it to show it on the board (*From your note: … ✕* goes back); elsewhere, tap

@@ -47,7 +47,7 @@ export function InlineMoves({
   /** An automatic mark for a saved move (Stockfish's ?!, ?, ??): added after its own symbols when it has none. */
   autoMark?: (m: RepMove) => { glyph: string; title: string } | undefined;
   /** A move's note as shown (e.g. its moves as links); the text as it is by default. */
-  renderNote?: (text: string, m: RepMove) => ReactNode;
+  renderNote?: (text: string, m: RepMove, ply?: number) => ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -82,7 +82,7 @@ export function InlineMoves({
   };
   const note = (text: string, edge: RepMove, ply: number) => (
     <span key={key()} className="iv-comment" {...menuFor(edge, ply)}>
-      {renderNote ? renderNote(text, edge) : text}
+      {renderNote ? renderNote(text, edge, ply) : text}
     </span>
   );
 

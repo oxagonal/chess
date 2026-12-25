@@ -114,3 +114,48 @@ describe('stepping through a note’s line', () => {
     expect(segs[2].move!.full).toEqual(['Bxc6', 'bxc6', 'd4']);
   });
 });
+
+describe('whose move, and when: move numbers, "...", and plans for later', () => {
+  // A Closed Catalan, the note on 13.Qc2 (ply 24): Black to move after it.
+  const cat = after('d4 Nf6 c4 e6 g3 d5 Bg2 Be7 Nf3 O-O O-O c6 Qc2 Nbd7 Nbd2 b6 e4 dxe4 Nxe4 Nxe4 Qxe4 Bb7 Rd1 Nf6 Qc2');
+  const onQc2 = { bases: [cat[25], cat[24]], basePlies: [25, 24], game: cat };
+  const found = (text: string, c = onQc2) => noteSegments(text, c).filter((s) => s.move).map((s) => s.move!);
+
+  it('"an eventual c5 (compared to 13.Qe2)": White’s c5 later, and 13.Qe2 instead of 13.Qc2', () => {
+    const [c5, qe2] = found('This makes it easier to support an eventual c5 (compared to 13.Qe2)');
+    expect(c5.san).toBe('c5');
+    expect(c5.later).toBe(true);
+    expect(c5.from.turn).toBe('white');
+    expect(c5.pos.board.get(34)?.color).toBe('white'); // a pawn of White's on c5
+    expect(qe2.san).toBe('Qe2');
+    expect(qe2.later).toBeUndefined();
+    // From the position before 13.Qc2: the queen goes from e4, not on after c5.
+    expect(qe2.before).toBe(cat[24]);
+    expect(qe2.line).toEqual(['Qe2']);
+  });
+
+  it('"...c5" is Black’s, now; with "better" a bare White move is instead of the note’s move', () => {
+    const [b] = found('Now ...c5 frees the bishop.');
+    expect(b.san).toBe('c5');
+    expect(b.later).toBeUndefined();
+    expect(b.before.turn).toBe('black');
+    const [w] = found('Better was Qe2, keeping e4 covered.');
+    expect(w.later).toBeUndefined();
+    expect(w.before).toBe(cat[24]);
+  });
+
+  it('the reply, or a move only Black can make: Black’s move now, as before', () => {
+    expect(found('The reply Nd5 is forced.')[0].before.turn).toBe('black');
+    // (White has no knight move to e4 here: Black's ...Ne4.)
+    const [ne4] = found('Ne4 hits the queen.');
+    expect(ne4.later).toBeUndefined();
+    expect(ne4.before.turn).toBe('black');
+  });
+
+  it('a run after a numbered move goes on by turns, not by the convention', () => {
+    const line = found('13.Qe2 c5 14.dxc5 Bxc5');
+    expect(line.map((m) => m.san)).toEqual(['Qe2', 'c5', 'dxc5', 'Bxc5']);
+    expect(line.every((m) => !m.later)).toBe(true);
+    expect(line[1].before.turn).toBe('black');
+  });
+});
