@@ -1655,7 +1655,9 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
 .bp-steps svg { width: 22px; height: 22px; stroke-width: 2.1; }
 /* (On a touch screen the strip takes the moves' row: the board's width, a flick to go through the line.) */
 .bp-controls > .mstrip.bp-strip { flex: 1 1 100%; }
-.bp-tools { flex: 1 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; }
+/* (Clipped sideways, never wider than the board: a row too wide made the pane scroll sideways, the scrollbar took
+   height from the board, the board shrank, the scrollbar went, and round again: the board kept changing size.) */
+.bp-tools { flex: 1 1 auto; display: flex; align-items: center; gap: 4px; min-width: 0; overflow-x: clip; }
 .bp-tools > .spacer { flex: 1 1 0; min-width: 0; }
 .bp-btn, .pos-btn {
   flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; min-height: 0; min-width: 34px; padding: 0;
@@ -1674,8 +1676,12 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
   .pos-btn { padding: 0 10px 0 7px; }
   .pos-btn-word { display: inline; }
 }
-/* (With + Add line in the row too, the words need more room.) */
-@container (min-width: 430px) and (max-width: 619px) {
+/* (With Next gap in the row the words need more room, and more again with + Add line too.) */
+@container (min-width: 430px) and (max-width: 539px) {
+  .bp-tools:has(> .gap-btn, > .gap-done) .pos-btn { padding: 0 7px; }
+  .bp-tools:has(> .gap-btn, > .gap-done) .pos-btn-word { display: none; }
+}
+@container (min-width: 430px) and (max-width: 639px) {
   .bp-tools:has(> .add-line-btn) .pos-btn { padding: 0 7px; }
   .bp-tools:has(> .add-line-btn) .pos-btn-word { display: none; }
 }
