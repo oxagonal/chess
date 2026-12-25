@@ -58,8 +58,9 @@ const RECENT = 200;
 
 const BUCKET: Record<Bucket, { label: string; color: string }> = {
   middlegame: { label: 'Middlegame', color: 'var(--warn)' },
-  endgame: { label: 'Endgames', color: '#a98be8' },
-  clock: { label: 'Under 10 s', color: 'var(--accent2)' },
+  // (Quiet cool tones beside the middlegame's warm family, so it reads as one thing.)
+  endgame: { label: 'Endgames', color: '#5d84ac' },
+  clock: { label: 'Under 10 s', color: '#6ba4a7' },
   opening: { label: 'Opening', color: '#8a8580' },
 };
 
@@ -414,6 +415,19 @@ function PointsCard({ data, puzzleWrite }: { data: GamesData; puzzleWrite: boole
             </div>
             {slipsTotal > 0 ? (
               <>
+                {middle && parts.length > 0 && (
+                  <div
+                    className="wb-bracket small"
+                    style={{
+                      marginLeft: `${(more.where.filter((b) => b.value > 0).slice(0, more.where.filter((b) => b.value > 0).indexOf(middle)).reduce((t, b) => t + b.share, 0)) * 100}%`,
+                      width: `${middle.share * 100}%`,
+                    }}
+                  >
+                    <span>
+                      Middlegame {Math.round(middle.share * 100)}% <span className="faint">({middle.value.toFixed(1)} pts)</span>
+                    </span>
+                  </div>
+                )}
                 <div className="wb-bar wb-where" style={{ height: 12 }} role="img" aria-label={more.where.filter((b) => b.value > 0).map((b) => `${BUCKET[b.bucket].label} ${Math.round(b.share * 100)}%`).join(', ')}>
                   {more.where
                     .filter((b) => b.value > 0)
@@ -483,18 +497,19 @@ function PointsCard({ data, puzzleWrite }: { data: GamesData; puzzleWrite: boole
 
 /**
  * The middlegame's kinds of slip (lib/slipKinds): their label, color (validated with the dataviz skill's palette check
- * against the panel, in this order: orange, aqua, yellow, magenta, green, then a neutral) and, for the headline, what
+ * against the panel, in this order: "Ember", one warm family, terracotta, amber, rust, rose, olive, neighbors alternating
+ * lighter and darker so they stay apart for colorblind eyes too, then grays) and, for the headline, what
  * the biggest one is and its fix.
  */
 const KIND: Record<SlipKind, { label: string; color: string; phrase?: string; fix?: string }> = {
-  allowed: { label: 'Allowed their tactic', color: '#e76624', phrase: 'by allowing their tactics', fix: 'a blunder check before each move is the fix' },
-  missed: { label: 'Missed your tactic', color: '#00a888', phrase: 'by missing your own tactics', fix: 'Tactics is the fix' },
-  miscalc: { label: 'Miscalculated', color: '#d28e05', phrase: 'in forcing lines that failed', fix: 'Tactics, writing the line out first, is the fix' },
-  thrown: { label: 'Thrown win', color: '#e24d8b', phrase: 'in won positions let go', fix: 'playing them out is the fix' },
-  positional: { label: 'Positional', color: '#0aac23', phrase: 'in positional slips', fix: 'Positional is the fix' },
-  unclear: { label: 'Unclear', color: '#5d5852' },
-  // (The same gray, striped: not told at all.)
-  untold: { label: 'No engine line', color: 'repeating-linear-gradient(135deg, #5d5852 0 2px, #3a3632 2px 4px)' },
+  allowed: { label: 'Allowed their tactic', color: '#bd5833', phrase: 'by allowing their tactics', fix: 'a blunder check before each move is the fix' },
+  missed: { label: 'Missed your tactic', color: '#cd9219', phrase: 'by missing your own tactics', fix: 'Tactics is the fix' },
+  miscalc: { label: 'Miscalculated', color: '#a45803', phrase: 'in forcing lines that failed', fix: 'Tactics, writing the line out first, is the fix' },
+  thrown: { label: 'Thrown win', color: '#da6b71', phrase: 'in won positions let go', fix: 'playing them out is the fix' },
+  positional: { label: 'Positional', color: '#9e840e', phrase: 'in positional slips', fix: 'Positional is the fix' },
+  // (Grays, as context: striped, and dotted for not told at all.)
+  unclear: { label: 'Unclear', color: 'repeating-linear-gradient(135deg, #5d5852 0 3px, #4a4642 3px 6px)' },
+  untold: { label: 'No engine line', color: 'radial-gradient(circle, #6b6660 1.1px, #3a3632 1.4px) 0 0 / 4px 4px' },
 };
 
 /** Where most of the points went, in a line: in the middlegame, its biggest kind of slip and that one's fix. */

@@ -3855,5 +3855,8 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .wb-bar.wb-where { gap: 2px; background: var(--panel); }
 .wb-legend-group { display: flex; flex-wrap: wrap; gap: 4px 12px; flex-basis: 100%; }
 .wb-kinds { gap: 8px; }
+/* The middlegame's part of the points bar, bracketed and named above it (its kinds are its parts). */
+.wb-bracket { position: relative; box-sizing: border-box; height: 7px; margin-top: 18px; border: 1px solid #5d5852; border-bottom: 0; border-radius: 4px 4px 0 0; }
+.wb-bracket > span { position: absolute; left: 0; bottom: 8px; white-space: nowrap; color: var(--muted); }
 .wb-kind-dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
 .wb-kind-name { color: var(--text); font-weight: 600; }
