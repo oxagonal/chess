@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { createRepertoire, addLine } from '../db/repertoire';
 import { updateSettings } from '../db/settings';
 import { href, navigate } from '../router';
+import { Button } from './ui';
 
 // A sample to try everything on before making your own (standard opening moves, nothing from a course).
 const SAMPLE: { name: string; color: 'white' | 'black'; lines: string[] }[] = [
@@ -124,9 +125,9 @@ export function GettingStarted({
   const next = steps.findIndex((s) => !s.done);
   const left = steps.filter((s) => !s.done).length;
   const hide = (
-    <button className="small ghost" onClick={() => void updateSettings({ hideGettingStarted: true })} title="Settings → Data brings it back">
+    <Button kind="ghost" small onClick={() => void updateSettings({ hideGettingStarted: true })} title="Settings → Data brings it back">
       Hide
-    </button>
+    </Button>
   );
   if (left === 1 && chapters > 0) {
     // One step left: a line, not a panel.

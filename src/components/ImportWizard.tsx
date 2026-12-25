@@ -18,7 +18,7 @@ import type { ImportedEdge } from '../lib/pgn';
 import { Board, type Arrow } from './Board';
 import { PositionTools } from './PositionTools';
 import { OneInNSlider } from './OneInNSlider';
-import { WdlBar } from './ui';
+import { WdlBar, Button, Chip } from './ui';
 import { href } from '../router';
 import { friendlyError, errorKind } from '../lib/friendlyError';
 
@@ -215,9 +215,9 @@ function SourceStep({ onLoaded, onError }: { onLoaded: (pgn: string, color: Colo
       <div className="muted small">or a study link</div>
       <div className="row">
         <input placeholder="https://lichess.org/study/…" value={url} onChange={(e) => setUrl(e.target.value)} style={{ flex: '1 1 300px' }} />
-        <button className="primary" disabled={busy || !url.trim()} onClick={() => go(() => fetchLichessStudy(url))}>
+        <Button kind="primary" disabled={busy || !url.trim()} onClick={() => go(() => fetchLichessStudy(url))}>
           {busy ? 'Loading…' : 'Load study'}
-        </button>
+        </Button>
       </div>
       <div className="muted small">or paste PGN (each game becomes a chapter; variations and comments are kept)</div>
       <textarea rows={5} placeholder="1. e4 c5 2. Nf3 (2. c3 d5) d6 3. d4 ..." value={text} onChange={(e) => setText(e.target.value)} />
@@ -287,9 +287,9 @@ function MyStudies({ busy, onPick }: { busy: boolean; onPick: (id: string) => vo
           anything on Lichess); then come back here.
         </div>
         <div>
-          <button className="primary" onClick={() => void startLichessLogin()}>
+          <Button kind="primary" onClick={() => void startLichessLogin()}>
             Reconnect Lichess
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -412,9 +412,9 @@ function ChaptersStep(props: {
           Back
         </button>
         <span className="spacer" />
-        <button className="primary" disabled={!any} onClick={props.onNext}>
+        <Button kind="primary" disabled={!any} onClick={props.onNext}>
           Next: trim
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -521,13 +521,13 @@ function TrimStep({ plans, setPlans, onBack, onNext }: { plans: Plan[]; setPlans
           <>
             <button onClick={keepAll}>Keep everything</button>
             {done ? (
-              <button className="primary" onClick={onNext}>
+              <Button kind="primary" onClick={onNext}>
                 Next: your choices
-              </button>
+              </Button>
             ) : (
-              <button className="primary" onClick={run} disabled={!n}>
+              <Button kind="primary" onClick={run} disabled={!n}>
                 Trim to 1 in {n ?? '…'}
-              </button>
+              </Button>
             )}
           </>
         )}
@@ -573,9 +573,9 @@ function ChooseStep({ plans, setPlans, onBack, onNext }: { plans: Plan[]; setPla
             Back
           </button>
           <span className="spacer" />
-          <button className="primary" onClick={onNext}>
+          <Button kind="primary" onClick={onNext}>
             Next: import
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -607,9 +607,9 @@ function ChooseStep({ plans, setPlans, onBack, onNext }: { plans: Plan[]; setPla
             Review again
           </button>
           <span className="spacer" />
-          <button className="primary" onClick={onNext}>
+          <Button kind="primary" onClick={onNext}>
             Next: import
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -663,7 +663,7 @@ function ChooseStep({ plans, setPlans, onBack, onNext }: { plans: Plan[]; setPla
               <label key={m.id} className={`choose-option ${plan.removed.has(m.id) ? 'off' : ''}`}>
                 <input type="checkbox" checked={!plan.removed.has(m.id)} disabled={locked} onChange={() => toggle(cur.pi, m)} />
                 <b className="choose-san">{m.san}</b>
-                {locked && <span className="chip">in your chapter</span>}
+                {locked && <Chip>in your chapter</Chip>}
                 <span className="spacer" />
                 {s === undefined ? (
                   <span className="muted small">…</span>
@@ -688,7 +688,7 @@ function ChooseStep({ plans, setPlans, onBack, onNext }: { plans: Plan[]; setPla
               <div key={e.san} className="choose-option elsewhere" title="Already in another chapter — the import doesn't change it">
                 <input type="checkbox" checked disabled aria-label={`${e.san} (in ${e.chapter})`} />
                 <b className="choose-san">{e.san}</b>
-                <span className="chip">in “{e.chapter}”</span>
+                <Chip>in “{e.chapter}”</Chip>
                 <span className="spacer" />
                 {ms && s ? (
                   <>
@@ -764,9 +764,9 @@ function ImportStep({ plans, chapters, onBack, onClose }: { plans: Plan[]; chapt
         ))}
         <div className="row">
           <span className="spacer" />
-          <button className="primary" onClick={onClose}>
+          <Button kind="primary" onClick={onClose}>
             Done
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -784,9 +784,9 @@ function ImportStep({ plans, chapters, onBack, onClose }: { plans: Plan[]; chapt
           Back
         </button>
         <span className="spacer" />
-        <button className="primary" onClick={run} disabled={busy}>
+        <Button kind="primary" onClick={run} disabled={busy}>
           {busy ? 'Importing…' : 'Import'}
-        </button>
+        </Button>
       </div>
     </div>
   );

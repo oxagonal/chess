@@ -20,7 +20,7 @@ import { formatLine, type Color } from '../lib/chess';
 import { isDue, isNew } from '../lib/srs';
 import type { Chapter, Collection, ReviewCard } from '../lib/types';
 import type { RepGraph } from '../lib/graph';
-import { ColorPill, MoreMenu } from '../components/ui';
+import { Chip, ColorPill, MoreMenu } from '../components/ui';
 import { download } from '../services/backup';
 import { builderHref, href, openBuilder, openScope } from '../router';
 import { SuggestChapters } from '../components/SuggestChapters';
@@ -391,7 +391,7 @@ function Repertoires({
                     <span className="list-title">{set.name}</span>
                   </div>
                   <div className="list-meta">
-                    {ids.length ? ids.map((id) => <span key={id} className="chip">{name(id)}</span>) : <span>No chapters</span>}
+                    {ids.length ? ids.map((id) => <Chip key={id}>{name(id)}</Chip>) : <span>No chapters</span>}
                   </div>
                   <Counts {...countsOf(ids)} />
                   {conflicts.length > 0 && <Conflicts conflicts={conflicts} name={name} color={set.color} />}

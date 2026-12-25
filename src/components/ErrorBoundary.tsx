@@ -5,6 +5,7 @@
  */
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { isStaleChunkError, reloadForNewVersion } from '../lib/staleChunk';
+import { Button } from './ui';
 
 interface Props {
   children: ReactNode;
@@ -58,9 +59,9 @@ export class ErrorBoundary extends Component<Props, State> {
               : 'The other tabs still work; try reloading or going Home.'}
         </p>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          <button className="primary" onClick={() => window.location.reload()}>
+          <Button kind="primary" onClick={() => window.location.reload()}>
             Reload
-          </button>
+          </Button>
           <button
             onClick={() => {
               window.location.hash = '#/';

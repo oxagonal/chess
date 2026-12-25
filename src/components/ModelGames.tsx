@@ -39,7 +39,7 @@ import { mastersAt } from '../services/explorer';
 import { attachModelGame, gamePgn } from '../services/modelGames';
 import { href, scopeHref } from '../router';
 import { HowCounted } from './HowCounted';
-import { MoreMenu, agoLabel } from './ui';
+import { MoreMenu, agoLabel, Button } from './ui';
 import { ConnectLichessButton } from './LichessConnect';
 import { useOpeningIndex } from './ChapterTree';
 import { friendlyError } from '../lib/friendlyError';
@@ -190,9 +190,9 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
         <div className="mg-empty">
           <p>Start with two or three model games: see how strong players handle this opening before you learn the lines.</p>
           <div className="row">
-            <button className="primary" onClick={() => setFinding(true)}>
+            <Button kind="primary" onClick={() => setFinding(true)}>
               Find model games
-            </button>
+            </Button>
             {!pasting && (
               <button onClick={() => setPasting(true)} title="A game you have from a book or a course: paste its PGN, or enter its moves by hand">
                 Add one you have

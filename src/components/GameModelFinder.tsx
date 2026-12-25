@@ -20,6 +20,7 @@ import { structureGames } from '../services/otbExplorer';
 import { ConnectLichessButton } from './LichessConnect';
 import type { Position } from 'chessops/chess';
 import { friendlyError } from '../lib/friendlyError';
+import { Button } from './ui';
 
 const SHOWN = 8;
 /** Fewer than this through where the game left your prep: also the games through where your prep ended. */
@@ -158,9 +159,9 @@ export function GameModelFinder({ chapter, game, onClose }: { chapter: { id: str
         <div className="row" style={{ alignItems: 'baseline' }}>
           <h3 style={{ margin: 0 }}>Model games for this game</h3>
           <span className="spacer" />
-          <button className="small ghost" onClick={onClose} aria-label="Close">
+          <Button kind="ghost" small onClick={onClose} aria-label="Close">
             ✕
-          </button>
+          </Button>
         </div>
         <div className="muted small">
           Strong games that went the way yours did ({compactLine(outPath)}), your side's wins first: the masters database, and Lumbra's games between

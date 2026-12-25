@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BOARD_KEYS, keyScreen } from '../lib/boardKeys';
 import { typingIn } from '../lib/typing';
+import { Button } from './ui';
 
 /** ? anywhere: the board screens' keys, this screen's first. Esc or a click outside closes it. */
 export function KeysHelp() {
@@ -33,9 +34,9 @@ export function KeysHelp() {
         <div className="row keys-help-head">
           <b>Keys</b>
           <span className="spacer" />
-          <button className="small ghost" onClick={() => setOpen(false)} aria-label="Close">
+          <Button kind="ghost" small onClick={() => setOpen(false)} aria-label="Close">
             ✕
-          </button>
+          </Button>
         </div>
         <div className="keys-help-grid">
           {sets.map((s) => (

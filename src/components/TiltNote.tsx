@@ -7,6 +7,7 @@ import { tiltCheck } from '../lib/tilt';
 import { checkRecentGames } from '../services/sync';
 import { useSettings } from '../db/settings';
 import { normalRule } from '../lib/stopRule';
+import { Button } from './ui';
 
 const DISMISSED_KEY = 'chess-prep:tiltDismissed';
 
@@ -46,9 +47,9 @@ export function TiltNote() {
         <b>Time to stop.</b> {tilt.words} Maybe review a game instead.
       </span>
       <span className="spacer" />
-      <button className="small ghost" aria-label="Close" onClick={close}>
+      <Button kind="ghost" small aria-label="Close" onClick={close}>
         ✕
-      </button>
+      </Button>
     </div>
   );
 }
