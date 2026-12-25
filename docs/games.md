@@ -94,7 +94,9 @@ Downloading your games, and reviewing them.
   through all your games (the period is for the plain list; *Played* narrows it), and the list's head says how
   many it found and your score in them. All of it is kept in the list's address, so coming back from a game finds
   it as you left it; a game still to review says *To review*. Recent games scroll inside their
-  box (its header staying on top, more coming in as you near the end), so what's under it is close.
+  box (its header staying on top, more coming in as you near the end), so what's under it is close. On a phone the
+  list keeps Date, Opponent, Result and Review in view: a long opponent name ends in "…", and the Prep column and the
+  review's work tags fold away (both are in the game).
 
 - **A review opened from Today** (its Your games row, its big button, the end of the part before) is one of the day's
   exercises, so its top bar is the one every exercise shares ([the board](board-and-phone.md)): ‹ back to Today, "Review

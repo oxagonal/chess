@@ -2416,6 +2416,8 @@ form.opening-name { display: flex; align-items: center; gap: 6px; }
   .badge.to-review { white-space: normal; border-radius: 6px; line-height: 1.35; padding: 2px 7px; text-align: center; }
   .badge.prep-badge { display: inline-block; min-width: 5.6em; padding: 2px 5px; }
   .recent-games table.data :is(th, td) { padding-inline: 4px; }
+  /* A long name ends in "…" instead of widening the column (and pushing Result off the screen) for every row. */
+  .recent-games td.games-opp { max-width: 0; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 @media (max-width: 700px) { .tag-add input { font-size: 16px; } }
 

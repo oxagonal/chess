@@ -665,7 +665,8 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                       <th title="✓ = review done, with what the game says to work on">Review</th>
                       <th className="hide-sm hide-md">Type</th>
                       <th className="hide-sm">Opening</th>
-                      <th>Prep</th>
+                      {/* (On a phone Prep folds away, as the work tags do: it's in the game, and Result and Review stay in view.) */}
+                      <th className="hide-sm">Prep</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -690,7 +691,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                           <td className="hide-sm">
                             <ColorPill color={g.userColor} />
                           </td>
-                          <td>
+                          <td className="games-opp" title={opp}>
                             {opp} {g.source === 'otb' && <span className="badge otb" title="Over the board">OTB</span>}{' '}
                             {oppElo ? <span className="muted small">({oppElo})</span> : null}
                           </td>
@@ -713,7 +714,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                             )}
                             {pill(g)}
                             {g.workOn?.map((t) => (
-                              <span key={t} className="badge work-tag">
+                              <span key={t} className="badge work-tag hide-sm">
                                 {t}
                               </span>
                             ))}
@@ -727,7 +728,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                               {openingOf(g) ?? ''}
                             </span>
                           </td>
-                          <td>
+                          <td className="hide-sm">
                             {r && (
                               <span className={`badge wrap prep-badge ${KIND_BADGE[r.kind]}`} title={r.ply !== undefined ? `Move ${Math.floor(r.ply / 2) + 1}` : ''}>
                                 {PREP_LABEL[r.kind]}
