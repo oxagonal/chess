@@ -152,6 +152,10 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
     const release = () => {
       const active = document.activeElement as HTMLElement | null;
       if (active && active !== document.body && !node.contains(active)) active.blur();
+      // Where the board is, measured afresh as you press on it: chessground keeps it from its last redraw, and a
+      // board moved without changing size (its pane widened, the board centered in it) put the piece you dragged
+      // off to one side of the pointer.
+      api.current?.state.dom.bounds.clear();
     };
     node.addEventListener('pointerdown', release, true);
     watchTwoFingerDraw();
