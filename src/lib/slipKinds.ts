@@ -6,19 +6,22 @@
  * The main signal is material along the stored lines: the better move's line from the position before your move,
  * and your move followed by their best line from the position after it. Each line is played out to where it
  * settles (the last point within 11 plies whose next move isn't a capture), and its material is compared with
- * yours before the exchange in progress, if one is.
+ * yours before the exchange in progress, if one is. The rules were checked against real games judged by hand at
+ * depth 20 (docs/games.md).
  *
- * - allowed: your move let them win 2 points or more (or mate) by force, and the better move's line doesn't lose it.
+ * - allowed: your move let them win 2 points or more (or mate) by force, and the better move's line doesn't lose it;
+ *   or a pawn, when their first reply takes it.
  * - missed: the better move won 2 points or more (or mated) by force: a check, a capture or a threat that stood out
- *   from the second-best move by 10 points of win chance. You played something else.
- * - miscalc: your move was forcing (a check, a capture that isn't just taking back, a threat) and its line lost
- *   2 points or more: you went into a forcing line and it failed.
- * - positional: the two lines come to the same material (within a pawn), the better move was quiet and the
- *   second-best was within 10 points of it: the evaluation sank without a tactic.
- * - thrown: you were clearly winning for your rating and let at least half of it go, whatever the mechanism (kept
- *   beside it, `how`). Decided apart (isThrownWin), as it needs the rating.
- * - unclear: mixed or too small to tell (a pawn's worth, a strong quiet move whose cost only shows later, both a
- *   win missed and material lost).
+ *   from the second-best move by 10 points of win chance, or a second-best about as good but yours a big slip below
+ *   both; or a pawn, when the better move takes it. You played something else.
+ * - miscalc: your move started a line (a capture that isn't just taking back, a check, a promotion) and the line
+ *   lost: you went into a forcing line and it failed. (A quiet threat whose line fails is allowed.)
+ * - positional: the two lines come to the same material (within a pawn), the better move was quiet (a pawn break
+ *   counts, and so does taking back another way), others were about as good and the slip under LATER_COST: the
+ *   evaluation sank without a tactic. Also a single pawn lost late in your line (a slow squeeze).
+ * - thrown: you were clearly winning for your rating, before their last move too, and let at least half of it go,
+ *   whatever the mechanism (kept beside it, `how`). Decided apart (kindOf), as it needs the rating.
+ * - unclear: the rest, each with its reason (UnclearReason), for the panel to show and the rules to be tuned from.
  * - untold: no engine line stored for it (a review from before lines were kept).
  *
  * Also here: the rating-dependent threshold for a thrown win (clearWinPawns), and the check against your own tags
@@ -34,7 +37,7 @@ import { ONLY_MOVE_GAP, winFor, type GameReview, type Score } from './review';
 import type { MissReason, TacticCard } from './tacticCards';
 import type { WhyReason } from './threeWhys';
 import type { GameSource, StoredGame } from './types';
-import type { GamePoints, Slip } from './winback';
+import { SLIP, type GamePoints, type Slip } from './winback';
 
 /** How a slip went, told from the lines. */
 export type Mechanism = 'allowed' | 'missed' | 'miscalc' | 'positional' | 'unclear';
@@ -80,6 +83,8 @@ function play(pos: Position, uci: string): { next: Position; move: NormalMove; c
 export interface Settled {
   material: number;
   mated?: Color;
+  /** The point (plies into the line) from which the material stood where it settles, exchanges in between passed over. */
+  at: number;
 }
 
 /**
@@ -102,10 +107,19 @@ export function settle(start: Position, moves: readonly string[], you: Color, ho
     if (i === horizon) break;
     pos = r.next;
     mats.push(materialFor(pos, you));
-    if (pos.isCheck() && pos.isCheckmate()) return { material: mats[mats.length - 1], mated: pos.turn };
+    if (pos.isCheck() && pos.isCheckmate()) return { material: mats[mats.length - 1], mated: pos.turn, at: mats.length - 1 };
   }
-  for (let k = mats.length - 1; k > 0; k--) if (!caps[k]) return { material: mats[k] };
-  return { material: mats[caps[0] ? mats.length - 1 : 0] };
+  let k = mats.length - 1;
+  while (k > 0 && caps[k]) k--;
+  if (k === 0 && caps[0]) k = mats.length - 1;
+  let at = k;
+  for (let j = k - 1; j >= 0; j--) {
+    // (A point in the middle of an exchange is passed over.)
+    if (caps[j] && j > 0) continue;
+    if (mats[j] !== mats[k]) break;
+    at = j;
+  }
+  return { material: mats[k], at };
 }
 
 /** Enemy pieces (not pawns or the king) `by` attacks that are undefended or attacked by something cheaper. */
@@ -180,33 +194,142 @@ export interface SlipFacts {
   replyLine?: readonly string[] | null;
 }
 
-/** How a slip went (a thrown win is decided apart, with your rating). */
-export function tellSlip(f: SlipFacts): Mechanism | 'untold' {
+/**
+ * Why a slip is unclear, what kept it from a kind (shown on the panel's Unclear row, to tune the rules from):
+ * - pawn: the lines only a pawn apart, but the pawn doesn't go at once (their first reply, or your better move, isn't
+ *   the capture) and it isn't a slow squeeze either;
+ * - mixed: the lines apart by a little of each (a pawn won by the better move, a pawn lost by yours);
+ * - quietWin: the better move won material, but quietly (no check, capture or threat to start it);
+ * - notOnly: the better move won material by force, but another move was about as good and yours wasn't much worse
+ *   than that one;
+ * - forcing: no material between the lines, and the better move a check, a capture or a piece's threat: a tactic
+ *   past the lines or a forcing positional move, can't tell which;
+ * - standout: no material between the lines, and a quiet better move that stood out from the second-best: a
+ *   positional miss, or a tactic past the lines (on judged games it was rarely positional);
+ * - later: no material between the lines, but the slip cost too much for a positional one: the cost shows past them;
+ * - perpetual: level after your move with their line all checks: a perpetual check, not a positional slip;
+ * - noSecond: no material between the lines, a quiet better move, and no second-best score to say others were as good.
+ */
+export type UnclearReason = 'pawn' | 'mixed' | 'quietWin' | 'notOnly' | 'forcing' | 'standout' | 'later' | 'perpetual' | 'noSecond';
+export const UNCLEAR_REASONS: readonly UnclearReason[] = ['pawn', 'mixed', 'quietWin', 'notOnly', 'forcing', 'standout', 'later', 'perpetual', 'noSecond'];
+
+/** Each reason in a few words, and what it means (the panel's Unclear row and its tooltip). */
+export const UNCLEAR_WHY: Record<UnclearReason, { label: string; means: string }> = {
+  pawn: { label: 'a pawn’s worth', means: 'the lines a pawn apart, but the pawn doesn’t go at once, and it isn’t a slow squeeze' },
+  mixed: { label: 'mixed signals', means: 'the lines apart by a little of each: a pawn the better move won, a pawn yours lost' },
+  quietWin: { label: 'a quiet win', means: 'the better move won material, but quietly (no check, capture or threat to start it)' },
+  notOnly: { label: 'not the only win', means: 'the better move won material by force, but another was about as good and yours not much worse than that one' },
+  forcing: { label: 'a forcing move, nothing won', means: 'nothing lost along the lines, and the better move was a check, a capture or a threat: a tactic past them, or a forcing positional move' },
+  standout: { label: 'a quiet move that stood out', means: 'nothing lost along the lines, and the better move was quiet but stood out: a positional miss, or a tactic past the lines' },
+  later: { label: 'a cost that shows later', means: 'nothing lost along the lines, but the slip cost too much for a positional one' },
+  perpetual: { label: 'a perpetual check', means: 'level after your move, and their line is all checks' },
+  noSecond: { label: 'no second-best score', means: 'nothing lost along the lines and a quiet better move, but no second-best score to say if others were as good' },
+};
+
+/** How a slip went, and why when it's unclear. */
+export interface Told {
+  how: Mechanism | 'untold';
+  why?: UnclearReason;
+}
+
+/**
+ * A positional slip costs less than this much win chance (0–100): twice Lichess's blunder (15), near level about 3.7
+ * pawns. With nothing lost along the lines, a bigger slip's cost shows past them.
+ */
+export const LATER_COST = 30;
+/** A pawn lost to a slow squeeze: you're a pawn down only from this point of your move's line (plies, your move the first). */
+export const SLOW_PLIES = 5;
+
+const unclear = (why: UnclearReason): Told => ({ how: 'unclear', why });
+
+/** A capture (not taking back what they just took), a check or a promotion: a move that starts a line you chose. */
+function startsLine(pos: Position, uci: string, retake?: Square): boolean {
+  const r = play(pos, uci);
+  if (!r || (r.capture && retake !== undefined && r.move.to === retake)) return false;
+  return r.capture || !!r.move.promotion || r.next.isCheck();
+}
+
+/** A pawn move that attacks a piece and does nothing else forcing (no capture, check or mate threat): a pawn break. */
+function pawnBreak(pos: Position, uci: string): boolean {
+  const r = play(pos, uci);
+  return !!r && pos.board.getRole(r.move.from) === 'pawn' && !r.capture && !r.move.promotion && !r.next.isCheck() && !threatensMate(r.next, pos.turn);
+}
+
+/** Your move and the better one both take back on the square they just took on: how to recapture, a positional choice. */
+function recapture(pos: Position, a: string, b: string, retake?: Square): boolean {
+  if (retake === undefined) return false;
+  const ra = play(pos, a);
+  const rb = play(pos, b);
+  return !!ra?.capture && !!rb?.capture && ra.move.to === retake && rb.move.to === retake;
+}
+
+/** Their line after your move is a run of checks, and level: a perpetual check. */
+function perpetual(before: Position, played: string, reply: readonly string[], evalAfter: Score): boolean {
+  if (evalAfter.mate !== undefined || evalAfter.cp !== 0) return false;
+  let pos = play(before, played)?.next;
+  let checks = 0;
+  for (let i = 0; pos && i < reply.length; i++) {
+    pos = play(pos, reply[i])?.next;
+    if (i % 2 === 0 && pos?.isCheck()) checks++;
+  }
+  return checks >= 2;
+}
+
+/** How a slip went (a thrown win is decided apart, with your rating), and why when it's unclear. */
+export function tellSlipWhy(f: SlipFacts): Told {
   const you = f.before.turn;
   const them = opposite(you);
   const bestLine = f.best && f.bestLine?.[0] === f.best ? f.bestLine : undefined;
-  if (!bestLine || !f.replyLine?.length || f.best === f.played) return 'untold';
+  if (!bestLine || !f.replyLine?.length || f.best === f.played) return { how: 'untold' };
   const better = settle(f.before, bestLine, you);
   const yours = settle(f.before, [f.played, ...f.replyLine], you);
-  if (!better || !yours) return 'untold';
+  if (!better || !yours) return { how: 'untold' };
   const bestOut = better.mated === them || mateFor(f.evalBefore, you) ? f.base + MATE : better.material;
   const playedOut = yours.mated === you || mateFor(f.evalAfter, them) ? f.base - MATE : yours.material;
   const gain = bestOut - f.base;
   const loss = f.base - playedOut;
   const apart = bestOut - playedOut;
   const gap = f.second ? winFor(f.evalBefore, you) - winFor(f.second, you) : undefined;
+  const cost = winFor(f.evalBefore, you) - winFor(f.evalAfter, you);
+  // The better move stood out, or there were two ways to win and yours was a big slip below the second-best too.
+  const toFind = gap === undefined || gap >= ONLY_MOVE_GAP || (!!f.second && winFor(f.second, you) - winFor(f.evalAfter, you) >= SLIP);
+  let bestF: boolean | undefined;
+  const bestForcing = () => (bestF ??= isForcing(f.before, bestLine[0]));
+  // Miscalculated: your move started a line (a capture, a check, a promotion) and the line lost.
+  const lost = (): Told => (startsLine(f.before, f.played, f.retake) ? { how: 'miscalc' } : { how: 'allowed' });
   if (apart >= LINE_GAIN) {
     if (loss >= LINE_GAIN) {
-      if (isForcing(f.before, f.played, f.retake)) return 'miscalc';
-      return gain >= LINE_GAIN ? 'unclear' : 'allowed';
+      if (startsLine(f.before, f.played, f.retake)) return { how: 'miscalc' };
+      // (A quiet move that both missed a win and lost material: the bigger side decides.)
+      return gain >= LINE_GAIN && gain > loss ? { how: 'missed' } : { how: 'allowed' };
     }
-    // (As the review's missed tactics do, an unknown second-best doesn't stop it.)
-    if (gain >= LINE_GAIN && (gap === undefined || gap >= ONLY_MOVE_GAP) && isForcing(f.before, bestLine[0])) return 'missed';
-    return 'unclear';
+    if (gain >= LINE_GAIN) {
+      if (!bestForcing()) return unclear('quietWin');
+      // (As the review's missed tactics do, an unknown second-best doesn't stop it.)
+      return toFind ? { how: 'missed' } : unclear('notOnly');
+    }
+    return unclear('mixed');
   }
-  if (apart < SAME_MATERIAL && gap !== undefined && gap < ONLY_MOVE_GAP && !isForcing(f.before, bestLine[0])) return 'positional';
-  return 'unclear';
+  if (apart >= SAME_MATERIAL) {
+    // A pawn-sized tactic: the pawn goes at once, to their first reply or to your better move.
+    if (loss >= 1 && gain < 1 && play(play(f.before, f.played)!.next, f.replyLine[0])?.capture) return lost();
+    if (gain >= 1 && loss < 1 && play(f.before, bestLine[0])?.capture) return { how: 'missed' };
+    // A pawn lost to a slow squeeze: your line a pawn down only late, the better move quiet and winning nothing.
+    const quiet = !bestForcing() || pawnBreak(f.before, bestLine[0]) || recapture(f.before, f.played, bestLine[0], f.retake);
+    if (loss >= 1 && gain < 1 && cost < LATER_COST && yours.at >= SLOW_PLIES && quiet) return { how: 'positional' };
+    return unclear('pawn');
+  }
+  // No material between the lines: positional when the better move was quiet (a pawn break counts, and so does
+  // taking back another way) and others were about as good, the slip no bigger than a positional one is.
+  if (cost >= LATER_COST) return unclear('later');
+  if (perpetual(f.before, f.played, f.replyLine, f.evalAfter)) return unclear('perpetual');
+  if (bestForcing() && !pawnBreak(f.before, bestLine[0]) && !recapture(f.before, f.played, bestLine[0], f.retake)) return unclear('forcing');
+  if (gap === undefined) return unclear('noSecond');
+  return gap < ONLY_MOVE_GAP ? { how: 'positional' } : unclear('standout');
 }
+
+/** How a slip went (a thrown win is decided apart, with your rating). */
+export const tellSlip = (f: SlipFacts): Mechanism | 'untold' => tellSlipWhy(f).how;
 
 /* ------------------------------------------------------------------ a game's slips */
 
@@ -233,9 +356,18 @@ export interface PlayedGame {
 /** Which slips are told: the middlegame's, out of time trouble (the ones in the panel's middlegame part). */
 export const toldHere = (s: Pick<Slip, 'phase' | 'scramble'>) => s.phase === 'middlegame' && !s.scramble;
 
-/** How each of a game's middlegame slips went, by its move's index. */
-export function tellGameSlips(game: PlayedGame, slips: readonly Slip[]): Map<number, Mechanism | 'untold'> {
-  const out = new Map<number, Mechanism | 'untold'>();
+/**
+ * How each of a game's middlegame slips went, by its move's index; why for each unclear one; and the evaluation
+ * before their last move (was the win there before it? a thrown win needs it to have been).
+ */
+export interface GameTold extends Map<number, Mechanism | 'untold'> {
+  why: Map<number, UnclearReason>;
+  prev: Map<number, Score | null>;
+}
+
+/** How each of a game's middlegame slips went, by its move's index (and `why`, each unclear one's reason; `prev`, the evaluation before their last move). */
+export function tellGameSlips(game: PlayedGame, slips: readonly Slip[]): GameTold {
+  const out: GameTold = Object.assign(new Map<number, Mechanism | 'untold'>(), { why: new Map<number, UnclearReason>(), prev: new Map<number, Score | null>() });
   const r = game.review;
   for (const s of slips) {
     if (!toldHere(s)) continue;
@@ -246,10 +378,10 @@ export function tellGameSlips(game: PlayedGame, slips: readonly Slip[]): Map<num
       continue;
     }
     const { base, retake } = baseAt(game.positions, game.ucis, s.ply, before.turn);
-    out.set(
-      s.ply,
-      tellSlip({ before, played, base, ...(retake !== undefined ? { retake } : {}), evalBefore: s.before, evalAfter: s.after, best: r.best[s.ply], bestLine: r.lines?.[s.ply], second: r.second?.[s.ply], replyLine: r.lines?.[s.ply + 1] }),
-    );
+    const t = tellSlipWhy({ before, played, base, ...(retake !== undefined ? { retake } : {}), evalBefore: s.before, evalAfter: s.after, best: r.best[s.ply], bestLine: r.lines?.[s.ply], second: r.second?.[s.ply], replyLine: r.lines?.[s.ply + 1] });
+    out.set(s.ply, t.how);
+    if (t.why) out.why.set(s.ply, t.why);
+    out.prev.set(s.ply, r.evals[s.ply - 1] ?? null);
   }
   return out;
 }
@@ -335,18 +467,26 @@ export function ratingIn(game: { userColor: Color; whiteElo?: number; blackElo?:
   return r && r > 0 ? onLichessScale(r, game.source) : undefined;
 }
 
-/** A slip's kind: a thrown win (at your rating), else how it went. */
-export function kindOf(slip: Pick<Slip, 'before' | 'after'>, how: Mechanism | 'untold', you: Color, rating?: number): SlipKind {
-  return isThrownWin(slip.before, slip.after, you, rating) ? 'thrown' : how;
+/**
+ * A slip's kind: a thrown win (at your rating), else how it went. `prev`, the evaluation before their last move:
+ * a win that came only from their blunder just before isn't a won position thrown away, it's their mistake left
+ * unpunished, so the mechanism stands (null: not evaluated, no thrown win; left out: not asked).
+ */
+export function kindOf(slip: Pick<Slip, 'before' | 'after'>, how: Mechanism | 'untold', you: Color, rating?: number, prev?: Score | null): SlipKind {
+  if (!isThrownWin(slip.before, slip.after, you, rating)) return how;
+  return prev === undefined || (prev !== null && expectedAt(prev, you, rating) >= CLEAR_WIN_SCORE) ? 'thrown' : how;
 }
 
 /* ------------------------------------------------------------------ the middlegame's split */
+
+/** How a game's slips went, by its move's index, with the unclear ones' reasons (`why`) and the evaluations before their last moves (`prev`) when they were kept. */
+export type ToldSlips = ReadonlyMap<number, Mechanism | 'untold'> & { why?: ReadonlyMap<number, UnclearReason>; prev?: ReadonlyMap<number, Score | null> };
 
 /** One game's slips, how each went, and your side and rating in it. */
 export interface ToldGame {
   id: string;
   slips: readonly Slip[];
-  told: ReadonlyMap<number, Mechanism | 'untold'>;
+  told: ToldSlips;
   you: Color;
   rating?: number;
 }
@@ -356,6 +496,8 @@ export interface KindPart {
   /** Points (the slips' value) and how many slips. */
   value: number;
   count: number;
+  /** Unclear: its points and slips by reason, biggest first. */
+  why?: { reason: UnclearReason; value: number; count: number }[];
 }
 
 /**
@@ -364,18 +506,28 @@ export interface KindPart {
  */
 export function middlegameSplit(games: readonly ToldGame[]): { parts: KindPart[]; thrown?: { gameId: string; ply: number } } {
   const sum = new Map<SlipKind, KindPart>();
+  const why = new Map<UnclearReason, { reason: UnclearReason; value: number; count: number }>();
   let thrown: { gameId: string; ply: number } | undefined;
   for (const g of games) {
     for (const s of g.slips) {
       if (!toldHere(s)) continue;
-      const kind = kindOf(s, g.told.get(s.ply) ?? 'untold', g.you, g.rating);
+      const kind = kindOf(s, g.told.get(s.ply) ?? 'untold', g.you, g.rating, g.told.prev?.get(s.ply));
       const p = sum.get(kind) ?? { kind, value: 0, count: 0 };
       p.value += s.value;
       p.count++;
       sum.set(kind, p);
       if (kind === 'thrown' && !thrown) thrown = { gameId: g.id, ply: s.ply };
+      const reason = kind === 'unclear' ? g.told.why?.get(s.ply) : undefined;
+      if (reason) {
+        const w = why.get(reason) ?? { reason, value: 0, count: 0 };
+        w.value += s.value;
+        w.count++;
+        why.set(reason, w);
+      }
     }
   }
+  const unclear = sum.get('unclear');
+  if (unclear && why.size) unclear.why = [...why.values()].sort((a, b) => b.value - a.value);
   return { parts: KINDS.filter((k) => sum.has(k)).map((k) => sum.get(k)!), ...(thrown ? { thrown } : {}) };
 }
 
@@ -430,7 +582,7 @@ export function agreement(moments: readonly { kind: SlipKind; how?: Mechanism | 
  * your usual rating (the median of the games' ratings: a game without yours in it is judged at it).
  */
 export function kindsOver(
-  games: readonly { game: Pick<StoredGame, 'id' | 'userColor' | 'whiteElo' | 'blackElo' | 'source' | 'thinking'>; points: Pick<GamePoints, 'slips'>; told: ReadonlyMap<number, Mechanism | 'untold'> }[],
+  games: readonly { game: Pick<StoredGame, 'id' | 'userColor' | 'whiteElo' | 'blackElo' | 'source' | 'thinking'>; points: Pick<GamePoints, 'slips'>; told: ToldSlips }[],
   cardOf: (id: string) => Pick<TacticCard, 'reason' | 'game'> | undefined,
 ): ReturnType<typeof middlegameSplit> & { agreement: { agree: number; tagged: number }; rating?: number } {
   const ratings = games.map((g) => ratingIn(g.game)).filter((r): r is number => r !== undefined).sort((a, b) => a - b);
@@ -447,7 +599,7 @@ export function kindsOver(
       const thought = g.thinking?.[String(s.ply)];
       const card = cardOf(`g:${g.id}:${s.ply}`);
       const tag = tagKind({ ...(thought?.reason && !thought.dropped ? { why: thought.reason } : {}), ...(card?.reason ? { miss: card.reason } : {}), ...(card?.game?.kind ? { card: card.game.kind } : {}) });
-      moments.push({ kind: kindOf(s, how, g.userColor, rating), how, ...(tag ? { tag } : {}) });
+      moments.push({ kind: kindOf(s, how, g.userColor, rating, told.prev?.get(s.ply)), how, ...(tag ? { tag } : {}) });
     }
   }
   return { ...middlegameSplit(rows), agreement: agreement(moments), ...(usual !== undefined ? { rating: usual } : {}) };

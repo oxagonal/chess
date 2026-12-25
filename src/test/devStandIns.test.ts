@@ -18,7 +18,7 @@ import { matchStructure } from '../lib/structureSearch';
 import { structureFileOf, type StructureFile } from '../lib/otbExplorer';
 import { outcomeOf, type TbAnswer } from '../lib/endgame';
 import { gamePoints, replayOf } from '../lib/winback';
-import { kindsOver, tellGameSlips } from '../lib/slipKinds';
+import { kindsOver, settle, tellGameSlips } from '../lib/slipKinds';
 import { parseLichessGame, type LichessGameJson } from '../lib/importers/lichess';
 import { parseChessComGame, type ChessComGameJson } from '../lib/importers/chesscom';
 import { puzzleStart } from '../lib/puzzle';
@@ -101,6 +101,14 @@ describe('the made-up games', () => {
     for (const r of rows) r.g.mistakes.forEach((ply, i) => r.g.kinds?.[i] && r.g.kinds[i] !== 'thrown' && expect(r.told.get(ply), `${r.g.game.id} ${ply}`).toBe(r.g.kinds[i]));
     expect(k.agreement).toEqual({ agree: 7, tagged: 10 });
     expect(k.thrown?.gameId).toBe(yourGames().games[2].game.id);
+    expect(k.parts.find((p) => p.kind === 'unclear')?.why).toEqual([expect.objectContaining({ reason: 'later', count: 1 })]);
+    // The pawn-sized one: their first reply takes a pawn, and that's all its line loses.
+    const r = rows.find((x) => x.g.rules?.includes('pawn'))!;
+    const ply = r.g.mistakes[r.g.rules!.indexOf('pawn')];
+    const replay = replayOf(r.game);
+    const before = replay.positions[ply];
+    const lost = settle(before, [replay.ucis[ply], ...replay.review!.lines![ply + 1]!], before.turn)!.material - settle(before, [], before.turn)!.material;
+    expect([lost, r.told.get(ply)]).toEqual([-1, 'allowed']);
   });
 
   it('the puzzles play', () => {

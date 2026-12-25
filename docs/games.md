@@ -165,31 +165,74 @@ Downloading your games, and reviewing them.
   and its material (pawn 1, knight and bishop 3, rook 5, queen 9) is compared with yours before the exchange in
   progress: when their last move took something, the material before that run of captures on the square, so taking
   back isn't "winning" a piece. A mate within six moves, in the line or by the evaluation, counts as a line that mates.
-  Two points (or a mate) is the line, the same one the review uses to call a missed tactic real.
-  - *Allowed their tactic*: the two lines end 2 points or more apart, yours loses 2 or more, the better one doesn't
-    win 2 itself, and your move was quiet. Fix: a blunder check before each move (their checks, captures and
-    threats), with *Solve again*, your game mistakes, among them the "How could they punish…?" positions.
+  Two points (or a mate) is the line, the same one the review uses to call a missed tactic real; a pawn is enough
+  when it goes at once (below). The rules were checked against real games judged by hand (**Checked on real
+  games**, below).
+  - *Allowed their tactic*: the two lines end 2 points or more apart, yours loses 2 or more, and your move didn't
+    start a line of its own (below). Fix: a blunder check before each move (their checks, captures and threats), with
+    *Solve again*, your game mistakes, among them the "How could they punish…?" positions.
   - *Missed your tactic*: the lines 2 or more apart, the better line wins 2 or more (or mates) while yours loses
     less than 2, and the better move was forcing (a check, a capture, a promotion, or a threat: a piece of theirs
     newly attacked that's undefended or worth more than its attacker, or mate in one threatened) and stood out, 10
     points of win chance above the second-best move (when that isn't stored, it isn't asked, as in the review's missed
-    tactics). Fix: *Tactics*.
-  - *Miscalculated*: your line loses 2 or more and your move was forcing: you went into a forcing line and it failed.
-    Taking back what they just took doesn't count as forcing (it's the expected move): a slip right after it is
-    *allowed*. Fix: *Tactics*, writing the line out first (Write the line first, on by default; the row says so if
-    it's off).
-  - *Positional*: the two lines come to within a pawn of each other, the better move was quiet (not forcing) and the
-    second-best was within 10 points of it: other moves were about as good, and the evaluation sank without a
-    tactic. Fix: *Positional*.
-  - *Thrown win*: you were clearly winning for your rating and the move took at least half your edge over a level
-    game, whatever the mechanism. Fix: *Play it out*, the newest one played out against Stockfish from your game's
-    position (Positional's play-out, which asks you to convert it from a winning position).
-  - *Unclear*: everything else, unlabeled rather than forced: the lines a pawn apart, a quiet better move that stood
-    out (a cost that only shows later, through a tactic past the line), a quiet move that both missed a win and lost
-    material, a better move that won material quietly or wasn't the only one, no second-best score to say other
-    moves were as good.
+    tactics). Two ways to win count too: the second-best about as good, but your move a big slip (10 points or more)
+    below that one as well, so you missed both. Fix: *Tactics*.
+  - *Miscalculated*: your line loses 2 or more and your move started a line: a capture (not taking back what they
+    just took, the expected move), a check or a promotion. A quiet threat whose line fails is *allowed*: what went
+    wrong was their reply, not a line you chose. Fix: *Tactics*, writing the line out first (Write the line first, on
+    by default; the row says so if it's off).
+  - A quiet move that both missed a win and lost material is told by the bigger side: *missed* if the better line won
+    more than yours lost, else *allowed*.
+  - **A pawn-sized tactic**: when the lines are only a pawn apart, it's a tactic if the pawn goes at once: their first
+    reply takes it (*allowed*, or *miscalculated* when your move started a line), or your better move takes it
+    (*missed*). A pawn that falls later is left to the slow-squeeze rule.
+  - *Positional*: no material between the lines (within a pawn of each other), the slip under 30 points of win
+    chance (twice Lichess's blunder of 15; near level about 3.7 pawns), the better move quiet and others about as good
+    (the second-best within 10 points): the evaluation sank without a tactic. Quiet here takes in a pawn break that
+    attacks a piece (no capture, check or mate threat) and taking back another way (your move and the better one both
+    retake on the square they just took on: which recapture is a positional choice). A single pawn lost to a slow
+    squeeze is positional too: the lines a pawn apart, your line a pawn down only from its fifth ply on (your move the
+    first), the better move quiet and winning nothing. Not when it's a perpetual check: level after your move, with
+    their line all checks. Fix: *Positional*.
+  - *Thrown win*: you were clearly winning for your rating, before their last move as well, and the move took at
+    least half your edge over a level game, whatever the mechanism. A position that became winning only because they
+    had just blundered isn't a won position thrown away: it's their mistake left unpunished, told by its mechanism
+    (usually *missed*). Fix: *Play it out*, the newest one played out against Stockfish from your game's position
+    (Positional's play-out, which asks you to convert it from a winning position).
+  - *Unclear*: everything else, unlabeled rather than forced, each with its reason, shown on the Unclear row (its
+    share of the points, biggest first; hover it for what each means): *a forcing move, nothing won* (no material
+    between the lines and the better move a check, a capture or a piece's threat: a tactic past the lines, or a
+    forcing positional move); *a pawn's worth* (the lines a pawn apart, the pawn not going at once, and not a slow
+    squeeze); *a quiet move that stood out* (no material between the lines, a quiet better move 10 points or more
+    above the second-best: a positional miss or a tactic past the lines); *a cost that shows later* (no material
+    between the lines, but 30 points of win chance or more); *a quiet win* (the better move won material, but
+    quietly); *mixed signals* (the lines apart by a little of each); *not the only win* (the better move won material
+    by force, another was about as good, and yours wasn't a big slip below that one); *a perpetual check*; *no
+    second-best score*.
   - *No engine line*: slips with no line to tell from (a review from before lines were kept, a line that doesn't
     play from the position), striped gray. *Re-analyze* in a game's computer review tells them.
+  **Checked on real games**: 60 Lichess club games (1400–2100, blitz and rapid), reviewed the way the app's background
+  review does (Stockfish 19 lite, depth 10, two lines, the best line's first 12 moves kept), gave 254 middlegame slips
+  from both sides; 85 of them were judged by hand with Stockfish at depth 20. The first rules labeled 46 of the 85
+  right (left unclear counts as not right), with unclear 48% of the slips; these label 67, with unclear 32%: allowed
+  27 of 28 right, missed 15 of 19, miscalculated 6 of 7, thrown wins 3 of 3, positional 15 of 16. What moved it: a
+  thrown win needing the win before their last move (in 9 of 15 judged ones, the "win" was their blunder just
+  before, missed), miscalculated only for a capture, check or promotion (5 of the quiet-threat ones were really
+  allowed), the pawn that goes at once (7 of 8 right), the bigger side, the perpetual, two ways to win, pawn breaks,
+  taking back another way and the slow squeeze. Of the 169 slips outside the judged ones, 8 are labeled differently
+  from the rules that test recommended (all but the last four of those): checked at depth 20, five of the eight were
+  slips and are labeled right, three weren't slips at all.
+  Tried and left out, as the judged games went against them: reading a pawn-sized slip as a tactic by its cost (15
+  points or more: of three more labels, all wrong); carrying their line on along the game where the game played its
+  moves, joining the line stored at a later move (4 judged slips worse, 1 better: the better move's line can't be
+  carried on, so the two lines no longer compare like for like); a quiet move that stood out as positional (none of
+  three judged was: two weren't slips at depth 20, one a lost endgame); taking back counted as quiet whatever your
+  move (two of four wrong: not taking back at all is a tactical slip). On 400 more Lichess games (June 2024, both
+  players 1500–2100, each from both sides) unclear went from 42% of the middlegame's points to 28%: forcing moves with
+  nothing won 9%, a pawn's worth 7%, quiet moves that stood out 3%, costs that show later 3%, the rest under 3% each;
+  thrown wins from 14% to 5%. To count them on your own games: `npx tsx scripts/slipReasons.ts backup.json` (a backup
+  from Settings: your last 200 analyzed games, as the panel; `--all` for every game, `--show <kind or reason>` for
+  examples with their positions and lines; with no file, the sample profile).
   **The thrown win overrides the others** in the bar, rather than sitting beside them: a slip from a won position
   costs a result, not an edge, and the job there is different (take away their counterplay, trade, don't hurry), so
   it's its own fix; overriding also keeps the parts adding up to the middlegame's points (beside, every thrown win
@@ -228,13 +271,14 @@ Downloading your games, and reviewing them.
   how the game went). The review's reason comes first, else the puzzle's. Over the middlegame moments you tagged so, a
   thrown win by its mechanism, those with no line left out and unclear ones counted as not agreeing, the panel says
   quietly "Matches your own tags on 7 of 10 moments", once there are 10 (fewer, and one moment moves it by more than
-  ten points). On the sample profile it's 7 of 10 (the made-up review makes its slips one of each kind, and one with no
-  line; three of the tags disagree on purpose).
+  ten points). On the sample profile it's 7 of 10 (the made-up review makes its slips one of each kind, an allowed one
+  pawn-sized, and one with no line; three of the tags disagree on purpose).
   **Timing** (`npx tsx scripts/bench/slipKinds.ts`: 200 made-up games with a line in every position, about four of
   your slips in each middlegame, 100 runs, nothing cached): the panel's work over 200 games went from 95 ms to 116 ms
-  (the median), telling the slips 16 ms of it; replaying the games' moves is most of both (97 ms). The slips are told
-  from the same replay as the game's points, and both are kept until its review changes, so that's the first showing
-  only.
+  (the median), telling the slips 16 ms of it; replaying the games' moves is most of both (97 ms). The rules checked
+  on real games add about 1 ms to telling the slips (24 to 25 ms, the old rules and the new run in turn in one process
+  on a shared machine, where the panel's work came to 190 and 193 ms). The slips are told from the same replay as the
+  game's points, and both are kept until its review changes, so that's the first showing only.
 
 - **A better move first** — the review asks at each mistake you haven't looked at yet for a better move before its
   questions: one try on the board (Stockfish's lines are hidden meanwhile; *Show it* skips). The engine's move, or one
