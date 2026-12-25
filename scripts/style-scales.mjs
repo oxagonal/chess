@@ -118,12 +118,19 @@ export function declarations(css) {
   const flush = (end) => {
     const top = stack[stack.length - 1];
     if (!top || top.isRules) return;
-    const raw = css.slice(segStart, end);
+    // (Past the comments before it: "/* why */ color: …".)
+    let from = segStart;
+    for (;;) {
+      while (from < end && /\s/.test(css[from])) from++;
+      if (css.startsWith('/*', from)) from = css.indexOf('*/', from + 2) + 2;
+      else break;
+    }
+    const raw = css.slice(from, end);
     const colon = indexOutside(raw, ':');
     if (colon < 0) return;
     const prop = raw.slice(0, colon).trim();
     if (!/^-{0,2}[a-zA-Z][\w-]*$/.test(prop)) return;
-    let vs = segStart + colon + 1;
+    let vs = from + colon + 1;
     let ve = end;
     while (vs < ve && /\s/.test(css[vs])) vs++;
     while (ve > vs && /\s/.test(css[ve - 1])) ve--;

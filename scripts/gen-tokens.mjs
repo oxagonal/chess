@@ -50,6 +50,18 @@ export const RULES = {
   // validator for adjacent pairs). Charts where any two colors can touch (the lines map) use chart-1, 4 and 5 only,
   // the triple that passes for all pairs, and gray for the rest.
   chart: { l: 0.665, slots: [[250, 0.13], [50, 0.15], [178, 0.115], [85, 0.14], [352, 0.15], [140, 0.15], [295, 0.14], [25, 0.16]] },
+  // Fixed colors with a meaning of their own, the same at any contrast. Grays between the surfaces and the text
+  // (strokes, swatches, legends, the evaluation bar), on the base hue and named by their OKLCH lightness.
+  grays: [34, 40, 46, 52, 57, 62, 79, 85, 90],
+  // Move glyphs, in the colors players know from Lichess and Chess.com.
+  glyphs: { brilliant: '#2fc2a5', good: '#7cc35a', interesting: '#d97fe2', dubious: '#62b5ea', only: '#a9c4e8', inaccuracy: '#e6c35c' },
+  // The Repertoire views' own colors (memory, coverage, results), and the tags that tell the builder's panes, the
+  // explorer's sources and the kinds of work apart.
+  views: { memory: '#3fae52', coverage: '#338ced', results: '#d05ea8' },
+  tags: { gold: '#e2b13c', sky: '#6fa8dc', coral: '#e05a4f', violet: '#9f86f0' },
+  // A board drawn in a preview (its light and dark squares, the green of its arrows' labels); Chessable's blue for its mark.
+  board: { light: '#e8d8b4', dark: '#b9a27c', arrow: '#1f8a2b' },
+  brands: { chessable: '#034fdf' },
 };
 
 const neutralC = (L) => Math.max(0.002, INPUT.base.peakC - Math.abs(L - INPUT.base.peakL) * INPUT.base.fade);
@@ -142,6 +154,13 @@ export function generate(contrast = INPUT.contrast) {
         ...Object.fromEntries(RULES.chart.slots.map(([h, c], i) => [`chart-${i + 1}`, C.oklch(RULES.chart.l, c, h)])),
       },
     ],
+    ['Grays between the surfaces and the text, named by lightness: strokes, swatches, legends.', Object.fromEntries(RULES.grays.map((l) => [`gray-${l}`, gray(l / 100)]))],
+    ['Move glyphs, in the colors players know.', Object.fromEntries(Object.entries(RULES.glyphs).map(([n, v]) => [`glyph-${n}`, v]))],
+    [
+      'The Repertoire views\' colors; tags for the builder\'s panes, the explorer\'s sources, kinds of work.',
+      { ...Object.fromEntries(Object.entries(RULES.views).map(([n, v]) => [`v-${n}`, v])), ...Object.fromEntries(Object.entries(RULES.tags).map(([n, v]) => [`tag-${n}`, v])) },
+    ],
+    ['A board in a preview; Chessable\'s blue for its mark.', { ...Object.fromEntries(Object.entries(RULES.board).map(([n, v]) => [`board-${n}`, v])), ...RULES.brands }],
   ];
   return groups;
 }
