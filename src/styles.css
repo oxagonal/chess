@@ -9,13 +9,13 @@
   --border: #34312d;
   --border-soft: #2b2926;
   --text: #ebe8e4;
-  --muted: #9a958e;
-  --faint: #6f6a64;
+  --muted: #a39e97;
+  --faint: #948e87;
   --accent: #74b95a;
   --accent-strong: #5fa346;
-  --accent2: #4a90d9;
+  --accent2: #5b9be0;
   --warn: #e8a13c;
-  --bad: #e05a55;
+  --bad: #ea6762;
   --good: #74b95a;
   --mine: #8fd177;
   --theirs: #93b9e8;
@@ -39,6 +39,7 @@ body {
   background-attachment: fixed;
   color: var(--text);
   font: 14px/1.5 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', sans-serif;
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
 }
 a { color: var(--accent2); text-decoration: none; }
@@ -150,7 +151,9 @@ code { background: var(--panel2); padding: 1px 5px; border-radius: 4px; }
   .hide-md { display: none !important; }
   .show-md { display: block; }
 }
-.mono { font-family: ui-monospace, 'Cascadia Mono', SFMono-Regular, Menlo, Consolas, monospace; }
+/* Same-width digits where numbers line up (clocks, evaluations, counts), without a monospace font. Not on moves:
+   Inter's tabular setting also widens the hyphen, which spaces out O-O. */
+.mono, .evalbox, .kbd, .evalgraph .graph-label, .strip-clock, .ml-num, .mt-num, .week-dot, .stat .v, .wb-big, .wb-chip, .wb-axis, .puzzle-clock, .block-tally, .combo-n, .today-time, .chart-max, .map-row-count, .map-row-ready, .engine-line-eval, .engine-top-eval, .eval-chip, .score-value, .readiness-num, table.data td, .num, .pt-clock, .eg-clock, .answer-clock-time { font-variant-numeric: tabular-nums; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
 .grid2 > .panel + .panel, .study-cards > .panel + .panel, .home-main > .panel + .panel, .home-side > .panel + .panel { margin-top: 0; }
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
@@ -376,7 +379,16 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .mg-notes { --below-board: 150px; }
 .board-wrap { position: relative; width: 100%; border-radius: 6px; transition: box-shadow .15s; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(0, 0, 0, 0.5); }
 .board-wrap .cg-wrap-host { width: 100%; aspect-ratio: 1 / 1; border-radius: 6px; overflow: hidden; }
-.board-wrap.flash-good { box-shadow: 0 0 0 4px var(--good), 0 10px 30px rgba(0, 0, 0, 0.45); }
+.board-wrap.flash-good { box-shadow: 0 0 0 4px var(--good), 0 10px 30px rgba(0, 0, 0, 0.45); animation: flash-good-ring 0.24s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.board-wrap.flash-good cg-board square.last-move { background-color: rgba(116, 185, 90, 0.55); }
+@keyframes flash-good-ring {
+  0% { box-shadow: 0 0 0 0 rgba(116, 185, 90, 0.9), 0 10px 30px rgba(0, 0, 0, 0.45); }
+  55% { box-shadow: 0 0 0 5px rgba(116, 185, 90, 0.95), 0 10px 30px rgba(0, 0, 0, 0.45); }
+  100% { box-shadow: 0 0 0 4px var(--good), 0 10px 30px rgba(0, 0, 0, 0.45); }
+}
+/* The board's last move and picked-up square in the app's green, not chessground's lime. */
+cg-board square.last-move { background-color: rgba(116, 185, 90, 0.48); }
+cg-board square.selected { background-color: rgba(116, 185, 90, 0.5); }
 .board-wrap.flash-bad { box-shadow: 0 0 0 4px var(--bad), 0 10px 30px rgba(0, 0, 0, 0.45); }
 .board-wrap.flash-hint { box-shadow: 0 0 0 4px var(--warn), 0 10px 30px rgba(0, 0, 0, 0.45); }
 .cg-wrap coords { font-size: 10px; font-weight: 700; }
@@ -402,10 +414,10 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 /* A run's combo: clean solves in a row, filling toward the next miss given back. */
 .combo { display: flex; flex-direction: column; gap: 3px; }
 .combo-row { display: flex; align-items: baseline; gap: 8px; min-height: 17px; }
-.combo-n { color: #9ccc3c; font-size: 14px; }
+.combo-n { color: var(--accent); font-size: 14px; }
 .combo-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .combo-bar { height: 6px; border-radius: 3px; background: var(--panel2); overflow: hidden; }
-.combo-bar > span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #629924, #9ccc3c); transition: width 0.3s ease; }
+.combo-bar > span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent-strong), var(--accent)); transition: width 0.3s ease; }
 /* A run's misses left: three dots, a missed one hollow. */
 .run-lives { display: inline-flex; gap: 4px; flex: none; align-items: center; }
 .run-lives > span { width: 9px; height: 9px; border-radius: 50%; background: var(--bad, #c0504d); }
@@ -475,7 +487,7 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .line .num:first-child { margin-left: 0; }
 .mv { padding: 2px 6px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: background .1s; }
 .mv:hover { background: var(--panel3); }
-.mv.current { background: var(--accent2); color: #fff; }
+.mv.current { background: var(--accent-strong); color: #fff; }
 .mv.out { color: var(--muted); font-style: italic; }
 .mv.deviation { outline: 2px solid var(--bad); }
 .mv.book { color: var(--mine); }
@@ -567,7 +579,7 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
   min-width: 52px;
   padding: 2px 6px;
   border-radius: 5px;
-  font-family: ui-monospace, 'Cascadia Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   font-weight: 600;
   text-align: center;
@@ -591,7 +603,7 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 .feedback.show { background: #1a2836; border-color: #2f4d6b; }
 .feedback.info { background: #1a2836; border-color: #2f4d6b; }
 
-.kbd { font-family: ui-monospace, monospace; font-size: 11px; padding: 1px 5px; border: 1px solid var(--border); border-radius: 3px; color: var(--muted); }
+.kbd { font-variant-numeric: tabular-nums; font-size: 11px; padding: 1px 5px; border: 1px solid var(--border); border-radius: 3px; color: var(--muted); }
 .bar { display: inline-block; height: 8px; background: var(--accent2); border-radius: 2px; vertical-align: middle; }
 .list-actions { display: flex; gap: 4px; }
 .hero {
@@ -1009,9 +1021,9 @@ button.linklike.cc-name { color: var(--text); font-weight: 650; }
 .mg-paste textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 13px; }
 /* A model game's notes and variations (#/model/<id>/notes): the game as a book writes it. */
 .mg-text { line-height: 1.75; overflow-wrap: anywhere; }
-.mg-move { font-family: ui-monospace, 'Cascadia Mono', SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; padding: 0 2px; border-radius: 4px; color: var(--text); }
+.mg-move { font-size: 13.5px; padding: 0 2px; border-radius: 4px; color: var(--text); }
 .mg-move.yours { font-weight: 650; }
-.mg-move.current { background: var(--accent2); color: #fff; }
+.mg-move.current { background: var(--accent-strong); color: #fff; }
 .mg-text-note { margin: 2px 0 6px; color: var(--muted); white-space: pre-wrap; line-height: 1.45; }
 .mg-vars { margin: 2px 0 6px 12px; padding-left: 8px; border-left: 2px solid var(--border); }
 .mg-var.open > .linklike.mono { background: var(--panel3); border-radius: 4px; }
@@ -1413,7 +1425,7 @@ button.chip.on-purpose { background: rgba(116, 185, 90, 0.16); color: var(--good
 .evalgraph { width: 100%; height: 90px; margin-top: 10px; border-radius: 6px; cursor: pointer; display: block; }
 .evalgraph.still { cursor: default; }
 .evalgraph .graph-dot { cursor: pointer; }
-.evalgraph .graph-label { font-size: 11px; font-weight: 600; font-family: ui-monospace, 'Cascadia Mono', SFMono-Regular, Menlo, Consolas, monospace; pointer-events: none; }
+.evalgraph .graph-label { font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; pointer-events: none; }
 .swing { width: 100%; justify-content: flex-start; text-align: left; gap: 10px; padding: 8px 10px; white-space: normal; }
 .swing.active { border-color: var(--accent2); }
 .swing-glyph { font-weight: 800; min-width: 26px; text-align: center; border-radius: 6px; padding: 2px 4px; background: var(--panel3); }
@@ -1704,7 +1716,7 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
 .ml-num { color: var(--faint); font-size: 12.5px; text-align: right; padding: 4px 10px 4px 0; background: var(--panel2); border-bottom: 1px solid var(--bg2); }
 .ml-move { padding: 4px 10px; cursor: pointer; font-weight: 600; border-bottom: 1px solid var(--bg2); border-radius: 0; }
 .ml-move:hover { background: var(--panel3); }
-.ml-move.current { background: var(--accent2); color: #fff; }
+.ml-move.current { background: var(--accent-strong); color: #fff; }
 .ml-move.out { color: var(--muted); font-style: italic; }
 .ml-move.ml-empty { color: var(--faint); cursor: default; font-weight: 400; }
 .ml-move.ml-empty:hover { background: none; }
@@ -1805,7 +1817,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .iv-move { padding: 1px 4px; border-radius: 4px; cursor: pointer; }
 .iv-move:hover { background: var(--panel3); }
 .iv-move.main { font-weight: 700; }
-.iv-move.current { background: var(--accent2); color: #fff; }
+.iv-move.current { background: var(--accent-strong); color: #fff; }
 .iv-move.out { color: var(--muted); font-style: italic; }
 .iv-var { color: var(--muted); }
 .iv-var .iv-move { font-weight: 500; }
@@ -1828,7 +1840,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .rejoin-note { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border-soft); font-size: 13.5px; }
 .rejoin-note b:first-child { color: var(--mine); }
 /* A line you're trying: a side line under the row where it leaves the game. */
-.review-moves .ml-side .mv.current, .ml-inline .mv.current { background: var(--accent2); color: #fff; border-radius: 4px; }
+.review-moves .ml-side .mv.current, .ml-inline .mv.current { background: var(--accent-strong); color: #fff; border-radius: 4px; }
 /* Annotation symbols, colored like Lichess (the move takes the symbol's color). */
 .ml-move.g-brilliant, .ml-side .mv.g-brilliant, .ml-inline .mv.g-brilliant, .anno-glyph.g-brilliant { color: #2fc2a5; }
 .ml-move.g-good, .ml-side .mv.g-good, .ml-inline .mv.g-good, .anno-glyph.g-good { color: #7cc35a; }
@@ -1875,7 +1887,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .strip-dot.white { background: #ece9e5; }
 .strip-dot.black { background: #111; }
 .strip-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.strip-clock { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; padding: 1px 7px; border-radius: 4px; background: var(--bg2); }
+.strip-clock { font-variant-numeric: tabular-nums; font-weight: 700; padding: 1px 7px; border-radius: 4px; background: var(--bg2); }
 .player-strip.to-move .strip-clock { background: var(--accent-strong); color: #fff; }
 /* The eval beside a move (Lichess-style). */
 .ml-move:has(.ml-extra) { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
@@ -1917,7 +1929,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .san-fig { white-space: nowrap; }
 .panel, .dv-groupview, .feedback { --icon-cut: var(--panel); }
 .ps-tab { --icon-cut: var(--bg); }
-.ml-move.current, .iv-move.current, .mv.current { --icon-cut: var(--accent2); }
+.ml-move.current, .iv-move.current, .mv.current { --icon-cut: var(--accent-strong); }
 /* The line's moves as Chess.com's apps show them (MoveStrip): a wheel you turn, the move in the middle
    being the position on the board (boxed); it snaps to a move when you let go. A thin column beside a
    smaller board, a row under a full-size one; slim icon buttons beside it. */
@@ -1930,7 +1942,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   color: var(--muted); font-size: 14px; font-weight: 650; white-space: nowrap;
 }
 .mstrip .ms-item:hover:not(:disabled) { background: var(--panel2); }
-.mstrip .ms-item.current { background: var(--panel3); color: var(--text); box-shadow: inset 0 -2px 0 var(--muted); --icon-cut: var(--panel3); }
+.mstrip .ms-item.current { background: var(--panel3); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); --icon-cut: var(--panel3); }
 .mstrip .ms-num { flex: none; color: var(--faint); font-weight: 500; }
 /* ⌃ ⌄ (‹ ›) at the strip's ends: one move back or on (back from the first move: the starting position). */
 .mstrip .ms-chev { flex: none; min-height: 0; padding: 0; justify-content: center; align-items: center; background: transparent; border-color: transparent; border-radius: 0; color: var(--text); }
@@ -2528,7 +2540,7 @@ button.whys-step.on { background: var(--accent-strong); border-color: var(--acce
 .mt-num { color: var(--faint); margin: 0 3px 0 6px; font-variant-numeric: tabular-nums; font-size: 12.5px; }
 .mt-move { background: none; border: none; padding: 1px 4px; border-radius: 4px; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; min-height: 0; }
 .mt-move:hover { background: var(--panel3); }
-.mt-move.current { background: #4a90d9; color: #fff; }
+.mt-move.current { background: var(--accent-strong); color: #fff; }
 .mt-game { color: var(--faint); font-weight: 500; }
 .mt-solution { color: var(--good); }
 .mt-mine { color: var(--text); }
@@ -3727,7 +3739,9 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .fs-kicker > h3 { margin: 0; font-size: 12.5px; color: var(--muted); font-weight: 650; }
 .fs-say { position: relative; padding: 9px 12px 9px 14px; border-radius: 10px; background: var(--panel2); box-shadow: inset 3px 0 0 var(--border); font-size: 14.5px; line-height: 1.42; }
 .fs-say.info { background: #1a2836; box-shadow: inset 3px 0 0 #3f75ad; }
-.fs-say.good { background: #1d2c18; box-shadow: inset 3px 0 0 var(--good); }
+.fs-say.good { background: #1d2c18; box-shadow: inset 3px 0 0 var(--good); transform-origin: left center; animation: say-good-pop 0.24s cubic-bezier(0.3, 1.4, 0.6, 1) both; }
+@keyframes say-good-pop { 0% { transform: scale(0.97); opacity: 0.55; } 60% { transform: scale(1.025); opacity: 1; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .board-wrap.flash-good, .fs-say.good { animation: none; } }
 .fs-say.bad { background: #311b1b; box-shadow: inset 3px 0 0 var(--bad); }
 .fs-say.hint { background: #31271a; box-shadow: inset 3px 0 0 var(--warn); }
 .fs-main { flex: none; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

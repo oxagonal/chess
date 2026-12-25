@@ -60,8 +60,8 @@ const RECENT = 200;
 const BUCKET: Record<Bucket, { label: string; color: string }> = {
   middlegame: { label: 'Middlegame', color: 'var(--warn)' },
   // (Quiet cool tones beside the middlegame's warm family, so it reads as one thing.)
-  endgame: { label: 'Endgames', color: '#5d84ac' },
-  clock: { label: 'Under 10 s', color: '#6ba4a7' },
+  endgame: { label: 'Endgames', color: '#346eac' },
+  clock: { label: 'Under 10 s', color: '#a583cc' },
   opening: { label: 'Opening', color: '#8a8580' },
 };
 
