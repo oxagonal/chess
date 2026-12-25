@@ -63,6 +63,13 @@ src/
                   scripts/gen-tokens.mjs, then the scale tokens, written by scripts/scale-codemod.mjs (below)
 ```
 
+### The link's preview card
+
+A text or a post that has the site's link shows a card: the `og:` tags in `index.html` and the picture
+`public/share.jpg` (1200×630). When the look changes, redraw the picture from fresh phone screenshots with
+`scripts/share-card.cjs` (the two commands are at its top). Every page has the same card: the part of an address after
+`#` never reaches the server. Messaging apps keep a card they've already fetched for a while.
+
 ### Adding a tab (e.g. engine-powered game review)
 
 Tabs are registered in the `TABS` array in `src/App.tsx`; add a page component under `src/pages` and an
