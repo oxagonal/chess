@@ -278,7 +278,7 @@ export function ChoicesReview({
           {error && <div className="muted small">{error}</div>}
           <div className="how-row">
             <HowCounted label="How are these weighed?">
-              <b>At your level</b>: your expected score with the move against {level} (Settings → rating and speeds). For your own moves it follows your
+              <b>At your level</b>: your expected score with the move against {level} (Settings → Training: your rating and speeds). For your own moves it follows your
               lines after it: your moves as often as you play each, their replies as often as the database has them, and the database's result where your
               lines end or get rarer than your goal. A result from few games is pulled toward the position's average, so a move tried four times can't
               look like a sure win. <b>Engine</b>: how much the move gives up against the engine's best here, by Lichess's cloud analysis (a tenth of a

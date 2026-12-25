@@ -33,7 +33,7 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   `node scripts/bench-players.cjs` (synthetic games, no real player's; `--count-runs 100` times the first
   count). Each explorer pane remembers its tab
   (Lichess, Masters, My games, Players) on this device.
-- **YouTube videos** (Settings → YouTube videos) — videos about the position on the board, in the builder's
+- **YouTube videos** (Settings → Videos) — videos about the position on the board, in the builder's
   *Videos* pane (on a computer, add it from a pane's **+**; on a phone, the *Videos* tab, worked out only while it's open) and on each structure's card in Positional, from
   YouTube channels you choose, read with YouTube's official Data API v3. Signed in with Lichess, nothing
   more is needed: the finder uses **Tabiya's shared key**, through the site's server (`/api/yt/…`, a
@@ -52,7 +52,7 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   synced or put in backups. Where the shared key isn't set up (the server answers 503, or a copy of the
   site without the Worker), Settings and the finder say to add your own key. Nothing is downloaded or
   scraped from YouTube: the videos play in YouTube's embedded player. Before the first update you agree to the YouTube Terms of
-  Service and the finder's privacy note (Settings → YouTube videos → *Privacy and YouTube's terms*, also
+  Service and the finder's privacy note (Settings → Videos → *Privacy and YouTube's terms*, also
   linked under the finder, which names YouTube as the source), as YouTube's developer policies ask.
   The index keeps each video's title, a shortened description, tags, chapters (the timestamps in its
   description, "12:30 Sicilian Four Knights"), length and the game links in its description, on each device
@@ -99,14 +99,14 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   API gives is shown, following its branding guidelines
   (developers.google.com/youtube/terms/branding-guidelines). Tabiya is useful without YouTube, so it shows
   the YouTube logo (not "developed with YouTube") next to the feature: at the top of the finder, in the
-  tagging view, and in Settings → YouTube videos (the channels there come from the API), linked to YouTube
+  tagging view, and in Settings → Videos (the channels there come from the API), linked to YouTube
   as the guidelines require. It's the "Full Color" logo for dark backgrounds from YouTube's own download
   (brand.youtube), shown 20px tall (the guidelines' minimum for Data API clients), with clear space around
   it at least the size of the triangle in its icon (9px), on the app's solid background, never recolored or
   otherwise changed, and never the most prominent thing on the page. No stable Google-hosted address serves
   the logo on its own (only zip downloads), so the PNG ships with the app (`src/assets/youtube/`, cut to its
   edges and resized, which the guidelines allow); it's YouTube's trademark, not covered by Tabiya's license
-  (Settings → About & credits says so).
+  (Settings → Data → About & credits says so).
 - **Danya's speedruns, by opening** — the finder also reads the [Naroditsky Speedrun Opening
   Index](https://ookinizay.github.io/openings.html), a fan's table of the openings in five of his series
   (Sensei, Back to 3000, Masterclass, Top Gun, Beginner to Master: about 475 games, written down by hand,
@@ -171,7 +171,7 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
 
 | Source | Notes |
 | --- | --- |
-| **Lichess games at your rating** (default) | Lichess's own explorer (`explorer.lichess.org`), its counts of all its games: it needs **Settings → Connections → Connect Lichess** (Lichess requires a login for the explorer since 2026; no permissions are requested). When it can't answer, our own count of Lichess's open database stands in (`gamesdb/LICHESS.md`: every game of the latest month, about 95 million, every rating band and speed, on a few static Cloudflare sites rebuilt monthly by a GitHub workflow): in the minute Lichess makes us wait after a 429 (every request waiting then that our count has is answered at once, so a coverage run keeps going), when Lichess isn't reachable, or without a Lichess login. Its answers say so under the table (*From our own count of Lichess's games of …*), aren't cached, and give way to Lichess's own counts once the wait is over. Positions it doesn't have (fewer than 3 games in the month, or past move 15) and the *List* view's example games wait for Lichess. Filtered by rating band(s) and time controls. Requests go one at a time, per Lichess API etiquette, with a gap between them learned from its answers: after an HTTP 429 the whole queue waits the full minute Lichess asks for (even across a reload), then goes slower (the gap doubled, never back below a quarter above the gap that was refused), and narrows again slowly while requests go through; the gap is kept on the device, so the next visit starts at a pace Lichess took (`src/lib/pacer.ts`). Answers are cached in IndexedDB: what's on screen is refreshed after 30 days, while background work (coverage runs, depth checks) uses a cached position up to six months old. |
+| **Lichess games at your rating** (default) | Lichess's own explorer (`explorer.lichess.org`), its counts of all its games: it needs **Settings → Accounts → Connect Lichess** (Lichess requires a login for the explorer since 2026; no permissions are requested). When it can't answer, our own count of Lichess's open database stands in (`gamesdb/LICHESS.md`: every game of the latest month, about 95 million, every rating band and speed, on a few static Cloudflare sites rebuilt monthly by a GitHub workflow): in the minute Lichess makes us wait after a 429 (every request waiting then that our count has is answered at once, so a coverage run keeps going), when Lichess isn't reachable, or without a Lichess login. Its answers say so under the table (*From our own count of Lichess's games of …*), aren't cached, and give way to Lichess's own counts once the wait is over. Positions it doesn't have (fewer than 3 games in the month, or past move 15) and the *List* view's example games wait for Lichess. Filtered by rating band(s) and time controls. Requests go one at a time, per Lichess API etiquette, with a gap between them learned from its answers: after an HTTP 429 the whole queue waits the full minute Lichess asks for (even across a reload), then goes slower (the gap doubled, never back below a quarter above the gap that was refused), and narrows again slowly while requests go through; the gap is kept on the device, so the next visit starts at a pace Lichess took (`src/lib/pacer.ts`). Answers are cached in IndexedDB: what's on screen is refreshed after 30 days, while background work (coverage runs, depth checks) uses a cached position up to six months old. |
 | **Your own opponents** | Built from your imported Lichess + Chess.com games — what people actually play against *you*. Small samples are noisy, but it's very personal. |
 | **Masters** | Lichess masters database. |
 | **OTB** | Lumbra's Gigabase (over-the-board games, CC BY-NC 4.0), exported by `gamesdb/positions.ts` into `https://otbpositions.oxagon.workers.dev`: each position's moves by rating band, years and time control, filtered in the app. Files are fetched once per release and the last few are kept in memory. |

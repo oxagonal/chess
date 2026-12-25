@@ -92,7 +92,7 @@ Designed by oxagonal and built together with [Claude](https://claude.com/claude-
 assistant.
 
 Tabiya is free software, licensed under the **GNU GPL v3 or later** (see `LICENSE`); the app shows the
-notice, the license and a link to this repository under Settings → About & credits.
+notice, the license and a link to this repository under Settings → Data → About & credits.
 
 Board: [chessground](https://github.com/lichess-org/chessground); chess logic:
 [chessops](https://github.com/niklasf/chessops); engine: [Stockfish](https://github.com/nmrugg/stockfish.js)

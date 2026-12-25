@@ -66,7 +66,7 @@ export function LichessAccount() {
           Tabiya never sees your password. It brings your Lichess games, the full opening explorer and master games. It asks to read your
           studies (so private and unlisted ones can be imported) and to read and record your puzzles: the Tactics tab picks them at your
           rating, and counts your results on Lichess only if you let it. With <i>Also sync my devices</i> ticked, the same approval signs this
-          device in to sync (Settings → Connections → Sync between devices).
+          device in to sync (Settings → Accounts → Sync between devices).
         </details>
       )}
     </div>

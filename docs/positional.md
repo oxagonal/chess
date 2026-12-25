@@ -98,7 +98,7 @@ choosing (which structure, which games, which test positions, whether an answer 
     kind of answer away, so it shows only at the reveal, with the suite's scored moves and the credit. Partial
     credit: your move gets its points (the best 100, the others their share, a move outside the ten none); 70 or more
     counts as good, 40 or more an inaccuracy, 15 or more a mistake. The session's score adds a suite position's
-    points out of 100 and 1 for each other good answer. Credited in Settings → About too.
+    points out of 100 and 1 for each other good answer. Credited in Settings → Data → About too.
   - **Time**: a limit a position from your main time control (the one most of your games are played at: 15 minutes
     for classical, 5 for rapid, 1 for blitz, as Studer suggests), with shorter ones on offer (kept, synced). Over time
     you can still answer; it's noted.

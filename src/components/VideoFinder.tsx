@@ -430,7 +430,7 @@ export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, struc
         <div className="muted small">
           To find more YouTube videos about this position,{' '}
           {!access ? 'sign in with Lichess, then choose a few channels' : !s.youtubeChannels.length ? 'choose a few channels' : 'agree to YouTube’s terms and update the index'} in{' '}
-          <a href={href('settings', { go: 'set-videos' })}>Settings → YouTube videos</a>.
+          <a href={href('settings', { go: 'set-videos' })}>Settings → Videos</a>.
         </div>
       </div>
     );

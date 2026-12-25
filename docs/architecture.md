@@ -102,9 +102,9 @@ visits the views that need the data, each with what must show (a view whose data
 review's tabs in the opening (the explorer's Lichess, Masters with its games, OTB), Similar games in the middlegame
 with a game opened and more games, the tablebase at 8 pieces and at 7, the endgame's "what's the result?", Solve
 again, new Lichess puzzles, Review a game, Positional with Find the plan and the project's strong games, the model
-games and the builder's variation picker. A box may scroll sideways only if its CSS sets `overflow-x` (as
-`.table-wrap` does): one that scrolls only because of its `overflow-y` (a phone tab) is reported, which is how the
-Similar games pane's long rows were missed before. `SHOTS=<folder>` saves a screenshot of each page and view.
+games, the builder's variation picker, the exercise bar's ⋯ sheet (a puzzle, Win back) and Settings' sections. A box
+may scroll sideways only if its CSS sets `overflow-x` (as `.table-wrap` does): one that scrolls only because of its
+`overflow-y` (a phone tab) is reported, which is how the Similar games pane's long rows were missed before. `SHOTS=<folder>` saves a screenshot of each page and view.
 
 ## Accounts and sync on Cloudflare
 

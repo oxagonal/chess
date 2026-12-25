@@ -13,8 +13,8 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   in with Lichess, the shared key does the rest), adding it to a phone's home screen, and where the data lives. It
   comes first on Home until your first moves are learned, then after Today until its steps are done; Hide puts it
   away (Settings → Data brings it back). How the buttons around the board look is asked the first time a board
-  appears ([the board](board-and-phone.md)). The key guides themselves are where the keys go: Settings → Connections
-  (Lichess, Chess.com, sync) and Settings → YouTube videos (signed in with Lichess: add channels, *Agree and update
+  appears ([the board](board-and-phone.md)). The key guides themselves are where the keys go: Settings → Accounts
+  (Lichess, Chess.com, sync) and Settings → Videos (signed in with Lichess: add channels, *Agree and update
   the index*; your own key is optional: a Google Cloud project, enable YouTube Data API v3, *Create credentials → API
   key* restricted to this site and that API, paste the `AIza…` key). Pages with nothing in them yet say what they're
   for and how to start: Openings has the sample, Games asks for your usernames.
@@ -191,7 +191,7 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   tab. A watcher that Tabiya hasn't been opened on its phone to renew for 30 days ends by itself (the phone may be
   gone); opening Tabiya there starts it again. The watcher only takes a browser's push service (Google's,
   Mozilla's, Apple's or Microsoft's) as the address to notify, and *Send a test* works once a minute. The Plan tab also shows how late your games show up on Chess.com, since a notice can only come after.
-- **Ratings hidden** (Settings → Ratings, on by default) — yours, your opponents' and puzzles' ratings, and what
+- **Ratings hidden** (Settings → Training → Ratings, on by default) — yours, your opponents' and puzzles' ratings, and what
   you gained or lost, aren't shown anywhere: the games list, the game review, the Plan tab's sessions and look back,
   review picks and puzzles. A stop rule's "points down" is only offered while they're shown. After Noël Studer's
   [rating mindset](https://nextlevelchess.com/chess-rating-mindset/): judge your progress by your play, not a number

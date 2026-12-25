@@ -124,7 +124,7 @@ Puzzles, and the mistakes from your games as puzzles.
   the board stay where they were; the box under the board gives up the room, and the board gets smaller only on a
   screen too short for both). Your games' mistakes work the same way.
 
-With **Hide ratings** on (Settings → Ratings, the default), puzzles' ratings, your Lichess puzzle rating and its
+With **Hide ratings** on (Settings → Training → Ratings, the default), puzzles' ratings, your Lichess puzzle rating and its
 changes aren't shown; puzzles are still picked and counted the same way.
 
 [← Back to the README](../README.md)

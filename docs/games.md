@@ -3,7 +3,7 @@
 Downloading your games, and reviewing them.
 
 - **No games yet** — with no usernames in, the Games tab asks "Where do you play?": your Lichess and Chess.com
-  usernames right there, and *Bring in my games* saves them (as in Settings → Connections) and starts the download.
+  usernames right there, and *Bring in my games* saves them (as in Settings → Accounts) and starts the download.
   Played over the board? *Add a game*.
 
 - **Game review** — each game opens in the same dockable studio as the builder: board with both clocks,

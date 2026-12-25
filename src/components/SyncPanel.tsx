@@ -134,7 +134,7 @@ function AccountSync({ st }: { st: SyncStatus }) {
         {error && <div className="note bad">{error}</div>}
         <p className="muted small">
           Repertoires, notes, training progress, games and settings sync by themselves when you open the app, about 20 seconds after you
-          change something, and when you switch away from it. To add a device, open Tabiya there → Settings → Connections and tap{' '}
+          change something, and when you switch away from it. To add a device, open Tabiya there → Settings → Accounts and tap{' '}
           <i>Turn on sync</i>.
         </p>
         <PrivacyNote />

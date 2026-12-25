@@ -10,7 +10,7 @@
  * game review's phone tabs at each stage (Explorer, Similar games with a game opened, Tablebase at 8 and at 7
  * pieces), the endgame's "what's the result?", Solve again and Lichess puzzles (each with the bar's ⋯ open), where your points went (the middlegame
  * by kind of slip), Review a game, Positional, the model
- * games and the builder's variation picker. A view whose data doesn't show counts as failed too. SHOTS=<folder> saves a
+ * games, the builder's variation picker and Settings' sections. A view whose data doesn't show counts as failed too. SHOTS=<folder> saves a
  * screenshot of each.
  * Safari can be stricter than Chromium: anything spilling past its box here can drag the page sideways there.
  */
@@ -145,6 +145,12 @@ function views(s) {
     { name: 'a model game played through', go: `model/${enc(s.modelGames.played)}`, expect: '.cg-wrap' },
     { name: "a chapter's model game", go: `model/${enc(s.modelGames.chapter)}`, expect: '.cg-wrap' },
     { name: 'the builder: the variation picker', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc(s.pickerLine)}`, key: 'ArrowRight', expect: '.vp-list' },
+    // (Settings' other sections: the pages above showed Accounts.)
+    { name: 'Settings: Training', go: 'settings?s=training', expect: '#set-training' },
+    { name: 'Settings: Training, its More open', click: '#set-training .settings-more > summary', expect: '#set-training .settings-more[open]' },
+    { name: 'Settings: Board', go: 'settings?s=board', expect: '#set-board' },
+    { name: 'Settings: Videos', go: 'settings?s=videos', expect: '#set-videos' },
+    { name: 'Settings: Data', go: 'settings?s=data', expect: '#set-data' },
   ];
 }
 
