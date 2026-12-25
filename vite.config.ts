@@ -31,6 +31,9 @@ function devStandIns(): Plugin {
 export default defineConfig({
   base: './',
   plugins: [react(), devStandIns()],
+  // VITE_CACHE_DIR: a dependency cache of this dev server's own, so several can run at once (each needs its own,
+  // or two servers sharing one load two copies of React). Unset, Vite uses node_modules/.vite as usual.
+  cacheDir: process.env.VITE_CACHE_DIR || undefined,
   define: {
     __BUILD_COMMIT__: JSON.stringify(buildCommit()),
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
