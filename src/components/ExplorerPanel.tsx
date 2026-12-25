@@ -28,6 +28,7 @@ import type { RepGraph } from '../lib/graph';
 import type { Repertoire, RepMove } from '../lib/types';
 import { keepFor, liveChapters, liveMoves, movesOfChapters } from '../db/live';
 import { useWeights } from './Weigh';
+import { friendlyError } from '../lib/friendlyError';
 
 type Tab = 'lichess' | 'masters' | 'otb' | 'mine' | 'players';
 
@@ -407,7 +408,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         },
         (e: Error) => {
           if (off) return;
-          setError(e.message);
+          setError(friendlyError(e, 'the players’ games'));
           setLoading(false);
         },
       );
@@ -428,7 +429,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
         .catch((e: Error) => {
           if (off) return;
           setData(undefined);
-          setError(e.message);
+          setError(friendlyError(e, 'the over-the-board games'));
         })
         .finally(() => !off && setLoading(false));
       return () => {
@@ -449,7 +450,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
       })
       .catch((e: Error) => {
         if (e.name === 'AbortError') return;
-        setError(e.message);
+        setError(friendlyError(e, 'the opening explorer'));
         setNeedsLogin(e.name === 'LichessLoginRequired');
       })
       .finally(() => setLoading(false));
@@ -552,7 +553,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
     setSample({ key: fenKey, busy: true });
     fetchExplorer(params, fenKey, undefined, 'high', true).then(
       (d) => setSample({ key: fenKey, top: d.topGames ?? [], recent: d.recentGames ?? [] }),
-      (e: Error) => setSample({ key: fenKey, error: e.message }),
+      (e: Error) => setSample({ key: fenKey, error: friendlyError(e, 'the opening explorer') }),
     );
   };
   const sampleHere = sample?.key === fenKey ? sample : undefined;

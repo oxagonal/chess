@@ -97,7 +97,11 @@ export async function handleStop(url: URL, now = Date.now(), fetcher: Fetcher = 
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** The answer as a page: stop or not, why, this session's games and your rule. */
+/** The app's colors (styles.css's tokens, from scripts/gen-tokens.mjs; a test checks they still match). */
+export const STOP_COLORS = { bg: '#121110', panel: '#22201e', border: '#32302e', text: '#edeae5', muted: '#a49f99', good: '#74b95b', bad: '#ea6761' };
+
 export function stopPage(c: StopCheck, rule: StopRule, failed: string[] = [], now = Date.now()): string {
+  const k = STOP_COLORS;
   const stop = c.reasons.length > 0;
   // Oldest first, like a scoresheet: a dot per game.
   const dots = [...c.session]
@@ -110,9 +114,9 @@ export function stopPage(c: StopCheck, rule: StopRule, failed: string[] = [], no
   const ruleLine = ruleText(rule);
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1a1917"><title>${stop ? 'Time to stop' : 'OK to play'} · Tabiya</title>
+<meta name="theme-color" content="${k.bg}"><title>${stop ? 'Time to stop' : 'OK to play'} · Tabiya</title>
 <style>
-:root { color-scheme: dark; --bg: #161513; --panel: #22201d; --text: #ece9e3; --muted: #9c978e; --good: #74b95a; --bad: #e05d5d; --draw: #9c978e; }
+:root { color-scheme: dark; --bg: ${k.bg}; --panel: ${k.panel}; --border: ${k.border}; --text: ${k.text}; --muted: ${k.muted}; --good: ${k.good}; --bad: ${k.bad}; --draw: ${k.muted}; }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
   background: var(--bg); color: var(--text); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; }
@@ -123,8 +127,8 @@ h1 { margin: 0 0 12px; font-size: 26px; letter-spacing: -0.02em; color: ${stop ?
 .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--draw); }
 .dot.w { background: var(--good); } .dot.l { background: var(--bad); }
 .meta { color: var(--muted); font-size: 14px; margin: 0; }
-.rule { margin-top: 16px; padding-top: 14px; border-top: 1px solid #34312c; color: var(--muted); font-size: 14px; }
-a.btn { display: inline-block; margin-top: 16px; padding: 10px 18px; border-radius: 10px; background: #34312c; color: var(--text); font-weight: 600; text-decoration: none; }
+.rule { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 14px; }
+a.btn { display: inline-block; margin-top: 16px; padding: 10px 18px; border-radius: 10px; background: var(--border); color: var(--text); font-weight: 600; text-decoration: none; }
 </style></head><body><main class="card">
 <h1>${stop ? 'Time to stop' : esc(sessionText(c, rule))}</h1>
 ${stop ? `<p class="why">${esc(stopWords(c, now))}</p>` : ''}

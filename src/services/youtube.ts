@@ -21,6 +21,7 @@ import Dexie, { type EntityTable } from 'dexie';
 import { getSettings, type AppSettings, type SpeedrunSeries } from '../db/settings';
 import type { VideoDoc } from '../lib/videoMatch';
 import { parseChannelRef, parseChapters, parseGameLinks, parseIsoDuration, parsePlaylistRef, trimDescription, type GameLink } from '../lib/videoText';
+import { friendlyError } from '../lib/friendlyError';
 
 export interface ChannelRow {
   /** The channel id (UC…). */
@@ -537,7 +538,7 @@ export async function updateIndex(
     else if ((e as Error).name === 'AbortError') r.stopped = 'Stopped.';
     else {
       await tidy(d, input, now, r);
-      await d.meta.put({ key: 'lastError', value: (e as Error).message });
+      await d.meta.put({ key: 'lastError', value: friendlyError(e, 'YouTube') });
       await bump(d);
       throw e;
     }
@@ -629,7 +630,7 @@ export async function startIndexUpdate(): Promise<void> {
     );
     setState({ running: false, result });
   } catch (e) {
-    setState({ running: false, error: (e as Error).message });
+    setState({ running: false, error: friendlyError(e, 'YouTube') });
   } finally {
     ctrl = undefined;
   }

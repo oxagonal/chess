@@ -4,6 +4,7 @@ import { importLichess } from '../lib/importers/lichess';
 import { importChessCom } from '../lib/importers/chesscom';
 import type { ImportProgress } from '../lib/importers/common';
 import type { GameSource, StoredGame } from '../lib/types';
+import { errorReason } from '../lib/friendlyError';
 
 interface SyncState {
   lastPlayedAt: number;
@@ -111,8 +112,8 @@ async function download(source: GameSource, signal: AbortSignal, full: boolean |
   } catch (e) {
     if ((e as Error).name === 'AbortError') result = { source, added, stopped: true };
     else {
-      // (a network failure is a TypeError, worded differently in each browser: "Failed to fetch", "Load failed"…)
-      result = { source, added, error: e instanceof TypeError ? "the site didn't answer (check your connection)" : (e as Error).message };
+      // (in plain words: no connection, a site asking to slow down, its own trouble, or the error's message)
+      result = { source, added, error: errorReason(e) };
     }
   }
   // The games that came in are kept either way, so the next download starts after them; but only one
@@ -191,7 +192,7 @@ export function checkRecentGames(opts: { first?: boolean } = {}): Promise<SyncRe
     for (const { source, user } of await sitesWithUser()) {
       const st = await syncStatus(source, user);
       if ((!st?.lastSyncAt && !st?.failedAt && !opts.first) || !isDue(st)) continue;
-      out.push(await syncSource(source).catch((e) => ({ source, added: 0, error: (e as Error).message })));
+      out.push(await syncSource(source).catch((e) => ({ source, added: 0, error: errorReason(e) })));
     }
     return out;
   })().finally(() => (checking = undefined));

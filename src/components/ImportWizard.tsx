@@ -20,6 +20,7 @@ import { PositionTools } from './PositionTools';
 import { OneInNSlider } from './OneInNSlider';
 import { WdlBar } from './ui';
 import { href } from '../router';
+import { friendlyError, errorKind } from '../lib/friendlyError';
 
 type Step = 'source' | 'chapters' | 'trim' | 'choose' | 'import';
 const STEPS: { id: Step; label: string }[] = [
@@ -180,7 +181,7 @@ export function ImportWizard({ chapters, onClose }: { chapters: Chapter[]; onClo
           setCombined={setCombined}
           chapters={chapters}
           onBack={() => setStep('source')}
-          onNext={() => void buildPlans().catch((e) => setError((e as Error).message))}
+          onNext={() => void buildPlans().catch((e) => setError(friendlyError(e, 'the opening explorer')))}
         />
       )}
       {step === 'trim' && <TrimStep plans={plans} setPlans={setPlans} onBack={() => setStep('chapters')} onNext={() => setStep('choose')} />}
@@ -203,7 +204,7 @@ function SourceStep({ onLoaded, onError }: { onLoaded: (pgn: string, color: Colo
     try {
       await onLoaded(await get(), color);
     } catch (e) {
-      onError((e as Error).message);
+      onError(friendlyError(e, 'Lichess'));
     } finally {
       setBusy(false);
     }
@@ -261,7 +262,7 @@ function MyStudies({ busy, onPick }: { busy: boolean; onPick: (id: string) => vo
     let off = false;
     listMyStudies()
       .then((l) => !off && setList(l))
-      .catch((e) => !off && setError((e as Error).message));
+      .catch((e) => !off && setError(friendlyError(e, 'Lichess for your studies')));
     return () => {
       off = true;
     };
@@ -469,7 +470,7 @@ function TrimStep({ plans, setPlans, onBack, onNext }: { plans: Plan[]; setPlans
       setPlans(next);
       setDone(true);
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') setError(`Couldn't look positions up: ${(e as Error).message}`);
+      if ((e as Error).name !== 'AbortError') setError(errorKind(e) === 'other' ? `Couldn't look positions up: ${(e as Error).message}` : friendlyError(e, 'the opening explorer for these positions'));
     } finally {
       setRunning(false);
     }
@@ -748,7 +749,7 @@ function ImportStep({ plans, chapters, onBack, onClose }: { plans: Plan[]; chapt
       }
       setResult(out);
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, 'your openings'));
     } finally {
       setBusy(false);
     }

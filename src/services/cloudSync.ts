@@ -31,6 +31,7 @@ import type { Player } from '../lib/types';
 import { notePlayerGamesGone } from './scoutGames';
 import { RemoteChangedError, type Transport } from './syncFiles';
 import { AccountError, AccountTransport, accountDelete, accountSignIn, accountSignOut } from './account';
+import { friendlyError } from '../lib/friendlyError';
 
 /** Signed in with Lichess: syncing through your Tabiya account. */
 interface AccountConfig {
@@ -422,7 +423,7 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
         }
         failures++;
         const offline = e instanceof AccountError && e.status === 0;
-        setStatus({ state: offline ? 'offline' : 'error', message: (e as Error).message });
+        setStatus({ state: offline ? 'offline' : 'error', message: friendlyError(e, 'Tabiya’s server') });
         schedule(Math.min(10 * 60_000, 30_000 * 2 ** (failures - 1)));
         break;
       }
@@ -533,7 +534,7 @@ export async function signIn(lichessToken: string, confirmSwitch: (from: string,
     failures = 0;
     setStatus({ ...statusOf(config), signingIn: false, lastSyncAt: undefined, message: undefined });
   } catch (e) {
-    setStatus({ signingIn: false, notice: (e as Error).message });
+    setStatus({ signingIn: false, notice: friendlyError(e, 'Tabiya’s server') });
     throw e;
   }
   await runSync();

@@ -19,6 +19,7 @@ import { Stat, TableWrap, fmtDate } from '../components/ui';
 import { href } from '../router';
 import type { CoverageResult, ProbabilitySource, GapBoost } from '../lib/types';
 import { bandLabel } from '../lib/ratings';
+import { friendlyError } from '../lib/friendlyError';
 
 /** Scopes whose coverage is being worked out right now (by any run bar). */
 const activeRuns = new Set<string>();
@@ -53,7 +54,7 @@ export function CoverageRunBar({ scopeId, within }: { scopeId: string; within?: 
     try {
       await runCoverage(scopeId, { signal: ctrl.current.signal, onProgress: setQueried });
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') setError((e as Error).message);
+      if ((e as Error).name !== 'AbortError') setError(friendlyError(e, 'the opening explorer'));
     } finally {
       activeRuns.delete(scopeId);
       setRunning(false);
@@ -233,7 +234,7 @@ export function TargetComparison({ scopeId }: { scopeId: string }) {
     try {
       setRows(await compareTargets(scopeId, targets, { signal: ctrl.current.signal, onProgress: (n, queried) => setBusy({ n, queried }) }));
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') setError((e as Error).message);
+      if ((e as Error).name !== 'AbortError') setError(friendlyError(e, 'the opening explorer'));
     } finally {
       setBusy(undefined);
     }

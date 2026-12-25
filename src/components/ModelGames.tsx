@@ -42,6 +42,7 @@ import { HowCounted } from './HowCounted';
 import { MoreMenu, agoLabel } from './ui';
 import { ConnectLichessButton } from './LichessConnect';
 import { useOpeningIndex } from './ChapterTree';
+import { friendlyError } from '../lib/friendlyError';
 
 /** Where a chapter's model games are: the Repertoire tab on that chapter (the panel has id="model-games"). */
 export const modelGamesHref = (chapterId: string) => (isStructureChapter(chapterId) ? href('positional') : scopeHref(chapterId));
@@ -486,7 +487,7 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
           if (ctrl.signal.aborted) return;
           const login = (e as Error).name === 'LichessLoginRequired';
           if (games.length && !login) update(true);
-          else setFound((f) => new Map(f).set(b.key, { error: (e as Error).message, login }));
+          else setFound((f) => new Map(f).set(b.key, { error: friendlyError(e, 'the masters database'), login }));
           // Without a Lichess account none of them can load.
           if (login) return;
         }
@@ -512,7 +513,7 @@ export function ModelGameFinder({ chapter, kept, onClose }: { chapter: Chapter; 
         return next;
       });
     } catch (e) {
-      setAdding((m) => new Map(m).set(g.id, { error: (e as Error).message, login: (e as Error).name === 'LichessLoginRequired' }));
+      setAdding((m) => new Map(m).set(g.id, { error: friendlyError(e, 'Lichess for the game'), login: (e as Error).name === 'LichessLoginRequired' }));
     }
   };
 

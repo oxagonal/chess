@@ -13,6 +13,7 @@ import { mateIn, moveEffect, movesByOutcome, outcomeOf, pieceCount, rankByDistan
 import { HowCounted } from './HowCounted';
 import { TableWrap } from './ui';
 import { probe, TablebaseError } from '../services/tablebase';
+import { friendlyError } from '../lib/friendlyError';
 
 const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
 
@@ -150,7 +151,7 @@ export function TablebasePanel({
         }
       } catch (e) {
         if ((e as Error).name === 'AbortError') return;
-        setError({ message: (e as Error).message, retryAt: e instanceof TablebaseError ? e.retryAt : undefined });
+        setError({ message: friendlyError(e, 'Lichess’s tablebase'), retryAt: e instanceof TablebaseError ? e.retryAt : undefined });
       }
     }, 250);
     return () => {

@@ -1131,7 +1131,7 @@ function GapsTodo({
       action={
         run &&
         gaps.length > 0 && (
-          <button className="small primary" onClick={onFill} title="Opens the builder at the first gap; Next gap, under the board, takes you on to the others">
+          <button className="small" onClick={onFill} title="Opens the builder at the first gap; Next gap, under the board, takes you on to the others">
             Fill these
           </button>
         )
@@ -1213,7 +1213,7 @@ function WeakTodo({ todo, scopeId, moves, colors = false }: { todo: Todo; scopeI
       title="Weakest moves"
       action={
         ranked.length > 0 && (
-          <button className="small primary" onClick={() => drill()} title="Drill your weakest moves, weakest first">
+          <button className="small" onClick={() => drill()} title="Drill your weakest moves, weakest first">
             Drill them
           </button>
         )

@@ -54,6 +54,7 @@ import {
   type PuzzleMode,
 } from '../services/exercises';
 import { endgamesLeft, getSession, inSessionBlock, recordSessionBlock, sessionHref, updateSession, useWinbackSession } from '../services/winbackSession';
+import { friendlyError, errorKind, errorReason } from '../lib/friendlyError';
 
 const LICHESS = 'https://lichess.org';
 const DIFFICULTY_LABEL: Record<PuzzleDifficulty, string> = {
@@ -590,6 +591,8 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
   const [cur, setCur] = useState<Current | undefined>(() => (kept?.stage === 'solve' ? kept.current : undefined));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
+  /** The error was no connection: the puzzles you missed (kept on the device) work offline. */
+  const [offline, setOffline] = useState(false);
   // Every puzzle Lichess would send for that level is one you've done before (see reachFor).
   const [allDone, setAllDone] = useState<PuzzleDifficulty | false>(false);
   const repeats = useRef(false);
@@ -619,7 +622,8 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
       })
       .catch((e) => {
         streakAsked.current = false;
-        setError((e as Error).message);
+        setOffline(errorKind(e) === 'offline');
+        setError(friendlyError(e, 'Lichess for new puzzles'));
       });
   }, [isRun, streakIds, streakTry]);
   /** Try again after an error: a run asks for its streak again (not a block's puzzles, which a run never shows). */
@@ -729,7 +733,10 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
           }
         }
       } catch (e) {
-        if (!quiet) setError((e as Error).message);
+        if (!quiet) {
+          setOffline(errorKind(e) === 'offline');
+          setError(friendlyError(e, 'Lichess for new puzzles'));
+        }
       } finally {
         asking.current.delete(lv);
         if (!quiet) setLoading(false);
@@ -907,7 +914,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
       if (latest) setBlock({ ...latest, attempts: latest.attempts.map((a) => (a.startedAt === c.startedAt ? { ...a, rated: true, ratingDiff: diff } : a)) });
     } catch (e) {
       setResult({ rated: false });
-      setError(`Not counted on Lichess: ${(e as Error).message}`);
+      setError(errorKind(e) === 'other' ? `Not counted on Lichess: ${(e as Error).message}` : `Not counted on Lichess: ${errorReason(e)}. The puzzle is kept here.`);
     }
   };
 
@@ -1044,6 +1051,11 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
             <button className="small" style={{ alignSelf: 'flex-start' }} onClick={retry}>
               Try again
             </button>
+            {offline && !cardsOnly && (
+              <a className="btn small" style={{ alignSelf: 'flex-start' }} href={href('puzzles', { go: 'missed' })}>
+                Puzzles you missed (work offline)
+              </a>
+            )}
           </div>
         ) : (
           <div className={`muted ${cardsOnly ? 'pz-wait' : ''}`}>
@@ -1320,7 +1332,9 @@ function BlockTrack({ b, total, current, wins, misses }: { b: Block; total: numb
 /**
  * A run's combo: clean solves in a row (the whole line right the first time, within your time), filling toward
  * the next miss given back. The number shows between puzzles, not while you solve: the board is the thing to
- * look at then. A combo that breaks gets a calm line, not a fanfare; a miss given back, a small one.
+ * look at then. A combo that breaks gets a calm line, not a fanfare; a miss given back, a small one. Until the
+ * run's first clean solve there's nothing to show: its room is kept but empty, so the board doesn't move when it
+ * comes.
  */
 function ComboRow({ combo, done, lost }: { combo: ReturnType<typeof runCombo>; done: boolean; /** Misses lost now (none: nothing to give back). */ lost: number }) {
   const toNext = combo.combo % COMBO_LIFE;
@@ -1334,8 +1348,9 @@ function ComboRow({ combo, done, lost }: { combo: ReturnType<typeof runCombo>; d
         : combo.combo && lost > 0
           ? `${COMBO_LIFE - toNext} more clean for a miss back`
           : '';
+  const waiting = combo.best === 0;
   return (
-    <div className="combo" title={`Clean solves in a row: the whole line right the first time, within your time per puzzle. Every ${COMBO_LIFE} give back a miss you've lost.`}>
+    <div className={`combo ${waiting ? 'waiting' : ''}`} aria-hidden={waiting || undefined} title={`Clean solves in a row: the whole line right the first time, within your time per puzzle. Every ${COMBO_LIFE} give back a miss you've lost.`}>
       <div className="combo-row small">
         {done ? <b className="combo-n">Combo {combo.combo}</b> : <span className="muted">Combo</span>}
         <span className="muted combo-note">{note}</span>

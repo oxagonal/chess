@@ -17,6 +17,7 @@ import type { RepMove, StoredGame } from '../lib/types';
 import { fetchExplorer } from '../services/explorer';
 import { lichessParams } from '../services/coverage';
 import { knownLoss, prefetchResults, resultsLookup, useMoveLosses } from '../services/tradeoffs';
+import { friendlyError } from '../lib/friendlyError';
 
 export interface MoveWeight {
   /** Your expected score (0–1) with it at your level: through your lines after it where you have them, else its own result. */
@@ -101,7 +102,7 @@ export function useWeights(opts: {
         show(true);
       } catch (e) {
         if ((e as Error).name === 'AbortError') return;
-        show(true, (e as Error).name === 'LichessLoginRequired' ? 'Connect your Lichess account to see results at your level.' : (e as Error).message);
+        show(true, (e as Error).name === 'LichessLoginRequired' ? 'Connect your Lichess account to see results at your level.' : friendlyError(e, 'the opening explorer'));
       }
     }, 300);
     return () => {

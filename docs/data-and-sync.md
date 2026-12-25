@@ -23,6 +23,11 @@ Where your data lives, backups, and keeping your devices in step.
   the next one something else starts. A tap on a checkbox's label counts once. A button is known by its words, numbers folded ("Review 7" and "Review 12" are one) and an opponent's
   name cut (`src/lib/buttonUsage.ts`).
 
+When a site doesn't answer, the app says so in plain words (`src/lib/friendlyError.ts`): no connection ("Couldn't
+reach Lichess for new puzzles. You may be offline, or Lichess is slow. Nothing is lost: try again in a moment."), a
+site asking to slow down, or a site's own trouble, instead of the browser's "Failed to fetch" or a bare "HTTP 503".
+The app's own messages, already written for people, stay as they are.
+
 All data lives in your browser (IndexedDB). Nothing is uploaded anywhere unless you sign in to sync, and then
 only to your account on Tabiya's server; usernames are only sent to lichess.org / chess.com to download your games.
 The video finder asks YouTube's API about the channels you list (and searches when you ask): with your own

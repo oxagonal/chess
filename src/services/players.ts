@@ -13,6 +13,7 @@ import { bucketGames } from '../lib/gamesdb';
 import { accountChanges, accountsOf, onlineWindow, siteName, type Account, type Site } from '../lib/players';
 import { getBucket, getManifest } from './gamesdb';
 import { notePlayerGamesGone, noteSavedPlayerGames } from './scoutGames';
+import { friendlyError, errorKind } from '../lib/friendlyError';
 
 type Accounts = Pick<Player, 'lichess' | 'chesscom' | 'alts' | 'dbLinks' | 'since' | 'timeClasses'>;
 
@@ -252,7 +253,7 @@ export async function refreshPlayerGames(
       await save([], c ? { ...c, from: want.since } : { from: want.since, to: started, tc });
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e;
-      errors.push(`${siteName(source)}${acct.alt ? ` ${username}` : ''}: ${(e as Error).message}`);
+      errors.push(errorKind(e) === 'other' ? `${siteName(source)}${acct.alt ? ` ${username}` : ''}: ${(e as Error).message}` : friendlyError(e, siteName(source)));
     }
   }
   if (player.dbLinks?.length) {
@@ -260,7 +261,7 @@ export async function refreshPlayerGames(
       await refreshDbGames(player, player.dbLinks, store, (games) => opts.onProgress?.({ source: 'otb', pass: 'db', games }));
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e;
-      errors.push((e as Error).message);
+      errors.push(friendlyError(e, 'the games database'));
     }
   }
   return { added, errors };
@@ -359,7 +360,7 @@ async function pump() {
         const r = await refreshPlayerGames(p, { signal: c.signal, onProgress: (progress) => set({ progress }), onSaved: (added) => set({ added }) });
         set({ running: false, progress: undefined, errors: r.errors });
       } catch (e) {
-        set({ running: false, progress: undefined, errors: (e as Error).name === 'AbortError' ? [] : [(e as Error).message] });
+        set({ running: false, progress: undefined, errors: (e as Error).name === 'AbortError' ? [] : [friendlyError(e, 'Lichess or Chess.com')] });
       }
     }
   } finally {

@@ -5,6 +5,7 @@ import { getSettings } from '../db/settings';
 import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
 import { href } from '../router';
 import { timeAgo } from './ui';
+import { friendlyError } from '../lib/friendlyError';
 
 function statusText(st: SyncStatus): string {
   if (st.state === 'syncing') return 'Syncing…';
@@ -86,7 +87,7 @@ function AccountSync({ st }: { st: SyncStatus }) {
         throw e;
       }
     } catch (e) {
-      if (!(e instanceof AccountError)) setError((e as Error).message); // (the server's errors are in the status)
+      if (!(e instanceof AccountError)) setError(friendlyError(e, 'Tabiya’s server')); // (the server's errors are in the status)
     } finally {
       setBusy(false);
     }
@@ -98,7 +99,7 @@ function AccountSync({ st }: { st: SyncStatus }) {
     try {
       await f();
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, 'Tabiya’s server'));
     } finally {
       setBusy(false);
     }

@@ -92,6 +92,7 @@ import { opensPicker, orderedChoices, pickerPlace, pickerRows, siblingMove } fro
 import { VariationPicker } from '../components/VariationPicker';
 import { confetti } from '../components/Confetti';
 import { typingIn } from '../lib/typing';
+import { friendlyError } from '../lib/friendlyError';
 
 export function RepertoirePage({ route }: PageProps) {
   const id = route.path[1];
@@ -697,7 +698,7 @@ export function Builder({
         } else setCursor(l.length);
         setMemState({ status: 'waiting', targetKey: l.length ? l[l.length - 1].key : START_KEY, prob: target.prob });
       } catch (e) {
-        if ((e as Error).name !== 'AbortError') setMemState({ status: 'error', error: (e as Error).message });
+        if ((e as Error).name !== 'AbortError') setMemState({ status: 'error', error: friendlyError(e, 'the opening explorer') });
       }
     })();
     return () => {
@@ -2192,7 +2193,7 @@ function useLiveCoverage(
         await runCoverageForGraph(repId, graph, { signal: ctrl.signal, onProgress: (q) => setState({ running: true, queried: q }) });
         setState({ running: false, queried: 0 });
       } catch (e) {
-        if ((e as Error).name !== 'AbortError') setState({ running: false, queried: 0, error: (e as Error).message });
+        if ((e as Error).name !== 'AbortError') setState({ running: false, queried: 0, error: friendlyError(e, 'the opening explorer') });
       }
     }, 600);
     return () => {
@@ -2272,7 +2273,7 @@ function useLineReach(
         const here = turnOfKey(key) !== color ? await provider(key) : undefined;
         if (!ctrl.signal.aborted) setState({ prob, here, loading: false, viaRepertoire: start > 0, key });
       } catch (e) {
-        if ((e as Error).name !== 'AbortError') setState({ loading: false, error: (e as Error).message });
+        if ((e as Error).name !== 'AbortError') setState({ loading: false, error: friendlyError(e, 'the opening explorer') });
       }
     }, stepping ? 120 : 0);
     return () => {
@@ -2742,7 +2743,7 @@ function SplitOffForm({ move, onDone }: { move: RepMove; onDone: () => void }) {
       onDone();
       navigate(`repertoire/${id}`, { line: (info?.path ?? []).join(' ') });
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, 'your openings'));
     }
   };
   return (

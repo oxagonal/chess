@@ -16,6 +16,7 @@ import { parseLine, parsePositionInput, positionOf } from '../lib/endgameInput';
 import { deleteEndgame, saveCustomEndgame, type CustomInput } from '../services/endgames';
 import { probe } from '../services/tablebase';
 import type { EndgameProgress } from '../lib/endgame';
+import { friendlyError } from '../lib/friendlyError';
 
 const EMPTY = '4k3/8/8/8/8/8/8/4K3 w - - 0 1';
 const ROLES: Role[] = ['king', 'queen', 'rook', 'bishop', 'knight', 'pawn'];
@@ -141,7 +142,7 @@ export function AddEndgame({ editing, initialFen, onDone }: { editing?: EndgameP
           setTb({ fen, verdict: o });
           if (o === 'win' || o === 'draw') setGoal(o);
         },
-        (e: Error) => e.name !== 'AbortError' && setTb({ fen, error: e.message }),
+        (e: Error) => e.name !== 'AbortError' && setTb({ fen, error: friendlyError(e, 'Lichess’s tablebase') }),
       );
     }, 400);
     return () => {

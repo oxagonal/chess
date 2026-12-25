@@ -47,7 +47,7 @@ export function StudyPage() {
                 Review {due}
               </a>
             ) : fresh ? (
-              <a className="btn blue" href={href('train', { rep: 'all', mode: 'learn', t })}>
+              <a className="btn primary" href={href('train', { rep: 'all', mode: 'learn', t })}>
                 Learn {fresh}
               </a>
             ) : (

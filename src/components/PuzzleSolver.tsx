@@ -1228,14 +1228,18 @@ export function PuzzleSolver({
     const list = phoneActions.filter((a): a is BoardAction => !!a);
     const compact = layout === 'compact';
     const { beside, wide } = stripBeside;
+    // One green per step: while the sheet's full-width button shows (Compact), the strip's icon for the same
+    // thing (✓, →) stays plain.
+    const sheetMain = compact && !(confirmGiveUp && phase === 'solve') && list.find((a) => a.primary);
+    const slim = sheetMain && !sheetMain.disabled ? list.map((a) => (a.primary ? { ...a, primary: false } : a)) : list;
     const extras = (
       <div className="ps-strip-buttons ps-extras">
-        <SlimButtons actions={list.filter((a) => a.side)} />
+        <SlimButtons actions={slim.filter((a) => a.side)} />
       </div>
     );
     const mains = (
       <div className="ps-strip-buttons ps-main">
-        <SlimButtons actions={list.filter((a) => !a.side)} />
+        <SlimButtons actions={slim.filter((a) => !a.side)} />
       </div>
     );
     return (

@@ -246,7 +246,6 @@ export function YouTubeSettings() {
           <button onClick={stopIndexUpdate}>Stop</button>
         ) : (
           <button
-            className="primary"
             disabled={!access || !channels.length}
             onClick={async () => {
               if (!s.youtubeAgreedAt) await updateSettings({ youtubeAgreedAt: Date.now() });

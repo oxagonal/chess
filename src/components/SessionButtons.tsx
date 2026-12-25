@@ -39,14 +39,14 @@ export function SessionButtons({ rep, due, fresh, unlearned, compact = false }: 
         )}
       </span>
     );
-  // Plain buttons: green is for today's session, on Home (it does these too). Learn is blue while there's
-  // something new and nothing due, as everywhere; with nothing new, Add moves (the builder).
+  // One green per screen, for its next step: Learn, while there's something new and nothing due (the
+  // Openings page's next step); otherwise plain. With nothing new, Add moves (the builder).
   return (
     <div className="list-buttons">
       <button className="small" disabled={!due} onClick={() => startSession(rep, 'review')}>
         Review {due || ''}
       </button>
-      <button className={`small ${!due && (fresh || unlearned) ? 'blue' : ''}`} onClick={learn} title={learnTitle}>
+      <button className={`small ${!due && (fresh || unlearned) ? 'primary' : ''}`} onClick={learn} title={learnTitle}>
         {learnLabel}
       </button>
     </div>

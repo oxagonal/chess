@@ -26,10 +26,14 @@ Puzzles, and the mistakes from your games as puzzles.
   has a dot for each miss left. A **combo** counts clean solves in a row (the whole line right the first time, within
   your time per puzzle; a soft pass or a slow solve neither adds nor breaks it, a miss does), shown between puzzles, not
   while you solve; every 5 in a row give back a miss you've lost (up to the number the run began with), and a combo
-  of 5 or more that breaks gets a calm line, nothing more. Only the best this run is kept: no record to chase. Leave
+  of 5 or more that breaks gets a calm line, nothing more. Until the run's first clean solve the combo line is
+  empty (its room is kept, so the board doesn't move when it appears), and it's the same height whether it says
+  "Combo" or "Combo 3". Only the best this run is kept: no record to chase. Leave
   in the middle of a run and it's kept on the device: Home's *Resume* (or Tactics) picks it up where you were the
   next time you open the app, the puzzle on the board included (a block is kept until the next day); picking the
-  other kind on Tactics (a run while a block waits, or a block while a run does) starts that one fresh. Or pick **Block** on the switch instead: a set number at your level
+  other kind on Tactics (a run while a block waits, or a block while a run does) starts that one fresh. With no
+  connection, a new run or block says Lichess couldn't be reached and that nothing is lost, with *Try again* and
+  *Puzzles you missed (work offline)*: those are kept on the device. Or pick **Block** on the switch instead: a set number at your level
   (Tactics settings: 3 to 30, or just one), then a short break, your misses and a step easier or harder if that's off.
   A run ends with the hardest
   puzzle you solved, how many you solved in time, and a card for each miss: the position, what you played there (your games) or the
@@ -110,9 +114,10 @@ Puzzles, and the mistakes from your games as puzzles.
   along the bottom with the arrows in the others): Check, Take back beside it, Solution at the far end. "Show the
   solution?" takes their place while it asks. In Compact the main button of the moment is full width at the
   sheet's foot, where the thumb is: once your line has a move the instructions give way to **Check my line ✓**
-  (the ✓ at the strip's end still works), then *Next puzzle* or *Replay the solution*. On a computer the board is as big as the
-  window allows, and beside it come the moves, the step buttons under them and the sheet right under those, with
-  Check, Take back and Show solution (then Next or Replay) in its row. The whole
+  (the ✓ at the strip's end still works, plain while the big button shows: one green per step), then *Next puzzle*
+  or *Replay the solution*. On a computer the board is as big as the window allows, and beside it come the moves,
+  the step buttons under them and the sheet right under those, with Check, Take back and Show solution (then Next
+  or Replay) in its row. The whole
   how-to is for the first puzzle of a sitting (six hours, kept on the device, so a phone reloading a page it put
   away doesn't bring it back mid-block); after that what to do is one line, "White to play · write your whole
   line, then check it", with ⓘ for the rest, and after 20 lines checked (synced) it's always the one line. On a

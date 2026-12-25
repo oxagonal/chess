@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { ONE_IN_N_MAX, ONE_IN_N_MIN, ONE_IN_N_PRESETS, useSettings } from '../db/settings';
 import { getDepthProfile, measureDepth, sourceLabel } from '../services/coverage';
 import type { Color } from '../lib/chess';
+import { friendlyError } from '../lib/friendlyError';
 
 const STEPS = 1000;
 
@@ -101,7 +102,7 @@ function DepthReadout({ n, only }: { n: number; only?: Color }) {
         await measureDepth(color, n, { signal: ctrl.current.signal, onProgress: (q) => setBusy({ color, queried: q }) });
       }
     } catch (e) {
-      if ((e as Error).name !== 'AbortError') setError((e as Error).message);
+      if ((e as Error).name !== 'AbortError') setError(friendlyError(e, 'the opening explorer'));
     } finally {
       setBusy(null);
     }

@@ -367,13 +367,15 @@ const STRIPES_ID = 'pd-stripes';
 const stripes = (color: string) => `repeating-linear-gradient(45deg, ${color} 0 3px, var(--panel) 3px 5px)`;
 /**
  * A hue per third, a shade per part: tactics orange, your games blue, study violet (checked for the
- * dark panel: lightness, contrast and neighboring slices told apart).
+ * dark panel: lightness, contrast and neighboring slices told apart). Each third's own color is its
+ * --third-* token; playing is a darker shade of your games' blue, kept next to tactics and reviewing
+ * (beside study's violet it would look the same to a colorblind reader).
  */
 const PART_COLOR: Record<string, string> = {
-  tactics: '#dc831e',
+  tactics: 'var(--third-tactics)',
   playing: '#2d74ca',
-  reviewing: '#4caad7',
-  openings: '#855bcd',
+  reviewing: 'var(--third-games)',
+  openings: 'var(--third-study)',
   endgames: '#bb88cb',
   positional: '#9b4e8d',
   other: '#db7c91',
@@ -864,7 +866,7 @@ function SlotForm({ slots, onDone, defaultDay = 0 }: { slots: PlanSlot[]; onDone
         <input type="number" min={5} step={5} value={mins} onChange={(e) => setMins(Number(e.target.value) || 0)} style={{ width: 64 }} /> min
       </label>
       <input className="plan-task" placeholder="The exact task, e.g. “Lichess puzzles 30 min, 15 min checking”" value={task} onChange={(e) => setTask(e.target.value)} />
-      <button className="small primary" onClick={save}>
+      <button className="small" onClick={save}>
         Add
       </button>
       <button className="small ghost" onClick={onDone}>
@@ -918,7 +920,7 @@ function LogTime({ focus }: { focus: StudyTopic }) {
         </label>
         <input type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label="Day" />
         <input className="plan-task" placeholder="What (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
-        <button className="small primary" onClick={save}>
+        <button className="small" onClick={save}>
           {saved ? '✓ Logged' : 'Log'}
         </button>
       </div>

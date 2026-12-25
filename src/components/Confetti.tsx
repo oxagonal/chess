@@ -3,7 +3,13 @@
  * coverage goal). A canvas laid over everything for a few seconds, taps go through it. With reduced
  * motion asked for, nothing moves (the message that goes with it says it all).
  */
-const COLORS = ['#74b95a', '#e8b04a', '#4a90d9', '#e05d5d', '#b07ad9', '#f2f2f2'];
+/** The app's own colors (styles.css's tokens): the green, amber, your games' blue, red, purple and white. */
+const TOKENS = ['--accent', '--warn', '--third-games', '--bad', '--alt', '--text'];
+
+function colors(): string[] {
+  const css = getComputedStyle(document.documentElement);
+  return TOKENS.map((t) => css.getPropertyValue(t).trim() || '#edeae5');
+}
 
 export function confetti(durationMs = 2600) {
   if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
@@ -19,6 +25,7 @@ export function confetti(durationMs = 2600) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas.remove();
   ctx.scale(dpr, dpr);
+  const COLORS = colors();
   // Two bursts from the bottom corners, up and inwards, then falling with a flutter.
   const pieces = Array.from({ length: 160 }, (_, i) => {
     const left = i % 2 === 0;

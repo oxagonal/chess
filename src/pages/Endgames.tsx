@@ -40,6 +40,7 @@ import { goOn, TodayContinue, TodayNext, useTodayOn } from '../components/TodayC
 import { FeedbackSheet, FrameBar, SheetMain, useExerciseBoard, type SheetKind } from '../components/ExerciseFrame';
 import { sessionEndgameBackHref, sessionHref, skipSessionEndgame, useWinbackSession } from '../services/winbackSession';
 import type { PageProps } from '../App';
+import { friendlyError } from '../lib/friendlyError';
 
 /** A drill to play: a classic one, a position from your game, or one you added. */
 interface Playable {
@@ -877,7 +878,7 @@ function Drill({
 
   const failed = (e: unknown) => {
     if ((e as Error).name === 'AbortError') return;
-    setError({ message: (e as Error).message, retryAt: e instanceof TablebaseError ? e.retryAt : undefined });
+    setError({ message: friendlyError(e, 'Lichess’s tablebase'), retryAt: e instanceof TablebaseError ? e.retryAt : undefined });
   };
   const retry = () => {
     setError(undefined);
