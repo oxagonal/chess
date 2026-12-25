@@ -3,13 +3,15 @@
  * Build a comparison page (a review page for the owner: logo boards, before/after figures, choices with a
  * recommendation, tables, research notes with sources) from a small JSON spec. How to use it is in SKILL.md.
  *
- *   node .claude/skills/comparison-page/build.cjs <spec.json>     → writes index.html next to the spec
+ *   node .claude/skills/comparison-page/build.cjs <spec.json>     → writes index.html and thumb.png next to the spec
  *
  * All text is escaped; **bold** is the only markup. Image and SVG paths are relative to the spec's folder, which
  * becomes the artifact's folder.
  */
 const fs = require('fs');
 const path = require('path');
+const { chromium } = require('playwright');
+const { drawPreview } = require('./preview.cjs');
 
 const specFile = process.argv[2];
 if (!specFile) { console.error('Usage: build.cjs <spec.json>'); process.exit(1); }
@@ -88,6 +90,7 @@ const html = `<!DOCTYPE html>
 <meta charset="utf-8">
 <title>${esc(spec.title)}</title>
 <meta name="claude:search" content="${attr(spec.search)}">
+<link rel="artifact-thumbnail" href="thumb.png">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#f6f5f2,#0f0f0f);--ink:light-dark(#18171b,#ecebe8);--muted:light-dark(#56555b,#a9a8a4);--line:light-dark(#dcdad5,#2a2a2a);--card:light-dark(#fff,#181818);--link:light-dark(#2f6db0,#7fb1ea);--green:light-dark(#3f8a2e,#74b95a)}
@@ -166,4 +169,10 @@ ${spec.sources ? `<section id="sources"><h2>Sources</h2><ul class="small">${spec
 </html>
 `;
 fs.writeFileSync(path.join(dir, 'index.html'), html);
-console.log(`Wrote ${path.join(dir, 'index.html')}`);
+(async () => {
+  const b = await chromium.launch();
+  const warning = await drawPreview(b, spec, dir, path.join(dir, 'thumb.png'));
+  await b.close();
+  console.log(`Wrote ${path.join(dir, 'index.html')} and its link preview, thumb.png`);
+  if (warning) { console.log(warning); process.exit(2); }
+})().catch((e) => { console.error(e.message); process.exit(1); });

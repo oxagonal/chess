@@ -7,6 +7,7 @@
  * Serves the folder, opens it at 1280×800 and 390×844, scrolls through so lazy images load, and reports sideways
  * scroll, page errors, missing files and images that didn't load. Scans every SVG and HTML file for scripts,
  * embedded images, base64 and outside links, and flags font files (they can't be read, so they can't be published).
+ * Checks the link preview (thumb.png) and draws it as a text message shows it (.check/preview-in-a-text.png).
  * Writes full-page screenshots to <folder>/.check/ for you to look at, and <folder>/.check/files.json: the file list
  * for publish_files (index.html first, nothing from dot-folders, no spec or check files).
  */
@@ -14,6 +15,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
+const { drawInAText } = require('./preview.cjs');
 
 const dir = path.resolve(process.argv[2] || '.');
 if (!fs.existsSync(path.join(dir, 'index.html'))) { console.error(`No index.html in ${dir}`); process.exit(1); }
@@ -66,7 +68,8 @@ function listFiles(d, rel = '') {
   await new Promise((r) => server.listen(0, r));
   const base = `http://localhost:${server.address().port}/`;
   const b = await chromium.launch();
-  for (const [w, h, name] of [[1280, 800, 'desk'], [390, 844, 'phone']]) {
+  // (Both sizes at once: they don't depend on each other.)
+  await Promise.all([[1280, 800, 'desk'], [390, 844, 'phone']].map(async ([w, h, name]) => {
     const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message.split('\n')[0]));
@@ -87,6 +90,17 @@ function listFiles(d, rel = '') {
     for (const e of errors) problems.push(`${name}: page error: ${e}`);
     await p.screenshot({ path: path.join(checkDir, `page-${name}.png`), fullPage: true });
     await p.close();
+  }));
+  // The link preview: named in the head, the right size, and drawn as small as a text shows it.
+  const thumb = path.join(dir, 'thumb.png');
+  if (!/<link rel="artifact-thumbnail" href="thumb\.png">/.test(page.slice(0, 8192))) problems.push('index.html: no link preview named in its first 8 KB (<link rel="artifact-thumbnail" href="thumb.png">)');
+  else if (!fs.existsSync(thumb)) problems.push('thumb.png: the link preview is missing (build.cjs makes it)');
+  else {
+    const png = fs.readFileSync(thumb);
+    const [tw, th] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+    if (tw > 2048 || th > 2048 || png.length > 1e6) problems.push(`thumb.png: ${tw}×${th}, ${Math.round(png.length / 1024)} KB; the limit is 2048 px a side and 1 MB`);
+    const title = (page.match(/<title>(.*?)<\/title>/) || [])[1] || '';
+    await drawInAText(b, dir, title.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"'), path.join(checkDir, 'preview-in-a-text.png'));
   }
   await b.close();
   server.close();

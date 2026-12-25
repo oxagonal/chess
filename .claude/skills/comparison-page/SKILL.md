@@ -47,6 +47,11 @@ page stays light. Use `show-on-real-app` to make them.
 - A `logos` item needs at least `lockupDark` and `markDark`; the light and 16 px versions fall back to them.
 - `recommended: true` outlines a card or choice in green. Sections can be `"decided": true` (a "decided" badge).
 - More than three headed sections get a row of jump links at the top.
+- **The link preview** (the card with a picture when the page's link is texted or posted) is made for every page:
+  `build.cjs` draws `thumb.png` (1200×630) from the title and the page's recommended marks, else its first
+  screenshot, else Tabiya's mark, and names it in the page's head. To choose what's on it, add
+  `"preview": { "title": "Shorter title", "text": "One short line", "images": ["logo/x-mark-dark.svg"] }`: up to four
+  SVG marks, or one screenshot. Keep the title under about 50 characters; it's read at 300 px wide.
 
 ## 3. Build and check
 
@@ -57,7 +62,8 @@ node .claude/skills/comparison-page/check.cjs <folder>
 
 `check.cjs` serves the folder, opens it at 1280×800 and 390×844, scrolls through (lazy images), and reports sideways
 scroll, page errors, missing files and images that didn't load. It scans every SVG and HTML file for scripts,
-embedded images, base64 and outside links, and flags font files. It writes full-page screenshots to
+embedded images, base64 and outside links, and flags font files. It checks the link preview's size and draws it as a
+text message shows it (`.check/preview-in-a-text.png`): look at that one too. It writes full-page screenshots to
 `<folder>/.check/` and the file list for publishing to `<folder>/.check/files.json`. Exit code 2 means problems.
 
 Then look at the screenshots yourself (crop the full-page shot into screen-sized pieces), and fix what looks off.
@@ -76,3 +82,6 @@ Call the artifacts `guide` once per session (topic `pages`) if you haven't. Then
 `icon`, and the list from `.check/files.json` (it's already index.html first, with absolute paths). To update a page,
 republish with the slug and `base_version`. When you tell the owner, say you **created** or **updated** the
 artifact (never "published"), give the link, and keep the message to what they need to decide.
+
+To give an older page a link preview, republish it with a `thumb.png` and
+`<link rel="artifact-thumbnail" href="thumb.png">` right after its `claude:search` line, and nothing else changed.
