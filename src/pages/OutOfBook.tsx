@@ -21,6 +21,7 @@ import { bestMoves, findOutOfBook, moveScore, type OutOfBookPosition } from '../
 import { href } from '../router';
 import { PageHeader } from '../components/ui';
 import { Builder } from './Repertoire';
+import { friendlyError } from '../lib/friendlyError';
 
 /** Positions in a set. */
 const SET = 5;
@@ -111,7 +112,7 @@ export function OutOfBookPage() {
     try {
       if ((await addToFile(r.p.color, r.p.sans, r.p.key, san, readText(r.read, ''))) === 'added') setHistory((h) => h.map((x, k) => (k === i ? { ...x, added: san } : x)));
     } catch (e) {
-      setAddError((e as Error).message);
+      setAddError(friendlyError(e, 'your openings'));
     }
   };
   // The builder at a position: in the chapter whose lines lead there (or all of the color's chapters).

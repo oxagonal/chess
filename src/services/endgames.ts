@@ -38,6 +38,7 @@ import { parseFen } from 'chessops/fen';
 import type { EndgameDrill } from '../data/endgames';
 import type { StoredGame } from '../lib/types';
 import { probe } from './tablebase';
+import { friendlyError } from '../lib/friendlyError';
 
 /** At most this many of the other side's equal best replies are weighed. */
 const REPLY_CHOICES = 6;
@@ -344,7 +345,7 @@ export async function scanGames(signal?: AbortSignal): Promise<void> {
       set({ done: scan.done + 1 });
     }
   } catch (e) {
-    if ((e as Error).name !== 'AbortError') set({ error: (e as Error).message });
+    if ((e as Error).name !== 'AbortError') set({ error: friendlyError(e, 'Lichess’s tablebase') });
   } finally {
     reading(false);
     set({ running: false });

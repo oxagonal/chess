@@ -15,6 +15,7 @@ import { evalScore, type EngineLine } from '../services/engine';
 import { formatEvalShort } from '../lib/review';
 import { bestMoves } from '../services/outOfBook';
 import { navigate } from '../router';
+import { friendlyError } from '../lib/friendlyError';
 
 const SIDES: [Side, string][] = [
   ['you', 'You'],
@@ -123,7 +124,7 @@ export function WorkItOut({
     try {
       if ((await addToFile(color, path, fenKey, san, readText(read, plan))) === 'added') setAdded(san);
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, 'your openings'));
     }
   };
   return (

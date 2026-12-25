@@ -24,6 +24,7 @@ import { ColorPill, MoreMenu } from '../components/ui';
 import { download } from '../services/backup';
 import { builderHref, href, openBuilder, openScope } from '../router';
 import { SuggestChapters } from '../components/SuggestChapters';
+import { friendlyError } from '../lib/friendlyError';
 
 /**
  * Pieces of the Openings overview (pages/MapPage) for managing chapters and repertoires — the overview's own
@@ -325,7 +326,7 @@ function MergePanel({ chapter, chapters, onClose }: { chapter: Chapter; chapters
                   await mergeChapter(chapter.id, into);
                   onClose();
                 } catch (e) {
-                  setError((e as Error).message);
+                  setError(friendlyError(e, 'your openings'));
                 }
               }}
             >
@@ -529,7 +530,7 @@ export function ImportPanel({ repId, onClose }: { repId: string; onClose: () => 
       setResult(`Imported ${r.games} game(s)/chapter(s): ${r.mineAdded} new move${r.mineAdded === 1 ? '' : 's'} to learn.`);
       setErrors(r.errors);
     } catch (e) {
-      setErrors([(e as Error).message]);
+      setErrors([friendlyError(e, 'your openings')]);
     } finally {
       setBusy(false);
     }
@@ -575,7 +576,7 @@ export function ImportPanel({ repId, onClose }: { repId: string; onClose: () => 
               try {
                 await run(await fetchLichessStudy(study));
               } catch (e) {
-                setErrors([(e as Error).message]);
+                setErrors([friendlyError(e, 'Lichess for the study')]);
                 setBusy(false);
               }
             }}

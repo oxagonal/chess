@@ -5,6 +5,7 @@ import type { RepGraph } from '../lib/graph';
 import { loadOpeningIndex } from '../lib/openingNames';
 import { movesOf, suggestChapters, type SuggestedChapter } from '../lib/suggest';
 import type { Chapter } from '../lib/types';
+import { friendlyError } from '../lib/friendlyError';
 
 interface Choice {
   name: string;
@@ -34,7 +35,7 @@ export function SuggestChapters({ chapter, graph, onClose }: { chapter: Chapter;
         setSuggested(s);
         setChoices(s.map((c) => ({ name: c.name, keep: true, into: -1 })));
       })
-      .catch((e) => setError((e as Error).message));
+      .catch((e) => setError(friendlyError(e, 'Tabiya for the opening names')));
     return () => {
       off = true;
     };
@@ -70,7 +71,7 @@ export function SuggestChapters({ chapter, graph, onClose }: { chapter: Chapter;
       );
       onClose();
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, 'your openings'));
       setBusy(false);
     }
   };

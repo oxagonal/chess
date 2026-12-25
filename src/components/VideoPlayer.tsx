@@ -8,6 +8,7 @@ import { watchUrl } from '../lib/videoMatch';
 // Google-hosted URL serves the logo on its own (only zips), so it ships with the app. It's YouTube's
 // trademark, not covered by Tabiya's license.
 import ytLogo from '../assets/youtube/yt-logo-fullcolor-white.png';
+import { friendlyError } from '../lib/friendlyError';
 
 /** What the finder and the tagger ask of the player. */
 export interface PlayerHandle {
@@ -60,7 +61,7 @@ export function YouTubePlayer({ videoId, start, onHandle, title }: { videoId: st
           },
         });
       })
-      .catch((e: Error) => !off && setError(e.message));
+      .catch((e: Error) => !off && setError(friendlyError(e, 'YouTube')));
     return () => {
       off = true;
       handleRef.current?.(undefined);

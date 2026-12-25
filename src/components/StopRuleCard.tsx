@@ -6,6 +6,7 @@ import { accountStopCheckLink, plainStopCheckLink, publishStopRule, stopRuleDoc 
 import { href } from '../router';
 import { checkWatch, STALE_MS, startWatch, stopWatch, testWatch, updateWatch, watchId, watchStatus, watchSupport, type WatchStatus } from '../services/stopWatch';
 import { useWatchHealth } from '../hooks';
+import { friendlyError } from '../lib/friendlyError';
 
 /**
  * Your stop rule (Noël Studer: decide before you start how many games you'll play, and when a
@@ -32,7 +33,7 @@ export function StopRuleCard() {
     const t = setTimeout(() => {
       publishStopRule(s).then(
         () => setError(undefined),
-        (e: Error) => setError(e.message),
+        (e: Error) => setError(friendlyError(e, 'Tabiya’s server')),
       );
     }, 1200);
     return () => clearTimeout(t);
@@ -63,7 +64,7 @@ export function StopRuleCard() {
     try {
       await publishStopRule(s, { create: true });
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e, 'Tabiya’s server'));
     } finally {
       setBusy(false);
     }
@@ -208,7 +209,7 @@ function WhilePlaying({ link, names }: { link?: string; names: boolean }) {
       await f();
       if (ok) setNote({ kind: 'ok', text: ok });
     } catch (e) {
-      setNote({ kind: 'error', text: (e as Error).message });
+      setNote({ kind: 'error', text: friendlyError(e, 'Tabiya’s server') });
     } finally {
       setBusy(false);
     }

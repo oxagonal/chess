@@ -18,6 +18,7 @@ import { db } from '../db/db';
 import { keptGames, otherPawnSteps, pawnMoveOn, pieceOptions, practiceTally, structureChapterId, structureModelGame } from '../lib/structurePractice';
 import { modelGameHref } from './ModelGames';
 import type { ModelGame } from '../lib/modelGames';
+import { friendlyError } from '../lib/friendlyError';
 
 /** A strong game played through: kept as a model game (once), then opened to guess your moves. */
 export async function playThrough(color: Color, structure: string, m: StructureMatch) {
@@ -241,7 +242,7 @@ export function useStrongGames(structure: string, pos: Position, you: Color, fia
     setError(undefined);
     structureGames(structure).then(
       (g) => !off && setGames(g),
-      (e: Error) => !off && setError(e.message),
+      (e: Error) => !off && setError(friendlyError(e, 'the games database')),
     );
     return () => {
       off = true;

@@ -15,6 +15,7 @@ import { MoreMenu, fmtDate, timeAgo } from './ui';
 import { scoutGamesStore, type HeldGames } from '../services/scoutGames';
 import { playerIndexStore, type PlayerIndexState } from '../services/playerIndex';
 import { buildPart, countParts, type GameFilter, type Part } from '../lib/positionIndex';
+import { friendlyError } from '../lib/friendlyError';
 
 const STORE_KEY = 'chess-prep:scoutPlayer';
 
@@ -638,7 +639,7 @@ function DbLinker({ name, links, onChange }: { name: string; links: DbLink[]; on
           }
         }
       } catch (e) {
-        if (!stale) setError((e as Error).message);
+        if (!stale) setError(friendlyError(e, 'the players’ database'));
       } finally {
         if (!stale) setBusy(false);
       }

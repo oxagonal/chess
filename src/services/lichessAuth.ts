@@ -6,6 +6,7 @@
 // tells us the username so it doesn't have to be typed.
 import { useSyncExternalStore } from 'react';
 import { getSettings, updateSettings } from '../db/settings';
+import { friendlyError } from '../lib/friendlyError';
 
 export const LICHESS = 'https://lichess.org';
 /** The app's name on Lichess's "allow access" page. */
@@ -142,7 +143,7 @@ export async function completeLichessLogin(): Promise<{ token: string; then?: 's
     setStatus({});
     return { token: access_token, ...(pending.then ? { then: pending.then } : {}) };
   } catch (e) {
-    setStatus({ error: (e as Error).message });
+    setStatus({ error: friendlyError(e, 'Lichess') });
   }
 }
 

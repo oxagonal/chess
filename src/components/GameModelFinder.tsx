@@ -19,6 +19,7 @@ import { attachModelGame } from '../services/modelGames';
 import { structureGames } from '../services/otbExplorer';
 import { ConnectLichessButton } from './LichessConnect';
 import type { Position } from 'chessops/chess';
+import { friendlyError } from '../lib/friendlyError';
 
 const SHOWN = 8;
 /** Fewer than this through where the game left your prep: also the games through where your prep ended. */
@@ -71,7 +72,7 @@ async function search(path: string[], gameSans: readonly string[], signal: Abort
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
     login = (e as Error).name === 'LichessLoginRequired';
-    error = login ? 'The masters database needs your Lichess account.' : (e as Error).message;
+    error = login ? 'The masters database needs your Lichess account.' : friendlyError(e, 'the masters database');
   }
   // Lumbra: the strong games filed with the position's pawn structure, or the one the game went on to,
   // that played exactly these moves.
@@ -145,7 +146,7 @@ export function GameModelFinder({ chapter, game, onClose }: { chapter: { id: str
       }
       setAdded(c.id);
     } catch (e) {
-      alert((e as Error).message);
+      alert(friendlyError(e, 'Lichess for the game'));
     } finally {
       setAdding(undefined);
     }

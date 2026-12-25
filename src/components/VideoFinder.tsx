@@ -19,6 +19,7 @@ import { useOpeningIndex } from './ChapterTree';
 import { fmtDate } from './ui';
 import { href } from '../router';
 import './VideoFinder.css';
+import { friendlyError } from '../lib/friendlyError';
 
 export interface VideoFinderProps {
   /** The position on the board: its key (the FEN's first four fields) or its FEN. */
@@ -448,7 +449,7 @@ export function VideoFinder({ fenKey, sans: sansIn, openingNames: namesIn, struc
       const rest = found.filter((v) => !seen.has(v.id)).map((v): VideoHit => ({ video: v, score: 0, why: `From YouTube’s search for “${q}”.` }));
       setSearch({ q, hits: [...matched, ...rest] });
     } catch (e) {
-      setSearch({ q, error: e instanceof YouTubeError ? e.message : (e as Error).message });
+      setSearch({ q, error: e instanceof YouTubeError ? e.message : friendlyError(e, 'YouTube') });
     }
   };
 
