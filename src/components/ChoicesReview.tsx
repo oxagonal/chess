@@ -14,6 +14,7 @@ import { lichessParams } from '../services/coverage';
 import { paramsLabel } from '../services/explorer';
 import { HowCounted } from './HowCounted';
 import { useWeights, useYourResults, WeighLine } from './Weigh';
+import { Chip } from './ui';
 
 /** The choices for how often you play a move, as in its menu (1 in N of your games there). */
 const HOW_OFTEN = [3, 5, 10, 20];
@@ -257,9 +258,7 @@ export function ChoicesReview({
                   </div>
                   <div className="muted small choice-meta">
                     {o.chapters.map((id) => (
-                      <span key={id} className="chip">
-                        {chapterName(id)}
-                      </span>
+                      <Chip key={id}>{chapterName(id)}</Chip>
                     ))}{' '}
                     {card ? (isNew(card) ? 'not learned yet' : 'learned') : ''} · added {added(m.createdAt)}
                     {after > 0 && ` · ${plural(after, 'move')} after it`}

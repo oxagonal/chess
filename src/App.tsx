@@ -17,6 +17,7 @@ import { BrandMark, NAV_ICONS } from './components/icons';
 import { SafeModeNote } from './components/SafeModeNote';
 import { safeMode } from './services/crashGuard';
 import { leftFromToday } from './services/fromToday';
+import { applyContrast } from './lib/contrast';
 
 export interface PageProps {
   route: Route;
@@ -225,7 +226,11 @@ export function App() {
   const route = useRoute();
   const now = useNow();
   // Phones: the main buttons on the right, for your right thumb.
-  const { thumbRight, tabBadges } = useSettings();
+  const { thumbRight, tabBadges, highContrast, loaded } = useSettings();
+  // Settings → Board → Higher contrast (lib/contrast.ts), once the settings have loaded.
+  useEffect(() => {
+    if (loaded) applyContrast(highContrast);
+  }, [loaded, highContrast]);
   // What a review would actually have — not a due card of a move you've taken out of training.
   const due = useTrainCounts(now)?.all.due;
   // Due today, by where it is: missed puzzles (Tactics), your games' mistakes and endgames (Games: Win back),

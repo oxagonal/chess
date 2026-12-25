@@ -363,6 +363,11 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
               <input type="checkbox" checked={s.boardAnimation} onChange={(e) => set({ boardAnimation: e.target.checked })} />
               Animate moves on the board
             </label>
+            {/* The same colors, further apart: lighter text, panels a step clearer from the page (lib/contrast.ts). */}
+            <label className="check" title="Lighter text and panels set further apart from the page, everywhere in the app">
+              <input type="checkbox" checked={s.highContrast} onChange={(e) => set({ highContrast: e.target.checked })} />
+              Higher contrast
+            </label>
           </div>
 
           <div className="panel col" id="set-engine">

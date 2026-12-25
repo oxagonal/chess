@@ -1,48 +1,48 @@
 /* The video finder (VideoFinder.tsx) and its settings (YouTubeSettings.tsx). */
-.vf { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.vf section { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.vf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.vf-item { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: 10px; align-items: start; }
-.vf-run { border-left: 3px solid var(--alt); padding-left: 8px; }
+.vf { display: flex; flex-direction: column; gap: var(--sp-16); min-width: 0; }
+.vf section { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; }
+.vf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-10); }
+.vf-item { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: var(--sp-10); align-items: start; }
+.vf-run { border-left: 3px solid var(--alt); padding-left: var(--sp-8); }
 .vf-item.no-thumb { grid-template-columns: minmax(0, 1fr); }
 .vf-thumb-link { position: relative; display: block; line-height: 0; }
-.vf-thumb { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); background: var(--panel2); display: block; }
+.vf-thumb { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-8); background: var(--panel2); display: block; }
 .vf-length {
-  position: absolute; right: 4px; bottom: 4px; padding: 1px 4px; border-radius: 4px;
-  background: rgba(0, 0, 0, 0.75); color: #fff; font-size: 11px; line-height: 1.4;
+  position: absolute; right: 4px; bottom: 4px; padding: 1px var(--sp-4); border-radius: var(--radius-4);
+  background: color-mix(in srgb, var(--black) 75%, transparent); color: var(--white); font-size: var(--fs-11); line-height: 1.4;
 }
-.vf-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.vf-title { font-weight: 600; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
-.vf-meta, .vf-why { color: var(--muted); font-size: 12px; line-height: 1.4; }
-.vf-level { font-weight: 600; }
+.vf-body { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.vf-title { font-weight: var(--fw-heading); line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+.vf-meta, .vf-why { color: var(--muted); font-size: var(--fs-12); line-height: 1.4; }
+.vf-level { font-weight: var(--fw-heading); }
 .vf-high { color: var(--good); }
 .vf-medium { color: var(--warn); }
 .vf-low { color: var(--faint); }
-.yt-channels { display: flex; flex-direction: column; gap: 4px; }
-.yt-channel { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.yt-channels { display: flex; flex-direction: column; gap: var(--sp-4); }
+.yt-channel { display: flex; align-items: center; gap: var(--sp-8); flex-wrap: wrap; }
 .yt-channel img { width: 22px; height: 22px; border-radius: 50%; }
-.yt-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; }
-.yt-series { border: 1px solid var(--border-soft); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.yt-steps { margin: 0; padding-left: var(--sp-20); display: flex; flex-direction: column; gap: var(--sp-2); }
+.yt-series { border: 1px solid var(--border-soft); border-radius: var(--radius-8); padding: var(--sp-8) var(--sp-10); display: flex; flex-direction: column; gap: var(--sp-6); }
 @media (max-width: 480px) {
   .vf-item { grid-template-columns: 96px minmax(0, 1fr); }
   .vf-thumb { width: 96px; }
 }
 /* YouTube's logo (VideoPlayer.tsx): 20px tall, the Data API minimum in YouTube's branding guidelines, with
    clear space on every side at least the size of the triangle in its icon (0.42 of its height: 9px). */
-.yt-logo { flex: none; display: inline-block; padding: 9px; line-height: 0; border-radius: 4px; }
+.yt-logo { flex: none; display: inline-block; padding: var(--sp-8); line-height: 0; border-radius: var(--radius-4); }
 .yt-logo img { display: block; height: 20px; width: auto; }
-.vf-source { display: flex; align-items: center; gap: 0 4px; flex-wrap: wrap; min-width: 0; }
+.vf-source { display: flex; align-items: center; gap: 0 var(--sp-4); flex-wrap: wrap; min-width: 0; }
 .vf-source > span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
-.vf-thumb-none { display: grid; place-items: center; color: var(--faint); font-size: 18px; }
-.vf-tagged { border-left: 3px solid var(--accent2); padding-left: 8px; }
+.vf-thumb-none { display: grid; place-items: center; color: var(--faint); font-size: var(--fs-18); }
+.vf-tagged { border-left: 3px solid var(--accent2); padding-left: var(--sp-8); }
 .vf-at { color: var(--text); }
 
 /* YouTube's embedded player: never under 200x200, never covered (YouTube's developer policies). */
-.ytp-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 200px; }
-.ytp { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; min-width: 200px; background: #000; border-radius: var(--radius-sm); overflow: hidden; }
+.ytp-wrap { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 200px; }
+.ytp { position: relative; width: 100%; aspect-ratio: 16 / 9; min-height: 200px; min-width: 200px; background: var(--black); border-radius: var(--radius-8); overflow: hidden; }
 .ytp > iframe, .ytp > div { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-.vf-now { display: flex; flex-direction: column; gap: 6px; scroll-margin: 8px; max-width: 640px; }
-.vf-now-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vf-now { display: flex; flex-direction: column; gap: var(--sp-6); scroll-margin: 8px; max-width: 640px; }
+.vf-now-bar { display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; }
 .vf-now-bar .spacer { flex: 1; }
 
 /* Tagging positions (VideoTagger.tsx): the player, and the board under it on a phone or beside it on a
@@ -50,39 +50,39 @@
 .vt {
   position: fixed; inset: 0; z-index: 130; overflow-y: auto; overscroll-behavior: contain; background: var(--bg);
   padding: calc(var(--safe-top) + 4px) max(8px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
-  display: flex; flex-direction: column; gap: 8px;
+  display: flex; flex-direction: column; gap: var(--sp-8);
 }
-.vt-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.vt-head { display: flex; align-items: center; gap: var(--sp-6); min-width: 0; }
 .vt-title { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
 .vt-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vt-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.vt-video { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.vt-skip { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vt-main { display: flex; flex-direction: column; gap: var(--sp-10); min-width: 0; }
+.vt-video { display: flex; flex-direction: column; gap: var(--sp-6); min-width: 0; }
+.vt-skip { display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; }
 .vt-time { min-width: 44px; text-align: center; font-variant-numeric: tabular-nums; }
-.vt-side { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.vt-side { display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0; }
 /* On a phone the board takes what's left of the screen under the video, and never less than 240px. */
 .vt-board { width: min(100%, max(240px, calc(100dvh - 56.25vw - 270px))); margin: 0 auto; }
-.vt-noboard { aspect-ratio: 1 / 1; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: 6px; padding: 12px; text-align: center; }
-.vt-setup, .vt-tagging { gap: 8px; }
-.vt-controls { gap: 6px; flex-wrap: wrap; }
+.vt-noboard { aspect-ratio: 1 / 1; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: var(--radius-6); padding: var(--sp-12); text-align: center; }
+.vt-setup, .vt-tagging { gap: var(--sp-8); }
+.vt-controls { gap: var(--sp-6); flex-wrap: wrap; }
 .vt-controls button svg, .vt-actions button svg { width: 16px; height: 16px; vertical-align: -3px; }
-.vt-actions { gap: 8px; flex-wrap: wrap; align-items: center; }
-.vt-fen { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
-.vt-moves { display: flex; flex-wrap: wrap; gap: 4px; max-height: 132px; overflow-y: auto; }
-.vt-move { padding: 3px 7px; font-size: 12.5px; border-radius: 6px; display: inline-flex; gap: 5px; align-items: center; }
+.vt-actions { gap: var(--sp-8); flex-wrap: wrap; align-items: center; }
+.vt-fen { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-12); }
+.vt-moves { display: flex; flex-wrap: wrap; gap: var(--sp-4); max-height: 132px; overflow-y: auto; }
+.vt-move { padding: var(--sp-4) var(--sp-8); font-size: var(--fs-13); border-radius: var(--radius-6); display: inline-flex; gap: var(--sp-4); align-items: center; }
 .vt-move.current { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 22%, var(--panel)); }
 .vt-move.after { opacity: 0.55; }
-.vt-sec { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.vt-sec { color: var(--muted); font-size: var(--fs-11); font-variant-numeric: tabular-nums; }
 .vt-delete { align-self: flex-start; }
 @media (min-width: 760px) {
   .vt { padding-inline: max(20px, env(safe-area-inset-left)); }
-  .vt-main { flex-direction: row; align-items: flex-start; gap: 18px; }
+  .vt-main { flex-direction: row; align-items: flex-start; gap: var(--sp-16); }
   .vt-video { flex: 1 1 0; position: sticky; top: 0; }
   .vt-side { flex: 0 0 min(420px, calc(100dvh - 190px), 40vw); }
   .vt-board { width: 100%; }
 }
 .yt-own > summary { cursor: pointer; }
 .yt-own > summary h3 { display: inline; }
-.yt-own > .col { margin-top: 8px; }
-.yt-set-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.yt-own > .col { margin-top: var(--sp-8); }
+.yt-set-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-8); flex-wrap: wrap; }
 .yt-set-head h2 { margin: 0; }

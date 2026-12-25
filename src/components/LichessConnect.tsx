@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { updateSettings, useSettings } from '../db/settings';
 import { useSyncStatus } from '../services/cloudSync';
 import { disconnectLichess, startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
+import { Button } from './ui';
 
 /** Just the "Connect Lichess" button, e.g. next to an explorer error. `sync`: it signs this device in to sync too. */
 export function ConnectLichessButton({ sync = false }: { sync?: boolean }) {
   const status = useLichessLoginStatus();
   return (
-    <button className="primary" disabled={status.busy} onClick={() => startLichessLogin(sync ? { then: 'signin' } : {})}>
+    <Button kind="primary" disabled={status.busy} onClick={() => startLichessLogin(sync ? { then: 'signin' } : {})}>
       {status.busy ? 'Connecting…' : 'Connect Lichess'}
-    </button>
+    </Button>
   );
 }
 

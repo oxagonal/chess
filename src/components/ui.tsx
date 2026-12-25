@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import type { Color } from '../lib/chess';
 import { moveNumberPrefix } from '../lib/chess';
 
@@ -193,6 +193,71 @@ export function PageHeader({
       </div>
       {sub && <p className="muted page-sub">{sub}</p>}
     </header>
+  );
+}
+
+/**
+ * The button hierarchy. `primary` is the screen's one next step: the filled green with white text, at most one per
+ * screen. `secondary` is the plain button, for any other choice. `ghost` is a quiet one (no fill until hovered).
+ */
+export type ButtonKind = 'primary' | 'secondary' | 'ghost';
+function buttonClass(kind: ButtonKind, small: boolean | undefined, className: string): string {
+  return [kind === 'secondary' ? '' : kind, small ? 'small' : '', className].filter(Boolean).join(' ');
+}
+export function Button({ kind = 'secondary', small, className = '', ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: ButtonKind; small?: boolean }) {
+  return <button {...rest} className={buttonClass(kind, small, className) || undefined} />;
+}
+/** A link that looks like a Button (it goes to another page). */
+export function ButtonLink({ kind = 'secondary', small, className = '', ...rest }: AnchorHTMLAttributes<HTMLAnchorElement> & { kind?: ButtonKind; small?: boolean }) {
+  return <a {...rest} className={`btn ${buttonClass(kind, small, className)}`.trim()} />;
+}
+
+/**
+ * A chip: a short piece of text in a pill. Three kinds, told apart at a glance:
+ * - a label (only children): says what something is ("Beginner", "from your game"); no hover, it does nothing;
+ * - a link (`href` or `onClick`): opens something, so it ends in a › and lights up under the pointer;
+ * - a status (`tone`): a tinted chip (Solved, Lost, a warning), no hover.
+ */
+export type ChipTone = 'good' | 'bad' | 'warn' | 'info';
+export function Chip({
+  children,
+  href,
+  onClick,
+  tone,
+  title,
+  className = '',
+}: {
+  children: ReactNode;
+  href?: string;
+  onClick?: () => void;
+  tone?: ChipTone;
+  title?: string;
+  className?: string;
+}) {
+  if (href !== undefined || onClick) {
+    const inner = (
+      <>
+        <span className="chip-text">{children}</span>
+        <span className="chip-go" aria-hidden>
+          ›
+        </span>
+      </>
+    );
+    const cls = `chip chip-link ${className}`.trim();
+    return href !== undefined ? (
+      <a className={cls} href={href} title={title} onClick={onClick}>
+        {inner}
+      </a>
+    ) : (
+      <button type="button" className={cls} title={title} onClick={onClick}>
+        {inner}
+      </button>
+    );
+  }
+  return (
+    <span className={`chip ${tone ? `chip-${tone}` : ''} ${className}`.replace(/\s+/g, ' ').trim()} title={title}>
+      {children}
+    </span>
   );
 }
 

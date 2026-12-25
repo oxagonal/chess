@@ -45,7 +45,8 @@ src/
                   syncFiles.ts: the synced copy's groups of rows), the YouTube index (youtube.ts, its own database,
                   never synced), YouTube's embedded player (ytPlayer.ts, its IFrame Player API) and
                   speedrun series (speedruns.ts)
-  components/     chessground Board, explorer panel, small UI pieces (ui.tsx: PageHeader, the head of every top-level page); the video finder (VideoFinder.tsx,
+  components/     chessground Board, explorer panel, small UI pieces (ui.tsx: PageHeader, the head of every top-level page;
+                  Chip and Button, below); the video finder (VideoFinder.tsx,
                   VideoPlayer.tsx, VideoTagger.tsx); ExerciseFrame.tsx: one frame for every exercise (the top bar with
                   the day's parts, lib/dayStrip.ts; the feedback sheet), TodayCard.tsx's TodayNext / TodayContinue its ends
   assets/         files bundled with the app (YouTube's logo, from YouTube's own download: its trademark,
@@ -58,7 +59,8 @@ src/
                   /api/account/…) and the shared YouTube key (/api/yt/…: ytProxy.ts, the Lichess sign-in
                   check ytAuth.ts, the daily budget ytBudget.ts)
   App.tsx         tab registry + hash router
-  styles.css      every style; its first block is the color tokens, written by scripts/gen-tokens.mjs (below)
+  styles.css      every style; its first blocks are the color tokens and the Higher contrast set, written by
+                  scripts/gen-tokens.mjs, then the scale tokens, written by scripts/scale-codemod.mjs (below)
 ```
 
 ### Adding a tab (e.g. engine-powered game review)
@@ -72,19 +74,63 @@ would plug into that viewer or a new `review` tab.
 
 - **Tokens come from the generator.** `scripts/gen-tokens.mjs` (with `scripts/color.mjs`) builds every color token
   from three inputs, the way Linear generates its themes: a warm base hue for the grays, the green, and a contrast
-  value, in OKLCH (equal lightness looks equally light whatever the hue). It writes the block between
-  `/* tokens:start` and `/* tokens:end */` at the top of `src/styles.css`; never edit that block by hand: change the
-  inputs or rules in the script and run `node scripts/gen-tokens.mjs`. `src/test/tokens.test.ts` fails if the block
-  and the script disagree, and checks that the stop page (`src/worker/stop.ts`) and the page shown when the app fails
-  to start (`index.html`) use the same values. `node scripts/gen-tokens.mjs --contrast 1.25` prints a higher-contrast
-  set (for a later Higher contrast setting) without touching styles.css.
+  value, in OKLCH (equal lightness looks equally light whatever the hue). It writes two blocks at the top of
+  `src/styles.css`: the look (`/* tokens:start` to `/* tokens:end */`) and, after it, the Higher contrast setting's
+  set (`/* contrast:start` to `/* contrast:end */`: the same rules at contrast 1.25, only the tokens that change,
+  under `:root[data-contrast='high']`). Never edit either by hand: change the inputs or rules in the script and run
+  `node scripts/gen-tokens.mjs` (`--check` only checks; `--contrast 1.4` prints another contrast without touching
+  styles.css). `src/test/tokens.test.ts` fails if the blocks and the script disagree, checks that the higher set
+  reads more clearly, and that the stop page (`src/worker/stop.ts`) and the page shown when the app fails to start
+  (`index.html`) use the same values.
+- **Higher contrast** (Settings → Board, `highContrast`, synced): `src/lib/contrast.ts` sets `data-contrast="high"`
+  on `<html>` and remembers it on the device, so a page starts in it before the settings load. Anything drawn from
+  tokens follows it; a color written by hand wouldn't, which is one reason the lint below forbids them.
 - **Use the tokens, not new hex values:** surfaces `--bg` to `--panel3` (a border is the next surface up), text
   `--text`, `--muted`, `--faint`; tinted boxes and chips `--good-bg`/`--good-border`, `--bad-bg`/`--bad-border`/
   `--bad-soft`, `--info-bg`/`--info-border`, `--warn-bg`/`--warn-border`/`--warn-soft`; translucent green in four
-  strengths `--accent-a1` to `--accent-a4` (another token with an alpha: `color-mix(in srgb, var(--x) N%,
-  transparent)`); the three thirds `--third-tactics`, `--third-games`, `--third-study`; charts `--chart-1` to
-  `--chart-8`. Charts where any two colors can touch (the lines map) use only `--chart-1`, `--chart-4` and
-  `--chart-5`, and gray past those three: never cycle more hues.
+  strengths `--accent-a1` to `--accent-a4`; white and black `--white`, `--black` (text on fills; shadows, scrims,
+  masks); grays between the surfaces and the text, named by lightness, `--gray-34` to `--gray-90` (strokes,
+  swatches, legends); the Today card `--today-from`, `--today-to`, `--today-line` and the page's `--glow`; the three
+  thirds `--third-tactics`, `--third-games`, `--third-study`; charts `--chart-1` to `--chart-8`; and fixed colors
+  with a meaning of their own: move glyphs `--glyph-*`, the Repertoire views `--v-memory`/`--v-coverage`/
+  `--v-results`, tags for panes, sources and kinds `--tag-gold`/`--tag-sky`/`--tag-coral`/`--tag-violet`, a board
+  in a preview `--board-*`, `--chessable`. Another token with an alpha is `color-mix(in srgb, var(--x) N%,
+  transparent)`; a tint of one on a surface is `color-mix(in oklab, var(--bad) 28%, var(--bg))`. Charts where any
+  two colors can touch (the lines map) use only `--chart-1`, `--chart-4` and `--chart-5`, and gray past those
+  three: never cycle more hues.
+- **Scales.** `scripts/style-scales.mjs` holds them; they're tokens in `src/styles.css` between `/* scales:start`
+  and `/* scales:end */`:
+  - type, 13 sizes: `--fs-10` · 11 · 12 · 13 · 14 · 15 · 16 · 18 · 20 · 22 · 24 · 30 · `--fs-40`;
+  - weights: `--fw-text` 400, `--fw-control` 550 (plain buttons, tabs), `--fw-heading` 650 (headings, filled
+    buttons, moves), `--fw-strong` 750 (numbers, big titles);
+  - one caps label (a section's or a field's name, a table's column heads): `--caps-size` 11px, `--caps-weight`
+    600, `--caps-tracking` .07em, with `text-transform: uppercase`;
+  - spacing for paddings, margins and gaps: `--sp-2` · 4 · 6 · 8 · 10 · 12 · 16 · 20 · 24 · 32 · `--sp-48` (0 and
+    a 1px nudge besides; past 32px a size is layout, not spacing);
+  - radii: `--radius-4` (marks, bars) · `--radius-6` · `--radius-8` (buttons, fields) · `--radius-12` (panels) ·
+    `--radius-16` (the Today card) · `--radius-pill`, or a percentage;
+  - shadows: `--shadow-panel`, `--shadow-raised` (a board), `--shadow-float` (menus, popovers, sheets, toasts),
+    `--ring-focus` (a field with the keyboard's focus), `--ring-right` (the right move's green ring round the board).
+
+  `node scripts/scale-codemod.mjs` writes the scale block from style-scales.mjs and snaps every declaration to the
+  scales (a size halfway goes up, 12.5px to 13px; spacing and radii halfway go to the coarser grid, 14px to 16, 18px
+  to 16); run it after changing a scale (on-scale CSS comes out the same). It put the stylesheets on the scales: 29
+  font sizes became 13, 10 weights 4 and the caps label, 30 paddings 11, 16 radii 6, and the drop shadows 3.
+- **The opening builder's controls stay exactly as they are** (the owner asked for it): the move strip, Stockfish's
+  switch, gear and lines, the pane tabs, the board pane's buttons, the top row and its overview sheet, the Moves and
+  Explorer panes' controls, and the plain buttons, small buttons, badges and pills they're made of keep their sizes,
+  paddings, radii and weights, on the scales or not. `BUILDER` and `BUILDER_PARTS` in style-scales.mjs list them;
+  the codemod leaves them alone and the lint lets them be.
+- **The lint** (`src/test/styleLint.test.ts`, in `npm test`) reads every stylesheet under `src/` and fails, listing
+  each declaration with its line, on: a raw color (hex, `rgb()`/`hsl()` and the like, or a color's name) outside the
+  generated blocks; a font size, weight, radius or spacing value off the scales; and a scale block that doesn't match
+  style-scales.mjs. What may stay off them is its `ALLOW` list (empty) and the builder's controls above.
+- **Chips and buttons** (`src/components/ui.tsx`). `Chip` has three kinds told apart at a glance: a label (only
+  text: no hover, it does nothing), a link (`href` or `onClick`: it ends in a › and lights up under the pointer,
+  because it opens something) and a status (`tone`: good, bad, warn, info, tinted like the badges). `Button` and
+  `ButtonLink` name the hierarchy: `kind="primary"` is the screen's one green next step, the default `secondary` the
+  plain button, `ghost` a quiet one; `small` for the small size. New code uses them; old markup with the same classes
+  (`primary`, `ghost`, `chip`) looks the same.
 - **One green per screen.** A filled green button (`primary`) is the next step on that screen, and there is at most
   one. A second choice is the plain button. Selected toggles (left or right thumb, Plan's Today and Month) aren't
   buttons and keep their green.

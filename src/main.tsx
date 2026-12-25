@@ -9,6 +9,7 @@ import './styles.css';
 import { App } from './App';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { reloadForNewVersion } from './lib/staleChunk';
+import { applyRememberedContrast } from './lib/contrast';
 import { completeLichessLogin } from './services/lichessAuth';
 import { signIn, startAutoSync } from './services/cloudSync';
 import { creditPracticedMoves } from './services/practiceCredit';
@@ -20,6 +21,8 @@ import { resumePlayerDownloads } from './services/players';
 import { watchConnection } from './db/idbHealth';
 import { db } from './db/db';
 
+// Higher contrast, if this device had it, before the first paint (the settings load after).
+applyRememberedContrast();
 // A file of an older version that's gone since a deploy (Vite says so before the import fails): reload into the new one.
 window.addEventListener('vite:preloadError', (e) => {
   if (reloadForNewVersion()) e.preventDefault();

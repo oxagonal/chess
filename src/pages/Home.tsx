@@ -22,7 +22,7 @@ import { formatLine } from '../lib/chess';
 import { cardIdOf } from '../lib/chapters';
 import { usePrepGames } from './PrepPayoff';
 import { openAt, rowLine, rowTodo, useInboxRows } from './FromYourGames';
-import { agoShort } from '../components/ui';
+import { agoShort, Chip } from '../components/ui';
 import type { InboxRow } from '../lib/prepPayoff';
 
 const NO_CHAPTERS: Chapter[] = [];
@@ -247,9 +247,9 @@ function ColorGlance({
             <div className="glance-weak">
               <span className="muted small">Needs work</span>
               {weakest.map((m) => (
-                <a key={m.chapter.id} className="chip" href={href(`repertoire/${m.chapter.id}`)} title={m.chapter.name}>
+                <Chip key={m.chapter.id} href={href(`repertoire/${m.chapter.id}`)} title={m.chapter.name}>
                   {m.chapter.name} · {Math.round(m.ready * 100)}%
-                </a>
+                </Chip>
               ))}
             </div>
           )}
@@ -259,8 +259,7 @@ function ColorGlance({
             gap && (
               <div className="glance-weak">
                 <span className="muted small">Biggest gap</span>
-                <button
-                  className="chip"
+                <Chip
                   title={`${gap.san ? 'No answer' : 'Your move, nothing prepared'} — met ${oneIn(gap.prob)} games. Open it in the builder.`}
                   onClick={async () => {
                     const t = await gapTarget(color, gap.path);
@@ -268,7 +267,7 @@ function ColorGlance({
                   }}
                 >
                   {formatLine(gap.path)} · {oneIn(gap.prob)}
-                </button>
+                </Chip>
                 <a className="small" href={scopeHref(color)}>
                   all gaps →
                 </a>
@@ -298,13 +297,9 @@ function FromGamesChip({ x, chapter, color }: { x: InboxRow; chapter?: string; c
   return (
     <div className="glance-weak">
       <span className="muted small">From your games</span>
-      <button
-        className="chip"
-        title={`${what} (${when}). Open it in the builder.`}
-        onClick={() => void openAt(color, rowLine(x), x.kind === 'you-deviated' ? 'moves' : 'explorer')}
-      >
+      <Chip title={`${what} (${when}). Open it in the builder.`} onClick={() => void openAt(color, rowLine(x), x.kind === 'you-deviated' ? 'moves' : 'explorer')}>
         {chapter ?? formatLine(x.path)} · {rowTodo(x)}
-      </button>
+      </Chip>
       <a className="small" href={scopeHref(color)}>
         all →
       </a>

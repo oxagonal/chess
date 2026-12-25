@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { PRACTICE_CREDIT_KEY, type PracticeCredit } from '../services/practiceCredit';
+import { Button } from './ui';
 
 /** Says once what the practice-credit fix did (services/practiceCredit), until you close it. */
 export function PracticeCreditNote() {
@@ -17,9 +18,9 @@ export function PracticeCreditNote() {
         {credit.count === 1 ? 'it' : 'them'}; from now on a move you never learned that you play right in a review counts as learned.
       </span>
       <span className="spacer" />
-      <button className="small ghost" aria-label="Close" onClick={() => void db.kv.put({ key: PRACTICE_CREDIT_KEY, value: { ...credit, seen: true } })}>
+      <Button kind="ghost" small aria-label="Close" onClick={() => void db.kv.put({ key: PRACTICE_CREDIT_KEY, value: { ...credit, seen: true } })}>
         ✕
-      </button>
+      </Button>
     </div>
   );
 }
