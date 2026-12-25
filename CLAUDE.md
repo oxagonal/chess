@@ -41,6 +41,8 @@ branch: Cloudflare deploys every push to it.
   styles.css), use the `show-on-real-app` skill (.claude/skills/show-on-real-app/): one script takes the standard
   screens at phone and computer size from a seeded profile, with the change injected. `THEME=<file.css>` runs the
   phone check with a stylesheet injected; `VITE_CACHE_DIR=<dir>` gives a dev server its own cache, so several can run.
+- To put options in front of the owner (logo boards, before/after pairs, choices with a recommendation), use the
+  `comparison-page` skill (.claude/skills/comparison-page/): a spec in, a checked page out, made a private artifact.
 - Stand-ins (dev server only, src/dev/): made-up answers for the network data local testing can't reach. Open the
   dev server with `?fake` to switch them on (`?fake=0` off), `?seed` to also seed that browser (docs/architecture.md).
 
