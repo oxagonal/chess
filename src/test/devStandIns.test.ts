@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { makeFen } from 'chessops/fen';
 import { answer } from '../dev/answers';
-import { fakeOutcome, fakeTablebase, OPENINGS, pieceCount, positionsOf, PUZZLES, strongGames, structureEntry, YOU, yourGames } from '../dev/fixtures';
+import { fakeOutcome, fakeReview, fakeTablebase, OPENINGS, pieceCount, positionsOf, PUZZLES, strongGames, structureEntry, YOU, yourGames } from '../dev/fixtures';
 import { db } from '../db/db';
 import { POSITIONAL_KV } from '../lib/positionalProject';
 import { decodeMoves, type GameBucket, type NameEntry } from '../lib/gamesdb';
@@ -17,6 +17,8 @@ import { gameStructures, structureKey } from '../lib/structureKey';
 import { matchStructure } from '../lib/structureSearch';
 import { structureFileOf, type StructureFile } from '../lib/otbExplorer';
 import { outcomeOf, type TbAnswer } from '../lib/endgame';
+import { gamePoints, replayOf } from '../lib/winback';
+import { kindsOver, tellGameSlips } from '../lib/slipKinds';
 import { parseLichessGame, type LichessGameJson } from '../lib/importers/lichess';
 import { parseChessComGame, type ChessComGameJson } from '../lib/importers/chesscom';
 import { puzzleStart } from '../lib/puzzle';
@@ -83,6 +85,22 @@ describe('the made-up games', () => {
         expect(rank[forMe]).toBeLessThanOrEqual(rank[mine]);
       }
     }
+  });
+
+  it('your middlegame slips are one of each kind, as the made-up review makes them (one with no line), and ten of them tagged', () => {
+    const rows = yourGames().games.map((g) => {
+      const game = { ...g.game, review: fakeReview(g) };
+      const replay = replayOf(game);
+      const points = gamePoints(game, replay)!;
+      const thinking = Object.fromEntries(g.mistakes.flatMap((ply, k) => (g.tags?.[k] && g.tags[k] !== 'card' ? [[String(ply), { reason: g.tags[k]! as never }]] : [])));
+      return { game: { ...game, thinking }, points, told: tellGameSlips(replay, points.slips), g };
+    });
+    const missed = new Set(rows.flatMap((r) => r.g.mistakes.filter((_, k) => r.g.tags?.[k] === 'card').map((ply) => `g:${r.g.game.id}:${ply}`)));
+    const k = kindsOver(rows, (id) => (missed.has(id) ? { reason: 'unseen', game: { kind: 'best' } as never } : undefined));
+    expect(k.parts.map((p) => p.kind)).toEqual(['allowed', 'missed', 'miscalc', 'thrown', 'positional', 'unclear', 'untold']);
+    for (const r of rows) r.g.mistakes.forEach((ply, i) => r.g.kinds?.[i] && r.g.kinds[i] !== 'thrown' && expect(r.told.get(ply), `${r.g.game.id} ${ply}`).toBe(r.g.kinds[i]));
+    expect(k.agreement).toEqual({ agree: 7, tagged: 10 });
+    expect(k.thrown?.gameId).toBe(yourGames().games[2].game.id);
   });
 
   it('the puzzles play', () => {

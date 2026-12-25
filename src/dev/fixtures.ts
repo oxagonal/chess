@@ -18,6 +18,8 @@ import { encodeMoves, MAX_PLIES } from '../lib/gamesdb';
 import type { StructureGame } from '../lib/otbExplorer';
 import type { TbAnswer, TbCategory, TbMove } from '../lib/endgame';
 import type { GameReview, Score } from '../lib/review';
+import { isForcing, type SlipKind } from '../lib/slipKinds';
+import type { WhyReason } from '../lib/threeWhys';
 import type { StoredGame } from '../lib/types';
 
 /** A small seeded random generator (mulberry32). */
@@ -251,6 +253,13 @@ export interface YourGame {
   mistakes: number[];
   /** Reviewed already (the ✓), or still to review. */
   reviewed: boolean;
+  /**
+   * What kind of slip each mistake is to be (lib/slipKinds), made so by the made-up review's lines (a thrown win: an
+   * allowed tactic from a winning position); and your own tag at it: a reason in the review, or `card`, the puzzle
+   * missed for not seeing the move.
+   */
+  kinds?: (Exclude<SlipKind, 'untold'> | undefined)[];
+  tags?: (WhyReason | 'card' | undefined)[];
 }
 
 const DAY = 86_400_000;
@@ -269,21 +278,24 @@ let yours: { games: YourGame[]; endgame: EndgamePlies } | undefined;
  */
 export function yourGames(now = Date.now()): { games: YourGame[]; endgame: EndgamePlies } {
   if (yours) return yours;
-  const plan: { opening: OpeningId; source: StoredGame['source']; timeClass: string; result: StoredGame['result']; mistakes: number[]; reviewed: boolean }[] = [
-    { opening: 'qgd', source: 'lichess', timeClass: 'blitz', result: '0-1', mistakes: [30, 38], reviewed: false },
-    { opening: 'qgd', source: 'chesscom', timeClass: 'rapid', result: '1-0', mistakes: [32], reviewed: true },
-    { opening: 'qgd', source: 'lichess', timeClass: 'rapid', result: '1/2-1/2', mistakes: [28, 36], reviewed: false },
-    { opening: 'qgd', source: 'otb', timeClass: 'classical', result: '0-1', mistakes: [34], reviewed: true },
-    { opening: 'caro', source: 'lichess', timeClass: 'blitz', result: '1-0', mistakes: [29, 37], reviewed: false },
-    { opening: 'caro', source: 'chesscom', timeClass: 'blitz', result: '0-1', mistakes: [31], reviewed: true },
-    { opening: 'caro', source: 'lichess', timeClass: 'rapid', result: '1-0', mistakes: [33], reviewed: false },
-    { opening: 'italian', source: 'chesscom', timeClass: 'rapid', result: '0-1', mistakes: [26], reviewed: false },
-    { opening: 'italian', source: 'lichess', timeClass: 'blitz', result: '1-0', mistakes: [28, 34], reviewed: true },
+  type Plan = Pick<YourGame, 'mistakes' | 'reviewed' | 'kinds' | 'tags'> & { opening: OpeningId; source: StoredGame['source']; timeClass: string; result: StoredGame['result'] };
+  // Each kind of slip at least once in the middlegame, and ten of them tagged by you (seven the way the kinds tell them).
+  const plan: Plan[] = [
+    { opening: 'qgd', source: 'lichess', timeClass: 'blitz', result: '0-1', mistakes: [30, 38], reviewed: false, kinds: ['allowed', 'missed'], tags: ['defence', 'card'] },
+    { opening: 'qgd', source: 'chesscom', timeClass: 'rapid', result: '1-0', mistakes: [32], reviewed: true, kinds: ['positional'], tags: ['eval'] },
+    { opening: 'qgd', source: 'lichess', timeClass: 'rapid', result: '1/2-1/2', mistakes: [28, 36], reviewed: false, kinds: ['thrown', 'missed'], tags: ['defence', 'calc'] },
+    { opening: 'qgd', source: 'otb', timeClass: 'classical', result: '0-1', mistakes: [34], reviewed: true, kinds: ['miscalc'], tags: ['short'] },
+    { opening: 'caro', source: 'lichess', timeClass: 'blitz', result: '1-0', mistakes: [29, 37], reviewed: false, kinds: ['positional', 'allowed'], tags: [undefined, 'defence'] },
+    { opening: 'caro', source: 'chesscom', timeClass: 'blitz', result: '0-1', mistakes: [31], reviewed: true, kinds: ['unclear'], tags: ['defence'] },
+    // (And one from before the engine's lines were kept: no line to tell it from.)
+    { opening: 'caro', source: 'lichess', timeClass: 'rapid', result: '1-0', mistakes: [33, 41], reviewed: false, kinds: ['missed', undefined], tags: ['card'] },
+    { opening: 'italian', source: 'chesscom', timeClass: 'rapid', result: '0-1', mistakes: [26], reviewed: false, kinds: ['positional'] },
+    { opening: 'italian', source: 'lichess', timeClass: 'blitz', result: '1-0', mistakes: [28, 34], reviewed: true, kinds: ['allowed', 'allowed'], tags: ['defence', 'calc'] },
   ];
   const games: YourGame[] = plan.map((p, i) => {
     const color = OPENINGS[p.opening].color;
     const sans = playOn(OPENINGS[p.opening].line, 500 + i, { quiet: 22, free: 14 + (i % 3) * 4 });
-    return { game: storedGame(i, p.source, color, OPPONENTS[i % OPPONENTS.length], p.result, p.timeClass, sans, now - (i * 1.3 + 0.2) * DAY), mistakes: p.mistakes, reviewed: p.reviewed };
+    return { game: storedGame(i, p.source, color, OPPONENTS[i % OPPONENTS.length], p.result, p.timeClass, sans, now - (i * 1.3 + 0.2) * DAY), mistakes: p.mistakes, reviewed: p.reviewed, kinds: p.kinds, tags: p.tags };
   });
   // The endgame: trades down from the Italian until 5 pieces are left (a seed that gets there without the game ending).
   let endgame: EndgamePlies | undefined;
@@ -339,9 +351,10 @@ function storedGame(i: number, source: StoredGame['source'], you: Color, opp: st
 /**
  * A made-up computer review: about level, your mistakes each a big swing (the engine's move another legal move),
  * their next move a bigger one back (so your next mistake throws away a better position: a missed tactic, where
- * the first is a blunder to punish). Evaluations from White's side.
+ * the first is a blunder to punish). Evaluations from White's side. A mistake given a kind (YourGame.kinds) gets the
+ * engine's lines and second-best score that make it that kind of slip (lib/slipKinds), from the game's own moves.
  */
-export function fakeReview(g: { game: Pick<StoredGame, 'sans' | 'userColor'>; mistakes: readonly number[] }, now = Date.now()): GameReview {
+export function fakeReview(g: { game: Pick<StoredGame, 'sans' | 'userColor'>; mistakes: readonly number[]; kinds?: YourGame['kinds'] }, now = Date.now()): GameReview {
   const { sans, userColor } = g.game;
   const positions = positionsOf(sans);
   const r = rng(sans.length * 31 + g.mistakes.length);
@@ -366,7 +379,82 @@ export function fakeReview(g: { game: Pick<StoredGame, 'sans' | 'userColor'>; mi
       if (g.mistakes.includes(i - 1)) level += sign * (520 + r() * 60);
     }
   }
-  return { depth: 18, analyzedAt: now - DAY, evals, best, complete: true };
+  const review: GameReview = { depth: 18, analyzedAt: now - DAY, evals, best, complete: true };
+  if (g.kinds?.some(Boolean)) withKinds(review, positions, sans, g.mistakes, g.kinds, sign);
+  return review;
+}
+
+/** A line of `n` plies from `pos` with no captures or checks (as far as there are such moves): nothing changes hands. */
+function quietLine(pos: Position, n: number, first?: PlayedMove): string[] {
+  const out: string[] = [];
+  let p = first?.pos ?? pos;
+  if (first) out.push(first.uci);
+  while (out.length < n) {
+    const m = legalMoves(p).find((x) => !x.san.includes('x') && !/[+#]/.test(x.san) && !x.pos.isEnd());
+    if (!m) break;
+    out.push(m.uci);
+    p = m.pos;
+  }
+  return out;
+}
+
+/** The capture of their most valuable piece (a minor piece or more), if there is one. */
+function bigCapture(pos: Position): PlayedMove | undefined {
+  const takes = legalMoves(pos)
+    .filter((m) => m.san.includes('x') && !m.pos.isEnd())
+    .map((m) => ({ m, v: VALUE[pos.board.get(squareOf(m.uci.slice(2)))?.role ?? 'pawn'] ?? 1 }))
+    .filter((x) => x.v >= 3)
+    .sort((a, b) => b.v - a.v);
+  return takes[0]?.m;
+}
+
+/**
+ * The lines and second-best scores that make each mistake its kind: allowed (and a thrown win, from +6.5 to +1),
+ * miscalculated: their line takes a piece; missed: the better move takes one and stood out; positional: quiet lines,
+ * a quiet better move and a second-best about as good; unclear: the same, but the better move stood out.
+ */
+function withKinds(review: GameReview, positions: Position[], sans: readonly string[], mistakes: readonly number[], kinds: NonNullable<YourGame['kinds']>, sign: number) {
+  const n = positions.length;
+  const second: (Score | null)[] = Array.from({ length: n }, () => null);
+  const lines: (string[] | null)[] = Array.from({ length: n }, () => null);
+  const yours = (cp: number): Score => ({ cp: cp * sign });
+  mistakes.forEach((ply, i) => {
+    const kind = kinds[i];
+    const before = positions[ply];
+    const after = positions[ply + 1];
+    if (!kind || !before || !after) return;
+    const played = playSan(before, sans[ply])!;
+    const cp = review.evals[ply]?.cp ?? 0;
+    const quietBest = legalMoves(before).find((m) => m.uci !== played.uci && !m.san.includes('x') && !/[+#]/.test(m.san) && !isForcing(before, m.uci));
+    if (kind === 'missed') {
+      const take = bigCapture(before);
+      if (!take) throw new Error(`fixture: no capture to miss at ply ${ply}`);
+      review.best[ply] = take.uci;
+      lines[ply] = quietLine(before, 12, take);
+      second[ply] = { cp: cp - 300 * sign };
+      lines[ply + 1] = quietLine(after, 12);
+    } else if (kind === 'allowed' || kind === 'miscalc' || kind === 'thrown') {
+      const take = bigCapture(after);
+      if (!take || !quietBest) throw new Error(`fixture: no piece to leave at ply ${ply}`);
+      review.best[ply] = quietBest.uci;
+      lines[ply] = quietLine(before, 12, quietBest);
+      second[ply] = { cp: cp - 40 * sign };
+      lines[ply + 1] = quietLine(after, 12, take);
+      if (kind === 'thrown') {
+        review.evals[ply] = yours(650);
+        review.evals[ply + 1] = yours(100);
+      }
+    } else {
+      if (!quietBest) throw new Error(`fixture: no quiet move at ply ${ply}`);
+      review.best[ply] = quietBest.uci;
+      lines[ply] = quietLine(before, 12, quietBest);
+      second[ply] = { cp: cp - (kind === 'positional' ? 15 : 300) * sign };
+      lines[ply + 1] = quietLine(after, 12);
+    }
+    review.best[ply + 1] = lines[ply + 1]![0] ?? review.best[ply + 1];
+  });
+  review.second = second;
+  review.lines = lines;
 }
 
 /* ------------------------------------------------------------------ the tablebase */

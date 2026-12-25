@@ -128,10 +128,12 @@ Downloading your games, and reviewing them.
   day's end), and *Another block (N more due)*. The session is kept on the device for the day it started.
   **Review a game** is the next picked game (see Game picks), with its points to win back, opened in the game review.
   Under the two paths, **the score**: "3.5 of 9.2 points won back this month", with a bar (the darker green: solved
-  once, coming back) and one line on where the points went ("Most went in the middlegame (65%): tactics are the
+  once, coming back) and one line on where the points went, in the middlegame by its biggest kind of slip ("Most went
+  in the middlegame (61%), the biggest part by allowing their tactics (22%): a blunder check before each move is the
   fix"). *Where they went* opens, in place, where your points went (middlegame, endgames, under 10 seconds, opening;
-  each share with its points) with one line on what to work on and a button to it (Tactics, Endgames, Plan, Openings),
-  and, once 30 games have a computer review, **points slipped a game against your opponents**: your big slips' cost a
+  each share with its points), the middlegame's part split by kind of slip (below), each kind with what it means and
+  a button to its fix, one line on what to work on when most went elsewhere (Endgames, Plan, Openings), and, once 30
+  games have a computer review, **points slipped a game against your opponents**: your big slips' cost a
   game, averaged over 30 games at a time (oldest left, newest right, the values at the edge), against your opponents'
   under the same rule in the same games (par, dashed), with a sentence saying where you stand (under par, over, level,
   and whether it's going down) and *How to read it*. Each game in the list has its points to win back as a small
@@ -153,6 +155,87 @@ Downloading your games, and reviewing them.
   done; and "0.49 won back" once it all is. Once a game is reviewed, every counted slip is a card to solve again.
   Old addresses still work: #/winback opens the Games tab, #/winback/<game> that game's review, and
   #/winback/session Solve again (or the Games tab with nothing to solve).
+- **The middlegame by kind of slip** (`src/lib/slipKinds.ts`) — "tactics are the fix" for every point lost in the
+  middlegame was too coarse, so the middlegame's part of *Where your points went* is split by what kind of slip each
+  was, each with its own fix. It's told only from what the computer review stored (its evaluations, best moves,
+  second-best scores and lines), never by running Stockfish, over the same last 200 analyzed games.
+  **How it's told**: material along two stored lines, the better move's from the position before your move, and your
+  move followed by their best line (the review's line at the next position). Each is played out to where it settles,
+  the last point within 11 plies (the length the review already reads a tactic in) whose next move isn't a capture,
+  and its material (pawn 1, knight and bishop 3, rook 5, queen 9) is compared with yours before the exchange in
+  progress: when their last move took something, the material before that run of captures on the square, so taking
+  back isn't "winning" a piece. A mate within six moves, in the line or by the evaluation, counts as a line that mates.
+  Two points (or a mate) is the line, the same one the review uses to call a missed tactic real.
+  - *Allowed their tactic*: the two lines end 2 points or more apart, yours loses 2 or more, the better one doesn't
+    win 2 itself, and your move was quiet. Fix: a blunder check before each move (their checks, captures and
+    threats), with *Solve again*, your game mistakes, among them the "How could they punish…?" positions.
+  - *Missed your tactic*: the lines 2 or more apart, the better line wins 2 or more (or mates) while yours loses
+    less than 2, and the better move was forcing (a check, a capture, a promotion, or a threat: a piece of theirs
+    newly attacked that's undefended or worth more than its attacker, or mate in one threatened) and stood out, 10
+    points of win chance above the second-best move (when that isn't stored, it isn't asked, as in the review's missed
+    tactics). Fix: *Tactics*.
+  - *Miscalculated*: your line loses 2 or more and your move was forcing: you went into a forcing line and it failed.
+    Taking back what they just took doesn't count as forcing (it's the expected move): a slip right after it is
+    *allowed*. Fix: *Tactics*, writing the line out first (Write the line first, on by default; the row says so if
+    it's off).
+  - *Positional*: the two lines come to within a pawn of each other, the better move was quiet (not forcing) and the
+    second-best was within 10 points of it: other moves were about as good, and the evaluation sank without a
+    tactic. Fix: *Positional*.
+  - *Thrown win*: you were clearly winning for your rating and the move took at least half your edge over a level
+    game, whatever the mechanism. Fix: *Play it out*, the newest one played out against Stockfish from your game's
+    position (Positional's play-out, which asks you to convert it from a winning position).
+  - *Unclear*: everything else, unlabeled rather than forced: the lines a pawn apart, a quiet better move that stood
+    out (a cost that only shows later, through a tactic past the line), a quiet move that both missed a win and lost
+    material, a better move that won material quietly or wasn't the only one, no second-best score to say other
+    moves were as good.
+  - *No engine line*: slips with no line to tell from (a review from before lines were kept, a line that doesn't
+    play from the position), striped gray. *Re-analyze* in a game's computer review tells them.
+  **The thrown win overrides the others** in the bar, rather than sitting beside them: a slip from a won position
+  costs a result, not an edge, and the job there is different (take away their counterplay, trade, don't hurry), so
+  it's its own fix; overriding also keeps the parts adding up to the middlegame's points (beside, every thrown win
+  would count twice). Its mechanism is kept all the same, and the check against your tags uses it.
+  **Clearly winning depends on your rating**: the same advantage converts much less reliably at club level. The line
+  is the advantage players of your rating score 75% from (three games in four), read off Chess Engine Lab's chart of
+  White's score by evaluation in three months of Lichess 3+0 games, both players in the same band and at most 100
+  points apart (["How the Evaluation and Clock impact Results of Blitz
+  Games"](https://chessenginelab.substack.com/p/evaluation-time-score), also on Lichess as jk_182's blog): +5.0 for
+  1400–1700, +4.6 for 1700–2000, +4.1 for 2000–2300, +3.8 for 2300–2600 and +3.2 for 2600+, in proportion between the
+  bands' middles (1550, 1850, 2150, 2450, 2700) and the end's value past them. For comparison, Lichess's own
+  win-chance curve, fitted on games of 2300-rated players ([its accuracy page](https://lichess.org/page/accuracy)),
+  puts 75% at +3.0, and grandmasters in classical games score about 87% at +3 (Chess Engine Lab, ["Expected Score of
+  Grandmasters based on Evaluation"](https://chessenginelab.substack.com/p/expected-score-of-grandmasters)). So +3
+  isn't clearly winning at 2200 in blitz (68%), and +4.5 is at 2300 but not at 1200. It's in pawns, not win chance,
+  because the data is: score per pawn of evaluation, by rating, while the app's win chance is one curve (Lichess's,
+  for 2300 players). "At least half your edge" is measured on your rating's own curve (Lichess's made as flat as your
+  band converts: half at level, 75% at the line), so from the line itself it's a drop to about half of it (+4.7 to
+  about +2.2 at 1800), and from a mate, to under the line. Your rating is the one in that game: Chess.com's moved to
+  Lichess's scale ([ChessGoals' rating comparison](https://chessgoals.com/rating-comparison/) of players on both: 1200
+  there is about 1555 on Lichess, 1500 about 1755, 2000 about 2080), Lichess's and over-the-board ones as they are; a
+  game without yours in it is judged at your usual rating (the median of the others), and with no ratings at all at
+  Lichess's +3.0. The chart is of 3+0 games: rapid and classical games convert better (Lichess's 2300 curve, from
+  rapid, has 75% at +3.0 where 2300–2600 blitz players need +3.8), so there the line is strict and calls fewer thrown
+  wins; Lichess's rapid ratings run higher than its blitz ones for the same player, which makes up for part of it.
+  **No smaller threshold**: the panel's slips are the big ones already (0.10 of a point or more), and each is told.
+  Raising it for the split would mostly drop positional slips, which are small (a pawn of evaluation is 9 points of
+  win chance near level), and tilt it toward tactics; and a 2-point material swing costs 11 to 18 points of win chance
+  anywhere from −2.3 to +5, so at 0.10 the tactical signal can already show.
+  **Against your own tags**: the reasons you tap that clearly say how it went are matched to the kinds, the rest left
+  out: in the review's *Why isn't it ideal?*, Missed their reply is *allowed*, Miscalculated and Stopped too soon are
+  *miscalculated* (Didn't see it could be your move or theirs, Misjudged it the end of a line or the position, too
+  fast and no time say when, not how); on a game mistake's puzzle missed when solving it again, Didn't see the move is
+  *missed* on a find-the-move puzzle and *allowed* on a "How could they punish…?" one, Missed their defense and the
+  calculation ones *miscalculated* on a find-the-move puzzle (on a punish one they say how you solved the puzzle, not
+  how the game went). The review's reason comes first, else the puzzle's. Over the middlegame moments you tagged so, a
+  thrown win by its mechanism, those with no line left out and unclear ones counted as not agreeing, the panel says
+  quietly "Matches your own tags on 7 of 10 moments", once there are 10 (fewer, and one moment moves it by more than
+  ten points). On the sample profile it's 7 of 10 (the made-up review makes its slips one of each kind, and one with no
+  line; three of the tags disagree on purpose).
+  **Timing** (`npx tsx scripts/bench/slipKinds.ts`: 200 made-up games with a line in every position, about four of
+  your slips in each middlegame, 100 runs, nothing cached): the panel's work over 200 games went from 95 ms to 116 ms
+  (the median), telling the slips 16 ms of it; replaying the games' moves is most of both (97 ms). The slips are told
+  from the same replay as the game's points, and both are kept until its review changes, so that's the first showing
+  only.
+
 - **A better move first** — the review asks at each mistake you haven't looked at yet for a better move before its
   questions: one try on the board (Stockfish's lines are hidden meanwhile; *Show it* skips). The engine's move, or one
   that holds up as well, counts as found. A miss doesn't hold you up: the better move is shown, the questions go on
