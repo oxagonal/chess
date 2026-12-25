@@ -177,7 +177,7 @@ export function PrepPayoff({
         <div className="muted small">
           {lichessToken
             ? 'Some chapters have no games at your level to compare with yet (a rare position, or still being looked up).'
-            : 'Some positions have no results at your level yet: connect Lichess (Settings → Connections) for its explorer.'}
+            : 'Some positions have no results at your level yet: connect Lichess (Settings → Accounts) for its explorer.'}
         </div>
       )}
     </>

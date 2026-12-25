@@ -39,7 +39,7 @@ async function call<T>(path: string, init: RequestInit & { scope: string }): Pro
   const res = await serial(() => fetch(`${LICHESS}${path}`, { ...init, headers }));
   if (res.status === 404) throw new PuzzleError('Lichess has no puzzles for that — pick another opening or theme.');
   if (res.status === 429) throw new PuzzleError('Lichess asks to slow down — try again in a minute.');
-  if (res.status === 401 || res.status === 403) throw new PuzzleError('Lichess refused the request — reconnect Lichess (Settings → Connections).');
+  if (res.status === 401 || res.status === 403) throw new PuzzleError('Lichess refused the request — reconnect Lichess (Settings → Accounts).');
   if (!res.ok) throw new PuzzleError(`Lichess puzzles failed (HTTP ${res.status}).`);
   return (await res.json()) as T;
 }

@@ -22,8 +22,8 @@ describe('friendlyError', () => {
   });
 
   it("keeps the app's own messages, which are already written for people", () => {
-    expect(friendlyError(new Error('Lichess refused the request — reconnect Lichess (Settings → Connections).'), 'Lichess')).toBe(
-      'Lichess refused the request — reconnect Lichess (Settings → Connections).',
+    expect(friendlyError(new Error('Lichess refused the request — reconnect Lichess (Settings → Accounts).'), 'Lichess')).toBe(
+      'Lichess refused the request — reconnect Lichess (Settings → Accounts).',
     );
     // (A number in a message isn't a status.)
     expect(errorKind(new Error('Only the last 500 games are kept'))).toBe('other');

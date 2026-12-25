@@ -163,7 +163,7 @@ export class LichessLoginRequired extends Error {
     super(
       expired
         ? 'Your Lichess connection has expired — reconnect Lichess to use the opening explorer.'
-        : 'The Lichess opening explorer needs your Lichess account — connect Lichess (Settings → Connections).',
+        : 'The Lichess opening explorer needs your Lichess account — connect Lichess (Settings → Accounts).',
     );
     this.name = 'LichessLoginRequired';
   }
