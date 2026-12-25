@@ -108,6 +108,11 @@ export interface AppSettings {
   twoFingerDraw: boolean;
   /** Pieces glide to their squares on the board; off, they jump straight there. */
   boardAnimation: boolean;
+  /**
+   * Higher contrast: lighter text and surfaces further apart (styles.css's second token block, from
+   * scripts/gen-tokens.mjs at a higher contrast; lib/contrast.ts sets it on the page). Synced, like the rest.
+   */
+  highContrast: boolean;
   /** Puzzles: how many in a block, decided before you start (then a breather and your misses). */
   puzzleBlock: number;
   /** New puzzles as a run (survival style: from easy up, ending at `runStrikes` misses), else as a block. */
@@ -297,6 +302,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   puzzleWrite: true,
   twoFingerDraw: true,
   boardAnimation: true,
+  highContrast: false,
   puzzleBlock: 10,
   puzzleRun: true,
   runStrikes: 3,

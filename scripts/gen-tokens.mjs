@@ -2,13 +2,14 @@
 // themes, in OKLCH: equal lightness looks equally light whatever the hue, and a blue keeps its hue as it gets
 // lighter or darker. The output is hex, so nothing about browser support changes.
 //
-//   node scripts/gen-tokens.mjs                    rewrites the token block at the top of src/styles.css
-//   node scripts/gen-tokens.mjs --check            fails if that block isn't what the inputs give
-//   node scripts/gen-tokens.mjs --contrast 1.25    prints a higher-contrast block (styles.css is left alone);
-//                                                  add --selector '…' to print it under another selector
+//   node scripts/gen-tokens.mjs                    rewrites the token blocks at the top of src/styles.css: the
+//                                                  look (contrast 1) and the Higher contrast setting's set
+//   node scripts/gen-tokens.mjs --check            fails if those blocks aren't what the inputs give
+//   node scripts/gen-tokens.mjs --contrast 1.4     prints the tokens at another contrast (styles.css is left
+//                                                  alone); add --selector '…' to print them under another selector
 //
-// src/test/tokens.test.ts checks that styles.css holds this script's output for contrast 1, so a hand edit to a
-// token fails the tests: change the inputs or rules here instead, and run the script.
+// src/test/tokens.test.ts checks that styles.css holds this script's output, so a hand edit to a token fails the
+// tests: change the inputs or rules here instead, and run the script.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import * as C from './color.mjs';
@@ -20,6 +21,9 @@ export const INPUT = {
   accent: { h: 138, c: 0.146 },
   // 3. Contrast: 1 is the app's look. It scales the surface steps and each text level's distance from its surface.
   contrast: 1,
+  // Settings → Board → Higher contrast: the same rules at this contrast (styles.css's second block, applied when
+  // <html> has data-contrast="high").
+  high: 1.25,
   // Fixed meanings, by hue only: their lightness comes from the same rules as the accent's.
   status: { info: { h: 252, c: 0.122 }, bad: { h: 25, c: 0.164 }, warn: { h: 72, c: 0.14 }, alt: { h: 298, c: 0.124 } },
 };
@@ -42,6 +46,9 @@ export const RULES = {
   statusL: 0.675,
   // Translucent green (rows, chips, rings, board squares): four steps.
   overlay: [0.08, 0.16, 0.28, 0.5],
+  // The Today card: a panel tinted from the green to the blue, its border a green-tinted line, and the page's faint
+  // green glow, as lightness above the surface they sit on (so they lift with the panels at a higher contrast).
+  today: { from: { on: 'panel', dl: 0.019, c: 0.027 }, to: { on: 'panel', dl: 0.003, c: 0.017 }, line: { on: 'panel3', dl: 0.022, c: 0.031 }, glow: { on: 'bg', dl: 0.072, c: 0.023 } },
   // The three thirds (tactics, your games, study): a documented palette, checked with the dataviz validator for
   // all pairs, colorblind readers included, on --panel and --bg. Your games' lighter blue is Plan's; the darker
   // #2d74ca Home used looked the same as the study purple to a deuteranope.
@@ -117,6 +124,12 @@ export function generate(contrast = INPUT.contrast) {
     ['Surfaces: even steps up from the page. A border is the next surface up.', s],
     ['Text, by contrast on --panel.', t],
     [
+      'The Today card: a panel tinted green to blue, a green-tinted border; the page\'s glow.',
+      Object.fromEntries(
+        Object.entries(RULES.today).map(([n, r]) => [n === 'glow' ? 'glow' : `today-${n}`, C.oklch(C.toOklch(s[r.on]).l + r.dl, r.c, n === 'to' ? INPUT.status.info.h : INPUT.accent.h)]),
+      ),
+    ],
+    [
       'The green: a fill for white text (3.08:1), deeper on hover and press; green text and rings; light text; tints.',
       {
         'accent-strong': green.fill,
@@ -173,10 +186,12 @@ export function tokens(contrast = INPUT.contrast) {
 const START = '/* tokens:start';
 const END = '/* tokens:end */';
 
-/** The tokens as one CSS rule. */
-export function tokenRule(contrast = INPUT.contrast, selector = ':root') {
+/** The tokens as one CSS rule (`except`: leave out the ones with the same value there). */
+export function tokenRule(contrast = INPUT.contrast, selector = ':root', except = null) {
   const lines = [`${selector} {`];
-  for (const [comment, group] of generate(contrast)) {
+  for (const [comment, all] of generate(contrast)) {
+    const group = Object.fromEntries(Object.entries(all).filter(([name, value]) => !except || except[name] !== value));
+    if (!Object.keys(group).length) continue;
     lines.push(`  /* ${comment} */`);
     for (const [name, value] of Object.entries(group)) {
       const o = value.startsWith('#') ? C.toOklch(value) : null;
@@ -199,6 +214,24 @@ export function blockIn(css) {
   return a < 0 || b < a ? null : css.slice(a, b + END.length);
 }
 
+const HIGH_START = '/* contrast:start';
+const HIGH_END = '/* contrast:end */';
+export const HIGH_SELECTOR = ":root[data-contrast='high']";
+/** The Higher contrast setting's block: the tokens that differ at INPUT.high, under HIGH_SELECTOR. */
+export function contrastBlock() {
+  return [
+    `${HIGH_START} (Settings → Board → Higher contrast: generated by scripts/gen-tokens.mjs at contrast ${INPUT.high}, the tokens that change) */`,
+    tokenRule(INPUT.high, HIGH_SELECTOR, tokens()),
+    HIGH_END,
+  ].join('\n');
+}
+/** The Higher contrast block as it is in a stylesheet's text, or null. */
+export function contrastBlockIn(css) {
+  const a = css.indexOf(HIGH_START);
+  const b = css.indexOf(HIGH_END);
+  return a < 0 || b < a ? null : css.slice(a, b + HIGH_END.length);
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const argv = process.argv.slice(2);
   const opt = (name) => {
@@ -213,21 +246,25 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const css = fs.readFileSync(file, 'utf8');
     const now = blockIn(css);
     const want = tokenBlock();
+    const nowHigh = contrastBlockIn(css);
+    const wantHigh = contrastBlock();
     if (!now) {
       console.error('No token block (/* tokens:start … tokens:end */) in src/styles.css.');
       process.exit(1);
     }
     if (argv.includes('--check')) {
-      if (now !== want) {
+      if (now !== want || nowHigh !== wantHigh) {
         console.error('src/styles.css has hand-edited tokens: run node scripts/gen-tokens.mjs.');
         process.exit(1);
       }
       console.log('Tokens up to date.');
     } else {
-      fs.writeFileSync(file, css.replace(now, want));
+      // The Higher contrast set goes right after the look's.
+      const out = css.replace(now, want);
+      fs.writeFileSync(file, nowHigh ? out.replace(nowHigh, wantHigh) : out.replace(want, `${want}\n${wantHigh}`));
       const T = tokens();
       const r = (fg, bg) => C.contrast(fg, bg).toFixed(2);
-      console.log(now === want ? 'Tokens already up to date.' : 'Wrote the token block in src/styles.css.');
+      console.log(now === want && nowHigh === wantHigh ? 'Tokens already up to date.' : 'Wrote the token blocks in src/styles.css.');
       console.log(`white on accent-strong ${r('#fff', T['accent-strong'])}, hover ${r('#fff', T['accent-hover'])}, press ${r('#fff', T['accent-press'])}, blue-fill ${r('#fff', T['blue-fill'])}`);
       console.log(`text ${r(T.text, T.panel)}, muted ${r(T.muted, T.panel)}, faint ${r(T.faint, T.panel)} on panel; faint ${r(T.faint, T.panel2)} on panel2`);
     }
