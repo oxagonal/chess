@@ -9,9 +9,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { Position } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { db } from '../db/db';
-import { fenOf, moveNumberPrefix, playSan, posFromFen } from '../lib/chess';
+import { fenOf, moveNumberPrefix, posFromFen } from '../lib/chess';
 import { puzzleStart, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
-import { isDueCard, type TacticCard } from '../lib/tacticCards';
+import { cardPly, isDueCard, needsReform, reformed, type TacticCard } from '../lib/tacticCards';
 import type { TodayPosition } from '../lib/todayPosition';
 import type { EndgameProgress } from '../lib/endgame';
 import { blockInProgress, type Block } from '../services/exercises';
@@ -60,28 +60,28 @@ const missedOn = (c: TacticCard) => (c.streak > 0 ? c.createdAt : (c.lastAt ?? c
 export function playedMove(card: TacticCard): string | undefined {
   const g = card.game;
   if (!g?.played) return undefined;
-  // A punishment's position is after your move; a best move's, before it.
-  const ply = g.kind === 'punish' ? card.puzzle.puzzle.initialPly : card.puzzle.puzzle.initialPly + 1;
-  return `${moveNumberPrefix(ply, true)}${g.played}`;
+  return `${moveNumberPrefix(cardPly(card), true)}${g.played}`;
 }
 
 /**
- * A puzzle (or a card) as a Today position: its position from your side, the move that led there (for
- * a mistake you'd find a better move for, the move you played), and what to do there.
+ * A puzzle (or a card) as a Today position: its position from your side, the move that led there, and what to do
+ * there. A mistake from your game is put as the solver puts it: your position before the move, their move before it
+ * the last one, and only "your move" (an older punishment card the new way too: lib/tacticCards reformed).
  */
 export function puzzlePosition(p: LichessPuzzle, card: TacticCard | undefined, href: string, now: number): TodayPosition | undefined {
-  const start = puzzleStart(p);
+  const put = card && needsReform(card) ? reformed(card) : undefined;
+  const start = puzzleStart(put && put !== card ? put.puzzle : p);
   if (!start) return undefined;
   const g = card?.game;
   if (card && g) {
-    const move = playedMove(card);
-    const punish = g.kind === 'punish';
-    const played = !punish && g.played ? playSan(start.pos, g.played)?.uci : undefined;
+    // (One still put after your move, its better move not known yet: the position before your move all the same.)
+    const stillAfter = !!put && put === card;
     return {
-      fen: fenOf(start.pos),
+      fen: fenOf(stillAfter ? start.before : start.pos),
       orientation: g.you,
-      lastMove: played ?? start.lastMove,
-      caption: !move ? 'Find a better move' : punish ? `How could they punish ${move}?` : `Find a better move than ${move}`,
+      lastMove: stillAfter ? undefined : start.lastMove,
+      // (Who it was against is on the card itself: a long username here would push the row wider than a phone.)
+      caption: 'Your move, as in your game',
       href,
     };
   }

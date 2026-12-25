@@ -123,7 +123,7 @@ interface Job {
   onUpdate: (lines: EngineLine[], depth: number) => void;
   /** With the move it chose (`bestmove`: with a strength limit, not always its best line's first). */
   resolve: (lines: EngineLine[], bestmove?: string) => void;
-  /** Search this long (ms) instead of to a depth. */
+  /** Search this long (ms) instead of to a depth; with a depth too, whichever comes first. */
   movetime?: number;
   /**
    * A one-off search whose answer something waits on (is this move good?): it runs to its depth —
@@ -202,7 +202,8 @@ class Stockfish {
     // depth 0 = unlimited: search until stopped (the position changes or the box closes).
     // (searchmoves takes every word after it, so it goes last.)
     const only = job.searchMoves?.length ? ` searchmoves ${job.searchMoves.join(' ')}` : '';
-    w.postMessage(job.movetime ? `go movetime ${job.movetime}${only}` : job.depth > 0 ? `go depth ${job.depth}${only}` : `go infinite${only}`);
+    const limits = [job.depth > 0 ? `depth ${job.depth}` : '', job.movetime ? `movetime ${job.movetime}` : ''].filter(Boolean).join(' ');
+    w.postMessage(`go ${limits || 'infinite'}${only}`);
   }
 
   async analyse(job: Job) {
@@ -332,10 +333,10 @@ export function analysePosition(key: string, depth: number, multiPv: number, rep
 /**
  * Stockfish's best `multiPv` lines at `depth`, once (no cloud): for background work like the coverage
  * run's sharpness checks. Resolves with [] if another search takes the engine over first, or Stockfish
- * won't start.
+ * won't start. `movetime` (ms): stop there if `depth` isn't reached by then (the lines say the depth they got to).
  */
-export function analyseOnce(key: string, depth: number, multiPv: number, searchMoves?: string[]): Promise<EngineLine[]> {
-  return searchOnce(engine, key, depth, multiPv, searchMoves);
+export function analyseOnce(key: string, depth: number, multiPv: number, searchMoves?: string[], movetime?: number): Promise<EngineLine[]> {
+  return searchOnce(engine, key, depth, multiPv, searchMoves, undefined, movetime);
 }
 
 /**
@@ -380,12 +381,21 @@ export async function analyseInBackground(key: string, depth: number, multiPv: n
   }
 }
 
-async function searchOnce(sf: Stockfish, key: string, depth: number, multiPv: number, searchMoves?: string[], onUpdate: (lines: EngineLine[], depth: number) => void = () => {}): Promise<EngineLine[]> {
+async function searchOnce(
+  sf: Stockfish,
+  key: string,
+  depth: number,
+  multiPv: number,
+  searchMoves?: string[],
+  onUpdate: (lines: EngineLine[], depth: number) => void = () => {},
+  movetime?: number,
+): Promise<EngineLine[]> {
   const cacheKey = `${key}|${depth}|${multiPv}|${searchMoves?.join(',') ?? ''}`;
   const cached = localCache.get(cacheKey);
   if (cached) return cached;
-  const lines = await new Promise<EngineLine[]>((resolve) => void sf.analyse({ fen: `${key} 0 1`, multiPv, depth, resolve, onUpdate, keep: true, searchMoves }).catch(() => resolve([])));
-  if (lines.length) localCache.set(cacheKey, lines);
+  const lines = await new Promise<EngineLine[]>((resolve) => void sf.analyse({ fen: `${key} 0 1`, multiPv, depth, resolve, onUpdate, keep: true, searchMoves, ...(movetime ? { movetime } : {}) }).catch(() => resolve([])));
+  // (Cut short by its time: kept only if it got to its depth all the same.)
+  if (lines.length && (!movetime || lines.every((l) => (l.eval.depth ?? 0) >= depth))) localCache.set(cacheKey, lines);
   return lines;
 }
 

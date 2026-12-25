@@ -10,7 +10,7 @@ import { EvalBar } from './EvalBar';
 import { BoardBar, SlimButtons, useBoardLayout, type BoardAction } from './BoardButtons';
 import { BoardControls, StepButtons } from './BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
-import { illegalForTheKing, isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Color } from '../lib/chess';
+import { compactLine, illegalForTheKing, isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Color } from '../lib/chess';
 import { updateSettings, useSettings } from '../db/settings';
 import { gradeWritten, MoveTree, restoreTree, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
 import { judgeMove, type LichessPuzzle } from '../lib/puzzle';
@@ -18,12 +18,13 @@ import { trailStep } from '../lib/lineTrail';
 import { formatEvalShort, type Score } from '../lib/review';
 import { tokenizeMoveText } from '../lib/pgn';
 import { clock as fmtClock } from '../lib/quickReview';
-import { MISS_REASONS, type MissReason } from '../lib/tacticCards';
+import { firstMoveVerdict, MISS_REASONS, type MissReason } from '../lib/tacticCards';
+import { shownPunishment } from '../lib/lineGain';
 import { parseSquare } from 'chessops/util';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { onControl, typingIn } from '../lib/typing';
 import { FeedbackSheet } from './ExerciseFrame';
-import { lookAhead, onlyMoveIn } from '../services/tactics';
+import { AHEAD_PV, lookAhead, onlyMoveIn, PUNISH_MIN_PLIES, type MoveJudged } from '../services/tactics';
 
 const LICHESS = 'https://lichess.org';
 
@@ -45,7 +46,6 @@ export interface SolverSnapshot {
   wrong?: string;
   relearned?: boolean;
   reason?: MissReason;
-  better?: 'todo' | 'active' | 'done';
 }
 
 /**
@@ -74,12 +74,12 @@ function markTold() {
   }
 }
 
-/** The how-to once you've had it: one line, the rest behind ⓘ. */
-function HowToLine({ side }: { side: string }) {
+/** The how-to once you've had it: one line, the rest behind ⓘ (`lead`: what the line starts with, else whose move it is). */
+function HowToLine({ side, lead }: { side: string; lead?: ReactNode }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <b>{side} to play</b> · write your whole line, then check it{' '}
+      {lead ?? <b>{side} to play</b>} · write your whole line, then check it{' '}
       <button className="how-to-i" onClick={() => setOpen((o) => !o)} aria-expanded={open} title="How writing your line works">
         ⓘ
       </button>
@@ -143,10 +143,12 @@ export function PuzzleSolver({
   nextLabel = 'Next puzzle →',
   timer,
   judgeAlt,
+  played,
+  punish,
+  prompt,
   gameNote,
   reviewNotes,
   orientation,
-  betterMove,
   saved,
   onKeep,
   kicker,
@@ -171,20 +173,22 @@ export function PuzzleSolver({
   timer?: { elapsed: () => number; budgetMs: number };
   /**
    * A position from your game: whether a first move that isn't the engine's holds up too (your games
-   * aren't curated puzzles — another good move counts).
+   * aren't curated puzzles — another good move counts), with the evaluations and its line. Throws when
+   * Stockfish didn't answer: then nothing is scored, and you try again.
    */
-  judgeAlt?: (fromKey: string, uci: string) => Promise<boolean>;
+  judgeAlt?: (fromKey: string, uci: string) => Promise<MoveJudged>;
+  /** Your move in the game there (standard UCI): playing it again is a miss, without asking. */
+  played?: string;
+  /** Their best line after a first move that doesn't hold, from their reply on: played on the board after a miss. */
+  punish?: (fromKey: string, uci: string) => Promise<string[]>;
+  /** What the first line says, instead of whose turn it is ("Your move, as in your game vs …"). */
+  prompt?: ReactNode;
   /** Shown once it's over: what you played in the game. */
   gameNote?: ReactNode;
   /** What you wrote about the move when you reviewed the game: shown once it's all over (it could give the answer away). */
   reviewNotes?: ReactNode;
-  /** The board's side and the "you" badge, when you solve the other side's move (their punishment). */
+  /** The board's side and the "you" badge, when you solve the other side's move. */
   orientation?: Color;
-  /**
-   * A blunder of yours: after finding their punishment, a better move than the one you played, from the
-   * position before it — any move Stockfish says holds. The puzzle counts as solved with both right.
-   */
-  betterMove?: { played: string; engine?: string; judge: (fromKey: string, uci: string) => Promise<{ ok: boolean; mine?: Score; ref?: Score }> };
   /** Where you were on this puzzle (it opens there), and a way to keep that as you go. */
   saved?: SolverSnapshot;
   onKeep?: (s: SolverSnapshot) => void;
@@ -204,7 +208,6 @@ export function PuzzleSolver({
   const bump = () => setVersion((v) => v + 1);
   const [cursor, setCursor] = useState(() => {
     if (!restored) return built.beforeId;
-    if (restored.better === 'active') return built.beforeId;
     if (mode === 'play' && restored.phase === 'solve') return restoredTip(tree, startId, solution, you);
     return restored.cursor !== built.beforeId && tree.has(restored.cursor) ? restored.cursor : startId;
   });
@@ -310,30 +313,30 @@ export function PuzzleSolver({
       () => {
         const howTo = !told && linesDone.current < WRITE_HOW_TO_UNTIL;
         if (!restored) setCursor((c) => (c === built.beforeId ? startId : c));
+        // (A position from your game says only that: your move, as it was. Never what kind of mistake it was.)
+        const lead = prompt ? <>{prompt}.</> : <>Your turn ({side}).</>;
         setFeedback({
           kind: failed.current ? 'bad' : 'info',
-          text: betterMove ? (
-            <>
-              You played <b>{betterMove.played}</b>. How does {side} punish it?
-              {mode === 'write' ? ' Tap or drag their moves.' : ''}
-            </>
-          ) : mode === 'write' && !howTo ? (
-            <HowToLine side={side} />
-          ) : mode === 'write' && phone ? (
-            <>
-              Your turn ({side}). <b>Write your line to the end</b> — tap or drag each move as things stand in your line (the board stays put).
-            </>
-          ) : mode === 'write' ? (
-            <>
-              Your turn ({side}). <b>Write your line to the end without moving the pieces</b>: tap a piece's square, then where it goes, as things
-              stand in your line (the board stays on the puzzle) — your moves and their best replies, until the outcome is clear. Other replies are
-              optional. Nothing is checked until you say so.
-            </>
-          ) : failed.current ? (
-            'That’s not it — the puzzle counts as missed. Try again, or show the solution.'
-          ) : (
-            <>Your turn — find the best move for {side}.</>
-          ),
+          text:
+            mode === 'write' && !howTo ? (
+              <HowToLine side={side} lead={prompt} />
+            ) : mode === 'write' && phone ? (
+              <>
+                {lead} <b>Write your line to the end</b> — tap or drag each move as things stand in your line (the board stays put).
+              </>
+            ) : mode === 'write' ? (
+              <>
+                {lead} <b>Write your line to the end without moving the pieces</b>: tap a piece's square, then where it goes, as things stand in
+                your line (the board stays on the puzzle) — your moves and their best replies, until the outcome is clear. Other replies are
+                optional. Nothing is checked until you say so.
+              </>
+            ) : failed.current ? (
+              'That’s not it — the puzzle counts as missed. Try again, or show the solution.'
+            ) : prompt ? (
+              lead
+            ) : (
+              <>Your turn — find the best move for {side}.</>
+            ),
         });
       },
       restored ? 0 : 450,
@@ -343,15 +346,6 @@ export function PuzzleSolver({
   }, [startId, mode, you, phone]);
   /** What to say on a puzzle picked up again after it was done. */
   function doneFeedback(): Feedback {
-    if (restored?.better === 'active')
-      return {
-        kind: 'info',
-        text: (
-          <>
-            Now find a better move than <b>{betterMove?.played}</b>. Anything that holds counts.
-          </>
-        ),
-      };
     if (restored?.relearned) return { kind: 'good', text: <>✓ That's the solution. It comes back tomorrow, to solve again from scratch.</> };
     if (restored?.won) return { kind: 'good', text: restored.soft ? '✓ Solved (a soft pass).' : '✓ Solved.' };
     return { kind: 'hint', text: phone ? 'Missed. The solution is in green.' : 'Missed. The solution is in green — step through it, try other moves, ask Stockfish.' };
@@ -368,76 +362,23 @@ export function PuzzleSolver({
     for (const uci of solution) id = id && tree.add(id, uci, 'solution');
     bump();
   };
-  // A blunder's card: their punishment first, then a better move — the result once both are done.
-  const [better, setBetter] = useState<'todo' | 'active' | 'done'>(restored?.better ?? 'todo');
-  const firstPart = useRef<{ win: boolean; soft: boolean } | undefined>(restored?.won !== undefined ? { win: restored.won, soft: !!restored.soft } : undefined);
+  /** Solved as a soft pass (kept with the snapshot). */
+  const softPass = useRef(!!restored?.soft);
   const finish = (win: boolean, soft = false) => {
     setPhase('done');
     setWon(win);
-    firstPart.current = { win, soft };
+    softPass.current = soft;
     if (!win) addSolution();
-    if (!betterMove) onResult(win, soft);
+    onResult(win, soft);
   };
-  const startBetter = () => {
-    setBetter('active');
-    setCursor(built.beforeId);
-    setFeedback({
-      kind: 'info',
-      text: (
-        <>
-          Now find a better move than <b>{betterMove!.played}</b>. Anything that holds counts.
-        </>
-      ),
-    });
-  };
-  // While you look for it (and for the first move of a position from your game, where another good move counts
-  // too), Stockfish already looks at the position, so your try is judged as you play it.
-  const lookAtKey = better === 'active' ? tree.get(built.beforeId).key : judgeAlt && phase === 'solve' && cursor === startId ? tree.get(startId).key : undefined;
+  // For the first move of a position from your game, where another good move counts too, Stockfish already looks
+  // at the position while you think, so your try is judged as you play it.
+  const lookAtKey = judgeAlt && phase === 'solve' && cursor === startId ? tree.get(startId).key : undefined;
   useEffect(() => {
     if (lookAtKey) lookAhead(lookAtKey);
   }, [lookAtKey]);
-  const betterMoveTry = async (uci: string) => {
-    const from = tree.get(built.beforeId);
-    const played = playUci(from.pos, uci);
-    if (!played) return;
-    if (from.children.includes(startId) && tree.get(startId).uci === played.uci) {
-      setFeedback({ kind: 'bad', text: <>That's what you played. Try something else.</> });
-      flashFor('bad');
-      return;
-    }
-    const id = tree.add(built.beforeId, uci, 'mine')!;
-    setCursor(id);
-    bump();
-    setChecking(true);
-    setFeedback({ kind: 'info', text: <>Checking {played.san} with Stockfish…</> });
-    // undefined: it couldn't be checked (Stockfish didn't answer) — not held against you.
-    const verdict = await betterMove!.judge(from.key, uci).catch(() => undefined);
-    const ok = verdict?.ok;
-    setChecking(false);
-    const engine = betterMove!.engine ? playUci(from.pos, betterMove!.engine)?.san : undefined;
-    if (engine && engine !== played.san) tree.add(built.beforeId, betterMove!.engine!, 'solution');
-    bump();
-    // The numbers it went by: yours, and Stockfish's pick's (or best play's).
-    const nums =
-      verdict?.mine && verdict.ref ? (
-        <>
-          {' '}
-          ({played.san} {formatEvalShort(verdict.mine)}, {engine && engine !== played.san ? engine : 'best play'} {formatEvalShort(verdict.ref)})
-        </>
-      ) : null;
-    const pick = engine && engine !== played.san ? <> Stockfish's pick was <b>{engine}</b>{nums}.</> : nums ? <>{nums}.</> : '';
-    setFeedback(
-      ok === undefined
-        ? { kind: 'info', text: <>Couldn't check {played.san} just now, so it counts as fine.{pick}</> }
-        : ok
-          ? { kind: 'good', text: <>✓ {played.san} holds.{pick}</> }
-          : { kind: 'bad', text: <>✗ {played.san} doesn't hold either.{pick}</> },
-    );
-    flashFor(ok === false ? 'bad' : 'good');
-    setBetter('done');
-    const first = firstPart.current ?? { win: false, soft: false };
-    onResult(first.win && ok !== false, first.soft);
-  };
+  /** Their line after your first move, being played on the board (the board waits meanwhile). */
+  const [showing, setShowing] = useState(false);
 
   /* ---- writing ---- */
   const writtenMain = tree.mainline(startId).filter((n) => n.tags.includes('mine'));
@@ -445,27 +386,128 @@ export function PuzzleSolver({
   // "Show solution" asks first: it ends the puzzle as a miss, and it sits next to the arrows.
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
   useEffect(() => setConfirmGiveUp(false), [cursor]);
-  /** Your game's position: a first move that isn't the engine's, checked with Stockfish. */
-  const altHolds = async (uci: string, san: string): Promise<boolean> => {
-    if (!judgeAlt) return false;
+  /**
+   * Your game's position: a first move that isn't the engine's. The one you played in the game is a miss, no need to
+   * ask; another is checked with Stockfish. good or bad, the puzzle is over (a miss plays their reply on the board);
+   * unknown (Stockfish didn't answer) scores nothing, and you try again.
+   */
+  const judgeFirst = async (uci: string, san: string): Promise<'good' | 'bad' | 'unknown'> => {
+    if (!judgeAlt) return 'bad';
+    const start = tree.get(startId);
+    if (firstMoveVerdict(uci, { engine: solution[0], played }) === 'played') {
+      void missFirst(uci, undefined, true);
+      return 'bad';
+    }
     setChecking(true);
     setFeedback({ kind: 'info', text: <>Checking {san} with Stockfish…</> });
-    const ok = await judgeAlt(tree.get(startId).key, uci).catch(() => false);
+    const verdict = await judgeAlt(start.key, uci).catch(() => undefined);
     setChecking(false);
-    if (ok) {
-      const best = playUci(tree.get(startId).pos, solution[0]);
-      addSolution();
+    if (!verdict) {
       setFeedback({
-        kind: 'good',
+        kind: 'hint',
         text: (
           <>
-            ✓ Good — {san} holds up too. The engine's choice was <b>{best?.san}</b>.
+            Stockfish couldn't judge {san} just now, so nothing is scored yet. {mode === 'write' ? 'Check your line again, or change it.' : 'Play it again, or another move.'}
           </>
         ),
       });
-      flashFor('good');
+      return 'unknown';
     }
-    return ok;
+    if (!verdict.ok) {
+      void missFirst(uci, verdict);
+      return 'bad';
+    }
+    const best = playUci(start.pos, solution[0]);
+    addSolution();
+    // (Compared with another move than the card's, the search rating that one higher now: both are named.)
+    const other = !!verdict.refMove && verdict.refMove !== solution[0];
+    setFeedback({
+      kind: 'good',
+      text: (
+        <>
+          ✓ {san} holds
+          {verdict.refMove === uci && verdict.mine ? ` (${formatEvalShort(verdict.mine)}, Stockfish's best here)` : numbers(san, verdict)}.{' '}
+          {other ? "The review's pick was" : "Stockfish's pick was"} <b>{best?.san}</b>.
+        </>
+      ),
+    });
+    flashFor('good');
+    return 'good';
+  };
+  /** The move a verdict compared yours with ("Nf3"), or best play. */
+  const refName = (v: MoveJudged | undefined) => (v?.refMove && playUci(tree.get(startId).pos, v.refMove)?.san) || 'best play';
+  /** The evaluations a verdict went by (White's view): " (Rd1 −0.2, Nf3 −0.1)". */
+  const numbers = (san: string, v: MoveJudged | undefined) => (v?.mine && v.ref ? ` (${san} ${formatEvalShort(v.mine)}, ${refName(v)} ${formatEvalShort(v.ref)})` : '');
+  /**
+   * A first move that doesn't hold, on a position from your game: a miss, and then what they'd have done, their
+   * line played on the board from your move (as far as it wins something, a few moves at most), with the solution
+   * in green beside it.
+   */
+  const missFirst = async (uci: string, verdict: MoveJudged | undefined, asPlayed = false) => {
+    const start = tree.get(startId);
+    const mine = playUci(start.pos, uci);
+    const mineId = tree.add(startId, uci, 'mine');
+    if (!mine || !mineId) return;
+    const best = playUci(start.pos, solution[0])?.san;
+    const yours = `${moveNumberPrefix(start.ply, true)}${mine.san}`;
+    // (Judged from the search ahead without a look at your move itself: every one of its best few moves was clearly better.)
+    const why = asPlayed ? (
+      <>✗ {yours} is what you played in the game.</>
+    ) : verdict?.ref && !verdict.mine ? (
+      <>
+        ✗ {yours} doesn't hold: Stockfish has {['no', 'one', 'two', 'three', 'four', 'five'][AHEAD_PV] ?? AHEAD_PV} clearly better moves ({refName(verdict)} {formatEvalShort(verdict.ref)}).
+      </>
+    ) : (
+      <>
+        ✗ {yours} doesn't hold{numbers(mine.san, verdict)}.
+      </>
+    );
+    setWrong(mineId);
+    flashFor('bad');
+    finish(false);
+    setCursor(mineId);
+    setTip(mineId);
+    bump();
+    setShowing(true);
+    setFeedback({ kind: 'bad', text: <>{why} What they'd play…</> });
+    const known = verdict?.line && verdict.line[0] === mine.uci && verdict.line.length > PUNISH_MIN_PLIES ? verdict.line.slice(1) : undefined;
+    const line = known ?? (punish ? await punish(start.key, mine.uci).catch(() => []) : []);
+    const shown = shownPunishment(mine.pos, line);
+    const steps: string[] = [];
+    let id = mineId;
+    for (const u of shown) {
+      const next = tree.add(id, u, 'explore');
+      if (!next) break;
+      steps.push(next);
+      id = next;
+    }
+    bump();
+    steps.forEach((step, i) => later(() => go(step), 650 * (i + 1)));
+    later(
+      () => {
+        setShowing(false);
+        const sans = steps.map((k) => tree.get(k).san);
+        setFeedback({
+          kind: 'bad',
+          text: (
+            <>
+              {why}{' '}
+              {sans.length ? (
+                <>
+                  They'd answer <b>{compactLine(sans, start.ply + 1)}</b>.{' '}
+                </>
+              ) : null}
+              {best ? (
+                <>
+                  The better move was <b>{moveNumberPrefix(start.ply, true)}{best}</b> (in green).
+                </>
+              ) : null}
+            </>
+          ),
+        });
+      },
+      650 * steps.length + 300,
+    );
   };
   const check = async () => {
     // (Counted toward keeping the how-to short for good.)
@@ -474,13 +516,17 @@ export function PuzzleSolver({
     const g = gradeWritten(tree, startId, solution);
     if (!g.win && g.wrongAt?.yours && g.wrongAt.nodeId === startId && judgeAlt) {
       const first = tree.children(startId).find((k) => k.tags.includes('mine'));
-      if (first && (await altHolds(first.uci, first.san))) return finish(true);
+      if (first) {
+        const v = await judgeFirst(first.uci, first.san);
+        if (v === 'good') finish(true);
+        return;
+      }
     }
     if (g.win) {
       addSolution();
       setFeedback({
         kind: 'good',
-        text: betterMove ? <>✓ That's it.</> : <>✓ Right — your lines have the solution, their best defense included.</>,
+        text: <>✓ Right — your lines have the solution, their best defense included.</>,
       });
       flashFor('good');
       return finish(true);
@@ -674,15 +720,17 @@ export function PuzzleSolver({
   const playMove = async (uci: string) => {
     const step = node.ply - tree.get(startId).ply;
     const verdict = judgeMove(node.pos, solution, step, uci);
+    // A position from your game: another first move is judged by Stockfish; one that doesn't hold ends it.
     if (verdict === 'wrong' && step === 0 && judgeAlt && !failed.current) {
-      const played = playUci(node.pos, uci);
-      if (played && (await altHolds(uci, played.san))) {
-        const id = tree.add(cursor, uci, 'mine')!;
-        setCursor(id);
-        setTip(id);
-        bump();
-        return finish(true);
-      }
+      const try_ = playUci(node.pos, uci);
+      if (!try_) return;
+      const v = await judgeFirst(uci, try_.san);
+      if (v !== 'good') return;
+      const id = tree.add(cursor, uci, 'mine')!;
+      setCursor(id);
+      setTip(id);
+      bump();
+      return finish(true);
     }
     if (verdict === 'wrong') {
       flashFor('bad');
@@ -758,15 +806,14 @@ export function PuzzleSolver({
 
   /* ---- the board ---- */
   const onMove = (uci: string) => {
-    if (phase === 'done' && better === 'active') return void betterMoveTry(uci);
     if (phase === 'done' && relearn === 'active') return relearnMove(uci);
     if (phase === 'done') {
       // Asked for the only move here: it, or try again.
       if (only?.status === 'ask' && only.id === cursor) {
-        const played = playUci(node.pos, uci);
-        if (!played) return;
-        if (played.uci !== only.uci) {
-          setOnly({ ...only, tried: played.san });
+        const move = playUci(node.pos, uci);
+        if (!move) return;
+        if (move.uci !== only.uci) {
+          setOnly({ ...only, tried: move.san });
           flashFor('bad');
           return;
         }
@@ -790,7 +837,6 @@ export function PuzzleSolver({
     }
   };
   const relearning = phase === 'done' && relearn === 'active';
-  const bettering = phase === 'done' && better === 'active';
   const solvingNow =
     phase === 'replay'
       ? replayReady && cursor === tip && node.pos.turn === you
@@ -798,7 +844,7 @@ export function PuzzleSolver({
         ? tree.isUnder(cursor, startId)
         : cursor === tip && node.pos.turn === you && cursor !== built.beforeId;
   const interactive =
-    !checking && (bettering ? cursor === built.beforeId : phase === 'done' ? !relearning || (cursor === tip && node.pos.turn === you) : solvingNow);
+    !checking && !showing && (phase === 'done' ? !relearning || (cursor === tip && node.pos.turn === you) : solvingNow);
 
   /* ---- moving around ---- */
   const back = () => node.parent && go(node.parent);
@@ -846,22 +892,21 @@ export function PuzzleSolver({
       cursor: replaying ? startId : cursor,
       phase: replaying ? 'solve' : phase,
       won,
-      soft: firstPart.current?.soft || undefined,
+      soft: softPass.current || undefined,
       failed: failed.current || undefined,
       wrong,
       relearned: relearn === 'done' || undefined,
       reason,
-      better: betterMove ? better : undefined,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [version, cursor, phase, won, relearn, reason, better, wrong, feedback]);
+  }, [version, cursor, phase, won, relearn, reason, wrong, feedback]);
 
-  // A phone's box under the board: each new step (checked, missed, replaying the solution, a better
-  // move to find) starts at its top, where it says what to do.
+  // A phone's box under the board: each new step (checked, missed, replaying the solution) starts at its top,
+  // where it says what to do.
   const infoRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (infoRef.current) infoRef.current.scrollTop = 0;
-  }, [phase, relearn, better, replayReady]);
+  }, [phase, relearn, replayReady]);
 
   // The players, as on Lichess: name, title, rating — and which side you are.
   const strip = (c: Color, extra?: ReactNode) => {
@@ -887,7 +932,7 @@ export function PuzzleSolver({
   const hasMine = node.tags.includes('mine');
 
   /* ---- the pieces, laid out for a computer or a phone below ---- */
-  const clockEl = timer && <PuzzleClock timer={timer} running={phase !== 'done' || (!!betterMove && better !== 'done')} compact={phone} />;
+  const clockEl = timer && <PuzzleClock timer={timer} running={phase !== 'done'} compact={phone} />;
   const boardEl = (
     <Board
       pos={shown.pos}
@@ -919,7 +964,7 @@ export function PuzzleSolver({
   const doneDetails = phase === 'done' && (
     <>
           {gameNote && <div className="small" style={{ marginTop: 6 }}>{gameNote}</div>}
-          {(!betterMove || better === 'done') && reviewNotes}
+          {reviewNotes}
           {!gameNote && (
             <div className="small" style={{ marginTop: 6 }}>
               {/* (Ratings hidden: the themes alone.) */}
@@ -1009,19 +1054,11 @@ export function PuzzleSolver({
       Replay the solution
     </button>
   );
-  const nextBtn =
-    phase === 'done' &&
-    (betterMove && better !== 'done' ? (
-      better === 'todo' && (
-        <button className="primary" onClick={startBetter} disabled={locked} title={locked ? 'Replay the solution first' : `Then find a better move than ${betterMove.played}`}>
-          Find a better move →
-        </button>
-      )
-    ) : (
-      <button className="primary" onClick={onNext} disabled={locked} title={locked ? 'Replay the solution first' : undefined}>
-        {nextLabel}
-      </button>
-    ));
+  const nextBtn = phase === 'done' && (
+    <button className="primary" onClick={onNext} disabled={locked} title={locked ? 'Replay the solution first' : undefined}>
+      {nextLabel}
+    </button>
+  );
   // The same buttons for a phone's layout (Settings → Board): small icons at the strip's end (compact), or named in a
   // bar at the foot. The main one under your thumb (Check, then Next or Replay), take back beside it, Solution at
   // the far end.
@@ -1032,14 +1069,12 @@ export function PuzzleSolver({
       : showMoveBtn
       ? { id: 'show', label: 'Show the move: an arrow for the solution’s move here', short: 'Show move', icon: BAR_ICONS.hint, onClick: () => setHint(solution[node.ply - tree.get(startId).ply]) }
       : !relearning && !!nextBtn
-      ? betterMove && better !== 'done'
-        ? { id: 'better', label: locked ? 'Replay the solution first' : `Then find a better move than ${betterMove.played}`, short: 'Better move', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: startBetter }
-        : { id: 'next', label: locked ? 'Replay the solution first' : nextLabel.replace(/\s*[→▸]$/, ''), short: /^next/i.test(nextLabel) ? 'Next' : /^done/i.test(nextLabel) ? 'Done' : 'Finish', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: onNext }
+      ? { id: 'next', label: locked ? 'Replay the solution first' : nextLabel.replace(/\s*[→▸]$/, ''), short: /^next/i.test(nextLabel) ? 'Next' : /^done/i.test(nextLabel) ? 'Done' : 'Finish', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: onNext }
       : undefined,
     !!takeBack && { id: 'takeback', label: 'Take back this move and what follows (Backspace)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: !hasMine, onClick: () => nav.current.takeBack() },
     !!showSolutionBtn && { id: 'solution', label: 'Show the solution (it counts as a miss)', short: 'Solution', icon: ACTION_ICONS.solution, side: true, onClick: () => setConfirmGiveUp(true) },
   ];
-  // Enter presses the main button of the moment, as the phone's bar has it: Check, then Replay, Better move or Next.
+  // Enter presses the main button of the moment, as the phone's bar has it: Check, then Replay or Next.
   nav.current.enter = () => {
     const main = phoneActions.find((a): a is BoardAction => !!a && !!a.primary);
     if (main && !main.disabled) main.onClick?.();
@@ -1082,8 +1117,7 @@ export function PuzzleSolver({
             {relearn === 'todo' && !phone && <span className="muted small">Then replay the solution: you play your moves, their replies come by themselves. Doing it sticks better than watching.</span>}
           </div>
         );
-  // Stockfish once it's all over — not while a better move is still to find (it would give it away), nor
-  // while the board asks for an only move (its lines would too).
+  // Stockfish once it's all over — not while the board asks for an only move (its lines would give it away).
   const onlyHere = only && (only.id === cursor || ((only.status === 'found' || only.status === 'shown') && tree.get(cursor).parent === only.id)) ? only : undefined;
   const asking = onlyHere?.status === 'checking' || onlyHere?.status === 'ask';
   const mover = node.pos.turn === 'white' ? 'White' : 'Black';
@@ -1122,7 +1156,7 @@ export function PuzzleSolver({
     ));
   // Stockfish where every board has it: at the top, as in the studio (on a phone its row above the board, on a
   // computer the top of the column beside it). The only move it asks for goes with what to do.
-  const engineShown = phase === 'done' && (!betterMove || better === 'done') && !asking;
+  const engineShown = phase === 'done' && !asking;
   const engineEl = engineShown && (
     <EnginePanel top={phone} fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} />
   );
@@ -1343,10 +1377,8 @@ export function PuzzleSolver({
           {error && <div className="error small">{error}</div>}
           {missReview}
         <p className="muted small puzzle-note" style={{ margin: 0 }}>
-          {review && betterMove
-            ? 'A blunder from one of your games (not rated). Find how they punish it, then a better move. You need both. Get it right twice in a row in time and it’s retired.'
-            : review && judgeAlt
-            ? 'A position from one of your games (not rated). Any good move counts, not just Stockfish’s. Get it right twice in a row in time and it’s retired.'
+          {review && judgeAlt
+            ? 'A position from one of your games (not rated): your move, as it was. Any move that holds counts, not just Stockfish’s; Stockfish judges it. Get it right twice in a row in time and it’s retired.'
             : review
             ? 'A puzzle you missed before, to solve again cold: it stays here (not rated). Solved twice in a row within your time, it’s done.'
             : report
@@ -1416,7 +1448,7 @@ function SheetMain({ actions, check }: { actions: BoardAction[]; check?: () => v
     );
   return (
     <button className="primary" onClick={main.onClick} title={main.label}>
-      {main.id === 'next' ? `${main.label} →` : main.id === 'better' ? 'Find a better move →' : main.id === 'replay' ? 'Replay the solution' : main.short ?? main.label}
+      {main.id === 'next' ? `${main.label} →` : main.id === 'replay' ? 'Replay the solution' : main.short ?? main.label}
     </button>
   );
 }

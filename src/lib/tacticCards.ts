@@ -10,6 +10,8 @@ import type { Color } from './chess';
 import { crucialSwings } from './quickReview';
 import { missedTactics, ONLY_MOVE_GAP, onlyMoveGap, winFor, withLiveEvals, type Score } from './review';
 import { playSan, startPos } from './chess';
+import { tokenizeMoveText } from './pgn';
+import { GOOD_GUESS } from './modelStudy';
 
 /** Why a puzzle was missed (the tap after a miss) — the pattern says what to work on. */
 export type MissReason = NonNullable<PuzzleAttempt['reason']>;
@@ -46,15 +48,23 @@ export interface TacticCard {
     opponent: string;
     playedAt: number;
     /**
-     * best: find the move that was there (it stood out — a missed tactic). punish: a blunder where many
-     * moves held — find their reply that punishes it (from your side of the board), then a better move.
+     * How the card is put: best, your position before the move, to play a move that holds (every card now).
+     * punish: an older card, the position after your move, their punishment to find (then a better move); it's
+     * put the new way by `reformed`, keeping its progress.
      */
     kind?: 'best' | 'punish';
+    /**
+     * Many moves held there and yours lost (a blunder, not a move that stood out). A miss there is their reply
+     * not seen: a reason tapped means what it meant on the old "How could they punish…?" card (see tagCard).
+     */
+    held?: true;
     /** The evaluation after your move, with their best reply (White's view). */
     after?: Score;
-    /** punish: the engine's move before yours, shown once you've found a better one. */
+    /** Their best line after your move, from their reply on (standard UCI), as far as it's known: a miss with your game's move plays it. */
+    punishLine?: string[];
+    /** punish (older cards): the engine's move before yours, shown once you'd found a better one. */
     betterMove?: string;
-    /** punish: what they actually replied in the game (did they find it?). */
+    /** What they actually replied in the game (did they find it?). */
     theyPlayed?: string;
     /** You tried to find a better move in the review and didn't: it comes first when due. */
     missed?: boolean;
@@ -124,7 +134,7 @@ export const inSessionOrder = (cards: readonly TacticCard[]) => [...cards].sort(
 export interface GameMistake {
   /** The move's index in the game. */
   ply: number;
-  /** best: there was a move to find; punish: many moves held, yours lost — find their punishment. */
+  /** best: there was a move to find (it stood out); punish: many moves held and yours lost (the card says so: held). */
   kind: 'best' | 'punish';
   /** The engine's move before yours, and the evaluation with it (White's view). */
   best?: string;
@@ -181,7 +191,7 @@ export function staleGameCard(card: TacticCard, game: StoredGame): boolean {
  * Stockfish box found deeper, or without a computer review at all), the tactics you missed, and the
  * moves you marked ? or ?? yourself, and your blunders they let you off (their missed tactics). Each is a missed tactic — one move stood out (above the second
  * best, when that's known; else you were clearly better) — or a blunder, where many moves held and
- * yours lost: then the card is their punishment. Engine moves can be missing (no engine there yet).
+ * yours lost. Either way its card is the position before your move. Engine moves can be missing (no engine there yet).
  */
 export function gameMistakes(game: StoredGame): GameMistake[] {
   const you = game.userColor;
@@ -251,37 +261,42 @@ function ucisOf(sans: readonly string[]): string[] {
   return out;
 }
 
-/** A card's move index in its game (`g:${gameId}:${ply}` — the game's id can hold colons). */
+/** A card's move index in its game (`g:${gameId}:${ply}` — the game's id can hold colons): your move's. */
 export const cardPly = (card: TacticCard) => Number(card.id.slice(card.id.lastIndexOf(':') + 1));
 
 /** A game card from before blunders became punishment cards: sorted again by today's rules. */
 export const needsUpgrade = (card: TacticCard) => card.source === 'game' && !!card.game && !card.game.kind;
 
-/** Has what its card needs: the move to find (best), or their reply (punish). */
-export const cardReady = (m: GameMistake) => (m.kind === 'best' ? !!m.best : !!m.reply);
+/** An older game card put the old way, after your move (their punishment to find): to put the new way (reformed). */
+export const needsReform = (card: TacticCard) => card.source === 'game' && card.game?.kind === 'punish';
+
+/** Has what its card needs: the move to find from the position before yours. */
+export const cardReady = (m: GameMistake) => !!m.best;
 
 /**
- * One of your game's mistakes as a card. best: the position before your move, "what should you have
- * played?" punish: the position after it, their move to find — the board from your side — then a
- * better move of yours.
+ * One of your game's mistakes as a card, always the same way, whatever kind of mistake it was: your position
+ * before the move, your move to play, and nothing said about what's there (in a game nobody tells you there's a
+ * tactic, or that something hangs). The solution is the engine's move (made its whole line later, see
+ * withSolutionLine); any move that holds counts. Their line after your move comes along for a miss to show.
  */
-export function gameCard(game: StoredGame, m: GameMistake, now: number): TacticCard {
+export function gameCard(game: StoredGame, m: GameMistake, now: number, merged = mergedReview(game)): TacticCard {
   const you = game.userColor;
   const id = `g:${game.id}:${m.ply}`;
-  const punish = m.kind === 'punish';
+  const line = merged?.lines?.[m.ply + 1];
+  const punishLine = line?.length && (!m.reply || line[0] === m.reply) ? [...line] : m.reply ? [m.reply] : undefined;
   return {
     id,
     source: 'game',
     puzzle: {
       game: {
         id: game.id,
-        pgn: game.sans.slice(0, punish ? m.ply + 1 : m.ply).join(' '),
+        pgn: game.sans.slice(0, m.ply).join(' '),
         players: [
           { color: 'white', name: game.white, rating: game.whiteElo },
           { color: 'black', name: game.black, rating: game.blackElo },
         ],
       },
-      puzzle: { id, rating: 0, plays: 0, solution: [punish ? m.reply! : m.best!], themes: ['your game'], initialPly: punish ? m.ply : m.ply - 1 },
+      puzzle: { id, rating: 0, plays: 0, solution: [m.best!], themes: ['your game'], initialPly: m.ply - 1 },
     },
     game: {
       id: game.id,
@@ -290,9 +305,11 @@ export function gameCard(game: StoredGame, m: GameMistake, now: number): TacticC
       you,
       opponent: you === 'white' ? game.black : game.white,
       playedAt: game.playedAt,
-      kind: m.kind,
+      kind: 'best',
+      ...(m.kind === 'punish' ? { held: true as const } : {}),
       after: m.after,
-      ...(punish ? { betterMove: m.best, theyPlayed: game.sans[m.ply + 1] } : {}),
+      ...(punishLine ? { punishLine } : {}),
+      ...(game.sans[m.ply + 1] ? { theyPlayed: game.sans[m.ply + 1] } : {}),
       ...(game.thinking?.[String(m.ply)]?.found === false ? { missed: true } : {}),
     },
     step: 0,
@@ -303,23 +320,65 @@ export function gameCard(game: StoredGame, m: GameMistake, now: number): TacticC
 }
 
 /**
+ * An older card put after your move ("How could they punish 17.Qa4?") put the new way: your position before the
+ * move, the engine's better move to find (its whole line worked out again, see needsLine), their punishment kept
+ * as the line a miss with your game's move shows. Everything it has done stays: when it's due, solved in a row
+ * (won back at two), why you last missed it, retired. Pure; the card as it is when it isn't such a card, or has no
+ * better move to put (sorted again by the engine then: upgradeGameCard).
+ */
+export function reformed(card: TacticCard): TacticCard {
+  const g = card.game;
+  if (!needsReform(card) || !g?.betterMove) return card;
+  const ply = cardPly(card);
+  const moves = tokenizeMoveText(card.puzzle.game.pgn);
+  if (moves.length < ply) return card;
+  const punishLine = card.puzzle.puzzle.solution.length ? [...card.puzzle.puzzle.solution] : undefined;
+  const { betterMove, lineChecked: _line, ...rest } = g;
+  return {
+    ...card,
+    puzzle: {
+      ...card.puzzle,
+      game: { ...card.puzzle.game, pgn: moves.slice(0, ply).join(' ') },
+      puzzle: { ...card.puzzle.puzzle, solution: [betterMove], initialPly: ply - 1 },
+    },
+    game: { ...rest, kind: 'best', held: true, ...(punishLine ? { punishLine } : {}) },
+  };
+}
+
+/** Put on the board the new way: every card but an older punishment card that couldn't be reformed yet. */
+export const putBefore = (card: TacticCard) => !needsReform(card);
+
+/**
+ * Your first move on a game card, before anything is asked: the engine's (right, and the line goes on if it's a
+ * tactic), the one you played in the game (a miss: no need to ask), or another (Stockfish judges it).
+ */
+export function firstMoveVerdict(uci: string, at: { engine?: string; played?: string }): 'engine' | 'played' | 'ask' {
+  if (at.engine && uci === at.engine) return 'engine';
+  if (at.played && uci === at.played) return 'played';
+  return 'ask';
+}
+
+/**
  * Your mistakes in a game as cards — those the engine's move is known for. (Mistakes in your own games
  * show your real blind spots; Nate Solon saves them for spaced review.)
  */
 export function gameCards(game: StoredGame, now: number): TacticCard[] {
+  const merged = mergedReview(game);
   return gameMistakes(game)
     .filter(cardReady)
     .filter((m) => worthACard(game, m))
-    .map((m) => gameCard(game, m, now));
+    .map((m) => gameCard(game, m, now, merged));
 }
 
 /** A win chance lost (0–100, by the side to move) that still counts as a good move in your game's position. */
 export const GAME_MOVE_OK_LOSS = 10;
 /**
- * A better move than your mistake: no worse than an inaccuracy next to the engine's (Lichess calls a
- * drop of 5 an inaccuracy). 7.b3 at −1.4 next to 7.Qd1 at −0.35 is 9: not a better move.
+ * A move that holds on a game card (a better move than your mistake): no worse than an inaccuracy next to the
+ * engine's, the review's good-guess margin (lib/modelStudy GOOD_GUESS; Lichess calls a drop of 5 an inaccuracy).
+ * 7.b3 at −1.4 next to 7.Qd1 at −0.35 is 9: it doesn't hold. Your mistake itself lost at least 10 (CARD_MIN_LOSS,
+ * unless you marked it ? yourself), so a move let through is clearly better than it.
  */
-export const BETTER_MOVE_OK_LOSS = 5;
+export const BETTER_MOVE_OK_LOSS = GOOD_GUESS;
 
 export { LINE_GAIN, LINE_MAX_PLIES, solutionLine } from './lineGain';
 

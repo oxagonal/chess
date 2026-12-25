@@ -55,17 +55,21 @@ describe('a position for the row', () => {
     review: { depth: 18, analyzedAt: 1, complete: true, evals: [cp(30), cp(30), cp(20), cp(-50), cp(0), cp(10), { mate: 1 }, { mate: 0 }], best: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d3', 'g7g6', 'h5f7', null] },
   } as unknown as StoredGame;
 
-  it('a punishment: after your move, from your side, your move shown', () => {
+  it('a mistake from your game, as the solver puts it: before your move, their move the last one, only "your move"', () => {
     const [card] = gameCards(game, noon);
     expect(playedMove(card)).toBe('3...Nf6');
-    const p = puzzlePosition(card.puzzle, card, '#/mistakes', noon)!;
-    expect(p).toMatchObject({ orientation: 'black', lastMove: 'g8f6', caption: 'How could they punish 3...Nf6?', href: '#/mistakes' });
-    expect(p.fen.split(' ')[1]).toBe('w');
-  });
-  it('a better move to find: before your move, the move you played shown', () => {
-    const card = gameCard('lichess:abc', { puzzle: { game: { id: 'lichess:abc', pgn: sans.slice(0, 5).join(' ') }, puzzle: { id: 'g:lichess:abc:5', rating: 0, solution: ['g7g6'], themes: [], initialPly: 4 } } });
     const p = puzzlePosition(card.puzzle, card, '#/solve', noon)!;
-    expect(p).toMatchObject({ orientation: 'black', lastMove: 'g8f6', caption: 'Find a better move than 3...Nf6' });
+    expect(p).toMatchObject({ orientation: 'black', lastMove: 'f1c4', caption: 'Your move, as in your game', href: '#/solve' });
+    expect(p.fen.split(' ')[1]).toBe('b');
+  });
+  it('an older punishment card the same way', () => {
+    const old = gameCard('lichess:abc', {
+      puzzle: { game: { id: 'lichess:abc', pgn: sans.slice(0, 6).join(' ') }, puzzle: { id: 'g:lichess:abc:5', rating: 0, solution: ['h5f7'], themes: [], initialPly: 5 } },
+      game: { id: 'lichess:abc', played: 'Nf6', you: 'black', opponent: 'Opp', playedAt: 5, kind: 'punish', betterMove: 'g7g6' },
+    });
+    expect(playedMove(old)).toBe('3...Nf6');
+    const p = puzzlePosition(old.puzzle, old, '#/solve', noon)!;
+    expect(p).toMatchObject({ orientation: 'black', lastMove: 'f1c4', caption: 'Your move, as in your game' });
     expect(p.fen.split(' ')[1]).toBe('b');
   });
   it('a puzzle: from the side to move; one you missed says when', () => {

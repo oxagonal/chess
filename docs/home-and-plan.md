@@ -75,9 +75,9 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   Resume (Solve again's block, or an endgame from your games, is Your games' Resume). Each third not done yet shows
   one position on a small board, with what to do there under its line; a tap on either opens it. **Your games**: the
   first of your game mistakes that's due, as the mistakes solver serves them (the ones you missed in a review
-  first), from your side with your move marked: "Find a better move than 26...Qxa4", or for a blunder "How could
-  they punish 26...Qxa4?"; with none due, the first endgame from your games that's due ("Play it out: White to
-  win"). **Tactics**: the puzzle on the board of a block
+  first), as Solve again puts it: your position before the move, from your side, their move before it marked, and
+  "Your move, as in your game" (nothing about what kind of mistake it was); with none due, the first endgame from
+  your games that's due ("Play it out: White to win"). **Tactics**: the puzzle on the board of a block
   you left, else a puzzle you missed that's due again ("Try it again: you missed it on Dec 3", opening a block of the
   puzzles you missed, since a run mixes nothing in), else the next one Lichess already sent for a block ("Solve this
   one"). Home never asks Lichess for a puzzle just to show one, so with runs (fetched as they go) there's no board

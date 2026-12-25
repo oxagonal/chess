@@ -23,8 +23,9 @@ import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puz
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
-import { BETTER_MOVE_OK_LOSS, cardId, inSessionOrder, isDueCard, missedCard, MISS_REASONS, reviewed, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
-import { holdsUp, judgeAgainstBest, prepareGameCard, prepareGameCards, pruneGameCards, readyGameCard } from '../services/tactics';
+import { BETTER_MOVE_OK_LOSS, cardId, cardPly, inSessionOrder, isDueCard, missedCard, MISS_REASONS, needsReform, putBefore, reformed, reviewed, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
+import { fillSlipLines, judgeAgainstBest, prepareGameCard, prepareGameCards, pruneGameCards, punishingLine, readyGameCard } from '../services/tactics';
+import { revealSlip } from '../lib/slipReveal';
 import { formatEvalShort } from '../lib/review';
 import { WHY_REASONS } from '../lib/threeWhys';
 import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
@@ -564,9 +565,19 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
     const b = getBlock();
     const other = !!b && (b.mode !== mode || (b.scope ?? '') !== (scope ?? '') || (!cardsOnly && !!as && !!b.run !== (as === 'run')));
     if (other) dropBlock(b);
-    // (As it was now: the block's puzzle on the board is kept in place as it changes.)
-    return b && !other ? { ...b, current: b.current && { ...b.current } } : undefined;
+    // (As it was now: the block's puzzle on the board is kept in place as it changes. An older punishment card left on
+    // the board is put the new way, from its position before your move: what you'd done on it is let go.)
+    // (One with no better move stored can't be put the new way without the engine: the session picks it up again.)
+    const now = b?.current;
+    const old = !!now?.card && needsReform(now.card);
+    const current = old ? (putBefore(reformed(now!.card!)) ? asPutNow(now!) : undefined) : now && { ...now };
+    return b && !other ? { ...b, current, ...(old ? { reformedNow: true } : {}) } : undefined;
   });
+  // (And kept so: a reload doesn't start it from scratch again.)
+  useEffect(() => {
+    if (kept?.reformedNow) keepBlockState({ current: kept.current });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const angle = settings.puzzleAngle;
   /**
    * A run (survival style, lib/puzzle runState) or a block (a set number): the one under way's, else as asked
@@ -734,11 +745,16 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
     setAllDone(false);
   };
 
+  // Cards passed over (one that can't be put on the board): counted, so the next one is picked.
+  const [passedOver, setPassedOver] = useState(0);
   const begin = useCallback(
     (p: LichessPuzzle, card?: TacticCard, size = settings.puzzleBlock, lv?: PuzzleDifficulty) => {
-      if (!puzzleStart(p)) {
-        if (card) doneCards.current.add(card.id);
-        else if (lv) drop(p, lv);
+      // (An older punishment card that couldn't be put the new way yet, with no engine to find its better move: another day.)
+      if (!puzzleStart(p) || (card && !putBefore(card))) {
+        if (card) {
+          doneCards.current.add(card.id);
+          setPassedOver((n) => n + 1);
+        } else if (lv) drop(p, lv);
         return;
       }
       setResult(undefined);
@@ -845,7 +861,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
       const bl = getBlock();
       if (cardsOnly && bl?.attempts.length && bl.stage === 'solve') setBlock({ ...bl, stage: 'summary' });
     }
-  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, asked, mode, isRun, streakReady, streakIds, queues, allDone, loading, error, load]);
+  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, asked, mode, isRun, streakReady, streakIds, queues, allDone, loading, error, load, passedOver]);
 
   const budgetMs = settings.puzzleBudgetMin * 60_000;
   const finish = async (c: Current, win: boolean, soft = false) => {
@@ -898,7 +914,8 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
   /** Why you missed it: kept with the attempt and the card (the pattern shows on this page). */
   const saveReason = async (c: Current, r: MissReason) => {
     await db.puzzleLog.update(`${c.puzzle.puzzle.id}|${c.startedAt}`, { reason: r });
-    await db.tacticCards.update(cardId(c.puzzle.puzzle.id), { reason: r });
+    // (A game mistake's card has its own id: its puzzle's id is the card's, not a Lichess puzzle's.)
+    await db.tacticCards.update(c.card?.id ?? cardId(c.puzzle.puzzle.id), { reason: r });
   };
 
   // After each puzzle: the block's end, a breather if you're tilting, or the next one.
@@ -1213,9 +1230,10 @@ function PuzzleKicker({ review, level }: { review?: TacticCard; level?: string }
     return (
       <span
         className="badge"
-        title={`${review.game ? (review.game.kind === 'punish' ? 'A blunder from your game: find their punishment, then a better move' : 'A mistake from your game') : 'You missed it'} ${fmtDate(review.createdAt)}${review.streak ? ` — solved again ${review.streak}× since` : ''}: solve it from scratch`}
+        title={`${review.game ? `A position from your game vs ${review.game.opponent}, made a card` : 'You missed it'} ${fmtDate(review.createdAt)}${review.streak ? ` — solved again ${review.streak}× since` : ''}: solve it from scratch`}
       >
-        {review.game ? `↻ ${review.game.kind === 'punish' ? 'your blunder' : 'from your game'} vs ${review.game.opponent}` : '↻ one you missed'}
+        {/* (Your game's opponent is named in what to do: "Your move, as in your game vs …".) */}
+        {review.game ? '↻ from your game' : '↻ one you missed'}
       </span>
     );
   if (level)
@@ -1736,8 +1754,10 @@ function History({ hideRating, noRatings = false }: { hideRating: boolean; noRat
 }
 
 /**
- * What a position from your game needs: another good move counts (Stockfish judges it); a blunder's
- * card is solved from your side of the board, then asks for a better move than yours.
+ * What a position from your game needs, every card the same way: your move as it was in the game ("Your move, as in
+ * your game vs …"), nothing said about what kind of mistake it was. Any move that holds counts (Stockfish judges it,
+ * within the review's good-guess margin of its own move); your game's move again is a miss, and a miss plays their
+ * best line after your move on the board. What kind of slip it was comes once it's over (GameNote).
  */
 function gameCardProps(card: TacticCard | undefined) {
   const g = card?.game;
@@ -1747,27 +1767,40 @@ function gameCardProps(card: TacticCard | undefined) {
     const you = puzzleStart(card.puzzle)?.color;
     return you
       ? {
-          judgeAlt: (key: string, uci: string) => holdsUp(key, uci, undefined, you, card.puzzle.puzzle.solution[0]),
+          judgeAlt: (key: string, uci: string) => judgeAgainstBest(key, uci, undefined, you, card.puzzle.puzzle.solution[0]),
           gameNote: <span className="muted small">The move where a won position slipped: find one that keeps the edge.</span>,
         }
       : {};
   }
   if (!card || !g) return {};
-  const note = <GameNote card={card} />;
-  // Your move's index in the game (what the game's review keys your notes by).
-  const yourPly = g.kind === 'punish' ? card.puzzle.puzzle.initialPly : card.puzzle.puzzle.initialPly + 1;
-  const reviewNotes = <ReviewNotes gameId={g.id} ply={yourPly} played={`${moveNumberPrefix(yourPly, true)}${g.played}`} />;
-  if (g.kind !== 'punish') return { judgeAlt: (key: string, uci: string) => holdsUp(key, uci, g.best, g.you), gameNote: note, reviewNotes };
-  const them = g.you === 'white' ? 'black' : 'white';
-  const ply = card.puzzle.puzzle.initialPly;
+  const ply = cardPly(card);
+  const start = puzzleStart(card.puzzle);
+  const played = start && g.played ? playSan(start.pos, g.played)?.uci : undefined;
+  const reviewNotes = <ReviewNotes gameId={g.id} ply={ply} played={`${moveNumberPrefix(ply, true)}${g.played}`} />;
   return {
-    orientation: g.you,
-    // Their other replies that keep the win count too.
-    judgeAlt: (key: string, uci: string) => holdsUp(key, uci, g.after, them),
-    betterMove: { played: `${moveNumberPrefix(ply, true)}${g.played}`, engine: g.betterMove, judge: (key: string, uci: string) => judgeAgainstBest(key, uci, g.best, g.you, g.betterMove, BETTER_MOVE_OK_LOSS) },
-    gameNote: note,
+    prompt: (
+      <>
+        <b>Your move</b>, as in your game vs <span className="keep-case">{g.opponent}</span> (move {Math.floor(ply / 2) + 1})
+      </>
+    ),
+    played,
+    judgeAlt: (key: string, uci: string) => judgeAgainstBest(key, uci, g.best, g.you, card.puzzle.puzzle.solution[0], BETTER_MOVE_OK_LOSS),
+    // Their line after your move: for your game's move the one kept with the card (once found, kept for next time).
+    punish: async (key: string, uci: string) => {
+      const mine = uci === played;
+      const line = await punishingLine(key, uci, mine ? g.punishLine : undefined);
+      if (mine && line.length > (g.punishLine?.length ?? 0)) void db.tacticCards.update(card.id, { 'game.punishLine': line });
+      return line;
+    },
+    gameNote: <GameNote card={card} />,
     reviewNotes,
   };
+}
+
+/** A card as it's put now: an older punishment card put the new way (lib/tacticCards reformed), from scratch. */
+function asPutNow(c: CurrentPuzzle): CurrentPuzzle {
+  const card = reformed(c.card!);
+  return { ...c, puzzle: card.puzzle, card, solver: undefined };
 }
 
 /** What you wrote about the move when you reviewed the game (the three whys), if you did. */
@@ -1807,41 +1840,56 @@ function ReviewNotes({ gameId, ply, played }: { gameId: string; ply: number; pla
   );
 }
 
-/** After a position from your game: what you played there (and, for a blunder, whether they punished it), and the game. */
+/**
+ * Once a position from your game is over: what you played there and what they replied, and what kind of slip it
+ * was in the game (lib/slipReveal: the Games tab's kinds, "Allowed their tactic (17...Nxe4 won a piece)"). A review
+ * from before lines were kept gets the lines it needs from the engine first.
+ */
 function GameNote({ card }: { card: TacticCard }) {
   const g = card.game!;
-  const punish = g.kind === 'punish';
-  const ply = punish ? card.puzzle.puzzle.initialPly : card.puzzle.puzzle.initialPly + 1;
-  const reply = punish && g.theyPlayed ? `${moveNumberPrefix(ply + 1, true)}${g.theyPlayed}` : undefined;
-  const found = punish && g.theyPlayed && playSanOf(card, g.theyPlayed) === card.puzzle.puzzle.solution[0];
+  const ply = cardPly(card);
+  const game = useLiveQuery(() => db.games.get(g.id).then((x) => x ?? null), [g.id]);
+  const reveal = useMemo(() => (game ? revealSlip(game, ply, { before: g.best, after: g.after }) : undefined), [game, ply, g.best, g.after]);
+  const wants = !!reveal?.wantsLines;
+  useEffect(() => {
+    if (wants) void fillSlipLines(g.id, ply);
+  }, [wants, g.id, ply]);
+  const reply = g.theyPlayed ? `${moveNumberPrefix(ply + 1, true)}${g.theyPlayed}` : undefined;
+  // (Where many moves held, their reply is what punished it, or didn't.)
+  const found = g.held && g.theyPlayed && g.punishLine?.[0] && theirUci(card, g.theyPlayed) === g.punishLine[0];
   return (
-    <span>
-      Against <span className="keep-case">{g.opponent}</span> on {fmtDate(g.playedAt)} you played{' '}
-      <b className="warn-text">
-        {moveNumberPrefix(ply, true)}
-        {g.played}
-      </b>
-      {g.best && g.after && (
-        <span className="muted" title="The evaluation before your move (with best play) and after it (White's view)">
-          {' '}
-          ({formatEvalShort(g.best)} → {formatEvalShort(g.after)})
+    <span className="col" style={{ gap: 4 }}>
+      <span>
+        Against <span className="keep-case">{g.opponent}</span> on {fmtDate(g.playedAt)} you played{' '}
+        <b className="warn-text">
+          {moveNumberPrefix(ply, true)}
+          {g.played}
+        </b>
+        {g.best && g.after && (
+          <span className="muted" title="The evaluation before your move (with best play) and after it (White's view)">
+            {' '}
+            ({formatEvalShort(g.best)} → {formatEvalShort(g.after)})
+          </span>
+        )}
+        {g.held && reply && <>, and they {found ? 'found the punishment' : <>let you off with {reply}</>}</>} ·{' '}
+        <a href={href(`games/${encodeURIComponent(g.id)}`, { ply: String(ply) })} title="Open the game's review at this move">
+          open the game
+        </a>
+      </span>
+      {reveal && (
+        <span className="slip-reveal">
+          In your game this was: <b>{reveal.name}</b>
+          {reveal.detail && <span className="muted"> ({reveal.detail})</span>}
         </span>
       )}
-      {reply && (
-        <>
-          , and they {found ? 'found it' : <>let you off with {reply}</>}
-        </>
-      )}{' '}
-      ·{' '}
-      <a href={href(`games/${encodeURIComponent(g.id)}`, { ply: String(ply) })} title="Open the game's review at this move">
-        open the game
-      </a>
     </span>
   );
 }
 
-/** A move of the card's position (after your move) in UCI, from its SAN. */
-function playSanOf(card: TacticCard, san: string): string | undefined {
+/** Their reply in the game (SAN) as a move from the position after yours (UCI): a card's position is before your move. */
+function theirUci(card: TacticCard, san: string): string | undefined {
   const start = puzzleStart(card.puzzle);
-  return start ? playSan(start.pos, san)?.uci : undefined;
+  const g = card.game;
+  const after = start && g?.played ? playSan(start.pos, g.played)?.pos : undefined;
+  return after ? playSan(after, san)?.uci : undefined;
 }
