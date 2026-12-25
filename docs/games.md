@@ -29,7 +29,7 @@ Downloading your games, and reviewing them.
   game got down to 7 pieces (and who wins from there), then every move that changed the result ("Kd3 let
   the win slip: it's a draw now"), asked one position at a time in the background. "Done reviewing" turns your mistakes — the crucial
   swings, the missed tactics, your blunders they let you off, and the moves you marked ? or ?? yourself —
-  into puzzles that come back spaced (on the Games tab, *Solve again*), by themselves: a reviewed game whose
+  into puzzles that come back spaced (on the Games tab, *Win back*), by themselves: a reviewed game whose
   computer review came later gets its puzzles when you next open it (a line says if Stockfish couldn't set one up,
   with *Try again*). Every puzzle is your position before the move, as in the game, with nothing said about what kind
   of mistake it was; any move that holds counts, and what kind of slip it was comes once you've answered
@@ -112,7 +112,7 @@ Downloading your games, and reviewing them.
   a game that left your prep early, on a rare move, stays in the opening until the position says otherwise.
 - **Two paths, one score** (the top of the Games tab, and Today's games part the same way): everything your games
   leave you to do is one of two things.
-  **Solve again · N due** is one queue for everything from your games that's due to redo: your game mistakes and the
+  **Win back · N due** is one queue for everything from your games that's due to redo: your game mistakes and the
   endgames from your games (`src/lib/solveAgain.ts`, `src/services/winbackSession.ts`). *Start* runs it as one session
   (#/solve): a block of the mistakes that are due, in the mistakes solver (your block size from the Tactics settings,
   at least 5: with 134 due it holds 10), then the endgames from your games that are due, played out one by one in the
@@ -121,7 +121,7 @@ Downloading your games, and reviewing them.
   mistakes, then 2 endgames to play out · about 11 min"); under way, how far it is and *Continue*; done, what it won
   back and *Another block* while more mistakes are due; with nothing due, when the next one is back. In an endgame of
   the session, Next goes on with the session (an endgame passed over before it was played waits for another day), and
-  its way back (*Solve again*) does too once it's played; before that, it's the Games tab, where the row says *Continue*.
+  its way back (*Win back*) does too once it's played; before that, it's the Games tab, where the row says *Continue*.
   The end says what the session won back (a mistake's points count once it's solved cold twice in a row, on different
   days) and what's halfway (solved once today: "+2.40 halfway", counted when they come back and are solved again;
   the Games tab's row says both too), the mistakes solved of those tried and when the misses are back, the
@@ -155,7 +155,7 @@ Downloading your games, and reviewing them.
   "answer the questions at 24.Rd1 to win it back" (*Go there*); before the review, which slips come back once you're
   done; and "0.49 won back" once it all is. Once a game is reviewed, every counted slip is a card to solve again.
   Old addresses still work: #/winback opens the Games tab, #/winback/<game> that game's review, and
-  #/winback/session Solve again (or the Games tab with nothing to solve).
+  #/winback/session Win back (or the Games tab with nothing to solve).
 - **The middlegame by kind of slip** (`src/lib/slipKinds.ts`) — "tactics are the fix" for every point lost in the
   middlegame was too coarse, so the middlegame's part of *Where your points went* is split by what kind of slip each
   was, each with its own fix. It's told only from what the computer review stored (its evaluations, best moves,
@@ -171,7 +171,7 @@ Downloading your games, and reviewing them.
   games**, below).
   - *Allowed their tactic*: the two lines end 2 points or more apart, yours loses 2 or more, and your move didn't
     start a line of its own (below). Fix: a blunder check before each move (their checks, captures and threats), with
-    *Solve again*, your game mistakes, each your position before the move with nothing said.
+    *Win back*, your game mistakes, each your position before the move with nothing said.
   - *Missed your tactic*: the lines 2 or more apart, the better line wins 2 or more (or mates) while yours loses
     less than 2, and the better move was forcing (a check, a capture, a promotion, or a threat: a piece of theirs
     newly attacked that's undefended or worth more than its attacker, or mate in one threatened) and stood out, 10

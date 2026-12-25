@@ -118,9 +118,9 @@ const TABS: Tab[] = [
   // Your games, a third of their own: playing and reviewing them, and their mistakes to solve again.
   { path: 'games', label: 'Games', page: GamesPage },
   { path: 'mistakes', label: 'Your mistakes', page: MistakesPage, under: 'games' },
-  // Solve again: your games' mistakes and endgames that are due, as one session.
-  { path: 'solve', label: 'Solve again', page: SolveAgainPage, under: 'games' },
-  // Win back your points' old pages (#/winback…), sent on to the Games tab, a game's review or Solve again.
+  // Win back: your games' mistakes and endgames that are due, as one session.
+  { path: 'solve', label: 'Win back', page: SolveAgainPage, under: 'games' },
+  // Win back your points' old pages (#/winback…), sent on to the Games tab, a game's review or Win back.
   { path: 'winback', label: 'Games', page: WinBackPage, under: 'games' },
   // Your training time against the 1/3 rule, and your week's plan.
   { path: 'plan', label: 'Plan', page: PlanPage },
@@ -228,7 +228,7 @@ export function App() {
   const { thumbRight, tabBadges } = useSettings();
   // What a review would actually have — not a due card of a move you've taken out of training.
   const due = useTrainCounts(now)?.all.due;
-  // Due today, by where it is: missed puzzles (Tactics), your games' mistakes and endgames (Games: Solve again),
+  // Due today, by where it is: missed puzzles (Tactics), your games' mistakes and endgames (Games: Win back),
   // endgame drills (Study's Endgames; reviews, `due`, are Study's Openings).
   const counts = useLiveQuery(async () => {
     // (Read whole and sorted out here: a filter reads a row at a time, each waiting behind the page's other reads.)

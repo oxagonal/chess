@@ -366,7 +366,7 @@ export interface Revisit {
  * better from and were then outplayed (Toth: when you got outplayed, or felt out of your depth) — newest first,
  * unless you've gone over one of its model games since (`studiedAt`: the latest, per chapter). With a computer
  * review, outplayed is told from the evaluations (howItWent: your positional losses, whatever the result; a game
- * decided by a tactic is Solve again's, not a model game's); without one, a loss counts.
+ * decided by a tactic is Win back's, not a model game's); without one, a loss counts.
  */
 export function revisits(games: readonly PrepGame[], evalOf: EvalOf, studiedAt: (chapterId: string) => number | undefined, since: number): Revisit[] {
   const by = new Map<string, Revisit>();

@@ -32,7 +32,7 @@ const PAGE_NAMES: Record<string, string> = {
   mistakes: 'Your mistakes',
   games: 'Games',
   'games/…': 'Game review',
-  solve: 'Solve again',
+  solve: 'Win back',
   plan: 'Plan',
   settings: 'Settings',
   endgames: 'Endgames',

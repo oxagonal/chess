@@ -51,12 +51,12 @@ export const startPuzzlesHref = () => {
   const b = blockInProgress();
   return b ? blockHref(b) : href('puzzles', { go: 'all', start: '1' });
 };
-/** Where a block under way carries on: Solve again's own address for its block, your game mistakes' under Games, else its kind's. */
+/** Where a block under way carries on: Win back's own address for its block, your game mistakes' under Games, else its kind's. */
 export const blockHref = (b: Pick<Block, 'mode' | 'scope' | 'then'>) =>
   b.then === 'winback' ? href('mistakes', { then: 'winback' }) : b.mode === 'games' && !b.scope ? href('mistakes') : puzzleBlockHref(b.mode, b.scope);
 /**
  * The next endgame drill: what's due (your games' first), else the next classic you haven't done. `study`: not
- * the endgames from your games (they're your games' third, in Solve again): Today's study part.
+ * the endgames from your games (they're your games' third, in Win back): Today's study part.
  */
 export const nextEndgameHref = (study = false) => href('endgames', { drill: 'next', ...(study ? { of: 'study' } : {}) });
 export const endgameHref = (id: string) => href('endgames', { drill: id });
@@ -153,7 +153,7 @@ export interface Block {
   streak?: string[];
   /** Your game mistakes kept to one game's (or one of them): see inScope. */
   scope?: string;
-  /** Your game mistakes as the first step of Solve again (services/winbackSession): its end leads on to the session's next step. */
+  /** Your game mistakes as the first step of Win back (services/winbackSession): its end leads on to the session's next step. */
   then?: 'winback';
   /**
    * End early, asked for: the block ends once the puzzle on the board is done (solved, or its solution shown: a
@@ -287,7 +287,7 @@ export function currentExercise(): CurrentExercise | undefined {
   const d = currentDrill && !currentDrill.over ? currentDrill : undefined;
   const block: CurrentExercise | undefined = b && {
     href: blockHref(b),
-    label: `${b.then === 'winback' && b.startedAt >= new Date().setHours(0, 0, 0, 0) ? 'Solve again' : b.scope ? "A game's mistakes" : MODE_LABEL[b.mode]}: ${b.size === 1 ? 'one puzzle' : `puzzle ${Math.min(b.size, b.attempts.length + 1)} of ${b.size}`}`,
+    label: `${b.then === 'winback' && b.startedAt >= new Date().setHours(0, 0, 0, 0) ? 'Win back' : b.scope ? "A game's mistakes" : MODE_LABEL[b.mode]}: ${b.size === 1 ? 'one puzzle' : `puzzle ${Math.min(b.size, b.attempts.length + 1)} of ${b.size}`}`,
     left: b.size - b.attempts.length,
   };
   const drill: CurrentExercise | undefined = d && { href: endgameHref(d.id), label: `Endgame: ${d.variant?.title ?? d.title}` };
@@ -312,7 +312,7 @@ export function endgameDue(p: EndgameProgress, now: number): boolean {
   return isDue(p, now) && ENDGAME_DRILLS.some((d) => d.id === p.id);
 }
 
-/** An endgame from your games that's due: your games' third (Solve again), not study's. */
+/** An endgame from your games that's due: your games' third (Win back), not study's. */
 export const gameEndgameDue = (p: EndgameProgress, now: number) => p.source === 'game' && endgameDue(p, now);
 /** An endgame that's due for study: the classics and your own positions (not those from your games). */
 export const studyEndgameDue = (p: EndgameProgress, now: number) => p.source !== 'game' && endgameDue(p, now);

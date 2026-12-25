@@ -43,7 +43,7 @@ describe("Today's parts as positions", () => {
     expect(openingsItems({ reviewedToday: 0, due: 0, learnedToday: 13, fresh: 5, newPerDay: 10 }).learn).toEqual({ done: 13, total: 13 });
   });
 
-  it("opens another block of Solve again when Time today holds more mistakes than its session took", () => {
+  it("opens another block of Win back when Time today holds more mistakes than its session took", () => {
     // The session (a block of 10) is over; Keep going's round (or a longer time picked) fits 5 more of the 30 due.
     const round = gamesItems({ mistakesToday: 10, mistakesDue: 30, cap: 15, endgamesToday: 0, endgamesDue: 1, reviewedToday: 0, games: 0, perDay: 1 });
     expect(solveAgainDone({ sessionOver: true, fitted: true, mistakesDue: 30, mistakes: round.mistakes, solve: round.solve })).toEqual({ done: false, another: true });

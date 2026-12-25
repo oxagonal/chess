@@ -93,8 +93,8 @@ const KIND_TAG: Record<NonNullable<NonNullable<EndgameProgress['game']>['kind']>
 /**
  * The list, or a drill: #/endgames?drill=<id> plays it, picking it up where you were if you'd left it
  * (services/exercises keeps its moves for the session); ?drill=next plays the next one due (with &of=study,
- * not one from your games: those are your games' third, in Solve again); ?add=1 adds a position of your own,
- * ?edit=<id> changes one. A drill that's one of today's Solve again goes on with that session (Next).
+ * not one from your games: those are your games' third, in Win back); ?add=1 adds a position of your own,
+ * ?edit=<id> changes one. A drill that's one of today's Win back goes on with that session (Next).
  */
 export function EndgamesPage({ route }: PageProps) {
   const rows = useLiveQuery(() => db.endgames.toArray(), []);
@@ -154,16 +154,16 @@ export function EndgamesPage({ route }: PageProps) {
       />
     );
   if (playing) {
-    // One of today's Solve again (services/winbackSession): Next goes on with it.
+    // One of today's Win back (services/winbackSession): Next goes on with it.
     const inSession = !!solveAgain?.endgames.includes(playing.id);
     const back = () => {
-      // Left on purpose: nothing to pick up again. (One of Solve again's: back to the session once it's played,
+      // Left on purpose: nothing to pick up again. (One of Win back's: back to the session once it's played,
       // else to the Games tab, since the session would open this same drill again.)
       keepDrill(null);
       if (inSession) replaceHash(sessionEndgameBackHref(solveAgain!, playing.progress?.lastAt));
       else navigate('endgames');
     };
-    const backLabel = inSession ? 'Solve again' : 'Endgames';
+    const backLabel = inSession ? 'Win back' : 'Endgames';
     const onNext = () => {
       if (inSession) {
         // (Passed over before it was played: the session goes on without it.)
@@ -763,7 +763,7 @@ function Drill({
   onBack: () => void;
   onNext: () => void;
   hasNext: boolean;
-  /** The way back's name: Endgames, or Solve again for one of its endgames. */
+  /** The way back's name: Endgames, or Win back for one of its endgames. */
   backLabel?: string;
 }) {
   // You play the side to move in the drill's position.

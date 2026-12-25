@@ -1,7 +1,7 @@
 /**
  * Time today (Home's Today): how many minutes you have for today's session, picked on the card, for today
  * only (tomorrow starts with the whole list again). Kept on this device; nothing to sync. Also the sizes Today
- * worked out from it, for a page a part opens that can't be told in its address (Solve again, your games' session).
+ * worked out from it, for a page a part opens that can't be told in its address (Win back, your games' session).
  */
 import { useSyncExternalStore } from 'react';
 
@@ -16,7 +16,7 @@ const dayOf = (t: number) => new Date(t).toDateString();
 export interface TodayCaps {
   puzzles: number;
   mistakes: number;
-  /** The endgames from your games (Solve again plays them after the mistakes). */
+  /** The endgames from your games (Win back plays them after the mistakes). */
   gameEndgames?: number;
   reviews: number;
   learn: number;

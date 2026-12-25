@@ -181,7 +181,7 @@ function MistakeCards({ game }: { game: StoredGame }) {
   if (have === undefined) return null;
   if (have)
     return (
-      <span className="muted small mistake-cards" title="In Solve again (Games tab, and Today's games part) from the next day, then further apart each time">
+      <span className="muted small mistake-cards" title="In Win back (Games tab, and Today's games part) from the next day, then further apart each time">
         ↻ {have} of your mistakes here come back to solve again
       </span>
     );

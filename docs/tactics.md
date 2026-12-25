@@ -7,7 +7,7 @@ Puzzles, and the mistakes from your games as puzzles.
   of session (remembered): a **block** (*Block of 10*: the puzzles you missed that are due first, then new ones
   at your level) or a **run** (below). *Puzzles you missed* is a row of its own, for a block of only those; then
   this week's tactics time against its share of your week, your settings (connecting Lichess, for puzzles at
-  your Lichess rating, is in them) and history. Your games' mistakes are on the Games tab (*Solve again*: how many are due, *Start*, and the
+  your Lichess rating, is in them) and history. Your games' mistakes are on the Games tab (*Win back*: how many are due, *Start*, and the
   reviewed games whose mistakes aren't cards yet); a kind with nothing due today says when the next one comes
   back. A block keeps your place: leave it for another tab (or reload) and its address
   (`#/puzzles?go=…`) opens it on the same puzzle, with the line you'd written and the time on it. Puzzles
@@ -54,7 +54,7 @@ Puzzles, and the mistakes from your games as puzzles.
   mistakes count: a move that cost at least a mistake's worth of win chance (two pawns given
   back at +9 changes nothing), wasn't the engine's own move and wasn't made in a position already lost (about
   −2.3 or worse with best play, where every move loses), or one you marked ? yourself. Your game
-  mistakes come in blocks too, as the first part of the Games tab's *Solve again* (your block size, at least 5;
+  mistakes come in blocks too, as the first part of the Games tab's *Win back* (your block size, at least 5;
   "Another block" at the end while more are due), without the breathers, and time there counts as reviewing your
   games. One game's slips, from the line at the top of its review, come all together.
   Each position comes straight after the last: a card's solution (Stockfish's line, below) takes a few searches to
@@ -87,7 +87,7 @@ Puzzles, and the mistakes from your games as puzzles.
   from Stockfish first, kept with the game, so the Games tab tells that slip from then on too. Then what you wrote
   about the move when you reviewed the game (the three whys and *next time I will…*).
   **Cards made before**, which asked for the punishment from the position after your move, are put the new way the
-  first time Solve again (or the Games tab) opens, with everything they've done kept: when they're due, solved in a
+  first time Win back (or the Games tab) opens, with everything they've done kept: when they're due, solved in a
   row (won back at two), why you last missed them. Their punishment stays with them, for a miss with your game's
   move to play. Each is stamped a millisecond after the copy it came from, so it takes that copy's place on your
   other devices while anything done to the card there since is newer still and wins (and is put the new way in turn). The Tactics tab

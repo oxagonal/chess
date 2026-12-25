@@ -1,5 +1,5 @@
 /**
- * Solve again (#/solve): your games' one queue of things due to redo, run as one session. First a block of
+ * Win back (#/solve): your games' one queue of things due to redo, run as one session. First a block of
  * your game mistakes that are due (capped at gameBlockSize, so 134 due is still a short one, or what Home's
  * Time today fitted), then the endgames from your games that are due, played out one by one in the endgame
  * drill, then its end: what it won back. "Another block" at the end carries on. (Reviewing a game is the other
@@ -137,7 +137,7 @@ export function endgamesLeft(s: WinbackSession, played: (id: string) => boolean)
 
 /**
  * Where Back from one of the session's endgames goes: once it's played, the session (its next step, or its end);
- * before that, the Games tab, where Solve again carries on. (The session's page would send you straight back to
+ * before that, the Games tab, where Win back carries on. (The session's page would send you straight back to
  * an endgame not played yet: Back would open the same drill again.)
  */
 export function sessionEndgameBackHref(s: WinbackSession, lastAt: number | undefined): string {

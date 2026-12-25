@@ -13,7 +13,7 @@ const endgame = (id: string, due: number, playedAt = noon - 3 * DAY): EndgamePro
   due,
 });
 
-describe("Solve again's queue", () => {
+describe("Win back's queue", () => {
   it('is a block of the mistakes due, then the endgames from your games, the longest waiting first', () => {
     const p = planSolveAgain({ mistakesDue: 134, blockSize: 10, endgames: [endgame('g:b', noon - DAY), endgame('p:a', noon - 3 * DAY), endgame('g:c', noon - 2 * DAY), endgame('g:d', noon)] });
     expect(p.mistakes).toBe(10);
@@ -83,7 +83,7 @@ describe("a game's line at the top of its review", () => {
 });
 
 describe("Win back's old addresses", () => {
-  it('go to the Games tab, the game’s review, and Solve again', () => {
+  it('go to the Games tab, the game’s review, and Win back', () => {
     expect(oldWinBackPath(['winback'])).toBe('games');
     expect(oldWinBackPath(['winback', 'lichess:abc'])).toBe('games/lichess%3Aabc');
     expect(oldWinBackPath(['winback', 'session'])).toBe('solve');

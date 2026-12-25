@@ -2,13 +2,13 @@
  * Your games' points and their two paths (once Win back your points, a beta with pages of its own; now the
  * app carries the rules and you see what's next):
  *
- * - GamesWork: the top of the Games tab. Its two paths, Solve again (everything from your games that's due to
+ * - GamesWork: the top of the Games tab. Its two paths, Win back (everything from your games that's due to
  *   redo: your game mistakes, then the endgames from your games) and Review a game (the next picked game), the
  *   same two as Today's games part; then the score, "3.5 of 9.2 points won back this month", with where the
  *   points went folded under it.
  * - usePointsPills: each game's points to win back, a pill in the games list.
  * - PointsLine: a game's numbers, one line at the top of its review.
- * - SolveAgainPage (#/solve): Solve again's session (services/winbackSession). It starts it, sends you on, in
+ * - SolveAgainPage (#/solve): Win back's session (services/winbackSession). It starts it, sends you on, in
  *   place, to its next step (the mistakes solver, then each endgame's drill), and shows its end.
  * - WinBackPage (#/winback…): the old addresses, sent on (lib/solveAgain oldWinBackPath).
  *
@@ -153,13 +153,13 @@ const cachedPoints = (g: StoredGame): GamePoints | undefined => cached(g)?.point
 /** How a game's middlegame slips went, by its move's index. */
 const cachedTold = (g: StoredGame): ReadonlyMap<number, Mechanism | 'untold'> | undefined => cached(g)?.told;
 
-/* ------------------------------------------------------------------ what Solve again holds */
+/* ------------------------------------------------------------------ what Win back holds */
 
 /** Your game mistakes that are due, as the solver counts them (only those it can put on the board). */
 const dueMistakes = async (now: number) => (await db.tacticCards.where('due').belowOrEqual(now).toArray()).filter((c) => c.source === 'game' && isDueCard(c, now) && !!puzzleStart(c.puzzle));
 
 /**
- * Everything from your games, for the Games tab and Solve again's end: the last few weeks' games and what they've
+ * Everything from your games, for the Games tab and Win back's end: the last few weeks' games and what they've
  * won back, your game mistakes' cards and the endgames from your games, what's due to solve again, and when the
  * next one comes back.
  */
@@ -201,7 +201,7 @@ export function GamesWork() {
   const block = useBlock();
   const next = useNextGameToReview();
   // Cards an older rule made that aren't real mistakes: gone. Then those due made ready ahead (the engine's line
-  // for each), so Solve again goes straight from one position to the next.
+  // for each), so Win back goes straight from one position to the next.
   useEffect(() => {
     void pruneGameCards().then(() => prepareDueGameCards());
   }, []);
@@ -230,14 +230,14 @@ function Paths({ data, session, block, next, puzzleBlock }: { data: GamesData; s
   const played = (id: string) => (data.endgames.find((e) => e.id === id)?.lastAt ?? 0) >= (session?.startedAt ?? Infinity);
   const step = session && sessionStep(session, { due: data.mistakesDue, block, played });
   const plan = planNow(data, puzzleBlock);
-  // Solve again: under way (Continue), done today (what it won back, and another block while more are due), due (Start), or nothing due.
+  // Win back: under way (Continue), done today (what it won back, and another block while more are due), due (Start), or nothing due.
   let solve: { title: string; line: string; go?: { label: string; href: string; onClick?: () => void; primary: boolean } };
   if (session && step && step.kind !== 'end') {
     const b = block && block.then === 'winback' && block.startedAt >= session.startedAt && block.stage !== 'summary' ? block : undefined;
     const left = endgamesLeft(session, played).length;
     const then = left ? `, then ${plural(left, 'endgame')}` : '';
     solve = {
-      title: 'Solve again · under way',
+      title: 'Win back · under way',
       line: b
         ? `${b.attempts.length} of ${b.size} mistakes done${then}`
         : step.kind === 'solve'
@@ -251,7 +251,7 @@ function Paths({ data, session, block, next, puzzleBlock }: { data: GamesData; s
     // to won back moved its points out of `once`: added back here.)
     const halfway = Math.max(0, data.once - session.onceAtStart + won);
     solve = {
-      title: 'Solve again · done today',
+      title: 'Win back · done today',
       line: [won > 0.005 ? `+${pointsText(won)} won back` : '', halfway > 0.005 ? `+${pointsText(halfway)} halfway` : '', data.mistakesDue ? `${data.mistakesDue} more due` : data.nextBack ? `next back ${backOn(data.nextBack, data.now)}` : ''].filter(Boolean).join(' · ') || 'Nothing more due',
       go: data.mistakesDue
         ? {
@@ -266,12 +266,12 @@ function Paths({ data, session, block, next, puzzleBlock }: { data: GamesData; s
     const minutes = estimate({ mistake: plan.mistakes, endgame: plan.endgames.length });
     const more = data.mistakesDue > plan.mistakes ? ` (of ${data.mistakesDue})` : '';
     solve = {
-      title: `Solve again · ${due} due`,
+      title: `Win back · ${due} due`,
       line: `${planText({ mistakes: plan.mistakes, endgames: plan.endgames.length })}${more}${plan.endgames.length ? ' to play out' : ''} · about ${Math.max(1, minutes)} min`,
       go: { label: 'Start', href: sessionHref(), primary: true },
     };
   } else {
-    solve = { title: 'Solve again · nothing due', line: data.nextBack ? `The next one is back ${backOn(data.nextBack, data.now)}.` : 'Review a game, and its mistakes come back here.' };
+    solve = { title: 'Win back · nothing due', line: data.nextBack ? `The next one is back ${backOn(data.nextBack, data.now)}.` : 'Review a game, and its mistakes come back here.' };
   }
   const nextPoints = next ? cachedPoints(next) : undefined;
   const add = async () => {
@@ -334,7 +334,7 @@ function Paths({ data, session, block, next, puzzleBlock }: { data: GamesData; s
           ) : (
             <>
               <span className="muted">
-                {plural(unadded.length, 'game')} you reviewed {unadded.length === 1 ? 'has' : 'have'} mistakes that aren't in Solve again yet.
+                {plural(unadded.length, 'game')} you reviewed {unadded.length === 1 ? 'has' : 'have'} mistakes that aren't in Win back yet.
               </span>{' '}
               <button className="linklike small" onClick={() => void add()}>
                 Add them
@@ -554,8 +554,8 @@ function KindFixes({
     switch (p.kind) {
       case 'allowed':
         return {
-          text: `Your move let them win material by force. Before each move, look at their checks, captures and threats${due ? '' : ' (Solve again has none due now)'}.`,
-          ...(due ? { go: { href: href('solve'), label: 'Solve again' } } : {}),
+          text: `Your move let them win material by force. Before each move, look at their checks, captures and threats${due ? '' : ' (Win back has none due now)'}.`,
+          ...(due ? { go: { href: href('solve'), label: 'Win back' } } : {}),
         };
       case 'missed':
         return { text: 'The better move won material by force (a check, a capture or a threat), and you played another.', go: { href: href('puzzles'), label: 'Tactics' } };
@@ -622,8 +622,8 @@ function KindFixes({
 function StudyFocus({ bucket, share }: { bucket: Bucket; share: number }) {
   const most = `${Math.round(share * 100)}% of it`;
   const focus: Record<Bucket, { text: string; go: string; label: string }> = {
-    middlegame: { text: `${most} goes in the middlegame: tactics and calculation. Your Tactics third, and Solve again.`, go: href('puzzles'), label: 'Tactics' },
-    endgame: { text: `${most} goes in endgames: the endgames from your games (in Solve again), and the core positions.`, go: href('endgames'), label: 'Endgames' },
+    middlegame: { text: `${most} goes in the middlegame: tactics and calculation. Your Tactics third, and Win back.`, go: href('puzzles'), label: 'Tactics' },
+    endgame: { text: `${most} goes in endgames: the endgames from your games (in Win back), and the core positions.`, go: href('endgames'), label: 'Endgames' },
     clock: { text: `${most} goes with under 10 seconds on your clock: time trouble. Spend less early (your opening moves from memory), or play a slower time control.`, go: href('plan'), label: 'Plan' },
     opening: { text: `${most} goes in the opening: the gaps in your repertoire your games run into.`, go: href('repertoire'), label: 'Openings' },
   };
@@ -797,10 +797,10 @@ export function PointsLine({ game, onGo }: { game: StoredGame; onGo: (ply: numbe
   );
 }
 
-/* ------------------------------------------------------------------ Solve again's session */
+/* ------------------------------------------------------------------ Win back's session */
 
 /**
- * #/solve: starts today's Solve again when there's something to do (there's nothing: the Games tab), then sends you
+ * #/solve: starts today's Win back when there's something to do (there's nothing: the Games tab), then sends you
  * on, in place, to its next step (the mistakes solver, then each endgame's drill), so Back from there never lands here
  * to be sent on again. At its end, what it won back.
  */
@@ -836,7 +836,7 @@ export function SolveAgainPage() {
     return (
       <div className="col wb" style={{ gap: 12 }}>
         <div className="panel col wb-today">
-          <span className="wb-today-kicker">Solve again</span>
+          <span className="wb-today-kicker">Win back</span>
           <a className="btn primary wb-today-go" href={to}>
             {step.kind === 'solve' ? 'Solve your mistakes' : 'Play the endgame out'}
           </a>
@@ -855,7 +855,7 @@ export function SolveAgainPage() {
   );
 }
 
-/** Solve again's end: what it won back, the mistakes solved, the endgames played, when they're back, and the ways to carry on. */
+/** Win back's end: what it won back, the mistakes solved, the endgames played, when they're back, and the ways to carry on. */
 function SessionEnd({ session, data }: { session: WinbackSession; data: GamesData }) {
   const now = data.now;
   const won = Math.max(0, data.won - session.wonAtStart);
@@ -877,7 +877,7 @@ function SessionEnd({ session, data }: { session: WinbackSession; data: GamesDat
   return (
     <>
       <div className="panel col wb-today">
-        <span className="wb-today-kicker">Solve again · done for today</span>
+        <span className="wb-today-kicker">Win back · done for today</span>
         <span className="wb-today-big">{won > 0.005 ? `+${pointsText(won)} won back` : tried ? `${solved} of ${tried} solved` : endgames.length ? `${plural(endgames.length, 'endgame')} played` : 'Nothing to solve'}</span>
         {halfway > 0.005 && (
           <span className="small muted">

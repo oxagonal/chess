@@ -339,7 +339,7 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   keeps, or when you actually lost material within a couple of moves; the rest of that fall is positional (one
   big slip with nothing to win in it, or small losses that each look like nothing). Positional losses of 20 points
   of win chance or more are being outplayed, even if a tactic finished it; a game decided by a tactic alone is
-  Solve again's (a card to solve), not a model game's. The row says which (*one positional mistake turned it, 23...f6*,
+  Win back's (a card to solve), not a model game's. The row says which (*one positional mistake turned it, 23...f6*,
   or *outplayed bit by bit, no single blunder*) and the game's shape, as Chess.com's Game Review once labelled
   games: smooth (one side took over and kept it), balanced, sudden (close until one move decided it), a giveaway
   or wild. A game without a computer review counts when it was a loss, as before. It points to the model game

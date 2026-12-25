@@ -470,7 +470,7 @@ export function prepareGameCards(cards: readonly TacticCard[]): void {
 }
 
 /**
- * The game mistakes due now made ready ahead, on the way to a session of them (the Games tab, Solve again):
+ * The game mistakes due now made ready ahead, on the way to a session of them (the Games tab, Win back):
  * in the order a session takes them, one game's first when it's that game's page.
  */
 export async function prepareDueGameCards(gameId?: string): Promise<void> {

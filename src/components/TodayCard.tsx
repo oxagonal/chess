@@ -124,7 +124,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
   // A puzzle block or an endgame drill you left for another page (this keeps the list up to date with them).
   useCurrentExercise();
   const going = blockInProgress();
-  // Solve again, your games' session: a block of it under way is your games' Resume, not tactics'; so is one of
+  // Win back, your games' session: a block of it under way is your games' Resume, not tactics'; so is one of
   // the endgames from your games left half played (study's Resume is for the rest).
   const gamesSession = useWinbackSession();
   // Time today, when you picked one: each part fitted to it (below).
@@ -168,7 +168,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       // The ones Home shows: the first of each that's due, as the solvers would serve them.
       mistake: pickGameMistake(cards, now),
       solveAgain: pickSolveAgain(cards, now),
-      // Study's endgames: the classics and your own positions. Those from your games are your games' (Solve again).
+      // Study's endgames: the classics and your own positions. Those from your games are your games' (Win back).
       endgamesDue: endgames.filter((p) => studyEndgameDue(p, now)).length,
       endgamesToday: endgames.filter((p) => p.source !== 'game' && (p.lastAt ?? 0) >= today).length,
       gameEndgamesDue: endgames.filter((p) => gameEndgameDue(p, now)).sort((a, b) => (a.due ?? 0) - (b.due ?? 0)),
@@ -281,7 +281,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       gameWaits: caps.gameWaits,
     };
   })();
-  // (Solve again starts from its own page: it takes its sizes from here.)
+  // (Win back starts from its own page: it takes its sizes from here.)
   keepTodayFit(fit?.mistakes, !!fit?.gameWaits, fit?.gameEndgames);
 
   // 1. Tactics: a block's worth of puzzles (your missed ones that are due first, then new ones).
@@ -350,7 +350,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
     });
   }
 
-  // 2. Your games, two steps: Solve again (the game mistakes that are due, a block's worth at most, then the
+  // 2. Your games, two steps: Win back (the game mistakes that are due, a block's worth at most, then the
   // endgames from your games that are due, as one session: services/winbackSession), then Review a game (the game
   // picked to review, up to your reviews a day). Playing fills this third's time by itself.
   const g = toReview[0];
@@ -392,7 +392,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       games: fit?.gameWaits ? 0 : toReview.length,
       perDay,
     });
-    // Today's Solve again: under way (its block, or one of its endgames, left half done), or over for today (what
+    // Today's Win back: under way (its block, or one of its endgames, left half done), or over for today (what
     // it passed over counts as done: it's left for another day).
     const step = gamesSession && sessionStep(gamesSession, { due: data.mistakes, block: getBlock(), played: (id) => (data.gameEndgameLast.get(id) ?? 0) >= gamesSession.startedAt });
     const sessionOver = step?.kind === 'end';
@@ -418,7 +418,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       .filter(Boolean)
       .join(', ');
     const anotherGame: TodayChoice[] = g ? [{ label: 'Another game', href: reviewHref(g.id), onClick: toReviewTab }] : [];
-    const moreSolve: TodayChoice[] = data.mistakes ? [{ label: `Solve again · ${data.mistakes}`, href: sessionHref(), onClick: gamesSession ? () => updateSession({ more: true, moreSize: undefined }) : undefined }] : [];
+    const moreSolve: TodayChoice[] = data.mistakes ? [{ label: `Win back · ${data.mistakes}`, href: sessionHref(), onClick: gamesSession ? () => updateSession({ more: true, moreSize: undefined }) : undefined }] : [];
     steps.push({
       id: 'games',
       title: 'Your games',
@@ -426,7 +426,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
         done
           ? doneLine || 'Nothing due to solve again or picked to review'
           : resume
-            ? `Solve again in progress: ${solveItems.done} of ${solveItems.total} done`
+            ? `Win back in progress: ${solveItems.done} of ${solveItems.total} done`
             : items?.done
               ? `${items.done} of ${items.total} done · next, ${plan}`
               : plan,
@@ -438,7 +438,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       time: gamesTime,
       items,
       minutesLeft: done ? 0 : estimate({ mistake: solveDone ? 0 : solveLeft.mistakes, endgame: solveDone ? 0 : solveLeft.endgames, game: it.reviews.total - it.reviews.done }),
-      action: done ? 'Another game' : !solveDone ? 'Solve again' : 'Review a game',
+      action: done ? 'Another game' : !solveDone ? 'Win back' : 'Review a game',
       next: plan || 'Your games',
       // (An endgame from your games left half played carries on where it was.)
       href: !solveDone ? (gameDrill && !sessionBlock ? endgameHref(gameDrill.id) : sessionHref()) : g && !reviewDone ? reviewHref(g.id) : href('games'),
@@ -638,7 +638,7 @@ export function TodayCard({ onShown }: { onShown?: () => void } = {}) {
     const first = steps.find((s) => !s.done && !s.idle);
     if (!first) return;
     setGoing(false);
-    // (As a tap on it would: e.g. another block of Solve again, a game opening on its Review tab.)
+    // (As a tap on it would: e.g. another block of Win back, a game opening on its Review tab.)
     first.onClick?.();
     window.location.hash = first.href.replace(/^#/, '');
   }, [going, steps]);
@@ -831,7 +831,7 @@ export function TodayContinue({ after, className = 'btn primary' }: { after: Tod
 /**
  * At the end of a step (a puzzle block, a training session, a game review, an endgame): the part just worked on
  * ("✓ Tactics done"), and the next thing on today's list in one tap, or that the day is done. `panel`: the
- * roomy end of a session (a block's summary, a training session's end, Solve again's end): the part's result,
+ * roomy end of a session (a block's summary, a training session's end, Win back's end): the part's result,
  * what's next and Continue / Stop here, or the day's end (DayDone). Otherwise a line, for a pane's foot.
  * `button: false`: the page has its own Continue (a block's summary): just what's done and what's next.
  */

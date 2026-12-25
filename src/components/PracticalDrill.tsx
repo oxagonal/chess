@@ -53,7 +53,7 @@ export interface PracticalProps {
    * try), nothing said about it coming back, and the way back named.
    */
   practice?: { backLabel: string; goalText?: string };
-  /** The way back's name when it isn't Endgames (one of Solve again's endgames: Solve again). Recorded as usual. */
+  /** The way back's name when it isn't Endgames (one of Win back's endgames: Win back). Recorded as usual. */
   backLabel?: string;
 }
 

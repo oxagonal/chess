@@ -16,7 +16,7 @@ your devices.
   the weakest. [More](docs/training.md)
 - **Your games**: downloads your Lichess and Chess.com games (and takes over-the-board ones), shows where each
   left your prep, and keeps the review short: a 5-minute quick review, your takeaways and the computer's. Two
-  paths: *Solve again* (your mistakes and endgames as they come due) and *Review a game*, with the points you've won
+  paths: *Win back* (your mistakes and endgames as they come due) and *Review a game*, with the points you've won
   back as the score and where they went (the middlegame by kind of slip, each with its fix). [More](docs/games.md)
 - **Tactics**: Lichess puzzles in runs that start easy, climb as you solve and end at three misses (no clock to beat), with your misses coming back spaced out.
   [More](docs/tactics.md)

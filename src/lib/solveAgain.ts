@@ -1,7 +1,7 @@
 /**
  * Your games' two paths, in plain words (Tesler's law: the app keeps the rules, you see what's next):
  *
- * - Solve again: one queue for everything from your games that's due to redo, your game mistakes (a block,
+ * - Win back: one queue for everything from your games that's due to redo, your game mistakes (a block,
  *   in the mistakes solver) and then the endgames from your games (played out in the endgame drill);
  * - Review a game: the next picked game, in the game review.
  *
@@ -25,7 +25,7 @@ export interface SolvePlan {
 }
 
 /**
- * Today's Solve again: a block of the game mistakes that are due (your block size, or what Time today fitted),
+ * Today's Win back: a block of the game mistakes that are due (your block size, or what Time today fitted),
  * then the endgames from your games that are due (ENDGAME_CAP at most, or what Time today fitted), the ones
  * waiting longest first. `endgames`: those that are due (services/exercises gameEndgameDue).
  */
@@ -133,7 +133,7 @@ export function reviewLine(at: { toWinBack: number; reviewed: boolean; slips: re
 
 /**
  * Where an old Win back address goes now: its page (#/winback) to the Games tab, a game's page (#/winback/<id>) to
- * that game's review, and its session (#/winback/session) to Solve again (which sends you on to the Games tab
+ * that game's review, and its session (#/winback/session) to Win back (which sends you on to the Games tab
  * when there's nothing to solve).
  */
 export function oldWinBackPath(path: readonly string[]): string {

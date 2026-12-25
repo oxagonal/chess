@@ -11,7 +11,7 @@
 
 /** At most this many opening moves to review in a day's session (about ten minutes). */
 export const REVIEW_CAP = 40;
-/** Endgames due, at most this many a day (study's, and your games' endgames in Solve again). */
+/** Endgames due, at most this many a day (study's, and your games' endgames in Win back). */
 export const ENDGAME_CAP = 3;
 /** Plans of pawn structures to recall, at most this many a day. */
 export const RECALL_CAP = 5;
@@ -40,7 +40,7 @@ export function tacticsItems(size: number, doneToday: number): Items {
 }
 
 /**
- * Your games, two steps: Solve again (the game mistakes that are due, capped at a block, then the endgames from
+ * Your games, two steps: Win back (the game mistakes that are due, capped at a block, then the endgames from
  * your games that are due, ENDGAME_CAP at most), then Review a game (the games picked to review, up to your
  * reviews a day). `games`: picked and not reviewed yet.
  */
@@ -63,7 +63,7 @@ export function gamesItems(at: {
 }
 
 /**
- * Whether your games' Solve again is done for today on Today's list. A session that's over closes it (what it passed
+ * Whether your games' Win back is done for today on Today's list. A session that's over closes it (what it passed
  * over counts as done: it's left for another day), unless Time today (`fitted`) holds more of your game mistakes than
  * it took, as after a longer time picked once it was over, or Keep going's round: then `another` block of it is next.
  * Without a session over: its mistakes and endgames done, or none to do.
@@ -120,7 +120,7 @@ export const TIME_CHOICES = [15, 30, 45, 60] as const;
 export interface DayWant {
   puzzles: number;
   mistakes: number;
-  /** The endgames from your games that are due (your games' third: Solve again plays them after the mistakes). */
+  /** The endgames from your games that are due (your games' third: Win back plays them after the mistakes). */
   gameEndgames: number;
   games: number;
   reviews: number;

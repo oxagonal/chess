@@ -13,7 +13,7 @@ const kind = (s: ReturnType<typeof sessionStep>) => (s.kind === 'endgame' ? `end
 
 beforeEach(() => clearSession());
 
-describe('Solve again, as one session', () => {
+describe('Win back, as one session', () => {
   it('is for the day it started', () => {
     start(10, ['g:a']);
     expect(getSession(noon + HOUR)?.endgames).toEqual(['g:a']);

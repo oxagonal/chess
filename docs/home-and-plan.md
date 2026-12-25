@@ -22,10 +22,10 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   finish line (`src/lib/dayParts.ts`), each capped so a backlog waits for tomorrow instead of making the day long.
   **Tactics**: a block's worth of puzzles (your block size; "10 puzzles: 3 to solve again, 7 new"), the puzzles you
   missed that are due first; a run counts its puzzles toward it too. **Your games**: the Games tab's two paths, in
-  order. *Solve again*, one session: the game mistakes that are due (a block's worth at most), then the endgames from
+  order. *Win back*, one session: the game mistakes that are due (a block's worth at most), then the endgames from
   your games that are due (3 at most); then *Review a game*, the game picked to review (your reviews a day, Settings →
   Training): "5 mistakes, then 2 endgames to solve again, then the game vs X". The row's button says which is next
-  (*Solve again*, then *Review a game*), and its "or" the other one. **Study**: your study focus, the opening moves
+  (*Win back*, then *Review a game*), and its "or" the other one. **Study**: your study focus, the opening moves
   due (40 at most), then today's new moves (none while more than 60 are due), or the endgames due (3 at most; the
   classics and your own positions: those from your games are your games' part) or the plans to recall (5 at most). A part's size is
   what's done today plus what's left, so it holds still as you go. A part with nothing to count (nothing due, nothing
@@ -59,11 +59,11 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   moves due") and that a day off doesn't reset anything. Done before your daily goal (the plan's minutes for today),
   it offers **Keep going: N min** (the minutes left of the goal): one tap and the card fits another round of the
   three parts to those minutes, out of everything still due (mistakes, opening moves, endgames, new puzzles) rather
-  than the day's plan, and opens its first part (with Solve again already done today, your games' part is another
+  than the day's plan, and opens its first part (with Win back already done today, your games' part is another
   block of it, of the size fitted; the same when a longer time is picked once it's done). Past the goal, or on a day off, a quieter *More today? About 15 min*
   does the same.
   **The end of each part** offers the next: a puzzle block's summary (your game mistakes' too), a training session's
-  end, an endgame drill once its part is done, and Solve again's end show the part done ("✓ Tactics done for
+  end, an endgame drill once its part is done, and Win back's end show the part done ("✓ Tactics done for
   today · 10 puzzles · 9 right") and what's next with about how long, with **Continue: (the next part)** as the main
   button at the foot of the exercise's feedback sheet, the same on every exercise, and the bar on top stays where it
   was ([one frame for every exercise](board-and-phone.md)). A part that isn't finished yet (a run that ended early)
@@ -72,10 +72,10 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   toward lit, however it was started. After the last part, **Done for today**: what each part came to, this week's days, what
   tomorrow holds, and Home.
   Something you started and left (a training session, a puzzle block, an endgame drill) turns its third into
-  Resume (Solve again's block, or an endgame from your games, is Your games' Resume). Each third not done yet shows
+  Resume (Win back's block, or an endgame from your games, is Your games' Resume). Each third not done yet shows
   one position on a small board, with what to do there under its line; a tap on either opens it. **Your games**: the
   first of your game mistakes that's due, as the mistakes solver serves them (the ones you missed in a review
-  first), as Solve again puts it: your position before the move, from your side, their move before it marked, and
+  first), as Win back puts it: your position before the move, from your side, their move before it marked, and
   "Your move, as in your game" (nothing about what kind of mistake it was); with none due, the first endgame from
   your games that's due ("Play it out: White to win"). **Tactics**: the puzzle on the board of a block
   you left, else a puzzle you missed that's due again ("Try it again: you missed it on Dec 3", opening a block of the

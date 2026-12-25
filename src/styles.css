@@ -2663,7 +2663,7 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .today-time { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: 12px; }
 .today-caption { width: fit-content; max-width: 100%; line-height: 1.35; }
 .today-detail { line-height: 1.35; }
-/* The other ways to spend the third ("or Solve again · 4 · Your mistakes · 2"): quiet, underlined. */
+/* The other ways to spend the third ("or Win back · 4 · Your mistakes · 2"): quiet, underlined. */
 .today-choices { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
 .today-choices .faint { color: var(--faint); }
 .today-choices a { color: var(--muted); text-decoration: underline; text-decoration-color: rgba(154, 149, 142, 0.35); text-underline-offset: 2px; }
@@ -3465,13 +3465,13 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .wb-how > summary { cursor: pointer; color: var(--muted); }
 .wb-how { line-height: 1.45; }
 .wb-focus { gap: 10px; align-items: center; }
-/* The Games tab: Solve again and Review a game, a row each with its button; the score beside them where there's room. */
+/* The Games tab: Win back and Review a game, a row each with its button; the score beside them where there's room. */
 .games-work { display: flex; flex-direction: column; gap: 16px; }
 .games-work > .panel { margin: 0; }
 @media (min-width: 900px) {
   .games-work { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
 }
-/* Solve again's own page (its end): a readable width. */
+/* Win back's own page (its end): a readable width. */
 .wb { max-width: 720px; }
 .games-paths { gap: 0; padding-top: 6px; padding-bottom: 6px; }
 .gp-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; }
@@ -3498,7 +3498,7 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .points-line.won { border-color: #3c5a30; }
 .points-line.won > span > b { color: var(--accent); }
 .points-line > .btn, .points-line > button { flex: none; }
-/* Solve again: its end. */
+/* Win back: its end. */
 .wb-today { gap: 8px; border-color: #3c5a30; background: linear-gradient(180deg, #1f2c19, var(--panel) 85%); }
 .wb-today-kicker { color: var(--accent); font-size: 13px; }
 .wb-today-big { font-size: 20px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }

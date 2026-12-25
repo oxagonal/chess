@@ -117,7 +117,7 @@ export function PuzzleSessionPage({
   size?: number;
   /** Your game mistakes kept to one game's, or one of them (from its Win back page): see inScope. */
   scope?: string;
-  /** Your game mistakes as the first step of Solve again: a block started here is the session's. */
+  /** Your game mistakes as the first step of Win back: a block started here is the session's. */
   then?: 'winback';
   page: string;
   back: { href: string; label: string };
@@ -997,7 +997,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
                 : 'Puzzles you miss come back here the next day, then spaced out.'}
           </span>
           <div className="row">
-            {/* (Solve again: nothing to solve, so on to its next step.) */}
+            {/* (Win back: nothing to solve, so on to its next step.) */}
             {then === 'winback' && session ? (
               <a className="btn primary small" href={sessionHref()} onClick={() => updateSession({ more: false })}>
                 On with today's session →
@@ -1218,7 +1218,7 @@ async function countAsMissed(c: CurrentPuzzle) {
 
 /** What the frame's bar calls a block: the kind of puzzles in it ("Tactics · 3 of 10"). */
 function kindName(mode: PuzzleMode, b: Block | null | undefined, session: boolean): string {
-  if (session) return 'Solve again';
+  if (session) return 'Win back';
   if (b?.scope) return "A game's mistakes";
   if (b?.run) return 'Run';
   return mode === 'games' ? 'Mistakes' : mode === 'missed' ? 'Missed puzzles' : mode === 'new' ? 'New puzzles' : 'Tactics';
@@ -1356,7 +1356,7 @@ function ComboRow({ combo, done, lost }: { combo: ReturnType<typeof runCombo>; d
 function BlockSummary({ b, budgetMs, onAnother }: { b: Block; budgetMs: number; onAnother: () => void }) {
   const settings = useSettings();
   const nextToday = useTodayNext(b.mode === 'games' ? 'games' : 'tactics');
-  // Solve again: its block is counted into it here, and its end leads on to the session's next step (its
+  // Win back: its block is counted into it here, and its end leads on to the session's next step (its
   // endgames to play out, or what it won back), not to today's list.
   const s = useWinbackSession();
   // (Widened, so the guard doesn't narrow this block to never where it isn't the session's.)

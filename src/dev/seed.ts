@@ -6,7 +6,7 @@
  *   - your repertoire: two chapters with branches (the variation picker);
  *   - your games (Lichess, Chess.com, over the board), each with a computer review, some reviewed already, their
  *     middlegame slips one of each kind (lib/slipKinds) and most of them tagged with your own reasons;
- *   - your mistakes in them as puzzle cards, due now (Solve again), and two missed Lichess puzzles;
+ *   - your mistakes in them as puzzle cards, due now (Win back), and two missed Lichess puzzles;
  *   - an endgame from a game you've tried before (the "what's the result?" question), due;
  *   - Positional's project on your Queen's Gambit structure, and model games: one played through, one not;
  *   - your usernames (made up, answered by the stand-ins) and a made-up Lichess token, so the explorer is asked.
