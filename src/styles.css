@@ -1674,6 +1674,12 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
   .pos-btn { padding: 0 10px 0 7px; }
   .pos-btn-word { display: inline; }
 }
+/* (With + Add line in the row too, the words need more room.) */
+@container (min-width: 430px) and (max-width: 619px) {
+  .bp-tools:has(> .add-line-btn) .pos-btn { padding: 0 7px; }
+  .bp-tools:has(> .add-line-btn) .pos-btn-word { display: none; }
+}
+.bp-tools > .add-line-btn { flex: none; height: 34px; min-height: 0; }
 .bp-tools > button.gap-btn { flex: none; flex-direction: row; gap: 6px; height: 34px; min-height: 0; min-width: 0; padding: 0 10px; }
 .bp-tools > .gap-done { flex: none; }
 .bp-tools > .continue-btn { flex: none; height: 34px; min-height: 0; }
@@ -1999,6 +2005,10 @@ a.strip-btn:hover { text-decoration: none; }
 .ps-side-strip:not(.wide) .ps-strip-buttons > .add-msg { width: 100%; }
 .ps-strip .ps-strip-buttons > .add-msg { width: auto; max-width: 110px; }
 /* Chessable's mark (its white rook on its blue), on the buttons that open Chessable. */
+/* Lichess's logo (icons' LichessMark), white on the button. */
+.lichess-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; vertical-align: -0.25em; }
+.lichess-mark > img { width: 100%; height: 100%; display: block; object-fit: contain; }
+.lichess-mark-alt { font-size: 18px; line-height: 1; }
 .chessable-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; background: #034fdf; border-radius: 22%; vertical-align: -0.25em; }
 .chessable-mark { overflow: hidden; }
 .chessable-mark > img { width: 118%; height: 118%; max-width: none; display: block; object-fit: contain; }

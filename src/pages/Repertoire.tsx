@@ -1773,6 +1773,16 @@ export function Builder({
         <PaneButton icon={BAR_ICONS.flip} title="Flip the board (x)" onClick={() => setFlipped(!flipped)} />
         <PaneButton icon={STEP_ICONS.fit} title="Fit: snap this pane to the board, no spare space around it" onClick={(e) => fitBoard(e.currentTarget)} />
         {gapControl}
+        {/* + Add line under the board too, whichever tab is in front (in the moves' head it was out of reach with the
+            explorer in front), with what it said after. (A phone has its own, in the bottom row.) */}
+        {!phone && !zen && !onDone &&
+          (message ? (
+            <span className="badge good add-msg">{message}</span>
+          ) : missingUpToCursor ? (
+            <button className="primary small add-line-btn" onClick={addLineToRep} title="Add the moves on the board to the chapter">
+              + Add line
+            </button>
+          ) : null)}
         <span className="spacer" />
         {!zen && <PositionButtons pos={pos} ply={cursor} orientation={orientation} />}
         {continueButton}

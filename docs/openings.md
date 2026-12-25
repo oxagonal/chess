@@ -143,7 +143,9 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   reach here"), and the Coverage tab says how often this position is reached. At your goal it says **✓ Done to
   1 in 200**, with *Go deeper* for the likeliest position past it, and finishing a chapter — the
   last gap filled — sets off confetti (once per chapter and goal). Opened from a training session (Edit line),
-  the builder has just **Continue** where Next gap would be. On a phone, once the line on the board is all in the
+  the builder has just **Continue** where Next gap would be. On a computer *+ Add line* is under the board too, beside
+  Next gap, while the line on the board has moves the chapter doesn't (whichever tab is in front: in the moves' head
+  it was out of reach with the explorer in front). On a phone, once the line on the board is all in the
   chapter, *+ Add line* gives its place to **Train** (from here: the due moves, else the new ones, else play from
   memory; the count on it is how many) and, while your recent games left these lines somewhere you haven't dealt
   with yet, **Your games** (the count of those places; it opens the overview at its top, at From your games). Add

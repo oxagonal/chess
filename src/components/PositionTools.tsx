@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BAR_ICONS, ChessableMark } from './icons';
-import { PieceIcon } from './PieceIcon';
+import { BAR_ICONS, ChessableMark, LichessMark } from './icons';
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import type { Color } from '../lib/chess';
@@ -154,7 +153,7 @@ export function PositionButtons({ pos, ply, orientation, className = '' }: { pos
   return (
     <span className={`pos-btns ${className}`}>
       <a className="pos-btn lichess" href={lichessAnalysisUrl(fen, orientation)} target="_blank" rel="noreferrer" title="Analyze this position on Lichess (new tab)" aria-label="Analyze on Lichess">
-        <PieceIcon role="knight" filled />
+        <LichessMark size={19} />
         <span className="pos-btn-word">Lichess</span>
       </a>
       {/* (The copy starts within the click, as browsers require, before the new tab takes over.) */}

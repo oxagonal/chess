@@ -209,6 +209,20 @@ export const STEP_ICONS: Record<'first' | 'back' | 'forward' | 'last' | 'fit', R
 export const CHESSABLE_ROOK = 'https://images.chesscomfiles.com/uploads/v1/images_users/tiny_mce/PedroPinhata/phpXfC7NR.png';
 
 /** Chessable's mark: its white rook on its blue, as its app icon shows it (an arrow out, offline). */
+/**
+ * Lichess's logo, white (for the app's dark buttons), loaded from Lichess's own server like Chessable's rook, never
+ * copied in: on the Analyze on Lichess buttons. Offline, a knight in its place.
+ */
+export const LICHESS_LOGO = 'https://lichess1.org/assets/logo/lichess-white.svg';
+export function LichessMark({ size = 20 }: { size?: number }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span className="lichess-mark" style={{ width: size, height: size }} aria-hidden="true">
+      {failed ? <span className="lichess-mark-alt">♞</span> : <img src={LICHESS_LOGO} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />}
+    </span>
+  );
+}
+
 export function ChessableMark({ size = 24 }: { size?: number }) {
   const [failed, setFailed] = useState(false);
   return (
