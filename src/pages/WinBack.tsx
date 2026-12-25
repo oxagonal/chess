@@ -29,7 +29,8 @@ import { cardReady, gameCard, gameMistakes, isDueCard, mistakeAt, worthACard, ty
 import { isDrillRow, type EndgameProgress } from '../lib/endgame';
 import type { StoredGame } from '../lib/types';
 import { allAnswered } from '../lib/threeWhys';
-import { fmtPoints, gamePoints, momentState, parLine, PAR_MIN_GAMES, tally, whereWent, type Bucket, type GamePoints, type MomentState, type Slip } from '../lib/winback';
+import { fmtPoints, gamePoints, momentState, parLine, PAR_MIN_GAMES, replayOf, tally, whereWent, type Bucket, type GamePoints, type MomentState, type Slip } from '../lib/winback';
+import { AGREE_MIN, clearWinPawns, kindsOver, tellGameSlips, type KindPart, type Mechanism, type SlipKind } from '../lib/slipKinds';
 import { backOn, oldWinBackPath, planSolveAgain, planText, reviewLine, type LineSlip } from '../lib/solveAgain';
 import { reviewHref, toReviewTab, useNextGameToReview } from '../components/NextGameToReview';
 import { endgameHref, gameBlockSize, gameEndgameDue, gameScope, useBlock, type Block } from '../services/exercises';
@@ -128,19 +129,27 @@ function reviewedGames(games: readonly StoredGame[], pointsOf: (g: StoredGame) =
 const wonBack = (rows: readonly ReviewedGame[]) => rows.reduce((a, r) => ({ won: a.won + r.t.won, once: a.once + r.t.once }), { won: 0, once: 0 });
 
 /**
- * A game's points, worked out once per version of its review (its moves, the computer review, what the Stockfish
- * box added): the list, the score and the review all ask for them.
+ * A game's points and how its middlegame slips went, worked out once per version of its review (its moves, the
+ * computer review, what the Stockfish box added): the list, the score and the review all ask for them.
  */
-const pointsCache = new Map<string, GamePoints | undefined>();
-function cachedPoints(g: StoredGame): GamePoints | undefined {
+const pointsCache = new Map<string, { points?: GamePoints; told?: Map<number, Mechanism | 'untold'> }>();
+function cached(g: StoredGame) {
   if (!g.review) return undefined;
   const key = `${g.id}|${g.sans.length}|${g.review.analyzedAt}|${g.review.evals.length}|${g.review.complete}|${Object.keys(g.liveEvals ?? {}).length}|${Object.keys(g.bestLines ?? {}).length}`;
-  if (!pointsCache.has(key)) {
+  let c = pointsCache.get(key);
+  if (!c) {
     if (pointsCache.size > 2000) pointsCache.clear();
-    pointsCache.set(key, gamePoints(g));
+    // How its middlegame slips went (lib/slipKinds) too, from the same replay of its moves: a small part of the work.
+    const replay = replayOf(g);
+    const points = gamePoints(g, replay);
+    c = { points, ...(points ? { told: tellGameSlips(replay, points.slips) } : {}) };
+    pointsCache.set(key, c);
   }
-  return pointsCache.get(key);
+  return c;
 }
+const cachedPoints = (g: StoredGame): GamePoints | undefined => cached(g)?.points;
+/** How a game's middlegame slips went, by its move's index. */
+const cachedTold = (g: StoredGame): ReadonlyMap<number, Mechanism | 'untold'> | undefined => cached(g)?.told;
 
 /* ------------------------------------------------------------------ what Solve again holds */
 
@@ -198,7 +207,7 @@ export function GamesWork() {
   return (
     <div className="games-work">
       <Paths data={data} session={session} block={block} next={next} puzzleBlock={settings.puzzleBlock} />
-      <PointsCard data={data} />
+      <PointsCard data={data} puzzleWrite={settings.puzzleWrite} />
     </div>
   );
 }
@@ -337,7 +346,7 @@ function Paths({ data, session, block, next, puzzleBlock }: { data: GamesData; s
 }
 
 /** The score: this month's points won back of those to win back, where they went in a line, and the details folded. */
-function PointsCard({ data }: { data: GamesData }) {
+function PointsCard({ data, puzzleWrite }: { data: GamesData; puzzleWrite: boolean }) {
   const more = useMemo(() => {
     const month = new Date(data.now);
     month.setDate(1);
@@ -353,17 +362,28 @@ function PointsCard({ data }: { data: GamesData }) {
       total += points.toWinBack;
       reviewedCount++;
     }
-    const recent = data.games
+    const games = data.games
       .filter(analyzed)
       .sort((a, b) => b.playedAt - a.playedAt)
-      .slice(0, RECENT)
-      .map(cachedPoints)
-      .filter((p): p is GamePoints => !!p);
-    return { won, once, total, reviewedCount, where: whereWent(recent), par: parLine([...recent].reverse()), analyzedCount: recent.length };
+      .slice(0, RECENT);
+    const rows = games.flatMap((game) => {
+      const points = cachedPoints(game);
+      const told = cachedTold(game);
+      return points && told ? [{ game, points, told }] : [];
+    });
+    const recent = rows.map((r) => r.points);
+    // The middlegame by kind of slip (lib/slipKinds), and how often that matches your own tags.
+    const kinds = kindsOver(rows, (id) => data.m.cards.get(id));
+    return { won, once, total, reviewedCount, where: whereWent(recent), par: parLine([...recent].reverse()), analyzedCount: recent.length, kinds, games };
   }, [data]);
   const pct = (x: number) => (more.total ? `${Math.min(100, (x / more.total) * 100)}%` : '0%');
   const slipsTotal = more.where.reduce((t, b) => t + b.value, 0);
   const top = more.where.find((b) => b.value > 0);
+  const parts = more.kinds.parts;
+  const middle = more.where.find((b) => b.bucket === 'middlegame' && b.value > 0);
+  const topKind = [...parts].filter((p) => KIND[p.kind].phrase).sort((a, b) => b.value - a.value)[0];
+  const share = (v: number) => `${Math.round((v / (slipsTotal || 1)) * 100)}%`;
+  const thrownGame = more.kinds.thrown && more.games.find((g) => g.id === more.kinds.thrown!.gameId);
   return (
     <div className="panel col points-card">
       {more.total > 0 ? (
@@ -383,7 +403,7 @@ function PointsCard({ data }: { data: GamesData }) {
           <span className="muted small">None to win back yet: review a game, and what its big slips cost shows here as you win it back.</span>
         </div>
       )}
-      {top && slipsTotal > 0 && <span className="small muted">{whereLine(top.bucket, top.share)}</span>}
+      {top && slipsTotal > 0 && <span className="small muted">{whereLine(top.bucket, top.share, top.bucket === 'middlegame' && topKind ? { kind: topKind.kind, share: share(topKind.value) } : undefined)}</span>}
       {(slipsTotal > 0 || more.analyzedCount > 0) && (
         <details className="points-fold">
           <summary>Where they went</summary>
@@ -394,22 +414,51 @@ function PointsCard({ data }: { data: GamesData }) {
             </div>
             {slipsTotal > 0 ? (
               <>
-                <div className="wb-bar" style={{ height: 12 }}>
-                  {more.where.map((b) => (
-                    <span key={b.bucket} style={{ width: `${b.share * 100}%`, background: BUCKET[b.bucket].color }} />
-                  ))}
+                <div className="wb-bar wb-where" style={{ height: 12 }} role="img" aria-label={more.where.filter((b) => b.value > 0).map((b) => `${BUCKET[b.bucket].label} ${Math.round(b.share * 100)}%`).join(', ')}>
+                  {more.where
+                    .filter((b) => b.value > 0)
+                    .flatMap((b) =>
+                      b.bucket === 'middlegame' && parts.length
+                        ? parts.map((p) => <span key={p.kind} style={{ width: `${(p.value / slipsTotal) * 100}%`, background: KIND[p.kind].color }} title={`Middlegame, ${KIND[p.kind].label.toLowerCase()}: ${share(p.value)} (${p.value.toFixed(1)} pts)`} />)
+                        : [<span key={b.bucket} style={{ width: `${b.share * 100}%`, background: BUCKET[b.bucket].color }} title={`${BUCKET[b.bucket].label}: ${Math.round(b.share * 100)}% (${b.value.toFixed(1)} pts)`} />],
+                    )}
                 </div>
                 <div className="wb-legend">
                   {more.where
                     .filter((b) => b.value > 0)
-                    .map((b) => (
-                      <span key={b.bucket}>
-                        <i style={{ background: BUCKET[b.bucket].color }} />
-                        {BUCKET[b.bucket].label} {Math.round(b.share * 100)}% <span className="faint">({b.value.toFixed(1)} pts)</span>
-                      </span>
-                    ))}
+                    .map((b) =>
+                      b.bucket === 'middlegame' && parts.length ? (
+                        <span key={b.bucket} className="wb-legend-group">
+                          <span>
+                            {BUCKET[b.bucket].label} {Math.round(b.share * 100)}% <span className="faint">({b.value.toFixed(1)} pts):</span>
+                          </span>
+                          {parts.map((p) => (
+                            <span key={p.kind}>
+                              <i style={{ background: KIND[p.kind].color }} />
+                              {KIND[p.kind].label} {share(p.value)}
+                            </span>
+                          ))}
+                        </span>
+                      ) : (
+                        <span key={b.bucket}>
+                          <i style={{ background: BUCKET[b.bucket].color }} />
+                          {BUCKET[b.bucket].label} {Math.round(b.share * 100)}% <span className="faint">({b.value.toFixed(1)} pts)</span>
+                        </span>
+                      ),
+                    )}
                 </div>
-                {top && <StudyFocus bucket={top.bucket} share={top.share} />}
+                {middle && parts.length > 0 && (
+                  <KindFixes
+                    parts={parts}
+                    share={share}
+                    due={data.mistakesDue + data.endgamesDue.length}
+                    puzzleWrite={puzzleWrite}
+                    rating={more.kinds.rating}
+                    thrown={thrownGame && more.kinds.thrown ? { game: thrownGame, ply: more.kinds.thrown.ply } : undefined}
+                    agree={more.kinds.agreement}
+                  />
+                )}
+                {top && (top.bucket !== 'middlegame' || !parts.length) && <StudyFocus bucket={top.bucket} share={top.share} />}
               </>
             ) : (
               <span className="muted small">Nothing yet: it fills in as the computer reviews your games.</span>
@@ -432,15 +481,121 @@ function PointsCard({ data }: { data: GamesData }) {
   );
 }
 
-/** Where most of the points went, in a line. */
-function whereLine(bucket: Bucket, share: number): string {
+/**
+ * The middlegame's kinds of slip (lib/slipKinds): their label, color (validated with the dataviz skill's palette check
+ * against the panel, in this order: orange, aqua, yellow, magenta, green, then a neutral) and, for the headline, what
+ * the biggest one is and its fix.
+ */
+const KIND: Record<SlipKind, { label: string; color: string; phrase?: string; fix?: string }> = {
+  allowed: { label: 'Allowed their tactic', color: '#e76624', phrase: 'by allowing their tactics', fix: 'a blunder check before each move is the fix' },
+  missed: { label: 'Missed your tactic', color: '#00a888', phrase: 'by missing your own tactics', fix: 'Tactics is the fix' },
+  miscalc: { label: 'Miscalculated', color: '#d28e05', phrase: 'in forcing lines that failed', fix: 'Tactics, writing the line out first, is the fix' },
+  thrown: { label: 'Thrown win', color: '#e24d8b', phrase: 'in won positions let go', fix: 'playing them out is the fix' },
+  positional: { label: 'Positional', color: '#0aac23', phrase: 'in positional slips', fix: 'Positional is the fix' },
+  unclear: { label: 'Unclear', color: '#5d5852' },
+  // (The same gray, striped: not told at all.)
+  untold: { label: 'No engine line', color: 'repeating-linear-gradient(135deg, #5d5852 0 2px, #3a3632 2px 4px)' },
+};
+
+/** Where most of the points went, in a line: in the middlegame, its biggest kind of slip and that one's fix. */
+function whereLine(bucket: Bucket, share: number, kind?: { kind: SlipKind; share: string }): string {
   const most = `(${Math.round(share * 100)}%)`;
+  if (bucket === 'middlegame') {
+    const k = kind && KIND[kind.kind];
+    return kind && k?.phrase ? `Most went in the middlegame ${most}, the biggest part ${k.phrase} (${kind.share}): ${k.fix}.` : `Most went in the middlegame ${most}.`;
+  }
   return {
-    middlegame: `Most went in the middlegame ${most}: tactics are the fix.`,
     endgame: `Most went in endgames ${most}: play the ones from your games out.`,
     clock: `Most went with under 10 seconds on your clock ${most}: time trouble.`,
     opening: `Most went in the opening ${most}: the gaps your games run into.`,
   }[bucket];
+}
+
+/**
+ * The middlegame's kinds of slip, biggest first, each with what it means and its fix (a button where there's a place
+ * to work on it), and, once you've tagged enough of them yourself, how often the kinds match your tags.
+ */
+function KindFixes({
+  parts,
+  share,
+  due,
+  puzzleWrite,
+  rating,
+  thrown,
+  agree,
+}: {
+  parts: readonly KindPart[];
+  share: (v: number) => string;
+  due: number;
+  puzzleWrite: boolean;
+  rating?: number;
+  thrown?: { game: StoredGame; ply: number };
+  agree: { agree: number; tagged: number };
+}) {
+  const clear = clearWinPawns(rating);
+  const fix = (p: KindPart): { text: string; go?: { href: string; label: string } } => {
+    switch (p.kind) {
+      case 'allowed':
+        return {
+          text: `Your move let them win material by force. Before each move, look at their checks, captures and threats${due ? '' : ' (Solve again has none due now)'}.`,
+          ...(due ? { go: { href: href('solve'), label: 'Solve again' } } : {}),
+        };
+      case 'missed':
+        return { text: 'The better move won material by force (a check, a capture or a threat), and you played another.', go: { href: href('puzzles'), label: 'Tactics' } };
+      case 'miscalc':
+        return {
+          text: `You went into a forcing line and it failed within it. Write the line out to the end before you check it${puzzleWrite ? ' (Tactics does, as you have it set)' : ': turn on Write the line first in Tactics'}.`,
+          go: { href: href('puzzles'), label: 'Tactics' },
+        };
+      case 'thrown': {
+        const at = thrown ? `${moveNumberPrefix(thrown.ply, true)}${thrown.game.sans[thrown.ply] ?? ''} vs ${opponent(thrown.game)}` : '';
+        return {
+          text: `You were clearly winning (${rating !== undefined ? `+${clear.toFixed(1)} or more at about ${Math.round(rating / 50) * 50}` : `+${clear.toFixed(1)} or more`}) and let at least half of it go.${at ? ` Play the newest one, from ${at}, out against Stockfish.` : ''}`,
+          ...(thrown ? { go: { href: href('positional/play', { game: thrown.game.id, ply: String(thrown.ply) }), label: 'Play it out' } } : {}),
+        };
+      }
+      case 'positional':
+        return { text: 'Nothing lost along the engine’s lines, the better move was quiet and others were about as good: the evaluation sank.', go: { href: href('positional'), label: 'Positional' } };
+      case 'untold':
+        return { text: `${plural(p.count, 'slip')} from reviews made before the engine’s lines were kept: Re-analyze in a game’s computer review tells them.` };
+      default:
+        return { text: 'Mixed signals, a pawn’s worth, or a cost that only shows later: not labeled.' };
+    }
+  };
+  return (
+    <div className="col wb-kinds">
+      {[...parts]
+        .sort((a, b) => b.value - a.value)
+        .map((p) => {
+          const f = fix(p);
+          return (
+            <div key={p.kind} className="row wb-focus">
+              <span className="small muted" style={{ flex: 1, minWidth: 0 }}>
+                <i className="wb-kind-dot" style={{ background: KIND[p.kind].color }} />
+                <b className="wb-kind-name">
+                  {KIND[p.kind].label} {share(p.value)}
+                </b>
+                {' · '}
+                {f.text}
+              </span>
+              {f.go && (
+                <a className="btn small" href={f.go.href}>
+                  {f.go.label}
+                </a>
+              )}
+            </div>
+          );
+        })}
+      {agree.tagged >= AGREE_MIN && (
+        <span
+          className="small muted"
+          title="Of the middlegame moments you tagged with a reason that says how it went (Missed their reply, Miscalculated, Stopped too soon in the review; Didn't see the move, Missed their defense, Miscalculated when solving one again), how many are told the same way here."
+        >
+          Matches your own tags on {agree.agree} of {agree.tagged} moments
+        </span>
+      )}
+    </div>
+  );
 }
 
 /** What to work on, from where most of the points went: one line and the place to do it. */

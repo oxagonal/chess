@@ -4,7 +4,8 @@
  * changes nothing: the rows have fixed ids (the chapters are found by name).
  *
  *   - your repertoire: two chapters with branches (the variation picker);
- *   - your games (Lichess, Chess.com, over the board), each with a computer review, some reviewed already;
+ *   - your games (Lichess, Chess.com, over the board), each with a computer review, some reviewed already, their
+ *     middlegame slips one of each kind (lib/slipKinds) and most of them tagged with your own reasons;
  *   - your mistakes in them as puzzle cards, due now (Solve again), and two missed Lichess puzzles;
  *   - an endgame from a game you've tried before (the "what's the result?" question), due;
  *   - Positional's project on your Queen's Gambit structure, and model games: one played through, one not;
@@ -21,6 +22,7 @@ import { structureModelGame } from '../lib/structurePractice';
 import { gameStructures } from '../lib/structureKey';
 import { gameCards, missedCard } from '../lib/tacticCards';
 import type { StoredGame } from '../lib/types';
+import type { WhyReason } from '../lib/threeWhys';
 import { fakeOutcome, fakeReview, fakeTablebase, OPENINGS, PICKER_LINE, positionsOf, PUZZLES, REPERTOIRE_LINES, strongGames, structureEntry, YOU, yourGames } from './fixtures';
 
 const DAY = 86_400_000;
@@ -57,6 +59,10 @@ export async function seedSample(): Promise<Seeded> {
   const rows: StoredGame[] = games.map((g, i) => ({
     ...g.game,
     review: fakeReview(g, now),
+    // Your reasons at your mistakes ("Why isn't it ideal?"), for the check of the kinds of slip against your own tags.
+    ...(g.tags?.some((t) => t && t !== 'card')
+      ? { thinking: Object.fromEntries(g.mistakes.flatMap((ply, k) => (g.tags?.[k] && g.tags[k] !== 'card' ? [[String(ply), { reason: g.tags[k] as WhyReason }]] : []))) }
+      : {}),
     ...(g.reviewed
       ? {
           reviewedAt: now - (i + 1) * 3_600_000,
@@ -89,7 +95,9 @@ export async function seedSample(): Promise<Seeded> {
   await db.games.bulkPut(rows);
 
   // Your mistakes as puzzle cards, due now; and two Lichess puzzles you missed.
-  const cards = rows.flatMap((g) => gameCards(g, now - 3 * DAY)).map((c) => ({ ...c, due: now - DAY }));
+  // (A mistake tagged `card`: its puzzle missed for not seeing the move.)
+  const missedFor = new Set(games.flatMap((g) => g.mistakes.filter((_, k) => g.tags?.[k] === 'card').map((ply) => `g:${g.game.id}:${ply}`)));
+  const cards = rows.flatMap((g) => gameCards(g, now - 3 * DAY)).map((c) => ({ ...c, due: now - DAY, ...(missedFor.has(c.id) ? { reason: 'unseen' as const } : {}) }));
   await db.tacticCards.bulkPut([...cards, ...PUZZLES.slice(2, 4).map((p) => ({ ...missedCard(p, now - 2 * DAY), due: now - DAY }))]);
 
   // The endgame from your game: tried once, due again.

@@ -8,7 +8,8 @@
  * (src/dev/seed.ts: a repertoire, games with reviews, their mistakes, an endgame, Positional's project, model
  * games). Then it visits every page (and any extra hash routes given), and the views that need that data: the
  * game review's phone tabs at each stage (Explorer, Similar games with a game opened, Tablebase at 8 and at 7
- * pieces), the endgame's "what's the result?", Solve again, Lichess puzzles, Review a game, Positional, the model
+ * pieces), the endgame's "what's the result?", Solve again, Lichess puzzles, where your points went (the middlegame
+ * by kind of slip), Review a game, Positional, the model
  * games and the builder's variation picker. A view whose data doesn't show counts as failed too. SHOTS=<folder> saves a
  * screenshot of each.
  * Safari can be stricter than Chromium: anything spilling past its box here can drag the page sideways there.
@@ -130,6 +131,7 @@ function views(s) {
     { name: "endgame from a game: what's the result?", go: `endgames?drill=${enc(s.drill)}`, expect: '.eg-ask .eg-choice' },
     { name: 'Solve again', go: 'solve', expect: '.cg-wrap' },
     { name: 'Tactics: new Lichess puzzles', go: 'puzzles?go=new', expect: '.cg-wrap' },
+    { name: 'Games: where your points went, the middlegame by kind of slip', go: 'games', click: '.points-fold > summary', expect: '.wb-kinds .wb-focus a.btn' },
     { name: 'Games: Review a game', go: 'games', expect: '.games-paths a.btn' },
     { name: 'Review a game: the review', click: '.games-paths .gp-row >> nth=1 >> a.btn', expect: '.ps-tabs' },
     { name: 'Positional', go: 'positional', expect: '[data-struct]' },
