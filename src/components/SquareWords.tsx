@@ -1,10 +1,10 @@
-/** Words of a note, the squares they name lit up on the board while you point at them (or for a moment, tapped). */
+/** Words of a note, the squares they name circled on the board while you point at them (or for a moment, tapped). */
 import { Fragment, useEffect, useMemo, useRef } from 'react';
 import { TAP_MS, pointSquare, squareParts } from '../lib/pointedSquare';
 
 export function SquareWords({ text }: { text: string }) {
   const parts = useMemo(() => squareParts(text), [text]);
-  // (Taken off the page while pointed at, it puts its square out.)
+  // (Taken off the page while pointed at, it takes its circle away.)
   const pointing = useRef(false);
   const touched = useRef(false);
   useEffect(() => () => {

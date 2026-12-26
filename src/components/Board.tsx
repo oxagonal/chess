@@ -1,4 +1,4 @@
-import { createElement, useEffect, useMemo, useRef, useState } from 'react';
+import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { DrawBrushes, DrawShape } from 'chessground/draw';
@@ -137,10 +137,6 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
       draggable: { showGhost: true },
       drawable: { enabled: true, visible: true },
     });
-    // A square pointed at in a note.
-    const point = (square: string | undefined) => api.current?.set({ highlight: { custom: square ? new Map([[square as Key, 'pointed']]) : undefined } });
-    if (pointedSquare()) point(pointedSquare());
-    const unpoint = onPointedSquare(point);
     // Skip redraws while the board has no size (e.g. a studio pane being moved): chessground would
     // draw arrows at NaN coordinates. Arrows set meanwhile are applied once it's visible again.
     const ro = new ResizeObserver(() => {
@@ -169,7 +165,6 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
     animationListeners.add(onAnimation);
     return () => {
       animationListeners.delete(onAnimation);
-      unpoint();
       node.removeEventListener('pointerdown', release, true);
       unbindDrawing();
       ro.disconnect();
@@ -196,8 +191,10 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
     });
   }, [fen, orientation, turn, interactive, dests, lastMove, tick, pos]);
 
+  // A square pointed at in a note: circled, as a right-click on it would.
+  const pointed = useSyncExternalStore(onPointedSquare, pointedSquare);
   // Arrows are compared by content so re-renders with a fresh array don't touch the board.
-  const shapesKey = JSON.stringify([arrows ?? [], markSquare ?? null, circles ?? [], dragArrow]);
+  const shapesKey = JSON.stringify([arrows ?? [], markSquare ?? null, circles ?? [], dragArrow, pointed ?? null]);
   useEffect(() => {
     const cg = api.current;
     if (!cg) return;
@@ -208,6 +205,7 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
     });
     if (markSquare) shapes.push({ orig: markSquare as Key, brush: 'red' });
     for (const c of circles ?? []) shapes.push({ orig: c.square as Key, brush: c.brush ?? 'green' });
+    if (pointed) shapes.push({ orig: pointed as Key, brush: 'green' });
     if (dragArrow) shapes.push({ orig: dragArrow.from as Key, dest: dragArrow.to as Key, brush: 'paleGreen' });
     if (!el.current?.clientWidth) {
       pendingShapes.current = shapes;

@@ -2,7 +2,7 @@
  * A note with its moves as links (lib/noteMoves): point at one for the position after it, click it to
  * show it on the board (where the page can), or to keep the small board open (a phone, or no board to
  * show it on). Moves in brackets (a variation) are a shade lighter, as in a book. A square ("the knight goes to h6")
- * lights up on the board while you point at it.
+ * is circled on the board while you point at it.
  */
 import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';

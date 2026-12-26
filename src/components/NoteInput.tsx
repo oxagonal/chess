@@ -1,6 +1,6 @@
 /**
  * The box a note is written in, its moves marked as you type: the same moves that are links once you leave it
- * (lib/noteMoves). Point at one (or tap it) for the position after it, or at a square to light it up on the board. An ordinary text box, so the keyboard, undo
+ * (lib/noteMoves). Point at one (or tap it) for the position after it, or at a square to circle it on the board. An ordinary text box, so the keyboard, undo
  * and the cursor are the browser's; the marks are on a copy of the text behind it, set in the same type and
  * wrapped at the same width. The box grows with what's in it.
  */
@@ -67,7 +67,7 @@ export function NoteInput({
     pointing.current = !!square;
     pointSquare(square, ms);
   };
-  // Typing takes the small board away (the move may not be there any more), and a square's light.
+  // Typing takes the small board away (the move may not be there any more), and a square's circle.
   useEffect(() => {
     setPreview(undefined);
     point(undefined);

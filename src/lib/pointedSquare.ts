@@ -1,15 +1,15 @@
 /**
- * The square pointed at in a note ("the knight goes to h6"): lit up on the page's board (components/Board) while the
+ * The square pointed at in a note ("the knight goes to h6"): circled on the page's board (components/Board) while the
  * pointer is on the word, or for a moment after a tap.
  */
 let current: string | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<(square: string | undefined) => void>();
 
-/** How long a tapped square stays lit: a finger has no "pointing away". */
+/** How long a tapped square stays circled: a finger has no "pointing away". */
 export const TAP_MS = 2500;
 
-/** Light up a square (none: put it out), for `ms` if given. */
+/** Circle a square (none: take the circle away), for `ms` if given. */
 export function pointSquare(square: string | undefined, ms?: number) {
   clearTimeout(timer);
   if (square && ms) timer = setTimeout(() => pointSquare(undefined), ms);
