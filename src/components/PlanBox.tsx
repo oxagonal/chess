@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { setMovePlan, setPlanStill } from '../db/repertoire';
-import { moveNumberPrefix, type Color } from '../lib/chess';
+import { moveNumberPrefix, turnOfKey, type Color } from '../lib/chess';
+import { moveContext } from '../lib/noteMoves';
+import { NoteInput } from './NoteInput';
 import { planCover, plansByKey, type PlanRef } from '../lib/plans';
 import type { Repertoire, RepMove, TopGame } from '../lib/types';
 import { keepFor, liveChapters, liveMoves, movesOfChapters } from '../db/live';
@@ -43,7 +45,11 @@ export function afterMove(m: { san: string }, ply: number): string {
  * Ctrl/⌘+Enter), with a small "Saved".
  */
 export function PlanNote({ id, placeholder, autoFocus, rows = 3 }: { id: string; placeholder: string; autoFocus?: boolean; rows?: number }) {
-  const stored = useLiveQuery(async () => (await db.moves.get(id))?.plan ?? '', [id]);
+  const row = useLiveQuery(async () => (await db.moves.get(id)) ?? null, [id]);
+  const stored = row === undefined ? undefined : (row?.plan ?? '');
+  const ctx = useMemo(() => (row ? moveContext(row) : undefined), [row?.fromKey, row?.toKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // (Your side's board: the move's, or the other's.)
+  const side: Color = row && row.mine === (turnOfKey(row.fromKey) === 'white') ? 'white' : 'black';
   const [text, setText] = useState<string>();
   const [saved, setSaved] = useState(false);
   const dirty = text !== undefined && text !== stored;
@@ -73,7 +79,9 @@ export function PlanNote({ id, placeholder, autoFocus, rows = 3 }: { id: string;
   if (stored === undefined) return null;
   return (
     <div className="plan-note">
-      <textarea
+      <NoteInput
+        ctx={ctx}
+        orientation={side}
         rows={rows}
         value={text ?? stored}
         placeholder={placeholder}
@@ -81,13 +89,6 @@ export function PlanNote({ id, placeholder, autoFocus, rows = 3 }: { id: string;
         onChange={(e) => setText(e.target.value)}
         onBlur={save}
         onKeyDown={keys}
-        ref={(el) => {
-          // Grow with the text (up to a dozen lines) so a long plan isn't hidden behind a scrollbar.
-          if (el) {
-            el.style.height = 'auto';
-            el.style.height = `${Math.min(el.scrollHeight + 2, 260)}px`;
-          }
-        }}
       />
       {(saved || dirty) && <span className={saved ? 'badge good' : 'muted small'}>{saved ? 'Saved' : 'unsaved'}</span>}
     </div>

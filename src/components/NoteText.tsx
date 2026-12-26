@@ -7,12 +7,8 @@ import { Fragment, useEffect, useMemo, useState, type PointerEvent as ReactPoint
 import { createPortal } from 'react-dom';
 import type { Color } from '../lib/chess';
 import { noteLineView, noteSegments, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
-import { MiniBoard } from './MiniBoard';
-
-const PREVIEW = 180;
-
-/** Whose plan a move for later is: the side to move where it started (the other side passed). */
-const laterSide = (m: NoteMove) => (m.from.turn === 'white' ? 'White' : 'Black');
+import { NoteInput } from './NoteInput';
+import { NotePreview, laterSide, previewAt } from './NotePreview';
 
 export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx: NoteContext; orientation: Color; onShow?: (m: NoteMove) => void }) {
   const segs = useMemo(() => noteSegments(text, ctx), [text, ctx]);
@@ -40,15 +36,9 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
     window.addEventListener('keydown', keys, true);
     return () => window.removeEventListener('keydown', keys, true);
   }, [preview?.pinned]);
-  const at = (el: Element) => {
-    const r = el.getBoundingClientRect();
-    const x = Math.min(Math.max(4, r.left + r.width / 2 - PREVIEW / 2), window.innerWidth - PREVIEW - 4);
-    const y = r.bottom + 6 + PREVIEW > window.innerHeight ? r.top - PREVIEW - 6 : r.bottom + 6;
-    return { x, y };
-  };
   const hover = (e: ReactPointerEvent<HTMLElement>, m: NoteMove) => {
     if (e.pointerType !== 'mouse' || preview?.pinned) return;
-    setPreview({ m, ...at(e.currentTarget) });
+    setPreview({ m, ...previewAt(e.currentTarget, m) });
   };
   return (
     <span className="note-text">
@@ -71,7 +61,7 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
                 return;
               }
               const el = e.currentTarget;
-              setPreview((p) => (p?.pinned && p.m === s.move ? undefined : { m: s.move!, ...at(el), pinned: true, view: noteLineView(s.move!) }));
+              setPreview((p) => (p?.pinned && p.m === s.move ? undefined : { m: s.move!, ...previewAt(el, s.move!), pinned: true, view: noteLineView(s.move!) }));
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && onShow && !s.move!.later) {
@@ -89,26 +79,7 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
       {preview &&
         createPortal(
           <div className={`engine-preview ${preview.pinned ? 'pinned' : ''}`} style={{ left: preview.x, top: preview.y }} onClick={() => setPreview(undefined)}>
-            {preview.view ? (
-              <>
-                <MiniBoard pos={preview.view.positions[preview.view.at]} orientation={orientation} lastMove={preview.view.ucis[preview.view.at - 1]} size={PREVIEW} />
-                <div className="note-preview-line small" style={{ width: PREVIEW }}>
-                  {preview.view.sans.map((san, k) => (
-                    <span key={k} className={k === preview.view!.at - 1 ? 'on' : k >= preview.view!.at ? 'later' : ''}>
-                      {san}{' '}
-                    </span>
-                  ))}
-                  <span className="muted">· ← →</span>
-                </div>
-              </>
-            ) : (
-              <MiniBoard pos={preview.m.pos} orientation={orientation} lastMove={preview.m.uci} size={PREVIEW} />
-            )}
-            {preview.m.later && (
-              <div className="note-preview-line small muted" style={{ width: PREVIEW }}>
-                {laterSide(preview.m)}'s {preview.m.line.join(' ')}, later (a plan)
-              </div>
-            )}
+            <NotePreview m={preview.m} view={preview.view} orientation={orientation} />
           </div>,
           document.body,
         )}
@@ -157,14 +128,16 @@ export function NoteBox({
       </div>
     );
   return (
-    <textarea
+    <NoteInput
+      ctx={ctx}
+      orientation={orientation}
       className={className}
       rows={rows}
       placeholder={placeholder}
       aria-label={placeholder}
       value={value}
       autoFocus={editing}
-      // Typing in an empty box keeps it a box (it shows its links once you leave it).
+      // Typing in an empty box keeps it a box (its moves are marked as you type, and links once you leave it).
       onFocus={() => setEditing(true)}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => e.stopPropagation()}

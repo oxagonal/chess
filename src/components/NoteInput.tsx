@@ -1,0 +1,122 @@
+/**
+ * The box a note is written in, its moves marked as you type: the same moves that are links once you leave it
+ * (lib/noteMoves). Point at one (or tap it) for the position after it. An ordinary text box, so the keyboard, undo
+ * and the cursor are the browser's; the marks are on a copy of the text behind it, set in the same type and
+ * wrapped at the same width. The box grows with what's in it.
+ */
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type Ref } from 'react';
+import { createPortal } from 'react-dom';
+import type { Color } from '../lib/chess';
+import { typedSegments, type NoteContext, type NoteMove } from '../lib/noteMoves';
+import { NotePreview, previewAt } from './NotePreview';
+
+/** What decides where the words wrap, and how the box looks behind them. */
+const SAME = [
+  'fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontVariantNumeric', 'lineHeight', 'letterSpacing', 'wordSpacing', 'textAlign', 'textTransform',
+  'paddingTop', 'paddingBottom', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth',
+  'borderTopLeftRadius', 'borderTopRightRadius', 'borderBottomLeftRadius', 'borderBottomRightRadius',
+] as const; // prettier-ignore
+/** iPhones and iPads set a text box's words 3px further in than its padding says. */
+const INSET = typeof CSS !== 'undefined' && CSS.supports?.('-webkit-touch-callout', 'none') ? 3 : 0;
+
+function matchCopy(box: HTMLTextAreaElement, copy: HTMLElement) {
+  const cs = getComputedStyle(box);
+  for (const p of SAME) if (copy.style[p] !== cs[p]) copy.style[p] = cs[p];
+  // (A scrollbar inside the box takes some of its width.)
+  const bar = box.offsetWidth - box.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+  copy.style.paddingLeft = `${parseFloat(cs.paddingLeft) + INSET}px`;
+  copy.style.paddingRight = `${parseFloat(cs.paddingRight) + INSET + Math.max(0, bar)}px`;
+  copy.scrollTop = box.scrollTop;
+}
+
+export function NoteInput({
+  value,
+  ctx,
+  orientation,
+  boxRef,
+  ...box
+}: {
+  value: string;
+  /** Where its moves are read from; without one, a plain box. */
+  ctx?: NoteContext;
+  orientation: Color;
+  boxRef?: Ref<HTMLTextAreaElement>;
+} & Omit<ComponentProps<'textarea'>, 'value' | 'ref'>) {
+  // (What's been read stays known between keystrokes, so a long note doesn't slow the typing.)
+  const reading = useMemo((): NoteContext | undefined => ctx && { ...ctx, memo: new WeakMap() }, [ctx]);
+  const segs = useMemo(() => (reading && value ? typedSegments(value, reading) : [{ text: value }]), [value, reading]);
+  const area = useRef<HTMLTextAreaElement | null>(null);
+  const copy = useRef<HTMLDivElement>(null);
+  const [preview, setPreview] = useState<{ i: number; m: NoteMove; x: number; y: number }>();
+
+  useLayoutEffect(() => {
+    if (area.current && copy.current) matchCopy(area.current, copy.current);
+  }, [segs]);
+  useEffect(() => {
+    const a = area.current;
+    if (!a || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => copy.current && matchCopy(a, copy.current));
+    ro.observe(a);
+    return () => ro.disconnect();
+  }, []);
+  // Typing takes the small board away (the move may not be there any more).
+  useEffect(() => setPreview(undefined), [value]);
+
+  /** The move at this point of the screen: the marks are behind the box. */
+  const show = (x: number, y: number) => {
+    const el = document.elementsFromPoint(x, y).find((e) => e instanceof HTMLElement && e.dataset.move !== undefined && copy.current?.contains(e)) as HTMLElement | undefined;
+    const i = el ? Number(el.dataset.move) : -1;
+    const m = segs[i]?.move;
+    if (!el || !m) return setPreview(undefined);
+    setPreview((p) => (p?.i === i && p.m === m ? p : { i, m, ...previewAt(el, m, area.current) }));
+  };
+
+  return (
+    <div className="note-input">
+      <div className="note-copy" ref={copy} aria-hidden>
+        {segs.map((s, i) =>
+          s.move ? (
+            <span key={i} data-move={i} className={preview?.i === i ? 'on' : undefined}>
+              {s.text}
+            </span>
+          ) : (
+            <Fragment key={i}>{s.text}</Fragment>
+          ),
+        )}
+        {/* (a last empty line has its height too) */}
+        {'\u200b'}
+      </div>
+      <textarea
+        {...box}
+        value={value}
+        ref={(el) => {
+          area.current = el;
+          if (typeof boxRef === 'function') boxRef(el);
+          else if (boxRef) boxRef.current = el;
+        }}
+        onScroll={(e) => {
+          if (copy.current) copy.current.scrollTop = e.currentTarget.scrollTop;
+          setPreview(undefined);
+        }}
+        onPointerMove={(e) => e.pointerType === 'mouse' && !e.buttons && show(e.clientX, e.clientY)}
+        onPointerLeave={(e) => e.pointerType === 'mouse' && setPreview(undefined)}
+        // (A finger has no pointing: a tap on a move, which puts the cursor there too.)
+        onClick={(e) => {
+          show(e.clientX, e.clientY);
+          box.onClick?.(e);
+        }}
+        onBlur={(e) => {
+          setPreview(undefined);
+          box.onBlur?.(e);
+        }}
+      />
+      {preview &&
+        createPortal(
+          <div className="engine-preview" style={{ left: preview.x, top: preview.y }}>
+            <NotePreview m={preview.m} orientation={orientation} />
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}

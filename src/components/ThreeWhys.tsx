@@ -14,6 +14,7 @@ import { WHY_REASONS, type Moment, type MomentThought, type WhyReason } from '..
 import type { StoredGame } from '../lib/types';
 import type { Position } from 'chessops/chess';
 import type { NoteMove } from '../lib/noteMoves';
+import { NoteInput } from './NoteInput';
 import { NoteBox } from './NoteText';
 
 /** Save one answer (in a transaction: two boxes left in quick succession mustn't undo each other). */
@@ -153,8 +154,9 @@ export function ThreeWhys({
   // Moves in an answer: from after your move, or before it (the better move), or by their number in the game.
   const noteCtx = useMemo(() => {
     const after = playSan(pos, played)?.pos;
-    return { bases: after ? [after, pos] : [pos], game: positions };
-  }, [pos, played, positions]);
+    const known = positions?.[m.ply] === pos ? m.ply : undefined;
+    return { bases: after ? [after, pos] : [pos], ...(known !== undefined ? { basePlies: after ? [known + 1, known] : [known] } : {}), game: positions };
+  }, [pos, played, positions, m.ply]);
 
   // What went wrong, in a tap (Why isn't it ideal?): words under it are optional. Its tip is a ready answer to
   // Next time I will… (one tap to use it).
@@ -280,9 +282,11 @@ export function ThreeWhys({
               {steps('line')}
             </div>
             {q.field === 'wrong' && reasonChips}
-            <textarea
+            <NoteInput
               id={`why-${m.ply}`}
-              ref={box}
+              boxRef={box}
+              ctx={noteCtx}
+              orientation={orientation}
               className="whys-box"
               rows={q.field === 'wrong' ? 1 : 2}
               placeholder={q.field === 'wrong' ? 'A few words (optional)' : undefined}

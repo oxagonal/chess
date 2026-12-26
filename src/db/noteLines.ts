@@ -6,25 +6,24 @@
  */
 import { db } from './db';
 import { addEdges, setMoveComment, setNoTrain } from './repertoire';
-import { posFromFen, turnOfKey } from '../lib/chess';
-import { noteLines, noteSegments } from '../lib/noteMoves';
+import { turnOfKey } from '../lib/chess';
+import { moveContext, noteLines, noteSegments, type NoteContext } from '../lib/noteMoves';
 import type { ImportedEdge } from '../lib/pgn';
 import type { RepMove } from '../lib/types';
 
-/** The lines in a move's note (from after the move, or before it for another try there), if it has any. */
-export function linesInNote(move: Pick<RepMove, 'fromKey' | 'toKey' | 'comment' | 'san'>): { lead: string; edges: ImportedEdge[] } | undefined {
-  const before = posFromFen(move.fromKey);
-  const after = posFromFen(move.toKey);
-  if (!before || !after || !move.comment?.trim()) return undefined;
-  const r = noteLines(noteSegments(move.comment, { bases: [after, before] }));
+/** The lines in a move's note (from after the move, or before it for another try there), if it has any. With `ctx`, read as its links are. */
+export function linesInNote(move: Pick<RepMove, 'fromKey' | 'toKey' | 'comment' | 'san'>, ctx?: NoteContext): { lead: string; edges: ImportedEdge[] } | undefined {
+  const from = ctx ?? moveContext(move);
+  if (!from || !move.comment?.trim()) return undefined;
+  const r = noteLines(noteSegments(move.comment, from));
   // The move itself named again isn't a new line: its words stay in the note.
   const self = r.edges.find((e) => e.fromKey === move.fromKey && e.san === move.san);
   const edges = r.edges.filter((e) => e !== self);
   return edges.length ? { lead: [r.lead, self?.comment].filter(Boolean).join(' '), edges } : undefined;
 }
 
-export async function turnNoteIntoLines(move: RepMove): Promise<{ added: number; untrained: number } | undefined> {
-  const found = linesInNote(move);
+export async function turnNoteIntoLines(move: RepMove, ctx?: NoteContext): Promise<{ added: number; untrained: number } | undefined> {
+  const found = linesInNote(move, ctx);
   const rep = found && (await db.repertoires.get(move.repId));
   if (!found || !rep) return undefined;
   const had = new Set((await db.moves.where('repId').equals(move.repId).toArray()).map((m) => `${m.fromKey}|${m.san}`));

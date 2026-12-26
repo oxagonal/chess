@@ -1,28 +1,38 @@
 /**
  * Moves written in a note, found so they can be shown on a board: "Stopped calculating after Nxe3 fxe3
  * Qxe3 Kh1 and I lose the bishop: Qxd3." Nothing special to type: a run of moves (separated by spaces,
- * move numbers allowed) is played from the first position where it's legal, in this order:
- *  1. with a move number ("20.Rad1", "19...Nc6"): where the line before it left off, if it fits, else that
- *     move of the game;
- *  2. where the line before it in the note left off (a note tells a line in pieces: "Nd5 threatens mate.
+ * move numbers allowed) is played from the place where the most of it is legal; when that's a tie, the first of:
+ *  1. where the line before it in the note left off (a note tells a line in pieces: "Nd5 threatens mate.
  *     Nc6 forced. Then Rad1");
+ *  2. with a move number ("20.Rad1", "19...Nc6"): that move of any line already in the note, the latest first
+ *     ("5...dxe5 6.Qxd8+ … 5...Nxc6 instead"), then that move of the game;
  *  3. the note's own positions (after the move it's about, then before it: "better was Qh3").
- * As many moves of a run are taken as are legal; the rest stay words. A comma ends a run (a list of moves
- * is separate ideas: "Nc3, Bd3, Nf3"), and a new line starts again from the note's positions.
- * Brackets after a move are a variation instead of it. Without brackets, as Chessable writes them, a move
- * number that goes back in the line is one too: "3.dxc5 Qa5+ 3...dxc5 4.Qxd8+ Kxd8 4.Nc3" (3...dxc5 instead
- * of 3...Qa5+, 4.Nc3 instead of 4.Qxd8+): the line's moves are numbered from its first numbered move.
+ * A move number has to match the line's. As many moves of a run are taken as are legal; the rest stay words, up to
+ * the next move number that fits: a move after one that couldn't be played would be read from the wrong position.
+ * A comma ends a run (a list of moves is separate ideas: "Nc3, Bd3, Nf3"), and a new line starts again from the
+ * note's positions.
+ * A square isn't a move: "the knight goes to h6 or e7" (squareOrMove.ts tells them apart by the words around).
+ * Words and moves run together, as Chessable copies them ("or e7.One game", "18.Ne1b5"), are spaced out first.
+ * Brackets after a move are a variation instead of it, and brackets around words an aside: after either, the line goes
+ * on from before them. Without brackets, as Chessable writes them, a move number that goes back in the line is a
+ * variation too: "3.dxc5 Qa5+ 3...dxc5 4.Qxd8+ Kxd8 4.Nc3" (3...dxc5 instead of 3...Qa5+, 4.Nc3 instead of 4.Qxd8+):
+ * the line's moves are numbered from its first numbered move.
  * A reply left out ("Rf8 Rxf8. Then Qxh7": Kxf8 isn't written) is filled in when it's clear: the move written
  * is the same side's again, and only one reply makes it legal, or only one takes back on the square just
  * taken on.
- * Whose move a move on its own is, as books write them: "...c5" is Black's; a bare "c5" starting a run is White's.
+ * Whose move a move on its own is, as books write them: "...c5" is Black's; a bare "c5" starting a run is White's,
+ * unless its sentence says whose ("Black can play c5").
  * When that side isn't the one to move after the note's move, it's either instead of the note's move (said with
- * "better", "instead", "compared"…, or a numbered move) or a plan for later ("an eventual c5", "preparing e4"): a
- * later move, shown on the position after the note's move as if the other side passed, and never played on the
+ * "better", "instead", "compared"…, or a numbered move) or a plan for later ("an eventual c5", "preparing e4", or a
+ * number that leaves out the other side's move, "White gets to play 2.e4" after 1.d4): a later move, shown on the position after the note's move as if the other side passed, and never played on the
  * page's board. Without a word to tell, a bare White move is a plan for later and a "...Black" move is instead.
+ *
+ * How well it reads is measured on two free books, and against every case it once got wrong, by
+ * scripts/notation/notation.py (check).
  */
 import type { Position } from 'chessops/chess';
-import { keyOf, legalMoves, playSan } from './chess';
+import { keyOf, legalMoves, playSan, posFromFen } from './chess';
+import { clues, squareScore } from './squareOrMove';
 import type { ImportedEdge } from './pgn';
 
 export interface NoteMove {
@@ -57,11 +67,23 @@ export interface NoteContext {
   basePlies?: (number | undefined)[];
   /** The game's positions by ply (positions[i]: before the i-th move), for numbered moves. */
   game?: readonly Position[];
+  /** Kept between readings of a note being typed: a move already looked up from a position isn't worked out again. */
+  memo?: NoteMemo;
+}
+export type NoteMemo = WeakMap<Position, Map<string, unknown>>;
+
+/** Where a saved move's note reads its moves from: after the move, then before it. */
+export function moveContext(m: { fromKey: string; toKey: string }): NoteContext | undefined {
+  const before = posFromFen(m.fromKey);
+  const after = posFromFen(m.toKey);
+  return before && after ? { bases: [after, before] } : undefined;
 }
 
-const SAN = /^(?:O-O-O|O-O|0-0-0|0-0|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=?[QRBN])?)[+#]?(?:[!?]{1,2})?$/;
+const SAN = /^(?:O-O-O|O-O|0-0-0|0-0|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?(?:[2-7]|[18](?:=?[QRBN])?))[+#]?(?:[!?]{1,2})?$/;
 const NUMBER = /^(\d{1,3})(\.\.\.|…|\.)$/;
 const NUMBERED = /^(\d{1,3})(\.\.\.|…|\.)\s?(.+)$/;
+/** A verdict or a novelty sign stuck to a move ("Nf3±", "12.h4N"). */
+const VERDICT = /(?:\+\/?[-−=]|[-−]\/?\+|=\/?\+|[=±∓⩲⩱∞□N])$/;
 
 interface Token {
   /** The whole token as written, and the part that may be a move (without brackets and the sentence's punctuation). */
@@ -81,9 +103,14 @@ function tokenOf(raw: string): Token {
   let body = raw.slice(lead.length);
   const alone = body.match(NUMBER);
   if (alone) return { raw, lead, core: body, tail: '', number: { n: Number(alone[1]), black: alone[2] !== '.' } };
-  const tail = body.match(/[)\]}"'”,.;:]*$/)![0];
+  let tail = body.match(/[)\]}"'”,.;:]*$/)![0];
   // "Qxd3." ends a sentence, but "Qxd3!?" keeps its marks.
   body = body.slice(0, body.length - tail.length);
+  const verdict = body.match(VERDICT);
+  if (verdict && !SAN.test(body.replace(/^\d{1,3}(?:\.\.\.|…|\.)/, '')) && SAN.test(body.slice(0, verdict.index).replace(/^(?:\d{1,3})?(?:\.\.\.|…|\.)/, ''))) {
+    tail = verdict[0] + tail;
+    body = body.slice(0, verdict.index);
+  }
   const numbered = body.match(NUMBERED);
   if (numbered && SAN.test(numbered[3])) return { raw, lead, core: body, tail, number: { n: Number(numbered[1]), black: numbered[2] !== '.' }, move: numbered[3] };
   const dotted = body.match(/^(?:\.\.\.|…)(.+)$/);
@@ -106,23 +133,80 @@ interface Line {
 const lineFrom = (p: Position, startPly?: number): Line => ({ from: p, line: [], positions: [p], startPly });
 const plyOf = (n: { n: number; black: boolean }) => (n.n - 1) * 2 + (n.black ? 1 : 0);
 const posOf = (l: Line) => l.positions[l.positions.length - 1];
+/** The line up to its first `k` moves. */
+const upTo = (l: Line, k: number): Line => ({ from: l.from, line: l.line.slice(0, k), positions: l.positions.slice(0, k + 1), startPly: l.startPly, ...(l.later ? { later: true } : {}) });
 
 /** The position with the other side to move (it passed): for a plan for later. Not when the side to move is in check. */
 function passed(p: Position): Position | undefined {
   if (p.isCheck()) return undefined;
   const q = p.clone();
+  if (q.turn === 'black') q.fullmoves++;
   q.turn = q.turn === 'white' ? 'black' : 'white';
   q.epSquare = undefined;
   return q;
 }
 /** Words before a move that make it a plan for later, or another try instead of the note's move. */
 const LATER = /\b(eventual(ly)?|later|plans?|planning|aims?|aiming|prepar\w*|support\w*|ideas?|follow\w*|intend\w*|next|soon|threat\w*|will|wants?|going)\b/i;
-const INSTEAD = /\b(better|best|instead|rather|should|could|alternative\w*|preferable|compared|than|possible|also)\b/i;
+const INSTEAD = /\b(better|best|instead|rather|should|could|alternative\w*|preferable|compared|than|possible|also|miss(ed)?|overlook\w*|forgot|didn['’]t|considered)\b/i;
 /** Words that make a bare move the other side's answer now, convention or not ("the reply Nf6", "forced: Kh8"). */
 const REPLY = /\b(repl(y|ies|ied)|answer\w*|respon\w*|defen\w*|forced|meets?|met)\b/i;
+/** Who the sentence says is moving ("Black can play c5"): right about nine times in ten, with these words after it. */
+const MOVER = /\b(white|black)\s+(?:can(?:not)?|may|might|must|should|could|would|will|has|needs?|wants?|wishes|tries|plays?|played|responds|replies|answers|continues|chooses|usually|often|then|now|also)\b/gi;
+
+/** A move from one square to another, both written ("Ne1b5"): could that piece go there at all? If not, it's two moves. */
+const oneMove = (san: string) => {
+  const m = /^([KQRBN])([a-h])([1-8])x?([a-h])([1-8])/.exec(san);
+  if (!m) return true;
+  const across = Math.abs(m[2].charCodeAt(0) - m[4].charCodeAt(0));
+  const up = Math.abs(Number(m[3]) - Number(m[5]));
+  if (m[1] === 'N') return across * up === 2;
+  if (m[1] === 'K') return Math.max(across, up) === 1;
+  return (m[1] !== 'B' && (!across || !up)) || (m[1] !== 'R' && across === up);
+};
+const MOVE = '(?:O-O-O|O-O|0-0-0|0-0|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?[!?]{0,2}';
+const GLUED = new RegExp(`(?<![\\w-])((?:\\d{1,3}(?:\\.\\.\\.|\\.))?(?:${MOVE}))(?=((?:\\d{1,3}(?:\\.\\.\\.|\\.))?${MOVE})(?![a-z]))`, 'g');
+
+/** Signs that a note's moves did run together somewhere: "Nf3Nf6", "Nf62.g3", "e7.One". */
+const RAN_ON = new RegExp(`(?<![\\w-])${MOVE}(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|O-O|\\d{1,3}\\.|[.,;:][A-Z][a-z]+\\b)`);
+
+/**
+ * A note with the words and moves that ran together when it was copied spaced out: "h6 or e7.One game", "1.Nf3Nf62.g3",
+ * "18.Ne1b5" (Ne1, then b5: no knight goes from e1 to b5), "with3.Nc3", "Nf3White".
+ */
+export function spaceNote(text: string): string {
+  // ("Nc3d5" is one move, from c3 to d5, unless the note's moves run together elsewhere too.)
+  const split = (a: string, b: string) => !/^(?:\d{1,3}\.+)?[KQRBN][a-h][1-8]$/.test(a) || !/^x?[a-h][1-8]/.test(b) || RAN_ON.test(text) || !oneMove(a.replace(/^\d+\.+/, '') + b);
+  let t = text
+    // A sentence (or a clause) and the next one.
+    .replace(/([a-h][1-8][+#]?[!?]{0,2}|O-O|[a-z]{2}|[)\]”"])([.;:!?])(?=[A-Z][a-z]+\b)/g, '$1$2 ')
+    .replace(/([A-Za-z1-8)\]]),(?=[A-Za-z])/g, '$1, ')
+    // A word, then a move number ("with3.Nc3"); a move, then a word ("Nf3White").
+    .replace(new RegExp(`([a-z]{2}|[,;:!?)\\]])(?=\\d{1,3}\\.(?:\\.\\.)?${MOVE})`, 'g'), '$1 ')
+    .replace(new RegExp(`(?<![\\w-])(${MOVE})(?=[A-Z][a-z]{2,})`, 'g'), '$1 ');
+  // A bracket stuck to the move before it ("Nxe2(10.Be2").
+  t = t.replace(new RegExp(`(?<![\\w-])(${MOVE})(?=\\()`, 'g'), '$1 ');
+  // Square, dot, move ("h6.Nf3") reads as a sentence's end too.
+  t = t.replace(new RegExp(`(?<![\\d.])([a-h][1-8]|[a-z]{2})\\.(?=${MOVE}(?![\\w]))`, 'g'), '$1. ');
+  // Two moves written from square to square can't be one ("Ne1b5"), and moves run on ("Nf3Nf62.g3").
+  t = t.replace(/(?<![\w-])((?:\d{1,3}\.(?:\.\.)?)?)([KQRBN][a-h][1-8])(x?[a-h][1-8])(?![\w-])/g, (all, n: string, a: string, b: string) => (split(a, b) ? `${n}${a} ${b}` : all));
+  for (let before = ''; before !== t; ) {
+    before = t;
+    t = t.replace(GLUED, (all, first: string, next: string) => (split(first, next) ? `${first} ` : all));
+  }
+  return t;
+}
 
 /** The note as words and moves. */
-export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
+export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
+  const text = spaceNote(note);
+  const once = <T>(p: Position, what: string, work: () => T): T => {
+    if (!ctx.memo) return work();
+    let had = ctx.memo.get(p);
+    if (!had) ctx.memo.set(p, (had = new Map()));
+    if (!had.has(what)) had.set(what, work());
+    return had.get(what) as T;
+  };
+  const play = (p: Position, san: string) => once(p, san, () => playSan(p, san));
   const out: NoteSegment[] = [];
   const pushText = (t: string) => {
     if (!t) return;
@@ -130,49 +214,101 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
     if (last && !last.move) last.text += t;
     else out.push({ text: t });
   };
+  const numbersKnown = ctx.basePlies?.[0] !== undefined;
+  /** Every line of the note so far, the latest last: a move number finds its place in them. */
+  const told: Line[] = [];
+  const tell = (l: Line) => {
+    // (The line it goes on from is part of it.)
+    const i = told.findIndex((x) => x.from === l.from && x.line.length < l.line.length && x.line.every((san, k) => l.line[k] === san));
+    if (i >= 0) told.splice(i, 1);
+    told.push(l);
+    if (told.length > 16) told.shift();
+  };
   for (const [li, lineText] of text.split('\n').entries()) {
     if (li > 0) pushText('\n');
-    // Where the note's line left off (a new line of the note starts again), the lines a "(" set aside,
-    // whether the last word was a move of a run going on, and a move number waiting for its move.
+    // Where the note's line left off (a new line of the note starts again), what a "(" set aside (a variation, or an
+    // aside in words), whether the last word was a move of a run going on, one that couldn't be played, and a move
+    // number waiting for its move.
     let cont: Line | undefined;
-    const stack: (Line | undefined)[] = [];
+    const stack: { cont: Line | undefined; aside: boolean; running: boolean; broken: boolean }[] = [];
     let running = false;
+    let broken = false;
     let pending: Token['number'];
-    /** The words since the sentence began (what a move on its own means: a plan for later, or instead). */
+    /** The words since the sentence began, or its last move (what a move on its own means: a plan for later, or instead). */
     let words = '';
-    /** Brackets around words ("(a quiet move)") open: their ")" isn't a variation's. */
-    let plain = 0;
-    /** ")" closes a variation: back to the line it branched from. */
-    const close = (t: Token | string) => {
-      const n = (typeof t === 'string' ? t : t.tail).split(')').length - 1;
-      for (let k = 0; k < n; k++) {
-        if (plain > 0) plain--;
-        else if (stack.length) {
-          cont = stack.pop();
-          running = false;
-        }
-      }
+    /** Those before its last move: a list's next move has the same ("wants to play d6 and h6"). */
+    let wordsBefore = '';
+    /** ")" closes a bracket: back to the line before it, its run going on ("13.Nc3 (N) Nxc3") unless a sentence ends there. */
+    const close = (t: string) => {
+      for (let n = t.split(')').length - 1; n > 0 && stack.length; n--) ({ cont, running, broken } = stack.pop()!);
+      if (/\)[^)]*[,.;:]/.test(t)) running = broken = false;
     };
-    for (const part of lineText.split(/(\s+)/)) {
-      if (!part || /^\s+$/.test(part)) {
+    const depth = () => stack.filter((b) => !b.aside).length;
+    // ("c5/e5": two of a list.)
+    const parts = lineText.split(new RegExp(`(\\s+|(?<=${MOVE})/(?=(?:\\.\\.\\.)?${MOVE}))`)).filter(Boolean);
+    const tokens = parts.map((p) => (/^(?:\s+|\/)$/.test(p) ? undefined : tokenOf(p)));
+    const said = clues(lineText);
+    let at = 0;
+
+    /** How many moves of the run starting at token `i` play from `l`, one after another. */
+    const reach = (l: Line, i: number, first: string): number => {
+      let r = play(posOf(l), first);
+      let n = 0;
+      let ply = l.startPly === undefined ? undefined : l.startPly + l.line.length;
+      for (let k = i; r && n < 12; ) {
+        n++;
+        if (ply !== undefined) ply++;
+        const t = tokens[k]!;
+        if (/[,.;:)]/.test(t.tail)) break;
+        let number: Token['number'];
+        for (k++; k < tokens.length && (!tokens[k] || (tokens[k]!.number && !tokens[k]!.move)); k++) number = tokens[k]?.number ?? number;
+        const next = tokens[k];
+        if (!next?.move || next.lead.includes('(')) break;
+        number = next.number ?? number;
+        if (number && ply !== undefined && plyOf(number) !== ply) break;
+        r = play(r.pos, san0(next.move));
+      }
+      return n;
+    };
+
+    for (const [i, part] of parts.entries()) {
+      const start0 = at;
+      at += part.length;
+      const tok = tokens[i];
+      if (!tok) {
         pushText(part);
+        if (part === '/') running = false;
         continue;
       }
-      const tok = tokenOf(part);
-      if (!tok.move && !tok.number) {
+      // "8. ...Qh4", "8. ... Qh4": Black's 8th.
+      if (pending && !pending.black && (tok.side || /^(?:\.\.\.|…)$/.test(part))) {
+        pending = { n: pending.n, black: true };
+        if (!tok.move) {
+          pushText(part);
+          continue;
+        }
+      }
+      const inRun = running || broken || !!pending;
+      const lone = tok.move && !tok.number && !tok.side && !inRun && /^[a-h][1-8]$/.test(tok.core);
+      const where = lone ? said.findIndex((c) => c.at === start0 + tok.lead.length) : -1;
+      const square = where >= 0 && squareScore(said, where) > 0;
+      if ((!tok.move && !tok.number) || square) {
         pushText(part);
+        for (let n = part.split('(').length - 1; n > 0; n--) stack.push({ cont, aside: true, running, broken });
         running = false;
+        broken = false;
         pending = undefined;
-        plain += part.split('(').length - 1;
         close(part);
         words = /[.!?;:]$/.test(part) ? '' : `${words} ${part}`;
+        if (!words) wordsBefore = '';
         continue;
       }
       // "(" in front of a move: a variation, instead of the line's last move.
       if (tok.lead.includes('(')) {
-        stack.push(cont);
-        if (cont && cont.line.length) cont = { from: cont.from, line: cont.line.slice(0, -1), positions: cont.positions.slice(0, -1), startPly: cont.startPly };
+        stack.push({ cont, aside: false, running, broken });
+        if (cont?.line.length) cont = upTo(cont, cont.line.length - 1);
         running = false;
+        broken = false;
       }
       if (!tok.move) {
         pending = tok.number;
@@ -182,21 +318,22 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
       const number = tok.number ?? pending;
       pending = undefined;
       const san = san0(tok.move);
+      if (/^(?:\s*(?:and|or|&|then))*$/i.test(words)) words = wordsBefore;
       // A move number must match where the line is (when it's known), else at least whose move it is; "...c5" is Black's.
       const fits = (l: Line) =>
-        (!number || (l.startPly !== undefined ? l.startPly + l.line.length === plyOf(number) : (posOf(l).turn === 'black') === number.black)) &&
+        (!number || (l.startPly !== undefined ? l.startPly + l.line.length === plyOf(number) : (posOf(l).turn === 'black') === number.black && !(l.later && numbersKnown))) &&
         (!tok.side || posOf(l).turn === tok.side) &&
-        !!playSan(posOf(l), san);
-      // A numbered move going back in the line: instead of the move there (Chessable's way of writing it).
+        !!play(posOf(l), san);
+      // A numbered move going back in a line: instead of the move there (Chessable's way of writing it).
       const back = (l: Line | undefined): Line | undefined => {
         if (!l || !number || l.startPly === undefined) return undefined;
         const k = plyOf(number) - l.startPly;
-        return k >= 0 && k < l.positions.length - 1 ? { from: l.from, line: l.line.slice(0, k), positions: l.positions.slice(0, k + 1), startPly: l.startPly } : undefined;
+        return k >= 0 && k < l.positions.length ? upTo(l, k) : undefined;
       };
       // A reply left out (the forced recapture, usually): only when just one reply fits, or one takes back.
       const skipped = (l: Line | undefined): Line | undefined => {
-        if (!l || !l.line.length || playSan(posOf(l), san)) return undefined;
-        const fitting = legalMoves(posOf(l)).filter((r) => playSan(r.pos, san));
+        if (!l || !l.line.length || play(posOf(l), san)) return undefined;
+        const fitting = once(posOf(l), `${san} after a reply`, () => legalMoves(posOf(l)).filter((r) => playSan(r.pos, san)));
         const takenOn = l.line[l.line.length - 1].match(/x([a-h][1-8])/)?.[1];
         const pick = fitting.length === 1 ? fitting : fitting.filter((r) => takenOn && r.san.includes(`x${takenOn}`));
         if (pick.length !== 1) return undefined;
@@ -204,30 +341,36 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
         return { from: l.from, line: [...l.line, r.san], positions: [...l.positions, r.pos], startPly: l.startPly };
       };
       const tries: Line[] = [];
-      if (cont) tries.push(cont);
-      const filled = skipped(cont);
-      if (filled) tries.push(filled);
-      const earlier = back(cont);
-      if (earlier) tries.push(earlier);
-      if (!running) {
+      const consider = (l: Line | undefined) => l && tries.push(l);
+      // (After a move that couldn't be played, only a move number says where the line is again.)
+      if (!broken || number) {
+        consider(cont);
+        consider(skipped(cont));
+        consider(back(cont));
+        if (number) for (let k = told.length - 1; k >= 0; k--) consider(back(told[k]));
         if (number && ctx.game) {
           const p = ctx.game[plyOf(number)];
           if (p) tries.push(lineFrom(p, plyOf(number)));
         }
-        ctx.bases.forEach((b, k) => tries.push(lineFrom(b, ctx.basePlies?.[k])));
+        if (!running) ctx.bases.forEach((b, k) => tries.push(lineFrom(b, ctx.basePlies?.[k])));
       }
       let start: Line | undefined;
       let later = false;
-      // A move on its own starting a run ("...c5" Black's, a bare "c5" White's) for the side that isn't to move after
-      // the note's move: instead of the note's move, or a plan for later (see the top).
-      const side = tok.side ?? (!number && !running && !REPLY.test(words) ? 'white' : undefined);
+      // A move on its own starting a run ("...c5" Black's, a bare "c5" White's, or whose the sentence says) for the
+      // side that isn't to move after the note's move: instead of the note's move, or a plan for later (see the top).
+      const mover = [...words.matchAll(MOVER)].pop()?.[1].toLowerCase() as 'white' | 'black' | undefined;
+      const side = tok.side ?? (!number && !inRun && !REPLY.test(words) ? (mover ?? 'white') : undefined);
       const after = ctx.bases[0];
-      if (side && !running && after && after.turn !== side) {
-        const instead = ctx.bases
+      // ("10.Qf3 (threatens Qxf7#)": a plan from the note's line there, not from the note's move.)
+      const ahead = side && cont && !cont.later && posOf(cont).turn !== side && LATER.test(words) ? cont : undefined;
+      if (side && !inRun && after && (ahead || after.turn !== side) && !(cont && !cont.later && posOf(cont).turn === side && play(posOf(cont), san))) {
+        const instead = after.turn === side ? undefined : ctx.bases
           .map((b, k) => lineFrom(b, ctx.basePlies?.[k]))
-          .find((l) => posOf(l).turn === side && !!playSan(posOf(l), san));
-        const pass = passed(after);
-        const plan = pass && playSan(pass, san) ? lineFrom(pass) : undefined;
+          .find((l) => posOf(l).turn === side && !!play(posOf(l), san));
+        // (A plan passes the other side's move by, so it's a ply on.)
+        const plan = [...(ahead ? [ahead] : []), ...(after.turn !== side ? [lineFrom(after, ctx.basePlies?.[0])] : [])]
+          .map((l) => ({ pass: passed(posOf(l)), ply: l.startPly === undefined ? undefined : l.startPly + l.line.length + 1 }))
+          .flatMap(({ pass, ply }) => (pass && play(pass, san) ? [lineFrom(pass, ply)] : []))[0];
         const laterFirst = INSTEAD.test(words) ? false : LATER.test(words) ? true : !tok.side;
         const pick = laterFirst ? (plan ? 'plan' : instead ? 'instead' : undefined) : instead ? 'instead' : plan ? 'plan' : undefined;
         if (pick === 'plan') {
@@ -236,27 +379,50 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
         } else if (pick === 'instead') start = instead;
       }
       // (A bare move no White move fits: whoever's it is, as before. "...c5" stays Black's.)
-      start ??= tries.find(fits);
+      if (!start) {
+        let best = 0;
+        for (const l of tries) {
+          if (!fits(l)) continue;
+          const n = reach(l, i, san);
+          if (n > best) {
+            best = n;
+            start = l;
+          }
+        }
+      }
+      // A numbered move with the other side's move before it not given ("White gets to play 2.e4", after 1.d4): a plan.
+      if (!start && number)
+        for (const l of [cont, lineFrom(ctx.bases[0], ctx.basePlies?.[0])]) {
+          const pass = l && ctx.bases[0] && l.startPly !== undefined && l.startPly + l.line.length + 1 === plyOf(number) && passed(posOf(l));
+          if (!pass || !play(pass, san)) continue;
+          start = lineFrom(pass, plyOf(number));
+          later = true;
+          break;
+        }
       // Its number tells where the line is, if nothing did yet.
       if (start && number && start.startPly === undefined) start = { ...start, startPly: plyOf(number) - start.line.length };
-      const played = start && playSan(posOf(start), san);
+      const played = start && play(posOf(start), san);
       if (!start || !played) {
         pushText(part);
         running = false;
-        close(tok);
+        broken = !/[,.;:)]/.test(tok.tail);
+        close(tok.tail);
         continue;
       }
       const line = [...start.line, played.san];
       pushText(tok.lead);
       // (A move after a plan for later goes on from it, a plan too.)
-      later ||= !!cont?.later && start.from === cont.from;
-      out.push({ text: tok.core, move: { text: tok.core, san: played.san, uci: played.uci, pos: played.pos, before: posOf(start), line, from: start.from, depth: stack.length, full: line, ...(later ? { later: true } : {}) } });
+      later ||= !!start.later;
+      out.push({ text: tok.core, move: { text: tok.core, san: played.san, uci: played.uci, pos: played.pos, before: posOf(start), line, from: start.from, depth: depth(), full: line, ...(later ? { later: true } : {}) } });
       pushText(tok.tail);
       cont = { from: start.from, line, positions: [...start.positions, played.pos], startPly: start.startPly, ...(later ? { later: true } : {}) };
+      tell(cont);
+      wordsBefore = /[.;:]/.test(tok.tail) ? '' : words;
       words = '';
+      broken = false;
       // A comma or the end of a sentence ends the run (the next move may start from elsewhere).
       running = !/[,.;:]/.test(tok.tail);
-      close(tok);
+      close(tok.tail);
     }
   }
   // Each move's whole line: the longest one in the note that goes through it, on its own level (a move of the
@@ -266,6 +432,20 @@ export function noteSegments(text: string, ctx: NoteContext): NoteSegment[] {
     for (const n of moves)
       if (n.from === m.from && n.depth === m.depth && n.line.length > m.full.length && m.line.every((san, k) => n.line[k] === san)) m.full = n.line;
   return out;
+}
+
+/** The note's segments with its text exactly as typed (without the spaces put between words that ran together): to mark its moves in the box. */
+export function typedSegments(note: string, ctx: NoteContext): NoteSegment[] {
+  let at = 0;
+  return noteSegments(note, ctx).map((s) => {
+    let text = '';
+    for (const ch of s.text.split(''))
+      if (note[at] === ch) {
+        text += ch;
+        at++;
+      }
+    return { ...s, text };
+  });
 }
 
 /**

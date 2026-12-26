@@ -566,7 +566,8 @@ cg-board square.selected { background-color: var(--accent-a4); }
 .plan-box.wants { background: color-mix(in srgb, var(--warn) 7%, transparent); }
 .plan-head { display: flex; gap: var(--sp-8); align-items: baseline; }
 .plan-note { display: flex; flex-direction: column; gap: var(--sp-4); }
-.plan-note textarea { width: 100%; box-sizing: border-box; font-size: var(--fs-13); line-height: 1.4; resize: vertical; }
+.plan-note textarea { font-size: var(--fs-13); line-height: 1.4; }
+.plan-note .note-input { max-height: 260px; }
 .plan-note .badge, .plan-note .muted { align-self: flex-end; }
 .plan-add { align-self: flex-start; margin: var(--sp-6) var(--sp-10); }
 .master-games ul { margin: var(--sp-4) 0 0; padding-left: var(--sp-16); }
@@ -664,7 +665,8 @@ cg-board square.selected { background-color: var(--accent-a4); }
 .mv-note { color: var(--muted); font-style: italic; font-size: var(--fs-13); padding: var(--sp-2) var(--sp-4); cursor: pointer; white-space: pre-wrap; }
 .mv-note:hover { color: var(--text); }
 .movenote.inline { flex-basis: 100%; display: flex; align-items: flex-start; gap: var(--sp-6); margin: var(--sp-2) 0 var(--sp-4); }
-.movenote.inline textarea { flex: 1; min-height: 0; resize: none; overflow: hidden; font-size: var(--fs-13); padding: var(--sp-4) var(--sp-8); line-height: 1.4; }
+.movenote.inline .note-input { flex: 1; }
+.movenote.inline textarea { min-height: 0; font-size: var(--fs-13); padding: var(--sp-4) var(--sp-8); line-height: 1.4; }
 
 .movelist { display: flex; flex-direction: column; gap: var(--sp-4); }
 .moverow { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-8) var(--sp-10); border-radius: var(--radius-8); background: var(--panel2); }
@@ -1643,7 +1645,8 @@ button.chip.on-purpose { background: var(--accent-a2); color: var(--good); }
 .tp-info .movenote.prompt { box-shadow: none; }
 .tp-info .movenote.prompt textarea { border-color: var(--warn); }
 .tp-info .movenote-ask { display: none; }
-.tp-info .movenote textarea { min-height: 0; height: 52px; resize: none; }
+.tp-info .movenote textarea { min-height: 0; }
+.tp-info .movenote .note-input { height: 52px; }
 .train-phone .train-actions { flex: none; flex-wrap: nowrap; }
 /* A smaller board: the buttons beside it, in a column on your thumb's side, low down where the thumb reaches. */
 .tp-board-row { flex: none; display: flex; justify-content: center; gap: var(--sp-8); }
@@ -2003,6 +2006,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .anno-glyph { justify-content: center; padding: var(--sp-4) 0; min-height: 34px; font-size: var(--fs-15); font-weight: var(--fw-heading); background: var(--bg2); }
 .anno-glyph.active, .anno-glyph.active:hover:not(:disabled) { background: var(--blue-fill); border-color: var(--blue-fill); color: var(--white); }
 .anno-comment { min-height: 52px; font-size: var(--fs-14); }
+.anno-popover .note-input { max-height: 30vh; }
 @media (max-width: 700px) {
   .anno-glyph { min-height: 40px; padding: var(--sp-4) 0; }
   .anno-comment { font-size: var(--fs-16); }
@@ -2353,8 +2357,8 @@ a.strip-btn:hover { text-decoration: none; }
      space above the keyboard, and past that the answer scrolls in its box (at least two lines of it). */
   .phone-studio.typing > .ps-board-row { flex: 1 0 calc((var(--vv-h, 100dvh) - var(--safe-top) - 12px) * 0.45); }
   .phone-studio.typing .ps-popup-body > *, .phone-studio.typing .whys > * { flex: none; }
-  .phone-studio.typing .ps-popup-body > .whys, .phone-studio.typing .whys > .whys-box { flex: 0 1 auto; min-height: 0; }
-  .phone-studio.typing .whys > .whys-box { min-height: calc(2 * 1.4em + 16px); overflow-y: auto; }
+  .phone-studio.typing .ps-popup-body > .whys, .phone-studio.typing .whys > .note-input { flex: 0 1 auto; min-height: 0; }
+  .phone-studio.typing .whys > .note-input { min-height: calc(2 * 1.4 * 16px + 16px); }
   /* 1 2 3 4 on the question's line, where there's room above the keyboard (the row under the box would be under
      it): the less used ways out and Next question (the keyboard's return key goes on) wait for the keyboard to go. */
   .phone-studio.typing .whys.stepped .whys-steps.on-line { display: inline-flex; flex: none; }
@@ -2781,6 +2785,14 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .note-preview-line .later { opacity: 0.55; }
 .note-back { max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--accent2); }
 .note-view { cursor: text; white-space: pre-wrap; }
+/* The box a note is written in (NoteInput): the text box over a copy of its words, whose moves are marked as you type.
+   Both fill the same cell, so the box is as tall as its words (up to its max-height, then it scrolls). */
+.note-input { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); width: 100%; min-width: 0; }
+.note-input > * { grid-area: 1 / 1; min-width: 0; box-sizing: border-box; }
+.note-input > textarea { height: auto; max-height: 100%; background: transparent; resize: none; field-sizing: fixed; }
+.note-copy { border: 0 solid transparent; background: var(--bg2); color: transparent; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; user-select: none; }
+.note-copy > span { background: color-mix(in srgb, var(--accent2) 14%, transparent); border-radius: var(--radius-4); text-decoration: underline; text-decoration-color: var(--accent2); text-underline-offset: 3px; }
+.note-copy > span.on { background: color-mix(in srgb, var(--accent2) 30%, transparent); }
 .mini-board { position: relative; }
 /* Chessground gives every piece a layer of its own (will-change) so a moving piece is smooth. A small
    board's pieces never move, and a page of them (the Endgames list: ~45 boards, 200+ pieces) made a

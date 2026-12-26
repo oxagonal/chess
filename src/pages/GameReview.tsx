@@ -587,7 +587,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     const c = noteCtxs.current;
     if (c.of !== replay) noteCtxs.current = { of: replay, byPly: new Map() };
     let ctx = noteCtxs.current.byPly.get(i);
-    if (!ctx) noteCtxs.current.byPly.set(i, (ctx = { bases: [replay.positions[i + 1], replay.positions[i]].filter(Boolean), game: replay.positions }));
+    if (!ctx) noteCtxs.current.byPly.set(i, (ctx = { bases: [replay.positions[i + 1], replay.positions[i]].filter(Boolean), basePlies: replay.positions[i + 1] ? [i + 1, i] : [i], game: replay.positions }));
     return ctx;
   };
   /** A note under a move, its moves as links that show on the board. */
@@ -1082,6 +1082,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       key={`${menu.lineId ?? 'game'}:${menu.ply}`}
       target={menu}
       annotation={menuLine ? menuLine.notes?.[String(menu.index)] : annotation(menu.ply)}
+      ctx={menuLine ? lineNoteCtx(menuLine, menu.index!) : noteCtx(menu.ply)}
+      orientation={orientation}
       onChange={(next) =>
         menuLine
           ? // A move several lines share reads the same in all of them.

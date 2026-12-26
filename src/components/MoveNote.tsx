@@ -3,7 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { setMoveComment } from '../db/repertoire';
 import { opposite, posFromFen } from '../lib/chess';
-import type { NoteContext } from '../lib/noteMoves';
+import { moveContext } from '../lib/noteMoves';
+import { NoteInput } from './NoteInput';
 import { NoteText } from './NoteText';
 
 /**
@@ -34,11 +35,7 @@ export function MoveNote({
   const row = useLiveQuery(async () => (await db.moves.get(id)) ?? null, [id]);
   const stored = row === undefined ? undefined : (row?.comment ?? '');
   // Moves written in the note read from after this move (or before it, for another try): links to their position.
-  const ctx = useMemo((): NoteContext | undefined => {
-    const before = row && posFromFen(row.fromKey);
-    const after = row && posFromFen(row.toKey);
-    return before && after ? { bases: [after, before] } : undefined;
-  }, [row?.fromKey, row?.toKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ctx = useMemo(() => (row ? moveContext(row) : undefined), [row?.fromKey, row?.toKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const side = row ? (row.mine ? posFromFen(row.fromKey)?.turn : posFromFen(row.fromKey) && opposite(posFromFen(row.fromKey)!.turn)) : undefined;
   // Read with its moves as links; a click on the words to write.
   const [editing, setEditing] = useState(false);
@@ -74,7 +71,9 @@ export function MoveNote({
   if (inline)
     return (
       <span className="movenote inline">
-        <textarea
+        <NoteInput
+          ctx={ctx}
+          orientation={side ?? 'white'}
           rows={1}
           value={text ?? stored}
           placeholder={`Note on ${san}`}
@@ -82,13 +81,6 @@ export function MoveNote({
           onChange={(e) => setText(e.target.value)}
           onBlur={save}
           onKeyDown={keys}
-          ref={(el) => {
-            // Grow with the text so a long note doesn't hide behind a scrollbar.
-            if (el) {
-              el.style.height = 'auto';
-              el.style.height = `${el.scrollHeight + 2}px`;
-            }
-          }}
         />
         {saved && <span className="badge good">Saved</span>}
       </span>
@@ -123,12 +115,14 @@ export function MoveNote({
           <NoteText text={text ?? stored} ctx={ctx} orientation={side ?? 'white'} />
         </div>
       ) : (
-        <textarea
+        <NoteInput
+          ctx={ctx}
+          orientation={side ?? 'white'}
           rows={compact ? 2 : 3}
           value={text ?? stored}
           autoFocus={editing || (autoFocus ?? (prompt && !stored))}
           placeholder={asking ? `Why ${san}? The idea, the plan, the trap…` : `Note on ${san}`}
-          // Typing in an empty box keeps it a box (it shows its links once you leave it).
+          // Typing in an empty box keeps it a box (its moves are marked as you type, and links once you leave it).
           onFocus={() => setEditing(true)}
           onChange={(e) => setText(e.target.value)}
           onBlur={() => {

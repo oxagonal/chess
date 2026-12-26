@@ -19,3 +19,7 @@ gamesdb/lichess-dist
 
 # Your Lumbra download (Scid or PGN files): never committed (see gamesdb/SPEC.md)
 database/
+
+# The free books scripts/notation/notation.py reads (its fetch downloads them)
+scripts/notation/corpus/
+scripts/notation/__pycache__/

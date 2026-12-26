@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { touchGuarded } from './NotePopover';
+import { NoteInput } from './NoteInput';
+import type { Color } from '../lib/chess';
+import type { NoteContext } from '../lib/noteMoves';
 import { MOVE_GLYPHS, OBSERVATION_GLYPHS, POSITION_GLYPHS, glyphClass, toggleGlyph, type Glyph, type MoveAnnotation } from '../lib/annotations';
 
 export interface AnnotationTarget {
@@ -25,6 +28,8 @@ export function AnnotationMenu({
   onChange,
   onClose,
   extra,
+  ctx,
+  orientation = 'white',
 }: {
   target: AnnotationTarget;
   annotation: MoveAnnotation | undefined;
@@ -32,6 +37,9 @@ export function AnnotationMenu({
   onClose: () => void;
   /** More actions under the comment (e.g. splitting the line off, in the builder). */
   extra?: ReactNode;
+  /** Where the comment's moves are read from (they're marked as you type, for the board they're shown on). */
+  ctx?: NoteContext;
+  orientation?: Color;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: target.x, top: target.y });
@@ -152,8 +160,10 @@ export function AnnotationMenu({
       {section('Move', MOVE_GLYPHS)}
       {section('Position', POSITION_GLYPHS)}
       {section('Observation', OBSERVATION_GLYPHS)}
-      <textarea
-        ref={commentBox}
+      <NoteInput
+        boxRef={commentBox}
+        ctx={ctx}
+        orientation={orientation}
         className="anno-comment"
         rows={2}
         placeholder="Comment"

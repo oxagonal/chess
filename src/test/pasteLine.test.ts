@@ -146,6 +146,7 @@ describe("Chessable's copy: move numbers and notes, no moves", () => {
 describe('tidyNote', () => {
   it('spaces moves run together and keeps paragraphs', () => {
     expect(tidyNote('with3.Nc3 or\n3...e6.  Then\n\n  more')).toBe('with 3.Nc3 or 3...e6. Then\n\nmore');
+    expect(tidyNote('to h6 or e7.One game went 18.Ne1b5')).toBe('to h6 or e7. One game went 18.Ne1 b5');
     expect(tidyNote('since 1999. In the 1990s, a g1-knight')).toBe('since 1999. In the 1990s, a g1-knight');
   });
 });

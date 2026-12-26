@@ -13,13 +13,16 @@ import { uid } from '../db/db';
 import { editModelGame, useModelGame } from '../db/modelGames';
 import { Board } from '../components/Board';
 import { EnginePass, engineSan } from '../components/ModelGameEngine';
+import { NoteInput } from '../components/NoteInput';
 import { MoveStrip } from '../components/MoveStrip';
 import { BoardControls, StepButtons } from '../components/BoardControls';
 import { Empty } from '../components/ui';
 import { modelGameHref, modelGamesHref } from '../components/ModelGames';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { sanWithGlyphs } from '../lib/annotations';
-import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
+import type { Position } from 'chessops/chess';
+import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
+import type { NoteContext } from '../lib/noteMoves';
 import { formatEvalShort } from '../lib/review';
 import { gameUcis, isOwnGame, isYourPly, planIdeas, planOf, positionAt, resultLabel, variationSide, withPastedNotes, type ModelGame, type ModelVariation } from '../lib/modelGames';
 import { IdeasFields } from '../components/ModelGameIdeas';
@@ -28,6 +31,16 @@ import { typingIn } from '../lib/typing';
 import type { StoredGame } from '../lib/types';
 
 const shortName = (name: string) => name.split(',')[0].trim() || name;
+/** The position before each move, and after the last. */
+function positionsOf(sans: readonly string[]): Position[] {
+  const out: Position[] = [positionAt([], 0)];
+  for (const san of sans) {
+    const r = playSan(out[out.length - 1], san);
+    if (!r) break;
+    out.push(r.pos);
+  }
+  return out;
+}
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export function ModelGameNotesPage({ id }: { id: string }) {
@@ -285,6 +298,10 @@ function OwnDetails({ game }: { game: ModelGame }) {
 function MoveNote({ game, ply }: { game: ModelGame; ply: number }) {
   const saved = game.notes?.[ply] ?? '';
   const [text, setText] = useState(saved);
+  const ctx = useMemo((): NoteContext => {
+    const at = positionsOf(game.sans);
+    return { bases: [at[ply + 1], at[ply]].filter(Boolean), basePlies: [ply + 1, ply], game: at };
+  }, [game.sans, ply]);
   useEffect(() => setText(saved), [saved, ply]);
   const save = () => {
     if (text.trim() === saved.trim()) return;
@@ -296,7 +313,7 @@ function MoveNote({ game, ply }: { game: ModelGame; ply: number }) {
       <span>
         Note on <b>{compactLine([game.sans[ply]], ply)}</b>
       </span>
-      <textarea rows={3} value={text} placeholder="What's the idea of the move? (yours, or the course's pasted below)" onChange={(e) => setText(e.target.value)} onBlur={save} />
+      <NoteInput ctx={ctx} orientation={game.color} rows={3} value={text} placeholder="What's the idea of the move? (yours, or the course's pasted below)" onChange={(e) => setText(e.target.value)} onBlur={save} />
     </label>
   );
 }
@@ -317,6 +334,12 @@ function VariationForm({ game, draft, you, onChange, onSave, onCancel }: { game:
     ) : (
       <>Why {<b>{compactLine([draft.sans[1]], draft.ply + 1)}</b>} against {other}?</>
     );
+  // Read from the end of the variation, then from the game's move.
+  const ctx = useMemo((): NoteContext => {
+    const at = positionsOf([...game.sans.slice(0, draft.ply), ...draft.sans]);
+    const n = at.length - 1;
+    return { bases: [at[n], at[draft.ply]], basePlies: [n, draft.ply], game: at };
+  }, [game.sans, draft.ply, draft.sans]);
   return (
     <div className="panel col mg-variation-form" style={{ gap: 8 }}>
       <div className="small">
@@ -324,7 +347,7 @@ function VariationForm({ game, draft, you, onChange, onSave, onCancel }: { game:
       </div>
       <div>{question}</div>
       {!needsReply && (
-        <textarea rows={3} value={draft.why} placeholder={side === 'yours' ? 'The game’s move does… this one…' : 'It meets the threat of… and then…'} onChange={(e) => onChange({ ...draft, why: e.target.value })} />
+        <NoteInput ctx={ctx} orientation={game.color} rows={3} value={draft.why} placeholder={side === 'yours' ? 'The game’s move does… this one…' : 'It meets the threat of… and then…'} onChange={(e) => onChange({ ...draft, why: e.target.value })} />
       )}
       <div className="row">
         <button className="primary small" disabled={needsReply} onClick={() => onSave(draft)}>

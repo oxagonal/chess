@@ -10,6 +10,7 @@
  * the note): those notes go on the moves of your line by their numbers (readNumbered).
  * Pure: no DOM, no database.
  */
+import { spaceNote } from './noteMoves';
 import type { Chess } from 'chessops/chess';
 import { glyphsFromNags, moveGlyph, POSITION_GLYPHS, sortGlyphs, toggleGlyph } from './annotations';
 import { playSan, START_KEY, startPos, type Color } from './chess';
@@ -295,7 +296,7 @@ function spaceMoves(word: string): string | undefined {
 
 /**
  * A note as it should read: paragraphs kept, spaces evened out, a move run into the word before it
- * ("with3.Nc3") or into the next move ("1.Nf3Nf62.g3") spaced, and a [link](address) written out.
+ * ("with3.Nc3") or into the next move ("1.Nf3Nf62.g3") spaced, sentences too, and a [link](address) written out.
  */
 export function tidyNote(text: string | undefined): string | undefined {
   if (!text) return undefined;
@@ -318,6 +319,8 @@ export function tidyNote(text: string | undefined): string | undefined {
         })
         .join(' '),
     )
+    // (And the rest that ran together: a sentence and the next, "e7.One"; two moves that look like one, "Ne1b5".)
+    .map(spaceNote)
     .filter(Boolean);
   return paragraphs.join('\n\n') || undefined;
 }

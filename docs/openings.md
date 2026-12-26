@@ -180,7 +180,7 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   note): then the notes go on the board's line by their numbers (a note under White's number with no "3…" after
   it is on Black's move; the last one is on the move of the chapter's side), and if the course's line goes
   further than the board's, it says how many notes wait for their moves: play them on the board and they go on
-  too. Moves run together in a note ("with3.Nc3", "1.Nf3Nf62.g3") are spaced out, and the side lines a note
+  too. Words and moves run together in a note ("with3.Nc3", "1.Nf3Nf62.g3", "e7.One game") are spaced out, and the side lines a note
   mentions (3...Bf5, 3...Bg4 4.Ne5) are links that show them on the board, to check and add if you want them.
   A preview shows it all as a book would; *Add* saves the line into the chapter it belongs in and the notes on
   its moves (in every chapter with the move, after any note already there; your own symbols stay).
@@ -231,6 +231,16 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   position; in a game review, click it to show it on the board (*From your note: … ✕* goes back); elsewhere, tap
   it to keep the small board open. Moves in a variation are a shade lighter. Click the words of a note to edit
   it. In the review's answers, its scoresheet, the builder's notes (scoresheet and inline) and a move's note box.
+  **While you write**, the same moves are marked in the box (underlined): point at one, or tap it on a phone, for the
+  position after it, until you type on (`src/components/NoteInput.tsx`; also in plans, the note menu's comment and a
+  model game's notes). The box grows with what's in it.
+  **A square isn't a move**: in "the knight goes to h6 or e7" and "pressure on f7" the squares stay words, told
+  apart from pawn moves ("White plays h4") by the words around them (`src/lib/squareOrMove.ts`, learned from two free
+  books: docs/architecture.md, *Reading notes*). Words and moves that ran together when they were copied ("or e7.One
+  game", "18.Ne1b5", "Nxe2(10.Be2") are read, and shown, spaced out. A move number also finds its place in any earlier
+  line of the note; a sign or a comment in brackets ("13.Nc3 (N) Nxc3") doesn't end a line; "10.Qf3 (threatens Qxf7#)"
+  is a plan from there; and after a move that isn't possible, the rest of its run stays words instead of being read
+  from the wrong position.
   Chessable's way of writing side lines works too, without brackets: a move number that goes back in the line is
   a try instead of the move there ("3.dxc5 Qa5+ 3...dxc5 4.Qxd8+ Kxd8 4.Nc3": 3...dxc5 instead of 3...Qa5+, 4.Nc3
   instead of 4.Qxd8+), counted from the line's first numbered move. A reply you leave out is filled in when it's

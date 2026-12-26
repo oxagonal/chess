@@ -185,6 +185,31 @@ games, the builder's variation picker, the exercise bar's ⋯ sheet (a puzzle, W
 may scroll sideways only if its CSS sets `overflow-x` (as `.table-wrap` does): one that scrolls only because of its
 `overflow-y` (a phone tab) is reported, which is how the Similar games pane's long rows were missed before. `SHOTS=<folder>` saves a screenshot of each page and view.
 
+## Reading notes (`scripts/notation/`)
+
+The moves in a note are found in the browser, as you type, by the site's own code: `src/lib/noteMoves.ts`, with
+`src/lib/squareOrMove.ts` for whether "h6" is a square or a pawn's move. That second question is answered by the words
+around it: each clue ("to …", "… square", "plays …") has a weight in `src/lib/squareWeights.json` (7 KB), and the sum
+says which. Python learns the weights and checks the whole reader, and never runs on the site:
+
+```
+python3 -m venv <scratch>/venv && <scratch>/venv/bin/pip install chess
+<scratch>/venv/bin/python scripts/notation/notation.py fetch    # the two books, into scripts/notation/corpus/ (not committed)
+<scratch>/venv/bin/python scripts/notation/notation.py train    # writes src/lib/squareWeights.json
+<scratch>/venv/bin/python scripts/notation/notation.py check    # edge cases, answer key, both counts below
+<scratch>/venv/bin/python scripts/notation/notation.py read "e4 e5 Nf3" "A note to try"
+```
+
+- **The books**: Edward Lasker's *Chess and Checkers: the Way to Mastership* (1918, public domain, Project Gutenberg
+  #4913), which writes a pawn's move "P-g6" and a square "g6", so every one comes labeled; and the Wikibook *Chess
+  Opening Theory* (CC BY-SA 4.0), whose page titles give the position each note is on.
+- **Both use the app's code** (`parse.ts` runs it), so what's learned and checked is what the site does.
+- **A note it reads wrong** goes in `edge-cases.json`, in made-up words (never a course's), with how it should read:
+  `train` learns from it, `check` and the app's tests (`src/test/noteEdgeCases.test.ts`) hold it. `labels.json` is the
+  answer key: 358 squares and pawn moves of the Wikibook, picked at random and labeled by hand, never trained on.
+- **Where it stands** (`check`, 2,773 notes): 90% of numbered moves are links, none to another move number; the rest
+  mostly need moves the note leaves out. 95% of squares stay words, 86% of pawn moves are links.
+
 ## Accounts and sync on Cloudflare
 
 The site runs on Cloudflare's Workers Free plan: static files from `dist/`, and a Worker (`worker/index.ts`) for

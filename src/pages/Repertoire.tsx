@@ -1663,6 +1663,8 @@ export function Builder({
       {noteTarget && (
         <RepAnnotationMenu
           target={noteTarget}
+          ctxOf={(m) => noteCtxOf(m, lineTo(m, noteTarget.ply))}
+          orientation={orientation}
           onClose={() => setNoteTarget(null)}
           onDelete={noteTarget.moveId ? () => void removeMove(noteTarget.moveId!, noteTarget.san) : undefined}
         />
@@ -2518,13 +2520,28 @@ function ChooseChapter({ ids, onPick }: { ids: string[]; onPick: (id?: string) =
 type RepAnnotationTarget = AnnotationTarget & { id: string; sources?: string[]; /** The move in the builder's graph (to delete it). */ moveId?: string };
 
 /** The annotation menu for a saved repertoire move: reads the move's latest symbols and note, saves as you go. */
-function RepAnnotationMenu({ target, onClose, onDelete }: { target: RepAnnotationTarget; onClose: () => void; onDelete?: () => void }) {
+function RepAnnotationMenu({
+  target,
+  ctxOf,
+  orientation,
+  onClose,
+  onDelete,
+}: {
+  target: RepAnnotationTarget;
+  ctxOf: (m: RepMove) => NoteContext | undefined;
+  orientation: Color;
+  onClose: () => void;
+  onDelete?: () => void;
+}) {
   const deep = deeperFactor(useSettings().deeperFactor);
   const move = useLiveQuery(() => db.moves.get(target.id), [target.id]);
   if (!move) return null;
+  const ctx = ctxOf(move);
   return (
     <AnnotationMenu
       target={target}
+      ctx={ctx}
+      orientation={orientation}
       annotation={{ glyphs: move.glyphs, comment: move.comment }}
       onChange={(a) => void Promise.all((target.sources ?? [target.id]).map((id) => setMoveAnnotation(id, a)))}
       onClose={onClose}
@@ -2579,7 +2596,7 @@ function RepAnnotationMenu({ target, onClose, onDelete }: { target: RepAnnotatio
           </button>
           {(() => {
             // The note's moves (a course's side note) as side lines of the chapter, with their words as comments.
-            const found = linesInNote(move);
+            const found = linesInNote(move, ctx);
             return (
               found && (
                 <button
@@ -2587,7 +2604,7 @@ function RepAnnotationMenu({ target, onClose, onDelete }: { target: RepAnnotatio
                   title="Add the moves written in this note to the chapter as side lines, each with the words after it as its comment; the note keeps the words before its first move. Your moves in them start out of training."
                   onClick={() => {
                     if (!window.confirm(`Add the ${found.edges.length} moves in this note to the chapter as side lines (not trained), with the words after each as its comment? The note keeps only "${found.lead || '(nothing)'}".`)) return;
-                    void turnNoteIntoLines(move).then(onClose);
+                    void turnNoteIntoLines(move, ctx).then(onClose);
                   }}
                 >
                   ↳ Turn the note's moves into lines ({found.edges.length})

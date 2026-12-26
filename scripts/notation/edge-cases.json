@@ -1,0 +1,101 @@
+{
+  "about": "Notes the app once read wrong, or easily could. In made-up words, never a course's. `reads`: the note as it should show, each move that's a link in [ ], with ~ after a plan for later ([c5~]). The app's tests run every one, and notation.py learns from their squares and pawn moves.",
+  "cases": [
+    {
+      "about": "h6 and e7 are squares, words run into the next sentence, and 18.Ne1b5 is two moves; the game after them links to its end (reported 26 Dec 2026)",
+      "moves": "Nf3 d5 d4 Nf6 Bf4 e6 e3 c5 c3 Nc6 Nbd2 cxd4 exd4 Nh5 Be3 Bd6 Ne5 Nf6 f4 Qb6 Qb3 Ng8",
+      "note": "The plan is to push the knight away with ...f6. The knight can come back to h6 or e7.One game went 12.Bd3 Nh6 13.Qxb6 axb6 14.g3 f6 15.Nef3 Bd7 16.a3 O-O 17.O-O-O Na5 18.Ne1b5 19.Nc2 Nc4, and Black won. 0-1",
+      "reads": "The plan is to push the knight away with [...f6~]. The knight can come back to h6 or e7. One game went [12.Bd3] [Nh6] [13.Qxb6] [axb6] [14.g3] [f6] [15.Nef3] [Bd7] [16.a3] [O-O] [17.O-O-O] [Na5] [18.Ne1] [b5] [19.Nc2] [Nc4], and Black won. 0-1"
+    },
+    {
+      "about": "A run of moves, then one more after words",
+      "moves": "e4 e5 Nf3 Nc6 Bb5 a6",
+      "note": "I expected Bxc6 dxc6 O-O and then f6 holds.",
+      "reads": "I expected [Bxc6] [dxc6] [O-O] and then [f6] holds."
+    },
+    {
+      "about": "Squares in the usual phrases",
+      "moves": "e4 e5 Nf3 Nc6 Bc4",
+      "note": "The bishop on c4 eyes f7 and controls d5. Black has a hole on d4, and the f6 square is free for the knight.",
+      "reads": "The bishop on c4 eyes f7 and controls d5. Black has a hole on d4, and the f6 square is free for the knight."
+    },
+    {
+      "about": "Pawn moves in the usual phrases; what a move prepares comes after it",
+      "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5",
+      "note": "White usually plays c3 here, preparing d4. After d3 the game is slower.",
+      "reads": "White usually plays [c3] here, preparing [d4~]. After [d3] the game is slower."
+    },
+    {
+      "about": "The side the sentence names moves, with Black's move just played",
+      "moves": "e4 e5 Nf3 Nc6 Bc4 Bc5",
+      "note": "Black wants to play d6 and h6.",
+      "reads": "Black wants to play [d6~] and [h6~]."
+    },
+    {
+      "about": "Numbers going back to an earlier line of the note, not only the last one",
+      "moves": "e4 e5 Nf3 Nc6",
+      "note": "3.Bb5 a6 4.Ba4 Nf6 is the main line. 3.Bc4 Bc5 is Italian. Going back, 4.Bxc6 dxc6 is the exchange.",
+      "reads": "[3.Bb5] [a6] [4.Ba4] [Nf6] is the main line. [3.Bc4] [Bc5] is Italian. Going back, [4.Bxc6] [dxc6] is the exchange."
+    },
+    {
+      "about": "An aside in brackets doesn't move the line on",
+      "moves": "e4 e5 Nf3 Nc6",
+      "note": "3.Bb5 Nf6 (heading for the Berlin; 3...a6 is the other move) 4.O-O Nxe4 and White gets the pawn back.",
+      "reads": "[3.Bb5] [Nf6] (heading for the Berlin; [3...a6] is the other move) [4.O-O] [Nxe4] and White gets the pawn back."
+    },
+    {
+      "about": "Black's move after White's number: \"4. ...Nxe4\", \"4. ... Nxe4\"",
+      "moves": "e4 e5 Nf3 Nc6 Bb5 Nf6 O-O",
+      "note": "Now 4. ...Nxe4 takes the pawn. Or 4. ... Bc5 first.",
+      "reads": "Now 4. [...Nxe4] takes the pawn. Or 4. ... [Bc5] first."
+    },
+    {
+      "about": "After a move that isn't possible, the rest of its run isn't read from the wrong position",
+      "moves": "e4 e5 Nf3 Nc6",
+      "note": "They tried 3.Bb5 Qxh2 Nf6 there. Then 5.d4 is wrong.",
+      "reads": "They tried [3.Bb5] Qxh2 Nf6 there. Then 5.d4 is wrong."
+    },
+    {
+      "about": "A number that leaves out the other side's move is a plan, shown as if that side passed",
+      "moves": "d4",
+      "note": "Black can let White play 2.e4 and undermine it later.",
+      "reads": "Black can let White play [2.e4~] and undermine it later."
+    },
+    {
+      "about": "Verdicts and novelty signs stuck to a move",
+      "moves": "e4 e5 Nf3 Nc6 Bb5",
+      "note": "After 3...a6 4.Ba4 Nf6 5.O-O Be7= it's level, and 3...Nf6 4.d3N is new.",
+      "reads": "After [3...a6] [4.Ba4] [Nf6] [5.O-O] [Be7]= it's level, and [3...Nf6] [4.d3]N is new."
+    },
+    {
+      "about": "Moves run into words and into each other",
+      "moves": "e4 e5 Nf3",
+      "note": "He met it with2...Nc63.Bb5a64.Ba4,White is fine.",
+      "reads": "He met it with [2...Nc6] [3.Bb5] [a6] [4.Ba4], White is fine."
+    },
+    {
+      "about": "A sign or a comment in brackets between two moves doesn't end the line",
+      "moves": "e4 e5 Nf3 Nc6",
+      "note": "3.Bb5 a6 4.Bxc6 (N) dxc6 5.O-O (threatens Nxe5) Bg4 6.h3 is the test.",
+      "reads": "[3.Bb5] [a6] [4.Bxc6] (N) [dxc6] [5.O-O] (threatens [Nxe5~]) [Bg4] [6.h3] is the test."
+    },
+    {
+      "about": "A bracket stuck to the move before it",
+      "moves": "e4 e5 Nf3 Nc6",
+      "note": "3.Bc4 Nf6 4.d3 Bc5(4...h6 is slower) 5.O-O d6.",
+      "reads": "[3.Bc4] [Nf6] [4.d3] [Bc5] ([4...h6] is slower) [5.O-O] [d6]."
+    },
+    {
+      "about": "A square that something supports, then a move number that goes on from an earlier line of the note",
+      "moves": "e4 c6 d4",
+      "note": "Black goes 2...d5. As d5 is supported by the c-pawn, 3.exd5 cxd5 costs nothing, so 3.e5 or 3.Nc3 are usual.",
+      "reads": "Black goes [2...d5]. As d5 is supported by the c-pawn, [3.exd5] [cxd5] costs nothing, so [3.e5] or [3.Nc3] are usual."
+    },
+    {
+      "about": "A line you missed is instead of the move you played, not a plan after it",
+      "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d3",
+      "note": "I missed Ng5 d5 exd5 with an attack on f7.",
+      "reads": "I missed [Ng5] [d5] [exd5] with an attack on f7."
+    }
+  ]
+}
