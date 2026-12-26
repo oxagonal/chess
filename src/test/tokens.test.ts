@@ -25,9 +25,10 @@ describe('color tokens', () => {
     expect(contrast('#fff', T['blue-fill'])).toBeGreaterThanOrEqual(3.08);
     // Every text level reads on every panel it sits on.
     for (const level of ['text', 'muted', 'faint']) expect(contrast(T[level], T.panel2)).toBeGreaterThanOrEqual(4.5);
-    // A border is the next surface up.
-    expect(T.border).toBe(T.panel3);
-    expect(T['border-soft']).toBe(T.panel2);
+    // The surfaces rise from a near-black page; a border is a hairline of white that shows on any of them.
+    const steps = ['bg', 'field', 'bg2', 'panel', 'panel2', 'panel3'].map((n) => contrast(T[n], '#000'));
+    expect(steps).toEqual([...steps].sort((a, b) => a - b));
+    expect(T.border).toMatch(/^rgba\(255, 255, 255, /);
   });
 
   it('spreads surfaces and text further apart at a higher contrast', () => {
@@ -55,11 +56,11 @@ describe('color tokens', () => {
     // Muted text reaches 7:1 (WCAG AAA) on panels.
     expect(contrast(high.muted, high.panel)).toBeGreaterThanOrEqual(7);
     expect(contrast(high.panel, high.bg)).toBeGreaterThan(contrast(one.panel, one.bg));
-    // The same green and blue fills (white on them as before), and a border is still the next surface up.
+    // The same green and blue fills (white on them as before), and a hairline is a little stronger.
     expect(high['accent-strong']).toBe(one['accent-strong']);
     expect(high['blue-fill']).toBe(one['blue-fill']);
-    expect(high.border).toBe(high.panel3);
-    expect(high['border-soft']).toBe(high.panel2);
+    const alpha = (v: string) => Number(v.match(/([\d.]+)\)$/)![1]);
+    expect(alpha(high.border)).toBeGreaterThan(alpha(one.border));
   });
 
   it('the pages outside the app use the same colors (the stop page, the page shown when the app fails to start)', () => {

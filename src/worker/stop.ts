@@ -98,7 +98,7 @@ const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 /** The answer as a page: stop or not, why, this session's games and your rule. */
 /** The app's colors (styles.css's tokens, from scripts/gen-tokens.mjs; a test checks they still match). */
-export const STOP_COLORS = { bg: '#121110', panel: '#22201e', border: '#32302e', text: '#edeae5', muted: '#a49f99', good: '#74b95b', bad: '#ea6761' };
+export const STOP_COLORS = { bg: '#090808', panel: '#1c1b19', border: 'rgba(255, 255, 255, 0.13)', text: '#edeae6', muted: '#a49f98', good: '#74b95b', bad: '#ea6761' };
 
 export function stopPage(c: StopCheck, rule: StopRule, failed: string[] = [], now = Date.now()): string {
   const k = STOP_COLORS;
@@ -120,7 +120,7 @@ export function stopPage(c: StopCheck, rule: StopRule, failed: string[] = [], no
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
   background: var(--bg); color: var(--text); font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif; }
-.card { width: min(400px, 100%); background: var(--panel); border-radius: 16px; padding: 24px 22px 22px; text-align: center; }
+.card { width: min(400px, 100%); background: var(--panel); border-radius: 12px; padding: 24px 22px 22px; text-align: center; }
 h1 { margin: 0 0 12px; font-size: 26px; letter-spacing: -0.02em; color: ${stop ? 'var(--bad)' : 'var(--good)'}; }
 .why { margin: 0 0 16px; font-size: 17px; }
 .dots { display: flex; justify-content: center; flex-wrap: wrap; gap: 7px; margin: 4px 0 8px; }

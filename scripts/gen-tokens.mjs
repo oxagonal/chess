@@ -30,10 +30,14 @@ export const INPUT = {
 
 // The rules (the numbers are chosen so that contrast 1 lands on the look the app had before the generator).
 export const RULES = {
-  // Five even lightness steps up from the page color. A border is the next step up from what it sits on.
-  surfaces: { l0: 0.178, step: 0.0333, names: ['bg', 'bg2', 'panel', 'panel2', 'panel3'] },
+  // The surfaces by lightness: a near-black page, gray groups on it (panel), and two steps on those. A field is a
+  // dark box, a touch above the page.
+  surfaces: { bg: 0.137, field: 0.156, bg2: 0.202, panel: 0.223, panel2: 0.254, panel3: 0.291 },
+  // White at a strength, so they show on any surface: a hairline (borders, rows), a field's outline, a plain button and
+  // one pointed at.
+  whites: { border: 0.13, 'border-soft': 0.13, 'field-line': 0.17, fill: 0.09, 'fill-hover': 0.14 },
   // Text levels by WCAG contrast on --panel, the surface most text sits on (faint still gets 4.5:1 on --panel2).
-  text: { text: 13.45, muted: 6.18, faint: 5.07 },
+  text: { text: 14.35, muted: 6.55, faint: 5.36 },
   // A fill carries white text at this ratio: the green buttons' 3.08:1, which the owner accepts.
   fillWhite: 3.08,
   // Above the fill, as OKLCH lightness offsets: the line step (green text, rings) and the soft step (light text).
@@ -46,9 +50,6 @@ export const RULES = {
   statusL: 0.675,
   // Translucent green (rows, chips, rings, board squares): four steps.
   overlay: [0.08, 0.16, 0.28, 0.5],
-  // The Today card: a panel tinted from the green to the blue, its border a green-tinted line, and the page's faint
-  // green glow, as lightness above the surface they sit on (so they lift with the panels at a higher contrast).
-  today: { from: { on: 'panel', dl: 0.019, c: 0.027 }, to: { on: 'panel', dl: 0.003, c: 0.017 }, line: { on: 'panel3', dl: 0.022, c: 0.031 }, glow: { on: 'bg', dl: 0.072, c: 0.023 } },
   // The three thirds (tactics, your games, study): a documented palette, checked with the dataviz validator for
   // all pairs, colorblind readers included, on --panel and --bg. Your games' lighter blue is Plan's; the darker
   // #2d74ca Home used looked the same as the study purple to a deuteranope.
@@ -108,10 +109,8 @@ const rgba = (hexColor, a) => {
 export function generate(contrast = INPUT.contrast) {
   const k = contrast;
   const S = RULES.surfaces;
-  const s = {};
-  S.names.forEach((n, i) => (s[n] = gray(S.l0 + i * S.step * k)));
-  s.border = s.panel3;
-  s['border-soft'] = s.panel2;
+  const s = Object.fromEntries(Object.entries(S).map(([n, l]) => [n, gray(S.bg + (l - S.bg) * k)]));
+  for (const [n, a] of Object.entries(RULES.whites)) s[n] = rgba('#ffffff', Number((a * k).toFixed(3)));
   const t = {};
   for (const [n, target] of Object.entries(RULES.text)) {
     const want = Math.min(1 + (target - 1) * k, C.contrast('#ffffff', s.panel) - 0.01);
@@ -124,14 +123,8 @@ export function generate(contrast = INPUT.contrast) {
   const amber = ramp(warn.h, warn.c);
   const groups = [
     ['White for text on the fills; black for shadows, scrims and masks. The same at any contrast.', { white: '#ffffff', black: '#000000' }],
-    ['Surfaces: even steps up from the page. A border is the next surface up.', s],
+    ['Surfaces: a near-black page, fields, groups and steps on them; hairlines and button fills, white at a strength.', s],
     ['Text, by contrast on --panel.', t],
-    [
-      'The Today card: a panel tinted green to blue, a green-tinted border; the page\'s glow.',
-      Object.fromEntries(
-        Object.entries(RULES.today).map(([n, r]) => [n === 'glow' ? 'glow' : `today-${n}`, C.oklch(C.toOklch(s[r.on]).l + r.dl, r.c, n === 'to' ? INPUT.status.info.h : INPUT.accent.h)]),
-      ),
-    ],
     [
       'The green: a fill for white text (3.08:1), deeper on hover and press; green text and rings; light text; tints.',
       {

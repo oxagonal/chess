@@ -18,6 +18,14 @@ their words if short) in the same commit as the change. A question they haven't 
 - **One green button per screen**, for that screen's next step, **white text on the green** (never dark on green).
   Green that means several things stops meaning "next". A row's button in a list is plain; in the studio a panel's
   `primary` is drawn plain unless it's marked `next-step`.
+- **Near-black pages, flat gray groups** (look A: "i love it way way way more than anything any round did before").
+  Large titles, things that belong together in one group, no borders, glows or gradients. "if apple does almost pure
+  black it's ok if we do it"; an earlier, lighter gray was "too gray".
+- **Corners: 5, 8, 12 and nothing rounder** ("a lot of them seem a little too rounded? or maybe there's different
+  radii"; groups went "down to 12 px"). No pills: a label has the small corner. No circle buttons in the builder.
+- **Boxes you type or pick in are dark, with an outline** ("i also miss the dark text box and picker").
+- **The move list keeps its shading**: side lines and numbers a step above the rows ("only black on move list is hard
+  to read").
 - **Blue for what's picked or on** (`--blue-fill` with white: a segmented choice, a switch, a tick box, the question
   you're on, whose turn it is), the same blue as the move you're on. Green stays for the next button, and for done and
   right as text, a tint or a ring. The builder's own controls keep their green.
@@ -33,8 +41,9 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Evaluations from White's side** everywhere, in text and color (+ White is better, even for Black's games).
 - **Plain words**: say what happens ("Check my line"), no jargon, few em dashes, American spelling.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make
-  me learn"); in a review Stockfish stays hidden until they've answered, and
-  their better move is **sealed** in the signed envelope until they open it (one extra tap on purpose, at every mistake). Stockfish opens by itself where it does today.
+  me learn"); in a review Stockfish stays hidden until they've answered, and their better move
+  is **sealed** in the signed envelope until they open it (one extra tap on purpose, at every mistake). Stockfish
+  opens by itself where it does today.
 - **Several first moves written on a puzzle: they choose which one is their answer** ("make me choose which one i think
   is right"), so they can keep the moves they dropped. It asks whenever there are several, so it never hints.
 - **After a better move on their own slip, they look for what the other side had** (their tactic), not scored.
@@ -53,11 +62,11 @@ their words if short) in the same commit as the change. A question they haven't 
    step; default plain; `ghost` for quiet ones; `small`), `Chip` (a label does nothing; a link has `href`/`onClick`
    and ends in ›; a status has a `tone`), `PageHeader`, `MoreMenu`, `Empty`. Exercises use `ExerciseFrame`.
 2. **An existing class or element** next to the thing you're changing (search src/styles.css first; add rules beside
-   related ones, never reformat the file). `h2` is a panel's title; `h3` is already the caps label (a section's or a
+   related ones, never reformat the file). `h2` is a panel's title; `h3` is already the small label (a section's or a
    field's name); `.muted`/`.small` for secondary text; `.row`/`.col` for layout.
 3. **Tokens only** in new CSS: color tokens (surfaces `--bg`…`--panel3`, text `--text`/`--muted`/`--faint`, tints
-   `--good-bg` etc., grays `--gray-NN`, `--white`/`--black`), sizes `--fs-*`, weights `--fw-*`, caps labels
-   `--caps-*`, spacing `--sp-*`, radii `--radius-*`, shadows `--shadow-*`/`--ring-*`. A tint or alpha of a token is
+   `--good-bg` etc., grays `--gray-NN`, `--white`/`--black`), sizes `--fs-*`, weights `--fw-*`, small labels
+   `--label-*`, spacing `--sp-*`, radii `--radius-*`, shadows `--shadow-*`/`--ring-*`. A tint or alpha of a token is
    `color-mix(in oklab, var(--bad) 28%, var(--bg))` or `color-mix(in srgb, var(--black) 45%, transparent)`.
    Read the current values in the token blocks at the top of src/styles.css.
 4. **A new token only through its script**, never by hand in styles.css: a color goes into `INPUT`/`RULES` in

@@ -12,10 +12,10 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { FONT_SIZES, RADII, SPACES, declarations, frozen, parts, scaleBlock, scaleBlockIn, snap } from './style-scales.mjs';
 
-export const FILES = ['../src/styles.css', '../src/components/VideoFinder.css'].map((f) => new URL(f, import.meta.url));
+export const FILES = ['../src/styles.css', '../src/look.css', '../src/components/VideoFinder.css'].map((f) => new URL(f, import.meta.url));
 
 // Weights halfway between two roles go by what the text is. 600 and 700 are headings, names and moves (650) unless
-// listed here; caps labels get the caps weight.
+// listed here; small labels get their own.
 const CONTROL_600 = /\.nav a|\.tabs button|\.settings-tab|\.ex-g-filter \.chip|\.lm-crumb|\.fb-back/;
 const NUMBER_700 = /\.badge$|\.yo-stat b|\.sq-label|\.results-bar|\.mg-result|\.map-row-ready|\.fw-num|\.strip-clock|\.mat-plus|\.ic-count|\.review-timer|\.day-ring text|\.gsq|\.rp-mark|\.eg-clock|\.ex-g-result|\.wb-big|\.wb-today-big|\.plan-day i/;
 function weightFor(n, selector) {
@@ -65,7 +65,7 @@ const PX = /^(-?)(\d*\.?\d+)px$/;
 const SPACING = /^(padding|margin|gap|row-gap|column-gap)(-(top|right|bottom|left|inline|block|inline-start|inline-end|block-start|block-end))?$/;
 const RADIUS = /^border(-(top|bottom)-(left|right))?-radius$/;
 
-/** One declaration's new value, or null to leave it. caps: the rule is a caps label. */
+/** One declaration's new value, or null to leave it. caps: the rule is a label in capitals (none now: it becomes a small label). */
 // The old names of what are now scale tokens, with the same values.
 const RENAMED = { 'var(--radius-sm)': 'var(--radius-8)', 'var(--radius)': 'var(--radius-12)', 'var(--shadow)': 'var(--shadow-panel)' };
 
@@ -78,15 +78,14 @@ export function rewrite(d, caps) {
   }
   if (prop === 'font-size') {
     const m = value.match(PX);
-    if (caps && (m || value.startsWith('var(--fs-'))) return 'var(--caps-size)';
+    if (caps && (m || value.startsWith('var(--fs-'))) return 'var(--label-size)';
     if (!m) return null;
     return `var(--fs-${snap(Number(m[2]), FONT_SIZES)})`;
   }
   if (prop === 'font-weight') {
     if (!/^\d+$/.test(value)) return null;
-    return caps ? 'var(--caps-weight)' : `var(--fw-${weightFor(Number(value), selector)})`;
+    return caps ? 'var(--label-weight)' : `var(--fw-${weightFor(Number(value), selector)})`;
   }
-  if (prop === 'letter-spacing' && caps) return 'var(--caps-tracking)';
   if (RADIUS.test(prop)) {
     const ps = parts(value);
     let s = value;

@@ -85,7 +85,7 @@ describe('style lint', () => {
 
   it('font sizes on the type scale', () => {
     const ok = (v: string) => {
-      if (/^var\(--(fs-\d+|caps-size)\)$/.test(v) || /^(0|inherit|initial|unset|smaller|larger)$/.test(v) || /^[\d.]+(em|rem|%)$/.test(v)) return true;
+      if (/^var\(--(fs-\d+|label-size)\)$/.test(v) || /^(0|inherit|initial|unset|smaller|larger)$/.test(v) || /^[\d.]+(em|rem|%)$/.test(v)) return true;
       // A size that follows the box (max(10px, 2.3cqw)): its px on the scale.
       if (/^(max|min|clamp)\(/.test(v)) return [...v.matchAll(/([\d.]+)px/g)].every((m) => FONT_SIZES.includes(Number(m[1])));
       const m = v.match(PX);
@@ -96,14 +96,22 @@ describe('style lint', () => {
     expect(offenders((d) => d.prop === 'font' && /\b[\d.]+px\b/.test(d.value) && !FONT_SIZES.includes(Number(d.value.match(/([\d.]+)px/)![1])))).toEqual([]);
   });
 
-  it('font weights on the scale (400, 550, 650, 750, and the caps label)', () => {
-    const ok = (v: string) => /^var\(--(fw-(text|control|heading|strong)|caps-weight)\)$/.test(v) || /^(inherit|normal)$/.test(v) || Object.values(WEIGHTS).includes(Number(v));
+  it('font weights on the scale (400, 550, 650, 750, and the small label)', () => {
+    const ok = (v: string) => /^var\(--(fw-(text|control|heading|strong)|label-weight)\)$/.test(v) || /^(inherit|normal)$/.test(v) || Object.values(WEIGHTS).includes(Number(v));
     expect(offenders((d) => d.prop === 'font-weight' && !ok(d.value))).toEqual([]);
   });
 
-  it('radii on the scale (4, 6, 8, 12, 16, a pill, or a share of the size)', () => {
+  it('radii on the scale (5, 8, 10, 12, a pill, or a share of the size)', () => {
     const ok = (p: string) => p === '0' || /^var\(--radius-(\d+|pill)\)$/.test(p) || /%$/.test(p) || /^[\d.]+em$/.test(p) || (PX.test(p) && [...RADII, 999].includes(Number(p.match(PX)![2])));
     expect(offenders((d) => /^border(-(top|bottom)-(left|right))?-radius$/.test(d.prop) && parts(d.value).some((p) => !ok(p.text)))).toEqual([]);
+  });
+
+  it("no -webkit-backdrop-filter (the build adds it, and drops the plain one when both are written: Chrome's bars lost their blur)", () => {
+    expect(offenders((d) => d.prop === '-webkit-backdrop-filter')).toEqual([]);
+  });
+
+  it('labels in plain case (no capitals)', () => {
+    expect(offenders((d) => d.prop === 'text-transform' && d.value === 'uppercase')).toEqual([]);
   });
 
   it('spacing on the scale (paddings, margins and gaps up to 32px; 0 and a 1px nudge besides)', () => {

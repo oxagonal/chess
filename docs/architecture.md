@@ -59,6 +59,7 @@ src/
                   /api/account/…) and the shared YouTube key (/api/yt/…: ytProxy.ts, the Lichess sign-in
                   check ytAuth.ts, the daily budget ytBudget.ts)
   App.tsx         tab registry + hash router
+  look.css        the look on top of the parts: groups, titles, corners, bars (after styles.css)
   styles.css      every style; its first blocks are the color tokens and the Higher contrast set, written by
                   scripts/gen-tokens.mjs, then the scale tokens, written by scripts/scale-codemod.mjs (below)
 ```
@@ -92,16 +93,24 @@ would plug into that viewer or a new `review` tab.
 - **Higher contrast** (Settings → Board, `highContrast`, synced): `src/lib/contrast.ts` sets `data-contrast="high"`
   on `<html>` and remembers it on the device, so a page starts in it before the settings load. Anything drawn from
   tokens follows it; a color written by hand wouldn't, which is one reason the lint below forbids them.
+- **The look: gray groups on a near-black page** (look A, December 26). A page is `--bg` (#090808); what belongs
+  together sits on one flat gray (`--panel`), with no border, shadow or gradient, and its rows are split by a
+  hairline. A box you type or pick in is darker than its group (`--field`) with a thin outline, so it never looks
+  like a button; a plain button is white at 9% (`--fill`). Titles are large, small labels are gray and in plain
+  case. Corners come in three sizes: 5 for labels, 8 for buttons and fields, 12 for groups (10 for the track joined
+  buttons sit in), drawn as continuous curves where the browser can. `src/look.css`, loaded after `styles.css`,
+  holds what the look changes on the parts and pages; the base rules are in `styles.css`.
 - **Green is the next step, blue is where you are.** The solid green is the one next button (and, as text, a tint or a
   tick: done and right). What's picked or on is `--blue-fill` with white: a segmented choice, a chosen chip, a tick
   box, Stockfish's switch, the question you're on, whose clock is running, the move you're on. The opening builder's
   own controls keep their green.
-- **Use the tokens, not new hex values:** surfaces `--bg` to `--panel3` (a border is the next surface up), text
+- **Use the tokens, not new hex values:** surfaces `--bg`, `--field`, `--bg2`, `--panel` to `--panel3`; hairlines `--border` and `--field-line` and button
+  fills `--fill`, `--fill-hover` (white at a strength, so they show on any surface); text
   `--text`, `--muted`, `--faint`; tinted boxes and chips `--good-bg`/`--good-border`, `--bad-bg`/`--bad-border`/
   `--bad-soft`, `--info-bg`/`--info-border`, `--warn-bg`/`--warn-border`/`--warn-soft`; translucent green in four
   strengths `--accent-a1` to `--accent-a4`; white and black `--white`, `--black` (text on fills; shadows, scrims,
   masks); grays between the surfaces and the text, named by lightness, `--gray-34` to `--gray-90` (strokes,
-  swatches, legends); the Today card `--today-from`, `--today-to`, `--today-line` and the page's `--glow`; the three
+  swatches, legends); the three
   thirds `--third-tactics`, `--third-games`, `--third-study`; charts `--chart-1` to `--chart-8`; and fixed colors
   with a meaning of their own: move glyphs `--glyph-*`, the Repertoire views `--v-memory`/`--v-coverage`/
   `--v-results`, tags for panes, sources and kinds `--tag-gold`/`--tag-sky`/`--tag-coral`/`--tag-violet`, a board
@@ -111,22 +120,23 @@ would plug into that viewer or a new `review` tab.
   three: never cycle more hues.
 - **Scales.** `scripts/style-scales.mjs` holds them; they're tokens in `src/styles.css` between `/* scales:start`
   and `/* scales:end */`:
-  - type, 13 sizes: `--fs-10` · 11 · 12 · 13 · 14 · 15 · 16 · 18 · 20 · 22 · 24 · 30 · `--fs-40`;
+  - type, 15 sizes: `--fs-10` · 11 · 12 · 13 · 14 · 15 · 16 · 17 · 18 · 20 · 22 · 24 · 30 · 34 · `--fs-40` (a
+    page's title is 30, on a phone 34);
   - weights: `--fw-text` 400, `--fw-control` 550 (plain buttons, tabs), `--fw-heading` 650 (headings, filled
     buttons, moves), `--fw-strong` 750 (numbers, big titles);
-  - one caps label (a section's or a field's name, a table's column heads): `--caps-size` 11px, `--caps-weight`
-    600, `--caps-tracking` .07em, with `text-transform: uppercase`;
+  - one small label (a section's or a field's name, a table's column heads): `--label-size` 13px, `--label-weight`
+    600, gray, never in capitals;
   - spacing for paddings, margins and gaps: `--sp-2` · 4 · 6 · 8 · 10 · 12 · 16 · 20 · 24 · 32 · `--sp-48` (0 and
     a 1px nudge besides; past 32px a size is layout, not spacing);
-  - radii: `--radius-4` (marks, bars) · `--radius-6` · `--radius-8` (buttons, fields) · `--radius-12` (panels) ·
-    `--radius-16` (the Today card) · `--radius-pill`, or a percentage;
-  - shadows: `--shadow-panel`, `--shadow-raised` (a board), `--shadow-float` (menus, popovers, sheets, toasts),
+  - radii: `--radius-5` (labels, marks) · `--radius-8` (buttons, fields) · `--radius-10` (a track of joined buttons) ·
+    `--radius-12` (groups) · `--radius-pill` (circles and bars, never a label), or a percentage;
+  - shadows: `--shadow-panel` (none), `--shadow-raised` (a board), `--shadow-float` (menus, popovers, sheets, toasts),
     `--ring-focus` (a field with the keyboard's focus), `--ring-right` (the right move's green ring round the board).
 
   `node scripts/scale-codemod.mjs` writes the scale block from style-scales.mjs and snaps every declaration to the
   scales (a size halfway goes up, 12.5px to 13px; spacing and radii halfway go to the coarser grid, 14px to 16, 18px
-  to 16); run it after changing a scale (on-scale CSS comes out the same). It put the stylesheets on the scales: 29
-  font sizes became 13, 10 weights 4 and the caps label, 30 paddings 11, 16 radii 6, and the drop shadows 3.
+  to 16); run it after changing a scale (on-scale CSS comes out the same). It put the stylesheets on the
+  scales in the first place (29 font sizes, 30 paddings and 16 radii before it).
 - **The opening builder's controls stay exactly as they are** (the owner asked for it): the move strip, Stockfish's
   switch, gear and lines, the pane tabs, the board pane's buttons, the top row and its overview sheet, the Moves and
   Explorer panes' controls, and the plain buttons, small buttons, badges and pills they're made of keep their sizes,
@@ -134,7 +144,7 @@ would plug into that viewer or a new `review` tab.
   the codemod leaves them alone and the lint lets them be.
 - **The lint** (`src/test/styleLint.test.ts`, in `npm test`) reads every stylesheet under `src/` and fails, listing
   each declaration with its line, on: a raw color (hex, `rgb()`/`hsl()` and the like, or a color's name) outside the
-  generated blocks; a font size, weight, radius or spacing value off the scales; and a scale block that doesn't match
+  generated blocks; a font size, weight, radius or spacing value off the scales; a label in capitals; and a scale block that doesn't match
   style-scales.mjs. What may stay off them is its `ALLOW` list (empty) and the builder's controls above.
 - **Chips and buttons** (`src/components/ui.tsx`). `Chip` has three kinds told apart at a glance: a label (only
   text: no hover, it does nothing), a link (`href` or `onClick`: it ends in a › and lights up under the pointer,
@@ -144,7 +154,7 @@ would plug into that viewer or a new `review` tab.
   (`primary`, `ghost`, `chip`) looks the same.
 - **One green per screen.** A filled green button (`primary`) is the next step on that screen, and there is at most
   one. A second choice is the plain button, and so is every row's button in a list (at most the first one to do is
-  green). Selected toggles (left or right thumb, Plan's Today and Month) aren't buttons and keep their green, and
+  green). Selected toggles (left or right thumb, Plan's Today and Month) are blue, and
   "Copied" is a tint, not a fill. Where several panels show at once (the computer's builder and game review), a
   panel's own `primary` button is drawn plain unless it's marked `next-step`: the board's Add line, Next gap and
   Continue, and the review's Done reviewing. In the builder the green goes to Add line while there's something to add,

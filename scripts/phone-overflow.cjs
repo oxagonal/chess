@@ -211,7 +211,7 @@ if (require.main === module) (async () => {
   for (const v of views(seeded).filter((v) => !ONLY || v.name.includes(ONLY))) {
     let problem = '';
     try {
-      if (v.go) {
+      if (v.go !== undefined) {
         await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
         await page.waitForTimeout(1500);
       }

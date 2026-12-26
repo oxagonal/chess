@@ -1,0 +1,201 @@
+/*
+ * The look on top of the parts (styles.css): near-black pages with flat gray groups on them, hairlines instead of
+ * borders, larger titles, dark fields, and the corners' curve. Loaded after styles.css, so a rule here wins over the
+ * part's own at equal weight. Colors, sizes and radii are tokens, as everywhere (scripts/gen-tokens.mjs,
+ * scripts/style-scales.mjs). The opening builder's controls keep their own shape and color.
+ */
+
+/* Continuous corners, where the browser draws them. --k stretches a radius the way Apple's does: its curve starts about
+   1.53 times the radius from the corner, and superellipse(1.7) at that size cuts the corner at the same depth as a
+   circle of the plain radius. Elsewhere --k stays 1: ordinary round corners of the same radius. */
+@supports (corner-shape: squircle) {
+  :root { --k: 1.53; }
+  *, *::before, *::after { corner-shape: superellipse(1.7); }
+  /* Circles and bars stay what they are, and nothing on the board changes. */
+  .cg-wrap, .cg-wrap *, .nav .badge, .sync-dot, .progress, .progress > div, .run-lives > span, .promo-btn, .move-badge, .gs-check, .fw-num,
+  .explorer-cols.marked::after, .scout-as-dot, .strip-dot, .spinner, button.engine-switch, button.engine-switch > span, .today-dot,
+  .today-check, .today-board-check, td .alt-count::before, .alt-dot, .score-icon, .todo-dot, .dd-dot, .dd-legend i, .lm-key, .plan-day i,
+  .yt-channel img, input[type='checkbox'], input[type='checkbox']::before { corner-shape: round; }
+}
+:root {
+  /* A hairline: half a point where the screen can draw it. */
+  --hl: .5px;
+  /* What floats over the page (the top bar, the tab bar, menus): the page's gray, see-through, with what's behind it dimmed.
+     (backdrop-filter alone: the build adds Safari's -webkit- one, and drops this one when both are written.) */
+  --bar: color-mix(in srgb, var(--bg2) 82%, transparent);
+  --bar-behind: blur(12px) saturate(1.2) brightness(.6);
+  /* The chosen one of a row of tabs: raised off its track. (A choice between answers is blue: .segmented.) */
+  --raised: var(--gray-40);
+}
+@media (max-resolution: 1.4dppx) { :root { --hl: 1px; } }
+
+/* The studios and the exercises keep their letter spacing, so no control there moves. */
+.studio, .phone-studio, .frame-page, .puzzles { letter-spacing: normal; }
+.studio h1, .phone-studio h1 { letter-spacing: -0.01em; font-weight: var(--fw-heading); }
+.explorer table.data th { font-size: var(--fs-12); line-height: 16.5px; }
+
+/* ---- groups ---- */
+.panel + .panel { margin-top: var(--sp-20); }
+.col > .panel + .panel { margin-top: var(--sp-8); }
+.games-work > .panel + .panel { margin-top: 0; }
+.games-paths { padding-top: var(--sp-6); padding-bottom: var(--sp-6); }
+.grid2, .grid3, .study-cards { gap: var(--sp-16); }
+.quick-review { background: var(--fill); border: 0; border-radius: var(--radius-8); }
+.chip { background: var(--fill); border-color: transparent; }
+.badge:not(.nav .badge), .pill { border-radius: var(--radius-5); }
+button.ghost, button.linklike { background: transparent; }
+
+/* Rows: a hairline between them, inside the group. */
+.topbar { border-bottom-width: var(--hl); }
+.yo-part + .yo-part, .gp-row + .gp-row, .rp-session, .review-picks .rp-session, table.data th, table.data td, .list-item, .fb-sec + .fb-sec,
+.settings-more, .usage, .plan-slots li, .plan-recent li, .lookback-weeks li, .recent-games { border-width: 0; }
+.gp-row + .gp-row, .review-picks .rp-session, .fb-sec + .fb-sec, .settings-more, .plan-slots li + li, .plan-recent li + li,
+.lookback-weeks li + li, .recent-games { border-top: var(--hl) solid var(--border); }
+table.data th, table.data td, .list-item, .usage { border-bottom: var(--hl) solid var(--border); }
+table.data tbody tr:last-child td, .list-item:last-child { border-bottom: 0; }
+table.data tbody tr:hover td { background: transparent; }
+table.data tr.clickable:hover td { background: color-mix(in srgb, var(--white) 4%, transparent); }
+.recent-games thead th { background: var(--panel); border-bottom: 0; line-height: 18px; height: 36px; padding-top: 0; padding-bottom: 0; }
+.recent-games tbody tr:first-child td { background-image: linear-gradient(var(--border), var(--border)); background-size: 100% var(--hl); background-repeat: no-repeat; background-position: 0 1px; }
+.studio-inner > .explorer thead th { background: var(--panel); }
+
+/* Links are tinted, not underlined. */
+.today-choices a, .study-card-links a { color: var(--accent2); text-decoration: none; }
+
+/* ---- joined buttons: a gray track, the chosen one's corner nested in the track's (10 - 2 = 8) ---- */
+.segmented, .seg, .settings-jump, .src-tabs, .ps-tabs, .ex-view { background: var(--fill); border: 1px solid transparent; border-radius: var(--radius-10); }
+.segmented { padding: 1px; }
+.settings-jump { padding: var(--sp-2); gap: 0; }
+.segmented button, .segmented button.small, .seg button { background: transparent; border-radius: var(--radius-8); font-weight: var(--fw-control); color: var(--text); }
+.segmented button + button { border-left: 0; }
+.segmented button.active, .segmented button.active:hover:not(:disabled) { background: var(--blue-fill); color: var(--white); }
+.settings-tab, .ps-tabs button, .ex-view button { border-radius: var(--radius-8); }
+.today-time-pick .segmented button.active, .today-time-pick .segmented button.active:hover:not(:disabled),
+.seg button.active, .settings-tab.active, button.src-tab.active, button.src-tab.active:hover:not(:disabled), .ex-view button.active,
+.ex-view button.active:hover:not(:disabled), .ps-tabs button.active, .ps-tabs button.active:hover:not(:disabled) {
+  background: var(--raised); color: var(--white); box-shadow: 0 2px 6px color-mix(in srgb, var(--black) 30%, transparent);
+}
+
+/* ---- the bars and what floats ---- */
+@media (min-width: 701px) {
+  .topbar { background: var(--bar); backdrop-filter: var(--bar-behind); }
+  .nav a:hover { background: color-mix(in srgb, var(--white) 6%, transparent); }
+  .nav a.active { background: var(--fill-hover); }
+  .nav a.active::after { display: none; }
+  .page-head h1 { font-size: var(--fs-30); line-height: 1.15; }
+}
+.menu-pop, .studio-menu, .columns-pop, .fb-pop {
+  background: color-mix(in srgb, var(--panel3) 86%, transparent); backdrop-filter: var(--bar-behind);
+  border: 0; border-radius: var(--radius-12); padding: var(--sp-6); box-shadow: 0 0 0 .5px var(--border), var(--shadow-float);
+}
+.fb-pop { padding: var(--sp-12) var(--sp-16); }
+.menu-pop .muted, .studio-menu .muted, .fb-pop .muted { color: var(--gray-79); }
+.menu-pop button, .studio-menu button { background: transparent; border-radius: var(--radius-8); font-weight: var(--fw-control); }
+
+/* ---- Home: Today is a title on the page, its three parts a group ---- */
+.hero.today-card { background: none; padding: 0; }
+.today-card .today-head h1 { font-size: var(--fs-30); line-height: 1.15; margin: 0; }
+.today-row, .today-row.current { background: var(--panel); box-shadow: none; border-radius: var(--radius-12); padding: var(--sp-12); }
+.today-board { box-shadow: none; }
+.today-title b { font-size: var(--fs-17); }
+.today-bar, .wb-bar, .str-bar { background: var(--fill); }
+.your-openings { background: none; padding: 0; gap: var(--sp-12); }
+.your-openings > .yo-title { padding: 0; }
+.yo-part, .yo-part + .yo-part { background: var(--panel); border-radius: var(--radius-12); padding: var(--sp-12) var(--sp-16); }
+.yo-stat { background: var(--fill); border-radius: var(--radius-8); }
+.yo-stat b { font-size: var(--fs-20); }
+.week-dot { background: var(--fill); }
+.week-dot.future { box-shadow: none; background: color-mix(in srgb, var(--white) 4%, transparent); }
+.study-card-title { font-size: var(--fs-17); }
+
+/* ---- Plan and Settings: the group's name above it, its rows inside, its small print under it ---- */
+.stop-rule { background: none; padding: 0; gap: var(--sp-8); }
+.stop-rule > h3 { padding: 0 var(--sp-16); margin: 0; }
+.stop-rule > .row, .stop-rule > .while-playing { background: var(--panel); border-radius: var(--radius-12); padding: 0 var(--sp-16); margin: 0; gap: 0 !important; }
+.stop-rule > p { padding: 0 var(--sp-16); margin: 0; }
+.stop-rule > .row > *, .stop-rule > .while-playing > * { width: 100%; min-height: 48px; padding: var(--sp-6) 0; }
+.stop-rule > .row > * + *, .stop-rule > .while-playing > * + * { border-top: var(--hl) solid var(--border); }
+.stop-rule > .while-playing > * + * { min-height: 0; padding: var(--sp-12) 0; }
+.stop-rule .inline-field { color: var(--text); font-size: var(--fs-15); }
+.stop-rule .inline-field input { height: 36px; min-height: 0; text-align: center; padding: var(--sp-4) var(--sp-8); }
+@media (min-width: 701px) { .stop-rule > .row, .stop-rule > .while-playing { max-width: 640px; } }
+
+.settings-page > .panel { background: none; padding: 0; gap: var(--sp-8); }
+.settings-page > .panel + .panel { margin-top: var(--sp-24); }
+.settings-page > .panel > h2 { padding: 0 var(--sp-16); margin: 0; }
+.settings-page h3 { padding: 0 var(--sp-16); margin: var(--sp-10) 0 0; }
+.settings-page > .panel p, .settings-page > .panel > .muted.small { padding: 0 var(--sp-16); margin: 0; }
+.settings-page > .panel > .col { gap: var(--sp-8); }
+.settings-page > .panel > .row, .settings-page > .panel > .col > .row, .settings-page > .panel > label.field, .settings-page > .panel > label.check,
+.settings-page > .panel > .col > label.field, .settings-page > .panel > .col > label.check { background: var(--panel); border-radius: var(--radius-12); padding: var(--sp-10) var(--sp-16); margin: 0; }
+.settings-page > .panel > label.check, .settings-page > .panel > .col > label.check { width: 100%; }
+.settings-page .row > h3 { padding: 0; margin: 0; }
+.settings-page > .panel > .settings-more, .settings-page > .panel > .col > .settings-more, .settings-page > .panel > details:not(.row) { padding-left: var(--sp-16); padding-right: var(--sp-16); }
+/* A line and its button: the button at the end of the row. */
+.settings-page .row:has(> span:first-child + button:last-child) { flex-wrap: nowrap; }
+.settings-page .row > span:first-child:has(+ button:last-child) { flex: 1; min-width: 0; }
+/* A button alone in its row is the row: tinted text. */
+.settings-page > .panel > .col > .row:has(> button:only-child:not(.primary, .danger)) { padding-top: var(--sp-4); padding-bottom: var(--sp-4); }
+.settings-page > .panel > .col > .row > button:only-child:not(.primary, .danger) { background: none; color: var(--accent2); width: 100%; justify-content: flex-start; padding-left: 0; font-weight: var(--fw-control); }
+
+/* Switches for what's on or off, the label first. */
+.settings-page label.check, .stop-rule label.check { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; gap: var(--sp-12); font-size: var(--fs-15); font-weight: var(--fw-text); color: var(--text); }
+.settings-page label.check > *:not(input), .stop-rule label.check > *:not(input) { flex: 1; font-weight: var(--fw-text); }
+.settings-page label.check > input[type='checkbox'], .stop-rule label.check > input[type='checkbox'] {
+  position: relative; display: block; flex: none; width: 51px; height: 31px; margin: 0; border: 0; border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--white) 18%, transparent); transition: background .2s;
+}
+.settings-page label.check > input[type='checkbox']::before, .stop-rule label.check > input[type='checkbox']::before {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: var(--white);
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--black) 30%, transparent); transition: left .2s;
+}
+.settings-page label.check > input[type='checkbox']:checked, .stop-rule label.check > input[type='checkbox']:checked { background: var(--blue-fill); }
+.settings-page label.check > input[type='checkbox']:checked::before, .stop-rule label.check > input[type='checkbox']:checked::before { left: 22px; }
+
+/* ---- an exercise: names as plain text beside the board, a flat sheet with its button nested in its corners ---- */
+.player-strip, .player-strip.to-move { background: transparent; box-shadow: none; border-radius: 0; position: relative; }
+.player-strip.to-move::before { content: ''; position: absolute; left: 0; top: 5px; bottom: 5px; width: 3px; border-radius: var(--radius-pill); background: var(--blue-fill); }
+.fs-sheet { background: var(--panel); border: 0; }
+.fs-say, .fs-say.info, .fs-say.good, .fs-say.bad, .fs-say.hint { box-shadow: none; padding-left: var(--sp-12); border-radius: var(--radius-8); }
+.fb-back, .fb-gear { background: transparent; border-color: transparent; }
+
+/* ---- the studio: panes as groups, the open tab told by its brighter name ---- */
+.studio-dock .dv-groupview { position: relative; border-radius: 0; }
+/* (The gap between panes is painted over their edges, so nothing inside them moves.) */
+.studio-dock .dv-groupview::after { content: ''; position: absolute; inset: 3px; border-radius: var(--radius-12); box-shadow: 0 0 0 24px var(--bg); pointer-events: none; z-index: 5; }
+.dv-tab.dv-active-tab .pane-tab { box-shadow: none; }
+/* The move list: side lines and the numbers share one shade, a clear step above the rows. */
+.studio .ml-sides, .studio .ml-num { background: var(--panel2); }
+.phone-studio .ml-sides, .phone-studio .ml-num { background: var(--bg2); }
+/* The builder's controls in the same three corners. */
+.strip-btn, .mstrip .ms-bar, .mstrip.v, .bp-btn, .pos-btn, .bp-steps > button { border-radius: var(--radius-8); }
+
+/* ---- a phone ---- */
+@media (max-width: 700px) {
+  .main:not(:has(.frame-bar, .frame-page, .phone-studio)) { padding-top: var(--sp-8); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
+  /* A 34 title, 22 for a section, 16 for text, 13 for small print. The exercises keep theirs, so no board moves. */
+  .page-head h1, .today-card .today-head h1 { font-size: var(--fs-34); line-height: 41px; letter-spacing: -0.026em; }
+  .home, .study-page, .plan-page, .settings-page, .main > .col:has(> .games-head) { font-size: var(--fs-16); line-height: 1.4; }
+  :is(.home, .study-page, .plan-page, .settings-page, .games-head, .games-work) .small { font-size: var(--fs-13); line-height: 18px; }
+  .page-sub { font-size: var(--fs-15); line-height: 20px; }
+  .home h2, .plan-page h2, .settings-page h2, .recent-head h2 { font-size: var(--fs-22); line-height: 28px; }
+  .home :is(.yo-name, .week-head b), .your-plan-line, .gp-text > b, .study-card-title { font-size: var(--fs-17); line-height: 22px; }
+  :is(.home, .study-page, .plan-page, .settings-page, .games-head, .games-work) :is(button, .btn):not(.small, .linklike) { font-size: var(--fs-16); }
+  .today-caption { font-size: var(--fs-15); line-height: 19px; }
+  .games-search-row > .gf-toggle { font-size: var(--fs-16); min-height: 40px; padding: 0 var(--sp-16); }
+  .home .today-detail.small { line-height: 16px; }
+
+  .topbar .nav { background: var(--bar); backdrop-filter: var(--bar-behind); border-top: var(--hl) solid var(--border); }
+
+  /* Today's parts as one list: a row each, a hairline between, starting where the words start. */
+  .today-card { gap: var(--sp-12); }
+  .today-rows { background: var(--panel); border-radius: var(--radius-12); overflow: hidden; gap: 0; }
+  .today-row, .today-row.current { background: none; border-radius: 0; position: relative; }
+  .today-row + .today-row::before { content: ''; position: absolute; top: 0; right: 0; left: 148px; height: var(--hl); background: var(--border); }
+  .today-go { min-height: 50px; font-size: var(--fs-17); }
+
+  .fs-sheet { border-radius: var(--radius-12); }
+  .fs-sheet > .fs-main > button, .fs-sheet > .fs-main > .btn { border-radius: var(--radius-8); font-size: var(--fs-16); }
+  .fs-sheet > .fs-body { padding: var(--sp-12) var(--sp-12) var(--sp-8); }
+  .fb-back, .fb-more { background: none; }
+}

@@ -3,7 +3,7 @@ export const FONT_SIZES: number[];
 export const WEIGHTS: Record<'text' | 'control' | 'heading' | 'strong', number>;
 export const SPACES: number[];
 export const RADII: number[];
-export const CAPS: { size: number; weight: number; tracking: string };
+export const LABEL: { size: number; weight: number };
 export const SHADOWS: Record<string, string>;
 export function scaleBlock(): string;
 export function scaleBlockIn(css: string): string | null;

@@ -8,7 +8,7 @@
 .vf-thumb-link { position: relative; display: block; line-height: 0; }
 .vf-thumb { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-8); background: var(--panel2); display: block; }
 .vf-length {
-  position: absolute; right: 4px; bottom: 4px; padding: 1px var(--sp-4); border-radius: var(--radius-4);
+  position: absolute; right: 4px; bottom: 4px; padding: 1px var(--sp-4); border-radius: var(--radius-5);
   background: color-mix(in srgb, var(--black) 75%, transparent); color: var(--white); font-size: var(--fs-11); line-height: 1.4;
 }
 .vf-body { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
@@ -29,7 +29,7 @@
 }
 /* YouTube's logo (VideoPlayer.tsx): 20px tall, the Data API minimum in YouTube's branding guidelines, with
    clear space on every side at least the size of the triangle in its icon (0.42 of its height: 9px). */
-.yt-logo { flex: none; display: inline-block; padding: var(--sp-8); line-height: 0; border-radius: var(--radius-4); }
+.yt-logo { flex: none; display: inline-block; padding: var(--sp-8); line-height: 0; border-radius: var(--radius-5); }
 .yt-logo img { display: block; height: 20px; width: auto; }
 .vf-source { display: flex; align-items: center; gap: 0 var(--sp-4); flex-wrap: wrap; min-width: 0; }
 .vf-source > span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
@@ -62,14 +62,14 @@
 .vt-side { display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0; }
 /* On a phone the board takes what's left of the screen under the video, and never less than 240px. */
 .vt-board { width: min(100%, max(240px, calc(100dvh - 56.25vw - 270px))); margin: 0 auto; }
-.vt-noboard { aspect-ratio: 1 / 1; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: var(--radius-6); padding: var(--sp-12); text-align: center; }
+.vt-noboard { aspect-ratio: 1 / 1; display: grid; place-items: center; border: 1px dashed var(--border); border-radius: var(--radius-5); padding: var(--sp-12); text-align: center; }
 .vt-setup, .vt-tagging { gap: var(--sp-8); }
 .vt-controls { gap: var(--sp-6); flex-wrap: wrap; }
 .vt-controls button svg, .vt-actions button svg { width: 16px; height: 16px; vertical-align: -3px; }
 .vt-actions { gap: var(--sp-8); flex-wrap: wrap; align-items: center; }
 .vt-fen { width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-12); }
 .vt-moves { display: flex; flex-wrap: wrap; gap: var(--sp-4); max-height: 132px; overflow-y: auto; }
-.vt-move { padding: var(--sp-4) var(--sp-8); font-size: var(--fs-13); border-radius: var(--radius-6); display: inline-flex; gap: var(--sp-4); align-items: center; }
+.vt-move { padding: var(--sp-4) var(--sp-8); font-size: var(--fs-13); border-radius: var(--radius-5); display: inline-flex; gap: var(--sp-4); align-items: center; }
 .vt-move.current { border-color: var(--accent2); background: color-mix(in srgb, var(--accent2) 22%, var(--panel)); }
 .vt-move.after { opacity: 0.55; }
 .vt-sec { color: var(--muted); font-size: var(--fs-11); font-variant-numeric: tabular-nums; }

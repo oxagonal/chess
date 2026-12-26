@@ -18,7 +18,7 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Tabiya on two phones: an opening in the builder, and the day's plan on Home" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#121110" />
+    <meta name="theme-color" content="#090808" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&display=swap" rel="stylesheet" />
@@ -45,11 +45,11 @@
           var root = document.getElementById('root');
           if (!root || root.childNodes.length) return;
           root.innerHTML =
-            '<div style="max-width:640px;margin:40px auto;padding:16px;font:15px/1.5 Inter,system-ui,sans-serif;color:#edeae5">' +
+            '<div style="max-width:640px;margin:40px auto;padding:16px;font:15px/1.5 Inter,system-ui,sans-serif;color:#edeae6">' +
             '<h2 style="margin:0 0 8px">Tabiya didn\'t start</h2>' +
-            '<p style="margin:0 0 12px;color:#a49f99">Your data is safe on this device. Try reloading. If it keeps happening, send a screenshot of this.</p>' +
+            '<p style="margin:0 0 12px;color:#a49f98">Your data is safe on this device. Try reloading. If it keeps happening, send a screenshot of this.</p>' +
             '<button onclick="location.reload()" style="padding:8px 14px;border-radius:8px;border:0;background:#5fa346;color:#fff;font-weight:650">Reload</button>' +
-            '<pre id="boot-errors" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#a49f99;margin-top:14px"></pre></div>';
+            '<pre id="boot-errors" style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;color:#a49f98;margin-top:14px"></pre></div>';
           document.getElementById('boot-errors').textContent = errors.join('\n\n') || 'No error was reported: the app may still be loading, or stuck.';
         }, 12000);
       })();

@@ -4,23 +4,22 @@
 // The scales are tokens in src/styles.css, in the block between /* scales:start and /* scales:end */, which
 // `node scripts/scale-codemod.mjs` writes from this file (the lint fails if the two disagree).
 
-/** Type: 13 sizes, in px. */
-export const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 30, 40];
-/** Weights: four roles (caps labels have their own, CAPS.weight). */
+/** Type: 15 sizes, in px (34: a page's title on a phone; 17: a row's title there). */
+export const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 30, 34, 40];
+/** Weights: four roles (small labels have their own, LABEL.weight). */
 export const WEIGHTS = { text: 400, control: 550, heading: 650, strong: 750 };
 /** Spacing: 11 steps, in px (paddings, margins, gaps). 0 and a 1 px nudge are allowed besides. */
 export const SPACES = [2, 4, 6, 8, 10, 12, 16, 20, 24, 32, 48];
-/** Radii, in px, and a pill. */
-export const RADII = [4, 6, 8, 12, 16];
-/** The one caps label: small, a touch heavy, spaced out. */
-export const CAPS = { size: 11, weight: 600, tracking: '.07em' };
+/** Radii, in px: labels and marks 5, buttons and fields 8, groups 12; 10 for the track joined buttons sit in (8 and its 2 px). */
+export const RADII = [5, 8, 10, 12];
+/** The one small label (a section's or a field's name, a table's heads): plain case, gray, a touch heavy. */
+export const LABEL = { size: 13, weight: 600 };
 
 // A shadow's color: black or white at a strength (no raw colors outside the generated token block).
 const black = (p) => `color-mix(in srgb, var(--black) ${p}%, transparent)`;
-const white = (p) => `color-mix(in srgb, var(--white) ${p}%, transparent)`;
-/** Five shadows: a panel on the page, something raised off it (a board), a floating menu or sheet, and two rings. */
+/** Five shadows: a panel on the page (none: it's a flat group), something raised off it (a board), a floating menu or sheet, and two rings. */
 export const SHADOWS = {
-  panel: `0 1px 0 ${white(3)} inset, 0 6px 20px ${black(25)}`,
+  panel: 'none',
   raised: `0 10px 30px ${black(45)}`,
   float: `0 16px 40px ${black(55)}`,
   // Keyboard focus on a field: a soft ring in the link blue.
@@ -32,16 +31,18 @@ export const SHADOWS = {
 /** The scale tokens, as the CSS block styles.css holds (after the generated color tokens). */
 export function scaleBlock() {
   const L = ['/* scales:start (written by scripts/scale-codemod.mjs from scripts/style-scales.mjs: change them there) */', ':root {'];
-  L.push('  /* Type: 13 sizes. Half sizes went up to the next whole size. */');
+  L.push('  /* Type: 15 sizes. */');
   L.push('  ' + FONT_SIZES.map((n) => `--fs-${n}: ${n}px;`).join(' '));
   L.push('  /* Weights: text, controls (plain buttons, tabs), headings, filled buttons and moves, numbers and big titles. */');
   L.push('  ' + Object.entries(WEIGHTS).map(([k, v]) => `--fw-${k}: ${v};`).join(' '));
-  L.push('  /* The caps label (a section\'s or a field\'s name, a table\'s column heads). */');
-  L.push(`  --caps-size: ${CAPS.size}px; --caps-weight: ${CAPS.weight}; --caps-tracking: ${CAPS.tracking};`);
+  L.push('  /* The small label (a section\'s or a field\'s name, a table\'s column heads), in plain case. */');
+  L.push(`  --label-size: ${LABEL.size}px; --label-weight: ${LABEL.weight};`);
   L.push('  /* Spacing: paddings, margins and gaps. */');
   L.push('  ' + SPACES.map((n) => `--sp-${n}: ${n}px;`).join(' '));
-  L.push('  /* Radii: marks and bars 4, chips 6, buttons and fields 8, panels 12, the Today card 16, and pills. */');
-  L.push('  ' + RADII.map((n) => `--radius-${n}: ${n}px;`).join(' ') + ' --radius-pill: 999px;');
+  L.push('  /* Radii: labels and marks 5, buttons and fields 8, a track of joined buttons 10, groups 12. --k stretches a corner for');
+  L.push('     the continuous kind where the browser draws it (src/look.css). The pill is for circles and bars, never a label. */');
+  L.push('  --k: 1;');
+  L.push('  ' + RADII.map((n) => `--radius-${n}: calc(${n}px * var(--k));`).join(' ') + ' --radius-pill: 999px;');
   L.push('  /* Shadows. */');
   for (const [k, v] of Object.entries(SHADOWS)) L.push(`  --${k.startsWith('ring') ? k : `shadow-${k}`}: ${v};`);
   L.push('}');
