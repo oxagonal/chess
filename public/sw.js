@@ -70,7 +70,7 @@ self.addEventListener('push', (event) => {
       } catch (e) {
         /* the generic message, then */
       }
-      await self.registration.showNotification(title, { body, tag: 'tabiya-stop', renotify: true, icon: './tabiya-round-192.png', badge: './tabiya-round-192.png' });
+      await self.registration.showNotification(title, { body, tag: 'tabiya-stop', renotify: true, icon: './tabiya-black-192.png', badge: './tabiya-black-192.png' });
     })(),
   );
 });

@@ -13,7 +13,7 @@ const dir = process.argv[2];
 if (!dir) { console.error('Usage: node scripts/share-card.cjs <folder with phone-home.png and phone-builder.png>'); process.exit(2); }
 const root = path.join(__dirname, '..');
 const shot = (name) => `data:image/png;base64,${fs.readFileSync(path.join(dir, `${name}.png`)).toString('base64')}`;
-const mark = fs.readFileSync(path.join(root, 'public/tabiya-mark.svg'), 'utf8');
+const mark = fs.readFileSync(path.join(root, 'public/favicon.svg'), 'utf8');
 
 (async () => {
   const browser = await chromium.launch();
