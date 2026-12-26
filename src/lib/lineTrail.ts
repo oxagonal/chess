@@ -28,6 +28,12 @@ const SIDE: Record<TrailSide, string> = { mine: '#ab6900', theirs: '#307bd0' };
 
 /** An arrow for a move of yours (or theirs) that isn't a step of a line being written. */
 export const sideArrow = (mine: boolean): TrailStep['arrow'] => ({ color: SIDE[mine ? 'mine' : 'theirs'], opacity: 1, lineWidth: 10 });
+/**
+ * Every move you have here, as arrows. Several are see-through and wider, so two on top of each other (e6 and e5, Be3 and
+ * Bf4) show as two: where they cross is darker. Solid ones ran together into one shape.
+ */
+export const sideArrows = <T extends { uci: string; mine: boolean }>(moves: T[]): { uci: string; paint: TrailStep['arrow'] }[] =>
+  moves.map((m) => ({ uci: m.uci, paint: { ...sideArrow(m.mine), ...(moves.length > 1 && { opacity: 0.7, lineWidth: 14 }) } }));
 
 /** The tags' lightness at most (OKLab), so white numbers stay readable on every step. */
 const LABEL_LIGHTNESS = 0.48;

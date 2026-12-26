@@ -88,7 +88,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   evaluation bar (below).
 - **Your moves are amber, theirs blue**, on every board: the arrows of your saved moves in the builder, its variation
   picker (arrows, row numbers and names), the line you write in a puzzle, the move training shows you, and the prep a
-  game left. The two are equally light at every step (OKLCH), so neither side stands out. In lists, your move's name is
+  game left. The two are equally light at every step (OKLCH), so neither side stands out. With several saved moves
+  the arrows are see-through, so two on top of each other (e6 and e5) still show as two. In lists, your move's name is
   amber and theirs light blue. Green and red on a board stay verdicts: the best move, the right answer, a mistake.
 - **The last move**'s two squares are Lichess's yellow-green, whoever moved. A picked-up piece's square and the dots for
   where it can go are the blue of what's picked.

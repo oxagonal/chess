@@ -61,7 +61,7 @@ import { useInboxRows } from './FromYourGames';
 import { backTarget, href, navigate, openScope, pageName, pageOf, replaceHash, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
 import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
-import { sideArrow, trailStep } from '../lib/lineTrail';
+import { sideArrow, sideArrows, trailStep } from '../lib/lineTrail';
 import { atOf, keptLine, lastBuilder, rememberBuilder, type BuilderPlace } from '../lib/builderPlace';
 import { deeperFactor, myShareOf, myShares, oneIn, oneInShort, pct } from '../lib/coverage';
 import { coverageMatchesSettings, isCoverageFresh, reachAlongLine, runCoverageForGraph, sourceLabel, statsProvider } from '../services/coverage';
@@ -1794,7 +1794,7 @@ export function Builder({
     ? []
     : pickerOpen
       ? branch.map((c, i) => ({ uci: c.uci, paint: { ...sideArrow(c.mine), opacity: i === chosen ? 0.95 : 0.42, lineWidth: i === chosen ? 15 : 7 } }))
-      : children.map((c) => ({ uci: c.uci, paint: sideArrow(c.mine) }));
+      : sideArrows(children);
   const pickerLabels = pickerOpen ? numberLabels(branch.slice(0, 9).map((c) => c.uci), chosen, !!branch[0]?.mine) : undefined;
   // (Not on the starting position: there's nothing to come back to.)
   const foldHere = foldOf(key);

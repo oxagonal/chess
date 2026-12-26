@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rgb, sideArrow, trailFade, trailStep, type TrailSide } from '../lib/lineTrail';
+import { rgb, sideArrow, sideArrows, trailFade, trailStep, type TrailSide } from '../lib/lineTrail';
 
 /** WCAG contrast of white text on a #rrggbb background. */
 function contrastWithWhite(hex: string): number {
@@ -35,6 +35,13 @@ describe("a written line's arrows as a color trail", () => {
     const contrast = (i: number, side: TrailSide) => contrastWithWhite(trailStep(i, 8, side).arrow.color);
     for (let i = 0; i < 8; i++) expect(Math.abs(contrast(i, 'mine') - contrast(i, 'theirs'))).toBeLessThan(0.35);
     expect(Math.abs(contrastWithWhite(sideArrow(true).color) - contrastWithWhite(sideArrow(false).color))).toBeLessThan(0.35);
+  });
+
+  it('several moves at once are see-through, so stacked arrows stay apart; one alone is solid', () => {
+    const two = sideArrows([{ uci: 'e7e6', mine: false }, { uci: 'e7e5', mine: false }]);
+    expect(two.map((a) => a.uci)).toEqual(['e7e6', 'e7e5']);
+    for (const a of two) expect(a.paint).toMatchObject({ color: sideArrow(false).color, opacity: 0.7 });
+    expect(sideArrows([{ uci: 'e2e4', mine: true }])[0].paint).toEqual(sideArrow(true));
   });
 
   it('a short line moves gently; a long one never runs out of steps, and its end stays distinct', () => {
