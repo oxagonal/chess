@@ -41,6 +41,8 @@ their words if short) in the same commit as the change. A question they haven't 
   not how they look. They're listed in `BUILDER`/`BUILDER_PARTS` in scripts/style-scales.mjs.
 - **Exercise layouts per device**: the phone and the computer each have their own tuned layout
   (`src/components/ExerciseFrame.tsx`, `src/lib/exerciseLayout.ts`). Change one, then check the other didn't move.
+  On a computer the first box beside the board starts exactly where the board does ("the top of the board is not
+  aligned with the move list"): a small row above it, like a puzzle's clock, takes the player strip's height.
 - **Corners inside corners are concentric, as Apple does it**: the inside radius is the outside radius minus the gap
   between them ("use the apple philosophy of inside radius"). A gap as big as the outside radius or bigger: the
   smallest radius we have. Not the logo: tried on it and taken back ("barely noticeable and not needed"), it stays square.

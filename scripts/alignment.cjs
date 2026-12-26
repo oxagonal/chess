@@ -2,6 +2,7 @@
  * Alignment on every screen, at phone and computer size: what's off by a pixel or a few where it should be the same.
  * Needs the dev server:  node scripts/alignment.cjs [baseUrl]
  *   rows     things side by side whose middles differ (these fail the check)
+ *   tops     an exercise's board and the first box beside it, not starting level (these fail too)
  *   edges    text in one panel that starts nearly, not exactly, at the same distance from its side
  *   gaps     gaps in one stack that nearly match
  *   corners  a box in a box whose corner isn't concentric (inside radius = outside radius minus the gap)
@@ -74,6 +75,16 @@ function measure() {
     const low = line[mids.indexOf(Math.max(...mids))].k;
     const high = line[mids.indexOf(Math.min(...mids))].k;
     out.push(['rows', d, path(row), `${name(high)} "${words(high)}" above ${name(low)} "${words(low)}"`]);
+  }
+
+  // Tops: beside an exercise's board on a computer, the first box starts where the board does.
+  for (const layout of document.querySelectorAll('.ex-layout')) {
+    const board = layout.querySelector(':scope > .board-col cg-board')?.getBoundingClientRect();
+    const box = [...(layout.querySelector(':scope > .frame-side')?.children ?? [])].find((e) => seen(e) && filled(getComputedStyle(e)));
+    const r = box?.getBoundingClientRect();
+    if (!board?.width || !r || r.left < board.right) continue; // (Under the board on a tall window.)
+    const d = r.top - board.top;
+    if (Math.abs(d) >= 1) out.push(['tops', Math.abs(d), path(layout), `${name(box)} starts ${Math.abs(d).toFixed(1)} px ${d < 0 ? 'above' : 'below'} the board`]);
   }
 
   // Edges: what comes first on its line in a panel, by its distance from the panel's side.
@@ -188,12 +199,13 @@ if (require.main === module) (async () => {
     p.on.add(x.view);
     places.set(key, p);
   }
-  for (const kind of ['rows', 'edges', 'gaps', 'corners']) {
+  for (const kind of ['rows', 'tops', 'edges', 'gaps', 'corners']) {
     const list = [...places.values()].filter((p) => p.kind === kind).sort((a, b) => b.on.size - a.on.size);
     console.log(`\n${kind}: ${list.length}`);
     for (const p of list) console.log(`  ${p.size} · ${p.where} · by ${p.d.toFixed(1)}: ${p.what} · ${p.on.size} screen${p.on.size === 1 ? '' : 's'}, e.g. ${[...p.on][0]}`);
   }
-  const rows = [...places.values()].filter((p) => p.kind === 'rows').length;
-  console.log(`\n${all.length} screens, ${rows ? `${rows} rows out of line` : 'every row in line'}`);
-  process.exitCode = rows || !all.length ? 1 : 0;
+  const count = (kind) => [...places.values()].filter((p) => p.kind === kind).length;
+  const [rows, tops] = [count('rows'), count('tops')];
+  console.log(`\n${all.length} screens, ${rows ? `${rows} rows out of line` : 'every row in line'}, ${tops ? `${tops} boards not level with the box beside them` : 'every board level with the box beside it'}`);
+  process.exitCode = rows || tops || !all.length ? 1 : 0;
 })();

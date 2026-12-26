@@ -1511,8 +1511,8 @@ export function PuzzleSolver({
     );
   }
 
-  // A computer: the board as big as the window allows, the column right beside it: Stockfish once it's over, the
-  // clock, the moves with the studio's move buttons under them (then the puzzle's position), and the frame's
+  // A computer: the board as big as the window allows, the column right beside it: the clock, Stockfish once it's
+  // over, the moves with the studio's move buttons under them (then the puzzle's position), and the frame's
   // feedback sheet right under those.
   return (
     <div className="board-layout puzzle-layout ex-layout" ref={exerciseBoard}>
@@ -1522,8 +1522,9 @@ export function PuzzleSolver({
         {strip(orientation ?? you)}
       </div>
       <div className="col puzzle-side frame-side" style={{ gap: 10 }}>
+        {/* (As tall as the player's strip above the board, clock or not: the first box starts where the board does.) */}
+        <div className="puzzle-side-top">{clockEl}</div>
         {engineEl}
-        {clockEl}
         {onlyEl}
         <div className="panel col puzzle-tree" style={{ gap: 8 }}>
           {treeEl}
@@ -1629,7 +1630,7 @@ function PuzzleClock({ timer, running, compact = false }: { timer: { elapsed: ()
       <span>
         ⏱ {fmtClock(ms)} <span className="muted">/ {fmtClock(budgetMs)}</span>
       </span>
-      {over && running && <span className="small">Over your time — commit to your best line, or see the solution.</span>}
+      {over && running && <span className="small">Over your time: commit to your best line.</span>}
     </div>
   );
 }

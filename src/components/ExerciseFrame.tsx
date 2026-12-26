@@ -11,7 +11,8 @@
  * - FeedbackSheet: what to do now and how it went (right, wrong, why), whatever else the screen keeps with it, and
  *   the main button of the moment (Check, Continue, Next) at its foot, low down where the thumb is.
  * - useExerciseBoard: on a computer, the board as big as the window allows with the side column right beside it
- *   (lib/exerciseLayout exerciseBoardSize); the moves, the step buttons and the sheet top-aligned beside it.
+ *   (lib/exerciseLayout exerciseBoardSize); the moves, the step buttons and the sheet top-aligned beside it (the first box
+ *   starts exactly where the board does: scripts/alignment.cjs checks it).
  *
  * The day's progress shows however the exercise was started (from Today, a tab, a link): what you do there counts
  * toward today's parts all the same, so the bar says where it puts you in the day.

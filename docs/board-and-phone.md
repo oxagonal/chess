@@ -40,7 +40,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   - **On a computer** the board is as big as the window allows under what's above it (the bar, a run's Combo
     line), with the side column right beside it (24 px away) and nothing scrolling: at 1280×800 a puzzle's board is
     552 px and Win back's 584 (648 and 688 at 1440×900; at most 880 on a very large screen). Beside it, top-aligned:
-    Stockfish once a puzzle is over, the clock, the moves, the step buttons (|‹ ‹ › ›| and *Puzzle*, back to the
+    the clock (level with the player's name), Stockfish once a puzzle is over, the moves, the step buttons (|‹ ‹ › ›| and *Puzzle*, back to the
     puzzle's position) under the moves rather than under the board, then the feedback sheet right under them, where
     your eye already is (`useExerciseBoard` in `src/components/ExerciseFrame.tsx` measures what's above; the size
     is in whole squares). The same for puzzles, Win back and your game mistakes, opening training, the endgame
