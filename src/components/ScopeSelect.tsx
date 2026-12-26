@@ -76,7 +76,7 @@ export function ScopeSelect({
   };
   const q = filter.trim().toLowerCase();
   const item = (id: string, name: string, line?: string) => (
-    <button key={id} type="button" role="option" aria-selected={id === value} className={`cp-item ${id === value ? 'current' : ''}`} onClick={() => pick(id)} title={name}>
+    <button key={id} type="button" role="option" data-count="A chapter or repertoire" aria-selected={id === value} className={`cp-item ${id === value ? 'current' : ''}`} onClick={() => pick(id)} title={name}>
       <span className="cp-name">{name}</span>
       {line && <span className="cp-line">{line}</span>}
     </button>

@@ -56,7 +56,7 @@ export function ChaptersPanel({ color, line, current, onPicked }: { color: Color
   const item = (ch: Chapter, label: string) => {
     const opening = compactLine(openings.get(ch.id) ?? []);
     return (
-      <button key={ch.id} className={`cp-item ${ch.id === current ? 'current' : ''}`} onClick={() => open(ch)} title={ch.name}>
+      <button key={ch.id} data-count="A chapter" className={`cp-item ${ch.id === current ? 'current' : ''}`} onClick={() => open(ch)} title={ch.name}>
         <span className="cp-name">{label}</span>
         {opening && <span className="cp-line">{opening}</span>}
       </button>
@@ -70,7 +70,7 @@ export function ChaptersPanel({ color, line, current, onPicked }: { color: Color
           <div className="cp-label">{current ? 'This position is also in' : 'This position is in'}</div>
           <div className="cp-here-list">
             {alsoHere.map((c) => (
-              <button key={c.id} className="chip cp-chip" onClick={() => open(c)}>
+              <button key={c.id} className="chip cp-chip" data-count="A chapter" onClick={() => open(c)}>
                 {c.name}
               </button>
             ))}
@@ -158,7 +158,7 @@ export function ChapterSwitcher({ chapter, line }: { chapter: Chapter; line: rea
   }, [open]);
   return (
     <div className="chapter-switcher" ref={box}>
-      <button className="chapter-switch-btn" onClick={() => setOpen(!open)} aria-expanded={open} title="Switch chapter">
+      <button className="chapter-switch-btn" data-count="Switch chapter" onClick={() => setOpen(!open)} aria-expanded={open} title="Switch chapter">
         <h1>{chapter.name}</h1>
         <span className="chapter-switch-caret">▾</span>
       </button>
