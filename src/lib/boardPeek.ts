@@ -94,8 +94,16 @@ export function addBoard(board: Element): () => void {
 /** Narrower than this, the small board shows as much. */
 const MIN_WIDTH = 200;
 
-/** The page's board: the biggest one that can be seen whole, with nothing over it (a sheet, a phone's keyboard). */
+/** Settings → Board → Moves you point at: always the small board (App tells it when the settings change). */
+let small = false;
+export const alwaysSmall = (on: boolean) => void (small = on);
+
+/**
+ * The page's board, to show a move on: the biggest one that can be seen whole, with nothing over it (a sheet, a phone's
+ * keyboard). None: the small board shows it.
+ */
 export function boardInView(): Element | undefined {
+  if (small) return undefined;
   const seen = window.visualViewport;
   const top = seen?.offsetTop ?? 0;
   const bottom = seen ? top + seen.height : window.innerHeight;

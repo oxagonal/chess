@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { IN_MS, OUT_MS, addBoard, boardInView, closePeek, onPeek, peekAt, peekOn, unpeek, type Peek } from '../lib/boardPeek';
+import { IN_MS, OUT_MS, addBoard, alwaysSmall, boardInView, closePeek, onPeek, peekAt, peekOn, unpeek, type Peek } from '../lib/boardPeek';
 import { posFromFen } from '../lib/chess';
 
 const pos = posFromFen('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')!;
@@ -108,5 +108,13 @@ describe('which board shows it', () => {
     expect(page([b], { top: 300 })).toBeUndefined();
     expect(page([b], undefined, 400)).toBeUndefined();
     expect(page([boardAt(0, -200, 500), boardAt(600, 100, 300)])?.getBoundingClientRect().width).toBe(300);
+  });
+
+  it('none with the small board picked in Settings', () => {
+    const b = boardAt(0, 100, 500);
+    alwaysSmall(true);
+    expect(page([b])).toBeUndefined();
+    alwaysSmall(false);
+    expect(page([b])).toBe(b);
   });
 });

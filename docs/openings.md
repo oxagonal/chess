@@ -234,7 +234,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   (`src/lib/boardPeek.ts`; the arrows you drew are kept). Click it to keep it on (on a phone, tap it); a click
   or tap anywhere else (the board too), the move again, Esc, or a move on the page goes back. In a game
   review a click goes there instead (*From your note: … ✕* goes back). Where no board can be seen whole (scrolled
-  away, behind a sheet or a phone's keyboard), a small board pops up. Moves in a variation are a shade lighter. Click the words of a note to edit
+  away, behind a sheet or a phone's keyboard), a small board pops up, and it always does with Settings → Board →
+  *Moves you point at* on *Small board*. Moves in a variation are a shade lighter. Click the words of a note to edit
   it. In the review's answers, its scoresheet, the builder's notes (scoresheet and inline) and a move's note box.
   **While you write**, the same moves are marked in the box (underlined): point at one for the
   position after it on the page's board, or tap it on a phone for a small one, until you type on (`src/components/NoteInput.tsx`; also in plans, the note menu's comment and a

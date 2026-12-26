@@ -356,6 +356,18 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
             <ThumbChoice />
             {/* Moves written Nf3, or with the piece as an icon, like Chess.com's. */}
             <MoveIconsChoice />
+            {/* Pointed at (tapped, on a phone) in a note, a Stockfish line or an explorer game (lib/boardPeek.ts). */}
+            <div className="row thumb-choice" title="A move you point at (tap, on a phone) in a note, in Stockfish's lines or in the explorer's games: its position on the page's board, darkened, or on a small board next to it">
+              <span>Moves you point at</span>
+              <span className="segmented" role="group" aria-label="Where a move you point at is shown">
+                <button type="button" className={`small ${s.smallPreview ? '' : 'active'}`} aria-pressed={!s.smallPreview} onClick={() => set({ smallPreview: false })}>
+                  Darken the board
+                </button>
+                <button type="button" className={`small ${s.smallPreview ? 'active' : ''}`} aria-pressed={s.smallPreview} onClick={() => set({ smallPreview: true })}>
+                  Small board
+                </button>
+              </span>
+            </div>
             <label className="check" title="As in the Lichess app: keep one finger on the board and drag another from a square to a square for an arrow, or tap with it for a circle. A tap on an empty square clears them.">
               <input type="checkbox" checked={s.twoFingerDraw} onChange={(e) => set({ twoFingerDraw: e.target.checked })} />
               Draw arrows and circles with two fingers on a touch screen

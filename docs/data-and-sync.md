@@ -5,7 +5,7 @@ Where your data lives, backups, and keeping your devices in step.
 - **Sync between devices** — optional: turn it on on each device (it signs in with Lichess) and they keep in step (see below).
 - **Settings, in five sections** — **Accounts** (Lichess, Chess.com, sync, game import), **Training** (training,
   your rating and where the explorer's probabilities come from, hidden ratings), **Board** (the buttons around a
-  phone's board, which thumb, piece icons, drawing, animation, Higher contrast, Stockfish), **Videos** (YouTube) and **Data** (what
+  phone's board, which thumb, piece icons, where a move you point at shows, drawing, animation, Higher contrast, Stockfish), **Videos** (YouTube) and **Data** (what
   you use, backups, deleting data, About & credits). One section at a time, picked in the bar at the top (kept there
   as you scroll on a computer); the same settings as before, each section a screen or two on a phone where the one
   page was six and a half. A link to a part of Settings (Home's Getting started, the video finder) opens its

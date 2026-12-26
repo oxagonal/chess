@@ -113,6 +113,8 @@ export interface AppSettings {
    * scripts/gen-tokens.mjs at a higher contrast; lib/contrast.ts sets it on the page). Synced, like the rest.
    */
   highContrast: boolean;
+  /** A move pointed at in a note or a line: its position on a small board by it, instead of the page's own, darkened. */
+  smallPreview: boolean;
   /** Puzzles: how many in a block, decided before you start (then a breather and your misses). */
   puzzleBlock: number;
   /** New puzzles as a run (survival style: from easy up, ending at `runStrikes` misses), else as a block. */
@@ -305,6 +307,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   twoFingerDraw: true,
   boardAnimation: true,
   highContrast: false,
+  smallPreview: false,
   puzzleBlock: 10,
   puzzleRun: true,
   runStrikes: 3,

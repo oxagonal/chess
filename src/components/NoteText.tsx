@@ -74,16 +74,16 @@ export function NoteText({
     window.addEventListener('keydown', keys, true);
     return () => window.removeEventListener('keydown', keys, true);
   }, [preview?.pinned]);
-  // On the page's board, a click or a tap anywhere else goes back too (a scroll doesn't; the board itself takes its
-  // own tap, so that it doesn't also pick up a piece).
+  // A click or a tap anywhere else goes back too (a scroll doesn't; the page's board takes its own tap, so that it
+  // doesn't also pick up a piece).
   useEffect(() => {
-    if (!preview?.pinned || !preview.board) return;
+    if (!preview?.pinned) return;
     const { board } = preview;
     let from: { x: number; y: number } | undefined;
     const down = (e: PointerEvent) => (from = { x: e.clientX, y: e.clientY });
     const up = (e: PointerEvent) => {
       const at = e.target as Element;
-      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 10 && !board.contains(at) && !at.closest?.('.note-move, .note-square')) setPreview(undefined);
+      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 10 && !board?.contains(at) && !at.closest?.('.note-move, .note-square')) setPreview(undefined);
       from = undefined;
     };
     window.addEventListener('pointerdown', down, true);
