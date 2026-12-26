@@ -9,11 +9,13 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { Position } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { db } from '../db/db';
-import { fenOf, moveNumberPrefix, posFromFen } from '../lib/chess';
+import { fenOf, moveNumberPrefix, playSan, posFromFen, startPos } from '../lib/chess';
 import { puzzleStart, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
 import { cardPly, isDueCard, needsReform, reformed, type TacticCard } from '../lib/tacticCards';
 import type { TodayPosition } from '../lib/todayPosition';
 import type { EndgameProgress } from '../lib/endgame';
+import { pickMoments } from '../lib/threeWhys';
+import type { StoredGame } from '../lib/types';
 import { blockInProgress, type Block } from '../services/exercises';
 import { MiniBoard } from './MiniBoard';
 
@@ -102,6 +104,26 @@ export function endgamePosition(e: EndgameProgress, href: string): TodayPosition
   if (!e.fen || !e.goal || !e.game) return undefined;
   const side = e.fen.split(' ')[1] === 'b' ? 'Black' : 'White';
   return { fen: e.fen, orientation: e.game.you, caption: `Play it out: ${side} to ${e.goal === 'win' ? 'win' : 'draw'}`, href };
+}
+
+/**
+ * A game to review as a Today position (your games' row, once Win back is done): the first of its moments to look at,
+ * as the review asks about it (before your move, their move the last one); without a computer review yet, how it ended.
+ */
+export function reviewPosition(g: Pick<StoredGame, 'sans' | 'userColor' | 'review' | 'thinking'>, href: string): TodayPosition | undefined {
+  const moments = pickMoments(g.review, g.userColor, g.thinking);
+  const upTo = moments[0]?.ply ?? g.sans.length;
+  let pos = startPos();
+  let lastMove: string | undefined;
+  for (const san of g.sans.slice(0, upTo)) {
+    const r = playSan(pos, san);
+    if (!r) break;
+    pos = r.pos;
+    lastMove = r.uci;
+  }
+  if (!lastMove) return undefined;
+  const caption = !moments.length ? 'How it ended' : moments.length === 1 ? 'One moment to look at' : `${moments.length} moments to look at, starting here`;
+  return { fen: fenOf(pos), orientation: g.userColor, lastMove, caption, href };
 }
 
 /* ------------------------------------------------------------- hooks */

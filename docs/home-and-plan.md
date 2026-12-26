@@ -87,7 +87,8 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   first of your game mistakes that's due, as the mistakes solver serves them (the ones you missed in a review
   first), as Win back puts it: your position before the move, from your side, their move before it marked, and
   "Your move, as in your game" (nothing about what kind of mistake it was); with none due, the first endgame from
-  your games that's due ("Play it out: White to win"). **Tactics**: the puzzle on the board of a block
+  your games that's due ("Play it out: White to win"); once Win back is done, the game to review, at the first of its
+  moments ("3 moments to look at, starting here"), or how it ended if the computer hasn't reviewed it yet. **Tactics**: the puzzle on the board of a block
   you left, else a puzzle you missed that's due again ("Try it again: you missed it on Dec 3", opening a block of the
   puzzles you missed, since a run mixes nothing in), else the next one Lichess already sent for a block ("Solve this
   one"). Home never asks Lichess for a puzzle just to show one, so with runs (fetched as they go) there's no board

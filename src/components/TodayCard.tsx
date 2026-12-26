@@ -54,7 +54,7 @@ const noteLink = (e: MouseEvent) => {
   const a = (e.target as Element | null)?.closest?.('a[href]');
   if (a) noteFromToday(a.getAttribute('href') ?? '');
 };
-import { cachedQueue, EmptyBoard, endgamePosition, pickGameMistake, pickSolveAgain, puzzlePosition, TodayBoard, useCachedPuzzle } from './TodayPositions';
+import { cachedQueue, EmptyBoard, endgamePosition, pickGameMistake, pickSolveAgain, puzzlePosition, reviewPosition, TodayBoard, useCachedPuzzle } from './TodayPositions';
 
 export type TodayId = Third;
 
@@ -362,7 +362,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
   const waits = fit?.gameWaits ? 'the game waits for a longer day' : '';
   const played = data.playing ? `played ${fmtDuration(data.playing)}` : '';
   // Its position: the mistake on the board of the session's block you left, else the first that's due (as the
-  // solver serves them), else the first endgame from your games that's due.
+  // solver serves them), else the first endgame from your games that's due; then the game to review.
   const onBoard = (sessionBlock ?? (going?.mode === 'games' && !going.scope ? going : undefined))?.current?.card;
   const mistake = (onBoard?.source === 'game' ? onBoard : undefined) ?? data.mistake;
   const solvedToday = data.mistakesToday.length;
@@ -449,7 +449,8 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       choices: done ? [...anotherGame, ...moreSolve] : !solveDone && g && !reviewDone ? [{ label: 'Review a game', href: reviewHref(g.id), onClick: toReviewTab }] : [],
       done,
       resume,
-      position: done || solveDone ? undefined : withClick(mistake ? puzzlePosition(mistake.puzzle, mistake, sessionHref(), now) : another ? undefined : data.gameEndgamesDue[0] ? endgamePosition(data.gameEndgamesDue[0], sessionHref()) : undefined, anotherBlock),
+      // (Win back done, the game to review.)
+      position: done ? undefined : solveDone ? (g && !reviewDone ? withClick(reviewPosition(g, reviewHref(g.id)), toReviewTab) : undefined) : withClick(mistake ? puzzlePosition(mistake.puzzle, mistake, sessionHref(), now) : another ? undefined : data.gameEndgamesDue[0] ? endgamePosition(data.gameEndgamesDue[0], sessionHref()) : undefined, anotherBlock),
     });
   }
 

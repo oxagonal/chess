@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { cachedQueue, pickGameMistake, pickSolveAgain, playedMove, puzzlePosition } from '../components/TodayPositions';
+import { cachedQueue, pickGameMistake, pickSolveAgain, playedMove, puzzlePosition, reviewPosition } from '../components/TodayPositions';
 import { gameCards, missedCard, reviewed, type TacticCard } from '../lib/tacticCards';
 import type { LichessPuzzle } from '../lib/puzzle';
 import type { StoredGame } from '../lib/types';
@@ -54,6 +54,15 @@ describe('a position for the row', () => {
     id: 'lichess:abc', white: 'Opp', black: 'Me', userColor: 'black', timeClass: 'blitz', playedAt: 5, sans,
     review: { depth: 18, analyzedAt: 1, complete: true, evals: [cp(30), cp(30), cp(20), cp(-50), cp(0), cp(10), { mate: 1 }, { mate: 0 }], best: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d3', 'g7g6', 'h5f7', null] },
   } as unknown as StoredGame;
+
+  it('a game to review: its first moment, before your move; how it ended without a computer review', () => {
+    const at = reviewPosition(game, '#/games/x')!;
+    // (Before 3...Nf6, 3.Bc4 the last move, from Black's side.)
+    expect(at.fen.split(' ')[0]).toBe('r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR');
+    expect(at).toMatchObject({ lastMove: 'f1c4', orientation: 'black', caption: 'One moment to look at', href: '#/games/x' });
+    expect(reviewPosition({ ...game, review: undefined }, '#/games/x')).toMatchObject({ lastMove: 'h5f7', caption: 'How it ended' });
+    expect(reviewPosition({ ...game, sans: [], review: undefined }, '#/games/x')).toBeUndefined();
+  });
 
   it('a mistake from your game, as the solver puts it: before your move, their move the last one, only "your move"', () => {
     const [card] = gameCards(game, noon);
