@@ -11,6 +11,7 @@ import { analyzeAsPlayed, gameKeys, summarize, PREP_LABEL, prepThere, type PrepK
 import { openingAlong, openingLabel } from '../lib/openingNames';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { useNicknames } from '../db/nicknames';
+import { lineOf } from '../lib/folds';
 import { formatLine } from '../lib/chess';
 import type { GameSource, StoredGame } from '../lib/types';
 import { MoveNote } from '../components/MoveNote';
@@ -49,7 +50,8 @@ export function GamesPage({ route }: PageProps) {
   // ?ply= opens the game at a position (e.g. from a list of the games that reached it).
   const ply = Number(route.query.get('ply') ?? NaN);
   const initialPly = Number.isInteger(ply) && ply >= 0 ? ply : undefined;
-  if (id) return <GameReview key={`${id}|${initialPly ?? ''}`} id={id} initialPly={initialPly} />;
+  // (&line=, &fold=1: a position you folded the board's corner on, from Home.)
+  if (id) return <GameReview key={`${id}|${initialPly ?? ''}`} id={id} initialPly={initialPly} initialLine={lineOf(route.query.get('line'))} fresh={route.query.has('fold')} />;
   // From the explorer's Players tab: a scouted player's games (in a position).
   if (route.query.get('player')) return <PlayerGames key={route.query.toString()} query={route.query} />;
   // (the filters change the address, not the page: only a new position search starts it afresh)

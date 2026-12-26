@@ -568,6 +568,33 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--blue-fill
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
   color: var(--text); background: var(--panel2); border: 1px solid var(--border); border-radius: var(--radius-8); font-weight: var(--fw-heading);
 }
+/* The board's corner, to come back to a position (Board's `fold`): a small one that grows under the mouse; folded, it's
+   the logo's. The board is cut there, so what's behind it shows, as with paper. */
+.board-wrap:has(> .board-fold) { --fold: calc(var(---cg-width, 0px) * 0.034); }
+.board-wrap:has(> .board-fold.on) { --fold: calc(var(---cg-width, 0px) * 0.064); }
+.board-wrap:has(> .board-fold) cg-container { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--fold)), calc(100% - var(--fold)) 100%, 0 100%); }
+.board-fold { position: absolute; left: calc(var(---cg-width, 0px) - var(--fold)); top: calc(var(---cg-width, 0px) - var(--fold)); z-index: 5; width: var(--fold); aspect-ratio: 1; min-width: 0; min-height: 0; padding: 0; border: none; border-radius: 0; background: none; box-shadow: none; }
+.board-fold:hover:not(:disabled) { background: none; }
+.board-fold::after { content: ''; position: absolute; inset: 0; background: var(--accent); clip-path: polygon(0 0, 100% 0, 0 100%); }
+.board-fold:not(.on)::after { opacity: 0.6; }
+/* (The corner's own file letter stays readable, beside the fold.) */
+.board-wrap:has(> .board-fold) coords.files:not(.black) coord:last-child, .board-wrap:has(> .board-fold) coords.files.black coord:first-child { transform: translateX(calc(2px - var(--fold))); }
+/* (Under a thumb: less than half the corner square, whose piece still takes its taps, and what's free below the
+   board: the players' strip, or the gap over the buttons.) */
+.board-fold::before { content: ''; position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; }
+@media (pointer: coarse) {
+  .board-fold { --hit: min(44px, calc(var(---cg-width, 0px) * 0.052)); --below: 7px; pointer-events: none; }
+  .board-wrap:has(+ .player-strip) > .board-fold { --below: 28px; }
+  .board-fold::before { pointer-events: auto; right: 0; bottom: calc(-1 * var(--below)); width: var(--hit); height: calc(var(--hit) + var(--below)); }
+}
+@media (hover: hover) {
+  .board-wrap:has(> .board-fold:not(.on):hover) { --fold: calc(var(---cg-width, 0px) * 0.05); }
+  .board-fold:hover::after { opacity: 1; }
+}
+.fold-mark, .ml-move.folded::before, .iv-move.folded::before {
+  content: ''; position: absolute; z-index: 3; right: 0; bottom: 0; width: var(--fold, 11px); aspect-ratio: 1; pointer-events: none;
+  background: linear-gradient(135deg, var(--accent) 0 49%, var(--fold-under, var(--panel)) 51% 100%);
+}
 .board-wrap.flash-bad { box-shadow: 0 0 0 4px var(--bad), var(--shadow-raised); }
 .board-wrap.flash-hint { box-shadow: 0 0 0 4px var(--warn), var(--shadow-raised); }
 .cg-wrap coords { font-size: var(--fs-10); font-weight: var(--fw-heading); }
@@ -1923,6 +1950,11 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
 .ml-move:hover { background: var(--panel3); }
 .ml-move.current { background: var(--move-on); color: var(--white); }
 .ml-move.out { color: var(--muted); font-style: italic; }
+/* A position to come back to: its cell's corner is folded, as the board's is there. */
+.ml-move.folded, .iv-move.folded { position: relative; }
+.movelist2 .ml-move.folded { padding-right: 16px; }
+.iv-move.folded { padding-right: var(--sp-10); --fold: 8px; }
+.ml-move.folded.current::before, .iv-move.folded.current::before { background: linear-gradient(135deg, var(--white) 0 49%, var(--fold-under, var(--panel)) 51% 100%); }
 .ml-move.ml-empty { color: var(--faint); cursor: default; font-weight: 400; }
 .ml-move.ml-empty:hover { background: none; }
 .ml-move.has-note::after { content: '•'; color: var(--muted); margin-left: 3px; font-weight: 400; }
@@ -3001,6 +3033,20 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 }
 .today-done b { color: var(--good); font-size: var(--fs-15); }
 .home-tally { padding: 0 var(--sp-4); }
+/* Home: Come back to, the positions with a folded corner, in one row (on a phone three), all of them on Show all. */
+.come-back { gap: var(--sp-10); }
+.come-back .yo-title { margin: 0; }
+.come-back > .row > button { margin-left: auto; }
+.fold-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-12); }
+.fold-card { display: flex; flex-direction: column; gap: 1px; min-width: 0; color: var(--text); }
+.fold-card > b, .fold-card > .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-board { position: relative; width: 100%; aspect-ratio: 1; margin-bottom: var(--sp-4); --fold: 15%; }
+.fold-card:hover .fold-board { box-shadow: 0 0 0 2px var(--blue-fill); }
+@media (min-width: 701px) { .come-back .phone-only { display: none; } }
+@media (max-width: 700px) {
+  .fold-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fold-row:not(.open) > .fold-card:nth-child(4) { display: none; }
+}
 /* Home: Your openings, one card under Today (each color at a glance, then recent games against your prep). Its
    figures stay smaller than Today's title and its labels in plain case, so Today is still what the eye goes to. */
 .your-openings { gap: var(--sp-16); }

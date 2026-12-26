@@ -5,6 +5,8 @@ import type { PageProps } from '../App';
 import { db } from '../db/db';
 import { addEdges, addMoveNotes, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, setOnPurpose, setShare, splitOff } from '../db/repertoire';
 import { loadOpeningIndex, nameParts } from '../lib/openingNames';
+import { setFold, useFolded } from '../db/folds';
+import { afterMove, linesFoldId } from '../lib/folds';
 import { OpeningName } from '../components/OpeningName';
 import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, entersOtherOpening, holds, keysFrom, misfiledLines, nextHole, outranks, scopeAt, sourcesOf, trainable, type ChapterGap, type ChapterPart, type ChapterScope, type ClaimRules } from '../lib/chapters';
 import { useOpeningIndex } from '../components/ChapterTree';
@@ -569,6 +571,10 @@ export function Builder({
     if (!items.every((m, i) => line[cursor + i]?.san === m.san)) setLine([...line.slice(0, cursor), ...items]);
     setCursor(cursor + items.length);
   };
+
+  /* ---- The board's corner, folded on a position to come back to it (Home lists them) ---- */
+  const folded = useFolded();
+  const foldOf = (k: string) => linesFoldId(rep?.color ?? 'white', k);
 
   /* ---- Play from memory: it plays popular opponent moves, you answer, your moves save as known ---- */
   const [memory, setMemory] = useState<{ startKey: string; startPath: MemoryStep[]; startProb: number } | null>(null);
@@ -1671,6 +1677,7 @@ export function Builder({
               return {
                 san: (s?.san ?? m.san) + (auto?.glyph ?? ''),
                 // Only moves you've played that aren't saved stand out (gray, italic).
+                folded: folded.has(foldOf(m.key)),
                 className: `${e ? (s?.className ?? '') : inChapter(m.fromKey, m.san) ? '' : 'out'} ${auto ? `${glyphClass(auto.glyph)} auto-judged` : ''}`,
                 title: [e ? s?.title : inChapter(m.fromKey, m.san) ? undefined : 'Not in your repertoire yet', auto?.title].filter(Boolean).join(' · ') || undefined,
                 comment: zen || !e?.comment ? undefined : noteOf(e.comment, e, i),
@@ -1694,6 +1701,7 @@ export function Builder({
             menuFor={annotate}
             renderNote={noteOf}
             untrained={untrained}
+            folded={{ has: (k) => folded.has(foldOf(k)) }}
             autoMark={(edge) => {
               const i = display.findIndex((m) => m.fromKey === edge.fromKey && m.san === edge.san);
               return i < 0 ? undefined : autoMark(i, edge);
@@ -1782,7 +1790,19 @@ export function Builder({
       ? branch.map((c, i) => ({ uci: c.uci, paint: { color: c.mine ? '#15781B' : '#1f5fc4', opacity: i === chosen ? 0.95 : 0.42, lineWidth: i === chosen ? 15 : 7 } }))
       : children.map((c) => ({ uci: c.uci, brush: c.mine ? 'green' : 'paleBlue' }));
   const pickerLabels = pickerOpen ? numberLabels(branch.slice(0, 9).map((c) => c.uci), chosen) : undefined;
-  const board = <Board pos={pos} orientation={orientation} interactive lastMove={lastMove} onMove={onBoardMove} arrows={arrows} squareLabels={pickerLabels} />;
+  // (Not on the starting position: there's nothing to come back to.)
+  const foldHere = foldOf(key);
+  const fold =
+    cursor > 0 && rep
+      ? {
+          on: folded.has(foldHere),
+          toggle: () => {
+            const sans = line.slice(0, cursor).map((m) => m.san);
+            void setFold(foldHere, folded.has(foldHere) ? undefined : { fen: key, orientation, lastMove, after: afterMove(sans), lines: { color: rep.color, chapterId: colorMode ? undefined : repId, sans } });
+          },
+        }
+      : undefined;
+  const board = <Board pos={pos} orientation={orientation} interactive lastMove={lastMove} onMove={onBoardMove} arrows={arrows} squareLabels={pickerLabels} fold={fold} />;
   const pickerShown = pickerOpen && (
     <VariationPicker
       rows={pickerRowsHere}

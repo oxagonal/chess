@@ -75,8 +75,9 @@ their words if short) in the same commit as the change. A question they haven't 
   (`SessionEnd`, rules in src/lib/sessionEnd.ts); with nothing to say, Details opens by itself instead of leaving the
   page empty; no advice repeated every time ("Take five minutes off" was cut); what to drill is named without its
   answer ("Move 12", not "12.Bh4"); no page between two steps of one session.
-- **The logo's folded corner** is liked as a mark inside the app; what it should mean isn't settled ("i wonder if we can
-  find a different use case" than where prep ends).
+- **The logo's folded corner means "come back to this"** ("love the fold"): the board's corner folds on a position to see
+  again, its move's cell folds too, and Home lists them. It's the logo's green, a mark and not a button for the next
+  step. Nothing else gets a folded corner.
 
 ## UI: what to reach for, in this order
 

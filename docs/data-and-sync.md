@@ -75,7 +75,7 @@ the synced data and every device's session from the server (each device keeps it
 starts a new account from it). A device whose session ended elsewhere stops syncing and says so.
 
 Repertoires, notes, training progress and history, games, scouted players, coverage results, the positions you tagged
-in YouTube videos and settings sync — your Lichess connection and API keys stay on each device, and so do the scouted players' downloaded games: each device
+in YouTube videos, the ones with a folded corner (to come back to) and settings sync — your Lichess connection and API keys stay on each device, and so do the scouted players' downloaded games: each device
 downloads its own when you open the player (tens of thousands of a player's games made every sync too heavy for a
 phone). It syncs when the app opens, about 20 seconds after you change something (at most every 2 minutes while you
 keep going), when you switch away from the app, and every minute while it's open if another device has synced (a

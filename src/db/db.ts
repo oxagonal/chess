@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
-import type { Collection, CoverageResult, Player, PlayerGame, PositionStats, PuzzleAttempt, Repertoire, RepMove, ReviewCard, ReviewLogEntry, StoredGame, Activity, OpeningNickname, StructureNote } from '../lib/types';
+import type { Collection, CoverageResult, Fold, Player, PlayerGame, PositionStats, PuzzleAttempt, Repertoire, RepMove, ReviewCard, ReviewLogEntry, StoredGame, Activity, OpeningNickname, StructureNote } from '../lib/types';
 import { migrateCardRows } from '../lib/chapters';
 import { markQuiet, trackChanges } from './changes';
 import { ownGameIds } from '../lib/structurePractice';
@@ -114,6 +114,7 @@ export type ChessDB = Dexie & {
   testCards: EntityTable<TestCard, 'id'>;
   testChecks: EntityTable<TestCheckRow, 'key'>;
   keptLines: EntityTable<KeptLinesRow, 'key'>;
+  folds: EntityTable<Fold, 'id'>;
 };
 
 export function openDb(name = 'chess-prep'): ChessDB {
@@ -214,6 +215,8 @@ export function openDb(name = 'chess-prep'): ChessDB {
     });
   // The Stockfish box's lines, kept so coming back to a position shows them (a cache on this device).
   db.version(19).stores({ keptLines: 'key, at' });
+  // Positions whose board corner you folded, to come back to (Home lists them; synced).
+  db.version(20).stores({ folds: 'id' });
   trackChanges(db);
   return db;
 }

@@ -1,6 +1,7 @@
 import { memo, startTransition, useMemo, useState } from 'react';
 import { TiltNote, WatchNote } from '../components/TiltNote';
 import { TodayCard, WeekPanel } from '../components/TodayCard';
+import { ComeBackTo } from '../components/ComeBackTo';
 import { GettingStarted, Welcome } from '../components/GettingStarted';
 import { PracticeCreditNote } from '../components/PracticeCreditNote';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -93,6 +94,7 @@ export const HomePage = memo(function HomePage() {
       {side && (todayShown || !today) && (
         <div className="col home-side">
           {guideLater && <GettingStarted {...guide} />}
+          <ComeBackTo />
 
           {/* Each color at a glance and your recent games against your prep, in one card. (No games yet: the guide's
               Bring in your games, and Today's row, say so.) */}

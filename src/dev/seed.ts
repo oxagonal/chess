@@ -8,6 +8,7 @@
  *     middlegame slips one of each kind (lib/slipKinds) and most of them tagged with your own reasons;
  *   - your mistakes in them as puzzle cards, due now (Win back), and two missed Lichess puzzles;
  *   - a better move sealed at a mistake in one of them, not opened yet;
+ *   - five positions with a folded corner (Home's Come back to): two in your lines, three in your games;
  *   - an endgame from a game you've tried before (the "what's the result?" question), due;
  *   - Positional's project on your Queen's Gambit structure, and model games: one played through, one not;
  *   - your usernames (made up, answered by the stand-ins) and a made-up Lichess token, so the explorer is asked.
@@ -18,7 +19,9 @@ import { db } from '../db/db';
 import { addLine, createRepertoire } from '../db/repertoire';
 import { updateSettings } from '../db/settings';
 import { startProject } from '../db/positional';
-import { playUci } from '../lib/chess';
+import { setFold } from '../db/folds';
+import { keyOf, playUci } from '../lib/chess';
+import { afterMove, gameFoldId, linesFoldId } from '../lib/folds';
 import { gameDrillId, newProgress } from '../lib/endgame';
 import { modelGameId } from '../lib/modelGames';
 import { structureModelGame } from '../lib/structurePractice';
@@ -105,6 +108,19 @@ export async function seedSample(): Promise<Seeded> {
   const mine = [...there.allDests()].flatMap(([from, to]) => [...to].map((t) => playUci(there, makeUci({ from, to: t })))).find((m) => m && m.san !== waits.game.sans[sealed.ply] && m.uci !== theirs)!;
   sealMove({ gameId: sealed.id, ply: sealed.ply, uci: mine.uci, san: mine.san }, now - 3_600_000);
   writeIdea(sealed.id, sealed.ply, 'Keeps the center closed while the king is still in the middle.');
+
+  // Corners folded, to come back to: in your lines, and in your games.
+  for (const [i, l] of [REPERTOIRE_LINES[0], REPERTOIRE_LINES.find((x) => x.startsWith('e4'))!].entries()) {
+    const sans = l.split(' ').slice(0, 7 + i);
+    const color = l.startsWith('e4') ? 'black' : 'white';
+    const key = keyOf(positionsOf(sans).at(-1)!);
+    await setFold(linesFoldId(color, key), { fen: key, orientation: color, after: afterMove(sans), lines: { color, chapterId: color === 'white' ? qgd : caro, sans } });
+  }
+  for (const [i, g] of games.slice(0, 3).entries()) {
+    const ply = 24 + 3 * i;
+    const { id, sans, userColor, opening } = g.game;
+    await setFold(gameFoldId(id, ply), { fen: keyOf(positionsOf(sans)[ply]), orientation: userColor, after: afterMove(sans.slice(0, ply)), game: { id, ply, opening } });
+  }
 
   // Your mistakes as puzzle cards, due now; and two Lichess puzzles you missed.
   // (A mistake tagged `card`: its puzzle missed for not seeing the move.)

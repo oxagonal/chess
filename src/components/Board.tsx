@@ -69,6 +69,8 @@ interface BoardProps {
   markSquare?: string;
   /** Rank and file letters along the edges (off for a small preview). */
   coordinates?: boolean;
+  /** The board's bottom right corner folds, to come back to the position (Home lists them: src/db/folds.ts). */
+  fold?: { on: boolean; toggle: () => void };
   /** Circles on squares (e.g. the square you picked). */
   circles?: { square: string; brush?: Arrow['brush'] }[];
   squareLabels?: SquareLabel[];
@@ -148,6 +150,8 @@ export function Board(props: BoardProps) {
       },
       draggable: { showGhost: true },
       drawable: { enabled: true, visible: true },
+      // (---cg-width: the squares' own width, a few pixels short of the box's: chessground rounds it to whole squares.)
+      addDimensionsCssVarsTo: wrap.current!,
     });
     // Skip redraws while the board has no size (e.g. a studio pane being moved): chessground would
     // draw arrows at NaN coordinates. Arrows set meanwhile are applied once it's visible again.
@@ -354,6 +358,16 @@ export function Board(props: BoardProps) {
     <div ref={wrap} className={`board-wrap ${flash ? `flash-${flash}` : ''} ${peek ? 'peek' : ''}`}>
       <div ref={el} className="cg-wrap-host" />
       {labels}
+      {props.fold && (
+        <button
+          type="button"
+          className={`board-fold ${props.fold.on ? 'on' : ''}`}
+          onClick={props.fold.toggle}
+          aria-pressed={props.fold.on}
+          aria-label="Come back to this position"
+          title={props.fold.on ? 'Folded: Home lists it under Come back to. Click to unfold' : 'Fold the corner to come back to this position'}
+        />
+      )}
       {squareInput}
       {promoColumn}
       {/* (Darkened, a tap on the board brings back its own position, and does nothing else.) */}

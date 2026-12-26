@@ -30,6 +30,7 @@ export function InlineMoves({
   untrained,
   autoMark,
   renderNote,
+  folded,
 }: {
   graph: RepGraph;
   /** The line you're on, from the starting position. */
@@ -48,6 +49,8 @@ export function InlineMoves({
   autoMark?: (m: RepMove) => { glyph: string; title: string } | undefined;
   /** A move's note as shown (e.g. its moves as links); the text as it is by default. */
   renderNote?: (text: string, m: RepMove, ply?: number) => ReactNode;
+  /** Positions with a folded corner (to come back to), by key: the move that reaches one has the fold too. */
+  folded?: { has: (key: string) => boolean };
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -62,14 +65,14 @@ export function InlineMoves({
   let n = 0;
   const key = () => `t${n++}`;
 
-  const moveEl = (san: string, ply: number, numbered: boolean, onClick: () => void, cls: string, edge?: RepMove) => {
+  const moveEl = (san: string, ply: number, numbered: boolean, onClick: () => void, cls: string, to: string, edge?: RepMove) => {
     const prefix = moveNumberPrefix(ply, numbered);
     const auto = edge && !moveGlyph(edge) ? autoMark?.(edge) : undefined;
     return (
       <span key={key()} className="iv-tok">
         {prefix && <span className="num">{prefix}</span>}
         <span
-          className={`iv-move ${cls} ${glyphClass(moveGlyph(edge) ?? auto?.glyph)} ${auto ? 'auto-judged' : ''} ${edge && (edge.noTrain || untrained?.has(edge.id)) ? 'no-train' : ''} ${edge?.deeper ? 'deeper' : ''}`}
+          className={`iv-move ${cls} ${folded?.has(to) ? 'folded' : ''} ${glyphClass(moveGlyph(edge) ?? auto?.glyph)} ${auto ? 'auto-judged' : ''} ${edge && (edge.noTrain || untrained?.has(edge.id)) ? 'no-train' : ''} ${edge?.deeper ? 'deeper' : ''}`}
           title={[...(edge?.glyphs?.map(glyphName) ?? []), auto?.title].filter(Boolean).join(' · ') || undefined}
           onClick={onClick}
           {...(edge ? menuFor(edge, ply) : {})}
@@ -95,7 +98,7 @@ export function InlineMoves({
     for (let guard = 0; guard < 400 && kids.length; guard++) {
       const [main, ...alts] = kids;
       const here = path;
-      out.push(moveEl(main.san, here.length, numbered, () => onSelect([...here, step(main)]), main.mine ? 'mine' : '', main));
+      out.push(moveEl(main.san, here.length, numbered, () => onSelect([...here, step(main)]), main.mine ? 'mine' : '', main.toKey, main));
       numbered = false;
       if (main.comment) {
         out.push(note(main.comment, main, here.length));
@@ -130,7 +133,7 @@ export function InlineMoves({
   line.forEach((m, i) => {
     const edge = graph.edge(m.fromKey, m.san);
     out.push(
-      moveEl(m.san, i, numbered, () => onSelect(line.slice(0, i + 1)), `main ${current === i + 1 ? 'current' : ''} ${edge ? '' : 'out'}`, edge),
+      moveEl(m.san, i, numbered, () => onSelect(line.slice(0, i + 1)), `main ${current === i + 1 ? 'current' : ''} ${edge ? '' : 'out'}`, m.key, edge),
     );
     numbered = false;
     if (edge?.comment) {

@@ -56,6 +56,8 @@ import { GameReviewPanel, useComputerReview } from '../components/GameReviewPane
 import { OpeningName } from '../components/OpeningName';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { useNicknames } from '../db/nicknames';
+import { setFold, useFolded } from '../db/folds';
+import { afterMove, gameFoldId } from '../lib/folds';
 import { openingAlong, openingLabel } from '../lib/openingNames';
 import { DoneReviewing, TakeawaysPanel } from '../components/TakeawaysPanel';
 import { AnnotationMenu, type AnnotationTarget } from '../components/AnnotationMenu';
@@ -63,7 +65,7 @@ import { annotateProps } from '../components/NotePopover';
 import { Empty, MoreMenu, fmtDate } from '../components/ui';
 import type { StudioPanelDef } from '../components/Studio';
 import { SimilarGames } from '../components/SimilarGames';
-import { href, navigate } from '../router';
+import { href, navigate, replaceHash } from '../router';
 import { FrameBar } from '../components/ExerciseFrame';
 import { openedFromToday } from '../services/fromToday';
 import type { GameSource, StoredGame } from '../lib/types';
@@ -104,7 +106,11 @@ type Look = 'explorer' | 'similar' | 'tablebase';
 const LOOKS: Look[] = ['explorer', 'similar', 'tablebase'];
 const LOOK_LABEL: Record<Look, string> = { explorer: 'Explorer', similar: 'Similar games', tablebase: 'Tablebase' };
 
-export function GameReview({ id, initialPly }: { id: string; initialPly?: number }) {
+/**
+ * One game, on its board. `initialPly`: opened at a position; `initialLine`: in a line tried there. `fresh`: at that
+ * very place, not where you last left it (a position you folded, opened from Home).
+ */
+export function GameReview({ id, initialPly, initialLine, fresh }: { id: string; initialPly?: number; initialLine?: { id: string; at: number }; fresh?: boolean }) {
   const game = useLiveQuery(() => db.games.get(id), [id]);
   const graphs = useAllGraphs();
   // Reviewing your games: the games third (the Plan tab), per game — for its review timer too, which
@@ -127,7 +133,11 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const boardWidth = useBoardWidth();
   // Coming back to a game (e.g. from the builder) finds it where you left it.
   const place = `${id}|${initialPly ?? ''}`;
-  const left = reviewPlaces.get(place);
+  const left = fresh ? undefined : reviewPlaces.get(place);
+  // (Only as it opens: from then on, coming back finds it where you leave it.)
+  useEffect(() => {
+    if (fresh) replaceHash(href(`games/${encodeURIComponent(id)}`, { ply: initialPly === undefined ? undefined : String(initialPly) }));
+  }, [fresh, id, initialPly]);
   const [cursor, setCursor] = useState<number | null>(left ? left.cursor : (initialPly ?? null));
   const [flipped, setFlipped] = useState(left?.flipped ?? false);
   /** The phone's third tab (explorer, similar games or tablebase, by the game's stage): one picked by hand, for that stage. */
@@ -156,7 +166,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const hasMouse = useMediaQuery('(pointer: fine)');
   const [layoutVersion, setLayoutVersion] = useState(0);
   /** Where the board is in a side line (`at` = moves into it), or null when it's on the game itself. */
-  const [sel, setSel] = useState<{ id: string; at: number } | null>(left?.sel ?? null);
+  const [sel, setSel] = useState<{ id: string; at: number } | null>(left ? left.sel : (initialLine ?? null));
   // A line from your notes shown on the board (not the game's moves): ← → step through it, Esc (or going to
   // another move) goes back to the game.
   const [noteView, setNoteView] = useState<NoteLineView>();
@@ -283,6 +293,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const gameKeys = useMemo(() => replay?.positions.map(keyOf) ?? [], [replay]);
   const openingIndex = useOpeningIndex();
   const nicknames = useNicknames();
+  const folded = useFolded();
 
   if (game === undefined || !graphs || !replay) return <div className="muted">Loading…</div>;
   if (!game) return <Empty>Game not found.</Empty>;
@@ -624,6 +635,20 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
 
   /* ------------------------------------------------------------ panels */
 
+  // The board's corner, folded on a position to come back to it (Home lists them): of the game, or of a line tried.
+  const foldId = inLine ? gameFoldId(game.id, selLine.from, { id: selLine.id, at }) : gameFoldId(game.id, cur);
+  const fold =
+    cur > 0 || inLine
+      ? {
+          on: folded.has(foldId),
+          toggle: () => {
+            const sans = inLine ? [...replay.sans.slice(0, selLine.from), ...selLine.sans.slice(0, at)] : replay.sans.slice(0, cur);
+            const where = { id: game.id, ply: inLine ? selLine.from : cur, line: inLine ? { id: selLine.id, at } : undefined, opening: gameOpening };
+            void setFold(foldId, folded.has(foldId) ? undefined : { fen: keyOf(pos), orientation, lastMove, after: afterMove(sans), game: where });
+          },
+        }
+      : undefined;
+
   const board = (
     <Board
       pos={noteView ? noteView.positions[noteView.at] : pos}
@@ -632,6 +657,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       lastMove={noteView ? noteView.ucis[noteView.at - 1] : lastMove}
       onMove={(uci) => play({ uci })}
       arrows={noteView ? [] : arrows}
+      fold={noteView ? undefined : fold}
     />
   );
   const noteCtx = (i: number): NoteContext => {
@@ -771,6 +797,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
                 mine ? glyphClass(mine) : computer ? `${glyphClass(JUDGEMENT_GLYPH[computer])} computer` : '',
               ].join(' '),
               title: titles.join(' · ') || undefined,
+              folded: folded.has(gameFoldId(game.id, i + 1)),
               // Your note, and what you wrote here in Think first (why you played it, why it's wrong, why the better move works).
               comment: noteText(i, [a?.comment, thoughtText(game.thinking?.[String(i)], san, bestSanAt(i))].filter(Boolean).join('\n') || undefined),
               extra: evalAfter(i),

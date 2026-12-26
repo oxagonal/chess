@@ -88,6 +88,13 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   evaluation bar (below).
 - **The last move** is blue, the same blue as the move you're on in the move list: weaker on the square the piece left,
   stronger where it landed. A picked-up piece's square and the dots for where it can go are blue too.
+- **Fold the corner** (the builder and a game review): the board's bottom right corner is a small green fold. Tap it and
+  it folds over, like a page's: the position is one to **come back to**, and Home lists it with its board
+  ([home and plan](home-and-plan.md)). Tap it again there to unfold it, and it's off the list. In your lines a fold is
+  the position's, so it's there by any move order and in every chapter of that color; in a game it's that move's, or a
+  move's in a line you tried. The move it comes after has its corner folded in the move list too. The first position has
+  none. Under a finger it takes less than half the corner square, so the piece there still moves. Folds sync and go into
+  backups (`src/db/folds.ts`, `src/lib/folds.ts`).
 - **Promoting**: moving a pawn to the last rank brings up the pieces on that square's column (queen on the square,
   then knight, rook, bishop), as on Lichess and Chess.com. Only a tap that starts on a piece after the column is up
   chooses it, and nothing in its first quarter second counts: the end of the drag that brought it up (a finger often

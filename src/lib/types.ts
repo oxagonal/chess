@@ -459,6 +459,28 @@ export interface StructureNote {
   modifiedAt?: number;
 }
 
+/**
+ * A position whose board corner you folded, to come back to: Home lists them, and unfolding the corner takes it
+ * away (src/db/folds.ts, src/lib/folds.ts).
+ */
+export interface Fold {
+  /** One per position of your lines (by color), or per position of a game: see foldId. */
+  id: string;
+  createdAt: number;
+  /** The board as it was: the position's key, whose side is at the bottom, the last move. */
+  fen: string;
+  orientation: Color;
+  lastMove?: string;
+  /** The move it comes after ("12...Qh4"). */
+  after: string;
+  /** Folded in the builder: the moves that lead there, and the chapter it was open in (none: all of the color). */
+  lines?: { color: Color; chapterId?: string; sans: string[] };
+  /** Folded in a game: how far in, or in a line tried there (`ply` is where the line leaves the game). */
+  game?: { id: string; ply: number; line?: { id: string; at: number }; opening?: string };
+  /** Set on every write (for sync). */
+  modifiedAt?: number;
+}
+
 /** Your own name for a position (an opening's nickname, e.g. "Naroditsky Variation"), by its position key. */
 export interface OpeningNickname {
   id: string;

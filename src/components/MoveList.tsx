@@ -40,6 +40,8 @@ export interface ListMove {
    * move times. When any move has one, every row gets the column.
    */
   aside?: ReactNode;
+  /** The position after it has its corner folded (to come back to): so does its cell. */
+  folded?: boolean;
 }
 
 /** A side line: a one-line alternative to the move at its ply, shown under the row where it branches. */
@@ -178,7 +180,7 @@ export function MoveList({
     cells.push(
       <span
         key={`m${i}`}
-        className={`ml-move ${current === i + 1 ? 'current' : ''} ${m.note && !m.comment ? 'has-note' : ''} ${m.className ?? ''}`}
+        className={`ml-move ${m.folded ? 'folded' : ''} ${current === i + 1 ? 'current' : ''} ${m.note && !m.comment ? 'has-note' : ''} ${m.className ?? ''}`}
         title={m.title}
         onClick={() => onSelect(i + 1)}
         {...m.menu}

@@ -241,7 +241,7 @@ describe('kept lines: on this device', () => {
     // Another tab still open on the old version gives way, as it did for earlier versions.
     const next = openDb(name);
     await next.open();
-    expect(next.verno).toBe(19);
+    expect(next.verno).toBe(now.verno);
     expect(await next.repertoires.toArray()).toEqual([{ id: 'r', name: 'Mine', color: 'white', modifiedAt: 5 }]);
     expect(await next.engineCache.count()).toBe(1);
     await next.keptLines.put({ key: 'k', at: 1, sets: [] });

@@ -100,6 +100,12 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
 - **The counts in the tab bar** — by default one count on Home: everything due today together (opening moves, missed
   puzzles, your game mistakes, endgames, plans). Settings → Training puts them back on each tab (Study, Tactics,
   Games) or turns them off. The browser tab's title and the home-screen icon keep their own count.
+- **Come back to** (Home, over Your openings, once there's something in it): the positions whose board corner you folded
+  in the builder or a game review ([the board](board-and-phone.md)), the newest first, each with its board, the move it
+  comes after and its chapter (or the game's opening). One tap opens it where it was: the builder on that line, or the
+  game at that move, even when you last left the game somewhere else. Unfold the corner there and it's off the list. A
+  row shows (four, three on a phone), and *Show all* the rest. A chapter deleted since opens the line in all of its
+  color's chapters; a deleted game's folds aren't listed.
 - **Your openings** (Home, under Today) — one compact card, its figures smaller than Today's title and its labels in
   plain case, so Today stays what the eye goes to. First each color at a glance: how much of your games go down
   lines you know well, what's due (a count: Today and the color's overview start it), *Overview ›*, the chapters
