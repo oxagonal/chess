@@ -82,6 +82,7 @@ export function VariationPicker({
             <span className="vp-san">
               <span className="vp-num">{number}</span>
               {r.san}
+              {r.name && <span className="move-name">{r.name}</span>}
             </span>
             <span className="vp-share">
               {r.share !== undefined && (

@@ -20,6 +20,7 @@ import { addLine, createRepertoire } from '../db/repertoire';
 import { updateSettings } from '../db/settings';
 import { startProject } from '../db/positional';
 import { setFold } from '../db/folds';
+import { setNickname } from '../db/nicknames';
 import { keyOf, playUci } from '../lib/chess';
 import { afterMove, gameFoldId, linesFoldId } from '../lib/folds';
 import { gameDrillId, newProgress } from '../lib/endgame';
@@ -108,6 +109,9 @@ export async function seedSample(): Promise<Seeded> {
   const mine = [...there.allDests()].flatMap(([from, to]) => [...to].map((t) => playUci(there, makeUci({ from, to: t })))).find((m) => m && m.san !== waits.game.sans[sealed.ply] && m.uci !== theirs)!;
   sealMove({ gameId: sealed.id, ply: sealed.ply, uci: mine.uci, san: mine.san }, now - 3_600_000);
   writeIdea(sealed.id, sealed.ply, 'Keeps the center closed while the king is still in the middle.');
+
+  // Names of your own (one long), beside their moves and in the variation picker.
+  for (const [l, name] of [[`${PICKER_LINE} Be7`, 'The slow road to the minority attack'], [`${PICKER_LINE} c6`, 'Side door'], ['e4 c6 d4 d5 e5', 'The long march']]) await setNickname(keyOf(positionsOf(l.split(' ')).at(-1)!), name);
 
   // Corners folded, to come back to: in your lines, and in your games.
   for (const [i, l] of [REPERTOIRE_LINES[0], REPERTOIRE_LINES.find((x) => x.startsWith('e4'))!].entries()) {

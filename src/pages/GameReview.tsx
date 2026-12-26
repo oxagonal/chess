@@ -763,7 +763,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
         <span className="spacer" />
         <span className="muted small">Play on the board to try a line · {touch ? 'long-press' : 'right-click'} a move to annotate it</span>
       </div>
-      <OpeningName keys={lineKeys} />
+      <OpeningName keys={lineKeys} after={plyHere ? afterMove(inLine ? [...replay.sans.slice(0, selLine.from), ...selLine.sans.slice(0, at)] : replay.sans.slice(0, cur)) : undefined} />
       <div className="moves-body">
         <MoveList
           moves={replay.sans.map((san, i) => {
@@ -798,6 +798,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
               ].join(' '),
               title: titles.join(' · ') || undefined,
               folded: folded.has(gameFoldId(game.id, i + 1)),
+              name: nicknames?.get(gameKeys[i + 1]),
               // Your note, and what you wrote here in Think first (why you played it, why it's wrong, why the better move works).
               comment: noteText(i, [a?.comment, thoughtText(game.thinking?.[String(i)], san, bestSanAt(i))].filter(Boolean).join('\n') || undefined),
               extra: evalAfter(i),
@@ -811,7 +812,9 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
           // Lines tried here, as inline notation: each alternative in ( … ), later branches nested
           // where they split off. The board is on a move when the line you're in goes through it.
           sideTree={(i) => {
-            const toNode = (n: LineTreeNode): SideNode => {
+            const toNode = (n: LineTreeNode, from?: (typeof replay.positions)[number]): SideNode => {
+              // (Positions are only played out when you have names to look up.)
+              const after = from && playSan(from, n.san);
               const onIt = inLine && !!sel && n.through.includes(sel.id);
               const a = n.line.notes?.[String(n.index)];
               const mg = moveGlyph(a);
@@ -828,10 +831,11 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
                   // Stay in the line you're in where it goes through this move.
                   setSel({ id: onIt ? sel!.id : n.line.id, at: n.index + 1 });
                 },
-                next: n.next.map(toNode),
+                name: after && nicknames?.get(after.key),
+                next: n.next.map((x) => toNode(x, after?.pos)),
               };
             };
-            return lineTree(lines.filter((l) => l.from === i)).map(toNode);
+            return lineTree(lines.filter((l) => l.from === i)).map((n) => toNode(n, nicknames?.size ? replay.positions[i] : undefined));
           }}
         />
       </div>

@@ -6,6 +6,7 @@ import { db } from '../db/db';
 import { addEdges, addMoveNotes, chapterForNewLine, deleteMove, deleteRepertoire, deleteUnionMove, moveLinesTo, renameRepertoire, setDeeper, setMoveAnnotation, setNoTrain, setOnPurpose, setShare, splitOff } from '../db/repertoire';
 import { loadOpeningIndex, nameParts } from '../lib/openingNames';
 import { setFold, useFolded } from '../db/folds';
+import { useNicknames } from '../db/nicknames';
 import { afterMove, linesFoldId } from '../lib/folds';
 import { OpeningName } from '../components/OpeningName';
 import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPosition, chapterTerritory, entersOtherChapter, entersOtherOpening, holds, keysFrom, misfiledLines, nextHole, outranks, scopeAt, sourcesOf, trainable, type ChapterGap, type ChapterPart, type ChapterScope, type ClaimRules } from '../lib/chapters';
@@ -574,6 +575,8 @@ export function Builder({
 
   /* ---- The board's corner, folded on a position to come back to it (Home lists them) ---- */
   const folded = useFolded();
+  /** Your own names for positions, beside the moves that reach them (✎ above the moves gives one). */
+  const names = useNicknames();
   const foldOf = (k: string) => linesFoldId(rep?.color ?? 'white', k);
 
   /* ---- Play from memory: it plays popular opponent moves, you answer, your moves save as known ---- */
@@ -1080,7 +1083,7 @@ export function Builder({
         const more = graph.childrenOf(k).length;
         return {
           key: alt.id,
-          moves: run.map((x, j) => ({ ...shown(x), note: !!x.comment, menu: annotate(x, i + j) })),
+          moves: run.map((x, j) => ({ ...shown(x), name: names?.get(x.toKey), note: !!x.comment, menu: annotate(x, i + j) })),
           onSelect: (j: number) => {
             const l = [...display.slice(0, i), ...run.slice(0, j + 1).map((x) => ({ san: x.san, uci: x.uci, fromKey: x.fromKey, key: x.toKey }))];
             setLine(l);
@@ -1568,7 +1571,7 @@ export function Builder({
       <div className="row moves-head">
         <h3 style={{ margin: 0 }}>Moves</h3>
         {/* The opening's name shares the row with the buttons (on a phone it has a line of its own). */}
-        {!zen && !phone ? <OpeningName keys={[START_KEY, ...line.slice(0, cursor).map((m) => m.key)]} /> : <span className="spacer" />}
+        {!zen && !phone ? <OpeningName keys={[START_KEY, ...line.slice(0, cursor).map((m) => m.key)]} after={cursor ? afterMove(line.slice(0, cursor).map((m) => m.san)) : undefined} /> : <span className="spacer" />}
         {!zen && (
           <>
             {/* One place for Add line, what it said, and Train this line: the row doesn't shift as they take turns. */}
@@ -1621,7 +1624,7 @@ export function Builder({
         )}
       </div>
       )}
-      {!zen && phone && <OpeningName keys={[START_KEY, ...line.slice(0, cursor).map((m) => m.key)]} />}
+      {!zen && phone && <OpeningName keys={[START_KEY, ...line.slice(0, cursor).map((m) => m.key)]} after={cursor ? afterMove(line.slice(0, cursor).map((m) => m.san)) : undefined} />}
       {/* (On a phone the tab scrolls to the current move, so there the note goes under the moves, by it.) */}
       {!zen && !phone && gapNote('moves')}
       {!zen &&
@@ -1678,6 +1681,7 @@ export function Builder({
                 san: (s?.san ?? m.san) + (auto?.glyph ?? ''),
                 // Only moves you've played that aren't saved stand out (gray, italic).
                 folded: folded.has(foldOf(m.key)),
+                name: zen ? undefined : names?.get(m.key),
                 className: `${e ? (s?.className ?? '') : inChapter(m.fromKey, m.san) ? '' : 'out'} ${auto ? `${glyphClass(auto.glyph)} auto-judged` : ''}`,
                 title: [e ? s?.title : inChapter(m.fromKey, m.san) ? undefined : 'Not in your repertoire yet', auto?.title].filter(Boolean).join(' · ') || undefined,
                 comment: zen || !e?.comment ? undefined : noteOf(e.comment, e, i),
@@ -1702,6 +1706,7 @@ export function Builder({
             renderNote={noteOf}
             untrained={untrained}
             folded={{ has: (k) => folded.has(foldOf(k)) }}
+            names={names}
             autoMark={(edge) => {
               const i = display.findIndex((m) => m.fromKey === edge.fromKey && m.san === edge.san);
               return i < 0 ? undefined : autoMark(i, edge);
@@ -1805,7 +1810,7 @@ export function Builder({
   const board = <Board pos={pos} orientation={orientation} interactive lastMove={lastMove} onMove={onBoardMove} arrows={arrows} squareLabels={pickerLabels} fold={fold} />;
   const pickerShown = pickerOpen && (
     <VariationPicker
-      rows={pickerRowsHere}
+      rows={pickerRowsHere.map((r) => ({ ...r, name: names?.get(graph.edge(key, r.san)?.toKey ?? '') }))}
       selected={chosen}
       ply={cursor}
       sheet={phone}

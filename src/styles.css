@@ -1806,7 +1806,13 @@ button.take-back { white-space: nowrap; }
 .builder-head h1 { margin: 0; font-size: 22px; }
 .moves-head { margin-bottom: 6px; gap: 6px; }
 /* The opening's name on the left of the Moves header, cut short (…) before the buttons give way. */
-.moves-head > .opening-name { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moves-head > .opening-name { flex: 1 1 200px; min-width: 0; margin: 0; padding: 0 2px; white-space: nowrap; }
+.moves-head > div.opening-name { display: flex; align-items: baseline; }
+.moves-head > div.opening-name > * { flex: none; }
+.moves-head > div.opening-name > .opening-nick, .moves-head > div.opening-name > .opening-book { overflow: hidden; text-overflow: ellipsis; }
+/* (The book's name gives way, yours only when it's very long.) */
+.moves-head > div.opening-name > .opening-nick { max-width: 60%; }
+.moves-head > div.opening-name > .opening-book { flex: 0 1 auto; min-width: 0; }
 .moves-head > form.opening-name { flex: 1 1 100%; }
 /* Add line / Train this line take turns in one place, so what follows them doesn't move. */
 .moves-slot { display: inline-flex; min-width: 104px; }
@@ -2625,8 +2631,16 @@ a.strip-btn:hover { text-decoration: none; }
 .tag-add input { width: 110px; padding: var(--sp-4) var(--sp-10); border-radius: var(--radius-pill); font-size: var(--fs-13); }
 /* The opening the board's line is in, above the moves: your name for it, the book's, and ✎. */
 .opening-name { padding: var(--sp-4) var(--sp-2) var(--sp-6); line-height: 1.35; }
-div.opening-name > * + * { margin-left: var(--sp-8); }
+div.opening-name > * { margin-right: var(--sp-8); }
 .opening-nick { color: var(--accent2); }
+/* The name beside the move that reaches it: the move lists, the variation picker. */
+.move-name { color: var(--accent2); font-size: var(--fs-12); font-weight: var(--fw-control); }
+.ml-move.named { display: flex; align-items: baseline; gap: var(--sp-8); min-width: 0; }
+.ml-move.named > .move-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ml-side > .move-name { margin: 0 var(--sp-4) 0 var(--sp-2); }
+.ml-move.current > .move-name { color: var(--white); }
+.vp-san > .move-name { display: block; line-height: 1.2; max-width: 17ch; overflow: hidden; text-overflow: ellipsis; }
+.vp-sheet .vp-san > .move-name { max-width: 24ch; }
 .opening-edit { font-size: var(--fs-12); padding: 0 var(--sp-2); }
 form.opening-name { display: flex; align-items: center; gap: var(--sp-6); }
 .opening-name-input { flex: 1; min-width: 160px; padding: var(--sp-4) var(--sp-8); font-size: var(--fs-13); }
@@ -4272,6 +4286,7 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
 @container (max-width: 330px) {
   .vp-board .vp-row { grid-template-columns: 18px auto 1fr auto; gap: var(--sp-6); }
   .vp-board .vp-bar { display: none; }
+  .vp-board .vp-san > .move-name { max-width: 12ch; }
 }
 .vp-sheet {
   position: fixed; left: 0; right: 0; bottom: 0; max-height: 60vh; z-index: 60;

@@ -42,6 +42,8 @@ export interface ListMove {
   aside?: ReactNode;
   /** The position after it has its corner folded (to come back to): so does its cell. */
   folded?: boolean;
+  /** Your own name for the position after it (db/nicknames), beside the move. */
+  name?: string;
 }
 
 /** A side line: a one-line alternative to the move at its ply, shown under the row where it branches. */
@@ -97,6 +99,7 @@ function inlineVariation(first: SideNode, ply: number, key: string): ReactNode[]
         >
           <San san={main.san} white={p % 2 === 0} />
         </span>
+        {main.name && <span className="move-name"> {main.name}</span>}
         {main.tail}
       </span>,
     );
@@ -180,12 +183,17 @@ export function MoveList({
     cells.push(
       <span
         key={`m${i}`}
-        className={`ml-move ${m.folded ? 'folded' : ''} ${current === i + 1 ? 'current' : ''} ${m.note && !m.comment ? 'has-note' : ''} ${m.className ?? ''}`}
+        className={`ml-move ${m.folded ? 'folded' : ''} ${m.name ? 'named' : ''} ${current === i + 1 ? 'current' : ''} ${m.note && !m.comment ? 'has-note' : ''} ${m.className ?? ''}`}
         title={m.title}
         onClick={() => onSelect(i + 1)}
         {...m.menu}
       >
         <San san={m.san} white={white} />
+        {m.name && (
+          <span className="move-name" title={m.name}>
+            {m.name}
+          </span>
+        )}
         {m.extra !== undefined && <span className="ml-extra">{m.extra}</span>}
       </span>,
     );
@@ -232,6 +240,8 @@ export function MoveList({
         <div key={`s${i}`} className="ml-sides">
           {sides.map((s) => (
             <div key={s.key} className="ml-side">
+              {/* (A name on its first move is the whole line's: in front, as a title.) */}
+              {s.moves[0]?.name && <span className="move-name">{s.moves[0].name}</span>}
               {s.moves.map((sm, j) => {
                 const prefix = moveNumberPrefix(ply + j, j === 0);
                 return (
@@ -240,6 +250,7 @@ export function MoveList({
                     <span className={`mv ${sm.note ? 'has-note' : ''} ${sm.className ?? ''}`} title={sm.title} onClick={() => s.onSelect(j)} {...sm.menu}>
                       <San san={sm.san} white={(ply + j) % 2 === 0} />
                     </span>
+                    {j > 0 && sm.name && <span className="move-name">{sm.name}</span>}
                     {sm.comment && (
                       <span className="ml-side-comment" {...sm.menu}>
                         {sm.comment}

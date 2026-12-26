@@ -78,6 +78,8 @@ their words if short) in the same commit as the change. A question they haven't 
 - **The logo's folded corner means "come back to this"** ("love the fold"): the board's corner folds on a position to see
   again, its move's cell folds too, and Home lists them. It's the logo's green, a mark and not a button for the next
   step. Nothing else gets a folded corner.
+- **Names for pet lines**: the owner's own name for a position is beside the move that reaches it everywhere the line is
+  shown, and saving one says so with Undo ("i was too scared to try it bc what if it didn't work how i thought").
 
 ## UI: what to reach for, in this order
 

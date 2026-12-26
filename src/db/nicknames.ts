@@ -1,9 +1,11 @@
-import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db';
+import { sharedRead } from './live';
+
+const nicknamesRead = sharedRead(async (): Promise<ReadonlyMap<string, string>> => new Map((await db.nicknames.toArray()).map((n) => [n.id, n.name])));
 
 /** Your names for positions (openings' nicknames), by position key; undefined while loading. */
 export function useNicknames(): ReadonlyMap<string, string> | undefined {
-  return useLiveQuery(async () => new Map((await db.nicknames.toArray()).map((n) => [n.id, n.name])), []);
+  return nicknamesRead.use();
 }
 
 /** Name a position (an empty name takes yours away). */

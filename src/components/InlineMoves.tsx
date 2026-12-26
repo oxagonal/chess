@@ -31,6 +31,7 @@ export function InlineMoves({
   autoMark,
   renderNote,
   folded,
+  names,
 }: {
   graph: RepGraph;
   /** The line you're on, from the starting position. */
@@ -51,6 +52,8 @@ export function InlineMoves({
   renderNote?: (text: string, m: RepMove, ply?: number) => ReactNode;
   /** Positions with a folded corner (to come back to), by key: the move that reaches one has the fold too. */
   folded?: { has: (key: string) => boolean };
+  /** Your own names for positions, by key: beside the move that reaches one. */
+  names?: ReadonlyMap<string, string>;
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -80,6 +83,7 @@ export function InlineMoves({
           <San san={edge ? sanWithGlyphs(san, edge.glyphs) : san} white={ply % 2 === 0} />
           {auto?.glyph}
         </span>
+        {names?.get(to) && <span className="move-name"> {names.get(to)}</span>}
       </span>
     );
   };

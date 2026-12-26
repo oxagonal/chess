@@ -172,6 +172,9 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   in, as Lichess names it (ECO code too, e.g. *D10 Slav Defense: Exchange Variation, Boor Attack*), however
   the position was reached. ✎ gives the position on the board your own name (*Naroditsky Variation* for
   1.e4 c5 2.c3 d5 3.exd5 Nf6): it shows beside the book's name wherever a line or game reaches it, and syncs.
+  Your name is also beside its move in the moves (Scoresheet, side lines and Inline, in the builder and in a game's
+  review) and under it in the variation picker, but not while you play from memory. Right after you save or remove
+  one, *Undo* takes it back, until you go to another move.
 - **Paste from your course** — *Paste* in the builder's header (on a phone, *Paste from your course* in the
   menu; the phone goes to its Moves tab for it, and back to the tab you were on once it's closed) opens a box over
   the moves: select a line and its notes in your course, copy, and paste. It reads the

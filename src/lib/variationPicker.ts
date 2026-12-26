@@ -35,6 +35,8 @@ export interface PickerRow {
   uci: string;
   /** Your move (else the opponent's). */
   mine: boolean;
+  /** Your own name for the position after it. */
+  name?: string;
   /** How often it's played here at your level: the share of the games reaching the position that go on with it. */
   share?: number;
   /** How many moves your lines go on for after it, at most (plies). */
