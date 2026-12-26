@@ -20,6 +20,8 @@ their words if short) in the same commit as the change. A question they haven't 
   `primary` is drawn plain unless it's marked `next-step`.
 - **The move you're on is solid blue** (`--move-on`), never green: that box competed with the one green button. A
   phone's move strip has a blue line under it instead.
+- **The board's last move is that blue in two strengths**, weaker where the piece left ("for the mean time i like the
+  blue with two strengths"). Green squares clashed with the green button.
 - **No mint, no serif, no monospace.** Inter everywhere; same-width digits come from `tabular-nums`, not a font.
 - **The opening builder's controls stay as they are** ("leave buttons on builder as today"): change what they do,
   not how they look. They're listed in `BUILDER`/`BUILDER_PARTS` in scripts/style-scales.mjs.
@@ -35,6 +37,11 @@ their words if short) in the same commit as the change. A question they haven't 
 - **What they reach for first is where it goes**: right-clicking the last move of a line in a note adds that line ("my
   first instinct was to right click … and try to find an add line button"). A move a note only mentions is an idea, not
   a line, and is never added.
+- **No scores for the week** (rounds, a week as a tournament): "round feels like wrong incentive".
+- **The end of a session reports, it doesn't praise**: a fact from that session or nothing, then the one thing to do.
+  They get a lot of feedback already, so leave out before adding.
+- **The logo's folded corner** is liked as a mark inside the app; what it should mean isn't settled ("i wonder if we can
+  find a different use case" than where prep ends).
 
 ## UI: what to reach for, in this order
 

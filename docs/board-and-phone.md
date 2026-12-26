@@ -86,6 +86,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   +points for the side ahead, like Lichess, drawn as the board's own pieces in one color (the pieces taken, in
   their color: solid for White's, an outline for Black's). In the builder on a phone it sits at the ends of the
   evaluation bar (below).
+- **The last move** is blue, the same blue as the move you're on in the move list: weaker on the square the piece left,
+  stronger where it landed. A picked-up piece's square and the dots for where it can go are blue too.
 - **Promoting**: moving a pawn to the last rank brings up the pieces on that square's column (queen on the square,
   then knight, rook, bishop), as on Lichess and Chess.com. Only a tap that starts on a piece after the column is up
   chooses it, and nothing in its first quarter second counts: the end of the drag that brought it up (a finger often

@@ -528,9 +528,14 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
   55% { box-shadow: 0 0 0 5px var(--good), var(--shadow-raised); }
   100% { box-shadow: var(--ring-right), var(--shadow-raised); }
 }
-/* The board's last move and picked-up square in the app's green, not chessground's lime. */
-cg-board square.last-move { background-color: var(--accent-a4); }
-cg-board square.selected { background-color: var(--accent-a4); }
+/* The board's last move in the move list's blue, in two strengths: weaker where the piece left, stronger where it landed.
+   (Green is for the next step; laid over the tan squares it also turned olive.) A picked-up piece is the stronger one. */
+cg-board { --dot: color-mix(in srgb, color-mix(in oklab, var(--blue-fill) 45%, var(--black)) 45%, transparent); }
+cg-board square.move-dest { background-image: radial-gradient(var(--dot) 20%, transparent 21%); }
+cg-board square.oc.move-dest { background-image: radial-gradient(transparent 0 78%, var(--dot) 79%); }
+cg-board square.last-move, cg-board square.oc.last-move, cg-board square.selected { background-color: color-mix(in srgb, var(--blue-fill) 74%, transparent); }
+cg-board square.last-move.lm-from { background-color: color-mix(in srgb, var(--blue-fill) 42%, transparent); }
+cg-board square.move-dest:hover { background: color-mix(in srgb, var(--blue-fill) 40%, transparent); }
 /* A move pointed at in a note, on the page's own board (lib/boardPeek): everything at 60%, as ChessMonitor's Studio does,
    and the squares a little further (they start out paler than Studio's, and White's pieces sank into them). */
 .board-wrap.peek .cg-wrap-host { filter: brightness(0.6); }

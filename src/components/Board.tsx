@@ -195,6 +195,8 @@ export function Board(props: BoardProps) {
     const back = !peek && drawn.current?.fen === ownFen ? drawn.current.shapes : undefined;
     if (!peek) drawn.current = undefined;
     cg.set({
+      // (Which of the two squares the piece left: marked weaker than the one it landed on.)
+      highlight: { custom: lm && new Map([[lm[0], 'lm-from']]) },
       fen,
       orientation,
       turnColor: turn,
