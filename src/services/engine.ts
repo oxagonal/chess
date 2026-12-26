@@ -10,7 +10,9 @@
 import { BEST_DEFENSE, materialRisk, materialTaken, pickOpponentMove } from '../lib/endgame';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
-import { playUci, posFromFen } from '../lib/chess';
+import { legalMoves, playUci, posFromFen } from '../lib/chess';
+import { depthOf, fromKept, KEEP_FROM_DEPTH, meetsDepth, pickKept, toKept, type KeptSet } from '../lib/keptLines';
+import { keepLines, keptFor, keptNow, whileSearching } from './keptLines';
 
 export interface MoveEval {
   /** Centipawns, White's point of view. */
@@ -120,7 +122,8 @@ interface Job {
   fen: string;
   multiPv: number;
   depth: number;
-  onUpdate: (lines: EngineLine[], depth: number) => void;
+  /** `whole`: every line has been updated (Stockfish says them one at a time), and the search wasn't told to stop. */
+  onUpdate: (lines: EngineLine[], depth: number, whole: boolean) => void;
   /** With the move it chose (`bestmove`: with a strength limit, not always its best line's first). */
   resolve: (lines: EngineLine[], bestmove?: string) => void;
   /** Search this long (ms) instead of to a depth; with a depth too, whichever comes first. */
@@ -137,7 +140,7 @@ interface Job {
 class Stockfish {
   private worker?: Worker;
   private ready?: Promise<void>;
-  private current?: Job & { lines: Map<number, EngineLine>; whiteToMove: boolean };
+  private current?: Job & { lines: Map<number, EngineLine>; whiteToMove: boolean; stopped?: boolean };
   /** Waiting to run: one-off searches (kept, in order), then at most one of the box's. */
   private waiting: Job[] = [];
   private idleTimer?: ReturnType<typeof setTimeout>;
@@ -180,7 +183,8 @@ class Stockfish {
       const v = Number(score[2]) * (job.whiteToMove ? 1 : -1); // engine reports side-to-move POV
       const ev: MoveEval = score[1] === 'cp' ? { cp: v, depth, source: 'local' } : { mate: v, depth, source: 'local' };
       job.lines.set(slot, { eval: ev, moves: pv });
-      job.onUpdate(this.sorted(job), depth);
+      // (Told to stop, Stockfish says its lines once more, a depth further than it got.)
+      job.onUpdate(this.sorted(job), depth, slot === job.lines.size && !job.stopped);
     } else if (line.startsWith('bestmove')) {
       this.current = undefined;
       const best = /^bestmove (\S+)/.exec(line)?.[1];
@@ -218,7 +222,12 @@ class Stockfish {
     if (job.keep) this.waiting.splice(this.waiting.filter((x) => x.keep).length, 0, job);
     else this.waiting.push(job);
     // Stop the running search unless it's a one-off something waits on; its bestmove starts the next.
-    if (!this.current.keep) this.worker!.postMessage('stop');
+    if (!this.current.keep) this.stopCurrent();
+  }
+
+  private stopCurrent() {
+    if (this.current) this.current.stopped = true;
+    this.worker?.postMessage('stop');
   }
 
   /** Let the worker go (and its memory) once it has had nothing to do for `ms`; it starts again when asked. */
@@ -237,7 +246,7 @@ class Stockfish {
   stop() {
     for (const w of this.waiting.filter((x) => !x.keep)) w.resolve([]);
     this.waiting = this.waiting.filter((x) => x.keep);
-    if (this.current && !this.current.keep) this.worker?.postMessage('stop');
+    if (this.current && !this.current.keep) this.stopCurrent();
   }
 }
 
@@ -253,78 +262,196 @@ export interface AnalysisStatus {
   depth: number;
   done: boolean;
   source: 'cloud' | 'local';
+  /** Kept from before, shown while Stockfish searches again (it's at depth `now`) until it has gone as deep. */
+  kept?: { now: number };
+}
+
+/** How long the kept lines get to come from this device before the search's own show without them. */
+const KEPT_WAIT_MS = 250;
+
+/** As many lines as there can be: the ones asked for, or one per legal move where there are fewer. */
+function linesIn(key: string, multiPv: number): number {
+  const pos = posFromFen(key);
+  if (!pos) return multiPv;
+  let n = 0;
+  for (const [, dests] of pos.allDests()) if ((n += dests.size()) >= multiPv) return multiPv;
+  return Math.min(multiPv, legalMoves(pos).length); // (a promotion is four moves)
 }
 
 /**
- * The best `multiPv` lines in position `key`. Calls `onUpdate` as results arrive: Lichess's cloud
- * analysis first (if it has the position), then Stockfish's, deepening until `depth` (0 = unlimited,
- * until canceled) — a deeper cloud result is kept until the engine catches up. Returns a function
- * that cancels the search.
+ * The lines kept for a position (services/keptLines), as the box shows them, from memory: at once when you come
+ * back, before a search starts (or without one, when they're as deep as `depth`).
+ */
+export function keptAnalysis(key: string, depth: number, multiPv: number): { lines: EngineLine[]; status: AnalysisStatus } | undefined {
+  const { sets } = keptNow(key);
+  const pick = sets.length ? pickKept(sets, linesIn(key, multiPv)) : undefined;
+  return pick && shownKept(pick, depth, multiPv);
+}
+
+function shownKept({ set, enough }: { set: KeptSet; enough: boolean }, depth: number, multiPv: number): { lines: EngineLine[]; status: AnalysisStatus } {
+  const done = enough && meetsDepth(set.depth, depth);
+  return { lines: fromKept(set, multiPv), status: { depth: set.depth, done, source: set.cloud ? 'cloud' : 'local', ...(done ? {} : { kept: { now: 0 } }) } };
+}
+
+/**
+ * The best `multiPv` lines in position `key`, for the Stockfish box. Calls `report` as results arrive: the lines
+ * kept from before first (services/keptLines), and if they're as deep as `depth` that's all. Else Stockfish searches,
+ * deepening until `depth` (0 = unlimited, until canceled), with Lichess's cloud analysis asked alongside: the
+ * deepest of the three is shown. Whatever it gets to is kept, finished or not. Returns a function that cancels
+ * the search.
  */
 export function analysePosition(key: string, depth: number, multiPv: number, report: (lines: EngineLine[], status: AnalysisStatus) => void): () => void {
   let cancelled = false;
+  // Once the search has said it's done, a late cloud answer would change the box after that (and differ from
+  // what coming back to the position shows): it's let go.
+  let settled = false;
   // Everything found is shared with the explorer's Stockfish column.
-  const onUpdate = (lines: EngineLine[], status: AnalysisStatus) => {
+  const show = (lines: EngineLine[], status: AnalysisStatus) => {
     publishLines(key, lines);
     report(lines, status);
   };
   const ctrl = new AbortController();
-  const cacheKey = `${key}|${depth}|${multiPv}`;
+  const want = linesIn(key, multiPv);
+  /**
+   * On show and not from this search (kept, or the cloud's): its lines take over once they're deeper. With fewer
+   * lines than asked for, they only fill the box until this search has them all at a depth worth reading.
+   */
+  let held: { lines: EngineLine[]; status: AnalysisStatus; enough: boolean } | undefined;
+  /** This search's last whole set of lines, to keep. */
+  let whole: EngineLine[] | undefined;
+  /** This search's last update, waiting while the device is asked for kept lines. */
+  let waiting: Parameters<Job['onUpdate']> | undefined;
+  let asking = false;
+  let asked: Promise<void> = Promise.resolve();
+  let started = false;
 
-  (async () => {
-    const cached = depth > 0 ? localCache.get(cacheKey) : undefined;
-    if (cached) {
-      onUpdate(cached, { depth, done: true, source: 'local' });
+  const keepWhole = () => {
+    if (whole) keepLines(key, toKept(whole));
+  };
+  const forget = whileSearching(keepWhole);
+  const finish = () => {
+    settled = true;
+    forget();
+  };
+
+  /** Lines from elsewhere, shown if they're deeper than what is. */
+  const hold = (next: NonNullable<typeof held>) => {
+    if (held?.enough && (!next.enough || next.status.depth <= held.status.depth)) return;
+    if (!held && whole && (!next.enough || next.status.depth <= depthOf(whole))) return;
+    held = next;
+    show(next.lines, next.status);
+  };
+
+  /** As deep as the depth setting: shown, and there's nothing left to search. */
+  const settleOn = (lines: EngineLine[], status: AnalysisStatus) => {
+    finish();
+    ctrl.abort();
+    show(lines, { ...status, done: true });
+    if (started) engine.stop();
+  };
+
+  /** Show what's kept; true if there's nothing left to search. */
+  const showKept = (sets: readonly KeptSet[]): boolean => {
+    const pick = pickKept(sets, want);
+    if (!pick) return false;
+    const kept = shownKept(pick, depth, multiPv);
+    if (!kept.status.done) {
+      hold({ ...kept, enough: pick.enough });
+      return false;
+    }
+    settleOn(kept.lines, kept.status);
+    return true;
+  };
+
+  const onUpdate: Job['onUpdate'] = (lines, d, isWhole) => {
+    if (cancelled || settled) return;
+    if (isWhole && toKept(lines)) whole = lines;
+    if (asking) {
+      waiting = [lines, d, isWhole];
       return;
     }
+    if (held) {
+      const at = depthOf(lines);
+      const past = held.enough ? at > held.status.depth : lines.length >= want && at >= Math.min(held.status.depth, KEEP_FROM_DEPTH);
+      if (!past || !isWhole) {
+        // (Said once per depth: how far the search is.)
+        if (held.status.kept && isWhole && at !== held.status.kept.now) {
+          held.status = { ...held.status, kept: { now: at } };
+          report(held.lines, held.status);
+        }
+        return;
+      }
+      held = undefined;
+    }
+    show(lines, { depth: d, done: false, source: 'local' });
+  };
+
+  const search = async () => {
+    started = true;
     // Stockfish starts at once and Lichess's cloud is asked alongside (its answer used to come first, so the box
-    // waited for it, every move, a quarter of a second or more): the cloud's lines show once they're deeper than
-    // Stockfish's so far, and Stockfish's take over once they're deeper still.
-    let cloud: EngineLine[] | undefined;
-    let cloudDepth = 0;
-    let localDepth = 0;
-    // Once the search has said it's done, a late cloud answer would change the box after that (and differ from
-    // what coming back to the position shows): it's let go.
-    let settled = false;
+    // waited for it, every move, a quarter of a second or more).
     void cloudLines(key, ctrl.signal)
-      .then((c) => {
+      .then(async (c) => {
+        await asked; // (What's kept here may be deeper.)
         // (The cloud often keeps only one line for a position: with fewer than were asked for, Stockfish's lines
         // here, all of them, are shown instead, however deep the cloud's one goes.)
-        if (cancelled || settled || !c?.length || c.length < multiPv) return;
-        cloud = c.slice(0, multiPv);
-        cloudDepth = cloud[0].eval.depth;
-        if (cloudDepth > localDepth) onUpdate(cloud, { depth: cloudDepth, done: false, source: 'cloud' });
+        if (cancelled || settled || !c?.length || c.length < want) return;
+        const lines = c.slice(0, multiPv);
+        keepLines(key, toKept(lines));
+        const status: AnalysisStatus = { depth: depthOf(lines), done: false, source: 'cloud' };
+        if (meetsDepth(status.depth, depth) && !(held?.enough && held.status.depth >= status.depth)) settleOn(lines, status);
+        else hold({ lines, status, enough: true });
       })
       .catch(() => undefined);
     try {
-      const final = await new Promise<EngineLine[]>((resolve) =>
-        engine.analyse({
-          fen: `${key} 0 1`,
-          multiPv,
-          depth,
-          resolve,
-          onUpdate: (lines, d) => {
-            if (cancelled) return;
-            localDepth = d;
-            if (cloud?.length && d < cloudDepth) return;
-            onUpdate(lines, { depth: d, done: false, source: 'local' });
-          },
-        }),
-      );
-      if (cancelled) return;
-      if (final.length) {
-        const best = cloud?.length && cloudDepth > final[0].eval.depth ? cloud : final;
-        if (depth > 0) localCache.set(cacheKey, best);
-        settled = true;
-        onUpdate(best, { depth: best[0].eval.depth, done: true, source: best[0].eval.source });
+      const final = await new Promise<EngineLine[]>((resolve) => engine.analyse({ fen: `${key} 0 1`, multiPv, depth, resolve, onUpdate }).catch((e) => (console.warn(e), resolve([]))));
+      if (!cancelled) await asked; // (A quick search can be done before the device answers.)
+      if (cancelled || settled) return;
+      keepWhole();
+      if (!final.length) return;
+      finish();
+      if (held?.enough) {
+        const { kept: _kept, ...status } = held.status;
+        show(held.lines, { ...status, done: true });
+      } else {
+        // (Cut short by another search: the last lines it stood by.)
+        const lines = whole && depthOf(whole) < depthOf(final) ? whole : final;
+        show(lines, { depth: depthOf(lines), done: true, source: 'local' });
       }
-    } catch (e) {
-      console.warn(e);
+    } finally {
+      forget();
     }
+  };
+
+  void (async () => {
+    // From memory at once; else this device is asked, with the search already on its way.
+    const known = keptNow(key);
+    if (showKept(known.sets)) return;
+    if (!known.read) {
+      asking = true;
+      asked = new Promise((resolve) => {
+        const answered = () => {
+          if (asking) {
+            asking = false;
+            if (waiting) onUpdate(...waiting);
+          }
+          resolve();
+        };
+        const timer = setTimeout(answered, KEPT_WAIT_MS);
+        void keptFor(key).then((sets) => {
+          clearTimeout(timer);
+          if (!cancelled && !settled) showKept(sets);
+          answered();
+        });
+      });
+    }
+    await search();
   })();
 
   return () => {
     cancelled = true;
+    if (!settled) keepWhole();
+    finish();
     ctrl.abort();
     engine.stop();
   };

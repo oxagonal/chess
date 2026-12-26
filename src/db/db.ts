@@ -10,6 +10,7 @@ import type { BucketRow, PartMeta } from '../lib/positionIndex';
 import type { VideoTagRow } from '../lib/videoTags';
 import type { EndgameTry } from '../lib/endgameTries';
 import type { CheckLine, TestCard } from '../lib/positionTests';
+import type { KeptSet } from '../lib/keptLines';
 
 export interface ExplorerCacheRow {
   key: string;
@@ -68,6 +69,18 @@ export interface TestCheckRow {
   checkedAt: number;
 }
 
+/**
+ * The Stockfish box's lines in a position (services/keptLines), so coming back to it shows them at the depth they
+ * got to. A cache on this device: never synced, never in backups (Stockfish can work them out again), a few thousand
+ * positions at most, the oldest dropped.
+ */
+export interface KeptLinesRow {
+  key: string;
+  /** When they were kept, or last looked at. */
+  at: number;
+  sets: KeptSet[];
+}
+
 /** This device's sync settings and bookkeeping. Never synced, never in backups. */
 export interface SyncStateRow {
   key: string;
@@ -100,6 +113,7 @@ export type ChessDB = Dexie & {
   endgameTries: EntityTable<EndgameTry, 'id'>;
   testCards: EntityTable<TestCard, 'id'>;
   testChecks: EntityTable<TestCheckRow, 'key'>;
+  keptLines: EntityTable<KeptLinesRow, 'key'>;
 };
 
 export function openDb(name = 'chess-prep'): ChessDB {
@@ -196,6 +210,8 @@ export function openDb(name = 'chess-prep'): ChessDB {
       await table.bulkDelete([...moved.keys()]);
       await table.bulkPut(rows.filter((r) => to.has(r.id)));
     });
+  // The Stockfish box's lines, kept so coming back to a position shows them (a cache on this device).
+  db.version(19).stores({ keptLines: 'key, at' });
   trackChanges(db);
   return db;
 }

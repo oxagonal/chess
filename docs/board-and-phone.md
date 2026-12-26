@@ -112,6 +112,12 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   lines is in ⚙ (phones and computers each keep their own). Lichess's cloud analysis is used when it goes deeper
   than Stockfish here and has as many lines as you asked for; it often keeps only one, and then Stockfish's own
   lines show.
+  Whatever depth it got to in a position is kept, finished or not, and there at once when you come back, even
+  after a reload or closing the app: "kept · depth 32" while Stockfish searches again (its lines take over once they
+  go deeper), just "depth 32" when that's already as deep as your depth setting, and nothing is searched again. With
+  more lines asked for than were kept, the kept ones fill in until the search has them all at depth 12. Lichess's
+  lines are kept too: the deepest wins. Kept on each device for the last 5,000 positions, from depth 12 on
+  (`src/services/keptLines.ts`). Judging your moves never uses them.
 - **On a phone** the builder is full screen, like the Lichess app's analysis board: no tab bar at the bottom;
   **‹** at the top left opens the Overview (below), which has the way back to the page you came from;
   opened from a training session, ‹ goes back to it.
