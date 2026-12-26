@@ -46,7 +46,9 @@ import { PANE_ICONS } from '../components/paneIcons';
 import { VideoFinder } from '../components/VideoFinder';
 import { SimilarGames } from '../components/SimilarGames';
 import { NoteText } from '../components/NoteText';
-import { linesInNote, turnNoteIntoLines } from '../db/noteLines';
+import { addWrittenLine } from '../db/noteLines';
+import { NoteLineList, NoteLineMenu, type NoteLineActions, type NoteLineAsk } from '../components/NoteLineMenu';
+import { noteSegments, writtenLines, type WrittenLine } from '../lib/noteMoves';
 import type { NoteContext } from '../lib/noteMoves';
 import { EvalBar } from '../components/EvalBar';
 import { ChessableMenuItem, FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
@@ -467,6 +469,11 @@ export function Builder({
   const [openInGames, setOpenInGames] = useState(() => openFromGamesSeen.get(repId) ?? 0);
   // The move whose annotation menu (symbols and note) is open, from a right-click.
   const [noteTarget, setNoteTarget] = useState<RepAnnotationTarget | null>(null);
+  // A move right-clicked in a note, and the move the note is on: its line, to add.
+  const [noteLine, setNoteLine] = useState<{ ask: NoteLineAsk; sources: string[] } | null>(null);
+  const closeNoteLine = useCallback(() => setNoteLine(null), []);
+  /** Takes back the line just added from a note (offered beside what was added, while that's said). */
+  const [undoAdd, setUndoAdd] = useState<(() => Promise<void>) | undefined>();
   // Computers and tablets: a dockable "studio" (tabs, rows and columns you arrange; remembered per
   // device, with a layout of its own for a narrow window).
   // Phones: the board, its buttons and the moves fit on the first screen (see .builder-phone).
@@ -532,7 +539,18 @@ export function Builder({
   const missingUpToCursor = line.slice(0, cursor).some((_, i) => !lineInRep[i]);
   // Play the next move and Add line is back at once: what it said gives way (it kept the button away for 2.5 s,
   // so adding a line move by move meant waiting after each).
-  const message = missingUpToCursor ? null : said;
+  const sayAdded = (text: string | null) =>
+    missingUpToCursor || !text ? null : (
+      <>
+        {text}
+        {undoAdd && (
+          <button className="linklike undo-add" onClick={() => void undoAdd()}>
+            Undo
+          </button>
+        )}
+      </>
+    );
+  const message = sayAdded(said);
 
   const play = async (san: string, add = false) => {
     const r = playSan(pos, san);
@@ -871,8 +889,32 @@ export function Builder({
     // (None: you called it off, or it went into another chapter, which opens. Nothing was added here to speak of.)
     if (!added) return;
     clearTimeout(saidUntil.current); // (the last one's time isn't this one's)
+    setUndoAdd(undefined);
     setMessage(`Added ${plural(added, 'move')}.`);
     saidUntil.current = setTimeout(() => setMessage(null), 2500);
+  };
+
+  // A line written in a note: into the chapter the note is in (`sources`: the chapters' moves it's on; with more than
+  // one, where Add line would put it), the board staying where it is.
+  const addNoteLine = async (sources: string[], l: WrittenLine, train: boolean) => {
+    if (!graph || !l.edges.length) return undefined;
+    const from = l.edges[0].fromKey;
+    const i = from === START_KEY ? 0 : display.findIndex((m) => m.key === from) + 1;
+    const way = i || from === START_KEY ? toEdges(display.slice(0, i)) : (graph.pathTo(from) ?? []).map(({ fromKey, toKey, san, uci }) => ({ fromKey, toKey, san, uci }));
+    const target = sources.length === 1 || !colorMode ? (colorMode ? chapterOfMoveId(sources[0]) : repId) : await chapterForNewLine(repId as Color, [...way, ...l.edges].map((e) => e.san), askChapter);
+    if (!target) return undefined;
+    const r = await addWrittenLine(target, l, { train, way });
+    if (r.added) {
+      clearTimeout(saidUntil.current);
+      setMessage(`Added ${plural(r.added, 'move')}.`);
+      setUndoAdd(() => async () => {
+        clearTimeout(saidUntil.current);
+        setMessage(null);
+        await r.undo();
+      });
+      saidUntil.current = setTimeout(() => setMessage(null), 8000);
+    }
+    return r;
   };
 
   const removeMove = async (moveId: string, san: string) => {
@@ -986,10 +1028,16 @@ export function Builder({
     const path = graph?.pathTo(m.fromKey);
     return path ? [START_KEY, ...path.map((x) => x.toKey)] : undefined;
   };
-  const noteOf = (text: string, m: { fromKey: string; toKey: string }, i?: number) => {
+  const noteOf = (text: string, m: RepMove, i?: number) => {
     const ctx = noteCtxOf(m, lineTo(m, i));
-    return ctx ? <NoteText text={text} ctx={ctx} orientation={orientation} /> : text;
+    return ctx ? <NoteText text={text} ctx={ctx} orientation={orientation} onLine={(ask) => setNoteLine({ ask, sources: sourcesOf(m) })} /> : text;
   };
+  // A line written in a note, on its own (the plans it mentions aren't lines): into the chapter the note is in.
+  const noteLineActions = (sources: string[]): NoteLineActions => ({
+    color: rep.color,
+    isNew: (fromKey, san) => !graph.edge(fromKey, san),
+    add: (l, train) => addNoteLine(sources, l, train),
+  });
   const prob = coverage?.probs[key];
   // Play from memory is "zen mode": just the board and the line — no explorer, arrows, notes,
   // engine or stats. If you can't find the move without the explorer, you don't really know it.
@@ -1689,10 +1737,13 @@ export function Builder({
           target={noteTarget}
           ctxOf={(m) => noteCtxOf(m, lineTo(m, noteTarget.ply))}
           orientation={orientation}
+          lineActions={noteLineActions(noteTarget.sources ?? [noteTarget.id])}
+          onLine={(ask) => setNoteLine({ ask, sources: noteTarget.sources ?? [noteTarget.id] })}
           onClose={() => setNoteTarget(null)}
           onDelete={noteTarget.moveId ? () => void removeMove(noteTarget.moveId!, noteTarget.san) : undefined}
         />
       )}
+      {noteLine && <NoteLineMenu key={`${noteLine.ask.x},${noteLine.ask.y}`} ask={noteLine.ask} actions={noteLineActions(noteLine.sources)} onClose={closeNoteLine} />}
       {entering && rep && (
         <EntersChapter
           san={entering.san}
@@ -1817,7 +1868,8 @@ export function Builder({
             explorer in front), with what it said after. (A phone has its own, in the bottom row.) */}
         {!phone && !zen && !onDone &&
           (message ? (
-            <span className="badge good add-msg">{message}</span>
+            // (With Undo, a short one: the row has no room for both, and Undo ended up under the next button.)
+            <span className="badge good add-msg">{undoAdd ? sayAdded('Added') : message}</span>
           ) : missingUpToCursor ? (
             <button className="primary small next-step add-line-btn" onClick={addLineToRep} title="Add the moves on the board to the chapter (a)">
               + Add line
@@ -2548,12 +2600,17 @@ function RepAnnotationMenu({
   target,
   ctxOf,
   orientation,
+  lineActions,
+  onLine,
   onClose,
   onDelete,
 }: {
   target: RepAnnotationTarget;
   ctxOf: (m: RepMove) => NoteContext | undefined;
   orientation: Color;
+  /** Adding a line written in the note. */
+  lineActions: NoteLineActions;
+  onLine: (ask: NoteLineAsk) => void;
   onClose: () => void;
   onDelete?: () => void;
 }) {
@@ -2561,11 +2618,13 @@ function RepAnnotationMenu({
   const move = useLiveQuery(() => db.moves.get(target.id), [target.id]);
   if (!move) return null;
   const ctx = ctxOf(move);
+  const lines = ctx && move.comment?.trim() ? writtenLines(noteSegments(move.comment, ctx)) : [];
   return (
     <AnnotationMenu
       target={target}
       ctx={ctx}
       orientation={orientation}
+      onLine={onLine}
       annotation={{ glyphs: move.glyphs, comment: move.comment }}
       onChange={(a) => void Promise.all((target.sources ?? [target.id]).map((id) => setMoveAnnotation(id, a)))}
       onClose={onClose}
@@ -2618,24 +2677,7 @@ function RepAnnotationMenu({
           >
             {move.deeper ? '↺ Prepare to the usual goal again' : '⚡ Sharp line: prepare deeper from here'}
           </button>
-          {(() => {
-            // The note's moves (a course's side note) as side lines of the chapter, with their words as comments.
-            const found = linesInNote(move, ctx);
-            return (
-              found && (
-                <button
-                  className="small ghost no-train-toggle"
-                  title="Add the moves written in this note to the chapter as side lines, each with the words after it as its comment; the note keeps the words before its first move. Your moves in them start out of training."
-                  onClick={() => {
-                    if (!window.confirm(`Add the ${found.edges.length} moves in this note to the chapter as side lines (not trained), with the words after each as its comment? The note keeps only "${found.lead || '(nothing)'}".`)) return;
-                    void turnNoteIntoLines(move, ctx).then(onClose);
-                  }}
-                >
-                  ↳ Turn the note's moves into lines ({found.edges.length})
-                </button>
-              )
-            );
-          })()}
+          {lines.length > 0 && <NoteLineList lines={lines} actions={lineActions} />}
           <SplitOffForm move={move} onDone={onClose} />
           {onDelete && (
             <button

@@ -259,16 +259,21 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   Clicked, a note's whole line steps with ← → (and ◀ ▶) on the review's board, back past its first move to the
   game; Esc goes back too. Elsewhere, a move kept on steps through its line with ← →, on the darkened board (the
   note marks the move you're at) or on the small one, without moving the page's own position.
-- **Turn a note into lines** — in the builder, a move whose note has moves in it (a course's side note pasted in,
-  say) has *↳ Turn the note's moves into lines* in its right-click menu: the note's moves become side lines of
-  the chapter, each with the words after it as its comment, the way the note wrote them, and the note keeps the
-  words before its first move (`src/db/noteLines.ts`). Your moves in the new lines start out of training, as a
-  course's side notes do; turn any of them back on from its menu. In a game review the same menu item (on a
-  move of the game, or of a line you tried) makes the note's moves lines tried in the game, shown in brackets
-  under the move, each with the note's words after it; the moves in your answers to a moment's questions come
-  too, without their words, and the answers stay as they are (`src/lib/gameNoteLines.ts`). Words after a
-  variation's closing bracket go with the line it branched off, and a move the game itself played stays in
-  the note. Notes on the moves of a line you tried have their moves as links too.
+- **Add a line from a note** — in the builder, right-click (hold, on a touch screen) a move in a note: *+ Add line*
+  puts the line it's in into the chapter, and in the middle of a line you choose the whole line or up to that move.
+  The move the note is on lists its lines in its own right-click menu too, one tap each. Only lines count: numbered
+  moves, or two or more in a row. A move the words only mention ("push the knight away with ...f6", with White to
+  move) is an idea, and its menu says so instead of adding it. The note stays as it is, and each move added gets the
+  words after it as its comment. *Train my moves in it* is ticked at first and remembered; *Undo* is there for a few
+  seconds, and in the move's menu while it's open. With several chapters showing, the line goes into the note's own
+  (it asks when more than one has the move). (`writtenLines` in `src/lib/noteMoves.ts`, `src/db/noteLines.ts`,
+  `src/components/NoteLineMenu.tsx`.)
+- **Turn a note into lines, in a game review** — a move of the game (or of a line you tried) whose note has moves in
+  it has *↳ Turn the note's moves into lines* in its right-click menu: they become lines tried in the game, shown in
+  brackets under the move, each with the note's words after it (ideas for later are left in the words). The moves in
+  your answers to a moment's questions come too, without their words, and the answers stay as they are
+  (`src/lib/gameNoteLines.ts`). Words after a variation's closing bracket go with the line it branched off, and a
+  move the game itself played stays in the note. Notes on the moves of a line you tried have their moves as links too.
 - **?! ? ?? on your lines** — the builder marks the inaccuracies, mistakes and blunders on the line you're
   on, the way Lichess marks a game: how much of the mover's winning chances a move gives up against the best
   move (the same curve and thresholds as the computer review), from Lichess's cloud analysis of each

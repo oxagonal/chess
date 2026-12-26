@@ -1354,6 +1354,19 @@ a.map-row-name:hover { color: var(--accent2); text-decoration: none; }
 .ml-move.deeper::after, .ml-side .mv.deeper::after, .iv-move.deeper::after { content: '⚡'; font-size: 0.8em; margin-left: 2px; }
 .ml-move.current.no-train, .iv-move.current.no-train { opacity: 0.7; }
 .no-train-toggle { align-self: flex-start; padding-left: 0; color: var(--muted); }
+/* (A long label wraps: it made the whole menu scroll sideways.) */
+.anno-popover .no-train-toggle { white-space: normal; text-align: left; }
+/* The lines written in a move's note, each to add (NoteLineList), and the menu on a move in a note (NoteLineMenu). */
+.note-lines { display: flex; flex-direction: column; gap: var(--sp-4); }
+.note-lines .anno-label { margin-bottom: 0; }
+button.note-line-row { justify-content: space-between; gap: var(--sp-8); text-align: left; }
+div.note-line-row { display: flex; justify-content: space-between; gap: var(--sp-8); padding: var(--sp-4) var(--sp-10); }
+.note-line-train { display: flex; align-items: center; gap: var(--sp-8); padding: var(--sp-4) var(--sp-10); cursor: pointer; }
+.note-line-menu { position: fixed; right: auto; z-index: 110; width: max-content; max-width: min(320px, calc(100vw - 16px)); }
+.note-line-what { display: flex; flex-direction: column; gap: var(--sp-2); text-align: left; white-space: normal; }
+.note-line-idea { padding: var(--sp-8) var(--sp-12); }
+.undo-add { margin-left: var(--sp-8); text-decoration: underline; }
+@media (max-width: 700px) { button.note-line-row, .note-line-train { min-height: 44px; } }
 /* How often you play a move (a surprise weapon): in the move's menu, and marked in the notation. */
 .share-choice { gap: var(--sp-4); margin: var(--sp-4) 0; }
 .share-choice .segmented { flex-wrap: wrap; align-self: flex-start; }

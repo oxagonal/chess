@@ -89,7 +89,7 @@ export function gameNoteLines(input: GameNoteLinesInput, sources: readonly NoteL
     const textOf = new Map(segs.flatMap((s) => (s.move ? [[`${keyOf(s.move.before)}|${s.move.san}`, s.move.text] as const] : [])));
     // Each line in the note once, as long as the note takes it; the note's own line before the variations in
     // brackets, so it's the main one where they share moves.
-    const paths = segs.flatMap((s) => (s.move ? [{ fromKey: keyOf(s.move.from), line: s.move.line, depth: s.move.depth }] : []));
+    const paths = segs.flatMap((s) => (s.move && !s.move.later ? [{ fromKey: keyOf(s.move.from), line: s.move.line, depth: s.move.depth }] : []));
     const longest = paths
       .filter(
         (p, i) =>

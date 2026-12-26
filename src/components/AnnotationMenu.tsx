@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { touchGuarded } from './NotePopover';
 import { NoteInput } from './NoteInput';
+import type { NoteLineAsk } from './NoteLineMenu';
 import type { Color } from '../lib/chess';
 import type { NoteContext } from '../lib/noteMoves';
 import { MOVE_GLYPHS, OBSERVATION_GLYPHS, POSITION_GLYPHS, glyphClass, toggleGlyph, type Glyph, type MoveAnnotation } from '../lib/annotations';
@@ -30,6 +31,7 @@ export function AnnotationMenu({
   extra,
   ctx,
   orientation = 'white',
+  onLine,
 }: {
   target: AnnotationTarget;
   annotation: MoveAnnotation | undefined;
@@ -40,6 +42,8 @@ export function AnnotationMenu({
   /** Where the comment's moves are read from (they're marked as you type, for the board they're shown on). */
   ctx?: NoteContext;
   orientation?: Color;
+  /** A move in the comment right-clicked: the line up to it, to add (the builder). */
+  onLine?: (ask: NoteLineAsk) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: target.x, top: target.y });
@@ -92,7 +96,8 @@ export function AnnotationMenu({
 
   // Close on a tap outside or Escape (the comment is saved on the way out).
   useEffect(() => {
-    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && onClose();
+    // (A menu this one opened, on a move in the comment, isn't outside.)
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && !(e.target as Element).closest?.('.note-line-menu') && onClose();
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     const t = setTimeout(() => window.addEventListener('pointerdown', away), 0);
     window.addEventListener('keydown', esc);
@@ -164,6 +169,7 @@ export function AnnotationMenu({
         boxRef={commentBox}
         ctx={ctx}
         orientation={orientation}
+        onLine={onLine}
         className="anno-comment"
         rows={2}
         placeholder="Comment"

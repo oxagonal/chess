@@ -163,6 +163,8 @@ export interface AppSettings {
   builderNav: 'scoresheet' | 'inline';
   /** Builder: mark the line's inaccuracies, mistakes and blunders (?!, ?, ??) from Lichess's cloud analysis. */
   builderJudge: boolean;
+  /** Builder: your moves in a line added from a note are trained (as last chosen there). */
+  noteLineTrain: boolean;
   /** The explorer's OTB tab: which rating bands, years and time controls count (empty: all). */
   otbFilter: { ratings: number[]; years: number[]; times: ('classical' | 'rapid' | 'blitz')[] };
   /** Which of your games count everywhere (Games, Insights, Home, "My games" explorer, coverage from your opponents). */
@@ -324,6 +326,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   phoneEngineLines: 2,
   builderNav: 'scoresheet',
   builderJudge: true,
+  noteLineTrain: true,
   otbFilter: { ratings: [], years: [], times: [] },
   gameRange: '1m',
   opponentRange: '1y',

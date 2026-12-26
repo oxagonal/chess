@@ -10,6 +10,7 @@ import { boardInView, type Peek } from '../lib/boardPeek';
 import type { Color } from '../lib/chess';
 import { typedSegments, type NoteContext, type NoteMove } from '../lib/noteMoves';
 import { TAP_MS, pointSquare, squareParts } from '../lib/pointedSquare';
+import type { NoteLineAsk } from './NoteLineMenu';
 import { NotePreview, laterWords, previewAt } from './NotePreview';
 import { useBoardPeek } from './useBoardPeek';
 
@@ -37,6 +38,7 @@ export function NoteInput({
   ctx,
   orientation,
   boxRef,
+  onLine,
   ...box
 }: {
   value: string;
@@ -44,6 +46,8 @@ export function NoteInput({
   ctx?: NoteContext;
   orientation: Color;
   boxRef?: Ref<HTMLTextAreaElement>;
+  /** A move right-clicked with the mouse (nothing selected): the line up to it, to add. */
+  onLine?: (ask: NoteLineAsk) => void;
 } & Omit<ComponentProps<'textarea'>, 'value' | 'ref'>) {
   // (What's been read stays known between keystrokes, so a long note doesn't slow the typing.)
   const reading = useMemo((): NoteContext | undefined => ctx && { ...ctx, memo: new WeakMap() }, [ctx]);
@@ -83,8 +87,10 @@ export function NoteInput({
   useEffect(() => () => point(undefined), []);
 
   /** The move or square at this point of the screen: the marks are behind the box. */
+  const markAt = (x: number, y: number) =>
+    document.elementsFromPoint(x, y).find((e) => e instanceof HTMLElement && (e.dataset.move ?? e.dataset.square) !== undefined && copy.current?.contains(e)) as HTMLElement | undefined;
   const show = (x: number, y: number, tap?: boolean) => {
-    const el = document.elementsFromPoint(x, y).find((e) => e instanceof HTMLElement && (e.dataset.move ?? e.dataset.square) !== undefined && copy.current?.contains(e)) as HTMLElement | undefined;
+    const el = markAt(x, y);
     point(el?.dataset.square, tap ? TAP_MS : undefined);
     const i = el?.dataset.move !== undefined ? Number(el.dataset.move) : -1;
     const m = segs[i]?.move;
@@ -137,6 +143,15 @@ export function NoteInput({
           if (e.pointerType !== 'mouse') return;
           setPreview(undefined);
           point(undefined);
+        }}
+        // (With words selected, or on a touch screen, the browser's own menu: copy, paste.)
+        onContextMenu={(e) => {
+          const a = e.currentTarget;
+          const move = onLine && !touched.current && a.selectionStart === a.selectionEnd ? segs[Number(markAt(e.clientX, e.clientY)?.dataset.move ?? -1)]?.move : undefined;
+          if (!move) return;
+          e.preventDefault();
+          setPreview(undefined);
+          onLine!({ x: e.clientX, y: e.clientY, move, segs });
         }}
         // (A finger has no pointing: a tap on a move or a square, which puts the cursor there too.)
         onClick={(e) => {

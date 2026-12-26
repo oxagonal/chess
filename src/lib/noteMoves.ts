@@ -59,6 +59,8 @@ export interface NoteMove {
    * the other side to move). Shown on the small board, never played on the page's.
    */
   later?: boolean;
+  /** The plies played before it from the start of the game, when known (for its number). */
+  ply?: number;
 }
 
 export type NoteSegment = { text: string; move?: undefined } | { text: string; move: NoteMove };
@@ -185,7 +187,7 @@ export function spaceNote(text: string): string {
   const split = (a: string, b: string) => !/^(?:\d{1,3}\.+)?[KQRBN][a-h][1-8]$/.test(a) || !/^x?[a-h][1-8]/.test(b) || RAN_ON.test(text) || !oneMove(a.replace(/^\d+\.+/, '') + b);
   let t = text
     // A sentence (or a clause) and the next one.
-    .replace(/([a-h][1-8][+#]?[!?]{0,2}|O-O|[a-z]{2}|[)\]”"])([.;:!?])(?=[A-Z][a-z]+\b)/g, '$1$2 ')
+    .replace(/([a-h][1-8][+#]?[!?]{0,2}|O-O|[a-z]{2}|[)\]”"])([.;:!?])(?=(?:[A-Z][a-z]+|[AI])\b)/g, '$1$2 ')
     .replace(/([A-Za-z1-8)\]]),(?=[A-Za-z])/g, '$1, ')
     // A word, then a move number ("with3.Nc3"); a move, then a word ("Nf3White").
     .replace(new RegExp(`([a-z]{2}|[,;:!?)\\]])(?=\\d{1,3}\\.(?:\\.\\.)?${MOVE})`, 'g'), '$1 ')
@@ -486,7 +488,7 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
       pushText(tok.lead);
       // (A move after a plan for later goes on from it, a plan too.)
       later ||= !!start.later;
-      out.push({ text: tok.core, move: { text: tok.core, san: played.san, uci: played.uci, pos: played.pos, before: posOf(start), line, from: start.from, depth: depth(), full: line, ...(later ? { later: true } : {}) } });
+      out.push({ text: tok.core, move: { text: tok.core, san: played.san, uci: played.uci, pos: played.pos, before: posOf(start), line, from: start.from, depth: depth(), full: line, ...(later ? { later: true } : {}), ...(start.startPly !== undefined ? { ply: start.startPly + start.line.length } : {}) } });
       pushText(tok.tail);
       cont = { from: start.from, line, positions: [...start.positions, played.pos], startPly: start.startPly, ...(later ? { later: true } : {}) };
       const idea = start.idea ?? (number || inRun ? undefined : start.line.length);
@@ -530,9 +532,11 @@ export function typedSegments(note: string, ctx: NoteContext): NoteSegment[] {
 /**
  * A note's moves as lines to add to a chapter (Turn into lines): each move as an edge, with the words after
  * it (up to the next move) as its comment, the way the note wrote them; and the words before the first move,
- * which stay the note of the move it's on.
+ * which stay the note of the move it's on. A plan for later ("kick the knight with ...f6", White to move) is words too.
  */
-export function noteLines(segs: readonly NoteSegment[]): { lead: string; edges: ImportedEdge[] } {
+export function noteLines(all: readonly NoteSegment[]): { lead: string; edges: ImportedEdge[] } {
+  // (A plan for later isn't a move that can be played there: it stays in the words.)
+  const segs = all.map((s): NoteSegment => (s.move?.later ? { text: s.text } : s));
   const clean = (t: string) => {
     let c = t
       .replace(/\s+/g, ' ')
@@ -593,6 +597,81 @@ export function noteLines(segs: readonly NoteSegment[]): { lead: string; edges: 
     byKey.set(k, { fromKey, toKey: keyOf(s.move.pos), san: s.move.san, uci: s.move.uci, ...(words ? { comment: words } : {}) });
   });
   return { lead, edges: [...byKey.values()] };
+}
+
+/** A line written in a note, to add to a chapter: its moves from `from`, each with the words after it as its comment. */
+export interface WrittenLine {
+  from: Position;
+  sans: string[];
+  edges: ImportedEdge[];
+  /** Its first and last move, numbered when the note's place in the game is known ("12.Bd3", "19...Nc4"). */
+  first: string;
+  last: string;
+}
+
+/** `text` before a move that makes it part of a line and not a mention: its number. */
+const NUMBER_BEFORE = /(?:^|[\s([])\d{1,3}(?:\s?\.{1,3}|\s?…)?\s*(?:\.{3}|…)?\s*$/;
+/** Nothing but spaces, a move number or brackets between two moves: they're one run. */
+const RUN_ON = /^[\s()[\]]*(?:\d{1,3}\s?(?:\.{1,3}|…)?)?[\s.…]*$/;
+
+/**
+ * Which of a note's moves are a line and not only an idea: the numbered ones, and two or more in a row ("Nxe4 Re1").
+ * A move the words only mention ("the idea is Nd5", "kick the knight with ...f6") isn't one, nor a plan for later.
+ */
+function inLines(segs: readonly NoteSegment[]): boolean[] {
+  const goesOn = (a: number, b: number) => {
+    const m = segs[a]?.move;
+    const n = segs[b]?.move;
+    return !!m && !!n && !m.later && !n.later && n.from === m.from && n.line.length === m.line.length + 1 && m.line.every((san, k) => n.line[k] === san);
+  };
+  const next = (i: number, d: 1 | -1) => (segs[i + d]?.move ? i + d : RUN_ON.test(segs[i + d]?.text ?? 'x') ? i + 2 * d : -1);
+  return segs.map((s, i) => {
+    if (!s.move || s.move.later) return false;
+    return /^\d/.test(s.text) || (!!segs[i - 1] && !segs[i - 1].move && NUMBER_BEFORE.test(segs[i - 1].text)) || goesOn(next(i, -1), i) || goesOn(i, next(i, 1));
+  });
+}
+
+/** The line to `m` (its moves on the way included), as an add: `keep` are the moves that count as moves for the words between. */
+function written(segs: readonly NoteSegment[], m: NoteMove, keep: readonly boolean[]): WrittenLine {
+  const own = (n: NoteMove) => n.from === m.from && n.line.length <= m.line.length && n.line.every((san, k) => m.line[k] === san);
+  const { edges } = noteLines(segs.map((s, i): NoteSegment => (!s.move || keep[i] || own(s.move) ? s : { text: s.text })));
+  const words = new Map(edges.map((e) => [`${e.fromKey}|${e.san}`, e.comment]));
+  const out: ImportedEdge[] = [];
+  let p = m.from;
+  for (const san of m.line) {
+    const r = playSan(p, san);
+    if (!r) break;
+    const comment = words.get(`${keyOf(p)}|${r.san}`);
+    out.push({ fromKey: keyOf(p), toKey: keyOf(r.pos), san: r.san, uci: r.uci, ...(comment ? { comment } : {}) });
+    p = r.pos;
+  }
+  const start = m.ply === undefined ? undefined : m.ply - (m.line.length - 1);
+  const numbered = (k: number) => (start === undefined ? m.line[k] : `${Math.floor((start + k) / 2) + 1}${(start + k) % 2 ? '...' : '.'}${m.line[k]}`);
+  return { from: m.from, sans: [...m.line], edges: out, first: numbered(0), last: numbered(m.line.length - 1) };
+}
+
+/**
+ * The lines written in a note, each once and as long as the note takes it, its ideas left out: "the priority is to
+ * kick the knight with ...f6. One game went 12.Bd3 Nh6 13.Qxb6 axb6" has one, from 12.Bd3.
+ */
+export function writtenLines(segs: readonly NoteSegment[]): WrittenLine[] {
+  const keep = inLines(segs);
+  const moves = segs.flatMap((s, i) => (s.move && keep[i] ? [s.move] : []));
+  const partOf = (a: NoteMove, b: NoteMove) => a.from === b.from && a.line.length <= b.line.length && a.line.every((san, k) => b.line[k] === san);
+  return moves
+    .filter((m, i) => !moves.some((n, j) => j !== i && partOf(m, n) && (n.line.length > m.line.length || j < i)))
+    .map((m) => written(segs, m, keep));
+}
+
+/** The note's line up to a move of it (one pointed at), and the whole line it's on, when that goes on after it. */
+export function writtenLineAt(segs: readonly NoteSegment[], m: NoteMove): { upTo: WrittenLine; whole?: WrittenLine } | undefined {
+  if (m.later) return undefined;
+  const keep = inLines(segs);
+  const upTo = written(segs, m, keep);
+  const whole = writtenLines(segs)
+    .filter((l) => l.from === m.from && l.sans.length > m.line.length && m.line.every((san, k) => l.sans[k] === san))
+    .sort((a, b) => b.sans.length - a.sans.length)[0];
+  return { upTo, ...(whole ? { whole } : {}) };
 }
 
 /** A note's line to step through on a board (← →): its positions, and where you are in it (at: moves played). */

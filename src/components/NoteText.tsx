@@ -10,11 +10,25 @@ import { boardInView, type Peek } from '../lib/boardPeek';
 import type { Color } from '../lib/chess';
 import { noteLineView, noteSegments, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
 import { NoteInput } from './NoteInput';
+import { noteLineProps, type NoteLineAsk } from './NoteLineMenu';
 import { NotePreview, laterWords, previewAt } from './NotePreview';
 import { SquareWords } from './SquareWords';
 import { useBoardPeek } from './useBoardPeek';
 
-export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx: NoteContext; orientation: Color; onShow?: (m: NoteMove) => void }) {
+export function NoteText({
+  text,
+  ctx,
+  orientation,
+  onShow,
+  onLine,
+}: {
+  text: string;
+  ctx: NoteContext;
+  orientation: Color;
+  onShow?: (m: NoteMove) => void;
+  /** Right-clicked (held, on a touch screen): the line up to that move, to add (the builder). */
+  onLine?: (ask: NoteLineAsk) => void;
+}) {
   const segs = useMemo(() => noteSegments(text, ctx), [text, ctx]);
   // Pointed at: the move's position, on the page's board (`board`) or a small one. Kept on (a tap, or a click where the
   // page doesn't go there itself): its whole line, stepped through with ← →, Esc goes back.
@@ -94,7 +108,8 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
             className={`note-move ${s.move.depth ? 'side' : ''} ${isOn(s.move) ? 'on' : ''}`}
             role="button"
             tabIndex={0}
-            title={s.move.later ? `${laterWords(s.move)}, not a move from here` : s.move.line.length > 1 ? s.move.line.join(' ') : undefined}
+            title={s.move.later ? `${laterWords(s.move)}, not a move from here` : s.move.line.length > 1 ? `${s.move.line.join(' ')}${onLine ? ' · right-click to add the line' : ''}` : undefined}
+            {...(onLine && noteLineProps((x, y) => (setPreview(undefined), onLine({ x, y, move: s.move!, segs }))))}
             onPointerEnter={(e) => hover(e, s.move!)}
             onPointerLeave={() => !preview?.pinned && setPreview(undefined)}
             onClick={(e) => {

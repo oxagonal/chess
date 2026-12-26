@@ -120,6 +120,12 @@
       "moves": "d4 d5",
       "note": "2.c4 dxc4 3 e4 e5 4 Nf3 exd4 went on for 20 moves.",
       "reads": "[2.c4] [dxc4] 3 [e4] [e5] 4 [Nf3] [exd4] went on for 20 moves."
+    },
+    {
+      "about": "A plan for later beside a line, squares a piece comes to, and a full stop stuck to the next sentence",
+      "moves": "d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 cxd4 exd4 Nh5 Be3",
+      "note": "White kicks the knight with g4 later. The other one comes to f6 or e7.A game from last year: 7...e5 8.dxe5 Nxe5 with an open file 9.Ngf3 Nxf3+, and Black was fine.",
+      "reads": "White kicks the knight with [g4~] later. The other one comes to f6 or e7. A game from last year: [7...e5] [8.dxe5] [Nxe5] with an open file [9.Ngf3] [Nxf3+], and Black was fine."
     }
   ]
 }

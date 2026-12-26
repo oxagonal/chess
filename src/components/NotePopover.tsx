@@ -27,7 +27,7 @@ function swallowRelease() {
   };
   const release = (e: TouchEvent) => {
     done();
-    if (document.querySelector('.anno-popover')) e.preventDefault();
+    if (document.querySelector('.anno-popover, .note-line-menu')) e.preventDefault();
   };
   document.addEventListener('touchend', release, { capture: true, passive: false });
   // A touch the browser took over (a scroll…) ends no other way: don't wait for the next one.
