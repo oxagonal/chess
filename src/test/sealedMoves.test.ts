@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OpenedMove } from '../services/sealedMoves';
 import type { MoveJudged } from '../services/tactics';
 import type { StoredGame } from '../lib/types';
 
@@ -81,8 +82,9 @@ describe('opening it', () => {
   it('another move that holds: the questions are about it, and your idea answers one', async () => {
     const o = await openMove(s, at, judge({ ok: true, mine: { cp: 0 }, ref: { cp: 5 }, refMove: 'c1e3' }));
     expect(o).toMatchObject({ ok: true, same: false, mine: { cp: 0 }, ref: { cp: 5 }, best: 'c1e3' });
-    expect(openedThought(o)).toEqual({ found: true, better: 'g3e4', works: 'Closes the e-file' });
-    expect(openedThought({ ...o, why: '  ' })).toEqual({ found: true, better: 'g3e4' });
+    // (With its own number: the review's is Stockfish's move's.)
+    expect(openedThought(o)).toEqual({ found: true, better: 'g3e4', betterEval: { cp: 0 }, works: 'Closes the e-file' });
+    expect(openedThought({ ...o, why: '  ', mine: { mate: 3, depth: 20 } as OpenedMove['mine'] })).toEqual({ found: true, better: 'g3e4', betterEval: { mate: 3 } });
   });
 
   it("a miss saves only that: the idea was about a move that doesn't work", async () => {

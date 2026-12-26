@@ -109,8 +109,8 @@ export function ThreeWhys({
     [gameId, m.ply],
   );
   // The evaluations beside the better move stay as they were too (a deeper search's go with its own move).
-  const evals = useRef<{ best: Score; played: Score } | undefined>(undefined);
-  if (!evals.current && bestEval && playedEval) evals.current = { best: bestEval, played: playedEval };
+  const evals = useRef<{ best?: Score; played: Score } | undefined>(undefined);
+  if (playedEval && (!evals.current || (!evals.current.best && bestEval))) evals.current = { best: bestEval, played: playedEval };
   const bestSan = best ? playUci(pos, best)?.san : undefined;
   const better = bestSan && bestSan !== played ? bestSan : undefined;
   const questions: { field: Field; text: string }[] = [
@@ -232,7 +232,7 @@ export function ThreeWhys({
           {evals.current && (
             <span className="muted">
               {' '}
-              ({formatEvalShort(evals.current.best)}, not {formatEvalShort(evals.current.played)})
+              {evals.current.best ? `(${formatEvalShort(evals.current.best)}, not ${formatEvalShort(evals.current.played)})` : `(${played} was ${formatEvalShort(evals.current.played)})`}
             </span>
           )}
         </>

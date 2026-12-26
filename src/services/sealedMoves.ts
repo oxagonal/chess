@@ -144,13 +144,14 @@ export function givesBack(o: Pick<OpenedMove, 'ok' | 'same' | 'mine' | 'ref'>, y
 
 /**
  * What opening it saves with the game: found or not; and when yours holds, the questions are about your move
- * ("Why is Ne4 better?"), with the idea you wrote as the answer. A miss keeps the question empty: the idea was
+ * ("Why is Ne4 better?"), with what it's worth and the idea you wrote as the answer. A miss keeps the question empty: the idea was
  * about a move that doesn't work.
  */
 export function openedThought(o: OpenedMove): Partial<MomentThought> {
   if (!o.ok) return { found: false };
   const why = o.why.trim();
-  return { found: true, better: o.uci, ...(why ? { works: why } : {}) };
+  const own = !o.same && o.mine && (o.mine.mate !== undefined ? { mate: o.mine.mate } : { cp: o.mine.cp });
+  return { found: true, better: o.uci, ...(own ? { betterEval: own } : {}), ...(why ? { works: why } : {}) };
 }
 
 /** The newest move still sealed whose game is here and whose moment hasn't been answered since; and how many wait. */

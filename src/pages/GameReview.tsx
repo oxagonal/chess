@@ -1008,7 +1008,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       pos={replay.positions[activeMoment.ply]}
       played={replay.sans[activeMoment.ply]}
       took={times[activeMoment.ply]}
-      bestEval={(openedHere?.ok ? openedHere.mine : undefined) ?? review?.evals[activeMoment.ply] ?? undefined}
+      // (The review's number there is its own best move's: never beside another, such as the better move you found.)
+      bestEval={(openedHere?.ok ? openedHere.mine : undefined) ?? activeThought?.betterEval ?? (activeBest === review?.best[activeMoment.ply] ? (review?.evals[activeMoment.ply] ?? undefined) : undefined)}
       playedEval={review?.evals[activeMoment.ply + 1] ?? undefined}
       next={nextMoment && { ply: nextMoment.ply, label: `${moveNumberPrefix(nextMoment.ply, true)}${replay.sans[nextMoment.ply]}` }}
       onNext={goTo}

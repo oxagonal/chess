@@ -7,7 +7,7 @@
  * A move you can't understand yet is skipped: a wrong lesson is worse than none. Pure.
  */
 import type { Color } from './chess';
-import { swings, type GameReview, type Judgement } from './review';
+import { swings, type GameReview, type Judgement, type Score } from './review';
 
 /** What went wrong in your thinking at a moment (one tap). */
 export type WhyReason = 'unseen' | 'defence' | 'calc' | 'short' | 'eval' | 'rushed' | 'time';
@@ -44,6 +44,8 @@ export interface MomentThought {
    * prefers another move later mustn't change "Why is Qd2 better?" under what you wrote.
    */
   better?: string;
+  /** What it's worth (White's view), when it's your own move, not the engine's: the review only has the engine's number. */
+  betterEval?: Score;
   /** Your one try at a better move in the review found one (or didn't). */
   found?: boolean;
   /** An endgame slip: what you said the result was with best play (no longer asked: the endgame's drill asks it). */
