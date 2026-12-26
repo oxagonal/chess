@@ -10,7 +10,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useSyncExternalStore } from 'react';
 import { db } from '../db/db';
 import type { Color } from '../lib/chess';
-import type { Score } from '../lib/review';
+import { winChanceOf, type Score } from '../lib/review';
+import { BETTER_MOVE_OK_LOSS } from '../lib/tacticCards';
 import type { MomentThought } from '../lib/threeWhys';
 import { judgeAgainstBest } from './tactics';
 
@@ -101,7 +102,7 @@ export function useSealedMoves(): SealedMove[] {
 
 /** What's in the envelope, beside Stockfish's move (evaluations from White's side). */
 export interface OpenedMove extends SealedMove {
-  /** Yours holds up: the engine's own move, or one that gives away next to nothing against it. */
+  /** Yours holds up: the engine's own move, or one that gives back less than 5 points of win chance against it, as when it's solved again. */
   ok: boolean;
   /** It is the engine's move. */
   same: boolean;
@@ -122,10 +123,23 @@ export async function openMove(
   const { best } = at;
   if (s.uci === best) return { ...s, best, ok: true, same: true, again: false, mine: at.bestEval, ref: at.bestEval };
   if (s.uci === at.played) return { ...s, best, ok: false, same: false, again: true, mine: at.playedEval, ref: at.bestEval };
-  const j = await judge(at.key, s.uci, at.bestEval, at.you, best);
+  const j = await judge(at.key, s.uci, at.bestEval, at.you, best, BETTER_MOVE_OK_LOSS);
   // (Judged against another move than the one shown: that one's number isn't Stockfish's move's.)
   const ref = j.refMove && j.refMove !== best ? (at.bestEval ?? j.ref) : (j.ref ?? at.bestEval);
   return { ...s, best, ok: j.ok, same: false, again: false, mine: j.mine, ref };
+}
+
+/**
+ * The points of win chance (of 100, yours) your move gives back against Stockfish's, by the two numbers shown; undefined
+ * when there's nothing to say: a number is missing, it's under a point, or it doesn't match the verdict (judged by a
+ * closer look than the number on Stockfish's slip).
+ */
+export function givesBack(o: Pick<OpenedMove, 'ok' | 'same' | 'mine' | 'ref'>, you: Color): number | undefined {
+  if (o.same || !o.mine || !o.ref) return undefined;
+  const lost = (winChanceOf(o.ref) - winChanceOf(o.mine)) * (you === 'white' ? 1 : -1);
+  if (lost < BETTER_MOVE_OK_LOSS !== o.ok) return undefined;
+  const points = o.ok ? Math.floor(lost) : Math.round(lost);
+  return points >= 1 ? points : undefined;
 }
 
 /**

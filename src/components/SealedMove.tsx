@@ -6,7 +6,7 @@ import { useEffect, useId, type ReactNode, type RefObject } from 'react';
 import type { Color } from '../lib/chess';
 import type { NoteContext } from '../lib/noteMoves';
 import { formatEvalShort, type Score } from '../lib/review';
-import type { OpenedMove, SealedMove } from '../services/sealedMoves';
+import { givesBack, type OpenedMove, type SealedMove } from '../services/sealedMoves';
 import { NoteInput } from './NoteInput';
 
 /** The flap's edge and the signature across it, one pen line. (Fischer signed the flap in 1972, as a security check.) */
@@ -129,7 +129,10 @@ export function SealedCard({
 const slipEval = (e: Score | undefined) => e && <span className="slip-eval">{formatEvalShort(e)}</span>;
 
 /** Opened: your move and Stockfish's side by side, over the moment's questions. */
-export function OpenedSlips({ opened: o, number, best }: { opened: OpenedMove; number: string; best?: string }) {
+export function OpenedSlips({ opened: o, you, number, best }: { opened: OpenedMove; you: Color; number: string; best?: string }) {
+  // (What the two evaluations differ by, in win chance: a pawn is worth 9 points near level and next to nothing at +8.)
+  const lost = givesBack(o, you);
+  const points = lost && `${lost} ${lost === 1 ? 'point' : 'points'} of win chance`;
   return (
     <div className="slips-box">
       <div className="slips">
@@ -154,7 +157,11 @@ export function OpenedSlips({ opened: o, number, best }: { opened: OpenedMove; n
         )}
       </div>
       <b className={`small ${o.ok ? 'good-text' : 'bad-text'}`}>
-        {o.same ? 'The same move Stockfish picks.' : o.ok ? 'Yours holds too.' : `${o.again ? "That's your move from the game." : 'Yours gives something back.'} You'll solve this one again first.`}
+        {o.same
+          ? 'The same move Stockfish picks.'
+          : o.ok
+            ? `Yours holds too${points ? `: only ${points} less` : ''}.`
+            : `${o.again ? `That's your move from the game${points ? `: ${points} less` : ''}.` : `Yours gives back ${points ?? 'something'}.`} You'll solve this one again first.`}
       </b>
     </div>
   );
