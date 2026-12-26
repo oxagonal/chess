@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { gradeWritten, MoveTree, sameAnswer } from '../lib/moveTree';
+import { gradeWritten, lastWritten, MoveTree, rewriteLast, sameAnswer } from '../lib/moveTree';
 import { describe, expect, it } from 'vitest';
 import { difficultyAdvice, judgeMove, openingAngle, puzzleStart, runCombo, runState, RUN_STRIKES, stepDifficulty, type LichessPuzzle } from '../lib/puzzle';
 import { fenOf, playUci, posFromFen } from '../lib/chess';
@@ -188,5 +188,62 @@ describe("a run's combo", () => {
     expect(runCombo([miss, miss, miss]).over).toBe(true);
     expect(runCombo([miss, miss, clean, clean, clean, clean, clean, miss]).over).toBe(false);
     expect(runCombo([miss], 1).over).toBe(true);
+  });
+});
+
+describe('putting the last written move right', () => {
+  const line = (...ucis: string[]) => {
+    const tree = new MoveTree();
+    let id = tree.root;
+    for (const u of ucis) id = tree.add(id, u, 'mine')!;
+    return { tree, id };
+  };
+  const sans = (tree: MoveTree) => tree.mainline(tree.root).map((n) => n.san);
+
+  it('its piece, from where it stood, goes somewhere else: the move is replaced, the ones before it kept', () => {
+    const { tree, id } = line('e2e4', 'e7e5', 'g1h3');
+    expect(lastWritten(tree, id)?.from).toBe('g1');
+    const next = rewriteLast(tree, id, 'g1f3')!;
+    expect(sans(tree)).toEqual(['e4', 'e5', 'Nf3']);
+    expect(tree.has(id)).toBe(false);
+    expect(lastWritten(tree, next)?.from).toBe('g1');
+  });
+  it('the reply you wrote for them, too', () => {
+    const { tree, id } = line('e2e4', 'e7e5');
+    rewriteLast(tree, id, 'e7e6');
+    expect(sans(tree)).toEqual(['e4', 'e6']);
+  });
+  it('an illegal move, or the same one again, changes nothing', () => {
+    const { tree, id } = line('e2e4', 'e7e5', 'g1h3');
+    expect(rewriteLast(tree, id, 'g1g3')).toBeUndefined();
+    expect(rewriteLast(tree, id, 'g1h3')).toBe(id);
+    expect(sans(tree)).toEqual(['e4', 'e5', 'Nh3']);
+  });
+  it('keeps its place among your branches, and never doubles one already written', () => {
+    const { tree, id } = line('e2e4');
+    const other = tree.add(tree.root, 'd2d4', 'mine')!;
+    const next = rewriteLast(tree, id, 'e2e3')!;
+    expect(tree.children(tree.root).map((n) => n.san)).toEqual(['e3', 'd4']);
+    // (Into a branch that's there: that one is where you go on.)
+    tree.add(tree.root, 'e2e4', 'mine');
+    expect(rewriteLast(tree, next, 'e2e4')).toBe('root e2e4');
+    expect(tree.children(tree.root).map((n) => n.san).sort()).toEqual(['d4', 'e4']);
+    expect(tree.has(other)).toBe(true);
+  });
+  it('only the last move: not one with moves after it, nor one from the game or the solution', () => {
+    const { tree, id } = line('e2e4', 'e7e5');
+    expect(lastWritten(tree, tree.get(id).parent!)).toBeUndefined();
+    expect(lastWritten(tree, tree.root)).toBeUndefined();
+    const game = new MoveTree();
+    expect(lastWritten(game, game.add(game.root, 'e2e4', 'game')!)).toBeUndefined();
+  });
+  it('checking is as before: a corrected line is graded as the line it now is', () => {
+    const tree = new MoveTree(posFromFen(DAILY.fen));
+    let id = tree.root;
+    for (const u of ['g6g7', 'f8f7', 'h6h5']) id = tree.add(id, u, 'mine')!;
+    expect(gradeWritten(tree, tree.root, DAILY.solution).win).toBe(false);
+    id = rewriteLast(tree, id, 'h6h7')!;
+    for (const u of ['f7f6', 'g7g8q']) id = tree.add(id, u, 'mine')!;
+    expect(gradeWritten(tree, tree.root, DAILY.solution).win).toBe(true);
   });
 });
