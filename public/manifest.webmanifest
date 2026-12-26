@@ -9,8 +9,8 @@
   "background_color": "#090808",
   "theme_color": "#090808",
   "icons": [
-    { "src": "tabiya-black-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "tabiya-black-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "tabiya-black-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "tabiya-round-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "tabiya-round-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "tabiya-round-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

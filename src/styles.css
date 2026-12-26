@@ -199,7 +199,7 @@ code { background: var(--panel2); padding: 1px var(--sp-4); border-radius: var(-
 .topbar::-webkit-scrollbar { display: none; }
 .brand { display: inline-flex; align-items: center; gap: var(--sp-8); font-weight: var(--fw-strong); font-size: var(--fs-18); margin-right: var(--sp-20); white-space: nowrap; color: var(--text); letter-spacing: -0.02em; }
 .brand:hover { text-decoration: none; }
-/* The mark: Dog-ear, a 2x2 board with its far corner folded in, green under the fold (public/favicon.svg). */
+/* The mark: Dog-ear, a 2x2 board with its far corner folded in, green under the fold (public/tabiya-mark.svg). */
 .brand-mark { width: 20px; height: 20px; flex: none; }
 .nav a {
   position: relative;

@@ -38,6 +38,9 @@ their words if short) in the same commit as the change. A question they haven't 
   not how they look. They're listed in `BUILDER`/`BUILDER_PARTS` in scripts/style-scales.mjs.
 - **Exercise layouts per device**: the phone and the computer each have their own tuned layout
   (`src/components/ExerciseFrame.tsx`, `src/lib/exerciseLayout.ts`). Change one, then check the other didn't move.
+- **Corners inside corners are concentric, as Apple does it**: the inside radius is the outside radius minus the gap
+  between them ("use the apple philosophy of inside radius"). A gap as big as the outside radius or bigger: the
+  smallest radius we have. The logo follows it inside the phone's icon; its fold stays sharp, a crease.
 - **Evaluations from White's side** everywhere, in text and color (+ White is better, even for Black's games).
 - **Plain words**: say what happens ("Check my line"), no jargon, few em dashes, American spelling.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make

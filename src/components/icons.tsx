@@ -219,9 +219,9 @@ export const LICHESS_LOGO = 'https://lichess1.org/assets/logo/lichess-white.svg'
 export function BrandMark() {
   return (
     <svg className="brand-mark" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-      <rect x="0" y="0" width="10" height="10" fill="#f0d9b5" />
-      <rect x="10" y="0" width="10" height="10" fill="#b58863" />
-      <rect x="0" y="10" width="10" height="10" fill="#b58863" />
+      <path d="M0 2.29C0 .41.41 0 2.29 0H10V10H0Z" fill="#f0d9b5" />
+      <path d="M10 0H17.7C19.59 0 20 .41 20 2.29V10H10Z" fill="#b58863" />
+      <path d="M0 10H10V20H2.29C.41 20 0 19.59 0 17.7Z" fill="#b58863" />
       <path d="M10 10H20L10 20Z" fill="var(--accent)" />
     </svg>
   );
