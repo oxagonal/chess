@@ -1,9 +1,11 @@
 /**
  * A written line's arrows as a trail (puzzles, "Write the line first"): each move a step along a color
- * gradient, the latest at the bright end, so the eye lands on the end of the line. Your moves go from green
- * to lime and their replies from deep blue to sky blue; every arrow stays fully drawn, only its color moves.
- * The bright end is also the lighter one, so the trail reads without telling hues apart. Both sides follow it
- * by their place in the line. The move numbers' tags take the arrow's hue, dark enough for white text.
+ * gradient, the latest at the bright end, so the eye lands on the end of the line. Your moves are amber and
+ * theirs blue, on every board; each hue turns a little as it lightens, and at the same step the two are equally
+ * light (OKLCH), so neither side stands out. Every arrow stays fully drawn, only its color moves. The bright end
+ * is also the lighter one, so the trail reads without telling hues apart. Both sides follow it by their place in
+ * the line. The move numbers' tags take the arrow's hue, dark enough for white text. `sideArrow` is the same two
+ * colors for a saved move (the builder, training, where a game left your prep).
  * Pure: colors only.
  */
 
@@ -18,9 +20,15 @@ export interface TrailStep {
 
 /** Each side's gradient: [oldest, latest]. */
 const RAMP: Record<TrailSide, [string, string]> = {
-  mine: ['#15781b', '#5e9e0a'],
-  theirs: ['#003088', '#0f74c4'],
+  mine: ['#995600', '#c48300'],
+  theirs: ['#3065be', '#3e96ea'],
 };
+/** A move of yours or theirs on its own: about the middle of its gradient. */
+const SIDE: Record<TrailSide, string> = { mine: '#ab6900', theirs: '#307bd0' };
+
+/** An arrow for a move of yours (or theirs) that isn't a step of a line being written. */
+export const sideArrow = (mine: boolean): TrailStep['arrow'] => ({ color: SIDE[mine ? 'mine' : 'theirs'], opacity: 1, lineWidth: 10 });
+
 /** The tags' lightness at most (OKLab), so white numbers stay readable on every step. */
 const LABEL_LIGHTNESS = 0.48;
 /**

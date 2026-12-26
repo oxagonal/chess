@@ -45,7 +45,7 @@ Puzzles, and the mistakes from your games as puzzles.
   in check there", never which piece pins or checks; finding that is the visualizing). A slip in the move you wrote
   last is put right without *Take back*: tap (or drag) that piece again, on the square it moved from, then where
   it goes instead. Your line shows as
-  numbered arrows along a color gradient (yours green to lime, theirs deep blue to sky blue), the latest at the bright end; other replies are optional branches ("same answer to every king move / every other
+  numbered arrows along a color gradient (yours amber, theirs blue, equally light at each step), the latest at the bright end; other replies are optional branches ("same answer to every king move / every other
   reply" in two clicks). If Lichess's line goes another way, it's played to that reply and you answer it on
   the board: find the rest and it's a soft pass (✓~), a wrong move a miss. Move-by-move solving instead is
   "Write the line first" turned off in Tactics' settings or ⚙ on the puzzle's bar (Write first is the default). Afterwards the puzzle is a small study: the game from move 1 with the players'

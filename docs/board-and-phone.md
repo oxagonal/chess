@@ -86,8 +86,12 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   +points for the side ahead, like Lichess, drawn as the board's own pieces in one color (the pieces taken, in
   their color: solid for White's, an outline for Black's). In the builder on a phone it sits at the ends of the
   evaluation bar (below).
-- **The last move** is blue, the same blue as the move you're on in the move list: weaker on the square the piece left,
-  stronger where it landed. A picked-up piece's square and the dots for where it can go are blue too.
+- **Your moves are amber, theirs blue**, on every board: the arrows of your saved moves in the builder, its variation
+  picker (arrows, row numbers and names), the line you write in a puzzle, the move training shows you, and the prep a
+  game left. The two are equally light at every step (OKLCH), so neither side stands out. In lists, your move's name is
+  amber and theirs light blue. Green and red on a board stay verdicts: the best move, the right answer, a mistake.
+- **The last move**'s two squares are Lichess's yellow-green, whoever moved. A picked-up piece's square and the dots for
+  where it can go are the blue of what's picked.
 - **Sounds** (Settings → Board, on unless you switch them off, with a volume; each device has its own): a wooden hit
   when a piece lands, a harder one for a capture, a short slide into one landing for castling. Your own move is the
   loudest, a reply a little softer, stepping through moves softer still, and holding an arrow key doesn't rattle: a move

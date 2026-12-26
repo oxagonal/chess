@@ -120,9 +120,11 @@ would plug into that viewer or a new `review` tab.
   buttons sit in), drawn as continuous curves where the browser can. `src/look.css`, loaded after `styles.css`,
   holds what the look changes on the parts and pages; the base rules are in `styles.css`.
 - **Green is the next step, blue is where you are.** The solid green is the one next button (and, as text, a tint or a
-  tick: done and right). What's picked or on is `--blue-fill` with white: a segmented choice, a chosen chip, a tick
+  tick: done and right, `--good-soft` for its light text). What's picked or on is `--blue-fill` with white: a segmented choice, a chosen chip, a tick
   box, Stockfish's switch, the question you're on, whose clock is running, the move you're on. The opening builder's
   own controls keep their green.
+- **Your moves are amber, theirs blue**: `--mine` and `--theirs` for names, `sideArrow` and `trailStep` in
+  `src/lib/lineTrail.ts` for arrows (pairs of equal OKLCH lightness; its test holds them to it).
 - **Use the tokens, not new hex values:** surfaces `--bg`, `--field`, `--bg2`, `--panel` to `--panel3`; hairlines `--border` and `--field-line` and button
   fills `--fill`, `--fill-hover` (white at a strength, so they show on any surface); text
   `--text`, `--muted`, `--faint`; tinted boxes and chips `--good-bg`/`--good-border`, `--bad-bg`/`--bad-border`/

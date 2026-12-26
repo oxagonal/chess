@@ -61,6 +61,7 @@ import { useInboxRows } from './FromYourGames';
 import { backTarget, href, navigate, openScope, pageName, pageOf, replaceHash, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
 import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
+import { sideArrow, trailStep } from '../lib/lineTrail';
 import { atOf, keptLine, lastBuilder, rememberBuilder, type BuilderPlace } from '../lib/builderPlace';
 import { deeperFactor, myShareOf, myShares, oneIn, oneInShort, pct } from '../lib/coverage';
 import { coverageMatchesSettings, isCoverageFresh, reachAlongLine, runCoverageForGraph, sourceLabel, statsProvider } from '../services/coverage';
@@ -1792,9 +1793,9 @@ export function Builder({
   const arrows: Arrow[] = zen
     ? []
     : pickerOpen
-      ? branch.map((c, i) => ({ uci: c.uci, paint: { color: c.mine ? '#15781B' : '#1f5fc4', opacity: i === chosen ? 0.95 : 0.42, lineWidth: i === chosen ? 15 : 7 } }))
-      : children.map((c) => ({ uci: c.uci, brush: c.mine ? 'green' : 'paleBlue' }));
-  const pickerLabels = pickerOpen ? numberLabels(branch.slice(0, 9).map((c) => c.uci), chosen) : undefined;
+      ? branch.map((c, i) => ({ uci: c.uci, paint: { ...sideArrow(c.mine), opacity: i === chosen ? 0.95 : 0.42, lineWidth: i === chosen ? 15 : 7 } }))
+      : children.map((c) => ({ uci: c.uci, paint: sideArrow(c.mine) }));
+  const pickerLabels = pickerOpen ? numberLabels(branch.slice(0, 9).map((c) => c.uci), chosen, !!branch[0]?.mine) : undefined;
   // (Not on the starting position: there's nothing to come back to.)
   const foldHere = foldOf(key);
   const fold =
@@ -2204,11 +2205,11 @@ function CardBadge({ state, due }: { state: number; due: number }) {
   return <span className="badge" title={`Next review ${new Date(due).toLocaleString()}`}>{days < 1 ? '<1d' : `${days}d`}</span>;
 }
 
-/** The picker's row numbers on the squares their moves go to (two moves to one square share it: "1·3"); the chosen one lit. */
-function numberLabels(ucis: string[], chosen: number): SquareLabel[] {
+/** The picker's row numbers on the squares their moves go to (two moves to one square share it: "1·3"), in their side's color; the chosen one lit. */
+function numberLabels(ucis: string[], chosen: number, mine: boolean): SquareLabel[] {
   const by = new Map<string, number[]>();
   ucis.forEach((u, i) => by.set(u.slice(2, 4), [...(by.get(u.slice(2, 4)) ?? []), i]));
-  return [...by].map(([square, rows]) => ({ square, text: rows.map((i) => i + 1).join('·'), color: rows.includes(chosen) ? 'var(--accent-strong)' : undefined }));
+  return [...by].map(([square, rows]) => ({ square, text: rows.map((i) => i + 1).join('·'), color: rows.includes(chosen) ? sideArrow(mine).color : trailStep(0, 1, mine ? 'mine' : 'theirs').label }));
 }
 
 /** The last count of OpenFromGames for each chapter or color, while it's worked out again. */

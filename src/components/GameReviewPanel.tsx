@@ -351,6 +351,6 @@ function EvalGraph({ review, cursor, onJump, prepPly }: { review: GameReview; cu
   const marks = swings(review)
     .filter((s) => s.judgement === 'blunder' || s.judgement === 'mistake')
     .map((s) => ({ ply: s.ply, color: s.judgement === 'blunder' ? 'var(--bad)' : 'var(--warn)' }));
-  const lines = [...(prepPly !== undefined ? [{ at: prepPly, color: 'var(--mine)' }] : []), { at: cursor, color: 'var(--move-on)' }];
+  const lines = [...(prepPly !== undefined ? [{ at: prepPly, color: 'var(--good-soft)' }] : []), { at: cursor, color: 'var(--move-on)' }];
   return <WinChanceGraph evals={review.evals} onJump={onJump} marks={marks} lines={lines} label="White's win chance through the game (up: White better). Click to go to a move." />;
 }

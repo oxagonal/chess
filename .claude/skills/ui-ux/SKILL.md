@@ -31,8 +31,11 @@ their words if short) in the same commit as the change. A question they haven't 
   right as text, a tint or a ring. The builder's own controls keep their green.
 - **The move you're on is solid blue** (`--move-on`), never green: that box competed with the one green button. A
   phone's move strip has a blue line under it instead.
-- **The board's last move is that blue in two strengths**, weaker where the piece left ("for the mean time i like the
-  blue with two strengths"). Green squares clashed with the green button.
+- **Your moves are amber, theirs blue, equally light** (picked over green and blue, purple, aqua and orange; "reuse
+  colors already in the site"): arrows from `sideArrow`/`trailStep` in src/lib/lineTrail.ts, names `--mine`/`--theirs`.
+  Green and red on a board are verdicts only (best move, right, wrong).
+- **The board's last move is Lichess's yellow-green on both squares** (`--board-last`), whoever moved: two strengths of blue
+  and squares in the mover's color were both tried ("the orange highlights are too much. so maybe we can keep that old color").
 - **No mint, no serif, no monospace.** Inter everywhere; same-width digits come from `tabular-nums`, not a font.
 - **The opening builder's controls stay as they are** ("leave buttons on builder as today"): change what they do,
   not how they look. They're listed in `BUILDER`/`BUILDER_PARTS` in scripts/style-scales.mjs.

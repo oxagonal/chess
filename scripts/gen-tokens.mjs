@@ -67,8 +67,9 @@ export const RULES = {
   // explorer's sources and the kinds of work apart.
   views: { memory: '#3fae52', coverage: '#338ced', results: '#d05ea8' },
   tags: { gold: '#e2b13c', sky: '#6fa8dc', coral: '#e05a4f', violet: '#9f86f0' },
-  // A board drawn in a preview (its light and dark squares, the green of its arrows' labels); Chessable's blue for its mark.
-  board: { light: '#e8d8b4', dark: '#b9a27c', arrow: '#1f8a2b', peek: '#c1ae91' },
+  // A board drawn in a preview (its light and dark squares, the green of its arrows' labels), under a note's move, and the
+  // last move's two squares (Lichess's own yellow-green, laid over them); Chessable's blue for its mark.
+  board: { light: '#e8d8b4', dark: '#b9a27c', arrow: '#1f8a2b', peek: '#c1ae91', last: 'rgba(155, 199, 0, 0.41)' },
   brands: { chessable: '#034fdf' },
   // The sealed move's envelope (components/SealedMove), in the board's paper colors: its front, the flap, the inside,
   // the torn edge, the slip in it, the slip opened out as a card with its quieter text; ink for both; the pen's blue.
@@ -133,14 +134,14 @@ export function generate(contrast = INPUT.contrast) {
         'accent-press': green.press,
         accent: green.line,
         good: green.line,
-        mine: green.soft,
+        'good-soft': green.soft,
         'good-bg': green.tintBg,
         'good-border': green.tintBorder,
         ...Object.fromEntries(RULES.overlay.map((a, i) => [`accent-a${i + 1}`, rgba(green.line, a)])),
       },
     ],
     [
-      'Blue: links (5.6:1 on panels), a fill for white text, "theirs", tinted boxes.',
+      'Blue: links (5.6:1 on panels), a fill for white text, their moves, tinted boxes.',
       {
         accent2: C.oklch(RULES.statusL, info.c, info.h),
         'blue-fill': blue.fill,
@@ -152,8 +153,8 @@ export function generate(contrast = INPUT.contrast) {
     ],
     ['Red: text, light text on its tint, tinted boxes.', { bad: C.oklch(RULES.statusL, bad.c, bad.h), 'bad-soft': red.tintText, 'bad-bg': red.tintBg, 'bad-border': red.tintBorder }],
     [
-      'Amber carries dark text (white on amber can\'t reach 3:1).',
-      { warn: C.oklch(0.761, warn.c, warn.h), 'warn-soft': C.oklch(0.84, 0.1, warn.h), 'warn-bg': amber.tintBg, 'warn-border': amber.tintBorder },
+      'Amber carries dark text (white on amber can\'t reach 3:1); your moves\' names.',
+      { warn: C.oklch(0.761, warn.c, warn.h), mine: C.oklch(0.761, warn.c, warn.h), 'warn-soft': C.oklch(0.84, 0.1, warn.h), 'warn-bg': amber.tintBg, 'warn-border': amber.tintBorder },
     ],
     ['Purple: a scouted player\'s other accounts, and the like.', { alt: C.oklch(0.749, alt.c, alt.h) }],
     [

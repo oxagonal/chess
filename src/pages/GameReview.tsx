@@ -16,6 +16,7 @@ import { addedSince, analyzeAsPlayed, PREP_LABEL, prepThere, strayInPrep, type A
 import { WorkItOut } from '../components/WorkItOut';
 import { countBelow, type RepGraph } from '../lib/graph';
 import { keyOf, moveNumberPrefix, opposite, playSan, playUci, startPos } from '../lib/chess';
+import { sideArrow } from '../lib/lineTrail';
 import { biggestSwingsFor, formatEvalShort, JUDGEMENT_GLYPH, swings, withLiveEvals, type LiveEval } from '../lib/review';
 import { LINE_KEPT, onEngineLines } from '../services/engine';
 import {
@@ -553,7 +554,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
   if (inLine) {
     // (no game arrows while you try a line)
   } else if (devPly !== undefined && cur === devPly && graph && r.key) {
-    for (const m of graph.childrenOf(r.key)) if (m.san !== r.played) arrows.push({ uci: m.uci, brush: m.mine ? 'green' : 'paleBlue' });
+    for (const m of graph.childrenOf(r.key)) if (m.san !== r.played) arrows.push({ uci: m.uci, paint: sideArrow(m.mine) });
     if (r.playedUci) arrows.push({ uci: r.playedUci, brush: 'red' });
   } else {
     const swingHere = judged.get(cur) ?? (top.has(cur) ? allSwings.find((s) => s.ply === cur) : undefined);
@@ -562,7 +563,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
       // At a moment you're answering, the better move its questions are about.
       const best = activeMoment?.ply === cur ? activeBest : swingHere.best;
       if (best && best !== replay.ucis[cur] && !(finding && activeMoment?.ply === cur)) arrows.push({ uci: best, brush: 'green' });
-      if (sealedHere?.ply === cur) arrows.push({ uci: sealedHere.uci, brush: 'green' });
+      if (sealedHere?.ply === cur) arrows.push({ uci: sealedHere.uci, paint: sideArrow(true) });
     }
   }
 

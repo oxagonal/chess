@@ -36,6 +36,7 @@ import { SquareWords } from '../components/SquareWords';
 import { cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
 import { href, navigate, previousHash, replaceHash, scopeHref } from '../router';
 import { compactLine, formatLine, moveNumberPrefix, playUci, posFromFen, startPos, type Color } from '../lib/chess';
+import { sideArrow } from '../lib/lineTrail';
 import type { RepGraph } from '../lib/graph';
 import { asQuiz, metFirst, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, trainsAt, type PlannedStep, type StepKind } from '../lib/trainer';
 import { Builder } from './Repertoire';
@@ -974,7 +975,7 @@ function Session({ setup }: { setup: SessionSetup }) {
 
   const arrows: Arrow[] = useMemo(() => {
     if (!step || !waiting) return [];
-    if (line?.phase === 'show' || step.kind === 'show' || hint) return [{ uci: step.move.uci, brush: 'green' }];
+    if (line?.phase === 'show' || step.kind === 'show' || hint) return [{ uci: step.move.uci, paint: sideArrow(step.move.mine) }];
     return [];
   }, [step, line?.phase, hint]);
 

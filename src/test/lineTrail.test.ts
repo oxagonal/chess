@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rgb, trailFade, trailStep, type TrailSide } from '../lib/lineTrail';
+import { rgb, sideArrow, trailFade, trailStep, type TrailSide } from '../lib/lineTrail';
 
 /** WCAG contrast of white text on a #rrggbb background. */
 function contrastWithWhite(hex: string): number {
@@ -14,13 +14,13 @@ const near = (a: string, b: string) => rgb(a).every((x, k) => Math.abs(x - rgb(b
 
 describe("a written line's arrows as a color trail", () => {
   it('the latest move is at the bright end, the oldest at the deep end; every arrow fully drawn', () => {
-    expect(near(trailStep(7, 8, 'mine').arrow.color, '#5e9e0a')).toBe(true);
-    expect(near(trailStep(0, 8, 'mine').arrow.color, '#15781b')).toBe(true);
-    expect(near(trailStep(7, 8, 'theirs').arrow.color, '#0f74c4')).toBe(true);
-    expect(near(trailStep(0, 8, 'theirs').arrow.color, '#003088')).toBe(true);
+    expect(near(trailStep(7, 8, 'mine').arrow.color, '#c48300')).toBe(true);
+    expect(near(trailStep(0, 8, 'mine').arrow.color, '#995600')).toBe(true);
+    expect(near(trailStep(7, 8, 'theirs').arrow.color, '#3e96ea')).toBe(true);
+    expect(near(trailStep(0, 8, 'theirs').arrow.color, '#3065be')).toBe(true);
     for (let i = 0; i < 8; i++) expect(trailStep(i, 8, 'mine').arrow).toMatchObject({ opacity: 1, lineWidth: 10 });
     // A single move is the latest.
-    expect(near(trailStep(0, 1, 'mine').arrow.color, '#5e9e0a')).toBe(true);
+    expect(near(trailStep(0, 1, 'mine').arrow.color, '#c48300')).toBe(true);
   });
 
   it('the colors move step by step toward the latest, lighter as they go, for both sides', () => {
@@ -29,6 +29,12 @@ describe("a written line's arrows as a color trail", () => {
       expect(new Set(colors).size).toBe(6);
       for (let i = 1; i < colors.length; i++) expect(light(colors[i])).toBeGreaterThan(light(colors[i - 1]));
     }
+  });
+
+  it('yours and theirs are equally light: neither side stands out', () => {
+    const contrast = (i: number, side: TrailSide) => contrastWithWhite(trailStep(i, 8, side).arrow.color);
+    for (let i = 0; i < 8; i++) expect(Math.abs(contrast(i, 'mine') - contrast(i, 'theirs'))).toBeLessThan(0.35);
+    expect(Math.abs(contrastWithWhite(sideArrow(true).color) - contrastWithWhite(sideArrow(false).color))).toBeLessThan(0.35);
   });
 
   it('a short line moves gently; a long one never runs out of steps, and its end stays distinct', () => {

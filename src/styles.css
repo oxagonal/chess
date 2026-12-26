@@ -25,14 +25,14 @@
   --accent-press: #4d9132; /* oklch(0.591 0.147 138.0) */
   --accent: #74b95b; /* oklch(0.718 0.146 138.0) */
   --good: #74b95b; /* oklch(0.718 0.146 138.0) */
-  --mine: #8fd278; /* oklch(0.798 0.139 138.1) */
+  --good-soft: #8fd278; /* oklch(0.798 0.139 138.1) */
   --good-bg: #1e2b19; /* oklch(0.271 0.037 137.3) */
   --good-border: #38552e; /* oklch(0.416 0.071 138.0) */
   --accent-a1: rgba(116, 185, 91, 0.08);
   --accent-a2: rgba(116, 185, 91, 0.16);
   --accent-a3: rgba(116, 185, 91, 0.28);
   --accent-a4: rgba(116, 185, 91, 0.5);
-  /* Blue: links (5.6:1 on panels), a fill for white text, "theirs", tinted boxes. */
+  /* Blue: links (5.6:1 on panels), a fill for white text, their moves, tinted boxes. */
   --accent2: #5b9adf; /* oklch(0.674 0.122 252.0) */
   --blue-fill: #5896db; /* oklch(0.661 0.122 252.4) */
   --blue-hover: #4e8dd1; /* oklch(0.632 0.122 251.9) */
@@ -44,8 +44,9 @@
   --bad-soft: #f1a8a1; /* oklch(0.800 0.087 25.3) */
   --bad-bg: #361f1d; /* oklch(0.269 0.036 25.2) */
   --bad-border: #6d3c38; /* oklch(0.416 0.070 25.4) */
-  /* Amber carries dark text (white on amber can't reach 3:1). */
+  /* Amber carries dark text (white on amber can't reach 3:1); your moves' names. */
   --warn: #e8a13c; /* oklch(0.761 0.140 71.8) */
+  --mine: #e8a13c; /* oklch(0.761 0.140 71.8) */
   --warn-soft: #f3c080; /* oklch(0.839 0.100 72.1) */
   --warn-bg: #312312; /* oklch(0.268 0.035 70.8) */
   --warn-border: #63451c; /* oklch(0.415 0.070 72.1) */
@@ -93,6 +94,7 @@
   --board-dark: #b9a27c; /* oklch(0.723 0.058 80.1) */
   --board-arrow: #1f8a2b; /* oklch(0.555 0.162 144.4) */
   --board-peek: #c1ae91; /* oklch(0.759 0.045 78.4) */
+  --board-last: rgba(155, 199, 0, 0.41);
   --chessable: #034fdf; /* oklch(0.492 0.228 262.2) */
   /* The sealed move's envelope and its slip of paper. */
   --paper-front: #ecd3aa; /* oklch(0.877 0.061 80.0) */
@@ -320,7 +322,7 @@ main:has(.list-buttons > .primary:not(:disabled)) .model-games .primary:not(:dis
 main:has(.takes-green .primary) :is(.list-buttons, .model-games) .primary:not(:disabled):hover,
 main:has(.list-buttons > .primary:not(:disabled)) .model-games .primary:not(:disabled):hover { background: var(--fill-hover); border-color: transparent; }
 /* Done, not next: "Copied" for a moment. And a goal that's switched on. */
-button.copied, .btn.copied, button.copied:hover:not(:disabled), .btn.copied:hover { background: var(--good-bg); border-color: var(--good-border); color: var(--mine); }
+button.copied, .btn.copied, button.copied:hover:not(:disabled), .btn.copied:hover { background: var(--good-bg); border-color: var(--good-border); color: var(--good-soft); }
 button.goal-on, button.goal-on:hover:not(:disabled) { background: var(--panel3); border-color: var(--gray-46); color: var(--text); }
 button.blue, .btn.blue { background: var(--blue-fill); border-color: var(--blue-fill); color: var(--white); font-weight: var(--fw-heading); }
 button.blue:hover:not(:disabled), .btn.blue:hover { background: var(--blue-hover); border-color: var(--blue-hover); }
@@ -357,12 +359,12 @@ label.check { display: inline-flex; gap: var(--sp-8); align-items: center; curso
 }
 .badge.due { background: var(--warn); color: var(--bg); }
 .badge.new { background: var(--blue-fill); color: var(--white); }
-.badge.good { background: var(--good-bg); color: var(--mine); box-shadow: inset 0 0 0 1px var(--good-border); }
+.badge.good { background: var(--good-bg); color: var(--good-soft); box-shadow: inset 0 0 0 1px var(--good-border); }
 .badge.bad { background: var(--bad-bg); color: var(--bad-soft); box-shadow: inset 0 0 0 1px var(--bad-border); }
 /* How your prep went, in the games list: every outcome tinted alike, none a solid fill. */
 .badge.prep-badge { background: color-mix(in oklab, var(--gray-62) 14%, var(--bg)); color: var(--gray-79); box-shadow: inset 0 0 0 1px var(--gray-34); }
 .badge.prep-badge.due { background: var(--warn-bg); color: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn-border); }
-.badge.prep-badge.good { background: var(--good-bg); color: var(--mine); box-shadow: inset 0 0 0 1px var(--good-border); }
+.badge.prep-badge.good { background: var(--good-bg); color: var(--good-soft); box-shadow: inset 0 0 0 1px var(--good-border); }
 .badge.prep-badge.bad { background: var(--bad-bg); color: var(--bad-soft); box-shadow: inset 0 0 0 1px var(--bad-border); }
 .badge.otb { background: color-mix(in oklab, var(--alt) 46%, var(--black)); color: color-mix(in oklab, var(--alt) 35%, var(--text)); }
 .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--panel2); }
@@ -552,13 +554,13 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
   55% { box-shadow: 0 0 0 5px var(--good), var(--shadow-raised); }
   100% { box-shadow: var(--ring-right), var(--shadow-raised); }
 }
-/* The board's last move in the move list's blue, in two strengths: weaker where the piece left, stronger where it landed.
-   (Green is for the next step; laid over the tan squares it also turned olive.) A picked-up piece is the stronger one. */
+/* The board's last move: both squares in the yellow-green of Lichess, whoever moved (the arrows and names say whose moves are
+   whose: yours amber, theirs blue). A picked-up piece and where it can go are the blue of what's picked. */
 cg-board { --dot: color-mix(in srgb, color-mix(in oklab, var(--blue-fill) 45%, var(--black)) 45%, transparent); }
 cg-board square.move-dest { background-image: radial-gradient(var(--dot) 20%, transparent 21%); }
 cg-board square.oc.move-dest { background-image: radial-gradient(transparent 0 78%, var(--dot) 79%); }
-cg-board square.last-move, cg-board square.oc.last-move, cg-board square.selected { background-color: color-mix(in srgb, var(--blue-fill) 74%, transparent); }
-cg-board square.last-move.lm-from { background-color: color-mix(in srgb, var(--blue-fill) 42%, transparent); }
+cg-board square.last-move { background-color: var(--board-last); }
+cg-board square.selected { background-color: color-mix(in srgb, var(--blue-fill) 74%, transparent); }
 cg-board square.move-dest:hover { background: color-mix(in srgb, var(--blue-fill) 40%, transparent); }
 /* A move pointed at in a note, on the page's own board (lib/boardPeek): everything at 60%, as ChessMonitor's Studio does,
    and the squares a little further (they start out paler than Studio's, and White's pieces sank into them). */
@@ -705,7 +707,7 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--blue-fill
 .mv.current { background: var(--move-on); color: var(--white); }
 .mv.out { color: var(--muted); font-style: italic; }
 .mv.deviation { outline: 2px solid var(--bad); }
-.mv.book { color: var(--mine); }
+.mv.book { color: var(--good-soft); }
 .mv.book.current { color: var(--white); }
 .mv.has-note::after { content: '•'; color: var(--muted); margin-left: var(--sp-2); font-weight: var(--fw-text); }
 
@@ -790,8 +792,8 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--blue-fill
 .explorer table th { padding: var(--sp-6) var(--cell); letter-spacing: .04em; }
 .explorer table th.num, .explorer table td.num { text-align: left; font-variant-numeric: tabular-nums; }
 .btn.disabled { background: var(--panel); border-color: var(--border-soft); color: var(--faint); pointer-events: none; }
-.explorer tr.inrep td { background: var(--accent-a1); }
-.explorer tr.inrep td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.explorer tr.inrep td { background: color-mix(in srgb, var(--mine) 7%, transparent); }
+.explorer tr.inrep td:first-child { box-shadow: inset 3px 0 0 var(--mine); }
 .explorer tr.inrep.theirs td { background: color-mix(in srgb, var(--theirs) 6%, transparent); }
 .explorer tr.inrep.theirs td:first-child { box-shadow: inset 3px 0 0 var(--theirs); }
 /* Engine eval: white box when White is better or equal, black box when Black is better. */
@@ -809,7 +811,7 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--blue-fill
 .evalbox.white { background: var(--white); color: var(--black); }
 .evalbox.black { background: var(--black); color: var(--white); border-color: var(--gray-46); }
 /* Special moves: the box itself takes the color. */
-.evalbox.best { background: var(--good-bg); border-color: var(--good-border); color: var(--mine); font-weight: var(--fw-strong); }
+.evalbox.best { background: var(--good-bg); border-color: var(--good-border); color: var(--good-soft); font-weight: var(--fw-strong); }
 .evalbox.inaccuracy { background: var(--warn); border-color: var(--warn); color: color-mix(in oklab, var(--warn-soft) 23%, var(--black)); }
 .evalbox.mistake { background: var(--bad); border-color: var(--bad); color: var(--white); }
 .evalbox sup { font-size: var(--fs-10); margin-left: 1px; }
@@ -833,7 +835,7 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--blue-fill
 .hero h1 { font-size: var(--fs-30); }
 /* Repertoire map: line strength is an ordinal green ramp (validated on --panel); lapsed is the status
    red with a stripe so it never relies on hue alone; not learned is an outline; due lines are hollow. */
-:root { --str-learning: color-mix(in oklab, var(--accent-strong) 74%, var(--bg2)); --str-growing: color-mix(in oklab, var(--accent) 90%, var(--bg)); --str-solid: color-mix(in oklab, var(--mine) 91%, var(--white)); --str-lapsed: var(--bad); }
+:root { --str-learning: color-mix(in oklab, var(--accent-strong) 74%, var(--bg2)); --str-growing: color-mix(in oklab, var(--accent) 90%, var(--bg)); --str-solid: color-mix(in oklab, var(--good-soft) 91%, var(--white)); --str-lapsed: var(--bad); }
 .str-learning { --str: var(--str-learning); }
 .str-growing { --str: var(--str-growing); }
 .str-solid { --str: var(--str-solid); }
@@ -1264,7 +1266,7 @@ button.linklike.cc-name { color: var(--text); font-weight: var(--fw-heading); }
 .mg-moves { min-height: 22px; line-height: 1.7; }
 .mg-moves > span, .mg-phone .tp-moves > span { cursor: pointer; }
 .mg-book { color: var(--faint); }
-.mg-right { color: var(--mine); }
+.mg-right { color: var(--good-soft); }
 .mg-missed { color: var(--bad-soft); }
 .mg-good { color: var(--theirs); }
 .mg-end { display: flex; flex-direction: column; gap: var(--sp-10); }
@@ -1557,7 +1559,7 @@ details[open] > .ctree-summary::before { transform: rotate(90deg); }
 .chip-link { display: inline-flex; align-items: baseline; gap: var(--sp-4); max-width: 100%; min-width: 0; color: var(--text); cursor: pointer; }
 a.chip-link:hover, button.chip-link:hover:not(:disabled) { background: var(--gray-40); color: var(--text); text-decoration: none; }
 .chip-go { flex: none; color: var(--muted); }
-.chip-good { background: var(--good-bg); color: var(--mine); box-shadow: inset 0 0 0 1px var(--good-border); }
+.chip-good { background: var(--good-bg); color: var(--good-soft); box-shadow: inset 0 0 0 1px var(--good-border); }
 .chip-bad { background: var(--bad-bg); color: var(--bad-soft); box-shadow: inset 0 0 0 1px var(--bad-border); }
 .chip-warn { background: var(--warn-bg); color: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn-border); }
 .chip-info { background: var(--info-bg); color: var(--theirs); box-shadow: inset 0 0 0 1px var(--info-border); }
@@ -2084,12 +2086,12 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .review-pane > .points-line { margin: var(--sp-16) var(--sp-16) 0; }
 /* Long-pressing a move annotates it: no text selection or iOS callout getting in the way. */
 .review-moves .ml-move, .review-moves .ml-comment { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-.review-moves .ml-move.book:not(.current) { color: var(--mine); }
+.review-moves .ml-move.book:not(.current) { color: var(--good-soft); }
 .review-moves .ml-move.deviation { box-shadow: inset 0 0 0 2px var(--bad); }
 /* The move that brought the game back into your prep (a transposition). */
-.review-moves .ml-move.rejoin { box-shadow: inset 3px 0 0 var(--mine); }
+.review-moves .ml-move.rejoin { box-shadow: inset 3px 0 0 var(--good-soft); }
 .rejoin-note { overflow-wrap: anywhere; margin-top: var(--sp-8); padding-top: var(--sp-8); border-top: 1px solid var(--border-soft); font-size: var(--fs-14); }
-.rejoin-note b:first-child { color: var(--mine); }
+.rejoin-note b:first-child { color: var(--good-soft); }
 /* The move you strayed with, in your file since: said, with a way to take it out. */
 .stray-move { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-12); }
 .stray-move > span { flex: 1 1 220px; }
@@ -2207,7 +2209,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .mstrip .ms-move.out:not(.current) { color: var(--faint); }
 .mstrip .ms-move.later:not(.current) { opacity: 0.4; }
 /* (Model games: your side's moves green when guessed, red when missed; the opening played for you dimmed.) */
-.mstrip .ms-move.mg-right { color: var(--mine); }
+.mstrip .ms-move.mg-right { color: var(--good-soft); }
 .mstrip .ms-move.mg-missed { color: var(--bad-soft); }
 .mstrip .ms-move.mg-good { color: var(--theirs); }
 .mstrip .ms-move.mg-book:not(.current) { color: var(--faint); }
@@ -2660,7 +2662,7 @@ form.opening-name { display: flex; align-items: center; gap: var(--sp-6); }
 .slip-mark { display: inline-block; box-sizing: border-box; min-width: 20px; padding: 0 var(--sp-4); border-radius: var(--radius-5); font-size: var(--fs-12); font-weight: var(--fw-strong); line-height: 18px; text-align: center; white-space: nowrap; background: var(--warn-bg); color: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn-border); }
 .slip-mark.blunder { background: var(--bad-bg); color: var(--bad-soft); box-shadow: inset 0 0 0 1px var(--bad-border); }
 .slip-mark.inaccuracy { background: var(--panel3); color: var(--glyph-dubious); box-shadow: inset 0 0 0 1px var(--border); }
-.slip-mark.won { background: var(--good-bg); color: var(--mine); box-shadow: inset 0 0 0 1px var(--good-border); }
+.slip-mark.won { background: var(--good-bg); color: var(--good-soft); box-shadow: inset 0 0 0 1px var(--good-border); }
 .slip-turn { display: inline-grid; perspective: 120px; }
 .slip-turn > .slip-mark { grid-area: 1 / 1; backface-visibility: hidden; animation: slip-over 0.5s 0.7s ease-in-out both; }
 .slip-turn > .slip-mark.won { animation-name: slip-up; }
@@ -3129,7 +3131,7 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .week-head { gap: var(--sp-8); }
 .week-dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-6); max-width: 360px; }
 .week-dot { display: grid; place-items: center; height: 30px; border-radius: var(--radius-8); font-size: var(--fs-12); font-weight: var(--fw-heading); background: var(--panel2); color: var(--muted); }
-.week-dot.on { background: var(--good-border); color: color-mix(in oklab, var(--mine) 45%, var(--white)); }
+.week-dot.on { background: var(--good-border); color: color-mix(in oklab, var(--good-soft) 45%, var(--white)); }
 .week-dot.today { box-shadow: inset 0 0 0 2px var(--accent); }
 .week-dot.future { background: var(--panel); color: var(--faint); box-shadow: inset 0 0 0 1px var(--border-soft); }
 .week-panel { gap: var(--sp-10); }
@@ -3965,7 +3967,7 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .plan-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-6); }
 .plan-day { display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); font-size: var(--fs-11); color: var(--muted); }
 .plan-day i { width: 36px; height: 36px; max-width: 100%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: var(--fs-12); font-weight: var(--fw-strong); border: 2px solid var(--panel3); color: var(--muted); }
-.plan-day i.met { background: color-mix(in oklab, var(--accent-strong) 54%, var(--bg2)); border-color: color-mix(in oklab, var(--accent-strong) 54%, var(--bg2)); color: color-mix(in oklab, var(--mine) 37%, var(--white)); }
+.plan-day i.met { background: color-mix(in oklab, var(--accent-strong) 54%, var(--bg2)); border-color: color-mix(in oklab, var(--accent-strong) 54%, var(--bg2)); color: color-mix(in oklab, var(--good-soft) 37%, var(--white)); }
 .plan-day i.today { border-color: var(--accent); color: var(--text); }
 .plan-day i.rest { border-style: dashed; opacity: .45; }
 .plan-day i.missed { color: var(--faint); border-color: var(--border-soft); }
@@ -4289,7 +4291,7 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
 }
 .vp-row:hover { background: var(--panel2); }
 .vp-row.chosen { background: color-mix(in srgb, var(--accent2) 18%, transparent); border-left-color: var(--accent2); }
-.vp-row.mine.chosen { background: var(--accent-a2); border-left-color: var(--accent); }
+.vp-row.mine.chosen { background: color-mix(in srgb, var(--mine) 16%, transparent); border-left-color: var(--mine); }
 .vp-n { min-width: 0; padding: 0 var(--sp-4); font-size: var(--fs-11); color: var(--muted); }
 .vp-san { font-weight: var(--fw-heading); white-space: nowrap; }
 .vp-row.mine .vp-san { color: var(--mine); }
