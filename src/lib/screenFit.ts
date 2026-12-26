@@ -4,9 +4,9 @@
  * then floats: the strip, plus the room the bar keeps for the home indicator, which is in the strip already. So
  * where the strip is, that room goes (`foot-short`).
  *
- * Making the page taller than the screen (`min(100lvh, 100% + the status bar)`) was tried for the strip and taken out
- * again when the top was blurred. The blur was there before it, though (it came with the icon added again on Dec 25), so
- * it may still be the way to fill the strip: pages/TopTest asks an iPhone.
+ * The strip, and a blur over the top that no page can stop, come with icons added while index.html asked for a
+ * black-translucent status bar (until Dec 25, 2026): iOS reads that only when the icon is added. Added again without
+ * it, the app starts under the status bar (top 0) and is sharp. So Settings asks for that (`oldIcon`).
  */
 
 /** The strip's height: how much shorter than the screen the app is, when that's the status bar's height; else 0. */
@@ -32,6 +32,11 @@ function safeInset(side: 'top' | 'bottom'): number {
 }
 
 const strip = () => footStrip({ screen: screenHeight(), inner: window.innerHeight, width: window.innerWidth, safeTop: safeInset('top') });
+
+/** An iPhone's home-screen icon from when the app was drawn under the status bar: its top is blurred until it's added again. */
+export function oldIcon(): boolean {
+  return installed() && window.innerWidth < window.innerHeight && window.innerWidth < 500 && safeInset('top') >= 20;
+}
 
 /** For Settings, on a home-screen app: the screen iOS gives it ("793 of 852 px, top 59, foot 34"). */
 export function screenNote(): string | undefined {

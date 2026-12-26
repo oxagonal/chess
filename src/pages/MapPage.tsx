@@ -232,10 +232,8 @@ const SCROLL_KEY = 'chess-prep:mapScroll';
 /** The overview's addresses (#/repertoire, with or without ?scope=): not a chapter's builder. */
 const onOverview = () => /^#\/repertoire\/?(\?|$)/.test(window.location.hash);
 
-/** What the page scrolls in: the window, or the app's own layer (the installed app on a phone, see styles.css). */
-function scroller(): { box: Element; events: Element | Window } {
-  const app = document.querySelector('.app');
-  if (app && getComputedStyle(app).overflowY === 'auto') return { box: app, events: app };
+/** What the page scrolls in. */
+function scroller(): { box: Element; events: Window } {
   return { box: document.scrollingElement ?? document.documentElement, events: window };
 }
 

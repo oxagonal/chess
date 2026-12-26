@@ -225,13 +225,12 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).
 - **Turning the phone**: text keeps its size (iOS otherwise enlarges it sideways and sometimes keeps it enlarged after
   turning back).
-- **No blur at the top** (home-screen app): iOS blurs what scrolls under the status bar unless the page itself is what
-  scrolls and something solid, 12 px or taller, is pinned at the top edge
-  ([measured on an iPhone](https://quran-app.online/en/blog/ios-status-bar-blur)). So the home-screen app scrolls the
-  page, as in a Safari tab, under a strip of its own (`.top-strip` in `src/App.tsx`), at least 12 px even when iOS
-  reports no room there. (Until Dec 26 it scrolled inside a fixed layer, which newer iPhones blur with or without the
-  strip.) No browser but the phone's draws the blur, so "blur test" at the foot of Settings (home-screen app only,
-  temporary) goes through seven setups and lists which were sharp.
+- **No blur at the top** (home-screen app): iOS blurs the top of an app whose icon was added while the page asked for a
+  `black-translucent` status bar (Tabiya did until Dec 25, 2026), and nothing on the page can stop it: seven setups,
+  tried on an iPhone, were all blurred with such an icon and all sharp once it was added again. iOS reads that setting
+  only when the icon is added, so never put it back in `index.html`. On an iPhone with an old icon, the foot of Settings
+  says how to add it again without losing anything (`oldIcon` in `src/lib/screenFit.ts`). The page scrolls as in a
+  Safari tab, under a solid strip of its own (`.top-strip` in `src/App.tsx`).
 - **An empty strip under the tab bar**: newer iPhones can give a home-screen app a screen that's short by the status
   bar's height (WebKit bug 313800; it depends on when the icon was added). Nothing can be drawn in the strip, so the
   tab bar drops the room it otherwise leaves for the home indicator (`src/lib/screenFit.ts`). The line with the version

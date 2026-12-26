@@ -1,4 +1,4 @@
-import { screenNote } from '../lib/screenFit';
+import { oldIcon, screenNote } from '../lib/screenFit';
 import { useEffect, useState } from 'react';
 import type { PageProps } from '../App';
 import { href, navigate, replaceHash } from '../router';
@@ -32,10 +32,9 @@ import type { ReactNode } from 'react';
 
 const SPEEDS = ['ultraBullet', 'bullet', 'blitz', 'rapid', 'classical', 'correspondence'];
 
-/** Back to the top of the page (the window, or the app's own layer on a phone's home screen). */
+/** Back to the top of the page. */
 function toTop() {
   window.scrollTo(0, 0);
-  document.querySelector('.app')?.scrollTo(0, 0);
 }
 
 /** The rarer settings of a section, a tap away (collapsed). */
@@ -486,8 +485,14 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
           <AboutPanel />
         </>
       )}
+      {oldIcon() && (
+        <p className="muted small settings-version">
+          <b>Is the top of the screen blurred?</b> Your phone does that to icons added before December 26. Turn on <a href={href('settings', { go: 'set-sync' })}>sync</a>, add Tabiya to your home screen again from
+          Safari, turn on sync there too, and delete this icon once your lines are there.
+        </p>
+      )}
       {/* (About, with the version, is in Data: the version is at the foot of every section all the same.) */}
-      {!shown('data') && <p className="muted small settings-version">Version {__BUILD_COMMIT__}{screenNote() && <> · app {screenNote()} · <a href={href('toptest')}>blur test</a></>}</p>}
+      {!shown('data') && <p className="muted small settings-version">Version {__BUILD_COMMIT__}{screenNote() && <> · app {screenNote()}</>}</p>}
     </div>
   );
 }

@@ -67,7 +67,6 @@ const PositionalPage = page(() => import('./pages/Positional'), 'PositionalPage'
 const ModelLibraryPage = page(() => import('./pages/ModelLibrary'), 'ModelLibraryPage');
 const LinesMapPage = page(() => import('./pages/LinesMapPage'), 'LinesMapPage');
 const StudyPage = page(() => import('./pages/Study'), 'StudyPage');
-const TopTestPage = page(() => import('./pages/TopTest'), 'TopTestPage');
 
 /** Fetches every page's chunk once the first page has had time to show (and the page is idle). */
 function usePreloadPages() {
@@ -129,7 +128,6 @@ const TABS: Tab[] = [
   { path: 'plan', label: 'Plan', page: PlanPage },
   { path: 'settings', label: 'Settings', page: SettingsPage },
   // Which setup keeps iOS from blurring the top of the home-screen app (temporary; from the foot of Settings).
-  { path: 'toptest', label: 'Top of the screen', page: TopTestPage, under: 'settings' },
 ];
 
 /**
@@ -198,34 +196,6 @@ function useLastPlaces(route: Route): Record<string, string> {
   return last;
 }
 
-/**
- * The setups of the blur test (pages/TopTest, temporary) that scroll in a fixed layer over the page, as the installed
- * app on a phone did until Dec 26: iOS can leave the page scrolled after the screen turns (or the keyboard goes), and
- * with the page scrolled under the layer every tap lands off target. Put it back after any change of size.
- */
-function useNoScrollUnderLayer() {
-  useEffect(() => {
-    let t: ReturnType<typeof setTimeout> | undefined;
-    const reset = () => {
-      const app = document.querySelector('.app');
-      if (app && getComputedStyle(app).position === 'fixed' && (window.scrollX || window.scrollY)) window.scrollTo(0, 0);
-    };
-    // (iOS settles the new size a moment after it says it changed.)
-    const soon = () => {
-      reset();
-      clearTimeout(t);
-      t = setTimeout(reset, 400);
-    };
-    window.addEventListener('resize', soon);
-    window.addEventListener('orientationchange', soon);
-    return () => {
-      clearTimeout(t);
-      window.removeEventListener('resize', soon);
-      window.removeEventListener('orientationchange', soon);
-    };
-  }, []);
-}
-
 export function App() {
   const route = useRoute();
   const now = useNow();
@@ -266,7 +236,6 @@ export function App() {
   const lastPlaces = useLastPlaces(route);
   // Is "Tell me while I play" still going on this device? Mended here if it stopped.
   useWatchCheck();
-  useNoScrollUnderLayer();
   usePreloadPages();
   // A place to go back to: a training session you've finished or ended isn't one (its overview is).
   const placeOr = (last: string | undefined, fallback: string) => {
@@ -289,8 +258,7 @@ export function App() {
 
   return (
     <div className={`app ${thumbRight ? 'thumb-right' : ''}`}>
-      {/* Behind the clock on a phone. An element, not .app::before: iOS blurs the top of a home-screen app unless it
-          finds a solid fixed one there over a page that scrolls (styles.css, .top-strip and "iOS blurs"). */}
+      {/* Behind the clock on a phone. An element, not .app::before: iOS looks for a solid fixed one there (styles.css, .top-strip). */}
       <div className="top-strip" aria-hidden="true" />
       <header className="topbar">
         <a className="brand" href={href('')}>

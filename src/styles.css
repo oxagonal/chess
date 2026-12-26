@@ -229,7 +229,7 @@ code { background: var(--panel2); padding: 1px var(--sp-4); border-radius: var(-
   }
   .topbar > :not(.nav) { display: none; }
   /* Keeps the clock and battery readable while the page scrolls underneath them. Solid, fixed, the full width and an
-     element of its own: iOS looks for one like that at the top edge of a home-screen app, and blurs the top without it. */
+     element of its own: iOS looks for one like that at the top edge of a home-screen app. */
   .top-strip { display: block; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--bg); z-index: 40; }
   .topbar .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     display: grid !important; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; /* as many equal columns as there are tabs */
@@ -2858,34 +2858,19 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .stop-steps { margin: 0; padding-left: var(--sp-20); display: flex; flex-direction: column; gap: var(--sp-4); }
 
 @media (display-mode: standalone) and (max-width: 700px), (display-mode: standalone) and (max-height: 500px) {
-  /* iOS blurs what scrolls under the status bar of a home-screen app, unless the page itself is what scrolls and
-     something solid at least 12px tall is pinned at its top edge: both (measured on an iPhone by the Quran App's team,
-     quran-app.online/en/blog/ios-status-bar-blur; an app that scrolled inside a fixed layer, as this one did, blurred
-     with or without the strip). So the page scrolls, as in a Safari tab, under .top-strip. Without the bounce at its
-     ends, which would drag the board along on the screens that don't scroll. */
+  /* iOS blurred the top of a home-screen app whose icon was added while index.html asked for a black-translucent status
+     bar, however it scrolled (seven setups on the owner's iPhone, all blurred; with the icon added again without it, all
+     sharp: lib/screenFit, oldIcon). So the page scrolls, as in a Safari tab, under .top-strip. Without the bounce at
+     its ends, which would drag the board along on the screens that don't scroll. */
   html, body { overscroll-behavior: none; }
   .app { background: var(--bg); }
   /* iOS can give a home-screen app a screen short by the status bar's height (lib/screenFit): the home indicator is
      in the empty strip below then, so the app's foot needs no room for it. */
   html.foot-short { --safe-bottom: 10px; }
-
-  /* The test page's setups (pages/TopTest, temporary): 4 is the app's own; 1, 2, 3 and 7 scroll in a fixed layer, as
-     the app did until Dec 26. */
-  html.tt-lock, .tt-lock body { height: 100%; overflow: hidden; }
-  .tt-lock .app { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
-  .tt-1 .top-strip, .tt-3 .top-strip { display: none; }
-  .tt-1 .app::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--bg); z-index: 40; }
-  .tt-3 .top-strip-out { display: block; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--bg); z-index: 41; }
-  .tt-5 .top-strip, .tt-6 .top-strip { height: calc(var(--safe-top) + 12px); }
-  html.tt-7 { min-height: min(100lvh, calc(100% + var(--safe-top))); }
 }
 
 /* (Some home-screen apps get no room under the status bar from iOS, "top 0": the strip still needs its 12px.) */
 @media (display-mode: standalone) and (max-width: 700px) { :root { --safe-top: max(12px, env(safe-area-inset-top)); } }
-
-/* The test page for the top of the screen (pages/TopTest, temporary). */
-.top-test-answers button { min-height: 44px; padding-inline: var(--sp-20); }
-.top-test-list { margin: 0; padding-left: var(--sp-20); display: flex; flex-direction: column; gap: var(--sp-8); }
 
 /* The board under the mouse over a move in an engine line. */
 .engine-preview { position: fixed; z-index: 1000; pointer-events: none; border-radius: 4px; overflow: hidden; box-shadow: 0 6px 24px color-mix(in srgb, var(--black) 55%, transparent); }
