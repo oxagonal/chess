@@ -183,8 +183,15 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   moves (with their numbers, from the start or from a move of the line on the board; figurines, 0-0, "9. ...
   Be7", a PGN's comments and $n symbols too), the symbols after them (!, ?!, ±, +=) and each note, which runs
   until the next move's number at the start of a line or a sentence ("the move 9.Nd5 is best" stays in the
-  note). Chessable copies a line's move numbers and notes but not its moves ("3." on a line of its own, then the
-  note): then the notes go on the board's line by their numbers (a note under White's number with no "3…" after
+  note). A move a note names ("2...Nc6 is the main move") isn't taken for the line's: of all the places the line could
+  carry on, it takes the ones whose numbers follow on and that aren't the start of a sentence about a move.
+  From **Chessable, copy in the Learn tab**: it has the moves, but not their piece letters, as Chessable draws the
+  pieces as pictures (*5. d2 f56. c3* is 5.Bd2 Bf5 6.Nc3). The letters are worked out: what's legal, the moves after
+  it, the board's line, your own lines, opening books, what the notes call the move, and which piece usually goes
+  there so early (docs/architecture.md, "Moves without their letters"). A move that could still be another piece's is
+  listed over the preview with a button for each, to check against the course; picking one reads the rest again.
+  Chessable's Explorer tab copies a line's move numbers and notes but not its moves ("3." on a line of its own, then
+  the note): then the notes go on the board's line by their numbers (a note under White's number with no "3…" after
   it is on Black's move; the last one is on the move of the chapter's side), and if the course's line goes
   further than the board's, it says how many notes wait for their moves: play them on the board and they go on
   too. Words and moves run together in a note ("with3.Nc3", "1.Nf3Nf62.g3", "e7.One game") are spaced out, and the side lines a note
@@ -322,12 +329,12 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   moves, until 15.Qe2, a rare reply"). A chapter's games stay in its opening: one that turns into another
   chapter's lines (a Closed Sicilian that becomes an Open one with 3.Nf3 and 4.d4) is a model game for that
   chapter instead. *Add a game* keeps one you have from a book or a course: paste its PGN, or just its moves,
-  or, for a course that won't copy its moves (Chessable copies the notes and move numbers only), *enter the moves
+  or *enter the moves
   by hand*. **Notes and variations** (a kept game's ⋯, or *Notes* while you study it; `#/model/<id>/notes`) is
   where you work on a game away from the guessing: a game you enter goes on as you play its moves on the board
   (*Undo* takes the last back) and you say who played it; *Notes from your course* reads a copy as *Paste from
-  your course* does and puts its notes on the game's moves by their numbers (notes for moves not entered yet
-  wait for them), and the move you're on has a note box for your own. A different move anywhere in the game is
+  your course* does: one from Chessable's Learn tab brings its moves too, one from its Explorer tab puts its notes on
+  the game's moves by their numbers (notes for moves not entered yet wait for them), and the move you're on has a note box for your own. A different move anywhere in the game is
   a variation: instead of one of your side's moves it asks why the game's move rather than this one, and which
   is better; instead of one of theirs, your reply (played on the board) and why. More moves on the board go on
   the variation. The game shows as a book would, each move with its note and its variations under it, and *What this game teaches* (its two or three ideas, as at the end of the study) can be written there too. While you

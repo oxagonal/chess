@@ -264,6 +264,39 @@ python3 -m venv <scratch>/venv && <scratch>/venv/bin/pip install chess
   mostly need moves the note leaves out. In the answer key, 382 of 400 squares stay words (96%) and 125 of 127 pawn
   moves are links (98%).
 
+### Moves without their letters (`src/lib/pasteRows.ts`, `src/lib/bareMoves.ts`)
+
+A line copied from Chessable's Learn tab is rows of moves with the piece pictures left out and the next number stuck
+to the move before it ("9... d610. e2"), each note on the rows after its move. `pasteRows.ts` finds every place in a
+paste the line could carry on (a row of nothing but moves, or a move number where a sentence starts) and takes the
+ones whose numbers follow on. Without letters it tries every piece that could have made each move, keeps the 60
+likeliest lines as it goes, and takes the likeliest one that works to its end. What makes one likelier: it's the
+board's move, one of yours, or in the opening book; the notes name it by its number; and `bareMoves.ts`'s clues (which
+piece goes to that square this early, whether it would hang there, whether it takes back), whose weights are in
+`src/lib/bareMoveWeights.json` (26 KB, in a chunk with the paste reader, loaded with the builder), learned from games: any month of
+[Lichess's public games](https://database.lichess.org) (CC0), here January 2013:
+
+```
+zstdcat lichess_db_standard_rated_2013-01.pgn.zst | node_modules/.bin/tsx scripts/notation/letters.ts   # about 20 s
+<scratch>/venv/bin/python scripts/notation/pastes.py            # how many lines it reads right (--show: what it doesn't)
+```
+
+`pastes.py` writes real annotated lines (25 games of the books above, 683 openings of the Wikibook) out the ways a copy
+can look, pastes each with its line on the board, half of it, another line and nothing, and counts the lines it reads
+whole. Of the 683 openings, before this reader and with it:
+
+| How the copy looks | Its line on the board | Nothing on the board |
+| --- | --- | --- |
+| Rows of moves, with letters | 13.5% → 99.7% | 10.1% → 99.6% |
+| Rows of moves, no letters (the Learn tab) | 1.0% → 99.7% | 0.6% → 89.6% |
+| The same with no line breaks | 1.0% → 57.2% | 0.4% → 50.1% |
+| Numbers and notes only (the Explorer tab) | 100% → 100% | needs the line on the board |
+| Moves and notes in one paragraph, as a book | 16.7% → 73.6% | 12.7% → 74.4% |
+
+Of the 71 openings it doesn't get whole with no letters and nothing on the board, it lists the first wrong move to
+check in 55. The books' games go deeper (35 moves on average, counting both sides'): 48% whole with nothing on the board, 100% with the
+game on it. The Wikibook is a hard test for the paragraph kind, as its pages often start with the move they're on.
+
 ## Accounts and sync on Cloudflare
 
 The site runs on Cloudflare's Workers Free plan: static files from `dist/`, and a Worker (`worker/index.ts`) for

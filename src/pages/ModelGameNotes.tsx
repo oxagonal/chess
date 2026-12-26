@@ -26,6 +26,7 @@ import { formatEvalShort } from '../lib/review';
 import { gameUcis, isOwnGame, isYourPly, planIdeas, planOf, positionAt, resultLabel, variationSide, withPastedNotes, type ModelGame, type ModelVariation } from '../lib/modelGames';
 import { IdeasFields } from '../components/ModelGameIdeas';
 import { GameNoteText, NoteText } from '../components/NoteText';
+import { LEARN_TAB, usePieceLetters, WorkedOutPieces } from '../components/PieceLetters';
 import { readPastedLine } from '../lib/pasteLine';
 import { typingIn } from '../lib/typing';
 import type { StoredGame } from '../lib/types';
@@ -435,15 +436,25 @@ function GameText({
 }
 
 /**
- * The notes from your course, pasted: Chessable's copy has the move numbers and notes but not the moves, so they go
- * on the game's moves by number; a copy with the moves in it (a book, a PGN with comments) is read with its moves
- * (and, for a game you're entering, its moves past the ones on the board go on the game too).
+ * The notes from your course, pasted: a copy with the moves in it (a book, a PGN with comments, Chessable's Learn tab,
+ * whose missing piece letters are worked out) is read with its moves (and, for a game you're entering, its moves past
+ * the ones on the board go on the game too). Chessable's Explorer tab has the move numbers and notes but not the
+ * moves: they go on the game's moves by number.
  */
 function PasteNotes({ game }: { game: ModelGame }) {
   const [text, setText] = useState('');
   const [said, setSaid] = useState<string>();
   const own = isOwnGame(game);
-  const pasted = useMemo(() => (text.trim() ? readPastedLine(text, game.sans, game.sans.length, game.color) : undefined), [text, game.sans, game.color]);
+  const letters = usePieceLetters(text);
+  const { fixed, book } = letters;
+  const pasted = useMemo(
+    () => (text.trim() ? readPastedLine(text, game.sans, game.sans.length, game.color, { book: book && ((k) => book.has(k)), fixed }) : undefined),
+    [text, game.sans, game.color, book, fixed],
+  );
+  const typed = (v: string) => {
+    letters.clear();
+    setText(v);
+  };
   const result = useMemo(() => (pasted ? withPastedNotes(game, pasted, own) : undefined), [pasted, game, own]);
   const missing = pasted?.byNumber?.missing ?? 0;
   const add = async () => {
@@ -451,7 +462,7 @@ function PasteNotes({ game }: { game: ModelGame }) {
     await editModelGame(game.id, { sans: result.sans, notes: result.notes, glyphs: result.glyphs, ...(result.intro ? { intro: result.intro } : {}) });
     setSaid(`Added ${plural(result.notesAdded, 'note')}${result.movesAdded ? ` and ${plural(result.movesAdded, 'move')}` : ''}.`);
     // (Notes for moves not entered yet stay, for when they are.)
-    if (!missing) setText('');
+    if (!missing) typed('');
   };
   useEffect(() => {
     if (!said) return;
@@ -461,10 +472,10 @@ function PasteNotes({ game }: { game: ModelGame }) {
   return (
     <div className="panel col" style={{ gap: 8 }}>
       <h3 style={{ margin: 0 }}>Notes from your course</h3>
-      <textarea rows={3} value={text} placeholder="Select the game and its notes in your course, copy, and paste here" onChange={(e) => setText(e.target.value)} />
+      <textarea rows={3} value={text} placeholder="Select the game and its notes in your course, copy, and paste here" onChange={(e) => typed(e.target.value)} />
       {pasted?.byNumber && (
         <div className="muted small">
-          Chessable copies the notes but not the moves, so they go on the game's moves by their move numbers: check they're on the right moves.
+          This copy has the notes but not the moves, so they go on the game's moves by their move numbers: check they're on the right moves. {LEARN_TAB}
           {missing > 0 && (
             <>
               {' '}
@@ -476,6 +487,7 @@ function PasteNotes({ game }: { game: ModelGame }) {
           )}
         </div>
       )}
+      {pasted && own && result && result.movesAdded > 0 && <WorkedOutPieces p={pasted} letters={letters} />}
       {pasted && !pasted.byNumber && !pasted.moves.length && <div className="muted small">No moves or move numbers found in that.</div>}
       {result && (result.notesAdded > 0 || result.movesAdded > 0) ? (
         <div className="row">
@@ -483,7 +495,7 @@ function PasteNotes({ game }: { game: ModelGame }) {
             Add {plural(result.notesAdded, 'note')}
             {result.movesAdded ? ` and ${plural(result.movesAdded, 'move')}` : ''}
           </button>
-          <button className="small ghost" onClick={() => setText('')}>
+          <button className="small ghost" onClick={() => typed('')}>
             Clear
           </button>
         </div>

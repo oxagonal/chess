@@ -1648,6 +1648,11 @@ a.chip-link:hover, button.chip-link:hover:not(:disabled) { background: var(--gra
 .paste-preview { margin-top: var(--sp-6); max-height: 180px; overflow-y: auto; border: 1px solid var(--border-soft); border-radius: var(--radius-5); padding: var(--sp-2) var(--sp-8); }
 .paste-preview p { margin: var(--sp-4) 0; }
 .paste-note { color: var(--muted); font-style: italic; white-space: pre-wrap; }
+/* A move whose piece letter didn't copy and could be another piece's: a button for each. */
+.paste-move.unsure { text-decoration: underline dotted var(--warn); text-underline-offset: 3px; }
+.paste-pieces { display: flex; flex-direction: column; gap: var(--sp-6); }
+.paste-piece-rows { display: flex; flex-wrap: wrap; gap: var(--sp-6) var(--sp-12); }
+.paste-piece { display: inline-flex; align-items: center; gap: var(--sp-6); }
 .paste-sides .linklike { margin-right: var(--sp-8); font-size: inherit; }
 .choice-options { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-6); }
 .choice-option { border: 1px solid var(--border-soft); border-radius: var(--radius-8); padding: var(--sp-6) var(--sp-8); background: var(--panel2); }
@@ -1893,6 +1898,13 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
 .studio-inner > .choices-panel, .studio-inner > .paste-panel { border-bottom: 1px solid var(--border-soft); flex: 0 1 auto; max-height: 58%; overflow-y: auto; }
 .studio-inner > .paste-panel { max-height: 72%; }
 .studio-inner:has(> .choices-panel) > .moves-panel, .studio-inner:has(> .paste-panel) > .moves-panel { height: auto; flex: 1 1 0; min-height: 120px; }
+/* A paste in a short pane has the pane to itself (its preview has the moves); its parts keep their height, and it scrolls. */
+.studio-inner > .paste-panel > * { flex: none; }
+.studio-body:has(.paste-preview) { container: paste / size; }
+@container paste (max-height: 460px) {
+  .studio-inner:has(> .paste-panel .paste-preview) > .moves-panel { display: none; }
+  .studio-inner > .paste-panel { max-height: 100%; border-bottom: none; }
+}
 .studio-inner > .moves-panel { height: 100%; display: flex; flex-direction: column; }
 .studio-inner > .moves-panel .moves-body { flex: 1; min-height: 0; overflow-y: auto; }
 .studio-inner > .explorer thead th { position: sticky; top: 0; background: var(--panel); z-index: 1; }

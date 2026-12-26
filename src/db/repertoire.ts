@@ -10,7 +10,7 @@ import type { Grade } from 'ts-fsrs';
 import { cardIdOf, catchAllName, chapterOfMoveId, lineOwner, ownWay, routeLine, sourcesOf, type LineRoute } from '../lib/chapters';
 import { loadOpeningIndex } from '../lib/openingNames';
 import { cleanAnnotation, type MoveAnnotation } from '../lib/annotations';
-import { mergeGlyphs, mergeNote } from '../lib/pasteLine';
+import { mergeGlyphs, mergeNote } from '../lib/mergeNotes';
 import { chapterFollowed, inChapter, type ModelGame } from '../lib/modelGames';
 
 export async function createRepertoire(name: string, color: Color): Promise<Repertoire> {

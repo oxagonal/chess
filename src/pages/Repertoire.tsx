@@ -1148,7 +1148,7 @@ export function Builder({
       onClose={() => setReviewing(null)}
     />
   );
-  const pasteTitle = 'Paste a line copied from your course, with its notes: they go on its moves (from Chessable, which copies the notes but not the moves, on the board’s line by their move numbers)';
+  const pasteTitle = 'Paste a line copied from your course, with its notes: they go on its moves (from Chessable, copy from the Learn tab)';
   const pastePanel = pasting && !zen && (
     <PastePanel
       ply={cursor}

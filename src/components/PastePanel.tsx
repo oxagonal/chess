@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { sanWithGlyphs } from '../lib/annotations';
 import { compactLine, moveNumberPrefix, type Color } from '../lib/chess';
-import { linesInNote, mergeNote, readPastedLine, type PastedLine } from '../lib/pasteLine';
+import { mergeNote } from '../lib/mergeNotes';
+import { linesInNote, readPastedLine, type PastedLine } from '../lib/pasteLine';
+import { LEARN_TAB, usePieceLetters, WorkedOutPieces } from './PieceLetters';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
@@ -21,7 +23,7 @@ function PastedPreview({ p, before, show }: { p: PastedLine; before: string[]; s
           const sides = linesInNote(m.note, main);
           return (
             <span key={i}>
-              <b className="paste-move">
+              <b className={`paste-move ${p.unsure?.some((u) => u.ply === ply) ? 'unsure' : ''}`}>
                 {num}
                 {sanWithGlyphs(m.san, m.glyphs)}
               </b>{' '}
@@ -45,9 +47,10 @@ function PastedPreview({ p, before, show }: { p: PastedLine; before: string[]; s
 
 /**
  * Paste a line from your course, with its notes: the moves (with their numbers) and the notes and
- * symbols between them (readPastedLine), or Chessable's copy, which has the move numbers and notes
- * but not the moves: then the notes go on the board's line by number. A preview shows it as a book
- * would, with the side lines its notes mention to look at on the board; Add saves it.
+ * symbols between them (readPastedLine). Chessable's Learn tab leaves out the piece letters: they're worked out,
+ * and the moves that could be another piece's have a button for each. Its Explorer tab has the move numbers and notes
+ * but not the moves: then the notes go on the board's line by number. A preview shows it as a book would, with the
+ * side lines its notes mention to look at on the board; Add saves it.
  */
 export function PastePanel({
   ply,
@@ -82,13 +85,21 @@ export function PastePanel({
   useEffect(() => {
     if (extends_) setRef({ line, at: ref!.at });
   }, [extends_, line, ref]);
+  const letters = usePieceLetters(text);
   const typed = (v: string) => {
+    letters.clear();
     if (!v.trim()) setRef(undefined);
     else if (!ref) setRef({ line, at: ply });
     setText(v);
   };
   const base = ref ?? { line, at: ply };
-  const pasted = useMemo(() => (text.trim() ? readPastedLine(text, base.line, base.at, color) : undefined), [text, base.line, base.at, color]);
+  const { fixed, book } = letters;
+  const pasted = useMemo(
+    () => (text.trim() ? readPastedLine(text, base.line, base.at, color, { yours: (fromKey, san) => !isNew(fromKey, san), book: book && ((k) => book.has(k)), fixed }) : undefined),
+    // (Your lines as they were when you pasted: adding it doesn't read it again.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [text, base.line, base.at, color, book, fixed],
+  );
   const fresh = pasted?.moves.filter((m) => isNew(m.fromKey, m.san)).length ?? 0;
   const notes = pasted ? pasted.moves.filter((m) => m.note).length + (pasted.lead ? 1 : 0) : 0;
   const missing = pasted?.byNumber?.missing ?? 0;
@@ -135,7 +146,7 @@ export function PastePanel({
         />
         {pasted?.byNumber && (
           <div className="muted small">
-            Chessable copies the notes but not the moves, so the notes go on the board's line by their move numbers. Check they're on the right moves.
+            This copy has the notes but not the moves, so they go on the board's line by their move numbers. Check they're on the right moves. {LEARN_TAB}
             {missing > 0 && (
               <>
                 {' '}
@@ -150,6 +161,7 @@ export function PastePanel({
         {pasted &&
           (pasted.moves.length ? (
             <>
+              <WorkedOutPieces p={pasted} letters={letters} />
               <PastedPreview p={pasted} before={base.line.slice(0, pasted.start)} show={show} />
               <div className="row">
                 <button className="primary small" disabled={busy || (!notes && !fresh)} onClick={() => void add()}>

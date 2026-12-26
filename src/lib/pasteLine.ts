@@ -6,14 +6,17 @@
  * Once a note starts, the text is the note until a move number that carries the line on (the next
  * move's number) at the start of a line or a sentence: "the move 9.Nd5 is best" stays in the note.
  *
- * Chessable copies a line's move numbers and notes but not its moves ("3." on a line of its own, then
- * the note): those notes go on the moves of your line by their numbers (readNumbered).
+ * Chessable's Learn tab copies a line as rows of moves without their piece letters, each note under its move: the
+ * letters are worked out (pasteRows.ts, which also tells the line's moves from the ones a note mentions). Its
+ * Explorer tab copies the move numbers and notes but not the moves ("3." on a line of its own, then the note):
+ * those notes go on the moves of your line by their numbers (readNumbered).
  * Pure: no DOM, no database.
  */
 import { spaceNote } from './noteMoves';
 import type { Chess } from 'chessops/chess';
-import { glyphsFromNags, moveGlyph, POSITION_GLYPHS, sortGlyphs, toggleGlyph } from './annotations';
+import { glyphsFromNags, sortGlyphs, toggleGlyph } from './annotations';
 import { playSan, START_KEY, startPos, type Color } from './chess';
+import { onlyMoves, plainText, readRows, type KnownLines, type RowLine, type Unsure } from './pasteRows';
 
 export interface PastedMove {
   san: string;
@@ -35,6 +38,8 @@ export interface PastedLine {
    * how many moves the course's line has; `missing`: notes for moves past the end of your line.
    */
   byNumber?: { length: number; missing: number };
+  /** The moves came without their piece letters (Chessable's Learn tab) and were worked out: those another piece could have made too. */
+  unsure?: Unsure[];
 }
 
 const FIGURINES: Record<string, string> = { '♔': 'K', '♚': 'K', '♕': 'Q', '♛': 'Q', '♖': 'R', '♜': 'R', '♗': 'B', '♝': 'B', '♘': 'N', '♞': 'N', '♙': '', '♟': '' };
@@ -398,7 +403,7 @@ const MARKER = /^\s*(\d{1,3})\s*(\.\.\.|…|\.)\s*$/;
  * note there is on Black's move); the last one's note is on the move of the side whose line it is
  * (`color`: a course's lines end on its side's move). Undefined if the text isn't written so.
  */
-function readNumbered(text: string, color: Color): { notes: Map<number, string>; lead?: string; length: number } | undefined {
+function readNumbered(text: string, color: Color): { notes: Map<number, string>; lead?: string; length: number; empty: number } | undefined {
   const rows = text.replace(/\r/g, '').split('\n');
   const marks: { row: number; n: number; black: boolean }[] = [];
   rows.forEach((r, row) => {
@@ -410,14 +415,17 @@ function readNumbered(text: string, color: Color): { notes: Map<number, string>;
   if (marks.some((m, i) => i > 0 && plyOf(m) <= plyOf(marks[i - 1]))) return undefined;
   const notes = new Map<number, string>();
   let length = 0;
+  /** Numbers with no move on the line after them. */
+  let empty = 0;
   marks.forEach((m, i) => {
     const next = marks[i + 1];
     const ply = m.black ? plyOf(m) : next ? (next.n === m.n && next.black ? plyOf(m) : plyOf(m) + 1) : plyOf(m) + (color === 'black' ? 1 : 0);
     length = Math.max(length, ply + 1);
+    if (!onlyMoves(plainText(rows.slice(m.row + 1).find((r) => r.trim()) ?? '').trim())) empty++;
     const note = tidyNote(rows.slice(m.row + 1, next ? next.row : rows.length).join('\n'));
     if (note) notes.set(ply, note);
   });
-  return { notes, lead: tidyNote(rows.slice(0, marks[0].row).join('\n')), length };
+  return { notes, lead: tidyNote(rows.slice(0, marks[0].row).join('\n')), length, empty };
 }
 
 /**
@@ -426,14 +434,18 @@ function readNumbered(text: string, color: Color): { notes: Map<number, string>;
  * 9th move) along it, or with no number from where you are — whichever reads the most moves. Notes
  * by number without the moves (Chessable's copy) go on `line`'s moves; `color`: whose line it is.
  */
-export function readPastedLine(text: string, line: readonly string[], at = line.length, color: Color = 'white'): PastedLine {
+export function readPastedLine(text: string, line: readonly string[], at = line.length, color: Color = 'white', known: KnownLines = {}): PastedLine {
   const numbered = readNumbered(text, color);
-  if (numbered) {
+  // (A PGN's comments and symbols are the older reader's: moves carry on after a comment with no number.)
+  const rows = /\{|^\s*\[[A-Za-z]+ "/m.test(text) ? undefined : readRows(text, line, at, known);
+  // (Each number on its own line with its move on the next, as some browsers copy it, does have the moves.)
+  if (numbered && (!rows || numbered.empty * 2 > numbered.length / 2)) {
     const along = positionsOf(line.slice(0, numbered.length));
     const moves = along.slice(1).map((p, i) => ({ ...p.move!, ...(numbered.notes.has(i) ? { note: numbered.notes.get(i) } : {}) }));
     const missing = [...numbered.notes.keys()].filter((ply) => ply >= moves.length).length;
     return { start: 0, moves, ...(numbered.lead ? { lead: numbered.lead } : {}), byNumber: { length: numbered.length, missing } };
   }
+  if (rows) return fromRows(rows, line);
   const tokens = tokenize(text);
   // The positions along your line, to where you are.
   const positions = positionsOf(line.slice(0, at));
@@ -453,24 +465,15 @@ export function readPastedLine(text: string, line: readonly string[], at = line.
   return best;
 }
 
-/** A note added to one already there: after it (on its own paragraph), unless it's already in it. */
-export function mergeNote(existing: string | undefined, add: string | undefined): string | undefined {
-  const a = add?.trim();
-  const e = existing?.trim();
-  if (!a) return e || undefined;
-  if (!e) return a;
-  return e.includes(a) ? e : `${e}\n\n${a}`;
-}
-
-/** Symbols added to those already there: yours stay (a move or position symbol is only added if there's none). */
-export function mergeGlyphs(existing: readonly string[] | undefined, add: readonly string[] | undefined): string[] | undefined {
-  let out = [...(existing ?? [])];
-  const isPos = (g: string) => POSITION_GLYPHS.some((p) => p.symbol === g);
-  for (const g of add ?? []) {
-    if (out.includes(g)) continue;
-    if (moveGlyph({ glyphs: [g] }) && moveGlyph({ glyphs: out })) continue;
-    if (isPos(g) && out.some(isPos)) continue;
-    out = toggleGlyph(out, g);
-  }
-  return out.length ? out : undefined;
+/** The line readRows found, as the rest of the app takes it. */
+function fromRows(r: RowLine, line: readonly string[]): PastedLine {
+  const along = positionsOf([...line.slice(0, r.start), ...r.moves.map((m) => m.san)]).slice(r.start + 1);
+  const moves = r.moves.map((m, i) => {
+    let glyphs: string[] = [];
+    for (const g of m.marks) for (const x of g.startsWith('$') ? glyphsFromNags([Number(g.slice(1))]) : [LOOSE_GLYPHS[g.replace(/[-–]/g, '−')] ?? LOOSE_GLYPHS[g] ?? g]) if (!glyphs.includes(x)) glyphs = toggleGlyph(glyphs, x) ?? [];
+    const note = tidyNote(m.note.replace(/^\s*[.,;]+\s+/, ''));
+    return { ...along[i].move!, ...(glyphs.length ? { glyphs: sortGlyphs(glyphs) } : {}), ...(note ? { note } : {}) };
+  });
+  const lead = tidyNote(r.lead);
+  return { start: r.start, moves, ...(lead ? { lead } : {}), ...(r.bare ? { unsure: r.unsure } : {}) };
 }

@@ -10,7 +10,8 @@ import { readPgnGames } from './otb';
 import { compactLine, playSan, startPos, type Color } from './chess';
 import type { RepGraph } from './graph';
 import type { RepMove, StoredGame, TopGame } from './types';
-import { mergeGlyphs, mergeNote, type PastedLine } from './pasteLine';
+import { mergeGlyphs, mergeNote } from './mergeNotes';
+import type { PastedLine } from './pasteLine';
 import { swings, type GameReview, type Swing } from './review';
 import type { StopNote } from './modelStudy';
 

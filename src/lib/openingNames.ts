@@ -9,6 +9,8 @@ import { keyOf, START_KEY, startPos } from './chess';
 /** Position key → opening name, e.g. "Sicilian Defense: Four Knights Variation"; `eco` → its ECO code (B45). */
 export class OpeningIndex extends Map<string, string> {
   readonly eco = new Map<string, string>();
+  /** Every position the book's lines go through, named or not. */
+  readonly through = new Set<string>();
   /** Family → first move → how many of the book's lines of that family start with it. */
   readonly firstMoves = new Map<string, Map<string, number>>();
   /**
@@ -66,6 +68,7 @@ function addLines(index: OpeningIndex, entries: readonly (readonly [string, stri
       }
       at = next;
       if (!at) break;
+      index.through.add(at.key);
     }
     if (at && !index.has(at.key)) {
       index.set(at.key, name);
