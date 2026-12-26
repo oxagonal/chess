@@ -68,6 +68,15 @@ export function choosePhoneTab(page: string, id: string) {
   window.dispatchEvent(new CustomEvent(TAB_EVENT, { detail: { page, id } }));
 }
 
+/** The tab a page's PhoneStudio was last put on, on this device (none chosen yet: undefined). */
+export function chosenPhoneTab(page: string): string | undefined {
+  try {
+    return localStorage.getItem(tabKey(page)) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function PhoneStudio({
   page,
   head,

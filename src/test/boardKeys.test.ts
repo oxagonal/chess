@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_KEYS, keyScreen } from '../lib/boardKeys';
+import { BOARD_KEYS, builderKey, keyScreen } from '../lib/boardKeys';
 
 describe('the board screens’ keys', () => {
   it('knows which board screen an address is', () => {
@@ -20,5 +20,23 @@ describe('the board screens’ keys', () => {
     for (const s of BOARD_KEYS) for (const r of s.rows) for (const k of r.keys) jobs.set(k, (jobs.get(k) ?? new Set()).add(s.screen));
     // Every screen steps with the arrows and goes to the ends with Home and End.
     for (const k of ['←', '→', 'Home', 'End']) expect(jobs.get(k)?.size).toBe(BOARD_KEYS.length);
+  });
+  it('adds the line with a and goes to the next gap with g, in the builder', () => {
+    const on = { closed: false, unsaved: true, gapsLeft: 3 };
+    expect(builderKey({ key: 'a' }, on)).toBe('add');
+    expect(builderKey({ key: 'A' }, on)).toBe('add');
+    expect(builderKey({ key: 'g' }, on)).toBe('gap');
+    expect(builderKey({ key: 'z' }, on)).toBeUndefined();
+    // Nothing to add, no gaps down to the goal: the key does nothing, as there's no button.
+    expect(builderKey({ key: 'a' }, { ...on, unsaved: false })).toBeUndefined();
+    expect(builderKey({ key: 'g' }, { ...on, gapsLeft: 0 })).toBeUndefined();
+    // Playing from memory, or a question is open; a held key doesn't run through the gaps.
+    for (const key of ['a', 'g']) {
+      expect(builderKey({ key }, { ...on, closed: true })).toBeUndefined();
+      expect(builderKey({ key, repeat: true }, on)).toBeUndefined();
+    }
+    // ? lists both.
+    const listed = BOARD_KEYS.find((s) => s.screen === 'builder')!.rows.flatMap((r) => r.keys);
+    expect(listed).toEqual(expect.arrayContaining(['a', 'g']));
   });
 });

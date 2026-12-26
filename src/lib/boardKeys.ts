@@ -49,6 +49,8 @@ export const BOARD_KEYS: { screen: KeyScreen; title: string; rows: KeyRow[] }[] 
       { keys: ['←', '→'], what: 'Step back and forward (at a branch, → lists the moves: the variation picker)' },
       { keys: ['↑', '↓'], what: 'The other moves from the same position, without stepping back' },
       { keys: ['Home', 'End'], what: 'The start, the end of the line' },
+      { keys: ['a'], what: 'Add line: the moves on the board, to the chapter' },
+      { keys: ['g'], what: 'Next gap' },
       { keys: ['x'], what: 'Flip the board' },
       { keys: ['↑', '↓'], what: 'In the variation picker: choose a move' },
       { keys: ['→', 'Enter'], what: 'In the variation picker: play it' },
@@ -76,5 +78,18 @@ export function keyScreen(hash: string): KeyScreen | undefined {
   if (top === 'games' && sub) return 'review';
   if ((top === 'puzzles' && q.has('go')) || (top === 'mistakes' && q.has('start'))) return 'puzzle';
   if (top === 'endgames' && q.has('drill')) return 'endgame';
+  return undefined;
+}
+
+/**
+ * The builder's two letters: a adds the moves on the board to the chapter, g goes to the next gap. Undefined while
+ * there's nothing for the key to do, as its button isn't there then either: `closed` (playing from memory, or a
+ * question about where the line goes or a move's note is open), nothing `unsaved`, no gaps left. A held key acts once.
+ */
+export function builderKey(e: { key: string; repeat?: boolean }, on: { closed: boolean; unsaved: boolean; gapsLeft: number }): 'add' | 'gap' | undefined {
+  if (e.repeat || on.closed) return undefined;
+  const k = e.key.toLowerCase();
+  if (k === 'a') return on.unsaved ? 'add' : undefined;
+  if (k === 'g') return on.gapsLeft > 0 ? 'gap' : undefined;
   return undefined;
 }

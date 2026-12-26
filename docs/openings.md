@@ -145,7 +145,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   last gap filled — sets off confetti (once per chapter and goal). Opened from a training session (Edit line),
   the builder has just **Continue** where Next gap would be. On a computer *+ Add line* is under the board too, beside
   Next gap, while the line on the board has moves the chapter doesn't (whichever tab is in front: in the moves' head
-  it was out of reach with the explorer in front). On a phone, once the line on the board is all in the
+  it was out of reach with the explorer in front). What it added is said in its place for a moment, and it's back at once
+  when you play the next move. On a computer **a** is *+ Add line* and **g** is *Next gap*. On a phone, once the line on the board is all in the
   chapter, *+ Add line* gives its place to **Train** (from here: the due moves, else the new ones, else play from
   memory; the count on it is how many) and, while your recent games left these lines somewhere you haven't dealt
   with yet, **Your games** (the count of those places; it opens the overview at its top, at From your games). Add
@@ -172,7 +173,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   the position was reached. ✎ gives the position on the board your own name (*Naroditsky Variation* for
   1.e4 c5 2.c3 d5 3.exd5 Nf6): it shows beside the book's name wherever a line or game reaches it, and syncs.
 - **Paste from your course** — *Paste* in the builder's header (on a phone, *Paste from your course* in the
-  menu) opens a box over the moves: select a line and its notes in your course, copy, and paste. It reads the
+  menu; the phone goes to its Moves tab for it, and back to the tab you were on once it's closed) opens a box over
+  the moves: select a line and its notes in your course, copy, and paste. It reads the
   moves (with their numbers, from the start or from a move of the line on the board; figurines, 0-0, "9. ...
   Be7", a PGN's comments and $n symbols too), the symbols after them (!, ?!, ±, +=) and each note, which runs
   until the next move's number at the start of a line or a sentence ("the move 9.Nd5 is best" stays in the
