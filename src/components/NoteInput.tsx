@@ -1,6 +1,6 @@
 /**
  * The box a note is written in, its moves marked as you type: the same moves that are links once you leave it
- * (lib/noteMoves). Point at one (or tap it) for the position after it. An ordinary text box, so the keyboard, undo
+ * (lib/noteMoves). Point at one (or tap it) for the position after it, or at a square to light it up on the board. An ordinary text box, so the keyboard, undo
  * and the cursor are the browser's; the marks are on a copy of the text behind it, set in the same type and
  * wrapped at the same width. The box grows with what's in it.
  */
@@ -8,6 +8,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type C
 import { createPortal } from 'react-dom';
 import type { Color } from '../lib/chess';
 import { typedSegments, type NoteContext, type NoteMove } from '../lib/noteMoves';
+import { TAP_MS, pointSquare, squareParts } from '../lib/pointedSquare';
 import { NotePreview, previewAt } from './NotePreview';
 
 /** What decides where the words wrap, and how the box looks behind them. */
@@ -59,13 +60,25 @@ export function NoteInput({
     ro.observe(a);
     return () => ro.disconnect();
   }, []);
-  // Typing takes the small board away (the move may not be there any more).
-  useEffect(() => setPreview(undefined), [value]);
+  const pointing = useRef(false);
+  const touched = useRef(false);
+  const point = (square: string | undefined, ms?: number) => {
+    if (!square && !pointing.current) return;
+    pointing.current = !!square;
+    pointSquare(square, ms);
+  };
+  // Typing takes the small board away (the move may not be there any more), and a square's light.
+  useEffect(() => {
+    setPreview(undefined);
+    point(undefined);
+  }, [value]);
+  useEffect(() => () => point(undefined), []);
 
-  /** The move at this point of the screen: the marks are behind the box. */
-  const show = (x: number, y: number) => {
-    const el = document.elementsFromPoint(x, y).find((e) => e instanceof HTMLElement && e.dataset.move !== undefined && copy.current?.contains(e)) as HTMLElement | undefined;
-    const i = el ? Number(el.dataset.move) : -1;
+  /** The move or square at this point of the screen: the marks are behind the box. */
+  const show = (x: number, y: number, tap?: boolean) => {
+    const el = document.elementsFromPoint(x, y).find((e) => e instanceof HTMLElement && (e.dataset.move ?? e.dataset.square) !== undefined && copy.current?.contains(e)) as HTMLElement | undefined;
+    point(el?.dataset.square, tap ? TAP_MS : undefined);
+    const i = el?.dataset.move !== undefined ? Number(el.dataset.move) : -1;
     const m = segs[i]?.move;
     if (!el || !m) return setPreview(undefined);
     setPreview((p) => (p?.i === i && p.m === m ? p : { i, m, ...previewAt(el, m, area.current) }));
@@ -80,7 +93,17 @@ export function NoteInput({
               {s.text}
             </span>
           ) : (
-            <Fragment key={i}>{s.text}</Fragment>
+            <Fragment key={i}>
+              {squareParts(s.text).map((p, k) =>
+                p.square ? (
+                  <span key={k} data-square={p.square}>
+                    {p.text}
+                  </span>
+                ) : (
+                  p.text
+                ),
+              )}
+            </Fragment>
           ),
         )}
         {/* (a last empty line has its height too) */}
@@ -97,12 +120,18 @@ export function NoteInput({
         onScroll={(e) => {
           if (copy.current) copy.current.scrollTop = e.currentTarget.scrollTop;
           setPreview(undefined);
+          point(undefined);
         }}
+        onPointerDown={(e) => (touched.current = e.pointerType !== 'mouse')}
         onPointerMove={(e) => e.pointerType === 'mouse' && !e.buttons && show(e.clientX, e.clientY)}
-        onPointerLeave={(e) => e.pointerType === 'mouse' && setPreview(undefined)}
-        // (A finger has no pointing: a tap on a move, which puts the cursor there too.)
+        onPointerLeave={(e) => {
+          if (e.pointerType !== 'mouse') return;
+          setPreview(undefined);
+          point(undefined);
+        }}
+        // (A finger has no pointing: a tap on a move or a square, which puts the cursor there too.)
         onClick={(e) => {
-          show(e.clientX, e.clientY);
+          show(e.clientX, e.clientY, touched.current);
           box.onClick?.(e);
         }}
         onBlur={(e) => {

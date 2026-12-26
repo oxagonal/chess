@@ -1,14 +1,16 @@
 /**
  * A note with its moves as links (lib/noteMoves): point at one for the position after it, click it to
  * show it on the board (where the page can), or to keep the small board open (a phone, or no board to
- * show it on). Moves in brackets (a variation) are a shade lighter, as in a book.
+ * show it on). Moves in brackets (a variation) are a shade lighter, as in a book. A square ("the knight goes to h6")
+ * lights up on the board while you point at it.
  */
-import { Fragment, useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Color } from '../lib/chess';
 import { noteLineView, noteSegments, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
 import { NoteInput } from './NoteInput';
 import { NotePreview, laterSide, previewAt } from './NotePreview';
+import { SquareWords } from './SquareWords';
 
 export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx: NoteContext; orientation: Color; onShow?: (m: NoteMove) => void }) {
   const segs = useMemo(() => noteSegments(text, ctx), [text, ctx]);
@@ -73,7 +75,7 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
             {s.text}
           </span>
         ) : (
-          <Fragment key={i}>{s.text}</Fragment>
+          <SquareWords key={i} text={s.text} />
         ),
       )}
       {preview &&

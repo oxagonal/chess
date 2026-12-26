@@ -236,7 +236,10 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   model game's notes). The box grows with what's in it.
   **A square isn't a move**: in "the knight goes to h6 or e7" and "pressure on f7" the squares stay words, told
   apart from pawn moves ("White plays h4") by the words around them (`src/lib/squareOrMove.ts`, learned from free
-  books: docs/architecture.md, *Reading notes*). Words and moves that ran together when they were copied ("or e7.One
+  books: docs/architecture.md, *Reading notes*). Point at a square and it lights up blue on the page's
+  board, in a note you read or one you're writing; on a phone, tap it (it stays lit for a moment, and the note doesn't
+  open for editing). So does a piece on its square ("the Nc3") and each end of a path ("Nc3–d5")
+  (`src/lib/pointedSquare.ts`). Words and moves that ran together when they were copied ("or e7.One
   game", "18.Ne1b5", "Nxe2(10.Be2") are read, and shown, spaced out. A move number also finds its place in any earlier
   line of the note; a sign or a comment in brackets ("13.Nc3 (N) Nxc3") doesn't end a line; "10.Qf3 (threatens Qxf7#)"
   is a plan from there; a move already played, named again ("the point of f3"), links to where it was played; a move

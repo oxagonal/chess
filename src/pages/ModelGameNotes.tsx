@@ -26,6 +26,7 @@ import type { NoteContext } from '../lib/noteMoves';
 import { formatEvalShort } from '../lib/review';
 import { gameUcis, isOwnGame, isYourPly, planIdeas, planOf, positionAt, resultLabel, variationSide, withPastedNotes, type ModelGame, type ModelVariation } from '../lib/modelGames';
 import { IdeasFields } from '../components/ModelGameIdeas';
+import { SquareWords } from '../components/SquareWords';
 import { readPastedLine } from '../lib/pasteLine';
 import { typingIn } from '../lib/typing';
 import type { StoredGame } from '../lib/types';
@@ -402,7 +403,7 @@ function GameText({
     if (note) {
       out.push(
         <div key={`n${i}`} className="mg-text-note small">
-          {note}
+          <SquareWords text={note} />
         </div>,
       );
       numbered = true;
@@ -419,7 +420,7 @@ function GameText({
               <button className="linklike small" onClick={() => onRemove(v)} aria-label="Remove this variation" title="Remove">
                 ✕
               </button>
-              {v.why && <div className="mg-var-why small">{v.why}</div>}
+              {v.why && <div className="mg-var-why small"><SquareWords text={v.why} /></div>}
             </div>
           ))}
         </div>,
@@ -429,7 +430,7 @@ function GameText({
   });
   return (
     <div className="mg-text">
-      {game.intro && <div className="mg-text-note small">{game.intro}</div>}
+      {game.intro && <div className="mg-text-note small"><SquareWords text={game.intro} /></div>}
       {out}
     </div>
   );

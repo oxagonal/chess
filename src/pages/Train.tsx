@@ -29,6 +29,7 @@ import { mapLine } from '../lib/map';
 import { loadScopeGraph, scopeIdsFor, useChaptersAndSets, type Scope } from '../db/scopes';
 import { coverageFor, learnedTodayCount, loadScopeCounts, metPositions, trainedCards } from '../db/training';
 import { EXTRA_BATCH, startSession } from '../components/SessionButtons';
+import { SquareWords } from '../components/SquareWords';
 import { cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
 import { href, navigate, previousHash, replaceHash, scopeHref } from '../router';
 import { compactLine, formatLine, moveNumberPrefix, playUci, startPos } from '../lib/chess';
@@ -1346,7 +1347,7 @@ function Session({ setup }: { setup: SessionSetup }) {
       {waiting && (line?.phase === 'show' || step?.kind === 'show') && (
         <div>
           <b>{line?.phase === 'quiz' ? `New move — you haven't learned this one yet. Play ${step!.move.san}` : `Play ${step!.move.san}`}</b>
-          {step!.move.comment && <div style={{ marginTop: 4 }}>{step!.move.comment}</div>}
+          {step!.move.comment && <div style={{ marginTop: 4 }}><SquareWords text={step!.move.comment} /></div>}
         </div>
       )}
       {feedback && <div style={{ marginBottom: 4, marginTop: waiting && (line?.phase === 'show' || step?.kind === 'show') ? 6 : 0 }}>{feedback.text}</div>}
@@ -1354,7 +1355,7 @@ function Session({ setup }: { setup: SessionSetup }) {
       {waiting && line?.phase === 'quiz' && step?.kind !== 'show' && feedback?.kind !== 'bad' && <b>Your move — what's your prep here?</b>}
       {waiting && prevStep && !prevStep.move.mine && prevStep.move.comment && (
         <div className="muted small" style={{ marginTop: 6 }}>
-          After {prevStep.move.san}: {prevStep.move.comment}
+          After {prevStep.move.san}: <SquareWords text={prevStep.move.comment} />
         </div>
       )}
       {!waiting && !feedback && <span className="muted">…</span>}

@@ -25,6 +25,7 @@ import { saveStop } from '../db/modelGames';
 import { formatEvalShort } from '../lib/review';
 import { href } from '../router';
 import { IdeasFields } from '../components/ModelGameIdeas';
+import { SquareWords } from '../components/SquareWords';
 import type { Color } from '../lib/chess';
 import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
 import { RepGraph } from '../lib/graph';
@@ -429,7 +430,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
           </div>
         ) : (
           <div className="mg-study-note small">
-            {notePly >= 0 && <b>{moveLabel(notePly)}</b>} {note}
+            {notePly >= 0 && <b>{moveLabel(notePly)}</b>} <SquareWords text={note} />
           </div>
         ))}
       {yours && shown === null && !looking && checking === null && (

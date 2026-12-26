@@ -7,6 +7,7 @@ import type { Position } from 'chessops/chess';
 import { liveQuery } from 'dexie';
 import { fenOf, isPromotion, legalDests, uciSquares, type Color } from '../lib/chess';
 import { DEFAULT_SETTINGS, getSettings } from '../db/settings';
+import { onPointedSquare, pointedSquare } from '../lib/pointedSquare';
 import { bindTwoFingerDrawing } from './twoFingerDraw';
 
 /** The two-finger drawing setting, watched once for every board. */
@@ -136,6 +137,10 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
       draggable: { showGhost: true },
       drawable: { enabled: true, visible: true },
     });
+    // A square pointed at in a note.
+    const point = (square: string | undefined) => api.current?.set({ highlight: { custom: square ? new Map([[square as Key, 'pointed']]) : undefined } });
+    if (pointedSquare()) point(pointedSquare());
+    const unpoint = onPointedSquare(point);
     // Skip redraws while the board has no size (e.g. a studio pane being moved): chessground would
     // draw arrows at NaN coordinates. Arrows set meanwhile are applied once it's visible again.
     const ro = new ResizeObserver(() => {
@@ -164,6 +169,7 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
     animationListeners.add(onAnimation);
     return () => {
       animationListeners.delete(onAnimation);
+      unpoint();
       node.removeEventListener('pointerdown', release, true);
       unbindDrawing();
       ro.disconnect();

@@ -505,6 +505,8 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 /* The board's last move and picked-up square in the app's green, not chessground's lime. */
 cg-board square.last-move { background-color: var(--accent-a4); }
 cg-board square.selected { background-color: var(--accent-a4); }
+/* A square pointed at in a note: the blue of the note's moves. */
+cg-board square.pointed { background-color: color-mix(in srgb, var(--accent2) 45%, transparent); box-shadow: inset 0 0 0 3px var(--accent2); }
 .board-wrap.flash-bad { box-shadow: 0 0 0 4px var(--bad), var(--shadow-raised); }
 .board-wrap.flash-hint { box-shadow: 0 0 0 4px var(--warn), var(--shadow-raised); }
 .cg-wrap coords { font-size: var(--fs-10); font-weight: var(--fw-heading); }
@@ -2778,6 +2780,8 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .note-text { white-space: pre-wrap; }
 .note-move { color: var(--accent2); font-weight: var(--fw-heading); cursor: pointer; border-radius: var(--radius-4); }
 .note-move:hover, .note-move.on { background: color-mix(in srgb, var(--accent2) 16%, transparent); }
+.note-square { border-radius: var(--radius-4); }
+.note-square:hover { background: color-mix(in srgb, var(--accent2) 16%, transparent); }
 .note-move.side { font-weight: var(--fw-control); opacity: 0.82; }
 .engine-preview.pinned { pointer-events: auto; cursor: pointer; }
 .note-preview-line { padding: var(--sp-4) var(--sp-6); background: var(--panel2); line-height: 1.4; }
@@ -2791,8 +2795,8 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .note-input > * { grid-area: 1 / 1; min-width: 0; box-sizing: border-box; }
 .note-input > textarea { height: auto; max-height: 100%; background: transparent; resize: none; field-sizing: fixed; }
 .note-copy { border: 0 solid transparent; background: var(--bg2); color: transparent; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; user-select: none; }
-.note-copy > span { background: color-mix(in srgb, var(--accent2) 14%, transparent); border-radius: var(--radius-4); text-decoration: underline; text-decoration-color: var(--accent2); text-underline-offset: 3px; }
-.note-copy > span.on { background: color-mix(in srgb, var(--accent2) 30%, transparent); }
+.note-copy > span[data-move] { background: color-mix(in srgb, var(--accent2) 14%, transparent); border-radius: var(--radius-4); text-decoration: underline; text-decoration-color: var(--accent2); text-underline-offset: 3px; }
+.note-copy > span[data-move].on { background: color-mix(in srgb, var(--accent2) 30%, transparent); }
 .mini-board { position: relative; }
 /* Chessground gives every piece a layer of its own (will-change) so a moving piece is smooth. A small
    board's pieces never move, and a page of them (the Endgames list: ~45 boards, 200+ pieces) made a
