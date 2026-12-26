@@ -15,6 +15,8 @@ colors in `scripts/gen-tokens.mjs`, scales in `scripts/style-scales.mjs`, the ru
 - **One green button per screen**, for that screen's next step, **white text on the green** (never dark on green).
   Green that means several things stops meaning "next". A row's button in a list is plain; in the studio a panel's
   `primary` is drawn plain unless it's marked `next-step`.
+- **The move you're on is solid blue** (`--move-on`), never green: that box competed with the one green button. A
+  phone's move strip has a blue line under it instead.
 - **No mint, no serif, no monospace.** Inter everywhere; same-width digits come from `tabular-nums`, not a font.
 - **The opening builder's controls stay as they are** ("leave buttons on builder as today"): change what they do,
   not how they look. They're listed in `BUILDER`/`BUILDER_PARTS` in scripts/style-scales.mjs.

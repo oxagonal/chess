@@ -1,4 +1,4 @@
-import { shortScreen } from '../lib/screenFit';
+import { screenNote } from '../lib/screenFit';
 import { useEffect, useState } from 'react';
 import type { PageProps } from '../App';
 import { href, navigate, replaceHash } from '../router';
@@ -475,7 +475,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
         </>
       )}
       {/* (About, with the version, is in Data: the version is at the foot of every section all the same.) */}
-      {!shown('data') && <p className="muted small settings-version">Version {__BUILD_COMMIT__}{shortScreen() && ` · the app has ${shortScreen()} of this screen`}</p>}
+      {!shown('data') && <p className="muted small settings-version">Version {__BUILD_COMMIT__}{screenNote() && ` · app ${screenNote()}`}</p>}
     </div>
   );
 }

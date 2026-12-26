@@ -1,10 +1,11 @@
 /**
  * A home-screen app on newer iPhones can get a screen that's short by the status bar's height, with an empty strip
  * at the foot that nothing can be drawn in (WebKit bug 313800; it depends on when the icon was added). The tab bar
- * then floats: the strip, plus the room the bar keeps for the home indicator, which is in the strip already.
+ * then floats: the strip, plus the room the bar keeps for the home indicator, which is in the strip already. So
+ * where the strip is, that room goes (`foot-short`).
  *
- * As the app starts: try a page a little taller than the screen (`fit-tall`), which gives the strip back on some
- * versions, and measure. If the strip is still there, undo that and drop the bar's extra room (`foot-short`).
+ * Not tried again: a page made taller than the screen does fill the strip, but iOS then blurs the top of the app
+ * under the status bar (seen on an iPhone, Dec 25), which is worse. An icon added again has no strip.
  */
 
 /** The strip's height: how much shorter than the screen the app is, when that's the status bar's height; else 0. */
@@ -16,25 +17,25 @@ export function footStrip(s: { screen: number; inner: number; width: number; saf
 }
 
 const KEY = 'tabiya:foot-short';
-const SETTLE_MS = 400;
 
 const installed = () => (navigator as Navigator & { standalone?: boolean }).standalone === true;
 const screenHeight = () => Math.max(window.screen.width, window.screen.height);
 
-function safeTop(): number {
+function safeInset(side: 'top' | 'bottom'): number {
   const probe = document.createElement('i');
-  probe.style.cssText = 'position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top)';
+  probe.style.cssText = `position:fixed;visibility:hidden;padding-top:env(safe-area-inset-${side})`;
   document.documentElement.append(probe);
   const px = parseFloat(getComputedStyle(probe).paddingTop) || 0;
   probe.remove();
   return px;
 }
 
-const strip = () => footStrip({ screen: screenHeight(), inner: window.innerHeight, width: window.innerWidth, safeTop: safeTop() });
+const strip = () => footStrip({ screen: screenHeight(), inner: window.innerHeight, width: window.innerWidth, safeTop: safeInset('top') });
 
-/** For Settings: the height the app has, of the screen's ("793 of 852 px"); undefined when it has it all. */
-export function shortScreen(): string | undefined {
-  return installed() && strip() ? `${window.innerHeight} of ${screenHeight()} px` : undefined;
+/** For Settings, on a home-screen app: the screen iOS gives it ("793 of 852 px, top 59, foot 34"). */
+export function screenNote(): string | undefined {
+  if (!installed()) return undefined;
+  return `${window.innerHeight} of ${screenHeight()} px, top ${Math.round(safeInset('top'))}, foot ${Math.round(safeInset('bottom'))}`;
 }
 
 export function startScreenFit(): void {
@@ -55,30 +56,14 @@ export function startScreenFit(): void {
   } catch {
     /* no storage */
   }
-  let tried = false;
-  let settling = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const check = () => {
     // (With the keyboard up the app is shorter for another reason.)
     if (document.activeElement?.matches('input, textarea, select, [contenteditable]')) return;
     if (window.innerWidth > window.innerHeight) return root.remove('foot-short');
-    if (!strip()) return remember(false);
-    if (tried) {
-      // Not left on for nothing: a page taller than the app could be scrolled, and taps would land beside things.
-      root.remove('fit-tall');
-      window.scrollTo(0, 0);
-      return remember(true);
-    }
-    tried = settling = true;
-    root.add('fit-tall');
-    timer = setTimeout(() => {
-      settling = false;
-      check();
-    }, SETTLE_MS);
+    remember(!!strip());
   };
   const soon = () => {
-    // (The try's own look is on its way.)
-    if (settling) return;
     clearTimeout(timer);
     timer = setTimeout(check, 100);
   };

@@ -17,7 +17,7 @@ import * as C from './color.mjs';
 export const INPUT = {
   // 1. Base: one warm hue for every gray, its tint strongest in the mid grays and fading toward black and white.
   base: { h: 75, peakC: 0.012, peakL: 0.66, fade: 0.0187 },
-  // 2. Accent: the one live color (the next step, the move you're on, what's live).
+  // 2. Accent: the one live color (the next step, what's live).
   accent: { h: 138, c: 0.146 },
   // 3. Contrast: 1 is the app's look. It scales the surface steps and each text level's distance from its surface.
   contrast: 1,

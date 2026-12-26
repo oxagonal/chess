@@ -219,10 +219,13 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   after the screen turns; text keeps its size (iOS otherwise enlarges it sideways and sometimes keeps it
   enlarged after turning back).
 - **An empty strip under the tab bar**: newer iPhones can give a home-screen app a screen that's short by the status
-  bar's height (WebKit bug 313800; it depends on when the icon was added). As it starts, the app tries to get the
-  strip back, and where iOS keeps it, the bar at least drops the room it leaves for the home indicator
-  (`src/lib/screenFit.ts`). The line with the version at the foot of Settings then says how much of the screen the app
-  has. An icon added since has the status bar above the app instead, with no strip.
+  bar's height (WebKit bug 313800; it depends on when the icon was added). Nothing can be drawn in the strip, so the
+  tab bar drops the room it otherwise leaves for the home indicator (`src/lib/screenFit.ts`). Making the page taller
+  fills the strip, but iOS then blurs the top of the app, so that isn't done. The line with the version at the foot of
+  Settings says how much of the screen the app has. An icon added since has the status bar above the app instead,
+  which should leave no strip (not checked on an iPhone yet).
+- **The move you're on** is solid blue in every list of moves, with a blue line under it in a phone's move strip:
+  solid green is for the one button to press next.
 
 - **Keys** (a computer): the board screens share them, the same key doing the same thing wherever it works: ← →
   step (in the builder → at a branch opens the variation picker: ↑↓ choose, → or Enter play, 1–9 a row, ← or Esc

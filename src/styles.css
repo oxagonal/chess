@@ -141,6 +141,8 @@
   --safe-top: env(safe-area-inset-top);
   /* …and over the home indicator at its foot. */
   --safe-bottom: env(safe-area-inset-bottom);
+  /* The move you're on, in every list of moves: blue, so the screen's one solid green is the button to press next. */
+  --move-on: var(--blue-fill);
   color-scheme: dark;
 }
 
@@ -638,7 +640,7 @@ cg-board square.selected { background-color: var(--accent-a4); }
 .line .num:first-child { margin-left: 0; }
 .mv { padding: var(--sp-2) var(--sp-6); border-radius: var(--radius-6); cursor: pointer; font-weight: var(--fw-heading); transition: background .1s; }
 .mv:hover { background: var(--panel3); }
-.mv.current { background: var(--accent-strong); color: var(--white); }
+.mv.current { background: var(--move-on); color: var(--white); }
 .mv.out { color: var(--muted); font-style: italic; }
 .mv.deviation { outline: 2px solid var(--bad); }
 .mv.book { color: var(--mine); }
@@ -1176,7 +1178,7 @@ button.linklike.cc-name { color: var(--text); font-weight: var(--fw-heading); }
 .mg-text { line-height: 1.75; overflow-wrap: anywhere; }
 .mg-move { font-size: var(--fs-14); padding: 0 var(--sp-2); border-radius: var(--radius-4); color: var(--text); }
 .mg-move.yours { font-weight: var(--fw-heading); }
-.mg-move.current { background: var(--accent-strong); color: var(--white); }
+.mg-move.current { background: var(--move-on); color: var(--white); }
 .mg-text-note { margin: var(--sp-2) 0 var(--sp-6); color: var(--muted); white-space: pre-wrap; line-height: 1.45; }
 .mg-vars { margin: var(--sp-2) 0 var(--sp-6) var(--sp-12); padding-left: var(--sp-8); border-left: 2px solid var(--border); }
 .mg-var.open > .linklike.mono { background: var(--panel3); border-radius: var(--radius-4); }
@@ -1879,7 +1881,7 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
 .ml-num { color: var(--faint); font-size: 12.5px; text-align: right; padding: 4px 10px 4px 0; background: var(--panel2); border-bottom: 1px solid var(--bg2); }
 .ml-move { padding: 4px 10px; cursor: pointer; font-weight: 600; border-bottom: 1px solid var(--bg2); border-radius: 0; }
 .ml-move:hover { background: var(--panel3); }
-.ml-move.current { background: var(--accent-strong); color: var(--white); }
+.ml-move.current { background: var(--move-on); color: var(--white); }
 .ml-move.out { color: var(--muted); font-style: italic; }
 .ml-move.ml-empty { color: var(--faint); cursor: default; font-weight: 400; }
 .ml-move.ml-empty:hover { background: none; }
@@ -1980,7 +1982,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .iv-move { padding: 1px var(--sp-4); border-radius: var(--radius-4); cursor: pointer; }
 .iv-move:hover { background: var(--panel3); }
 .iv-move.main { font-weight: var(--fw-heading); }
-.iv-move.current { background: var(--accent-strong); color: var(--white); }
+.iv-move.current { background: var(--move-on); color: var(--white); }
 .iv-move.out { color: var(--muted); font-style: italic; }
 .iv-var { color: var(--muted); }
 .iv-var .iv-move { font-weight: var(--fw-control); }
@@ -2003,7 +2005,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .rejoin-note { margin-top: var(--sp-8); padding-top: var(--sp-8); border-top: 1px solid var(--border-soft); font-size: var(--fs-14); }
 .rejoin-note b:first-child { color: var(--mine); }
 /* A line you're trying: a side line under the row where it leaves the game. */
-.review-moves .ml-side .mv.current, .ml-inline .mv.current { background: var(--accent-strong); color: var(--white); border-radius: 4px; }
+.review-moves .ml-side .mv.current, .ml-inline .mv.current { background: var(--move-on); color: var(--white); border-radius: 4px; }
 /* Annotation symbols, colored like Lichess (the move takes the symbol's color). */
 .ml-move.g-brilliant, .ml-side .mv.g-brilliant, .ml-inline .mv.g-brilliant, .anno-glyph.g-brilliant { color: var(--glyph-brilliant); }
 .ml-move.g-good, .ml-side .mv.g-good, .ml-inline .mv.g-good, .anno-glyph.g-good { color: var(--glyph-good); }
@@ -2093,7 +2095,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 .san-fig { white-space: nowrap; }
 .panel, .dv-groupview, .feedback { --icon-cut: var(--panel); }
 .ps-tab { --icon-cut: var(--bg); }
-.ml-move.current, .iv-move.current, .mv.current { --icon-cut: var(--accent-strong); }
+.ml-move.current, .iv-move.current, .mv.current { --icon-cut: var(--move-on); }
 /* The line's moves as Chess.com's apps show them (MoveStrip): a wheel you turn, the move in the middle
    being the position on the board (boxed); it snaps to a move when you let go. A thin column beside a
    smaller board, a row under a full-size one; slim icon buttons beside it. */
@@ -2106,7 +2108,7 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   color: var(--muted); font-size: 14px; font-weight: 650; white-space: nowrap;
 }
 .mstrip .ms-item:hover:not(:disabled) { background: var(--panel2); }
-.mstrip .ms-item.current { background: var(--panel3); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); --icon-cut: var(--panel3); }
+.mstrip .ms-item.current { background: var(--panel3); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent2); --icon-cut: var(--panel3); }
 .mstrip .ms-num { flex: none; color: var(--faint); font-weight: 500; }
 /* ⌃ ⌄ (‹ ›) at the strip's ends: one move back or on (back from the first move: the starting position). */
 .mstrip .ms-chev { flex: none; min-height: 0; padding: 0; justify-content: center; align-items: center; background: transparent; border-color: transparent; border-radius: 0; color: var(--text); }
@@ -2708,7 +2710,7 @@ button.whys-step.on { background: var(--accent-strong); border-color: var(--acce
 .mt-num { color: var(--faint); margin: 0 var(--sp-4) 0 var(--sp-6); font-variant-numeric: tabular-nums; font-size: var(--fs-13); }
 .mt-move { background: none; border: none; padding: 1px var(--sp-4); border-radius: var(--radius-4); font: inherit; font-weight: var(--fw-heading); color: var(--text); cursor: pointer; min-height: 0; }
 .mt-move:hover { background: var(--panel3); }
-.mt-move.current { background: var(--accent-strong); color: var(--white); }
+.mt-move.current { background: var(--move-on); color: var(--white); }
 .mt-game { color: var(--faint); font-weight: var(--fw-control); }
 .mt-solution { color: var(--good); }
 .mt-mine { color: var(--text); }
@@ -2800,10 +2802,9 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
      sideways (wider than 700, but low) too: with the layer off in landscape the page itself scrolled,
      and turned back the layer came on over a page still scrolled, where iOS put every tap off target. */
   html, body { height: 100%; overflow: hidden; }
-  /* iOS can give a home-screen app a screen short by the status bar's height (lib/screenFit): a page as tall as the
-     real screen gets it back on some versions; where it doesn't, the home indicator is in the empty strip below, so
-     the app's foot needs no room for it. */
-  html.fit-tall { min-height: min(100lvh, calc(100% + var(--safe-top))); }
+  /* iOS can give a home-screen app a screen short by the status bar's height (lib/screenFit): the home indicator is
+     in the empty strip below then, so the app's foot needs no room for it. (A page taller than the app's screen fills
+     the strip, but it brings the shading back at the top.) */
   html.foot-short { --safe-bottom: 10px; }
   /* Opaque, like the ruler's layer: a see-through one let the shading come back. */
   .app { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }

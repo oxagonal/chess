@@ -29,9 +29,8 @@
     <link rel="apple-touch-icon" href="/tabiya-touch-180.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <!-- (Not black-translucent: newer iPhones then leave an empty strip under the app, see src/lib/screenFit.ts. iOS reads
-         this when the icon is added.) -->
-    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <!-- (No apple-mobile-web-app-status-bar-style: black-translucent leaves an empty strip under the app on newer
+         iPhones, see src/lib/screenFit.ts; without it the status bar takes the page's color. Read when the icon is added.) -->
     <meta name="apple-mobile-web-app-title" content="Tabiya" />
   </head>
   <body>
