@@ -1,0 +1,99 @@
+---
+name: ui-ux
+description: The rules and working order for any change to how Tabiya looks or works on screen, UI and UX alike - a new page, box, button, chip, color, size, spacing or layout; an exercise screen; and flow changes - a new step, what opens or closes by itself, where a button goes, what happens after an answer, a default, a key. Use before writing CSS or moving a control; not for logic, data, sync or engine work with no visible change.
+---
+
+# UI and UX in Tabiya
+
+The look is settled and the owner likes it; most work is a change *inside* it. The truth lives in code, not here:
+colors in `scripts/gen-tokens.mjs`, scales in `scripts/style-scales.mjs`, the rules in docs/architecture.md
+("Color and buttons"), boards and phones in docs/board-and-phone.md. This skill is the decisions and the order.
+
+## The owner's decisions (rules, with why)
+
+- **Less taps.** Count them; the common path is what matters (Settings → Data → What you use shows it).
+- **One green button per screen**, for that screen's next step, **white text on the green** (never dark on green).
+  Green that means several things stops meaning "next".
+- **No mint, no serif, no monospace.** Inter everywhere; same-width digits come from `tabular-nums`, not a font.
+- **The opening builder's controls stay as they are** ("leave buttons on builder as today"): change what they do,
+  not how they look. They're listed in `BUILDER`/`BUILDER_PARTS` in scripts/style-scales.mjs.
+- **Exercise layouts per device**: the phone and the computer each have their own tuned layout
+  (`src/components/ExerciseFrame.tsx`, `src/lib/exerciseLayout.ts`). Change one, then check the other didn't move.
+- **Evaluations from White's side** everywhere, in text and color (+ White is better, even for Black's games).
+- **Plain words**: say what happens ("Check my line"), no jargon, few em dashes, American spelling.
+- **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make
+  me learn"); in a review Stockfish stays hidden until they've answered. Stockfish opens by itself where it does today.
+
+## UI: what to reach for, in this order
+
+1. **A shared part** in `src/components/ui.tsx`: `Button`/`ButtonLink` (`kind="primary"` only for the one next
+   step; default plain; `ghost` for quiet ones; `small`), `Chip` (a label does nothing; a link has `href`/`onClick`
+   and ends in ›; a status has a `tone`), `PageHeader`, `MoreMenu`, `Empty`. Exercises use `ExerciseFrame`.
+2. **An existing class or element** next to the thing you're changing (search src/styles.css first; add rules beside
+   related ones, never reformat the file). `h2` is a panel's title; `h3` is already the caps label (a section's or a
+   field's name); `.muted`/`.small` for secondary text; `.row`/`.col` for layout.
+3. **Tokens only** in new CSS: color tokens (surfaces `--bg`…`--panel3`, text `--text`/`--muted`/`--faint`, tints
+   `--good-bg` etc., grays `--gray-NN`, `--white`/`--black`), sizes `--fs-*`, weights `--fw-*`, caps labels
+   `--caps-*`, spacing `--sp-*`, radii `--radius-*`, shadows `--shadow-*`/`--ring-*`. A tint or alpha of a token is
+   `color-mix(in oklab, var(--bad) 28%, var(--bg))` or `color-mix(in srgb, var(--black) 45%, transparent)`.
+   Read the current values in the token blocks at the top of src/styles.css.
+4. **A new token only through its script**, never by hand in styles.css: a color goes into `INPUT`/`RULES` in
+   scripts/gen-tokens.mjs, then `node scripts/gen-tokens.mjs` (it rewrites the look's block and the Higher contrast
+   block); a scale step goes into scripts/style-scales.mjs, then `node scripts/scale-codemod.mjs`. Say why in the
+   commit; a new step is a new decision.
+5. **No inline colors or sizes in TSX** (`style={{ color: … }}`): the lint can't see them and Higher contrast won't
+   reach them. Use a class.
+6. **Phone hit areas**: aim for 44px with padding or a transparent `::before`, not a bigger look.
+
+## UX: the rules for a flow change
+
+- **Count the taps of the common path before and after**, and write both numbers in the report.
+- **The next step sits in the same place every time** (the same button, the same spot under the thumb or the
+  mouse), so it can be hit without looking. On a computer keep it near the board, not a screen away.
+- **Don't open what the owner will close.** If they close something every visit, it shouldn't open by itself.
+- **Remember the last choice** (a tab, a source, a filter) instead of resetting to a default each visit.
+- **A way back on every screen**, and no dead ends: an empty state says what to do and has the one green button.
+- **Nothing jumps while they read or tap**: no board that drops or shrinks at the verdict, no button that moves
+  under the finger. On a phone the exercise board takes the space that's left, so anything that appears above or
+  below it moves and shrinks it: keep its room from the start or put it in the sheet.
+- **A key for what's pressed often** (keys live in `src/lib/boardKeys.ts`, listed by `?` in `src/components/KeysHelp.tsx`).
+- **Act first, explain behind ⓘ.** A screen that needs a paragraph before the first tap is the wrong screen.
+- **Ask the usage counter before assuming** (Settings → Data → What you use; `src/services/buttonUsage.ts`). Know
+  its limits: only clicks count (keys don't), "shown" is once per visit and misses what appears later, one button can
+  show under several labels, and a few days is short. "Never pressed" is a hint: propose removing, never just remove.
+- **Errors in plain words** (`src/lib/friendlyError.ts`), never "Failed to fetch".
+
+## Checks, every time
+
+```
+npx vitest run src/test/styleLint.test.ts src/test/tokens.test.ts   # raw colors, off-scale sizes/weights/radii/spacing
+npx tsc --noEmit
+node scripts/phone-overflow.cjs http://localhost:<port> [new routes]   # nothing scrolls sideways or spills at 390x844
+```
+
+- Look at it at **390×844 and 1280×800**, and once with **Higher contrast** (Settings → Board, or
+  `document.documentElement.dataset.contrast = 'high'`): surfaces and text change there, so a hand-picked color or
+  text faded with `opacity` stands out.
+- A dev server of your own: `VITE_CACHE_DIR=<scratch>/vcache node_modules/.bin/vite --port <port> --strictPort`,
+  opened with `?fake&seed` for made-up data; stop it by its pid. In a fresh worktree link `node_modules` from the
+  main checkout and run `node scripts/copy-engine.mjs` first, or Stockfish won't start.
+- When the owner should see it before it ships (a new look, a moved or hidden control), use the `show-on-real-app`
+  skill for before/after shots and `comparison-page` for the choices. Then `npm test` and `npm run build`.
+- Update the docs/ page of the area whose behavior changed.
+
+## Mistakes that happened here, and what to do instead
+
+- **Two greens for one step** (the strip's ✓ and "Check my line" on a phone puzzle): pick the one next step; the
+  other goes plain.
+- **The board dropped 51px and shrank at the verdict** (Stockfish's line appeared above it): keep the room, or show
+  it in the feedback sheet.
+- **A 0.5px font change re-wrapped a nearly full line** (Win back's prompt gained a line on a phone): check both sizes
+  after any size change.
+- **A container's padding moved every child** (the builder's Explorer tabs grew when a panel's padding changed):
+  scope padding to your own box.
+- **A renamed token broke old rules silently** (the value just drops, no error): search for every use before
+  renaming or removing one.
+- **A long name pushed the Result column off a phone screen** with no hint that the table scrolls: truncate with an
+  ellipsis and keep what matters in view.
+- **A feature looked unused** because it's used by key or appears after the visit is counted: check the counter's
+  limits before proposing to remove it.
