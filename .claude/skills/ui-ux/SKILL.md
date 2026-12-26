@@ -43,6 +43,8 @@ their words if short) in the same commit as the change. A question they haven't 
   smallest radius we have. Not the logo: tried on it and taken back ("barely noticeable and not needed"), it stays square.
 - **Toggles and picked buttons are flat**: the app's own small toggle (`.engine-switch`), no shadow under the knob or the
   picked button ("did you add shadows to the toggle? revert the toggles").
+- **A miss is said in one short gray line that names the better move** ("Ne4 was stronger."): not in red, no points, no
+  announcement that it comes back.
 - **Evaluations from White's side** everywhere, in text and color (+ White is better, even for Black's games).
 - **Plain words**: say what happens ("Check my line"), no jargon, few em dashes, American spelling.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make

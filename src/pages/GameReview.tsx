@@ -1023,7 +1023,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   ));
   const whysShown = whys && (
     <>
-      {openedHere && !findFirst && <OpenedSlips opened={openedHere} you={game.userColor} number={moveNumberPrefix(openedHere.ply, true)} best={playUci(replay.positions[openedHere.ply], openedHere.best)?.san} />}
+      {openedHere && !findFirst && <OpenedSlips opened={openedHere} number={moveNumberPrefix(openedHere.ply, true)} best={playUci(replay.positions[openedHere.ply], openedHere.best)?.san} />}
       {whys}
       {!findFirst && showEngine}
     </>

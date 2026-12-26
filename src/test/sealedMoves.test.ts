@@ -12,7 +12,7 @@ vi.stubGlobal('localStorage', {
 });
 
 const { db } = await import('../db/db');
-const { adjournedMove, givesBack, openedThought, openMove, sealedMoves, sealMove, unseal, writeIdea } = await import('../services/sealedMoves');
+const { adjournedMove, openedThought, openMove, sealedMoves, sealMove, unseal, writeIdea } = await import('../services/sealedMoves');
 
 const KEY = 'tabiya:sealedMoves';
 const move = { gameId: 'g1', ply: 28, uci: 'g3e4', san: 'Ne4' };
@@ -100,19 +100,6 @@ describe('opening it', () => {
     const ask = judge({ ok: false, mine: { cp: -100 }, ref: { cp: 0 }, refMove: 'c1e3' });
     await openMove(s, at, ask);
     expect(ask).toHaveBeenCalledWith(at.key, 'g3e4', at.bestEval, 'white', 'c1e3', 5);
-  });
-
-  it('says what it gives back in win chance, by the side you played', () => {
-    // A pawn near level is 9 points; the same pawn at +8 is next to nothing.
-    expect(givesBack({ ok: false, same: false, mine: { cp: -100 }, ref: { cp: 0 } }, 'white')).toBe(9);
-    expect(givesBack({ ok: false, same: false, mine: { cp: 100 }, ref: { cp: 0 } }, 'black')).toBe(9);
-    expect(givesBack({ ok: true, same: false, mine: { cp: 10 }, ref: { cp: 40 } }, 'white')).toBe(2);
-    expect(givesBack({ ok: true, same: false, mine: { cp: 700 }, ref: { cp: 730 } }, 'white')).toBeUndefined();
-    // Nothing to say: no number yet, better than Stockfish's, the same move, or numbers that say otherwise than the verdict.
-    expect(givesBack({ ok: false, same: false, ref: { cp: 0 } }, 'white')).toBeUndefined();
-    expect(givesBack({ ok: true, same: false, mine: { cp: 50 }, ref: { cp: 0 } }, 'white')).toBeUndefined();
-    expect(givesBack({ ok: true, same: true, mine: { cp: 0 }, ref: { cp: 0 } }, 'white')).toBeUndefined();
-    expect(givesBack({ ok: false, same: false, mine: { cp: 0 }, ref: { cp: 10 } }, 'white')).toBeUndefined();
   });
 
   it('nobody can say: it throws, and stays sealed', async () => {

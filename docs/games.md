@@ -289,13 +289,14 @@ Downloading your games, and reviewing them.
   questions: one try on the board (Stockfish's lines are hidden meanwhile; *Show it* skips). Your move is **sealed**:
   it goes in a signed envelope and you can write your idea (on a computer the cursor is already there, and Enter opens
   it; on a phone the keyboard's Go does). *Take it back*, or another move on the board, changes it. *Open it* shows
-  your move and Stockfish's side by side with what each is worth, and what yours gives back in win chance. The engine's
-  move, or one that gives back less than 5 points of win chance (as when the mistake is solved again), counts as found: the questions are then about your move, with your idea already the answer to *Why is it better?*
-  A miss doesn't hold you up: the better move is shown, the questions go on as usual (your idea isn't kept, it was
-  about a move that doesn't work), and that mistake comes first when it's due to solve again. If Stockfish doesn't
-  answer, the move stays sealed. One you leave sealed waits on that device, and Home says *Adjourned* under Your games.
-  A move played with the review's pane closed is an ordinary side line, not a try. Settings → Training → *Find a better
-  move before the questions* turns it off. (`src/services/sealedMoves.ts`, `src/components/SealedMove.tsx`)
+  your move and Stockfish's side by side with what each is worth. The engine's move, or one that gives back less than
+  5 points of win chance (as when the mistake is solved again), counts as found: the questions are then about your
+  move, with your idea already the answer to *Why is it better?* A miss doesn't hold you up: one gray line names the
+  stronger move, the questions go on as usual (your idea isn't kept, it was about a move that doesn't work), and that
+  mistake comes first when it's due to solve again. If Stockfish doesn't answer, the move stays sealed. One you leave
+  sealed waits on that device, and Home says *Adjourned* under Your games. A move played with the review's pane closed
+  is an ordinary side line, not a try. Settings → Training → *Find a better move before the questions* turns it off.
+  (`src/services/sealedMoves.ts`, `src/components/SealedMove.tsx`)
   In a long run of puzzles (more than 30, such as all your game mistakes due at once) the track over the board is one
   bar, a stretch per run of results, instead of a tick each.
 
