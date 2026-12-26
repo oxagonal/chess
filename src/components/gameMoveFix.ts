@@ -8,7 +8,7 @@ import { href } from '../router';
 import type { EndFix } from './SessionEnd';
 
 const yourPly = (c: TacticCard) => (c.game?.kind === 'punish' ? c.puzzle.puzzle.initialPly : c.puzzle.puzzle.initialPly + 1);
-const moveName = (c: TacticCard) => `${moveNumberPrefix(yourPly(c), true)}${c.game!.played} vs ${c.game!.opponent}`;
+export const moveName = (c: TacticCard) => `${moveNumberPrefix(yourPly(c), true)}${c.game!.played} vs ${c.game!.opponent}`;
 
 export async function gameMoveNames(ids: string[]): Promise<(id: string) => string | undefined> {
   const names = new Map((await db.tacticCards.bulkGet(ids)).flatMap((c) => (c?.game ? [[c.id, moveName(c)]] : [])) as [string, string][]);

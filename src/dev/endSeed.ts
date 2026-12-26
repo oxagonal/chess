@@ -13,8 +13,8 @@ import type { LichessPuzzle } from '../lib/puzzle';
 import type { BlockAttempt } from '../services/exercises';
 import { missedCard, reviewed, type TacticCard } from '../lib/tacticCards';
 import type { PuzzleAttempt, RepMove, ReviewLogEntry } from '../lib/types';
-import { newProgress } from '../lib/endgame';
-import { posFromFen } from '../lib/chess';
+import { newProgress, type EndgameProgress } from '../lib/endgame';
+import { playUci, posFromFen, positionsOf } from '../lib/chess';
 import { gameStructures } from '../lib/structureKey';
 import { analyzed } from '../lib/gamePicks';
 import { gamePoints, momentState, replayOf, tally } from '../lib/winback';
@@ -188,6 +188,34 @@ async function wonNow() {
   return out;
 }
 
+/** Two more endgames from the sample's games, played just now: clean once, and clean a second time in a row. */
+async function moreEndgames(eg: EndgameProgress, now: number): Promise<string[]> {
+  const games = (await db.games.toArray()).filter((g) => analyzed(g) && g.id !== eg.game!.id && g.sans.length > 30).slice(0, 2);
+  const rows = games.map((g, k): EndgameProgress => {
+    const pos = positionsOf(g.sans);
+    let ply = g.sans.length - 3;
+    if ((ply % 2 === 0) !== (g.userColor === 'white')) ply--;
+    while (ply > 20 && (!g.review?.best[ply] || playUci(pos[ply], g.review.best[ply]!)?.san === g.sans[ply])) ply -= 2;
+    const best = g.review?.best[ply] ? playUci(pos[ply], g.review.best[ply]!)?.san : undefined;
+    return {
+      ...newProgress(`p:${g.id}`, 'game'),
+      practical: true,
+      fen: makeFen(pos[ply].toSetup()),
+      goal: k ? 'win' : 'draw',
+      game: { id: g.id, opponent: g.userColor === 'white' ? g.black : g.white, playedAt: g.playedAt, you: g.userColor, ply, played: g.sans[ply], best: best ? [best] : [], kind: k ? 'conversion' : 'hold' },
+      tries: 2 + k,
+      clean: 1 + k,
+      streak: 1 + k,
+      step: 1 + k,
+      due: now + (3 + 4 * k) * DAY,
+      lastAt: now - (3 - k) * MIN,
+      lastClean: true,
+    };
+  });
+  await db.endgames.bulkPut(rows);
+  return rows.map((r) => r.id);
+}
+
 /**
  * Win back's end: a block of 6 of your game mistakes and an endgame. `again`: one found that was missed twice; one
  * missed for the third time. `quiet`: all first tries, nothing to say. `at`: the session's end, or its block's.
@@ -217,14 +245,16 @@ export async function endWinback(kind: 'again' | 'quiet', at: 'end' | 'block' | 
     'defence',
   );
   const eg = (await db.endgames.toArray()).find((e) => e.source === 'game' && e.fen)!;
-  if (at === 'end') await db.endgames.update(eg.id, { tries: 2, lastAt: now - 2 * MIN, lastClean: false, due: now + 0.8 * DAY });
+  // (Three endgames at the session's end: one that slipped, one played out clean once, one won back.)
+  const more = at === 'end' ? await moreEndgames(eg, now) : [];
+  if (at === 'end') await db.endgames.update(eg.id, { tries: 2, streak: 0, lastAt: now - 4 * MIN, lastClean: false, due: now + 0.8 * DAY });
   const block = { mode: 'games', size: 6, ...(at === 'apart' ? {} : { then: 'winback' }), startedAt: attempts[0].startedAt, attempts, resumeAt: 0, stage: 'summary', touchedAt: now };
   put('chess-prep:puzzleBlock', block);
   if (at !== 'apart')
     put('chess-prep:solveAgain', {
       startedAt: start,
       mistakes: 6,
-      endgames: [eg.id],
+      endgames: [eg.id, ...more],
       wonAtStart: before.won,
       onceAtStart: before.once,
       blocks: at === 'end' ? [{ startedAt: block.startedAt, solved: attempts.filter((a) => a.win).length, tried: 6 }] : [],
@@ -305,6 +335,17 @@ export async function endEndgame(studyDone: boolean, now = Date.now()) {
     JSON.stringify({ id: d.id, title: d.title, fen: d.fen, moves: [], over: true, feedback: { kind: 'done', text: 'Won: the pawn promotes. Clean: it comes back in 3 days.' }, slips: 0, help: false, helped: false, hint: false, touchedAt: now }),
   );
   return `endgames?drill=${d.id}`;
+}
+
+/** The endgame from your game played out clean, over: the first time in a row, so one more turns its ?? into !. */
+export async function endGameDrill(now = Date.now()) {
+  const e = (await db.endgames.toArray()).find((x) => x.source === 'game' && x.fen && !x.practical)!;
+  await db.endgames.update(e.id, { tries: 2, clean: 1, streak: 1, step: 1, due: now + 3 * DAY, lastAt: now - MIN, lastClean: true });
+  sessionStorage.setItem(
+    'chess-prep:endgameDrill',
+    JSON.stringify({ id: e.id, title: `Against ${e.game!.opponent}`, fen: e.fen, moves: [], over: true, feedback: { kind: 'done', text: 'You held it for 10 moves. Clean. It comes back in a while to make sure it sticks.' }, slips: 0, help: false, helped: false, hint: false, touchedAt: now }),
+  );
+  return `endgames?drill=${encodeURIComponent(e.id)}`;
 }
 
 /** A game marked reviewed a moment ago (its mistakes as cards). */

@@ -96,6 +96,10 @@ their words if short) in the same commit as the change. A question they haven't 
 - **?? becomes ! once it's won back** ("an easy way to see what blunders are won back"): the mark is a tinted tile
   (`src/components/SlipMark.tsx`) that turns over once, as the mistake is solved for the second time; after that the green
   ! stands wherever the ?? did (games list, a review's moves, moments and questions). Never on a mistake not won back.
+  Endgames from your games too ("can we add ?? into ! there too?"): the drill turns it, a session's end shows it.
+- **The right move is green, what was played is red**, on the board of a review: at a mistake, and where you forgot your
+  prep ("i want the right move to be green like for mistakes"). Amber and blue are for whose move it is, elsewhere.
+- **A session's end counts all of it**: what was played out is in the count and has its card, not only the puzzles.
 - **Board sounds are Walnut** ("short slide, walnut"): real wood, and one hit each ("lichess and chess.com have the capture
   as a single sound"); castling slides, then lands once. "Bad sounds make it feel cheap": no beeps, no jingles, and a new
   sound is heard on a page before it goes in.

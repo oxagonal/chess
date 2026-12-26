@@ -14,6 +14,7 @@ import { Board } from './Board';
 import { useBoardScale } from './BoardGrip';
 import { EndgameAnalysis } from './EndgameAnalysis';
 import { AskFirst, ClockFace, DrillNote, EndgameFrameSettings, LineQuiz, useDrillClock } from './EndgameParts';
+import { EndgameMark, EndgameOnce } from './WonMarks';
 import { FeedbackSheet, FrameBar, SheetMain, useExerciseBoard, type SheetKind } from './ExerciseFrame';
 import { BoardBar, BoardMenu, BoardRow, useBoardLayout, type BoardAction } from './BoardButtons';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
@@ -314,7 +315,7 @@ function Practical({
   const fromGame = drill.game && (
     <>
       {drill.game.kind === 'hold' ? 'It was about level here and you lost the game' : 'You were clearly winning here and didn’t win the game'}
-      {drill.game.clock !== undefined ? <> (you had {fmtSeconds(drill.game.clock)} on your clock)</> : null}. You played <b>{drill.game.played}</b>
+      {drill.game.clock !== undefined ? <> (you had {fmtSeconds(drill.game.clock)} on your clock)</> : null}. You played <span className="nowrap"><b>{drill.game.played}</b> <EndgameMark e={drill} /></span>
       {over && drill.game.best[0] ? <>; Stockfish preferred {drill.game.best[0]}</> : null}.{' '}
       <a href={href(`games/${encodeURIComponent(drill.game.id)}`, { ply: String(drill.game.ply) })}>Open the game</a>
     </>
@@ -355,6 +356,7 @@ function Practical({
       {hint && drill.hint && <div className="note small">{drill.hint}</div>}
       {drill.progress?.note && asked && <div className="note small">Your note: <PositionText text={drill.progress.note} pos={start} orientation={you} /></div>}
       {helped && !over && <div className="muted small">With help, this try won’t count as clean.</div>}
+      {over && drill.game && !practice && <EndgameOnce e={drill} />}
       {over && drill.game && (
         <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />
       )}

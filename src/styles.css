@@ -653,8 +653,9 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--picked) 7
 .miss-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--sp-10); }
 .miss-card { display: flex; gap: var(--sp-12); align-items: flex-start; padding: var(--sp-10); border-radius: var(--radius-8); background: var(--panel2); font-size: var(--fs-13); }
 .miss-card .mini-board { flex: none; }
-.miss-text { gap: var(--sp-4); min-width: 0; }
-.miss-links { margin-top: auto; padding-top: var(--sp-2); }
+.miss-text { gap: var(--sp-4); min-width: 0; overflow-wrap: anywhere; }
+.miss-links { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-12); margin-top: auto; padding-top: var(--sp-2); }
+.miss-links > a { white-space: nowrap; }
 /* Entering moves by tapping squares (the board stays still). */
 .square-input { position: absolute; inset: 0; z-index: 5; cursor: pointer; touch-action: manipulation; }
 .write-tools { gap: var(--sp-10); align-items: center; flex-wrap: wrap; }
@@ -2878,9 +2879,9 @@ button.whys-step.on, button.whys-step.on:hover:not(:disabled) { background: var(
 /* The review's end: "Done reviewing", then the next game to review. */
 .qr-steps li.qr-finish { color: var(--text); }
 .done-next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); min-width: 0; }
-/* (In the narrow Review pane, "Next today" wraps rather than running past the pane's edge.) */
-.done-next, .done-next > .today-next-line { max-width: 100%; min-width: 0; }
-.done-next .today-next { display: inline-block; white-space: normal; max-width: 100%; min-width: 0; }
+/* (In a narrow place, the Review pane or a phone's sheet, "Next today" wraps rather than running past the edge.) */
+.done-next, .today-next-line { max-width: 100%; min-width: 0; }
+.done-next .today-next, .fs-sheet .today-next-line > .today-next { display: inline-block; white-space: normal; max-width: 100%; min-width: 0; }
 .btn.next-game { display: inline-block; white-space: normal; text-align: left; }
 .qr-active { font-weight: var(--fw-heading); }
 .qr-steps { margin: 0; padding-left: var(--sp-20); display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-13); }
@@ -4255,12 +4256,15 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
 .se-line { margin: 0; }
 .se-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-8); color: var(--muted); }
 .se-list b { color: var(--text); }
-.end-details > summary { display: flex; align-items: baseline; gap: var(--sp-10); padding: var(--sp-8) 0; cursor: pointer; list-style: none; }
+/* (Room for its focus outline around the words, which stay on the panel's edge.) */
+.end-details > summary { display: flex; align-items: baseline; gap: var(--sp-10); margin: 0 calc(-1 * var(--sp-8)); padding: var(--sp-8); border-radius: var(--radius-5); cursor: pointer; list-style: none; }
 .end-details > summary::-webkit-details-marker { display: none; }
 .end-details > summary > span { flex: 1; min-width: 0; }
 .end-details > summary::after { content: '›'; color: var(--muted); }
 .end-details[open] > summary::after { content: '⌄'; }
 .end-details-body { display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-8) 0; }
+/* (The moves a session won back, by name, each with its green !.) */
+.won-moves { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-12); margin-top: var(--sp-4); color: var(--text); }
 @media (min-width: 701px) { .se-sheet { max-width: 760px; } }
 @media (max-width: 700px) {
   .se-sheet > .fs-body { gap: var(--sp-16); }

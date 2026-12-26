@@ -24,20 +24,22 @@ import { PHONE_QUERY, useActivityClock, useMediaQuery, useNow } from '../hooks';
 import { href, navigate, replaceHash } from '../router';
 import { TodayContinue } from '../components/TodayCard';
 import { FrameBar } from '../components/ExerciseFrame';
+import { EndgameCard } from '../components/EndgameCard';
 import { MissCard } from '../components/MissCard';
 import { SlipMark } from '../components/SlipMark';
+import { EndgameMark } from '../components/WonMarks';
 import { SessionEnd, saidFacts, useFact } from '../components/SessionEnd';
-import { gameMoveNames, useGameMoveFix } from '../components/gameMoveFix';
+import { gameMoveNames, moveName, useGameMoveFix } from '../components/gameMoveFix';
 import { puzzleFacts, repeatToFix, sessionFact, type Sitting } from '../lib/sessionEnd';
 import { moveNumberPrefix } from '../lib/chess';
 import { judge } from '../lib/review';
 import { analyzed } from '../lib/gamePicks';
 import { estimate } from '../lib/dayParts';
-import { cardReady, gameCard, gameMistakes, isDueCard, mistakeAt, worthACard, type TacticCard } from '../lib/tacticCards';
+import { cardJudgement, cardReady, gameCard, gameMistakes, isDueCard, mistakeAt, worthACard, type TacticCard } from '../lib/tacticCards';
 import { isDrillRow, type EndgameProgress } from '../lib/endgame';
 import type { PuzzleAttempt, StoredGame } from '../lib/types';
 import { allAnswered } from '../lib/threeWhys';
-import { fmtPoints, gamePoints, momentState, parLine, PAR_MIN_GAMES, replayOf, tally, whereWent, type Bucket, type GamePoints, type MomentState, type Slip } from '../lib/winback';
+import { endgameAhead, endgameHasMove, fmtPoints, gamePoints, momentState, parLine, PAR_MIN_GAMES, replayOf, tally, whereWent, type Bucket, type GamePoints, type MomentState, type Slip } from '../lib/winback';
 import { AGREE_MIN, clearWinPawns, kindsOver, tellGameSlips, UNCLEAR_WHY, type KindPart, type Mechanism, type SlipKind } from '../lib/slipKinds';
 import { tagCard } from '../lib/slipReveal';
 import { backOn, oldWinBackPath, planSolveAgain, planText, reviewLine, type LineSlip } from '../lib/solveAgain';
@@ -99,12 +101,14 @@ const answered = allAnswered;
 
 /**
  * A slip and what came of it: its card (solved again), else in the endgame the game's endgame (played out), else
- * (no clear move to find there, so nothing to solve) its four questions answered in the review.
+ * (no clear move to find there, so nothing to solve) its four questions answered in the review. The endgame drilled
+ * from this very move counts as well as its card: whichever is further along.
  */
 function slipState(game: StoredGame, slip: Slip, m: Moments): Omit<LineSlip, 'ply' | 'label' | 'value'> {
   const c = m.cards.get(`g:${game.id}:${slip.ply}`);
-  if (c) return { state: momentState(c), via: 'card', due: c.retired ? undefined : c.due, streak: c.streak };
-  const e = slip.phase === 'endgame' ? m.endgames.get(game.id) : undefined;
+  const played = m.endgames.get(game.id);
+  const e = played && (played.game!.ply === slip.ply || slip.phase === 'endgame') ? played : undefined;
+  if (c && !(e && e.game!.ply === slip.ply && endgameAhead(c, e))) return { state: momentState(c), via: 'card', due: c.retired ? undefined : c.due, streak: c.streak };
   if (e) return { state: momentState(e), via: 'endgame', due: e.tries ? e.due : (e.due ?? 0), drill: e.id };
   return { state: game.reviewedAt && answered(game.thinking?.[String(slip.ply)]) ? 'won' : 'none', via: 'answers' };
 }
@@ -799,13 +803,14 @@ const useGameMoments = (id: string | undefined) =>
     [id],
   );
 
-/** The moves of a game (their index) that are won back: its counted slips, and any other mistake whose card is. */
+/** The moves of a game (their index) that are won back: its counted slips, and any other whose card or endgame is. */
 export function useWonBack(game: StoredGame | undefined): ReadonlySet<number> {
   const moments = useGameMoments(game?.id);
   return useMemo(() => {
     const won = new Set<number>();
     if (!moments || !game?.reviewedAt) return won;
     for (const [id, c] of moments.cards) if (momentState(c) === 'won') won.add(Number(id.slice(id.lastIndexOf(':') + 1)));
+    for (const e of moments.endgames.values()) if (endgameHasMove(e) && momentState(e) === 'won') won.add(e.game!.ply);
     const points = analyzed(game) ? cachedPoints(game) : undefined;
     for (const s of points ? lineSlips(game, points, moments) : []) if (s.state === 'won') won.add(s.ply);
     return won;
@@ -923,11 +928,16 @@ function WinBackEnd({ session, data }: { session: WinbackSession; data: GamesDat
   const mine = data.cards.filter((c) => c.source === 'game' && !c.retired && (c.lastAt ?? 0) >= session.startedAt && c.due > now);
   const soonest = (xs: number[]) => xs.sort((a, b) => a - b)[0];
   const missedBack = soonest(mine.filter((c) => c.streak === 0).map((c) => c.due));
-  const solvedBack = soonest(mine.filter((c) => c.streak > 0).map((c) => c.due));
   const endgames = session.endgames.map((id) => data.endgames.find((e) => e.id === id)).filter((e): e is EndgameProgress => !!e && (e.lastAt ?? 0) >= session.startedAt);
   const clean = endgames.filter((e) => e.lastClean).length;
   const endgameBack = soonest(endgames.filter((e) => !e.lastClean && e.due).map((e) => e.due!));
+  const onceBack = soonest([...mine.filter((c) => c.streak > 0).map((c) => c.due), ...endgames.filter((e) => e.lastClean && e.due).map((e) => e.due!)]);
   const skipped = session.skipped?.length ?? 0;
+  // The moves this session won back, by name, their ?? turned into !.
+  const wonMoves = [
+    ...data.cards.filter((c) => c.source === 'game' && c.game && c.streak === 2 && (c.lastAt ?? 0) >= session.startedAt).map((c) => ({ id: c.id, label: moveName(c), mark: <SlipMark judgement={cardJudgement(c)} won /> })),
+    ...endgames.filter((e) => e.streak === 2 && endgameHasMove(e)).map((e) => ({ id: e.id, label: `${moveNumberPrefix(e.game!.ply, true)}${e.game!.played} vs ${e.game!.opponent}`, mark: <EndgameMark e={e} /> })),
+  ];
   const [log, setLog] = useState<PuzzleAttempt[]>();
   const sitting: Sitting | undefined = log && { kind: 'games', at: session.startedAt, tries: log.filter((a) => a.startedAt >= session.startedAt && a.themes.includes('your game')) };
   const { ready, fact } = useFact(session.startedAt, async () => {
@@ -952,7 +962,7 @@ function WinBackEnd({ session, data }: { session: WinbackSession; data: GamesDat
     updateSession({ more: true, moreSize: undefined });
     navigate('solve');
   };
-  const count = [tried ? `${solved} of ${tried} solved` : endgames.length ? plural(endgames.length, 'endgame') : '', won > 0.005 ? `+${fmtPoints(won)} won back` : ''].filter(Boolean).join(' · ');
+  const count = [tried ? `${solved} of ${tried} solved` : '', endgames.length ? `${clean} of ${plural(endgames.length, 'endgame')} clean` : '', won > 0.005 ? `+${fmtPoints(won)} won back` : ''].filter(Boolean).join(' · ');
   return (
     <div className={`col ${phone ? 'frame-page' : ''}`} style={{ gap: 8 }}>
       <FrameBar part="games" back={{ href: href('games'), label: 'Games' }} title="Win back · done" />
@@ -972,7 +982,7 @@ function WinBackEnd({ session, data }: { session: WinbackSession; data: GamesDat
           </>
         }
       >
-        {(tried > 0 || endgames.length > 0 || skipped > 0 || won > 0.005 || halfway > 0.005) && (
+        {(tried > 0 || endgames.length > 0 || skipped > 0 || won > 0.005 || wonMoves.length > 0 || halfway > 0.005) && (
         <ul className="se-list">
           {tried > 0 && (
             <li>
@@ -981,26 +991,38 @@ function WinBackEnd({ session, data }: { session: WinbackSession; data: GamesDat
           )}
           {endgames.length > 0 && (
             <li>
-              <b>{`${clean} of ${endgames.length}`}</b> endgames played clean{endgames.length > clean ? `; back ${endgameBack ? backOn(endgameBack, now) : 'soon'}` : ''}
+              <b>{`${clean} of ${endgames.length}`}</b> endgames played clean{endgames.length > clean ? `; ${endgames.length - clean} back ${endgameBack ? backOn(endgameBack, now) : 'soon'}` : ''}
             </li>
           )}
           {skipped > 0 && <li>{plural(skipped, 'endgame')} left for another day</li>}
-          {won > 0.005 && (
+          {(won > 0.005 || wonMoves.length > 0) && (
             <li>
-              <b>+{pointsText(won)}</b> won back: solved a second time, on another day
+              <b>{won > 0.005 ? `+${pointsText(won)}` : plural(wonMoves.length, 'move')}</b> won back: right twice in a row, on different days
+              {wonMoves.length > 0 && (
+                <span className="won-moves">
+                  {wonMoves.map((m) => (
+                    <span key={m.id}>
+                      {m.mark} {m.label}
+                    </span>
+                  ))}
+                </span>
+              )}
             </li>
           )}
           {halfway > 0.005 && (
             <li>
-              <b>+{pointsText(halfway)}</b> halfway: solved once{solvedBack ? `, back ${backOn(solvedBack, now)}` : ''}
+              <b>+{pointsText(halfway)}</b> halfway: right once{onceBack ? `, back ${backOn(onceBack, now)}` : ''}
             </li>
           )}
         </ul>
         )}
-        {misses.length > 0 && (
+        {(misses.length > 0 || endgames.length > 0) && (
           <div className="miss-cards">
             {misses.map((a) => (
               <MissCard key={a.puzzle.puzzle.id} a={a} budgetMs={settings.puzzleBudgetMin * 60_000} />
+            ))}
+            {endgames.map((e) => (
+              <EndgameCard key={e.id} e={e} now={now} />
             ))}
           </div>
         )}

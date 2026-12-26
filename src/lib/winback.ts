@@ -15,9 +15,10 @@
  */
 import { divide, type Division } from './divider';
 import { playSan, startPos, type Color } from './chess';
-import { winChanceOf, withLiveEvals, type GameReview, type Score } from './review';
+import { swings, winChanceOf, withLiveEvals, type GameReview, type Judgement, type Score } from './review';
 import type { Position } from 'chessops/chess';
 import type { StoredGame } from './types';
+import type { EndgameProgress } from './endgame';
 
 /** A big slip: at least this much win chance (0–100) lost by one move. */
 export const SLIP = 10;
@@ -196,6 +197,25 @@ export function momentState(card: { streak: number; retired?: boolean } | undefi
   if (card.retired || card.streak >= 2) return 'won';
   return card.streak >= 1 ? 'once' : 'open';
 }
+
+/** Whether the endgame has a move of yours to win back (not one you resigned or agreed a draw in). */
+export const endgameHasMove = (e: Pick<EndgameProgress, 'game'>): boolean => !!e.game && e.game.kind !== 'resigned' && e.game.kind !== 'agreed';
+
+/**
+ * What the move an endgame from your game starts from was: what the game's computer review calls it, so its mark is
+ * the one in the game; with no word from it, ??, since it gave the win or the draw away.
+ */
+export function endgameJudgement(e: Pick<EndgameProgress, 'game'>, game: Pick<StoredGame, 'review'> | undefined): Judgement {
+  const said = game?.review && endgameHasMove(e) ? swings(game.review).find((s) => s.ply === e.game!.ply)?.judgement : undefined;
+  return said ?? 'blunder';
+}
+
+const RANK: Record<MomentState, number> = { none: 0, open: 1, once: 2, won: 3 };
+/**
+ * A move with both a card to solve and its endgame to play out: won back either way (playing it out takes finding
+ * the move first), so what counts is whichever is further along. True when that's the endgame.
+ */
+export const endgameAhead = (card: { streak: number; retired?: boolean }, endgame: { streak: number }): boolean => RANK[momentState(endgame)] > RANK[momentState(card)];
 
 /** A game's points by state: won back, solved once, still to win back (never more than its toWinBack). */
 export function tally(toWinBack: number, slips: readonly { value: number; counts: boolean; state: MomentState }[]): { won: number; once: number; left: number } {

@@ -83,7 +83,8 @@ Downloading your games, and reviewing them.
   Forgot prep counts or the prep payoff), and *No, I forgot it* undoes it. If the move you strayed with has got into
   your lines since (a gambit tried once, then saved from that game), it would count as your prep from then on: the
   review says so and *Take e4 out* removes that move and what follows it, after asking. Your notes, arrows and the
-  drill at that spot are always about the move you had prepared, not the stray one. *Open this position in the
+  drill at that spot are always about the move you had prepared, not the stray one. On the board there, your prep is a
+  green arrow beside the red one for what you played, as at a mistake. *Open this position in the
   builder* gets there by your own move order (1.d4 e6 2.e4 when that's how your file has it), with the game's moves
   after the last position your file knows. One line at the top says when your games
   were last looked for (*Check now*); opening the tab looks by itself (at most every 10 minutes, or a minute
@@ -139,8 +140,10 @@ Downloading your games, and reviewing them.
   has](home-and-plan.md), with *Continue* to today's next part and *Another block* while more are due. Under its Details: what the
   session won back (a mistake's points count once it's solved cold twice in a row, on different days) and what's
   halfway (solved once today: "+2.40 halfway", counted when they come back and are solved again; the Games tab's row
-  says both too), the mistakes solved of those tried and when the misses are back, the endgames played clean, and each
-  mistake missed. The session is kept on the device for the day it started.
+  says both too), the mistakes solved of those tried and when the misses are back, the endgames played clean ("1 of 5
+  solved · 2 of 3 endgames clean" on the Details line), the moves won back by name, each with its green !, and a card
+  for each mistake missed and each endgame played (`src/components/EndgameCard.tsx`): your move in the game with its
+  mark, what kept the win or the draw, how it went and when it's back. The session is kept on the device for the day it started.
   **Review a game** is the next picked game (see Game picks), with its points to win back, opened in the game review.
   Under the two paths, **the score**: "3.5 of 9.2 points won back this month", with a bar (the darker green: solved
   once, coming back) and one line on where the points went, in the middlegame by its biggest kind of slip ("Most went
@@ -158,7 +161,10 @@ Downloading your games, and reviewing them.
   (after the first, a line says once more on another day does it), and from then on it's the ! wherever the move is
   marked: the games list (up to four marks a game, "+2" for the rest, the points when you point at them), and in the
   game's review the move list, its list of moments and the head of its questions. A symbol of your own on the move
-  stays, unless it's ??, ? or ?! too.
+  stays, unless it's ??, ? or ?! too. **Endgames from your games** do the same (`src/components/WonMarks.tsx`): the drill
+  says "in the game you played h4 ??", and the ?? turns over as you play it out clean for the second time in a row (after
+  the first, the line about once more). A move with both a card to solve and its endgame to play out is won back
+  either way: whichever is further along counts.
   The points are measured the way soccer uses expected goals, from the computer reviews' win chances and counted
   after the opening (Lichess's division of the game; `src/lib/winback.ts`). Each game gets three numbers: **points
   dropped** (the best result you had in reach, a win at 70%+ to win or a draw at 40%+ for two of your moves in a row
@@ -166,7 +172,7 @@ Downloading your games, and reviewing them.
   moves gave away), and **to win back**, the realistic part: only big slips (0.10 of a point or more), not in a
   position already lost, not with under 10 seconds left, at most a point a game. A slip is won back its own way: its
   mistake solved again, cold, twice in a row on different days; at a slip in the endgame, the game's endgame played
-  out clean twice in a row (that drill asks what the result is with best play before each replay, so a separate
+  out clean twice in a row (or its card solved twice, if it has one; that drill asks what the result is with best play before each replay, so a separate
   result question isn't needed); and where there was nothing clear to find (no card to solve), by answering its four
   questions in the review (a reason tapped answers why it isn't ideal, the words under it optional). The app keeps those rules: what you see is when something comes back.
   **A game's numbers are at the top of its review**, in one line: what's left to win back and the one thing that's

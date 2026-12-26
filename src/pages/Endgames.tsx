@@ -38,6 +38,7 @@ import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
 import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
 import { goOn, TodayContinue, TodayNext, useTodayOn } from '../components/TodayCard';
+import { EndgameMark, EndgameOnce } from '../components/WonMarks';
 import { FeedbackSheet, FrameBar, SheetMain, useExerciseBoard, type SheetKind } from '../components/ExerciseFrame';
 import { sessionEndgameBackHref, sessionHref, skipSessionEndgame, useWinbackSession } from '../services/winbackSession';
 import type { PageProps } from '../App';
@@ -1250,7 +1251,7 @@ function Drill({
         <>In the game a draw was agreed here</>
       ) : (
         <>
-          In the game you played <b>{drill.game.played}</b> here
+          In the game you played <span className="nowrap"><b>{drill.game.played}</b> <EndgameMark e={drill} /></span> here
         </>
       )}
       {drill.game.clock !== undefined ? <>, with {fmtSeconds(drill.game.clock)} on your clock</> : null}
@@ -1271,6 +1272,7 @@ function Drill({
     />
   );
   const noteEl = asked && drill.progress?.note && !over && <div className="note small">Your note from last time: <PositionText text={drill.progress.note} pos={start} orientation={you} /></div>;
+  const onceEl = over && !demo && !gaveUp && drill.game && <EndgameOnce e={drill} />;
   const writeNoteEl = over && !demo && drill.game && (
     <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />
   );
@@ -1470,6 +1472,7 @@ function Drill({
               {asked && gameNote && <div className="muted small">{gameNote}</div>}
               {sourceEl && <div className="small">{sourceEl}</div>}
               {helpedEl}
+              {onceEl}
               {writeNoteEl}
               {todayEnd}
             </FeedbackSheet>
@@ -1542,6 +1545,7 @@ function Drill({
           {errorEl}
           {waitingEl}
           {helpedEl}
+          {onceEl}
           {writeNoteEl}
           {todayEnd}
         </FeedbackSheet>

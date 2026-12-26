@@ -23,12 +23,13 @@ import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puz
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
-import { BETTER_MOVE_OK_LOSS, cardId, cardPly, inSessionOrder, isDueCard, missedCard, MISS_REASONS, needsLine, needsReform, putBefore, reformed, reviewed, solutionLines, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
+import { BETTER_MOVE_OK_LOSS, cardId, cardJudgement, cardPly, inSessionOrder, isDueCard, missedCard, MISS_REASONS, needsLine, needsReform, putBefore, reformed, reviewed, solutionLines, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
 import { fillSlipLines, judgeAgainstBest, prepareGameCard, prepareGameCards, pruneGameCards, punishingLine, readyGameCard, readyTheirTactic, theirTactic } from '../services/tactics';
 import { revealSlip } from '../lib/slipReveal';
-import { formatEvalShort, judge, winChanceOf } from '../lib/review';
+import { formatEvalShort } from '../lib/review';
 import { momentState } from '../lib/winback';
 import { SlipMark } from '../components/SlipMark';
+import { CardMark } from '../components/WonMarks';
 import { WHY_REASONS } from '../lib/threeWhys';
 import { moveNumberPrefix, opposite, playSan, positionsOf } from '../lib/chess';
 import type { NoteContext } from '../lib/noteMoves';
@@ -1738,31 +1739,6 @@ function theirProps(card: TacticCard, puzzle: LichessPuzzle) {
 
 /** Your move in the game, numbered ("32...Kh6"). */
 const playedMove = (card: TacticCard) => `${moveNumberPrefix(cardPly(card), true)}${card.game!.played}`;
-
-/** Marks already turned over (a card and when it was solved), so coming back to the puzzle doesn't turn them again. */
-const turned = new Set<string>();
-
-/**
- * Your game move's mark after a card is solved: ?? or ?, turned over to a green ! as it's won back (solved twice in a
- * row, on different days).
- */
-function CardMark({ card }: { card: TacticCard }) {
-  const now = useLiveQuery(() => db.tacticCards.get(card.id), [card.id]);
-  const won = momentState(now) === 'won';
-  const id = `${card.id}|${now?.lastAt}`;
-  const first = won && momentState(card) !== 'won' && !turned.has(id);
-  const flip = useRef(false);
-  if (first) flip.current = true;
-  useEffect(() => {
-    if (first) turned.add(id);
-  }, [first, id]);
-  return <SlipMark judgement={cardJudgement(card)} won={won} flip={flip.current} />;
-}
-
-/** What your move in the game was, by the win chance it lost. */
-function cardJudgement({ game: g }: TacticCard) {
-  return g?.best && g.after ? judge((winChanceOf(g.best) - winChanceOf(g.after)) * (g.you === 'white' ? 1 : -1)) : undefined;
-}
 
 /** The better move found, their tactic still to find: only what you played, not what was wrong with it. */
 function PlayedNote({ card }: { card: TacticCard }) {

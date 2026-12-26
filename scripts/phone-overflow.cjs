@@ -188,6 +188,7 @@ function views(s) {
     { name: "a block's end: the puzzle level to fix", end: ['endBlock', 'quiet'], expect: '.se-fix' },
     { name: "Win back's end: a mistake found, one to fix", end: ['endWinback', 'again'], expect: '.se-fact' },
     { name: "Win back's end, its Details open", click: '.end-details > summary', expect: '.end-details[open] .miss-card' },
+    { name: "a game's endgame played out clean: once more turns ?? into !", end: ['endGameDrill'], expect: '.slip-mark.won' },
     { name: "a mistakes block's end", end: ['endWinback', 'quiet', 'apart'], expect: '.end-details' },
     { name: "an openings review's end", end: ['endTraining', 'again'], expect: '.se-fix' },
   ];

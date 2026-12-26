@@ -556,7 +556,9 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
     // (no game arrows while you try a line)
   } else if (devPly !== undefined && cur === devPly && graph && r.key) {
     const prep = graph.childrenOf(r.key).filter((m) => m.san !== r.played);
-    arrows.push(...sideArrows(prep, moveShares(prep, r.key, undefined)));
+    // (Forgotten: your prep is the right move, green beside the red as at a mistake.)
+    if (r.kind === 'you-deviated') arrows.push(...prep.map((m) => ({ uci: m.uci, brush: 'green' as const })));
+    else arrows.push(...sideArrows(prep, moveShares(prep, r.key, undefined)));
     if (r.playedUci) arrows.push({ uci: r.playedUci, brush: 'red' });
   } else {
     const swingHere = judged.get(cur) ?? (top.has(cur) ? allSwings.find((s) => s.ply === cur) : undefined);

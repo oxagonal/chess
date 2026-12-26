@@ -8,7 +8,7 @@ import type { LichessPuzzle } from './puzzle';
 import type { PuzzleAttempt, StoredGame } from './types';
 import type { Color } from './chess';
 import { crucialSwings } from './quickReview';
-import { missedTactics, ONLY_MOVE_GAP, onlyMoveGap, winFor, withLiveEvals, type Score } from './review';
+import { judge, missedTactics, ONLY_MOVE_GAP, onlyMoveGap, winChanceOf, winFor, withLiveEvals, type Judgement, type Score } from './review';
 import { playSan, startPos } from './chess';
 import { tokenizeMoveText } from './pgn';
 import { GOOD_GUESS } from './modelStudy';
@@ -125,6 +125,11 @@ export function reviewed(card: TacticCard, ok: boolean, now: number): TacticCard
   const streak = card.streak + 1;
   const step = Math.min(card.step + 1, REVIEW_DAYS.length - 1);
   return { ...card, streak, step, due: dueAfter(now, REVIEW_DAYS[step]), lastAt: now, retired: streak >= RETIRE_AFTER || undefined };
+}
+
+/** What your move in the game was (??, ? or ?!), by the win chance it lost. */
+export function cardJudgement({ game: g }: Pick<TacticCard, 'game'>): Judgement | undefined {
+  return g?.best && g.after ? judge((winChanceOf(g.best) - winChanceOf(g.after)) * (g.you === 'white' ? 1 : -1)) : undefined;
 }
 
 export const isDueCard = (c: TacticCard, now: number) => !c.retired && c.due <= now;

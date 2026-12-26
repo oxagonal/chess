@@ -5,10 +5,12 @@ import { useHideRatings } from '../db/settings';
 import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
 import { PUZZLE_THEMES, puzzleStart } from '../lib/puzzle';
 import { clock as fmtClock } from '../lib/quickReview';
-import { cardId, MISS_REASONS } from '../lib/tacticCards';
+import { cardId, cardJudgement, MISS_REASONS } from '../lib/tacticCards';
+import { momentState } from '../lib/winback';
 import { href } from '../router';
 import type { BlockAttempt } from '../services/exercises';
 import { MiniBoard } from './MiniBoard';
+import { SlipMark } from './SlipMark';
 import { fmtDate } from './ui';
 
 const LICHESS = 'https://lichess.org';
@@ -57,6 +59,7 @@ export function MissCard({ a, budgetMs }: { a: BlockAttempt; budgetMs: number })
               {moveNumberPrefix(yourPly, true)}
               {g.played}
             </b>{' '}
+            <SlipMark judgement={cardJudgement(card!)} won={momentState(card) === 'won'} />{' '}
             <span className="muted">
               vs <span className="keep-case">{g.opponent}</span> · {fmtDate(g.playedAt)}
             </span>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { winChanceOf, type Score } from '../lib/review';
-import { bestInReach, measureGame, momentState, parLine, PAR_MIN_GAMES, phaseOf, tally, whereWent, type MeasureInput, type Slip } from '../lib/winback';
+import { winChanceOf, type GameReview, type Score } from '../lib/review';
+import { bestInReach, endgameAhead, endgameHasMove, endgameJudgement, measureGame, momentState, parLine, PAR_MIN_GAMES, phaseOf, tally, whereWent, type MeasureInput, type Slip } from '../lib/winback';
 
 const cp = (n: number): Score => ({ cp: n });
 const black = (n: number) => 100 - winChanceOf(cp(n));
@@ -98,6 +98,25 @@ describe('winning it back', () => {
     expect(momentState({ streak: 1 })).toBe('once');
     expect(momentState({ streak: 2 })).toBe('won');
     expect(momentState({ streak: 0, retired: true })).toBe('won');
+  });
+
+  it('takes whichever is further along where a move has both a card and its endgame', () => {
+    expect(endgameAhead({ streak: 0 }, { streak: 2 })).toBe(true);
+    expect(endgameAhead({ streak: 1 }, { streak: 2 })).toBe(true);
+    expect(endgameAhead({ streak: 1 }, { streak: 1 })).toBe(false);
+    expect(endgameAhead({ streak: 0, retired: true }, { streak: 2 })).toBe(false);
+    expect(endgameAhead({ streak: 0 }, { streak: 0 })).toBe(false);
+  });
+
+  it('marks an endgame from your game as its computer review does, else ??', () => {
+    const at = (ply: number, kind?: 'slip' | 'resigned') => ({ game: { id: 'g', opponent: 'quiet.knight', playedAt: 0, you: 'white' as const, ply, played: 'Kd4', best: ['Ke4'], kind } });
+    // (White to move at ply 2: from +1.4 to +0.0, a mistake; at ply 4 nothing lost by the engine's count.)
+    const review = { evals: [0, 0, 140, 0, 0, 0].map(cp), best: [], analyzedAt: 0, depth: 12 } as unknown as GameReview;
+    expect(endgameJudgement(at(2), { review })).toBe('mistake');
+    expect(endgameJudgement(at(4), { review })).toBe('blunder');
+    expect(endgameJudgement(at(2), undefined)).toBe('blunder');
+    expect(endgameHasMove(at(2, 'slip'))).toBe(true);
+    expect(endgameHasMove(at(2, 'resigned'))).toBe(false);
   });
 
   it('splits a game into won back, solved once and left, within its cap', () => {
