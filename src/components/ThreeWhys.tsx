@@ -17,6 +17,7 @@ import type { NoteMove } from '../lib/noteMoves';
 import { NoteInput } from './NoteInput';
 import { MoveIdea } from './MoveIdea';
 import { NoteBox } from './NoteText';
+import { SlipMark } from './SlipMark';
 
 /** Save one answer (in a transaction: two boxes left in quick succession mustn't undo each other). */
 export async function saveThought(gameId: string, ply: number, patch: Partial<MomentThought>) {
@@ -59,6 +60,7 @@ export function ThreeWhys({
   pos,
   played,
   took,
+  wonBack = false,
   bestEval,
   playedEval,
   next,
@@ -87,6 +89,8 @@ export function ThreeWhys({
   played: string;
   /** How long you took over the move (seconds), if the clocks say. */
   took?: number;
+  /** Won back since the game: its mark is a green ! in place of the ??. */
+  wonBack?: boolean;
   /** The evaluation with the better move, and after yours (White's view). */
   bestEval?: Score;
   playedEval?: Score;
@@ -231,8 +235,14 @@ export function ThreeWhys({
       <b>
         {moveNumberPrefix(m.ply, true)}
         {played}
-        {m.judgement ? JUDGEMENT_GLYPH[m.judgement] : ''}
+        {m.judgement && !wonBack ? JUDGEMENT_GLYPH[m.judgement] : ''}
       </b>
+      {wonBack && (
+        <>
+          {' '}
+          <SlipMark won judgement={m.judgement} />
+        </>
+      )}
       {took !== undefined && <span className="muted"> · you took {formatMoveTime(took)}</span>}
       {!compared && t.found !== undefined && <span className={t.found ? 'good-text' : 'bad-text'}> · {t.found ? 'you found a better move' : 'missed: first in line to solve again'}</span>}
       {compared && evals.current && <span className="muted"> · {formatEvalShort(evals.current.played)} after it</span>}

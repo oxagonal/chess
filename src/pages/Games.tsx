@@ -16,7 +16,7 @@ import { formatLine } from '../lib/chess';
 import type { GameSource, StoredGame } from '../lib/types';
 import { MoveNote } from '../components/MoveNote';
 import { ColorPill, Empty, PageHeader, Stat, TableWrap, fmtDate, timeAgo } from '../components/ui';
-import { GamesWork, usePointsPills } from './WinBack';
+import { GamesWork, useSlipMarks } from './WinBack';
 import { href, navigate, replaceHash } from '../router';
 import { rangeCutoff } from '../lib/gameRange';
 import { hasFilters, PANEL_KEYS, passes, readFilters, sortGames, withFilters, type GameFilters, type GameSort } from '../lib/gameFilters';
@@ -490,7 +490,7 @@ function GameSearchBar({
 function GamesOverview({ query }: { query: URLSearchParams }) {
   const hideRatings = useHideRatings();
   // Each game's points to win back, as a pill in its row.
-  const pill = usePointsPills();
+  const slipMarks = useSlipMarks();
   const graphs = useAllGraphs();
   // The filters live in the address (lib/gameFilters), so coming back from a game finds them set.
   const f = readFilters(query);
@@ -669,7 +669,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                       <th className="hide-sm" />
                       <th>Opponent</th>
                       <th>Result</th>
-                      <th title="✓ = review done, with what the game says to work on">Review</th>
+                      <th title="✓ = review done, with what the game says to work on. ?? and ? = your mistakes; ! = one you've won back">Review</th>
                       <th className="hide-sm hide-md">Type</th>
                       <th className="hide-sm">Opening</th>
                       {/* (On a phone Prep folds away, as the work tags do: it's in the game, and Result and Review stay in view.) */}
@@ -719,7 +719,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                                 ✓
                               </span>
                             )}
-                            {pill(g)}
+                            {slipMarks(g)}
                             {g.workOn?.map((t) => (
                               <span key={t} className="badge work-tag hide-sm">
                                 {t}

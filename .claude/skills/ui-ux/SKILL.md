@@ -78,6 +78,9 @@ their words if short) in the same commit as the change. A question they haven't 
 - **The logo's folded corner means "come back to this"** ("love the fold"): the board's corner folds on a position to see
   again, its move's cell folds too, and Home lists them. It's the logo's green, a mark and not a button for the next
   step. Nothing else gets a folded corner.
+- **?? becomes ! once it's won back** ("an easy way to see what blunders are won back"): the mark is a tinted tile
+  (`src/components/SlipMark.tsx`) that turns over once, as the mistake is solved for the second time; after that the green
+  ! stands wherever the ?? did (games list, a review's moves, moments and questions). Never on a mistake not won back.
 - **Board sounds are Walnut** ("short slide, walnut"): real wood, and one hit each ("lichess and chess.com have the capture
   as a single sound"); castling slides, then lands once. "Bad sounds make it feel cheap": no beeps, no jingles, and a new
   sound is heard on a page before it goes in.

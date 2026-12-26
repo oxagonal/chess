@@ -26,7 +26,9 @@ import { puzzleTilt } from '../lib/tilt';
 import { BETTER_MOVE_OK_LOSS, cardId, cardPly, inSessionOrder, isDueCard, missedCard, MISS_REASONS, needsLine, needsReform, putBefore, reformed, reviewed, solutionLines, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
 import { fillSlipLines, judgeAgainstBest, prepareGameCard, prepareGameCards, pruneGameCards, punishingLine, readyGameCard, readyTheirTactic, theirTactic } from '../services/tactics';
 import { revealSlip } from '../lib/slipReveal';
-import { formatEvalShort } from '../lib/review';
+import { formatEvalShort, judge, winChanceOf } from '../lib/review';
+import { momentState } from '../lib/winback';
+import { SlipMark } from '../components/SlipMark';
 import { WHY_REASONS } from '../lib/threeWhys';
 import { moveNumberPrefix, opposite, playSan, positionsOf } from '../lib/chess';
 import type { NoteContext } from '../lib/noteMoves';
@@ -1737,11 +1739,36 @@ function theirProps(card: TacticCard, puzzle: LichessPuzzle) {
 /** Your move in the game, numbered ("32...Kh6"). */
 const playedMove = (card: TacticCard) => `${moveNumberPrefix(cardPly(card), true)}${card.game!.played}`;
 
+/** Marks already turned over (a card and when it was solved), so coming back to the puzzle doesn't turn them again. */
+const turned = new Set<string>();
+
+/**
+ * Your game move's mark after a card is solved: ?? or ?, turned over to a green ! as it's won back (solved twice in a
+ * row, on different days).
+ */
+function CardMark({ card }: { card: TacticCard }) {
+  const now = useLiveQuery(() => db.tacticCards.get(card.id), [card.id]);
+  const won = momentState(now) === 'won';
+  const id = `${card.id}|${now?.lastAt}`;
+  const first = won && momentState(card) !== 'won' && !turned.has(id);
+  const flip = useRef(false);
+  if (first) flip.current = true;
+  useEffect(() => {
+    if (first) turned.add(id);
+  }, [first, id]);
+  return <SlipMark judgement={cardJudgement(card)} won={won} flip={flip.current} />;
+}
+
+/** What your move in the game was, by the win chance it lost. */
+function cardJudgement({ game: g }: TacticCard) {
+  return g?.best && g.after ? judge((winChanceOf(g.best) - winChanceOf(g.after)) * (g.you === 'white' ? 1 : -1)) : undefined;
+}
+
 /** The better move found, their tactic still to find: only what you played, not what was wrong with it. */
 function PlayedNote({ card }: { card: TacticCard }) {
   return (
     <span>
-      In the game you played <b className="warn-text">{playedMove(card)}</b>. What did they have after that?
+      In the game you played <span className="nowrap"><b>{playedMove(card)}</b> <CardMark card={card} /></span>. What did they have after that?
     </span>
   );
 }
@@ -1808,6 +1835,7 @@ function ReviewNotes({ gameId, ply, played }: { gameId: string; ply: number; pla
  */
 function GameNote({ card }: { card: TacticCard }) {
   const g = card.game!;
+  const once = momentState(useLiveQuery(() => db.tacticCards.get(card.id), [card.id])) === 'once' && cardJudgement(card);
   const ply = cardPly(card);
   const game = useLiveQuery(() => db.games.get(g.id).then((x) => x ?? null), [g.id]);
   const reveal = useMemo(() => (game ? revealSlip(game, ply, { before: g.best, after: g.after }) : undefined), [game, ply, g.best, g.after]);
@@ -1822,10 +1850,13 @@ function GameNote({ card }: { card: TacticCard }) {
     <span className="col" style={{ gap: 4 }}>
       <span>
         Against <span className="keep-case">{g.opponent}</span> on {fmtDate(g.playedAt)} you played{' '}
-        <b className="warn-text">
-          {moveNumberPrefix(ply, true)}
-          {g.played}
-        </b>
+        <span className="nowrap">
+          <b>
+            {moveNumberPrefix(ply, true)}
+            {g.played}
+          </b>{' '}
+          <CardMark card={card} />
+        </span>
         {g.best && g.after && (
           <span className="muted" title="The evaluation before your move (with best play) and after it (White's view)">
             {' '}
@@ -1841,6 +1872,11 @@ function GameNote({ card }: { card: TacticCard }) {
         <span className="slip-reveal">
           In your game this was: <b>{reveal.name}</b>
           {reveal.detail && <span className="muted"> ({reveal.detail})</span>}
+        </span>
+      )}
+      {once && (
+        <span className="muted">
+          Solve it once more on another day, and <SlipMark judgement={once} title="" /> turns into <SlipMark won title="" />
         </span>
       )}
     </span>

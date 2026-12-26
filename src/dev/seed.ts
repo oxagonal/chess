@@ -130,6 +130,10 @@ export async function seedSample(): Promise<Seeded> {
   // (A mistake tagged `card`: its puzzle missed for not seeing the move.)
   const missedFor = new Set(games.flatMap((g) => g.mistakes.filter((_, k) => g.tags?.[k] === 'card').map((ply) => `g:${g.game.id}:${ply}`)));
   const cards = rows.flatMap((g) => gameCards(g, now - 3 * DAY)).map((c) => ({ ...c, due: now - DAY, ...(missedFor.has(c.id) ? { reason: 'unseen' as const } : {}) }));
+  // In your reviewed games, a mistake won back (solved twice, on different days), and one solved once so far.
+  const redone = games.filter((g) => g.reviewed).map((g) => cards.filter((c) => c.id.startsWith(`g:${g.game.id}:`)));
+  for (const c of [redone[0][0], redone.at(-1)![0]]) Object.assign(c, { streak: 2, step: 2, retired: true, lastAt: now - DAY, due: now + 6 * DAY });
+  Object.assign(redone.at(-1)![1], { streak: 1, step: 1, lastAt: now - 3 * DAY });
   await db.tacticCards.bulkPut([...cards, ...PUZZLES.slice(2, 4).map((p) => ({ ...missedCard(p, now - 2 * DAY), due: now - DAY }))]);
 
   // The endgame from your game: tried once, due again.

@@ -152,7 +152,13 @@ Downloading your games, and reviewing them.
   game, averaged over 30 games at a time (oldest left, newest right, the values at the edge), against your opponents'
   under the same rule in the same games (par, dashed), with a sentence saying where you stand (under par, over, level,
   and whether it's going down) and *How to read it*. Each game in the list has its points to win back as a small
-  pill (what's left once it's reviewed; green once it's all won back).
+  pill until it's reviewed; from then on, its mistakes as marks (below).
+  **?? becomes !**: a mistake's mark is a small tile, ?? or ?, and once it's won back a green ! takes its place
+  (`src/components/SlipMark.tsx`). It turns over in front of you when you solve the mistake the second time in a row
+  (after the first, a line says once more on another day does it), and from then on it's the ! wherever the move is
+  marked: the games list (up to four marks a game, "+2" for the rest, the points when you point at them), and in the
+  game's review the move list, its list of moments and the head of its questions. A symbol of your own on the move
+  stays, unless it's ??, ? or ?! too.
   The points are measured the way soccer uses expected goals, from the computer reviews' win chances and counted
   after the opening (Lichess's division of the game; `src/lib/winback.ts`). Each game gets three numbers: **points
   dropped** (the best result you had in reach, a win at 70%+ to win or a draw at 40%+ for two of your moves in a row

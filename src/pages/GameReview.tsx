@@ -77,7 +77,8 @@ import { isDone, pickMoments, thoughtText, type Moment } from '../lib/threeWhys'
 import { typingIn } from '../lib/typing';
 import { keepPrepCard, prepCardOff } from '../lib/prepCard';
 import { gamesListHref } from './gamesPlace';
-import { PointsLine } from './WinBack';
+import { PointsLine, useWonBack } from './WinBack';
+import { SlipMark } from '../components/SlipMark';
 
 /** Outline piece symbols for the material balance (text presentation, never emoji). */
 
@@ -116,6 +117,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
   // Reviewing your games: the games third (the Plan tab), per game — for its review timer too, which
   // adds the time of earlier visits to this one.
   const reviewClock = useActivityClock({ third: 'games', what: 'review', refId: id });
+  const wonBack = useWonBack(game);
   const earlierReviews = useLiveQuery(() => db.activity.where('refId').equals(id).toArray(), [id]);
   const reviewTime = { clock: reviewClock, earlierMs: (earlierReviews ?? []).filter((a) => a.id !== reviewClock?.id).reduce((t, a) => t + a.ms, 0) };
   // The game's positions you've been to this visit (for the quick review's ticks).
@@ -770,7 +772,9 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
             const a = annotation(i);
             const mine = moveGlyph(a);
             const computer = judged.get(i)?.judgement;
-            const shown = mine ?? (computer ? JUDGEMENT_GLYPH[computer] : undefined);
+            // Won back: a green ! in place of the ?? (unless you gave the move a better symbol of your own).
+            const won = wonBack.has(i) && (mine ? mine === '??' || mine === '?' || mine === '?!' : !!computer);
+            const shown = won ? undefined : (mine ?? (computer ? JUDGEMENT_GLYPH[computer] : undefined));
             const others = otherGlyphs(a);
             // Back in prep after a transposition: the move that rejoined it, and the moves played in it.
             const rj = r.rejoins?.find((x) => i >= x.ply && i <= x.ply + x.inBook);
@@ -785,7 +789,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
                     : rj
                       ? 'In your repertoire (back in prep)'
                       : '',
-              mine ? glyphName(mine) : computer ? `Computer: ${computer}` : '',
+              won ? `Won back (it was ${mine ?? JUDGEMENT_GLYPH[computer!]})` : mine ? glyphName(mine) : computer ? `Computer: ${computer}` : '',
               ...others.map(glyphName),
               clocks?.[i] !== undefined ? `${formatClock(clocks[i])} left${times[i] !== undefined ? ` · took ${formatMoveTime(times[i]!)}` : ''}` : '',
             ].filter(Boolean);
@@ -794,8 +798,9 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
               className: [
                 i === devPly || leftAgain ? 'deviation' : i < r.bookPlies || rj ? 'book' : '',
                 rj?.ply === i ? 'rejoin' : '',
-                mine ? glyphClass(mine) : computer ? `${glyphClass(JUDGEMENT_GLYPH[computer])} computer` : '',
+                won ? '' : mine ? glyphClass(mine) : computer ? `${glyphClass(JUDGEMENT_GLYPH[computer])} computer` : '',
               ].join(' '),
+              mark: won ? <SlipMark won judgement={computer} /> : undefined,
               title: titles.join(' · ') || undefined,
               folded: folded.has(gameFoldId(game.id, i + 1)),
               name: nicknames?.get(gameKeys[i + 1]),
@@ -969,8 +974,14 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
       <b>
         {moveNumberPrefix(activeMoment.ply, true)}
         {replay.sans[activeMoment.ply]}
-        {activeMoment.judgement ? JUDGEMENT_GLYPH[activeMoment.judgement] : ''}
+        {activeMoment.judgement && !wonBack.has(activeMoment.ply) ? JUDGEMENT_GLYPH[activeMoment.judgement] : ''}
       </b>
+      {wonBack.has(activeMoment.ply) && (
+        <>
+          {' '}
+          <SlipMark won judgement={activeMoment.judgement} />
+        </>
+      )}
       {times[activeMoment.ply] !== undefined && <span className="muted"> · you took {formatMoveTime(times[activeMoment.ply]!)}</span>}
     </div>
   );
@@ -1041,6 +1052,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
       pos={replay.positions[activeMoment.ply]}
       played={replay.sans[activeMoment.ply]}
       took={times[activeMoment.ply]}
+      wonBack={wonBack.has(activeMoment.ply)}
       // (The review's number there is its own best move's: never beside another, such as the better move you found.)
       bestEval={(openedHere?.ok ? openedHere.mine : undefined) ?? activeThought?.betterEval ?? (activeBest === review?.best[activeMoment.ply] ? (review?.evals[activeMoment.ply] ?? undefined) : undefined)}
       playedEval={review?.evals[activeMoment.ply + 1] ?? undefined}
@@ -1073,7 +1085,8 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
         doneReview
           ? moments.map((m) => ({
               ply: m.ply,
-              label: `${moveNumberPrefix(m.ply, true)}${replay.sans[m.ply]}${m.judgement ? JUDGEMENT_GLYPH[m.judgement] : ''}`,
+              label: `${moveNumberPrefix(m.ply, true)}${replay.sans[m.ply]}${m.judgement && !wonBack.has(m.ply) ? JUDGEMENT_GLYPH[m.judgement] : ''}`,
+              mark: wonBack.has(m.ply) ? <SlipMark won judgement={m.judgement} /> : undefined,
               done: isDone(game.thinking?.[String(m.ply)]),
               active: m.ply === activeMoment?.ply,
             }))

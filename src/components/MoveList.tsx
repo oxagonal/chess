@@ -44,6 +44,8 @@ export interface ListMove {
   folded?: boolean;
   /** Your own name for the position after it (db/nicknames), beside the move. */
   name?: string;
+  /** A mark right after the move (a mistake of yours won back). */
+  mark?: ReactNode;
 }
 
 /** A side line: a one-line alternative to the move at its ply, shown under the row where it branches. */
@@ -188,7 +190,14 @@ export function MoveList({
         onClick={() => onSelect(i + 1)}
         {...m.menu}
       >
-        <San san={m.san} white={white} />
+        {m.mark ? (
+          <span className="ml-marked">
+            <San san={m.san} white={white} />
+            {m.mark}
+          </span>
+        ) : (
+          <San san={m.san} white={white} />
+        )}
         {m.name && (
           <span className="move-name" title={m.name}>
             {m.name}

@@ -36,6 +36,8 @@ export interface PrepSummary {
 export interface MomentChip {
   ply: number;
   label: string;
+  /** After its label: won back since. */
+  mark?: ReactNode;
   done: boolean;
   active: boolean;
 }
@@ -120,6 +122,7 @@ export function QuickReview({
                     {m.done ? '✓ ' : ''}
                     {m.label}
                   </button>
+                  {m.mark && <> {m.mark}</>}
                 </span>
               ))}
               {!moments.length && <span className="muted">— none in this game</span>}

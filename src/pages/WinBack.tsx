@@ -6,7 +6,8 @@
  *   redo: your game mistakes, then the endgames from your games) and Review a game (the next picked game), the
  *   same two as Today's games part; then the score, "3.5 of 9.2 points won back this month", with where the
  *   points went folded under it.
- * - usePointsPills: each game's points to win back, a pill in the games list.
+ * - useSlipMarks: each game's mistakes in the games list, ?? and ? until they're won back, then !.
+ * - useWonBack: the moves of a game that are won back, for its review.
  * - PointsLine: a game's numbers, one line at the top of its review.
  * - SolveAgainPage (#/solve): Win back's session (services/winbackSession). It starts it, sends you on, in
  *   place, to its next step (the mistakes solver, then each endgame's drill), and shows its end.
@@ -24,10 +25,12 @@ import { href, navigate, replaceHash } from '../router';
 import { TodayContinue } from '../components/TodayCard';
 import { FrameBar } from '../components/ExerciseFrame';
 import { MissCard } from '../components/MissCard';
+import { SlipMark } from '../components/SlipMark';
 import { SessionEnd, saidFacts, useFact } from '../components/SessionEnd';
 import { gameMoveNames, useGameMoveFix } from '../components/gameMoveFix';
 import { puzzleFacts, repeatToFix, sessionFact, type Sitting } from '../lib/sessionEnd';
 import { moveNumberPrefix } from '../lib/chess';
+import { judge } from '../lib/review';
 import { analyzed } from '../lib/gamePicks';
 import { estimate } from '../lib/dayParts';
 import { cardReady, gameCard, gameMistakes, isDueCard, mistakeAt, worthACard, type TacticCard } from '../lib/tacticCards';
@@ -747,38 +750,67 @@ function Spark({ line, lo, hi }: { line: { you: number; par: number }[]; lo: num
   );
 }
 
-/* ------------------------------------------------------------------ the games list's pills */
+/* ------------------------------------------------------------------ the games list's marks */
+
+/** A row's marks at most; the rest are counted beside them. */
+const MARKS = 4;
 
 /**
- * Each game's points to win back, for the games list: a pill with what's left (all of it before the review), or a
- * green one once it's all won back. Nothing for a game the computer hasn't reviewed, or with nothing to win back.
+ * What a game still has to give back, for the games list. Reviewed, each of its counted slips is a mark: ?? or ?
+ * until it's won back, then a green ! (the points in its title). Before the review, what there is to win back, a
+ * pill. Nothing for a game the computer hasn't reviewed, or with nothing to win back.
  */
-export function usePointsPills(): (g: StoredGame) => ReactNode {
+export function useSlipMarks(): (g: StoredGame) => ReactNode {
   const moments = useLiveQuery(async () => momentsOf(await db.tacticCards.where('id').startsWith('g:').toArray(), await gameEndgameRows()), []);
   return (g: StoredGame) => {
     if (!analyzed(g)) return null;
     const p = cachedPoints(g);
     if (!p || p.toWinBack < 0.005) return null;
     if (!g.reviewedAt || !moments) return <PointsPill value={p.toWinBack} title={`${pointsText(p.toWinBack)} to win back in this game`} />;
-    const t = tally(
-      p.toWinBack,
-      p.slips.map((sl) => ({ ...sl, state: slipState(g, sl, moments).state })),
-    );
+    const slips = lineSlips(g, p, moments);
+    const t = tally(p.toWinBack, p.slips.map((sl) => ({ ...sl, state: slipState(g, sl, moments).state })));
     const left = t.left + t.once;
-    return left < 0.005 ? <PointsPill value={p.toWinBack} won title={`${pointsText(p.toWinBack)} won back`} /> : <PointsPill value={left} title={`${pointsText(left)} left to win back${t.won > 0.005 ? ` (${fmtPoints(t.won)} won back)` : ''}`} />;
+    const won = slips.filter((s) => s.state === 'won').length;
+    return (
+      <span className="slip-marks" title={left < 0.005 ? `All won back: ${pointsText(p.toWinBack)}` : `${won} of ${slips.length} won back, ${pointsText(left)} left`}>
+        {slips.slice(0, MARKS).map((s) => (
+          <SlipMark key={s.ply} judgement={judge(s.value * 100)} won={s.state === 'won'} title={`${s.label}: ${s.state === 'won' ? 'won back' : s.state === 'once' ? 'solved once, coming back' : 'to win back'}`} />
+        ))}
+        {slips.length > MARKS && <span className="muted">+{slips.length - MARKS}</span>}
+      </span>
+    );
   };
 }
 
-function PointsPill({ value, won = false, title }: { value: number; won?: boolean; title: string }) {
+function PointsPill({ value, title }: { value: number; title: string }) {
   return (
-    <span className={`wb-chip wb-pill ${won ? 'won' : ''}`} title={title}>
-      {won ? '✓ ' : ''}
+    <span className="wb-chip wb-pill" title={title}>
       {fmtPoints(value)}
     </span>
   );
 }
 
 /* ------------------------------------------------------------------ a game's line, in its review */
+
+/** What came of one game's slips: its cards, and the endgame from it. */
+const useGameMoments = (id: string | undefined) =>
+  useLiveQuery(
+    async () => id && momentsOf(await db.tacticCards.where('id').startsWith(`g:${id}:`).toArray(), await db.endgames.where('id').anyOf([`g:${id}`, `p:${id}`]).toArray()),
+    [id],
+  );
+
+/** The moves of a game (their index) that are won back: its counted slips, and any other mistake whose card is. */
+export function useWonBack(game: StoredGame | undefined): ReadonlySet<number> {
+  const moments = useGameMoments(game?.id);
+  return useMemo(() => {
+    const won = new Set<number>();
+    if (!moments || !game?.reviewedAt) return won;
+    for (const [id, c] of moments.cards) if (momentState(c) === 'won') won.add(Number(id.slice(id.lastIndexOf(':') + 1)));
+    const points = analyzed(game) ? cachedPoints(game) : undefined;
+    for (const s of points ? lineSlips(game, points, moments) : []) if (s.state === 'won') won.add(s.ply);
+    return won;
+  }, [game, moments]);
+}
 
 /**
  * At the top of a game's review: what's left to win back in it and the one thing that's next for it (lib/solveAgain
@@ -787,10 +819,7 @@ function PointsPill({ value, won = false, title }: { value: number; won?: boolea
  */
 export function PointsLine({ game, onGo }: { game: StoredGame; onGo: (ply: number) => void }) {
   const tick = useNow(60_000);
-  const moments = useLiveQuery(
-    async () => momentsOf(await db.tacticCards.where('id').startsWith(`g:${game.id}:`).toArray(), await db.endgames.where('id').anyOf([`g:${game.id}`, `p:${game.id}`]).toArray()),
-    [game.id],
-  );
+  const moments = useGameMoments(game.id);
   const points = analyzed(game) ? cachedPoints(game) : undefined;
   useEffect(() => {
     if (!game.reviewedAt || !points || !moments) return;

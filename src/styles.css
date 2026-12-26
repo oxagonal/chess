@@ -2651,6 +2651,19 @@ form.opening-name { display: flex; align-items: center; gap: var(--sp-6); }
 /* Games list: ✓ and the tags of a reviewed game. */
 .review-cell { white-space: normal; }
 .review-cell > :is(.badge, .wb-chip) { margin: 1px var(--sp-4) 1px 0; }
+/* A mistake's mark: ??, ? or ?!, and a green ! once it's won back (it turns over once, as that happens). */
+.slip-mark { display: inline-block; box-sizing: border-box; min-width: 20px; padding: 0 var(--sp-4); border-radius: var(--radius-5); font-size: var(--fs-12); font-weight: var(--fw-strong); line-height: 18px; text-align: center; white-space: nowrap; background: var(--warn-bg); color: var(--warn-soft); box-shadow: inset 0 0 0 1px var(--warn-border); }
+.slip-mark.blunder { background: var(--bad-bg); color: var(--bad-soft); box-shadow: inset 0 0 0 1px var(--bad-border); }
+.slip-mark.inaccuracy { background: var(--panel3); color: var(--glyph-dubious); box-shadow: inset 0 0 0 1px var(--border); }
+.slip-mark.won { background: var(--good-bg); color: var(--mine); box-shadow: inset 0 0 0 1px var(--good-border); }
+.slip-turn { display: inline-grid; perspective: 120px; }
+.slip-turn > .slip-mark { grid-area: 1 / 1; backface-visibility: hidden; animation: slip-over 0.5s 0.7s ease-in-out both; }
+.slip-turn > .slip-mark.won { animation-name: slip-up; }
+@keyframes slip-over { to { transform: rotateX(180deg); } }
+@keyframes slip-up { from { transform: rotateX(-180deg); } }
+@media (prefers-reduced-motion: reduce) { .slip-turn > .slip-mark { animation: none; } .slip-turn > .slip-mark:not(.won) { visibility: hidden; } }
+.slip-marks { display: inline-flex; align-items: center; gap: var(--sp-4); margin-right: var(--sp-8); vertical-align: middle; white-space: nowrap; font-size: var(--fs-12); }
+.ml-marked { display: inline-flex; align-items: center; gap: var(--sp-6); }
 .reviewed-check { color: var(--good); font-weight: var(--fw-strong); margin-right: var(--sp-4); cursor: help; }
 .badge.work-tag { background: color-mix(in srgb, var(--accent2) 16%, transparent); color: var(--theirs); margin: 1px var(--sp-4) 1px 0; }
 /* A game still to review (no ✓ yet). */
@@ -3850,7 +3863,6 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .wb-legend { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-12); font-size: var(--fs-12); color: var(--muted); }
 .wb-legend i { display: inline-block; width: 9px; height: 9px; border-radius: var(--radius-5); margin-right: var(--sp-4); }
 .wb-chip { display: inline-block; white-space: nowrap; font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); border-radius: var(--radius-5); color: var(--warn-soft); border: 1px solid var(--warn-border); background: var(--warn-bg); font-variant-numeric: tabular-nums; }
-.wb-chip.won { color: var(--accent); border-color: var(--good-border); background: var(--good-bg); }
 .wb-spark { display: block; width: 100%; height: 72px; }
 /* The par chart: the line, its top and bottom values at the left edge. */
 .wb-chart { position: relative; padding-left: 34px; }
