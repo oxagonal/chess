@@ -53,9 +53,9 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
     a line's end, *Take back* after a slip, *Next* (the small icon by the strip stays, plain in a puzzle while the big
     button shows: one green per step); in the bottom-bar layouts the bar at the foot has it. On a computer the sheet
     sits right under the moves and the step buttons beside the board, its buttons in one row with the main one first.
-  - **The end of a part** is the same everywhere (a block's summary, a training session's end, an endgame drill once
-    today's study is done): the sheet says how it went, shows the part done and what's next on today's list, and its
-    main button is **Continue: (the next part)**, or Home once the day is done. The bar stays where it was, so going
+  - **The end of a session** is the same everywhere (a puzzle block or run, a training session, Win back): the
+    [short end](home-and-plan.md) in the sheet, and its main button is **Continue: (the next part)**, or Home once the
+    day is done. An endgame drill keeps its board, with what's next on today's list under the result. The bar stays where it was, so going
     on to the next part only changes what's under it. A game's review keeps the studio's own top bar unless it was
     opened from Today (its row, its button, the end of the part before): then it has the frame's bar, with ‹ back to
     Today.

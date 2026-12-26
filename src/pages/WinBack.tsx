@@ -19,22 +19,27 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
-import { useActivityClock, useNow } from '../hooks';
+import { PHONE_QUERY, useActivityClock, useMediaQuery, useNow } from '../hooks';
 import { href, navigate, replaceHash } from '../router';
-import { TodayNext } from '../components/TodayCard';
+import { TodayContinue } from '../components/TodayCard';
+import { FrameBar } from '../components/ExerciseFrame';
+import { MissCard } from '../components/MissCard';
+import { SessionEnd, saidFacts, useFact } from '../components/SessionEnd';
+import { gameMoveNames, useGameMoveFix } from '../components/gameMoveFix';
+import { puzzleFacts, repeatToFix, sessionFact, type Sitting } from '../lib/sessionEnd';
 import { moveNumberPrefix } from '../lib/chess';
 import { analyzed } from '../lib/gamePicks';
 import { estimate } from '../lib/dayParts';
 import { cardReady, gameCard, gameMistakes, isDueCard, mistakeAt, worthACard, type TacticCard } from '../lib/tacticCards';
 import { isDrillRow, type EndgameProgress } from '../lib/endgame';
-import type { StoredGame } from '../lib/types';
+import type { PuzzleAttempt, StoredGame } from '../lib/types';
 import { allAnswered } from '../lib/threeWhys';
 import { fmtPoints, gamePoints, momentState, parLine, PAR_MIN_GAMES, replayOf, tally, whereWent, type Bucket, type GamePoints, type MomentState, type Slip } from '../lib/winback';
 import { AGREE_MIN, clearWinPawns, kindsOver, tellGameSlips, UNCLEAR_WHY, type KindPart, type Mechanism, type SlipKind } from '../lib/slipKinds';
 import { tagCard } from '../lib/slipReveal';
 import { backOn, oldWinBackPath, planSolveAgain, planText, reviewLine, type LineSlip } from '../lib/solveAgain';
 import { reviewHref, toReviewTab, useNextGameToReview } from '../components/NextGameToReview';
-import { endgameHref, gameBlockSize, gameEndgameDue, gameScope, useBlock, type Block } from '../services/exercises';
+import { endgameHref, gameBlockSize, gameEndgameDue, gameScope, useBlock, type Block, type BlockAttempt } from '../services/exercises';
 import {
   endgamesLeft,
   recordSessionBlock,
@@ -843,20 +848,17 @@ export function SolveAgainPage() {
         </div>
       </div>
     );
-  return (
-    <div className="col wb" style={{ gap: 12 }}>
-      <div className="row">
-        <a className="small ghost" href={href('games')}>
-          ‹ Games
-        </a>
-      </div>
-      <SessionEnd session={session} data={data} />
-    </div>
-  );
+  return <WinBackEnd session={session} data={data} />;
 }
 
-/** Win back's end: what it won back, the mistakes solved, the endgames played, when they're back, and the ways to carry on. */
-function SessionEnd({ session, data }: { session: WinbackSession; data: GamesData }) {
+/**
+ * Win back's end, in the frame and the part every session ends with (SessionEnd): what beat your usual, a mistake
+ * that keeps getting past you, and what it won back under Details; at its foot Continue, and another block while
+ * more are due.
+ */
+function WinBackEnd({ session, data }: { session: WinbackSession; data: GamesData }) {
+  const phone = useMediaQuery(PHONE_QUERY);
+  const settings = useSettings();
   const now = data.now;
   const won = Math.max(0, data.won - session.wonAtStart);
   // Solved once since the session started (see the Games tab's row): they count when solved again, on another day.
@@ -870,83 +872,84 @@ function SessionEnd({ session, data }: { session: WinbackSession; data: GamesDat
   const clean = endgames.filter((e) => e.lastClean).length;
   const endgameBack = soonest(endgames.filter((e) => !e.lastClean && e.due).map((e) => e.due!));
   const skipped = session.skipped?.length ?? 0;
+  const [log, setLog] = useState<PuzzleAttempt[]>();
+  const sitting: Sitting | undefined = log && { kind: 'games', at: session.startedAt, tries: log.filter((a) => a.startedAt >= session.startedAt && a.themes.includes('your game')) };
+  const { ready, fact } = useFact(session.startedAt, async () => {
+    const all = await db.puzzleLog.toArray();
+    setLog(all);
+    const tries = all.filter((a) => a.startedAt >= session.startedAt && a.themes.includes('your game'));
+    const name = await gameMoveNames(tries.map((t) => t.puzzleId));
+    return sessionFact(puzzleFacts({ kind: 'games', at: session.startedAt, tries }, all, (id) => (name(id) ? `the better move for ${name(id)}, missed` : undefined)), saidFacts());
+  });
+  const repeat = sitting && log ? repeatToFix(sitting, log) : undefined;
+  const fix = useGameMoveFix(repeat);
+  // What you missed, each once, as at the end of any block (its own page is skipped).
+  const missedTries = [...new Map((sitting?.tries ?? []).filter((t) => !t.win).map((t) => [t.puzzleId, t as PuzzleAttempt])).values()];
+  const missedIds = missedTries.map((t) => t.puzzleId).join('|');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const missedCards = useLiveQuery(async () => (missedIds ? { ids: missedIds, cards: await db.tacticCards.bulkGet(missedIds.split('|')) } : undefined), [missedIds]);
+  const misses: BlockAttempt[] = (missedCards?.ids === missedIds ? missedCards.cards : []).flatMap((c, i) => {
+    const t = missedTries[i];
+    return c ? [{ puzzle: c.puzzle, card: c, startedAt: t.startedAt, win: false, soft: false, overTime: !!t.overTime, ms: t.ms, rated: false }] : [];
+  });
   const anotherBlock = () => {
     updateSession({ more: true, moreSize: undefined });
     navigate('solve');
   };
+  const count = [tried ? `${solved} of ${tried} solved` : endgames.length ? plural(endgames.length, 'endgame') : '', won > 0.005 ? `+${fmtPoints(won)} won back` : ''].filter(Boolean).join(' · ');
   return (
-    <>
-      <div className="panel col wb-today">
-        <span className="wb-today-kicker">Win back · done for today</span>
-        <span className="wb-today-big">{won > 0.005 ? `+${pointsText(won)} won back` : tried ? `${solved} of ${tried} solved` : endgames.length ? `${plural(endgames.length, 'endgame')} played` : 'Nothing to solve'}</span>
-        {halfway > 0.005 && (
-          <span className="small muted">
-            +{pointsText(halfway)} halfway: solved once{solvedBack ? `, back ${backOn(solvedBack, now)}` : ''}. Solve them again then and their points count as won back.
-          </span>
+    <div className={`col ${phone ? 'frame-page' : ''}`} style={{ gap: 8 }}>
+      <FrameBar part="games" back={{ href: href('games'), label: 'Games' }} title="Win back · done" />
+      <SessionEnd
+        ready={ready && fix !== undefined && (!missedIds || missedCards?.ids === missedIds)}
+        fact={fact}
+        fix={fix ?? undefined}
+        count={count || 'Nothing was due'}
+        main={
+          <>
+            <TodayContinue after="games" />
+            {data.mistakesDue > 0 && (
+              <button className="ghost" onClick={anotherBlock}>
+                Another block
+              </button>
+            )}
+          </>
+        }
+      >
+        {(tried > 0 || endgames.length > 0 || skipped > 0 || won > 0.005 || halfway > 0.005) && (
+        <ul className="se-list">
+          {tried > 0 && (
+            <li>
+              <b>{`${solved} of ${tried}`}</b> mistakes solved{tried > solved ? `; ${tried - solved} back ${missedBack ? backOn(missedBack, now) : 'soon'}` : ''}
+            </li>
+          )}
+          {endgames.length > 0 && (
+            <li>
+              <b>{`${clean} of ${endgames.length}`}</b> endgames played clean{endgames.length > clean ? `; back ${endgameBack ? backOn(endgameBack, now) : 'soon'}` : ''}
+            </li>
+          )}
+          {skipped > 0 && <li>{plural(skipped, 'endgame')} left for another day</li>}
+          {won > 0.005 && (
+            <li>
+              <b>+{pointsText(won)}</b> won back: solved a second time, on another day
+            </li>
+          )}
+          {halfway > 0.005 && (
+            <li>
+              <b>+{pointsText(halfway)}</b> halfway: solved once{solvedBack ? `, back ${backOn(solvedBack, now)}` : ''}
+            </li>
+          )}
+        </ul>
         )}
-        {won <= 0.005 && halfway <= 0.005 && solvedBack && <span className="small muted">The ones you solved are back {backOn(solvedBack, now)}: solve them then and their points count.</span>}
-        <div className="wb-stats">
-          <div className="wb-stat">
-            {tried ? (
-              <>
-                <b>
-                  {solved} of {tried}
-                </b>
-                <span className="small muted">
-                  mistakes solved
-                  {tried > solved ? ` (${tried - solved} back ${missedBack ? backOn(missedBack, now) : 'soon'})` : ''}
-                </span>
-              </>
-            ) : (
-              <>
-                <b>No mistakes</b>
-                <span className="small muted">were due to solve</span>
-              </>
-            )}
+        {misses.length > 0 && (
+          <div className="miss-cards">
+            {misses.map((a) => (
+              <MissCard key={a.puzzle.puzzle.id} a={a} budgetMs={settings.puzzleBudgetMin * 60_000} />
+            ))}
           </div>
-          <div className="wb-stat">
-            {endgames.length ? (
-              <>
-                <b>
-                  {clean} of {endgames.length}
-                </b>
-                <span className="small muted">
-                  endgames played clean
-                  {endgames.length > clean ? ` (back ${endgameBack ? backOn(endgameBack, now) : 'soon'})` : ''}
-                  {skipped ? `; ${skipped} left for another day` : ''}
-                </span>
-              </>
-            ) : skipped ? (
-              <>
-                <b>Endgames</b>
-                <span className="small muted">{skipped} left for another day</span>
-              </>
-            ) : (
-              <>
-                <b>No endgames</b>
-                <span className="small muted">were due to play out</span>
-              </>
-            )}
-          </div>
-        </div>
-        <a className="btn wb-today-go" href={href('games')}>
-          Done
-        </a>
-      </div>
-      {/* Today's session on Home: your games' part (or how far it is), on to the next part (or the day's end). */}
-      <TodayNext after="games" panel />
-      {data.mistakesDue > 0 && (
-        <div className="panel col" style={{ gap: 0 }}>
-          <span className="small muted wb-q-label">Optional</span>
-          <div className="wb-q">
-            <span style={{ flex: 1, minWidth: 0 }}>Another block ({data.mistakesDue} more due)</span>
-            <button className="small" onClick={anotherBlock}>
-              Solve
-            </button>
-          </div>
-        </div>
-      )}
-    </>
+        )}
+      </SessionEnd>
+    </div>
   );
 }
 

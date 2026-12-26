@@ -153,8 +153,8 @@ Puzzles, and the mistakes from your games as puzzles.
   computer: Enter checks your line, then goes on to the next puzzle (or Replay the solution); ← → step, Home and
   End go to the puzzle's position (once it's over, the game's start) and your line's end, Backspace takes back a
   move, s asks to show the solution, and ? lists the keys (the page behind takes none while the list is open). After a miss the box
-  shows the solution first, then why you missed it (six choices, two rows); the end of a block keeps its
-  buttons at the bottom too. Once a puzzle is over, Stockfish's row comes up above the board (the players and
+  shows the solution first, then why you missed it (six choices, two rows); the end of a block or a run
+  is [the end of every session](home-and-plan.md), its buttons at the bottom too. Once a puzzle is over, Stockfish's row comes up above the board (the players and
   the board stay where they were; the box under the board gives up the room, and the board gets smaller only on a
   screen too short for both). Your games' mistakes work the same way.
 

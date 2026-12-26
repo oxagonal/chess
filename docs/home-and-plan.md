@@ -63,11 +63,20 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   than the day's plan, and opens its first part (with Win back already done today, your games' part is another
   block of it, of the size fitted; the same when a longer time is picked once it's done). Past the goal, or on a day off, a quieter *More today? About 15 min*
   does the same.
-  **The end of each part** offers the next: a puzzle block's summary (your game mistakes' too), a training session's
-  end, an endgame drill once its part is done, and Win back's end show the part done ("✓ Tactics done for
-  today · 10 puzzles · 9 right") and what's next with about how long, with **Continue: (the next part)** as the main
-  button at the foot of the exercise's feedback sheet, the same on every exercise, and the bar on top stays where it
-  was ([one frame for every exercise](board-and-phone.md)). A part that isn't finished yet (a run that ended early)
+  **The end of every session** (a puzzle run or block, a single puzzle, Win back, an openings review) is one short
+  page (src/components/SessionEnd.tsx, its rules in src/lib/sessionEnd.ts), with at most two things to read:
+  - *A fact*, or nothing: something you found after missing it at least twice ("You found the back-rank mate you
+    missed on Dec 3 and Dec 14"), or a number over every similar session of the last 30 days, with at least five of
+    them ("7 clean in a row, your most since Nov 14"). A tie, or a session under your usual, says nothing; each kind of
+    fact is said once a week at most; no praise.
+  - *To fix*, only when a button does it: the idea you miss clearly more than the rest (*Solve 10 forks*, a block of only
+    those) or the puzzle level; a game mistake missed at least twice in a row (*Open the game*); an opening move missed
+    again within 30 days (*Drill it*).
+  - Everything else is under *Details* ("12 solved · 4 missed · 19 min"): the numbers and your misses, each with its
+    position and answer. It's closed, except when there's no fact and nothing to fix.
+
+  **Continue: (the next part)** is the main button at the foot of each, and of an endgame drill once its part is done,
+  where the frame's buttons always are ([one frame for every exercise](board-and-phone.md)). A part that isn't finished yet (a run that ended early)
   comes first again ("Finish tactics"). Shorter ends (a game review, an endgame drill before the part is done) have it
   in a line: "✓ Tactics done · Next today …". Every exercise's bar shows the day's three parts, the one it counts
   toward lit, however it was started. After the last part, **Done for today**: what each part came to, this week's days, what

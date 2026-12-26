@@ -125,11 +125,12 @@ Downloading your games, and reviewing them.
   back and *Another block* while more mistakes are due; with nothing due, when the next one is back. In an endgame of
   the session, Next goes on with the session (an endgame passed over before it was played waits for another day), and
   its way back (*Win back*) does too once it's played; before that, it's the Games tab, where the row says *Continue*.
-  The end says what the session won back (a mistake's points count once it's solved cold twice in a row, on different
-  days) and what's halfway (solved once today: "+2.40 halfway", counted when they come back and are solved again;
-  the Games tab's row says both too), the mistakes solved of those tried and when the misses are back, the
-  endgames played clean, *Done* (back to the Games tab), today's next part on Home's list with *Continue* (or the
-  day's end), and *Another block (N more due)*. The session is kept on the device for the day it started.
+  The block goes straight on to the endgames, with no page between them. The end is [the one every session
+  has](home-and-plan.md), with *Continue* to today's next part and *Another block* while more are due. Under its Details: what the
+  session won back (a mistake's points count once it's solved cold twice in a row, on different days) and what's
+  halfway (solved once today: "+2.40 halfway", counted when they come back and are solved again; the Games tab's row
+  says both too), the mistakes solved of those tried and when the misses are back, the endgames played clean, and each
+  mistake missed. The session is kept on the device for the day it started.
   **Review a game** is the next picked game (see Game picks), with its points to win back, opened in the game review.
   Under the two paths, **the score**: "3.5 of 9.2 points won back this month", with a bar (the darker green: solved
   once, coming back) and one line on where the points went, in the middlegame by its biggest kind of slip ("Most went

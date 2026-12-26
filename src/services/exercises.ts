@@ -153,6 +153,8 @@ export interface Block {
   streak?: string[];
   /** Your game mistakes kept to one game's (or one of them): see inScope. */
   scope?: string;
+  /** One idea's puzzles (a session's end: "Solve 10 forks"), instead of the theme picked in the settings. */
+  angle?: string;
   /** Your game mistakes as the first step of Win back (services/winbackSession): its end leads on to the session's next step. */
   then?: 'winback';
   /**

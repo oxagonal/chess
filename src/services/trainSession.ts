@@ -157,16 +157,3 @@ export function currentTrainSession(now = Date.now()): { href: string; label: st
   const left = movesLeft(s);
   return left ? { href: s.href, label: MODE_LABEL[s.mode], name: s.name, left } : undefined;
 }
-
-/**
- * A session's result in one line: "32 moves, missed e4", "12 moves, all right first time". The
- * misses are the moves you got wrong or asked for, once each, as the cards under it list them.
- */
-export function sessionSummary(moves: number, missed: readonly string[]): string {
-  const n = `${moves} move${moves === 1 ? '' : 's'}`;
-  if (!missed.length) return moves ? `${n}, all right first time` : 'No moves played';
-  const shown = missed.length > 4 ? missed.slice(0, 3) : missed;
-  const rest = missed.length - shown.length;
-  const list = rest ? `${shown.join(', ')} and ${rest} more` : shown.length > 1 ? `${shown.slice(0, -1).join(', ')} and ${shown[shown.length - 1]}` : shown[0];
-  return `${n}, missed ${list}`;
-}

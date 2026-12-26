@@ -10,7 +10,7 @@
  * at) keeps its green: it isn't a button for the next step.
  */
 const { chromium, devices } = require('playwright');
-const { ROUTES, views } = require('./phone-overflow.cjs');
+const { ROUTES, views, openEnd } = require('./phone-overflow.cjs');
 const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173';
 const { ALL, SHOTS, ONLY } = process.env;
 const enc = encodeURIComponent;
@@ -78,6 +78,7 @@ async function run(br, size, part) {
   let bad = 0;
   for (const v of list) {
     try {
+      if (v.end) await openEnd(page, base, v.end);
       if (v.go !== undefined) {
         await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
         await page.waitForTimeout(v.wait ?? 900);

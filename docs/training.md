@@ -41,10 +41,10 @@ How your moves are learned and reviewed.
   on a phone the day's parts and the options are in ⋯; the session's progress is the bar's track), and what to do
   in the feedback sheet under the board (on a computer the board as big as the window allows, and beside it the
   line, the step buttons and the sheet right under them, with Show move, Skip line and End, or Continue and Edit
-  line, in its row; in Compact on a phone *Continue* is full width at its foot at a line's end). At the end, in the same frame: how it went in one
-  line ("32 moves, missed e4", a miss on the way to a due move counts too), Study done for today (or how far it is)
-  and what's next on today's list, with **Continue** to it (Home once the day is done) as the main button, then
-  what's next here (Review what's due, else Learn new moves, else Drill what you missed) and the way back, and the
-  lines you played as cards.
+  line, in its row; in Compact on a phone *Continue* is full width at its foot at a line's end). At the end, in the same frame: [the end of
+  every session](home-and-plan.md) ("52 moves · 1 missed" on its Details line, the lines with a miss inside; a miss on
+  the way to a due move counts too). What it finds to fix is a move missed at least twice in 30 days, by its number
+  ("Move 12", so the answer isn't given away) with *Drill it*. **Continue** goes on with today (Home once the day is
+  done); when that leaves the openings, what's next here (Review what's due, else Learn new moves) is beside it.
 
 [← Back to the README](../README.md)

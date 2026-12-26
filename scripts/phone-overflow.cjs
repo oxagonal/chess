@@ -160,10 +160,34 @@ function views(s) {
     { name: 'Settings: Board', go: 'settings?s=board', expect: '#set-board' },
     { name: 'Settings: Videos', go: 'settings?s=videos', expect: '#set-videos' },
     { name: 'Settings: Data', go: 'settings?s=data', expect: '#set-data' },
+    // (The ends of sessions, last: each writes a finished session on top of a made-up history. `end`: src/dev/endSeed.ts.)
+    { name: "a run's end: a fact, and an idea to fix", end: ['endRun', 'record'], expect: '.se-fact' },
+    { name: "a run's end, its Details open", click: '.end-details > summary', expect: '.end-details[open] .miss-card' },
+    { name: "a block's end: the puzzle level to fix", end: ['endBlock', 'quiet'], expect: '.se-fix' },
+    { name: "Win back's end: a mistake found, one to fix", end: ['endWinback', 'again'], expect: '.se-fact' },
+    { name: "Win back's end, its Details open", click: '.end-details > summary', expect: '.end-details[open] .miss-card' },
+    { name: "a mistakes block's end", end: ['endWinback', 'quiet', 'apart'], expect: '.end-details' },
+    { name: "an openings review's end", end: ['endTraining', 'again'], expect: '.se-fix' },
   ];
 }
 
-module.exports = { ROUTES, views };
+/** A finished session on the sample profile (src/dev/endSeed.ts), and its end opened: read as the app opens, so it's reloaded. */
+async function openEnd(page, base, [fn, ...args]) {
+  // (Seeded from a page without the app: still running, it would write over the finished session as it closes.)
+  await page.goto(`${base}/manifest.webmanifest`);
+  const go = await page.evaluate(
+    async ([fn, args]) => {
+      const m = await import('/src/dev/endSeed.ts');
+      await m.seedHistory();
+      return m[fn](...args);
+    },
+    [fn, args],
+  );
+  await page.goto(`${base}/#/${go}`);
+  await page.waitForTimeout(1200);
+}
+
+module.exports = { ROUTES, views, openEnd };
 
 if (require.main === module) (async () => {
   const br = await chromium.launch();
@@ -211,6 +235,7 @@ if (require.main === module) (async () => {
   for (const v of views(seeded).filter((v) => !ONLY || v.name.includes(ONLY))) {
     let problem = '';
     try {
+      if (v.end) await openEnd(page, base, v.end);
       if (v.go !== undefined) {
         await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
         await page.waitForTimeout(1500);

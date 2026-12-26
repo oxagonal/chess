@@ -52,7 +52,10 @@ their words if short) in the same commit as the change. A question they haven't 
   a line, and is never added.
 - **No scores for the week** (rounds, a week as a tournament): "round feels like wrong incentive".
 - **The end of a session reports, it doesn't praise**: a fact from that session or nothing, then the one thing to do.
-  They get a lot of feedback already, so leave out before adding.
+  They get a lot of feedback already, so leave out before adding. One short page for every session
+  (`SessionEnd`, rules in src/lib/sessionEnd.ts); with nothing to say, Details opens by itself instead of leaving the
+  page empty; no advice repeated every time ("Take five minutes off" was cut); what to drill is named without its
+  answer ("Move 12", not "12.Bh4"); no page between two steps of one session.
 - **The logo's folded corner** is liked as a mark inside the app; what it should mean isn't settled ("i wonder if we can
   find a different use case" than where prep ends).
 

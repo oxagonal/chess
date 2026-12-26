@@ -3,8 +3,10 @@ import { ThumbChoice } from '../components/ThumbChoice';
 import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { San } from '../components/PieceIcon';
 import { BAR_ICONS } from '../components/icons';
-import { TodayContinue, TodayNext } from '../components/TodayCard';
+import { TodayContinue, useTodayOn } from '../components/TodayCard';
 import { FeedbackSheet, FrameBar, FrameSettings, useExerciseBoard, type FrameBack, type SheetKind } from '../components/ExerciseFrame';
+import { SessionEnd, saidFacts, useFact, type EndFix } from '../components/SessionEnd';
+import { moveToFix, openingFacts, sessionFact, USUAL_DAYS } from '../lib/sessionEnd';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { Chess } from 'chessops/chess';
 import type { PageProps } from '../App';
@@ -32,15 +34,15 @@ import { EXTRA_BATCH, startSession } from '../components/SessionButtons';
 import { SquareWords } from '../components/SquareWords';
 import { cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
 import { href, navigate, previousHash, replaceHash, scopeHref } from '../router';
-import { compactLine, formatLine, moveNumberPrefix, playUci, startPos } from '../lib/chess';
+import { compactLine, formatLine, moveNumberPrefix, playUci, posFromFen, startPos, type Color } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
 import { asQuiz, metFirst, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, trainsAt, type PlannedStep, type StepKind } from '../lib/trainer';
 import { Builder } from './Repertoire';
 import { computeInsights, movesForLine, movesUnder, weakestAcross, type MoveInsight } from '../lib/insights';
 import { formatInterval, isDue, isNew, Rating, type Grade } from '../lib/srs';
-import type { RepMove, ReviewCard } from '../lib/types';
+import type { RepMove, ReviewCard, ReviewLogEntry } from '../lib/types';
 import { onControl, typingIn } from '../lib/typing';
-import { dropTrainSession, loadTrainSession, saveTrainSession, sessionSummary, type SavedTrainSession, type SessionMode } from '../services/trainSession';
+import { dropTrainSession, loadTrainSession, saveTrainSession, type SavedTrainSession, type SessionMode } from '../services/trainSession';
 
 /** Where a session goes back to: the Openings overview of what it trained ('all': as you left it). */
 const mapHref = (rep: string) => scopeHref(rep === 'all' ? undefined : rep);
@@ -1629,21 +1631,42 @@ function SessionDone({
   }
   const modeName = mode === 'learn' ? 'Learn' : mode === 'drill' ? 'Drill' : 'Review';
   const reps = [...setup.reps.values()];
-  // (Plain: the green one is today's Continue, first. Hidden, not left out, until the counts are in: the buttons
-  // don't change under your finger.)
+  // What beat your usual, and a move that keeps being missed: a review's only (learning and drills aren't graded).
+  const at = Number(t);
+  const moves = playedMoves(played);
+  const [log, setLog] = useState<ReviewLogEntry[]>();
+  const { ready: known, fact } = useFact(at, async () => {
+    if (mode !== 'review' || !at) return undefined;
+    const rows = await db.reviewLog.where('reviewedAt').above(at - 400 * 86_400_000).toArray();
+    setLog(rows);
+    return sessionFact(openingFacts(at, rows, (id) => moves.get(id)?.name), saidFacts());
+  });
+  const missedIds = [...new Set([...moves].filter(([, m]) => answered.get(m.moveId)?.missed).map(([id]) => id))];
+  const again = log && moveToFix(at, missedIds, log);
+  const move = again && moves.get(again.cardId);
+  const pos = move && posFromFen(`${move.fromKey} 0 1`);
+  const drill = () => navigate('train', { rep: repParam, mode: 'drill', missed: t, t: String(Date.now()) });
+  const fix: EndFix | undefined = move
+    ? {
+        // (Which move, not what it is: the drill is for finding it.)
+        what: `Move ${move.no}`,
+        why: `Missed ${again.times} times in ${USUAL_DAYS} days`,
+        board: pos ? { pos, orientation: move.color } : undefined,
+        button: { label: missedIds.length === 1 ? 'Drill it' : `Drill the ${missedIds.length} missed`, onClick: drill },
+      }
+    : undefined;
+  // (The green one is today's Continue, first; while it stays in the openings, what's next here is where it goes.)
+  const on = useTodayOn('study');
   const actions = (
     <>
       <TodayContinue after="study" />
-      <span className="spacer" />
-      <span className="row session-more" style={{ visibility: ready ? undefined : 'hidden', gap: 8 }}>
-        {next && <button onClick={next.go}>{next.label}</button>}
-        <a className="btn ghost" href={backHref}>
-          {backLabel(backHref)}
-        </a>
-      </span>
+      {next && on?.partDone && !(fix && next.label === 'Drill what you missed') && (
+        <button className="ghost" onClick={next.go}>
+          {next.label}
+        </button>
+      )}
     </>
   );
-  const cards = <SessionCards played={played} reps={setup.reps} />;
   return (
     <div className={`col session-end ${phone ? 'frame-page' : ''}`} style={{ gap: 8 }}>
       <FrameBar
@@ -1658,14 +1681,22 @@ function SessionDone({
         }
         track={<ProgressBar value={1} />}
       />
-      <FeedbackSheet className="session-end-sheet" kind="good" say={<><b>Session complete.</b> {sessionSummary(answered.size, [...new Set(missed)])}.</>} main={actions}>
-        {/* Today's session: this part done (or how far it is), and the next one (the button is the sheet's). */}
-        <TodayNext after="study" panel button={false} className="pz-part-done" />
-        {phone && cards}
-      </FeedbackSheet>
-      {!phone && cards}
+      <SessionEnd className="session-end-sheet" ready={known} fact={fact} fix={fix} count={`${answered.size} move${answered.size === 1 ? '' : 's'} · ${missed.length} missed`} main={actions}>
+        <SessionCards played={played} reps={setup.reps} />
+      </SessionEnd>
     </div>
   );
+}
+
+/** Your moves in the lines played, by their card: "12.O-O", and where each is played from. */
+function playedMoves(played: { path: RepMove[] }[]) {
+  const out = new Map<string, { name: string; no: number; moveId: string; fromKey: string; color: Color }>();
+  for (const { path } of played)
+    path.forEach((m, i) => {
+      const id = `${m.fromKey}|${m.san}`;
+      if (!out.has(id)) out.set(id, { no: Math.floor(i / 2) + 1, name: `${moveNumberPrefix(i, true)}${m.san}`, moveId: m.id, fromKey: m.fromKey, color: i % 2 ? 'black' : 'white' });
+    });
+  return out;
 }
 
 /**
@@ -1679,13 +1710,16 @@ function SessionCards({ played, reps }: { played: { scopeId: string; path: RepMo
   const byId = new Map(cards.map((c) => [c.id, c]));
   const now = Date.now();
   const today = startOfToday();
-  // Missed lines first: they're the ones to look at.
-  const sorted = [...played].sort((a, b) => (b.missed.size ? 1 : 0) - (a.missed.size ? 1 : 0));
+  // The lines with a miss are the ones to look at; the others are only counted.
+  const sorted = played.filter((p) => p.missed.size);
+  const rest = played.length - sorted.length;
   return (
     <div className="col" style={{ gap: 10 }}>
-      <h2 style={{ margin: 0 }}>
-        {played.length} line{played.length === 1 ? '' : 's'} practiced
-      </h2>
+      <p className="small muted se-line">
+        {sorted.length ? `${sorted.length} line${sorted.length === 1 ? '' : 's'} with a miss` : ''}
+        {sorted.length && rest ? ' · ' : ''}
+        {rest ? `${rest} all right` : ''}
+      </p>
       <div className="session-cards">
         {sorted.map(({ scopeId, path, missed }) => {
           const last = path[path.length - 1];
@@ -1696,9 +1730,9 @@ function SessionCards({ played, reps }: { played: { scopeId: string; path: RepMo
           return (
             <LineCard
               key={path.map((m) => m.id).join(' ')}
-              className={`panel ${missed.size ? 'missed' : 'clean'}`}
+              className="panel missed"
               eyebrow={chapter?.name ?? 'Line'}
-              title={missed.size ? <span className="warn-text">✗ Missed {[...missed].join(', ')}</span> : <span className="good-text">✓ All right</span>}
+              title={<span className="warn-text">✗ Missed {[...missed].join(', ')}</span>}
               line={line}
               color={color}
               actions={

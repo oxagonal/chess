@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { currentTrainSession, dropTrainSession, loadTrainSession, movesLeft, saveTrainSession, sessionSummary, type SavedTrainSession } from '../services/trainSession';
+import { currentTrainSession, dropTrainSession, loadTrainSession, movesLeft, saveTrainSession, type SavedTrainSession } from '../services/trainSession';
 
 /** A tab's sessionStorage (the tests run in Node). */
 class MemoryStorage {
@@ -53,17 +53,6 @@ function session(t: string, over: Partial<SavedTrainSession> = {}): SavedTrainSe
 
 beforeEach(() => {
   (globalThis as { sessionStorage?: unknown }).sessionStorage = new MemoryStorage();
-});
-
-describe('a session end in one line', () => {
-  it('says what you missed, the same moves the cards list', () => {
-    expect(sessionSummary(32, ['e4'])).toBe('32 moves, missed e4');
-    expect(sessionSummary(12, [])).toBe('12 moves, all right first time');
-    expect(sessionSummary(1, [])).toBe('1 move, all right first time');
-    expect(sessionSummary(9, ['e4', 'Nf3'])).toBe('9 moves, missed e4 and Nf3');
-    expect(sessionSummary(9, ['e4', 'Nf3', 'Bb5'])).toBe('9 moves, missed e4, Nf3 and Bb5');
-    expect(sessionSummary(20, ['e4', 'Nf3', 'Bb5', 'O-O', 'Re1'])).toBe('20 moves, missed e4, Nf3, Bb5 and 2 more');
-  });
 });
 
 describe('keeping your place in a session', () => {

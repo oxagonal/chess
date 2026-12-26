@@ -346,6 +346,9 @@ export interface PuzzleAttempt {
   level?: string;
   /** One of a block's easy first puzzles (the warm-up, before runs). */
   warmUp?: boolean;
+  /** The block it was done in (when that started), and whether that was a run: a session's end compares like with like. */
+  sitting?: number;
+  run?: boolean;
   /** Missed: why (your tap afterwards). */
   reason?: 'unseen' | 'defence' | 'calc' | 'short' | 'eval' | 'rushed';
   startedAt: number;

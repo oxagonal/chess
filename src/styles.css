@@ -595,9 +595,8 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--blue-fill
 .run-lives > span.gone { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .soft-text { color: var(--good); opacity: 0.75; }
 .breather:not(.fs-sheet) { border-left: 4px solid var(--warn); }
-.block-summary .grid3 { margin: 0; }
 .miss-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--sp-10); }
-.miss-card { display: flex; gap: var(--sp-12); align-items: flex-start; padding: var(--sp-10); border: 1px solid var(--border-soft); border-radius: var(--radius-8); background: color-mix(in srgb, var(--white) 2%, transparent); font-size: var(--fs-13); }
+.miss-card { display: flex; gap: var(--sp-12); align-items: flex-start; padding: var(--sp-10); border-radius: var(--radius-8); background: var(--panel2); font-size: var(--fs-13); }
 .miss-card .mini-board { flex: none; }
 .miss-text { gap: var(--sp-4); min-width: 0; }
 .miss-links { margin-top: auto; padding-top: var(--sp-2); }
@@ -635,7 +634,6 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--blue-fill
 .puzzle-clock { display: flex; gap: var(--sp-10); align-items: baseline; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .puzzle-clock.over > span:first-child { color: var(--warn); font-weight: var(--fw-heading); }
 .puzzle-clock.over .small { color: var(--warn); }
-.difficulty-advice { gap: var(--sp-10); align-items: center; flex-wrap: wrap; }
 /* After a miss: why (one tap), then replay the solution. */
 .miss-review { padding: var(--sp-10) var(--sp-12); }
 .reason-chips { gap: var(--sp-6); flex-wrap: wrap; align-items: center; }
@@ -894,10 +892,6 @@ button.chip:hover:not(:disabled) { background: var(--gray-40); }
 .pz-connect-text { flex: 1; min-width: 0; font-size: var(--fs-14); }
 .pz-connect > button { flex: none; }
 .pz-connect-x { padding: 0 var(--sp-8); }
-/* The end of a block on a phone: what it says scrolls, the buttons stay at the bottom; the numbers in one row. */
-.pz-summary { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6); }
-.pz-summary > .block-summary { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
-.pz-summary-actions > .btn, .pz-summary-actions > button { flex: 1 1 0; justify-content: center; min-height: 40px; }
 .pz-settings-box > summary { cursor: pointer; list-style: none; }
 .pz-settings-box > summary::-webkit-details-marker { display: none; }
 .pz-settings-box > summary::before { content: '▸ '; color: var(--muted); }
@@ -910,10 +904,6 @@ button.chip:hover:not(:disabled) { background: var(--gray-40); }
   .pz-hero > .row { flex-wrap: wrap; }
   .pz-hero > .row > .pz-hero-go { flex: 1 1 100%; }
   .pz-hero-go > .btn { flex: 1 1 0; justify-content: center; white-space: nowrap; }
-  .pz-summary-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-6); }
-  .pz-summary-stats .stat { padding: var(--sp-8) var(--sp-8) var(--sp-8); text-align: center; box-shadow: none; }
-  .pz-summary-stats .stat .v { font-size: var(--fs-18); }
-  .pz-summary-stats .stat .l { font-size: var(--fs-10); letter-spacing: .03em; line-height: 1.25; }
   .pz-mode { padding: var(--sp-12) var(--sp-16); }
 }
 .puzzle-phone { --pp-reserve: 262px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6); container-type: size; }
@@ -3765,8 +3755,6 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .wb-bar > span { display: block; height: 100%; }
 .wb-legend { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-12); font-size: var(--fs-12); color: var(--muted); }
 .wb-legend i { display: inline-block; width: 9px; height: 9px; border-radius: var(--radius-5); margin-right: var(--sp-4); }
-.wb-q { display: flex; gap: var(--sp-10); align-items: center; padding: var(--sp-10) 0; border-top: 1px solid var(--border-soft); }
-.wb-q:first-of-type { border-top: 0; }
 .wb-chip { display: inline-block; white-space: nowrap; font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); border-radius: var(--radius-5); color: var(--warn-soft); border: 1px solid var(--warn-border); background: var(--warn-bg); font-variant-numeric: tabular-nums; }
 .wb-chip.won { color: var(--accent); border-color: var(--good-border); background: var(--good-bg); }
 .wb-spark { display: block; width: 100%; height: 72px; }
@@ -3812,17 +3800,10 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .points-line.won { border-color: var(--good-border); }
 .points-line.won > span > b { color: var(--accent); }
 .points-line > .btn, .points-line > button { flex: none; }
-/* Win back: its end. */
+/* Win back: on the way to its next step. */
 .wb-today { gap: var(--sp-8); border-color: var(--good-border); background: linear-gradient(180deg, var(--good-bg), var(--panel) 85%); }
 .wb-today-kicker { color: var(--accent); font-size: var(--fs-13); }
-.wb-today-big { font-size: var(--fs-20); font-weight: var(--fw-strong); line-height: 1.3; overflow-wrap: anywhere; }
 .wb-today > .btn.wb-today-go { justify-content: center; padding: var(--sp-10) var(--sp-16); font-size: var(--fs-15); margin-top: var(--sp-4); }
-.wb-stats { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-8); }
-.wb-stat { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; padding: var(--sp-10) var(--sp-12); border-radius: var(--radius-8); background: color-mix(in srgb, var(--black) 22%, transparent); }
-.wb-stat > b { font-size: var(--fs-20); }
-/* A label over the rows under it ("Optional"). */
-.wb-q + .wb-q-label { border-top: 1px solid var(--border-soft); padding-top: var(--sp-10); }
-.wb-q-label + .wb-q { border-top: 0; padding-top: var(--sp-6); }
 /* An endgame drill's tries, reviewed (the analysis board's Review tab). */
 .endgame-review { gap: var(--sp-8); }
 .eg-tries { display: flex; gap: var(--sp-6); overflow-x: auto; scrollbar-width: none; padding-bottom: var(--sp-2); }
@@ -4108,6 +4089,34 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .fs-body > .tp-foot { margin-top: auto; }
 .pz-summary-head { font-size: var(--fs-18); }
 @media (max-width: 700px) { .pz-summary-head { font-size: var(--fs-16); } }
+/* The end of a session (components/SessionEnd): what beat your usual, in plain words with no box or color (nothing to
+   celebrate, a fact); the one thing to fix, with its button; the rest folded. */
+.se-fact { margin: 0; padding: var(--sp-8) var(--sp-4) 0; font-size: var(--fs-20); font-weight: var(--fw-heading); line-height: 1.3; text-wrap: balance; }
+.se-wait { visibility: hidden; }
+.se-fix { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-12); border-radius: var(--radius-8); background: var(--panel2); }
+.se-fix > button:not(:disabled), .se-fix > .btn { background: var(--panel3); }
+.end-count { margin: 0; padding: var(--sp-8) var(--sp-4); }
+.se-fix > .mini-board { flex: none; }
+.se-fix > .btn, .se-fix > button { flex: none; }
+.se-fix-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); overflow-wrap: anywhere; }
+.se-line { margin: 0; }
+.se-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-8); color: var(--muted); }
+.se-list b { color: var(--text); }
+.end-details > summary { display: flex; align-items: baseline; gap: var(--sp-10); padding: var(--sp-8) var(--sp-4); cursor: pointer; list-style: none; }
+.end-details > summary::-webkit-details-marker { display: none; }
+.end-details > summary > span { flex: 1; min-width: 0; }
+.end-details > summary::after { content: '›'; color: var(--muted); }
+.end-details[open] > summary::after { content: '⌄'; }
+.end-details-body { display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-8) var(--sp-4); }
+@media (min-width: 701px) { .se-sheet { max-width: 760px; } }
+@media (max-width: 700px) {
+  .se-sheet > .fs-body { gap: var(--sp-16); }
+  /* (The button under its words: beside them, a long opponent's name had three letters to a line.) */
+  .se-fix { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .se-fix > .mini-board { grid-row: 1 / span 2; }
+  .se-fix > .btn, .se-fix > button { justify-self: start; }
+  .se-fix:not(:has(> .mini-board)) > button { justify-self: end; }
+}
 /* A training session's end: the sheet (how it went, what's next today, Continue) as wide as reads well. */
 @media (min-width: 701px) { .session-end > .fs-sheet { max-width: 760px; } }
 .fb-gear-gap { flex: none; width: 32px; height: 30px; }
