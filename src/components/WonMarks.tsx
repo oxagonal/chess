@@ -32,11 +32,13 @@ export function CardMark({ card }: { card: TacticCard }) {
   return <SlipMark judgement={cardJudgement(card)} won={won} flip={flip} />;
 }
 
-/** An endgame as it stands now, and what your move in the game was. */
+/** An endgame as it stands now, and what your move in the game was: won back by its card too, if the move has one that is. */
 export function useEndgameSlip(id: string, gameId: string | undefined) {
   return useLiveQuery(async () => {
     const [now, game] = await Promise.all([db.endgames.get(id), gameId ? db.games.get(gameId) : undefined]);
-    return now?.game && { now, judgement: endgameJudgement(now, game), state: momentState(now) };
+    if (!now?.game) return undefined;
+    const card = await db.tacticCards.get(`g:${now.game.id}:${now.game.ply}`);
+    return { now, judgement: endgameJudgement(now, game), state: momentState(card) === 'won' ? ('won' as const) : momentState(now) };
   }, [id, gameId]);
 }
 

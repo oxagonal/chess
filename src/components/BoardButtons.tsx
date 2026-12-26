@@ -296,7 +296,8 @@ export function BoardBar({
 /**
  * Under a phone's board that has no move strip (an endgame drill, where you play on against the defense): the moves
  * so far in the strip's place, newest at the end; in the compact layout the small buttons at its end, as beside a
- * strip (back and forward too while watching one played), the main one nearest your thumb.
+ * strip (back and forward too while watching one played), the main one nearest your thumb. They're plain: the
+ * green one is the same button in full, at the foot of the sheet under them (ExerciseFrame's SheetMain).
  */
 export function BoardRow({
   layout,
@@ -342,7 +343,7 @@ export function BoardRow({
             )}
           </div>
           <div className="ps-strip-buttons ps-main">
-            <SlimButtons actions={list.filter((a) => !a.side)} />
+            <SlimButtons actions={list.filter((a) => !a.side).map((a) => ({ ...a, primary: false }))} />
           </div>
         </>
       )}
