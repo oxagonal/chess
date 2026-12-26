@@ -10,14 +10,14 @@ import { href } from '../router';
  * loaded afresh, the same line of text under the clock in all of them, and "Sharp" or "Blurred" for each. The last
  * screen lists the answers, for a screenshot. The setups' rules are in styles.css (`tt-1`…`tt-7`).
  */
-const SETUPS = [
-  { name: 'before today' },
-  { name: 'a solid strip behind the clock (the app now)' },
-  { name: 'the strip outside the app' },
-  { name: 'the page itself scrolls, with the strip', page: true },
-  { name: 'the page scrolls, strip a little taller', page: true },
-  { name: 'the same, nothing to scroll', page: true, short: true },
-  { name: 'the strip, and a taller page', foot: true },
+const SETUPS: { name: string; lock?: boolean; short?: boolean; foot?: boolean }[] = [
+  { name: 'scrolls in a layer', lock: true },
+  { name: 'in a layer, a solid strip behind the clock', lock: true },
+  { name: 'in a layer, the strip outside the app', lock: true },
+  { name: 'the page itself scrolls, with the strip (the app now)' },
+  { name: 'the page scrolls, strip a little taller' },
+  { name: 'the same, nothing to scroll', short: true },
+  { name: 'in a layer, the strip, and a taller page', lock: true, foot: true },
 ];
 const KEY = 'tabiya:top-test';
 
@@ -32,12 +32,12 @@ const answersNow = (): Answers => {
 
 export function TopTestPage({ route }: PageProps) {
   const n = Math.max(1, Math.floor(Number(route.query.get('n')) || 1));
-  const setup = SETUPS[n - 1] as (typeof SETUPS)[number] | undefined;
+  const setup = SETUPS.at(n - 1);
   const [answers] = useState<Answers>(() => (n === 1 ? {} : answersNow()));
   useLayoutEffect(() => {
     if (!setup) return;
     const root = document.documentElement.classList;
-    const on = [`tt-${n}`, ...(setup.page ? ['tt-page'] : [])];
+    const on = [`tt-${n}`, ...(setup.lock ? ['tt-lock'] : [])];
     root.add(...on);
     return () => root.remove(...on);
   }, [n, setup]);

@@ -198,9 +198,9 @@ function useLastPlaces(route: Route): Record<string, string> {
 }
 
 /**
- * The installed app on a phone scrolls inside its own fixed layer (styles.css), never the page under it.
- * iOS can leave the page scrolled after the screen turns (or the keyboard goes), and with the page
- * scrolled under the layer every tap lands off target: put it back after any change of size.
+ * The setups of the blur test (pages/TopTest, temporary) that scroll in a fixed layer over the page, as the installed
+ * app on a phone did until Dec 26: iOS can leave the page scrolled after the screen turns (or the keyboard goes), and
+ * with the page scrolled under the layer every tap lands off target. Put it back after any change of size.
  */
 function useNoScrollUnderLayer() {
   useEffect(() => {
@@ -287,7 +287,7 @@ export function App() {
   return (
     <div className={`app ${thumbRight ? 'thumb-right' : ''}`}>
       {/* Behind the clock on a phone. An element, not .app::before: iOS blurs the top of a home-screen app unless it
-          finds a solid fixed one there, and what it finds for a ::before is its owner (styles.css, .top-strip). */}
+          finds a solid fixed one there over a page that scrolls (styles.css, .top-strip and "iOS blurs"). */}
       <div className="top-strip" aria-hidden="true" />
       <header className="topbar">
         <a className="brand" href={href('')}>

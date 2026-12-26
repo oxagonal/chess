@@ -54,14 +54,14 @@ export function openGameToReview(id: string) {
   navigate(`games/${encodeURIComponent(id)}`);
 }
 
-/** "vs treengree, Lost". */
+/** "vs quiet.knight, Lost". */
 export function gameVs(g: Pick<StoredGame, 'userColor' | 'white' | 'black' | 'userScore'>): string {
   const opp = g.userColor === 'white' ? g.black : g.white;
   const result = g.userScore === 1 ? 'Won' : g.userScore === 0 ? 'Lost' : g.userScore === 0.5 ? 'Draw' : undefined;
   return `vs ${opp}${result ? `, ${result}` : ''}`;
 }
 
-/** "Next game to review: vs treengree, Lost →" (opens it), or that there's none left. */
+/** "Next game to review: vs quiet.knight, Lost →" (opens it), or that there's none left. */
 export function NextGameLink({ except, className = 'btn small primary' }: { except?: string; className?: string }) {
   const next = useNextGameToReview(except);
   const { gameRange } = useSettings();

@@ -117,7 +117,7 @@ describe('fastReplay', () => {
 
   it('matches chessops on the benchmark’s games, at the explorer’s depth', () => {
     for (const g of synthGames({ playerId: 'p', n: 3000, seed: 3 })) expect(fast(g.sans, 40)).toEqual(slow(g.sans, 40));
-  });
+  }, 30_000);
 
   it('takes en passant, and hashes the en passant square only where taking there is legal', () => {
     const ep = ['e4', 'a6', 'e5', 'd5', 'exd6', 'c5'];

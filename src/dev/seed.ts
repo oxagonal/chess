@@ -30,7 +30,7 @@ const DAY = 86_400_000;
 export interface Seeded {
   chapters: { qgd: string; caro: string };
   /** Games to open in the review, and where. */
-  review: { opening: { id: string; ply: number }; middlegame: { id: string; ply: number }; eight: { id: string; ply: number }; seven: { id: string; ply: number }; unreviewed: string };
+  review: { opening: { id: string; ply: number }; middlegame: { id: string; ply: number }; eight: { id: string; ply: number }; seven: { id: string; ply: number }; unreviewed: string; reviewed: string };
   /** The endgame drill (#/endgames?drill=…). */
   drill: string;
   /** A model game played through, and a chapter's (#/model/…). */
@@ -160,6 +160,7 @@ export async function seedSample(): Promise<Seeded> {
       eight: { id: eg.id, ply: endgame.eight },
       seven: { id: eg.id, ply: endgame.drill },
       unreviewed: games.find((g) => !g.reviewed)!.game.id,
+      reviewed: games.find((g) => g.reviewed)!.game.id,
     },
     drill,
     modelGames: { played: played.id, chapter: chapterGame.id },

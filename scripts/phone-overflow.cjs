@@ -12,7 +12,8 @@
  * by kind of slip), Review a game, Positional, the model
  * games, the builder's variation picker and Settings' sections. A view whose data doesn't show counts as failed too. SHOTS=<folder> saves a
  * screenshot of each. THEME=<file.css> injects that stylesheet into every page (kept last in <head>), to check a
- * proposed style before it's in src/styles.css (the show-on-real-app skill uses it).
+ * proposed style before it's in src/styles.css (the show-on-real-app skill uses it). ONLY=<words> checks just the
+ * views with data whose name has them.
  * Safari can be stricter than Chromium: anything spilling past its box here can drag the page sideways there.
  */
 const { chromium, devices } = require('playwright');
@@ -21,6 +22,8 @@ const extra = process.argv.slice(process.argv[2]?.startsWith('http') ? 3 : 2);
 const ROUTES = ['', 'study', 'repertoire', 'linesmap', 'outofbook', 'positional', 'endgames', 'puzzles', 'games', 'mistakes', 'plan', 'settings', ...extra];
 /** SHOTS=<folder>: a screenshot of each page and view there too. */
 const SHOTS = process.env.SHOTS;
+/** ONLY=<words>: just the views with data whose name has them (while fixing one). */
+const ONLY = process.env.ONLY;
 const enc = encodeURIComponent;
 
 /** What spills on the page now (run in the page). */
@@ -138,6 +141,8 @@ function views(s) {
     { name: 'Games: where your points went, the middlegame by kind of slip', go: 'games', click: '.points-fold > summary', expect: '.wb-kinds .wb-focus a.btn' },
     { name: 'Games: Review a game', go: 'games', expect: '.games-paths a.btn' },
     { name: 'Review a game: the review', click: '.games-paths .gp-row >> nth=1 >> a.btn', expect: '.ps-tabs' },
+    // (The review's end names the next game and what's next today, both long: they ran past the edge once.)
+    { name: "a reviewed game: Review, its end (what's next)", go: `games/${enc(s.review.reviewed)}`, tab: 'Review', expect: '.ps-tab:not([hidden]) .done-next .today-next' },
     { name: 'Positional', go: 'positional', expect: '[data-struct]' },
     { name: 'Positional: Find the plan', click: 'button:text-is("Find the plan")', expect: '.find-plan .find-plan-options button' },
     // (Find the plan opened the project's structure; the button opens it if not.)
@@ -191,7 +196,7 @@ if (require.main === module) (async () => {
     console.log(`${label}: ${sideways ? `SCROLLS SIDEWAYS (${res.sw}px)` : 'no sideways scroll'}${res.out.length ? `, ${res.out.length} spilling` : ''}`);
     for (const o of res.out.slice(0, 8)) console.log('    ' + o);
   };
-  for (const r of ROUTES) {
+  for (const r of ONLY ? [] : ROUTES) {
     await page.evaluate((r) => (window.location.hash = '#/' + r), r);
     await page.waitForTimeout(2500);
     await report(`#/${r}`);
@@ -200,7 +205,7 @@ if (require.main === module) (async () => {
   // The views with data. (The question about the board's buttons, which the pages above showed, answered: it
   // would cover them.)
   await page.evaluate(async () => (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true }));
-  for (const v of views(seeded)) {
+  for (const v of views(seeded).filter((v) => !ONLY || v.name.includes(ONLY))) {
     let problem = '';
     try {
       if (v.go) {
