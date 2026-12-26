@@ -28,7 +28,8 @@ How your moves are learned and reviewed.
   last due move in its branch (several due in one branch come in one line). A review has the choice on its
   screen too, as one switch beside *About this session*: **Play the whole line myself** (Skip repeats), from the
   next line on. Keys on a computer: ← → look back through the line and come back, Home and End go to its start
-  and back to where you are, h shows the move, Enter is Continue at a line's end. Whichever you pick, a move you've never learned is shown first
+  and back to where you are, h shows the move, Enter is Continue at a line's end (from the empty note box a miss opens too, which has the
+  cursor; once you've written a note, Ctrl/⌘+Enter saves it and goes on). Whichever you pick, a move you've never learned is shown first
   (then replayed from memory at the line's end), never asked cold: drilling a line you just added teaches its new
   moves. It keeps your place:
   leave it for another tab, press Back or reload, and its address picks it up where you were (End asks first

@@ -1241,7 +1241,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   const tools = holdAtEnd && (
     <PositionTools pos={viewed?.pos ?? pos} ply={view ?? pathSoFar.length} orientation={rep?.color ?? 'white'} />
   );
-  const note = noteMove && <MoveNote key={noteMove.id} id={noteMove.id} san={noteMove.san} label="(missed)" prompt compact={phone} />;
+  const note = noteMove && <MoveNote key={noteMove.id} id={noteMove.id} san={noteMove.san} label="(missed)" prompt compact={phone} onGoOn={holdAtEnd ? continueAfterLine : undefined} />;
   // The plan at the line's end: recall it, then see it (with where it was written) — or, at a line end
   // without one, write it.
   const planWhere = (p: PlanRef) => {
@@ -1361,7 +1361,7 @@ function Session({ setup }: { setup: SessionSetup }) {
       {!waiting && !feedback && <span className="muted">…</span>}
       {holdAtEnd && !phone && (
         <div className="muted small" style={{ marginTop: 6 }}>
-          {noteMove ? 'Line done. Write your note below, then Continue.' : 'Line done. Continue, or Edit line to change it.'}
+          {noteMove ? 'Line done. Write your note below, or just Continue (Enter).' : 'Line done. Continue (Enter), or Edit line to change it.'}
         </div>
       )}
       {planPanel}
@@ -1374,7 +1374,7 @@ function Session({ setup }: { setup: SessionSetup }) {
     <>
       {holdAtEnd ? (
         <>
-          <button className="primary" onClick={continueAfterLine} autoFocus={false}>
+          <button className="primary" onClick={continueAfterLine} autoFocus={false} title="Enter (after writing a note, Ctrl/⌘+Enter)">
             Continue →
           </button>
           <button onClick={editLine} title="Open this line in the builder — add, change or delete moves and notes — then continue training">
