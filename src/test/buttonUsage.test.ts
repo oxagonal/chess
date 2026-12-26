@@ -106,7 +106,9 @@ describe('counting buttons', () => {
   it('knows only the few keys that act as buttons', () => {
     expect(keyWords('Home')).toBe('Key Home');
     expect(keyWords('ArrowLeft')).toBe('Key Left');
-    for (const k of ['a', 'q', '7', ' ', 'Tab', 'Shift', 'constructor', 'toString']) expect(keyWords(k)).toBeUndefined();
+    expect(keyWords('a')).toBe('Key a');
+    expect(keyWords('G')).toBe('Key g');
+    for (const k of ['b', 'q', '7', ' ', 'Tab', 'Shift', 'constructor', 'toString']) expect(keyWords(k)).toBeUndefined();
   });
 
   it('copies the most pressed and the never pressed', () => {

@@ -105,7 +105,8 @@ export function buttonWords(text: string, page = ''): string {
   return t.length > 40 ? `${t.slice(0, 39)}…` : t;
 }
 
-/** The keys worth counting, by the name they're counted under: the ones that do what a button does (← → step, x flips). */
+/** The keys worth counting, by the name they're counted under: the ones that do what a button does (← → step, x flips,
+ *  a adds the line, g goes to the next gap, h shows the move, s the solution). */
 const KEYS: Record<string, string> = {
   ArrowLeft: 'Left',
   ArrowRight: 'Right',
@@ -116,9 +117,16 @@ const KEYS: Record<string, string> = {
   Backspace: 'Backspace',
   Enter: 'Enter',
   x: 'x',
+  a: 'a',
+  g: 'g',
+  h: 'h',
+  s: 's',
 };
 /** What a key is counted as ("Key Home"), or undefined for any other key: those are never looked at further. */
-export const keyWords = (key: string): string | undefined => (Object.hasOwn(KEYS, key) ? `Key ${KEYS[key]}` : undefined);
+export function keyWords(key: string): string | undefined {
+  const k = key.length === 1 ? key.toLowerCase() : key;
+  return Object.hasOwn(KEYS, k) ? `Key ${KEYS[k]}` : undefined;
+}
 
 export const dayKey = (t: number) => {
   const d = new Date(t);

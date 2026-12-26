@@ -33,7 +33,7 @@ Where your data lives, backups, and keeping your devices in step.
     without its ✓, *Take back*, *Add line*). Moves on the page (c4, Nf3) aren't buttons and are left out. Both also
     apply, when read, to counts already kept: what's stored isn't rewritten. A button that shows a name (a player, a
     study) says what to count it as instead, with `data-count="Edit a player"`: do the same on any new one.
-  - The keys that act as buttons (the arrows, Home, End, Backspace, Enter, x) are counted by name ("Key Home") when
+  - The keys that act as buttons (the arrows, Home, End, Backspace, Enter, x, a, g, h, s) are counted by name ("Key Home") when
     the page used them, never while you type in a box. No other key is looked at.
   - Each device counts its own and keeps them a day at a time for 60 days, in its own row of the synced settings
     table, so the list adds up your devices. The row is written quietly: pressing buttons never starts a sync of its
