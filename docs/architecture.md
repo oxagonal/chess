@@ -124,7 +124,8 @@ would plug into that viewer or a new `review` tab.
   box, Stockfish's switch, the question you're on, whose clock is running, the move you're on. The opening builder's
   own controls keep their green.
 - **Your moves are amber, theirs blue**: `--mine` and `--theirs` for names, `sideArrow` and `trailStep` in
-  `src/lib/lineTrail.ts` for arrows (pairs of equal OKLCH lightness; its test holds them to it).
+  `src/lib/lineTrail.ts` for arrows (pairs of equal OKLCH lightness; its test holds them to it). `src/lib/arrowShape.ts`
+  draws every arrow the app puts on a board (`Board`'s `arrows`), as chessground custom shapes.
 - **Use the tokens, not new hex values:** surfaces `--bg`, `--field`, `--bg2`, `--panel` to `--panel3`; hairlines `--border` and `--field-line` and button
   fills `--fill`, `--fill-hover` (white at a strength, so they show on any surface); text
   `--text`, `--muted`, `--faint`; tinted boxes and chips `--good-bg`/`--good-border`, `--bad-bg`/`--bad-border`/

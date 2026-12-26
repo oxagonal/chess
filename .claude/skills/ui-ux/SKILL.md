@@ -37,6 +37,9 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Several saved moves: each arrow's weight is how often it's played** (`sideArrows`; picked over all alike and over one
   bold move), the wide ones underneath; a puzzle's written line does the same with time, the latest move thickest. Arrows
   must stay apart where they stack ("the arrows blur together"), and light, not deep ("those ambers are too dark").
+- **Arrows: Lichess's shape, a short fade over the piece, about half see-through** (`arrowShape.ts`), "so that when two arrows
+  clash the shapes are clear". Turned down: a gap cut around the arrow on top ("distracts from the board"), rounded corners,
+  swept-back barbs and a fade along the whole arrow ("something duolingo rather than apple would do"), all blue, gray ones.
 - **The board's last move is in the mover's color, soft, in two tones** (`--board-mine-from`/`-to`, `--board-theirs-from`/`-to`):
   paler where the piece left, richer where it landed ("i like the softer last moves but want the two tones … a little more
   different"). A deep amber was turned down ("the orange highlights are too much"); keep it light. A picked-up piece takes its

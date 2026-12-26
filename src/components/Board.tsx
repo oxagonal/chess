@@ -1,4 +1,4 @@
-import { createElement, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createElement, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Chessground } from 'chessground';
 import type { Api } from 'chessground/api';
 import type { DrawBrushes, DrawShape } from 'chessground/draw';
@@ -7,6 +7,7 @@ import type { Position } from 'chessops/chess';
 import { liveQuery } from 'dexie';
 import { fenOf, isPromotion, legalDests, playUci, uciSquares, type Color } from '../lib/chess';
 import { DEFAULT_SETTINGS, getSettings } from '../db/settings';
+import { arrowSvg, squaresAway, type ArrowLook } from '../lib/arrowShape';
 import { addBoard, closePeek, onPeek, peekOn } from '../lib/boardPeek';
 import { kindOfSan, soundBetween, soundKey } from '../lib/moveSound';
 import { onPointedSquare, pointedSquare } from '../lib/pointedSquare';
@@ -42,11 +43,7 @@ export interface Arrow {
 }
 
 /** An arrow's own color (#rrggbb), opacity (0–1) and width (chessground's units: 10 is a normal arrow). */
-export interface ArrowPaint {
-  color: string;
-  opacity: number;
-  lineWidth?: number;
-}
+export type ArrowPaint = ArrowLook;
 
 /** A small tag in the corner of a square (e.g. the number of the move that lands there). */
 export interface SquareLabel {
@@ -131,6 +128,8 @@ export function Board(props: BoardProps) {
     if (played) playSound(kindOfSan(played.san), 'yours', { inMs: dragged || !boardAnimation ? 0 : LANDS_MS, key: soundKey(played.pos) });
   };
   const el = useRef<HTMLDivElement>(null);
+  // (Names the arrows' fades on the page: each board its own, as two can be on screen.)
+  const arrowId = `fade${useId().replace(/\W/g, '')}`;
   const pendingShapes = useRef<DrawShape[] | null>(null);
   const api = useRef<Api | null>(null);
   const drawn = useRef<{ fen: string; shapes: DrawShape[] } | undefined>(undefined);
@@ -240,15 +239,18 @@ export function Board(props: BoardProps) {
   // A square pointed at in a note: circled, as a right-click on it would.
   const pointed = useSyncExternalStore(onPointedSquare, pointedSquare);
   // Arrows are compared by content so re-renders with a fresh array don't touch the board.
-  const shapesKey = JSON.stringify([arrows ?? [], markSquare ?? null, circles ?? [], dragArrow, pointed ?? null]);
+  const shapesKey = JSON.stringify([orientation, arrows ?? [], markSquare ?? null, circles ?? [], dragArrow, pointed ?? null]);
   useEffect(() => {
     const cg = api.current;
     if (!cg) return;
-    const shapes: DrawShape[] = (arrows ?? []).flatMap((a) => {
+    const moves = (arrows ?? []).flatMap((a) => {
       const sq = uciSquares(a.uci);
-      const brush = a.paint ? paintBrush(cg.state.drawable.brushes, a.paint) : (a.brush ?? 'green');
-      return sq ? [{ orig: sq[0] as Key, dest: sq[1] as Key, brush }] : [];
+      return sq ? [{ from: sq[0], to: sq[1], look: a.paint ?? brushLook(cg.state.drawable.brushes, a.brush ?? 'green') }] : [];
     });
+    const shapes: DrawShape[] = moves.map(({ from, to, look }) => ({
+      orig: from as Key,
+      customSvg: { html: arrowSvg(...squaresAway(from, to, orientation), look, arrowId, moves.some((m) => m.to === to && m.from !== from)), center: 'orig' },
+    }));
     if (markSquare) shapes.push({ orig: markSquare as Key, brush: 'red' });
     for (const c of circles ?? []) shapes.push({ orig: c.square as Key, brush: c.brush ?? 'green' });
     if (pointed) shapes.push({ orig: pointed as Key, brush: 'green' });
@@ -403,12 +405,10 @@ export function Board(props: BoardProps) {
   );
 }
 
-/** A brush for an arrow's own paint, added to the board's brushes the first time it's used. */
-function paintBrush(brushes: DrawBrushes, p: ArrowPaint): string {
-  const lineWidth = p.lineWidth ?? 10;
-  const key = `paint${p.color.replace(/[^0-9a-z]/gi, '')}o${Math.round(p.opacity * 100)}w${Math.round(lineWidth * 10)}`;
-  brushes[key] ??= { key, color: p.color, opacity: p.opacity, lineWidth };
-  return key;
+/** One of chessground's brushes as an arrow's own look (as see-through as the others: lineTrail.ts). */
+function brushLook(brushes: DrawBrushes, name: string): ArrowPaint {
+  const b = brushes[name] ?? brushes.green;
+  return { color: b.color, opacity: b.opacity * 0.54, lineWidth: b.lineWidth };
 }
 
 function roleName(r: PromoRole) {

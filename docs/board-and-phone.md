@@ -90,9 +90,11 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   picker (arrows, row numbers and names), the line you write in a puzzle, the move training shows you, and the prep a
   game left. The two are equally light at every step (OKLCH), so neither side stands out. With several saved
   moves each arrow's weight is how often it's played: thick for the commonest, thin for the rarest (their moves by the
-  explorer's games, asked for one position at a time below your goal, yours by the shares you've set; alike and
-  see-through when that isn't known). The wide ones are underneath, so two on top of each other (e6 and e5) still show
-  as two. In lists, your move's name is amber and theirs light blue. Green and red on a board stay verdicts: the best move, the right answer, a mistake.
+  explorer's games, asked for one position at a time below your goal, yours by the shares you've set; alike when
+  that isn't known), the wide ones underneath. In lists, your move's name is amber and theirs light blue. Green and red on a board stay verdicts: the best move, the right answer, a mistake.
+- **Arrows the app draws** have Lichess's shape (sharp, with square barbs) and a short fade where they start: clear in the
+  middle of the piece, so it stays easy to see, and in full by the edge of its square. They're about half see-through, so
+  where two lie on each other (e6 and e5, Be3 and Bf4) both shapes show. Arrows you draw yourself are Lichess's own.
 - **The last move**'s two squares are in the color of whoever moved, softer than the arrows: paler where the piece left,
   richer where it landed. Your side is the one at the bottom, and stays yours when you flip the board. A picked-up piece's
   square is its side's color too.

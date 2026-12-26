@@ -1,17 +1,19 @@
 /**
  * A written line's arrows as a trail (puzzles, "Write the line first"): each move a step along a color
- * gradient, the latest at the bright end and the thickest, so the eye lands on the end of the line. Your moves are
+ * gradient, the latest at the bright end, the thickest and the least see-through, so the eye lands on the end of the line. Your moves are
  * amber and theirs blue, on every board; each hue turns a little as it lightens, and at the same step the two are
  * equally light (OKLCH), so neither side stands out. The bright end is also the lighter one, so the trail reads without
  * telling hues apart. Both sides follow it by their place in the line. The move numbers' tags take the arrow's hue,
  * dark enough for white text. `sideArrow` and `sideArrows` are the same two colors for saved moves (the builder,
- * training, where a game left your prep), several of them weighed by how often each is played.
+ * training, where a game left your prep), several of them weighed by how often each is played. All of them are about
+ * half see-through: at half, two arrows on top of each other differ the most from each alone, so both shapes show
+ * (arrowShape.ts draws them).
  * Pure: colors and weights only.
  */
 
 export type TrailSide = 'mine' | 'theirs';
 
-/** How a step is drawn: its arrow (chessground's units: width 10 is a normal arrow) and its number's tag. */
+/** How a step is drawn: its arrow (as arrowShape.ts takes it: width 10 is a normal arrow) and its number's tag. */
 export interface TrailStep {
   arrow: { color: string; opacity: number; lineWidth: number };
   /** The number's tag background (a CSS color; the number on it is white). */
@@ -20,23 +22,27 @@ export interface TrailStep {
 
 /** Each side's gradient: [oldest, latest]. */
 const RAMP: Record<TrailSide, [string, string]> = {
-  mine: ['#bb6e19', '#e79d19'],
-  theirs: ['#437fe5', '#69b3fe'],
+  mine: ['#b06215', '#d78707'],
+  theirs: ['#3873de', '#439ffa'],
 };
-/** The width of a written line's oldest arrows, and of its latest. */
-const TRAIL_WIDTH = [7, 13];
+/** The width of an arrow with the least weight (a line's oldest move, the rarest of several) and with the most. */
+const WIDTH = [5.5, 11.5];
+/** And how much of it shows (0–1). */
+const OPACITY = [0.44, 0.54];
+/** `t` of the way (0–1) from the least weight to the most. */
+const weigh = (t: number) => ({ opacity: OPACITY[0] + (OPACITY[1] - OPACITY[0]) * t, lineWidth: WIDTH[0] + (WIDTH[1] - WIDTH[0]) * t });
 /** A move of yours or theirs on its own: about the middle of its gradient. */
-const SIDE: Record<TrailSide, string> = { mine: '#cd821a', theirs: '#4397f7' };
+const SIDE: Record<TrailSide, string> = { mine: '#c77815', theirs: '#3a8df5' };
 
 /** An arrow for a move of yours (or theirs) that isn't a step of a line being written. */
-export const sideArrow = (mine: boolean): TrailStep['arrow'] => ({ color: SIDE[mine ? 'mine' : 'theirs'], opacity: 1, lineWidth: 10 });
+export const sideArrow = (mine: boolean): TrailStep['arrow'] => ({ color: SIDE[mine ? 'mine' : 'theirs'], opacity: OPACITY[1], lineWidth: 10 });
 /** The picker's number on the chosen move's square: its side's color, dark enough for white text. */
 export const sideTag = (mine: boolean): string => (mine ? '#ab6900' : '#307bd0');
 
 /**
  * Every move you have here, as arrows weighed by how often each is played (`shares`, 0–1, beside the moves): the
- * commonest thick and full, the rarest thin and faint, the wide ones underneath so two on top of each other (e6 and e5,
- * Be3 and Bf4) both show. Not knowing how often, they're all alike and see-through: where two cross is darker.
+ * commonest thick, the rarest thin and a little fainter, the wide ones underneath so two on top of each other (e6 and e5,
+ * Be3 and Bf4) both show. Not knowing how often, they're all alike.
  */
 export function sideArrows<T extends { uci: string; mine: boolean }>(moves: readonly T[], shares?: readonly (number | undefined)[]): { uci: string; paint: TrailStep['arrow'] }[] {
   if (moves.length < 2) return moves.map((m) => ({ uci: m.uci, paint: sideArrow(m.mine) }));
@@ -45,7 +51,7 @@ export function sideArrows<T extends { uci: string; mine: boolean }>(moves: read
     .map((m, i) => {
       // (By the square root, so a move played a tenth as often is still a third of the way up.)
       const t = Math.sqrt((shares?.[i] ?? 0) / most);
-      return { uci: m.uci, paint: { ...sideArrow(m.mine), ...(most ? { opacity: 0.55 + 0.45 * t, lineWidth: 6 + 9 * t } : { opacity: 0.7, lineWidth: 14 }) } };
+      return { uci: m.uci, paint: { ...sideArrow(m.mine), ...(most ? weigh(t) : { opacity: 0.5, lineWidth: 10 }) } };
     })
     .sort((a, b) => b.paint.lineWidth - a.paint.lineWidth);
 }
@@ -73,7 +79,7 @@ export function trailStep(i: number, n: number, side: TrailSide): TrailStep {
   const back = trailFade(i, n);
   const color = ramp(latest, oldest, back);
   const [l, c, h] = oklch(color);
-  return { arrow: { color, opacity: 1, lineWidth: TRAIL_WIDTH[1] + (TRAIL_WIDTH[0] - TRAIL_WIDTH[1]) * back }, label: hex(Math.min(l, LABEL_LIGHTNESS), c, h) };
+  return { arrow: { color, ...weigh(1 - back) }, label: hex(Math.min(l, LABEL_LIGHTNESS), c, h) };
 }
 
 /** Two #rrggbb colors mixed through OKLCH (the hue the short way round): t = 0 is `a`, 1 is `b`. */

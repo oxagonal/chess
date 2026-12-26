@@ -13,17 +13,20 @@ const light = (hex: string) => rgb(hex).reduce((a, b) => a + b) / 3;
 const near = (a: string, b: string) => rgb(a).every((x, k) => Math.abs(x - rgb(b)[k]) <= 2);
 
 describe("a written line's arrows as a color trail", () => {
-  it('the latest move is at the bright end, the oldest at the deep end; every arrow fully drawn, thicker toward the latest', () => {
-    expect(near(trailStep(7, 8, 'mine').arrow.color, '#e79d19')).toBe(true);
-    expect(near(trailStep(0, 8, 'mine').arrow.color, '#bb6e19')).toBe(true);
-    expect(near(trailStep(7, 8, 'theirs').arrow.color, '#69b3fe')).toBe(true);
-    expect(near(trailStep(0, 8, 'theirs').arrow.color, '#437fe5')).toBe(true);
+  it('the latest move is at the bright end, the oldest at the deep end; thicker and a little stronger toward the latest, all see-through', () => {
+    expect(near(trailStep(7, 8, 'mine').arrow.color, '#d78707')).toBe(true);
+    expect(near(trailStep(0, 8, 'mine').arrow.color, '#b06215')).toBe(true);
+    expect(near(trailStep(7, 8, 'theirs').arrow.color, '#439ffa')).toBe(true);
+    expect(near(trailStep(0, 8, 'theirs').arrow.color, '#3873de')).toBe(true);
     const widths = Array.from({ length: 8 }, (_, i) => trailStep(i, 8, 'mine').arrow);
-    expect(widths.every((w) => w.opacity === 1)).toBe(true);
-    expect([widths[0].lineWidth, widths[7].lineWidth]).toEqual([7, 13]);
-    for (let i = 1; i < 8; i++) expect(widths[i].lineWidth).toBeGreaterThan(widths[i - 1].lineWidth);
+    expect(widths.every((w) => w.opacity > 0.4 && w.opacity < 0.6)).toBe(true);
+    expect([widths[0].lineWidth, widths[7].lineWidth]).toEqual([5.5, 11.5]);
+    for (let i = 1; i < 8; i++) {
+      expect(widths[i].lineWidth).toBeGreaterThan(widths[i - 1].lineWidth);
+      expect(widths[i].opacity).toBeGreaterThan(widths[i - 1].opacity);
+    }
     // A single move is the latest.
-    expect(near(trailStep(0, 1, 'mine').arrow.color, '#e79d19')).toBe(true);
+    expect(near(trailStep(0, 1, 'mine').arrow.color, '#d78707')).toBe(true);
   });
 
   it('the colors move step by step toward the latest, lighter as they go, for both sides', () => {
@@ -43,19 +46,27 @@ describe("a written line's arrows as a color trail", () => {
   it('several moves at once weigh by how often each is played, the wide ones underneath', () => {
     const moves = [{ uci: 'e7e5', mine: false }, { uci: 'e7e6', mine: false }, { uci: 'g8f6', mine: false }];
     const [first, ...rest] = sideArrows(moves, [0.09, 0.36, 0.04]);
-    expect(first).toEqual({ uci: 'e7e6', paint: { color: sideArrow(false).color, opacity: 1, lineWidth: 15 } });
+    expect(first).toEqual({ uci: 'e7e6', paint: { color: sideArrow(false).color, opacity: 0.54, lineWidth: 11.5 } });
     expect(rest.map((a) => a.uci)).toEqual(['e7e5', 'g8f6']);
-    expect(rest[0].paint).toMatchObject({ opacity: 0.775, lineWidth: 10.5 });
+    expect(rest[0].paint).toMatchObject({ opacity: 0.49, lineWidth: 8.5 });
     expect(rest[1].paint.lineWidth).toBeLessThan(rest[0].paint.lineWidth);
     // One nobody plays, or not known, still shows.
-    expect(sideArrows(moves, [0.09, 0.36, undefined])[2].paint).toMatchObject({ opacity: 0.55, lineWidth: 6 });
+    expect(sideArrows(moves, [0.09, 0.36, undefined])[2].paint).toMatchObject({ opacity: 0.44, lineWidth: 5.5 });
   });
 
-  it('not knowing how often: all alike and see-through, so stacked ones stay apart; one alone is solid', () => {
+  it('not knowing how often: all alike; one alone is an arrow of its side', () => {
     const two = sideArrows([{ uci: 'e7e6', mine: false }, { uci: 'e7e5', mine: false }]);
     expect(two.map((a) => a.uci)).toEqual(['e7e6', 'e7e5']);
-    for (const a of two) expect(a.paint).toMatchObject({ color: sideArrow(false).color, opacity: 0.7, lineWidth: 14 });
+    for (const a of two) expect(a.paint).toMatchObject({ color: sideArrow(false).color, opacity: 0.5, lineWidth: 10 });
     expect(sideArrows([{ uci: 'e2e4', mine: true }], [0.2])[0].paint).toEqual(sideArrow(true));
+  });
+
+  it('two on top of each other show both shapes: twice over is clearly stronger than once', () => {
+    // (Seen through to the board: once 1 - a, twice (1 - a)². The difference is largest at half.)
+    for (const paint of [sideArrow(true), trailStep(0, 6, 'mine').arrow, trailStep(5, 6, 'theirs').arrow]) {
+      const through = 1 - paint.opacity;
+      expect(through - through ** 2).toBeGreaterThan(0.24);
+    }
   });
 
   it('a short line moves gently; a long one never runs out of steps, and its end stays distinct', () => {

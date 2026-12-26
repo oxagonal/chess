@@ -608,6 +608,8 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--picked) 7
 .board-wrap.flash-bad { box-shadow: 0 0 0 4px var(--bad), var(--shadow-raised); }
 .board-wrap.flash-hint { box-shadow: 0 0 0 4px var(--warn), var(--shadow-raised); }
 .cg-wrap coords { font-size: var(--fs-10); font-weight: var(--fw-heading); }
+/* The app's own arrows (arrowShape.ts): over the pieces and under one that's moving, like the arrows you draw. */
+.cg-wrap .cg-custom-svgs { z-index: 2; }
 /* Each label in its own square's corner, at any board size: chessground moves the ranks up a fixed 20px and the files
    24px across, a whole square off on the small board you type beside. */
 .cg-wrap { container-type: inline-size; }

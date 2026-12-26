@@ -1798,7 +1798,7 @@ export function Builder({
   const arrows: Arrow[] = zen
     ? []
     : pickerOpen
-      ? branch.map((c, i) => ({ uci: c.uci, paint: { ...sideArrow(c.mine), opacity: i === chosen ? 0.95 : 0.42, lineWidth: i === chosen ? 15 : 7 } }))
+      ? branch.map((c, i) => ({ uci: c.uci, paint: { ...sideArrow(c.mine), opacity: i === chosen ? 0.6 : 0.32, lineWidth: i === chosen ? 12 : 6 } }))
       : sideArrows(children, childShares);
   const pickerLabels = pickerOpen ? numberLabels(branch.slice(0, 9).map((c) => c.uci), chosen, !!branch[0]?.mine) : undefined;
   // (Not on the starting position: there's nothing to come back to.)
