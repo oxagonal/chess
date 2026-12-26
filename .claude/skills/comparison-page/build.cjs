@@ -157,6 +157,8 @@ ul{max-width:74ch;padding-left:20px}
 .fig.narrow{max-width:620px}
 .fig.phone{max-width:320px}
 .side{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 16px;align-items:start}
+/* (Four go two by two, not three and one.) */
+.side:has(> :nth-child(4):last-child){grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr))}
 .fig img,.fig video{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);background:#111}
 figcaption{font-size:14px;color:var(--muted);margin-top:6px;max-width:84ch}
 .done{display:inline-block;font-size:13px;font-weight:600;color:var(--green);border:1px solid var(--green);border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:middle}
