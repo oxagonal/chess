@@ -1,6 +1,7 @@
 import { parsePgn, parseComment } from 'chessops/pgn';
 import type { StoredGame } from '../types';
 import { START_FEN } from '../chess';
+import { COPY_OLD_MS, madeAt, readMonthGame, splitMonth, uuidOf } from '../chesscomPgn';
 import { HttpError, normalizeTimeClass, scoreFor, type ImportOptions } from './common';
 
 interface ChessComPlayer {
@@ -90,22 +91,48 @@ export function archiveMonthIndex(url: string): number {
   return m ? Number(m[1]) * 12 + Number(m[2]) - 1 : 0;
 }
 
-async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
+async function get(url: string, signal?: AbortSignal): Promise<Response> {
   const res = await fetch(url, { signal });
   if (res.status === 404) throw new HttpError(404, 'Chess.com user not found');
   if (res.status === 429) throw new HttpError(429, 'Chess.com rate limit hit — wait a minute and try again');
   if (!res.ok) throw new HttpError(res.status, `Chess.com returned HTTP ${res.status}`);
-  return (await res.json()) as T;
+  return res;
+}
+const getJson = async <T>(url: string, signal?: AbortSignal): Promise<T> => (await get(url, signal)).json() as Promise<T>;
+
+/**
+ * This month's games. With `latest`, a list that isn't new is filled in from the month's PGN download, a copy Chess.com
+ * makes at another time (lib/chesscomPgn): a game can be missing from the list for hours.
+ */
+async function thisMonth(url: string, opts: ImportOptions): Promise<ChessComGameJson[]> {
+  const at = `?at=${Date.now()}`; // (past the browser's own copy; Chess.com's servers no longer look at it)
+  const res = await get(url + at, opts.signal);
+  let made = madeAt(res.headers);
+  const { games } = (await res.json()) as { games: ChessComGameJson[] };
+  if (!opts.latest || made === undefined) return games;
+  if (Date.now() - made > COPY_OLD_MS) {
+    try {
+      const other = await get(`${url}/pgn${at}`, opts.signal);
+      made = Math.max(made, madeAt(other.headers) ?? 0);
+      const have = new Set(games.map((g) => g.uuid));
+      for (const text of splitMonth(await other.text())) if (!have.has(uuidOf(text))) games.push(...[readMonthGame(text)].filter((g) => !!g));
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') throw e;
+      // (The list on its own, then: as good as it was before.)
+    }
+  }
+  opts.onListed?.(made);
+  return games;
 }
 
 export async function importChessCom(opts: ImportOptions): Promise<number> {
   const user = encodeURIComponent(opts.username.toLowerCase());
   opts.onProgress?.({ phase: 'Listing Chess.com archives…', games: 0 });
-  // This month's games (and the list of months, which gains one when a month starts) asked for as
-  // they are now: Chess.com's CDN serves a copy that can be minutes old, so the game you just
-  // finished — the one the Home tilt flag needs — could be missing. Past months are fine from it.
-  const fresh = (url: string) => `${url}?at=${Date.now()}`;
-  const { archives } = await getJson<{ archives: string[] }>(fresh(`https://api.chess.com/pub/player/${user}/games/archives`), opts.signal);
+  const { archives } = await getJson<{ archives: string[] }>(`https://api.chess.com/pub/player/${user}/games/archives?at=${Date.now()}`, opts.signal);
+  // (The list of months is a copy too: a month that has just started may not be in it yet.)
+  const now = new Date();
+  const thisOne = `https://api.chess.com/pub/player/${user}/games/${now.getUTCFullYear()}/${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+  if (opts.latest && archives.length && !archives.some((u) => archiveMonthIndex(u) === archiveMonthIndex(thisOne))) archives.push(thisOne);
   const monthIdx = (at: number) => new Date(at).getUTCFullYear() * 12 + new Date(at).getUTCMonth();
   const sinceIdx = monthIdx(opts.since);
   const untilIdx = opts.until === undefined ? Infinity : monthIdx(opts.until);
@@ -120,7 +147,12 @@ export async function importChessCom(opts: ImportOptions): Promise<number> {
     const label = months[i].match(/(\d{4}\/\d{2})\/?$/)?.[1] ?? months[i];
     opts.onProgress?.({ phase: 'Downloading Chess.com games', games: count, detail: `month ${i + 1}/${months.length} (${label})` });
     const current = archiveMonthIndex(months[i]) >= monthIdx(Date.now());
-    const { games } = await getJson<{ games: ChessComGameJson[] }>(current ? fresh(months[i]) : months[i], opts.signal);
+    const games = current
+      ? await thisMonth(months[i], opts).catch((e) => {
+          if (months[i] === thisOne && (e as HttpError).status === 404) return []; // (no games in it yet)
+          throw e;
+        })
+      : (await getJson<{ games: ChessComGameJson[] }>(months[i], opts.signal)).games;
     const parsed = games
       .map((g) => parseChessComGame(g, opts.username))
       .filter((g): g is StoredGame => !!g && g.playedAt >= opts.since && (opts.until === undefined || g.playedAt <= opts.until) && wanted.has(g.timeClass as never))

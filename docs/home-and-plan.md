@@ -202,9 +202,9 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   then, if you keep playing, the running total since (won 4, lost 8 and 40 points down) at most every half
   hour, not after every game; the rule saying stop again within those two hours is the same stop (on an
   iPhone, from Tabiya on the Home Screen). Daily games don't count toward a
-  session. It asks Chess.com for your games as they are right now: the plain address is served from a copy
-  that can be 3–4 minutes old, long enough to start the next game before a notice arrives; asked fresh, a
-  game shows up about 10 seconds after it ends. It can't quietly stop: each look books the next one before it starts, it reads only the newest end
+  session. Chess.com hands out a copy of your games until it makes a new one, so a notice about a Chess.com game can
+  come minutes late, sometimes more (until December 2026 there was a way to ask for them as they were right then).
+  The watcher reads both copies Chess.com keeps, the month's list and its PGN download, and goes by the newer. It can't quietly stop: each look books the next one before it starts, it reads only the newest end
   of Chess.com's month of games (a busy month runs to 5 MB, and reading all of it every minute could be cut
   off by Cloudflare's limits), and when a phone drops its notifications the watcher keeps a note of it. Each
   time Tabiya opens it asks the watcher how it's doing, starts it again if it stopped looking, hands it a

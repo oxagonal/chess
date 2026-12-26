@@ -7,6 +7,7 @@
  * Runs on Cloudflare (worker/index.ts); `fetcher` is swappable for tests.
  */
 import { normalRule, pointsLost, ruleText, sessionText, stopCheck, stopText, stopWords, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
+import { COPY_OLD_MS, madeAt, readMonthGame, splitMonth, type PgnMonthGame } from '../lib/chesscomPgn';
 
 const UA = 'Tabiya stop check (+https://chess.oxagon.workers.dev)';
 /** How far back to look: a session ends after STILL_PLAYING without a game, and sessions run long. */
@@ -214,6 +215,38 @@ export function newestGames(text: string, since: number): ChesscomGame[] | undef
   return out.reverse();
 }
 
+/** The first games of a month's PGN download, the newest first, back to `since`: no more of it is read than that. */
+export async function newestOfPgn(res: Response, since: number, max = TAIL_BYTES): Promise<PgnMonthGame[]> {
+  const reader = res.body?.getReader();
+  const decoder = new TextDecoder();
+  let text = reader ? '' : await res.text();
+  let done = !reader;
+  const out: PgnMonthGame[] = [];
+  for (let read = 0; ; ) {
+    if (!done) {
+      const next = await reader!.read();
+      done = next.done;
+      if (next.value) text += decoder.decode(next.value, { stream: true });
+    }
+    // (The last game in hand may be cut short; it's read once the next one starts, or at the end.)
+    const games = splitMonth(text);
+    const whole = done ? games.length : games.length - 1;
+    for (; read < whole; read++) {
+      const g = readMonthGame(games[read]);
+      if (!g) continue;
+      if (g.end_time * 1000 < since) {
+        await reader?.cancel().catch(() => undefined);
+        return out;
+      }
+      out.push(g);
+    }
+    if (done || text.length > max) {
+      if (!done) await reader?.cancel().catch(() => undefined);
+      return out;
+    }
+  }
+}
+
 /** Your latest Chess.com games (this month's archive, and last month's just after it turns). */
 export async function chesscomGames(user: string, now: number, fetcher: Fetcher = fetch): Promise<SessionGame[]> {
   const d = new Date(now);
@@ -225,10 +258,9 @@ export async function chesscomGames(user: string, now: number, fetcher: Fetcher 
   const name = user.toLowerCase();
   const out: SessionGame[] = [];
   for (const [y, m] of months) {
-    // A query string of its own each time: Chess.com's CDN keeps a copy of the archive for minutes
-    // (served 3–4 minutes old though it says max-age=5), so a game you just finished could stay
-    // missing that long — long enough to start the next one. Without one, the copy; with one, the
-    // archive as it is now.
+    // Chess.com hands out a copy of the archive until it makes a new one, so a game you just finished can be missing
+    // for a good while. (A query string of its own each time used to get the archive as it was right then; not since
+    // December 2026.) An old one is filled in from the month's PGN download, a copy made at another time.
     const url = `https://api.chess.com/pub/player/${encodeURIComponent(name)}/games/${y}/${String(m).padStart(2, '0')}?at=${now}`;
     const res = await fetcher(url, { headers: { 'User-Agent': UA } });
     if (res.status === 404) continue;
@@ -237,6 +269,12 @@ export async function chesscomGames(user: string, now: number, fetcher: Fetcher 
     let games = newestGames(text, now - LOOK_BACK);
     // Not laid out as expected: the whole month, the slow way.
     if (!games) games = ((cut ? await (await fetcher(url, { headers: { 'User-Agent': UA } })).json() : JSON.parse(text)) as { games?: ChesscomGame[] }).games ?? [];
+    const made = madeAt(res.headers);
+    if (made !== undefined && now - made > COPY_OLD_MS) {
+      const other = await fetcher(url.replace('?', '/pgn?'), { headers: { 'User-Agent': UA } }).catch(() => undefined);
+      const have = new Set(games.map((g) => g.end_time));
+      if (other?.ok) games.push(...(await newestOfPgn(other, now - LOOK_BACK)).filter((g) => !have.has(g.end_time)));
+    }
     for (const g of games) {
       const at = g.end_time * 1000;
       if (now - at > LOOK_BACK || (g.rules && g.rules !== 'chess') || g.time_class === 'daily') continue;
