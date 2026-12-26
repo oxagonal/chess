@@ -1,5 +1,5 @@
 /*
- * Phone check (a standing rule, see CLAUDE.md): at 390x844 no page may scroll sideways, and nothing may spill
+ * Phone check (a standing rule, see CLAUDE.md; a board's labels in their own squares too): at 390x844 no page may scroll sideways, and nothing may spill
  * out of its box. Needs the dev server (npm run dev) and Playwright's Chromium (preinstalled in Claude's cloud
  * sessions):  node scripts/phone-overflow.cjs [baseUrl] [route ...]
  *
@@ -103,6 +103,23 @@ function measure() {
       // (…or a grandchild's few pixels of such a bleed.)
       if (el.scrollWidth - el.clientWidth <= 6 && rc.left + el.scrollWidth <= W + 1) continue;
       out.push(`spills: ${name(el)} ${el.clientWidth} < ${el.scrollWidth}${kid && kid[1] > right + 1 ? ` (${name(kid[0])} ends ${Math.round(kid[1] - right)}px past it)` : ' (its text runs past it)'}`);
+    }
+  }
+  // Every board's labels, each in its own rank or file (on a small board they were a whole square off).
+  for (const wrap of document.querySelectorAll('.cg-wrap')) {
+    const b = wrap.querySelector('cg-board')?.getBoundingClientRect();
+    if (!b?.width) continue;
+    for (const [set, up] of [['ranks', true], ['files', false]]) {
+      const labels = [...wrap.querySelectorAll(`coords.${set} coord`)];
+      const black = !!wrap.querySelector(`coords.${set}.black`);
+      labels.forEach((el, i) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const r = text.getBoundingClientRect();
+        const at = up ? (r.top + r.height / 2 - b.top) / (b.height / 8) : (r.left + r.width / 2 - b.left) / (b.width / 8);
+        const own = up === black ? i : 7 - i;
+        if (Math.floor(at) !== own) out.push(`label ${el.textContent} is on square ${at.toFixed(1)} from the ${up ? 'top' : 'left'}, not ${own}`);
+      });
     }
   }
   return { W, sw, out };
