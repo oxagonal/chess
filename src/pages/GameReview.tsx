@@ -884,7 +884,11 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const nextMoment = (activeMoment && notDone.find((m) => m.ply > activeMoment.ply)) ?? notDone[0];
   // The end of the review: "Done reviewing", then the next game to review. (The green one, unless the computer's
   // review is still to start or carry on: that's the next step then.)
-  const finish = <DoneReviewing game={game} plain={!doneReview && !reviewRun.progress} />;
+  const reviewWaits = !doneReview && !reviewRun.progress;
+  const finish = <DoneReviewing game={game} plain={reviewWaits} />;
+  // The quick review's copy is plain while a moment's questions have the green one ("Next question", or this same
+  // button after the last moment).
+  const whysLead = !!activeMoment && !finding && whysClosed !== activeMoment.ply && (phone || !nextMoment);
   const findFirst = finding && activeMoment && (
     <div className="whys col find-first">
       <LookAhead at={keyOf(replay.positions[activeMoment.ply])} />
@@ -986,7 +990,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       visited={visitedRef.current.plies}
       takeaway={!!game.takeaways?.trim() || Object.values(game.thinking ?? {}).some((t) => !t.dropped && !!t.next?.trim())}
       done={!!game.reviewedAt}
-      finish={finish}
+      finish={<DoneReviewing game={game} plain={reviewWaits || whysLead} />}
       onGo={goTo}
     />
   );

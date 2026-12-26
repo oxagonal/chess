@@ -47,6 +47,8 @@ function more(s) {
     { name: 'Learn openings', go: 'train?rep=all&mode=learn', expect: '.cg-wrap' },
     { name: 'a game not reviewed yet', go: `games/${enc(s.review.unreviewed)}`, expect: '.cg-wrap' },
     { name: 'review, on a computer', go: `games/${enc(s.review.middlegame.id)}?ply=36`, expect: '.cg-wrap' },
+    { name: 'review: a moment’s questions, on a phone', only: 'phone', go: `games/${enc(s.review.middlegame.id)}?ply=30`, tab: 'Review', clickIf: '.find-first button:text-is("Show it")', expect: '.whys-foot .next-step' },
+    { name: 'review: a moment’s questions, on a computer', only: 'computer', go: `games/${enc(s.review.middlegame.id)}?ply=30`, clickIf: '.find-first button:text-is("Show it")', expect: '.whys-field' },
     { name: 'Tactics: all, a block', go: 'puzzles?go=all&as=block', expect: '.cg-wrap' },
     { name: 'Tactics: all, a run', go: 'puzzles?go=all&as=run', expect: '.cg-wrap' },
     { name: 'Positional test', go: 'positional/test', expect: 'main' },

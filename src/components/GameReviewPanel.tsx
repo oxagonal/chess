@@ -345,11 +345,12 @@ function TacticRow({ t, san, prev, pos, yours, active, onJump }: { t: MissedTact
   );
 }
 
-/** White's win chance across the game; click to jump. Marks the swings and where you left prep (WinChanceGraph). */
+/** White's win chance across the game; click to jump. Marks the swings, where you left prep (green, as prep is in the
+ * moves) and where you are (the blue of the move you're on). (WinChanceGraph) */
 function EvalGraph({ review, cursor, onJump, prepPly }: { review: GameReview; cursor: number; onJump: (ply: number) => void; prepPly?: number }) {
   const marks = swings(review)
     .filter((s) => s.judgement === 'blunder' || s.judgement === 'mistake')
     .map((s) => ({ ply: s.ply, color: s.judgement === 'blunder' ? 'var(--bad)' : 'var(--warn)' }));
-  const lines = [...(prepPly !== undefined ? [{ at: prepPly, color: 'var(--accent2)' }] : []), { at: cursor, color: 'var(--accent)' }];
+  const lines = [...(prepPly !== undefined ? [{ at: prepPly, color: 'var(--mine)' }] : []), { at: cursor, color: 'var(--move-on)' }];
   return <WinChanceGraph evals={review.evals} onJump={onJump} marks={marks} lines={lines} label="White's win chance through the game (up: White better). Click to go to a move." />;
 }

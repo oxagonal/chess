@@ -234,7 +234,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   tab bar drops the room it otherwise leaves for the home indicator (`src/lib/screenFit.ts`). The line with the version
   at the foot of Settings says how much of the screen the app has.
 - **The move you're on** is solid blue in every list of moves, with a blue line under it in a phone's move strip:
-  solid green is for the one button to press next.
+  solid green is for the one button to press next. A game review's win-chance graph has the same blue line where you
+  are, and a green one where your prep ended.
 
 - **Keys** (a computer): the board screens share them, the same key doing the same thing wherever it works: ← →
   step (in the builder → at a branch opens the variation picker: ↑↓ choose, → or Enter play, 1–9 a row, ← or Esc
