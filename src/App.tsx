@@ -66,6 +66,7 @@ const PositionalPage = page(() => import('./pages/Positional'), 'PositionalPage'
 const ModelLibraryPage = page(() => import('./pages/ModelLibrary'), 'ModelLibraryPage');
 const LinesMapPage = page(() => import('./pages/LinesMapPage'), 'LinesMapPage');
 const StudyPage = page(() => import('./pages/Study'), 'StudyPage');
+const TopTestPage = page(() => import('./pages/TopTest'), 'TopTestPage');
 
 /** Fetches every page's chunk once the first page has had time to show (and the page is idle). */
 function usePreloadPages() {
@@ -126,6 +127,8 @@ const TABS: Tab[] = [
   // Your training time against the 1/3 rule, and your week's plan.
   { path: 'plan', label: 'Plan', page: PlanPage },
   { path: 'settings', label: 'Settings', page: SettingsPage },
+  // Which setup keeps iOS from blurring the top of the home-screen app (temporary; from the foot of Settings).
+  { path: 'toptest', label: 'Top of the screen', page: TopTestPage, under: 'settings' },
 ];
 
 /**
@@ -283,6 +286,9 @@ export function App() {
 
   return (
     <div className={`app ${thumbRight ? 'thumb-right' : ''}`}>
+      {/* Behind the clock on a phone. An element, not .app::before: iOS blurs the top of a home-screen app unless it
+          finds a solid fixed one there, and what it finds for a ::before is its owner (styles.css, .top-strip). */}
+      <div className="top-strip" aria-hidden="true" />
       <header className="topbar">
         <a className="brand" href={href('')}>
           <BrandMark /> Tabiya

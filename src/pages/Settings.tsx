@@ -475,7 +475,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
         </>
       )}
       {/* (About, with the version, is in Data: the version is at the foot of every section all the same.) */}
-      {!shown('data') && <p className="muted small settings-version">Version {__BUILD_COMMIT__}{screenNote() && ` · app ${screenNote()}`}</p>}
+      {!shown('data') && <p className="muted small settings-version">Version {__BUILD_COMMIT__}{screenNote() && <> · app {screenNote()} · <a href={href('toptest')}>blur test</a></>}</p>}
     </div>
   );
 }

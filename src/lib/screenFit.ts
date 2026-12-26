@@ -4,8 +4,9 @@
  * then floats: the strip, plus the room the bar keeps for the home indicator, which is in the strip already. So
  * where the strip is, that room goes (`foot-short`).
  *
- * Not tried again: a page made taller than the screen does fill the strip, but iOS then blurs the top of the app
- * under the status bar (seen on an iPhone, Dec 25), which is worse. An icon added again has no strip.
+ * Making the page taller than the screen (`min(100lvh, 100% + the status bar)`) was tried for the strip and taken out
+ * again when the top was blurred. The blur was there before it, though (it came with the icon added again on Dec 25), so
+ * it may still be the way to fill the strip: pages/TopTest asks an iPhone.
  */
 
 /** The strip's height: how much shorter than the screen the app is, when that's the status bar's height; else 0. */

@@ -173,6 +173,7 @@ code { background: var(--panel2); padding: 1px var(--sp-4); border-radius: var(-
 
 /* ---------- shell ---------- */
 .app { display: flex; flex-direction: column; min-height: 100%; }
+.top-strip { display: none; }
 .topbar {
   display: flex; align-items: center; gap: var(--sp-4);
   /* Installed on an iPad (or a phone sideways) the app runs under the status bar: the clock, the
@@ -218,8 +219,9 @@ code { background: var(--panel2); padding: 1px var(--sp-4); border-radius: var(-
     backdrop-filter: none; background: var(--bg); overflow: visible; position: static;
   }
   .topbar > :not(.nav) { display: none; }
-  /* Keeps the clock and battery readable while the page scrolls underneath them. */
-  .app::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--bg); z-index: 40; }
+  /* Keeps the clock and battery readable while the page scrolls underneath them. Solid, fixed, the full width and an
+     element of its own: iOS looks for one like that at the top edge of a home-screen app, and blurs the top without it. */
+  .top-strip { display: block; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--bg); z-index: 40; }
   .topbar .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
     display: grid !important; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; /* as many equal columns as there are tabs */
     background: color-mix(in srgb, var(--bg2) 96%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
@@ -2803,12 +2805,24 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
      and turned back the layer came on over a page still scrolled, where iOS put every tap off target. */
   html, body { height: 100%; overflow: hidden; }
   /* iOS can give a home-screen app a screen short by the status bar's height (lib/screenFit): the home indicator is
-     in the empty strip below then, so the app's foot needs no room for it. (A page taller than the app's screen fills
-     the strip, but it brings the shading back at the top.) */
+     in the empty strip below then, so the app's foot needs no room for it. */
   html.foot-short { --safe-bottom: 10px; }
   /* Opaque, like the ruler's layer: a see-through one let the shading come back. */
   .app { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); }
+
+  /* The test page's setups (pages/TopTest, temporary): 2 is the app's own. */
+  .tt-1 .top-strip, .tt-3 .top-strip { display: none; }
+  .tt-1 .app::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--bg); z-index: 40; }
+  .tt-3 .top-strip-out { display: block; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--bg); z-index: 41; }
+  html.tt-page, .tt-page body { height: auto; overflow: visible; }
+  .tt-page .app { position: static; overflow: visible; min-height: 100dvh; }
+  .tt-5 .top-strip, .tt-6 .top-strip { height: calc(var(--safe-top) + 12px); }
+  html.tt-7 { min-height: min(100lvh, calc(100% + var(--safe-top))); }
 }
+
+/* The test page for the top of the screen (pages/TopTest, temporary). */
+.top-test-answers button { min-height: 44px; padding-inline: var(--sp-20); }
+.top-test-list { margin: 0; padding-left: var(--sp-20); display: flex; flex-direction: column; gap: var(--sp-8); }
 
 /* The board under the mouse over a move in an engine line. */
 .engine-preview { position: fixed; z-index: 1000; pointer-events: none; border-radius: 4px; overflow: hidden; box-shadow: 0 6px 24px color-mix(in srgb, var(--black) 55%, transparent); }

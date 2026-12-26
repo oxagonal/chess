@@ -220,16 +220,19 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   animations: pieces jump straight to their squares, on every board.
   Arrows and circles work as in the Lichess app: keep one finger on the board and drag another (a tap with
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).
-- **Turning the phone**: added to the home screen, the app scrolls inside its own layer (so iOS doesn't shade
-  the top of the page under the status bar), held sideways too, and the page under it is put back to the top
-  after the screen turns; text keeps its size (iOS otherwise enlarges it sideways and sometimes keeps it
-  enlarged after turning back).
+- **Turning the phone**: added to the home screen, the app scrolls inside its own layer, held sideways too, and the
+  page under it is put back to the top after the screen turns; text keeps its size (iOS otherwise enlarges it sideways
+  and sometimes keeps it enlarged after turning back).
+- **No blur at the top** (home-screen app): iOS 26 blurs about 40 px under the status bar unless it finds something
+  solid and fixed at the top edge. Two things are there for it: the app's own layer (`.app`, fixed and opaque) and,
+  since an icon added again on a newer iOS stopped counting that layer, a strip behind the clock that's an element of
+  its own (`.top-strip` in `src/App.tsx`; a `::before` doesn't count). No browser but the phone's draws the blur, so
+  "blur test" at the foot of Settings (home-screen app only, temporary) goes through seven setups and lists which were
+  sharp.
 - **An empty strip under the tab bar**: newer iPhones can give a home-screen app a screen that's short by the status
   bar's height (WebKit bug 313800; it depends on when the icon was added). Nothing can be drawn in the strip, so the
-  tab bar drops the room it otherwise leaves for the home indicator (`src/lib/screenFit.ts`). Making the page taller
-  fills the strip, but iOS then blurs the top of the app, so that isn't done. The line with the version at the foot of
-  Settings says how much of the screen the app has. An icon added since has the status bar above the app instead,
-  which should leave no strip (not checked on an iPhone yet).
+  tab bar drops the room it otherwise leaves for the home indicator (`src/lib/screenFit.ts`). The line with the version
+  at the foot of Settings says how much of the screen the app has.
 - **The move you're on** is solid blue in every list of moves, with a blue line under it in a phone's move strip:
   solid green is for the one button to press next.
 
