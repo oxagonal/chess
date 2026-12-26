@@ -13,7 +13,8 @@ import { COLORS, loadScopeGraph } from '../../src/db/scopes';
 import { computeCoverage } from '../../src/lib/coverage';
 import { sourceLabel } from '../../src/services/coverage';
 import { GameStatsIndex } from '../../src/lib/mygames';
-import { fenOf, keyOf, playSan, startPos, type Color } from '../../src/lib/chess';
+import { fenOf, keyOf, playSan, posFromFen, startPos, type Color } from '../../src/lib/chess';
+import { structureKey } from '../../src/lib/structureKey';
 import { gameCard, missedCard } from '../../src/lib/tacticCards';
 import { newProgress, scanId } from '../../src/lib/endgame';
 import { ENDGAME_DRILLS } from '../../src/data/endgames';
@@ -275,9 +276,17 @@ async function seedProfile(which: 'heavy' | 'light'): Promise<Record<string, num
 
   // Pawn-structure notes, a few due.
   const notes: StructureNote[] = [];
-  for (const [i, g] of games.slice(0, p.notes).entries()) {
+  // (Real structure keys, one note each: Positional draws the pawns from them.)
+  const noted = new Set<string>();
+  for (const g of games) {
+    if (notes.length >= p.notes) break;
     const { keys } = replay(g.sans.slice(0, 24));
-    notes.push({ id: `${g.userColor}|k${i}`, color: g.userColor, key: `k${i}`, plan: 'Play on the queenside: b4-b5, then the c-file.', fenKey: keys[keys.length - 1], createdAt: now - 40 * DAY, due: now + Math.floor((rnd() - 0.3) * 20 * DAY), interval: 7, lastReviewed: now - 10 * DAY });
+    const fenKey = keys[keys.length - 1];
+    const key = structureKey(posFromFen(fenKey)!);
+    const id = `${g.userColor}|${key}`;
+    if (noted.has(id)) continue;
+    noted.add(id);
+    notes.push({ id, color: g.userColor, key, plan: 'Play on the queenside: b4-b5, then the c-file.', fenKey, createdAt: now - 40 * DAY, due: now + Math.floor((rnd() - 0.3) * 20 * DAY), interval: 7, lastReviewed: now - 10 * DAY });
   }
   await db.structureNotes.bulkPut(notes);
 

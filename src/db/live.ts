@@ -11,7 +11,8 @@
 import { liveQuery, type Subscription } from 'dexie';
 import { useSyncExternalStore } from 'react';
 import { db } from './db';
-import type { Repertoire, RepMove } from '../lib/types';
+import { rangeCutoff, type GameRange } from '../lib/gameRange';
+import type { Repertoire, RepMove, StoredGame } from '../lib/types';
 
 /** How long a read stays live once nothing uses it. */
 const KEEP_MS = 5_000;
@@ -125,6 +126,27 @@ export const liveCards = sharedRead(() => db.cards.toArray());
 export const liveCollections = sharedRead(() => db.collections.toArray());
 /** Every stored coverage run. */
 export const liveCoverage = sharedRead(() => db.coverage.toArray());
+
+/** Three months of games: about what's read (30 ms) between two frames. */
+const PIECE_MS = 91 * 86_400_000;
+/**
+ * The games of a period, newest first. Years of them come in pieces, all in one go, so the page can draw while they're
+ * read (3,000 games in one read held it up for a third of a second), and in the index's own order: Dexie reads a
+ * reversed query a row at a time.
+ */
+async function gamesSince(from: number): Promise<StoredGame[]> {
+  const at = db.games.where('playedAt');
+  return db.transaction('r', db.games, async () => {
+    const now = Date.now();
+    const oldest = from > now - PIECE_MS ? from : Math.max(from, (await db.games.orderBy('playedAt').first())?.playedAt ?? now);
+    const cuts: number[] = [];
+    for (let t = now - PIECE_MS; t > oldest; t -= PIECE_MS) cuts.push(t);
+    const pieces = await Promise.all([at.aboveOrEqual(cuts[0] ?? from).toArray(), ...cuts.map((t, i) => at.between(cuts[i + 1] ?? from, t, true, false).toArray())]);
+    return pieces.flatMap((p) => p.reverse());
+  });
+}
+/** Your games of a period (one read each, for everything on screen). */
+export const recentGames = sharedReadBy((range: GameRange) => gamesSince(rangeCutoff(range)));
 
 /**
  * Every chapter's moves, by chapter (each in the order the table keeps them: by id), from the one read of all your

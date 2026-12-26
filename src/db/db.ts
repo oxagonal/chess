@@ -117,7 +117,9 @@ export type ChessDB = Dexie & {
 };
 
 export function openDb(name = 'chess-prep'): ChessDB {
-  const db = new Dexie(name) as ChessDB;
+  // (No cache of Dexie's own: it deep-copies every live query's rows for each one asking, which took longer than reading
+  // them. What several places read is shared in src/db/live.ts, not copied.)
+  const db = new Dexie(name, { cache: 'disabled' }) as ChessDB;
   db.version(1).stores({
     repertoires: 'id, color',
     moves: 'id, repId, [repId+fromKey], [repId+toKey]',

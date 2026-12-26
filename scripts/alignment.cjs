@@ -16,7 +16,7 @@ const { ROUTES, views, openEnd } = require('./phone-overflow.cjs');
 const { more } = require('./one-green.cjs');
 const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173';
 const { SHOTS } = process.env;
-const ONLY = process.env.ONLY && new RegExp(process.env.ONLY);
+const ONLY = process.env.ONLY && new RegExp(process.env.ONLY, 'i');
 
 /** What's off on the page now, as [kind, by how much, where, what] (run in the page). */
 function measure() {
@@ -195,5 +195,5 @@ if (require.main === module) (async () => {
   }
   const rows = [...places.values()].filter((p) => p.kind === 'rows').length;
   console.log(`\n${all.length} screens, ${rows ? `${rows} rows out of line` : 'every row in line'}`);
-  process.exitCode = rows ? 1 : 0;
+  process.exitCode = rows || !all.length ? 1 : 0;
 })();

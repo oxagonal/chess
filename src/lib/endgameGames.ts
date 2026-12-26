@@ -138,14 +138,15 @@ export interface EndgameStats {
   converted: number;
 }
 
+export const noEndgameStats = (): EndgameStats => ({ analyzed: 0, reached: 0, decided: 0, decidedBefore: 0, winning: 0, converted: 0 });
+
 /**
  * Whether endgames decide your games: of your games with a computer review, where the biggest drop
  * in your winning chances (on your own moves) came, in the endgame or before, in the ones you didn't
  * win; and how many clearly winning endgames you won. (Solon's caveat: the middlegame always shows
- * the bigger swings, so a small share in the endgame is normal.)
+ * the bigger swings, so a small share in the endgame is normal.) Counted on from `s`, for games read a few at a time.
  */
-export function endgameStats(games: readonly (Looked & { review?: Pick<GameReview, 'evals'> })[]): EndgameStats {
-  const s: EndgameStats = { analyzed: 0, reached: 0, decided: 0, decidedBefore: 0, winning: 0, converted: 0 };
+export function endgameStats(games: readonly (Looked & { review?: Pick<GameReview, 'evals'> })[], s: EndgameStats = noEndgameStats()): EndgameStats {
   for (const g of games) {
     const r = g.review;
     if (!r?.evals?.length || g.userScore === undefined) continue;

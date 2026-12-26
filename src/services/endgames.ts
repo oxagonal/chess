@@ -311,13 +311,21 @@ export async function scanGames(signal?: AbortSignal): Promise<void> {
     if (ids.length) reading(true);
     for (let i = 0; i < ids.length && todo.length < SCAN_MAX; i += SCAN_CHUNK) {
       if (signal?.aborted) return;
+      // (Written together, a read's worth at a time: each write has the page read its drills again and draw them.)
+      const rows: EndgameProgress[] = [];
+      let until = performance.now() + 10;
       for (const g of await db.games.bulkGet(ids.slice(i, i + SCAN_CHUNK))) {
+        // (Going through a game's moves takes a millisecond or two: the page answers in between.)
+        if (performance.now() > until) {
+          await new Promise((r) => setTimeout(r, 0));
+          until = performance.now() + 10;
+        }
         // (A game not over yet is looked at again next time.)
         if (!g || g.userScore === undefined) continue;
         // More than 7 pieces, from its computer review (no questions to ask: done here).
         if (needsPractical(g.id)) {
           if (analyzedFully(g)) {
-            if (await putPractical(g)) set({ found: scan.found + 1 });
+            rows.push(practicalRow(g));
           } else noReview.add(g.id);
         }
         if (!needsTb(g.id) || todo.length >= SCAN_MAX) continue;
@@ -325,6 +333,11 @@ export async function scanGames(signal?: AbortSignal): Promise<void> {
           const { id, sans, userScore, userColor, white, black, playedAt, termination, clocks } = g;
           todo.push({ id, sans, userScore, userColor, white, black, playedAt, termination, clocks });
         } else nothing.add(g.id);
+      }
+      if (rows.length) {
+        await db.endgames.bulkPut(rows);
+        const found = rows.filter((r) => r.practical).length;
+        if (found) set({ found: scan.found + found });
       }
       // A breath between reads, for the page.
       await new Promise((r) => setTimeout(r, 0));
@@ -372,17 +385,14 @@ const analyzedFully = (g: StoredGame) => !!g.review?.evals?.length && g.review.c
 
 /**
  * A game's practical endgame (more than 7 pieces) you didn't convert or hold, from its computer review,
- * as a drill (`p:`); else a note that it was checked (`pscan:`). True if it made a drill.
+ * as a drill (`p:`); else a note that it was checked (`pscan:`).
  */
-async function putPractical(g: StoredGame): Promise<boolean> {
+function practicalRow(g: StoredGame): EndgameProgress {
   const find = findPractical(g);
-  if (!find) {
-    await db.endgames.put(newProgress(practicalScanId(g.id), 'game'));
-    return false;
-  }
+  if (!find) return newProgress(practicalScanId(g.id), 'game');
   const opponent = g.userColor === 'white' ? g.black : g.white;
   const clock = clockAt(g.clocks, find.ply);
-  await db.endgames.put({
+  return {
     ...newProgress(practicalDrillId(g.id), 'game'),
     fen: find.fen,
     goal: find.goal,
@@ -399,8 +409,7 @@ async function putPractical(g: StoredGame): Promise<boolean> {
       ...(clock !== undefined ? { clock } : {}),
     },
     due: Date.now(),
-  });
-  return true;
+  };
 }
 
 /**
@@ -414,7 +423,7 @@ export async function checkPracticalGame(gameId: string): Promise<void> {
     const g = await db.games.get(gameId);
     if (!g || g.userScore === undefined || !analyzedFully(g) || g.playedAt < Date.now() - SCAN_DAYS * 86_400_000) return;
     localSet(NO_REVIEW_KEY).delete(gameId);
-    await putPractical(g);
+    await db.endgames.put(practicalRow(g));
   } catch {
     // Next time.
   }

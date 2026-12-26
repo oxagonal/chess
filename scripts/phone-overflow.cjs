@@ -12,7 +12,7 @@
  * by kind of slip), Review a game, Positional, the model
  * games, the builder's variation picker and Settings' sections. A view whose data doesn't show counts as failed too. SHOTS=<folder> saves a
  * screenshot of each. THEME=<file.css> injects that stylesheet into every page (kept last in <head>), to check a
- * proposed style before it's in src/styles.css (the show-on-real-app skill uses it). ONLY=<words> checks just the
+ * proposed style before it's in src/styles.css (the show-on-real-app skill uses it). ONLY=<regex> checks just the
  * views with data whose name has them.
  * Safari can be stricter than Chromium: anything spilling past its box here can drag the page sideways there.
  */
@@ -22,8 +22,8 @@ const extra = process.argv.slice(process.argv[2]?.startsWith('http') ? 3 : 2);
 const ROUTES = ['', 'study', 'repertoire', 'linesmap', 'outofbook', 'positional', 'endgames', 'puzzles', 'games', 'mistakes', 'plan', 'settings', ...extra];
 /** SHOTS=<folder>: a screenshot of each page and view there too. */
 const SHOTS = process.env.SHOTS;
-/** ONLY=<words>: just the views with data whose name has them (while fixing one). */
-const ONLY = process.env.ONLY;
+/** ONLY=<regex>: just the views with data whose name matches (while fixing one); none matching is a failure. */
+const ONLY = process.env.ONLY && new RegExp(process.env.ONLY, 'i');
 const enc = encodeURIComponent;
 
 /** What spills on the page now (run in the page). */
@@ -298,10 +298,12 @@ if (require.main === module) (async () => {
   const between = (from, to) => (s) => {
     const all = views(s);
     const at = (name) => (name ? all.findIndex((v) => v.name === name) : undefined);
-    return all.slice(at(from) ?? 0, at(to)).filter((v) => !ONLY || v.name.includes(ONLY));
+    return all.slice(at(from) ?? 0, at(to)).filter((v) => !ONLY || ONLY.test(v.name));
   };
   const found = await Promise.all([() => pages, between(undefined, 'Solve again'), between('Solve again', "a run's end: a fact, and an idea to fix"), between("a run's end: a fact, and an idea to fix")].map((pick, n) => visit(br, n, pick)));
   for (const f of found) for (const l of f.lines) console.log(l);
   await br.close();
-  process.exitCode = found.some((f) => f.bad) ? 1 : 0;
+  const none = !found.some((f) => f.lines.length);
+  if (none) console.log(`Nothing checked: no view's name matches ${ONLY}`);
+  process.exitCode = none || found.some((f) => f.bad) ? 1 : 0;
 })();

@@ -3,32 +3,34 @@
  * reviewing (and your over-the-board games), the newest you haven't reviewed yet. Offered once you're
  * done with one ("Done reviewing"), and ready for Home and a count on the Games tab.
  */
-import { db } from '../db/db';
-import { notYet, sharedReadBy } from '../db/live';
+import { keepFor, notYet, recentGames } from '../db/live';
 import { useSettings } from '../db/settings';
-import { rangeCutoff, rangeLabel } from '../lib/gameRange';
+import { rangeCutoff, rangeLabel, type GameRange } from '../lib/gameRange';
 import { reviewQueue } from '../lib/gamePicks';
 import type { StoredGame } from '../lib/types';
 import { href, navigate } from '../router';
 import { choosePhoneTab } from './PhoneStudio';
 
 /**
- * One live read of the games to review per period, speeds and game left out, shared by everything on screen that
- * asks (Home's Today, the end of a part, every exercise's top bar): the games are read once, not once each.
+ * The games to review of a period's games, per speeds and game left out, worked out once for everything on screen that
+ * asks (Home's Today, the end of a part, every exercise's top bar), from the one read of those games (db/live).
  */
-const toReviewBy = sharedReadBy((key: string) => {
-  const { range, speeds, except } = JSON.parse(key) as { range: Parameters<typeof rangeCutoff>[0]; speeds: StoredGame['timeClass'][]; except?: string };
-  return db.games
-    .where('playedAt')
-    .aboveOrEqual(rangeCutoff(range))
-    .toArray()
-    .then((games) => reviewQueue(games, speeds, rangeCutoff(range), Date.now(), except));
-});
+const queues = new Map<string, (games: readonly StoredGame[]) => StoredGame[]>();
+function queueOf(games: readonly StoredGame[], range: GameRange, speeds: readonly string[], except?: string): StoredGame[] {
+  const key = JSON.stringify([range, speeds, except]);
+  let q = queues.get(key);
+  if (!q) {
+    if (queues.size > 20) queues.clear();
+    queues.set(key, (q = keepFor((g: readonly StoredGame[]) => reviewQueue(g, speeds, rangeCutoff(range), Date.now(), except))));
+  }
+  return q(games);
+}
 
 /** The games still to review, newest first (undefined while loading); `except`: the game you're on. */
 export function useGamesToReview(except?: string): StoredGame[] | undefined {
   const s = useSettings();
-  return (s.loaded ? toReviewBy(JSON.stringify({ range: s.gameRange, speeds: s.trainingSpeeds, except })) : notYet).use();
+  const games = (s.loaded ? recentGames(s.gameRange) : notYet).use();
+  return games && queueOf(games, s.gameRange, s.trainingSpeeds, except);
 }
 
 /** How many games are still to review (e.g. a badge on the Games tab); undefined while loading. */

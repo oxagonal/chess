@@ -221,11 +221,38 @@ export function GamesWork() {
 
 /** Games you've reviewed whose mistakes aren't cards yet (reviewed before cards, or the computer review came later). */
 function useUnadded() {
-  return useLiveQuery(async () => {
-    const reviewed = await db.games.where('reviewedAt').aboveOrEqual(Date.now() - 90 * DAY).toArray();
-    const have = new Set((await db.tacticCards.where('id').startsWith('g:').primaryKeys()).map((id) => String(id).slice(2, String(id).lastIndexOf(':'))));
-    return reviewed.filter((g) => !have.has(g.id) && gameMistakes(g).length > 0);
+  const without = useLiveQuery(async () => {
+    const [ids, have] = await Promise.all([
+      db.games.where('reviewedAt').aboveOrEqual(Date.now() - 90 * DAY).primaryKeys(),
+      db.tacticCards.where('id').startsWith('g:').primaryKeys(),
+    ]);
+    const withCards = new Set(have.map((id) => String(id).slice(2, String(id).lastIndexOf(':'))));
+    return (await db.games.bulkGet(ids.filter((id) => !withCards.has(id)))).filter((g) => !!g);
   }, []);
+  // Going through a review for its mistakes takes a moment, times every game: a few at a time, so the page keeps
+  // answering, and each game once (its answer changes only with the game).
+  const [unadded, setUnadded] = useState<StoredGame[]>();
+  useEffect(() => {
+    if (!without) return;
+    let i = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const step = () => {
+      const until = performance.now() + 8;
+      while (i < without.length && performance.now() < until) hasMistakes(without[i++]);
+      if (i < without.length) timer = setTimeout(step, 0);
+      else setUnadded(without.filter(hasMistakes));
+    };
+    timer = setTimeout(step, 0);
+    return () => clearTimeout(timer);
+  }, [without]);
+  return unadded;
+}
+const mistakesKnown = new Map<string, boolean>();
+function hasMistakes(g: StoredGame): boolean {
+  const key = `${g.id}|${g.modifiedAt ?? ''}|${g.reviewedAt ?? ''}`;
+  let known = mistakesKnown.get(key);
+  if (known === undefined) mistakesKnown.set(key, (known = gameMistakes(g).length > 0));
+  return known;
 }
 
 function Paths({ data, session, block, next, puzzleBlock }: { data: GamesData; session: WinbackSession | null; block: Block | null; next: StoredGame | null; puzzleBlock: number }) {

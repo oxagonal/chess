@@ -3,7 +3,7 @@
  * the views the phone check knows, at phone and computer size, and lists each screen with more than one filled
  * green button. Needs the dev server:  node scripts/one-green.cjs [baseUrl]
  * ALL=1 lists every screen with its green. SHOTS=<folder> saves a screenshot of each screen that fails.
- * ONLY=<words> checks just the screens whose name has them.
+ * ONLY=<regex> checks just the screens whose name matches.
  *
  * A button counts when it's filled with the button green and can be seen somewhere on the page (scrolling down
  * counts, the page behind an open dialog doesn't). A choice that's switched on (a toggle, a tab, the move you're
@@ -12,7 +12,8 @@
 const { chromium, devices } = require('playwright');
 const { ROUTES, views, openEnd } = require('./phone-overflow.cjs');
 const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173';
-const { ALL, SHOTS, ONLY } = process.env;
+const { ALL, SHOTS } = process.env;
+const ONLY = process.env.ONLY && new RegExp(process.env.ONLY, 'i');
 const enc = encodeURIComponent;
 
 /** The green buttons on the page now (run in the page). */
@@ -73,7 +74,7 @@ async function run(br, size, part) {
   });
   const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
   const all = part === 'pages' ? [...ROUTES.map((r) => ({ name: `#/${r}`, go: r, wait: 1200 })), ...more(s).filter((v) => !v.only || v.only === size)] : views(s).filter((v) => size === 'phone' || !phoneOnly(v));
-  const list = all.filter((v) => !ONLY || v.name.includes(ONLY));
+  const list = all.filter((v) => !ONLY || ONLY.test(v.name));
   const lines = [];
   let bad = 0;
   for (const v of list) {
@@ -112,7 +113,8 @@ if (require.main === module) (async () => {
   const res = await Promise.all(['phone', 'computer'].flatMap((size) => ['pages', 'views'].map((part) => run(br, size, part))));
   for (const r of res) for (const l of r.lines) console.log(l);
   const bad = res.reduce((n, r) => n + r.bad, 0);
-  console.log(`${res.reduce((n, r) => n + r.n, 0)} screens, ${bad ? `${bad} to look at` : 'one green at most on each'}`);
+  const n = res.reduce((n, r) => n + r.n, 0);
+  console.log(`${n} screens, ${!n ? `none matching ${ONLY}` : bad ? `${bad} to look at` : 'one green at most on each'}`);
   await br.close();
-  process.exitCode = bad ? 1 : 0;
+  process.exitCode = bad || !n ? 1 : 0;
 })();

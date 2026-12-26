@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
-import { db } from '../db/db';
+import { anyRows, db } from '../db/db';
 import { updateSettings, useHideRatings, useSettings } from '../db/settings';
 import { lineTarget, markForgotten } from '../db/repertoire';
 import { sourcesOf } from '../lib/chapters';
@@ -487,7 +487,6 @@ function GameSearchBar({
 
 function GamesOverview({ query }: { query: URLSearchParams }) {
   const hideRatings = useHideRatings();
-  const games = useGames();
   // Each game's points to win back, as a pill in its row.
   const pill = usePointsPills();
   const graphs = useAllGraphs();
@@ -504,6 +503,12 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
   const atMove = query.get('move') ?? undefined;
   const gameRange = f.range ?? rangeSetting;
   // Found a slice at a time, with progress showing meanwhile (thousands of games take a moment).
+  // A search (or a filter) looks through all your games, as Chess.com's does: the period is for the plain list
+  // (unless the list was opened for a period of its own; the Played dates narrow a search).
+  const searchingAll = !f.range && !!(f.q || f.vs || f.site || f.color || f.tc || f.result || f.rated || f.end || f.rmin || f.rmax || f.from || f.to);
+  // (Only the games listed are read: years of them take a moment, and most visits want the last month's.)
+  const games = useGames(searchingAll || at !== undefined ? 'all' : gameRange);
+  const anyGames = useLiveQuery(() => anyRows(db.games), []);
   const search = usePositionSearch(games, at, atMove);
   const paths = search.paths;
   const searching = at !== undefined && !paths;
@@ -515,9 +520,6 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
   const [applyMsg, setApplyMsg] = useState<string | null>(null);
   const [openNote, setOpenNote] = useState<string | null>(null);
 
-  // A search (or a filter) looks through all your games, as Chess.com's does: the period is for the plain list
-  // (unless the list was opened for a period of its own; the Played dates narrow a search).
-  const searchingAll = !f.range && !!(f.q || f.vs || f.site || f.color || f.tc || f.result || f.rated || f.end || f.rmin || f.rmax || f.from || f.to);
   const filtered = useMemo(() => {
     if (!games) return [];
     const cutoff = searchingAll ? 0 : rangeCutoff(gameRange);
@@ -554,7 +556,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
   const score = searched ? tally(shown) : undefined;
   const notReviewed = filtered.filter((g) => !g.reviewedAt).length;
 
-  if (!games || !graphs) return at !== undefined ? <PositionSearchProgress /> : <div className="muted">Loading…</div>;
+  if (!games || !graphs || anyGames === undefined) return at !== undefined ? <PositionSearchProgress /> : <div className="muted">Loading…</div>;
 
   const graphOf = (repId: string) => graphs.find((x) => x.rep.id === repId);
   const pathOf = (repId: string, key: string) => (graphOf(repId)?.graph.pathTo(key) ?? []).map((m) => m.san);
@@ -607,13 +609,13 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
             </a>
           }
         />
-        <SyncLine hideEmpty={games.length === 0} />
+        <SyncLine hideEmpty={!anyGames} />
       </div>
       {/* Your games' two paths (Win back, Review a game) and the score: points won back. */}
-      {games.length > 0 && <GamesWork />}
-      {games.length === 0 && !hasAccounts ? (
+      {anyGames && <GamesWork />}
+      {!anyGames && !hasAccounts ? (
         <BringInGames />
-      ) : games.length === 0 ? (
+      ) : !anyGames ? (
         <Empty>
           No games yet. Once your Lichess or Chess.com username is in <a href={href('settings')}>Settings</a>, they download here, or{' '}
           <a href={href('games/new')}>add a game you played over the board</a>. Each one then shows where it left your prep, with a short

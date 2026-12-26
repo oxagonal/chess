@@ -45,6 +45,8 @@ page stays light. Use `show-on-real-app` to make them.
 
 - Text is plain; `**bold**` is the only markup. Every string is escaped.
 - A `logos` item needs at least `lockupDark` and `markDark`; the light and 16 px versions fall back to them.
+- A figure can be a video (sounds, motion): `"video": "clip.mp4"` with its still as `src`. `"phone": true` keeps a phone-shaped
+  picture or video phone-sized.
 - `recommended: true` outlines a card or choice in green. Sections can be `"decided": true` (a "decided" badge).
 - More than three headed sections get a row of jump links at the top.
 - **The link preview** (the card with a picture when the page's link is texted or posted) is made for every page:

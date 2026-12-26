@@ -14,9 +14,8 @@ import { updateSettings, useSettings } from '../db/settings';
 import { AddEndgame } from '../components/AddEndgame';
 import { PracticalDrill } from '../components/PracticalDrill';
 import { AskFirst, ClockFace, DrillNote, EndgameFrameSettings, LineQuiz, useDrillClock } from '../components/EndgameParts';
-import { endgameStats, endgamesMatter, fmtSeconds } from '../lib/endgameGames';
+import { endgameStats, endgamesMatter, fmtSeconds, noEndgameStats, type EndgameStats } from '../lib/endgameGames';
 import { videoTime } from '../lib/endgameInput';
-import type { StoredGame } from '../lib/types';
 import { PHONE_QUERY, useActivityClock, useMediaQuery, useNow } from '../hooks';
 import { Board } from '../components/Board';
 import { useBoardScale } from '../components/BoardGrip';
@@ -346,24 +345,26 @@ export function EndgamesPage({ route }: PageProps) {
 function EndgameStatsPanel() {
   const settings = useSettings();
   // Once when the page opens (not live: the background review writes to your games every few seconds).
-  const [stats, setStats] = useState<ReturnType<typeof endgameStats>>();
+  const [stats, setStats] = useState<EndgameStats>();
   useEffect(() => {
     let off = false;
     void (async () => {
       const since = Date.now() - 90 * 86_400_000;
-      const games: Pick<StoredGame, 'sans' | 'userColor' | 'userScore' | 'review'>[] = [];
-      // One at a time, the newest 1500 at most, keeping only what's needed: reviews are big (a phone
-      // can't hold months of them at once).
-      await db.games
-        .where('playedAt')
-        .aboveOrEqual(since)
-        .reverse()
-        .limit(1500)
-        .until(() => games.length >= 300)
-        .each((g) => {
-          if (g.review?.evals?.length && g.review.complete !== false) games.push({ sans: g.sans, userColor: g.userColor, userScore: g.userScore, review: { ...g.review, best: [], lines: undefined, second: undefined } });
-        });
-      if (!off) setStats(endgameStats(games));
+      const s = noEndgameStats();
+      // A few at a time, the newest 1500 at most, counted as they come: reviews are big (a phone can't hold months
+      // of them at once), and going through the moves of 300 games in one go held the page up.
+      const ids = (await db.games.where('playedAt').aboveOrEqual(since).reverse().primaryKeys()).slice(0, 1500);
+      for (let i = 0; i < ids.length && s.analyzed < 300 && !off; i += 25) {
+        let until = performance.now() + 8;
+        for (const g of await db.games.bulkGet(ids.slice(i, i + 25))) {
+          if (s.analyzed >= 300) break;
+          if (g?.review?.evals?.length && g.review.complete !== false) endgameStats([g], s);
+          if (performance.now() < until) continue;
+          await new Promise((r) => setTimeout(r, 0));
+          until = performance.now() + 8;
+        }
+      }
+      if (!off) setStats(s);
     })();
     return () => {
       off = true;

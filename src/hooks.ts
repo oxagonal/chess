@@ -10,8 +10,8 @@ import { trainable, unionGraph } from './lib/chapters';
 import { COLORS, colorName } from './db/scopes';
 import type { RepWithGraph } from './lib/prep';
 import { useSettings } from './db/settings';
-import { rangeCutoff, type GameRange } from './lib/gameRange';
-import { chaptersByColor, keepFor, liveCards, liveChapters, liveCollections, liveCoverage, liveMoves, movesByChapter, movesOfChapters, notYet, sharedReadBy } from './db/live';
+import type { GameRange } from './lib/gameRange';
+import { chaptersByColor, keepFor, liveCards, liveChapters, liveCollections, liveCoverage, liveMoves, movesByChapter, movesOfChapters, notYet, recentGames } from './db/live';
 import { trainCountsAt, type TrainCounts, type TrainingData } from './db/training';
 
 export function useRepertoires(): Repertoire[] | undefined {
@@ -119,8 +119,12 @@ export function useCoverage(scopeId: string | undefined) {
   return useLiveQuery(() => (scopeId ? db.coverage.get(scopeId) : undefined), [scopeId]);
 }
 
-export function useGames() {
-  return useLiveQuery(() => db.games.orderBy('playedAt').reverse().toArray(), []);
+/** Your games of a period, newest first (undefined while loading; another period's stay until its own are read). */
+export function useGames(range: GameRange): StoredGame[] | undefined {
+  const games = recentGames(range).use();
+  const last = useRef(games);
+  if (games) last.current = games;
+  return games ?? last.current;
 }
 
 /** Your games within the shared date filter (Settings → gameRange), newest first. */
@@ -132,8 +136,6 @@ export function useRecentGames(which: 'gameRange' | 'opponentRange' = 'gameRange
   if (games) last.current = games;
   return games ?? last.current;
 }
-/** (One read per period, for everything on screen.) */
-const recentGames = sharedReadBy((range: GameRange) => db.games.where('playedAt').aboveOrEqual(rangeCutoff(range)).reverse().sortBy('playedAt'));
 
 export function startOfToday(): number {
   const d = new Date();

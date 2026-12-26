@@ -53,7 +53,13 @@ ${i.watch ? `<p class="watch">Watch out: ${txt(i.watch)}</p>` : ''}</article>`;
 function figures(s) {
   return s.items.map((f) => {
     need(f.src);
-    return `<figure class="fig${f.narrow ? ' narrow' : ''}"><img src="${attr(f.src)}"${f.width ? ` width="${f.width}" height="${f.height}"` : ''} alt="${attr(f.alt || f.caption || '')}" loading="lazy">${f.caption ? `<figcaption>${txt(f.caption)}</figcaption>` : ''}</figure>`;
+    const size = f.width ? ` width="${f.width}" height="${f.height}"` : '';
+    const cls = `fig${f.narrow ? ' narrow' : ''}${f.phone ? ' phone' : ''}`;
+    // (A video: `src` is its still, `video` the file; it plays on a press, with sound.)
+    const pic = f.video
+      ? `<video src="${attr((need(f.video), f.video))}" poster="${attr(f.src)}"${size} controls playsinline preload="metadata" aria-label="${attr(f.alt || f.caption || '')}"></video>`
+      : `<img src="${attr(f.src)}"${size} alt="${attr(f.alt || f.caption || '')}" loading="lazy">`;
+    return `<figure class="${cls}">${pic}${f.caption ? `<figcaption>${txt(f.caption)}</figcaption>` : ''}</figure>`;
   }).join('');
 }
 
@@ -147,7 +153,8 @@ td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
 ul{max-width:74ch;padding-left:20px}
 .fig{margin:14px 0 18px}
 .fig.narrow{max-width:620px}
-.fig img{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);background:#111}
+.fig.phone{max-width:320px}
+.fig img,.fig video{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);background:#111}
 figcaption{font-size:14px;color:var(--muted);margin-top:6px;max-width:84ch}
 .done{display:inline-block;font-size:13px;font-weight:600;color:var(--green);border:1px solid var(--green);border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:middle}
 @media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}

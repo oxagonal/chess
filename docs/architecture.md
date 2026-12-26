@@ -296,6 +296,30 @@ thread's work as the clock ticks and after a write). With 3,000 reviewed games a
 build, the median of 100 loads): Today in 258 ms instead of 1,037, its boards filled in 312 instead of 1,037,
 and a minute of Home left open 123 ms of the main thread instead of 530.
 
+Games reads only the games of the period it lists (`recentGames` in `src/db/live.ts`, one read shared with Home's games
+to review); a search or a filter reads all of them, in pieces of three months so the page can draw in between. Going
+through many games for something (whose mistakes aren't cards yet, the endgames check, "Do endgames decide your games?")
+goes a few milliseconds at a time and keeps each game's answer; rows found that way are written together, since each
+write has the page read again. Dexie's own cache is off (`openDb`): it copied every row for each query asking.
+
+**The speed check** opens every page and presses every button, on a phone and a computer, against a production build
+with the stand-ins and a made-up profile of two years of use (3,000 games, 1,500 moves). `answers` is the time to the
+first frame after the press (what INP measures), `done` the last change of the page it brings:
+
+```
+node scripts/speed.cjs build --out <dir>/dist && npx vite preview --outDir <dir>/dist --port 5480 &
+node scripts/speed.cjs seed --dir <dir>/prof
+node scripts/speed.cjs pages --dir <dir>/prof                              (each page and view, 5 times)
+node scripts/speed.cjs clicks --dir <dir>/prof --json <dir>/clicks.json    (each button once, about 15 minutes)
+node scripts/speed.cjs rest --dir <dir>/prof --json <dir>/clicks.json --part 1/3      (what it couldn't press, from a fresh profile)
+node scripts/speed.cjs again --dir <dir>/prof --json <dir>/clicks.json --why   (the slow ones again, with what changed when)
+```
+
+Run it with nothing else going, one size at a time (`--sizes phone`) for numbers to quote. In December 2026 none of the
+558 buttons pressed took over 100 ms to answer (the slowest 80, the median 16); what still moves after that is numbers
+arriving from the network, the engine, and animations. Opening Games, the one slow page, 100 times each: 93 ms instead
+of 528 on a computer, 79 instead of 498 on a phone.
+
 The builder reads a chapter's or a scope's moves (and the plans, and the explorer's usual moves) from the one shared
 read of all moves (`movesByChapter` in `src/db/live.ts`), not with live queries of its own: a live query through an
 index keeps every row's key it read (to know when to read again), which took over a second of the main thread after

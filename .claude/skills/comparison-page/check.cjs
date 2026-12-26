@@ -22,7 +22,7 @@ if (!fs.existsSync(path.join(dir, 'index.html'))) { console.error(`No index.html
 const checkDir = path.join(dir, '.check');
 fs.mkdirSync(checkDir, { recursive: true });
 
-const TYPES = { '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
+const TYPES = { '.html': 'text/html', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.css': 'text/css', '.js': 'text/javascript', '.json': 'application/json' };
 
 /** Every file the artifact would carry: not dot-folders, not the spec, not node files. */
 function listFiles(d, rel = '') {
