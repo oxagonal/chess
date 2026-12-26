@@ -115,7 +115,10 @@ Puzzles, and the mistakes from your games as puzzles.
   player strip), the move strip under it or, where there's room, beside it (a wheel, as in the builder: a flick back through your line stops at the puzzle's position, and scrolling again goes on into the game), the feedback sheet with what to do and your line, and the buttons
   where the board layout puts them (Settings → Board: small icons at the strip's end in Compact, named in a bar
   along the bottom with the arrows in the others): Check, Take back beside it, Solution at the far end. "Show the
-  solution?" takes their place while it asks. In Compact the main button of the moment is full width at the
+  solution?" takes their place while it asks. **Between two moves? Write both**: when a position has more than one
+  move of yours, Check asks *Which one is your answer?* (a button per move, in the order you wrote them) and scores
+  only that one, and the others stay in your analysis. It asks at every such position in your answer, right or wrong,
+  so the question gives nothing away. In Compact the main button of the moment is full width at the
   sheet's foot, where the thumb is: once your line has a move the instructions give way to **Check my line ✓**
   (the ✓ at the strip's end still works, plain while the big button shows: one green per step), then *Next puzzle*
   or *Replay the solution*. On a computer the board is as big as the window allows, and beside it come the moves,

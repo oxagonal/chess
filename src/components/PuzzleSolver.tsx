@@ -12,7 +12,7 @@ import { BoardControls, StepButtons } from './BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
 import { compactLine, illegalForTheKing, isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Color } from '../lib/chess';
 import { updateSettings, useSettings } from '../db/settings';
-import { gradeWritten, lastWritten, MoveTree, restoreTree, rewriteLast, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
+import { answerEnd, gradeWritten, lastWritten, MoveTree, openChoice, type Picks, restoreTree, rewriteLast, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
 import { judgeMove, type LichessPuzzle } from '../lib/puzzle';
 import { trailStep } from '../lib/lineTrail';
 import { formatEvalShort, type Score } from '../lib/review';
@@ -86,7 +86,8 @@ function HowToLine({ side, lead }: { side: string; lead?: ReactNode }) {
       {open && (
         <div className="small how-to-more">
           Tap or drag each move as things stand in your line: the board stays on the puzzle. Write your moves and their best replies until the
-          outcome is clear; other replies are optional. A slip: tap that piece again, then where it goes instead. Nothing is checked until you say so.
+          outcome is clear; other replies are optional. Not sure between two moves? Write both: Check asks which one is your answer. A slip: tap that piece again, then where
+          it goes instead. Nothing is checked until you say so.
         </div>
       )}
     </>
@@ -386,6 +387,9 @@ export function PuzzleSolver({
   // "Show solution" asks first: it ends the puzzle as a miss, and it sits next to the arrows.
   const [confirmGiveUp, setConfirmGiveUp] = useState(false);
   useEffect(() => setConfirmGiveUp(false), [cursor]);
+  // Checked with more than one move of yours somewhere: which one is your answer? (Going anywhere else is going on writing.)
+  const [choosing, setChoosing] = useState<{ at: string; picks: Picks }>();
+  useEffect(() => setChoosing((c) => (c && c.at !== cursor ? undefined : c)), [cursor]);
   /**
    * Your game's position: a first move that isn't the engine's. The one you played in the game is a miss, no need to
    * ask; another is checked with Stockfish. good or bad, the puzzle is over (a miss plays their reply on the board);
@@ -509,13 +513,22 @@ export function PuzzleSolver({
       650 * steps.length + 300,
     );
   };
-  const check = async () => {
+  /** Check your lines: first which move is your answer, wherever you wrote several, then only those are graded. */
+  const check = () => settle(new Map());
+  const settle = (picks: Picks) => {
+    const at = openChoice(tree, startId, picks);
+    setChoosing(at ? { at, picks } : undefined);
+    if (at) return go(at);
+    if (picks.size) go(answerEnd(tree, startId, picks));
+    void grade(picks);
+  };
+  const grade = async (picks: Picks) => {
     // (Counted toward keeping the how-to short for good.)
     const done = settings.writeLinesDone ?? 0;
     if (done < WRITE_HOW_TO_UNTIL) void updateSettings({ writeLinesDone: done + 1 });
-    const g = gradeWritten(tree, startId, solution);
+    const g = gradeWritten(tree, startId, solution, picks);
     if (!g.win && g.wrongAt?.yours && g.wrongAt.nodeId === startId && judgeAlt) {
-      const first = tree.children(startId).find((k) => k.tags.includes('mine'));
+      const first = tree.children(startId).find((k) => k.tags.includes('mine') && (!picks.has(startId) || k.id === picks.get(startId)));
       if (first) {
         const v = await judgeFirst(first.uci, first.san);
         if (v === 'good') finish(true);
@@ -534,17 +547,20 @@ export function PuzzleSolver({
     if (!g.wrongAt) return;
     // A reply of theirs you didn't write: play Lichess's line through to it, and you answer it here.
     if (!g.wrongAt.yours) return replayTo(g.wrongAt.nodeId);
+    // (Written, but not the one you said: worth knowing.)
+    const { nodeId, expected } = g.wrongAt;
+    const passedOver = picks.has(nodeId) && tree.children(nodeId).some((k) => k.tags.includes('mine') && k.uci === expected);
     addSolution();
     const at = tree.get(g.wrongAt.nodeId);
     const exp = playUci(at.pos, g.wrongAt.expected);
     const where = at.id === startId ? 'At the start' : `After ${moveNumberPrefix(at.ply - 1, true)}${at.san}`;
-    const wrongChild = tree.children(at.id).find((k) => k.tags.includes('mine') && !k.tags.includes('solution'));
+    const wrongChild = tree.children(at.id).find((k) => (picks.has(at.id) ? k.id === picks.get(at.id) : k.tags.includes('mine') && !k.tags.includes('solution')));
     setWrong(wrongChild?.id);
     setFeedback({
       kind: 'bad',
       text: (
         <>
-          ✗ {where} the solution is <b>{exp?.san}</b>.
+          ✗ {where} the solution is <b>{exp?.san}</b>.{passedOver && wrongChild ? <> You'd written it too, but your answer was {wrongChild.san}.</> : null}
         </>
       ),
     });
@@ -1034,6 +1050,30 @@ export function PuzzleSolver({
       ↶ Take back
     </button>
   );
+  // Which one is your answer? In Check's place, a plain button for each move you wrote there, in the order you wrote them.
+  const asked = phase === 'solve' && choosing && choosing.at === cursor ? choosing : undefined;
+  const pickAnswer = asked && (
+    <div className="pick-answer" role="group" aria-label="Which one is your answer?">
+      <div>
+        <b>{asked.at === startId ? 'Which one is your answer?' : `After ${moveNumberPrefix(node.ply - 1, true)}${node.san}, which one is your answer?`}</b>{' '}
+        <span className="small muted">Only that one is scored. The others stay in your analysis.</span>
+      </div>
+      <div className="pick-answer-moves">
+        {tree
+          .children(asked.at)
+          .filter((k) => k.tags.includes('mine'))
+          .map((k) => (
+            <button key={k.id} data-count="Pick your answer" onClick={() => settle(new Map(asked.picks).set(asked.at, k.id))}>
+              {moveNumberPrefix(node.ply, true)}
+              {k.san}
+            </button>
+          ))}
+        <button className="ghost" onClick={() => setChoosing(undefined)}>
+          Keep writing
+        </button>
+      </div>
+    </div>
+  );
   const checkBtn = mode === 'write' && phase === 'solve' && (
     <button className="primary" disabled={!writtenMain.length || checking} onClick={check} title="When you've written your line to the end (Enter)">
       {phone ? 'Check' : 'Check my line'}
@@ -1076,7 +1116,7 @@ export function PuzzleSolver({
   // bar at the foot. The main one under your thumb (Check, then Next or Replay), take back beside it, Solution at
   // the far end.
   const phoneActions: (BoardAction | false | undefined)[] = [
-    !!checkBtn && { id: 'check', label: "Check your line (when you've written it to the end)", short: 'Check', icon: ACTION_ICONS.check, primary: true, disabled: !writtenMain.length || checking, onClick: check },
+    !!checkBtn && { id: 'check', label: "Check your line (when you've written it to the end)", short: 'Check', icon: ACTION_ICONS.check, primary: true, disabled: !writtenMain.length || checking || !!asked, onClick: check },
     replayBtn
       ? { id: 'replay', label: 'Replay the solution: you play your moves, their replies come by themselves', short: 'Replay', icon: ACTION_ICONS.restart, primary: true, onClick: startRelearn }
       : showMoveBtn
@@ -1244,7 +1284,7 @@ export function PuzzleSolver({
     // One green per step: while the sheet's full-width button shows (Compact), the strip's icon for the same
     // thing (✓, →) stays plain.
     const sheetMain = compact && !(confirmGiveUp && phase === 'solve') && list.find((a) => a.primary);
-    const slim = sheetMain && !sheetMain.disabled ? list.map((a) => (a.primary ? { ...a, primary: false } : a)) : list;
+    const slim = asked || (sheetMain && !sheetMain.disabled) ? list.map((a) => (a.primary ? { ...a, primary: false } : a)) : list;
     const extras = (
       <div className="ps-strip-buttons ps-extras">
         <SlimButtons actions={slim.filter((a) => a.side)} />
@@ -1304,7 +1344,7 @@ export function PuzzleSolver({
           say={writingLine ? undefined : (feedback?.text ?? '…')}
           bodyClass="pp-info"
           bodyRef={infoRef}
-          main={compact && !(confirmGiveUp && phase === 'solve') && <SheetMain actions={list} check={checkBtn ? check : undefined} />}
+          main={compact && !(confirmGiveUp && phase === 'solve') && (pickAnswer || <SheetMain actions={list} check={checkBtn ? check : undefined} />)}
         >
           {error && <div className="error small">{error}</div>}
           <div className="pp-tree">{treeEl}</div>
@@ -1320,7 +1360,7 @@ export function PuzzleSolver({
           )}
         </FeedbackSheet>
         {layout !== 'compact' &&
-          (giveUpConfirm || (
+          (giveUpConfirm || pickAnswer || (
             <BoardBar
               layout={layout}
               steps={{ first: () => go(tree.root), back, forward, last: () => stripLine.length && go(stripLine[stripLine.length - 1].id), canBack: !!node.parent, canForward: tree.children(cursor).length > 0, firstTitle: 'Start of the game' }}
@@ -1375,7 +1415,7 @@ export function PuzzleSolver({
           say={feedback?.text ?? '…'}
           main={
             phase === 'solve' ? (
-              giveUpConfirm || (
+              giveUpConfirm || pickAnswer || (
                 <>
                   {checkBtn}
                   {takeBack}

@@ -3983,6 +3983,12 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .fs-say.hint { background: var(--warn-bg); box-shadow: inset 3px 0 0 var(--warn); }
 .fs-main { flex: none; display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; }
 .fs-main > .spacer { flex: 1; }
+/* Which of the moves you wrote is your answer: the question in the main button's place, a button per move. */
+.pick-answer { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0; }
+.pick-answer-moves { display: flex; flex-wrap: wrap; gap: var(--sp-8); }
+.pick-answer-moves > button { justify-content: center; }
+.puzzle-phone .pick-answer-moves > button { flex: 1 1 auto; min-height: 44px; }
+.puzzle-phone > .pick-answer { flex: none; padding: var(--sp-8); }
 /* A computer: a panel, the main button first in its row. */
 .fs-sheet { background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius-12); padding: var(--sp-12); gap: var(--sp-12); }
 .frame-side { display: flex; flex-direction: column; gap: var(--sp-10); align-self: stretch; min-width: 0; }

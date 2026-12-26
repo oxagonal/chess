@@ -206,17 +206,53 @@ export interface WrittenGrade {
   wrongAt?: { nodeId: string; expected: string; yours: boolean };
 }
 
+/** Your answer where you wrote more than one move of yours: the position's node, and the move's. */
+export type Picks = ReadonlyMap<string, string>;
+
+/** The moves you wrote from a position; where you've said which one is your answer, only that one. */
+function answers(tree: MoveTree, id: string, picks?: Picks): TreeNode[] {
+  const written = tree.children(id).filter((k) => k.tags.includes('mine'));
+  const pick = picks?.get(id);
+  return pick === undefined ? written : written.filter((k) => k.id === pick);
+}
+
 /**
- * Check your written solution against the puzzle's: along the solution, at each of your turns one of
- * your written moves must be right (the solution's, or any move that mates, as on Lichess), and at each
- * of theirs you must have written their move (a reply you didn't write is then played through for you to
- * answer on the spot — see PuzzleSolver).
+ * The next position where you wrote more than one move of your own and haven't said which one is your answer; none:
+ * your lines are ready to grade. Asked for the whole of your answer, whatever the solution is, so that being asked
+ * never says which of your moves were right.
  */
-export function gradeWritten(tree: MoveTree, startId: string, solution: readonly string[]): WrittenGrade {
+export function openChoice(tree: MoveTree, startId: string, picks: Picks): string | undefined {
+  const walk = (id: string, yours: boolean): string | undefined => {
+    const moves = answers(tree, id, picks);
+    if (yours && moves.length > 1) return id;
+    for (const k of moves) {
+      const open = walk(k.id, !yours);
+      if (open) return open;
+    }
+    return undefined;
+  };
+  return walk(startId, true);
+}
+
+/** The end of your main line: your answers (`picks`), else the first move you wrote at each turn. */
+export function answerEnd(tree: MoveTree, startId: string, picks: Picks): string {
+  let id = startId;
+  for (let next = answers(tree, id, picks)[0]; next; next = answers(tree, id, picks)[0]) id = next.id;
+  return id;
+}
+
+/**
+ * Check your written solution against the puzzle's: along the solution, at each of your turns your
+ * answer must be right (the solution's move, or any move that mates, as on Lichess), and at each
+ * of theirs you must have written their move (a reply you didn't write is then played through for you to
+ * answer on the spot — see PuzzleSolver). Where you wrote several moves, only the one in `picks` counts (any of
+ * them, where there's no pick).
+ */
+export function gradeWritten(tree: MoveTree, startId: string, solution: readonly string[], picks?: Picks): WrittenGrade {
   let id = startId;
   for (let step = 0; step < solution.length; step++) {
     const node = tree.get(id);
-    const written = tree.children(id).filter((k) => k.tags.includes('mine'));
+    const written = answers(tree, id, picks);
     if (step % 2 === 0) {
       const right = written.find((k) => judgeMove(node.pos, solution, step, k.uci) !== 'wrong');
       if (!right) return { win: false, wrongAt: { nodeId: id, expected: solution[step], yours: true } };

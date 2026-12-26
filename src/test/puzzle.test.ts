@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { gradeWritten, lastWritten, MoveTree, rewriteLast, sameAnswer } from '../lib/moveTree';
+import { answerEnd, gradeWritten, lastWritten, MoveTree, openChoice, rewriteLast, sameAnswer } from '../lib/moveTree';
 import { describe, expect, it } from 'vitest';
 import { difficultyAdvice, judgeMove, openingAngle, puzzleStart, runCombo, runState, RUN_STRIKES, stepDifficulty, type LichessPuzzle } from '../lib/puzzle';
 import { fenOf, playUci, posFromFen } from '../lib/chess';
@@ -118,6 +118,26 @@ describe('writing a puzzle solution', () => {
     expect(gradeWritten(write([['e2e4', 'c7c5', 'g1f3']]), 'root', solution)).toEqual({ win: false, wrongAt: { nodeId: 'root e2e4', expected: 'e7e5', yours: false } });
     // Your first move was wrong.
     expect(gradeWritten(write([['d2d4']]), 'root', solution).wrongAt).toEqual({ nodeId: 'root', expected: 'e2e4', yours: true });
+  });
+  it('asks which move is your answer wherever you wrote several, and grades only that one', () => {
+    const tree = write([['d2d4', 'd7d5'], ['e2e4', 'e7e5', 'g1f3'], ['e2e4', 'e7e5', 'f1c4'], ['e2e4', 'c7c5', 'g1f3']]);
+    const none = new Map<string, string>();
+    expect(openChoice(tree, 'root', none)).toBe('root');
+    // d4 it is: nothing else to ask, and the right move beside it doesn't count.
+    const d4 = new Map([['root', 'root d2d4']]);
+    expect(openChoice(tree, 'root', d4)).toBeUndefined();
+    expect(answerEnd(tree, 'root', d4)).toBe('root d2d4 d7d5');
+    expect(gradeWritten(tree, 'root', solution, d4)).toEqual({ win: false, wrongAt: { nodeId: 'root', expected: 'e2e4', yours: true } });
+    // e4 it is: after 1...e5 you wrote two moves again.
+    const e4 = new Map([['root', 'root e2e4']]);
+    expect(openChoice(tree, 'root', e4)).toBe('root e2e4 e7e5');
+    const nf3 = new Map(e4).set('root e2e4 e7e5', 'root e2e4 e7e5 g1f3');
+    expect(openChoice(tree, 'root', nf3)).toBeUndefined();
+    expect(gradeWritten(tree, 'root', solution, nf3)).toEqual({ win: true });
+    const bc4 = new Map(e4).set('root e2e4 e7e5', 'root e2e4 e7e5 f1c4');
+    expect(gradeWritten(tree, 'root', solution, bc4).wrongAt).toEqual({ nodeId: 'root e2e4 e7e5', expected: 'g1f3', yours: true });
+    // Their several replies are no question, and one move at each of your turns asks nothing.
+    expect(openChoice(write([['e2e4', 'e7e5', 'g1f3'], ['e2e4', 'c7c5', 'g1f3']]), 'root', none)).toBeUndefined();
   });
   it('takes any mate, as Lichess does', () => {
     const tree = new MoveTree();
