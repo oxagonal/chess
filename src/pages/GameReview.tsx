@@ -15,7 +15,7 @@ import { PHONE_QUERY, useActivityClock, useAllGraphs, useMediaQuery } from '../h
 import { addedSince, analyzeAsPlayed, PREP_LABEL, prepThere, strayInPrep, type AddedSince, type PrepResult } from '../lib/prep';
 import { WorkItOut } from '../components/WorkItOut';
 import { countBelow, type RepGraph } from '../lib/graph';
-import { keyOf, moveNumberPrefix, opposite, playSan, playUci, startPos } from '../lib/chess';
+import { keyOf, moveNumberPrefix, opposite, PASS, playSan, playTried, playUci, startPos } from '../lib/chess';
 import { sideArrow, sideArrows } from '../lib/lineTrail';
 import { moveShares } from '../lib/variationPicker';
 import { biggestSwingsFor, formatEvalShort, JUDGEMENT_GLYPH, swings, withLiveEvals, type LiveEval } from '../lib/review';
@@ -48,7 +48,7 @@ import { BAR_ICONS, NAV_ICONS, STEP_ICONS } from '../components/icons';
 import { divide } from '../lib/divider';
 import { MoveNote } from '../components/MoveNote';
 import { NoteText } from '../components/NoteText';
-import { noteLineView, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
+import { insteadContext, noteLineView, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
 import { MoveList, type SideNode } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { effectText, tablebaseFrom, TablebasePanel, useTablebaseAlong, verdictText } from '../components/TablebasePanel';
@@ -177,7 +177,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
   const showNote = (m: NoteMove) => setNoteView(noteLineView(m));
   useEffect(() => setNoteView(undefined), [cursor, sel]);
   /** Where each move's note reads its moves from (after the move, before it, the game by move numbers). */
-  const noteCtxs = useRef<{ of?: unknown; byPly: Map<number, NoteContext> }>({ byPly: new Map() });
+  const noteCtxs = useRef<{ of?: unknown; byPly: Map<number | string, NoteContext> }>({ byPly: new Map() });
   useEffect(() => {
     reviewPlaces.set(place, { cursor, flipped, sel });
   }, [place, cursor, flipped, sel]);
@@ -186,7 +186,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
   useEffect(() => {
     if (localLines && JSON.stringify(game?.lines ?? []) === JSON.stringify(localLines)) setLocalLines(null);
   }, [game?.lines, localLines]);
-  const nav = useRef({ back: () => {}, forward: () => {}, start: () => {}, end: () => {}, escape: () => false as boolean });
+  const nav = useRef({ back: () => {}, forward: () => {}, start: () => {}, end: () => {}, escape: () => false as boolean, pass: () => {} });
   const closeMenu = useCallback(() => setMenu(null), []);
   /**
    * Each moment's better move as it was when you first opened it: a deeper search finding another
@@ -232,6 +232,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
         /* back to the game from a note's line */
       }
       else if (e.key === 'x' || e.key === 'X') setFlipped((f) => !f);
+      else if (e.key === 'p' || e.key === 'P') e.repeat || nav.current.pass();
       else return;
       e.preventDefault();
     };
@@ -402,7 +403,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
     let place = { cur, sel: inLine ? { id: selLine.id, at } : null };
     let p = pos;
     for (const m of moves) {
-      const r = playSan(p, m);
+      const r = playTried(p, m);
       if (!r) break;
       p = r.pos;
       const san = r.san;
@@ -463,6 +464,24 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
     }
     playLine([played.san]);
   };
+  /**
+   * Skip the side to move's turn, to show what the other side threatens ("35.-- Rh3+ 36.Kg1 Rg2#"): a move of a line
+   * tried like any other. Right after a pass it's taken back instead (nothing needs two in a row).
+   */
+  const passedHere = inLine && selLine.sans[at - 1] === PASS;
+  const canPass = passedHere || !!playTried(pos, PASS);
+  const pass = () => {
+    if (noteView) return;
+    if (!passedHere) return playLine([PASS]);
+    // (Moves after it, or a note on it: only a step back.)
+    if (at === selLine.sans.length && !deleteLosesNotes(lines, selLine, at - 1)) {
+      const { lines: next, keep } = deleteFromMove(lines, selLine, at - 1);
+      writeLines(next);
+      setSel(keep && at > 1 ? { id: keep.id, at: at - 1 } : null);
+    } else setSel({ id: selLine.id, at: at - 1 });
+  };
+  const passTitle = passedHere ? 'Take back the pass' : canPass ? 'Pass: skip this move, to show what’s threatened' : pos.isCheck() ? 'No passing while in check' : 'The game is over here';
+  const passAction: BoardAction = { id: 'pass', label: passTitle, short: 'Pass', icon: BAR_ICONS.pass, onClick: pass, disabled: !canPass || !!noteView, side: true };
   /** Opens the envelope: your move judged against the engine's, both shown side by side over the moment's questions. */
   const openSealed = async () => {
     if (!sealedHere || !activeBest || checking !== undefined) return;
@@ -502,6 +521,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
         start: () => stepNote(0),
         end: () => stepNote(noteView.sans.length),
         escape: () => (setNoteView(undefined), true),
+        pass,
       }
     : {
         back: () => (inLine ? setSel({ id: selLine.id, at: at - 1 }) : goTo(cur - 1)),
@@ -509,6 +529,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
         start: () => goTo(0),
         end: () => goTo(last),
         escape: () => false,
+        pass,
       };
   const key = keyOf(pos);
   const opp = game.userColor === 'white' ? game.black : game.white;
@@ -675,6 +696,14 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
     if (!ctx) noteCtxs.current.byPly.set(i, (ctx = { bases: [replay.positions[i + 1], replay.positions[i]].filter(Boolean), basePlies: replay.positions[i + 1] ? [i + 1, i] : [i], game: replay.positions }));
     return ctx;
   };
+  /** Words about another move there (a sealed one, a better one): read from after it, instead of the game's move. */
+  const insteadCtx = (ply: number, uci: string | undefined): NoteContext => {
+    const usual = noteCtx(ply);
+    const { byPly } = noteCtxs.current;
+    const id = `${ply}|${uci}`;
+    if (!byPly.has(id)) byPly.set(id, insteadContext(replay.positions[ply], uci, ply, replay.positions) ?? usual);
+    return byPly.get(id)!;
+  };
   /** A note under a move, its moves as links that show on the board. */
   const noteText = (i: number, text: string | undefined) =>
     text ? <NoteText text={text} ctx={noteCtx(i)} orientation={orientation} onShow={showNote} /> : undefined;
@@ -700,10 +729,12 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
     const note = annotation(target.ply);
     const th = game.thinking?.[String(target.ply)];
     // (Your answers as you wrote them: the labels around them name the move played, which isn't a line.)
-    const answers = th && !th.dropped ? [th.note, th.wrong, th.works, th.next].filter((x) => x?.trim()).join('\n') : '';
+    const answers = th && !th.dropped ? [th.note, th.wrong, th.next].filter((x) => x?.trim()).join('\n') : '';
     const found = gameNoteLines({ positions: replay.positions, sans: replay.sans, ply: target.ply, lines, newId: uid }, [
       { text: note?.comment ?? '', ctx: noteCtx(target.ply), words: true },
       { text: answers, ctx: noteCtx(target.ply), words: false },
+      // (Why the better move is better: from after that one.)
+      { text: (!th?.dropped && th?.works) || '', ctx: insteadCtx(target.ply, th?.better ?? review?.best[target.ply] ?? undefined), words: false },
     ]);
     return found && { found, note, line: undefined };
   };
@@ -716,7 +747,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
       moves={(inLine ? [...replay.sans.slice(0, selLine.from), ...selLine.sans] : replay.sans).map((san, i) => ({
         san,
         className: inLine && i >= selLine.from ? 'out' : undefined,
-        title: inLine && i >= selLine.from ? 'A line you tried' : undefined,
+        title: inLine && i >= selLine.from ? (san === PASS ? PASS_TITLE : 'A line you tried') : undefined,
       }))}
       current={plyHere}
       onSelect={(n) => (inLine && n > selLine.from ? setSel({ id: selLine.id, at: n - selLine.from }) : goTo(n))}
@@ -752,6 +783,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
         }
       >
         <PaneButton icon={BAR_ICONS.flip} title="Flip the board (x)" onClick={() => setFlipped(!flipped)} />
+        <PaneButton icon={BAR_ICONS.pass} title={`${passTitle}${canPass ? ' (p)' : ''}`} onClick={pass} disabled={passAction.disabled} />
         <PaneButton icon={STEP_ICONS.fit} title="Fit: snap this pane to the board, no spare space around it" onClick={(e) => fitBoard(e.currentTarget)} />
         {devPly !== undefined && (
           <button className="small bp-text" onClick={() => goTo(devPly)}>
@@ -825,7 +857,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
           sideTree={(i) => {
             const toNode = (n: LineTreeNode, from?: (typeof replay.positions)[number]): SideNode => {
               // (Positions are only played out when you have names to look up.)
-              const after = from && playSan(from, n.san);
+              const after = from && playTried(from, n.san);
               const onIt = inLine && !!sel && n.through.includes(sel.id);
               const a = n.line.notes?.[String(n.index)];
               const mg = moveGlyph(a);
@@ -834,7 +866,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
                 san: `${n.san}${mg ?? ''}${others.length ? ` ${others.join(' ')}` : ''}`,
                 className: glyphClass(mg),
                 current: onIt && n.index === at - 1,
-                title: [mg ? glyphName(mg) : '', ...others.map(glyphName)].filter(Boolean).join(' · ') || undefined,
+                title: [n.san === PASS ? PASS_TITLE : '', mg ? glyphName(mg) : '', ...others.map(glyphName)].filter(Boolean).join(' · ') || undefined,
                 comment: a?.comment ? <NoteText text={a.comment} ctx={lineNoteCtx(n.line, n.index)} orientation={orientation} onShow={showNote} /> : undefined,
                 menu: annotateProps((x, y) => setMenu({ ply: n.line.from + n.index, san: n.san, x, y, lineId: n.line.id, index: n.index })),
                 onSelect: () => {
@@ -1001,7 +1033,8 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
           sealed={sealedHere}
           opening={!!openedHere || checking === activeMoment.ply}
           failed={openFailed === activeMoment.ply}
-          ctx={noteCtx(activeMoment.ply)}
+          // (Your idea is about the move you sealed, not the one the game went on with.)
+          ctx={insteadCtx(activeMoment.ply, sealedHere.uci)}
           orientation={orientation}
           onWhy={(why) => writeIdea(game.id, activeMoment.ply, why)}
           onOpen={() => void openSealed()}
@@ -1170,11 +1203,13 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
   const pathHere = (inLine ? [...replay.positions.slice(0, selLine.from), ...tried.positions.slice(0, at)] : replay.positions.slice(0, cur)).slice(-7).map(keyOf);
   const engine = <EnginePanel fenKey={key} path={pathHere} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} />;
   // The tablebase on the board's position (the game's, or a line you're trying), with the game's move marked.
-  const tbBefore = inLine
-    ? { pos: tried.positions[at - 1], uci: tried.ucis[at - 1], san: selLine.sans[at - 1] }
-    : cur > 0
-      ? { pos: replay.positions[cur - 1], uci: replay.ucis[cur - 1], san: replay.sans[cur - 1] }
-      : undefined;
+  const tbBefore = passedHere
+    ? undefined
+    : inLine
+      ? { pos: tried.positions[at - 1], uci: tried.ucis[at - 1], san: selLine.sans[at - 1] }
+      : cur > 0
+        ? { pos: replay.positions[cur - 1], uci: replay.ucis[cur - 1], san: replay.sans[cur - 1] }
+        : undefined;
   // The game's stage here, for the phone's third tab: 7 pieces or fewer is the tablebase's (at 8 it's a tap away);
   // else the opening
   // (Lichess's division of the game; a game it never divides, its first 12 moves) is the explorer's; the rest
@@ -1290,18 +1325,21 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
               </button>
             );
           })()}
-          {/* The position after this move in your whole repertoire of this color, ready to add moves. */}
-          <button
-            className="small"
-            title={`Open the position after this move with all your ${game.userColor === 'white' ? 'White' : 'Black'} chapters, to add your prep there`}
-            onClick={() => {
-              const sans = menuLine ? [...replay.sans.slice(0, menuLine.from), ...menuLine.sans.slice(0, menu.index! + 1)] : replay.sans.slice(0, menu.ply + 1);
-              closeMenu();
-              navigate(`repertoire/${game.userColor}`, { line: sans.join(' ') });
-            }}
-          >
-            Open in all {game.userColor === 'white' ? 'White' : 'Black'}
-          </button>
+          {/* The position after this move in your whole repertoire of this color, ready to add moves. (Not after a pass:
+              no line of yours gets there.) */}
+          {!menuLine?.sans.slice(0, menu.index! + 1).includes(PASS) && (
+            <button
+              className="small"
+              title={`Open the position after this move with all your ${game.userColor === 'white' ? 'White' : 'Black'} chapters, to add your prep there`}
+              onClick={() => {
+                const sans = menuLine ? [...replay.sans.slice(0, menuLine.from), ...menuLine.sans.slice(0, menu.index! + 1)] : replay.sans.slice(0, menu.ply + 1);
+                closeMenu();
+                navigate(`repertoire/${game.userColor}`, { line: sans.join(' ') });
+              }}
+            >
+              Open in all {game.userColor === 'white' ? 'White' : 'Black'}
+            </button>
+          )}
         </div>
       }
       onClose={closeMenu}
@@ -1502,7 +1540,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
                   canBack: plyHere > 0,
                   canForward: inLine ? at < selLine.sans.length : cur < last,
                 }}
-                actions={[phaseAction]}
+                actions={[passAction, phaseAction]}
                 menu={gameMenu}
               />
             )
@@ -1511,7 +1549,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
             // The game itself: when and where it was played, and its links.
             layout === 'compact' && (
               <>
-                <SlimButtons actions={[phaseAction]} />
+                <SlimButtons actions={[passAction, phaseAction]} />
                 <MoreMenu label="Game" triggerClass="strip-btn">
                   {gameMenu}
                 </MoreMenu>
@@ -1744,12 +1782,15 @@ function fitBoard(from: HTMLElement) {
   if (Math.abs(w - want) > 2) api.group.api.setSize({ width: api.group.api.width + (want - w) });
 }
 
+/** What a pass in a line tried is, pointed at. */
+const PASS_TITLE = 'A pass: this move is skipped, to show what’s threatened';
+
 /** A side line's positions and moves, from where it leaves the game (stops at an illegal move). */
 function replayLine(start: Chess, sans: string[]): { positions: Chess[]; ucis: string[] } {
   const positions: Chess[] = [start];
   const ucis: string[] = [];
   for (const san of sans) {
-    const p = playSan(positions[positions.length - 1], san);
+    const p = playTried(positions[positions.length - 1], san);
     if (!p) break;
     positions.push(p.pos);
     ucis.push(p.uci);

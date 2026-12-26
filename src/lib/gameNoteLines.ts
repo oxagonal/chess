@@ -4,10 +4,13 @@
  * chapter (src/db/noteLines.ts). Each move gets the words after it as its comment, the way the note wrote
  * them, and the note keeps the words before its first move. From your answers to a moment's questions the
  * moves come without the words: the answers stay as they are.
+ *
+ * A threat ("the threat is Rh3+ Kg1 Rg2#", with White to move) becomes a line with a pass in front, "35.-- Rh3+ 36.Kg1
+ * Rg2#": two moves or more, or a mate. A single move for later ("an eventual c5") stays words.
  */
 import type { Position } from 'chessops/chess';
-import { keyOf, playSan } from './chess';
-import { noteLines, noteSegments, type NoteContext } from './noteMoves';
+import { keyOf, PASS, playTried } from './chess';
+import { noteLines, noteSegments, type NoteContext, type NoteSegment } from './noteMoves';
 import { withSharedLineNote, type SavedLine } from './annotations';
 
 export interface NoteLinesSource {
@@ -42,6 +45,16 @@ export interface GameNoteLines {
   lead?: string;
 }
 
+/** The note's threats as moves to play: from where the side to move passed, the pass written in. */
+const withThreats = (segs: readonly NoteSegment[]): NoteSegment[] =>
+  segs.map((s): NoteSegment => {
+    const m = s.move;
+    if (!m?.later || !m.after || (m.full.length < 2 && !m.san.endsWith('#'))) return s;
+    const lead = [...m.after.line, PASS];
+    const { later: _later, after, ...rest } = m;
+    return { text: s.text, move: { ...rest, from: after.from, line: [...lead, ...m.line], full: [...lead, ...m.full] } };
+  });
+
 const same = (a: readonly string[], b: readonly string[], n: number) => {
   for (let k = 0; k < n; k++) if (a[k] !== b[k]) return false;
   return true;
@@ -57,7 +70,7 @@ export function gameNoteLines(input: GameNoteLinesInput, sources: readonly NoteL
     let p: Position = lineStart;
     lineKeys.push(keyOf(p));
     for (const san of line.sans) {
-      const r = playSan(p, san);
+      const r = playTried(p, san);
       if (!r) break;
       p = r.pos;
       lineKeys.push(keyOf(p));
@@ -81,8 +94,8 @@ export function gameNoteLines(input: GameNoteLinesInput, sources: readonly NoteL
   const extraLead: string[] = [];
   for (const src of sources) {
     if (!src.text.trim()) continue;
-    const segs = noteSegments(src.text, src.ctx);
-    const found = noteLines(segs);
+    const segs = withThreats(noteSegments(src.text, src.ctx));
+    const found = noteLines(segs, true);
     if (src.words) lead = found.lead;
     const commentOf = new Map(found.edges.map((e) => [`${e.fromKey}|${e.san}`, e.comment]));
     // (A move as the note wrote it, "4...Nf6", for one the game itself played: it stays in the note's words.)
@@ -106,7 +119,7 @@ export function gameNoteLines(input: GameNoteLinesInput, sources: readonly NoteL
       for (const san of sans) {
         if (!pos) break;
         keys.push(keyOf(pos));
-        pos = playSan(pos, san)?.pos;
+        pos = playTried(pos, san)?.pos;
       }
       if (!at || keys.length < sans.length) {
         unplaced ||= src.words;

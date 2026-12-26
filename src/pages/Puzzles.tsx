@@ -32,7 +32,7 @@ import { SlipMark } from '../components/SlipMark';
 import { CardMark } from '../components/WonMarks';
 import { WHY_REASONS } from '../lib/threeWhys';
 import { moveNumberPrefix, opposite, playSan, positionsOf } from '../lib/chess';
-import type { NoteContext } from '../lib/noteMoves';
+import { insteadContext, type NoteContext } from '../lib/noteMoves';
 import { NoteText } from '../components/NoteText';
 import { MissCard } from '../components/MissCard';
 import { TodayContinue } from '../components/TodayCard';
@@ -1769,9 +1769,12 @@ function ReviewNotes({ gameId, ply, played }: { gameId: string; ply: number; pla
     return { bases: at[ply + 1] ? [at[ply + 1], at[ply]] : [at[ply]], basePlies: at[ply + 1] ? [ply + 1, ply] : [ply], game: at };
   }, [sans, ply]);
   const t = game?.thinking?.[String(ply)];
+  // (Why the better move is better: read from after that move, the one you were asked about.)
+  const better = t?.better ?? game?.review?.best[ply] ?? undefined;
+  const betterCtx = useMemo(() => ctx?.game?.[ply] && insteadContext(ctx.game[ply], better, ply, ctx.game), [ctx, ply, better]);
   if (!game || !t || t.skipped || !(t.reason || t.note || t.wrong || t.works || t.next)) return null;
   const reason = t.reason && WHY_REASONS.find((r) => r.key === t.reason);
-  const text = (s: string) => (ctx ? <NoteText text={s} ctx={ctx} orientation={game.userColor} /> : s);
+  const text = (s: string, from = ctx) => (from ? <NoteText text={s} ctx={from} orientation={game.userColor} /> : s);
   return (
     <div className="review-notes small">
       <div className="muted">What you wrote when you reviewed the game</div>
@@ -1792,7 +1795,7 @@ function ReviewNotes({ gameId, ply, played }: { gameId: string; ply: number; pla
       )}
       {t.works && (
         <div>
-          <span className="muted">Why the better move is better:</span> {text(t.works)}
+          <span className="muted">Why the better move is better:</span> {text(t.works, betterCtx ?? ctx)}
         </div>
       )}
       {t.next && (

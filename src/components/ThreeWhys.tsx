@@ -13,7 +13,7 @@ import { formatEvalShort, JUDGEMENT_GLYPH, type Score } from '../lib/review';
 import { WHY_REASONS, type Moment, type MomentThought, type WhyReason } from '../lib/threeWhys';
 import type { StoredGame } from '../lib/types';
 import type { Position } from 'chessops/chess';
-import type { NoteMove } from '../lib/noteMoves';
+import { insteadContext, type NoteMove } from '../lib/noteMoves';
 import { NoteInput } from './NoteInput';
 import { MoveIdea } from './MoveIdea';
 import { NoteBox } from './NoteText';
@@ -168,6 +168,12 @@ export function ThreeWhys({
     const known = positions?.[m.ply] === pos ? m.ply : undefined;
     return { bases: after ? [after, pos] : [pos], ...(known !== undefined ? { basePlies: after ? [known + 1, known] : [known] } : {}), game: positions };
   }, [pos, played, positions, m.ply]);
+  // (Why the better move is better: from after that move.)
+  const betterCtx = useMemo(() => {
+    const known = positions?.[m.ply] === pos ? m.ply : undefined;
+    return insteadContext(pos, best, known, positions) ?? noteCtx;
+  }, [pos, best, positions, m.ply, noteCtx]);
+  const ctxOf = (f: Field) => (f === 'works' ? betterCtx : noteCtx);
 
   // What went wrong, in a tap (Why isn't it ideal?): words under it are optional. Its tip is a ready answer to
   // Next time I will… (one tap to use it).
@@ -311,7 +317,7 @@ export function ThreeWhys({
             <NoteInput
               id={`why-${m.ply}`}
               boxRef={box}
-              ctx={noteCtx}
+              ctx={ctxOf(q.field)}
               orientation={orientation}
               className="whys-box"
               rows={q.field === 'wrong' ? 1 : 2}
@@ -365,7 +371,7 @@ export function ThreeWhys({
               value={drafts[q.field]}
               onChange={(v) => edit(q.field, v)}
               onBlur={flush}
-              ctx={noteCtx}
+              ctx={ctxOf(q.field)}
               orientation={orientation}
               onShow={onShowMove}
             />

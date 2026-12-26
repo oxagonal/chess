@@ -65,6 +65,10 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Maia is an option in the Engine tab, off until turned on** ("building everything into an engine tab that has the option
   to show maia or not show maia"; first it was a tab of its own): shares beside Stockfish's lines and one more line for
   the top human move they leave out. Every evaluation stays Stockfish's, and nothing of Maia is teal ("don't like the teal").
+- **A threat is shown by passing** (`--`, as ChessBase writes it; `p` in a review): "so i can show the mate instead of
+  making a random move in between". Only in lines tried in a game, never in the repertoire.
+- **Words in a box are read from the move the box is about**: the idea of a sealed move from after that move, "Why is Rc2
+  better?" from after Rc2, not from the game's own move.
 - **A move tried once isn't their prep** ("e4 is not my prep. i was tilted and decided to play this gambit"): what's said
   about a game goes by the file as it was when it was played, and by their own move order.
 - **Toggles and picked buttons are flat**: the app's own small toggle (`.engine-switch`), no shadow under the knob or the

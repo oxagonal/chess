@@ -92,6 +92,31 @@ export function playSan(pos: Position, san: string): PlayedMove | undefined {
   return playMove(pos, move);
 }
 
+/**
+ * A null move: the side to move passes, to show what the other side threatens ("35.-- Rh3+ 36.Kg1 Rg2#"). Written as
+ * ChessBase writes it. Only a line tried in a game's review (and a note) can have one, never your lines or a drill: so
+ * playSan doesn't take it, playTried does.
+ */
+export const PASS = '--';
+
+/** The position with the other side to move. Undefined when the side to move is in check: passing isn't possible then. */
+export function passed(pos: Position): Position | undefined {
+  if (pos.isCheck()) return undefined;
+  const q = pos.clone();
+  if (q.turn === 'black') q.fullmoves++;
+  q.halfmoves++;
+  q.turn = opposite(q.turn);
+  q.epSquare = undefined;
+  return q;
+}
+
+/** Play a move of a line tried: a SAN, or a pass (not in check, and not once the game is over). */
+export function playTried(pos: Position, san: string): PlayedMove | undefined {
+  if (san !== PASS) return playSan(pos, san);
+  const next = pos.isEnd() ? undefined : (passed(pos) as Chess | undefined);
+  return next && { san: PASS, uci: '0000', pos: next, key: keyOf(next) };
+}
+
 /** Play a UCI move; accepts both e1g1 and e1h1 style castling. */
 export function playUci(pos: Position, uci: string): PlayedMove | undefined {
   const raw = parseUci(uci);
@@ -176,9 +201,9 @@ export function compactLine(sans: string[], startPly = 0): string {
     .join(' ');
 }
 
-/** Square names for chessground lastMove highlighting. */
+/** Square names for chessground lastMove highlighting (none for a pass: "0000"). */
 export function uciSquares(uci: string): [string, string] | undefined {
-  if (uci.length < 4) return undefined;
+  if (uci.length < 4 || uci === '0000') return undefined;
   return [uci.slice(0, 2), uci.slice(2, 4)];
 }
 

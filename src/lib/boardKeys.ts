@@ -39,6 +39,7 @@ export const BOARD_KEYS: { screen: KeyScreen; title: string; rows: KeyRow[] }[] 
       { keys: ['←', '→'], what: 'Step back and forward' },
       { keys: ['Home', 'End'], what: 'The game’s start and end' },
       { keys: ['x'], what: 'Flip the board' },
+      { keys: ['p'], what: 'Pass: skip a move, to show what the other side threatens (again takes it back)' },
       { keys: ['Esc'], what: 'Back to the game from a line you tried' },
     ],
   },

@@ -116,6 +116,10 @@ export function NoteLineMenu({ ask, actions, onClose }: { ask: NoteLineAsk; acti
         <div className="small muted note-line-idea">
           <b className="keep-case">{ask.move.text}</b> is an idea for later. It’s {plan}’s move here, so there’s no line to add.
         </div>
+      ) : !found ? (
+        <div className="small muted note-line-idea">
+          <b className="keep-case">{ask.move.text}</b> comes after a pass (--), so it can’t be one of your lines.
+        </div>
       ) : (
         choices.map(({ l, label }, i) => (
           <button

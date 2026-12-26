@@ -84,9 +84,9 @@ export function StepButtons({
 }
 
 /** A small square icon button among the tools under the board (Flip, Fit). */
-export function PaneButton({ icon, title, onClick, className = '' }: { icon: ReactNode; title: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void; className?: string }) {
+export function PaneButton({ icon, title, onClick, className = '', disabled }: { icon: ReactNode; title: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void; className?: string; disabled?: boolean }) {
   return (
-    <button type="button" className={`bp-btn ${className}`} onClick={onClick} title={title} aria-label={title.replace(/ \(.*\)$/, '')}>
+    <button type="button" className={`bp-btn ${className}`} onClick={onClick} disabled={disabled} title={title} aria-label={title.replace(/ \(.*\)$/, '')}>
       {icon}
     </button>
   );

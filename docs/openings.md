@@ -286,7 +286,9 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   `src/components/NoteLineMenu.tsx`.)
 - **Turn a note into lines, in a game review** — a move of the game (or of a line you tried) whose note has moves in
   it has *↳ Turn the note's moves into lines* in its right-click menu: they become lines tried in the game, shown in
-  brackets under the move, each with the note's words after it (ideas for later are left in the words). The moves in
+  brackets under the move, each with the note's words after it (ideas for later are left in the words, but a threat of
+  two moves or more, or a mate, becomes a line with a pass in front: *35.-- Rh3+ 36.Kg1 Rg2#*). A pass written in the
+  note, *35.-- Rh3+* or *12.Qh5 -- 13.Qxf7#*, is read too. The moves in
   your answers to a moment's questions come too, without their words, and the answers stay as they are
   (`src/lib/gameNoteLines.ts`). Words after a variation's closing bracket go with the line it branched off, and a
   move the game itself played stays in the note. Notes on the moves of a line you tried have their moves as links too.

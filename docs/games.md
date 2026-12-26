@@ -16,7 +16,10 @@ Downloading your games, and reviewing them.
   not a strong positional move). Right-click a move — or
   hold it for most of a second on a phone or iPad (scrolling past doesn't count) — to annotate it like a Lichess study (!!, !, !?, ?!, ?, ??, □, ±, N…, a
   comment) — or, on a line you tried, to delete it and what follows (in the builder, the same menu deletes a
-  move from your repertoire). Annotations and the analysis are saved with the game (an interrupted analysis
+  move from your repertoire). **Pass** (the arrow over a dot under the board, or `p`) skips a move in a line you try, to
+  show what the other side threatens without a random move in between: it's written `--`, as ChessBase does, so a mate
+  threat reads *35.-- Rh3+ 36.Kg1 Rg2#*. Pressed again right after, it's taken back; not possible in check. Only a
+  game's lines (and notes) can have one, never your repertoire. Annotations and the analysis are saved with the game (an interrupted analysis
   continues). What the Stockfish box finds as you go through the game is kept too: where it searched deeper
   than the computer review, its evaluation replaces the review's — the move list, the ?/?? marks, the
   graph then match it — and without a computer review, the positions you've looked
@@ -310,7 +313,8 @@ Downloading your games, and reviewing them.
 - **A better move first** — the review asks at each mistake you haven't looked at yet for a better move before its
   questions: one try on the board (Stockfish's lines are hidden meanwhile; *Show it* skips). Your move is **sealed**:
   it goes in a signed envelope and you can write your idea (on a computer the cursor is already there, and Enter opens
-  it; on a phone the keyboard's Go does). *Take it back*, or another move on the board, changes it. *Open it* shows
+  it; on a phone the keyboard's Go does). Moves in your idea are read from after the move you sealed, not the one the
+  game went on with, and so are the answers to *Why is it better?* from after the better move. *Take it back*, or another move on the board, changes it. *Open it* shows
   your move and Stockfish's side by side with what each is worth. The engine's move, or one that gives back less than
   5 points of win chance (as when the mistake is solved again), counts as found: the questions are then about your
   move, with your idea already the answer to *Why is it better?* A miss doesn't hold you up: one gray line names the
