@@ -1,7 +1,7 @@
 /**
  * "The knight can go to h6 or e7" names squares; "after h6 White castles" is a pawn move. A square and a pawn's move
  * are written the same, so the words around tell them apart. Each clue (the words before and after, one or two deep)
- * has a weight in squareWeights.json, learned from two free books by scripts/notation/notation.py (its `train`); the
+ * has a weight in squareWeights.json, learned from free books by scripts/notation/notation.py (its `train`); the
  * weights add up, and above zero it's a square. A list is judged as one ("h6 or e7", "c3, d4 and e5", "g3 and Bg2").
  *
  * The clues are worked out here for the script too (scripts/notation/parse.ts), so what's learned is what's used.
@@ -90,6 +90,8 @@ export function squareClues(line: readonly Clue[], i: number): string[] {
   if (p2) out.push(`<<${p2}`, `<${p2} ${p1}`);
   if (p3) out.push(`<<<${p3}`);
   if (n2) out.push(`>>${n2}`, `>${n1} ${n2}`);
+  // The words a little further back in the sentence, wherever they are ("the knight is well placed to go to").
+  for (let k = a - 4, n = 0; p3 && k >= 0 && n < 4 && !ENDS.has(line[k].as); k--, n++) if (/^[a-z<]/.test(line[k].as)) out.push(`~${line[k].as}`);
   if (moves) out.push('[moves]');
   else if (a !== b) out.push('[list]');
   return out;

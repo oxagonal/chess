@@ -1,6 +1,6 @@
 /**
  * The note reader against every case it once got wrong (scripts/notation/edge-cases.json) and the hand-labeled squares
- * and pawn moves of a free book (scripts/notation/labels.json); scripts/notation/notation.py checks it on two whole books.
+ * and pawn moves of a free book (scripts/notation/labels.json); scripts/notation/notation.py checks it on a whole book.
  */
 import { describe, expect, it } from 'vitest';
 import type { Position } from 'chessops/chess';
@@ -32,6 +32,26 @@ describe('notes the app once read wrong', () => {
   });
 });
 
+describe('which line a numbered move goes on from', () => {
+  const lines = (moves: string, note: string) => noteSegments(note, after(moves.split(' '))).filter((s) => s.move).map((s) => `${s.move!.later ? '~' : ''}${s.move!.line.join(' ')}`);
+
+  it('is not an idea only mentioned in the sentence before', () => {
+    expect(lines('e4 e5 Nf3 Nc6 Bb5 a6 Ba4 d6', 'Including 3...a6 4.Ba4 lets Black break the pin with ...b5. White’s most direct try is 5.d4 b5.')).toEqual(['a6', 'a6 Ba4', 'a6 Ba4 b5', 'd4', 'd4 b5']);
+  });
+
+  it('is the note’s own move in a new paragraph, not the line of the one before', () => {
+    expect(lines('Nf3', 'Another idea is 1.e4 c5.\n1...g6 is flexible, and 2.e4 Bg7 is a Modern.')).toEqual(['e4', 'e4 c5', 'g6', 'g6 e4', 'g6 e4 Bg7']);
+  });
+
+  it('is the main line before one in brackets', () => {
+    expect(lines('e4 e5 Nf3 Nc6 Bc4 Bc5', '4.c3 (4.b4 Bxb4 is the gambit) is solid.\nAfter 4...Nf6 5.d4 the centre opens.')).toEqual(['c3', 'b4', 'b4 Bxb4', 'c3 Nf6', 'c3 Nf6 d4']);
+  });
+
+  it('is the note’s line after an aside about what comes later in it', () => {
+    expect(lines('e4 e5 Nf3 Nf6 Nxe5 Nc6 Nxc6 dxc6 d3 Bc5 Be2', '6...h5 asks a question: after ...Ng4 Bxg4 hxg4 the h-file opens. White should reply 7.c3 Ng4.')).toEqual(['h5', '~Ng4', '~Ng4 Bxg4', '~Ng4 Bxg4 hxg4', 'h5 c3', 'h5 c3 Ng4']);
+  });
+});
+
 describe('a square or a pawn’s move', () => {
   it('leaves nearly every square in the answer key as a word, and finds most of the moves', () => {
     const right = { square: 0, move: 0 };
@@ -47,10 +67,10 @@ describe('a square or a pawn’s move', () => {
       all[is]++;
       if (linked === (is === 'move')) right[is]++;
     }
-    expect(all).toEqual({ square: 262, move: 96 });
+    expect(all).toEqual({ square: 400, move: 127 });
     expect(right.square / all.square).toBeGreaterThan(0.94);
     // (The rest are moves that can't be played from there, or were missed.)
-    expect(right.move / all.move).toBeGreaterThan(0.8);
+    expect(right.move / all.move).toBeGreaterThan(0.95);
   });
 });
 

@@ -16,8 +16,12 @@ A new edge case goes in edge-cases.json (in made-up words, never a course's), th
 The books, and what each teaches:
  - Edward Lasker, Chess and Checkers: the Way to Mastership (1918), Project Gutenberg #4913, public domain. Its old
    notation writes a pawn's move "P-g6" and a square "g6", so every one says which it is. Rewritten as today's.
+ - Edward Lasker, Chess Strategy (1915), #5614, and Capablanca, Chess Fundamentals (1921), #33870, both public domain.
+   Older notation still ("P-K4" the move, "K4" the square), which also says which it is.
  - Wikibooks, Chess Opening Theory, by its authors, CC BY-SA 4.0. Today's wording, and each page's title is its
    position, so python-chess can say which moves are possible.
+ - Wikibooks' other chess books (strategy, tactics, endgames, variants), by their authors, CC BY-SA 4.0.
+ - lessons.json: the squares and moves of the Wikibooks it was least sure about, told apart by hand. These teach the most.
 """
 import argparse, bz2, collections, html, json, math, random, re, subprocess, sys, urllib.request
 import xml.etree.ElementTree as ET
@@ -30,7 +34,7 @@ ROOT = HERE.parent.parent
 CORPUS = HERE / 'corpus'
 WEIGHTS = ROOT / 'src/lib/squareWeights.json'
 AGENT = {'User-Agent': 'notation-corpus/1.0 (python; study of chess notation in prose)'}
-LASKER = 'https://www.gutenberg.org/cache/epub/4913/pg4913.txt'
+GUTENBERG = {'lasker': 4913, 'strategy': 5614, 'capablanca': 33870}
 WIKIBOOKS = 'https://dumps.wikimedia.org/enwikibooks/latest/enwikibooks-latest-pages-articles.xml.bz2'
 
 PIECE = r'[KQRBN][a-h]?[1-8]?x?[a-h][1-8]'
@@ -45,23 +49,26 @@ NUMBERED_PAWN = re.compile(r'\d{1,3}(?:\.{3}|…|\.)\s?([a-h][1-8])[!?]*(?![\w=+
 
 def fetch(_):
     CORPUS.mkdir(exist_ok=True)
-    with urllib.request.urlopen(urllib.request.Request(LASKER, headers=AGENT), timeout=60) as r:
-        (CORPUS / 'lasker.txt').write_bytes(r.read())
-    print('Lasker: done. Wikibooks: reading the whole dump (a few minutes), keeping its chess openings…')
-    n = 0
-    with urllib.request.urlopen(urllib.request.Request(WIKIBOOKS, headers=AGENT), timeout=60) as r, open(CORPUS / 'wikibooks.jsonl', 'w') as out:
+    for name, n in GUTENBERG.items():
+        with urllib.request.urlopen(urllib.request.Request(f'https://www.gutenberg.org/cache/epub/{n}/pg{n}.txt', headers=AGENT), timeout=60) as r:
+            (CORPUS / f'{name}.txt').write_bytes(r.read())
+    print('Gutenberg: done. Wikibooks: reading the whole dump (a few minutes), keeping its chess books…')
+    n = collections.Counter()
+    with urllib.request.urlopen(urllib.request.Request(WIKIBOOKS, headers=AGENT), timeout=60) as r, \
+            open(CORPUS / 'wikibooks.jsonl', 'w') as openings, open(CORPUS / 'wikibooks-other.jsonl', 'w') as other:
         for _ev, el in ET.iterparse(bz2.open(r, 'rb'), events=('end',)):
             if not el.tag.endswith('}page'):
                 continue
             ns = el.tag[:-4]
             title = el.findtext(f'{ns}title') or ''
-            if title.startswith('Chess Opening Theory/'):
+            if title.startswith('Chess'):
+                out = openings if title.startswith('Chess Opening Theory/') else other
                 text = el.findtext(f'{ns}revision/{ns}text') or ''
                 if not text.lstrip().lower().startswith('#redirect'):
                     out.write(json.dumps({'title': title, 'text': text}) + '\n')
-                    n += 1
+                    n[out is openings] += 1
             el.clear()
-    print(f'Wikibooks: {n} pages.')
+    print(f'Wikibooks: {n[True]} pages of openings, {n[False]} others.')
 
 
 def lasker():
@@ -84,6 +91,51 @@ def lasker():
         # "1. e4, e5; 2. Nf3, Nc6;" as it's written today: no commas inside a run.
         move = rf'\x01?{SAN}[!?]*'
         t = re.sub(rf'({move})[,;](?= (?:\d+\.+ )?{move})', r'\1', t)
+        yield mark(t)
+
+
+FILE = r'(?:(?:Q|K) ?(?:Kt|R|B)|Kt|R|B|Q|K)'
+OLD_SQUARE = rf'{FILE} ?[1-8]'
+OLD_CHECK = r'(?: ?(?:dis\. ?)?ch\b\.?| ?mate\b)?'
+OLD_WORDS = {'Kt': 'knight', 'Kts': 'knights', 'P': 'pawn', 'Ps': 'pawns', 'B': 'bishop', 'Bs': 'bishops', 'R': 'rook', 'Rs': 'rooks', 'Q': 'queen', 'K': 'king'}
+
+
+def descriptive(name):
+    """
+    A book in the old descriptive notation ("P-K4", "Kt-KB3", "the square K4") as lasker() gives its own: the words as
+    they are, today's notation in place of the old. Which square it was isn't kept (any one does: only the words
+    around it teach anything).
+    """
+    raw = (CORPUS / f'{name}.txt').read_text(encoding='utf-8-sig')
+    raw = raw[raw.index('*** START'):raw.index('*** END')]
+    letter = lambda piece: {'t': 'N'}.get(piece[-1], piece[-1])
+    for block in re.split(r'\n\s*\n', raw):
+        if '|' in block or '+--' in block or len(re.findall(r'\S {3,}\S', block)) > 1 or re.search(r'\.{5,}', block):
+            continue
+        t = re.sub(r'\s+', ' ', re.sub(r'\s*\{\d+\}\s*', ' ', block)).strip()
+        if len(re.findall(r'\b[a-z]{3,}\b', t)) < 5:
+            continue
+        t = re.sub(r'[_*]', '', t).replace('QKt', 'Q Kt').replace('KKt', 'K Kt')
+        n = 0
+
+        def square():
+            nonlocal n
+            n += 1
+            return 'abcdefgh'[n * 5 % 8] + '34567'[n * 3 % 5]
+
+        taken = rf'(?:{FILE} ?P|P|{FILE})'
+        t = re.sub(rf'(?<![\w-])(?:{FILE} ?)?P ?[-–—] ?{OLD_SQUARE}{OLD_CHECK}', lambda m: '\x01' + square(), t)
+        t = re.sub(rf'(?<![\w-])(?:{FILE} ?)?P ?(?:x|X|takes) ?{taken}(?: ?[-(]? ?{OLD_SQUARE}\)?)?{OLD_CHECK}(?![\w-])', 'exd5', t)
+        t = re.sub(rf'(?<![\w-])({FILE})(?: ?[1-8])? ?(?:x|X) ?{taken}(?: ?[1-8])?{OLD_CHECK}(?![\w-])', lambda m: letter(m[1]) + 'x' + square(), t)
+        t = re.sub(rf'(?<![\w-])({FILE})(?: ?[1-8])? ?[-–—] ?{OLD_SQUARE}{OLD_CHECK}(?![\w-])', lambda m: letter(m[1]) + square(), t)
+        t = re.sub(r'\bCastles(?: ?(?:K|Q) ?R)?\b(?= *[,;.)]|\s\d)', 'O-O', t)
+        t = re.sub(rf'(?<![\w-]){OLD_SQUARE}(?![\w-])', lambda m: square(), t)
+        for old, word in OLD_WORDS.items():
+            t = re.sub(rf"(?:(?<=the )|(?<=his )|(?<=a )|(?<=two )|(?<=of )|(?<=and )|(?<=with )|(?<=King's )|(?<=Queen's )|(?<=Q )|(?<=K )){old}(?![\w.])", word, t)
+        move = r'\x01?(?:O-O|[KQRBN]?x?[a-h][1-8]|exd5)'
+        t = re.sub(rf'\b(\d{{1,2}})\.? ?(?:\.\.\.? ?)(?={move})', r'\1... ', t)
+        t = re.sub(rf'\b(\d{{1,2}})\.? +(?={move})', r'\1. ', t)
+        t = re.sub(rf'({move}[!?]*)[,;](?= (?:\d+\.+ )?{move})', r'\1', t)
         yield mark(t)
 
 
@@ -149,6 +201,15 @@ def wikibooks():
                 yield {'id': f"{page['title'].split('/', 1)[1]}#{i}", 'moves': moves, 'text': text}
 
 
+def other_wikibooks():
+    """The paragraphs of the other chess books with a square or a move in them (their positions aren't known)."""
+    for row in open(CORPUS / 'wikibooks-other.jsonl'):
+        for p in clean(json.loads(row)['text']).split('\n'):
+            p = re.sub(r'^[*#:;\s]+', '', p).strip()
+            if len(p) >= 40 and not p.startswith(('=', '|', '!', '{')) and len(re.findall(r'[a-z]{3,}', p)) >= 5:
+                yield p
+
+
 # ---------------------------------------------------------------- the app's reader
 
 def app(rows, *args):
@@ -179,30 +240,53 @@ def pawn_reaches(moves, square):
     return False
 
 
+def numbers_off(t):
+    """A note with its numbered pawn moves ("5. d4") written as lone ones, each known to be a move; and mark()'s answer."""
+    marked, last = [], 0
+    for m in NUMBERED_PAWN.finditer(t):
+        if IN_RUN.search(t[:m.start()]) or (m.start() and t[m.start() - 1].isalnum()):
+            continue
+        marked += [t[last:m.start()], '\x01', m[1]]
+        last = m.end()
+    return mark(''.join(marked) + t[last:])
+
+
 def training():
     """(text, offset, is a square) for each lone square or pawn move whose answer the books give away, and the rest of them."""
     out, unsure = [], []
-    for text, found in lasker():
-        out += [(text, at, sq) for at, sq in found]
-    n = len(out)
-    held = {(x['page'], x['text'][:60]) for x in labels()}
+    count = {}
+
+    def add(name, examples):
+        count[name] = len(examples)
+        out.extend(examples)
+
+    add('Lasker', [(text, at, sq) for text, found in lasker() for at, sq in found])
+    for name in ('strategy', 'capablanca'):
+        add(name, [(text, at, sq) for text, found in descriptive(name) for at, sq in found])
+    # (The answer key's own paragraphs stay out.)
+    held = [(x['page'], x['text']) for x in labels()]
     pages = {p for p, _ in held}
+    sure = []
     for note in wikibooks():
-        # (The answer key's own paragraphs stay out.)
-        if note['id'].split('#')[0] in pages and any(t in note['text'] for p, t in held if p == note['id'].split('#')[0]):
+        page = note['id'].split('#')[0]
+        if page in pages and any(p == page and t[:60] in note['text'] for p, t in held):
             continue
-        t = note['text']
-        marked, last = [], 0
-        for m in NUMBERED_PAWN.finditer(t):
-            if IN_RUN.search(t[:m.start()]) or (m.start() and t[m.start() - 1].isalnum()):
-                continue
-            marked += [t[last:m.start()], '\x01', m[1]]
-            last = m.end()
-        text, found = mark(''.join(marked) + t[last:])
+        text, found = numbers_off(note['text'])
         for at, sq in found:
             # A lone one is a square for sure when no pawn could go there.
-            (out if not sq or not pawn_reaches(note['moves'], text[at:at + 2]) else unsure).append((text, at, sq))
-    print(f'{len(out)} examples: {n} from Lasker, {len(out) - n} from Wikibooks; {sum(x[2] for x in out)} squares; {len(unsure)} more without an answer')
+            (sure if not sq or not pawn_reaches(note['moves'], text[at:at + 2]) else unsure).append((text, at, sq))
+    add('openings', sure)
+    sure = []
+    for p in other_wikibooks():
+        text, found = numbers_off(p)
+        for at, sq in found:
+            (unsure if sq else sure).append((text, at, sq))
+    add('other Wikibooks', sure)
+    lessons = json.loads((HERE / 'lessons.json').read_text())['lessons']
+    add('by hand', [(x['text'], x['at'], x['is'] == 'square') for x in lessons])
+    # (They're today's wording, and the hard ones: each as good as several of the books'.)
+    out += [(x['text'], x['at'], x['is'] == 'square') for x in lessons] * 5
+    print(', '.join(f'{n} {name}' for name, n in count.items()) + f'; {len(unsure)} more without an answer')
     return out, unsure
 
 
@@ -273,15 +357,17 @@ def train(_):
     # and the other half says how well it does.
     score = [sum(small.get(c, 0) for c in r) for r in key_rows]
     half = range(0, len(key), 2)
-    shift = max((x / 10 for x in range(-30, 31)), key=lambda s: (sum((score[i] + s > 0) == truth[i] for i in half), -abs(s)))
+    # (A missed move counts as much as a square taken for one, though squares are three times as many.)
+    each = collections.Counter(truth[i] for i in half)
+    shift = max((x / 10 for x in range(-30, 31)), key=lambda s: (round(sum(((score[i] + s > 0) == truth[i]) / each[truth[i]] for i in half), 6), -abs(s)))
     small['*'] = round(small.get('*', 0) + shift, 1)
     WEIGHTS.write_text(json.dumps(dict(sorted(small.items(), key=lambda kv: -abs(kv[1]))), ensure_ascii=False, separators=(',', ':'))+ '\n')
     print(f'{len(small)} weights, {WEIGHTS.stat().st_size // 1024} KB; line moved by {shift}')
     print('strongest for a square:', ', '.join(c for c, v in sorted(small.items(), key=lambda kv: -kv[1])[:14]))
     print('strongest for a move:  ', ', '.join(c for c, v in sorted(small.items(), key=lambda kv: kv[1])[:14]))
     for name, idx in (('the half that set the line', half), ('the half kept aside', range(1, len(key), 2))):
-        ok = [(score[i] + shift > 0) == truth[i] for i in idx]
-        print(f'  {name}: {sum(ok)}/{len(ok)} right ({sum(ok) / len(ok):.1%})')
+        ok = collections.Counter((truth[i], (score[i] + shift > 0) == truth[i]) for i in idx)
+        print(f'  {name}: {ok[True, True]} of {ok[True, True] + ok[True, False]} squares, {ok[False, True]} of {ok[False, True] + ok[False, False]} moves')
     for i in range(len(key)):
         if (score[i] + shift > 0) != truth[i]:
             t, at = key[i]['text'], key[i]['at']

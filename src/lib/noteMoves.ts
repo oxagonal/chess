@@ -5,7 +5,8 @@
  *  1. where the line before it in the note left off (a note tells a line in pieces: "Nd5 threatens mate.
  *     Nc6 forced. Then Rad1");
  *  2. with a move number ("20.Rad1", "19...Nc6"): that move of any line already in the note, the latest first
- *     ("5...dxe5 6.Qxd8+ … 5...Nxc6 instead"), then that move of the game;
+ *     ("5...dxe5 6.Qxd8+ … 5...Nxc6 instead"), then that move of the game. A new paragraph, or a sentence after an idea
+ *     only mentioned ("...can break the pin with ...b5. White tries 5.d4"), tries the note's own move first;
  *  3. the note's own positions (after the move it's about, then before it: "better was Qh3").
  * A move number has to match the line's. As many moves of a run are taken as are legal; the rest stay words, up to
  * the next move number that fits: a move after one that couldn't be played would be read from the wrong position.
@@ -27,7 +28,9 @@
  * number that leaves out the other side's move, "White gets to play 2.e4" after 1.d4): a later move, shown on the position after the note's move as if the other side passed, and never played on the
  * page's board. Without a word to tell, a bare White move is a plan for later and a "...Black" move is instead.
  *
- * How well it reads is measured on two free books, and against every case it once got wrong, by
+ * A move made already, named again with no number ("the point of f3"), is where it was played.
+ *
+ * How well it reads is measured on a free book, and against every case it once got wrong, by
  * scripts/notation/notation.py (check).
  */
 import type { Position } from 'chessops/chess';
@@ -129,12 +132,16 @@ interface Line {
   startPly?: number;
   /** A plan for later (from a position where the side to move passed). */
   later?: boolean;
+  /** How many of its moves come before one mentioned without a number ("they can cut it off with ...b5"): an idea, maybe not played. */
+  idea?: number;
+  /** How many of its moves come before the ones in brackets. */
+  aside?: number;
 }
 const lineFrom = (p: Position, startPly?: number): Line => ({ from: p, line: [], positions: [p], startPly });
 const plyOf = (n: { n: number; black: boolean }) => (n.n - 1) * 2 + (n.black ? 1 : 0);
 const posOf = (l: Line) => l.positions[l.positions.length - 1];
 /** The line up to its first `k` moves. */
-const upTo = (l: Line, k: number): Line => ({ from: l.from, line: l.line.slice(0, k), positions: l.positions.slice(0, k + 1), startPly: l.startPly, ...(l.later ? { later: true } : {}) });
+const upTo = (l: Line, k: number): Line => ({ from: l.from, line: l.line.slice(0, k), positions: l.positions.slice(0, k + 1), startPly: l.startPly, ...(l.later ? { later: true } : {}), ...(l.idea !== undefined && k > l.idea ? { idea: l.idea } : {}), ...(l.aside !== undefined && k > l.aside ? { aside: l.aside } : {}) });
 
 /** The position with the other side to move (it passed): for a plan for later. Not when the side to move is in check. */
 function passed(p: Position): Position | undefined {
@@ -146,12 +153,12 @@ function passed(p: Position): Position | undefined {
   return q;
 }
 /** Words before a move that make it a plan for later, or another try instead of the note's move. */
-const LATER = /\b(eventual(ly)?|later|plans?|planning|aims?|aiming|prepar\w*|support\w*|ideas?|follow\w*|intend\w*|next|soon|threat\w*|will|wants?|going)\b/i;
+const LATER = /\b(eventual(ly)?|later|plans?|planning|aims?|aiming|prepar\w*|support\w*|ideas?|follow\w*|intend\w*|next|soon|threat\w*|will|wants?|waits?|waiting|hop(e|es|ing)|going)\b/i;
 const INSTEAD = /\b(better|best|instead|rather|should|could|alternative\w*|preferable|compared|than|possible|also|miss(ed)?|overlook\w*|forgot|didn['’]t|considered)\b/i;
 /** Words that make a bare move the other side's answer now, convention or not ("the reply Nf6", "forced: Kh8"). */
 const REPLY = /\b(repl(y|ies|ied)|answer\w*|respon\w*|defen\w*|forced|meets?|met)\b/i;
 /** Who the sentence says is moving ("Black can play c5"): right about nine times in ten, with these words after it. */
-const MOVER = /\b(white|black)\s+(?:can(?:not)?|may|might|must|should|could|would|will|has|needs?|wants?|wishes|tries|plays?|played|responds|replies|answers|continues|chooses|usually|often|then|now|also)\b/gi;
+const MOVER = /\b(white|black)\s+(?:can(?:not)?|may|might|must|should|could|would|will|has|needs?|wants?|wishes|tries|plays?|played|responds|replies|answers|continues|chooses|usually|often|then|now|also|waits|hopes|aims|plans|intends|prepares|threatens|thinks)\b/gi;
 
 /** A move from one square to another, both written ("Ne1b5"): could that piece go there at all? If not, it's two moves. */
 const oneMove = (san: string) => {
@@ -224,6 +231,20 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
     told.push(l);
     if (told.length > 16) told.shift();
   };
+  /** The place a move was made, in the note's lines (the latest first), else in the game up to the note's move. */
+  const made = (san: string, side?: 'black'): Line | undefined => {
+    const bare = san.replace(/[+#!?]+$/, '');
+    for (let k = told.length - 1; k >= 0; k--)
+      for (let j = told[k].line.length - 1; j >= 0; j--)
+        if (told[k].line[j].replace(/[+#]+$/, '') === bare && (!side || told[k].positions[j].turn === side)) return upTo(told[k], j);
+    const to = ctx.basePlies?.[0];
+    if (!ctx.game || to === undefined) return undefined;
+    for (let j = Math.min(to, ctx.game.length - 1) - 1; j >= 0; j--) {
+      const r = !side || ctx.game[j].turn === side ? play(ctx.game[j], san) : undefined;
+      if (r && keyOf(r.pos) === keyOf(ctx.game[j + 1])) return lineFrom(ctx.game[j], j);
+    }
+    return undefined;
+  };
   for (const [li, lineText] of text.split('\n').entries()) {
     if (li > 0) pushText('\n');
     // Where the note's line left off (a new line of the note starts again), what a "(" set aside (a variation, or an
@@ -234,8 +255,16 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
     let running = false;
     let broken = false;
     let pending: Token['number'];
+    /** After a move named again: the line it left, to go back to unless a run goes on from it. */
+    let again: { cont: Line | undefined } | undefined;
+    const ended = () => {
+      if (again) cont = again.cont;
+      again = undefined;
+    };
     /** The words since the sentence began, or its last move (what a move on its own means: a plan for later, or instead). */
     let words = '';
+    /** No sentence has ended since the last move. */
+    let fresh = false;
     /** Those before its last move: a list's next move has the same ("wants to play d6 and h6"). */
     let wordsBefore = '';
     /** ")" closes a bracket: back to the line before it, its run going on ("13.Nc3 (N) Nxc3") unless a sentence ends there. */
@@ -292,13 +321,21 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
       const lone = tok.move && !tok.number && !tok.side && !inRun && /^[a-h][1-8]$/.test(tok.core);
       const where = lone ? said.findIndex((c) => c.at === start0 + tok.lead.length) : -1;
       const square = where >= 0 && squareScore(said, where) > 0;
+      // "7 e4": a move number without its dot, where the line is at that move.
+      if (!tok.move && cont?.startPly !== undefined && /^\d{1,3}$/.test(part) && !tokens[i + 1] && tokens[i + 2]?.move && !tokens[i + 2]!.number && plyOf({ n: Number(part), black: false }) === cont.startPly + cont.line.length) {
+        pending = { n: Number(part), black: false };
+        pushText(part);
+        continue;
+      }
       if ((!tok.move && !tok.number) || square) {
         pushText(part);
+        ended();
         for (let n = part.split('(').length - 1; n > 0; n--) stack.push({ cont, aside: true, running, broken });
         running = false;
         broken = false;
         pending = undefined;
         close(part);
+        if (/[.!?]["”')\]]*$/.test(part)) fresh = false;
         words = /[.!?;:]$/.test(part) ? '' : `${words} ${part}`;
         if (!words) wordsBefore = '';
         continue;
@@ -316,6 +353,7 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
         continue;
       }
       const number = tok.number ?? pending;
+      if (inRun) again = undefined;
       pending = undefined;
       const san = san0(tok.move);
       if (/^(?:\s*(?:and|or|&|then))*$/i.test(words)) words = wordsBefore;
@@ -342,6 +380,9 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
       };
       const tries: Line[] = [];
       const consider = (l: Line | undefined) => l && tries.push(l);
+      // A new line of the note answers its own move before another line's ("1...g6 is…" after 1.Nf3), and so does a new
+      // sentence after an idea only mentioned ("...can cut off the pin with ...b5. White tries 5.d4" isn't after ...b5).
+      if (number && (!cont || (!fresh && cont.idea !== undefined))) ctx.bases.forEach((b, k) => ctx.basePlies?.[k] === plyOf(number) && tries.push(lineFrom(b, plyOf(number))));
       // (After a move that couldn't be played, only a move number says where the line is again.)
       if (!broken || number) {
         consider(cont);
@@ -354,16 +395,27 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
         }
         if (!running) ctx.bases.forEach((b, k) => tries.push(lineFrom(b, ctx.basePlies?.[k])));
       }
+      // (A number finds a line really played before a plan, and the note's own line before one in brackets.)
+      const unsure = (l: Line) => (l.later ? 2 : 0) + (l.aside !== undefined && !depth() ? 1 : 0);
+      if (number) tries.sort((a, b) => unsure(a) - unsure(b));
       let start: Line | undefined;
       let later = false;
       // A move on its own starting a run ("...c5" Black's, a bare "c5" White's, or whose the sentence says) for the
       // side that isn't to move after the note's move: instead of the note's move, or a plan for later (see the top).
-      const mover = [...words.matchAll(MOVER)].pop()?.[1].toLowerCase() as 'white' | 'black' | undefined;
+      const named = [...words.matchAll(MOVER)].pop()?.[1].toLowerCase() as 'white' | 'black' | undefined;
+      // (Unless they can't make it: "Black has a pawn on f5, so f3 comes first" is White's.)
+      const can = (c: 'white' | 'black') => [...ctx.bases, ...(cont ? [posOf(cont)] : [])].some((p) => (p.turn === c ? play(p, san) : passed(p) && play(passed(p)!, san)));
+      const mover = named && !number && !inRun && !can(named) && can(named === 'white' ? 'black' : 'white') ? (named === 'white' ? 'black' : 'white') : named;
+      // "the threat of Bf2+ or Nf2": the list's next plan is from the same place.
+      if (!number && !inRun && cont?.later && cont.line.length === 1 && words === wordsBefore && play(cont.from, san)) {
+        start = upTo(cont, 0);
+        later = true;
+      }
       const side = tok.side ?? (!number && !inRun && !REPLY.test(words) ? (mover ?? 'white') : undefined);
       const after = ctx.bases[0];
       // ("10.Qf3 (threatens Qxf7#)": a plan from the note's line there, not from the note's move.)
       const ahead = side && cont && !cont.later && posOf(cont).turn !== side && LATER.test(words) ? cont : undefined;
-      if (side && !inRun && after && (ahead || after.turn !== side) && !(cont && !cont.later && posOf(cont).turn === side && play(posOf(cont), san))) {
+      if (!start && side && !inRun && after && (ahead || after.turn !== side) && !(cont && !cont.later && posOf(cont).turn === side && play(posOf(cont), san))) {
         const instead = after.turn === side ? undefined : ctx.bases
           .map((b, k) => lineFrom(b, ctx.basePlies?.[k]))
           .find((l) => posOf(l).turn === side && !!play(posOf(l), san));
@@ -389,6 +441,15 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
             start = l;
           }
         }
+        // "After 6...h5, …Ng4 Bxg4 hxg4 opens the h-file": later in the note's line, when more of the run plays there.
+        const pass = tok.side && !number && !inRun && cont && !cont.later && posOf(cont).turn !== tok.side ? passed(posOf(cont)) : undefined;
+        if (pass && play(pass, san)) {
+          const l = lineFrom(pass, cont!.startPly === undefined ? undefined : cont!.startPly + cont!.line.length + 1);
+          if (best && reach(l, i, san) > best) {
+            start = l;
+            later = true;
+          }
+        }
       }
       // A numbered move with the other side's move before it not given ("White gets to play 2.e4", after 1.d4): a plan.
       if (!start && number)
@@ -399,11 +460,23 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
           later = true;
           break;
         }
+      if (!start && !number && !inRun) {
+        // A move made already, named again ("the point of f3", after it): where it was played.
+        start = made(san, tok.side);
+        if (start) again = { cont };
+        // Or it's for the side that isn't to move, whoever the sentence is about ("Black has f5, so f3 comes first"): a plan.
+        const pass = !start && after && !tok.side ? passed(after) : undefined;
+        if (pass && play(pass, san)) {
+          start = lineFrom(pass, ctx.basePlies?.[0] === undefined ? undefined : ctx.basePlies[0] + 1);
+          later = true;
+        }
+      }
       // Its number tells where the line is, if nothing did yet.
       if (start && number && start.startPly === undefined) start = { ...start, startPly: plyOf(number) - start.line.length };
       const played = start && play(posOf(start), san);
       if (!start || !played) {
         pushText(part);
+        ended();
         running = false;
         broken = !/[,.;:)]/.test(tok.tail);
         close(tok.tail);
@@ -416,12 +489,18 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
       out.push({ text: tok.core, move: { text: tok.core, san: played.san, uci: played.uci, pos: played.pos, before: posOf(start), line, from: start.from, depth: depth(), full: line, ...(later ? { later: true } : {}) } });
       pushText(tok.tail);
       cont = { from: start.from, line, positions: [...start.positions, played.pos], startPly: start.startPly, ...(later ? { later: true } : {}) };
-      tell(cont);
+      const idea = start.idea ?? (number || inRun ? undefined : start.line.length);
+      if (idea !== undefined) cont.idea = idea;
+      const aside = start.aside ?? (depth() ? start.line.length : undefined);
+      if (aside !== undefined) cont.aside = aside;
+      fresh = !/\./.test(tok.tail);
+      if (!again || !told.some((x) => x.from === start.from && line.every((m, k) => x.line[k] === m))) tell(cont);
       wordsBefore = /[.;:]/.test(tok.tail) ? '' : words;
       words = '';
       broken = false;
       // A comma or the end of a sentence ends the run (the next move may start from elsewhere).
       running = !/[,.;:]/.test(tok.tail);
+      if (!running || tok.tail.includes(')')) ended();
       close(tok.tail);
     }
   }

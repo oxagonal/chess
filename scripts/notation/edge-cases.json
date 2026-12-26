@@ -96,6 +96,30 @@
       "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 d3",
       "note": "I missed Ng5 d5 exd5 with an attack on f7.",
       "reads": "I missed [Ng5] [d5] [exd5] with an attack on f7."
+    },
+    {
+      "about": "Pawn moves already played, named again, link to where they were played, and the note's line goes on from where it was",
+      "moves": "e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 f3",
+      "note": "6.f3 e5 7.Nb3 Be6 is usual. The point of f3 is to keep the center, and a6 gains space. Then 8.Be3 Be7 follows.",
+      "reads": "[6.f3] [e5] [7.Nb3] [Be6] is usual. The point of [f3] is to keep the center, and [a6] gains space. Then [8.Be3] [Be7] follows."
+    },
+    {
+      "about": "Pawn breaks, pushes and advances are moves",
+      "moves": "d4 d5 c4 e6 Nc3 Nf6 Nf3 Be7",
+      "note": "White thinks about an e4 break, and the c5 push gains space. Black waits for the c5 or b6 pawn breaks.",
+      "reads": "White thinks about an [e4] break, and the [c5] push gains space. Black waits for the [c5~] or [b6~] pawn breaks."
+    },
+    {
+      "about": "A move for the side the sentence isn't about",
+      "moves": "e4 e5 Nf3 Nc6 Bb5 a6 Ba4",
+      "note": "Black has a knight on c6, and this is usually prepared with the move c3.",
+      "reads": "Black has a knight on c6, and this is usually prepared with the move [c3~]."
+    },
+    {
+      "about": "Move numbers without a dot",
+      "moves": "d4 d5",
+      "note": "2.c4 dxc4 3 e4 e5 4 Nf3 exd4 went on for 20 moves.",
+      "reads": "[2.c4] [dxc4] 3 [e4] [e5] 4 [Nf3] [exd4] went on for 20 moves."
     }
   ]
 }

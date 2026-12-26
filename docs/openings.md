@@ -235,11 +235,13 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   position after it, until you type on (`src/components/NoteInput.tsx`; also in plans, the note menu's comment and a
   model game's notes). The box grows with what's in it.
   **A square isn't a move**: in "the knight goes to h6 or e7" and "pressure on f7" the squares stay words, told
-  apart from pawn moves ("White plays h4") by the words around them (`src/lib/squareOrMove.ts`, learned from two free
+  apart from pawn moves ("White plays h4") by the words around them (`src/lib/squareOrMove.ts`, learned from free
   books: docs/architecture.md, *Reading notes*). Words and moves that ran together when they were copied ("or e7.One
   game", "18.Ne1b5", "Nxe2(10.Be2") are read, and shown, spaced out. A move number also finds its place in any earlier
   line of the note; a sign or a comment in brackets ("13.Nc3 (N) Nxc3") doesn't end a line; "10.Qf3 (threatens Qxf7#)"
-  is a plan from there; and after a move that isn't possible, the rest of its run stays words instead of being read
+  is a plan from there; a move already played, named again ("the point of f3"), links to where it was played; a move
+  number may leave out its dot ("7 e4"); a new paragraph's "1...g6" answers the note's own move, not the line of the
+  paragraph before; and after a move that isn't possible, the rest of its run stays words instead of being read
   from the wrong position.
   Chessable's way of writing side lines works too, without brackets: a move number that goes back in the line is
   a try instead of the move there ("3.dxc5 Qa5+ 3...dxc5 4.Qxd8+ Kxd8 4.Nc3": 3...dxc5 instead of 3...Qa5+, 4.Nc3

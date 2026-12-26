@@ -189,26 +189,31 @@ may scroll sideways only if its CSS sets `overflow-x` (as `.table-wrap` does): o
 
 The moves in a note are found in the browser, as you type, by the site's own code: `src/lib/noteMoves.ts`, with
 `src/lib/squareOrMove.ts` for whether "h6" is a square or a pawn's move. That second question is answered by the words
-around it: each clue ("to …", "… square", "plays …") has a weight in `src/lib/squareWeights.json` (7 KB), and the sum
+around it: each clue ("to …", "… square", "plays …") has a weight in `src/lib/squareWeights.json` (17 KB), and the sum
 says which. Python learns the weights and checks the whole reader, and never runs on the site:
 
 ```
 python3 -m venv <scratch>/venv && <scratch>/venv/bin/pip install chess
-<scratch>/venv/bin/python scripts/notation/notation.py fetch    # the two books, into scripts/notation/corpus/ (not committed)
+<scratch>/venv/bin/python scripts/notation/notation.py fetch    # the books, into scripts/notation/corpus/ (not committed)
 <scratch>/venv/bin/python scripts/notation/notation.py train    # writes src/lib/squareWeights.json
 <scratch>/venv/bin/python scripts/notation/notation.py check    # edge cases, answer key, both counts below
 <scratch>/venv/bin/python scripts/notation/notation.py read "e4 e5 Nf3" "A note to try"
 ```
 
-- **The books**: Edward Lasker's *Chess and Checkers: the Way to Mastership* (1918, public domain, Project Gutenberg
-  #4913), which writes a pawn's move "P-g6" and a square "g6", so every one comes labeled; and the Wikibook *Chess
-  Opening Theory* (CC BY-SA 4.0), whose page titles give the position each note is on.
+- **The books**: Edward Lasker's *Chess and Checkers: the Way to Mastership* (1918, Project Gutenberg #4913) and *Chess
+  Strategy* (1915, #5614), and Capablanca's *Chess Fundamentals* (1921, #33870), all public domain. Their old notation
+  writes a pawn's move ("P-g6", "P-KKt3") and a square ("g6", "KKt3") differently, so every one comes labeled. In
+  today's wording: the Wikibook *Chess Opening Theory*, whose page titles give the position each note is on, and
+  Wikibooks' 181 other chess pages (all CC BY-SA 4.0).
+- **By hand** (`lessons.json`): 426 squares and pawn moves of the Wikibooks that it was least sure about, told apart by
+  hand. They teach the most: old books barely help once these are in.
 - **Both use the app's code** (`parse.ts` runs it), so what's learned and checked is what the site does.
 - **A note it reads wrong** goes in `edge-cases.json`, in made-up words (never a course's), with how it should read:
   `train` learns from it, `check` and the app's tests (`src/test/noteEdgeCases.test.ts`) hold it. `labels.json` is the
-  answer key: 358 squares and pawn moves of the Wikibook, picked at random and labeled by hand, never trained on.
-- **Where it stands** (`check`, 2,773 notes): 90% of numbered moves are links, none to another move number; the rest
-  mostly need moves the note leaves out. 95% of squares stay words, 86% of pawn moves are links.
+  answer key: 527 squares and pawn moves of the Wikibook, picked at random and labeled by hand, never trained on.
+- **Where it stands** (`check`, 2,773 notes): 91% of numbered moves are links, none to another move number; the rest
+  mostly need moves the note leaves out. In the answer key, 382 of 400 squares stay words (96%) and 125 of 127 pawn
+  moves are links (98%).
 
 ## Accounts and sync on Cloudflare
 
