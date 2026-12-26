@@ -208,7 +208,7 @@ function NewChapterButton({ color: initial, primary, startOpen }: { color: Color
         + New chapter
       </button>
       {open && (
-        <div className="pop-box col" style={{ gap: 8 }}>
+        <div className="pop-box col takes-green" style={{ gap: 8 }}>
           <input
             autoFocus
             // (Not "Name": iOS took it for a person's and offered your contact card.)
@@ -286,7 +286,7 @@ function MergePanel({ chapter, chapters, onClose }: { chapter: Chapter; chapters
     box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, []);
   return (
-    <div className="panel col merge-panel" ref={box} style={{ gap: 10 }}>
+    <div className="panel col merge-panel takes-green" ref={box} style={{ gap: 10 }}>
       <div className="row">
         <h2 style={{ margin: 0 }}>Merge “{chapter.name}”</h2>
         <span className="spacer" />
@@ -473,7 +473,7 @@ function CollectionEditor({ chapters, set, defaultColor = 'white', onDone }: { c
     onDone();
   };
   return (
-    <div className="panel col collection-editor" style={{ gap: 10 }}>
+    <div className="panel col collection-editor takes-green" style={{ gap: 10 }}>
       <div className="row">
         <input placeholder="Name, e.g. “November open”" value={name} onChange={(e) => setName(e.target.value)} style={{ minWidth: 240 }} autoFocus />
         {!set && (
@@ -537,7 +537,7 @@ export function ImportPanel({ repId, onClose }: { repId: string; onClose: () => 
   };
 
   return (
-    <div className="panel" ref={panelRef} style={{ scrollMarginTop: 12 }}>
+    <div className="panel takes-green" ref={panelRef} style={{ scrollMarginTop: 12 }}>
       <div className="row">
         <h2>Import into “{rep?.name}”</h2>
         <span className="spacer" />

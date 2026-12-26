@@ -37,6 +37,8 @@ branch: Cloudflare deploys every push to it.
   just clips). Run it after any change to a page's layout, and add the hash route of any new page or view as an
   argument (e.g. `node scripts/phone-overflow.cjs linesmap?scope=white`). With the stand-ins on and a sample profile
   seeded it also checks the views that need data; add a new one to `views()` in the script.
+- `node scripts/one-green.cjs` (with the dev server running) — the one-green rule: no screen may have more than one filled
+  green button, on a phone or a computer. Run it after adding or moving a `primary` button; add a new screen to `more()`.
 - To show a change on the real app (mockups, design rounds, before/after pairs, a stylesheet before it goes into
   styles.css), use the `show-on-real-app` skill (.claude/skills/show-on-real-app/): one script takes the standard
   screens at phone and computer size from a seeded profile, with the change injected. `THEME=<file.css>` runs the

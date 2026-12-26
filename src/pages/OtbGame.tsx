@@ -232,7 +232,7 @@ export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; in
             <div className="col" style={{ gap: 8 }}>
               <textarea rows={5} placeholder='[White "…"] [Black "…"] 1. e4 c5 2. Nf3 …' value={pgnText} onChange={(e) => setPgnText(e.target.value)} />
               <div className="row">
-                <button className="primary small" disabled={!pgnText.trim()} onClick={readPgn}>
+                <button className={`small ${missing && !bulk ? 'primary' : ''}`} disabled={!pgnText.trim()} onClick={readPgn}>
                   Read PGN
                 </button>
                 <span className="muted small">One game fills in this form; a file with several games can be imported at once.</span>
@@ -345,7 +345,7 @@ export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; in
             </label>
           </div>
           <div className="row">
-            <button className="primary" disabled={!!missing || saving} onClick={() => save(draft)}>
+            <button className={bulk ? undefined : 'primary'} disabled={!!missing || saving} onClick={() => save(draft)}>
               {editId ? 'Save changes' : 'Save game'}
             </button>
             {missing && <span className="muted small">{missing}</span>}

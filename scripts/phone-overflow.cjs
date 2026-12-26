@@ -155,7 +155,9 @@ function views(s) {
   ];
 }
 
-(async () => {
+module.exports = { ROUTES, views };
+
+if (require.main === module) (async () => {
   const br = await chromium.launch();
   const ctx = await br.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 } });
   // The stand-ins on (they answer the other sites in the page); everything else off the network.

@@ -189,3 +189,14 @@ export function opposite(color: Color): Color {
 export function isCheck(pos: Position): boolean {
   return pos.isCheck();
 }
+
+/** The positions of a game by ply: [i] is the one before its i-th move, the last the one it ends in (or where a move can't be read). */
+export function positionsOf(sans: readonly string[]): Position[] {
+  const out: Position[] = [Chess.default()];
+  for (const san of sans) {
+    const r = playSan(out[out.length - 1], san);
+    if (!r) break;
+    out.push(r.pos);
+  }
+  return out;
+}

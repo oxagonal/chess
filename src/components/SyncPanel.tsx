@@ -114,7 +114,7 @@ function AccountSync({ st }: { st: SyncStatus }) {
         </div>
         <SyncMessage st={st} />
         <div className="row">
-          <button className="primary" disabled={st.state === 'syncing' || busy} onClick={() => void runSync()}>
+          <button disabled={st.state === 'syncing' || busy} onClick={() => void runSync()}>
             Sync now
           </button>
           <button disabled={busy} onClick={() => confirm('Sign out on this device? Its data stays here, and your other devices keep syncing.') && void act(signOut)}>

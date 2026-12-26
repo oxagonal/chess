@@ -103,7 +103,7 @@ export function FindPlan({ pos, you, ideas, total, onClose }: { pos: Position; y
                 </span>
               ))}
             <div className="row" style={{ gap: 8, marginTop: 4 }}>
-              <button className="small primary" onClick={next}>
+              <button className="small" onClick={next}>
                 Their plan →
               </button>
               <button className="link-btn small" onClick={onClose}>
@@ -154,7 +154,7 @@ export function FindPlan({ pos, you, ideas, total, onClose }: { pos: Position; y
             ))}
           <div className="row" style={{ gap: 8, marginTop: 4 }}>
             {step === 0 ? (
-              <button className="small primary" onClick={next}>
+              <button className="small" onClick={next}>
                 {pieceBest ? 'Your pieces →' : 'Their plan →'}
               </button>
             ) : (
@@ -320,7 +320,7 @@ export function StructureSearch({
     <div className="col ss" style={{ gap: 8 }}>
       {next && only !== 'games' && (
         <div className="ss-practice">
-          <button className="primary" onClick={() => void playThrough(you, structure, next)}>
+          <button className={only === 'practice' ? undefined : 'primary'} onClick={() => void playThrough(you, structure, next)}>
             ▶ Play a strong game through
           </button>
           <span className="muted small">

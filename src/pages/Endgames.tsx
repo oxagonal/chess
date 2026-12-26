@@ -396,7 +396,7 @@ function EndgameStatsPanel() {
       {matter && settings.studyFocus !== 'endgames' && (
         <div className="row" style={{ gap: 8 }}>
           <span className="small">Endgames cost you points: they’re a good study focus.</span>
-          <button className="small primary" onClick={() => void updateSettings({ studyFocus: 'endgames' })}>
+          <button className="small" onClick={() => void updateSettings({ studyFocus: 'endgames' })}>
             Make endgames my study focus
           </button>
         </div>
@@ -1510,7 +1510,7 @@ function Drill({
           main={
             <>
               {demoButtons}
-              {slipped && !over && (
+              {slipped && !over && !demo && (
                 <button className="primary small" onClick={takeBack}>
                   Take back
                 </button>

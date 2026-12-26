@@ -206,7 +206,7 @@ export function GameModelFinder({ chapter, game, onClose }: { chapter: { id: str
                   {added === c.id ? (
                     <span className="badge good">Added</span>
                   ) : (
-                    <button className="small primary" disabled={!!adding} onClick={() => void add(s, c)}>
+                    <button className="small" disabled={!!adding} onClick={() => void add(s, c)}>
                       {adding === c.id ? 'Adding…' : 'Add'}
                     </button>
                   )}

@@ -29,12 +29,12 @@ export function DoneReviewing({ game, takeaways, plain = false }: { game: Stored
     return (
       <span className="done-next">
         <span>Reviewed.</span>
-        <NextGameLink except={game.id} className={plain ? 'btn small' : undefined} />
+        <NextGameLink except={game.id} className={plain ? 'btn small' : 'btn small primary next-step'} />
         <TodayNext after="games" className="small" />
       </span>
     );
   return (
-    <button className={plain ? 'small' : 'primary small'} title="Mark the review finished: a ✓ and the tags appear beside the game on the Games tab" onClick={() => markReviewed(game, takeaways)}>
+    <button className={plain ? 'small' : 'primary small next-step'} title="Mark the review finished: a ✓ and the tags appear beside the game on the Games tab" onClick={() => markReviewed(game, takeaways)}>
       ✓ Done reviewing
     </button>
   );

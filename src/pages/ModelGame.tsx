@@ -103,6 +103,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const ucis = useMemo(() => gameUcis(sans), [sans]);
   const [ply, setPly] = useState(start);
   const [marks, setMarks] = useState<Marks>({});
+  const [ideasUnsaved, setIdeasUnsaved] = useState(false);
   // A move of yours the game played, shown with an arrow (after a wrong guess, or Show the move) and then made.
   const [shown, setShown] = useState<number | null>(null);
   const [view, setView] = useState<number | null>(null);
@@ -455,11 +456,11 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
       {!yours && !done && !feedback && <span className="muted">…</span>}
     </div>
   );
-  const end = done && <EndOfGame game={game} guesses={counts} follow={follow} back={back} chapterName={structure ? 'Positional' : rep?.name} structure={structure} stopNotes={stopNotes} />;
+  const end = done && <EndOfGame onUnsaved={setIdeasUnsaved} game={game} guesses={counts} follow={follow} back={back} chapterName={structure ? 'Positional' : rep?.name} structure={structure} stopNotes={stopNotes} />;
   const actions = (
     <div className="row train-actions">
       {done ? (
-        <a className="btn primary" href={back}>
+        <a className={`btn ${ideasUnsaved ? '' : 'primary'}`} href={back}>
           Back to {backName}
         </a>
       ) : (
@@ -505,7 +506,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const phoneButtons = (
     <div className="ps-strip-buttons ps-main">
       {done ? (
-        <a className="strip-btn primary" href={back} title={`Back to ${backName}`} aria-label={`Back to ${backName}`}>
+        <a className={`strip-btn ${ideasUnsaved ? '' : 'primary'}`} href={back} title={`Back to ${backName}`} aria-label={`Back to ${backName}`}>
           {BAR_ICONS.next}
         </a>
       ) : (
@@ -538,7 +539,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
       }}
       actions={
         done
-          ? [{ id: 'back', label: `Back to ${backName}`, short: structure ? 'Positional' : 'The chapter', icon: BAR_ICONS.next, primary: true, href: back }]
+          ? [{ id: 'back', label: `Back to ${backName}`, short: structure ? 'Positional' : 'The chapter', icon: BAR_ICONS.next, primary: !ideasUnsaved, href: back }]
           : [
               { id: 'show', label: 'Show the move', short: 'Show move', icon: BAR_ICONS.hint, onClick: showMove, disabled: !yours || shown !== null || looking || !!stop || checking !== null },
               { id: 'skip', label: 'Skip to end: play the rest of the game without guessing', short: 'Skip to end', icon: BAR_ICONS.skip, side: true, onClick: skipToEnd },
@@ -647,6 +648,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
  */
 function EndOfGame({
   game,
+  onUnsaved,
   guesses,
   follow,
   back,
@@ -655,6 +657,8 @@ function EndOfGame({
   stopNotes,
 }: {
   game: ModelGame;
+  /** Whether there are ideas written and not saved: Save has the screen's green then, not the way back. */
+  onUnsaved: (unsaved: boolean) => void;
   guesses: { right: number; total: number; good?: number };
   /** What you wrote at the stops this time. */
   stopNotes: Record<number, Partial<StopNote>>;
@@ -672,6 +676,8 @@ function EndOfGame({
   const note = useStructureNote(structure?.color ?? 'white', structure?.key ?? '');
   const [toNote, setToNote] = useState(true);
   const [saved, setSaved] = useState(false);
+  const unsaved = !saved && !!plan.trim();
+  useEffect(() => onUnsaved(unsaved), [onUnsaved, unsaved]);
   const save = async (noLesson = false) => {
     if (noLesson) {
       await saveStudy(game.id, { plan: '', guesses });

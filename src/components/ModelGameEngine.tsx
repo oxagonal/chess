@@ -143,7 +143,7 @@ export function EnginePass({
           </p>
           {game.sans.length > 0 && (
             <div>
-              <button className="primary small" onClick={() => void start()}>
+              <button className={`small ${game.studiedAt ? 'primary' : ''}`} onClick={() => void start()}>
                 {e?.complete === false ? 'Carry on with the engine pass' : 'Run the engine pass'}
               </button>
             </div>

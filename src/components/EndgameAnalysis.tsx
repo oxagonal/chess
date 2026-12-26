@@ -193,7 +193,7 @@ export function EndgameAnalysis({
   };
   const tryButton = tryFrom && (
     <button
-      className="small primary"
+      className="small primary next-step"
       disabled={!canTry}
       onClick={() => tryFrom.onTry(pathTo(cursor))}
       title={

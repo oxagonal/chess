@@ -64,7 +64,7 @@ export function PositionTools({ pos, ply, orientation }: { pos: Position; ply?: 
       </a>
       {/* Copies the FEN as it opens (the copy starts within the tap, as browsers require). */}
       <a
-        className={`btn small ${copied === 'chessable' ? 'primary' : ''}`}
+        className={`btn small ${copied === 'chessable' ? 'copied' : ''}`}
         href={CHESSABLE_EXPLORER}
         target="_blank"
         rel="noreferrer"
@@ -78,7 +78,7 @@ export function PositionTools({ pos, ply, orientation }: { pos: Position; ply?: 
         {fen}
       </span>
       <button
-        className={`small ${copied === 'yes' ? 'primary' : ''}`}
+        className={`small ${copied === 'yes' ? 'copied' : ''}`}
         title="Copy the FEN — e.g. to paste into Chessable's search"
         onClick={async () => setCopied((await copyText(fen, field.current)) ? 'yes' : 'no')}
       >
@@ -252,11 +252,11 @@ export function FenButton({ pos, ply, className = '', slim = false }: { pos: Pos
   return (
     <span className={`fen-btn ${className}`}>
       {opened ? (
-        <button type="button" className={`small ${copied === 'yes' ? 'primary' : ''}`} onClick={copy} title={`Copy this position's FEN (${fen})`}>
+        <button type="button" className={`small ${copied === 'yes' ? 'copied' : ''}`} onClick={copy} title={`Copy this position's FEN (${fen})`}>
           {copied === 'yes' ? 'Copied ✓' : copied === 'no' ? 'Copy failed' : 'Copy FEN'}
         </button>
       ) : (
-        <button type="button" className={`small ${copied === 'yes' ? 'primary' : ''}`} onClick={toChessable} title={first}>
+        <button type="button" className={`small ${copied === 'yes' ? 'copied' : ''}`} onClick={toChessable} title={first}>
           <ChessableMark size={16} /> {copied === 'yes' ? 'FEN copied' : 'Chessable ↗'}
         </button>
       )}

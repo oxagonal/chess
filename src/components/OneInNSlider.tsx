@@ -61,7 +61,8 @@ export function OneInNSlider({
           <button
             key={p.n}
             type="button"
-            className={`small ${p.n === n ? 'primary' : 'ghost'}`}
+            className={`small ${p.n === n ? 'goal-on' : 'ghost'}`}
+            aria-pressed={p.n === n}
             onClick={() => {
               setT(toT(p.n));
               if (p.n !== value) onChange(p.n);

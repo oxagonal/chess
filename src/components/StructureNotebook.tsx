@@ -77,7 +77,7 @@ export function RecallNotes({ onOpen }: { /** Open that structure's card (Positi
             <>
               <div className="sn-plan">{note.plan}</div>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                <button className="primary" onClick={() => void grade(true)}>
+                <button onClick={() => void grade(true)}>
                   I had it
                 </button>
                 <button onClick={() => void grade(false)}>I'd forgotten</button>
@@ -89,7 +89,7 @@ export function RecallNotes({ onOpen }: { /** Open that structure's card (Positi
               </div>
             </>
           ) : (
-            <button className="primary" style={{ alignSelf: 'flex-start' }} onClick={() => setShown(true)}>
+            <button style={{ alignSelf: 'flex-start' }} onClick={() => setShown(true)}>
               Show my plan
             </button>
           )}

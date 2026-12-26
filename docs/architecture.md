@@ -139,8 +139,14 @@ would plug into that viewer or a new `review` tab.
   plain button, `ghost` a quiet one; `small` for the small size. New code uses them; old markup with the same classes
   (`primary`, `ghost`, `chip`) looks the same.
 - **One green per screen.** A filled green button (`primary`) is the next step on that screen, and there is at most
-  one. A second choice is the plain button. Selected toggles (left or right thumb, Plan's Today and Month) aren't
-  buttons and keep their green.
+  one. A second choice is the plain button, and so is every row's button in a list (at most the first one to do is
+  green). Selected toggles (left or right thumb, Plan's Today and Month) aren't buttons and keep their green, and
+  "Copied" is a tint, not a fill. Where several panels show at once (the computer's builder and game review), a
+  panel's own `primary` button is drawn plain unless it's marked `next-step`: the board's Add line, Next gap and
+  Continue, and the review's Done reviewing. In the builder the green goes to Add line while there's something to add,
+  then to Next gap once you've answered one, else to Play from memory. On Openings an open form (`takes-green`) has it.
+  `node scripts/one-green.cjs` (dev server running) visits every screen at phone and computer size and lists any with
+  more than one.
 - **White text on green, never dark text.** The button green is `--accent-strong` (white at 3.08:1, accepted); hover
   and press go deeper (`--accent-hover`, `--accent-press`), never lighter. A blue fill is `--blue-fill` (white at
   3.09:1).

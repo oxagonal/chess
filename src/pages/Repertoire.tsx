@@ -830,6 +830,8 @@ export function Builder({
   };
   // You've answered the hole you went to: Next gap offers the next one (one tap).
   const answered = !!gapAt && !!graph?.childrenOf(gapAt.key).some((m) => m.mine);
+  // One green per screen: Add line while there's something to add, then Next gap, else Play from memory.
+  const gapNext = answered && !missingUpToCursor;
   // The hole you're on, if you're on one (what the explorer and the moves say about it).
   const holeHere = holes?.list.find((h) => h.sans.join(' ') === hereLine);
   // On a phone the paste panel is over the moves: that tab, when you open it.
@@ -1149,7 +1151,7 @@ export function Builder({
         )
       ) : gapsLeft > 0 ? (
         <button
-          className={`small gap-btn ${answered ? 'primary' : ''}`}
+          className={`small gap-btn ${gapNext ? 'primary next-step' : ''}`}
           onClick={nextGap}
           title={`The next position you'll meet at least ${goalText} and have no answer for (g)${holes?.provisional ? ' (from the last run while the new one finishes)' : ''}`}
         >
@@ -1187,7 +1189,7 @@ export function Builder({
       ) : gapsLeft > 0 ? (
         <button
           type="button"
-          className={`strip-btn gap-strip ${answered ? 'primary' : ''}`}
+          className={`strip-btn gap-strip ${gapNext ? 'primary' : ''}`}
           onClick={nextGap}
           title={`Next gap: the next position you'll meet at least ${goalText} and have no answer for (${gapsLeft} left)`}
           aria-label={`Next gap, ${gapsLeft} left`}
@@ -1389,7 +1391,7 @@ export function Builder({
           the way on.) */}
       {phone ? (bars ? gapControl : null) : !onDone && (
         <button
-          className="primary small"
+          className={`small ${missingUpToCursor || (gapNext && !!gapsLeft) ? '' : 'primary'}`}
           onClick={startMemory}
           disabled={reach.loading && cursor > 0}
           title="It plays your opponents' most popular moves and you answer. Your moves are saved as already known (no need to learn them), until everything from here is filled in down to your 1-in-N goal."
@@ -1505,7 +1507,7 @@ export function Builder({
   );
   // Opened from a training session: back to it, under the board (in the bottom row on a phone).
   const continueButton = onDone && (
-    <button className="primary continue-btn" onClick={onDone}>
+    <button className={`continue-btn ${missingUpToCursor ? '' : 'primary next-step'}`} onClick={onDone}>
       {doneLabel ?? (phone ? 'Continue →' : 'Continue training →')}
     </button>
   );
@@ -1539,7 +1541,7 @@ export function Builder({
               {message ? (
                 <span className="badge good">{message}</span>
               ) : missingUpToCursor ? (
-                <button className="primary small" onClick={addLineToRep} title="Add the moves on the board to the chapter (a)">
+                <button className={`primary small ${onDone ? 'next-step' : ''}`} onClick={addLineToRep} title="Add the moves on the board to the chapter (a)">
                   + Add line
                 </button>
               ) : (
@@ -1817,7 +1819,7 @@ export function Builder({
           (message ? (
             <span className="badge good add-msg">{message}</span>
           ) : missingUpToCursor ? (
-            <button className="primary small add-line-btn" onClick={addLineToRep} title="Add the moves on the board to the chapter (a)">
+            <button className="primary small next-step add-line-btn" onClick={addLineToRep} title="Add the moves on the board to the chapter (a)">
               + Add line
             </button>
           ) : null)}
@@ -1971,7 +1973,7 @@ export function Builder({
           !bars && (
             <>
               {addControl}
-              {onDone && <StripButton className="continue-btn" icon={BAR_ICONS.next} label={doneLabel ?? 'Continue'} primary onClick={onDone} />}
+              {onDone && <StripButton className="continue-btn" icon={BAR_ICONS.next} label={doneLabel ?? 'Continue'} primary={!missingUpToCursor} onClick={onDone} />}
             </>
           )
         }
@@ -2003,7 +2005,7 @@ export function Builder({
               actions={[
                 builtHere ? trainAction : addAction,
                 gamesAction,
-                onDone && { id: 'continue', label: doneLabel ?? 'Continue', short: (doneLabel ?? 'Continue').replace(/\s*→$/, ''), icon: BAR_ICONS.next, primary: true, onClick: onDone },
+                onDone && { id: 'continue', label: doneLabel ?? 'Continue', short: (doneLabel ?? 'Continue').replace(/\s*→$/, ''), icon: BAR_ICONS.next, primary: !missingUpToCursor, onClick: onDone },
               ]}
               menu={zen ? <button onClick={() => setFlipped(!flipped)}>Flip the board</button> : phoneMenu}
             />

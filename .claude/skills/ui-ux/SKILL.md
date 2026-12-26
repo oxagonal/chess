@@ -13,7 +13,8 @@ colors in `scripts/gen-tokens.mjs`, scales in `scripts/style-scales.mjs`, the ru
 
 - **Less taps.** Count them; the common path is what matters (Settings → Data → What you use shows it).
 - **One green button per screen**, for that screen's next step, **white text on the green** (never dark on green).
-  Green that means several things stops meaning "next".
+  Green that means several things stops meaning "next". A row's button in a list is plain; in the studio a panel's
+  `primary` is drawn plain unless it's marked `next-step`.
 - **No mint, no serif, no monospace.** Inter everywhere; same-width digits come from `tabular-nums`, not a font.
 - **The opening builder's controls stay as they are** ("leave buttons on builder as today"): change what they do,
   not how they look. They're listed in `BUILDER`/`BUILDER_PARTS` in scripts/style-scales.mjs.
@@ -69,6 +70,7 @@ colors in `scripts/gen-tokens.mjs`, scales in `scripts/style-scales.mjs`, the ru
 npx vitest run src/test/styleLint.test.ts src/test/tokens.test.ts   # raw colors, off-scale sizes/weights/radii/spacing
 npx tsc --noEmit
 node scripts/phone-overflow.cjs http://localhost:<port> [new routes]   # nothing scrolls sideways or spills at 390x844
+node scripts/one-green.cjs http://localhost:<port>                     # at most one filled green button per screen
 ```
 
 - Look at it at **390×844 and 1280×800**, and once with **Higher contrast** (Settings → Board, or

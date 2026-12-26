@@ -20,8 +20,7 @@ import { Empty } from '../components/ui';
 import { modelGameHref, modelGamesHref } from '../components/ModelGames';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { sanWithGlyphs } from '../lib/annotations';
-import type { Position } from 'chessops/chess';
-import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
+import { compactLine, moveNumberPrefix, playUci, positionsOf } from '../lib/chess';
 import type { NoteContext } from '../lib/noteMoves';
 import { formatEvalShort } from '../lib/review';
 import { gameUcis, isOwnGame, isYourPly, planIdeas, planOf, positionAt, resultLabel, variationSide, withPastedNotes, type ModelGame, type ModelVariation } from '../lib/modelGames';
@@ -32,16 +31,6 @@ import { typingIn } from '../lib/typing';
 import type { StoredGame } from '../lib/types';
 
 const shortName = (name: string) => name.split(',')[0].trim() || name;
-/** The position before each move, and after the last. */
-function positionsOf(sans: readonly string[]): Position[] {
-  const out: Position[] = [positionAt([], 0)];
-  for (const san of sans) {
-    const r = playSan(out[out.length - 1], san);
-    if (!r) break;
-    out.push(r.pos);
-  }
-  return out;
-}
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 export function ModelGameNotesPage({ id }: { id: string }) {
@@ -208,7 +197,7 @@ function NotesEditor({ game }: { game: ModelGame }) {
             </a>
             <span className="spacer" />
             {sans.length > 0 && (
-              <a className="btn small primary" href={modelGameHref(game.id)}>
+              <a className={`btn small ${game.studiedAt ? '' : 'primary'}`} href={modelGameHref(game.id)}>
                 Study
               </a>
             )}
@@ -351,7 +340,7 @@ function VariationForm({ game, draft, you, onChange, onSave, onCancel }: { game:
         <NoteInput ctx={ctx} orientation={game.color} rows={3} value={draft.why} placeholder={side === 'yours' ? 'The game’s move does… this one…' : 'It meets the threat of… and then…'} onChange={(e) => onChange({ ...draft, why: e.target.value })} />
       )}
       <div className="row">
-        <button className="primary small" disabled={needsReply} onClick={() => onSave(draft)}>
+        <button className="small" disabled={needsReply} onClick={() => onSave(draft)}>
           {draft.id ? 'Save' : 'Keep this variation'}
         </button>
         {draft.sans.length > 1 && (
@@ -481,7 +470,7 @@ function PasteNotes({ game }: { game: ModelGame }) {
       {pasted && !pasted.byNumber && !pasted.moves.length && <div className="muted small">No moves or move numbers found in that.</div>}
       {result && (result.notesAdded > 0 || result.movesAdded > 0) ? (
         <div className="row">
-          <button className="primary small" onClick={() => void add()}>
+          <button className="small" onClick={() => void add()}>
             Add {plural(result.notesAdded, 'note')}
             {result.movesAdded ? ` and ${plural(result.movesAdded, 'move')}` : ''}
           </button>

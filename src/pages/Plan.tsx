@@ -760,6 +760,9 @@ function WeekPlan({
     if (focus === 'endgames') return nextEndgameHref();
     return undefined;
   };
+  const slotDone = (s: (typeof slots)[number]) => s.day <= today && dayTotal(s.day, s.third) >= s.minutes * 60_000 * 0.8;
+  // Today's first slot still to do: its Start is the green one.
+  const nextUp = sorted.find((s) => s.day === today && !slotDone(s) && startHref(s.third));
   const planned = (onlyToday ? sorted : slots).reduce((s, x) => s + x.minutes, 0);
   return (
     <div className="panel col plan-today" style={{ gap: 8 }}>
@@ -800,7 +803,7 @@ function WeekPlan({
       {sorted.length > 0 && (
         <ul className="plan-slots">
           {sorted.map((s) => {
-            const done = s.day <= today && dayTotal(s.day, s.third) >= s.minutes * 60_000 * 0.8;
+            const done = slotDone(s);
             return (
               <li key={s.id} className={`${s.day === today ? 'today' : ''} ${done ? 'done' : ''}`}>
                 <span className="plan-slot-when">
@@ -812,7 +815,7 @@ function WeekPlan({
                 <span className="spacer" />
                 {done && <span className="badge good" title="That day has about this much time in this third">✓ done</span>}
                 {!done && s.day === today && startHref(s.third) && (
-                  <a className="btn small primary" href={startHref(s.third)}>
+                  <a className={`btn small ${s === nextUp ? 'primary' : ''}`} href={startHref(s.third)}>
                     Start
                   </a>
                 )}

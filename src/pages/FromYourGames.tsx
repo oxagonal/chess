@@ -280,7 +280,7 @@ function InboxItem({ x, chapter, level }: { x: InboxRow; chapter: string; level?
           </button>
         ) : (
           <button
-            className="small primary"
+            className="small"
             title="Open the builder here and add your move, with a note on why"
             onClick={() => openAt(x.color, rowLine(x))}
           >

@@ -309,7 +309,7 @@ export function ThreeWhys({
           {steps('foot')}
           <span className="spacer" />
           {!t.skipped && step < questions.length - 1 ? (
-            <button className="small primary" onMouseDown={keepFocus} onClick={() => goStep(step + 1)}>
+            <button className="small primary next-step" onMouseDown={keepFocus} onClick={() => goStep(step + 1)}>
               Next question →
             </button>
           ) : (

@@ -882,8 +882,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   // The three whys at the moment the board is at.
   const notDone = moments.filter((m) => m.ply !== activeMoment?.ply && !isDone(game.thinking?.[String(m.ply)]));
   const nextMoment = (activeMoment && notDone.find((m) => m.ply > activeMoment.ply)) ?? notDone[0];
-  // The end of the review: "Done reviewing", then the next game to review.
-  const finish = <DoneReviewing game={game} />;
+  // The end of the review: "Done reviewing", then the next game to review. (The green one, unless the computer's
+  // review is still to start or carry on: that's the next step then.)
+  const finish = <DoneReviewing game={game} plain={!doneReview && !reviewRun.progress} />;
   const findFirst = finding && activeMoment && (
     <div className="whys col find-first">
       <LookAhead at={keyOf(replay.positions[activeMoment.ply])} />
@@ -1496,7 +1497,7 @@ function PrepActions({ game, r, graph, since }: { game: StoredGame; r: PrepResul
     <div className="row" style={{ marginTop: 8 }}>
       {r.kind === 'you-deviated' && r.repId && r.key && graph && (
         <button
-          className="primary small"
+          className="small"
           onClick={async () => {
             // A drill (not a review) so a move you never learned is included too; learned ones count as forgotten.
             await markForgotten(graph.childrenOf(r.key!).filter((m) => m.mine).map((m) => m.id), game.id);
@@ -1507,17 +1508,17 @@ function PrepActions({ game, r, graph, since }: { game: StoredGame; r: PrepResul
         </button>
       )}
       {since && r.repId && (
-        <button className="primary small" onClick={() => navigate('train', { rep: r.repId, mode: 'drill', at: since.key, t: String(Date.now()) })}>
+        <button className="small" onClick={() => navigate('train', { rep: r.repId, mode: 'drill', at: since.key, t: String(Date.now()) })}>
           Drill {since.moves.join(' / ')}
         </button>
       )}
       {r.kind === 'opponent-deviated' && chapter && !since && (
-        <button className="primary small" onClick={() => void open([...pathToDev, r.played!])}>
+        <button className="small" onClick={() => void open([...pathToDev, r.played!])}>
           Add your answer to {r.played}
         </button>
       )}
       {r.kind === 'end-of-prep' && chapter && !since && (
-        <button className="primary small" onClick={() => void open(pathToDev.length ? pathToDev : game.sans.slice(0, r.bookPlies))}>
+        <button className="small" onClick={() => void open(pathToDev.length ? pathToDev : game.sans.slice(0, r.bookPlies))}>
           Add the next move
         </button>
       )}

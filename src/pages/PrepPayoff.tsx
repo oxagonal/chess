@@ -594,7 +594,7 @@ function ExitItem({ x, scope, chapters, onOpen }: { x: ExitGroup; scope: Scope; 
           Drill
         </button>
       ) : x.kind === 'opponent-deviated' ? (
-        <button className="small primary" title="Open the builder here to add your answer" onClick={() => onOpen([...x.path, x.played!])}>
+        <button className="small" title="Open the builder here to add your answer" onClick={() => onOpen([...x.path, x.played!])}>
           Answer
         </button>
       ) : (

@@ -91,7 +91,8 @@ Puzzles, and the mistakes from your games as puzzles.
   a link to it, then what kind of slip it was in the game, the Games tab's kinds ("In your game this was: Allowed
   their tactic (17...Nxe4 won a piece)"; `src/lib/slipReveal.ts`). A review from before lines were kept gets them
   from Stockfish first, kept with the game, so the Games tab tells that slip from then on too. Then what you wrote
-  about the move when you reviewed the game (the three whys and *next time I will…*).
+  about the move when you reviewed the game (the three whys and *next time I will…*). The moves in what you wrote are
+  links: hover one (tap it on a phone) and the board darkens and shows that position.
   **Cards made before**, which asked for the punishment from the position after your move, are put the new way the
   first time Win back (or the Games tab) opens, with everything they've done kept: when they're due, solved in a
   row (won back at two), why you last missed them. Their punishment stays with them, for a miss with your game's

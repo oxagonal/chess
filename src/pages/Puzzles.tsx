@@ -28,7 +28,9 @@ import { fillSlipLines, judgeAgainstBest, prepareGameCard, prepareGameCards, pru
 import { revealSlip } from '../lib/slipReveal';
 import { formatEvalShort } from '../lib/review';
 import { WHY_REASONS } from '../lib/threeWhys';
-import { compactLine, moveNumberPrefix, playSan, playUci } from '../lib/chess';
+import { compactLine, moveNumberPrefix, playSan, playUci, positionsOf } from '../lib/chess';
+import type { NoteContext } from '../lib/noteMoves';
+import { NoteText } from '../components/NoteText';
 import { MiniBoard } from '../components/MiniBoard';
 import { TodayContinue, TodayNext, useTodayNext } from '../components/TodayCard';
 import { FeedbackSheet, FrameBar, FrameSettings, type FrameBack, type SheetKind } from '../components/ExerciseFrame';
@@ -1819,11 +1821,23 @@ function asPutNow(c: CurrentPuzzle): CurrentPuzzle {
   return { ...c, puzzle: card.puzzle, card, solver: undefined };
 }
 
-/** What you wrote about the move when you reviewed the game (the three whys), if you did. */
+/**
+ * What you wrote about the move when you reviewed the game (the three whys), if you did. Its moves are links, as in
+ * the review: point at one and the board shows it, read from after your move, before it, or by its number in the game.
+ */
 function ReviewNotes({ gameId, ply, played }: { gameId: string; ply: number; played: string }) {
-  const t = useLiveQuery(() => db.games.get(gameId).then((g) => g?.thinking?.[String(ply)] ?? null), [gameId, ply]);
-  if (!t || t.skipped || !(t.reason || t.note || t.wrong || t.works || t.next)) return null;
+  const game = useLiveQuery(() => db.games.get(gameId).then((g) => g ?? null), [gameId]);
+  const sans = game?.sans.join(' ');
+  const ctx = useMemo((): NoteContext | undefined => {
+    if (!sans) return undefined;
+    const at = positionsOf(sans.split(' '));
+    if (!at[ply]) return undefined;
+    return { bases: at[ply + 1] ? [at[ply + 1], at[ply]] : [at[ply]], basePlies: at[ply + 1] ? [ply + 1, ply] : [ply], game: at };
+  }, [sans, ply]);
+  const t = game?.thinking?.[String(ply)];
+  if (!game || !t || t.skipped || !(t.reason || t.note || t.wrong || t.works || t.next)) return null;
   const reason = t.reason && WHY_REASONS.find((r) => r.key === t.reason);
+  const text = (s: string) => (ctx ? <NoteText text={s} ctx={ctx} orientation={game.userColor} /> : s);
   return (
     <div className="review-notes small">
       <div className="muted">What you wrote when you reviewed the game</div>
@@ -1834,22 +1848,22 @@ function ReviewNotes({ gameId, ply, played }: { gameId: string; ply: number; pla
       )}
       {t.note && (
         <div>
-          <span className="muted">Why you played {played}:</span> {t.note}
+          <span className="muted">Why you played {played}:</span> {text(t.note)}
         </div>
       )}
       {t.wrong && (
         <div>
-          <span className="muted">Why it isn't ideal:</span> {t.wrong}
+          <span className="muted">Why it isn't ideal:</span> {text(t.wrong)}
         </div>
       )}
       {t.works && (
         <div>
-          <span className="muted">Why the better move is better:</span> {t.works}
+          <span className="muted">Why the better move is better:</span> {text(t.works)}
         </div>
       )}
       {t.next && (
         <div>
-          <b>Next time I will</b> {t.next}
+          <b>Next time I will</b> {text(t.next)}
         </div>
       )}
     </div>

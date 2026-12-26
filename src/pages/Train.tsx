@@ -1248,10 +1248,12 @@ function Session({ setup }: { setup: SessionSetup }) {
     const i = linePath.findIndex((m) => m.toKey === p.move.toKey);
     return i >= 0 ? afterMove(linePath[i], i) : 'from a transposed line';
   };
+  // The plan asked for at a line's end is the next step; Continue takes the green once it's shown.
+  const planAsked = !!planAtEnd?.plan && !!endMove && !!live.trainRecallPlans && !planShown;
   const planPanel = planAtEnd && endMove && (planAtEnd.plan || holdAtEnd) && (
     <div className="train-plan">
       {planAtEnd.plan ? (
-        live.trainRecallPlans && !planShown ? (
+        planAsked ? (
           <>
             <div>
               <b>What's the plan here?</b> <span className="muted small">Put it in words — then check.</span>
@@ -1374,7 +1376,7 @@ function Session({ setup }: { setup: SessionSetup }) {
     <>
       {holdAtEnd ? (
         <>
-          <button className="primary" onClick={continueAfterLine} autoFocus={false} title="Enter (after writing a note, Ctrl/⌘+Enter)">
+          <button className={planAsked ? undefined : 'primary'} onClick={continueAfterLine} autoFocus={false} title="Enter (after writing a note, Ctrl/⌘+Enter)">
             Continue →
           </button>
           <button onClick={editLine} title="Open this line in the builder — add, change or delete moves and notes — then continue training">
@@ -1407,7 +1409,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   const phoneButtons = (
     <div className="ps-strip-buttons ps-main tp-buttons">
       {holdAtEnd ? (
-        <StripButton icon={BAR_ICONS.next} label="Continue" primary onClick={continueAfterLine} />
+        <StripButton icon={BAR_ICONS.next} label="Continue" onClick={continueAfterLine} />
       ) : (
         <>
           {line?.phase === 'quiz' && <StripButton icon={BAR_ICONS.hint} label="Show move" onClick={showAnswer} disabled={!waiting || hint || step?.kind === 'show'} />}
@@ -1455,7 +1457,7 @@ function Session({ setup }: { setup: SessionSetup }) {
           ? [
               // Out of ⋯ More at a line's end: Edit line, beside Continue.
               { id: 'edit', label: 'Edit line (in the builder, then carry on)', short: 'Edit line', icon: BAR_ICONS.edit, side: true, onClick: editLine },
-              { id: 'continue', label: 'Continue', icon: BAR_ICONS.next, primary: true, onClick: continueAfterLine },
+              { id: 'continue', label: 'Continue', icon: BAR_ICONS.next, primary: !planAsked, onClick: continueAfterLine },
             ]
           : [
               line?.phase === 'quiz' && { id: 'show', label: 'Show move', icon: BAR_ICONS.hint, onClick: showAnswer, disabled: !waiting || hint || step?.kind === 'show' },
@@ -1532,7 +1534,7 @@ function Session({ setup }: { setup: SessionSetup }) {
           main={
             !bars &&
             holdAtEnd && (
-              <button className="primary" onClick={continueAfterLine}>
+              <button className={planAsked ? undefined : 'primary'} onClick={continueAfterLine}>
                 Continue →
               </button>
             )

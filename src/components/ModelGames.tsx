@@ -156,6 +156,8 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
     setPasting(false);
   }, [chapter.id]);
   if (!games) return null;
+  // The one to do next has the green button: the first you haven't played through.
+  const next = finding || pasting ? undefined : games.find((g) => !g.studiedAt);
   return (
     <div className="panel col model-games" id="model-games">
       <div className="row mg-head">
@@ -208,6 +210,7 @@ export function ModelGamesPanel({ chapter }: { chapter: Chapter }) {
             <ModelGameRow
               key={g.id}
               game={g}
+              next={g.id === next?.id}
               exit={yours ? prepExit(yours, g.sans, isGap) : undefined}
               other={own && others ? others.find((c) => c.id === intoOtherChapter(g.sans, own, others)) : undefined}
             />
@@ -290,7 +293,7 @@ function PasteModelGame({ chapter, onClose }: { chapter: Chapter; onClose: () =>
   );
 }
 
-function ModelGameRow({ game, exit, other }: { game: ModelGame; exit?: PrepExit; other?: { id: string; name: string } }) {
+function ModelGameRow({ game, next, exit, other }: { game: ModelGame; next?: boolean; exit?: PrepExit; other?: { id: string; name: string } }) {
   const g = game;
   const off = exit?.kind === 'yours' ? exit : undefined;
   const moveThere = async () => {
@@ -353,11 +356,11 @@ function ModelGameRow({ game, exit, other }: { game: ModelGame; exit?: PrepExit;
       </div>
       <div className="mg-buttons">
         {g.sans.length ? (
-          <a className={`btn small ${g.studiedAt ? '' : 'primary'}`} href={modelGameHref(g.id)}>
+          <a className={`btn small ${next ? 'primary' : ''}`} href={modelGameHref(g.id)}>
             Study
           </a>
         ) : (
-          <a className="btn small primary" href={modelGameNotesHref(g.id)}>
+          <a className={`btn small ${next ? 'primary' : ''}`} href={modelGameNotesHref(g.id)}>
             Enter the moves
           </a>
         )}

@@ -1,4 +1,5 @@
 import { navigate } from '../router';
+import { currentTrainSession } from '../services/trainSession';
 
 /** Past today's new-move limit, Learn takes another batch of this many. */
 export const EXTRA_BATCH = 10;
@@ -40,13 +41,14 @@ export function SessionButtons({ rep, due, fresh, unlearned, compact = false }: 
       </span>
     );
   // One green per screen, for its next step: Learn, while there's something new and nothing due (the
-  // Openings page's next step); otherwise plain. With nothing new, Add moves (the builder).
+  // Openings page's next step); otherwise plain, as it is
+  // beside a session to resume (that's the next step). With nothing new, Add moves (the builder).
   return (
     <div className="list-buttons">
       <button className="small" disabled={!due} onClick={() => startSession(rep, 'review')}>
         Review {due || ''}
       </button>
-      <button className={`small ${!due && (fresh || unlearned) ? 'primary' : ''}`} onClick={learn} title={learnTitle}>
+      <button className={`small ${!due && (fresh || unlearned) && !currentTrainSession() ? 'primary' : ''}`} onClick={learn} title={learnTitle}>
         {learnLabel}
       </button>
     </div>

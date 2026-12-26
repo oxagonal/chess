@@ -287,7 +287,7 @@ function MyStudies({ busy, onPick }: { busy: boolean; onPick: (id: string) => vo
           anything on Lichess); then come back here.
         </div>
         <div>
-          <Button kind="primary" onClick={() => void startLichessLogin()}>
+          <Button onClick={() => void startLichessLogin()}>
             Reconnect Lichess
           </Button>
         </div>

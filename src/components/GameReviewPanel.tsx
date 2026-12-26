@@ -278,7 +278,7 @@ export function GameReviewPanel({
           review && <span className="muted small">Stockfish depth {review.depth}</span>
         )}
         {partial && !progress && (
-          <button className="small primary" onClick={run.resume}>
+          <button className="small primary next-step" onClick={run.resume}>
             Continue ({review.evals.length}/{positions.length})
           </button>
         )}
@@ -288,7 +288,7 @@ export function GameReviewPanel({
           </button>
         )}
         {!review && !progress && (
-          <button className="small primary" onClick={run.resume}>
+          <button className="small primary next-step" onClick={run.resume}>
             Analyze game
           </button>
         )}

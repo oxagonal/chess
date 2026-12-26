@@ -218,6 +218,11 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   the top of the page under the status bar), held sideways too, and the page under it is put back to the top
   after the screen turns; text keeps its size (iOS otherwise enlarges it sideways and sometimes keeps it
   enlarged after turning back).
+- **An empty strip under the tab bar**: newer iPhones can give a home-screen app a screen that's short by the status
+  bar's height (WebKit bug 313800; it depends on when the icon was added). As it starts, the app tries to get the
+  strip back, and where iOS keeps it, the bar at least drops the room it leaves for the home indicator
+  (`src/lib/screenFit.ts`). The line with the version at the foot of Settings then says how much of the screen the app
+  has. An icon added since has the status bar above the app instead, with no strip.
 
 - **Keys** (a computer): the board screens share them, the same key doing the same thing wherever it works: ← →
   step (in the builder → at a branch opens the variation picker: ↑↓ choose, → or Enter play, 1–9 a row, ← or Esc

@@ -118,7 +118,7 @@ export function StopRuleCard() {
           )}
           {sync.connected && !link ? (
             <div className="row" style={{ gap: 8 }}>
-              <button className="primary small" onClick={setUp} disabled={busy || !names}>
+              <button className="small" onClick={setUp} disabled={busy || !names}>
                 {busy ? 'Setting up…' : 'Make my link'}
               </button>
               <span className="muted small">This saves your rule with your synced data, so your phone always has your latest numbers.</span>
@@ -249,7 +249,7 @@ function WhilePlaying({ link, names }: { link?: string; names: boolean }) {
             ⚠ <b>It isn't working on this device.</b> {health.why}
           </span>
           <span className="spacer" />
-          <button className="small primary" disabled={busy || !query} onClick={() => void run(() => startWatch(query!), 'On again. Send a test to be sure.')}>
+          <button className="small" disabled={busy || !query} onClick={() => void run(() => startWatch(query!), 'On again. Send a test to be sure.')}>
             Turn it on again
           </button>
         </div>
