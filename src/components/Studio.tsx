@@ -101,7 +101,8 @@ function PanelBody({ api, params }: IDockviewPanelProps<{ type: string }>) {
 
   // A fitHeight pane (Stockfish, Coverage) is one height, whatever the position: sized to its content
   // once — the tallest it gets in the first moments, tab bar included — then fixed (it can't be dragged
-  // either), while it's alone in its group. Content that doesn't fit scrolls inside it.
+  // either), while it's alone in its group. Content that doesn't fit scrolls inside it. It's sized again when
+  // the content says it takes another height for good now (its data-fit changed: Stockfish's lines or Maia's row).
   useLayoutEffect(() => {
     const el = inner.current;
     if (!def?.fitHeight || !el) return;
@@ -118,24 +119,38 @@ function PanelBody({ api, params }: IDockviewPanelProps<{ type: string }>) {
     };
     const measure = () => {
       if (locked) return;
+      // (What's open only for a moment, like Stockfish's settings, isn't counted.)
+      const passing = [...el.querySelectorAll<HTMLElement>('[data-passing]')];
+      for (const p of passing) p.style.display = 'none';
       const content = el.scrollHeight;
+      for (const p of passing) p.style.display = '';
       if (content > tallest) {
         tallest = content;
         fix();
       }
     };
     const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    const timer = setTimeout(() => {
-      locked = true;
-      ro.disconnect();
-      if (tallest > 0) fix();
-    }, SETTLE_MS);
+    let timer: ReturnType<typeof setTimeout>;
+    const start = () => {
+      clearTimeout(timer);
+      tallest = 0;
+      locked = false;
+      ro.observe(el);
+      timer = setTimeout(() => {
+        locked = true;
+        ro.disconnect();
+        if (tallest > 0) fix();
+      }, SETTLE_MS);
+      measure();
+    };
+    const refit = new MutationObserver(start);
+    refit.observe(el, { subtree: true, attributes: true, attributeFilter: ['data-fit'] });
     // Joining or leaving a group of tabs: fixed only on its own.
     const subs = [api.onDidGroupChange(() => (tallest > 0 ? fix() : undefined))].filter(Boolean) as { dispose(): void }[];
-    measure();
+    start();
     return () => {
       ro.disconnect();
+      refit.disconnect();
       clearTimeout(timer);
       subs.forEach((x) => x.dispose());
       free();

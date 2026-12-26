@@ -1,6 +1,7 @@
 import { db } from '../db/db';
 import { noteLocalDataReplaced } from './cloudSync';
 import { migrateCardRows } from '../lib/chapters';
+import { MAIA_CACHE } from '../lib/maia';
 import { ownGameIds } from '../lib/structurePractice';
 import { notePlayerGamesGone } from './scoutGames';
 import { clearIndex } from './youtube';
@@ -87,6 +88,8 @@ export async function wipeEverything(): Promise<void> {
   await clearIndex().catch(() => undefined);
   // The Stockfish box's kept lines say which positions you looked at.
   await forgetKept().catch(() => undefined);
+  // Maia's net.
+  if (typeof caches !== 'undefined') await caches.delete(MAIA_CACHE).catch(() => undefined);
 }
 
 export function download(filename: string, text: string, type = 'application/json') {

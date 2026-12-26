@@ -6,9 +6,23 @@ import { moveNumberPrefix, playUci, posFromFen, type Color } from '../lib/chess'
 import { boardInView, cameTo } from '../lib/boardPeek';
 import { MiniBoard } from './MiniBoard';
 import { useBoardPeek } from './useBoardPeek';
-import { analysePosition, formatEval, keptAnalysis, winChance, type AnalysisStatus, type EngineLine } from '../services/engine';
+import { analyseInBackground, analysePosition, formatEval, keptAnalysis, winChance, type AnalysisStatus, type EngineLine } from '../services/engine';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { SideEvalBar } from './PhoneStudio';
+import { PANE_ICONS } from './paneIcons';
+import { useHumanMoves } from './useHumanMoves';
+import { MAIA_RATINGS, shareText, yourMaiaRating } from '../lib/maia';
+import { MAIA_BYTES } from '../services/maia';
+
+/** A move people play that Stockfish doesn't list gets a line from this share on. */
+const ALSO_FROM = 0.05;
+/** How deep that line is searched, and how deep Stockfish's own go before one is looked for (they still change). */
+const ALSO_DEPTH = 14;
+/** The search for it waits this long after a move, so stepping through a line doesn't start one per position. */
+const ALSO_WAIT_MS = 300;
+
+const MAIA_MB = `${(MAIA_BYTES / 1e6).toFixed(1)} MB`;
+const MAIA_ABOUT = `How many of 100 players of a rating play each move here, by Maia, a neural network that learned from Lichess games: what people play, not what's best. ${MAIA_MB}, downloaded once.`;
 
 const PLIES_SHOWN = 10;
 /** The small board over a move in a line, where the page's own can't show it. */
@@ -22,9 +36,9 @@ const DEPTHS = [12, 15, 18, 21, 24, 0];
 
 /** Phones keep their own Stockfish settings: a couple of lines fit above a phone's board, not five. */
 const KEYS = {
-  computer: { enabled: 'engineEnabled', depth: 'engineDepth', lines: 'engineLines' },
-  phone: { enabled: 'phoneEngineEnabled', depth: 'phoneEngineDepth', lines: 'phoneEngineLines' },
-} as const satisfies Record<string, { enabled: keyof AppSettings; depth: keyof AppSettings; lines: keyof AppSettings }>;
+  computer: { enabled: 'engineEnabled', depth: 'engineDepth', lines: 'engineLines', maia: 'engineMaia' },
+  phone: { enabled: 'phoneEngineEnabled', depth: 'phoneEngineDepth', lines: 'phoneEngineLines', maia: 'phoneEngineMaia' },
+} as const satisfies Record<string, { enabled: keyof AppSettings; depth: keyof AppSettings; lines: keyof AppSettings; maia: keyof AppSettings }>;
 
 type Step = { san: string; uci: string; pos: Position };
 const played = new Map<string, Step[]>();
@@ -59,6 +73,10 @@ function stepsOf(fenKey: string, moves: string[]): Step[] {
  * a switch, a bar with the evaluation, and the lines under it; while the board has the bar beside it,
  * just the lines, with the switch and ⚙ at the end of the first. Generic — the builder and game
  * review both use it.
+ *
+ * With `path` it can show what people play too (Maia, on its button or in ⚙): beside each line the share of players of
+ * a rating who play its first move, and one more line for the move they play most that Stockfish doesn't list. Every
+ * line and evaluation is Stockfish's.
  */
 export function EnginePanel({
   fenKey,
@@ -68,8 +86,11 @@ export function EnginePanel({
   top: atTop = false,
   orientation = 'white',
   hidden,
+  path,
 }: {
   fenKey: string;
+  /** The positions on the way here, the nearest last (Maia guesses better with them); without it there's no Maia here. */
+  path?: readonly string[];
   /** Plies played so far (for move numbers). */
   ply: number;
   onPlay?: (san: string) => void;
@@ -98,6 +119,9 @@ export function EnginePanel({
   );
   const shown = found?.key === fenKey ? found : before;
   const lines = shown?.lines ?? [];
+  const maiaHere = path !== undefined;
+  const maiaOn = on && maiaHere && settings[k.maia];
+  const human = useHumanMoves(fenKey, path, maiaOn && !hidden);
   const status = shown?.status;
   const [showOptions, setShowOptions] = useState(false);
   // The bar is beside the board: no head row of our own.
@@ -166,7 +190,7 @@ export function EnginePanel({
   const shortDepth = status && `depth ${status.depth}${!status.done && status.source === 'local' ? '…' : ''}`;
 
   const optionsRow = showOptions && (
-    <div className="engine-options row">
+    <div className="engine-options row" data-passing="">
       <label className="check small">
         <input type="checkbox" checked={enabled} onChange={(e) => updateSettings({ [k.enabled]: e.target.checked })} />
         On
@@ -192,6 +216,26 @@ export function EnginePanel({
           ))}
         </select>
       </label>
+      {maiaHere && (
+        <label className="check small" title={MAIA_ABOUT}>
+          <input type="checkbox" checked={!!settings[k.maia]} onChange={(e) => updateSettings({ [k.maia]: e.target.checked })} />
+          Maia: what people play
+        </label>
+      )}
+      {maiaHere && settings[k.maia] && (
+        <label className="small inline-field">
+          Players rated
+          <select value={settings.maiaRating} onChange={(e) => updateSettings({ maiaRating: Number(e.target.value) })} aria-label="Players rated (a Lichess rating)">
+            {/* (Your own rating stays out of sight while ratings are hidden.) */}
+            <option value={0}>{settings.hideRatings ? 'Like you' : `Like you (${yourMaiaRating(settings)})`}</option>
+            {MAIA_RATINGS.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <span
         className="muted small"
         title={`Settings for ${k === KEYS.phone ? 'phones' : 'computers'} (each keeps its own). Common positions come from Lichess's cloud analysis first; Stockfish 19 runs in your browser (offline too). Unlimited keeps searching until you move on — it uses more battery.`}
@@ -206,22 +250,90 @@ export function EnginePanel({
   // moves and nothing sized around it (on a phone, the board) jumps.
   // (At the top the head row already says so.)
   const note = hidden ?? (atTop && !slim ? '' : over ? 'Game over in this position.' : !lines.length ? 'Thinking…' : '');
+  const shareOf = (san?: string) => {
+    const m = human.moves?.find((h) => h.san === san);
+    return m ? shareText(m.share) : '';
+  };
+  // The move people play most that Stockfish doesn't list, as one more line, searched on its own once Stockfish's are
+  // in. Its row is there whenever Maia's on, so the box keeps its height.
+  const settled = !over && !hidden && !!lines.length && !!status && (status.done || status.depth >= ALSO_DEPTH);
+  const listed = new Set(settled ? lines.slice(0, lineCount).map((l) => stepsOf(fenKey, l.moves)[0]?.san) : []);
+  const also = settled ? human.moves?.find((m) => m.share >= ALSO_FROM && !listed.has(m.san)) : undefined;
+  const alsoId = also && `${fenKey}|${also.uci}`;
+  const [alsoFound, setAlsoFound] = useState<{ id: string; line: EngineLine }>();
+  useEffect(() => {
+    if (!alsoId || !also) return;
+    let live = true;
+    const put = (l: EngineLine[]) => live && l[0]?.moves.length && setAlsoFound({ id: alsoId, line: l[0] });
+    const t = setTimeout(() => void analyseInBackground(fenKey, ALSO_DEPTH, 1, [also.uci], put).then(put, () => undefined), ALSO_WAIT_MS);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alsoId]);
+  const alsoLine = alsoFound && alsoFound.id === alsoId ? alsoFound.line : undefined;
+  const alsoTitle = `The move people play most that Stockfish doesn't list (Maia, players rated ${human.rating}). The line and its evaluation are Stockfish's.`;
+  // Without one: getting Maia, or why there isn't one.
+  const { state } = human;
+  const maiaNote =
+    over || hidden || !maiaOn ? null : human.moves ? (
+      settled && !also ? 'The moves people play are above.' : null
+    ) : state.status === 'failed' ? (
+      state.why === 'browser' ? (
+        'This browser is too old for Maia.'
+      ) : (
+        <>
+          {state.why === 'network' ? "Maia couldn't be downloaded." : "Maia didn't start."}{' '}
+          <button className="linklike" onClick={human.retry}>
+            Try again
+          </button>
+        </>
+      )
+    ) : state.status === 'loading' && state.loaded > 0 ? (
+      <span role="status">
+        Getting Maia ({MAIA_MB}, once): {Math.min(100, Math.round((state.loaded / MAIA_BYTES) * 100))}%
+      </span>
+    ) : null;
   const linesList = on && (
     <div className="engine-lines">
-      {Array.from({ length: lineCount }, (_, i) => {
-        const l = over || hidden ? undefined : lines[i];
+      {Array.from({ length: lineCount + (maiaOn ? 1 : 0) }, (_, i) => {
+        const people = i === lineCount;
+        const l = over || hidden ? undefined : people ? alsoLine : lines[i];
+        if (people && !l)
+          return also ? (
+            <button key={i} className="engine-line people" title={alsoTitle} onClick={() => onPlay?.(also.san)} aria-label={onPlay ? `Play ${also.san}` : undefined}>
+              <span className="engine-line-eval">{'\u00a0'}</span>
+              <span className="engine-line-share">{shareText(also.share)}</span>
+              <span className="engine-line-who">{PANE_ICONS.maia}</span>
+              <span className="engine-line-moves">
+                {moveNumberPrefix(ply, true)} {also.san}
+              </span>
+            </button>
+          ) : (
+            <div key={i} className="engine-line empty" aria-hidden={maiaNote ? undefined : true}>
+              <span className="engine-line-eval engine-line-who">{maiaNote && PANE_ICONS.maia}</span>
+              <span className="engine-line-moves">{maiaNote ?? '\u00a0'}</span>
+            </div>
+          );
         if (!l)
           return (
             <div key={i} className="engine-line empty" aria-hidden={i === 0 && note ? undefined : true}>
-              <span className="engine-line-eval">{' '}</span>
+              <span className="engine-line-eval">{' '}</span>
               <span className="engine-line-moves">{(i === 0 && note) || '\u00a0'}</span>
             </div>
           );
         const line = stepsOf(fenKey, l.moves);
         const sans = line.map((s) => s.san);
         return (
-          <button key={i} className="engine-line" onClick={() => sans[0] && onPlay?.(sans[0])} aria-label={onPlay && sans[0] ? `Play ${sans[0]}` : undefined}>
+          <button key={i} className={`engine-line ${people ? 'people' : ''}`} title={people ? alsoTitle : undefined} onClick={() => sans[0] && onPlay?.(sans[0])} aria-label={onPlay && sans[0] ? `Play ${sans[0]}` : undefined}>
             <span className={`engine-line-eval ${(l.eval.mate ?? l.eval.cp ?? 0) < 0 ? 'black' : 'white'}`}>{formatEval(l.eval)}</span>
+            {maiaOn && (
+              <span className="engine-line-share" title={people ? undefined : `How many of 100 players rated ${human.rating} play ${sans[0]} here (Maia)`}>
+                {shareOf(sans[0])}
+              </span>
+            )}
+            {people && <span className="engine-line-who">{PANE_ICONS.maia}</span>}
             <span className="engine-line-moves">
               {sans.length
                 ? sans.map((san, j) => {
@@ -266,7 +378,7 @@ export function EnginePanel({
   );
 
   const settingsBtn = (
-    <button className={`small ghost ${showOptions ? 'blue' : ''}`} onClick={() => setShowOptions((v) => !v)} title="Stockfish settings (phone)" aria-expanded={showOptions}>
+    <button className={`small ghost ${showOptions ? 'blue' : ''}`} onClick={() => setShowOptions((v) => !v)} title="Engine settings (phone)" aria-expanded={showOptions}>
       ⚙
     </button>
   );
@@ -327,9 +439,9 @@ export function EnginePanel({
     );
 
   return (
-    <div className="panel engine">
+    <div className="panel engine" data-fit={on ? lineCount + (maiaOn ? 1 : 0) : 0}>
       <div className="row" style={{ alignItems: 'center' }}>
-        <h3 style={{ margin: 0 }}>Stockfish</h3>
+        <h3 style={{ margin: 0 }}>{maiaHere ? 'Engine' : 'Stockfish'}</h3>
         {on && best && (
           <b className={`engine-eval ${(best.mate ?? best.cp ?? 0) < 0 ? 'black' : 'white'}`} title="Evaluation from White's point of view">
             {formatEval(best)}
@@ -338,7 +450,12 @@ export function EnginePanel({
         <span className="spacer" />
         {on && depthText && <span className="muted small" title={depthTitle}>{depthText}</span>}
         {!on && <span className="muted small">off</span>}
-        <button className={`small ${showOptions ? 'blue' : ''}`} onClick={() => setShowOptions((v) => !v)} title="Stockfish settings" aria-expanded={showOptions}>
+        {on && maiaHere && (
+          <button className={`small ${maiaOn ? 'blue' : ''}`} aria-pressed={!!maiaOn} onClick={() => updateSettings({ [k.maia]: !maiaOn })} title={MAIA_ABOUT}>
+            Maia
+          </button>
+        )}
+        <button className={`small ${showOptions ? 'blue' : ''}`} onClick={() => setShowOptions((v) => !v)} title="Engine settings" aria-expanded={showOptions}>
           ⚙
         </button>
       </div>

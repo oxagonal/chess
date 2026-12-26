@@ -96,7 +96,9 @@ notice, the license and a link to this repository under Settings → Data → Ab
 
 Board: [chessground](https://github.com/lichess-org/chessground); chess logic:
 [chessops](https://github.com/niklasf/chessops); engine: [Stockfish](https://github.com/nmrugg/stockfish.js)
-(all GPL-3.0). Piece images: Colin M.L. Burnett (GPL-2.0-or-later). Scheduling:
+(all GPL-3.0). The moves people play: [Maia-3 5M](https://huggingface.co/UofTCSSLab/Maia3-5M) by the CSSLab, University
+of Toronto (GPL-3.0, `public/maia/`), downloaded and made smaller at build time by `scripts/fetch-maia.mjs`.
+Piece images: Colin M.L. Burnett (GPL-2.0-or-later). Scheduling:
 [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT); storage: Dexie (Apache-2.0); UI: React (MIT);
 font: Inter (OFL). Positional's tests also use positions from the
 [Strategic Test Suite](https://www.chessprogramming.org/Strategic_Test_Suite) by Dann Corbit and Swaminathan Natarajan,

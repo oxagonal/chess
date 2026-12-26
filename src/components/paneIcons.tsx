@@ -49,6 +49,14 @@ export const PANE_ICONS: Record<string, ReactNode> = {
       <path d="M3 12h4l2.5-6 4 12 2.5-6h5" />
     </Svg>
   ),
+  // Players: what people play.
+  maia: (
+    <Svg w={1.9}>
+      <circle cx="9" cy="8.5" r="3.4" />
+      <path d="M2.8 19.5c.6-3.6 3-5.4 6.2-5.4s5.6 1.8 6.2 5.4" />
+      <path d="M15.6 5.4a3.4 3.4 0 0 1 0 6.2M17.6 14.6c2 .7 3.2 2.3 3.6 4.9" />
+    </Svg>
+  ),
   board: (
     <Svg w={1.8}>
       <rect x="4" y="4" width="16" height="16" rx="1.5" />

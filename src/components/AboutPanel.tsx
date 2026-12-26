@@ -11,6 +11,7 @@ const CREDITS: { name: string; url: string; what: string; license: string }[] = 
   { name: 'chessground', url: 'https://github.com/lichess-org/chessground', what: 'chessboard, by Lichess', license: 'GPL-3.0-or-later' },
   { name: 'chessops', url: 'https://github.com/niklasf/chessops', what: 'chess rules, by Niklas Fiekas', license: 'GPL-3.0-or-later' },
   { name: 'Stockfish', url: 'https://github.com/nmrugg/stockfish.js', what: 'engine, by the Stockfish developers (stockfish.js build)', license: 'GPL-3.0' },
+  { name: 'Maia-3', url: 'https://huggingface.co/UofTCSSLab/Maia3-5M', what: 'the moves people play (Maia, in the Engine tab), by the CSSLab at the University of Toronto; made smaller here', license: 'GPL-3.0' },
   { name: 'cburnett pieces', url: 'https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces', what: 'piece images, by Colin M.L. Burnett', license: 'GPL-2.0-or-later' },
   { name: 'ts-fsrs', url: 'https://github.com/open-spaced-repetition/ts-fsrs', what: 'spaced-repetition scheduling', license: 'MIT' },
   { name: 'Dexie', url: 'https://dexie.org', what: 'in-browser storage', license: 'Apache-2.0' },

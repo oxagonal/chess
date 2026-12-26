@@ -4,7 +4,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
 
 - **Where things are**: the same kind of information in the same place on every board, so you know where to look.
   - **Stockfish** at the top: on a phone its row above the board (the evaluation, the lines and the depth), on a
-    computer the top of the column beside the board (the studio's Stockfish pane). Puzzles and your games' mistakes
+    computer the top of the column beside the board (the studio's Engine pane). Puzzles and your games' mistakes
     are solved without it: it comes up there once the puzzle is over.
   - **The moves** right under the board on a phone (the move strip; in an endgame drill, its moves so far), and on a
     computer under Stockfish (the studio's Moves pane) or in the column beside the board.
@@ -136,6 +136,27 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   more lines asked for than were kept, the kept ones fill in until the search has them all at depth 12. Lichess's
   lines are kept too: the deepest wins. Kept on each device for the last 5,000 positions, from depth 12 on
   (`src/services/keptLines.ts`). Judging your moves never uses them.
+- **What people play (Maia)**, in the same box as Stockfish's lines. On a computer the pane is called **Engine**, and
+  *Maia* beside its ⚙ turns it on or off; on a phone it's in ⚙ (each keeps its own, and it starts off). It's there in
+  the opening builder, the game review and the endgame analysis, not in puzzles. Maia is a neural network trained on
+  Lichess games (Maia-3, by the CSSLab at the University of Toronto) that guesses the move a player of a given rating
+  makes, so it says what you'll face once the explorer has no more games.
+  - Beside each of Stockfish's lines, how many of 100 such players play its first move.
+  - One more line under them, marked with two people: the move they play most that Stockfish doesn't list, from 5 in
+    100 on, with Stockfish's line after it and its evaluation (a search of its own to depth 14, once the others are
+    at 14). That's often the mistake worth knowing how to punish. With nothing to add it says the moves people play
+    are above; the row stays, so the board under it doesn't move.
+  - Every line and evaluation is Stockfish's: Maia only says how often a move is played, and the bar beside the board
+    and the verdicts on your moves never use it. In a review, while Stockfish's lines are hidden, so is this.
+  - **Players rated**, in ⚙: *Like you* is your rating in Settings, as a Lichess one; or pick any from 600 to 2600.
+    The pick syncs.
+  - The first time you turn it on, it downloads (5.3 MB, with its progress in its row). It then stays on the device
+    and works offline. Until then nothing of it is loaded.
+  - How right it is: on 4,800 positions from Lichess games of October 2025 (after the ones it learned from), its
+    first guess was the move played in 53 of 100 and one of its first three in 81 of 100, best among strong players
+    (58 of 100 above 2200, 47 below 1000). In endgames with up to 7 pieces the first guess was right in 68 of 100.
+    The shares can be taken at their word: moves it gives 25% are played about 24 times in 100. Its first guess is
+    among Stockfish's first two lines in 65 of 100 positions, and among the first five in 85.
 - **On a phone** the builder is full screen, like the Lichess app's analysis board: no tab bar at the bottom;
   **‹** at the top left opens the Overview (below), which has the way back to the page you came from;
   opened from a training session, ‹ goes back to it.

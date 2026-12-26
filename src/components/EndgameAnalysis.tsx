@@ -243,7 +243,9 @@ export function EndgameAnalysis({
       </div>
     </div>
   );
-  const engine = <EnginePanel fenKey={node.key} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />;
+  // (The positions on the way here, for what people play.)
+  const pathHere = [tree.get(tree.root)!, ...tree.path(cursor)].slice(0, -1).slice(-7).map((n) => n.key);
+  const engine = <EnginePanel fenKey={node.key} path={pathHere} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />;
   const reviewPanel = review && <EndgameReview drillId={review.drillId} current={review.tryId} startPly={startPly} orientation={orientation} stepped={phone} onShow={showLine} />;
 
   // Phones: the board stays on screen with Stockfish above it; the tablebase and the moves are tabs
@@ -316,7 +318,7 @@ export function EndgameAnalysis({
         }
         strip={(vertical) => lineStrip(vertical)}
         evalBar={<EvalBar fenKey={node.key} orientation={orientation} />}
-        engine={<EnginePanel top fenKey={node.key} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />}
+        engine={<EnginePanel top fenKey={node.key} path={pathHere} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />}
         // The builder's tabs: the moves first, and the tablebase where the builder has its explorer (whose place
         // it takes in an endgame). It opens on the tablebase.
         tabs={[
@@ -368,7 +370,7 @@ export function EndgameAnalysis({
 
   const panels: StudioPanelDef[] = [
     { type: 'board', title: 'Board', render: () => <div className="board-pane">{boardPane}</div> },
-    { type: 'stockfish', title: 'Stockfish', fitHeight: true, render: () => engine },
+    { type: 'stockfish', title: 'Engine', fitHeight: true, render: () => engine },
     { type: 'moves', title: 'Moves', render: () => movesPanel },
     { type: 'tablebase', title: 'Tablebase', render: () => tablebase },
     ...(reviewPanel ? [{ type: 'review', title: 'Your tries', joins: 'tablebase', render: () => reviewPanel }] : []),
@@ -401,7 +403,7 @@ function defaultLayout(api: DockviewApi, narrow: boolean, withReview: boolean) {
     const board = Math.max(280, Math.min(api.height - 150, api.width - 320 - 16));
     const under = api.height - (board + 150) >= 220;
     add('board', 'Board');
-    add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
+    add('stockfish', 'Engine', { referencePanel: 'board', direction: 'right' });
     add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
     add('tablebase', 'Tablebase', under ? { direction: 'below' } : { referencePanel: 'moves', direction: 'below' });
     review();
@@ -412,7 +414,7 @@ function defaultLayout(api: DockviewApi, narrow: boolean, withReview: boolean) {
     return;
   }
   add('board', 'Board');
-  add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
+  add('stockfish', 'Engine', { referencePanel: 'board', direction: 'right' });
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
   add('tablebase', 'Tablebase', { referencePanel: 'moves', direction: 'below' });
   review();

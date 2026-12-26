@@ -1160,7 +1160,9 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
   );
   // (Out of sight while you look for a better move at a mistake: your one try.)
   const engineHidden = finding && !inLine && cur === activeMoment?.ply ? 'Hidden while you look for a better move' : answering ? 'Hidden while you answer' : undefined;
-  const engine = <EnginePanel fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} />;
+  // (The positions on the way here, for what people play: the game's, then the line's.)
+  const pathHere = (inLine ? [...replay.positions.slice(0, selLine.from), ...tried.positions.slice(0, at)] : replay.positions.slice(0, cur)).slice(-7).map(keyOf);
+  const engine = <EnginePanel fenKey={key} path={pathHere} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} />;
   // The tablebase on the board's position (the game's, or a line you're trying), with the game's move marked.
   const tbBefore = inLine
     ? { pos: tried.positions[at - 1], uci: tried.ucis[at - 1], san: selLine.sans[at - 1] }
@@ -1417,7 +1419,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
           // (the computer review's evaluation of a game position until Stockfish has one)
           evalBar={<EvalBar fenKey={key} orientation={orientation} fallback={inLine ? undefined : (review?.evals[cur] ?? undefined)} />}
           // Stockfish at the top, like Chess.com
-          engine={<EnginePanel top fenKey={key} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} />}
+          engine={<EnginePanel top fenKey={key} path={pathHere} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} />}
           // The builder's tabs' look: each with its icon and color.
           tabs={[
             { id: 'moves', label: 'Moves', kind: 'moves', icon: PANE_ICONS.moves, content: movesPanel },
@@ -1518,7 +1520,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
 
   const panels: StudioPanelDef[] = [
     { type: 'board', title: 'Board', render: () => <div className="board-pane">{boardPane}</div> },
-    { type: 'stockfish', title: 'Stockfish', fitHeight: true, render: () => engine },
+    { type: 'stockfish', title: 'Engine', fitHeight: true, render: () => engine },
     // The game, the computer review and your takeaways, once three panes of their own.
     { type: 'review', title: 'Review', absorbs: ['game', 'takeaways'], render: () => reviewPane },
     { type: 'moves', title: 'Moves', render: () => movesPanel },
@@ -1695,7 +1697,7 @@ function defaultReviewLayout(api: DockviewApi, narrow: boolean) {
     const board = Math.max(280, Math.min(api.height - 210, api.width - 320 - 16));
     const under = api.height - (board + 210) >= 260;
     add('board', 'Board');
-    add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
+    add('stockfish', 'Engine', { referencePanel: 'board', direction: 'right' });
     add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
     add('review', 'Review', under ? { direction: 'below' } : { referencePanel: 'moves', direction: 'below' });
     addBehind('explorer', 'Explorer', 'moves');
@@ -1708,7 +1710,7 @@ function defaultReviewLayout(api: DockviewApi, narrow: boolean) {
   }
   add('board', 'Board');
   add('review', 'Review', { referencePanel: 'board', direction: 'left' });
-  add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
+  add('stockfish', 'Engine', { referencePanel: 'board', direction: 'right' });
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
   // The explorer under the moves, as in the builder.
   add('explorer', 'Explorer', { referencePanel: 'moves', direction: 'below' });

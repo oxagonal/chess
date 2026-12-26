@@ -1762,7 +1762,7 @@ export function Builder({
     </>
   );
 
-  const engine = <EnginePanel fenKey={key} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} orientation={orientation} />;
+  const engine = <EnginePanel fenKey={key} path={lineKeys.slice(Math.max(0, cursor - 7), cursor)} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} orientation={orientation} />;
   const coverageBox = (
     <CoverageBox
       reach={reach}
@@ -1988,7 +1988,7 @@ export function Builder({
         )}
         evalBar={!zen && <EvalBar fenKey={key} orientation={orientation} />}
         // Stockfish at the top, like Chess.com (not while playing from memory)
-        engine={!zen && <EnginePanel top fenKey={key} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} orientation={orientation} />}
+        engine={!zen && <EnginePanel top fenKey={key} path={lineKeys.slice(Math.max(0, cursor - 7), cursor)} ply={cursor} onPlay={(san) => play(san)} onJump={playMoves} orientation={orientation} />}
         tabs={
           zen
             ? [{ id: 'memory', label: 'Play from memory', kind: 'moves', icon: PANE_ICONS.moves, content: <>{memoryPanel}{movesPanel}</> }]
@@ -2088,7 +2088,7 @@ export function Builder({
   const hidden = <div className="muted small studio-hidden">Hidden while you play from memory.</div>;
   const studioPanels: StudioPanelDef[] = [
     { type: 'board', title: 'Board', render: () => <div className="board-pane">{boardPane}</div> },
-    { type: 'stockfish', title: 'Stockfish', fitHeight: true, render: () => (zen ? hidden : engine) },
+    { type: 'stockfish', title: 'Engine', fitHeight: true, render: () => (zen ? hidden : engine) },
     {
       type: 'moves',
       title: 'Moves',
@@ -2154,7 +2154,7 @@ function defaultBuilderLayout(api: DockviewApi, narrow: boolean) {
     const top = board + 200;
     const under = api.height - top >= 260;
     add('board', 'Board');
-    add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' });
+    add('stockfish', 'Engine', { referencePanel: 'board', direction: 'right' });
     add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
     add('explorer', 'Explorer', under ? { direction: 'below' } : { referencePanel: 'moves', direction: 'below' });
     add('chapters', 'Chapters', { referencePanel: 'explorer', direction: 'within' });
@@ -2168,7 +2168,7 @@ function defaultBuilderLayout(api: DockviewApi, narrow: boolean) {
     return;
   }
   add('board', 'Board');
-  add('stockfish', 'Stockfish', { referencePanel: 'board', direction: 'right' }, { initialWidth: Math.round(api.width * 0.56) });
+  add('stockfish', 'Engine', { referencePanel: 'board', direction: 'right' }, { initialWidth: Math.round(api.width * 0.56) });
   add('moves', 'Moves', { referencePanel: 'stockfish', direction: 'below' });
   add('explorer', 'Explorer', { referencePanel: 'moves', direction: 'below' });
   add('chapters', 'Chapters', { referencePanel: 'explorer', direction: 'within' });

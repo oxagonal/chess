@@ -89,7 +89,9 @@ it later. With sync on, **Restore backup** and **Delete all data** apply to ever
 positions (the ones you answered, and the ones you added from your own books) sync and go into backups like the
 rest; Stockfish's look at the positions it offers stays on each device (it's worked out again), and so do the lines
 the Stockfish box kept in the positions you looked at ([board and phone](board-and-phone.md); *Delete all data*
-clears them). What you write at a model game's stops is kept with the game, and your Positional project in the
+clears them). Maia, once you've turned it on, takes 5.3 MB on that device, in a cache of its own (`tabiya-maia`): it's
+not synced or backed up, since it downloads again, and *Delete all data* removes it. The rating you picked for it
+syncs with your settings. What you write at a model game's stops is kept with the game, and your Positional project in the
 synced settings table. When a newer version of the app saves the synced data in a new form, a device still on an older one stops syncing and says to
 reload the app; once it has updated, it syncs again with nothing lost (its own changes are upgraded on the device first).
 

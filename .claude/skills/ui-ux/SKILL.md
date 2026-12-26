@@ -49,7 +49,9 @@ their words if short) in the same commit as the change. A question they haven't 
   away ("use the text box keyboard behavior from game review on all text boxes"). It works by itself
   (`src/components/useTypingView.ts`); mark a new box's question and buttons `data-typing-with`, extras
   `data-typing-hide`. Phone fields are 16px or iPhones zoom the page.
-- **Maia is a tab of its own**, never in or beside Stockfish's box ("beside stockfish makes me worried").
+- **Maia is an option in the Engine tab, off until turned on** ("building everything into an engine tab that has the option
+  to show maia or not show maia"; first it was a tab of its own): shares beside Stockfish's lines and one more line for
+  the top human move they leave out. Every evaluation stays Stockfish's, and nothing of Maia is teal ("don't like the teal").
 - **A move tried once isn't their prep** ("e4 is not my prep. i was tilted and decided to play this gambit"): what's said
   about a game goes by the file as it was when it was played, and by their own move order.
 - **Toggles and picked buttons are flat**: the app's own small toggle (`.engine-switch`), no shadow under the knob or the

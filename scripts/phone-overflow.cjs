@@ -175,6 +175,7 @@ function views(s) {
     { name: 'a model game played through', go: `model/${enc(s.modelGames.played)}`, expect: '.cg-wrap' },
     { name: "a chapter's model game", go: `model/${enc(s.modelGames.chapter)}`, expect: '.cg-wrap' },
     { name: 'the builder: the variation picker', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc(s.pickerLine)}`, key: 'ArrowRight', expect: '.vp-list' },
+    { name: 'the builder: ⚙ of the engine, Maia turned on', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc(s.pickerLine)}`, click: ['.engine-top-buttons button.ghost', '.engine-options label:has-text("Maia")'], expect: '.engine-line-share' },
     // (Settings' other sections: the pages above showed Accounts.)
     { name: 'Settings: Training', go: 'settings?s=training', expect: '#set-training' },
     { name: 'Settings: Training, its More open', click: '#set-training .settings-more > summary', expect: '#set-training .settings-more[open]' },

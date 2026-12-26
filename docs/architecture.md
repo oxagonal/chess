@@ -33,6 +33,7 @@ src/
     importers/      Lichess NDJSON + Chess.com archive parsers/downloaders
     syncMerge.ts    merges two copies of the database row by row (device sync)
     dayParts.ts     today's session as positions with a finish line: each part's size, caps, the week's days
+    maia.ts         what Maia's net reads and says: a position as numbers, which answer is which move, the ratings
     usage.ts        what you use: time per page, days used and counts, as plain text to copy (Settings → Data)
     videoText.ts    a YouTube video's duration, chapters, game links and episode number
     videoMatch.ts   which videos are about a line: opening names, moves, pawn structure
@@ -43,8 +44,9 @@ src/
   services/       network + persistence glue: explorer cache, game sync, coverage runner, backup,
                   device sync (cloudSync.ts) through your account (account.ts: Sign in with Lichess;
                   syncFiles.ts: the synced copy's groups of rows), the YouTube index (youtube.ts, its own database,
-                  never synced), YouTube's embedded player (ytPlayer.ts, its IFrame Player API) and
-                  speedrun series (speedruns.ts)
+                  never synced), YouTube's embedded player (ytPlayer.ts, its IFrame Player API),
+                  speedrun series (speedruns.ts) and Maia (maia.ts: how likely each move is for a human of a rating;
+                  below)
   components/     chessground Board, explorer panel, small UI pieces (ui.tsx: PageHeader, the head of every top-level page;
                   Chip and Button, below); the video finder (VideoFinder.tsx,
                   VideoPlayer.tsx, VideoTagger.tsx); ExerciseFrame.tsx: one frame for every exercise (the top bar with
@@ -52,7 +54,8 @@ src/
   assets/         files bundled with the app (YouTube's logo, from YouTube's own download: its trademark,
                   not under the GPL)
   pages/          one component per tab
-  workers/        web workers: countParts.ts counts a scouted player's games into the position index
+  workers/        web workers: countParts.ts counts a scouted player's games into the position index; maia.ts runs
+                  Maia's net (maia.wasm, built from scripts/maia/)
   dev/            dev server only, never in a build: stand-ins for the network data and a sample profile (below)
   worker/         the Cloudflare Worker's routes, run by worker/index.ts: the phone stop check (stop.ts,
                   /api/stop), the stop watcher (watch.ts, /api/push/…), accounts for sync (account.ts,
@@ -63,6 +66,22 @@ src/
   styles.css      every style; its first blocks are the color tokens and the Higher contrast set, written by
                   scripts/gen-tokens.mjs, then the scale tokens, written by scripts/scale-codemod.mjs (below)
 ```
+
+### Maia
+
+`humanMoves(key, rating, { before })` in `src/services/maia.ts` gives every legal move of a position with how likely
+a human of that rating is to play it. Any page can ask; `maiaOnDevice()` says whether that would
+start the 5.3 MB download. `before`, the positions on the way there, makes it right 2 or 3 more times in 100.
+
+- **The net** is Maia-3 5M, the authors' weights (GPL-3.0, `public/maia/README.txt`). `scripts/fetch-maia.mjs` runs
+  before `npm run dev` and `npm run build`: it downloads them from the authors' page on Hugging Face (21 MB), keeps
+  the part that predicts moves, makes its numbers 8-bit ones and checks the result's hash. The file isn't in the
+  repository. A build without the network has no net, and the Engine tab says it couldn't be downloaded.
+- **It runs** in a worker, in WebAssembly written for this net alone (`scripts/maia/maia.c`, 21 KB built, committed as
+  `src/workers/maia.wasm`; `scripts/maia/build.sh` rebuilds it): a general runtime for such nets is a 15 MB file.
+  About 20 ms a position on a computer and 8 MB of memory, given back after a minute without questions.
+- **The tests** (`src/test/maia.test.ts`) hold the numbers it reads and the moves it answers with to the authors' net.
+  A mistake there gives believable nonsense, not an error.
 
 ### The link's preview card
 

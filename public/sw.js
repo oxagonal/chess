@@ -3,6 +3,8 @@
 const CACHE = 'chess-prep-v2';
 // The stop watcher's id on this phone (written by the app): what to ask when a push comes in.
 const PUSH_CACHE = 'tabiya-push';
+// Maia's net (5 MB), kept by the app itself once it's been downloaded (src/workers/maia.ts).
+const MAIA_CACHE = 'tabiya-maia';
 
 self.addEventListener('install', () => self.skipWaiting());
 
@@ -10,7 +12,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PUSH_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== PUSH_CACHE && k !== MAIA_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim()),
   );
 });
@@ -19,6 +21,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) return;
+  // Maia's net: the app keeps its one copy, so not another here (and its download says how far it is).
+  if (url.pathname.includes('/maia/')) return;
 
   if (req.mode === 'navigate') {
     // Network first so a new deploy is picked up; fall back to the cached page offline.

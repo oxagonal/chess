@@ -8,6 +8,9 @@ playwright-report
 .DS_Store
 
 public/engine
+# Made by scripts/fetch-maia.mjs
+public/maia/*.bin
+public/maia/*.part
 .wrangler
 
 # Temporary git worktrees made by Claude Code sessions

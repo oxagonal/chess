@@ -161,6 +161,11 @@ export interface AppSettings {
   phoneEngineEnabled: boolean;
   phoneEngineDepth: number;
   phoneEngineLines: number;
+  /** What people play (Maia) shown with Stockfish's lines; phones apart, like the rest of the box. */
+  engineMaia: boolean;
+  phoneEngineMaia: boolean;
+  /** Whose moves Maia guesses: a Lichess rating, or 0 for yours (`rating` above). */
+  maiaRating: number;
   /** Builder moves panel: a scoresheet with side lines, or inline notation (one block of text) — like a Lichess study. */
   builderNav: 'scoresheet' | 'inline';
   /** Builder: mark the line's inaccuracies, mistakes and blunders (?!, ?, ??) from Lichess's cloud analysis. */
@@ -327,6 +332,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   phoneEngineEnabled: true,
   phoneEngineDepth: 18,
   phoneEngineLines: 2,
+  engineMaia: false,
+  phoneEngineMaia: false,
+  maiaRating: 0,
   builderNav: 'scoresheet',
   builderJudge: true,
   noteLineTrain: true,
