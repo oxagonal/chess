@@ -150,6 +150,10 @@ function views(s) {
     { name: 'review at 7 pieces or fewer: Tablebase', go: game(s.review.seven), tab: 3, label: 'Tablebase', expect: '.ps-tab:not([hidden]) .tb-row' },
     { name: 'review at 7 pieces or fewer: Moves', tab: 'Moves', expect: '.ps-tab:not([hidden]) *' },
     { name: "endgame from a game: what's the result?", go: `endgames?drill=${enc(s.drill)}`, expect: '.eg-ask .eg-choice' },
+    // (Typing with a board on the page: the box with its question over the board, both above the keyboard.)
+    { name: 'typing the takeaways of a game', typing: true, go: game(s.review.opening), tab: 'Review', click: '.takeaways-text', expect: '[data-typing-part=board]' },
+    { name: 'typing an idea of a model game', typing: true, go: `model/${enc(s.modelGames.chapter)}/notes`, click: '.mg-ideas-fields textarea', expect: '[data-typing-part=board]' },
+    { name: 'typing a plan for a structure', typing: true, go: 'positional', click: ['button:text-is("Find the plan")', '.sn-editor textarea'], expect: '[data-typing-part=board]' },
     { name: 'Solve again', go: 'solve', expect: '.cg-wrap' },
     // (The exercise bar's ⋯: the day's parts, End early, the settings, in a sheet over the board.)
     { name: 'Solve again: ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-quit' },
@@ -206,8 +210,18 @@ async function openEnd(page, base, [fn, ...args]) {
 
 module.exports = { ROUTES, views, openEnd };
 
-if (require.main === module) (async () => {
-  const br = await chromium.launch();
+/** While typing: the box and the board both on the part of the screen above the keyboard, one under the other. */
+function typingOff() {
+  const [box, board] = ['box', 'board'].map((p) => document.querySelector(`[data-typing-part=${p}]`)?.getBoundingClientRect());
+  if (!box || !board) return 'no box with its board';
+  const seen = parseFloat(document.documentElement.style.getPropertyValue('--vv-h'));
+  if (box.top < 0 || board.top < box.bottom) return `the board (from ${Math.round(board.top)}px) is under the box (${Math.round(box.top)} to ${Math.round(box.bottom)}px)`;
+  if (board.bottom > seen + 1) return `the board ends at ${Math.round(board.bottom)}px, under the keyboard (${seen}px)`;
+  return board.width < seen * 0.4 ? `the board is only ${Math.round(board.width)}px` : '';
+}
+
+/** A phone of its own with the sample profile, going through `pick(seeded)`; what it found, a line each. */
+async function visit(br, n, pick) {
   const ctx = await br.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 } });
   // The stand-ins on (they answer the other sites in the page); everything else off the network.
   await ctx.addInitScript(() => localStorage.setItem('tabiya:fake-network', '1'));
@@ -223,39 +237,26 @@ if (require.main === module) (async () => {
   }
   await ctx.route('**/*', (r) => (new URL(r.request().url()).hostname === new URL(base).hostname ? r.continue() : r.abort()));
   const page = await ctx.newPage();
-  page.on('pageerror', (e) => console.log(`    (page error: ${e.message.split('\n')[0]})`));
+  const lines = [];
+  let bad = 0;
+  let shot = 0;
+  page.on('pageerror', (e) => lines.push(`    (page error: ${e.message.split('\n')[0]})`));
   await page.goto(base + '/');
   await page.waitForTimeout(1500);
   const seeded = await page.evaluate(async () => {
     const m = await import('/src/dev/seed.ts');
     return m.seedSample();
   });
-  let bad = 0;
-  let shot = 0;
-  const report = async (label) => {
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++shot).padStart(2, '0')}-${label.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home'}.png` });
-    const res = await page.evaluate(measure);
-    const sideways = res.sw > res.W;
-    if (sideways || res.out.length) bad++;
-    console.log(`${label}: ${sideways ? `SCROLLS SIDEWAYS (${res.sw}px)` : 'no sideways scroll'}${res.out.length ? `, ${res.out.length} spilling` : ''}`);
-    for (const o of res.out.slice(0, 8)) console.log('    ' + o);
-  };
-  for (const r of ONLY ? [] : ROUTES) {
-    await page.evaluate((r) => (window.location.hash = '#/' + r), r);
-    await page.waitForTimeout(2500);
-    await report(`#/${r}`);
-  }
-
-  // The views with data. (The question about the board's buttons, which the pages above showed, answered: it
-  // would cover them.)
-  await page.evaluate(async () => (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true }));
-  for (const v of views(seeded).filter((v) => !ONLY || v.name.includes(ONLY))) {
+  const list = pick(seeded);
+  // (The question about the board's buttons shows on the pages; answered for the views, it would cover them.)
+  if (list.some((v) => !v.page)) await page.evaluate(async () => (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true }));
+  for (const v of list) {
     let problem = '';
     try {
       if (v.end) await openEnd(page, base, v.end);
       if (v.go !== undefined) {
         await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
-        await page.waitForTimeout(1500);
+        await page.waitForTimeout(v.page ? 2500 : 1500);
       }
       if (v.tab !== undefined) {
         const tab = typeof v.tab === 'number' ? page.locator('.ps-tabs [role=tab]').nth(v.tab - 1) : page.locator('.ps-tabs [role=tab]', { hasText: v.tab }).first();
@@ -269,17 +270,38 @@ if (require.main === module) (async () => {
       if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 5000 });
       if (v.key) await page.keyboard.press(v.key);
       if (v.expect) await page.locator(v.expect).first().waitFor({ state: 'attached', timeout: 10000 });
-      await page.waitForTimeout(800);
+      if (!v.page) await page.waitForTimeout(800);
+      if (v.typing) problem ||= await page.evaluate(typingOff);
     } catch (e) {
       problem ||= `didn't show (${e.message.split('\n')[0]})`;
     }
     if (problem) {
       bad++;
-      console.log(`${v.name}: NOT CHECKED: ${problem}`);
+      lines.push(`${v.name}: NOT CHECKED: ${problem}`);
       continue;
     }
-    await report(v.name);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${n}${String(++shot).padStart(2, '0')}-${v.name.replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'home'}.png` });
+    const res = await page.evaluate(measure);
+    const sideways = res.sw > res.W;
+    if (sideways || res.out.length) bad++;
+    lines.push(`${v.name}: ${sideways ? `SCROLLS SIDEWAYS (${res.sw}px)` : 'no sideways scroll'}${res.out.length ? `, ${res.out.length} spilling` : ''}`);
+    for (const o of res.out.slice(0, 8)) lines.push('    ' + o);
   }
+  await ctx.close();
+  return { bad, lines };
+}
+
+if (require.main === module) (async () => {
+  const br = await chromium.launch();
+  const pages = ONLY ? [] : ROUTES.map((r) => ({ name: `#/${r}`, go: r, page: true }));
+  // Four phones side by side. (Views go on from the one before them: a part starts only where one opens its own page.)
+  const between = (from, to) => (s) => {
+    const all = views(s);
+    const at = (name) => (name ? all.findIndex((v) => v.name === name) : undefined);
+    return all.slice(at(from) ?? 0, at(to)).filter((v) => !ONLY || v.name.includes(ONLY));
+  };
+  const found = await Promise.all([() => pages, between(undefined, 'Solve again'), between('Solve again', "a run's end: a fact, and an idea to fix"), between("a run's end: a fact, and an idea to fix")].map((pick, n) => visit(br, n, pick)));
+  for (const f of found) for (const l of f.lines) console.log(l);
   await br.close();
-  process.exitCode = bad ? 1 : 0;
+  process.exitCode = found.some((f) => f.bad) ? 1 : 0;
 })();

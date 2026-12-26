@@ -7,7 +7,7 @@ import { lineTarget, markForgotten } from '../db/repertoire';
 import { sourcesOf } from '../lib/chapters';
 import { useAllGraphs, useGames, useNow, usePositionSearch } from '../hooks';
 import { checkRecentGames, onSyncActivity, stopSyncs, syncActivity, syncSource, syncStatus, type SyncResult } from '../services/sync';
-import { analyzeAsPlayed, gameKeys, summarize, PREP_LABEL, type PrepKind, type PrepResult, type RepWithGraph } from '../lib/prep';
+import { analyzeAsPlayed, gameKeys, summarize, PREP_LABEL, prepThere, type PrepKind, type PrepResult, type RepWithGraph } from '../lib/prep';
 import { openingAlong, openingLabel } from '../lib/openingNames';
 import { useOpeningIndex } from '../components/ChapterTree';
 import { useNicknames } from '../db/nicknames';
@@ -558,15 +558,18 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
 
   const graphOf = (repId: string) => graphs.find((x) => x.rep.id === repId);
   const pathOf = (repId: string, key: string) => (graphOf(repId)?.graph.pathTo(key) ?? []).map((m) => m.san);
-  const expectedCardIds = (repId: string, key: string) =>
-    (graphOf(repId)?.graph.childrenOf(key) ?? []).filter((m) => m.mine).map((m) => m.id);
+  /** Your moves there, but not the ones you left your prep with (`played`). */
+  const prepAt = (repId: string, key: string, played: readonly (string | undefined)[]) => {
+    const g = graphOf(repId)?.graph;
+    return g ? prepThere(g, key, played) : [];
+  };
 
   /**
    * Drill the line through the position you left prep in — new (never learned) moves included, which
    * a review would skip. Moves you had learned count as forgotten first.
    */
-  const drill = async (repId: string, key: string) => {
-    await markForgotten(expectedCardIds(repId, key));
+  const drill = async (repId: string, key: string, played: readonly string[]) => {
+    await markForgotten(prepAt(repId, key, played).map((m) => m.id));
     navigate('train', { rep: repId, mode: 'drill', at: key, t: String(Date.now()) });
   };
 
@@ -576,7 +579,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
     for (const g of filtered) {
       const r = results.get(g.id);
       if (g.prepApplied || r?.kind !== 'you-deviated' || !r.repId || !r.key) continue;
-      for (const id of expectedCardIds(r.repId, r.key)) {
+      for (const { id } of prepAt(r.repId, r.key, [r.played])) {
         const card = await db.cards.get(id);
         if (card && card.state !== 0 && card.createdAt < g.playedAt) cardsToFail.add(id);
       }
@@ -801,7 +804,7 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                             <td className="num hide-sm">{f.count}</td>
                             <td>
                               <div className="list-actions">
-                                <button className="small" onClick={() => drill(f.repId, f.key)}>
+                                <button className="small" onClick={() => drill(f.repId, f.key, Object.keys(f.played))}>
                                   Drill
                                 </button>
                                 <button
@@ -820,11 +823,9 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                           {openNote === f.repId + f.key && (
                             <tr>
                               <td colSpan={5}>
-                                {(graphOf(f.repId)?.graph.childrenOf(f.key) ?? [])
-                                  .filter((m) => m.mine)
-                                  .map((m) => (
-                                    <MoveNote key={m.id} id={sourcesOf(m)[0]} san={m.san} compact autoFocus prompt />
-                                  ))}
+                                {prepAt(f.repId, f.key, Object.keys(f.played)).map((m) => (
+                                  <MoveNote key={m.id} id={sourcesOf(m)[0]} san={m.san} compact autoFocus prompt />
+                                ))}
                               </td>
                             </tr>
                           )}

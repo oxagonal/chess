@@ -493,7 +493,7 @@ export function DepthNote({ graph, games }: { graph: RepGraph; games: readonly P
 /** The scope's games: won, drawn and lost; how long the prep lasts; how the games left it. */
 function Summary({ s, color, children }: { s: PrepStats; color: Color; children?: ReactNode }) {
   return (
-    <div className="col" style={{ gap: 14 }}>
+    <div className="col" style={{ gap: 16 }}>
       <div className="col" style={{ gap: 6 }}>
         <ResultsBar wdl={s.wdl} color={color} big />
         <WdlKey color={color} />

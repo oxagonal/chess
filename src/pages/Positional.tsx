@@ -167,7 +167,7 @@ function Structures({ initial }: { initial?: string }) {
     />
   );
   return (
-    <div className="col positional-page" style={{ gap: 14 }}>
+    <div className="col positional-page" style={{ gap: 16 }}>
       <div className="col" style={{ gap: 4 }}>
         <PageHeader title="Positional" sub="One pawn structure at a time: the one that costs you the most points, until it's done." />
         <details className="how-it-works small muted">

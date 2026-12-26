@@ -205,7 +205,7 @@ export function EndgamesPage({ route }: PageProps) {
   const sections = [{ name: 'From your games', id: 'eg-games', items: fromGames }, { name: 'Your positions', id: 'eg-yours', items: yours }, ...groups];
   const upDue = !!up && (isDue(up.progress, now) || ((up.game || up.custom) && !up.progress?.tries));
   return (
-    <div className="col endgames-page" style={{ gap: 14 }}>
+    <div className="col endgames-page" style={{ gap: 16 }}>
       <div className="col" style={{ gap: 4 }}>
         <PageHeader
           title="Endgames"

@@ -223,6 +223,14 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   animations: pieces jump straight to their squares, on every board.
   Arrows and circles work as in the Lichess app: keep one finger on the board and drag another (a tap with
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).
+- **Typing beside a board** (`src/components/useTypingView.ts`): tap a text box on a page with a board and, while the
+  keyboard is up, the screen holds just the box with its question at the top and the whole board under it, as big as
+  fits; everything else comes back, where you were on the page, when the keyboard goes. It's the game review's
+  questions' view, for every box: a move's note and the plan (builder and training), *What did you learn?*, a model
+  game's ideas and stops, an endgame's note, Positional's plans and notebook, a pasted game. A long answer grows its
+  box to about half the space, then scrolls in it. A box that takes the cursor by itself (after a move on the board)
+  doesn't switch the view until you tap or type. For a new box: mark what belongs with it `data-typing-with` (else a
+  note's own box is taken), and anything in there that isn't needed while typing `data-typing-hide`.
 - **Turning the phone**: text keeps its size (iOS otherwise enlarges it sideways and sometimes keeps it enlarged after
   turning back).
 - **No blur at the top** (home-screen app): iOS blurs the top of an app whose icon was added while the page asked for a

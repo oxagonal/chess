@@ -30,7 +30,7 @@ export function LinesMapPage({ route }: PageProps) {
     // (All chapters, two maps: on a phone the page scrolls instead of being one screen.)
     <div className={`col lines-map-page ${scopeId === ALL_SCOPE ? 'two-maps' : ''}`} style={{ gap: 12 }}>
       <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <a className="btn small ghost" href={href('repertoire', { scope: scopeId })}>
+        <a className="btn small ghost lm-back" href={href('repertoire', { scope: scopeId })}>
           ‹<span className="lm-back-word"> Openings</span>
         </a>
         <h1 style={{ margin: 0 }}>Map of your lines</h1>

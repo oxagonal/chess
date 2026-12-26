@@ -34,7 +34,7 @@ export function StudyPage() {
   const colors = COLORS.filter((c) => chapters.some((ch) => ch.color === c));
   const first = colors[0] ?? 'white';
   return (
-    <div className="col study-page" style={{ gap: 14 }}>
+    <div className="col study-page" style={{ gap: 16 }}>
       <PageHeader title="Study" sub="A third of your training, one topic at a time (tactics and your games are the other two thirds). Openings at most a third of your study." />
       <div className="study-cards">
         <StudyCard

@@ -14,6 +14,7 @@ import { SyncIndicator } from './components/SyncPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BoardLayoutAsk } from './components/BoardButtons';
 import { BrandMark, NAV_ICONS } from './components/icons';
+import { useTypingView } from './components/useTypingView';
 import { SafeModeNote } from './components/SafeModeNote';
 import { safeMode } from './services/crashGuard';
 import { leftFromToday } from './services/fromToday';
@@ -237,6 +238,7 @@ export function App() {
   // Is "Tell me while I play" still going on this device? Mended here if it stopped.
   useWatchCheck();
   usePreloadPages();
+  useTypingView();
   // A place to go back to: a training session you've finished or ended isn't one (its overview is).
   const placeOr = (last: string | undefined, fallback: string) => {
     if (last?.startsWith('#/train')) {

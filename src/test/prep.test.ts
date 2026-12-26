@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
-import { addedSince, analyzeAsPlayed, analyzeGame, prepQuiet, type PrepSummary } from '../lib/prep';
+import { ownWay } from '../lib/chapters';
+import { addedSince, analyzeAsPlayed, analyzeGame, prepQuiet, prepThere, strayInPrep, type PrepSummary } from '../lib/prep';
 import type { StoredGame } from '../lib/types';
 
 const game = (sans: string, color: 'white' | 'black' = 'black'): StoredGame =>
@@ -26,6 +27,33 @@ describe('back in prep', () => {
     expect(r.rejoins![0].left).toMatchObject({ kind: 'you-deviated', ply: 9, played: 'd6', expected: ['Nf6'] });
     expect(analyzeGame(game('e4 c5 c3 d5 exd5 Qxd5'), reps, { rejoins: true }).rejoins).toBeUndefined();
     expect(analyzeGame(game('e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Nf6'), reps).kind).toBe('still-in-book');
+  });
+});
+
+describe('a gambit tried in one game', () => {
+  // White's prep: 2.c4 against 1...d5, and the French Advance by 1.d4 e6 2.e4. The game goes 1.d4 d5 2.e4 e6, back in the French.
+  const prep = ['d4 d5 c4 e6 Nc3', 'd4 e6 e4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3'];
+  const played = 'd4 d5 e4 e6 e5 c5 c3 Nc6 Nf3 g6 Bd3';
+  const sans = played.split(' ');
+  const graph = new RepGraph('white', movesFromLines('r', 'white', prep));
+  // The file after the game's own moves were added to it.
+  const since = new RepGraph('white', movesFromLines('r', 'white', [...prep, played]).map((m) => ({ ...m, createdAt: graph.edge(m.fromKey, m.san) ? 0 : 5 })));
+
+  it('opens by your prep’s own move order, so adding a move there doesn’t add the gambit', () => {
+    expect(ownWay(sans, [graph])).toEqual('d4 e6 e4 d5 e5 c5 c3 Nc6 Nf3 g6 Bd3'.split(' '));
+    // Before it came back, it's the game's own moves; so is a line your file has in that order.
+    expect(ownWay(sans.slice(0, 3), [graph])).toEqual(['d4', 'd5', 'e4']);
+    expect(ownWay('d4 d5 c4 e6 Nf3'.split(' '), [graph])).toEqual('d4 d5 c4 e6 Nf3'.split(' '));
+    expect(ownWay(sans, [])).toEqual(sans);
+  });
+
+  it('is never your prep in that game’s review, even once it’s in your file', () => {
+    const r = analyzeAsPlayed(game(played, 'white'), [{ rep: { id: 'white', name: 'White', color: 'white' as const }, graph: since }], { rejoins: true });
+    expect(r).toMatchObject({ kind: 'you-deviated', played: 'e4', expected: ['c4'] });
+    expect(since.childrenOf(r.key!).map((m) => m.san).sort()).toEqual(['c4', 'e4']);
+    expect(prepThere(since, r.key!, [r.played]).map((m) => m.san)).toEqual(['c4']);
+    expect(strayInPrep(since, r)?.san).toBe('e4');
+    expect(strayInPrep(graph, r)).toBeUndefined();
   });
 });
 

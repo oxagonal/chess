@@ -100,7 +100,7 @@ export function StopAsk({ stop, note, onChange, onDone, onSkip, before }: { stop
           ))}
         </div>
       </div>
-      <label className="col small" style={{ gap: 4 }}>
+      <label className="col small" data-typing-with style={{ gap: 4 }}>
         <span>Your plan, in a line</span>
         <input
           type="text"
@@ -111,7 +111,7 @@ export function StopAsk({ stop, note, onChange, onDone, onSkip, before }: { stop
         />
       </label>
       {theirsOpen || note.theirs ? (
-        <label className="col small" style={{ gap: 4 }}>
+        <label className="col small" data-typing-with style={{ gap: 4 }}>
           <span className="muted">Their idea</span>
           <input type="text" autoFocus={!note.theirs} value={note.theirs ?? ''} placeholder="What the other side wants" onChange={(e) => onChange({ ...note, theirs: e.target.value })} onKeyDown={(e) => e.key === 'Enter' && ready && onDone()} />
         </label>

@@ -144,7 +144,7 @@ export function DrillNote({ initial, prompt, onSave }: { initial?: string; promp
   const [saved, setSaved] = useState<string | undefined>(initial);
   const dirty = text.trim() !== (saved ?? '').trim();
   return (
-    <div className="col eg-note-box" style={{ gap: 6 }}>
+    <div className="col eg-note-box" data-typing-with style={{ gap: 6 }}>
       <label className="small" htmlFor="eg-note">
         <b>{prompt}</b>
       </label>

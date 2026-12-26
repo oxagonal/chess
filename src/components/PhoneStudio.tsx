@@ -1,4 +1,5 @@
 import { WHEEL_WIDTH } from './MoveStrip';
+import { useVisibleViewport } from './useTypingView';
 import { revealPane } from '../lib/studioReveal';
 import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { revealInBox } from './MoveList';
@@ -466,44 +467,4 @@ export function PhoneStudio({
       {!strip && !beside && !bar && <div className="ps-controls">{controls}</div>}
     </div>
   );
-}
-
-/** Of a phone's screen, the share above its keyboard (iPhone portrait, with the bar over the keyboard), when the browser doesn't say. */
-const ABOVE_KEYBOARD = 0.55;
-
-/**
- * While on, the part of the screen you can see (the visual viewport: above the keyboard, wherever the
- * browser has scrolled the page to) as CSS variables, --vv-top and --vv-h, for a layout fixed to it.
- * Phone browsers keep the page its full size when the keyboard opens (Safari can't be told otherwise),
- * so this is how to fit what's above the keyboard. Some iPhones don't report the keyboard at all (the
- * visible height stays the whole screen): then a touch screen counts on the usual share above it. Read
- * on every change and a few times a second too (the events don't always come).
- */
-function useVisibleViewport(on: boolean) {
-  useEffect(() => {
-    const vv = window.visualViewport;
-    const root = document.documentElement.style;
-    if (!on) return;
-    const touch = window.matchMedia('(pointer: coarse)').matches;
-    // The screen's height before the keyboard (when you start typing it isn't up yet).
-    const full = Math.max(window.innerHeight, vv?.height ?? 0);
-    const set = () => {
-      const seen = vv?.height ?? window.innerHeight;
-      // (A keyboard that's up takes at least a sixth of the screen.)
-      const h = seen < full * 0.85 || !touch ? seen : Math.round(full * ABOVE_KEYBOARD);
-      root.setProperty('--vv-top', `${vv?.offsetTop ?? 0}px`);
-      root.setProperty('--vv-h', `${h}px`);
-    };
-    set();
-    vv?.addEventListener('resize', set);
-    vv?.addEventListener('scroll', set);
-    const every = setInterval(set, 250);
-    return () => {
-      clearInterval(every);
-      vv?.removeEventListener('resize', set);
-      vv?.removeEventListener('scroll', set);
-      root.removeProperty('--vv-top');
-      root.removeProperty('--vv-h');
-    };
-  }, [on]);
 }

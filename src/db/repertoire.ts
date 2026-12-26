@@ -7,7 +7,7 @@ import { easyAllowed, grade, gradeAhead, gradeForAnswer, newCard, Rating, State 
 import { START_KEY, type Color } from '../lib/chess';
 import type { Collection, Repertoire, RepMove, ReviewCard, ReviewSource } from '../lib/types';
 import type { Grade } from 'ts-fsrs';
-import { cardIdOf, catchAllName, chapterOfMoveId, lineOwner, routeLine, sourcesOf, type LineRoute } from '../lib/chapters';
+import { cardIdOf, catchAllName, chapterOfMoveId, lineOwner, ownWay, routeLine, sourcesOf, type LineRoute } from '../lib/chapters';
 import { loadOpeningIndex } from '../lib/openingNames';
 import { cleanAnnotation, type MoveAnnotation } from '../lib/annotations';
 import { mergeGlyphs, mergeNote } from '../lib/pasteLine';
@@ -247,14 +247,17 @@ export async function lineTarget(color: Color, sans: readonly string[]): Promise
 /**
  * Where to open a gap (or any line) to answer it: the chapter whose own lines the position is in, by
  * position (lineOwner), and that chapter's own way to it — so a Slav position the coverage run reached
- * by 1.Nf3 opens in your Slav chapter, by its own moves. Else as lineTarget, along the line as it is.
+ * by 1.Nf3 opens in your Slav chapter, by its own moves. Else as lineTarget, along the line as your
+ * chapters get there (ownWay).
  */
 export async function gapTarget(color: Color, sans: readonly string[]): Promise<{ id: string; line: string[] }> {
   const { chapters, names } = await colorChapters(color);
   const owner = lineOwner(sans, chapters, names);
   if (owner) return owner;
   const r = routeLine(sans, chapters, names);
-  return { id: r.kind === 'one' ? r.id : color, line: [...sans] };
+  const graphs = chapters.map((c) => c.graph);
+  if (r.kind !== 'one') return { id: color, line: ownWay(sans, graphs) };
+  return { id: r.id, line: ownWay(sans, chapters.filter((c) => c.id === r.id).map((c) => c.graph)) };
 }
 
 /** Delete a move of a union graph: from every chapter that has it (with what only it led to there). */

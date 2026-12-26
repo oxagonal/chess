@@ -144,7 +144,7 @@ export function RepertoireHub({
   // In the sheet, the scope picker takes the builder there (a collection or all chapters: the sheet's own).
   const pick = (id: string) => (onPick ? onPick(id) : part ? onPickInSheet(id, part) : openScope(id));
   return (
-    <div className={`col map-page ${part ? `sheet-part part-${part}` : ''}`} style={{ gap: 14 }}>
+    <div className={`col map-page ${part ? `sheet-part part-${part}` : ''}`} style={{ gap: 16 }}>
       {(whole || part === 'chapters') && (
         <div className="row rep-head">
           {!part && <h1 style={{ margin: 0 }}>Openings</h1>}
@@ -355,7 +355,7 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
       <TodayResume />
       <PracticeCreditNote />
       {/* (Today's session, on Home, does these: here a line saying so, and the buttons to do just your openings.) */}
-      <div className="row today-head">
+      <div className="row">
         <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
           <b>
             {all ? (

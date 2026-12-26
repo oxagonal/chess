@@ -57,7 +57,7 @@ Downloading your games, and reviewing them.
   question with its box, 1 2 3 4 on the question's line (to go from one question to another without closing the
   keyboard; Next question and the less used links wait for it to go), at the top where the keyboard can't cover what you type, and the whole
   board under it, as big as fits (when the phone doesn't say how tall its keyboard is, it counts on the usual
-  share of the screen). A long answer doesn't shrink the board: it keeps almost half that space, and past that the
+  share of the screen). The app's other text boxes beside a board do the same ([board and phone](board-and-phone.md)). A long answer doesn't shrink the board: it keeps almost half that space, and past that the
   answer scrolls in its box; Stockfish, the tabs, the move buttons and the tab bar come back when the keyboard goes. The quick review's first step is where the game left your prep, with what to do about it there (and, if the game
   came back into your prep later, a button to that move). *Done reviewing* is the
   quick review's last step (and the last moment's), and then it offers the **next game to review**: your newest
@@ -75,7 +75,12 @@ Downloading your games, and reviewing them.
   your line ended; once you've added it, the review says so ("You've added 8.Qxd2 since; in the game you played
   Nxd2") and the button drills it. Tried another opening on purpose (a Vienna instead of your 2.Nf3)? *I played
   it on purpose* marks the game so: it counts as a different opening, not forgotten prep (no drill, not in the
-  Forgot prep counts or the prep payoff), and *No, I forgot it* undoes it. One line at the top says when your games
+  Forgot prep counts or the prep payoff), and *No, I forgot it* undoes it. If the move you strayed with has got into
+  your lines since (a gambit tried once, then saved from that game), it would count as your prep from then on: the
+  review says so and *Take e4 out* removes that move and what follows it, after asking. Your notes, arrows and the
+  drill at that spot are always about the move you had prepared, not the stray one. *Open this position in the
+  builder* gets there by your own move order (1.d4 e6 2.e4 when that's how your file has it), with the game's moves
+  after the last position your file knows. One line at the top says when your games
   were last looked for (*Check now*); opening the tab looks by itself (at most every 10 minutes, or a minute
   after a try that failed, which it says), and the accounts are set in Settings. **Search** (`src/lib/gameSearch.ts`):
   type anything in the box over the list and it's read as what it looks like, every part having to hold: a time

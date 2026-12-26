@@ -329,7 +329,7 @@ export function ThreeWhys({
       {head}
       {skipped ||
         questions.map((q) => (
-          <div key={q.field} className="col whys-field">
+          <div key={q.field} className="col whys-field" data-typing-with>
             {q.field === 'wrong' && (
               <>
                 <span className="small muted">{q.text}</span>

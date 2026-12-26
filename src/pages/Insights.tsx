@@ -13,7 +13,7 @@ import { useSettings } from '../db/settings';
 import { rangeLabel } from '../lib/gameRange';
 import { GameRangeSelect } from '../components/GameRangeSelect';
 import { computeInsights, movesUnder, type Insights, type LineInsight } from '../lib/insights';
-import { analyzeAsPlayed } from '../lib/prep';
+import { analyzeAsPlayed, prepThere } from '../lib/prep';
 import { STRENGTHS, strengthOf, type Strength } from '../lib/map';
 import { formatLine } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
@@ -55,7 +55,7 @@ export function useScopeInsights(scopeId: string): ScopeInsights | undefined {
       const r = analyzeAsPlayed(g, allGraphs);
       if (r.repId !== color || !r.key) continue;
       if (r.kind === 'you-deviated') {
-        for (const m of graph.childrenOf(r.key)) if (m.mine) slips.set(m.id, (slips.get(m.id) ?? 0) + 1);
+        for (const m of prepThere(graph, r.key, [r.played])) slips.set(m.id, (slips.get(m.id) ?? 0) + 1);
       } else if (r.kind === 'opponent-deviated') {
         surprises.set(r.key, (surprises.get(r.key) ?? 0) + 1);
       }

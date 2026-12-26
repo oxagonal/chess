@@ -121,7 +121,7 @@ export function AnnotationMenu({
     onChange({ ...annotation, comment, glyphs: next });
   };
   const section = (label: string, list: Glyph[]) => (
-    <div className="anno-section">
+    <div className="anno-section" data-typing-hide>
       <div className="anno-label">{label}</div>
       <div className="anno-grid">
         {list.map((g) => (
@@ -144,6 +144,7 @@ export function AnnotationMenu({
   return createPortal(
     <div
       className="anno-popover"
+      data-typing-with
       ref={box}
       style={pos}
       onContextMenu={(e) => e.preventDefault()}
@@ -177,7 +178,7 @@ export function AnnotationMenu({
         onChange={(e) => setComment(e.target.value)}
         onBlur={() => (annotation?.comment ?? '') !== comment && onChange({ ...annotation, comment })}
       />
-      {extra}
+      {extra && <div data-typing-hide>{extra}</div>}
       <div className="row anno-foot">
         <button className="small ghost" disabled={!glyphs.length && !comment} onClick={() => (setComment(''), setGlyphs([]), onChange(undefined))}>
           Clear

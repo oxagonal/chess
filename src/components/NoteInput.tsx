@@ -30,8 +30,14 @@ function matchCopy(box: HTMLTextAreaElement, copy: HTMLElement) {
   const bar = box.offsetWidth - box.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
   copy.style.paddingLeft = `${parseFloat(cs.paddingLeft) + INSET}px`;
   copy.style.paddingRight = `${parseFloat(cs.paddingRight) + INSET + Math.max(0, bar)}px`;
-  copy.scrollTop = box.scrollTop;
 }
+/**
+ * The marks scroll with the words: moved, not scrolled, since the copy can't always scroll as far as the box (at the
+ * end of a long answer the marks stayed below their words).
+ */
+const follow = (box: HTMLTextAreaElement, words: HTMLElement) => {
+  words.style.transform = box.scrollTop ? `translateY(${-box.scrollTop}px)` : '';
+};
 
 export function NoteInput({
   value,
@@ -39,6 +45,7 @@ export function NoteInput({
   orientation,
   boxRef,
   onLine,
+  style,
   ...box
 }: {
   value: string;
@@ -54,6 +61,12 @@ export function NoteInput({
   const segs = useMemo(() => (reading && value ? typedSegments(value, reading) : [{ text: value }]), [value, reading]);
   const area = useRef<HTMLTextAreaElement | null>(null);
   const copy = useRef<HTMLDivElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const match = () => {
+    if (!area.current || !copy.current || !words.current) return;
+    matchCopy(area.current, copy.current);
+    follow(area.current, words.current);
+  };
   const [preview, setPreview] = useState<{ i: number; m: NoteMove; board?: Element; x: number; y: number }>();
   useBoardPeek(
     useMemo(
@@ -62,13 +75,11 @@ export function NoteInput({
     ),
   );
 
-  useLayoutEffect(() => {
-    if (area.current && copy.current) matchCopy(area.current, copy.current);
-  }, [segs]);
+  useLayoutEffect(match, [segs]);
   useEffect(() => {
     const a = area.current;
     if (!a || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(() => copy.current && matchCopy(a, copy.current));
+    const ro = new ResizeObserver(match);
     ro.observe(a);
     return () => ro.disconnect();
   }, []);
@@ -100,8 +111,10 @@ export function NoteInput({
   };
 
   return (
-    <div className="note-input">
+    // (The style is the pair's: a margin on the box alone would move its words off their marks.)
+    <div className="note-input" style={style}>
       <div className="note-copy" ref={copy} aria-hidden>
+        <div ref={words}>
         {segs.map((s, i) =>
           s.move ? (
             <span key={i} data-move={i} className={preview?.i === i ? 'on' : undefined}>
@@ -123,6 +136,7 @@ export function NoteInput({
         )}
         {/* (a last empty line has its height too) */}
         {'\u200b'}
+        </div>
       </div>
       <textarea
         {...box}
@@ -133,7 +147,7 @@ export function NoteInput({
           else if (boxRef) boxRef.current = el;
         }}
         onScroll={(e) => {
-          if (copy.current) copy.current.scrollTop = e.currentTarget.scrollTop;
+          if (words.current) follow(e.currentTarget, words.current);
           setPreview(undefined);
           point(undefined);
         }}

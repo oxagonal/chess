@@ -161,6 +161,11 @@ would plug into that viewer or a new `review` tab.
   then to Next gap once you've answered one, else to Play from memory. On Openings an open form (`takes-green`) has it.
   `node scripts/one-green.cjs` (dev server running) visits every screen at phone and computer size and lists any with
   more than one.
+- **Things line up.** An icon, a chip or a number shares its label's vertical center; all the text in a panel starts at
+  one left edge; space inside a group is smaller than between groups, on one scale (`--sp-*`); a corner inside another
+  is the outside one minus the gap between them. `node scripts/alignment.cjs` (dev server running) measures it on every
+  screen by what's drawn, with the real font: rows out of line by more than half a pixel (it exits with an error), and,
+  to look through, text edges a few pixels apart, gaps off the scale and corners that aren't concentric.
 - **White text on green, never dark text.** The button green is `--accent-strong` (white at 3.08:1, accepted); hover
   and press go deeper (`--accent-hover`, `--accent-press`), never lighter. A blue fill is `--blue-fill` (white at
   3.09:1).
@@ -203,7 +208,9 @@ with a game opened and more games, the tablebase at 8 pieces and at 7, the endga
 again, new Lichess puzzles, Review a game, Positional with Find the plan and the project's strong games, the model
 games, the builder's variation picker, the exercise bar's ⋯ sheet (a puzzle, Win back) and Settings' sections. A box
 may scroll sideways only if its CSS sets `overflow-x` (as `.table-wrap` does): one that scrolls only because of its
-`overflow-y` (a phone tab) is reported, which is how the Similar games pane's long rows were missed before. `SHOTS=<folder>` saves a screenshot of each page and view.
+`overflow-y` (a phone tab) is reported, which is how the Similar games pane's long rows were missed before. Views marked
+`typing` tap a text box and check that only it and the whole board show, above the keyboard. It runs four phones side
+by side (about a minute). `SHOTS=<folder>` saves a screenshot of each page and view.
 
 ## Reading notes (`scripts/notation/`)
 

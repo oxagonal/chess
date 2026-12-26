@@ -138,13 +138,13 @@ export function ProjectCard({
         </div>
       ) : (
         <>
-          <div className="col pp-steps" style={{ gap: 4 }}>
+          <div className="col pp-steps">
             <span className="struct-label" style={{ marginTop: 0 }}>
               Finish line
             </span>
             {progress.steps.map((s) => (
               <div key={s.id} className={`pp-step ${s.done ? 'done' : ''} ${progress.next === s.id ? 'next' : ''}`}>
-                <span className="pp-check" aria-hidden>
+                <span className="pp-mark" aria-hidden>
                   {s.done ? '✓' : progress.next === s.id ? '→' : '○'}
                 </span>
                 <span className="small" style={{ flex: 1, minWidth: 0 }}>

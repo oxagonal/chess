@@ -41,6 +41,17 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Corners inside corners are concentric, as Apple does it**: the inside radius is the outside radius minus the gap
   between them ("use the apple philosophy of inside radius"). A gap as big as the outside radius or bigger: the
   smallest radius we have. Not the logo: tried on it and taken back ("barely noticeable and not needed"), it stays square.
+- **Things line up, across and down** ("have it align things horizontally and vertically as talked about in the linear
+  one"): an icon, a chip and a number share their label's vertical center; all text in a panel starts at one left edge
+  (a wider thing, like a row's hover box, hangs out over it); less space inside a group than between groups; a
+  container's padding is bigger than the gap between containers. Judge it by what's drawn, with the real font loaded.
+- **A text box beside a board, on a phone: the box on top and the whole board under it while typing**, everything else
+  away ("use the text box keyboard behavior from game review on all text boxes"). It works by itself
+  (`src/components/useTypingView.ts`); mark a new box's question and buttons `data-typing-with`, extras
+  `data-typing-hide`. Phone fields are 16px or iPhones zoom the page.
+- **Maia is a tab of its own**, never in or beside Stockfish's box ("beside stockfish makes me worried").
+- **A move tried once isn't their prep** ("e4 is not my prep. i was tilted and decided to play this gambit"): what's said
+  about a game goes by the file as it was when it was played, and by their own move order.
 - **Toggles and picked buttons are flat**: the app's own small toggle (`.engine-switch`), no shadow under the knob or the
   picked button ("did you add shadows to the toggle? revert the toggles").
 - **A miss is said in one short gray line that names the better move** ("Ne4 was stronger."): not in red, no points, no
@@ -112,6 +123,7 @@ npx vitest run src/test/styleLint.test.ts src/test/tokens.test.ts   # raw colors
 npx tsc --noEmit
 node scripts/phone-overflow.cjs http://localhost:<port> [new routes]   # nothing scrolls sideways or spills at 390x844
 node scripts/one-green.cjs http://localhost:<port>                     # at most one filled green button per screen
+node scripts/alignment.cjs http://localhost:<port>                     # rows, left edges, gaps and corners line up
 ```
 
 - Look at it at **390×844 and 1280×800**, and once with **Higher contrast** (Settings → Board, or
@@ -140,3 +152,7 @@ node scripts/one-green.cjs http://localhost:<port>                     # at most
   ellipsis and keep what matters in view.
 - **A feature looked unused** because it's used by key or appears after the visit is counted: check the counter's
   limits before proposing to remove it.
+- **A new class took over an old one's name** (`.field` rules reached a form nobody was looking at): search styles.css
+  for the name before using it.
+- **A row's hover box hung 8px out of its card on purpose, and spilled on a phone**: hang things out only where the card
+  has room for it, and run the phone check after any negative margin.

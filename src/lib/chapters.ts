@@ -600,7 +600,7 @@ export function routeLine(sans: readonly string[], chapters: readonly { id: stri
  * The chapter to answer a line in (a gap, a game's position), by position: the furthest position of the
  * line that's in a chapter's own part, and the chapter whose lines from there are there (ownersOf; the
  * most specific if there are several) — however the line gets there. `line`: that chapter's own way to
- * the position, then the rest of the line. Undefined when no chapter has any of it as its own (then
+ * the position (the line's, when it has the moves in that order), then the rest of the line. Undefined when no chapter has any of it as its own (then
  * routeLine decides).
  */
 export function lineOwner(
@@ -622,10 +622,35 @@ export function lineOwner(
     const owners = ownersOf(keys[i], parts, names);
     if (!owners.length) continue;
     const owner = owners.reduce((a, b) => (b.moves.length > a.moves.length ? b : a));
-    const way = owner.graph.pathTo(keys[i])?.map((m) => m.san) ?? sans.slice(0, i + 1);
+    const asIs = sans.slice(0, i + 1);
+    const way = lineInGraph(owner.graph, asIs) ? asIs : (owner.graph.pathTo(keys[i])?.map((m) => m.san) ?? asIs);
     return { id: owner.id, line: [...way, ...sans.slice(i + 1)] };
   }
   return undefined;
+}
+
+/**
+ * A line the way your files get there: up to the furthest position any of them has, that file's own moves to it (the
+ * line's, when it has them in that order), then the rest of the line. So a game that left your prep and came back by
+ * another move order opens by your prep's, and adding a move there doesn't add the moves you strayed with.
+ */
+export function ownWay(sans: readonly string[], graphs: readonly RepGraph[]): string[] {
+  const keys: string[] = [];
+  let pos = startPos();
+  for (const san of sans) {
+    const r = playSan(pos, san);
+    if (!r) break;
+    pos = r.pos;
+    keys.push(r.key);
+  }
+  for (let i = keys.length - 1; i >= 0; i--) {
+    const having = graphs.filter((g) => g.has(keys[i]));
+    if (!having.length) continue;
+    if (having.some((g) => lineInGraph(g, sans.slice(0, i + 1)))) break;
+    const way = having[0].pathTo(keys[i]);
+    if (way) return [...way.map((m) => m.san), ...sans.slice(i + 1)];
+  }
+  return [...sans];
 }
 
 /** Whether a line (SANs from the start) stays inside a graph's moves. */

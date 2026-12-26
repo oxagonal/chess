@@ -134,7 +134,7 @@ export function PositionalTestPage() {
   const ownNew = ready.filter((c) => c.source === 'own' && !c.attempts.length).length;
   const checking = moments && checks ? moments.length - checks.length : undefined;
   return (
-    <div className="col pt-intro" style={{ gap: 14 }}>
+    <div className="col pt-intro" style={{ gap: 16 }}>
       <PageHeader
         title="Positional test"
         back={{ href: href('positional'), label: 'Positional' }}
@@ -527,7 +527,7 @@ export function AddPositionPage() {
     setSaved((n) => n + 1);
   };
   return (
-    <div className="col pt-add" style={{ gap: 14 }}>
+    <div className="col pt-add" style={{ gap: 16 }}>
       <PageHeader title="Add a test position" back={{ href: href('positional/test'), label: 'the test' }} sub="A position from a book you own: its FEN, the move you'd play (or the book's answer) and notes. It's kept in your browser like your other data, and comes up in your next test." />
       <div className="panel col" style={{ gap: 10 }}>
         <label className="col small" style={{ gap: 4 }}>

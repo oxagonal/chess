@@ -44,7 +44,7 @@ export function afterMove(m: { san: string }, ply: number): string {
  * Write or edit the plan on a move (for the position after it). Saves when you click away (or press
  * Ctrl/⌘+Enter), with a small "Saved".
  */
-export function PlanNote({ id, placeholder, autoFocus, rows = 3 }: { id: string; placeholder: string; autoFocus?: boolean; rows?: number }) {
+export function PlanNote({ id, placeholder, autoFocus, rows = 3, onSave }: { id: string; placeholder: string; autoFocus?: boolean; rows?: number; /** What you wrote is being saved. */ onSave?: () => void }) {
   const row = useLiveQuery(async () => (await db.moves.get(id)) ?? null, [id]);
   const stored = row === undefined ? undefined : (row?.plan ?? '');
   const ctx = useMemo(() => (row ? moveContext(row) : undefined), [row?.fromKey, row?.toKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -66,6 +66,7 @@ export function PlanNote({ id, placeholder, autoFocus, rows = 3 }: { id: string;
   );
   const save = async () => {
     if (!dirty) return;
+    onSave?.();
     await setMovePlan(id, text!);
     setText(undefined);
     setSaved(true);
@@ -119,7 +120,7 @@ export function PlanBox({ color, path, lineEnd, fenKey }: { color: Color; path: 
 
   if (own)
     return (
-      <div className="plan-box filled">
+      <div className="plan-box filled" data-typing-with>
         <div className="plan-head">
           <b>Plan</b>
           <span className="muted small">{ids.includes(own.move.id) ? afterMove(cur, path.length - 1) : 'shared with a transposed line'}</span>
@@ -131,7 +132,7 @@ export function PlanBox({ color, path, lineEnd, fenKey }: { color: Color; path: 
 
   if (!lineEnd)
     return writing ? (
-      <div className="plan-box">
+      <div className="plan-box" data-typing-with>
         <div className="plan-head">
           <b>Plan {afterMove(cur, path.length - 1)}</b>
           <span className="muted small">— for the lines that go on from here</span>
@@ -146,7 +147,7 @@ export function PlanBox({ color, path, lineEnd, fenKey }: { color: Color; path: 
 
   // A line's end without a plan of its own.
   return (
-    <div className={`plan-box ${cover.status === 'none' || cover.status === 'far' ? 'wants' : ''}`}>
+    <div className={`plan-box ${cover.status === 'none' || cover.status === 'far' ? 'wants' : ''}`} data-typing-with>
       <div className="plan-head">
         <b>Plan</b>
         <span className="muted small">end of the line</span>
@@ -210,12 +211,12 @@ export function MasterGames({ fenKey, max = 5 }: { fenKey: string; max?: number 
   useEffect(() => setOpen(false), [fenKey]);
   if (!open)
     return (
-      <button className="linklike small" onClick={() => setOpen(true)} title="Master games through this position, from the Lichess masters database — for ideas">
+      <button className="linklike small" data-typing-hide onClick={() => setOpen(true)} title="Master games through this position, from the Lichess masters database — for ideas">
         Master games from here
       </button>
     );
   return (
-    <div className="master-games small">
+    <div className="master-games small" data-typing-hide>
       <span className="muted">Master games from here:</span>
       {error ? (
         <span className="muted"> couldn't load them (connect Lichess in Settings).</span>

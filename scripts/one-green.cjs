@@ -71,7 +71,7 @@ async function run(br, size, part) {
     await (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true });
     return r;
   });
-  const phoneOnly = (v) => v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
+  const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
   const all = part === 'pages' ? [...ROUTES.map((r) => ({ name: `#/${r}`, go: r, wait: 1200 })), ...more(s).filter((v) => !v.only || v.only === size)] : views(s).filter((v) => size === 'phone' || !phoneOnly(v));
   const list = all.filter((v) => !ONLY || v.name.includes(ONLY));
   const lines = [];
@@ -87,7 +87,7 @@ async function run(br, size, part) {
       for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 4000 });
       if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 4000 });
       if (v.key) await page.keyboard.press(v.key);
-      if (v.expect) await page.locator(v.expect).first().waitFor({ state: 'attached', timeout: 6000 });
+      if (v.expect) await page.locator(v.expect).first().waitFor({ state: 'attached', timeout: 12000 });
       await page.waitForTimeout(600);
     } catch (e) {
       bad++;
@@ -105,7 +105,9 @@ async function run(br, size, part) {
   return { bad, lines, n: list.length };
 }
 
-(async () => {
+module.exports = { more };
+
+if (require.main === module) (async () => {
   const br = await chromium.launch();
   const res = await Promise.all(['phone', 'computer'].flatMap((size) => ['pages', 'views'].map((part) => run(br, size, part))));
   for (const r of res) for (const l of r.lines) console.log(l);

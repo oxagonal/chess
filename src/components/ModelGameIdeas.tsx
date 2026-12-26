@@ -22,7 +22,7 @@ export function IdeasFields({ ideas, onChange, onBlur }: { ideas: readonly strin
   return (
     <div className="col mg-ideas-fields" style={{ gap: 6 }}>
       {boxes.map((text, i) => (
-        <label key={i} className="field">
+        <label key={i} className="field" data-typing-with>
           <span>
             {i + 1}. {PROMPTS[i]?.label ?? 'Another idea'}
           </span>

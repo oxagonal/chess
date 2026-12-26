@@ -291,7 +291,7 @@ export function ModelLibraryPage({ route }: PageProps) {
   ];
   const shownLists = lists.filter((l) => filter === 'all' || filter === l.id || (filter === 'chapter' && l.id === 'prep'));
   return (
-    <div className="col lib-page" style={{ gap: 14 }}>
+    <div className="col lib-page" style={{ gap: 16 }}>
       <PageHeader
         title="Model games"
         sub="Strong games to guess through, with a few stops to think: your chapters', ones with your pawns, ones in your prep, and your own. The app picks the next."

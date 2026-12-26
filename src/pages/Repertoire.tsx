@@ -89,7 +89,7 @@ import { ChoicesReview } from '../components/ChoicesReview';
 import { PastePanel } from '../components/PastePanel';
 import type { PastedLine } from '../lib/pasteLine';
 import { choicePositions, evenSplit, shareChange } from '../lib/choices';
-import { RepGraph } from '../lib/graph';
+import { countBelow, RepGraph } from '../lib/graph';
 import { opensPicker, orderedChoices, pickerPlace, pickerRows, siblingMove } from '../lib/variationPicker';
 import { VariationPicker } from '../components/VariationPicker';
 import { confetti } from '../components/Confetti';
@@ -2203,26 +2203,6 @@ function numberLabels(ucis: string[], chosen: number): SquareLabel[] {
   const by = new Map<string, number[]>();
   ucis.forEach((u, i) => by.set(u.slice(2, 4), [...(by.get(u.slice(2, 4)) ?? []), i]));
   return [...by].map(([square, rows]) => ({ square, text: rows.map((i) => i + 1).join('·'), color: rows.includes(chosen) ? 'var(--accent-strong)' : undefined }));
-}
-
-function countBelow(graph: RepGraph, moveId: string): number {
-  const m = graph.byId.get(moveId);
-  if (!m) return 1;
-  const without = new Set([moveId]);
-  // moves that become unreachable if this one is removed
-  const remaining = [...graph.byId.values()].filter((x) => x.id !== moveId);
-  const reach = new Set([graph.root]);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const x of remaining) {
-      if (reach.has(x.fromKey) && !reach.has(x.toKey)) {
-        reach.add(x.toKey);
-        changed = true;
-      }
-    }
-  }
-  return without.size + remaining.filter((x) => !reach.has(x.fromKey)).length;
 }
 
 /** The last count of OpenFromGames for each chapter or color, while it's worked out again. */

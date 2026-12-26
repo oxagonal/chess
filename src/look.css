@@ -36,7 +36,8 @@
 
 /* ---- groups ---- */
 .panel + .panel { margin-top: var(--sp-20); }
-.col > .panel + .panel { margin-top: var(--sp-8); }
+.col > .panel + .panel { margin-top: 0; }
+.board-layout > .col:has(> .panel) { gap: var(--sp-16); }
 .games-work > .panel + .panel { margin-top: 0; }
 .games-paths { padding-top: var(--sp-6); padding-bottom: var(--sp-6); }
 .grid2, .grid3, .study-cards { gap: var(--sp-16); }
@@ -129,14 +130,19 @@ table.data tr.clickable:hover td { background: color-mix(in srgb, var(--white) 4
 .settings-page > .panel > .row, .settings-page > .panel > .col > .row, .settings-page > .panel > label.field, .settings-page > .panel > label.check,
 .settings-page > .panel > .col > label.field, .settings-page > .panel > .col > label.check { background: var(--panel); border-radius: var(--radius-12); padding: var(--sp-10) var(--sp-16); margin: 0; }
 .settings-page > .panel > label.check, .settings-page > .panel > .col > label.check { width: 100%; }
-.settings-page .row > h3 { padding: 0; margin: 0; }
-.settings-page > .panel > .settings-more, .settings-page > .panel > .col > .settings-more, .settings-page > .panel > details:not(.row) { padding-left: var(--sp-16); padding-right: var(--sp-16); }
+.settings-page .row > h3, .settings-page summary > h3 { padding: 0; margin: 0; }
+.settings-page .yt-set-head > h2 { padding-left: var(--sp-16); }
+.settings-page > .panel > .settings-more, .settings-page > .panel > .col > .settings-more, .settings-page > .panel > details:not(.row), .settings-page .usage > :is(.how-it-works, .usage-list, .col, div.muted) { padding-left: var(--sp-16); padding-right: var(--sp-16); }
+/* (Text inside one of those is in by the same 16 already.) */
+.settings-page .settings-more :is(p, h3), .settings-page > .panel > details:not(.row) :is(p, h3) { padding-left: 0; padding-right: 0; }
+/* A switch among fields takes a row of its own, its toggle under the others'. */
+.settings-page .row > label.check { flex: 1 1 100%; }
 /* A line and its button: the button at the end of the row. */
 .settings-page .row:has(> span:first-child + button:last-child) { flex-wrap: nowrap; }
 .settings-page .row > span:first-child:has(+ button:last-child) { flex: 1; min-width: 0; }
 /* A button alone in its row is the row: tinted text. */
 .settings-page > .panel > .col > .row:has(> button:only-child:not(.primary, .danger)) { padding-top: var(--sp-4); padding-bottom: var(--sp-4); }
-.settings-page > .panel > .col > .row > button:only-child:not(.primary, .danger) { background: none; color: var(--accent2); width: 100%; justify-content: flex-start; padding-left: 0; font-weight: var(--fw-control); }
+.settings-page > .panel > .col > .row > button:only-child:not(.primary, .danger) { background: none; color: var(--accent2); width: 100%; justify-content: flex-start; padding-left: 0; border-left-width: 0; font-weight: var(--fw-control); }
 
 /* Switches for what's on or off, the label first: the app's flat toggle (styles.css, .engine-switch). */
 .settings-page label.check, .stop-rule label.check { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; min-height: 24px; gap: var(--sp-12); font-size: var(--fs-15); font-weight: var(--fw-text); color: var(--text); }

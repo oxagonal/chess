@@ -171,3 +171,24 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
 export function moveId(repId: string, fromKey: string, san: string): string {
   return `${repId}|${fromKey}|${san}`;
 }
+
+/** How many moves go with one when it is deleted: it, and those only it leads to. */
+export function countBelow(graph: RepGraph, moveId: string): number {
+  const m = graph.byId.get(moveId);
+  if (!m) return 1;
+  const without = new Set([moveId]);
+  // moves that become unreachable if this one is removed
+  const remaining = [...graph.byId.values()].filter((x) => x.id !== moveId);
+  const reach = new Set([graph.root]);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const x of remaining) {
+      if (reach.has(x.fromKey) && !reach.has(x.toKey)) {
+        reach.add(x.toKey);
+        changed = true;
+      }
+    }
+  }
+  return without.size + remaining.filter((x) => !reach.has(x.fromKey)).length;
+}

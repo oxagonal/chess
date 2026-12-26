@@ -299,7 +299,7 @@ function MoveNote({ game, ply }: { game: ModelGame; ply: number }) {
     void editModelGame(game.id, { notes: text.trim() ? { ...rest, [ply]: text.trim() } : rest });
   };
   return (
-    <label className="field mg-note-field">
+    <label className="field mg-note-field" data-typing-with>
       <span>
         Note on <b>{compactLine([game.sans[ply]], ply)}</b>
       </span>
@@ -331,7 +331,7 @@ function VariationForm({ game, draft, you, onChange, onSave, onCancel }: { game:
     return { bases: [at[n], at[draft.ply]], basePlies: [n, draft.ply], game: at };
   }, [game.sans, draft.ply, draft.sans]);
   return (
-    <div className="panel col mg-variation-form" style={{ gap: 8 }}>
+    <div className="panel col mg-variation-form" data-typing-with style={{ gap: 8 }}>
       <div className="small">
         Instead of {gameMove}: <span className="mono">{compactLine(draft.sans, draft.ply)}</span>
       </div>

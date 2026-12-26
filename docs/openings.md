@@ -288,7 +288,7 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   further back can be confirmed with "Still applies". Moves with a plan get a ◆. The overview lists
   the line ends still without a plan, likeliest first. Training: Learn shows where a new line is going up
   front, and at a line's end you say the plan to yourself before "Show the plan" (the line waits for
-  Continue; ⚙ Recall plans turns it off) — or write one if it has none. Plans are found by position, so
+  Continue; ⚙ Recall plans turns it off) — or write one if it has none (a plan you've just written shows; it isn't asked back). Plans are found by position, so
   transposed lines share them, and go into PGN exports as "[Plan] …" comments (and come back on import).
 - **Model games** (a chapter's overview) — a few master games kept with a chapter, about one per main
   branch of its opening: you forget lines, but a whole game sticks. **The library** (`#/library`, *Library* on a

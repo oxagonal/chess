@@ -268,7 +268,8 @@ code { background: var(--panel2); padding: 1px var(--sp-4); border-radius: var(-
 .page-head h1 { margin: 0; font-size: var(--fs-24); min-width: 0; overflow-wrap: anywhere; }
 .page-head-action { margin-left: auto; display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: var(--sp-8); }
 .page-sub { margin: 0; max-width: 80ch; }
-.page-back { flex: none; padding-left: var(--sp-6); padding-right: var(--sp-8); }
+/* (Its ‹ at the page's edge, its box, which shows only when pointed at, past it.) */
+.page-back, .btn.lm-back { flex: none; margin-left: -8px; padding-left: var(--sp-6); padding-right: var(--sp-8); }
 @media (max-width: 700px) {
   .page-head h1 { font-size: var(--fs-22); }
   .page-back-word { display: none; }
@@ -342,6 +343,10 @@ input[type='checkbox']:disabled { opacity: .5; }
 input[type='checkbox']:checked { background: var(--blue-fill); border-color: var(--blue-fill); }
 input[type='checkbox']:checked::before { content: '✓'; color: var(--white); font-size: var(--fs-11); font-weight: var(--fw-strong); line-height: 1; }
 textarea { width: 100%; resize: vertical; min-height: 60px; line-height: 1.45; }
+.row > :is(label, div).field { align-self: flex-start; }
+.row:has(> .field + .field) { column-gap: var(--sp-16); }
+.field > :is(select, input[type='date'], input[type='time']) { height: 36px; }
+@media (max-width: 700px) { .field > :is(select, input:not([type='checkbox'], [type='radio'], [type='range'])) { height: 40px; } }
 label.field, div.field { display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-12); color: var(--muted); }
 label.field > span, div.field > span:first-child { font-weight: var(--label-weight); font-size: var(--label-size); }
 label.check { display: inline-flex; gap: var(--sp-8); align-items: center; cursor: pointer; }
@@ -371,12 +376,15 @@ label.check { display: inline-flex; gap: var(--sp-8); align-items: center; curso
 .tabs button:hover:not(:disabled) { background: transparent; color: var(--text); }
 .tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
 
+/* (--cell: a cell's room at its sides. A table in a panel reaches that much past the panel's words, so its first column
+   starts where they do and a row's tint has room around it.) */
 table.data { width: 100%; border-collapse: collapse; }
+:root { --cell: var(--sp-10); }
 /* Wide tables scroll inside their panel rather than making the whole page scroll sideways. */
-.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 var(--sp-16); }
+.table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 calc(var(--sp-16) - var(--cell)); }
 /* The Games tab's Recent games: the list scrolls inside its box, its header staying on top (and sideways, as a
    .table-wrap does, when the table is wider: the box scrolls both ways so the header can stick). */
-.recent-games { max-height: min(62vh, 620px); overflow: auto; margin: var(--sp-8) -16px 0; padding: 0 var(--sp-16); border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); }
+.recent-games { max-height: min(62vh, 620px); overflow: auto; margin: var(--sp-8) -16px 0; padding: 0 calc(var(--sp-16) - var(--cell)); border-top: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); }
 .recent-games > .table-wrap { overflow: visible; margin: 0; padding: 0; }
 .recent-games table.data { margin-top: 0 !important; }
 .recent-games thead th { position: sticky; top: 0; z-index: 1; background: var(--panel); }
@@ -385,7 +393,9 @@ table.data { width: 100%; border-collapse: collapse; }
 .games-searchbar { gap: var(--sp-8); }
 .games-search-row { gap: var(--sp-8); flex-wrap: nowrap; }
 .games-search { flex: 1 1 auto; min-width: 0; font-size: var(--fs-15); padding: var(--sp-8) var(--sp-12); }
-.games-search-row > .gf-toggle, .games-search-row > .gf-sort { flex: none; }
+.games-search-row > * { height: 40px; }
+.games-search-row > .gf-toggle, .games-search-row > .gf-sort { flex: none; font-size: var(--fs-14); }
+.games-search-row > .gf-toggle { padding: 0 var(--sp-16); justify-content: center; }
 .gf-toggle.active, .gf-toggle.active:hover:not(:disabled) { background: var(--blue-fill); border-color: var(--blue-fill); color: var(--white); }
 .games-chips { gap: var(--sp-6); flex-wrap: wrap; }
 .gf-chip { display: inline-flex; align-items: center; gap: var(--sp-4); padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-10); border-radius: var(--radius-5); background: var(--panel2); border: 1px solid var(--border); font-size: var(--fs-13); }
@@ -410,10 +420,10 @@ table.data { width: 100%; border-collapse: collapse; }
 td.line-cell { min-width: 9.5em; }
 table.data th {
   text-align: left; font-weight: var(--label-weight); color: var(--faint); font-size: var(--label-size);
-  padding: var(--sp-8) var(--sp-10); border-bottom: 1px solid var(--border);
+  padding: var(--sp-8) var(--cell); border-bottom: 1px solid var(--border);
 }
 table.data th.num { text-align: right; }
-table.data td { padding: var(--sp-8) var(--sp-10); border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+table.data td { padding: var(--sp-8) var(--cell); border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
 table.data tbody tr:last-child td { border-bottom: none; }
 table.data tfoot tr.ex-total td { border-top: 1px solid var(--border); border-bottom: none; background: var(--panel2); font-weight: var(--fw-heading); }
 table.data tbody tr { transition: background .1s; }
@@ -617,7 +627,7 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--blue-fill
   padding: 0.22em 0.38em; border-radius: 0.3em; background: var(--board-arrow); box-shadow: 0 1px 3px color-mix(in srgb, var(--black) 45%, transparent); letter-spacing: 0.02em;
 }
 .mt-sep { color: var(--faint); margin: 0 var(--sp-4) 0 0; }
-.mt-more { border: none; background: none; padding: 0 var(--sp-4); margin-right: var(--sp-4); color: var(--accent2); font-size: 0.9em; cursor: pointer; }
+.mt-more { border: none; background: none; padding: 0 var(--sp-4) 0 0; margin-right: var(--sp-4); color: var(--accent2); font-size: 0.9em; cursor: pointer; }
 .same-answer { gap: var(--sp-6); align-items: center; flex-wrap: wrap; }
 /* Plans: the builder's box under the moves, the marker on a move with a plan. */
 .plan-box { border-top: 1px solid var(--border-soft); margin-top: var(--sp-8); padding: var(--sp-8) var(--sp-10); display: flex; flex-direction: column; gap: var(--sp-6); }
@@ -739,11 +749,12 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--blue-fill
 .wdl .d { background: var(--r-draw); color: var(--r-draw-ink); }
 .wdl .b { background: var(--r-black); color: var(--r-black-ink); }
 
-.explorer table td { padding: var(--sp-6) var(--sp-8); }
+.panel.explorer { --cell: var(--sp-8); }
+.explorer table td { padding: var(--sp-6) var(--cell); }
 .explorer table td:first-child { white-space: nowrap; }
 /* The figures sit next to their move (as on Lichess), not at the far end of a column as wide as its
    heading — short counts like 4 or 84 were left a long way from the move. Headings padded like the cells. */
-.explorer table th { padding: var(--sp-6) var(--sp-8); letter-spacing: .04em; }
+.explorer table th { padding: var(--sp-6) var(--cell); letter-spacing: .04em; }
 .explorer table th.num, .explorer table td.num { text-align: left; font-variant-numeric: tabular-nums; }
 .btn.disabled { background: var(--panel); border-color: var(--border-soft); color: var(--faint); pointer-events: none; }
 .explorer tr.inrep td { background: var(--accent-a1); }
@@ -875,11 +886,12 @@ button.chip:hover:not(:disabled) { background: var(--gray-40); }
 .puzzle-block-bar > b, .pz-toolbar > b { white-space: nowrap; }
 .puzzle-block-bar > .btn, .pz-toolbar > .btn { flex: none; padding-left: var(--sp-8); padding-right: var(--sp-10); }
 /* The puzzles home: what's due, a row per kind of block, this week's tactics time. */
+.hero.pz-hero { padding: var(--sp-16); }
 .pz-hero h1, .pz-hero .pz-hero-title { font-size: var(--fs-22); margin: 0; }
 .pz-week { margin-top: var(--sp-16); display: flex; flex-direction: column; gap: var(--sp-6); }
 .pz-week-bar { height: 6px; border-radius: var(--radius-5); background: color-mix(in srgb, var(--white) 8%, transparent); overflow: hidden; }
 .pz-week-bar > span { display: block; height: 100%; border-radius: var(--radius-5); background: var(--accent); }
-.pz-modes { display: flex; flex-direction: column; padding: var(--sp-4) 0; }
+.panel.pz-modes { display: flex; flex-direction: column; padding: var(--sp-4) 0; }
 .pz-mode { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-16); color: var(--text); text-decoration: none; border-top: 1px solid var(--border-soft); }
 .pz-modes > .pz-mode:first-child { border-top: none; }
 .pz-mode:hover { background: var(--panel2); text-decoration: none; }
@@ -905,7 +917,6 @@ button.chip:hover:not(:disabled) { background: var(--gray-40); }
 .pz-settings-box[open] > summary { margin-bottom: var(--sp-12); }
 .pz-settings-box .puzzle-picker { border: none; padding: 0; background: none; box-shadow: none; }
 @media (max-width: 700px) {
-  .pz-hero { padding: var(--sp-16); }
   .pz-hero h1, .pz-hero .pz-hero-title { font-size: var(--fs-20); }
   .pz-hero > .row { flex-wrap: wrap; }
   .pz-hero > .row > .pz-hero-go { flex: 1 1 100%; }
@@ -1002,7 +1013,7 @@ button.danger-ghost { color: var(--warn); border-color: color-mix(in srgb, var(-
 .eg-pips i.on { background: var(--accent); }
 @media (max-width: 700px) {
   .eg-hero { grid-template-columns: 116px minmax(0, 1fr); gap: var(--sp-16); padding: var(--sp-16); }
-  .eg-hero .eg-stats { grid-column: 1 / -1; flex-direction: row; justify-content: space-around; padding: var(--sp-10) 0 0; border-left: none; border-top: 1px solid var(--border-soft); }
+  .eg-hero .eg-stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: var(--sp-10) 0 0; border-left: none; border-top: 1px solid var(--border-soft); }
   .eg-stat { flex-direction: column; align-items: center; gap: 0; }
   .eg-stat b { min-width: 0; text-align: center; font-size: var(--fs-18); }
   .eg-hero-actions > button { flex: 1; justify-content: center; }
@@ -1402,6 +1413,7 @@ div.note-line-row { display: flex; justify-content: space-between; gap: var(--sp
 .pop-anchor { position: relative; }
 .pop-box { position: absolute; top: calc(100% + 6px); right: 0; z-index: 60; width: min(320px, calc(100vw - 24px)); padding: var(--sp-12); background: var(--panel2); border: 1px solid var(--border); border-radius: var(--radius-8); box-shadow: var(--shadow-float); }
 .rep-head { align-items: center; }
+.rep-head > h1, .lines-map-page h1 { font-size: var(--fs-30); line-height: 1.15; }
 /* All chapters: the builder button opens a menu of the two colors; as big as the usual button. */
 .rep-head .menu-trigger.rep-open { min-height: 0; padding: var(--sp-8) var(--sp-12); font-size: inherit; line-height: 1.3; letter-spacing: normal; border-radius: var(--radius-8); }
 @media (max-width: 700px) { .rep-head .menu-trigger.rep-open { min-height: 40px; } }
@@ -1632,15 +1644,16 @@ button.chip.on-purpose { background: var(--accent-a2); color: var(--good); }
 @media (max-width: 700px) {
   h1 { font-size: var(--fs-22); }
   .panel { padding: var(--sp-16); }
-  .table-wrap { margin: 0 -16px; padding: 0 var(--sp-16); }
-  .recent-games { margin: var(--sp-8) -16px 0; padding: 0 var(--sp-16); max-height: 58vh; }
+  :root { --cell: var(--sp-6); }
+  .recent-games { --cell: var(--sp-4); max-height: 58vh; }
   .hide-sm { display: none !important; }
   .show-sm { display: initial; }
   .badge.wrap { white-space: normal; border-radius: var(--radius-5); line-height: 1.35; padding: var(--sp-2) var(--sp-8); }
-  table.data th, table.data td { padding: var(--sp-8) var(--sp-6); }
   td.line-cell { min-width: 7.5em; }
   /* iPhone zooms into text fields with text smaller than 16px. */
   input, select, textarea { font-size: var(--fs-16); }
+  /* (An iPhone zooms the page in when a box with smaller words takes the cursor: none has, whatever its panel says; the id in :is() outweighs any class.) */
+  :is(body, #root) :is(textarea, input:is([type='text'], [type='search'], [type='url'], [type='number'], [type='password'], :not([type]))) { font-size: var(--fs-16); }
   /* Comfortable tap targets */
   button, .btn { min-height: 40px; }
   button.small, .btn.small { min-height: 34px; padding: 6px 11px; font-size: 13px; }
@@ -1936,7 +1949,7 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
 .src-tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; padding: 2px; background: var(--bg2); border: 1px solid var(--border-soft); border-radius: 10px; }
 button.src-tab {
   /* Each as wide as its name, the rest shared out: five fit on a phone without cutting "Lichess" short. */
-  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 30px; padding: 3px 4px; border: none; border-radius: 8px;
+  flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 0; min-height: 30px; padding: 3px 4px; border: none; border-radius: var(--radius-8);
   background: transparent; color: var(--muted); font-size: 13px; font-weight: 650; white-space: nowrap;
 }
 button.src-tab:hover:not(:disabled) { background: var(--panel2); color: var(--text); }
@@ -2023,14 +2036,18 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 /* The studio's review pane: the game, the computer review and your takeaways, one after another. */
 .review-pane > .panel { border: none; box-shadow: none; border-radius: 0; background: transparent; margin: 0; }
 .review-pane > .panel + .panel { border-top: 1px solid var(--border-soft); }
+.review-pane > .points-line { margin: var(--sp-16) var(--sp-16) 0; }
 /* Long-pressing a move annotates it: no text selection or iOS callout getting in the way. */
 .review-moves .ml-move, .review-moves .ml-comment { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .review-moves .ml-move.book:not(.current) { color: var(--mine); }
 .review-moves .ml-move.deviation { box-shadow: inset 0 0 0 2px var(--bad); }
 /* The move that brought the game back into your prep (a transposition). */
 .review-moves .ml-move.rejoin { box-shadow: inset 3px 0 0 var(--mine); }
-.rejoin-note { margin-top: var(--sp-8); padding-top: var(--sp-8); border-top: 1px solid var(--border-soft); font-size: var(--fs-14); }
+.rejoin-note { overflow-wrap: anywhere; margin-top: var(--sp-8); padding-top: var(--sp-8); border-top: 1px solid var(--border-soft); font-size: var(--fs-14); }
 .rejoin-note b:first-child { color: var(--mine); }
+/* The move you strayed with, in your file since: said, with a way to take it out. */
+.stray-move { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-12); }
+.stray-move > span { flex: 1 1 220px; }
 /* A line you're trying: a side line under the row where it leaves the game. */
 .review-moves .ml-side .mv.current, .ml-inline .mv.current { background: var(--move-on); color: var(--white); border-radius: 4px; }
 /* Annotation symbols, colored like Lichess (the move takes the symbol's color). */
@@ -2351,13 +2368,15 @@ a.strip-btn:hover { text-decoration: none; }
   .ps-tab > .panel, .ps-tab > .memory-panel { border: none; box-shadow: none; background: transparent; border-radius: 0; padding: 6px 0; margin: 0; }
   .ps-tab > .choices-panel, .ps-tab > .paste-panel { border-bottom: 1px solid var(--border-soft); padding-bottom: 10px; }
   .ps-tab > .panel + .panel { border-top: 1px solid var(--border-soft); }
+  .ps-tab > .points-line { margin-bottom: 8px; }
   .ps-tab > .position-tools { padding: 4px 0 6px; }
   /* The tab already says what it is. */
   .ps-tab > .explorer > h3, .ps-tab > .review-panel > .row:first-child > h3, .ps-tab > .takeaways > h3 { display: none; }
   /* Tables fit the phone: the result bar takes what's left (its numbers go when it's narrow). */
-  .ps-tab .table-wrap { margin: 0 -8px; padding: 0 8px; }
+  .ps-tab .table-wrap { margin: 0 -8px; padding: 0 4px; }
   .phone-studio .explorer td.result, .phone-studio .explorer th.result { width: 100%; }
   .phone-studio .explorer .wdl { min-width: 36px; container-type: inline-size; }
+  .phone-studio .explorer { --cell: 4px; }
   .phone-studio .explorer table th { padding: 4px 4px; letter-spacing: .03em; }
   .phone-studio .explorer table td { padding: 5px 4px; }
   .phone-studio .explorer .list-actions { gap: 1px; }
@@ -2388,11 +2407,11 @@ a.strip-btn:hover { text-decoration: none; }
   .ps-tabs button.active .ps-reach { color: var(--kc, var(--accent)); }
   /* Over the tabs, at the move it's about (e.g. where the game left your prep). */
   .ps-popup {
-    position: absolute; z-index: 6; top: 4px; left: 8px; right: 8px; max-height: calc(100% - 8px); display: flex;
-    border-radius: 10px; background: var(--bg2); border: 1px solid var(--border); box-shadow: 0 10px 30px color-mix(in srgb, var(--black) 55%, transparent);
+    position: absolute; z-index: 6; top: 0; left: 8px; right: 8px; max-height: 100%; display: flex;
+    border-radius: var(--radius-12); background: var(--bg2); border: 1px solid var(--border); box-shadow: 0 10px 30px color-mix(in srgb, var(--black) 55%, transparent);
   }
   .ps-popup-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
-  .ps-popup .feedback { margin: 0; padding-right: 36px; }
+  .ps-popup .feedback { margin: 0; padding-right: 36px; border-radius: var(--radius-5); }
   .ps-popup .whys { margin-top: 0; }
   .ps-popup .whys-head { padding-right: 34px; min-height: 30px; }
   .ps-popup .movenote { margin-top: 6px; }
@@ -2419,13 +2438,34 @@ a.strip-btn:hover { text-decoration: none; }
   .phone-studio.typing > .ps-board-row { flex: 1 0 calc((var(--vv-h, 100dvh) - var(--safe-top) - 12px) * 0.45); }
   .phone-studio.typing .ps-popup-body > *, .phone-studio.typing .whys > * { flex: none; }
   .phone-studio.typing .ps-popup-body > .whys, .phone-studio.typing .whys > .note-input { flex: 0 1 auto; min-height: 0; }
-  .phone-studio.typing .whys > .note-input { min-height: calc(2 * 1.4 * 16px + 16px); }
+  .phone-studio.typing .whys > .note-input { min-height: calc(2 * 1.4 * 16px + 18px); }
   /* 1 2 3 4 on the question's line, where there's room above the keyboard (the row under the box would be under
      it): the less used ways out and Next question (the keyboard's return key goes on) wait for the keyboard to go. */
   .phone-studio.typing .whys.stepped .whys-steps.on-line { display: inline-flex; flex: none; }
   .phone-studio.typing .whys.stepped .whys-way-out, .phone-studio.typing .whys.stepped > .whys-foot, .phone-studio.typing .whys-engine { display: none; }
   .phone-studio.typing .whys.stepped .whys-q-row { flex-wrap: nowrap; }
   .phone-studio.typing .whys.stepped .whys-q { min-width: 0; }
+  /* Typing in any other box with a board on its page (useTypingView): the same screen. The box's group is fixed at the
+     top (at most 55% of what's above the keyboard, then it scrolls), the board under it takes the rest, and all else is
+     hidden where it is, so nothing moves and it's all back after. */
+  html[data-typing] body { visibility: hidden; }
+  html[data-typing] [data-typing-around] {
+    container-type: normal !important; contain: none !important; transform: none !important; filter: none !important; backdrop-filter: none !important;
+    perspective: none !important; will-change: auto !important; animation: none !important;
+  }
+  [data-typing-part] { visibility: visible; position: fixed !important; z-index: 60; }
+  [data-typing-part='box'] {
+    inset: calc(var(--vv-top, 0px) + var(--safe-top) + 6px) 8px auto !important; width: auto !important; max-width: none !important; margin: 0 !important;
+    max-height: calc((var(--vv-h, 100dvh) - var(--safe-top) - 12px) * 0.55) !important; overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; box-shadow: none !important;
+  }
+  textarea[data-typing-part='box'] { width: calc(100vw - 16px) !important; }
+  /* (A plain box grows with its words, as a note's does.) */
+  html[data-typing] :is(textarea[data-typing-part='box'], [data-typing-part='box'] textarea:not(.note-input > *)) { field-sizing: content; min-height: calc(2lh + 18px); resize: none; }
+  [data-typing-part='box'] [data-typing-hide] { display: none !important; }
+  [data-typing-part='board'] {
+    --ty: min(100vw - 16px, max(120px, var(--vv-h, 100dvh) - var(--safe-top) - var(--ty-box, 0px) - 20px));
+    top: calc(var(--vv-top, 0px) + var(--safe-top) + var(--ty-box, 0px) + 14px); left: calc(50vw - var(--ty) / 2); width: var(--ty) !important; height: var(--ty) !important; margin: 0 !important;
+  }
   /* The buttons beside a smaller board, in a column on your thumb's side, low down where the thumb reaches. */
   .ps-side-controls { flex: none; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-end; gap: 5px; min-width: 0; }
   .ps-side-controls > button, .ps-side-controls > .btn, .ps-side-controls > .menu > .menu-trigger { flex: 1 1 0; min-height: 30px; max-height: 50px; width: 100%; justify-content: center; padding: 0 2px; font-size: 15px; }
@@ -2562,15 +2602,14 @@ form.opening-name { display: flex; align-items: center; gap: var(--sp-6); }
 .lessons .linklike { font-weight: var(--fw-heading); }
 /* Games list: ✓ and the tags of a reviewed game. */
 .review-cell { white-space: normal; }
+.review-cell > :is(.badge, .wb-chip) { margin: 1px var(--sp-4) 1px 0; }
 .reviewed-check { color: var(--good); font-weight: var(--fw-strong); margin-right: var(--sp-4); cursor: help; }
 .badge.work-tag { background: color-mix(in srgb, var(--accent2) 16%, transparent); color: var(--theirs); margin: 1px var(--sp-4) 1px 0; }
 /* A game still to review (no ✓ yet). */
 .badge.to-review { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); font-weight: var(--fw-heading); white-space: nowrap; }
-/* (a phone's columns are narrow: the chip takes two lines rather than squeezing the prep column) */
 @media (max-width: 700px) {
-  .badge.to-review { white-space: normal; border-radius: var(--radius-5); line-height: 1.35; padding: var(--sp-2) var(--sp-8); text-align: center; }
+  .badge.to-review { padding-inline: var(--sp-6); }
   .badge.prep-badge { display: inline-block; min-width: 5.6em; padding: var(--sp-2) var(--sp-4); }
-  .recent-games table.data :is(th, td) { padding-inline: var(--sp-4); }
   /* A long name ends in "…" instead of widening the column (and pushing Result off the screen) for every row. */
   .recent-games td.games-opp { max-width: 0; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
@@ -2899,8 +2938,8 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .note-input > * { grid-area: 1 / 1; min-width: 0; box-sizing: border-box; }
 .note-input > textarea { height: auto; max-height: 100%; background: transparent; resize: none; field-sizing: fixed; }
 .note-copy { border: 0 solid transparent; background: var(--bg2); color: transparent; white-space: pre-wrap; overflow-wrap: break-word; overflow: hidden; user-select: none; }
-.note-copy > span[data-move] { background: color-mix(in srgb, var(--accent2) 14%, transparent); border-radius: var(--radius-5); text-decoration: underline; text-decoration-color: var(--accent2); text-underline-offset: 3px; }
-.note-copy > span[data-move].on { background: color-mix(in srgb, var(--accent2) 30%, transparent); }
+.note-copy span[data-move] { background: color-mix(in srgb, var(--accent2) 14%, transparent); border-radius: var(--radius-5); text-decoration: underline; text-decoration-color: var(--accent2); text-underline-offset: 3px; }
+.note-copy span[data-move].on { background: color-mix(in srgb, var(--accent2) 30%, transparent); }
 .mini-board { position: relative; }
 /* Chessground gives every piece a layer of its own (will-change) so a moving piece is smooth. A small
    board's pieces never move, and a page of them (the Endgames list: ~45 boards, 200+ pieces) made a
@@ -2953,7 +2992,7 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 }
 .today-go-box { grid-area: go; display: flex; flex-direction: column; align-items: center; gap: var(--sp-6); }
 .today-go { justify-content: center; padding: var(--sp-12) var(--sp-24); font-size: var(--fs-16); border-radius: var(--radius-8); }
-.today-go-or { text-align: center; }
+.today-go-or { text-align: center; text-wrap: balance; }
 .today-done {
   grid-area: go; display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); padding: var(--sp-10) var(--sp-16); border-radius: var(--radius-8); text-align: center;
   background: var(--accent-a1); border: 1px solid var(--accent-a3);
@@ -3552,7 +3591,7 @@ a.struct-game .res.draw { color: var(--muted); }
   .lm-chart > .lm-controls { flex: none; margin-bottom: var(--sp-6); }
   .lm-chart > .lm-scroll { flex: 1 1 0; min-height: 0; }
   .lm-chart > .lm-legend { flex: none; }
-  .lines-map > .lm-card { flex: none; padding: var(--sp-8) var(--sp-10); }
+  .lines-map > .lm-card { align-self: stretch; flex: none; padding: var(--sp-8) var(--sp-10); }
   .lm-card { grid-template-columns: 96px minmax(0, 1fr) !important; }
   .lm-card > .lm-board { width: 96px !important; }
   /* All chapters: White's map, then Black's, each its own size; the page scrolls. */
@@ -3762,7 +3801,11 @@ button.bl-option.active { border-color: var(--accent); box-shadow: inset 0 0 0 1
 .games-work { display: flex; flex-direction: column; gap: var(--sp-16); }
 .games-work > .panel { margin: 0; }
 @media (min-width: 900px) {
-  .games-work { display: grid; grid-template-columns: 1fr 1fr; align-items: start; }
+  .games-work { display: grid; grid-template-columns: 1fr 1fr; }
+  /* (One height side by side, until the points' details open.) */
+  .games-work:has(.points-fold[open]) { align-items: start; }
+  .games-paths { display: flex; flex-direction: column; }
+  .games-paths > .gp-row { flex: 1; }
 }
 /* Win back's own page (its end): a readable width. */
 .wb { max-width: 720px; }
@@ -3809,7 +3852,7 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .eg-mark.mistake .mono { color: var(--warn); }
 .eg-mark.inaccuracy .mono { color: var(--glyph-inaccuracy); }
 /* Positional: practice first (a strong game with your pawns to play through). */
-.ss-practice { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); }
+.ss-practice { margin-top: var(--sp-8); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); }
 .ss-practice > .muted { flex: 1 1 220px; min-width: 0; }
 .struct-start { align-items: center; gap: var(--sp-12); border-color: var(--good-border); }
 /* Positional's Find the plan: your position, four pawn moves to choose from, then what strong players chose. */
@@ -3896,15 +3939,16 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .pp-head { display: flex; gap: var(--sp-12); align-items: flex-start; }
 .pp-board { flex: none; border-radius: var(--radius-5); overflow: hidden; }
 .pp-name { font-size: var(--fs-18); line-height: 1.3; overflow-wrap: anywhere; }
-.pp-step { display: flex; gap: var(--sp-8); align-items: baseline; padding: var(--sp-4) 0; border-bottom: 1px solid var(--border-soft); }
+.pp-steps { gap: 0; }
+.pp-step { display: flex; gap: var(--sp-8); align-items: baseline; padding: var(--sp-8) 0; border-bottom: 1px solid var(--border-soft); }
 .pp-step:last-child { border-bottom: none; }
 .pp-step.done .small:not(.muted) { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--faint); }
 .pp-step.next .small:not(.muted) { font-weight: var(--fw-heading); }
-.pp-check { flex: none; width: 1.2em; text-align: center; color: var(--muted); }
-.pp-step.done .pp-check { color: var(--good); }
-.pp-step.next .pp-check { color: var(--accent); }
+.pp-mark { flex: none; width: 1.2em; color: var(--muted); }
+.pp-step.done .pp-mark { color: var(--good); }
+.pp-step.next .pp-mark { color: var(--accent); }
 .pp-next > button { align-self: flex-start; }
-.pp-trend { width: 100%; max-width: 520px; height: auto; display: block; }
+.pp-trend { width: 100%; max-width: 360px; height: auto; display: block; }
 .pp-trend .pp-axis { stroke: var(--border); stroke-width: 1; }
 .pp-trend .pp-grid { stroke: var(--border-soft); stroke-width: 1; stroke-dasharray: 2 3; }
 .pp-trend .pp-start { stroke: var(--accent2); stroke-width: 1; stroke-dasharray: 3 3; }
@@ -3912,7 +3956,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .pp-trend .pp-dot { fill: var(--warn); }
 .pp-trend .pp-tick { fill: var(--muted); font-size: var(--fs-10); }
 .pp-losses > summary { cursor: pointer; color: var(--accent2); }
-.pp-open { align-self: flex-start; text-align: left; white-space: normal; max-width: 100%; padding-left: 0; padding-right: 0; }
+button.pp-open { align-self: flex-start; text-align: left; white-space: normal; max-width: 100%; padding-left: 0; padding-right: 0; }
 .struct-card.in-project { overflow: visible; }
 .struct-card.in-project > .struct-body { padding: var(--sp-4) 0 0; }
 .struct-others > summary { cursor: pointer; padding: var(--sp-4) 0; }
@@ -3929,8 +3973,9 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 /* The model-game library. */
 .lib-filters { flex-wrap: wrap; gap: var(--sp-6); align-items: center; }
 .lib-filters > button.chosen, .lib-filters > button[aria-selected='true'], .lib-filters > button:is(.chosen, [aria-selected='true']):hover:not(:disabled) { background: var(--blue-fill); border-color: var(--blue-fill); color: var(--white); }
-.lib-row { display: flex; align-items: center; gap: var(--sp-10); padding: var(--sp-6) var(--sp-8); border-radius: var(--radius-8); color: var(--text); }
+.lib-row { display: flex; align-items: center; gap: var(--sp-10); margin: 0 -8px; padding: var(--sp-6) var(--sp-8); border-radius: var(--radius-8); color: var(--text); }
 .lib-row:hover { background: var(--panel2); text-decoration: none; }
+@media (max-width: 700px) { .lib-row { margin-inline: 0; padding-inline: 0; } }
 .lib-row .keep-case, .lib-row .muted { overflow-wrap: anywhere; }
 .lib-next { border-color: var(--good-border); }
 .pp-library { align-items: center; gap: var(--sp-12); flex-wrap: wrap; }
@@ -3939,13 +3984,18 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
    lit, ⚙; a thin track under it for the exercise's own progress. Its height is the same everywhere (34px and the
    track), so a board under it never moves when one exercise hands on to the next. */
 .frame-bar { flex: none; position: relative; z-index: 25; display: flex; flex-direction: column; gap: var(--sp-4); min-width: 0; }
-.fb-row { display: flex; align-items: center; gap: var(--sp-8); height: 34px; min-width: 0; flex-wrap: nowrap; white-space: nowrap; font-size: var(--fs-14); }
+.fb-row { display: flex; align-items: center; gap: var(--sp-8); height: 34px; min-width: 0; flex-wrap: nowrap; white-space: nowrap; font-size: var(--fs-14); line-height: 20px; }
 .fb-back {
   flex: none; display: inline-flex; align-items: center; gap: var(--sp-4); height: 30px; padding: 0 var(--sp-12) 0 var(--sp-8); border-radius: var(--radius-8);
   border: 1px solid var(--border); background: var(--panel2); color: var(--text); font-size: var(--fs-13); font-weight: var(--fw-control); text-decoration: none; cursor: pointer;
 }
 .fb-back:hover { text-decoration: none; background: var(--panel3); border-color: var(--gray-46); }
-.fb-back-arrow { font-size: var(--fs-18); line-height: 1; margin-top: -2px; }
+/* (‹ and ⚙ have no box of their own until they're pointed at: their marks, not their boxes, keep to the page's edges.) */
+@media (min-width: 701px) {
+  .fb-back { margin-left: -10px; }
+  .fb-settings, .fb-gear-gap { margin-right: -8px; }
+}
+.fb-back-arrow { font-size: var(--fs-18); line-height: 20px; margin-top: -1px; }
 .fb-what { flex: 0 1 auto; min-width: 0; display: flex; align-items: baseline; gap: var(--sp-8); overflow: hidden; }
 .fb-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: var(--fw-heading); }
 .fb-detail { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-13); }
@@ -3986,9 +4036,9 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
   /* A phone: back · the title in full · the exercise's progress · ⋯ (lib/exerciseLayout barItems). ‹ alone at the
      top-left (no tab bar on these screens) and ⋯ at the right, each a 44px target in the bar's 34px: they reach into
      the page's padding above and below it, and their marks keep to the screen's edges. */
-  .fb-back { width: 44px; min-width: 44px; height: 44px; padding: 0 0 0 var(--sp-2); margin: -4px 0; border: none; border-radius: var(--radius-8); background: none; justify-content: flex-start; }
+  .fb-back { width: 44px; min-width: 44px; height: 44px; padding: 0 0 0 var(--sp-2); margin: -4px -20px -4px 0; border: none; border-radius: var(--radius-8); background: none; justify-content: flex-start; }
   .fb-back:hover { background: none; }
-  .fb-back-arrow { font-size: var(--fs-24); margin-top: -4px; }
+  .fb-back-arrow { font-size: var(--fs-24); margin-top: -2px; }
   /* (A puzzle's screen scrolls in its own box, which would cut off what reaches above the bar: its top padding is
      inside the box instead.) */
   .puzzles.phone > .pz-live { margin-top: -4px; padding-top: var(--sp-4); }
@@ -4002,7 +4052,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 }
 /* ⋯ on a phone's bar, and its sheet: the day's three parts (the day strip's bars, drawn long), End early with what it
    does, then the exercise's settings, each part of it ruled off from the one before. */
-.fb-more { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0 var(--sp-6) 1px 0; margin: -4px 0; justify-content: flex-end; border: none; border-radius: var(--radius-8); background: none; color: var(--text); font-size: var(--fs-22); line-height: 1; letter-spacing: 1px; }
+.fb-more { flex: none; width: 44px; height: 44px; min-height: 0; padding: 0 var(--sp-6) 2px 0; margin: -4px 0; justify-content: flex-end; border: none; border-radius: var(--radius-8); background: none; color: var(--text); font-size: var(--fs-22); line-height: 1; letter-spacing: 1px; }
 .fb-more:hover, .fb-more.active { background: var(--panel2); }
 .fb-more-gap { flex: none; width: 44px; }
 .fb-more-pop { gap: var(--sp-12); }
@@ -4049,7 +4099,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .puzzle-phone .pick-answer-moves > button { flex: 1 1 auto; min-height: 44px; }
 .puzzle-phone > .pick-answer { flex: none; padding: var(--sp-8); }
 /* A computer: a panel, the main button first in its row. */
-.fs-sheet { background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius-12); padding: var(--sp-12); gap: var(--sp-12); }
+.fs-sheet { background: var(--panel); border: 1px solid var(--border-soft); border-radius: var(--radius-12); padding: var(--sp-16); gap: var(--sp-12); }
 .frame-side { display: flex; flex-direction: column; gap: var(--sp-10); align-self: stretch; min-width: 0; }
 .frame-side > .fs-sheet { margin-top: auto; position: sticky; bottom: 12px; z-index: 3; }
 @media (max-width: 700px) {
@@ -4057,7 +4107,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
      scrolls in it, the main button stays at its foot, full width, under the thumb. */
   .fs-sheet { flex: 1 1 0; min-height: 0; padding: 0; gap: 0; border-radius: var(--radius-12); overflow: hidden; }
   .fs-sheet > .fs-body { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: var(--sp-8); }
-  .fs-sheet > .fs-main { padding: 0 var(--sp-8) var(--sp-8); }
+  .fs-sheet > .fs-main { padding: 0 var(--sp-12) var(--sp-12); }
   .fs-sheet > .fs-main > button, .fs-sheet > .fs-main > .btn { flex: 1 1 auto; min-height: 44px; justify-content: center; font-size: var(--fs-15); white-space: nowrap; }
   .fs-sheet > .fs-main > .spacer { display: none; }
   .fs-say { padding: var(--sp-8) var(--sp-10) var(--sp-8) var(--sp-12); font-size: var(--fs-14); }
@@ -4082,26 +4132,28 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 @media (max-width: 700px) { .pz-summary-head { font-size: var(--fs-16); } }
 /* The end of a session (components/SessionEnd): what beat your usual, in plain words with no box or color (nothing to
    celebrate, a fact); the one thing to fix, with its button; the rest folded. */
-.se-fact { margin: 0; padding: var(--sp-8) var(--sp-4) 0; font-size: var(--fs-20); font-weight: var(--fw-heading); line-height: 1.3; text-wrap: balance; }
+.se-fact { margin: 0; padding: var(--sp-8) 0 0; font-size: var(--fs-20); font-weight: var(--fw-heading); line-height: 1.3; text-wrap: balance; }
 .se-wait { visibility: hidden; }
 .se-fix { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-12); border-radius: var(--radius-8); background: var(--panel2); }
 .se-fix > button:not(:disabled), .se-fix > .btn { background: var(--panel3); }
-.end-count { margin: 0; padding: var(--sp-8) var(--sp-4); }
+.end-count { margin: 0; padding: var(--sp-8) 0; }
 .se-fix > .mini-board { flex: none; }
 .se-fix > .btn, .se-fix > button { flex: none; }
 .se-fix-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); overflow-wrap: anywhere; }
 .se-line { margin: 0; }
 .se-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-8); color: var(--muted); }
 .se-list b { color: var(--text); }
-.end-details > summary { display: flex; align-items: baseline; gap: var(--sp-10); padding: var(--sp-8) var(--sp-4); cursor: pointer; list-style: none; }
+.end-details > summary { display: flex; align-items: baseline; gap: var(--sp-10); padding: var(--sp-8) 0; cursor: pointer; list-style: none; }
 .end-details > summary::-webkit-details-marker { display: none; }
 .end-details > summary > span { flex: 1; min-width: 0; }
 .end-details > summary::after { content: '›'; color: var(--muted); }
 .end-details[open] > summary::after { content: '⌄'; }
-.end-details-body { display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-8) var(--sp-4); }
+.end-details-body { display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-8) 0; }
 @media (min-width: 701px) { .se-sheet { max-width: 760px; } }
 @media (max-width: 700px) {
   .se-sheet > .fs-body { gap: var(--sp-16); }
+  .fs-sheet.se-sheet > .fs-body { padding: var(--sp-16) var(--sp-16) var(--sp-8); }
+  .fs-sheet.se-sheet > .fs-main { padding: 0 var(--sp-16) var(--sp-16); }
   /* (The button under its words: beside them, a long opponent's name had three letters to a line.) */
   .se-fix { display: grid; grid-template-columns: auto minmax(0, 1fr); }
   .se-fix > .mini-board { grid-row: 1 / span 2; }

@@ -19,7 +19,7 @@ export function NoteEditor({ color, structure, fenKey }: { color: Color; structu
   if (note === undefined) return null;
   const nextIn = note ? Math.max(0, Math.round((note.due - Date.now()) / DAY)) : undefined;
   return (
-    <div className="col sn-editor" style={{ gap: 4 }}>
+    <div className="col sn-editor" data-typing-with style={{ gap: 4 }}>
       <textarea
         key={note?.plan ?? ''}
         defaultValue={note?.plan ?? ''}
@@ -30,7 +30,7 @@ export function NoteEditor({ color, structure, fenKey }: { color: Color; structu
           void saveNote(color, structure, e.target.value, fenKey).then(() => setSaved(true));
         }}
       />
-      <div className="muted small">
+      <div className="muted small" data-typing-hide>
         {note
           ? `${saved ? 'Saved. ' : ''}You'll be asked to recall it ${nextIn === 0 ? 'today' : nextIn === 1 ? 'tomorrow' : `in ${nextIn} days`}, then less and less often (Study's badge counts it when it's due).`
           : 'Written down, it comes back to recall: tomorrow, then less and less often. Saved when you click away.'}

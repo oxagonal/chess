@@ -311,6 +311,21 @@ export function addedSince(game: StoredGame, graph: RepGraph, r: PrepResult): Ad
   return { ply, key, moves: added.map((m) => m.san), played: rep.played[ply]?.san };
 }
 
+/**
+ * Your moves where a game left your prep, to remind you of or to drill: your file's as it is now, but never the move
+ * you left it with. (That one can be in your file since: added with a line of the game's own moves, say.)
+ */
+export function prepThere(graph: RepGraph, key: string, played: readonly (string | undefined)[]): RepMove[] {
+  return graph.childrenOf(key).filter((m) => m.mine && !played.includes(m.san));
+}
+
+/** The move you left your prep with, when it's in your file since: it counts as your prep from then on. */
+export function strayInPrep(graph: RepGraph, r: PrepResult): RepMove | undefined {
+  if (r.key === undefined || r.played === undefined || (r.kind !== 'you-deviated' && !r.onPurpose)) return undefined;
+  const m = graph.edge(r.key, r.played);
+  return m?.mine ? m : undefined;
+}
+
 export interface ForgottenGroup {
   repId: string;
   key: string;

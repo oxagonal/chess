@@ -252,7 +252,7 @@ function PuzzleHome() {
           ? `New ones at your level · ${nextPuzzles}.`
           : 'New ones at your level, then a short break and your misses.';
   return (
-    <div className="col puzzles-home" style={{ gap: 14 }}>
+    <div className="col puzzles-home" style={{ gap: 16 }}>
       <PageHeader title="Tactics" />
       <div className="hero pz-hero">
         <div className="row">

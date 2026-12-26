@@ -39,6 +39,9 @@ branch: Cloudflare deploys every push to it.
   seeded it also checks the views that need data; add a new one to `views()` in the script.
 - `node scripts/one-green.cjs` (with the dev server running) — the one-green rule: no screen may have more than one filled
   green button, on a phone or a computer. Run it after adding or moving a `primary` button; add a new screen to `more()`.
+- `node scripts/alignment.cjs` (with the dev server running) — do things line up: icons and labels on one line, one left
+  edge in a panel, gaps on the scale, corners inside corners. A row out of line fails; the rest is a list to look
+  through. Run it after a round of layout changes. Don't edit files while a browser check runs: the page reloads under it.
 - To show a change on the real app (mockups, design rounds, before/after pairs, a stylesheet before it goes into
   styles.css), use the `show-on-real-app` skill (.claude/skills/show-on-real-app/): one script takes the standard
   screens at phone and computer size from a seeded profile, with the change injected. `THEME=<file.css>` runs the

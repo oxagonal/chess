@@ -98,7 +98,7 @@ export function MoveNote({
     );
   const asking = prompt && !stored && text === undefined;
   return (
-    <div className={`${compact ? 'movenote compact' : 'panel movenote'}${asking ? ' prompt' : ''}`}>
+    <div className={`${compact ? 'movenote compact' : 'panel movenote'}${asking ? ' prompt' : ''}`} data-typing-with>
       <div className="row" style={{ alignItems: 'baseline' }}>
         <h3 style={{ margin: 0 }}>
           Note on <span className="keep-case">{san}</span>

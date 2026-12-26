@@ -63,7 +63,7 @@ export function PlanPage() {
   const weekNext = behind(weekTotals, settings.weeklyMinutes * 60_000);
 
   return (
-    <div className="col plan-page" style={{ gap: 14 }}>
+    <div className="col plan-page" style={{ gap: 16 }}>
       <PageHeader title="Plan" sub="Your training week: a third each for tactics, your games and study." />
       <YourPlan
         activities={weekActivities}
@@ -97,7 +97,7 @@ export function PlanPage() {
         <summary>
           <b>History</b> <span className="muted small">· how it went, your days, looking back, log time away from the app</span>
         </summary>
-      <div className="col" style={{ gap: 14 }}>
+      <div className="col" style={{ gap: 16 }}>
       <div className="row plan-back">
         <h2 style={{ margin: 0 }}>How it went</h2>
         <span className="spacer" />

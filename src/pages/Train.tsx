@@ -1253,7 +1253,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   // The plan asked for at a line's end is the next step; Continue takes the green once it's shown.
   const planAsked = !!planAtEnd?.plan && !!endMove && !!live.trainRecallPlans && !planShown;
   const planPanel = planAtEnd && endMove && (planAtEnd.plan || holdAtEnd) && (
-    <div className="train-plan">
+    <div className="train-plan" data-typing-with>
       {planAtEnd.plan ? (
         planAsked ? (
           <>
@@ -1289,7 +1289,8 @@ function Session({ setup }: { setup: SessionSetup }) {
           <div>
             <b>No plan for this line yet</b> <span className="muted small">— what are you aiming for once the moves run out?</span>
           </div>
-          <PlanNote id={sourcesOf(endMove)[0]} placeholder="Pawn breaks, where the pieces go, what to attack…" rows={2} />
+          {/* (Written just now, it isn't asked back: it's shown.) */}
+          <PlanNote id={sourcesOf(endMove)[0]} placeholder="Pawn breaks, where the pieces go, what to attack…" rows={2} onSave={() => setPlanShown(true)} />
         </>
       )}
       {holdAtEnd && (planShown || !planAtEnd.plan || !live.trainRecallPlans) && <MasterGames fenKey={endMove.toKey} max={3} />}

@@ -6,15 +6,15 @@ import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
 import type { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import { db } from '../db/db';
-import { lineTarget, markForgotten } from '../db/repertoire';
+import { deleteUnionMove, gapTarget, markForgotten } from '../db/repertoire';
 import { sourcesOf } from '../lib/chapters';
 import { saveAnnotation, saveLines } from '../db/annotations';
 import { gameNoteLines } from '../lib/gameNoteLines';
 import { uid } from '../db/db';
 import { PHONE_QUERY, useActivityClock, useAllGraphs, useMediaQuery } from '../hooks';
-import { addedSince, analyzeAsPlayed, PREP_LABEL, type AddedSince, type PrepResult } from '../lib/prep';
+import { addedSince, analyzeAsPlayed, PREP_LABEL, prepThere, strayInPrep, type AddedSince, type PrepResult } from '../lib/prep';
 import { WorkItOut } from '../components/WorkItOut';
-import type { RepGraph } from '../lib/graph';
+import { countBelow, type RepGraph } from '../lib/graph';
 import { keyOf, moveNumberPrefix, opposite, playSan, playUci, startPos } from '../lib/chess';
 import { biggestSwingsFor, formatEvalShort, JUDGEMENT_GLYPH, swings, withLiveEvals, type LiveEval } from '../lib/review';
 import { LINE_KEPT, onEngineLines } from '../services/engine';
@@ -310,7 +310,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
           onClick: () => {
             const sans = replay.sans.slice(0, cur);
             choosePhoneTab('builder', 'explorer');
-            void lineTarget(game.userColor, sans).then((id) => navigate(`repertoire/${id}`, { line: sans.join(' ') }));
+            void gapTarget(game.userColor, sans).then(({ id, line }) => navigate(`repertoire/${id}`, { line: line.join(' ') }));
           },
         }
       : phase === 'middlegame'
@@ -540,7 +540,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   if (inLine) {
     // (no game arrows while you try a line)
   } else if (devPly !== undefined && cur === devPly && graph && r.key) {
-    for (const m of graph.childrenOf(r.key)) arrows.push({ uci: m.uci, brush: m.mine ? 'green' : 'paleBlue' });
+    for (const m of graph.childrenOf(r.key)) if (m.san !== r.played) arrows.push({ uci: m.uci, brush: m.mine ? 'green' : 'paleBlue' });
     if (r.playedUci) arrows.push({ uci: r.playedUci, brush: 'red' });
   } else {
     const swingHere = judged.get(cur) ?? (top.has(cur) ? allSwings.find((s) => s.ply === cur) : undefined);
@@ -872,9 +872,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       </div>
       {r.kind === 'you-deviated' &&
         r.key &&
-        graph
-          ?.childrenOf(r.key)
-          .filter((m) => m.mine)
+        graph &&
+        prepThere(graph, r.key, [r.played])
           // In the phone's pop-up the box doesn't grab the cursor: that would bring up the keyboard
           // every time the board passes the move.
           .map((m) => <MoveNote key={m.id} id={sourcesOf(m)[0]} san={m.san} label="(your prep)" compact prompt autoFocus={popup ? false : undefined} />)}
@@ -917,9 +916,8 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
         {workItOut && <div style={{ marginTop: 8 }}>{workItOut}</div>}
         {r.kind === 'you-deviated' &&
           r.key &&
-          graph
-            ?.childrenOf(r.key)
-            .filter((m) => m.mine)
+          graph &&
+          prepThere(graph, r.key, [r.played])
             .map((m) => <MoveNote key={m.id} id={sourcesOf(m)[0]} san={m.san} label="(your prep)" compact prompt autoFocus={false} />)}
       </>
     );
@@ -1559,17 +1557,34 @@ function PrepActions({ game, r, graph, since }: { game: StoredGame; r: PrepResul
   // (On a phone, the studio opens on the explorer: what's played there, to choose your move.)
   const open = async (sans: string[]) => {
     choosePhoneTab('builder', 'explorer');
-    navigate(`repertoire/${await lineTarget(game.userColor, sans)}`, { line: sans.join(' ') });
+    const { id, line } = await gapTarget(game.userColor, sans);
+    navigate(`repertoire/${id}`, { line: line.join(' ') });
   };
   const chapter = !!graph;
+  const stray = graph && strayInPrep(graph, r);
+  const takeOut = async () => {
+    const more = countBelow(graph!, stray!.id) - 1;
+    if (!confirm(`Take ${stray!.san} out of your file${more ? `, and the ${more === 1 ? 'move' : `${more} moves`} only it leads to` : ''}?`)) return;
+    await deleteUnionMove(stray!);
+  };
   return (
     <div className="row" style={{ marginTop: 8 }}>
+      {stray && (
+        <div className="stray-move small">
+          <span>
+            <b className="keep-case">{stray.san}</b> is in your file now, added after this game, so it counts as your prep.
+          </span>
+          <button className="small" onClick={() => void takeOut()}>
+            Take {stray.san} out
+          </button>
+        </div>
+      )}
       {r.kind === 'you-deviated' && r.repId && r.key && graph && (
         <button
           className="small"
           onClick={async () => {
             // A drill (not a review) so a move you never learned is included too; learned ones count as forgotten.
-            await markForgotten(graph.childrenOf(r.key!).filter((m) => m.mine).map((m) => m.id), game.id);
+            await markForgotten(prepThere(graph, r.key!, [r.played]).map((m) => m.id), game.id);
             navigate('train', { rep: r.repId, mode: 'drill', at: r.key, t: String(Date.now()) });
           }}
         >
