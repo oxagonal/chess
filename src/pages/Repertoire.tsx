@@ -41,7 +41,7 @@ import { Board, type Arrow, type SquareLabel } from '../components/Board';
 import { MaterialBalance } from '../components/MaterialBalance';
 import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { MoveIconsChoice } from '../components/PieceIcon';
-import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
+import { choosePhoneTab, chosenPhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { PANE_ICONS } from '../components/paneIcons';
 import { VideoFinder } from '../components/VideoFinder';
 import { SimilarGames } from '../components/SimilarGames';
@@ -91,6 +91,7 @@ import { RepGraph } from '../lib/graph';
 import { opensPicker, orderedChoices, pickerPlace, pickerRows, siblingMove } from '../lib/variationPicker';
 import { VariationPicker } from '../components/VariationPicker';
 import { confetti } from '../components/Confetti';
+import { builderKey } from '../lib/boardKeys';
 import { typingIn } from '../lib/typing';
 import { friendlyError } from '../lib/friendlyError';
 
@@ -477,7 +478,8 @@ export function Builder({
   const touch = useMediaQuery(TOUCH_QUERY) && !phone && layout === 'compact';
   const boardWidth = useBoardWidth();
   const [layoutVersion, setLayoutVersion] = useState(0);
-  const [message, setMessage] = useState<string | null>(null);
+  // What Add line just did, in its place for a moment (see `message`, below).
+  const [said, setMessage] = useState<string | null>(null);
 
   // Re-sync when navigated with a different ?line= (or ?at=)
   const lastInitial = useRef(`${initialLine}@${initialAt ?? ''}`);
@@ -528,6 +530,9 @@ export function Builder({
   }, [graph, saving]);
   const lineInRep = line.map((m) => inChapter(m.fromKey, m.san));
   const missingUpToCursor = line.slice(0, cursor).some((_, i) => !lineInRep[i]);
+  // Play the next move and Add line is back at once: what it said gives way (it kept the button away for 2.5 s,
+  // so adding a line move by move meant waiting after each).
+  const message = missingUpToCursor ? null : said;
 
   const play = async (san: string, add = false) => {
     const r = playSan(pos, san);
@@ -828,8 +833,14 @@ export function Builder({
   // The hole you're on, if you're on one (what the explorer and the moves say about it).
   const holeHere = holes?.list.find((h) => h.sans.join(' ') === hereLine);
   // On a phone the paste panel is over the moves: that tab, when you open it.
+  // (And back to the one you were on once it's closed, unless you've gone to another since.)
   useEffect(() => {
-    if (pasting && phone) choosePhoneTab('builder', 'moves');
+    if (!pasting || !phone) return;
+    const from = chosenPhoneTab('builder');
+    choosePhoneTab('builder', 'moves');
+    return () => {
+      if (from && chosenPhoneTab('builder') === 'moves') choosePhoneTab('builder', from);
+    };
   }, [pasting, phone]);
   // A line pasted from your course: its moves (from the start), then its notes and symbols on them.
   // (`before`: the board's line when you pasted, whose first `p.start` moves come before it.)
@@ -851,10 +862,15 @@ export function Builder({
     return added || noted ? `Added ${plural(added, 'move')}${noted ? `, with notes or symbols on ${noted}` : ''}.` : 'Nothing new: you have all of it.';
   };
 
+  const saidUntil = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(saidUntil.current), []);
   const addLineToRep = async () => {
     const { added } = await saveLine(line.slice(0, cursor));
-    setMessage(`Added ${added} move${added === 1 ? '' : 's'}.`);
-    setTimeout(() => setMessage(null), 2500);
+    // (None: you called it off, or it went into another chapter, which opens. Nothing was added here to speak of.)
+    if (!added) return;
+    clearTimeout(saidUntil.current); // (the last one's time isn't this one's)
+    setMessage(`Added ${plural(added, 'move')}.`);
+    saidUntil.current = setTimeout(() => setMessage(null), 2500);
   };
 
   const removeMove = async (moveId: string, san: string) => {
@@ -906,7 +922,13 @@ export function Builder({
       } else if (e.key === 'Home') setCursor(0);
       else if (e.key === 'End') goTo(display.length);
       else if (e.key === 'x' || e.key === 'X') setFlipped((f) => !f);
-      else return;
+      else {
+        // a: Add line, g: Next gap (its button stops at your goal, and so does its key).
+        const does = builderKey(e, { closed: !!memory || !!asking || !!entering || !!noteTarget, unsaved: missingUpToCursor, gapsLeft: onDone ? 0 : (gapsLeft ?? 0) });
+        if (does === 'add') void addLineToRep();
+        else if (does === 'gap') nextGap();
+        else return;
+      }
       e.preventDefault();
     };
     window.addEventListener('keydown', onKey);
@@ -1129,7 +1151,7 @@ export function Builder({
         <button
           className={`small gap-btn ${answered ? 'primary' : ''}`}
           onClick={nextGap}
-          title={`The next position you'll meet at least ${goalText} and have no answer for${holes?.provisional ? ' (from the last run while the new one finishes)' : ''}`}
+          title={`The next position you'll meet at least ${goalText} and have no answer for (g)${holes?.provisional ? ' (from the last run while the new one finishes)' : ''}`}
         >
           <span>{answered ? 'Next gap →' : 'Next gap'}</span>
           <span className="gap-sub">{gapsLeft} left</span>
@@ -1517,7 +1539,7 @@ export function Builder({
               {message ? (
                 <span className="badge good">{message}</span>
               ) : missingUpToCursor ? (
-                <button className="primary small" onClick={addLineToRep}>
+                <button className="primary small" onClick={addLineToRep} title="Add the moves on the board to the chapter (a)">
                   + Add line
                 </button>
               ) : (
@@ -1795,7 +1817,7 @@ export function Builder({
           (message ? (
             <span className="badge good add-msg">{message}</span>
           ) : missingUpToCursor ? (
-            <button className="primary small add-line-btn" onClick={addLineToRep} title="Add the moves on the board to the chapter">
+            <button className="primary small add-line-btn" onClick={addLineToRep} title="Add the moves on the board to the chapter (a)">
               + Add line
             </button>
           ) : null)}

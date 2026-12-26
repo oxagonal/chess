@@ -220,7 +220,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
 - **Keys** (a computer): the board screens share them, the same key doing the same thing wherever it works: ← →
   step (in the builder → at a branch opens the variation picker: ↑↓ choose, → or Enter play, 1–9 a row, ← or Esc
   close; outside it ↑↓ switch to the other moves from the same position), Home and End go to the ends, x flips the
-  board (builder, game review), Enter goes on (a puzzle's check
+  board (builder, game review), in the builder a adds the line on the board and g goes to the next gap, Enter goes on (a puzzle's check
   and next, training's Continue). **?** anywhere lists them, this screen's first (`src/lib/boardKeys.ts`). Keys
   don't act while you type in a box.
 
