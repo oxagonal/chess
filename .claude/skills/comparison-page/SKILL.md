@@ -47,8 +47,11 @@ page stays light. Use `show-on-real-app` to make them.
 - A `logos` item needs at least `lockupDark` and `markDark`; the light and 16 px versions fall back to them.
 - A figure can be a video (sounds, motion): `"video": "clip.mp4"` with its still as `src`. `"phone": true` keeps a phone-shaped
   picture or video phone-sized.
+- `"side": true` on a figures or choices section puts its pictures side by side on a computer and one under the other on
+  a phone: cut a wide strip into its pictures, or it's too small to read there.
 - `recommended: true` outlines a card or choice in green. Sections can be `"decided": true` (a "decided" badge).
-- More than three headed sections get a row of jump links at the top.
+- More than three headed sections get a row of jump links at the top; `"wrapLinks": true` shows them all at once, for a
+  long report.
 - **The link preview** (the card with a picture when the page's link is texted or posted) is made for every page:
   `build.cjs` draws `thumb.png` (1200×630) from the title and the page's recommended marks, else its first
   screenshot, else Tabiya's mark, and names it in the page's head. To choose what's on it, add

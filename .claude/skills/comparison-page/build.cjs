@@ -51,7 +51,7 @@ ${i.watch ? `<p class="watch">Watch out: ${txt(i.watch)}</p>` : ''}</article>`;
 }
 
 function figures(s) {
-  return s.items.map((f) => {
+  const all = s.items.map((f) => {
     need(f.src);
     const size = f.width ? ` width="${f.width}" height="${f.height}"` : '';
     const cls = `fig${f.narrow ? ' narrow' : ''}${f.phone ? ' phone' : ''}`;
@@ -61,11 +61,12 @@ function figures(s) {
       : `<img src="${attr(f.src)}"${size} alt="${attr(f.alt || f.caption || '')}" loading="lazy">`;
     return `<figure class="${cls}">${pic}${f.caption ? `<figcaption>${txt(f.caption)}</figcaption>` : ''}</figure>`;
   }).join('');
+  return s.side ? `<div class="side">${all}</div>` : all;
 }
 
 function choices(s) {
   return `${s.intro ? `<p>${txt(s.intro)}</p>` : ''}<div class="choices">${s.items.map((c) => `<div class="choice${c.recommended ? ' rec' : ''}"><b>${txt(c.name)}</b>${c.text ? `<p>${txt(c.text)}</p>` : ''}${c.consequence ? `<p class="k">${txt(c.consequence)}</p>` : ''}</div>`).join('')}</div>`
-    + (s.figures ? figures({ items: s.figures }) : '')
+    + (s.figures ? figures({ items: s.figures, side: s.side }) : '')
     + (s.recommendation ? `<div class="rec-line"><b>Recommendation:</b> ${txt(s.recommendation)}</div>` : '');
 }
 
@@ -87,7 +88,7 @@ const sections = spec.sections.map((s) => {
   const id = s.id || slug(s.heading || s.type);
   return { id, heading: s.heading, html: `<section id="${attr(id)}">${s.heading ? `<h2>${txt(s.heading)}${s.decided ? ' <span class="done">decided</span>' : ''}</h2>` : ''}${s.note ? `<p class="note">${txt(s.note)}</p>` : ''}${KINDS[s.type](s)}</section>` };
 });
-const nav = sections.filter((s) => s.heading).length > 3 ? `<nav class="scroll">${sections.filter((s) => s.heading).map((s) => `<a href="#${attr(s.id)}">${esc(s.heading)}</a>`).join('')}</nav>` : '';
+const nav = sections.filter((s) => s.heading).length > 3 ? `<nav class="${spec.wrapLinks ? 'wrap-links' : 'scroll'}">${sections.filter((s) => s.heading).map((s) => `<a href="#${attr(s.id)}">${esc(s.heading)}</a>`).join('')}</nav>` : '';
 if (!spec.title || !spec.search) throw new Error('The spec needs "title" and "search" (the claude:search text: 2 to 4 plain sentences on what the page is).');
 
 const html = `<!DOCTYPE html>
@@ -111,8 +112,9 @@ h2{font-size:clamp(23px,3.2vw,29px);line-height:1.15;margin:42px 0 10px;letter-s
 p{max-width:74ch;margin:0 0 12px}
 .note{color:var(--muted);font-size:15px}
 .small{font-size:14px;color:var(--muted)}
+.wrap-links{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0 14px;border-bottom:1px solid var(--line)}
 .scroll{overflow-x:auto;display:flex;gap:8px;padding:10px 0;position:sticky;top:0;background:var(--bg);z-index:2;border-bottom:1px solid var(--line)}
-.scroll a{flex:none;font-size:14px;text-decoration:none;padding:6px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink)}
+.scroll a,.wrap-links a{flex:none;font-size:14px;text-decoration:none;padding:6px 10px;border:1px solid var(--line);border-radius:8px;color:var(--ink)}
 @media(max-width:900px){.scroll{position:static}}
 .rules{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 .rule,.card,.choice{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
@@ -154,6 +156,7 @@ ul{max-width:74ch;padding-left:20px}
 .fig{margin:14px 0 18px}
 .fig.narrow{max-width:620px}
 .fig.phone{max-width:320px}
+.side{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 16px;align-items:start}
 .fig img,.fig video{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);background:#111}
 figcaption{font-size:14px;color:var(--muted);margin-top:6px;max-width:84ch}
 .done{display:inline-block;font-size:13px;font-weight:600;color:var(--green);border:1px solid var(--green);border-radius:99px;padding:1px 9px;margin-left:6px;vertical-align:middle}
