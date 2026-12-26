@@ -508,6 +508,27 @@ export async function analyseInBackground(key: string, depth: number, multiPv: n
   }
 }
 
+/** The Engine box's extra row (the move people play most) has a Stockfish of its own: it goes as deep as the lines do, beside them. */
+const moveEngine = new Stockfish();
+
+/** One move of a position, searched to `depth` or for `ms`, whichever comes first: what it comes to, or undefined if stopped. */
+export async function searchMove(key: string, uci: string, depth: number, ms: number, onUpdate: (line: EngineLine) => void): Promise<EngineLine | undefined> {
+  try {
+    const lines = await new Promise<EngineLine[]>(
+      (resolve) =>
+        void moveEngine
+          .analyse({ fen: `${key} 0 1`, multiPv: 1, depth, movetime: ms, searchMoves: [uci], onUpdate: (l) => l[0] && onUpdate(l[0]), resolve })
+          .catch(() => resolve([])),
+    );
+    return lines[0];
+  } finally {
+    moveEngine.releaseWhenIdle(30_000);
+  }
+}
+
+/** Stop searchMove's search. */
+export const stopSearchMove = () => moveEngine.stop();
+
 async function searchOnce(
   sf: Stockfish,
   key: string,

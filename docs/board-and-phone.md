@@ -153,9 +153,12 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   makes, so it says what you'll face once the explorer has no more games.
   - Beside each of Stockfish's lines, how many of 100 such players play its first move.
   - One more line under them, marked with two people: the move they play most that Stockfish doesn't list, from 5 in
-    100 on, with Stockfish's line after it and its evaluation (a search of its own to depth 14, once the others are
-    at 14). That's often the mistake worth knowing how to punish. With nothing to add it says the moves people play
-    are above; the row stays, so the board under it doesn't move.
+    100 on, with Stockfish's line after it and its evaluation. That's often the mistake worth knowing how to punish.
+    It's searched on its own, as deep as the lines above it (a Stockfish of its own, so neither they nor a computer
+    review wait for it). Until it's that deep, an evaluation that says it's better than a listed line shows as "…":
+    Stockfish has looked deeper and put it below them. Once it is, the row goes where its evaluation puts it, the top
+    included (`src/lib/alsoLine.ts`). With nothing to add it says the moves people play are above; the row stays, so
+    the board under it doesn't move.
   - Every line and evaluation is Stockfish's: Maia only says how often a move is played, and the bar beside the board
     and the verdicts on your moves never use it. In a review, while Stockfish's lines are hidden, so is this.
   - **Players rated**, in ⚙: *Like you* is your rating in Settings, as a Lichess one; or pick any from 600 to 2600.

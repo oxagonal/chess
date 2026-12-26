@@ -2,24 +2,23 @@ import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent as 
 import { createPortal } from 'react-dom';
 import type { Position } from 'chessops/chess';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
-import { moveNumberPrefix, playUci, posFromFen, type Color } from '../lib/chess';
+import { ALSO_FROM_DEPTH, placeAlso } from '../lib/alsoLine';
+import { moveNumberPrefix, playUci, posFromFen, turnOfKey, type Color } from '../lib/chess';
+import { depthOf } from '../lib/keptLines';
 import { boardInView, cameTo } from '../lib/boardPeek';
 import { MiniBoard } from './MiniBoard';
 import { useBoardPeek } from './useBoardPeek';
-import { analyseInBackground, analysePosition, formatEval, keptAnalysis, winChance, type AnalysisStatus, type EngineLine } from '../services/engine';
+import { analysePosition, evalScore, formatEval, keptAnalysis, winChance, type AnalysisStatus, type EngineLine } from '../services/engine';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { SideEvalBar } from './PhoneStudio';
 import { PANE_ICONS } from './paneIcons';
+import { useAlsoLine } from './useAlsoLine';
 import { useHumanMoves } from './useHumanMoves';
 import { MAIA_RATINGS, shareText, yourMaiaRating } from '../lib/maia';
 import { MAIA_BYTES } from '../services/maia';
 
 /** A move people play that Stockfish doesn't list gets a line from this share on. */
 const ALSO_FROM = 0.05;
-/** How deep that line is searched, and how deep Stockfish's own go before one is looked for (they still change). */
-const ALSO_DEPTH = 14;
-/** The search for it waits this long after a move, so stepping through a line doesn't start one per position. */
-const ALSO_WAIT_MS = 300;
 
 const MAIA_MB = `${(MAIA_BYTES / 1e6).toFixed(1)} MB`;
 const MAIA_ABOUT = `How many of 100 players of a rating play each move here, by Maia, a neural network that learned from Lichess games: what people play, not what's best. ${MAIA_MB}, downloaded once.`;
@@ -255,25 +254,22 @@ export function EnginePanel({
     return m ? shareText(m.share) : '';
   };
   // The move people play most that Stockfish doesn't list, as one more line, searched on its own once Stockfish's are
-  // in. Its row is there whenever Maia's on, so the box keeps its height.
-  const settled = !over && !hidden && !!lines.length && !!status && (status.done || status.depth >= ALSO_DEPTH);
-  const listed = new Set(settled ? lines.slice(0, lineCount).map((l) => stepsOf(fenKey, l.moves)[0]?.san) : []);
+  // in, as deep as they are. Its row is there whenever Maia's on, so the box keeps its height.
+  const settled = !over && !hidden && !!lines.length && !!status && (status.done || status.depth >= ALSO_FROM_DEPTH);
+  const top = lines.slice(0, lineCount);
+  const listed = new Set(settled ? top.map((l) => stepsOf(fenKey, l.moves)[0]?.san) : []);
   const also = settled ? human.moves?.find((m) => m.share >= ALSO_FROM && !listed.has(m.san)) : undefined;
-  const alsoId = also && `${fenKey}|${also.uci}`;
-  const [alsoFound, setAlsoFound] = useState<{ id: string; line: EngineLine }>();
-  useEffect(() => {
-    if (!alsoId || !also) return;
-    let live = true;
-    const put = (l: EngineLine[]) => live && l[0]?.moves.length && setAlsoFound({ id: alsoId, line: l[0] });
-    const t = setTimeout(() => void analyseInBackground(fenKey, ALSO_DEPTH, 1, [also.uci], put).then(put, () => undefined), ALSO_WAIT_MS);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [alsoId]);
-  const alsoLine = alsoFound && alsoFound.id === alsoId ? alsoFound.line : undefined;
-  const alsoTitle = `The move people play most that Stockfish doesn't list (Maia, players rated ${human.rating}). The line and its evaluation are Stockfish's.`;
+  const { line: alsoLine, over: alsoOver } = useAlsoLine(fenKey, also?.uci, depthOf(top));
+  // Under the lines, or among them where its evaluation puts it (once it's been searched as deep as they have).
+  const place = alsoLine && placeAlso(top.map((l) => ({ score: evalScore(l.eval), depth: l.eval.depth })), { score: evalScore(alsoLine.eval), depth: alsoLine.eval.depth }, turnOfKey(fenKey));
+  const alsoRow = place && place.at < top.length ? place.at : lineCount;
+  const alsoTitle = `The move people play most that Stockfish doesn't list (Maia, players rated ${human.rating}). ${
+    !alsoLine || place?.sure
+      ? `The line and its evaluation are Stockfish's${alsoLine ? `, at depth ${alsoLine.eval.depth}` : ''}.`
+      : alsoOver
+        ? `Stockfish's deeper lines put it below the ones listed; on its own it was only searched to depth ${alsoLine.eval.depth}.`
+        : 'Its evaluation shows once Stockfish has searched it as deep as the lines.'
+  }`;
   // Without one: getting Maia, or why there isn't one.
   const { state } = human;
   const maiaNote =
@@ -298,12 +294,12 @@ export function EnginePanel({
   const linesList = on && (
     <div className="engine-lines">
       {Array.from({ length: lineCount + (maiaOn ? 1 : 0) }, (_, i) => {
-        const people = i === lineCount;
-        const l = over || hidden ? undefined : people ? alsoLine : lines[i];
+        const people = maiaOn && i === alsoRow;
+        const l = over || hidden ? undefined : people ? alsoLine : lines[i > alsoRow ? i - 1 : i];
         if (people && !l)
           return also ? (
-            <button key={i} className="engine-line people" title={alsoTitle} onClick={() => onPlay?.(also.san)} aria-label={onPlay ? `Play ${also.san}` : undefined}>
-              <span className="engine-line-eval">{'\u00a0'}</span>
+            <button key="people" className="engine-line people" title={alsoTitle} onClick={() => onPlay?.(also.san)} aria-label={onPlay ? `Play ${also.san}` : undefined}>
+              <span className="engine-line-eval">…</span>
               <span className="engine-line-share">{shareText(also.share)}</span>
               <span className="engine-line-who">{PANE_ICONS.maia}</span>
               <span className="engine-line-moves">
@@ -311,7 +307,7 @@ export function EnginePanel({
               </span>
             </button>
           ) : (
-            <div key={i} className="engine-line empty" aria-hidden={maiaNote ? undefined : true}>
+            <div key="people" className="engine-line empty" aria-hidden={maiaNote ? undefined : true}>
               <span className="engine-line-eval engine-line-who">{maiaNote && PANE_ICONS.maia}</span>
               <span className="engine-line-moves">{maiaNote ?? '\u00a0'}</span>
             </div>
@@ -326,8 +322,12 @@ export function EnginePanel({
         const line = stepsOf(fenKey, l.moves);
         const sans = line.map((s) => s.san);
         return (
-          <button key={i} className={`engine-line ${people ? 'people' : ''}`} title={people ? alsoTitle : undefined} onClick={() => sans[0] && onPlay?.(sans[0])} aria-label={onPlay && sans[0] ? `Play ${sans[0]}` : undefined}>
-            <span className={`engine-line-eval ${(l.eval.mate ?? l.eval.cp ?? 0) < 0 ? 'black' : 'white'}`}>{formatEval(l.eval)}</span>
+          <button key={people ? 'people' : i > alsoRow ? i - 1 : i} className={`engine-line ${people ? 'people' : ''}`} title={people ? alsoTitle : undefined} onClick={() => sans[0] && onPlay?.(sans[0])} aria-label={onPlay && sans[0] ? `Play ${sans[0]}` : undefined}>
+            {people && !place?.sure ? (
+              <span className="engine-line-eval">{alsoOver ? '–' : '…'}</span>
+            ) : (
+              <span className={`engine-line-eval ${(l.eval.mate ?? l.eval.cp ?? 0) < 0 ? 'black' : 'white'}`}>{formatEval(l.eval)}</span>
+            )}
             {maiaOn && (
               <span className="engine-line-share" title={people ? undefined : `How many of 100 players rated ${human.rating} play ${sans[0]} here (Maia)`}>
                 {shareOf(sans[0])}

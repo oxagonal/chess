@@ -65,6 +65,8 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Maia is an option in the Engine tab, off until turned on** ("building everything into an engine tab that has the option
   to show maia or not show maia"; first it was a tab of its own): shares beside Stockfish's lines and one more line for
   the top human move they leave out. Every evaluation stays Stockfish's, and nothing of Maia is teal ("don't like the teal").
+  That line is searched as deep as the rest, and goes where its evaluation puts it ("shouldn't we have it at the top?").
+  Evaluations shown side by side come from searches about as deep as each other.
 - **A threat is shown by passing** (`--`, as ChessBase writes it; `p` in a review): "so i can show the mate instead of
   making a random move in between". Only in lines tried in a game, never in the repertoire.
 - **Words in a box are read from the move the box is about**: the idea of a sealed move from after that move, "Why is Rc2
