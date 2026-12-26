@@ -45,6 +45,8 @@ branch: Cloudflare deploys every push to it.
   phone check with a stylesheet injected; `VITE_CACHE_DIR=<dir>` gives a dev server its own cache, so several can run.
 - To put options in front of the owner (logo boards, before/after pairs, choices with a recommendation), use the
   `comparison-page` skill (.claude/skills/comparison-page/): a spec in, a checked page out, made a private artifact.
+- For a small drawing or a mark (an object in a card, an icon, a logo), use the `small-drawings` skill
+  (.claude/skills/small-drawings/): how the signed envelope was made, and what makes a drawing look AI-made.
 - Before any change to how the app looks or works on screen (a box, a button, a layout, a new step, what opens by
   itself), read the `ui-ux` skill (.claude/skills/ui-ux/): the owner's decisions, the tokens and parts, the checks.
 - Stand-ins (dev server only, src/dev/): made-up answers for the network data local testing can't reach. Open the
