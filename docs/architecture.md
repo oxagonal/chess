@@ -315,11 +315,12 @@ node scripts/speed.cjs rest --dir <dir>/prof --json <dir>/clicks.json --part 1/3
 node scripts/speed.cjs again --dir <dir>/prof --json <dir>/clicks.json --why   (the slow ones again, with what changed when)
 ```
 
-Run it with nothing else going, one size at a time (`--sizes phone`) for numbers to quote. In December 2026 every button it can press answers in under 100 ms (the median 16); what still
-moves after that is numbers arriving from the network, the engine, and animations. Two things were slow. Opening Games,
-100 times each: 93 ms instead of 528 on a computer, 79 instead of 498 on a phone. And the first tap on the explorer's My
-games: 16 ms instead of 152, now that your games are counted once for everything on screen, ten milliseconds at a time,
-half a second after an explorer opens (`src/db/yourIndex.ts`).
+Run it with nothing else going, one size at a time (`--sizes phone`) for numbers to quote. In December 2026 it pressed
+760 of 803 buttons (the rest need a state it doesn't get back to); none takes over 100 ms to answer, and half take 16 or
+less. What still moves after that is numbers arriving from the network, the engine, and animations. Two things were slow.
+Opening Games, 100 times each: 93 ms instead of 528 on a computer, 79 instead of 498 on a phone. And the first tap on the
+explorer's My games: 16 ms instead of 152, now that your games are counted once for everything on screen, ten milliseconds
+at a time, half a second after an explorer opens (`src/db/yourIndex.ts`).
 
 The builder reads a chapter's or a scope's moves (and the plans, and the explorer's usual moves) from the one shared
 read of all moves (`movesByChapter` in `src/db/live.ts`), not with live queries of its own: a live query through an

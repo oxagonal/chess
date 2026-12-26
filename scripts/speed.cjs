@@ -108,7 +108,8 @@ const settle = (page, quiet = 250, max = 4000) => page.evaluate(([quiet, max]) =
 const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
 /** The views of a size: [the steps from one that opens its own page, up to it]. */
 function listOf(size, s, every = false) {
-  const all = [...ROUTES.map((r) => ({ name: `#/${r}`, go: r })), ...more(s).filter((v) => !v.only || v.only === size), ...views(s).filter((v) => !v.typing && (size === 'phone' || !phoneOnly(v)))];
+  const all = [...ROUTES.map((r) => ({ name: `#/${r}`, go: r })), ...more(s).filter((v) => !v.only || v.only === size), ...views(s).filter((v) => !v.typing && (size === 'phone' || !phoneOnly(v))),
+    { name: 'a chapter’s page: Coverage', go: `repertoire?scope=${encodeURIComponent(s.chapters.caro)}&view=coverage`, expect: 'button:text-is("Re-run Coverage")' }];
   const out = [];
   let steps = [];
   for (const v of all) {
@@ -149,8 +150,9 @@ async function openView(page, v, timed) {
 
 /** One press of the button with that name on the view as it stands: its times, or why not. */
 async function press(page, size, sig) {
-  const all = await page.evaluate(pressables);
-  const b = all.find((x) => x.sig === sig);
+  // (A game that plays itself up to its question takes a moment to show the buttons.)
+  let b;
+  for (let i = 0; i < 12 && !b; i++) { if (i) await page.waitForTimeout(250); b = (await page.evaluate(pressables)).find((x) => x.sig === sig); }
   if (!b) return { gone: true };
   const el = page.locator(`[data-speed="${b.i}"]`).first();
   // (In a fold that's closed: opened first.)
