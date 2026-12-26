@@ -11,6 +11,9 @@ colors in `scripts/gen-tokens.mjs`, scales in `scripts/style-scales.mjs`, the ru
 
 ## The owner's decisions (rules, with why)
 
+Keep this list current: when the owner decides something about how the app looks or works, add it here (with why, in
+their words if short) in the same commit as the change. A question they haven't answered isn't a decision.
+
 - **Less taps.** Count them; the common path is what matters (Settings → Data → What you use shows it).
 - **One green button per screen**, for that screen's next step, **white text on the green** (never dark on green).
   Green that means several things stops meaning "next". A row's button in a list is plain; in the studio a panel's
@@ -26,6 +29,12 @@ colors in `scripts/gen-tokens.mjs`, scales in `scripts/style-scales.mjs`, the ru
 - **Plain words**: say what happens ("Check my line"), no jargon, few em dashes, American spelling.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make
   me learn"); in a review Stockfish stays hidden until they've answered. Stockfish opens by itself where it does today.
+- **Several first moves written on a puzzle: they choose which one is their answer** ("make me choose which one i think
+  is right"), so they can keep the moves they dropped. It asks whenever there are several, so it never hints.
+- **After a better move on their own slip, they look for what the other side had** (their tactic), not scored.
+- **What they reach for first is where it goes**: right-clicking the last move of a line in a note adds that line ("my
+  first instinct was to right click … and try to find an add line button"). A move a note only mentions is an idea, not
+  a line, and is never added.
 
 ## UI: what to reach for, in this order
 

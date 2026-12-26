@@ -43,6 +43,12 @@ node .claude/skills/show-on-real-app/harness.cjs --port <port> --out <scratch>/s
 - `--fresh` uses an empty profile, for a new user's first visit.
 - `measure.json` has, per shot, the board's top and width, whether the page scrolls sideways, and page errors.
 
+**Many small options** (a color, a shape, one mark on the board): don't run the harness once per option. Open the page
+once with Playwright, swap one `<style id="opt">` between shots, and clip to the part that changes; 16 options at two
+sizes took under half a minute. Put shape and color on two axes in one grid (a row per shape, a column per color), show
+two or three finalists on whole screens, and measure a color next to what it sits on, not alone: a half-transparent
+green over tan squares had turned olive.
+
 Look at every shot before reporting (contact sheets help), and fix what looks off.
 
 ## 3. The phone check with your change
