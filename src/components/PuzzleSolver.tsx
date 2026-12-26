@@ -12,7 +12,7 @@ import { BoardControls, StepButtons } from './BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
 import { compactLine, illegalForTheKing, isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Color } from '../lib/chess';
 import { updateSettings, useSettings } from '../db/settings';
-import { gradeWritten, MoveTree, restoreTree, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
+import { gradeWritten, lastWritten, MoveTree, restoreTree, rewriteLast, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
 import { judgeMove, type LichessPuzzle } from '../lib/puzzle';
 import { trailStep } from '../lib/lineTrail';
 import { formatEvalShort, type Score } from '../lib/review';
@@ -86,7 +86,7 @@ function HowToLine({ side, lead }: { side: string; lead?: ReactNode }) {
       {open && (
         <div className="small how-to-more">
           Tap or drag each move as things stand in your line: the board stays on the puzzle. Write your moves and their best replies until the
-          outcome is clear; other replies are optional. Nothing is checked until you say so.
+          outcome is clear; other replies are optional. A slip: tap that piece again, then where it goes instead. Nothing is checked until you say so.
         </div>
       )}
     </>
@@ -626,8 +626,14 @@ export function PuzzleSolver({
 
   /* ---- writing without moving the pieces ---- */
   const blind = mode === 'write' && phase === 'solve' && tree.isUnder(cursor, startId);
+  // The move you wrote last, put right without Take back: tap (or drag) its piece again on the square it moved
+  // from, then where it goes instead. (Nothing is checked, and only a slip's extra press is saved.)
+  const last = blind ? lastWritten(tree, cursor) : undefined;
+  const correcting = (from: string) => !!last && from === last.from;
+  /** The position a move from this square is made in: your line's, or the one before the move you're putting right. */
+  const posFor = (from: string) => (correcting(from) ? last!.before.pos : node.pos);
   const write = (uci: string) => {
-    const id = tree.add(cursor, uci, 'mine');
+    const id = correcting(uci.slice(0, 2)) ? rewriteLast(tree, cursor, uci) : tree.add(cursor, uci, 'mine');
     if (id) {
       setCursor(id);
       bump();
@@ -636,9 +642,10 @@ export function PuzzleSolver({
   const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
   /** A move from one square to another, as things stand in your line (false: not legal there). */
   const tryMove = (from: string, to: string): boolean => {
-    const pos = node.pos;
+    const pos = posFor(from);
     if (!legalDests(pos).get(from)?.includes(to)) return false;
     setPicked(undefined);
+    setInfo(undefined);
     if (isPromotion(pos, from, to)) setPromoAsk({ from, to });
     else write(from + to);
     return true;
@@ -648,7 +655,7 @@ export function PuzzleSolver({
    * the king in check, or the king is in check), never which piece pins or checks: finding that is the point.
    */
   const notLegal = (from: string, to: string) => {
-    const pos = node.pos;
+    const pos = posFor(from);
     const why = illegalForTheKing(pos, from, to);
     const side = sideName(pos.turn);
     return why === 'exposes'
@@ -667,9 +674,15 @@ export function PuzzleSolver({
     setNotice(undefined);
     const pos = node.pos;
     const dests = legalDests(pos);
+    setInfo(undefined);
     if (picked && sq === picked) return setPicked(undefined);
     if (picked && tryMove(picked, sq)) return;
     if (dests.has(sq)) return setPicked(sq);
+    if (!picked && correcting(sq)) {
+      setPicked(sq);
+      setInfo(`Changing ${moveNumberPrefix(last!.before.ply, true)}${node.san}: tap where the piece goes instead.`);
+      return;
+    }
     setNotice(
       picked
         ? notLegal(picked, sq)
@@ -951,7 +964,7 @@ export function PuzzleSolver({
         blind && promoAsk
           ? {
               square: promoAsk.to,
-              color: node.pos.turn,
+              color: posFor(promoAsk.from).turn,
               onChoose: (r) => (setPromoAsk(undefined), write(promoAsk.from + promoAsk.to + r)),
               onCancel: () => setPromoAsk(undefined),
             }
@@ -1050,12 +1063,12 @@ export function PuzzleSolver({
     </button>
   );
   const replayBtn = phase === 'done' && won === false && relearn === 'todo' && (
-    <button className="primary" onClick={startRelearn} title="You play your moves, their replies come by themselves — doing it sticks better than watching">
+    <button className="primary" onClick={startRelearn} title="You play your moves, their replies come by themselves — doing it sticks better than watching (Enter)">
       Replay the solution
     </button>
   );
   const nextBtn = phase === 'done' && (
-    <button className="primary" onClick={onNext} disabled={locked} title={locked ? 'Replay the solution first' : undefined}>
+    <button className="primary" onClick={onNext} disabled={locked} title={locked ? 'Replay the solution first' : 'Enter'}>
       {nextLabel}
     </button>
   );

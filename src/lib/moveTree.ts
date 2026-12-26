@@ -177,6 +177,28 @@ export function sameAnswer(tree: MoveTree, answerId: string, scope: 'piece' | 'a
   return { added, skipped };
 }
 
+/**
+ * The move you wrote last, while nothing is written after it: the square its piece came from and the position it
+ * was made in. That square is empty in your line, so no reply starts there: a tap on it (where the still board
+ * mostly still shows the piece) can only mean putting the move right (rewriteLast).
+ */
+export function lastWritten(tree: MoveTree, id: string): { from: string; before: TreeNode } | undefined {
+  const n = tree.get(id);
+  if (!n.parent || n.children.length || !n.tags.includes('mine')) return undefined;
+  return { from: n.uci.slice(0, 2), before: tree.get(n.parent) };
+}
+
+/** Another move in place of the one you wrote last (its place among your branches too). Undefined if it isn't legal there. */
+export function rewriteLast(tree: MoveTree, id: string, uci: string): string | undefined {
+  const last = lastWritten(tree, id);
+  const next = last && tree.add(last.before.id, uci, 'mine');
+  if (!last || !next || next === id) return next;
+  const kids = last.before.children.filter((c) => c !== next);
+  last.before.children = kids.map((c) => (c === id ? next : c));
+  tree.nodes.delete(id);
+  return next;
+}
+
 export interface WrittenGrade {
   /** Your written lines contain the solution: every move of yours right, their best defense considered. */
   win: boolean;
