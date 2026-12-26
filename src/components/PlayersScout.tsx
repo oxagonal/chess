@@ -310,14 +310,14 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
         </button>
         <MoreMenu label="Player actions">
           <button onClick={() => setEditing('new')}>Add a player…</button>
-          {p && <button onClick={() => setEditing(p)}>Edit {p.name}…</button>}
+          {p && <button data-count="Edit a player" onClick={() => setEditing(p)}>Edit {p.name}…</button>}
           {p && hasSources(p) && (
             <button disabled={busy} onClick={() => downloadPlayerGames(p.id, { again: true })}>
               Download new games
             </button>
           )}
           {p && (
-            <button className="danger" onClick={() => confirm(`Remove ${p.name}?`) && deletePlayer(p.id)}>
+            <button className="danger" data-count="Remove a player" onClick={() => confirm(`Remove ${p.name}?`) && deletePlayer(p.id)}>
               Remove {p.name}
             </button>
           )}
@@ -392,7 +392,7 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
           <ul className="steps">
             <li>
               the over-the-board games database (13 million games) —{' '}
-              <button className="linklike" onClick={() => setEditing(p)}>
+              <button className="linklike" data-count="Find a player" onClick={() => setEditing(p)}>
                 find {p.name}
               </button>
             </li>
@@ -492,7 +492,7 @@ function PlayerEditor({ player, onDone }: { player?: Player; onDone: (saved?: Pl
               {match.suggestions.map((sug, i) => (
                 <span key={sug.name}>
                   {i > 0 && ', '}
-                  <button className="linklike" onClick={() => setName(sug.name)}>
+                  <button className="linklike" data-count="Use a name you played" onClick={() => setName(sug.name)}>
                     {sug.name}
                   </button>{' '}
                   ({sug.games})

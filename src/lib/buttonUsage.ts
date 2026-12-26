@@ -2,14 +2,24 @@
  * Which buttons you press, and which you're shown but never press (Settings → Data → What you use): counted on
  * each device as you use the app, kept a day at a time for the last 60 days. A button is known by the page it's
  * on and its words, with numbers folded to # ("Review 7" and "Review 12" are one button) and anything after
- * "vs " cut (an opponent's name). Only page names, button words and counts: nothing else goes in.
+ * "vs " or "against " cut (an opponent's name). A button whose words hold a name says what to count it as instead
+ * (`data-count="Edit a player"`). Only page names, button words and counts: nothing else goes in.
+ *
+ * Shown: the visits to a page on which the button was really on screen, however late it appeared. Names are folded
+ * again when read (`foldWords`), so counts kept under a button's older names add up without rewriting them.
  */
 
 export const BUTTON_DAYS = 60;
 const DAY = 86_400_000;
 
-/** One day's counts: a button (`page|words`) → [times shown, times pressed]. */
-export type DayCounts = Record<string, [number, number]>;
+/**
+ * One button's counts: [times shown, times pressed], then how many of those were on a phone's layout [shown, pressed]
+ * and on a computer's [shown, pressed]. Zeros at the end are left off, and counts from before the two were told apart
+ * have only the first two; an older version adds to those and leaves the rest alone, so the totals always hold.
+ */
+export type Count = number[];
+/** One day's counts: a button (`page|words`) → its counts. */
+export type DayCounts = Record<string, Count>;
 /** A device's counts, by day (`YYYY-MM-DD`, local). */
 export type ButtonCounts = Record<string, DayCounts>;
 
@@ -44,30 +54,89 @@ const PAGE_NAMES: Record<string, string> = {
 };
 export const pageLabel = (page: string) => PAGE_NAMES[page] ?? page.replace(/[^a-z0-9/…-]/gi, '').slice(0, 30);
 
+/** Signs around a button's words that aren't part of its name: arrows, ticks, crosses, triangles, icons. */
+const SIGNS = '\\s·•|×\\u2039\\u203a\\u2190-\\u21ff\\u2300-\\u23ff\\u2500-\\u27bf\\u2b00-\\u2bff\\ufe0f\\u{1f300}-\\u{1faff}';
+const EDGES = new RegExp(`^[${SIGNS}]+|[${SIGNS}]+$`, 'gu');
+const LETTER = /\p{L}/u;
+
+/** A move with its numbers folded: "e#", "Nf#", "Rxd#", "O-O", "e#=Q+". */
+const MOVE = /^(?:[KQRBN\u2654-\u265f]?[a-h]?#?x?[a-h]#(?:=[QRBN\u2654-\u265f])?|O-O(?:-O)?)[^\p{L}]*$/u;
+/** Whether a button's words are only moves ("c#", "# Nf#", "+#.# e# e#"): a move on the page, not a button of the app. */
+export function onlyMoves(words: string): boolean {
+  // ("# in #": how often it's reached, beside a line on Home.)
+  const parts = words.replace(/# in #/g, '#').replace(/#(?:\.+|…)/g, '# ').split(/\s+/).filter(Boolean);
+  // (Cut at 40 characters: the last part may be half a move.)
+  if (parts.length > 1 && words.endsWith('…')) parts.pop();
+  return parts.some((p) => MOVE.test(p)) && parts.every((p) => MOVE.test(p) || !LETTER.test(p) || /^[+−-]?M#$/.test(p));
+}
+
+/** One button, several names: what it's called on a phone, with its count, once you've answered… → the one it's counted under. */
+const SAME: [RegExp, string][] = [
+  [/^Next gap\b.*$/, 'Next gap'],
+  [/^\+? ?Add line(?::.*)?$/, 'Add line'],
+  [/^Take back this move and what follows.*$/, 'Take back'],
+  [/^Check your line\b.*$/, 'Check my line'],
+];
+/** Pages with a player's name on some buttons (the explorer's Players), kept from before those were left out. */
+const PLAYER_PAGES = /^(?:repertoire\/…|explorer)$/;
+
+/** A button's counted name, the same for each of its variants; '' to leave it out (it's a move). */
+export function foldWords(words: string, page = ''): string {
+  if (!LETTER.test(words)) return words;
+  if (onlyMoves(words)) return '';
+  let t = words.replace(EDGES, '');
+  // How many are left isn't its name: "Show more (# left)", "Next gap → # left".
+  t = t.replace(/[\s,·(→-]+#k? left\)?$/, '') || t;
+  for (const [re, name] of SAME) if (re.test(t)) return name;
+  if (t === 'Check' && page === 'puzzles') return 'Check my line';
+  if (t.startsWith('Play ') && onlyMoves(t.slice(5))) return 'Play a move';
+  if (PLAYER_PAGES.test(page)) t = t.replace(/^(Edit(?=.*…$)|Remove|find) (?!this |the |a |from |vs ).+$/, '$1 …');
+  return t;
+}
+
 /** A button's words, as counted: numbers as #, an opponent's name cut, at most 40 characters; '' to leave it out. */
-export function buttonWords(text: string): string {
+export function buttonWords(text: string, page = ''): string {
   const raw = text.replace(/\s+/g, ' ').trim();
-  let t = raw.replace(/\bvs\.? .*$/i, 'vs …');
+  let t = raw.replace(/\b(vs|versus|against(?! (?:Stockfish|the|your|a|an|it)\b))\b\.? .*$/i, '$1 …');
   t = t.replace(/[0-9]+([.,:][0-9]+)*/g, '#');
-  t = t.replace(/^[\s→←›‹▾▸✓✕×·•|]+|[\s→←›‹▾▸·•|]+$/g, '');
   // (A button that's only a sign, like ‹ or ⋯, is known by it; numbers alone, like a clock, are left out.)
-  if (!/[a-z]/i.test(t)) return /^[^0-9#]{1,3}$/.test(raw) ? raw : '';
+  if (!LETTER.test(t)) return /^[^0-9#]{1,3}$/.test(raw) ? raw : '';
+  t = foldWords(t, page);
   return t.length > 40 ? `${t.slice(0, 39)}…` : t;
 }
+
+/** The keys worth counting, by the name they're counted under: the ones that do what a button does (← → step, x flips). */
+const KEYS: Record<string, string> = {
+  ArrowLeft: 'Left',
+  ArrowRight: 'Right',
+  ArrowUp: 'Up',
+  ArrowDown: 'Down',
+  Home: 'Home',
+  End: 'End',
+  Backspace: 'Backspace',
+  Enter: 'Enter',
+  x: 'x',
+};
+/** What a key is counted as ("Key Home"), or undefined for any other key: those are never looked at further. */
+export const keyWords = (key: string): string | undefined => (Object.hasOwn(KEYS, key) ? `Key ${KEYS[key]}` : undefined);
 
 export const dayKey = (t: number) => {
   const d = new Date(t);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+function addTo(cur: Count, add: Count) {
+  add.forEach((n, i) => {
+    if (!n) return;
+    while (cur.length <= i) cur.push(0);
+    cur[i] += n;
+  });
+}
+
 /** Adds to a device's counts (in place), and drops days older than BUTTON_DAYS. */
 export function addCounts(into: ButtonCounts, day: string, add: DayCounts, now: number): ButtonCounts {
   const today = (into[day] ??= {});
-  for (const [k, [seen, pressed]] of Object.entries(add)) {
-    const cur = (today[k] ??= [0, 0]);
-    cur[0] += seen;
-    cur[1] += pressed;
-  }
+  for (const [k, counts] of Object.entries(add)) addTo((today[k] ??= [0, 0]), counts);
   const oldest = dayKey(now - BUTTON_DAYS * DAY);
   for (const d of Object.keys(into)) if (d < oldest) delete into[d];
   return into;
@@ -78,27 +147,50 @@ export interface ButtonRow {
   words: string;
   seen: number;
   pressed: number;
+  /** Of those, on a phone's layout and on a computer's: [shown, pressed] (none: from before they were told apart). */
+  phone?: [number, number];
+  computer?: [number, number];
 }
 
-/** Every device's counts for the last `days` days, added up, the most pressed first. */
+/** Every device's counts for the last `days` days, added up under each button's one name, the most pressed first. */
 export function buttonRows(devices: readonly ButtonCounts[], now: number, days = 30): ButtonRow[] {
   const oldest = dayKey(now - days * DAY);
-  const sum = new Map<string, [number, number]>();
+  const sum = new Map<string, Count>();
   for (const dev of devices)
     for (const [day, counts] of Object.entries(dev)) {
       if (day < oldest) continue;
-      for (const [k, [seen, pressed]] of Object.entries(counts)) {
-        const cur = sum.get(k) ?? [0, 0];
-        sum.set(k, [cur[0] + seen, cur[1] + pressed]);
+      for (const [k, count] of Object.entries(counts)) {
+        const i = k.indexOf('|');
+        const page = k.slice(0, i);
+        const words = foldWords(k.slice(i + 1), page);
+        if (!words) continue;
+        const key = `${page}|${words}`;
+        let cur = sum.get(key);
+        if (!cur) sum.set(key, (cur = [0, 0]));
+        addTo(cur, count);
       }
     }
   return [...sum.entries()]
-    .map(([k, [seen, pressed]]) => {
+    .map(([k, [seen, pressed, phoneSeen = 0, phonePressed = 0, computerSeen = 0, computerPressed = 0]]) => {
       const i = k.indexOf('|');
-      return { page: k.slice(0, i), words: k.slice(i + 1), seen, pressed };
+      const row: ButtonRow = { page: k.slice(0, i), words: k.slice(i + 1), seen, pressed };
+      if (phoneSeen || phonePressed) row.phone = [phoneSeen, phonePressed];
+      if (computerSeen || computerPressed) row.computer = [computerSeen, computerPressed];
+      return row;
     })
     .sort((a, b) => b.pressed - a.pressed || b.seen - a.seen);
 }
+
+/** Where it was shown, for a line of the text: " (phone 3 of 12, computer 0 of 5)"; '' when it's from before that was counted. */
+export function rowLayouts(r: ButtonRow): string {
+  const part = (name: string, c?: [number, number]) => (c ? [`${name} ${c[0] ? `${c[1]} of ${c[0]}` : c[1]}`] : []);
+  const parts = [...part('phone', r.phone), ...part('computer', r.computer)];
+  return parts.length ? ` (${parts.join(', ')})` : '';
+}
+
+/** What the numbers mean, in one line (at the top of the copied text). */
+export const SHOWN_MEANS =
+  'Shown = visits to the page on which the button was on screen, so one visit can hold many presses. Counts from before phone and computer were told apart missed buttons that appeared late.';
 
 /** Shown at least this often and never pressed: worth a look. */
 export const NEVER_MIN_SEEN = 10;
@@ -107,9 +199,11 @@ export const NEVER_MIN_SEEN = 10;
 export function buttonText(rows: readonly ButtonRow[], since: number | undefined, top = 40): string {
   const pressed = rows.filter((r) => r.pressed > 0).slice(0, top);
   const never = rows.filter((r) => r.pressed === 0 && r.seen >= NEVER_MIN_SEEN).sort((a, b) => b.seen - a.seen).slice(0, top);
-  const line = (r: ButtonRow) => `  ${pageLabel(r.page)}: ${r.words} · pressed ${r.pressed} of ${r.seen} shown`;
+  // (Never counted as shown: a key, or a button that appeared late before that was counted.)
+  const line = (r: ButtonRow) => `  ${pageLabel(r.page)}: ${r.words} · pressed ${r.seen ? `${r.pressed} of ${r.seen} shown` : `${r.pressed} times`}${rowLayouts(r)}`;
   return [
     `Buttons${since ? ` (counted since ${dayKey(since)})` : ''}`,
+    SHOWN_MEANS,
     'Most pressed:',
     ...(pressed.length ? pressed.map(line) : ['  (none yet)']),
     `Shown ${NEVER_MIN_SEEN}+ times, never pressed:`,

@@ -406,7 +406,7 @@ function ChapterCard({
   return (
     <div className="chapter-card">
       {open ? (
-        <button className="cc-board" onClick={open} title={tip} aria-label={`Open ${chapter!.name}`}>
+        <button className="cc-board" data-count="Open a chapter" onClick={open} title={tip} aria-label={`Open ${chapter!.name}`}>
           <MiniBoard pos={pos} orientation={color} lastMove={lastMove} size="fill" />
         </button>
       ) : (
@@ -417,7 +417,7 @@ function ChapterCard({
       <div className="cc-head">
         <div className="cc-title">
           {open ? (
-            <button className="linklike cc-name" onClick={open} title={tip}>
+            <button className="linklike cc-name" data-count="Open a chapter" onClick={open} title={tip}>
               {chapter!.name}
             </button>
           ) : (

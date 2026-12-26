@@ -308,7 +308,7 @@ function MyStudies({ busy, onPick }: { busy: boolean; onPick: (id: string) => vo
       {shown.length > 0 && (
         <div className="study-list">
           {shown.map((st) => (
-            <button key={st.id} className="study-pick" disabled={busy} onClick={() => onPick(st.id)}>
+            <button key={st.id} className="study-pick" data-count="A study" disabled={busy} onClick={() => onPick(st.id)}>
               <span className="study-name">{st.name}</span>
               {st.updatedAt > 0 && <span className="muted small">{new Date(st.updatedAt).toLocaleDateString()}</span>}
             </button>

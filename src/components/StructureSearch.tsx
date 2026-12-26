@@ -192,7 +192,7 @@ function GameRow({ m, you, open, onToggle, played, onPlay }: { m: StructureMatch
   const next = m.sans.slice(ply, ply + NEXT_PLIES);
   return (
     <div className={`ss-game ${open ? 'open' : ''}`}>
-      <button className="ss-game-head small" onClick={onToggle} aria-expanded={open}>
+      <button className="ss-game-head small" data-count="A game" onClick={onToggle} aria-expanded={open}>
         <span className="ss-names">
           {white} {we ? `(${we})` : ''} – {black} {be ? `(${be})` : ''}
         </span>
