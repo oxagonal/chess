@@ -7,15 +7,18 @@
  *   - your games (Lichess, Chess.com, over the board), each with a computer review, some reviewed already, their
  *     middlegame slips one of each kind (lib/slipKinds) and most of them tagged with your own reasons;
  *   - your mistakes in them as puzzle cards, due now (Win back), and two missed Lichess puzzles;
+ *   - a better move sealed at a mistake in one of them, not opened yet;
  *   - an endgame from a game you've tried before (the "what's the result?" question), due;
  *   - Positional's project on your Queen's Gambit structure, and model games: one played through, one not;
  *   - your usernames (made up, answered by the stand-ins) and a made-up Lichess token, so the explorer is asked.
  */
 import { makeFen } from 'chessops/fen';
+import { makeUci } from 'chessops/util';
 import { db } from '../db/db';
 import { addLine, createRepertoire } from '../db/repertoire';
 import { updateSettings } from '../db/settings';
 import { startProject } from '../db/positional';
+import { playUci } from '../lib/chess';
 import { gameDrillId, newProgress } from '../lib/endgame';
 import { modelGameId } from '../lib/modelGames';
 import { structureModelGame } from '../lib/structurePractice';
@@ -23,6 +26,7 @@ import { gameStructures } from '../lib/structureKey';
 import { gameCards, missedCard } from '../lib/tacticCards';
 import type { StoredGame } from '../lib/types';
 import type { WhyReason } from '../lib/threeWhys';
+import { sealMove, writeIdea } from '../services/sealedMoves';
 import { fakeOutcome, fakeReview, fakeTablebase, OPENINGS, PICKER_LINE, positionsOf, PUZZLES, REPERTOIRE_LINES, strongGames, structureEntry, YOU, yourGames } from './fixtures';
 
 const DAY = 86_400_000;
@@ -30,7 +34,7 @@ const DAY = 86_400_000;
 export interface Seeded {
   chapters: { qgd: string; caro: string };
   /** Games to open in the review, and where. */
-  review: { opening: { id: string; ply: number }; middlegame: { id: string; ply: number }; eight: { id: string; ply: number }; seven: { id: string; ply: number }; unreviewed: string; reviewed: string };
+  review: { opening: { id: string; ply: number }; middlegame: { id: string; ply: number }; eight: { id: string; ply: number }; seven: { id: string; ply: number }; unreviewed: string; reviewed: string; sealed: { id: string; ply: number } };
   /** The endgame drill (#/endgames?drill=…). */
   drill: string;
   /** A model game played through, and a chapter's (#/model/…). */
@@ -93,6 +97,14 @@ export async function seedSample(): Promise<Seeded> {
     });
   });
   await db.games.bulkPut(rows);
+  // A better move sealed at a mistake of one of them, not opened yet (Home says Adjourned).
+  const waits = games[4];
+  const sealed = { id: waits.game.id, ply: waits.mistakes[0] };
+  const there = positionsOf(waits.game.sans)[sealed.ply];
+  const theirs = fakeReview(waits, now).best[sealed.ply];
+  const mine = [...there.allDests()].flatMap(([from, to]) => [...to].map((t) => playUci(there, makeUci({ from, to: t })))).find((m) => m && m.san !== waits.game.sans[sealed.ply] && m.uci !== theirs)!;
+  sealMove({ gameId: sealed.id, ply: sealed.ply, uci: mine.uci, san: mine.san }, now - 3_600_000);
+  writeIdea(sealed.id, sealed.ply, 'Keeps the center closed while the king is still in the middle.');
 
   // Your mistakes as puzzle cards, due now; and two Lichess puzzles you missed.
   // (A mistake tagged `card`: its puzzle missed for not seeing the move.)
@@ -161,6 +173,7 @@ export async function seedSample(): Promise<Seeded> {
       seven: { id: eg.id, ply: endgame.drill },
       unreviewed: games.find((g) => !g.reviewed)!.game.id,
       reviewed: games.find((g) => g.reviewed)!.game.id,
+      sealed,
     },
     drill,
     modelGames: { played: played.id, chapter: chapterGame.id },

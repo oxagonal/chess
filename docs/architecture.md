@@ -92,6 +92,10 @@ would plug into that viewer or a new `review` tab.
 - **Higher contrast** (Settings → Board, `highContrast`, synced): `src/lib/contrast.ts` sets `data-contrast="high"`
   on `<html>` and remembers it on the device, so a page starts in it before the settings load. Anything drawn from
   tokens follows it; a color written by hand wouldn't, which is one reason the lint below forbids them.
+- **Green is the next step, blue is where you are.** The solid green is the one next button (and, as text, a tint or a
+  tick: done and right). What's picked or on is `--blue-fill` with white: a segmented choice, a chosen chip, a tick
+  box, Stockfish's switch, the question you're on, whose clock is running, the move you're on. The opening builder's
+  own controls keep their green.
 - **Use the tokens, not new hex values:** surfaces `--bg` to `--panel3` (a border is the next surface up), text
   `--text`, `--muted`, `--faint`; tinted boxes and chips `--good-bg`/`--good-border`, `--bad-bg`/`--bad-border`/
   `--bad-soft`, `--info-bg`/`--info-border`, `--warn-bg`/`--warn-border`/`--warn-soft`; translucent green in four
@@ -101,7 +105,7 @@ would plug into that viewer or a new `review` tab.
   thirds `--third-tactics`, `--third-games`, `--third-study`; charts `--chart-1` to `--chart-8`; and fixed colors
   with a meaning of their own: move glyphs `--glyph-*`, the Repertoire views `--v-memory`/`--v-coverage`/
   `--v-results`, tags for panes, sources and kinds `--tag-gold`/`--tag-sky`/`--tag-coral`/`--tag-violet`, a board
-  in a preview `--board-*`, `--chessable`. Another token with an alpha is `color-mix(in srgb, var(--x) N%,
+  in a preview `--board-*`, `--chessable`, the sealed move's envelope and slip `--paper-*`. Another token with an alpha is `color-mix(in srgb, var(--x) N%,
   transparent)`; a tint of one on a surface is `color-mix(in oklab, var(--bad) 28%, var(--bg))`. Charts where any
   two colors can touch (the lines map) use only `--chart-1`, `--chart-4` and `--chart-5`, and gray past those
   three: never cycle more hues.

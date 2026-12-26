@@ -69,6 +69,9 @@ export const RULES = {
   // A board drawn in a preview (its light and dark squares, the green of its arrows' labels); Chessable's blue for its mark.
   board: { light: '#e8d8b4', dark: '#b9a27c', arrow: '#1f8a2b', peek: '#c1ae91' },
   brands: { chessable: '#034fdf' },
+  // The sealed move's envelope (components/SealedMove), in the board's paper colors: its front, the flap, the inside,
+  // the torn edge, the slip in it, the slip opened out as a card with its quieter text; ink for both; the pen's blue.
+  paper: { front: '#ecd3aa', flap: '#f6e4c6', inside: '#c4a578', edge: '#fff8ea', slip: '#fffdf7', card: '#f4ead6', quiet: '#6b6256', ink: '#24211d', pen: '#2f5c9e' },
 };
 
 const neutralC = (L) => Math.max(0.002, INPUT.base.peakC - Math.abs(L - INPUT.base.peakL) * INPUT.base.fade);
@@ -174,6 +177,7 @@ export function generate(contrast = INPUT.contrast) {
       { ...Object.fromEntries(Object.entries(RULES.views).map(([n, v]) => [`v-${n}`, v])), ...Object.fromEntries(Object.entries(RULES.tags).map(([n, v]) => [`tag-${n}`, v])) },
     ],
     ['A board in a preview, and the page\'s board under a note\'s move (dimmed with its pieces); Chessable\'s blue for its mark.', { ...Object.fromEntries(Object.entries(RULES.board).map(([n, v]) => [`board-${n}`, v])), ...RULES.brands }],
+    ['The sealed move\'s envelope and its slip of paper.', Object.fromEntries(Object.entries(RULES.paper).map(([n, v]) => [`paper-${n}`, v]))],
   ];
   return groups;
 }

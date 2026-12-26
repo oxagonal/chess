@@ -141,6 +141,9 @@ function views(s) {
     { name: 'Games: where your points went, the middlegame by kind of slip', go: 'games', click: '.points-fold > summary', expect: '.wb-kinds .wb-focus a.btn' },
     { name: 'Games: Review a game', go: 'games', expect: '.games-paths a.btn' },
     { name: 'Review a game: the review', click: '.games-paths .gp-row >> nth=1 >> a.btn', expect: '.ps-tabs' },
+    { name: 'Home, a move still sealed', go: '', expect: '.today-adjourned' },
+    { name: 'a review with a move sealed', go: game(s.review.sealed), expect: '.sealed-card .next-step' },
+    { name: 'a review with a move sealed: opened', click: '.sealed-card .next-step', expect: '.slips' },
     // (The review's end names the next game and what's next today, both long: they ran past the edge once.)
     { name: "a reviewed game: Review, its end (what's next)", go: `games/${enc(s.review.reviewed)}`, tab: 'Review', expect: '.ps-tab:not([hidden]) .done-next .today-next' },
     { name: 'Positional', go: 'positional', expect: '[data-struct]' },

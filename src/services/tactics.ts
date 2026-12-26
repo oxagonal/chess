@@ -185,7 +185,7 @@ export const JUDGE_MIN_DEPTH = 14;
 export const JUDGE_TIME_MS = 1500;
 
 /** Your move's evaluation and the engine's choice's, from one analysis (so they compare fairly), with your move's line. */
-async function sideBySide(key: string, mine: string, theirs: string): Promise<{ mine: Score; best: Score; line: string[] } | undefined> {
+export async function sideBySide(key: string, mine: string, theirs: string): Promise<{ mine: Score; best: Score; line: string[] } | undefined> {
   // Lichess's cloud analysis, when it has both moves among its lines.
   const cloud = await cloudLines(key).catch(() => undefined);
   const a = cloud?.find((l) => l.moves[0] === mine);

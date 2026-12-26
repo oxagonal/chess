@@ -18,6 +18,9 @@ their words if short) in the same commit as the change. A question they haven't 
 - **One green button per screen**, for that screen's next step, **white text on the green** (never dark on green).
   Green that means several things stops meaning "next". A row's button in a list is plain; in the studio a panel's
   `primary` is drawn plain unless it's marked `next-step`.
+- **Blue for what's picked or on** (`--blue-fill` with white: a segmented choice, a switch, a tick box, the question
+  you're on, whose turn it is), the same blue as the move you're on. Green stays for the next button, and for done and
+  right as text, a tint or a ring. The builder's own controls keep their green.
 - **The move you're on is solid blue** (`--move-on`), never green: that box competed with the one green button. A
   phone's move strip has a blue line under it instead.
 - **The board's last move is that blue in two strengths**, weaker where the piece left ("for the mean time i like the
@@ -30,7 +33,8 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Evaluations from White's side** everywhere, in text and color (+ White is better, even for Black's games).
 - **Plain words**: say what happens ("Check my line"), no jargon, few em dashes, American spelling.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make
-  me learn"); in a review Stockfish stays hidden until they've answered. Stockfish opens by itself where it does today.
+  me learn"); in a review Stockfish stays hidden until they've answered, and
+  their better move is **sealed** in the signed envelope until they open it (one extra tap on purpose, at every mistake). Stockfish opens by itself where it does today.
 - **Several first moves written on a puzzle: they choose which one is their answer** ("make me choose which one i think
   is right"), so they can keep the moves they dropped. It asks whenever there are several, so it never hints.
 - **After a better move on their own slip, they look for what the other side had** (their tactic), not scored.

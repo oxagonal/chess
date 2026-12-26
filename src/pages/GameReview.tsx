@@ -68,7 +68,9 @@ import { FrameBar } from '../components/ExerciseFrame';
 import { openedFromToday } from '../services/fromToday';
 import type { GameSource, StoredGame } from '../lib/types';
 import { markFound, saveThought, ThreeWhys } from '../components/ThreeWhys';
-import { holdsUp, lookAhead } from '../services/tactics';
+import { lookAhead, sideBySide } from '../services/tactics';
+import { openedThought, openMove, sealMove, unseal, useSealedMoves, writeIdea, type OpenedMove } from '../services/sealedMoves';
+import { OpenedSlips, SealedCard } from '../components/SealedMove';
 import { isDone, pickMoments, thoughtText, type Moment } from '../lib/threeWhys';
 import { typingIn } from '../lib/typing';
 import { keepPrepCard, prepCardOff } from '../lib/prepCard';
@@ -81,6 +83,9 @@ const Studio = lazy(() => import('../components/Studio').then((m) => ({ default:
 
 /** The Stockfish box's evaluations are kept with the game from this depth on (shallower ones say little). */
 const LIVE_MIN_DEPTH = 12;
+
+/** An envelope takes at least this long to open (its slip slides out), however fast Stockfish answers. */
+const OPENING_MS = 600;
 
 /** Where each game's review was left this session (move, side line, board flipped). */
 const reviewPlaces = new Map<string, { cursor: number | null; flipped: boolean; sel: { id: string; at: number } | null }>();
@@ -142,6 +147,13 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const [checking, setChecking] = useState<number | undefined>(undefined);
   // A better move first, at each mistake (Settings → Training turns it off).
   const findFirstOn = useSettings().findBetterFirst !== false;
+  /** The better move you played at a moment, sealed until you open it; and the ones opened this visit, by moment. */
+  const sealedMoves = useSealedMoves();
+  const [opened, setOpened] = useState<Record<number, OpenedMove>>({});
+  const [openFailed, setOpenFailed] = useState<number | undefined>(undefined);
+  /** The card that asks for the better move (a move on the board is only a try while it's on screen). */
+  const findCard = useRef<HTMLDivElement>(null);
+  const hasMouse = useMediaQuery('(pointer: fine)');
   const [layoutVersion, setLayoutVersion] = useState(0);
   /** Where the board is in a side line (`at` = moves into it), or null when it's on the game itself. */
   const [sel, setSel] = useState<{ id: string; at: number } | null>(left?.sel ?? null);
@@ -424,17 +436,47 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const play = (move: { uci?: string; san?: string }) => {
     const played = move.uci ? playUci(pos, move.uci) : move.san ? playSan(pos, move.san) : undefined;
     if (!played) return;
-    if (finding && activeMoment && !inLine && cur === activeMoment.ply && checking === undefined) void tryBetter(activeMoment.ply, played.uci);
+    // Your try at a better move goes in its envelope, not on the board. (With the review's pane closed or behind
+    // another tab, nobody asked for one: it's an ordinary line.)
+    if (finding && activeMoment && !inLine && cur === activeMoment.ply && findCard.current?.getClientRects().length) {
+      if (checking !== undefined) return;
+      setOpenFailed(undefined);
+      sealMove({ gameId: game.id, ply: activeMoment.ply, uci: played.uci, san: played.san });
+      // On a computer the cursor goes to the idea: play it, type, Enter. (After this click, which would take it away.)
+      if (hasMouse) setTimeout(() => findCard.current?.querySelector('textarea')?.focus({ preventScroll: true }));
+      return;
+    }
     playLine([played.san]);
   };
-  /** Your try at a better move: the engine's, or one that holds up as well; then back to the moment, its better move shown. */
-  const tryBetter = async (ply: number, uci: string) => {
+  /** Opens the envelope: your move judged against the engine's, both shown side by side over the moment's questions. */
+  const openSealed = async () => {
+    if (!sealedHere || !activeBest || checking !== undefined) return;
+    const { ply, uci, san } = sealedHere;
+    const key = keyOf(replay.positions[ply]);
+    // (A phone's keyboard closes: the answer needs its room.)
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
     setChecking(ply);
-    let ok = uci === activeBest;
-    if (!ok && uci !== replay.ucis[ply]) ok = await holdsUp(keyOf(replay.positions[ply]), uci, review?.evals[ply] ?? undefined, game.userColor, activeBest).catch(() => false);
-    await markFound(game.id, ply, ok);
-    setChecking(undefined);
-    goTo(ply);
+    setOpenFailed(undefined);
+    // Your try is one of the game's side lines, as a move played there is.
+    if (san !== replay.sans[ply] && !lines.some((l) => l.from === ply && l.sans[0] === san)) writeLines([...lines, { id: uid(), from: ply, sans: [san] }]);
+    const shown = new Promise((done) => setTimeout(done, OPENING_MS));
+    try {
+      const o = await openMove(sealedHere, { key, you: game.userColor, best: activeBest, bestEval: review?.evals[ply] ?? undefined, played: replay.ucis[ply], playedEval: review?.evals[ply + 1] ?? undefined });
+      await shown;
+      setOpened((all) => ({ ...all, [ply]: o }));
+      if (o.ok) await saveThought(game.id, ply, openedThought(o));
+      else await markFound(game.id, ply, false);
+      unseal(game.id, ply);
+      // Told it doesn't hold without its number (not among the best few): that number, a moment later.
+      if (!o.mine && !o.san.includes('#')) {
+        const both = await sideBySide(key, uci, activeBest).catch(() => undefined);
+        if (both) setOpened((all) => ({ ...all, [ply]: { ...o, mine: both.mine, ref: both.best } }));
+      }
+    } catch {
+      setOpenFailed(ply);
+    } finally {
+      setChecking(undefined);
+    }
   };
   // A note's line on the board: the arrows step through it (back past its first move: the game again).
   const stepNote = (to: number) => setNoteView((v) => (v ? (to < 0 ? undefined : { ...v, at: Math.min(v.sans.length, to) }) : v));
@@ -489,6 +531,9 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     activeThought?.found === undefined &&
     !activeThought?.skipped &&
     !(['note', 'wrong', 'works', 'next'] as const).some((f) => activeThought?.[f]?.trim());
+  // Its envelope, sealed; or just opened, until the game's saved answer brings up the questions.
+  const openedHere = activeMoment && opened[activeMoment.ply];
+  const sealedHere = finding ? (sealedMoves.find((s) => s.gameId === game.id && s.ply === activeMoment.ply) ?? openedHere) : undefined;
   const judged = new Map(allSwings.filter((s) => s.judgement).map((s) => [s.ply, s]));
   const top = new Set(review ? [...biggestSwingsFor(review, game.userColor), ...biggestSwingsFor(review, opposite(game.userColor))].map((s) => s.ply) : []);
   const arrows: Arrow[] = [];
@@ -504,6 +549,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       // At a moment you're answering, the better move its questions are about.
       const best = activeMoment?.ply === cur ? activeBest : swingHere.best;
       if (best && best !== replay.ucis[cur] && !(finding && activeMoment?.ply === cur)) arrows.push({ uci: best, brush: 'green' });
+      if (sealedHere?.ply === cur) arrows.push({ uci: sealedHere.uci, brush: 'green' });
     }
   }
 
@@ -887,33 +933,49 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   const reviewWaits = !doneReview && !reviewRun.progress;
   const finish = <DoneReviewing game={game} plain={reviewWaits} />;
   // The quick review's copy is plain while a moment's questions have the green one ("Next question", or this same
-  // button after the last moment).
-  const whysLead = !!activeMoment && !finding && whysClosed !== activeMoment.ply && (phone || !nextMoment);
+  // button after the last moment), or a sealed move has it ("Open it").
+  const whysLead = !!activeMoment && (!finding || !!sealedHere) && whysClosed !== activeMoment.ply && (phone || !nextMoment || !!sealedHere);
+  const momentHead = activeMoment && (
+    <div className="small whys-head">
+      <b>
+        {moveNumberPrefix(activeMoment.ply, true)}
+        {replay.sans[activeMoment.ply]}
+        {activeMoment.judgement ? JUDGEMENT_GLYPH[activeMoment.judgement] : ''}
+      </b>
+      {times[activeMoment.ply] !== undefined && <span className="muted"> · you took {formatMoveTime(times[activeMoment.ply]!)}</span>}
+    </div>
+  );
   const findFirst = finding && activeMoment && (
-    <div className="whys col find-first">
+    <>
       <LookAhead at={keyOf(replay.positions[activeMoment.ply])} />
-      <div className="small whys-head">
-        <b>
-          {moveNumberPrefix(activeMoment.ply, true)}
-          {replay.sans[activeMoment.ply]}
-          {activeMoment.judgement ? JUDGEMENT_GLYPH[activeMoment.judgement] : ''}
-        </b>
-        {times[activeMoment.ply] !== undefined && <span className="muted"> · you took {formatMoveTime(times[activeMoment.ply]!)}</span>}
-      </div>
-      {checking === activeMoment.ply ? (
-        <div className="small muted">Checking your move…</div>
+      {sealedHere ? (
+        <SealedCard
+          cardRef={findCard}
+          head={momentHead}
+          sealed={sealedHere}
+          opening={!!openedHere || checking === activeMoment.ply}
+          failed={openFailed === activeMoment.ply}
+          ctx={noteCtx(activeMoment.ply)}
+          orientation={orientation}
+          onWhy={(why) => writeIdea(game.id, activeMoment.ply, why)}
+          onOpen={() => void openSealed()}
+          onTakeBack={() => unseal(game.id, activeMoment.ply)}
+        />
       ) : (
-        <div className="small">
-          <b>Find a better move</b> first: play it on the board. One try. If you miss, it's shown, and this mistake comes first when it's due to solve again.
+        <div className="whys col find-first" ref={findCard}>
+          {momentHead}
+          <div className="small">
+            <b>Find a better move</b> first: play it on the board. It's sealed until you open it next to Stockfish's. One try: a miss comes first when it's due to solve again.
+          </div>
+          <div className="row small whys-foot">
+            <span className="spacer" />
+            <button className="small" onClick={() => void markFound(game.id, activeMoment.ply, false)}>
+              Show it
+            </button>
+          </div>
         </div>
       )}
-      <div className="row small whys-foot">
-        <span className="spacer" />
-        <button className="small" disabled={checking !== undefined} onClick={() => void markFound(game.id, activeMoment.ply, false)}>
-          Show it
-        </button>
-      </div>
-    </div>
+    </>
   );
   // Before you've answered anything at a moment, your own thinking first: Stockfish's lines wait (or until you
   // ask for them), as they do while you look for a better move. Once you've answered (tried for the better move,
@@ -946,11 +1008,12 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       pos={replay.positions[activeMoment.ply]}
       played={replay.sans[activeMoment.ply]}
       took={times[activeMoment.ply]}
-      bestEval={review?.evals[activeMoment.ply] ?? undefined}
+      bestEval={(openedHere?.ok ? openedHere.mine : undefined) ?? review?.evals[activeMoment.ply] ?? undefined}
       playedEval={review?.evals[activeMoment.ply + 1] ?? undefined}
       next={nextMoment && { ply: nextMoment.ply, label: `${moveNumberPrefix(nextMoment.ply, true)}${replay.sans[nextMoment.ply]}` }}
       onNext={goTo}
       finish={finish}
+      compared={!!openedHere}
       stepped={phone}
       positions={replay.positions}
       orientation={orientation}
@@ -959,6 +1022,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   ));
   const whysShown = whys && (
     <>
+      {openedHere && !findFirst && <OpenedSlips opened={openedHere} number={moveNumberPrefix(openedHere.ply, true)} best={playUci(replay.positions[openedHere.ply], openedHere.best)?.san} />}
       {whys}
       {!findFirst && showEngine}
     </>

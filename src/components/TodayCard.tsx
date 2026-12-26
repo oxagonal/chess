@@ -43,6 +43,8 @@ import {
   useCurrentExercise,
 } from '../services/exercises';
 import { inSessionBlock, sessionHref, sessionStep, updateSession, useWinbackSession } from '../services/winbackSession';
+import { useAdjourned } from '../services/sealedMoves';
+import { Envelope } from './SealedMove';
 import { usePositionalReady, useStudyPosition } from './StudyPosition';
 import { noteFromToday } from '../services/fromToday';
 import type { MouseEvent } from 'react';
@@ -621,6 +623,7 @@ function RowBoard({ s, kept }: { s: TodayStep; kept?: KeptBoard }) {
 export function TodayCard({ onShown }: { onShown?: () => void } = {}) {
   const steps = useToday();
   const kept = useKeptBoards(steps);
+  const adjourned = useAdjourned(useSettings().findBetterFirst !== false);
   const shown = !!steps;
   useEffect(() => {
     if (shown) onShown?.();
@@ -688,6 +691,17 @@ export function TodayCard({ onShown }: { onShown?: () => void } = {}) {
               <span className="muted small today-detail">
                 {s.resume && !s.done ? <InProgress text={s.detail} /> : s.detail}
               </span>
+              {s.id === 'games' && adjourned && (
+                <a className="today-adjourned small" href={`${reviewHref(adjourned.move.gameId)}?ply=${adjourned.move.ply}`} onClick={toReviewTab}>
+                  <Envelope still />
+                  <span>
+                    <b>Adjourned</b>
+                    <span className="muted">
+                      {adjourned.count > 1 ? `${adjourned.count} moves are still sealed. Open the one vs ${adjourned.vs} ›` : `Your move vs ${adjourned.vs} is still sealed. Open it ›`}
+                    </span>
+                  </span>
+                </a>
+              )}
               {s.choices.length > 0 && (
                 <span className="today-choices small">
                   <span className="faint">or</span>

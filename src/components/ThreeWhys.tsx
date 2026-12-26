@@ -62,6 +62,7 @@ export function ThreeWhys({
   next,
   onNext,
   finish,
+  compared = false,
   stepped = false,
   positions,
   orientation = 'white',
@@ -90,6 +91,8 @@ export function ThreeWhys({
   onNext: (ply: number) => void;
   /** At the last moment (no next one): what ends the review ("Done reviewing"). */
   finish?: ReactNode;
+  /** Your sealed move and Stockfish's are side by side just above: the line on top needn't name them again. */
+  compared?: boolean;
   /** One question at a time, with Next under your thumb (a phone, where the keyboard takes half the screen). */
   stepped?: boolean;
   /** The game's positions (for moves written with their number in an answer), the board's side, and showing an answer's move on the board. */
@@ -220,8 +223,9 @@ export function ThreeWhys({
         {m.judgement ? JUDGEMENT_GLYPH[m.judgement] : ''}
       </b>
       {took !== undefined && <span className="muted"> · you took {formatMoveTime(took)}</span>}
-      {t.found !== undefined && <span className={t.found ? 'good-text' : 'bad-text'}> · {t.found ? 'you found a better move' : 'missed: first in line to solve again'}</span>}
-      {better && (
+      {!compared && t.found !== undefined && <span className={t.found ? 'good-text' : 'bad-text'}> · {t.found ? 'you found a better move' : 'missed: first in line to solve again'}</span>}
+      {compared && evals.current && <span className="muted"> · {formatEvalShort(evals.current.played)} after it</span>}
+      {!compared && better && (
         <>
           {' '}
           · better: <b>{better}</b>
@@ -267,7 +271,7 @@ export function ThreeWhys({
         </span>
       );
     return (
-      <div className="whys col stepped">
+      <div className={`whys col stepped ${compared ? 'compared' : ''}`}>
         {head}
         {skipped || (
           <>

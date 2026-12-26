@@ -31,8 +31,9 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   what's done today plus what's left, so it holds still as you go. A part with nothing to count (nothing due, nothing
   new) is measured by its share of today's planned time instead, as the plan does: your week plan's slots for today,
   else a seventh of your weekly hours, a third each. The time is recorded either way, for the Plan tab and the week's
-  split. With no games at all, Your games is neither done nor to do: it says so, with *Bring in your games*, and isn't
-  counted. Today waits until there's a chapter or a game.
+  split. A better move you sealed in a review and haven't opened is a line of its own there (*Adjourned*, with its
+  envelope): one tap goes back to it. With no games at all, Your games is neither done nor to do: it says so, with
+  *Bring in your games*, and isn't counted. Today waits until there's a chapter or a game.
   **Time today**, under the head line: 15, 30, 45 or 60 minutes, or *All* (the whole list, as above; the default
   each day). A pick fits every part to it (`fitTo`): a third of the time each, the most overdue first within each
   (mistakes, then your games' endgames, before the game; reviews before new moves), and what one part doesn't need going to the parts that
