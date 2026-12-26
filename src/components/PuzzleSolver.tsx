@@ -12,7 +12,7 @@ import { BoardControls, StepButtons } from './BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
 import { compactLine, illegalForTheKing, isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Color } from '../lib/chess';
 import { updateSettings, useSettings } from '../db/settings';
-import { answerEnd, gradeWritten, lastWritten, MoveTree, openChoice, type Picks, restoreTree, rewriteLast, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
+import { answerEnd, gradeLines, lastWritten, type LinesGrade, MoveTree, openChoice, type Picks, restoreTree, rewriteLast, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
 import { judgeMove, type LichessPuzzle } from '../lib/puzzle';
 import { trailStep } from '../lib/lineTrail';
 import { formatEvalShort, type Score } from '../lib/review';
@@ -122,6 +122,9 @@ function restoredTip(tree: MoveTree, startId: string, solution: readonly string[
   return id;
 }
 
+/** "21.Qxd3, 21.gxf4 and 21.cxd3" */
+const listed = (names: readonly string[]) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : (names[0] ?? ''));
+
 /**
  * One puzzle, worked through like a study. "Write" mode: before anything is checked you write your
  * line to the end — your moves and their best replies (Studer: "any solution not written down until
@@ -143,6 +146,7 @@ export function PuzzleSolver({
   onReason,
   nextLabel = 'Next puzzle →',
   timer,
+  variations,
   judgeAlt,
   played,
   punish,
@@ -173,11 +177,18 @@ export function PuzzleSolver({
   /** The time on this puzzle (while the app is on screen) and your budget per puzzle. */
   timer?: { elapsed: () => number; budgetMs: number };
   /**
-   * A position from your game: whether a first move that isn't the engine's holds up too (your games
-   * aren't curated puzzles — another good move counts), with the evaluations and its line. Throws when
-   * Stockfish didn't answer: then nothing is scored, and you try again.
+   * The solution's other lines (a position from your game): replies of theirs you must have seen besides the
+   * solution's own, each whole from your first move (none: Stockfish looked and there are no others). Checked like
+   * it, and shown with it once it's over.
    */
-  judgeAlt?: (fromKey: string, uci: string) => Promise<MoveJudged>;
+  variations?: readonly (readonly string[])[];
+  /**
+   * A position from your game: whether a move of yours that isn't the engine's holds up too (your games
+   * aren't curated puzzles — another good move counts), with the evaluations and its line: the first move,
+   * or one further on (`expected`: the solution's move there). Throws when Stockfish didn't answer: then
+   * nothing is scored for a first move, and you try again.
+   */
+  judgeAlt?: (fromKey: string, uci: string, expected?: string) => Promise<MoveJudged>;
   /** Your move in the game there (standard UCI): playing it again is a miss, without asking. */
   played?: string;
   /** Their best line after a first move that doesn't hold, from their reply on: played on the board after a miss. */
@@ -205,6 +216,8 @@ export function PuzzleSolver({
   }, [puzzle, restored]);
   const { tree, startId, you } = built;
   const solution = puzzle.puzzle.solution;
+  /** Every line your answer is checked against: the solution, and a game's position's other replies you must have seen. */
+  const lines: readonly (readonly string[])[] = variations?.length ? [solution, ...variations] : [solution];
   const [version, setVersion] = useState(0);
   const bump = () => setVersion((v) => v + 1);
   const [cursor, setCursor] = useState(() => {
@@ -357,10 +370,12 @@ export function PuzzleSolver({
     setFlash(f);
     later(() => setFlash(null), 550);
   };
-  /** Lichess's solution, added to the tree (from the puzzle's start). */
+  /** The solution (all its lines), added to the tree (from the puzzle's start). */
   const addSolution = () => {
-    let id: string | undefined = startId;
-    for (const uci of solution) id = id && tree.add(id, uci, 'solution');
+    for (const line of lines) {
+      let id: string | undefined = startId;
+      for (const uci of line) id = id && tree.add(id, uci, 'solution');
+    }
     bump();
   };
   /** Solved as a soft pass (kept with the snapshot). */
@@ -522,12 +537,25 @@ export function PuzzleSolver({
     if (picks.size) go(answerEnd(tree, startId, picks));
     void grade(picks);
   };
+  /** A move further on in your line that isn't the solution's, on a position from your game: does it hold as well? */
+  const judgeLater = async (at: string, uci: string, expected: string): Promise<MoveJudged | undefined> => {
+    const n = tree.get(at);
+    if (!judgeAlt || !playUci(n.pos, uci)) return undefined;
+    setChecking(true);
+    setFeedback({ kind: 'info', text: <>Checking {numbered(n.ply, playUci(n.pos, uci)!.san)} with Stockfish…</> });
+    const verdict = await judgeAlt(n.key, uci, expected).catch(() => undefined);
+    setChecking(false);
+    return verdict;
+  };
   const grade = async (picks: Picks) => {
     // (Counted toward keeping the how-to short for good.)
     const done = settings.writeLinesDone ?? 0;
     if (done < WRITE_HOW_TO_UNTIL) void updateSettings({ writeLinesDone: done + 1 });
-    const g = gradeWritten(tree, startId, solution, picks);
-    if (!g.win && g.wrongAt?.yours && g.wrongAt.nodeId === startId && judgeAlt) {
+    // A position from your game: a move that holds is never wrong, wherever it is in your line.
+    const holds = new Set<string>();
+    const regrade = () => gradeLines(tree, startId, lines, picks, { holds, more: !!judgeAlt });
+    let g = regrade();
+    if (g.wrong?.nodeId === startId && judgeAlt) {
       const first = tree.children(startId).find((k) => k.tags.includes('mine') && (!picks.has(startId) || k.id === picks.get(startId)));
       if (first) {
         const v = await judgeFirst(first.uci, first.san);
@@ -535,32 +563,43 @@ export function PuzzleSolver({
         return;
       }
     }
+    let judged: MoveJudged | undefined;
+    while (g.wrong?.mine && judgeAlt) {
+      const mine = g.wrong.mine;
+      judged = await judgeLater(g.wrong.nodeId, tree.get(mine).uci, g.wrong.expected);
+      if (!judged?.ok) break;
+      holds.add(mine);
+      g = regrade();
+    }
+    heldToo.current = [...holds].filter((id) => tree.has(id));
     if (g.win) {
       addSolution();
-      setFeedback({
-        kind: 'good',
-        text: <>✓ Right — your lines have the solution, their best defense included.</>,
-      });
+      setFeedback({ kind: 'good', text: judgeAlt ? rightText([]) : <>✓ Right — your lines have the solution, their best defense included.</> });
       flashFor('good');
       return finish(true);
     }
-    if (!g.wrongAt) return;
-    // A reply of theirs you didn't write: play Lichess's line through to it, and you answer it here.
-    if (!g.wrongAt.yours) return replayTo(g.wrongAt.nodeId);
+    // Replies of theirs you didn't write: their line played through to each, for you to answer here.
+    if (!g.wrong) {
+      toAsk.current = g.missing.slice(1);
+      askedHere.current = [];
+      return replayTo(g.missing[0]);
+    }
     // (Written, but not the one you said: worth knowing.)
-    const { nodeId, expected } = g.wrongAt;
+    const { nodeId, expected } = g.wrong;
     const passedOver = picks.has(nodeId) && tree.children(nodeId).some((k) => k.tags.includes('mine') && k.uci === expected);
     addSolution();
-    const at = tree.get(g.wrongAt.nodeId);
-    const exp = playUci(at.pos, g.wrongAt.expected);
-    const where = at.id === startId ? 'At the start' : `After ${moveNumberPrefix(at.ply - 1, true)}${at.san}`;
+    const at = tree.get(nodeId);
+    const exp = playUci(at.pos, expected);
+    const where = at.id === startId ? 'At the start' : `After ${numbered(at.ply - 1, at.san)}`;
     const wrongChild = tree.children(at.id).find((k) => (picks.has(at.id) ? k.id === picks.get(at.id) : k.tags.includes('mine') && !k.tags.includes('solution')));
     setWrong(wrongChild?.id);
     setFeedback({
       kind: 'bad',
       text: (
         <>
-          ✗ {where} the solution is <b>{exp?.san}</b>.{passedOver && wrongChild ? <> You'd written it too, but your answer was {wrongChild.san}.</> : null}
+          ✗ {where} the solution is <b>{exp?.san}</b>
+          {exp && wrongChild && judged?.mine && judged.ref ? ` (${wrongChild.san} ${formatEvalShort(judged.mine)}, ${exp.san} ${formatEvalShort(judged.ref)})` : ''}.
+          {passedOver && wrongChild ? <> You'd written it too, but your answer was {wrongChild.san}.</> : null}
         </>
       ),
     });
@@ -568,15 +607,65 @@ export function PuzzleSolver({
     flashFor('bad');
     finish(false);
   };
+  /** "20...Bxd3": a move by its number, from the plies before it. */
+  const numbered = (plyBefore: number, san: string) => `${moveNumberPrefix(plyBefore, true)}${san}`;
+  /** Moves of yours that hold though the solution has another (node ids). */
+  const heldToo = useRef<string[]>([]);
+  /**
+   * What a right answer on a position from your game had checked: the move, and each reply the solution has an answer
+   * to; `here`: those you hadn't written and answered on the board.
+   */
+  const rightText = (here: readonly string[]) => {
+    const start = tree.get(startId);
+    const best = playUci(start.pos, solution[0]);
+    const name = (id: string) => numbered(tree.get(id).ply - 1, tree.get(id).san);
+    // (A line is checked as far as your answers are its own: after another move that holds, or mates, there's nothing more to it.)
+    const elsewhere = (id: string, uci: string) => tree.children(id).some((k) => k.uci !== uci && (heldToo.current.includes(k.id) || (k.tags.includes('mine') && k.pos.isCheckmate())));
+    const replies: string[] = [];
+    for (const line of lines) {
+      let id = startId;
+      for (const [i, uci] of line.entries()) {
+        if (i % 2 === 0 && elsewhere(id, uci)) break;
+        id = `${id} ${uci}`;
+        if (!tree.has(id)) break;
+        if (i % 2 && !replies.includes(name(id))) replies.push(name(id));
+      }
+    }
+    const written = replies.filter((r) => !here.includes(r));
+    const held = heldToo.current.map(name);
+    const also = held.length ? <> {listed(held)} {held.length > 1 ? "aren't Stockfish's moves, but they hold" : "isn't Stockfish's move, but it holds"} too.</> : null;
+    if (here.length)
+      return (
+        <>
+          ✓ Solved. You hadn't answered <b>{listed(here)}</b>, but you found {here.length > 1 ? 'the answers' : 'the answer'} here, so it counts (a soft pass).
+          {written.length ? ` Your ${written.length > 1 ? 'answers' : 'answer'} to ${listed(written)} ${written.length > 1 ? 'were' : 'was'} right.` : ''}
+          {also}
+        </>
+      );
+    return replies.length ? (
+      <>
+        ✓ Right: <b>{best && numbered(start.ply, best.san)}</b>, and your {replies.length > 1 ? 'answers' : 'answer'} to <b>{listed(replies)}</b>.{also}
+      </>
+    ) : (
+      <>
+        ✓ Right: <b>{best && numbered(start.ply, best.san)}</b>. {variations ? 'Stockfish found no reply to it that sets a problem, so only' : 'Only'} this move was checked.
+      </>
+    );
+  };
 
-  /* ---- Lichess's line, through to the reply you didn't write ---- */
-  const replayTo = (missedAt: string) => {
+  /* ---- the line through to a reply you didn't write ---- */
+  /** The line being played through, the ones still to ask after it, and the replies answered on the board so far. */
+  const replaying = useRef<readonly string[]>(solution);
+  const toAsk = useRef<LinesGrade['missing']>([]);
+  const askedHere = useRef<string[]>([]);
+  const replayTo = ({ line, nodeId: missedAt, stopped }: LinesGrade['missing'][number]) => {
+    replaying.current = line;
     setPhase('replay');
     setReplayReady(false);
-    setFeedback({ kind: 'info', text: <>Lichess's line…</> });
+    setFeedback({ kind: 'info', text: judgeAlt ? <>Stockfish's line…</> : <>Lichess's line…</> });
     const steps: string[] = [];
     let id = startId;
-    for (const uci of solution) {
+    for (const uci of line) {
       const before = id;
       const next = tree.add(id, uci, 'solution');
       if (!next) break;
@@ -588,6 +677,7 @@ export function PuzzleSolver({
     setCursor(startId);
     steps.forEach((step, i) => later(() => go(step), 500 * (i + 1)));
     const reply = tree.get(id);
+    askedHere.current.push(numbered(reply.ply - 1, reply.san));
     later(() => {
       setTip(id);
       setReplayReady(true);
@@ -595,43 +685,69 @@ export function PuzzleSolver({
         kind: 'hint',
         text: (
           <>
-            You didn't write {moveNumberPrefix(reply.ply - 1, true)}
+            {stopped ? 'Your line stops at' : "You didn't write"} {moveNumberPrefix(reply.ply - 1, true)}
             <b>{reply.san}</b>. What do you play? Find it here and it still counts — a soft pass.
           </>
         ),
       });
     }, 500 * steps.length + 300);
   };
-  const replayMove = (uci: string) => {
+  const replayMove = async (uci: string) => {
+    const line = replaying.current;
     const step = node.ply - tree.get(startId).ply;
-    const verdict = judgeMove(node.pos, solution, step, uci);
+    let verdict = judgeMove(node.pos, line, step, uci);
+    let judged: MoveJudged | undefined;
+    if (verdict === 'wrong' && judgeAlt) {
+      const mine = playUci(node.pos, uci);
+      judged = await judgeLater(node.id, uci, line[step]);
+      if (judged?.ok && mine) {
+        // (It holds, and the solution has nothing to say after it: this line is done.)
+        heldToo.current.push(`${node.id} ${mine.uci}`);
+        verdict = 'solved';
+      }
+    }
     if (verdict === 'wrong') {
-      const exp = playUci(node.pos, solution[step]);
+      const exp = playUci(node.pos, line[step]);
+      const mine = playUci(node.pos, uci);
+      const mineId = judgeAlt && tree.add(cursor, uci, 'mine');
+      if (mineId) setWrong(mineId);
       addSolution();
       setFeedback({
         kind: 'bad',
         text: (
           <>
-            ✗ Here the solution is <b>{exp?.san}</b> — that reply needed answering.
+            ✗ Here the solution is <b>{exp?.san}</b>
+            {exp && mine && judged?.mine && judged.ref ? ` (${mine.san} ${formatEvalShort(judged.mine)}, ${exp.san} ${formatEvalShort(judged.ref)})` : ''} — that reply needed answering.
           </>
         ),
       });
       flashFor('bad');
       return finish(false);
     }
-    const id = tree.add(cursor, uci, 'solution')!;
+    const id = tree.add(cursor, uci, judged ? 'mine' : 'solution')!;
     go(id);
     setTip(id);
     bump();
     flashFor('good');
     if (verdict === 'solved') {
-      setFeedback({ kind: 'good', text: <>✓ Solved — you hadn't written their reply, but you found the answer here, so it counts (a soft pass).</> });
+      const next = toAsk.current.shift();
+      if (next) {
+        setReplayReady(false);
+        setFeedback({ kind: 'good', text: '✓ Right.' });
+        return later(() => replayTo(next), 900);
+      }
+      if (judgeAlt) addSolution();
+      setFeedback({
+        kind: 'good',
+        // (A game's position: what was checked, by name.)
+        text: judgeAlt ? rightText(askedHere.current) : <>✓ Solved — you hadn't written their reply, but you found the answer here, so it counts (a soft pass).</>,
+      });
       return finish(true, true);
     }
     setFeedback({ kind: 'good', text: '✓ Right — keep going.' });
     setReplayReady(false);
     later(() => {
-      const reply = tree.add(id, solution[step + 1], 'solution');
+      const reply = tree.add(id, line[step + 1], 'solution');
       if (!reply) return;
       go(reply);
       setTip(reply);
@@ -773,6 +889,7 @@ export function PuzzleSolver({
     bump();
     flashFor('good');
     if (verdict === 'solved') {
+      if (variations?.length) addSolution();
       setFeedback(failed.current ? { kind: 'hint', text: 'Solved — but after a miss, so it counts as missed.' } : { kind: 'good', text: '✓ Solved!' });
       finish(!failed.current);
       return;
@@ -788,8 +905,12 @@ export function PuzzleSolver({
   };
 
   /* ---- after a miss: replaying the solution yourself ---- */
+  /** The line being replayed: the solution, then each of its other lines from where it branches off. */
+  const [relearnAt, setRelearnAt] = useState(0);
+  const relearnLine = lines[relearnAt] ?? solution;
   const startRelearn = () => {
     setRelearn('active');
+    setRelearnAt(0);
     setHint(undefined);
     setCursor(startId);
     setTip(startId);
@@ -797,10 +918,10 @@ export function PuzzleSolver({
   };
   const relearnMove = (uci: string) => {
     const step = node.ply - tree.get(startId).ply;
-    const verdict = judgeMove(node.pos, solution, step, uci);
+    const verdict = judgeMove(node.pos, relearnLine, step, uci);
     if (verdict === 'wrong') {
-      const exp = playUci(node.pos, solution[step]);
-      setHint(solution[step]);
+      const exp = playUci(node.pos, relearnLine[step]);
+      setHint(relearnLine[step]);
       flashFor('bad');
       setFeedback({
         kind: 'bad',
@@ -818,19 +939,30 @@ export function PuzzleSolver({
     setHint(undefined);
     bump();
     flashFor('good');
-    if (verdict === 'solved' || step + 1 >= solution.length) {
+    const on = (reply: string | undefined) => {
+      if (!reply) return;
+      setCursor(reply);
+      setTip(reply);
+      bump();
+    };
+    if (verdict === 'solved' || step + 1 >= relearnLine.length) {
+      // The solution's next line, from the reply it branches off with.
+      const next = lines[relearnAt + 1];
+      const shared = next ? Math.max(...lines.slice(0, relearnAt + 1).map((l) => next.findIndex((u, i) => u !== l[i]))) : -1;
+      const branch = next && shared > 0 ? next.slice(0, shared + 1).reduce<string | undefined>((at, u) => at && tree.add(at, u, 'solution'), startId) : undefined;
+      if (branch) {
+        const reply = tree.get(branch);
+        setRelearnAt(relearnAt + 1);
+        setFeedback({ kind: 'good', text: <>✓ Right. And after <b>{numbered(reply.ply - 1, reply.san)}</b>?</> });
+        later(() => on(branch), 700);
+        return;
+      }
       setRelearn('done');
       setFeedback({ kind: 'good', text: <>✓ That's the solution. It comes back tomorrow, to solve again from scratch.</> });
       return;
     }
     setFeedback({ kind: 'good', text: '✓ Right — on.' });
-    later(() => {
-      const reply = tree.add(id, solution[step + 1], 'solution');
-      if (!reply) return;
-      setCursor(reply);
-      setTip(reply);
-      bump();
-    }, 400);
+    later(() => on(tree.add(id, relearnLine[step + 1], 'solution')), 400);
   };
 
   /* ---- the board ---- */
@@ -1098,7 +1230,7 @@ export function PuzzleSolver({
   );
   // Replaying the solution and stuck: the move, as an arrow (as after a wrong one).
   const showMoveBtn = relearning && cursor === tip && node.pos.turn === you && !hint && (
-    <button onClick={() => setHint(solution[node.ply - tree.get(startId).ply])} title="An arrow for the solution's move here">
+    <button onClick={() => setHint(relearnLine[node.ply - tree.get(startId).ply])} title="An arrow for the solution's move here">
       Show the move
     </button>
   );
@@ -1120,7 +1252,7 @@ export function PuzzleSolver({
     replayBtn
       ? { id: 'replay', label: 'Replay the solution: you play your moves, their replies come by themselves', short: 'Replay', icon: ACTION_ICONS.restart, primary: true, onClick: startRelearn }
       : showMoveBtn
-      ? { id: 'show', label: 'Show the move: an arrow for the solution’s move here', short: 'Show move', icon: BAR_ICONS.hint, onClick: () => setHint(solution[node.ply - tree.get(startId).ply]) }
+      ? { id: 'show', label: 'Show the move: an arrow for the solution’s move here', short: 'Show move', icon: BAR_ICONS.hint, onClick: () => setHint(relearnLine[node.ply - tree.get(startId).ply]) }
       : !relearning && !!nextBtn
       ? { id: 'next', label: locked ? 'Replay the solution first' : nextLabel.replace(/\s*[→▸]$/, ''), short: /^next/i.test(nextLabel) ? 'Next' : /^done/i.test(nextLabel) ? 'Done' : 'Finish', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: onNext }
       : undefined,
