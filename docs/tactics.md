@@ -63,7 +63,7 @@ Puzzles, and the mistakes from your games as puzzles.
   mistakes come in blocks too, as the first part of the Games tab's *Win back* (your block size, at least 5;
   "Another block" at the end while more are due), without the breathers, and time there counts as reviewing your
   games. One game's slips, from the line at the top of its review, come all together.
-  Each position comes straight after the last: a card's solution (Stockfish's line, below) takes a few searches to
+  Each position comes straight after the last: a card's solution (below) takes about five searches to
   work out, once per card, so the next few are worked out in the background on the review's own Stockfish while
   you solve (and the first ones already when the Games tab shows them due). Only a position solved
   quicker than the next could get ready waits, with *Getting the next position ready…*.
@@ -80,9 +80,25 @@ Puzzles, and the mistakes from your games as puzzles.
   (median; at most 1.6 s, when it wasn't among those four nor worse than them), and 43 ms with a reasonable move
   (Stockfish's second to fourth); after 8 seconds of thought, 42 ms; your game's move again, 35 ms. It used to wait
   for depth 20 every time: 4.3 s right away (median of 15, at most 18 s), 2.9 s after 10 seconds of thought (median
-  of 9, at most 5.7 s). When Stockfish's move starts a forced line, a right first move
-  goes on as a puzzle, as on Lichess, while your next move is the only good one, so a check that only works with its
-  follow-up (25...Qb1+ 26.Kh2 Qf5) asks for both. **A miss shows what they'd have done**: your game's move again is a
+  of 9, at most 5.7 s).
+  **The replies you must have seen**: a game card's solution isn't one line but the main one and up to two more
+  (`src/lib/solutionTree.ts`). After 20...Bxd3 both 21.Qxd3 Qxf6 and 21.gxf4 Bxe2 are part of it. A reply of theirs is
+  in it when it's about as good as their best (5 points of win chance), or a forcing one however Stockfish rates it (a
+  piece of yours taken for less than it's worth, a check you can't answer by taking the checker, a pawn queening); and
+  you then have exactly one answer, every other move giving back a mistake's worth (10 points) of what the solution is
+  worth, and none of them still clearly winning (about +3); and that answer isn't simply taking the piece that just
+  moved there; and no other reply in it has the same answer (21.cxd3 is met by 21...Qxf6 as well, so it isn't asked).
+  Each line goes on as long as your next move is the only good one, as on Lichess, so a check that only works with its
+  follow-up (25...Qb1+ 26.Kh2 Qf5) asks for both. About three cards in four have nothing more to find after the first
+  move, and stay one move long. Checked, every line you wrote against one of these is graded, and a wrong answer in
+  any of them is a miss (with both evaluations). One you didn't write, or stopped at, is played on the board for you
+  to answer on the spot, one after another (a soft pass). Nothing says before you answer how many there are, or that
+  there are any. A move that isn't the solution's further on in your line is judged by Stockfish before it's called
+  wrong: if it holds, it counts. The verdict names what was checked ("Right: 20...Bxd3, and your answers to 21.Qxd3
+  and 21.gxf4"; "Stockfish found no reply to it that sets a problem, so only this move was checked"), all the lines
+  are in the move list, in green, to step through, and *Replay the solution* goes through each. Solving move by move,
+  only the main line is asked; the others are shown after.
+  **A miss shows what they'd have done**: your game's move again is a
   miss without asking, and so is any move that doesn't hold; then your move and their best line after it are played
   on the board (as far as it wins something, three of their moves at most: "They'd answer 17...Nxe4 18.Bxe4 Qxe4"),
   with Stockfish's move in green. When Stockfish doesn't answer (offline, or it won't start), nothing is scored: it

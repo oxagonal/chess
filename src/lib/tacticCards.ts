@@ -68,11 +68,13 @@ export interface TacticCard {
     theyPlayed?: string;
     /** You tried to find a better move in the review and didn't: it comes first when due. */
     missed?: boolean;
-    /** The solution has been made the engine's whole line (solutionLine), not just its first move. */
     /**
-     * true: the solution has been made the engine's whole line; LINE_VERSION: and cut where your move
-     * stops being the only good one (as a Lichess puzzle ends).
+     * The solution's other lines, each whole from your first move (standard UCI): replies of theirs you must have
+     * seen besides the main line's, with the answer each needs (lib/solutionTree). The puzzle's own `solution` stays
+     * the main line, all that an older version of the app on another device knows.
      */
+    variations?: string[][];
+    /** How the solution was worked out (LINE_VERSION: today's way; anything older is done again, see needsLine). */
     lineChecked?: boolean | number;
   };
   reason?: MissReason;
@@ -382,7 +384,16 @@ export const BETTER_MOVE_OK_LOSS = GOOD_GUESS;
 
 export { LINE_GAIN, LINE_MAX_PLIES, solutionLine } from './lineGain';
 
-/** How game cards' solutions are made now (see lineChecked). */
-export const LINE_VERSION = 3;
-/** A game card whose solution isn't made the current way yet (only the engine's first move, not cut to only moves, or a quiet line stopped after one move). */
-export const needsLine = (card: TacticCard) => card.source === 'game' && !!card.game && card.game.lineChecked !== LINE_VERSION;
+/**
+ * How game cards' solutions are made now (see lineChecked): 4, the engine's line and the critical replies beside it
+ * (lib/solutionTree); 3 and before, that one line, cut where it had won something or stopped asking for only moves.
+ */
+export const LINE_VERSION = 4;
+/** A game card whose solution isn't made the current way yet (one a newer version of the app made is left as it is). */
+export const needsLine = (card: TacticCard) => card.source === 'game' && !!card.game && !(Number(card.game.lineChecked) >= LINE_VERSION);
+
+/** Every line a card's answer is checked against, the main one first (a leftover for another first move is dropped). */
+export function solutionLines(card: TacticCard): string[][] {
+  const main = card.puzzle.puzzle.solution;
+  return [main, ...(card.game?.variations ?? []).filter((v) => v.length > 1 && v[0] === main[0])];
+}

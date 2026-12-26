@@ -266,3 +266,41 @@ export function gradeWritten(tree: MoveTree, startId: string, solution: readonly
   }
   return { win: true };
 }
+
+export interface LinesGrade {
+  /** Every line right. */
+  win: boolean;
+  /** A move of yours that isn't the line's: the position, your move there, and what the line has. */
+  wrong?: { nodeId: string; mine?: string; expected: string };
+  /**
+   * The lines you didn't write to the end, in order, each to be answered on the spot from their reply after `nodeId`:
+   * one you didn't write, or (`stopped`) one your line stops at.
+   */
+  missing: { line: readonly string[]; nodeId: string; stopped?: true }[];
+}
+
+/**
+ * Your written answer against a solution of several lines (lib/tacticCards solutionLines: the main one, then the
+ * other replies you must have seen), each graded as gradeWritten grades one, with the same `picks`. A wrong move
+ * anywhere is a miss; the replies you didn't answer are all listed. `holds`: moves of yours (node ids) found to hold
+ * though a line has another one: what follows them isn't checked. `more`: a position from your game, where a line of
+ * yours that stops at a reply of theirs is asked on from there instead of being wrong.
+ */
+export function gradeLines(tree: MoveTree, startId: string, lines: readonly (readonly string[])[], picks?: Picks, { holds, more = false }: { holds?: ReadonlySet<string>; more?: boolean } = {}): LinesGrade {
+  const missing: LinesGrade['missing'] = [];
+  for (const line of lines) {
+    const { win, wrongAt } = gradeWritten(tree, startId, line, picks);
+    if (win || !wrongAt) continue;
+    const { nodeId, expected } = wrongAt;
+    if (!wrongAt.yours) {
+      missing.push({ line, nodeId });
+      continue;
+    }
+    const mine = answers(tree, nodeId, picks);
+    if (mine.some((k) => holds?.has(k.id))) continue;
+    const parent = tree.get(nodeId).parent;
+    if (more && !mine.length && nodeId !== startId && parent) missing.push({ line, nodeId: parent, stopped: true });
+    else return { win: false, wrong: { nodeId, ...(mine[0] ? { mine: mine[0].id } : {}), expected }, missing: [] };
+  }
+  return { win: !missing.length, missing };
+}

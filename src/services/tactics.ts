@@ -6,9 +6,10 @@
 import { db } from '../db/db';
 import { keyOf, legalDests, playSan, playUci, posFromFen, startPos, type Color } from '../lib/chess';
 import { winChanceOf, type Score } from '../lib/review';
-import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, inSessionOrder, isDueCard, LINE_VERSION, mistakeAt, needsLine, needsReform, needsUpgrade, reformed, solutionLine, staleGameCard, worthACard, type GameMistake, type TacticCard } from '../lib/tacticCards';
+import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, inSessionOrder, isDueCard, LINE_VERSION, mistakeAt, needsLine, needsReform, needsUpgrade, reformed, staleGameCard, worthACard, type GameMistake, type TacticCard } from '../lib/tacticCards';
 import { markQuiet } from '../db/changes';
 import { isOnlyMove, onlyMovesLine, type TopTwo } from '../lib/lineGain';
+import { solutionTree, type Ask, type SolutionTree } from '../lib/solutionTree';
 import { afterGameMove, theirPuzzle } from '../lib/theirTactic';
 import type { Position } from 'chessops/chess';
 import { type LichessPuzzle, puzzleStart } from '../lib/puzzle';
@@ -382,27 +383,43 @@ export async function onlyMoveIn(pos: Position): Promise<{ uci: string; best: Sc
   return { uci: t.best.uci, best: { cp: t.best.cp, mate: t.best.mate }, second: t.second };
 }
 
+/** The engine's lines for a card's solution: Lichess's cloud analysis when it has as many as asked for, else Stockfish. */
+const askWith =
+  (search: Search): Ask =>
+  async (pos, lines, depth) => {
+    const key = keyOf(pos);
+    let n = 0;
+    for (const d of legalDests(pos).values()) n += d.length;
+    const cloud = await cloudLines(key).catch(() => undefined);
+    return cloud && cloud.length >= Math.min(lines, n) ? cloud : search(key, depth, lines);
+  };
+
 /**
- * A game card's solution as the engine's whole line — until it has won something (solutionLine) — so
- * a sacrifice asks for its follow-up too, not only the first move; and like a Lichess puzzle, only
- * while your move is the only good one (onlyMovesLine), which also keeps a quiet line's forced
- * follow-up (25...Qb1+ 26.Kh2 Qf5). Done once per card (saved); as it was if the
- * engine can't say.
+ * A game card's solution worked out (lib/solutionTree): the move to find, and on through the replies of theirs you
+ * must have seen, each as long as your move is the only good one; so a sacrifice asks for its follow-up too, not only
+ * the first move, and a line of your own that misses 21.gxf4 isn't called complete. The main line is the puzzle's
+ * solution (all an older version of the app knows), the others are the card's `variations`. Done once per card
+ * (saved); as it was if the engine can't say.
  */
 export async function withSolutionLine(card: TacticCard, search: Search = analyseOnce): Promise<TacticCard> {
   if (!needsLine(card)) return card;
   const start = puzzleStart(card.puzzle);
   const first = card.puzzle.puzzle.solution[0];
   if (!start || !first) return card;
-  let line: string[];
+  let tree: SolutionTree;
   try {
-    line = solutionLine(start.pos, await engineLine(keyOf(start.pos), first, search));
-    if (!line.length || line[0] !== first) line = [first];
-    line = await onlyMovesLine(start.pos, line, (pos) => topTwo(pos, search));
+    tree = await solutionTree(start.pos, first, askWith(search));
   } catch {
     return card;
   }
-  const withLine = (c: TacticCard): TacticCard => ({ ...c, puzzle: { ...c.puzzle, puzzle: { ...c.puzzle.puzzle, solution: line } }, game: { ...c.game!, lineChecked: LINE_VERSION } });
+  const withLine = (c: TacticCard): TacticCard => {
+    const { variations: _old, ...game } = c.game!;
+    return {
+      ...c,
+      puzzle: { ...c.puzzle, puzzle: { ...c.puzzle.puzzle, solution: tree.solution } },
+      game: { ...game, ...(tree.variations.length ? { variations: tree.variations } : {}), lineChecked: LINE_VERSION },
+    };
+  };
   // (Only onto the same position and first move: a card sorted again meanwhile is another puzzle. One synced back
   // the old way meanwhile is put the new way first.)
   const same = (c: TacticCard) => !!c.game && c.puzzle.puzzle.initialPly === card.puzzle.puzzle.initialPly && c.puzzle.puzzle.solution[0] === first;

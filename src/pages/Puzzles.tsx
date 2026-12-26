@@ -23,7 +23,7 @@ import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puz
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
-import { BETTER_MOVE_OK_LOSS, cardId, cardPly, inSessionOrder, isDueCard, missedCard, MISS_REASONS, needsReform, putBefore, reformed, reviewed, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
+import { BETTER_MOVE_OK_LOSS, cardId, cardPly, inSessionOrder, isDueCard, missedCard, MISS_REASONS, needsLine, needsReform, putBefore, reformed, reviewed, solutionLines, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
 import { fillSlipLines, judgeAgainstBest, prepareGameCard, prepareGameCards, pruneGameCards, punishingLine, readyGameCard, readyTheirTactic, theirTactic } from '../services/tactics';
 import { revealSlip } from '../lib/slipReveal';
 import { formatEvalShort } from '../lib/review';
@@ -1828,7 +1828,7 @@ function gameCardProps(card: TacticCard | undefined) {
     const you = puzzleStart(card.puzzle)?.color;
     return you
       ? {
-          judgeAlt: (key: string, uci: string) => judgeAgainstBest(key, uci, undefined, you, card.puzzle.puzzle.solution[0]),
+          judgeAlt: (key: string, uci: string, expected?: string) => judgeAgainstBest(key, uci, undefined, you, expected ?? card.puzzle.puzzle.solution[0]),
           gameNote: <span className="muted small">The move where a won position slipped: find one that keeps the edge.</span>,
         }
       : {};
@@ -1845,7 +1845,12 @@ function gameCardProps(card: TacticCard | undefined) {
       </>
     ),
     played,
-    judgeAlt: (key: string, uci: string) => judgeAgainstBest(key, uci, g.best, g.you, card.puzzle.puzzle.solution[0], BETTER_MOVE_OK_LOSS),
+    // (Not looked for yet, Stockfish not answering: then the verdict doesn't say there are none.)
+    variations: needsLine(card) ? undefined : solutionLines(card).slice(1),
+    // (Your first move against the engine's; one further on in your line against the solution's there: wrong only when
+    // it gives back a mistake's worth, as every other move did when the solution was worked out.)
+    judgeAlt: (key: string, uci: string, expected?: string) =>
+      expected ? judgeAgainstBest(key, uci, undefined, g.you, expected) : judgeAgainstBest(key, uci, g.best, g.you, card.puzzle.puzzle.solution[0], BETTER_MOVE_OK_LOSS),
     // Their line after your move: for your game's move the one kept with the card (once found, kept for next time).
     punish: async (key: string, uci: string) => {
       const mine = uci === played;
@@ -1874,7 +1879,8 @@ function theirProps(card: TacticCard, puzzle: LichessPuzzle) {
         <b>Now their move</b>: find how they could punish <b>{playedMove(card)}</b>, your move in the game
       </>
     ),
-    judgeAlt: (key: string, uci: string) => judgeAgainstBest(key, uci, g.after, opposite(g.you), puzzle.puzzle.solution[0], BETTER_MOVE_OK_LOSS),
+    judgeAlt: (key: string, uci: string, expected?: string) =>
+      expected ? judgeAgainstBest(key, uci, undefined, opposite(g.you), expected) : judgeAgainstBest(key, uci, g.after, opposite(g.you), puzzle.puzzle.solution[0], BETTER_MOVE_OK_LOSS),
   };
 }
 
