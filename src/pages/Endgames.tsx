@@ -28,10 +28,11 @@ import { MiniBoard } from '../components/MiniBoard';
 import { fmtDate, PageHeader } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, methodChoices, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
-import { BEST_DEFENSE, bestReplies, clockFor, finished, isDue, timedNow, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
+import { BEST_DEFENSE, clockFor, finished, isDue, timedNow, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
 import { saveTry } from '../services/endgameTries';
 import { judgeOutcomes, type TrySlip } from '../lib/endgameTries';
-import { chooseReply, onScan, recordTry, saveEndgameNote, scanCutShort, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
+import { defenseLines } from '../services/engine';
+import { chooseReply, onScan, recordTry, saveEndgameNote, scanCutShort, scanGames, scanState, strongestDefense, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
@@ -916,7 +917,13 @@ function Drill({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fen, playing, yourTurn, attempt]);
 
-  // Their turn: the tablebase's best defense (of equally good moves, the hardest for you), after a moment.
+  // Stockfish loaded while you think about your first move, for the replies it has a say in (strongestDefense).
+  useEffect(() => {
+    if (playing && pieceCount(line[0].pos) > 5) void defenseLines(makeFen(line[0].pos.toSetup()), 50);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, attempt]);
+
+  // Their turn: the best defense (of equally good moves, the hardest for you), after a moment.
   useEffect(() => {
     if (!playing || yourTurn) return;
     let off = false;
@@ -947,12 +954,15 @@ function Drill({
     let off = false;
     const hist = [...line, ...demo.plies];
     const pos = hist[hist.length - 1].pos;
-    probe(makeFen(pos.toSetup()), ctrl.current?.signal).then(
-      (a) => {
+    const mine = pos.turn === you;
+    const next = async () => {
+      const a = await probe(makeFen(pos.toSetup()), ctrl.current?.signal);
+      // Theirs: the most stubborn defense (Stockfish's, where the tablebase can't tell), giving no material away.
+      return (mine ? keepersOf(a, drill.goal) : await strongestDefense(pos, a))[0] ?? a.moves[0];
+    };
+    next().then(
+      (m) => {
         if (off) return;
-        const mine = pos.turn === you;
-        // Theirs: the best defense that doesn't give material away (in a draw, any drawing move is best).
-        const m = mine ? (keepersOf(a, drill.goal)[0] ?? a.moves[0]) : (safestFirst(pos, bestReplies(a))[0] ?? a.moves[0]);
         const r = m && playUci(pos, m.uci);
         if (!r) return setDemo((d) => d && { ...d, end: '' });
         const ply: Ply = { pos: r.pos, uci: r.uci, san: r.san };

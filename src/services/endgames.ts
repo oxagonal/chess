@@ -10,7 +10,8 @@ import { db, uid } from '../db/db';
 import { playUci, stdUci } from '../lib/chess';
 import {
   afterTry,
-  bestReplies,
+  testingReplies,
+  wantsEngine,
   materialRisk,
   safestFirst,
   pickReply,
@@ -38,6 +39,7 @@ import { parseFen } from 'chessops/fen';
 import type { EndgameDrill } from '../data/endgames';
 import type { StoredGame } from '../lib/types';
 import { probe } from './tablebase';
+import { defenseLines } from './engine';
 import { friendlyError } from '../lib/friendlyError';
 
 /** At most this many of the other side's equal best replies are weighed. */
@@ -47,11 +49,21 @@ const REPLY_CHOICES = 6;
  * connection six questions took 16 seconds, and the drill looked frozen. The best weighed so far will do.
  */
 export const WEIGH_MS = 1200;
+/** Stockfish gets this long to say which defense is the most stubborn (its first answer waits for it to load); then the tablebase decides alone. */
+export const ENGINE_WAIT_MS = 2000;
+
+/** The side to move's best defenses with the tablebase's answer `tb`, all about as good, safest first: Stockfish says which where the tablebase can't. */
+export async function strongestDefense(pos: Chess, tb: TbAnswer): Promise<TbMove[]> {
+  const engine = wantsEngine(tb)
+    ? await Promise.race([defenseLines(makeFen(pos.toSetup())).catch(() => []), new Promise<[]>((done) => setTimeout(() => done([]), ENGINE_WAIT_MS))])
+    : [];
+  return safestFirst(pos, testingReplies(tb, engine, pos.turn));
+}
 
 /**
- * The other side's reply in a drill: the tablebase's best defense and, of equally good moves, the one
- * that leaves you the fewest moves keeping the goal, and doesn't end the drill (`ends`) if another
- * doesn't. Also the tablebase's answer for the position it leaves you (when known).
+ * The other side's reply in a drill: the best defense (the tablebase's, and Stockfish's where the tablebase can't tell
+ * them apart) and, of equally good moves, the one that leaves you the fewest moves keeping the goal, and doesn't end
+ * the drill (`ends`) if another doesn't. Also the tablebase's answer for the position it leaves you (when known).
  */
 export async function chooseReply(
   pos: Chess,
@@ -59,10 +71,13 @@ export async function chooseReply(
   ends: (after: Chess) => boolean,
   signal?: AbortSignal,
 ): Promise<{ move: TbMove; after?: TbAnswer } | undefined> {
-  const started = Date.now();
+  let started = Date.now();
   const tb = await probe(makeFen(pos.toSetup()), signal);
+  const asked = Date.now();
+  const strongest = await strongestDefense(pos, tb);
+  started += Date.now() - asked; // (Stockfish's time is its own.)
   // (Weighed: the ones that don't give material away, in a draw there can be dozens.)
-  const tied = safestFirst(pos, bestReplies(tb)).slice(0, REPLY_CHOICES);
+  const tied = strongest.slice(0, REPLY_CHOICES);
   const options: { move: TbMove; after?: TbAnswer; ends?: boolean; risk?: number }[] = [];
   for (const move of tied) {
     const r = playUci(pos, move.uci);

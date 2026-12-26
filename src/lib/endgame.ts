@@ -170,6 +170,44 @@ function fastestOrSlowest(moves: TbMove[], o: Outcome): TbMove[] {
   return r.best.length ? r.best : moves.filter((m) => m.category === moves[0].category && m.dtz === moves[0].dtz && m.dtm === moves[0].dtm);
 }
 
+/** An engine's move for the side to move, its evaluation from White's side. */
+export interface EngineReply {
+  uci: string;
+  cp?: number;
+  mate?: number;
+}
+/** Replies within this of the engine's best (centipawns) are about as testing as it is. */
+export const TESTING_CP = 50;
+/** The tablebase can't rank these replies itself: more than one, and no distance to mate to tell a stubborn loss from a quick one. */
+export function wantsEngine(tb: TbAnswer): boolean {
+  const by = movesByOutcome(tb);
+  if (by.win.length) return false;
+  if (by.draw.length) return by.draw.length > 1;
+  return by.loss.length > 1 && !by.loss.every((m) => m.dtm !== null);
+}
+/**
+ * The other side's best replies where the tablebase alone can't tell (wantsEngine): with 6 or 7 pieces it only counts to
+ * the next capture or pawn move, and with a pawn ready to be pushed every losing move counts the same, so a bishop given
+ * away to a fork was as good as any (and left the fewest winning moves, the fork). So of the moves that keep the best
+ * result, the ones the engine finds about as good as its best, its best first. Without the engine, bestReplies.
+ */
+export function testingReplies(tb: TbAnswer, engine: readonly EngineReply[], mover: Color): TbMove[] {
+  if (!wantsEngine(tb)) return bestReplies(tb);
+  const by = movesByOutcome(tb);
+  const pool = by.draw.length ? by.draw : by.loss;
+  const worth = (e: EngineReply) => (mover === 'white' ? 1 : -1) * (e.mate !== undefined ? Math.sign(e.mate) * (100_000 - Math.abs(e.mate)) : (e.cp ?? 0));
+  const scored = pool.flatMap((m) => {
+    const e = engine.find((x) => x.uci === m.uci);
+    return e ? [{ m, v: worth(e) }] : [];
+  });
+  if (!scored.length) return bestReplies(tb);
+  const best = Math.max(...scored.map((x) => x.v));
+  return scored
+    .filter((x) => x.v >= best - TESTING_CP)
+    .sort((a, b) => drawOrder(a.m) - drawOrder(b.m) || b.v - a.v)
+    .map((x) => x.m);
+}
+
 const VALUE: Record<Role, number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 0 };
 
 /**

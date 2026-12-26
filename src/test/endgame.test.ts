@@ -4,7 +4,7 @@ import { reachesTablebase } from '../services/endgames';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { ENDGAME_DRILLS } from '../data/endgames';
-import { afterTry, bestReplies, finished, HOLD_MOVES, judgeMove, mateIn, materialRisk, moveEffect, movesByOutcome, newProgress, outcomeOf, pickReply, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, type TbAnswer, type TbMove } from '../lib/endgame';
+import { afterTry, bestReplies, finished, HOLD_MOVES, judgeMove, mateIn, materialRisk, moveEffect, movesByOutcome, newProgress, outcomeOf, pickReply, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, safestFirst, TB_PIECES, testingReplies, wantsEngine, type TbAnswer, type TbMove } from '../lib/endgame';
 import { playSan } from '../lib/chess';
 import { startOfDay } from '../lib/tacticCards';
 
@@ -264,5 +264,35 @@ describe('rankByDistance', () => {
     const draw = rankByDistance([mv('Ka2', 0, 0), mv('Kb2', 0, 0)], 'draw');
     expect(draw.moves.map((m) => m.san)).toEqual(['Ka2', 'Kb2']);
     expect(draw.best).toEqual([]);
+  });
+});
+
+describe('a lost defense the tablebase can only count to the next pawn move', () => {
+  // White Ke3 Bf6 g3, Black Ke6 Nd6 d5 e5: every move loses, and all have a DTZ of 1 (Black can push a pawn at once).
+  const tbMove = (uci: string, san: string, dtm: number | null = null): TbMove => ({ uci, san, category: 'win', dtz: 1, dtm, zeroing: false, checkmate: false, stalemate: false, insufficient_material: false }) as unknown as TbMove;
+  const lost = { category: 'loss', dtz: -2, dtm: null, checkmate: false, stalemate: false, insufficient_material: false, moves: [tbMove('f6h4', 'Bh4'), tbMove('f6g5', 'Bg5'), tbMove('f6d8', 'Bd8'), tbMove('e3d2', 'Kd2')] } as unknown as TbAnswer;
+  const engine = [
+    { uci: 'f6d8', cp: -350 },
+    { uci: 'f6g5', cp: -380 },
+    { uci: 'f6h4', cp: -600 },
+    { uci: 'e3d2', cp: -690 },
+  ];
+  it("is the engine's best and what's about as good, not the bishop given to a fork (38.Bh4 Nf5+)", () => {
+    expect(wantsEngine(lost)).toBe(true);
+    expect(testingReplies(lost, engine, 'white').map((m) => m.san)).toEqual(['Bd8', 'Bg5']);
+    // Evaluations are White's: for Black to defend, the lowest is best.
+    expect(testingReplies(lost, engine.map((e) => ({ ...e, cp: -e.cp })), 'black').map((m) => m.san)).toEqual(['Bd8', 'Bg5']);
+  });
+  it('is the longest mate where the tablebase knows it, and the tablebase alone without an engine', () => {
+    const five = { ...lost, moves: [tbMove('f6h4', 'Bh4', 20), tbMove('f6d8', 'Bd8', 40)] };
+    expect(wantsEngine(five)).toBe(false);
+    expect(testingReplies(five, engine, 'white').map((m) => m.san)).toEqual(['Bd8']);
+    expect(testingReplies(lost, [], 'white')).toEqual(bestReplies(lost));
+  });
+  it('a mate counts as the worst of all, and only moves that keep the best result are asked about', () => {
+    const mated = [{ uci: 'f6d8', mate: -9 }, { uci: 'e3d2', cp: -900 }];
+    expect(testingReplies(lost, mated, 'white').map((m) => m.san)).toEqual(['Kd2']);
+    const draw = { ...lost, category: 'draw', moves: [...lost.moves.slice(0, 2).map((m) => ({ ...m, category: 'draw' })), ...lost.moves.slice(2)] } as unknown as TbAnswer;
+    expect(testingReplies(draw, engine, 'white').map((m) => m.san)).toEqual(['Bg5']);
   });
 });

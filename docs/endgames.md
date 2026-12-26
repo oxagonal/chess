@@ -73,9 +73,12 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   four questions, as in a game's review (why you played it, why it isn't ideal, why the better move is better,
   next time I will…), saved with the try, and the lines you try on the board are kept with it too.
   Help of any kind (the analysis board too, before you're done) means it comes back tomorrow. The other side
-  defends perfectly: losing, it holds out longest, the longest way to mate (DTM, up to 5 pieces) or else the
-  longest DTZ (Lichess lists a losing side's moves by DTZ, which shies away from every capture and pawn move,
-  its own too, and often has several moves just as long by DTM; all of them are weighed). When the other side has several equally good moves, it plays the one that leaves you
+  defends perfectly, on the tablebase's word: it never gives up a win or a draw it has. Losing, it holds out longest: the
+  longest way to mate (DTM), which Lichess has up to 5 pieces. With 6 or 7 it only has DTZ, the moves to the next capture or
+  pawn move, and with a pawn ready to be pushed every losing move counts the same there; the defender once gave its
+  bishop away to a fork that way, into a won pawn ending. So where the tablebase can't tell its moves apart
+  (`wantsEngine`), Stockfish says which are the most stubborn (0.6 seconds, the moves within half a pawn of its
+  best; without it, within 2 seconds, the longest DTZ as before). When the other side has several equally good moves, it plays the one that leaves you
   the fewest moves that keep the result, without giving material away (in a draw, every drawing move counts
   as equally good, so the side trying to win doesn't just hand over a piece for a pawn). A win is done at mate, or once you promote, or their king is alone
   against your queen or rook that they can't take, with the win intact (a promotion they can take at once plays on, as does a bare king against a bishop, a knight or pawns:

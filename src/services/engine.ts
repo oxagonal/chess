@@ -664,6 +664,18 @@ export function opponentMove(fen: string, elo: number, movetime = 800): Promise<
   }).finally(() => playEngine.releaseWhenIdle(30_000));
 }
 
+/**
+ * The side to move's best few moves in an endgame drill, with their evaluations (White's view): how the tablebase's
+ * defender tells a stubborn defense from giving a piece away (lib/endgame testingReplies). Nothing if it can't say.
+ */
+export function defenseLines(fen: string, movetime = 600): Promise<{ uci: string; cp?: number; mate?: number }[]> {
+  return new Promise<EngineLine[]>((resolve) => {
+    playEngine.analyse({ fen, multiPv: 8, depth: 0, movetime, keep: true, onUpdate: () => {}, resolve: (lines) => resolve(lines) }).catch(() => resolve([]));
+  })
+    .then((lines) => lines.filter((l) => l.moves[0]).map((l) => ({ uci: l.moves[0], cp: l.eval.cp, mate: l.eval.mate })))
+    .finally(() => playEngine.releaseWhenIdle(60_000));
+}
+
 /** Full strength, for a practical endgame's "Show a move" and its verdict: the best move and the evaluation (White's view). */
 export function bestMoveFor(fen: string, movetime = 900): Promise<{ uci: string; eval?: MoveEval } | undefined> {
   return new Promise<{ uci: string; eval?: MoveEval } | undefined>((resolve) => {
