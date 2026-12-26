@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Chess } from 'chessops/chess';
 import { db } from '../db/db';
+import { useSettings } from '../db/settings';
 import { fenOf, keyOf, playSan, playUci, type Color } from '../lib/chess';
 import { engineLine } from '../services/tactics';
+import { levelChance, levelOf } from '../lib/levelChance';
 import { missedTactics, swings, type GameReview, type MissedTactic, type Score } from '../lib/review';
+import { LEVEL_TITLE } from './ThreeWhys';
 import { WinChanceGraph } from './WinChanceGraph';
 import type { StoredGame } from '../lib/types';
 import { evaluatePosition } from '../services/engine';
@@ -233,7 +236,10 @@ export function GameReviewPanel({
   const tactics = candidates.filter((t) => t.tactic === true || (t.tactic === undefined && !checking));
   const yourTactics = tactics.filter((t) => t.mover === userColor);
   const theirTactics = tactics.filter((t) => t.mover !== userColor);
-  const tacticRow = (t: MissedTactic) => <TacticRow key={t.ply} t={t} san={sans[t.ply]} prev={sans[t.ply - 1]} pos={positions[t.ply]} yours={t.mover === userColor} active={cursor === t.ply} onJump={onJump} />;
+  // White's points out of 100 at your level (lib/levelChance), as beside the better move of a moment.
+  const level = levelOf(game, useSettings());
+  const points = (s?: Score | null) => (s ? Math.round(levelChance(s, level)) : undefined);
+  const tacticRow = (t: MissedTactic) => <TacticRow key={t.ply} t={t} points={[points(shown?.evals[t.ply]), points(shown?.evals[t.ply + 1]), points(shown?.second?.[t.ply])]} san={sans[t.ply]} prev={sans[t.ply - 1]} pos={positions[t.ply]} yours={t.mover === userColor} active={cursor === t.ply} onJump={onJump} />;
   // The graph and the tactics either side missed (with the Stockfish box's deeper evaluations).
   const findings = shown && shown.evals.some(Boolean) && (
     <>
@@ -311,7 +317,7 @@ function playUciOfSan(pos: Chess, san: string): string | undefined {
 }
 
 /** A missed tactic: the move that was there, and what was played instead (for theirs, after your blunder). */
-function TacticRow({ t, san, prev, pos, yours, active, onJump }: { t: MissedTactic; san: string; prev?: string; pos: Chess; yours: boolean; active: boolean; onJump: (ply: number) => void }) {
+function TacticRow({ t, points, san, prev, pos, yours, active, onJump }: { t: MissedTactic; points: (number | undefined)[]; san: string; prev?: string; pos: Chess; yours: boolean; active: boolean; onJump: (ply: number) => void }) {
   const bestSan = playUci(pos, t.best)?.san ?? t.best;
   const no = (ply: number) => `${Math.floor(ply / 2) + 1}${ply % 2 === 0 ? '.' : '…'}`;
   return (
@@ -329,16 +335,10 @@ function TacticRow({ t, san, prev, pos, yours, active, onJump }: { t: MissedTact
         )}
         <br />
         <span className="small muted">
-          {yours ? (
-            <>
-              you played <span className="keep-case">{san}</span> · your win chance {Math.round(t.withBest)}% → {Math.round(t.played)}%
-              {t.gap !== undefined ? ` (the next best move: ${Math.round(t.withBest - t.gap)}%)` : ''}
-            </>
-          ) : (
-            <>
-              they played <span className="keep-case">{san}</span> · your win chance {Math.round(100 - t.withBest)}% → {Math.round(100 - t.played)}%
-            </>
-          )}
+          {yours ? 'you' : 'they'} played <span className="keep-case">{san}</span> ·{' '}
+          <span title={LEVEL_TITLE}>
+            at your level White scores {points[0]} of 100 with it{points[2] !== undefined ? ` (${points[2]} with the next best move)` : ''}, {points[1]} after <span className="keep-case">{san}</span>
+          </span>
         </span>
       </span>
     </button>

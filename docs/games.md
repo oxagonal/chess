@@ -49,7 +49,14 @@ Downloading your games, and reviewing them.
   fast, no time (two rows on a phone), with a few words under it optional (the reason alone answers it, and shows
   under the move in the scoresheet); the reason's tip is then one tap away
   as your *Next time I will…* (as a miss's reason is in puzzles, and a missed mistake's puzzle shows it). One
-  line says how long you took over the move and what Stockfish preferred. Can't see why the better move is
+  line says how long you took over the move and what Stockfish preferred, and what the two moves are worth between
+  players like you: *At your level White scores about 52 of 100 after 16.Nd2, 30 after 16.Bc4* (a draw is half; always
+  White's side, as evaluations are; the missed tactics say it too). It judges nothing: which moves are mistakes, and
+  the 5-point rule, still go by Stockfish's evaluation alone, so old reviews and cards stay as they are. The curve
+  (`src/lib/levelChance.ts`) is fitted for each rating on 68,229 rated blitz and rapid Lichess games, and read at the
+  average of the game's two ratings (Chess.com's moved to Lichess's scale; yours in Settings for a game without any):
+  tested on other games, it's off by 1.6 points on average at 1400–1600, where one curve for everybody is off by 3.3.
+  Nothing is downloaded for it. Can't see why the better move is
   better? Skip it: a wrong lesson is worse than none. Until you've answered something at a moment (a try
   for the better move, or a first answer), Stockfish's lines wait, your own thinking first; *Show Stockfish's lines*
   brings them now. Once you've answered, the better move is out anyway, so they show. Under *Why is a5 better?*, once

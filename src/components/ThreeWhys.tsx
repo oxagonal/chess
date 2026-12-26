@@ -7,8 +7,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Chess } from 'chessops/chess';
 import { db } from '../db/db';
+import { useSettings } from '../db/settings';
 import { moveNumberPrefix, playSan, playUci } from '../lib/chess';
 import { formatMoveTime } from '../lib/clocks';
+import { levelChance, levelOf } from '../lib/levelChance';
 import { formatEvalShort, JUDGEMENT_GLYPH, type Score } from '../lib/review';
 import { WHY_REASONS, type Moment, type MomentThought, type WhyReason } from '../lib/threeWhys';
 import type { StoredGame } from '../lib/types';
@@ -43,6 +45,9 @@ export async function markFound(gameId: string, ply: number, found: boolean) {
     });
   }
 }
+
+export const LEVEL_TITLE =
+  "Points out of 100 games (a draw is half), from Lichess blitz and rapid games between players of about the two ratings in this game. It's what the evaluation is worth to people; which moves count as mistakes still goes by Stockfish's evaluation alone.";
 
 type Field = 'note' | 'wrong' | 'works' | 'next';
 const FIELDS: Field[] = ['note', 'wrong', 'works', 'next'];
@@ -236,10 +241,28 @@ export function ThreeWhys({
     finish
   );
 
+  // What the two evaluations come to in games between players like you two (nothing is judged by it).
+  const settings = useSettings();
+  const points = (s: Score) => Math.round(levelChance(s, levelOf(game, settings)));
+  const no = moveNumberPrefix(m.ply, true);
+  const level = game && settings.loaded && evals.current && (
+    <div className="muted whys-level" title={LEVEL_TITLE}>
+      At your level White scores about{' '}
+      {better && evals.current.best && (
+        <>
+          <b>{points(evals.current.best)}</b> of 100 after {no}
+          {better},{' '}
+        </>
+      )}
+      <b>{points(evals.current.played)}</b>
+      {better && evals.current.best ? '' : ' of 100'} after {no}
+      {played}.
+    </div>
+  );
   const head = (
     <div className="small whys-head">
       <b>
-        {moveNumberPrefix(m.ply, true)}
+        {no}
         {played}
         {m.judgement && !wonBack ? JUDGEMENT_GLYPH[m.judgement] : ''}
       </b>
@@ -264,6 +287,7 @@ export function ThreeWhys({
           )}
         </>
       )}
+      {level}
     </div>
   );
   const skipped = t.skipped && (
