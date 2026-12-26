@@ -5,10 +5,12 @@ import type { DrawBrushes, DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
 import type { Position } from 'chessops/chess';
 import { liveQuery } from 'dexie';
-import { fenOf, isPromotion, legalDests, uciSquares, type Color } from '../lib/chess';
+import { fenOf, isPromotion, legalDests, playUci, uciSquares, type Color } from '../lib/chess';
 import { DEFAULT_SETTINGS, getSettings } from '../db/settings';
 import { addBoard, closePeek, onPeek, peekOn } from '../lib/boardPeek';
+import { kindOfSan, soundBetween, soundKey } from '../lib/moveSound';
 import { onPointedSquare, pointedSquare } from '../lib/pointedSquare';
+import { loadSounds, playSound, steppedNow } from '../services/boardSound';
 import { bindTwoFingerDrawing } from './twoFingerDraw';
 
 /** The two-finger drawing setting, watched once for every board. */
@@ -90,6 +92,10 @@ interface BoardProps {
 
 type PromoRole = 'q' | 'r' | 'b' | 'n';
 
+/** A glide's length, and how far into it the piece's sound is due: as it settles on its square. */
+const GLIDE_MS = 180;
+const LANDS_MS = 150;
+
 /**
  * Chessground board driven entirely by a chessops Position.
  * After every user move we re-apply the props, so a move the parent rejects snaps back.
@@ -108,6 +114,20 @@ export function Board(props: BoardProps) {
   const ownFen = useMemo(() => fenOf(props.pos), [props.pos]);
   // (Its own position changed, by a key, a button or a reply: that's what to look at now.)
   useEffect(() => closePeek(wrap.current), [ownFen]);
+  // A sound for a move that's come onto the board (not one shown for a note: those are looks ahead, not moves).
+  useEffect(loadSounds, []);
+  const heard = useRef({ pos: props.pos, lastMove: props.lastMove });
+  useEffect(() => {
+    const from = heard.current;
+    heard.current = { pos: props.pos, lastMove: props.lastMove };
+    const sound = from.pos !== props.pos && soundBetween(from, heard.current);
+    if (sound) playSound(sound.kind, sound.back || steppedNow() ? 'step' : 'theirs', { inMs: boardAnimation ? LANDS_MS : 0, key: soundKey(props.pos) });
+  }, [ownFen]);
+  /** Your own move, the moment you make it (the page may still turn it down: the piece did land). */
+  const hearOwn = (uci: string, dragged: boolean) => {
+    const played = playUci(posRef.current, uci);
+    if (played) playSound(kindOfSan(played.san), 'yours', { inMs: dragged || !boardAnimation ? 0 : LANDS_MS, key: soundKey(played.pos) });
+  };
   const el = useRef<HTMLDivElement>(null);
   const pendingShapes = useRef<DrawShape[] | null>(null);
   const api = useRef<Api | null>(null);
@@ -132,7 +152,7 @@ export function Board(props: BoardProps) {
       fen,
       orientation,
       coordinates,
-      animation: { enabled: boardAnimation, duration: 180 },
+      animation: { enabled: boardAnimation, duration: GLIDE_MS },
       highlight: { lastMove: true, check: true },
       movable: {
         free: false,
@@ -142,6 +162,7 @@ export function Board(props: BoardProps) {
             if (isPromotion(posRef.current, orig, dest)) {
               setPromo({ orig, dest });
             } else {
+              hearOwn(orig + dest, !!api.current?.state.stats.dragged);
               onMoveRef.current?.(orig + dest);
             }
             setTick((t) => t + 1);
@@ -239,7 +260,10 @@ export function Board(props: BoardProps) {
   }, [shapesKey, tick]);
 
   const choose = (role: PromoRole) => {
-    if (promo) onMoveRef.current?.(promo.orig + promo.dest + role);
+    if (promo) {
+      hearOwn(promo.orig + promo.dest + role, true);
+      onMoveRef.current?.(promo.orig + promo.dest + role);
+    }
     setPromo(null);
     setTick((t) => t + 1);
   };

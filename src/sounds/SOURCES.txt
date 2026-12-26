@@ -1,0 +1,12 @@
+Board sounds: Walnut (4 moves, 3 captures, 1 castling), made from three recordings on Freesound.
+All three are Creative Commons 0 (http://creativecommons.org/publicdomain/zero/1.0/): public domain, free to change and ship.
+
+1. "Board game taps and clatter.WAV" by taure, https://freesound.org/people/taure/sounds/569788/
+   The body of every sound.
+2. "Board Game Pieces.WAV" by taure, https://freesound.org/people/taure/sounds/555190/
+   The touch on top, and castling's slide across the wood.
+3. "Hit Wooden Cutting Board" by Erbsland-Music, https://freesound.org/people/Erbsland-Music/sounds/634127/
+   The low weight underneath.
+
+Single hits were cut out, lined up on one instant, pitched by up to five semitones and made to die away faster.
+Nothing from Chess.com's or Lichess's own sounds is in them.

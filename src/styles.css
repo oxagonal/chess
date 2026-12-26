@@ -474,6 +474,8 @@ a.list-title:hover { color: var(--accent2); text-decoration: none; }
 /* Which thumb the buttons are for (ThumbChoice). */
 .thumb-choice { gap: var(--sp-8); align-items: center; flex-wrap: wrap; }
 .thumb-choice .segmented button { width: auto; padding: var(--sp-4) var(--sp-10); }
+.sound-volume { gap: var(--sp-8); align-items: center; flex-wrap: wrap; }
+.sound-volume > input { flex: 0 1 200px; min-width: 120px; padding: 0; }
 .menu-thumb { padding: var(--sp-6) var(--sp-12); font-size: var(--fs-13); }
 
 /* ---------- segmented choice (I played White/Black, result) ---------- */

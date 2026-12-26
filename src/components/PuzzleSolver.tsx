@@ -24,6 +24,7 @@ import { parseSquare } from 'chessops/util';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { onControl, typingIn } from '../lib/typing';
 import { FeedbackSheet, useExerciseBoard } from './ExerciseFrame';
+import { playSound } from '../services/boardSound';
 import { AHEAD_PV, lookAhead, onlyMoveIn, PUNISH_MIN_PLIES, type MoveJudged } from '../services/tactics';
 
 const LICHESS = 'https://lichess.org';
@@ -771,6 +772,9 @@ export function PuzzleSolver({
   const write = (uci: string) => {
     const id = correcting(uci.slice(0, 2)) ? rewriteLast(tree, cursor, uci) : tree.add(cursor, uci, 'mine');
     if (id) {
+      // (The board stays still while you write, so it can't tell. Always the plain sound: a capture or a check in your
+      // line is for you to see.)
+      playSound('move', 'theirs');
       setCursor(id);
       bump();
     }

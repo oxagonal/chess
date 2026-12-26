@@ -5,6 +5,7 @@ import { href, navigate, replaceHash } from '../router';
 import { ThumbChoice } from '../components/ThumbChoice';
 import { BOARD_LAYOUTS, BoardLayoutChoice } from '../components/BoardButtons';
 import { MoveIconsChoice } from '../components/PieceIcon';
+import { SoundChoice } from '../components/SoundChoice';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
 import { LichessAccount } from '../components/LichessConnect';
@@ -375,6 +376,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
               <input type="checkbox" checked={s.boardAnimation} onChange={(e) => set({ boardAnimation: e.target.checked })} />
               Animate moves on the board
             </label>
+            <SoundChoice />
             {/* The same colors, further apart: lighter text, panels a step clearer from the page (lib/contrast.ts). */}
             <label className="check" title="Lighter text and panels set further apart from the page, everywhere in the app">
               <input type="checkbox" checked={s.highContrast} onChange={(e) => set({ highContrast: e.target.checked })} />

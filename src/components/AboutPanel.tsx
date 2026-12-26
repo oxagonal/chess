@@ -16,6 +16,7 @@ const CREDITS: { name: string; url: string; what: string; license: string }[] = 
   { name: 'Dexie', url: 'https://dexie.org', what: 'in-browser storage', license: 'Apache-2.0' },
   { name: 'React', url: 'https://react.dev', what: 'user interface', license: 'MIT' },
   { name: 'Inter', url: 'https://rsms.me/inter/', what: 'typeface, by Rasmus Andersson', license: 'SIL OFL 1.1' },
+  { name: 'Freesound', url: 'https://freesound.org/people/taure/', what: 'wood recordings behind the board sounds, by taure and Erbsland-Music', license: 'CC0 / public domain' },
   { name: 'Lichess opening names', url: 'https://github.com/lichess-org/chess-openings', what: 'opening names (for suggesting chapters)', license: 'CC0 / public domain' },
 ];
 

@@ -88,6 +88,14 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   evaluation bar (below).
 - **The last move** is blue, the same blue as the move you're on in the move list: weaker on the square the piece left,
   stronger where it landed. A picked-up piece's square and the dots for where it can go are blue too.
+- **Sounds** (Settings → Board, on unless you switch them off, with a volume; each device has its own): a wooden hit
+  when a piece lands, a harder one for a capture, a short slide into one landing for castling. Your own move is the
+  loudest, a reply a little softer, stepping through moves softer still, and holding an arrow key doesn't rattle: a move
+  passed before it lands is silent. A jump to another position makes no sound, and neither does a move only pointed at in
+  a note. Writing a puzzle's line always makes the plain sound, so it never says that a move takes something. An iPhone on
+  silent stays silent and music plays on. Every board has them by itself: `src/lib/moveSound.ts` reads the sound off the
+  two positions, `src/services/boardSound.ts` plays it (from memory, fetched when the first board opens: 18 KB), and
+  `src/sounds/SOURCES.txt` says where the recordings are from.
 - **Fold the corner** (the builder and a game review): the board's bottom right corner is a small green fold. Tap it and
   it folds over, like a page's: the position is one to **come back to**, and Home lists it with its board
   ([home and plan](home-and-plan.md)). Tap it again there to unfold it, and it's off the list. In your lines a fold is
