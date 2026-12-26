@@ -41,6 +41,8 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Corners inside corners are concentric, as Apple does it**: the inside radius is the outside radius minus the gap
   between them ("use the apple philosophy of inside radius"). A gap as big as the outside radius or bigger: the
   smallest radius we have. Not the logo: tried on it and taken back ("barely noticeable and not needed"), it stays square.
+- **Toggles and picked buttons are flat**: the app's own small toggle (`.engine-switch`), no shadow under the knob or the
+  picked button ("did you add shadows to the toggle? revert the toggles").
 - **Evaluations from White's side** everywhere, in text and color (+ White is better, even for Black's games).
 - **Plain words**: say what happens ("Check my line"), no jargon, few em dashes, American spelling.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make
