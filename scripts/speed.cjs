@@ -153,6 +153,8 @@ async function press(page, size, sig) {
   const b = all.find((x) => x.sig === sig);
   if (!b) return { gone: true };
   const el = page.locator(`[data-speed="${b.i}"]`).first();
+  // (In a fold that's closed: opened first.)
+  await el.evaluate((e) => { for (let d = e.parentElement?.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) if (e !== d.firstElementChild) d.open = true; else break; }).catch(() => {});
   await el.scrollIntoViewIfNeeded({ timeout: 1500 }).catch(() => {});
   await settle(page, 80, 600);
   const spot = () => el.evaluate((e) => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const hit = document.elementFromPoint(x, y); return { x, y, ok: !!hit && (e.contains(hit) || hit.contains(e) || !!hit.closest('label')?.contains(e)) }; }).catch(() => undefined);

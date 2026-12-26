@@ -8,12 +8,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSettings } from '../db/settings';
 import { setOnPurpose } from '../db/repertoire';
-import { useRecentGames } from '../hooks';
 import type { Color } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
-import { GameStatsIndex } from '../lib/mygames';
+import { useYourIndex } from '../db/yourIndex';
 import { gamesOf, moveScore, NOTABLE_LOSS, scoreFor, shrink, weighFrom, type Weighed } from '../lib/tradeoffs';
-import type { RepMove, StoredGame } from '../lib/types';
+import type { RepMove } from '../lib/types';
 import { fetchExplorer } from '../services/explorer';
 import { lichessParams } from '../services/coverage';
 import { knownLoss, prefetchResults, resultsLookup, useMoveLosses } from '../services/tradeoffs';
@@ -30,25 +29,17 @@ export interface MoveWeight {
 }
 
 /** Your own games' results with each move, from the games the explorer's My games tab counts. */
-let indexed: { sig: string; color: Color; idx: GameStatsIndex } | undefined;
-function yourIndex(games: readonly StoredGame[], color: Color): GameStatsIndex {
-  const sig = games.map((g) => `${g.id}:${g.sans.length}:${g.result}`).join('|');
-  if (indexed?.sig !== sig || indexed.color !== color) indexed = { sig, color, idx: new GameStatsIndex(games, { color }) };
-  return indexed.idx;
-}
-
 export function useYourResults(color: Color, key: string): Map<string, { games: number; score: number }> | undefined {
-  const games = useRecentGames('opponentRange');
+  const index = useYourIndex(color);
   return useMemo(() => {
-    if (!games) return undefined;
-    const stats = yourIndex(games, color).get(key);
+    if (!index) return undefined;
     const out = new Map<string, { games: number; score: number }>();
-    for (const m of stats?.moves ?? []) {
+    for (const m of index.get(key)?.moves ?? []) {
       const n = gamesOf(m);
       if (n) out.set(m.san, { games: n, score: scoreFor(m, color)! });
     }
     return out;
-  }, [games, color, key]);
+  }, [index, color, key]);
 }
 
 /**

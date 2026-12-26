@@ -67,17 +67,23 @@ function stillReaches(target: Position): (pos: Position) => boolean {
   };
 }
 
-/**
- * An opening explorer built from your own games: for every position, which moves were played
- * and how those games ended. Used both as an explorer tab and as a probability source for the
- * "1 in N" analysis (what *your* opponents actually play against you).
- */
+/** Lets the page answer and draw, then carries on (straight after, where the browser has a way to ask for that). */
+const breathe = (): Promise<unknown> => {
+  const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  return s?.yield ? s.yield() : new Promise((r) => setTimeout(r, 0));
+};
+
 /** Which games an index counts (`color`: only those the player had White or Black in), and which are from other accounts. */
 export interface IndexFilter {
   color?: Color;
   isAlt?: (g: StoredGame) => boolean;
 }
 
+/**
+ * An opening explorer built from your own games: for every position, which moves were played
+ * and how those games ended. Used both as an explorer tab and as a probability source for the
+ * "1 in N" analysis (what *your* opponents actually play against you).
+ */
 export class GameStatsIndex {
   // Built for players with tens of thousands of games: positions are found by a 64-bit hash of what
   // their key holds (no FEN strings), in an open-addressing table, and counts live in typed arrays —
@@ -126,8 +132,8 @@ export class GameStatsIndex {
   }
 
   /**
-   * Built a few hundred games at a time, letting the page carry on in between (a player with tens of
-   * thousands of games takes seconds). Stops with an AbortError when `signal` aborts.
+   * Built a few milliseconds at a time, letting the page carry on in between (three thousand games take a tenth of a
+   * second, a player with tens of thousands of them seconds). Stops with an AbortError when `signal` aborts.
    */
   static async build(games: readonly StoredGame[], filter?: IndexFilter, opts: { signal?: AbortSignal; onProgress?: (done: number) => void } = {}): Promise<GameStatsIndex> {
     const idx = new GameStatsIndex([], filter);
@@ -135,14 +141,17 @@ export class GameStatsIndex {
     return idx;
   }
 
-  /** add(), a slice at a time. */
+  /** add(), about ten milliseconds at a time. */
   async addInSlices(games: readonly StoredGame[], opts: { signal?: AbortSignal; onProgress?: (done: number) => void } = {}): Promise<void> {
-    const SLICE = 250;
-    for (let i = 0; i < games.length; i += SLICE) {
+    const FEW = 10;
+    let until = performance.now() + 10;
+    for (let i = 0; i < games.length; i += FEW) {
       if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      this.add(games.slice(i, i + SLICE));
-      opts.onProgress?.(Math.min(games.length, i + SLICE));
-      if (i + SLICE < games.length) await new Promise((r) => setTimeout(r, 0));
+      this.add(games.slice(i, i + FEW));
+      if (performance.now() < until && i + FEW < games.length) continue;
+      opts.onProgress?.(Math.min(games.length, i + FEW));
+      if (i + FEW < games.length) await breathe();
+      until = performance.now() + 10;
     }
   }
 

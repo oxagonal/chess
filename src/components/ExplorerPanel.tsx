@@ -7,7 +7,7 @@ import { getOtbManifest, otbMoves } from '../services/otbExplorer';
 import { statsOf } from '../lib/otbExplorer';
 import { OtbFilterBar } from './OtbFilterBar';
 import { lichessParams, MASTERS } from '../services/coverage';
-import { GameStatsIndex } from '../lib/mygames';
+import { useYourIndex } from '../db/yourIndex';
 import { moveGames, type MoveStat, type PositionStats, type TopGame } from '../lib/types';
 import { opposite, playUci, posFromFen, turnOfKey, type Color } from '../lib/chess';
 import { EQUAL_MARGIN, QUIET_MOVES } from '../lib/sharp';
@@ -316,13 +316,13 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   const [retry, setRetry] = useState(0);
   const [waitUntil, setWaitUntil] = useState<number | undefined>();
   const games = useRecentGames('opponentRange');
-  // Rebuilt only when the games' moves or results change — not whenever a game's notes, side lines or
-  // computer review are saved (a review saves as it goes; replaying every game again each time lags). And only
-  // for the My games tab: replaying thousands of games took a tenth of a second whenever an explorer opened.
-  const onMine = tab === 'mine';
-  const gamesKey = useMemo(() => (onMine ? games?.map((g) => `${g.id}:${g.sans.length}:${g.result}:${g.userColor}:${g.playedAt}`).join('|') : undefined), [games, onMine]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const mine = useMemo(() => (onMine && games ? new GameStatsIndex(games, { color }) : undefined), [gamesKey, color, onMine]);
+  // Counted ahead, a moment after an explorer opens, so My games answers at once.
+  const [ahead, setAhead] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setAhead(true), 500);
+    return () => clearTimeout(t);
+  }, []);
+  const mine = useYourIndex(color, ahead || tab === 'mine');
   // Players tab: what a scouted player plays here — by default with the color your opponents have.
   const [playerId, setPlayerId] = useScoutPlayerId();
   const [playerAs, setPlayerAs] = useState<Color>(opposite(color));
@@ -373,8 +373,9 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
     setNeedsLogin(false);
     if (tab !== 'players') scoutShown.current = '';
     if (tab === 'mine') {
-      setData(mine?.get(fenKey));
-      setLoading(false);
+      // (While they're counted the last table stays up, dimmed, as when Lichess is asked.)
+      if (mine) setData(mine.get(fenKey));
+      setLoading(!mine);
       return;
     }
     if (tab === 'players') {
@@ -802,7 +803,7 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
                     </td>
                   )}
                   {cols.has('result') && (
-                    <td className="result">{stat ? <WdlBar white={stat.white} draws={stat.draws} black={stat.black} /> : <span className="muted small">not in database</span>}</td>
+                    <td className="result">{stat ? <WdlBar white={stat.white} draws={stat.draws} black={stat.black} /> : <span className="muted small">{loading && !data ? '…' : 'not in database'}</span>}</td>
                   )}
                   {showLearn && (
                     <td
