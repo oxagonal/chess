@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_KEYS, builderKey, keyScreen } from '../lib/boardKeys';
+import { BOARD_KEYS, builderKey, enterInNote, keyScreen } from '../lib/boardKeys';
 
 describe('the board screens’ keys', () => {
   it('knows which board screen an address is', () => {
@@ -38,5 +38,17 @@ describe('the board screens’ keys', () => {
     // ? lists both.
     const listed = BOARD_KEYS.find((s) => s.screen === 'builder')!.rows.flatMap((r) => r.keys);
     expect(listed).toEqual(expect.arrayContaining(['a', 'g']));
+  });
+  it('goes on from an empty note with Enter, and from a written one only with Ctrl or ⌘', () => {
+    const press = (o: object = {}) => ({ key: 'Enter', ctrlKey: false, metaKey: false, ...o });
+    expect(enterInNote(press(), '')).toBe('go');
+    expect(enterInNote(press(), ' \n')).toBe('go');
+    expect(enterInNote(press(), 'stops the pin')).toBeUndefined();
+    expect(enterInNote(press({ ctrlKey: true }), 'stops the pin')).toBe('save');
+    expect(enterInNote(press({ metaKey: true }), 'stops the pin')).toBe('save');
+    expect(enterInNote(press({ shiftKey: true }), '')).toBeUndefined();
+    // (Enter that picks a word on a Japanese or Chinese keyboard isn't one.)
+    expect(enterInNote(press({ isComposing: true }), '')).toBeUndefined();
+    expect(enterInNote(press({ key: 'a' }), '')).toBeUndefined();
   });
 });

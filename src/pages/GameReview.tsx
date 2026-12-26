@@ -71,6 +71,7 @@ import { markFound, saveThought, ThreeWhys } from '../components/ThreeWhys';
 import { holdsUp, lookAhead } from '../services/tactics';
 import { isDone, pickMoments, thoughtText, type Moment } from '../lib/threeWhys';
 import { typingIn } from '../lib/typing';
+import { keepPrepCard, prepCardOff } from '../lib/prepCard';
 import { gamesListHref } from './gamesPlace';
 import { PointsLine } from './WinBack';
 
@@ -127,8 +128,12 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
   /** The phone's third tab (explorer, similar games or tablebase, by the game's stage): one picked by hand, for that stage. */
   const [lookPick, setLookPick] = useState<{ stage: Look; pick: Look }>();
   const [menu, setMenu] = useState<AnnotationTarget | null>(null);
-  /** Phones: the card about your prep, closed with its ✕ until the board leaves that move. */
-  const [prepClosed, setPrepClosed] = useState(false);
+  /** Phones: the card about your prep; closed with its ✕, it stays closed (lib/prepCard). */
+  const [prepClosed, setPrepClosed] = useState(prepCardOff);
+  const showPrepCard = (on: boolean) => {
+    setPrepClosed(!on);
+    keepPrepCard(on);
+  };
   /** Phones: the three whys at a moment, likewise. */
   const [whysClosed, setWhysClosed] = useState<number | undefined>(undefined);
   /** The moment whose questions you asked to answer with Stockfish's lines on screen (they're hidden till then). */
@@ -760,8 +765,29 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     </div>
   );
 
-  // Where the game left your prep (or your prep ended), and the note on your prepared move: in the
-  // Game panel — and on a phone, popping up when the board reaches that move.
+  // Where the game came back into your prep after leaving it, and what happened from there.
+  const rejoinNotes = r.rejoins?.map((x) => (
+    <div key={x.ply} className="rejoin-note">
+      <b>Back in your prep</b> after {moveNumber(x.ply)} {replay.sans[x.ply]} — the game transposed into it.{' '}
+      {x.left?.kind === 'you-deviated' && (
+        <>
+          Then on move {moveNumber(x.left.ply)} you played <b>{x.left.played}</b>, but your repertoire says <b>{x.left.expected?.join(' or ')}</b>.
+        </>
+      )}
+      {x.left?.kind === 'opponent-deviated' && (
+        <>
+          Then on move {moveNumber(x.left.ply)} {opp} played <b>{x.left.played}</b>, which your repertoire doesn't cover.
+        </>
+      )}
+      {x.left?.kind === 'end-of-prep' && <>Your prep from there ran {Math.ceil(x.inBook / 2)} more move{x.inBook > 2 ? 's' : ''}.</>}
+      {!x.left && <>It stayed in your prep to the end.</>}{' '}
+      <button className="small ghost" onClick={() => goTo(x.ply + 1)}>
+        Go there
+      </button>
+    </div>
+  ));
+  // Where the game left your prep (or your prep ended), and the note on your prepared move: on a phone, popping up
+  // when the board reaches that move, until you close it (the quick review's first step has it too).
   const prepOutcome = (popup = false) => (
     <>
       <div className={`feedback ${r.kind === 'you-deviated' ? 'bad' : r.kind === 'opponent-deviated' ? 'hint' : 'good'}`}>
@@ -794,26 +820,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
             </>
           )}
         </div>
-        {r.rejoins?.map((x) => (
-          <div key={x.ply} className="rejoin-note">
-            <b>Back in your prep</b> after {moveNumber(x.ply)} {replay.sans[x.ply]} — the game transposed into it.{' '}
-            {x.left?.kind === 'you-deviated' && (
-              <>
-                Then on move {moveNumber(x.left.ply)} you played <b>{x.left.played}</b>, but your repertoire says <b>{x.left.expected?.join(' or ')}</b>.
-              </>
-            )}
-            {x.left?.kind === 'opponent-deviated' && (
-              <>
-                Then on move {moveNumber(x.left.ply)} {opp} played <b>{x.left.played}</b>, which your repertoire doesn't cover.
-              </>
-            )}
-            {x.left?.kind === 'end-of-prep' && <>Your prep from there ran {Math.ceil(x.inBook / 2)} more move{x.inBook > 2 ? 's' : ''}.</>}
-            {!x.left && <>It stayed in your prep to the end.</>}{' '}
-            <button className="small ghost" onClick={() => goTo(x.ply + 1)}>
-              Go there
-            </button>
-          </div>
-        ))}
+        {rejoinNotes}
         <PrepActions game={game} r={r} graph={graph} since={since} />
         {workItOut && <div style={{ marginTop: 8 }}>{workItOut}</div>}
       </div>
@@ -859,6 +866,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     const detail = (
       <>
         {sinceText && <div className="small">{sinceText}</div>}
+        {rejoinNotes}
         <PrepActions game={game} r={r} graph={graph} since={since} />
         {workItOut && <div style={{ marginTop: 8 }}>{workItOut}</div>}
         {r.kind === 'you-deviated' &&
@@ -1201,13 +1209,13 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     const prepPly = prepEndPly;
     // (Also on your move after it: Work it out shows that position.)
     const atPrep = !inLine && prepPly !== undefined && (cur === prepPly || cur === outPly);
-    // Closed for this visit: coming back to the move shows it again.
-    if (prepClosed && !atPrep) setPrepClosed(false);
-    // At one of the moments (or in a line tried from it): its three whys pop up.
+    // Closed once, it stays closed: the quick review's first step, under it, has the same words and buttons.
+    // At one of the moments (or in a line tried from it): its three whys pop up. (Closed for this visit only:
+    // on a phone the questions are nowhere else.)
     if (whysClosed !== undefined && whysClosed !== activeMoment?.ply) setWhysClosed(undefined);
     const whysCard = activeMoment && whysClosed !== activeMoment.ply && (
       <>
-        <button className="ghost small ps-popup-close" onClick={() => setWhysClosed(activeMoment.ply)} aria-label="Close" title="Close (it comes back when you return to this move)">
+        <button className="ghost small ps-popup-close" onClick={() => setWhysClosed(activeMoment.ply)} aria-label="Close the questions" title="Close (it comes back when you return to this move)">
           ✕
         </button>
         <div className="ps-popup-body">{whysShown}</div>
@@ -1215,7 +1223,7 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     );
     const prepCard = atPrep && !prepClosed && (
       <>
-        <button className="ghost small ps-popup-close" onClick={() => setPrepClosed(true)} aria-label="Close" title="Close (it comes back when you return to this move)">
+        <button className="ghost small ps-popup-close" onClick={() => showPrepCard(false)} aria-label="Close your prep's card" title="Close, for the next games too: the quick review's first step says the same (the game's ⋯ brings the card back)">
           ✕
         </button>
         <div className="ps-popup-body">{prepOutcome(true)}</div>
@@ -1225,6 +1233,17 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
     const gameMenu = (
       <>
         <button onClick={() => setFlipped(!flipped)}>Flip the board</button>
+        {prepClosed && prepPly !== undefined && (
+          <button
+            onClick={() => {
+              showPrepCard(true);
+              goTo(prepPly);
+              choosePhoneTab('review', 'review');
+            }}
+          >
+            Show the card where your prep ended
+          </button>
+        )}
         <div className="menu-note muted small keep-case">
           {fmtDate(game.playedAt)} · {sourceName(game.source)} {game.timeClass}
           {game.event ? ` · ${game.event}` : ''} · {game.result}

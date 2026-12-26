@@ -58,7 +58,8 @@ Downloading your games, and reviewing them.
   keyboard; Next question and the less used links wait for it to go), at the top where the keyboard can't cover what you type, and the whole
   board under it, as big as fits (when the phone doesn't say how tall its keyboard is, it counts on the usual
   share of the screen). A long answer doesn't shrink the board: it keeps almost half that space, and past that the
-  answer scrolls in its box; Stockfish, the tabs, the move buttons and the tab bar come back when the keyboard goes. *Done reviewing* is the
+  answer scrolls in its box; Stockfish, the tabs, the move buttons and the tab bar come back when the keyboard goes. The quick review's first step is where the game left your prep, with what to do about it there (and, if the game
+  came back into your prep later, a button to that move). *Done reviewing* is the
   quick review's last step (and the last moment's), and then it offers the **next game to review**: your newest
   picked game not reviewed yet (see Game picks; of the Games tab's period) or over-the-board game, which opens
   on the Review tab on a phone.

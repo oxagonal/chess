@@ -29,7 +29,7 @@ export const BOARD_KEYS: { screen: KeyScreen; title: string; rows: KeyRow[] }[] 
       { keys: ['←', '→'], what: 'Look back through the line, and come back' },
       { keys: ['Home', 'End'], what: 'The line’s start, back to where you are' },
       { keys: ['h'], what: 'Show the move' },
-      { keys: ['Enter'], what: 'Continue, at a line’s end' },
+      { keys: ['Enter'], what: 'Continue, at a line’s end (from an empty note too; Ctrl/⌘+Enter saves what you wrote and goes on)' },
     ],
   },
   {
@@ -92,4 +92,14 @@ export function builderKey(e: { key: string; repeat?: boolean }, on: { closed: b
   if (k === 'a') return on.unsaved ? 'add' : undefined;
   if (k === 'g') return on.gapsLeft > 0 ? 'gap' : undefined;
   return undefined;
+}
+
+/**
+ * What Enter does in a move's note: with nothing written it goes on (a new line there is no use, and the box has
+ * the cursor by itself after a miss), Ctrl/⌘+Enter saves what's written, and anything else is typing.
+ */
+export function enterInNote(e: { key: string; ctrlKey: boolean; metaKey: boolean; shiftKey?: boolean; isComposing?: boolean }, text: string): 'go' | 'save' | undefined {
+  if (e.key !== 'Enter' || e.isComposing) return undefined;
+  if (!text.trim()) return e.shiftKey ? undefined : 'go';
+  return e.ctrlKey || e.metaKey ? 'save' : undefined;
 }

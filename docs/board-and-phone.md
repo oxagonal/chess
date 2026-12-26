@@ -185,7 +185,9 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,
   rename, delete), *View* (scoresheet or inline, ?! marks, Flip the board, moves as letters or
   piece icons, which thumb) and *This position* (Lichess, Chessable, Copy FEN). Moves you play
-  on the board aren't saved until you press **+** (Add line). In a review, where the game left your prep pops up over the Review tab at that move, and *← Games*
+  on the board aren't saved until you press **+** (Add line). In a review, where the game left your prep pops up over the Review tab at that move until you close it: closed
+  once, it stays closed on that phone for every game (the quick review's first step, under it, has the same words
+  and buttons, and *Show the card where your prep ended* in ⋯ brings it back), and *← Games*
   in the bottom row goes back to the list.
 - **In a narrow window** (half a computer screen, a tablet held upright) nothing scrolls either: the studio
   keeps a layout of its own for narrow windows (the board as big as fits, Stockfish, the moves and the review

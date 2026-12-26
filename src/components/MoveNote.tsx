@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { setMoveComment } from '../db/repertoire';
 import { opposite, posFromFen } from '../lib/chess';
+import { enterInNote } from '../lib/boardKeys';
 import { moveContext } from '../lib/noteMoves';
 import { NoteInput } from './NoteInput';
 import { NoteText } from './NoteText';
@@ -19,6 +20,7 @@ export function MoveNote({
   autoFocus,
   prompt = false,
   inline = false,
+  onGoOn,
 }: {
   id: string;
   san: string;
@@ -31,6 +33,8 @@ export function MoveNote({
   prompt?: boolean;
   /** A slim box inside a line of moves (the builder), without the panel and heading. */
   inline?: boolean;
+  /** What Enter does with nothing written in the box, and Ctrl/⌘+Enter once the note is saved (training: Continue). */
+  onGoOn?: () => void;
 }) {
   const row = useLiveQuery(async () => (await db.moves.get(id)) ?? null, [id]);
   const stored = row === undefined ? undefined : (row?.comment ?? '');
@@ -65,7 +69,14 @@ export function MoveNote({
 
   if (stored === undefined) return null;
   const keys = (e: KeyboardEvent) => {
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void save();
+    const go = enterInNote({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, shiftKey: e.shiftKey, isComposing: e.nativeEvent.isComposing }, text ?? stored);
+    if (go) {
+      if (go === 'save' || e.ctrlKey || e.metaKey) void save();
+      if (onGoOn) {
+        e.preventDefault();
+        onGoOn();
+      }
+    }
     e.stopPropagation(); // don't let board shortcuts (arrows, f) fire while typing
   };
   if (inline)
