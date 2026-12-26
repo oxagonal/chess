@@ -6,7 +6,7 @@ import { moveNumberPrefix, playUci, posFromFen, type Color } from '../lib/chess'
 import { boardInView, cameTo } from '../lib/boardPeek';
 import { MiniBoard } from './MiniBoard';
 import { useBoardPeek } from './useBoardPeek';
-import { analysePosition, formatEval, winChance, type AnalysisStatus, type EngineLine } from '../services/engine';
+import { analysePosition, formatEval, keptAnalysis, winChance, type AnalysisStatus, type EngineLine } from '../services/engine';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { SideEvalBar } from './PhoneStudio';
 
@@ -15,6 +15,8 @@ const PLIES_SHOWN = 10;
 const PREVIEW = 220;
 /** Another position this soon after the last one: you're stepping through a line (the search waits a moment). */
 const STEPPING_MS = 250;
+/** Stepping, lines kept from before show once you've paused this long: drawing them at every step would slow the board. */
+const KEPT_PAUSE_MS = 80;
 /** 0 = unlimited (keeps searching until you move on). */
 const DEPTHS = [12, 15, 18, 21, 24, 0];
 
@@ -23,6 +25,31 @@ const KEYS = {
   computer: { enabled: 'engineEnabled', depth: 'engineDepth', lines: 'engineLines' },
   phone: { enabled: 'phoneEngineEnabled', depth: 'phoneEngineDepth', lines: 'phoneEngineLines' },
 } as const satisfies Record<string, { enabled: keyof AppSettings; depth: keyof AppSettings; lines: keyof AppSettings }>;
+
+type Step = { san: string; uci: string; pos: Position };
+const played = new Map<string, Step[]>();
+
+/**
+ * A line's moves from a position as SAN, with the position after each. Remembered for the last lines shown: the same
+ * ones are drawn again at every update of the page, and when you step back to a position.
+ */
+function stepsOf(fenKey: string, moves: string[]): Step[] {
+  const ucis = moves.slice(0, PLIES_SHOWN);
+  const id = `${fenKey}|${ucis.join(' ')}`;
+  const known = played.get(id);
+  if (known) return known;
+  let pos = posFromFen(fenKey);
+  const out: Step[] = [];
+  for (const u of ucis) {
+    const r = pos && playUci(pos, u);
+    if (!r) break;
+    out.push({ san: r.san, uci: r.uci, pos: r.pos });
+    pos = r.pos;
+  }
+  if (played.size >= 200) played.delete(played.keys().next().value!);
+  played.set(id, out);
+  return out;
+}
 
 /**
  * The Stockfish box, like Lichess's or Chess.com's: the evaluation of the board's position and the
@@ -60,11 +87,18 @@ export function EnginePanel({
   const depth = settings[k.depth];
   const on = settings.loaded && enabled;
   const lineCount = Math.min(5, Math.max(1, settings[k.lines]));
-  // What Stockfish found, and in which position: after a move the box is empty until the new position's
-  // lines come — never, for a frame, the last position's lines against the new board.
+  // What Stockfish found, and in which position: after a move the box has the new position's lines, kept from before,
+  // or is empty until they come — never, for a frame, the last position's lines against the new board.
   const [found, setFound] = useState<{ key: string; lines: EngineLine[]; status: AnalysisStatus }>();
-  const lines = found?.key === fenKey ? found.lines : [];
-  const status = found?.key === fenKey ? found.status : undefined;
+  // When the position last changed: stepping quickly through a line waits a moment before each search.
+  const changedAt = useRef(-Infinity);
+  const before = useMemo(
+    () => (on && performance.now() - changedAt.current >= STEPPING_MS ? keptAnalysis(fenKey, depth, lineCount) : undefined),
+    [fenKey, on, depth, lineCount],
+  );
+  const shown = found?.key === fenKey ? found : before;
+  const lines = shown?.lines ?? [];
+  const status = shown?.status;
   const [showOptions, setShowOptions] = useState(false);
   // The bar is beside the board: no head row of our own.
   const slim = useContext(SideEvalBar) && atTop && on;
@@ -74,11 +108,15 @@ export function EnginePanel({
   useBoardPeek(useMemo(() => seen?.board && { board: seen.board, pos: seen.pos, lastMove: seen.uci, onClose: () => setPreview(undefined) }, [seen]));
   useEffect(() => setPreview(undefined), [fenKey]);
 
-  // When the position last changed: stepping quickly through a line waits a moment before each search.
-  const changedAt = useRef(-Infinity);
   useEffect(() => {
-    setFound(undefined);
-    if (!on) return;
+    const showKept = () => {
+      const kept = keptAnalysis(fenKey, depth, lineCount);
+      setFound(kept && { key: fenKey, ...kept });
+    };
+    if (!on) {
+      setFound(undefined);
+      return;
+    }
     const pos = posFromFen(fenKey);
     if (!pos || pos.isEnd()) return;
     let stop: (() => void) | undefined;
@@ -87,27 +125,20 @@ export function EnginePanel({
     const now = performance.now();
     const stepping = now - changedAt.current < STEPPING_MS;
     changedAt.current = now;
+    // (Not only for a new position: with the settings changed, what was just found here is kept by now.)
+    if (stepping) setFound(undefined);
+    else showKept();
+    const tKept = stepping ? setTimeout(showKept, KEPT_PAUSE_MS) : undefined;
     const t = setTimeout(() => {
       stop = analysePosition(fenKey, depth, lineCount, (l, s) => setFound({ key: fenKey, lines: l, status: s }));
     }, stepping ? 200 : 0);
     return () => {
+      clearTimeout(tKept);
       clearTimeout(t);
       stop?.();
     };
   }, [fenKey, on, depth, lineCount]);
 
-  // UCI line → SAN (numbered from the current move), and the position after each move.
-  const steps = (moves: string[]) => {
-    let pos = posFromFen(fenKey);
-    const out: { san: string; uci: string; pos: Position }[] = [];
-    for (const u of moves.slice(0, PLIES_SHOWN)) {
-      const r = pos && playUci(pos, u);
-      if (!r) break;
-      out.push({ san: r.san, uci: r.uci, pos: r.pos });
-      pos = r.pos;
-    }
-    return out;
-  };
   /** Mouse over a move: its position on the page's board, or a small one under it (above it, near the bottom of the window). */
   const hover = (e: ReactPointerEvent<HTMLElement>, step: { uci: string; pos: Position }) => {
     // (A move that came under a mouse at rest shows once the mouse moves on it.)
@@ -119,11 +150,16 @@ export function EnginePanel({
   };
   const best = lines[0]?.eval;
   const over = posFromFen(fenKey)?.isEnd();
+  // (Lines kept from before say so while Stockfish searches again: the depth is theirs, not how far it is now.)
+  const catchingUp = status?.source === 'local' ? status.kept : undefined;
   const depthText =
     status &&
-    `${status.source === 'cloud' ? (atTop ? 'cloud · ' : 'Lichess cloud · ') : ''}depth ${status.depth}${
-      !status.done && status.source === 'local' ? (depth > 0 ? ` / ${depth}…` : ' / ∞') : ''
+    `${status.source === 'cloud' ? (atTop ? 'cloud · ' : 'Lichess cloud · ') : catchingUp ? 'kept · ' : ''}depth ${status.depth}${
+      !status.done && status.source === 'local' && !catchingUp ? (depth > 0 ? ` / ${depth}…` : ' / ∞') : ''
     }`;
+  const depthTitle = catchingUp
+    ? `Kept from when you were here before. Stockfish is searching again${catchingUp.now ? ` (depth ${catchingUp.now} so far)` : ''}, and its lines take over once they go deeper.`
+    : undefined;
 
   // Under the switch and ⚙ in the slim strip, where there's room for only a few characters ("…" while
   // Stockfish is still going; the depth it's going to is in ⚙).
@@ -181,7 +217,7 @@ export function EnginePanel({
               <span className="engine-line-moves">{(i === 0 && note) || '\u00a0'}</span>
             </div>
           );
-        const line = steps(l.moves);
+        const line = stepsOf(fenKey, l.moves);
         const sans = line.map((s) => s.san);
         return (
           <button key={i} className="engine-line" onClick={() => sans[0] && onPlay?.(sans[0])} aria-label={onPlay && sans[0] ? `Play ${sans[0]}` : undefined}>
@@ -257,7 +293,7 @@ export function EnginePanel({
           </div>
           {/* (With one line there's no room under them: it's in ⚙.) */}
           {lineCount > 1 && shortDepth && (
-            <span className="engine-top-depth muted" title={depthText || undefined}>
+            <span className="engine-top-depth muted" title={depthTitle ?? (depthText || undefined)}>
               {shortDepth}
             </span>
           )}
@@ -282,7 +318,7 @@ export function EnginePanel({
           ) : (
             <span className="muted small engine-top-note">Stockfish off</span>
           )}
-          {on && depthText && <span className="muted small nowrap">{depthText}</span>}
+          {on && depthText && <span className="muted small nowrap" title={depthTitle}>{depthText}</span>}
           {settingsBtn}
         </div>
         {optionsRow}
@@ -300,7 +336,7 @@ export function EnginePanel({
           </b>
         )}
         <span className="spacer" />
-        {on && depthText && <span className="muted small">{depthText}</span>}
+        {on && depthText && <span className="muted small" title={depthTitle}>{depthText}</span>}
         {!on && <span className="muted small">off</span>}
         <button className={`small ${showOptions ? 'blue' : ''}`} onClick={() => setShowOptions((v) => !v)} title="Stockfish settings" aria-expanded={showOptions}>
           ⚙
