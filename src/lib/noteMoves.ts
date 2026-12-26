@@ -84,6 +84,30 @@ export function moveContext(m: { fromKey: string; toKey: string }): NoteContext 
   return before && after ? { bases: [after, before] } : undefined;
 }
 
+/** A line's positions up to a move's own "before", from the start: undefined when the move isn't on it. */
+export function keysTo(line: readonly { fromKey: string; toKey: string }[], m: { fromKey: string; toKey: string }): string[] | undefined {
+  const i = line.findIndex((x) => x.fromKey === m.fromKey && x.toKey === m.toKey);
+  return i >= 0 ? line.slice(0, i + 1).map((x) => x.fromKey) : undefined;
+}
+
+/**
+ * The same, worked out once per move and line: with the line to it (`lineKeys`, its positions from the start, the
+ * move's own "before" last) a move number in the note ("13.Qe2") is read against it, instead of whatever move of that
+ * side comes next.
+ */
+const lineContexts = new Map<string, NoteContext | null>();
+export function lineMoveContext(m: { fromKey: string; toKey: string }, lineKeys?: readonly string[]): NoteContext | undefined {
+  const k = `${m.fromKey}|${m.toKey}|${lineKeys?.length ?? ''}|${lineKeys?.[0] ?? ''}`;
+  if (!lineContexts.has(k)) {
+    const own = moveContext(m);
+    const game = lineKeys?.map((key) => posFromFen(key)).filter((p): p is Position => !!p);
+    const ply = lineKeys && game?.length === lineKeys.length ? lineKeys.length - 1 : undefined;
+    if (lineContexts.size > 2000) lineContexts.clear();
+    lineContexts.set(k, own ? { ...own, ...(ply !== undefined ? { basePlies: [ply + 1, ply], game: [...game!, own.bases[0]] } : {}) } : null);
+  }
+  return lineContexts.get(k) ?? undefined;
+}
+
 const SAN = /^(?:O-O-O|O-O|0-0-0|0-0|[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h](?:x[a-h])?(?:[2-7]|[18](?:=?[QRBN])?))[+#]?(?:[!?]{1,2})?$/;
 const NUMBER = /^(\d{1,3})(\.\.\.|…|\.)$/;
 const NUMBERED = /^(\d{1,3})(\.\.\.|…|\.)\s?(.+)$/;

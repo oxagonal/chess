@@ -31,6 +31,7 @@ import { mapLine } from '../lib/map';
 import { loadScopeGraph, scopeIdsFor, useChaptersAndSets, type Scope } from '../db/scopes';
 import { coverageFor, learnedTodayCount, loadScopeCounts, metPositions, trainedCards } from '../db/training';
 import { EXTRA_BATCH, startSession } from '../components/SessionButtons';
+import { SavedText } from '../components/NoteText';
 import { SquareWords } from '../components/SquareWords';
 import { cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
 import { href, navigate, previousHash, replaceHash, scopeHref } from '../router';
@@ -1250,6 +1251,11 @@ function Session({ setup }: { setup: SessionSetup }) {
     const i = linePath.findIndex((m) => m.toKey === p.move.toKey);
     return i >= 0 ? afterMove(linePath[i], i) : 'from a transposed line';
   };
+  /** What's written on a move, its moves as links on the board (read along this line, or the way to it). */
+  const written = (text: string, m: RepMove) => {
+    const way = linePath.some((x) => x.id === m.id) ? linePath : lineGraph?.pathTo(m.fromKey);
+    return <SavedText text={text} move={m} line={way === linePath ? way : way && [...way, m]} orientation={rep?.color ?? 'white'} />;
+  };
   // The plan asked for at a line's end is the next step; Continue takes the green once it's shown.
   const planAsked = !!planAtEnd?.plan && !!endMove && !!live.trainRecallPlans && !planShown;
   const planPanel = planAtEnd && endMove && (planAtEnd.plan || holdAtEnd) && (
@@ -1273,7 +1279,7 @@ function Session({ setup }: { setup: SessionSetup }) {
                 {planAtEnd.status === 'far' ? ` — ${Math.ceil(planAtEnd.back! / 2)} moves back` : ''}
               </span>
             </div>
-            <div className="plan-text">{planAtEnd.plan.text}</div>
+            <div className="plan-text">{written(planAtEnd.plan.text, planAtEnd.plan.move)}</div>
             {planAtEnd.status === 'far' && isLineEnd && (
               <div className="row" style={{ gap: 6 }}>
                 <button className="small" onClick={() => void setPlanStill(sourcesOf(endMove), true)} title="Counts as this line's plan">
@@ -1346,13 +1352,13 @@ function Session({ setup }: { setup: SessionSetup }) {
       {phone && looking && <div className="muted small">Looking back. Turn the moves to the last (or ⌄) to carry on.</div>}
       {planUpFront && (
         <div className="train-plan ahead small">
-          <span className="muted">Where this line is going:</span> {planUpFront.text}
+          <span className="muted">Where this line is going:</span> {written(planUpFront.text, planUpFront.move)}
         </div>
       )}
       {waiting && (line?.phase === 'show' || step?.kind === 'show') && (
         <div>
           <b>{line?.phase === 'quiz' ? `New move — you haven't learned this one yet. Play ${step!.move.san}` : `Play ${step!.move.san}`}</b>
-          {step!.move.comment && <div style={{ marginTop: 4 }}><SquareWords text={step!.move.comment} /></div>}
+          {step!.move.comment && <div style={{ marginTop: 4 }}>{written(step!.move.comment, step!.move)}</div>}
         </div>
       )}
       {feedback && <div style={{ marginBottom: 4, marginTop: waiting && (line?.phase === 'show' || step?.kind === 'show') ? 6 : 0 }}>{feedback.text}</div>}
@@ -1360,6 +1366,7 @@ function Session({ setup }: { setup: SessionSetup }) {
       {waiting && line?.phase === 'quiz' && step?.kind !== 'show' && feedback?.kind !== 'bad' && <b>Your move — what's your prep here?</b>}
       {waiting && prevStep && !prevStep.move.mine && prevStep.move.comment && (
         <div className="muted small" style={{ marginTop: 6 }}>
+          {/* (Its moves not as links: while you're asked, a blue one would point at the answer.) */}
           After {prevStep.move.san}: <SquareWords text={prevStep.move.comment} />
         </div>
       )}

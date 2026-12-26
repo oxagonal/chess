@@ -10,6 +10,7 @@ import type { RepGraph } from '../lib/graph';
 import type { RepMove, ReviewCard } from '../lib/types';
 import type { Color } from '../lib/chess';
 import { useSettings } from '../db/settings';
+import { SavedText } from './NoteText';
 import { lichessParams } from '../services/coverage';
 import { paramsLabel } from '../services/explorer';
 import { HowCounted } from './HowCounted';
@@ -264,10 +265,10 @@ export function ChoicesReview({
                     {after > 0 && ` · ${plural(after, 'move')} after it`}
                   </div>
                   <WeighLine move={m} weight={weights.get(m.san)} you={yours?.get(m.san)} loading={loading} params={level} />
-                  {m.comment?.trim() && <div className="small choice-note">{m.comment}</div>}
+                  {m.comment?.trim() && <div className="small choice-note"><SavedText text={m.comment} move={m} orientation={color} /></div>}
                   {m.plan?.trim() && (
                     <div className="small choice-note">
-                      <b>Plan:</b> {m.plan}
+                      <b>Plan:</b> <SavedText text={m.plan} move={m} orientation={color} />
                     </div>
                   )}
                 </li>

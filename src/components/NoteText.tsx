@@ -7,8 +7,9 @@
 import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { boardInView, type Peek } from '../lib/boardPeek';
+import type { Position } from 'chessops/chess';
 import type { Color } from '../lib/chess';
-import { noteLineView, noteSegments, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
+import { keysTo, lineMoveContext, noteLineView, noteSegments, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
 import { NoteInput } from './NoteInput';
 import { noteLineProps, type NoteLineAsk } from './NoteLineMenu';
 import { NotePreview, laterWords, previewAt } from './NotePreview';
@@ -146,6 +147,30 @@ export function NoteText({
         )}
     </span>
   );
+}
+
+/**
+ * What's written on a saved move (its note, its plan), read with its moves as links: from the position after the move,
+ * then before it. `line` is the line it's on, from the start, for the move numbers written in it.
+ */
+export function SavedText({ text, move, line, orientation }: { text: string; move: { fromKey: string; toKey: string }; line?: readonly { fromKey: string; toKey: string }[]; orientation: Color }) {
+  const ctx = lineMoveContext(move, line && keysTo(line, move));
+  return ctx ? <NoteText text={text} ctx={ctx} orientation={orientation} /> : <SquareWords text={text} />;
+}
+
+/** A note about one position (an exercise's), its moves as links. */
+export function PositionText({ text, pos, orientation }: { text: string; pos: Position; orientation: Color }) {
+  const ctx = useMemo((): NoteContext => ({ bases: [pos] }), [pos]);
+  return <NoteText text={text} ctx={ctx} orientation={orientation} />;
+}
+
+/** A note on a game's move (`ply`: its index; -1, the game's own introduction), its moves as links. */
+export function GameNoteText({ text, positions, ply, orientation }: { text: string; positions: readonly Position[]; ply: number; orientation: Color }) {
+  const ctx = useMemo((): NoteContext => {
+    const at = [ply + 1, ply].filter((p) => positions[p]);
+    return { bases: at.map((p) => positions[p]), basePlies: at, game: positions };
+  }, [positions, ply]);
+  return <NoteText text={text} ctx={ctx} orientation={orientation} />;
 }
 
 /**

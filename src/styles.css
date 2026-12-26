@@ -1110,7 +1110,7 @@ button.linklike.how-link:hover, button.linklike.how-link[aria-expanded='true'] {
 .readiness-week { font-size: var(--fs-13); white-space: nowrap; }
 @media (max-width: 700px) {
   /* Still tall enough to tap, but lined up with the text around it, not padded like a button. */
-  button.linklike.how-link, .how-row > button.linklike { padding-inline: 0; min-height: 30px; }
+  button.linklike.how-link, .how-row > button.linklike, :is(.train-plan, .plan-box) > button.linklike { padding-inline: 0; min-height: 30px; }
   .chapters-head { column-gap: var(--sp-10); }
   select.chapters-order { padding: var(--sp-4) var(--sp-8); }
   .map-details-toggle { font-size: var(--fs-14); }

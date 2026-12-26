@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Position } from 'chessops/chess';
-import { playSan, posFromFen, startPos } from '../lib/chess';
-import { noteLines, noteSegments } from '../lib/noteMoves';
+import { keyOf, playSan, posFromFen, startPos } from '../lib/chess';
+import { keysTo, lineMoveContext, noteLines, noteSegments } from '../lib/noteMoves';
 
 const after = (sans: string) => {
   const ps: Position[] = [startPos()];
@@ -157,5 +157,30 @@ describe('whose move, and when: move numbers, "...", and plans for later', () =>
     expect(line.map((m) => m.san)).toEqual(['Qe2', 'c5', 'dxc5', 'Bxc5']);
     expect(line.every((m) => !m.later)).toBe(true);
     expect(line[1].before.turn).toBe('black');
+  });
+});
+
+describe('a plan on a saved line', () => {
+  // The Exchange Queen's Gambit, its plan written on 6.e3.
+  const at = after('d4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3');
+  const keys = at.map((p) => keyOf(p));
+  const line = keys.slice(1).map((toKey, i) => ({ fromKey: keys[i], toKey }));
+  const last = line[line.length - 1];
+
+  it('reads its move numbers along the line', () => {
+    expect(keysTo(line, last)).toEqual(keys.slice(0, -1));
+    expect(keysTo(line, { fromKey: 'x', toKey: 'y' })).toBeUndefined();
+    const plan = lineMoveContext(last, keysTo(line, last))!;
+    expect(plan.basePlies).toEqual([11, 10]);
+    const found = noteSegments('If 6...Ne4 7.Bxe7 Qxe7 8.Nxd5 we win a pawn.', plan).flatMap((s) => (s.move ? [s.move] : []));
+    expect(found.map((m) => m.san)).toEqual(['Ne4', 'Bxe7', 'Qxe7', 'Nxd5']);
+    expect(keyOf(found[0].before)).toBe(last.toKey);
+  });
+
+  it('reads your own next moves as ideas for later, and works without the line', () => {
+    const plan = lineMoveContext(last)!;
+    expect(plan.game).toBeUndefined();
+    const found = noteSegments('Bd3 and Qc2, then castle.', plan).flatMap((s) => (s.move ? [s.move] : []));
+    expect(found.map((m) => [m.san, !!m.later])).toEqual([['Bd3', true], ['Qc2', true]]);
   });
 });

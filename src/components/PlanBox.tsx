@@ -5,6 +5,7 @@ import { setMovePlan, setPlanStill } from '../db/repertoire';
 import { moveNumberPrefix, turnOfKey, type Color } from '../lib/chess';
 import { moveContext } from '../lib/noteMoves';
 import { NoteInput } from './NoteInput';
+import { SavedText } from './NoteText';
 import { planCover, plansByKey, type PlanRef } from '../lib/plans';
 import type { Repertoire, RepMove, TopGame } from '../lib/types';
 import { keepFor, liveChapters, liveMoves, movesOfChapters } from '../db/live';
@@ -157,7 +158,7 @@ export function PlanBox({ color, path, lineEnd, fenKey }: { color: Color; path: 
           <span className="muted">
             {cover.status === 'near' ? `From ${where(cover.plan)} (${Math.ceil(cover.back! / 2)} moves back):` : `From ${where(cover.plan)} — you said it still applies:`}
           </span>{' '}
-          {cover.plan.text}
+          <SavedText text={cover.plan.text} move={cover.plan.move} line={path} orientation={color} />
           <div className="row" style={{ gap: 8, marginTop: 4 }}>
             <button className="linklike small" onClick={() => setWriting(true)}>
               Write one just for this line
@@ -173,7 +174,7 @@ export function PlanBox({ color, path, lineEnd, fenKey }: { color: Color; path: 
       {cover.status === 'far' && !writing && (
         <div className="small">
           <span className="warn-text">The nearest plan is {Math.ceil(cover.back! / 2)} moves back</span>
-          <span className="muted"> ({where(cover.plan!)}):</span> {cover.plan!.text}
+          <span className="muted"> ({where(cover.plan!)}):</span> <SavedText text={cover.plan!.text} move={cover.plan!.move} line={path} orientation={color} />
           <div className="row" style={{ gap: 8, marginTop: 4 }}>
             <button className="small" onClick={() => void setPlanStill(ids, true)} title="Counts as this line's plan">
               Still applies

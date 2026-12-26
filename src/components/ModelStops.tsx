@@ -5,6 +5,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Position } from 'chessops/chess';
+import { PositionText } from './NoteText';
 import { analyseInBackground, analyseOnce } from '../services/engine';
 import { compactLine, keyOf, playUci, type Color } from '../lib/chess';
 import { EVAL_GUESSES, evalWords, judgeGuess, pickStops, STOP_WHY, type Stop, type StopNote } from '../lib/modelStudy';
@@ -133,7 +134,7 @@ export function StopAsk({ stop, note, onChange, onDone, onSkip, before }: { stop
 }
 
 /** After the move at a stop: your words, the move played, Stockfish's view. */
-export function StopReveal({ note, played, ply, verdict, onContinue }: { note: Partial<StopNote>; played: string; ply: number; verdict: ReactNode; onContinue: () => void }) {
+export function StopReveal({ before, you, note, played, ply, verdict, onContinue }: { before: Position; you: Color; note: Partial<StopNote>; played: string; ply: number; verdict: ReactNode; onContinue: () => void }) {
   const sf = note.engine ? evalWords(note.engine) : undefined;
   const label = (k?: string) => EVAL_GUESSES.find((e) => e.key === k)?.label;
   return (
@@ -143,12 +144,16 @@ export function StopReveal({ note, played, ply, verdict, onContinue }: { note: P
         <span className="muted">You</span>
         <span>
           {label(note.eval) ?? '—'}
-          {note.plan?.trim() ? `: ${note.plan.trim()}` : ''}
+          {note.plan?.trim() ? (
+            <>
+              : <PositionText text={note.plan.trim()} pos={before} orientation={you} />
+            </>
+          ) : null}
           {note.theirs?.trim() ? (
             <>
               <br />
               <span className="muted">Their idea: </span>
-              {note.theirs.trim()}
+              <PositionText text={note.theirs.trim()} pos={before} orientation={you} />
             </>
           ) : null}
         </span>

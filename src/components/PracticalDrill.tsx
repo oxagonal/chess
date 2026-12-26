@@ -24,6 +24,7 @@ import { fmtSeconds } from '../lib/endgameGames';
 import { useSettings } from '../db/settings';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { href } from '../router';
+import { PositionText } from './NoteText';
 import { bestMoveFor, opponentMove } from '../services/engine';
 import { recordTry, saveEndgameNote } from '../services/endgames';
 import { saveTry } from '../services/endgameTries';
@@ -352,7 +353,7 @@ function Practical({
       {!phone && sans.length > 0 && <div className="mono small">{formatLine(sans, startPly)}</div>}
       {over && lastEval !== undefined && Math.abs(lastEval) < 10_000 && <div className="muted small">Stockfish’s last evaluation: {whiteSide(you === 'white' ? lastEval : -lastEval)}.</div>}
       {hint && drill.hint && <div className="note small">{drill.hint}</div>}
-      {drill.progress?.note && asked && <div className="note small">Your note: {drill.progress.note}</div>}
+      {drill.progress?.note && asked && <div className="note small">Your note: <PositionText text={drill.progress.note} pos={start} orientation={you} /></div>}
       {helped && !over && <div className="muted small">With help, this try won’t count as clean.</div>}
       {over && drill.game && (
         <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />

@@ -25,6 +25,7 @@ import { BoardControls, StepButtons } from '../components/BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from '../components/icons';
 import { EndgameAnalysis } from '../components/EndgameAnalysis';
 import { MiniBoard } from '../components/MiniBoard';
+import { PositionText } from '../components/NoteText';
 import { fmtDate, PageHeader } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, methodChoices, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
@@ -1268,7 +1269,7 @@ function Drill({
       }}
     />
   );
-  const noteEl = asked && drill.progress?.note && !over && <div className="note small">Your note from last time: {drill.progress.note}</div>;
+  const noteEl = asked && drill.progress?.note && !over && <div className="note small">Your note from last time: <PositionText text={drill.progress.note} pos={start} orientation={you} /></div>;
   const writeNoteEl = over && !demo && drill.game && (
     <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />
   );

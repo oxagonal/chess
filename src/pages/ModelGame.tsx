@@ -25,9 +25,9 @@ import { saveStop } from '../db/modelGames';
 import { formatEvalShort } from '../lib/review';
 import { href } from '../router';
 import { IdeasFields } from '../components/ModelGameIdeas';
-import { SquareWords } from '../components/SquareWords';
+import { GameNoteText, PositionText } from '../components/NoteText';
 import type { Color } from '../lib/chess';
-import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
+import { compactLine, moveNumberPrefix, playUci, positionsOf } from '../lib/chess';
 import { RepGraph } from '../lib/graph';
 import {
   countGuesses,
@@ -147,6 +147,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
   const done = ply >= len;
   const yours = !done && isYourPly(ply, game.color);
   const looking = view !== null;
+  const positions = useMemo(() => positionsOf(sans), [sans]);
   const pos = useMemo(() => positionAt(sans, ply), [sans, ply]);
   const viewPos = useMemo(() => (view === null ? undefined : positionAt(sans, view)), [sans, view]);
   const counts = countGuesses(marks);
@@ -415,7 +416,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
     </div>
   ) : revealAt !== null && revealAt === ply ? (
     <div className={`feedback ${feedback?.kind ?? ''}`}>
-      <StopReveal note={stopNotes[revealAt] ?? {}} played={sans[revealAt]} ply={revealAt} verdict={feedback?.text} onContinue={continueFromStop} />
+      <StopReveal before={positions[revealAt]} you={game.color} note={stopNotes[revealAt] ?? {}} played={sans[revealAt]} ply={revealAt} verdict={feedback?.text} onContinue={continueFromStop} />
     </div>
   ) : null;
   const feedbackBox = stopBox ?? (
@@ -431,7 +432,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
           </div>
         ) : (
           <div className="mg-study-note small">
-            {notePly >= 0 && <b>{moveLabel(notePly)}</b>} <SquareWords text={note} />
+            {notePly >= 0 && <b>{moveLabel(notePly)}</b>} <GameNoteText text={note} positions={positions} ply={notePly} orientation={game.color} />
           </div>
         ))}
       {yours && shown === null && !looking && checking === null && (
@@ -450,7 +451,7 @@ function Study({ game, rep, graph, allLines }: { game: ModelGame; rep?: Repertoi
               evaluation and plan.
             </div>
           )}
-          {asked.has(ply) && stopNotes[ply]?.plan && <div className="muted small">Your plan: {stopNotes[ply]!.plan}</div>}
+          {asked.has(ply) && stopNotes[ply]?.plan && <div className="muted small">Your plan: <PositionText text={stopNotes[ply]!.plan!} pos={pos} orientation={game.color} /></div>}
         </>
       )}
       {!yours && !done && !feedback && <span className="muted">…</span>}

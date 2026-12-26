@@ -16,25 +16,6 @@ import { ALL_SCOPE, colorName, scopeOf, useChaptersAndSets, useScopeGraph } from
 import type { StudioPanelDef } from '../components/Studio';
 // The studio (dockview) loads only when the desktop builder opens it — phones never download it.
 
-/**
- * Where a saved move's note reads its moves from (after the move, then before it), worked out once per move and
- * line: with the line to it (`lineKeys`, its positions from the start, the move's own "before" last) a move number
- * in the note ("13.Qe2") is read against it, instead of whatever move of that side comes next.
- */
-const noteCtxCache = new Map<string, NoteContext | null>();
-function noteCtxOf(m: { fromKey: string; toKey: string }, lineKeys?: readonly string[]): NoteContext | undefined {
-  const k = `${m.fromKey}|${m.toKey}|${lineKeys?.length ?? ''}|${lineKeys?.[0] ?? ''}`;
-  if (!noteCtxCache.has(k)) {
-    const before = posFromFen(m.fromKey);
-    const after = posFromFen(m.toKey);
-    const game = lineKeys?.map((key) => posFromFen(key)).filter((p): p is NonNullable<typeof p> => !!p);
-    const ply = lineKeys && game?.length === lineKeys.length ? lineKeys.length - 1 : undefined;
-    noteCtxCache.set(k, before && after ? { bases: [after, before], ...(ply !== undefined ? { basePlies: [ply + 1, ply], game: [...game!, after] } : {}) } : null);
-    if (noteCtxCache.size > 2000) noteCtxCache.clear();
-  }
-  return noteCtxCache.get(k) ?? undefined;
-}
-
 const Studio = lazy(() => import('../components/Studio').then((m) => ({ default: m.Studio })));
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
 import { Board, type Arrow, type SquareLabel } from '../components/Board';
@@ -48,7 +29,7 @@ import { SimilarGames } from '../components/SimilarGames';
 import { NoteText } from '../components/NoteText';
 import { addWrittenLine } from '../db/noteLines';
 import { NoteLineList, NoteLineMenu, type NoteLineActions, type NoteLineAsk } from '../components/NoteLineMenu';
-import { noteSegments, writtenLines, type WrittenLine } from '../lib/noteMoves';
+import { lineMoveContext, noteSegments, writtenLines, type WrittenLine } from '../lib/noteMoves';
 import type { NoteContext } from '../lib/noteMoves';
 import { EvalBar } from '../components/EvalBar';
 import { ChessableMenuItem, FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
@@ -1029,7 +1010,7 @@ export function Builder({
     return path ? [START_KEY, ...path.map((x) => x.toKey)] : undefined;
   };
   const noteOf = (text: string, m: RepMove, i?: number) => {
-    const ctx = noteCtxOf(m, lineTo(m, i));
+    const ctx = lineMoveContext(m, lineTo(m, i));
     return ctx ? <NoteText text={text} ctx={ctx} orientation={orientation} onLine={(ask) => setNoteLine({ ask, sources: sourcesOf(m) })} /> : text;
   };
   // A line written in a note, on its own (the plans it mentions aren't lines): into the chapter the note is in.
@@ -1735,7 +1716,7 @@ export function Builder({
       {noteTarget && (
         <RepAnnotationMenu
           target={noteTarget}
-          ctxOf={(m) => noteCtxOf(m, lineTo(m, noteTarget.ply))}
+          ctxOf={(m) => lineMoveContext(m, lineTo(m, noteTarget.ply))}
           orientation={orientation}
           lineActions={noteLineActions(noteTarget.sources ?? [noteTarget.id])}
           onLine={(ask) => setNoteLine({ ask, sources: noteTarget.sources ?? [noteTarget.id] })}

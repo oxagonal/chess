@@ -236,7 +236,10 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   review a click goes there instead (*From your note: … ✕* goes back). Where no board can be seen whole (scrolled
   away, behind a sheet or a phone's keyboard), a small board pops up, and it always does with Settings → Board →
   *Moves you point at* on *Small board*. Moves in a variation are a shade lighter. Click the words of a note to edit
-  it. In the review's answers, its scoresheet, the builder's notes (scoresheet and inline) and a move's note box.
+  it. In the review's answers, its scoresheet, the builder's notes (scoresheet and inline) and its plans, a move's note
+  box, *Your choices*, a model game's notes and stops, an endgame's note, and training (the plan at a line's end, where
+  a new line is going, the note on a move you're shown). A note training shows while a move is still being asked has its
+  squares only: a blue move there would point at the answer.
   **While you write**, the same moves are marked in the box (underlined): point at one for the
   position after it on the page's board, or tap it on a phone for a small one, until you type on (`src/components/NoteInput.tsx`; also in plans, the note menu's comment and a
   model game's notes). The box grows with what's in it.

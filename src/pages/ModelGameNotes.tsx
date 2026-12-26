@@ -25,7 +25,7 @@ import type { NoteContext } from '../lib/noteMoves';
 import { formatEvalShort } from '../lib/review';
 import { gameUcis, isOwnGame, isYourPly, planIdeas, planOf, positionAt, resultLabel, variationSide, withPastedNotes, type ModelGame, type ModelVariation } from '../lib/modelGames';
 import { IdeasFields } from '../components/ModelGameIdeas';
-import { SquareWords } from '../components/SquareWords';
+import { GameNoteText, NoteText } from '../components/NoteText';
 import { readPastedLine } from '../lib/pasteLine';
 import { typingIn } from '../lib/typing';
 import type { StoredGame } from '../lib/types';
@@ -324,12 +324,7 @@ function VariationForm({ game, draft, you, onChange, onSave, onCancel }: { game:
     ) : (
       <>Why {<b>{compactLine([draft.sans[1]], draft.ply + 1)}</b>} against {other}?</>
     );
-  // Read from the end of the variation, then from the game's move.
-  const ctx = useMemo((): NoteContext => {
-    const at = positionsOf([...game.sans.slice(0, draft.ply), ...draft.sans]);
-    const n = at.length - 1;
-    return { bases: [at[n], at[draft.ply]], basePlies: [n, draft.ply], game: at };
-  }, [game.sans, draft.ply, draft.sans]);
+  const ctx = useMemo(() => variationContext(game.sans, draft), [game.sans, draft.ply, draft.sans]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="panel col mg-variation-form" data-typing-with style={{ gap: 8 }}>
       <div className="small">
@@ -357,6 +352,19 @@ function VariationForm({ game, draft, you, onChange, onSave, onCancel }: { game:
   );
 }
 
+/** Where a variation's words read their moves from: its end, then the game's move. */
+function variationContext(sans: readonly string[], v: { ply: number; sans: string[] }): NoteContext {
+  const at = positionsOf([...sans.slice(0, v.ply), ...v.sans]);
+  const n = at.length - 1;
+  return { bases: [at[n], at[v.ply]], basePlies: [n, v.ply], game: at };
+}
+
+/** Why a variation's move is better or worse, as you wrote it, its moves as links. */
+function VariationWhy({ game, v }: { game: ModelGame; v: ModelVariation }) {
+  const ctx = useMemo(() => variationContext(game.sans, v), [game.sans, v]);
+  return <NoteText text={v.why!} ctx={ctx} orientation={game.color} />;
+}
+
 /** The game as a book writes it: each move with its symbols and note, its variations under it. */
 function GameText({
   game,
@@ -374,6 +382,7 @@ function GameText({
   onRemove: (v: ModelVariation) => void;
 }) {
   const { sans } = game;
+  const at = useMemo(() => positionsOf(sans), [sans]);
   if (!sans.length) return <div className="muted small">No moves yet: make the first move on the board.</div>;
   const out: ReactNode[] = [];
   let numbered = true;
@@ -392,7 +401,7 @@ function GameText({
     if (note) {
       out.push(
         <div key={`n${i}`} className="mg-text-note small">
-          <SquareWords text={note} />
+          <GameNoteText text={note} positions={at} ply={i} orientation={game.color} />
         </div>,
       );
       numbered = true;
@@ -409,7 +418,7 @@ function GameText({
               <button className="linklike small" onClick={() => onRemove(v)} aria-label="Remove this variation" title="Remove">
                 ✕
               </button>
-              {v.why && <div className="mg-var-why small"><SquareWords text={v.why} /></div>}
+              {v.why && <div className="mg-var-why small"><VariationWhy game={game} v={v} /></div>}
             </div>
           ))}
         </div>,
@@ -419,7 +428,7 @@ function GameText({
   });
   return (
     <div className="mg-text">
-      {game.intro && <div className="mg-text-note small"><SquareWords text={game.intro} /></div>}
+      {game.intro && <div className="mg-text-note small"><GameNoteText text={game.intro} positions={at} ply={-1} orientation={game.color} /></div>}
       {out}
     </div>
   );
