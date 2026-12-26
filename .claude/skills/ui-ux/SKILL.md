@@ -37,8 +37,10 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Several saved moves: each arrow's weight is how often it's played** (`sideArrows`; picked over all alike and over one
   bold move), the wide ones underneath; a puzzle's written line does the same with time, the latest move thickest. Arrows
   must stay apart where they stack ("the arrows blur together"), and light, not deep ("those ambers are too dark").
-- **The board's last move is Lichess's yellow-green on both squares** (`--board-last`), whoever moved: two strengths of blue
-  and squares in the mover's color were both tried ("the orange highlights are too much. so maybe we can keep that old color").
+- **The board's last move is in the mover's color, soft, in two tones** (`--board-mine-from`/`-to`, `--board-theirs-from`/`-to`):
+  paler where the piece left, richer where it landed ("i like the softer last moves but want the two tones … a little more
+  different"). A deep amber was turned down ("the orange highlights are too much"); keep it light. A picked-up piece takes its
+  side's color.
 - **No mint, no serif, no monospace.** Inter everywhere; same-width digits come from `tabular-nums`, not a font.
 - **The opening builder's controls stay as they are** ("leave buttons on builder as today"): change what they do,
   not how they look. They're listed in `BUILDER`/`BUILDER_PARTS` in scripts/style-scales.mjs.

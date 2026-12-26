@@ -59,6 +59,8 @@ export interface SquareLabel {
 interface BoardProps {
   pos: Position;
   orientation: Color;
+  /** Your side, for the last move's color (default: the side at the bottom; said where a board can be flipped). */
+  you?: Color;
   /** Allow the side to move to play (dests computed from `pos`). */
   interactive?: boolean;
   lastMove?: string;
@@ -220,6 +222,8 @@ export function Board(props: BoardProps) {
     const back = !peek && drawn.current?.fen === ownFen ? drawn.current.shapes : undefined;
     if (!peek) drawn.current = undefined;
     cg.set({
+      // (Which square the piece left: marked paler than the one it landed on.)
+      highlight: { custom: lm && new Map([[lm[0], 'lm-from']]) },
       fen,
       orientation,
       turnColor: turn,
@@ -377,7 +381,7 @@ export function Board(props: BoardProps) {
     </div>
   ) : null;
   return (
-    <div ref={wrap} className={`board-wrap ${flash ? `flash-${flash}` : ''} ${peek ? 'peek' : ''}`}>
+    <div ref={wrap} className={`board-wrap ${flash ? `flash-${flash}` : ''} ${peek ? 'peek' : ''} ${turn === (props.you ?? orientation) ? 'your-turn' : ''}`}>
       <div ref={el} className="cg-wrap-host" />
       {labels}
       {props.fold && (

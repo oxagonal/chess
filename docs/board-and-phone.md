@@ -93,8 +93,9 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   explorer's games, asked for one position at a time below your goal, yours by the shares you've set; alike and
   see-through when that isn't known). The wide ones are underneath, so two on top of each other (e6 and e5) still show
   as two. In lists, your move's name is amber and theirs light blue. Green and red on a board stay verdicts: the best move, the right answer, a mistake.
-- **The last move**'s two squares are Lichess's yellow-green, whoever moved. A picked-up piece's square and the dots for
-  where it can go are the blue of what's picked.
+- **The last move**'s two squares are in the color of whoever moved, softer than the arrows: paler where the piece left,
+  richer where it landed. Your side is the one at the bottom, and stays yours when you flip the board. A picked-up piece's
+  square is its side's color too.
 - **Sounds** (Settings → Board, on unless you switch them off, with a volume; each device has its own): a wooden hit
   when a piece lands, a harder one for a capture, a short slide into one landing for castling. Your own move is the
   loudest, a reply a little softer, stepping through moves softer still, and holding an arrow key doesn't rattle: a move

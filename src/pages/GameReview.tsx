@@ -658,6 +658,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
     <Board
       pos={noteView ? noteView.positions[noteView.at] : pos}
       orientation={orientation}
+      you={game.userColor}
       interactive={!noteView}
       lastMove={noteView ? noteView.ucis[noteView.at - 1] : lastMove}
       onMove={(uci) => play({ uci })}

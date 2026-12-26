@@ -1813,7 +1813,7 @@ export function Builder({
           },
         }
       : undefined;
-  const board = <Board pos={pos} orientation={orientation} interactive lastMove={lastMove} onMove={onBoardMove} arrows={arrows} squareLabels={pickerLabels} fold={fold} />;
+  const board = <Board pos={pos} orientation={orientation} you={rep.color} interactive lastMove={lastMove} onMove={onBoardMove} arrows={arrows} squareLabels={pickerLabels} fold={fold} />;
   const pickerShown = pickerOpen && (
     <VariationPicker
       rows={pickerRowsHere.map((r) => ({ ...r, name: names?.get(graph.edge(key, r.san)?.toKey ?? '') }))}

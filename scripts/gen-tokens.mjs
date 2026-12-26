@@ -68,8 +68,13 @@ export const RULES = {
   views: { memory: '#3fae52', coverage: '#338ced', results: '#d05ea8' },
   tags: { gold: '#e2b13c', sky: '#6fa8dc', coral: '#e05a4f', violet: '#9f86f0' },
   // A board drawn in a preview (its light and dark squares, the green of its arrows' labels), under a note's move, and the
-  // last move's two squares (Lichess's own yellow-green, laid over them); Chessable's blue for its mark.
-  board: { light: '#e8d8b4', dark: '#b9a27c', arrow: '#1f8a2b', peek: '#c1ae91', last: 'rgba(155, 199, 0, 0.41)' },
+  // last move's two squares, laid over them in the color of whoever moved: paler where the piece left, richer where it
+  // landed (chosen on both woods by OKLab distance: always apart from each other and from a plain square); Chessable's blue for its mark.
+  board: {
+    light: '#e8d8b4', dark: '#b9a27c', arrow: '#1f8a2b', peek: '#c1ae91',
+    'mine-from': 'rgba(255, 206, 122, 0.6)', 'mine-to': 'rgba(255, 184, 76, 0.75)',
+    'theirs-from': 'rgba(166, 208, 250, 0.55)', 'theirs-to': 'rgba(136, 188, 243, 0.76)',
+  },
   brands: { chessable: '#034fdf' },
   // The sealed move's envelope (components/SealedMove), in the board's paper colors: its front, the flap, the inside,
   // the torn edge, the slip in it, the slip opened out as a card with its quieter text; ink for both; the pen's blue.

@@ -1106,6 +1106,7 @@ export function PuzzleSolver({
     <Board
       pos={shown.pos}
       orientation={orientation ?? you}
+      you={you}
       interactive={interactive && !blind}
       lastMove={shown.uci || undefined}
       onMove={onMove}

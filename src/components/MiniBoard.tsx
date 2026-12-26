@@ -18,11 +18,11 @@ export function MiniBoard({ pos, orientation, lastMove, size = 200 }: { pos: Pos
   const last = lastMove ? uciSquares(lastMove) : undefined;
   const squareOf = (name: string) => (name.charCodeAt(0) - 97) + (Number(name[1]) - 1) * 8;
   const children = [
-    ...(last ?? []).map((s) => createElement('square', { key: `l${s}`, className: 'last-move', style: at(squareOf(s)) })),
+    ...(last ?? []).map((s, i) => createElement('square', { key: `l${s}`, className: `last-move ${i ? '' : 'lm-from'}`, style: at(squareOf(s)) })),
     ...[...pos.board].map(([sq, p]) => createElement('piece', { key: sq, className: `${p.role} ${p.color}`, style: at(sq) })),
   ];
   return (
-    <div className="cg-wrap mini-board" style={size === 'fill' ? { width: '100%', height: '100%' } : { width: size, height: size }} aria-hidden>
+    <div className={`cg-wrap mini-board ${pos.turn === orientation ? 'your-turn' : ''}`} style={size === 'fill' ? { width: '100%', height: '100%' } : { width: size, height: size }} aria-hidden>
       {createElement('cg-board', null, children)}
     </div>
   );
