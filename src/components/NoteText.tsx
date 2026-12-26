@@ -1,22 +1,44 @@
 /**
- * A note with its moves as links (lib/noteMoves): point at one for the position after it, click it to
- * show it on the board (where the page can), or to keep the small board open (a phone, or no board to
- * show it on). Moves in brackets (a variation) are a shade lighter, as in a book. A square ("the knight goes to h6")
+ * A note with its moves as links (lib/noteMoves): point at one and the page's board shows the position after it,
+ * darkened (lib/boardPeek), or a small board does if that board can't be seen; click it to go there (where the page
+ * can), or to keep it on (a tap does too), its line stepped through with ← →. Moves in brackets (a variation) are a shade lighter, as in a book. A square ("the knight goes to h6")
  * is circled on the board while you point at it.
  */
 import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { boardInView, type Peek } from '../lib/boardPeek';
 import type { Color } from '../lib/chess';
 import { noteLineView, noteSegments, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
 import { NoteInput } from './NoteInput';
-import { NotePreview, laterSide, previewAt } from './NotePreview';
+import { NotePreview, laterWords, previewAt } from './NotePreview';
 import { SquareWords } from './SquareWords';
+import { useBoardPeek } from './useBoardPeek';
 
 export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx: NoteContext; orientation: Color; onShow?: (m: NoteMove) => void }) {
   const segs = useMemo(() => noteSegments(text, ctx), [text, ctx]);
-  // Pointed at: the move's position. Kept open (a tap, or a click where there's no board to show it on): its
-  // whole line, stepped through with ← → (the page's own board doesn't move meanwhile), Esc closes it.
-  const [preview, setPreview] = useState<{ m: NoteMove; x: number; y: number; pinned?: boolean; view?: NoteLineView }>();
+  // Pointed at: the move's position, on the page's board (`board`) or a small one. Kept on (a tap, or a click where the
+  // page doesn't go there itself): its whole line, stepped through with ← →, Esc goes back.
+  const [preview, setPreview] = useState<{ m: NoteMove; board?: Element; x: number; y: number; pinned?: boolean; view?: NoteLineView }>();
+  useBoardPeek(
+    useMemo((): Peek | undefined => {
+      if (!preview?.board) return undefined;
+      const { m, view, board, pinned } = preview;
+      const steps = pinned && view && view.sans.length > 1 && window.matchMedia('(hover: hover)').matches;
+      return {
+        board,
+        pinned,
+        pos: view ? view.positions[view.at] : m.pos,
+        lastMove: view ? view.ucis[view.at - 1] : m.uci,
+        caption: [m.later && laterWords(m), steps && '← → through the line'].filter(Boolean).join(' · ') || undefined,
+        onClose: () => setPreview(undefined),
+      };
+    }, [preview]),
+  );
+  /** The words for where a line kept on is now: the move clicked, then the ones stepped to. */
+  const isOn = (n: NoteMove) => {
+    const v = preview?.pinned ? preview.view : undefined;
+    return !!v && n.from === preview!.m.from && n.line.length === v.at && n.line.every((san, k) => san === v.sans[k]);
+  };
   useEffect(() => {
     if (!preview?.pinned) return;
     const keys = (e: KeyboardEvent) => {
@@ -38,9 +60,30 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
     window.addEventListener('keydown', keys, true);
     return () => window.removeEventListener('keydown', keys, true);
   }, [preview?.pinned]);
+  // On the page's board, a click or a tap anywhere else goes back too (a scroll doesn't; the board itself takes its
+  // own tap, so that it doesn't also pick up a piece).
+  useEffect(() => {
+    if (!preview?.pinned || !preview.board) return;
+    const { board } = preview;
+    let from: { x: number; y: number } | undefined;
+    const down = (e: PointerEvent) => (from = { x: e.clientX, y: e.clientY });
+    const up = (e: PointerEvent) => {
+      const at = e.target as Element;
+      if (from && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 10 && !board.contains(at) && !at.closest?.('.note-move, .note-square')) setPreview(undefined);
+      from = undefined;
+    };
+    window.addEventListener('pointerdown', down, true);
+    window.addEventListener('pointerup', up, true);
+    return () => {
+      window.removeEventListener('pointerdown', down, true);
+      window.removeEventListener('pointerup', up, true);
+    };
+  }, [preview?.pinned, preview?.board]);
+  const place = (el: Element, m: NoteMove) => ({ m, board: boardInView(), ...previewAt(el, m) });
   const hover = (e: ReactPointerEvent<HTMLElement>, m: NoteMove) => {
-    if (e.pointerType !== 'mouse' || preview?.pinned) return;
-    setPreview({ m, ...previewAt(e.currentTarget, m) });
+    // (Not while a piece is being dragged past.)
+    if (e.pointerType !== 'mouse' || e.buttons || preview?.pinned) return;
+    setPreview(place(e.currentTarget, m));
   };
   return (
     <span className="note-text">
@@ -48,10 +91,10 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
         s.move ? (
           <span
             key={i}
-            className={`note-move ${s.move.depth ? 'side' : ''} ${preview?.pinned && preview.m === s.move ? 'on' : ''}`}
+            className={`note-move ${s.move.depth ? 'side' : ''} ${isOn(s.move) ? 'on' : ''}`}
             role="button"
             tabIndex={0}
-            title={s.move.later ? `${laterSide(s.move)}'s ${s.move.line.join(' ')}, later: a plan, not a move from here` : s.move.line.length > 1 ? s.move.line.join(' ') : undefined}
+            title={s.move.later ? `${laterWords(s.move)}, not a move from here` : s.move.line.length > 1 ? s.move.line.join(' ') : undefined}
             onPointerEnter={(e) => hover(e, s.move!)}
             onPointerLeave={() => !preview?.pinned && setPreview(undefined)}
             onClick={(e) => {
@@ -63,7 +106,7 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
                 return;
               }
               const el = e.currentTarget;
-              setPreview((p) => (p?.pinned && p.m === s.move ? undefined : { m: s.move!, ...previewAt(el, s.move!), pinned: true, view: noteLineView(s.move!) }));
+              setPreview(isOn(s.move!) ? undefined : { ...place(el, s.move!), pinned: true, view: noteLineView(s.move!) });
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && onShow && !s.move!.later) {
@@ -79,6 +122,7 @@ export function NoteText({ text, ctx, orientation, onShow }: { text: string; ctx
         ),
       )}
       {preview &&
+        !preview.board &&
         createPortal(
           <div className={`engine-preview ${preview.pinned ? 'pinned' : ''}`} style={{ left: preview.x, top: preview.y }} onClick={() => setPreview(undefined)}>
             <NotePreview m={preview.m} view={preview.view} orientation={orientation} />

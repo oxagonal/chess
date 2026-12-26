@@ -227,12 +227,15 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   "compared"…, and with no word to tell for a "...Black" move). After "the reply", "forced", "answers"…, a bare move
   is the side to move's, as is one only it can make. Brackets after a move are a
   variation instead of it, nested as deep as you like, and the line goes on after them; brackets around words
-  stay words; a comma ends a run (a list of separate ideas) and a new line starts over. Point at a move for its
-  position; in a game review, click it to show it on the board (*From your note: … ✕* goes back); elsewhere, tap
-  it to keep the small board open. Moves in a variation are a shade lighter. Click the words of a note to edit
+  stay words; a comma ends a run (a list of separate ideas) and a new line starts over. Point at a move and
+  the page's own board shows its position, darkened, with its own arrows put away, until you point elsewhere
+  (`src/lib/boardPeek.ts`; the arrows you drew are kept). Click it to keep it on (on a phone, tap it); a click
+  or tap anywhere else (the board too), the move again, Esc, or a move on the page goes back. In a game
+  review a click goes there instead (*From your note: … ✕* goes back). Where no board can be seen whole (scrolled
+  away, behind a sheet or a phone's keyboard), a small board pops up. Moves in a variation are a shade lighter. Click the words of a note to edit
   it. In the review's answers, its scoresheet, the builder's notes (scoresheet and inline) and a move's note box.
-  **While you write**, the same moves are marked in the box (underlined): point at one, or tap it on a phone, for the
-  position after it, until you type on (`src/components/NoteInput.tsx`; also in plans, the note menu's comment and a
+  **While you write**, the same moves are marked in the box (underlined): point at one for the
+  position after it on the page's board, or tap it on a phone for a small one, until you type on (`src/components/NoteInput.tsx`; also in plans, the note menu's comment and a
   model game's notes). The box grows with what's in it.
   **A square isn't a move**: in "the knight goes to h6 or e7" and "pressure on f7" the squares stay words, told
   apart from pawn moves ("White plays h4") by the words around them (`src/lib/squareOrMove.ts`, learned from free
@@ -252,8 +255,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   clear ("Rf8 still Rxf8. And now Qxh7": Kxf8 isn't written): the move written is the same side's again, and only
   one reply makes it legal, or only one takes back on the square just taken on; otherwise nothing is guessed.
   Clicked, a note's whole line steps with ← → (and ◀ ▶) on the review's board, back past its first move to the
-  game; Esc goes back too. Elsewhere, the small board kept open steps through the line with ← →, the line under
-  it, without moving the page's own board.
+  game; Esc goes back too. Elsewhere, a move kept on steps through its line with ← →, on the darkened board (the
+  note marks the move you're at) or on the small one, without moving the page's own position.
 - **Turn a note into lines** — in the builder, a move whose note has moves in it (a course's side note pasted in,
   say) has *↳ Turn the note's moves into lines* in its right-click menu: the note's moves become side lines of
   the chapter, each with the words after it as its comment, the way the note wrote them, and the note keeps the

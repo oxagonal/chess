@@ -67,7 +67,7 @@ export const RULES = {
   views: { memory: '#3fae52', coverage: '#338ced', results: '#d05ea8' },
   tags: { gold: '#e2b13c', sky: '#6fa8dc', coral: '#e05a4f', violet: '#9f86f0' },
   // A board drawn in a preview (its light and dark squares, the green of its arrows' labels); Chessable's blue for its mark.
-  board: { light: '#e8d8b4', dark: '#b9a27c', arrow: '#1f8a2b' },
+  board: { light: '#e8d8b4', dark: '#b9a27c', arrow: '#1f8a2b', peek: '#c1ae91' },
   brands: { chessable: '#034fdf' },
 };
 
@@ -173,7 +173,7 @@ export function generate(contrast = INPUT.contrast) {
       'The Repertoire views\' colors; tags for the builder\'s panes, the explorer\'s sources, kinds of work.',
       { ...Object.fromEntries(Object.entries(RULES.views).map(([n, v]) => [`v-${n}`, v])), ...Object.fromEntries(Object.entries(RULES.tags).map(([n, v]) => [`tag-${n}`, v])) },
     ],
-    ['A board in a preview; Chessable\'s blue for its mark.', { ...Object.fromEntries(Object.entries(RULES.board).map(([n, v]) => [`board-${n}`, v])), ...RULES.brands }],
+    ['A board in a preview, and the page\'s board under a note\'s move (dimmed with its pieces); Chessable\'s blue for its mark.', { ...Object.fromEntries(Object.entries(RULES.board).map(([n, v]) => [`board-${n}`, v])), ...RULES.brands }],
   ];
   return groups;
 }

@@ -89,10 +89,11 @@
   --tag-sky: #6fa8dc; /* oklch(0.713 0.097 247.1) */
   --tag-coral: #e05a4f; /* oklch(0.639 0.170 27.5) */
   --tag-violet: #9f86f0; /* oklch(0.688 0.153 292.8) */
-  /* A board in a preview; Chessable's blue for its mark. */
+  /* A board in a preview, and the page's board under a note's move (dimmed with its pieces); Chessable's blue for its mark. */
   --board-light: #e8d8b4; /* oklch(0.886 0.051 86.9) */
   --board-dark: #b9a27c; /* oklch(0.723 0.058 80.1) */
   --board-arrow: #1f8a2b; /* oklch(0.555 0.162 144.4) */
+  --board-peek: #c1ae91; /* oklch(0.759 0.045 78.4) */
   --chessable: #034fdf; /* oklch(0.492 0.228 262.2) */
 }
 /* tokens:end */
@@ -505,6 +506,16 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
 /* The board's last move and picked-up square in the app's green, not chessground's lime. */
 cg-board square.last-move { background-color: var(--accent-a4); }
 cg-board square.selected { background-color: var(--accent-a4); }
+/* A move pointed at in a note, on the page's own board (lib/boardPeek): everything at 60%, as ChessMonitor's Studio does,
+   and the squares a little further (they start out paler than Studio's, and White's pieces sank into them). */
+.board-wrap.peek .cg-wrap-host { filter: brightness(0.6); }
+.board-wrap.peek cg-board { background-color: var(--board-peek); }
+.peek-cover { position: absolute; inset: 0; z-index: 6; cursor: pointer; }
+.peek-caption {
+  position: absolute; z-index: 7; left: 50%; top: calc(100% + 4px); transform: translateX(-50%); max-width: 100%; box-sizing: border-box; padding: var(--sp-2) var(--sp-10);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+  color: var(--text); background: var(--panel2); border: 1px solid var(--border); border-radius: var(--radius-8); font-weight: var(--fw-heading);
+}
 .board-wrap.flash-bad { box-shadow: 0 0 0 4px var(--bad), var(--shadow-raised); }
 .board-wrap.flash-hint { box-shadow: 0 0 0 4px var(--warn), var(--shadow-raised); }
 .cg-wrap coords { font-size: var(--fs-10); font-weight: var(--fw-heading); }

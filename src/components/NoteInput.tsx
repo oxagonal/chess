@@ -1,15 +1,17 @@
 /**
  * The box a note is written in, its moves marked as you type: the same moves that are links once you leave it
- * (lib/noteMoves). Point at one (or tap it) for the position after it, or at a square to circle it on the board. An ordinary text box, so the keyboard, undo
+ * (lib/noteMoves). Point at one for the position after it on the page's board (or tap it, for a small board), or at a square to circle it there. An ordinary text box, so the keyboard, undo
  * and the cursor are the browser's; the marks are on a copy of the text behind it, set in the same type and
  * wrapped at the same width. The box grows with what's in it.
  */
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentProps, type Ref } from 'react';
 import { createPortal } from 'react-dom';
+import { boardInView, type Peek } from '../lib/boardPeek';
 import type { Color } from '../lib/chess';
 import { typedSegments, type NoteContext, type NoteMove } from '../lib/noteMoves';
 import { TAP_MS, pointSquare, squareParts } from '../lib/pointedSquare';
-import { NotePreview, previewAt } from './NotePreview';
+import { NotePreview, laterWords, previewAt } from './NotePreview';
+import { useBoardPeek } from './useBoardPeek';
 
 /** What decides where the words wrap, and how the box looks behind them. */
 const SAME = [
@@ -48,7 +50,13 @@ export function NoteInput({
   const segs = useMemo(() => (reading && value ? typedSegments(value, reading) : [{ text: value }]), [value, reading]);
   const area = useRef<HTMLTextAreaElement | null>(null);
   const copy = useRef<HTMLDivElement>(null);
-  const [preview, setPreview] = useState<{ i: number; m: NoteMove; x: number; y: number }>();
+  const [preview, setPreview] = useState<{ i: number; m: NoteMove; board?: Element; x: number; y: number }>();
+  useBoardPeek(
+    useMemo(
+      (): Peek | undefined => preview?.board && { board: preview.board, pos: preview.m.pos, lastMove: preview.m.uci, caption: preview.m.later ? laterWords(preview.m) : undefined, onClose: () => setPreview(undefined) },
+      [preview],
+    ),
+  );
 
   useLayoutEffect(() => {
     if (area.current && copy.current) matchCopy(area.current, copy.current);
@@ -81,7 +89,8 @@ export function NoteInput({
     const i = el?.dataset.move !== undefined ? Number(el.dataset.move) : -1;
     const m = segs[i]?.move;
     if (!el || !m) return setPreview(undefined);
-    setPreview((p) => (p?.i === i && p.m === m ? p : { i, m, ...previewAt(el, m, area.current) }));
+    // (Tapped, the small board: the keyboard is about to cover or move the page's.)
+    setPreview((p) => (p?.i === i && p.m === m ? p : { i, m, board: tap ? undefined : boardInView(), ...previewAt(el, m, area.current) }));
   };
 
   return (
@@ -140,6 +149,7 @@ export function NoteInput({
         }}
       />
       {preview &&
+        !preview.board &&
         createPortal(
           <div className="engine-preview" style={{ left: preview.x, top: preview.y }}>
             <NotePreview m={preview.m} orientation={orientation} />

@@ -164,7 +164,7 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   control, the move played here and the moves after it, and ↗ to open one of your games at that move. In
   *Lichess* and *Masters* it lists the explorer's example games (Lichess's four highest rated and four most
   recent; up to 15 master games), with the move played here; *moves ▸* loads the rest. Chips above the list
-  keep only the games with one reply. Point at any move for its board, as in Stockfish's lines; click the
+  keep only the games with one reply. Point at any move for its position on the page's board, darkened, as in Stockfish's lines; click the
   first one to play it.
 
 ## Where the probabilities come from

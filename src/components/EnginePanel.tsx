@@ -1,15 +1,17 @@
-import { useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Position } from 'chessops/chess';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
 import { moveNumberPrefix, playUci, posFromFen, type Color } from '../lib/chess';
+import { boardInView, cameTo } from '../lib/boardPeek';
 import { MiniBoard } from './MiniBoard';
+import { useBoardPeek } from './useBoardPeek';
 import { analysePosition, formatEval, winChance, type AnalysisStatus, type EngineLine } from '../services/engine';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { SideEvalBar } from './PhoneStudio';
 
 const PLIES_SHOWN = 10;
-/** The preview board shown over a move in a line. */
+/** The small board over a move in a line, where the page's own can't show it. */
 const PREVIEW = 220;
 /** Another position this soon after the last one: you're stepping through a line (the search waits a moment). */
 const STEPPING_MS = 250;
@@ -67,7 +69,9 @@ export function EnginePanel({
   // The bar is beside the board: no head row of our own.
   const slim = useContext(SideEvalBar) && atTop && on;
   // The move in a line under the mouse: a small board shows the position after it.
-  const [preview, setPreview] = useState<{ key: string; pos: Position; uci: string; x: number; y: number }>();
+  const [preview, setPreview] = useState<{ key: string; pos: Position; uci: string; board?: Element; x: number; y: number }>();
+  const seen = preview?.key === fenKey ? preview : undefined;
+  useBoardPeek(useMemo(() => seen?.board && { board: seen.board, pos: seen.pos, lastMove: seen.uci, onClose: () => setPreview(undefined) }, [seen]));
   useEffect(() => setPreview(undefined), [fenKey]);
 
   // When the position last changed: stepping quickly through a line waits a moment before each search.
@@ -104,13 +108,14 @@ export function EnginePanel({
     }
     return out;
   };
-  /** Mouse over a move: the preview under it (above it, near the bottom of the window). */
+  /** Mouse over a move: its position on the page's board, or a small one under it (above it, near the bottom of the window). */
   const hover = (e: ReactPointerEvent<HTMLElement>, step: { uci: string; pos: Position }) => {
-    if (e.pointerType !== 'mouse') return;
+    // (A move that came under a mouse at rest shows once the mouse moves on it.)
+    if (e.pointerType !== 'mouse' || e.buttons || (e.type === 'pointerenter' ? !cameTo(e) : !(e.movementX || e.movementY))) return;
     const r = e.currentTarget.getBoundingClientRect();
     const x = Math.min(Math.max(4, r.left + r.width / 2 - PREVIEW / 2), window.innerWidth - PREVIEW - 4);
     const y = r.bottom + 6 + PREVIEW > window.innerHeight ? r.top - PREVIEW - 6 : r.bottom + 6;
-    setPreview({ key: fenKey, pos: step.pos, uci: step.uci, x, y });
+    setPreview({ key: fenKey, pos: step.pos, uci: step.uci, board: boardInView(), x, y });
   };
   const best = lines[0]?.eval;
   const over = posFromFen(fenKey)?.isEnd();
@@ -193,6 +198,7 @@ export function EnginePanel({
                         <span
                           className={go ? 'engine-move' : undefined}
                           onPointerEnter={(e) => hover(e, line[j])}
+                          onPointerMove={(e) => !seen && hover(e, line[j])}
                           onPointerLeave={() => setPreview(undefined)}
                           onClick={
                             go &&
@@ -212,10 +218,11 @@ export function EnginePanel({
           </button>
         );
       })}
-      {preview?.key === fenKey &&
+      {seen &&
+        !seen.board &&
         createPortal(
-          <div className="engine-preview" style={{ left: preview.x, top: preview.y }}>
-            <MiniBoard pos={preview.pos} orientation={orientation} lastMove={preview.uci} size={PREVIEW} />
+          <div className="engine-preview" style={{ left: seen.x, top: seen.y }}>
+            <MiniBoard pos={seen.pos} orientation={orientation} lastMove={seen.uci} size={PREVIEW} />
           </div>,
           document.body,
         )}

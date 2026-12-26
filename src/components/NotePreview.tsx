@@ -1,4 +1,7 @@
-/** The small board over a move written in a note, while you point at it (NoteText) or write around it (NoteInput). */
+/**
+ * The small board over a move written in a note, while you point at it (NoteText) or write around it (NoteInput): where
+ * the page's own board can't show it (lib/boardPeek).
+ */
 import type { Color } from '../lib/chess';
 import type { NoteLineView, NoteMove } from '../lib/noteMoves';
 import { MiniBoard } from './MiniBoard';
@@ -6,7 +9,8 @@ import { MiniBoard } from './MiniBoard';
 const PREVIEW = 180;
 
 /** Whose plan a move for later is: the side to move where it started (the other side passed). */
-export const laterSide = (m: NoteMove) => (m.from.turn === 'white' ? 'White' : 'Black');
+const laterSide = (m: NoteMove) => (m.from.turn === 'white' ? 'White' : 'Black');
+export const laterWords = (m: NoteMove) => `${laterSide(m)}'s ${m.line.join(' ')}, later (a plan)`;
 
 /**
  * Where the small board goes for a move on the page: under it, or over it when there's no room (or a phone's keyboard)
@@ -45,7 +49,7 @@ export function NotePreview({ m, view, orientation }: { m: NoteMove; /** Its who
       )}
       {m.later && (
         <div className="note-preview-line small muted" style={{ width: PREVIEW }}>
-          {laterSide(m)}'s {m.line.join(' ')}, later (a plan)
+          {laterWords(m)}
         </div>
       )}
     </>

@@ -7,6 +7,7 @@ import type { Position } from 'chessops/chess';
 import { liveQuery } from 'dexie';
 import { fenOf, isPromotion, legalDests, uciSquares, type Color } from '../lib/chess';
 import { DEFAULT_SETTINGS, getSettings } from '../db/settings';
+import { addBoard, closePeek, onPeek, peekOn } from '../lib/boardPeek';
 import { onPointedSquare, pointedSquare } from '../lib/pointedSquare';
 import { bindTwoFingerDrawing } from './twoFingerDraw';
 
@@ -94,10 +95,21 @@ type PromoRole = 'q' | 'r' | 'b' | 'n';
 /** After the promotion column comes up, taps this soon don't count (the end of the move that brought it up). */
 const PROMO_SETTLE_MS = 250;
 
-export function Board({ pos, orientation, interactive = false, lastMove, arrows, onMove, flash, markSquare, coordinates = true, circles, squareLabels, onSquareClick, onSquareDrag, promotion }: BoardProps) {
+export function Board(props: BoardProps) {
+  const { orientation, onMove, flash, coordinates = true, onSquareClick, onSquareDrag } = props;
+  const wrap = useRef<HTMLDivElement>(null);
+  // A move pointed at in a note (lib/boardPeek): its position, darkened, without the arrows and marks of the board's own,
+  // and taking no moves.
+  const peek = useSyncExternalStore(onPeek, () => peekOn(wrap.current));
+  const { pos, interactive = false, lastMove, arrows, markSquare, circles, squareLabels, promotion }: Omit<BoardProps, 'orientation'> = peek ? { pos: peek.pos, lastMove: peek.lastMove } : props;
+  useEffect(() => addBoard(wrap.current!), []);
+  const ownFen = useMemo(() => fenOf(props.pos), [props.pos]);
+  // (Its own position changed, by a key, a button or a reply: that's what to look at now.)
+  useEffect(() => closePeek(wrap.current), [ownFen]);
   const el = useRef<HTMLDivElement>(null);
   const pendingShapes = useRef<DrawShape[] | null>(null);
   const api = useRef<Api | null>(null);
+  const drawn = useRef<{ fen: string; shapes: DrawShape[] } | undefined>(undefined);
   const onMoveRef = useRef(onMove);
   onMoveRef.current = onMove;
   const posRef = useRef(pos);
@@ -178,6 +190,10 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
     const cg = api.current;
     if (!cg) return;
     const lm = lastMove ? (uciSquares(lastMove) as [Key, Key] | undefined) : undefined;
+    // (Chessground drops the arrows you drew with every new position: kept while the board shows a note's move.)
+    if (peek) drawn.current ??= { fen: ownFen, shapes: cg.state.drawable.shapes };
+    const back = !peek && drawn.current?.fen === ownFen ? drawn.current.shapes : undefined;
+    if (!peek) drawn.current = undefined;
     cg.set({
       fen,
       orientation,
@@ -189,6 +205,7 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
         dests: dests as Map<Key, Key[]>,
       },
     });
+    if (back?.length) cg.setShapes(back);
   }, [fen, orientation, turn, interactive, dests, lastMove, tick, pos]);
 
   // A square pointed at in a note: circled, as a right-click on it would.
@@ -228,7 +245,7 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
   // The choice of piece on the promotion square itself, as on Lichess and Chess.com: a column from
   // that square toward the middle of the board — queen, knight, rook, bishop. A click elsewhere cancels.
   // (A move made on the board, or one the page asks about: a move written by tapping squares.)
-  const ask = promo ? { square: promo.dest, color: turn, onChoose: choose, onCancel: cancelPromo } : promotion;
+  const ask = peek ? undefined : promo ? { square: promo.dest, color: turn, onChoose: choose, onCancel: cancelPromo } : promotion;
   // On a phone the finger that dragged the pawn up often lets go a little below the square, and the tap it ends with
   // lands on the piece that has just appeared under it (the knight, one square in from the queen). So a piece is
   // chosen only by a tap that starts on it after the column is up (and nothing in the first moments counts, a
@@ -332,11 +349,14 @@ export function Board({ pos, orientation, interactive = false, lastMove, arrows,
     </div>
   ) : null;
   return (
-    <div className={`board-wrap ${flash ? `flash-${flash}` : ''}`}>
+    <div ref={wrap} className={`board-wrap ${flash ? `flash-${flash}` : ''} ${peek ? 'peek' : ''}`}>
       <div ref={el} className="cg-wrap-host" />
       {labels}
       {squareInput}
       {promoColumn}
+      {/* (Darkened, a tap on the board brings back its own position, and does nothing else.) */}
+      {peek && <div className="peek-cover" onClick={() => closePeek(wrap.current)} />}
+      {peek?.caption && <div className="peek-caption small">{peek.caption}</div>}
     </div>
   );
 }

@@ -9,7 +9,9 @@
 import { useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { Position } from 'chessops/chess';
+import { boardInView, cameTo } from '../lib/boardPeek';
 import { MiniBoard } from './MiniBoard';
+import { useBoardPeek } from './useBoardPeek';
 import { fmtDate } from './ui';
 import { usePositionSearch } from '../hooks';
 import { keyOf, moveNumberPrefix, playSan, playUci, posFromFen, type Color } from '../lib/chess';
@@ -82,7 +84,8 @@ function GamesTable({ fenKey, rows, orientation, onPlay, searching, empty, ply }
     return [...n].sort((a, b) => b[1] - a[1]);
   }, [rows]);
   const [loaded, setLoaded] = useState<Record<string, { sans: string[]; ply: number } | 'busy' | 'failed'>>({});
-  const [preview, setPreview] = useState<{ pos: Position; uci?: string; x: number; y: number }>();
+  const [preview, setPreview] = useState<{ pos: Position; uci?: string; board?: Element; x: number; y: number }>();
+  useBoardPeek(useMemo(() => preview?.board && { board: preview.board, pos: preview.pos, lastMove: preview.uci, onClose: () => setPreview(undefined) }, [preview]));
   const start = useMemo(() => posFromFen(fenKey), [fenKey]);
   // Move numbers: the game's own ply here, else the board's (the explorer's key has no move number).
   const sideOffset = start?.turn === 'black' ? 1 : 0;
@@ -91,11 +94,12 @@ function GamesTable({ fenKey, rows, orientation, onPlay, searching, empty, ply }
   if (!rows.length) return <div className="muted small">{empty}</div>;
   const list = pick ? rows.filter((r) => (r.sans?.[0] ?? r.reply) === pick) : rows;
   const hover = (e: ReactPointerEvent<HTMLElement>, pos: Position, uci?: string) => {
-    if (e.pointerType !== 'mouse') return;
+    // (A move that came under a mouse at rest shows once the mouse moves on it.)
+    if (e.pointerType !== 'mouse' || e.buttons || (e.type === 'pointerenter' ? !cameTo(e) : !(e.movementX || e.movementY))) return;
     const r = e.currentTarget.getBoundingClientRect();
     const x = Math.min(Math.max(4, r.left + r.width / 2 - PREVIEW / 2), window.innerWidth - PREVIEW - 4);
     const y = r.bottom + 6 + PREVIEW > window.innerHeight ? r.top - PREVIEW - 6 : r.bottom + 6;
-    setPreview({ pos, uci, x, y });
+    setPreview({ pos, uci, board: boardInView(), x, y });
   };
   const open = (row: Row) => {
     if (!row.load || loaded[row.key]) return;
@@ -158,6 +162,7 @@ function GamesTable({ fenKey, rows, orientation, onPlay, searching, empty, ply }
                           <span
                             className={`ex-g-move ${j === 0 ? 'first' : ''}`}
                             onPointerEnter={(e) => hover(e, s.pos, s.uci)}
+                            onPointerMove={(e) => !preview && hover(e, s.pos, s.uci)}
                             onPointerLeave={() => setPreview(undefined)}
                             onClick={j === 0 && onPlay ? () => onPlay(s.san) : undefined}
                             title={j === 0 && onPlay ? `Play ${s.san}` : undefined}
@@ -205,6 +210,7 @@ function GamesTable({ fenKey, rows, orientation, onPlay, searching, empty, ply }
         </button>
       )}
       {preview &&
+        !preview.board &&
         createPortal(
           <div className="engine-preview" style={{ left: preview.x, top: preview.y }}>
             <MiniBoard pos={preview.pos} orientation={orientation} lastMove={preview.uci} size={PREVIEW} />
