@@ -52,7 +52,9 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
     this counted?" link (the view is in the address, and Back returns to the page). The page remembers where
     you'd scrolled, for when you come back from the builder or a session.
   - *Memory*: your weakest moves (*Drill them*) and the line ends without a plan; your lines by strength (not
-    learned, missed last time, learning, growing, solid), each line counting once; the last four weeks as columns of the same colors (tap a day for its numbers); reviews due
+    learned, missed last time, learning, growing, solid), each line counting once, and the moves *holding the most lines back* (a line is as strong as its weakest
+    move, so one miss near the start takes every line through it down at once: which move, when you missed it, and how many
+    right answers bring it back; only answers change a line, never a day off); the last four weeks as columns of the same colors (tap a day for its numbers); reviews due
     over the next two weeks; how your training goes, as counts rather than percentages (right first time in
     training, learned moves you'd recall now, moves learned, slips in your games); your chapters, each with one
     block per line colored by how well you know its weakest move; and your lines as a tree, each with its

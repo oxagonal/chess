@@ -4,7 +4,7 @@ import { db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { scopeOf, type Scope } from '../db/scopes';
 import { PHONE_QUERY, startOfToday, useCards, useChapterGraphs, useCoverage, useMediaQuery } from '../hooks';
-import { chapterGames, chapterLines, STRENGTH_HINT, STRENGTH_LABEL, STRENGTHS, strengthHistory, type ChapterGames, type MapLine, type Strength } from '../lib/map';
+import { chapterGames, chapterLines, heldBack, STRENGTH_HINT, STRENGTH_LABEL, STRENGTHS, strengthHistory, strengthOf, type ChapterGames, type MapLine, type Strength } from '../lib/map';
 import { catchAllOf, chapterPosition } from '../lib/chapters';
 import { compactLine, formatLine, START_KEY, turnOfKey, type Color } from '../lib/chess';
 import type { Chapter, Collection, CoverageResult } from '../lib/types';
@@ -13,7 +13,8 @@ import { LineCard } from '../components/LineCard';
 import { HowCounted } from '../components/HowCounted';
 import { ChapterTree, useOpeningIndex } from '../components/ChapterTree';
 import type { RepGraph } from '../lib/graph';
-import { navigate, scopeHref } from '../router';
+import { Rating } from '../lib/srs';
+import { href, navigate, scopeHref } from '../router';
 
 /** Known well: the next review is a week or more away. */
 export const WELL: Strength[] = ['growing', 'solid'];
@@ -66,6 +67,7 @@ function shares(lines: readonly MapLine[], weights: readonly number[]): Record<S
 }
 const readyOf = (s: Record<Strength, number>) => WELL.reduce((a, k) => a + s[k], 0);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+const DAY = 86_400_000;
 
 /**
  * The coverage run a scope is measured with: a repertoire's own (it's a set of chapters on its own),
@@ -456,10 +458,11 @@ export function MemoryHeadline({
           </span>
         ))}
       </div>
+      <HoldingBack lines={lines} today={today} />
       {children}
       <div className="how-row">
         <HowCounted label="What do the colors mean?">
-          A line is as strong as its weakest move. <b>Solid</b>: its next review is a month or more away. <b>Growing</b>: 1–4 weeks.{' '}
+          A line is as strong as its weakest move, and only your answers change that: a day off doesn't. <b>Solid</b>: its next review is a month or more away. <b>Growing</b>: 1–4 weeks.{' '}
           <b>Learning</b>: under a week. <b>Missed</b>: a move on it was wrong the last time it came up. <b>Not learned</b>: a move on it
           hasn't been learned yet. Known well means Solid or Growing.
         </HowCounted>
@@ -469,6 +472,57 @@ export function MemoryHeadline({
 }
 
 /** A change, with an arrow and a word as well as its color: "▲ 3 this week". */
+/**
+ * The moves behind most of the lines not known well right now: one miss near the start takes every line
+ * through it down at once, which reads as forgetting hundreds of lines when it's one move to get right again.
+ */
+function HoldingBack({ lines, today }: { lines: readonly MapLine[]; today: number }) {
+  const settings = useSettings();
+  const held = useMemo(
+    () => heldBack(lines, { requestRetention: settings.requestRetention, maximumIntervalDays: settings.maxIntervalDays }),
+    [lines, settings.requestRetention, settings.maxIntervalDays],
+  );
+  const ids = held.map((h) => h.card.id).join();
+  // When each was last missed.
+  const missed = useLiveQuery(async () => {
+    const out = new Map<string, number>();
+    for (const { card } of held)
+      for (const l of await db.reviewLog.where('cardId').equals(card.id).toArray())
+        if (l.rating === Rating.Again) out.set(card.id, Math.max(out.get(card.id) ?? 0, l.reviewedAt));
+    return out;
+  }, [ids]);
+  if (!held.length || !missed) return null;
+  const day = (t: number) => {
+    const d = Math.floor((t - today) / DAY);
+    return d === 0 ? 'today' : d === -1 ? 'yesterday' : d === 1 ? 'tomorrow' : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  };
+  return (
+    <div className="holding-back">
+      <div className="chart-title">Holding the most lines back</div>
+      <ul className="todo-list">
+        {held.map(({ card, path, lines: n, answers }) => {
+          const sans = path.map((m) => m.san);
+          const at = missed.get(card.id);
+          return (
+            <li key={card.id}>
+              <span className="todo-what">
+                <a className="small todo-line" href={href(`repertoire/${card.color}`, { line: sans.join(' ') })} title={`${formatLine(sans)} (open it in the builder)`}>
+                  {compactLine(sans)}
+                </a>
+                <span className="muted small">
+                  <span className={`str-swatch str-${strengthOf(card)}`} /> on {n} lines{at ? `, missed ${day(at)}` : ''} · Growing again after{' '}
+                  {answers === 1 ? 'one right answer' : `${answers} right answers`}, {answers === 1 ? 'due' : 'the next due'}{' '}
+                  {card.due < today + DAY ? 'today' : day(card.due)}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 export function Delta({ n, what, title }: { n: number; what: string; title?: string }) {
   return (
     <b className={`delta ${n > 0 ? 'up' : 'down'}`} title={title}>

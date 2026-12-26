@@ -7,7 +7,7 @@
 import type { RepGraph } from './graph';
 import type { RepMove, ReviewCard, ReviewLogEntry } from './types';
 import { cardIdOf } from './chapters';
-import { grade, isDue, newCard, type SrsSettings } from './srs';
+import { grade, gradeAhead, isDue, newCard, Rating, type SrsSettings } from './srs';
 import type { Grade } from 'ts-fsrs';
 
 /** How well you know a line, weakest first. */
@@ -122,9 +122,10 @@ export function strengthCounts(lines: readonly Pick<MapLine, 'strength'>[]): Rec
 
 /**
  * How many lines stood at each strength at the end of each of the last `days` days, by replaying
- * each card's review log through the scheduler (drills count like reviews, so it's close rather
- * than exact). Lines count from the day their newest move was added. The last day uses the cards
- * as they are now.
+ * each card's review log through the scheduler, drills as drills (gradeAhead: a right answer before
+ * the move is due doesn't grow its interval, or the past would look better than it was). Only an answer
+ * moves a line: a day without one is the day before again. Lines count from the day their newest move
+ * was added. The last day uses the cards as they are now.
  */
 export function strengthHistory(
   lines: readonly MapLine[],
@@ -155,7 +156,8 @@ export function strengthHistory(
         ends.map((end, d) => {
           if (d === ends.length - 1) return strengthOf(card);
           while (i < entries.length && entries[i].reviewedAt <= end) {
-            c = grade(c, entries[i].rating as Grade, srs, entries[i].reviewedAt);
+            // (Reviews ask only what's due, so grading an older entry as a drill is right for them too.)
+            c = gradeAhead(c, entries[i].rating as Grade, srs, entries[i].reviewedAt);
             i++;
           }
           return strengthOf(c);
@@ -170,6 +172,55 @@ export function strengthHistory(
     }
     return { day: end + 1 - DAY, counts };
   });
+}
+
+/** A move you've learned that keeps lines from being known well: how many, and how far off they are. */
+export interface HeldBack {
+  card: ReviewCard;
+  /** The moves to it, itself last. */
+  path: RepMove[];
+  /** Lines it's on, not known well for now (lines with a move you haven't learned are left out). */
+  lines: number;
+  /** Right answers in a row, each when it's due, until it's Growing again. */
+  answers: number;
+}
+
+/**
+ * The moves behind the most lines that are learned but not known well. A line is as strong as its
+ * weakest move, so one miss near the start takes every line through it down at once; this says which.
+ * Only moves on at least `min` lines and a tenth of them, most lines first.
+ */
+export function heldBack(lines: readonly MapLine[], srs?: SrsSettings, { min = 5, most = 3, now = Date.now() } = {}): HeldBack[] {
+  const down = lines.filter((l) => l.strength === 'lapsed' || l.strength === 'learning');
+  const by = new Map<string, { card: ReviewCard; line: MapLine; lines: number }>();
+  for (const line of down)
+    for (const card of line.cards) {
+      if (rank(strengthOf(card)) >= rank('growing')) continue;
+      const e = by.get(card.id);
+      if (e) e.lines++;
+      else by.set(card.id, { card, line, lines: 1 });
+    }
+  return [...by.values()]
+    .filter((e) => e.lines >= Math.max(min, down.length / 10))
+    .sort((a, b) => b.lines - a.lines)
+    .slice(0, most)
+    .map(({ card, line, lines: n }) => ({
+      card,
+      path: line.path.slice(0, line.path.findIndex((m) => m.mine && cardIdOf(m) === card.id) + 1),
+      lines: n,
+      answers: answersToWell(card, srs, now),
+    }));
+}
+
+function answersToWell(card: ReviewCard, srs: SrsSettings | undefined, now: number): number {
+  let c = card;
+  for (let n = 0; n < 9; n++) {
+    if (rank(strengthOf(c)) >= rank('growing')) return n;
+    // (A relearning move's steps are minutes apart in one session: they count as one answer.)
+    do c = grade(c, Rating.Good, srs, Math.max(now, c.due));
+    while (c.state === 1 || c.state === 3);
+  }
+  return 9;
 }
 
 /** A chapter's games, as probabilities (shares of all your games with its color). */

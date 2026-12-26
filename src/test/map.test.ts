@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
 import { cardIdOf } from '../lib/chapters';
-import { chapterLines, strengthCounts, strengthHistory, strengthOf, chapterGames } from '../lib/map';
-import { grade, newCard, Rating } from '../lib/srs';
+import { chapterLines, heldBack, strengthCounts, strengthHistory, strengthOf, chapterGames, type Strength } from '../lib/map';
+import { grade, gradeAhead, newCard, Rating } from '../lib/srs';
 import type { ReviewCard, ReviewLogEntry } from '../lib/types';
 
 const DAY = 86_400_000;
@@ -58,6 +58,55 @@ describe('repertoire map', () => {
     expect(hist[0].counts.new).toBe(1); // four days ago: not learned yet
     expect(hist[2].counts.new).toBe(0); // learned three days ago
     expect(hist[4].day).toBe(TODAY);
+  });
+
+  // 1…c5 alone: one line, one card, answered on the given days ago (a drill: before it's due).
+  const c5 = graph.myMoves().find((m) => m.san === 'c5')!;
+  const only = new RepGraph('black', moves.filter((m) => m.san === 'e4' || m.san === 'c5'));
+  const play = (answers: { ago: number; rating?: Rating.Again | Rating.Good; drill?: boolean }[]) => {
+    const id = cardIdOf(c5);
+    let card = newCard({ id, color: 'black', fromKey: c5.fromKey, san: 'c5' }, NOW - 60 * DAY);
+    const logs: ReviewLogEntry[] = [];
+    const was: { at: number; strength: Strength }[] = [];
+    for (const { ago, rating = Rating.Good, drill } of answers) {
+      const at = NOW - ago * DAY;
+      logs.push({ cardId: id, color: 'black', rating, state: card.state, reviewedAt: at, source: 'review' });
+      card = (drill ? gradeAhead : grade)(card, rating, undefined, at);
+      was.push({ at, strength: strengthOf(card) });
+    }
+    return { card, logs, was, lines: chapterLines(only, new Map([[id, card]]), NOW, TODAY).map((l) => ({ ...l, createdAt: 0 })) };
+  };
+  const strengths = (lines: Parameters<typeof strengthHistory>[0], logs: ReviewLogEntry[], days: number) =>
+    strengthHistory(lines, logs, undefined, days, NOW, TODAY).map((d) => (Object.entries(d.counts).find(([, n]) => n > 0) ?? [])[0]);
+
+  it('a drill the day after every day leaves the past as it was: no better than the move really stood', () => {
+    const { logs, was, lines } = play([{ ago: 12.01 }, { ago: 12 }, ...Array.from({ length: 11 }, (_, i) => ({ ago: 11 - i, drill: true }))]);
+    expect(was.at(-1)!.strength).toBe('learning');
+    expect(strengths(lines, logs, 12)).toEqual(Array(12).fill('learning'));
+  });
+
+  it('days without an answer change nothing, however overdue the move gets', () => {
+    // Learned and reviewed once more a week later: Growing. Then nothing for 30 days.
+    const { card, logs, lines } = play([{ ago: 40.01 }, { ago: 40 }, { ago: 36 }]);
+    expect(card.due).toBeLessThan(NOW);
+    expect(strengths(lines, logs, 30)).toEqual(Array(30).fill('growing'));
+  });
+
+  it('says which move holds the most lines back, and how many right answers bring them back', () => {
+    const solid = { state: 2, scheduledDays: 45, stability: 45, difficulty: 5, reps: 5, due: NOW + 20 * DAY, lastReview: NOW - 25 * DAY };
+    const missed = grade({ ...newCard({ id: 'x', color: 'black', fromKey: 'k', san: 'c5' }), ...solid }, Rating.Again, undefined, NOW - DAY);
+    const { id: _id, fromKey: _k, san: _s, ...state } = missed;
+    const lines = chapterLines(graph, cardsFor((san) => (san === 'c5' ? state : san === 'd5' ? {} : solid)), NOW, TODAY);
+    // 1.e4 c5 is on all three; the 2.c3 line has a move not learned yet, so it isn't counted.
+    const [first, ...rest] = heldBack(lines, undefined, { min: 1, now: NOW });
+    expect(rest).toEqual([]);
+    expect(first).toMatchObject({ lines: 2, card: { san: 'c5' } });
+    expect(first.path.map((m) => m.san)).toEqual(['e4', 'c5']);
+    expect(first.answers).toBeGreaterThan(0);
+    expect(first.answers).toBeLessThan(4);
+    // Few lines behind it: nothing worth saying.
+    expect(heldBack(lines, undefined, { now: NOW })).toEqual([]);
+    expect(heldBack(chapterLines(graph, cardsFor(() => solid), NOW, TODAY), undefined, { min: 1, now: NOW })).toEqual([]);
   });
 });
 
