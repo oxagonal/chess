@@ -13,7 +13,7 @@ import { catchAllName, catchAllOf, chapterHoles, chapterOfMoveId, chapterPositio
 import { useOpeningIndex } from '../components/ChapterTree';
 import { ChaptersPanel, ChapterSwitcher } from '../components/ChaptersPanel';
 import { repTarget, useSettings, updateSettings } from '../db/settings';
-import { PHONE_QUERY, useActivityClock, useCards, useChapterGraphs, useCoverage, useMediaQuery, useRepGraph } from '../hooks';
+import { PHONE_QUERY, useActivityClock, useCards, useChapterGraphs, useCoverage, useMediaQuery, useRepGraph, useReplyRates } from '../hooks';
 import { byName, cardIdOf, cardsOf } from '../lib/chapters';
 import { ALL_SCOPE, colorName, scopeOf, useChaptersAndSets, useScopeGraph } from '../db/scopes';
 import type { StudioPanelDef } from '../components/Studio';
@@ -61,7 +61,7 @@ import { useInboxRows } from './FromYourGames';
 import { backTarget, href, navigate, openScope, pageName, pageOf, replaceHash, scopeHref } from '../router';
 import { nextMemoryTarget, type MemoryStep } from '../lib/fromMemory';
 import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, posFromFen, START_KEY, turnOfKey, type Color } from '../lib/chess';
-import { sideArrow, sideArrows, trailStep } from '../lib/lineTrail';
+import { sideArrow, sideArrows, sideTag, trailStep } from '../lib/lineTrail';
 import { atOf, keptLine, lastBuilder, rememberBuilder, type BuilderPlace } from '../lib/builderPlace';
 import { deeperFactor, myShareOf, myShares, oneIn, oneInShort, pct } from '../lib/coverage';
 import { coverageMatchesSettings, isCoverageFresh, reachAlongLine, runCoverageForGraph, sourceLabel, statsProvider } from '../services/coverage';
@@ -75,7 +75,7 @@ import { PastePanel } from '../components/PastePanel';
 import type { PastedLine } from '../lib/pasteLine';
 import { choicePositions, evenSplit, shareChange } from '../lib/choices';
 import { countBelow, RepGraph } from '../lib/graph';
-import { opensPicker, orderedChoices, pickerPlace, pickerRows, siblingMove } from '../lib/variationPicker';
+import { moveShares, opensPicker, orderedChoices, pickerPlace, pickerRows, siblingMove } from '../lib/variationPicker';
 import { VariationPicker } from '../components/VariationPicker';
 import { confetti } from '../components/Confetti';
 import { builderKey } from '../lib/boardKeys';
@@ -584,6 +584,11 @@ export function Builder({
   const [memory, setMemory] = useState<{ startKey: string; startPath: MemoryStep[]; startProb: number } | null>(null);
   // Replies most common first once coverage knows how often they're played.
   const navProbs = coverage?.probs;
+  // How often each saved move here is played, for its arrow's weight (a rare position's replies are asked for on their own).
+  const counted = moveShares(children, key, navProbs);
+  const uncounted = children.length > 1 && !children[0].mine && counted.every((x) => x === undefined);
+  const replyRates = useReplyRates(uncounted ? key : undefined, rep?.color);
+  const childShares = uncounted ? children.map((m) => replyRates?.[m.san]) : counted;
   const orderKids = useCallback((kids: RepMove[]) => orderedChoices(kids, navProbs), [navProbs]);
   // The scoresheet shows your line and then carries on down the repertoire's main continuation to the
   // end of the line, like a game score. Not in Play from memory: that would give the answers away.
@@ -1794,7 +1799,7 @@ export function Builder({
     ? []
     : pickerOpen
       ? branch.map((c, i) => ({ uci: c.uci, paint: { ...sideArrow(c.mine), opacity: i === chosen ? 0.95 : 0.42, lineWidth: i === chosen ? 15 : 7 } }))
-      : sideArrows(children);
+      : sideArrows(children, childShares);
   const pickerLabels = pickerOpen ? numberLabels(branch.slice(0, 9).map((c) => c.uci), chosen, !!branch[0]?.mine) : undefined;
   // (Not on the starting position: there's nothing to come back to.)
   const foldHere = foldOf(key);
@@ -2209,7 +2214,7 @@ function CardBadge({ state, due }: { state: number; due: number }) {
 function numberLabels(ucis: string[], chosen: number, mine: boolean): SquareLabel[] {
   const by = new Map<string, number[]>();
   ucis.forEach((u, i) => by.set(u.slice(2, 4), [...(by.get(u.slice(2, 4)) ?? []), i]));
-  return [...by].map(([square, rows]) => ({ square, text: rows.map((i) => i + 1).join('·'), color: rows.includes(chosen) ? sideArrow(mine).color : trailStep(0, 1, mine ? 'mine' : 'theirs').label }));
+  return [...by].map(([square, rows]) => ({ square, text: rows.map((i) => i + 1).join('·'), color: rows.includes(chosen) ? sideTag(mine) : trailStep(0, 1, mine ? 'mine' : 'theirs').label }));
 }
 
 /** The last count of OpenFromGames for each chapter or color, while it's worked out again. */

@@ -5,6 +5,7 @@
  * Pure (no DOM, no database).
  */
 import type { Color } from './chess';
+import { myShares } from './coverage';
 import type { RepGraph } from './graph';
 import type { RepMove } from './types';
 
@@ -18,6 +19,16 @@ export function orderedChoices<M extends { toKey: string }>(kids: readonly M[], 
     .map((m, i) => ({ m, i, p: reach[m.toKey] ?? 0 }))
     .sort((a, b) => b.p - a.p || a.i - b.i)
     .map((x) => x.m);
+}
+
+/**
+ * How often each of the moves at `key` is played (0–1), for the weight of its arrow: theirs by the explorer's games (how
+ * often the position after it is reached), yours by the shares you've set. Undefined where it isn't known.
+ */
+export function moveShares(kids: readonly { toKey: string; mine: boolean; share?: number }[], key: string, reach: Reach): (number | undefined)[] {
+  if (kids.length && kids.every((m) => m.mine)) return kids.some((m) => m.share !== undefined) ? myShares(kids) : kids.map(() => undefined);
+  const here = reach?.[key];
+  return kids.map((m) => (here && reach?.[m.toKey] !== undefined ? Math.min(1, reach[m.toKey] / here) : undefined));
 }
 
 /**

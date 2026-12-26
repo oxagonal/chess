@@ -13,14 +13,17 @@ const light = (hex: string) => rgb(hex).reduce((a, b) => a + b) / 3;
 const near = (a: string, b: string) => rgb(a).every((x, k) => Math.abs(x - rgb(b)[k]) <= 2);
 
 describe("a written line's arrows as a color trail", () => {
-  it('the latest move is at the bright end, the oldest at the deep end; every arrow fully drawn', () => {
-    expect(near(trailStep(7, 8, 'mine').arrow.color, '#c48300')).toBe(true);
-    expect(near(trailStep(0, 8, 'mine').arrow.color, '#995600')).toBe(true);
-    expect(near(trailStep(7, 8, 'theirs').arrow.color, '#3e96ea')).toBe(true);
-    expect(near(trailStep(0, 8, 'theirs').arrow.color, '#3065be')).toBe(true);
-    for (let i = 0; i < 8; i++) expect(trailStep(i, 8, 'mine').arrow).toMatchObject({ opacity: 1, lineWidth: 10 });
+  it('the latest move is at the bright end, the oldest at the deep end; every arrow fully drawn, thicker toward the latest', () => {
+    expect(near(trailStep(7, 8, 'mine').arrow.color, '#e79d19')).toBe(true);
+    expect(near(trailStep(0, 8, 'mine').arrow.color, '#bb6e19')).toBe(true);
+    expect(near(trailStep(7, 8, 'theirs').arrow.color, '#69b3fe')).toBe(true);
+    expect(near(trailStep(0, 8, 'theirs').arrow.color, '#437fe5')).toBe(true);
+    const widths = Array.from({ length: 8 }, (_, i) => trailStep(i, 8, 'mine').arrow);
+    expect(widths.every((w) => w.opacity === 1)).toBe(true);
+    expect([widths[0].lineWidth, widths[7].lineWidth]).toEqual([7, 13]);
+    for (let i = 1; i < 8; i++) expect(widths[i].lineWidth).toBeGreaterThan(widths[i - 1].lineWidth);
     // A single move is the latest.
-    expect(near(trailStep(0, 1, 'mine').arrow.color, '#c48300')).toBe(true);
+    expect(near(trailStep(0, 1, 'mine').arrow.color, '#e79d19')).toBe(true);
   });
 
   it('the colors move step by step toward the latest, lighter as they go, for both sides', () => {
@@ -37,11 +40,22 @@ describe("a written line's arrows as a color trail", () => {
     expect(Math.abs(contrastWithWhite(sideArrow(true).color) - contrastWithWhite(sideArrow(false).color))).toBeLessThan(0.35);
   });
 
-  it('several moves at once are see-through, so stacked arrows stay apart; one alone is solid', () => {
+  it('several moves at once weigh by how often each is played, the wide ones underneath', () => {
+    const moves = [{ uci: 'e7e5', mine: false }, { uci: 'e7e6', mine: false }, { uci: 'g8f6', mine: false }];
+    const [first, ...rest] = sideArrows(moves, [0.09, 0.36, 0.04]);
+    expect(first).toEqual({ uci: 'e7e6', paint: { color: sideArrow(false).color, opacity: 1, lineWidth: 15 } });
+    expect(rest.map((a) => a.uci)).toEqual(['e7e5', 'g8f6']);
+    expect(rest[0].paint).toMatchObject({ opacity: 0.775, lineWidth: 10.5 });
+    expect(rest[1].paint.lineWidth).toBeLessThan(rest[0].paint.lineWidth);
+    // One nobody plays, or not known, still shows.
+    expect(sideArrows(moves, [0.09, 0.36, undefined])[2].paint).toMatchObject({ opacity: 0.55, lineWidth: 6 });
+  });
+
+  it('not knowing how often: all alike and see-through, so stacked ones stay apart; one alone is solid', () => {
     const two = sideArrows([{ uci: 'e7e6', mine: false }, { uci: 'e7e5', mine: false }]);
     expect(two.map((a) => a.uci)).toEqual(['e7e6', 'e7e5']);
-    for (const a of two) expect(a.paint).toMatchObject({ color: sideArrow(false).color, opacity: 0.7 });
-    expect(sideArrows([{ uci: 'e2e4', mine: true }])[0].paint).toEqual(sideArrow(true));
+    for (const a of two) expect(a.paint).toMatchObject({ color: sideArrow(false).color, opacity: 0.7, lineWidth: 14 });
+    expect(sideArrows([{ uci: 'e2e4', mine: true }], [0.2])[0].paint).toEqual(sideArrow(true));
   });
 
   it('a short line moves gently; a long one never runs out of steps, and its end stays distinct', () => {

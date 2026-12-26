@@ -34,6 +34,9 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Your moves are amber, theirs blue, equally light** (picked over green and blue, purple, aqua and orange; "reuse
   colors already in the site"): arrows from `sideArrow`/`trailStep` in src/lib/lineTrail.ts, names `--mine`/`--theirs`.
   Green and red on a board are verdicts only (best move, right, wrong).
+- **Several saved moves: each arrow's weight is how often it's played** (`sideArrows`; picked over all alike and over one
+  bold move), the wide ones underneath; a puzzle's written line does the same with time, the latest move thickest. Arrows
+  must stay apart where they stack ("the arrows blur together"), and light, not deep ("those ambers are too dark").
 - **The board's last move is Lichess's yellow-green on both squares** (`--board-last`), whoever moved: two strengths of blue
   and squares in the mover's color were both tried ("the orange highlights are too much. so maybe we can keep that old color").
 - **No mint, no serif, no monospace.** Inter everywhere; same-width digits come from `tabular-nums`, not a font.

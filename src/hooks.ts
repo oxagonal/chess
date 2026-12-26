@@ -4,12 +4,13 @@ import { checkWatch, currentWatchHealth, onWatchHealth, type WatchHealth } from 
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
 import { RepGraph } from './lib/graph';
-import type { Repertoire, RepMove, ReviewCard, StoredGame } from './lib/types';
+import { moveGames, type Repertoire, type RepMove, type ReviewCard, type StoredGame } from './lib/types';
 import { positionFinder } from './lib/mygames';
 import { trainable, unionGraph } from './lib/chapters';
 import { COLORS, colorName } from './db/scopes';
 import type { RepWithGraph } from './lib/prep';
 import { useSettings } from './db/settings';
+import { statsProvider } from './services/coverage';
 import type { GameRange } from './lib/gameRange';
 import { chaptersByColor, keepFor, liveCards, liveChapters, liveCollections, liveCoverage, liveMoves, movesByChapter, movesOfChapters, notYet, recentGames } from './db/live';
 import { trainCountsAt, type TrainCounts, type TrainingData } from './db/training';
@@ -117,6 +118,32 @@ const trainingData = keepFor(
 /** The stored coverage run of a scope ('white', 'black', a chapter or `set:<id>`). */
 export function useCoverage(scopeId: string | undefined) {
   return useLiveQuery(() => (scopeId ? db.coverage.get(scopeId) : undefined), [scopeId]);
+}
+
+/**
+ * How often each reply is played at one position (by SAN, 0–1), from the explorer: for positions rarer than your goal,
+ * where the coverage run stopped counting. Asked for behind everything else, once you've stayed a moment (going through
+ * a line with the arrows asks nothing), and kept in the explorer's cache. Undefined without a key, and until it's known.
+ */
+export function useReplyRates(key: string | undefined, color: Repertoire['color'] | undefined): Readonly<Record<string, number>> | undefined {
+  const settings = useSettings();
+  const [got, setGot] = useState<{ key: string; rates: Record<string, number> }>();
+  useEffect(() => {
+    // (Your own games as the source: the run has already read them all, so there's nothing more to know.)
+    if (!key || !color || !settings.loaded || settings.probabilitySource === 'mygames') return;
+    const ctrl = new AbortController();
+    const wait = setTimeout(async () => {
+      // (Offline, or Lichess is making us wait: the arrows stay alike.)
+      const stats = await statsProvider(settings, color, ctrl.signal, 'low').then((at) => at(key)).catch(() => undefined);
+      if (stats?.total && !ctrl.signal.aborted) setGot({ key, rates: Object.fromEntries(stats.moves.map((m) => [m.san, moveGames(m) / stats.total])) });
+    }, 250);
+    return () => {
+      clearTimeout(wait);
+      ctrl.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, color, settings.loaded, settings.probabilitySource]);
+  return got && got.key === key ? got.rates : undefined;
 }
 
 /** Your games of a period, newest first (undefined while loading; another period's stay until its own are read). */

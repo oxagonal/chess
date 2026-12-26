@@ -17,6 +17,7 @@ import { WorkItOut } from '../components/WorkItOut';
 import { countBelow, type RepGraph } from '../lib/graph';
 import { keyOf, moveNumberPrefix, opposite, playSan, playUci, startPos } from '../lib/chess';
 import { sideArrow, sideArrows } from '../lib/lineTrail';
+import { moveShares } from '../lib/variationPicker';
 import { biggestSwingsFor, formatEvalShort, JUDGEMENT_GLYPH, swings, withLiveEvals, type LiveEval } from '../lib/review';
 import { LINE_KEPT, onEngineLines } from '../services/engine';
 import {
@@ -554,7 +555,8 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
   if (inLine) {
     // (no game arrows while you try a line)
   } else if (devPly !== undefined && cur === devPly && graph && r.key) {
-    arrows.push(...sideArrows(graph.childrenOf(r.key).filter((m) => m.san !== r.played)));
+    const prep = graph.childrenOf(r.key).filter((m) => m.san !== r.played);
+    arrows.push(...sideArrows(prep, moveShares(prep, r.key, undefined)));
     if (r.playedUci) arrows.push({ uci: r.playedUci, brush: 'red' });
   } else {
     const swingHere = judged.get(cur) ?? (top.has(cur) ? allSwings.find((s) => s.ply === cur) : undefined);

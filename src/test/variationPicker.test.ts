@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
 import { keyOf, playSan, startPos } from '../lib/chess';
-import { depthAfter, linesAfter, opensPicker, orderedChoices, pickerPlace, pickerRows, shareText, siblingMove } from '../lib/variationPicker';
+import { depthAfter, linesAfter, opensPicker, orderedChoices, pickerPlace, pickerRows, shareText, siblingMove, moveShares } from '../lib/variationPicker';
 import { depthText } from '../components/VariationPicker';
 
 /** The position after some moves, as a key. */
@@ -110,5 +110,18 @@ describe('where the picker goes over the board', () => {
     expect(pickerPlace(['g1f3', 'b1c3'], 'white')).toBe('top');
     // The same moves on Black's board are near the top.
     expect(pickerPlace(['g1f3', 'b1c3'], 'black')).toBe('bottom');
+  });
+});
+
+describe("how often each move is played (its arrow's weight)", () => {
+  const theirs = [{ toKey: 'a', mine: false }, { toKey: 'b', mine: false }, { toKey: 'c', mine: false }];
+  it('theirs: by how often the position after it is reached', () => {
+    expect(moveShares(theirs, 'here', { here: 0.5, a: 0.25, b: 0.05 })).toEqual([0.5, 0.1, undefined]);
+    expect(moveShares(theirs, 'here', undefined)).toEqual([undefined, undefined, undefined]);
+  });
+  it('yours: by the shares you set, not the games', () => {
+    const yours = [{ toKey: 'a', mine: true, share: 0.7 }, { toKey: 'b', mine: true }];
+    expect(moveShares(yours, 'here', { here: 1, a: 0.1, b: 0.9 }).map((x) => x!.toFixed(2))).toEqual(['0.70', '0.30']);
+    expect(moveShares([{ toKey: 'a', mine: true }, { toKey: 'b', mine: true }], 'here', { here: 1, a: 1, b: 1 })).toEqual([undefined, undefined]);
   });
 });
