@@ -49,7 +49,12 @@ Downloading your games, and reviewing them.
   line says how long you took over the move and what Stockfish preferred. Can't see why the better move is
   better? Skip it: a wrong lesson is worse than none. Until you've answered something at a moment (a try
   for the better move, or a first answer), Stockfish's lines wait, your own thinking first; *Show Stockfish's lines*
-  brings them now. Once you've answered, the better move is out anyway, so they show. What you write saves as you type and shows under the move
+  brings them now. Once you've answered, the better move is out anyway, so they show. Under *Why is a5 better?*, once
+  you've answered it (or skipped it), *See what Stockfish sees in a5* tells the idea in lines (`src/lib/moveIdea.ts`):
+  what happens if they take what it gives up (there, or by a sacrifice a move or two later that they leave alone), what
+  it threatens to win if they do nothing, best play, and what they play after your move instead, each with how it comes
+  out. The moves show on the board like any note's. If your own better move held, it's still Stockfish's move that's
+  told, next to yours. What you write saves as you type and shows under the move
   in the scoresheet, and each *Next time I will…* heads the game's takeaways, with a box under them for the
   overall lesson. The better move a moment asks about stays the one you opened it with (and is kept with your
   answers), even when a deeper search prefers another. On a phone the questions come one at a time (the

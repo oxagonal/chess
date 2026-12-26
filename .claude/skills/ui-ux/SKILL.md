@@ -60,7 +60,8 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Plain words**: say what happens ("Check my line"), no jargon, few em dashes, American spelling.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make
   me learn"); in a review Stockfish stays hidden until they've answered, and their better move
-  is **sealed** in the signed envelope until they open it (one extra tap on purpose, at every mistake). Stockfish
+  is **sealed** in the signed envelope until they open it (one extra tap on purpose, at every mistake), and why its move
+  is better is told only after they've said it themselves ("See what Stockfish sees in a5"). Stockfish
   opens by itself where it does today.
 - **Several first moves written on a puzzle: they choose which one is their answer** ("make me choose which one i think
   is right"), so they can keep the moves they dropped. It asks whenever there are several, so it never hints.

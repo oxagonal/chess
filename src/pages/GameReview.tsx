@@ -997,12 +997,16 @@ export function GameReview({ id, initialPly }: { id: string; initialPly?: number
       Show Stockfish's lines
     </button>
   );
+  const stockfishBest = openedHere?.best ?? (activeMoment && review?.best[activeMoment.ply]);
+  const stockfishToo = activeThought?.found && stockfishBest && activeBest && stockfishBest !== activeBest ? { best: stockfishBest, against: activeBest } : undefined;
   const whys = activeMoment && (findFirst || (
     <ThreeWhys
       key={activeMoment.ply}
       game={game}
       m={activeMoment}
       best={activeBest}
+      // (Your sealed move held: what Stockfish's has over that one.)
+      stockfish={stockfishToo}
       pos={replay.positions[activeMoment.ply]}
       played={replay.sans[activeMoment.ply]}
       took={times[activeMoment.ply]}

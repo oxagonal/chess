@@ -2442,7 +2442,7 @@ a.strip-btn:hover { text-decoration: none; }
   /* 1 2 3 4 on the question's line, where there's room above the keyboard (the row under the box would be under
      it): the less used ways out and Next question (the keyboard's return key goes on) wait for the keyboard to go. */
   .phone-studio.typing .whys.stepped .whys-steps.on-line { display: inline-flex; flex: none; }
-  .phone-studio.typing .whys.stepped .whys-way-out, .phone-studio.typing .whys.stepped > .whys-foot, .phone-studio.typing .whys-engine { display: none; }
+  .phone-studio.typing .whys.stepped .whys-way-out, .phone-studio.typing .whys.stepped > .whys-foot, .phone-studio.typing .whys-engine, .phone-studio.typing .move-idea { display: none; }
   .phone-studio.typing .whys.stepped .whys-q-row { flex-wrap: nowrap; }
   .phone-studio.typing .whys.stepped .whys-q { min-width: 0; }
   /* Typing in any other box with a board on its page (useTypingView): the same screen. The box's group is fixed at the
@@ -2742,6 +2742,8 @@ button.engine-switch.on > span { left: 17px; background: var(--white); }
 .movenote-view { padding: var(--sp-8) var(--sp-10); border: 1px solid var(--border-soft); border-radius: var(--radius-8); background: var(--bg2); font-size: var(--fs-14); line-height: 1.45; }
 .whys-box.note-view { padding: var(--sp-8) var(--sp-10); border: 1px solid var(--border-soft); border-radius: var(--radius-8); background: var(--bg2); resize: none; }
 .whys-foot { gap: var(--sp-10); flex-wrap: wrap; }
+/* (A narrow pane: the longest of them wraps rather than running past its edge.) */
+.whys-foot .linklike { white-space: normal; text-align: left; }
 /* On a phone, one question at a time: the question, its box, and the questions as numbers to go back to. */
 .whys-q { font-weight: var(--fw-heading); }
 .whys-q-row { gap: var(--sp-4) var(--sp-10); flex-wrap: wrap; align-items: baseline; }
@@ -3929,6 +3931,9 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .whys-reasons .chip { border-radius: var(--radius-5); padding: var(--sp-4) var(--sp-10); background: var(--panel2); }
 .whys-reasons button.chip.active, .whys-reasons button.chip.active:hover { background: var(--blue-fill); color: var(--white); }
 .whys-tip { text-align: left; white-space: normal; }
+/* What Stockfish sees in its move: what each line answers, then the line. */
+.move-idea.open { display: flex; flex-direction: column; gap: var(--sp-4); line-height: 1.4; }
+.idea-result { white-space: nowrap; }
 @media (max-width: 700px) {
   .whys-reasons { gap: var(--sp-4); }
   .whys-reasons .chip { min-height: 30px; padding: var(--sp-4) var(--sp-8); font-size: var(--fs-13); }

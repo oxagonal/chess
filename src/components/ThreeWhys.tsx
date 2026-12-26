@@ -15,6 +15,7 @@ import type { StoredGame } from '../lib/types';
 import type { Position } from 'chessops/chess';
 import type { NoteMove } from '../lib/noteMoves';
 import { NoteInput } from './NoteInput';
+import { MoveIdea } from './MoveIdea';
 import { NoteBox } from './NoteText';
 
 /** Save one answer (in a transaction: two boxes left in quick succession mustn't undo each other). */
@@ -54,6 +55,7 @@ export function ThreeWhys({
   game,
   m,
   best,
+  stockfish,
   pos,
   played,
   took,
@@ -78,6 +80,8 @@ export function ThreeWhys({
   m: Moment;
   /** The better move (UCI): fixed while the moment is open, whatever a deeper search finds meanwhile. */
   best?: string;
+  /** Stockfish's move when `best` is your own better one, and your move to set beside it (UCI). */
+  stockfish?: { best: string; against: string };
   /** The position before your move. */
   pos: Chess;
   played: string;
@@ -197,6 +201,13 @@ export function ThreeWhys({
     if (typing) box.current?.focus();
   };
 
+  // Stockfish's idea behind its move, once you've said yours. (Your saved answer, so it can't open while you write it.)
+  const top = stockfish?.best ?? best;
+  const against = stockfish?.against ?? playSan(pos, played)?.uci;
+  const idea = top && against && (
+    <MoveIdea id={`${gameId ?? ''}|${m.ply}|${top}`} pos={pos} best={top} against={against} ply={m.ply} ready={!!t.works?.trim() || !!t.skipped} orientation={orientation} onShow={onShowMove} />
+  );
+
   const skip = (label: string) => (
     <button className="linklike small" title="A wrong lesson is worse than none" onClick={() => save({ skipped: true, ...(!t.better && best ? { better: best } : {}) })}>
       {label}
@@ -273,6 +284,7 @@ export function ThreeWhys({
     return (
       <div className={`whys col stepped ${compared ? 'compared' : ''}`}>
         {head}
+        {skipped && idea}
         {skipped || (
           <>
             <div className="row small whys-q-row">
@@ -307,6 +319,7 @@ export function ThreeWhys({
               onBlur={flush}
             />
             {q.field === 'next' && useTip}
+            {(q.field === 'works' || (q.field === 'next' && !!t.works?.trim())) && idea}
           </>
         )}
         <div className="row small whys-foot">
@@ -347,8 +360,10 @@ export function ThreeWhys({
               onShow={onShowMove}
             />
             {q.field === 'next' && useTip}
+            {q.field === 'works' && idea}
           </div>
         ))}
+      {skipped && idea}
       <div className="row small whys-foot">
         {!t.skipped && skip(`Can't see why ${better ?? 'it'}'s better? Skip it`)}
         {notThis}
