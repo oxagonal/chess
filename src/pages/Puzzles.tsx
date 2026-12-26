@@ -24,11 +24,11 @@ import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
 import { BETTER_MOVE_OK_LOSS, cardId, cardPly, inSessionOrder, isDueCard, missedCard, MISS_REASONS, needsReform, putBefore, reformed, reviewed, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
-import { fillSlipLines, judgeAgainstBest, prepareGameCard, prepareGameCards, pruneGameCards, punishingLine, readyGameCard } from '../services/tactics';
+import { fillSlipLines, judgeAgainstBest, prepareGameCard, prepareGameCards, pruneGameCards, punishingLine, readyGameCard, readyTheirTactic, theirTactic } from '../services/tactics';
 import { revealSlip } from '../lib/slipReveal';
 import { formatEvalShort } from '../lib/review';
 import { WHY_REASONS } from '../lib/threeWhys';
-import { compactLine, moveNumberPrefix, playSan, playUci, positionsOf } from '../lib/chess';
+import { compactLine, moveNumberPrefix, opposite, playSan, playUci, positionsOf } from '../lib/chess';
 import type { NoteContext } from '../lib/noteMoves';
 import { NoteText } from '../components/NoteText';
 import { MiniBoard } from '../components/MiniBoard';
@@ -872,8 +872,19 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
     }
   }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, asked, mode, isRun, streakReady, streakIds, queues, allDone, loading, error, load, passedOver]);
 
+  // A position from your game, its better move found: then their tactic after the move you played (theirStep). It's
+  // worked out while you solve; not in by then, or nothing to find, and the next puzzle comes as ever.
+  const [their, setTheir] = useState(() => theirStep);
+  const theirCard = cur?.card?.game ? cur.card : undefined;
+  useEffect(() => {
+    if (theirCard) void theirTactic(theirCard);
+  }, [theirCard]);
+  const goTheir = (t: typeof theirStep) => setTheir((theirStep = t));
+
   const budgetMs = settings.puzzleBudgetMin * 60_000;
   const finish = async (c: Current, win: boolean, soft = false) => {
+    const puzzle = win && c.card?.game && !getBlock()?.endAfter ? readyTheirTactic(c.card) : undefined;
+    if (puzzle) goTheir({ at: c.startedAt, puzzle, on: false });
     const ms = clock.elapsed();
     const overTime = ms > budgetMs;
     const attempt: PuzzleAttempt = {
@@ -929,6 +940,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
 
   // After each puzzle: the block's end, a breather if you're tilting, or the next one.
   const next = () => {
+    goTheir(undefined);
     if (cur?.card) doneCards.current.add(cur.card.id);
     else if (cur && isRun && !cur.level) setStreakReady((q) => q.filter((x) => x !== cur.puzzle));
     else if (cur) drop(cur.puzzle, cur.level ?? level);
@@ -1098,6 +1110,36 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
           },
         }
       : undefined;
+  const nextLabel = b?.endAfter ? (b.run ? 'End the run →' : 'End the block →') : lastOne ? (b?.size === 1 ? 'Done →' : 'End of the block →') : 'Next puzzle →';
+  // Their tactic, if there's one to find: said nowhere until it's been looked for (what the slip was, your notes).
+  const second = recorded && their?.at === cur.startedAt && cur.card?.game ? their : undefined;
+  const props = gameCardProps(cur.card);
+  if (second?.on)
+    return (
+      <div className="col pz-session" style={{ gap: 8 }}>
+        {b ? <BlockProgress b={b} current={false} name={name} part={part} back={back} endEarly={endEarly} /> : bar}
+        <PuzzleSolver
+          key={`${second.puzzle.puzzle.id}|${cur.startedAt}|${boardMode}`}
+          puzzle={second.puzzle}
+          mode={boardMode}
+          report={false}
+          review
+          theirs
+          {...theirProps(cur.card!, second.puzzle)}
+          gameNote={props.gameNote}
+          reviewNotes={props.reviewNotes}
+          hideRating
+          onResult={() => undefined}
+          onNext={next}
+          nextLabel={nextLabel}
+          kicker={
+            <span className="badge" title="What they had after your move in the game. It isn't scored: the move you found is what counts.">
+              their tactic
+            </span>
+          }
+        />
+      </div>
+    );
   return (
     <div className="col pz-session" style={{ gap: 8 }}>
       {b ? <BlockProgress b={b} current={!recorded} name={name} part={part} back={back} endEarly={endEarly} /> : bar}
@@ -1108,14 +1150,15 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, onGlicko, back 
         report={report && !cur.card}
         review={!!cur.card}
         onReason={(r) => void saveReason(cur, r)}
-        {...gameCardProps(cur.card)}
+        {...props}
+        {...(second && { gameNote: <PlayedNote card={cur.card!} />, reviewNotes: undefined })}
         result={result}
         error={error}
         hideRating={blockActive(b)}
         timer={{ elapsed: clock.elapsed, budgetMs }}
         onResult={(win, soft) => void finish(cur, win, soft)}
-        onNext={next}
-        nextLabel={b?.endAfter ? (b.run ? 'End the run →' : 'End the block →') : lastOne ? (b?.size === 1 ? 'Done →' : 'End of the block →') : 'Next puzzle →'}
+        onNext={second ? () => goTheir({ ...second, on: true }) : next}
+        nextLabel={second ? 'Now find their tactic →' : nextLabel}
         saved={kept?.current?.startedAt === cur.startedAt ? kept.current.solver : undefined}
         onKeep={keepCurrent}
         kicker={<PuzzleKicker review={cur.card} level={b?.run && !cur.card ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} />}
@@ -1813,6 +1856,38 @@ function gameCardProps(card: TacticCard | undefined) {
     gameNote: <GameNote card={card} />,
     reviewNotes,
   };
+}
+
+/**
+ * After a better move is found on a position from your game: their tactic after the one you played, still to find
+ * (`on`: being looked for). Kept while the app is open, so coming back to the puzzle finds it where it was.
+ */
+let theirStep: { at: number; puzzle: LichessPuzzle; on: boolean } | undefined;
+
+/** Their side's turn to be found: the board stays yours, and another move that punishes about as well counts too. */
+function theirProps(card: TacticCard, puzzle: LichessPuzzle) {
+  const g = card.game!;
+  return {
+    orientation: g.you,
+    prompt: (
+      <>
+        <b>Now their move</b>: find how they could punish <b>{playedMove(card)}</b>, your move in the game
+      </>
+    ),
+    judgeAlt: (key: string, uci: string) => judgeAgainstBest(key, uci, g.after, opposite(g.you), puzzle.puzzle.solution[0], BETTER_MOVE_OK_LOSS),
+  };
+}
+
+/** Your move in the game, numbered ("32...Kh6"). */
+const playedMove = (card: TacticCard) => `${moveNumberPrefix(cardPly(card), true)}${card.game!.played}`;
+
+/** The better move found, their tactic still to find: only what you played, not what was wrong with it. */
+function PlayedNote({ card }: { card: TacticCard }) {
+  return (
+    <span>
+      In the game you played <b className="warn-text">{playedMove(card)}</b>. What did they have after that?
+    </span>
+  );
 }
 
 /** A card as it's put now: an older punishment card put the new way (lib/tacticCards reformed), from scratch. */

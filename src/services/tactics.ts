@@ -9,8 +9,9 @@ import { winChanceOf, type Score } from '../lib/review';
 import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, inSessionOrder, isDueCard, LINE_VERSION, mistakeAt, needsLine, needsReform, needsUpgrade, reformed, solutionLine, staleGameCard, worthACard, type GameMistake, type TacticCard } from '../lib/tacticCards';
 import { markQuiet } from '../db/changes';
 import { isOnlyMove, onlyMovesLine, type TopTwo } from '../lib/lineGain';
+import { afterGameMove, theirPuzzle } from '../lib/theirTactic';
 import type { Position } from 'chessops/chess';
-import { puzzleStart } from '../lib/puzzle';
+import { type LichessPuzzle, puzzleStart } from '../lib/puzzle';
 import type { StoredGame } from '../lib/types';
 import { replayOf } from '../lib/winback';
 import { analyseInBackground, analyseOnce, cloudLines, searchAhead, type EngineLine } from './engine';
@@ -407,6 +408,36 @@ export async function withSolutionLine(card: TacticCard, search: Search = analys
   const same = (c: TacticCard) => !!c.game && c.puzzle.puzzle.initialPly === card.puzzle.puzzle.initialPly && c.puzzle.puzzle.solution[0] === first;
   return saveOver(card.id, (now) => (same(reformed(now)) ? withLine(reformed(now)) : undefined), withLine(card));
 }
+
+const theirs = new Map<string, Promise<LichessPuzzle | undefined>>();
+/** Worked out since the app opened (undefined in it: their line wins nothing, or the engine can't say). */
+const theirsKnown = new Map<string, LichessPuzzle | undefined>();
+
+/**
+ * What they had after your move in the game, as a puzzle for once you've found a better move (lib/theirTactic): their
+ * best line, as long as their move stays the only good one, like a card's own solution. On the review's own Stockfish
+ * while you solve the card, once per card. Undefined when their line wins nothing, or the engine can't say.
+ */
+export function theirTactic(card: TacticCard): Promise<LichessPuzzle | undefined> {
+  let p = theirs.get(card.id);
+  if (!p) {
+    p = (async () => {
+      const at = afterGameMove(card);
+      if (!at) return undefined;
+      const line = await punishingLine(keyOf(at.before), at.uci, card.game?.punishLine, analyseInBackground);
+      const puzzle = theirPuzzle(card, line);
+      if (!puzzle) return undefined;
+      const solution = await onlyMovesLine(at.pos, puzzle.puzzle.solution, (pos) => topTwo(pos, analyseInBackground));
+      return { ...puzzle, puzzle: { ...puzzle.puzzle, solution } };
+    })().catch(() => undefined);
+    theirs.set(card.id, p);
+    void p.then((x) => theirsKnown.set(card.id, x));
+  }
+  return p;
+}
+
+/** theirTactic's answer, if it's in already. */
+export const readyTheirTactic = (card: TacticCard): LichessPuzzle | undefined => theirsKnown.get(card.id);
 
 /*
  * Your game mistakes made ready ahead (sorted by today's rules, with the engine's whole line: some

@@ -150,6 +150,7 @@ export function PuzzleSolver({
   gameNote,
   reviewNotes,
   orientation,
+  theirs = false,
   saved,
   onKeep,
   kicker,
@@ -190,6 +191,8 @@ export function PuzzleSolver({
   reviewNotes?: ReactNode;
   /** The board's side and the "you" badge, when you solve the other side's move. */
   orientation?: Color;
+  /** Their tactic after your move in the game, found from their side: said that way (their move "works", it doesn't "hold"). */
+  theirs?: boolean;
   /** Where you were on this puzzle (it opens there), and a way to keep that as you go. */
   saved?: SolverSnapshot;
   onKeep?: (s: SolverSnapshot) => void;
@@ -429,7 +432,7 @@ export function PuzzleSolver({
       kind: 'good',
       text: (
         <>
-          ✓ {san} holds
+          ✓ {san} {theirs ? 'works' : 'holds'}
           {verdict.refMove === uci && verdict.mine ? ` (${formatEvalShort(verdict.mine)}, Stockfish's best here)` : numbers(san, verdict)}.{' '}
           {other ? "The review's pick was" : "Stockfish's pick was"} <b>{best?.san}</b>.
         </>
@@ -454,16 +457,17 @@ export function PuzzleSolver({
     if (!mine || !mineId) return;
     const best = playUci(start.pos, solution[0])?.san;
     const yours = `${moveNumberPrefix(start.ply, true)}${mine.san}`;
+    const miss = theirs ? "isn't the punishment" : "doesn't hold";
     // (Judged from the search ahead without a look at your move itself: every one of its best few moves was clearly better.)
     const why = asPlayed ? (
       <>✗ {yours} is what you played in the game.</>
     ) : verdict?.ref && !verdict.mine ? (
       <>
-        ✗ {yours} doesn't hold: Stockfish has {['no', 'one', 'two', 'three', 'four', 'five'][AHEAD_PV] ?? AHEAD_PV} clearly better moves ({refName(verdict)} {formatEvalShort(verdict.ref)}).
+        ✗ {yours} {miss}: Stockfish has {['no', 'one', 'two', 'three', 'four', 'five'][AHEAD_PV] ?? AHEAD_PV} clearly better moves ({refName(verdict)} {formatEvalShort(verdict.ref)}).
       </>
     ) : (
       <>
-        ✗ {yours} doesn't hold{numbers(mine.san, verdict)}.
+        ✗ {yours} {miss}{numbers(mine.san, verdict)}.
       </>
     );
     setWrong(mineId);
@@ -473,7 +477,7 @@ export function PuzzleSolver({
     setTip(mineId);
     bump();
     setShowing(true);
-    setFeedback({ kind: 'bad', text: <>{why} What they'd play…</> });
+    setFeedback({ kind: 'bad', text: punish ? <>{why} What they'd play…</> : why });
     const known = verdict?.line && verdict.line[0] === mine.uci && verdict.line.length > PUNISH_MIN_PLIES ? verdict.line.slice(1) : undefined;
     const line = known ?? (punish ? await punish(start.key, mine.uci).catch(() => []) : []);
     const shown = shownPunishment(mine.pos, line);
@@ -539,7 +543,7 @@ export function PuzzleSolver({
       addSolution();
       setFeedback({
         kind: 'good',
-        text: <>✓ Right — your lines have the solution, their best defense included.</>,
+        text: theirs ? <>✓ Right — that's what they had.</> : <>✓ Right — your lines have the solution, their best defense included.</>,
       });
       flashFor('good');
       return finish(true);
@@ -1122,7 +1126,7 @@ export function PuzzleSolver({
       : showMoveBtn
       ? { id: 'show', label: 'Show the move: an arrow for the solution’s move here', short: 'Show move', icon: BAR_ICONS.hint, onClick: () => setHint(solution[node.ply - tree.get(startId).ply]) }
       : !relearning && !!nextBtn
-      ? { id: 'next', label: locked ? 'Replay the solution first' : nextLabel.replace(/\s*[→▸]$/, ''), short: /^next/i.test(nextLabel) ? 'Next' : /^done/i.test(nextLabel) ? 'Done' : 'Finish', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: onNext }
+      ? { id: 'next', label: locked ? 'Replay the solution first' : nextLabel.replace(/\s*[→▸]$/, ''), short: /^next/i.test(nextLabel) ? 'Next' : /^done/i.test(nextLabel) ? 'Done' : /tactic/i.test(nextLabel) ? 'Their tactic' : 'Finish', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: onNext }
       : undefined,
     !!takeBack && { id: 'takeback', label: 'Take back this move and what follows (Backspace)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: !hasMine, onClick: () => nav.current.takeBack() },
     !!showSolutionBtn && { id: 'solution', label: 'Show the solution (it counts as a miss)', short: 'Solution', icon: ACTION_ICONS.solution, side: true, onClick: () => setConfirmGiveUp(true) },
@@ -1437,7 +1441,9 @@ export function PuzzleSolver({
           {error && <div className="error small">{error}</div>}
           {missReview}
         <p className="muted small puzzle-note" style={{ margin: 0 }}>
-          {review && judgeAlt
+          {theirs
+            ? 'What they had after your move in the game. It isn’t scored: the better move you found is what counts.'
+            : review && judgeAlt
             ? 'A position from one of your games (not rated): your move, as it was. Any move that holds counts, not just Stockfish’s; Stockfish judges it. Get it right twice in a row in time and it’s retired.'
             : review
             ? 'A puzzle you missed before, to solve again cold: it stays here (not rated). Solved twice in a row within your time, it’s done.'

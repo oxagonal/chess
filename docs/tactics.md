@@ -93,6 +93,13 @@ Puzzles, and the mistakes from your games as puzzles.
   from Stockfish first, kept with the game, so the Games tab tells that slip from then on too. Then what you wrote
   about the move when you reviewed the game (the three whys and *next time I will…*). The moves in what you wrote are
   links: hover one (tap it on a phone) and the board darkens and shows that position.
+  **Then their tactic**: once you've found a better move, *Now find their tactic* puts your game's move on the board
+  and asks for their side's answer to it, as a puzzle of its own ("Now their move: find how they could punish
+  17.Qa4"; `src/lib/theirTactic.ts`). Your move in the game is named only then, and the kind of slip and your own notes wait
+  until this step is over, since they'd give it away. Any move of theirs that punishes about as well counts. It isn't scored:
+  the better move is what wins the position back. The step comes only when their answer wins something (a slip that
+  just made your position worse has no tactic to find), when you found the better move (a miss plays the punishment
+  for you), and when Stockfish has worked it out by then, on the review's own Stockfish while you solve.
   **Cards made before**, which asked for the punishment from the position after your move, are put the new way the
   first time Win back (or the Games tab) opens, with everything they've done kept: when they're due, solved in a
   row (won back at two), why you last missed them. Their punishment stays with them, for a miss with your game's
