@@ -214,7 +214,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   iPhones kills the momentum), and once it stops it settles with the nearest move in the middle; tap a move, or
   play one on the board, and it turns there itself. As on Chess.com it turns back as far as
   the first move, and the back arrow from there (⌃ or ‹ at its ends step a move back or on) goes to the
-  starting position. Under a full-size board it's one row under the grip, with slim icon buttons at its end, on
+  starting position. Under a thumb each arrow answers to about 44 by 44 pixels, more than it looks: a little into the
+  wheel, and over and under the strip. Under a full-size board it's one row under the grip, with slim icon buttons at its end, on
   your thumb's side: **+** (*Add line*, green when the line on the board isn't all in the chapter) and
   *Chessable* / *Copy FEN*. Once the line on the board is all in the chapter, + gives way to *Train* and, when your
   games left these lines somewhere still open, *Your games*, each with its count on its corner (in the other

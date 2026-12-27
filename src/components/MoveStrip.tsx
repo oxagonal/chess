@@ -323,12 +323,12 @@ export function MoveStrip({
   });
   out.push(<div key="pad1" className="ms-pad" style={vertical ? { height: pad } : { width: pad }} />);
   const back = (
-    <HoldButton className="ms-chev" onStep={onBack} disabled={!canBack} label="Back" title="Back (←; hold to keep going)">
+    <HoldButton className="ms-chev ms-prev" onStep={onBack} disabled={!canBack} label="Back" title="Back (←; hold to keep going)">
       <Chevron dir={vertical ? 'up' : 'left'} />
     </HoldButton>
   );
   const forward = (
-    <HoldButton className="ms-chev" onStep={onForward} disabled={!canForward} label="Forward" title="Forward (→; hold to keep going)">
+    <HoldButton className="ms-chev ms-next" onStep={onForward} disabled={!canForward} label="Forward" title="Forward (→; hold to keep going)">
       <Chevron dir={vertical ? 'down' : 'right'} />
     </HoldButton>
   );

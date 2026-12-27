@@ -18,6 +18,10 @@ their words if short) in the same commit as the change. A question they haven't 
 - **One green button per screen**, for that screen's next step, **white text on the green** (never dark on green).
   Green that means several things stops meaning "next". A row's button in a list is plain; in the studio a panel's
   `primary` is drawn plain unless it's marked `next-step`.
+- **One next button at an end, not two** (a review, an endgame drill): where they came from picks it (`src/lib/endNext.ts`).
+  From Today, what's next today; from their games or the list, the next one. Picked over a green and a gray one side by side.
+- **A small control gets a bigger reach, not a bigger look** ("A" for the move strip's arrows: 44 by 44 to a tap, drawn as
+  before; wider arrows and both at one end were turned down).
 - **Near-black pages, flat gray groups** (look A: "i love it way way way more than anything any round did before").
   Large titles, things that belong together in one group, no borders, glows or gradients. "if apple does almost pure
   black it's ok if we do it"; an earlier, lighter gray was "too gray".

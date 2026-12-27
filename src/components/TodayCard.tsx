@@ -779,12 +779,6 @@ function nextAfter(steps: TodayStep[], after: TodayId): TodayStep | null {
   return rest.find((s) => !s.done && !s.idle) ?? null;
 }
 
-export function useTodayNext(after: TodayId): TodayStep | null | undefined {
-  // (The rows' boards aren't wanted at the end of a part: what's next and how far each part is.)
-  const steps = useToday({ boards: false });
-  return steps && nextAfter(steps, after);
-}
-
 /**
  * The end of a part's way on: the next thing on today's list (that part again while it isn't done: "Finish
  * tactics"), or Home once the day is done; and whether the part just worked on is done. The main button of every
@@ -845,59 +839,29 @@ export function TodayContinue({ after, className = 'btn primary' }: { after: Tod
 }
 
 /**
- * At the end of a step (a puzzle block, a training session, a game review, an endgame): the part just worked on
- * ("✓ Tactics done"), and the next thing on today's list in one tap, or that the day is done. `panel`: the
- * roomy end of a session (a block's summary, a training session's end, Win back's end): the part's result,
- * what's next and Continue / Stop here, or the day's end (DayDone). Otherwise a line, for a pane's foot.
- * `button: false`: the page has its own Continue (a block's summary): just what's done and what's next.
+ * At the end of an endgame drill that goes on with today: the part just worked on ("✓ Study done for today", or how
+ * far along it is) and what's next, over the page's own Continue; or the day's end (DayDone).
  */
-export function TodayNext({ after, className = '', panel = false, button = true }: { after: TodayId; className?: string; panel?: boolean; button?: boolean }) {
+export function TodayNext({ after, className = '' }: { after: TodayId; className?: string }) {
   const steps = useToday({ boards: false });
   if (!steps) return null;
   const part = steps.find((s) => s.id === after);
   const next = nextAfter(steps, after);
-  if (panel) {
-    if (!next) return <DayDone steps={steps} className={className} button={button} />;
-    return (
-      <div className={`panel part-done ${className}`} onClickCapture={noteLink}>
-        {part && <PartHead part={part} />}
-        <a className="part-next" href={next.href} onClick={next.onClick}>
-          <span className={`today-dot ${next.id}`} aria-hidden />
-          <span className="part-next-text">
-            <b>
-              {next === part ? `Finish ${next.title.toLowerCase()}` : `Next: ${next.title}`}
-              {next.minutesLeft > 0 && <span className="muted small part-next-time"> · {aboutMinutes(next.minutesLeft)}</span>}
-            </b>
-            <span className="muted small">{next.next}</span>
-          </span>
-        </a>
-        {button && (
-          <div className="part-go">
-            <a className="btn primary" href={next.href} onClick={next.onClick}>
-              Continue →
-            </a>
-            <a className="small muted" href={href('')}>
-              Stop here for now
-            </a>
-          </div>
-        )}
-      </div>
-    );
-  }
-  if (!next)
-    return (
-      <div className={`today-next done small ${className}`}>
-        ✓ That’s today done. <a href={href('')}>See your day</a>
-      </div>
-    );
+  if (!next) return <DayDone steps={steps} className={className} />;
   return (
-    <span className={`today-next-line ${className}`} onClickCapture={noteLink}>
-      {part?.done && <span className="good-text small">✓ {part.title} done</span>}
-      <a className={`btn today-next ${className}`} href={next.href} onClick={next.onClick}>
-        <span className="muted small">Next today</span> {next === part ? `${next.title}: ` : ''}
-        {next.next} →
-      </a>
-    </span>
+    <div className={`panel part-done ${className}`}>
+      {part && <PartHead part={part} />}
+      <div className="part-next">
+        <span className={`today-dot ${next.id}`} aria-hidden />
+        <span className="part-next-text">
+          <b>
+            {next === part ? `Finish ${next.title.toLowerCase()}` : `Next: ${next.title}`}
+            {next.minutesLeft > 0 && <span className="muted small part-next-time"> · {aboutMinutes(next.minutesLeft)}</span>}
+          </b>
+          <span className="muted small">{next.next}</span>
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -927,9 +891,9 @@ function PartHead({ part }: { part: TodayStep }) {
 
 /**
  * The day's end, at the end of its last part: what each part came to, the week so far (a day off resets
- * nothing: no streak to lose), what tomorrow holds, and Home.
+ * nothing: no streak to lose), and what tomorrow holds (the page's own button goes Home).
  */
-export function DayDone({ steps, className = '', button = true }: { steps: TodayStep[]; className?: string; button?: boolean }) {
+export function DayDone({ steps, className = '' }: { steps: TodayStep[]; className?: string }) {
   const tomorrow = useTomorrow(true);
   const spent = steps.reduce((t, s) => t + s.time.done, 0);
   const positions = steps.reduce((n, s) => n + (s.items?.done ?? 0), 0);
@@ -952,13 +916,6 @@ export function DayDone({ steps, className = '', button = true }: { steps: Today
       </ul>
       <WeekDots />
       {tomorrow && <span className="muted small">{tomorrow}</span>}
-      {button && (
-        <div className="part-go">
-          <a className="btn primary" href={href('')}>
-            Home
-          </a>
-        </div>
-      )}
     </div>
   );
 }

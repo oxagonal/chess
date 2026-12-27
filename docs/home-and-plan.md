@@ -72,10 +72,11 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   - Everything else is under *Details* ("12 solved · 4 missed · 19 min"): the numbers and your misses, each with its
     position and answer. It's closed, except when there's no fact and nothing to fix.
 
-  **Continue: (the next part)** is the main button at the foot of each, and of an endgame drill once its part is done,
-  where the frame's buttons always are ([one frame for every exercise](board-and-phone.md)). A part that isn't finished yet (a run that ended early)
-  comes first again ("Finish tactics"). Shorter ends (a game review, an endgame drill before the part is done) have it
-  in a line: "✓ Tactics done · Next today …". Every exercise's bar shows the day's three parts, the one it counts
+  **Continue: (the next part)** is the main button at the foot of each, and of a game review or an endgame drill
+  opened from Today, where the frame's buttons always are ([one frame for every exercise](board-and-phone.md)). Opened
+  from your games or the Endgames list, those two end with the next game or the next drill instead: one button either
+  way, and today's when there's no next one. A part that isn't finished yet (a run that ended early)
+  comes first again ("Finish tactics"). Every exercise's bar shows the day's three parts, the one it counts
   toward lit, however it was started. After the last part, **Done for today**: what each part came to, this week's days, what
   tomorrow holds, and Home.
   Something you started and left (a training session, a puzzle block, an endgame drill) turns its third into
@@ -152,7 +153,7 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   draw from a winning position (80%+), the biggest swing on one of your moves, a loss on time; a won game counts
   half. The rest count as looked at. Picked games' mistakes become puzzles as soon as they're analyzed (only
   the picks, so the puzzle queue doesn't flood). The *next game to review* (Home's Today list, after *Done
-  reviewing*) is the newest pick not reviewed yet, or an over-the-board game.
+  reviewing* a game opened from your games) is the newest pick not reviewed yet, or an over-the-board game.
 - **Plan tab: the 1/3 rule** (Noël Studer), under *How it went* — training time split evenly between tactics, your games (playing
   and reviewing them) and study (one topic at a time; openings at most a third — a warning says when they take
   more). Time is recorded as you use the app (training, the builder, game review, puzzles — only while it's on

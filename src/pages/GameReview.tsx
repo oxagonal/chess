@@ -1140,7 +1140,8 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
       visited={visitedRef.current.plies}
       takeaway={!!game.takeaways?.trim() || Object.values(game.thinking ?? {}).some((t) => !t.dropped && !!t.next?.trim())}
       done={!!game.reviewedAt}
-      finish={<DoneReviewing game={game} plain={reviewWaits || whysLead} />}
+      // (On a computer the last moment's questions, right above, end with the button on.)
+      finish={<DoneReviewing game={game} plain={reviewWaits || whysLead} next={phone || !whysLead || finding || !!nextMoment} />}
       onGo={goTo}
     />
   );

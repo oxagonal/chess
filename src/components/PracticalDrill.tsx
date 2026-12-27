@@ -19,6 +19,8 @@ import { FeedbackSheet, FrameBar, SheetMain, useExerciseBoard, type SheetKind } 
 import { BoardBar, BoardMenu, BoardRow, useBoardLayout, type BoardAction } from './BoardButtons';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
 import { goOn, TodayContinue, TodayNext, useTodayOn } from './TodayCard';
+import { openedFromToday } from '../services/fromToday';
+import { endNext } from '../lib/endNext';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
 import { clockFor, evalFor, opponentText, whiteSide, outcomeOf, practicalByTablebase, practicalVerdict, TB_PIECES, timedNow, type EndgameProgress, type PracticalVerdict } from '../lib/endgame';
 import { fmtSeconds } from '../lib/endgameGames';
@@ -50,6 +52,8 @@ export interface PracticalProps {
   onBack: () => void;
   onNext: () => void;
   hasNext: boolean;
+  /** One of today's Win back: Next goes on with that session. */
+  inSession?: boolean;
   /**
    * Practice from elsewhere (Positional: your game's position played out): nothing recorded (no progress, no
    * try), nothing said about it coming back, and the way back named.
@@ -89,7 +93,7 @@ function boardEnd(pos: Chess, hist: Ply[], you: Color, goal: 'win' | 'draw'): Pr
   return goal === 'draw' ? { result: 'done', why: `${drawn}: drawn. You held it.` } : { result: 'slipped', why: `${drawn}: it’s a draw, and the win is gone.` };
 }
 
-export function PracticalDrill({ drill, onBack, onNext, hasNext, practice, backLabel }: PracticalProps) {
+export function PracticalDrill({ drill, onBack, onNext, hasNext, inSession, practice, backLabel }: PracticalProps) {
   const settings = useSettings();
   const start = useMemo(() => startOf(drill.fen), [drill.fen]);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -107,7 +111,7 @@ export function PracticalDrill({ drill, onBack, onNext, hasNext, practice, backL
       </div>
     );
   if (!quizDone) return <LineQuiz start={start} line={drill.line!} title={drill.title} onDone={() => setQuizDone(true)} onSkip={() => setQuizDone(true)} />;
-  return <Practical key={drill.fen} start={start} drill={drill} elo={settings.endgameElo} timedOn={settings.endgameClock} phone={phone} boardSize={boardSize} onBack={onBack} onNext={onNext} hasNext={hasNext} practice={practice} backLabel={backLabel} />;
+  return <Practical key={drill.fen} start={start} drill={drill} elo={settings.endgameElo} timedOn={settings.endgameClock} phone={phone} boardSize={boardSize} onBack={onBack} onNext={onNext} hasNext={hasNext} inSession={inSession} practice={practice} backLabel={backLabel} />;
 }
 
 function Practical({
@@ -120,6 +124,7 @@ function Practical({
   onBack,
   onNext,
   hasNext,
+  inSession,
   practice,
   backLabel: backName,
 }: PracticalProps & { start: Chess; elo: number; timedOn: boolean; phone: boolean; boardSize: ReturnType<typeof useBoardScale> }) {
@@ -153,12 +158,13 @@ function Practical({
   const yourMoves = line.filter((_, i) => i > 0 && line[i - 1].pos.turn === you).length;
   const startPly = (start.fullmoves - 1) * 2 + (start.turn === 'black' ? 1 : 0);
   const layout = useBoardLayout();
-  // Today's study, for the hand-off once it's over: with the part done, on to today's next part (as at the end of
-  // every exercise); else on to the next drill.
+  // Once it's over, one button on: opened from Today, today's next step (as at the end of every exercise); from the
+  // list, the next drill.
   // (An endgame from your own games belongs to your games' part of the day; the rest to study.)
   const part = drill.game ? 'games' : 'study';
   const today = useTodayOn(part);
-  const handOn = over && !!today?.partDone;
+  const [fromToday] = useState(() => openedFromToday(window.location.hash));
+  const handOn = over && endNext({ fromToday, hasOwn: hasNext, inSession, partDone: today?.partDone }) === 'today';
 
   useEffect(() => {
     if (clock.out && !over) {
@@ -360,7 +366,7 @@ function Practical({
       {over && drill.game && (
         <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />
       )}
-      {over && (handOn ? <TodayNext after={part} panel button={false} className="pz-part-done" /> : <TodayNext after={part} className="small" />)}
+      {handOn && <TodayNext after={part} className="pz-part-done" />}
     </>
   );
   const helpButtons = [
@@ -412,16 +418,12 @@ function Practical({
   // The same buttons for a phone's layout (Settings → Board): Next or Start again at the end, Go over it, take back,
   // Help (a menu) at the far end, and ⋯ for the rest.
   const phoneActions: (BoardAction | false | undefined)[] = [
-    over && handOn
-      ? { id: 'continue', label: `${today!.label}${today!.next ? ' →' : ''}`, short: today!.next ? 'Continue' : 'Home', icon: BAR_ICONS.next, primary: true, onClick: () => goOn(today!) }
-      : over && hasNext
-      ? { id: 'next', label: 'Next', icon: BAR_ICONS.next, primary: true, onClick: onNext }
+    handOn
+      ? today && { id: 'continue', label: `${today.label}${today.next ? ' →' : ''}`, short: today.next ? 'Continue' : 'Home', icon: BAR_ICONS.next, primary: true, onClick: () => goOn(today) }
       : over
-      ? { id: 'restart', label: 'Start again', icon: ACTION_ICONS.restart, primary: true, onClick: restart }
+      ? { id: 'next', label: 'Next', icon: BAR_ICONS.next, primary: true, onClick: onNext }
       : undefined,
     over && { id: 'analysis', label: 'Go over it', icon: ACTION_ICONS.analysis, onClick: () => setAnalysis(true) },
-    // (Handing on to today's next part: the next drill is still a tap away.)
-    over && handOn && hasNext && { id: 'next', label: 'Next drill', icon: ACTION_ICONS.restart, side: true, onClick: onNext },
     canTakeBack && { id: 'takeback', label: 'Take your last move back (then it isn’t clean)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: thinking, onClick: takeBack },
     helpButtons.some(Boolean) && {
       id: 'help',
@@ -495,9 +497,9 @@ function Practical({
           main={
             <>
               {handOn && <TodayContinue after={part} className="btn primary small" />}
-              {over && hasNext && (
-                <button className={`small ${handOn ? '' : 'primary'}`} onClick={onNext}>
-                  {handOn ? 'Next drill' : 'Next ▸'}
+              {over && !handOn && (
+                <button className="small primary" onClick={onNext}>
+                  Next ▸
                 </button>
               )}
               {goOver}

@@ -102,6 +102,9 @@ function measure() {
       if (kid && kid[1] > right + 1 && kid[1] <= W + 1) continue;
       // (…or a grandchild's few pixels of such a bleed.)
       if (el.scrollWidth - el.clientWidth <= 6 && rc.left + el.scrollWidth <= W + 1) continue;
+      // (A thumb's bigger reach, on purpose: an empty, see-through ::before or ::after past the button's edge, still on screen.)
+      const reach = ['::before', '::after'].map((p) => getComputedStyle(el, p)).filter((c) => c.content === '""' && c.position === 'absolute' && c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.backgroundImage === 'none').map((c) => -parseFloat(c.right) || 0);
+      if (reach.some((r) => r > 0 && el.scrollWidth - el.clientWidth <= r + 1 && right + r <= W + 1)) continue;
       out.push(`spills: ${name(el)} ${el.clientWidth} < ${el.scrollWidth}${kid && kid[1] > right + 1 ? ` (${name(kid[0])} ends ${Math.round(kid[1] - right)}px past it)` : ' (its text runs past it)'}`);
     }
   }
@@ -166,8 +169,8 @@ function views(s) {
     { name: 'Home, a move still sealed', go: '', expect: '.today-adjourned' },
     { name: 'a review with a move sealed', go: game(s.review.sealed), expect: '.sealed-card .next-step' },
     { name: 'a review with a move sealed: opened', click: '.sealed-card .next-step', expect: '.slips' },
-    // (The review's end names the next game and what's next today, both long: they ran past the edge once.)
-    { name: "a reviewed game: Review, its end (what's next)", go: `games/${enc(s.review.reviewed)}`, tab: 'Review', expect: '.ps-tab:not([hidden]) .done-next .today-next' },
+    // (The review's end names the next game, which can be long: it ran past the edge once.)
+    { name: "a reviewed game: Review, its end (what's next)", go: `games/${enc(s.review.reviewed)}`, tab: 'Review', expect: '.ps-tab:not([hidden]) .done-next .btn' },
     // (The speed check's player is about 2400, where the full library leads and Find the plan isn't on the page.)
     { name: 'Positional', go: 'positional', clickIf: 'button:text-is("The project and the basics first instead")', expect: '[data-struct]' },
     { name: 'Positional: Find the plan', click: 'button:text-is("Find the plan")', expect: '.find-plan .find-plan-options button' },

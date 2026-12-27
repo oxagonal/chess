@@ -9,8 +9,10 @@ import { momentLessons } from '../lib/threeWhys';
 import { moveNumberPrefix } from '../lib/chess';
 import type { StoredGame } from '../lib/types';
 import { fmtDate } from './ui';
-import { TodayNext } from './TodayCard';
-import { NextGameLink } from './NextGameToReview';
+import { TodayContinue } from './TodayCard';
+import { NextGameLink, useNextGameToReview } from './NextGameToReview';
+import { openedFromToday } from '../services/fromToday';
+import { endNext } from '../lib/endNext';
 
 /** "Done reviewing": the ✓ on the Games tab, and your crucial mistakes come back as puzzles. */
 export function markReviewed(game: StoredGame, takeaways?: string) {
@@ -20,17 +22,27 @@ export function markReviewed(game: StoredGame, takeaways?: string) {
 }
 
 /**
- * The end of a review, wherever it's reached (the quick review, the last moment, the takeaways):
- * "Done reviewing", then the next game to review, and the next thing on today's list. `plain`: not the
- * screen's green button (the takeaways' copy, when the quick review beside it has the green one).
+ * After a reviewed game, one button on: opened from Today, what's next today; from your games, the next game to
+ * review (none left: what's next today).
  */
-export function DoneReviewing({ game, takeaways, plain = false }: { game: StoredGame; takeaways?: string; plain?: boolean }) {
+function AfterReview({ game, className }: { game: StoredGame; className: string }) {
+  const next = useNextGameToReview(game.id);
+  if (next === undefined) return null;
+  const fromToday = openedFromToday(`#/games/${encodeURIComponent(game.id)}`);
+  return endNext({ fromToday, hasOwn: !!next }) === 'today' ? <TodayContinue after="games" className={className} /> : <NextGameLink except={game.id} className={className} />;
+}
+
+/**
+ * The end of a review, wherever it's reached (the quick review, the last moment, the takeaways):
+ * "Done reviewing", then one button on (AfterReview). `plain`: not the screen's green button (the takeaways'
+ * copy, when the quick review beside it has the green one). `next: false`: the button on is shown beside it already.
+ */
+export function DoneReviewing({ game, takeaways, plain = false, next = true }: { game: StoredGame; takeaways?: string; plain?: boolean; next?: boolean }) {
   if (game.reviewedAt)
     return (
       <span className="done-next">
         <span>Reviewed.</span>
-        <NextGameLink except={game.id} className={plain ? 'btn small' : 'btn small primary next-step'} />
-        <TodayNext after="games" className="small" />
+        {next && <AfterReview game={game} className={plain ? 'btn small' : 'btn small primary next-step'} />}
       </span>
     );
   return (
@@ -148,11 +160,6 @@ export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: 
           </>
         )}
       </div>
-      {game.reviewedAt && (
-        <div className="row">
-          <NextGameLink except={game.id} className="btn small" />
-        </div>
-      )}
     </div>
   );
 }

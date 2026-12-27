@@ -114,9 +114,9 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   feedback sheet with what's happening (in Compact the main button of the moment full width at its foot), and the
   buttons where the board layout puts them (Settings → Board: small icons at the end of the moves in Compact, along
   the bottom in the others): Take back or Next, **Help** (Show a move, Hint, Show me how, Analysis board) and ⋯
-  (Next drill, while you play; Give up, Start again, Another position); once a drill is over with today's study
-  done, the end hands on to today's next part as every exercise's does (Study done, what's next, **Continue**; Next
-  drill beside it); while it's shown how, back and on, Play
+  (Next drill, while you play; Give up, Start again, Another position); once a drill is over there's
+  one button on: opened from Today, today's next step, with what's done and what's next said above it (one of today's
+  Win back goes on with that session); opened from the list, the next drill; while it's shown how, back and on, Play
   and Try it yourself (on a computer, back and on are the move buttons under the moves beside the board). In a practical endgame
   Take back sits beside the main button, as everywhere, not under Help (it still counts as help).
 

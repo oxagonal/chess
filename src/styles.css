@@ -2265,6 +2265,19 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 }
 .mstrip.h .ms-item { height: 30px; display: inline-flex; align-items: center; padding: 0 7px; font-size: 15px; }
 .mstrip.h .ms-num { margin: 0 1px 0 8px; font-size: 12.5px; }
+/* Under a thumb an arrow answers to 44 by 44, with the look it had: into the wheel at its end, and a little over and
+   under the strip. (At the end of the line its end of the wheel is the moves' again.) */
+@media (pointer: coarse) {
+  .mstrip .ms-chev { position: relative; z-index: 1; }
+  .mstrip .ms-chev:not(:disabled)::before { content: ''; position: absolute; inset: 0; }
+  .mstrip.h { position: relative; z-index: 4; }
+  .mstrip.h .ms-bar { overflow: visible; }
+  .mstrip.h .ms-chev.ms-prev { border-radius: 9px 0 0 9px; }
+  .mstrip.h .ms-chev.ms-prev:not(:disabled)::before { inset: -4px -14px -4px 0; }
+  .mstrip.h .ms-chev.ms-next:not(:disabled)::before { inset: -4px 0 -4px -14px; }
+  .mstrip.v .ms-chev.ms-prev:not(:disabled)::before { bottom: -18px; }
+  .mstrip.v .ms-chev.ms-next:not(:disabled)::before { top: -23px; }
+}
 /* The slim icon buttons beside the strip (on your thumb's side): a column beside a smaller board, low down
    where the thumb reaches, or at the end of the strip's row. */
 .ps-strip-buttons { flex: none; display: flex; gap: 5px; }
@@ -2880,9 +2893,7 @@ button.whys-step.on, button.whys-step.on:hover:not(:disabled) { background: var(
 /* The review's end: "Done reviewing", then the next game to review. */
 .qr-steps li.qr-finish { color: var(--text); }
 .done-next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); min-width: 0; }
-/* (In a narrow place, the Review pane or a phone's sheet, "Next today" wraps rather than running past the edge.) */
-.done-next, .today-next-line { max-width: 100%; min-width: 0; }
-.done-next .today-next, .fs-sheet .today-next-line > .today-next { display: inline-block; white-space: normal; max-width: 100%; min-width: 0; }
+.done-next { max-width: 100%; }
 .btn.next-game { display: inline-block; white-space: normal; text-align: left; }
 .qr-active { font-weight: var(--fw-heading); }
 .qr-steps { margin: 0; padding-left: var(--sp-20); display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-13); }
@@ -3134,22 +3145,16 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
   .home.two-col { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; }
   .home.two-col .home-side .grid2 { grid-template-columns: minmax(0, 1fr); }
 }
-/* At the end of a step: the next one on today's list. */
-.today-next { align-self: flex-start; display: inline-flex; gap: var(--sp-8); align-items: baseline; }
-.today-next.done { color: var(--good); }
-.today-next-line { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-6) var(--sp-10); }
-/* The end of a part (TodayNext as a panel): what it came to, the next one, Continue / Stop here. */
+/* The end of a part (TodayNext): what it came to, and the next one. */
 .part-done { display: flex; flex-direction: column; gap: var(--sp-10); }
 /* (Inside a block's summary, which is a panel already.) */
 .part-done.pz-part-done { padding: 0; border: 0; background: none; box-shadow: none; }
 .part-head { display: flex; align-items: center; gap: var(--sp-10); }
 .part-head .today-dot { margin: 0 var(--sp-6); }
-.part-next { display: flex; align-items: flex-start; gap: var(--sp-10); padding: var(--sp-10) var(--sp-12); border-radius: var(--radius-8); background: var(--panel2); color: var(--text); }
-.part-next:hover { text-decoration: none; box-shadow: inset 0 0 0 1px var(--border); }
-.part-next .today-dot { margin-top: var(--sp-8); }
+/* (Said, not pressed: the page's one button goes there.) */
+.part-next { display: flex; align-items: flex-start; gap: var(--sp-10); }
+.part-next .today-dot { margin: var(--sp-8) var(--sp-6) 0; }
 .part-next-text { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-.part-go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-16); }
-.part-go .btn.primary { padding: var(--sp-10) var(--sp-24); font-size: var(--fs-15); }
 /* The day's end (DayDone) and the week (WeekDots, WeekPanel). */
 .day-done { gap: var(--sp-12); }
 .day-done-head { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -3201,7 +3206,6 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
   .today-board { width: 124px; height: 124px; }
   .today-go { width: 100%; padding: var(--sp-12) var(--sp-16); }
   .today-done { width: 100%; }
-  .today-next { align-self: stretch; justify-content: center; }
 }
 /* A short "How it works" under a setting, instead of a paragraph beside it. */
 .how-it-works > summary { cursor: pointer; width: fit-content; }
