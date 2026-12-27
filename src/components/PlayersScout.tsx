@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { deletePlayer, downloadPlayerGames, getDownloads, hasSources, isDownloading, onDownloads, savePlayer, stopDownloads, type PlayerProgress } from '../services/players';
+import { setSpeedrun } from '../services/speedrunPlayers';
 import { accountsOf, defaultPlayerSince, inWindow, onlineWindow, otbGamesVs, parseAccounts, pgnGamesOf, siteName, type Account } from '../lib/players';
 import { useSettings } from '../db/settings';
 import { TIME_CLASSES, type TimeClass } from '../lib/importers/common';
@@ -206,7 +207,7 @@ interface BarProps {
 
 /** Controls above the Players tab: pick, add, edit and update players. */
 export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, scout }: BarProps) {
-  const players = useLiveQuery(() => db.players.orderBy('name').toArray(), []);
+  const players = useLiveQuery(() => db.players.orderBy('name').filter((p) => !p.speedrun).toArray(), []);
   const [editing, setEditing] = useState<Player | 'new' | null>(null);
   // Downloads run in the background: leaving the panel doesn't stop them.
   const downloads = useSyncExternalStore(onDownloads, getDownloads);
@@ -314,6 +315,11 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
           {p && hasSources(p) && (
             <button disabled={busy} onClick={() => downloadPlayerGames(p.id, { again: true })}>
               Download new games
+            </button>
+          )}
+          {p && accountsOf(p).length > 0 && (
+            <button data-count="Move a player to Videos" title="For a speedrun’s account: its games show in the Videos pane instead (Settings, Videos puts it back)" onClick={() => void setSpeedrun(p.id, true)}>
+              Move to Videos
             </button>
           )}
           {p && (

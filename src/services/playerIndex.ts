@@ -11,7 +11,7 @@
 import { liveQuery } from 'dexie';
 import { db, type PlayerIndexRow } from '../db/db';
 import type { Position } from 'chessops/chess';
-import { PART_GAMES, PartBuilder, addUp, childSlots, filterKey, filterMask, mergeParts, positionOf, slotOf, type BucketRow, type GameFilter, type IndexedGame, type Part, type PartMeta } from '../lib/positionIndex';
+import { PART_GAMES, PartBuilder, addUp, childSlots, filterKey, filterMask, gamesInRow, mergeParts, positionOf, slotOf, type BucketRow, type GameFilter, type IndexedGame, type Part, type PartMeta } from '../lib/positionIndex';
 import type { PlayerGame, PositionStats } from '../lib/types';
 import type { Color } from '../lib/chess';
 import type { CountJob, CountReply } from '../workers/countParts';
@@ -604,6 +604,29 @@ class PlayerIndex {
     });
   }
 
+  /** The games (as either color) that reached the position: their ids, and when they were played. */
+  async gamesAt(key: string): Promise<{ id: string; playedAt: number }[]> {
+    const at = positionOf(key);
+    if (!at) return [];
+    const got = await this.job(async () => {
+      if (!this.loaded) await this.open(true);
+      if (!this.loaded) return [];
+      await this.loadIds();
+      const slots = [slotOf(0, at.h1), slotOf(1, at.h1)];
+      const rows = await this.read(slots, this.metas.length, this.version);
+      return slots.flatMap((slot) =>
+        (rows.get(slot) ?? []).flatMap((row, n) =>
+          row
+            ? gamesInRow(row, at.h1, at.h2)
+                .filter((i) => !this.metas[n].dead[i])
+                .map((i) => ({ id: this.ids![n][i], playedAt: this.metas[n].playedAt[i] }))
+            : [],
+        ),
+      );
+    });
+    return got ?? [];
+  }
+
   /** Reads a position's rows ahead (once the index is read), for a lookup that's coming. */
   prefetchPosition(key: string, color: Color) {
     const at = positionOf(key);
@@ -683,6 +706,11 @@ const NO_STORE = { subscribe: () => () => undefined, get: () => NOTHING };
 /** What the player plays in position `key` (a position key), in the games `f` counts, and `extra` games after them. */
 export function lookupPlayerPosition(playerId: string, key: string, f: GameFilter, extra?: Part): Promise<PositionStats | undefined> {
   return indexFor(playerId).lookup(key, f, extra);
+}
+
+/** The player's games that reached position `key`, as White or Black: ids and dates (counted first, if they weren't yet). */
+export function playerGamesAt(playerId: string, key: string): Promise<{ id: string; playedAt: number }[]> {
+  return indexFor(playerId).gamesAt(key);
 }
 
 /** Reads ahead what looking up `key` with the player as `color` will need. */

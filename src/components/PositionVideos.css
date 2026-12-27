@@ -20,3 +20,5 @@
 }
 .pv-row.pv-plain { grid-template-columns: minmax(0, 1fr); }
 .pv-more { align-self: flex-start; }
+/* A speedrun's row in Settings, Videos: its name takes the room, the buttons line up at the end. */
+.vl-run { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }

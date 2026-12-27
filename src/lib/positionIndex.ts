@@ -457,6 +457,12 @@ export function findInRow(row: BucketRow, h1: number, h2: number): number {
   return -1;
 }
 
+/** Which games of a part (by number) reached the position, each once. */
+export function gamesInRow(row: BucketRow, h1: number, h2: number): number[] {
+  const p = findInRow(row, h1, h2);
+  return p < 0 ? [] : [...new Set(row.games.subarray(p ? row.ends[p - 1] : 0, row.ends[p]))];
+}
+
 // Totals per move while adding up a position (by move code), reset after each lookup.
 const SPACE = 1 << 15;
 const M_SEEN = new Int32Array(SPACE);

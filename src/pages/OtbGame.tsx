@@ -35,7 +35,7 @@ const TIME_CLASSES: TimeClass[] = ['classical', 'rapid', 'blitz'];
 export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; initialOpponent?: string }) {
   const settings = useSettings();
   const existing = useLiveQuery(async () => (editId ? ((await db.games.get(editId)) ?? null) : null), [editId]);
-  const players = useLiveQuery(() => db.players.toArray(), []);
+  const players = useLiveQuery(() => db.players.filter((p) => !p.speedrun).toArray(), []);
   const pastOpponents = useLiveQuery(async () => {
     const games = await db.games.where('source').equals('otb').toArray();
     return [...new Set(games.map((g) => (g.userColor === 'white' ? g.black : g.white)))];
