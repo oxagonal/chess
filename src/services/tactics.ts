@@ -6,7 +6,8 @@
 import { db } from '../db/db';
 import { keyOf, legalDests, playSan, playUci, posFromFen, startPos, type Color } from '../lib/chess';
 import { winChanceOf, type Score } from '../lib/review';
-import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, gameMistakes, inSessionOrder, isDueCard, LINE_VERSION, mistakeAt, needsLine, needsReform, needsUpgrade, reformed, staleGameCard, worthACard, type GameMistake, type TacticCard } from '../lib/tacticCards';
+import { cardPly, cardReady, GAME_MOVE_OK_LOSS, gameCard, inSessionOrder, isDueCard, isOpen, LINE_VERSION, mistakeAt, needsLine, needsReform, needsUpgrade, reformed, staleGameCard, worthACard, type GameMistake, type TacticCard } from '../lib/tacticCards';
+import { comesBack, mistakesByCost } from '../lib/comeBack';
 import { markQuiet } from '../db/changes';
 import { isOnlyMove, onlyMovesLine, type TopTwo } from '../lib/lineGain';
 import { solutionTree, type Ask, type SolutionTree } from '../lib/solutionTree';
@@ -28,27 +29,56 @@ async function engineAt(key: string, search: Search = analyseOnce): Promise<{ be
 }
 
 /**
- * Your mistakes in a game, as cards (those you already have keep their progress): your crucial swings,
- * the tactics you missed and the moves you marked ? or ??. What the engine hasn't looked at yet (the
- * move to find, their punishing reply) it finds now. How many were new.
+ * The mistakes of a game that come back (lib/comeBack: the two that cost most, and any you marked) as cards, due from
+ * tomorrow; the engine is asked for what the review didn't look at. The ones it has already stay as they are. How many
+ * were added.
  */
 export async function addGameCards(game: StoredGame): Promise<number> {
   const now = Date.now();
   const keys = keysOf(game);
+  const have = new Set(await cardPlies(game.id));
   const cards: TacticCard[] = [];
-  for (const m of gameMistakes(game)) {
+  for (const m of mistakesByCost(game)) {
+    if (!comesBack(game, m.ply, have)) continue;
     await fillFromEngine(m, keys);
-    if (cardReady(m) && worthACard(game, m)) cards.push(gameCard(game, m, now));
+    if (!cardReady(m) || !worthACard(game, m)) continue;
+    cards.push(gameCard(game, m, now));
+    have.add(m.ply);
   }
-  let added = 0;
-  await db.transaction('rw', db.tacticCards, async () => {
+  return putGameCards(game, cards);
+}
+
+/** The moves of a game (their index) with a card, whatever became of it. */
+const cardPlies = async (gameId: string) => (await db.tacticCards.where('id').startsWith(`g:${gameId}:`).primaryKeys()).map((id) => Number(id.slice(id.lastIndexOf(':') + 1)));
+
+/** Adds these cards of a game, unless others came first meanwhile (Done reviewing and the review's own line both add them). */
+export async function putGameCards(game: StoredGame, cards: readonly TacticCard[]): Promise<number> {
+  if (!cards.length) return 0;
+  return db.transaction('rw', db.tacticCards, async () => {
+    const have = new Set(await cardPlies(game.id));
+    let added = 0;
     for (const c of cards) {
-      if (await db.tacticCards.get(c.id)) continue;
+      if (!comesBack(game, cardPly(c), have)) continue;
       await db.tacticCards.put(c);
+      have.add(cardPly(c));
       added++;
     }
+    return added;
   });
-  return added;
+}
+
+/** How many puzzles you missed are due to solve again. */
+export async function missedWaiting(): Promise<number> {
+  const now = Date.now();
+  return (await db.tacticCards.where('due').belowOrEqual(now).toArray()).filter((c) => c.source === 'puzzle' && isDueCard(c, now)).length;
+}
+
+/** Lets these go, or brings them back (lib/cleanStart), as they are stored now: one solved or missed meanwhile stays as it is. */
+export async function letGoCards(ids: readonly string[], at: number | undefined): Promise<void> {
+  await db.transaction('rw', db.tacticCards, async () => {
+    const now = (await db.tacticCards.bulkGet([...ids])).filter((c) => !!c);
+    await db.tacticCards.bulkPut(now.filter((c) => (at ? isOpen(c) : !!c.letGo)).map((c) => ({ ...c, retired: at ? true : undefined, letGo: at })));
+  });
 }
 
 let pruning: Promise<string[]> | undefined;
@@ -155,7 +185,7 @@ export async function upgradeGameCard(card: TacticCard, search: Search = analyse
     else if (needsReform(card)) return card;
   }
   // (With its progress as it is now: it may have been solved, or synced, while the engine looked.)
-  return saveOver(card.id, (now) => ({ ...next, step: now.step, streak: now.streak, due: now.due, createdAt: now.createdAt, lastAt: now.lastAt, reason: now.reason, retired: now.retired }), next);
+  return saveOver(card.id, (now) => ({ ...next, step: now.step, streak: now.streak, due: now.due, createdAt: now.createdAt, lastAt: now.lastAt, reason: now.reason, retired: now.retired, letGo: now.letGo }), next);
 }
 
 /**

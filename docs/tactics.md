@@ -53,16 +53,27 @@ Puzzles, and the mistakes from your games as puzzles.
   the board with its bar upright on the board's left, as in the builder; on a computer the top of the column beside it), any move you like. After a miss: one tap for why (didn't see the
   move · missed their defense · miscalculated · didn't calculate far enough · misjudged the end · rushed), then you replay the solution
   yourself — your moves, their replies played for you, a hint arrow when you go wrong — before the next
-  puzzle; doing it sticks better than watching it. The missed puzzle then comes back to solve again cold,
-  spaced (the next day, then 3, 7 and 30 days), mixed into your blocks and never rated; solved twice in a
-  row within your time, it's done. Your own games' mistakes join them (Nate Solon's spaced review of the
-  positions where you went wrong): "Done reviewing" a game turns your mistakes into the same cards. Only real
+  puzzle; doing it sticks better than watching it. The missed puzzle then comes back the next day to solve again cold,
+  mixed into your blocks and never rated; solved once within your time, it's done, and missed again it's back the day
+  after. Your own games' mistakes come back too (Nate Solon's spaced review of the
+  positions where you went wrong), the next day and then 3 days later, done once solved twice in a row: "Done reviewing"
+  a game turns **the two that cost you most** into cards (`src/lib/comeBack.ts`), and any move you marked ? or ??
+  yourself, which counts as one of the two. The rest stay marked in the game. Only real
   mistakes count: a move that cost at least a mistake's worth of win chance (two pawns given
   back at +9 changes nothing), wasn't the engine's own move and wasn't made in a position already lost (about
   −2.3 or worse with best play, where every move loses), or one you marked ? yourself. Your game
   mistakes come in blocks too, as the first part of the Games tab's *Win back* (your block size, at least 5;
-  "Another block" at the end while more are due), without the breathers, and time there counts as reviewing your
+  "Another block" at the end while more are due), the costliest first, without the breathers, and time there counts as reviewing your
   games. One game's slips, from the line at the top of its review, come all together.
+  **Keeping the pile small.** Two of a game's mistakes, one solve for a puzzle and these three are there because
+  the pile only grew: a month of missed puzzles and about three mistakes a game came in faster than anyone solves each
+  of them twice. While more than 30 missed puzzles wait, the Tactics page opens on a block and the block is only those (new
+  ones come back after; *Run* is still a tap away for that visit), and Home's Tactics part starts the same block. Their
+  row says how many came in this week and how many left. And with more than 60 due, puzzles and game mistakes together,
+  the row under it offers a **clean start** (`src/lib/cleanStart.ts`): it keeps the 40 that cost you most (your games'
+  mistakes by the win chance they lost, two of a game at most, then the puzzles you missed last) and the rest stop
+  coming back. It says what it would keep before you tap it. Nothing is deleted: for a week the row says *Bring them back*,
+  the mistakes stay marked in their games (won back by answering their questions there), and a puzzle missed again comes back as ever.
   Each position comes straight after the last: a card's solution (below) takes about five searches to
   work out, once per card, so the next few are worked out in the background on the review's own Stockfish while
   you solve (and the first ones already when the Games tab shows them due). Only a position solved

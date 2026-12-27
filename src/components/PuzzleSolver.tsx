@@ -1752,7 +1752,7 @@ export function PuzzleSolver({
                   : review && judgeAlt
                   ? 'A position from one of your games (not rated): your move, as it was. Any move that holds counts, not just Stockfish’s; Stockfish judges it. Get it right twice in a row in time and it’s retired.'
                   : review
-                  ? 'A puzzle you missed before, to solve again cold: it stays here (not rated). Solved twice in a row within your time, it’s done.'
+                  ? 'A puzzle you missed before, to solve again cold: it stays here (not rated). Solved within your time, it’s done.'
                   : report
                   ? 'Counted toward your Lichess puzzle rating — the first time you play a puzzle, as on Lichess.'
                   : 'Kept here only (with the time it took) — your Lichess rating isn’t touched.')}

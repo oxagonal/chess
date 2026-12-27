@@ -22,6 +22,7 @@ import type { Third } from '../lib/types';
 import { href } from '../router';
 import { gameVs, reviewHref, toReviewTab, useGamesToReview } from './NextGameToReview';
 import { planText } from '../lib/solveAgain';
+import { AGAIN_FIRST, againInBlock, isOpen } from '../lib/tacticCards';
 import { currentTrainSession } from '../services/trainSession';
 import { RUN_STRIKES, runCombo } from '../lib/puzzle';
 import type { TodayPosition } from '../lib/todayPosition';
@@ -155,7 +156,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       db.structureNotes.toArray(),
     ]);
     // (Read whole and sorted out here: a filter reads a row at a time, each behind everything else Home reads.)
-    const cards = due.filter((c) => !c.retired);
+    const cards = due.filter(isOpen);
     const time: Record<Third, number> = { tactics: 0, games: 0, study: 0 };
     for (const a of activity) time[a.third] += a.ms;
     // Games you played count toward your games' third (as on the Plan tab).
@@ -291,12 +292,13 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
   // (Win back starts from its own page: it takes its sizes from here.)
   keepTodayFit(fit?.mistakes, !!fit?.gameWaits, fit?.gameEndgames);
 
-  // 1. Tactics: a block's worth of puzzles (your missed ones that are due first, then new ones).
+  // 1. Tactics: a block's worth of puzzles (your missed ones every other puzzle, or all of it while many wait).
   const tactics = { done: data.time.tactics, target: targets.tactics };
   const tItems = tacticsItems(fit?.puzzlesCap ?? settings.puzzleBlock, data.puzzles.n);
   const tacticsDone = finished(tItems);
-  const againIn = Math.min(data.toSolve, tItems.total - tItems.done);
-  const tacticsPlan = `${plural(tItems.total, 'puzzle')}${againIn ? `: ${againIn} to solve again, ${tItems.total - againIn} new` : ''}`;
+  const tLeft = tItems.total - tItems.done;
+  const againIn = againInBlock(data.toSolve, tLeft);
+  const tacticsPlan = againIn && againIn === tLeft ? `${plural(tLeft, 'puzzle')} to solve again` : `${plural(tItems.total, 'puzzle')}${againIn ? `: ${againIn} to solve again, ${tItems.total - againIn} new` : ''}`;
   const tacticsLeft = estimate({ puzzle: tItems.total - tItems.done });
   const missedAgain: TodayChoice[] = data.toSolve ? [{ label: `Missed puzzles · ${data.toSolve}`, href: puzzleBlockHref('missed') }] : [];
   // Its puzzle, one tap from solving it: the one on the board of the block you left (a block of your game
@@ -329,13 +331,15 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
     });
   } else {
     const tacticsPosition = tacticsDone ? undefined : tacticsPuzzle();
-    // (With the session's block under way, puzzles start a block of today's mix rather than carry that one on.)
+    // (With the session's block under way, puzzles start a block of today's mix rather than carry that one on. While
+    // many you missed wait, a block, whatever the switch on the Tactics page says: a run mixes none of them in.)
+    const asBlock = data.toSolve > AGAIN_FIRST ? { as: 'block' } : undefined;
     const start =
       fit && !going
         ? href('puzzles', { go: 'all', start: '1', as: 'block', size: String(Math.max(1, fit.puzzles)) })
         : sessionBlock
-          ? href('puzzles', { go: 'all', start: '1' })
-          : startPuzzlesHref();
+          ? href('puzzles', { go: 'all', start: '1', ...asBlock })
+          : startPuzzlesHref(!!asBlock);
     steps.push({
       id: 'tactics',
       title: 'Tactics',
@@ -610,7 +614,7 @@ function useTomorrow(on: boolean): string | undefined {
     if (!on) return undefined;
     const end = startOfToday() + 2 * 86_400_000;
     const [due, train] = await Promise.all([db.tacticCards.where('due').below(end).toArray(), loadTrainCounts(end - 1)]);
-    const cards = due.filter((c) => !c.retired).length;
+    const cards = due.filter(isOpen).length;
     const parts = [cards ? `${cards} to solve again` : '', train.all.due ? `${plural(Math.min(train.all.due, openingCap(focus)), 'opening move')} to review` : ''].filter(Boolean);
     return parts.length ? `Tomorrow: ${parts.join(', ')}` : 'Nothing comes due tomorrow';
     // (Today's misses come back from tomorrow, so they're in it. Opening moves: the day's share of what's due.)

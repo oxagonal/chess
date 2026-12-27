@@ -35,7 +35,7 @@ import { moveNumberPrefix } from '../lib/chess';
 import { judge } from '../lib/review';
 import { analyzed } from '../lib/gamePicks';
 import { estimate } from '../lib/dayParts';
-import { cardJudgement, cardReady, gameCard, gameMistakes, isDueCard, mistakeAt, worthACard, type TacticCard } from '../lib/tacticCards';
+import { cardJudgement, cardPly, gameCard, gameMistakes, isDueCard, isOpen, type TacticCard } from '../lib/tacticCards';
 import { isDrillRow, type EndgameProgress } from '../lib/endgame';
 import type { PuzzleAttempt, StoredGame } from '../lib/types';
 import { allAnswered } from '../lib/threeWhys';
@@ -58,7 +58,8 @@ import {
   useWinbackSession,
   type WinbackSession,
 } from '../services/winbackSession';
-import { addGameCards, prepareDueGameCards, pruneGameCards } from '../services/tactics';
+import { addGameCards, prepareDueGameCards, pruneGameCards, putGameCards } from '../services/tactics';
+import { toComeBack } from '../lib/comeBack';
 import { puzzleStart } from '../lib/puzzle';
 import { todayGameEndgames, todayMistakes } from '../services/todayTime';
 
@@ -105,7 +106,9 @@ const answered = allAnswered;
  * from this very move counts as well as its card: whichever is further along.
  */
 function slipState(game: StoredGame, slip: Slip, m: Moments): Omit<LineSlip, 'ply' | 'label' | 'value'> {
-  const c = m.cards.get(`g:${game.id}:${slip.ply}`);
+  const card = m.cards.get(`g:${game.id}:${slip.ply}`);
+  // (One a clean start let go doesn't come back: as if it had none.)
+  const c = card?.letGo ? undefined : card;
   const played = m.endgames.get(game.id);
   const e = played && (played.game!.ply === slip.ply || slip.phase === 'endgame') ? played : undefined;
   if (c && !(e && e.game!.ply === slip.ply && endgameAhead(c, e))) return { state: momentState(c), via: 'card', due: c.retired ? undefined : c.due, streak: c.streak };
@@ -188,7 +191,7 @@ function useGamesData() {
     const m = momentsOf(cards, endgames);
     const reviewed = reviewedGames(games, cachedPoints, m);
     const endgamesDue = endgames.filter((e) => gameEndgameDue(e, now));
-    const nextBack = [...cards.filter((c) => !c.retired && c.due > now).map((c) => c.due), ...endgames.filter((e) => e.tries && e.due && e.due > now).map((e) => e.due!)].sort((a, b) => a - b)[0];
+    const nextBack = [...cards.filter((c) => isOpen(c) && c.due > now).map((c) => c.due), ...endgames.filter((e) => e.tries && e.due && e.due > now).map((e) => e.due!)].sort((a, b) => a - b)[0];
     return { now, games, cards, endgames, m, reviewed, ...wonBack(reviewed), mistakesDue: due.length, endgamesDue, nextBack };
   }, [tick]);
 }
@@ -819,24 +822,21 @@ export function useWonBack(game: StoredGame | undefined): ReadonlySet<number> {
 
 /**
  * At the top of a game's review: what's left to win back in it and the one thing that's next for it (lib/solveAgain
- * reviewLine), with a way to do it. Once the game is reviewed, every counted slip gets its card to solve again
- * (Done reviewing makes the review's own; a slip it left out joins them here).
+ * reviewLine), with a way to do it. Once the game is reviewed, the mistakes of it that come back (lib/comeBack) are
+ * cards: Done reviewing makes them, and one it couldn't yet joins them here.
  */
 export function PointsLine({ game, onGo }: { game: StoredGame; onGo: (ply: number) => void }) {
   const tick = useNow(60_000);
   const moments = useGameMoments(game.id);
   const points = analyzed(game) ? cachedPoints(game) : undefined;
+  const coming = useMemo(() => (points && moments ? toComeBack(game, points, new Set([...moments.cards.values()].map(cardPly))) : undefined), [game, points, moments]);
   useEffect(() => {
-    if (!game.reviewedAt || !points || !moments) return;
-    const add = points.slips
-      .filter((sl) => sl.counts && !moments.cards.has(`g:${game.id}:${sl.ply}`))
-      .map((sl) => mistakeAt(game, sl.ply))
-      .filter((m) => cardReady(m) && worthACard(game, m))
-      .map((m) => gameCard(game, m, Date.now()));
-    if (add.length) void db.tacticCards.bulkPut(add.filter((c) => !moments.cards.has(c.id)));
-  }, [game, points, moments]);
-  if (!points || !moments) return null;
-  const line = reviewLine({ toWinBack: points.toWinBack, reviewed: !!game.reviewedAt, slips: lineSlips(game, points, moments), now: tick });
+    if (game.reviewedAt && coming?.length) void putGameCards(game, coming.map((m) => gameCard(game, m, Date.now())));
+  }, [game, coming]);
+  if (!points || !moments || !coming) return null;
+  // (A game picked for you has its cards before you review it.)
+  const back = [...[...moments.cards.values()].filter(isOpen).map(cardPly), ...coming.map((m) => m.ply)].sort((a, b) => a - b);
+  const line = reviewLine({ toWinBack: points.toWinBack, reviewed: !!game.reviewedAt, slips: lineSlips(game, points, moments), coming: back.map((ply) => ({ ply, label: slipLabel(game, ply) })), now: tick });
   const go = line.go;
   return (
     <div className={`points-line small ${line.lead.endsWith('won back') ? 'won' : ''}`}>
@@ -925,7 +925,7 @@ function WinBackEnd({ session, data }: { session: WinbackSession; data: GamesDat
   // Solved once since the session started (see the Games tab's row): they count when solved again, on another day.
   const halfway = Math.max(0, data.once - session.onceAtStart + won);
   const { solved, tried } = sessionSolved(session);
-  const mine = data.cards.filter((c) => c.source === 'game' && !c.retired && (c.lastAt ?? 0) >= session.startedAt && c.due > now);
+  const mine = data.cards.filter((c) => c.source === 'game' && isOpen(c) && (c.lastAt ?? 0) >= session.startedAt && c.due > now);
   const soonest = (xs: number[]) => xs.sort((a, b) => a - b)[0];
   const missedBack = soonest(mine.filter((c) => c.streak === 0).map((c) => c.due));
   const endgames = session.endgames.map((id) => data.endgames.find((e) => e.id === id)).filter((e): e is EndgameProgress => !!e && (e.lastAt ?? 0) >= session.startedAt);

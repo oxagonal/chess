@@ -25,6 +25,10 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Counts show the day's share, not the pile** ("i feel like i can't switch off openings … because there are so many to
   review every day"): a badge or a button that says 200 makes the day feel lost before it starts. The whole pile is
   said once, small, where they manage it.
+- **A pile that only grows gets a rule, not a smaller number** ("they still pile up but i just don't see them anymore"):
+  fewer come in and they leave sooner. One clean solve and a Lichess puzzle is done, the two costliest mistakes of a game
+  come back, the costliest first, and a block is only missed puzzles while more than 30 wait (picked over hiding them or
+  letting them run out). A clean start says what it keeps before the tap, deletes nothing and can be undone for a week.
 - **One next button at an end, not two** (a review, an endgame drill): where they came from picks it (`src/lib/endNext.ts`).
   From Today, what's next today; from their games or the list, the next one. Picked over a green and a gray one side by side.
 - **A small control gets a bigger reach, not a bigger look** ("A" for the move strip's arrows: 44 by 44 to a tap, drawn as

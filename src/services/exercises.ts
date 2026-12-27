@@ -45,11 +45,11 @@ export const gameScope = (gameId: string) => `g:${gameId}`;
 export const inScope = (cardId: string, scope: string | undefined) => !scope || cardId === scope || cardId.startsWith(`${scope}:`);
 /**
  * Today's block, straight away: carries on the block under way (of any kind), else starts a new one of
- * today's mix. A finished block's summary isn't shown again (`start=1`).
+ * today's mix. A finished block's summary isn't shown again (`start=1`). `asBlock`: not a run, whatever was picked last.
  */
-export const startPuzzlesHref = () => {
+export const startPuzzlesHref = (asBlock = false) => {
   const b = blockInProgress();
-  return b ? blockHref(b) : href('puzzles', { go: 'all', start: '1' });
+  return b ? blockHref(b) : href('puzzles', { go: 'all', start: '1', ...(asBlock ? { as: 'block' } : {}) });
 };
 /** Where a block under way carries on: Win back's own address for its block, your game mistakes' under Games, else its kind's. */
 export const blockHref = (b: Pick<Block, 'mode' | 'scope' | 'then'>) =>

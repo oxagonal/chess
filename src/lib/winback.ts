@@ -192,8 +192,9 @@ export function parLine(games: readonly Pick<GamePoints, 'toWinBack' | 'oppToWin
 
 /** A moment's state, from its spaced card: won back after two cold solves in a row. */
 export type MomentState = 'none' | 'open' | 'once' | 'won';
-export function momentState(card: { streak: number; retired?: boolean } | undefined): MomentState {
-  if (!card) return 'none';
+export function momentState(card: { streak: number; retired?: boolean; letGo?: number } | undefined): MomentState {
+  // (One a clean start let go isn't coming back, and wasn't solved.)
+  if (!card || card.letGo) return 'none';
   if (card.retired || card.streak >= 2) return 'won';
   return card.streak >= 1 ? 'once' : 'open';
 }
@@ -215,7 +216,7 @@ const RANK: Record<MomentState, number> = { none: 0, open: 1, once: 2, won: 3 };
  * A move with both a card to solve and its endgame to play out: won back either way (playing it out takes finding
  * the move first), so what counts is whichever is further along. True when that's the endgame.
  */
-export const endgameAhead = (card: { streak: number; retired?: boolean }, endgame: { streak: number }): boolean => RANK[momentState(endgame)] > RANK[momentState(card)];
+export const endgameAhead = (card: { streak: number; retired?: boolean; letGo?: number }, endgame: { streak: number }): boolean => RANK[momentState(endgame)] > RANK[momentState(card)];
 
 /** A game's points by state: won back, solved once, still to win back (never more than its toWinBack). */
 export function tally(toWinBack: number, slips: readonly { value: number; counts: boolean; state: MomentState }[]): { won: number; once: number; left: number } {

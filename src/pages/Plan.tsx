@@ -26,6 +26,8 @@ import { YourDays } from './PlanDays';
 import { ReviewPicks } from '../components/ReviewPicks';
 import { toReviewTab } from '../components/NextGameToReview';
 import { PICKS_PER_SESSION } from '../lib/gamePicks';
+import { AGAIN_FIRST } from '../lib/tacticCards';
+import { missedWaiting } from '../services/tactics';
 
 type Period = 'today' | 'week' | 'last' | '30d';
 const PERIODS: [Period, string][] = [
@@ -690,9 +692,10 @@ function ReviewedGames({ totals, when }: { totals: PlanTotals; when: string }) {
 }
 
 function NextAction({ third, focus, toReview }: { third: Third; focus: StudyTopic; toReview: string[] }) {
+  const missed = useLiveQuery(missedWaiting, []) ?? 0;
   if (third === 'tactics')
     return (
-      <a className="btn small" href={startPuzzlesHref()}>
+      <a className="btn small" href={startPuzzlesHref(missed > AGAIN_FIRST)}>
         Do puzzles
       </a>
     );

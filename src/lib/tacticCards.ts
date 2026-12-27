@@ -1,14 +1,15 @@
 /**
  * Tactics you missed, brought back to solve again cold — spaced, not shown again right away: re-solving
  * after a delay is what makes it stick (retrieval practice); looking at the solution again only feels
- * like it does. A card comes back after 1 day, then 3, 7 and 30; solved twice in a row within your time
- * per puzzle, it's done; missed again, it starts over at a day. Pure.
+ * like it does. A Lichess puzzle comes back after a day, and one clean solve (within your time per puzzle) and it's
+ * done. A mistake from your game comes back after a day, then 3, and is done solved twice in a row. Missed again,
+ * either starts over at a day. (One solve each, as fewer come back than anyone solves: twice, the pile only grew.) Pure.
  */
 import type { LichessPuzzle } from './puzzle';
 import type { PuzzleAttempt, StoredGame } from './types';
 import type { Color } from './chess';
 import { crucialSwings } from './quickReview';
-import { judge, missedTactics, ONLY_MOVE_GAP, onlyMoveGap, winChanceOf, winFor, withLiveEvals, type Judgement, type Score } from './review';
+import { judge, missedTactics, ONLY_MOVE_GAP, onlyMoveGap, winFor, withLiveEvals, type Judgement, type Score } from './review';
 import { playSan, startPos } from './chess';
 import { tokenizeMoveText } from './pgn';
 import { GOOD_GUESS } from './modelStudy';
@@ -27,8 +28,8 @@ export const MISS_REASONS: { key: MissReason; label: string; tip: string }[] = [
 
 /** Days until a card comes back, by how many times in a row it's been solved. */
 export const REVIEW_DAYS = [1, 3, 7, 30];
-/** Solved this many times in a row (within your time) and a card is done. */
-export const RETIRE_AFTER = 2;
+/** Solved this many times in a row (within your time) and a card is done: a mistake from your game twice, a Lichess puzzle once. */
+export const SOLVES: Record<TacticCard['source'], number> = { game: 2, puzzle: 1 };
 
 const DAY = 86_400_000;
 
@@ -86,8 +87,13 @@ export interface TacticCard {
   due: number;
   createdAt: number;
   lastAt?: number;
-  /** Done: solved RETIRE_AFTER times in a row. */
+  /** Done: solved SOLVES times in a row (or let go, below). Ask `isOpen`: a puzzle solved once before one was enough is done too. */
   retired?: boolean;
+  /**
+   * Let go by a clean start (lib/cleanStart), and when: it doesn't come back, but it wasn't solved either. `retired`
+   * comes with it, so a device on an older version of the app leaves it alone too. Missed again, it's a card again.
+   */
+  letGo?: number;
   modifiedAt?: number;
 }
 
@@ -116,26 +122,56 @@ export function missedCard(puzzle: LichessPuzzle, now: number, had?: TacticCard)
     createdAt: had?.createdAt ?? now,
     lastAt: now,
     retired: undefined,
+    letGo: undefined,
   };
 }
 
 /** A card after you solve it again: `ok` — solved (a soft pass counts) within your time. */
 export function reviewed(card: TacticCard, ok: boolean, now: number): TacticCard {
-  if (!ok) return { ...card, step: 0, streak: 0, due: dueAfter(now, REVIEW_DAYS[0]), lastAt: now };
+  if (!ok) return { ...card, step: 0, streak: 0, due: dueAfter(now, REVIEW_DAYS[0]), lastAt: now, retired: undefined, letGo: undefined };
   const streak = card.streak + 1;
   const step = Math.min(card.step + 1, REVIEW_DAYS.length - 1);
-  return { ...card, streak, step, due: dueAfter(now, REVIEW_DAYS[step]), lastAt: now, retired: streak >= RETIRE_AFTER || undefined };
+  return { ...card, streak, step, due: dueAfter(now, REVIEW_DAYS[step]), lastAt: now, retired: streak >= SOLVES[card.source] || undefined, letGo: undefined };
+}
+
+/** Solved as often as it takes. */
+export const isDone = (c: Pick<TacticCard, 'source' | 'streak' | 'retired' | 'letGo'>) => !c.letGo && (!!c.retired || c.streak >= SOLVES[c.source]);
+/** Still to solve: due now or coming back. */
+export const isOpen = (c: Pick<TacticCard, 'source' | 'streak' | 'retired' | 'letGo'>) => !c.letGo && !isDone(c);
+
+/** What your move in the game cost: the win chance it lost (0–100); undefined for a puzzle, or with nothing to go by. */
+export function cardCost({ game: g }: Pick<TacticCard, 'game'>): number | undefined {
+  return g?.best && g.after ? winFor(g.best, g.you) - winFor(g.after, g.you) : undefined;
 }
 
 /** What your move in the game was (??, ? or ?!), by the win chance it lost. */
-export function cardJudgement({ game: g }: Pick<TacticCard, 'game'>): Judgement | undefined {
-  return g?.best && g.after ? judge((winChanceOf(g.best) - winChanceOf(g.after)) * (g.you === 'white' ? 1 : -1)) : undefined;
+export function cardJudgement(card: Pick<TacticCard, 'game'>): Judgement | undefined {
+  const cost = cardCost(card);
+  return cost === undefined ? undefined : judge(cost);
 }
 
-export const isDueCard = (c: TacticCard, now: number) => !c.retired && c.due <= now;
+export const isDueCard = (c: TacticCard, now: number) => isOpen(c) && c.due <= now;
 
-/** Cards in the order a session takes them: the mistakes you tried to find a better move for in a review and missed first, else as they come. */
-export const inSessionOrder = (cards: readonly TacticCard[]) => [...cards].sort((x, y) => Number(!!y.game?.missed) - Number(!!x.game?.missed));
+/**
+ * Cards in the order a session takes them: your games' mistakes with the costliest first (equally costly, the ones you
+ * tried to find a better move for in the review and missed), else as they come.
+ */
+export const inSessionOrder = (cards: readonly TacticCard[]) =>
+  [...cards].sort((x, y) => (cardCost(y) ?? 0) - (cardCost(x) ?? 0) || Number(!!y.game?.missed) - Number(!!x.game?.missed));
+
+/** While more missed puzzles than this wait, a block is only those: new ones would add to them faster than you solve them. */
+export const AGAIN_FIRST = 30;
+
+/** How many of a block's `size` puzzles are ones you missed, with `due` waiting: every other one, or each while more than AGAIN_FIRST wait. */
+export function againInBlock(due: number, size: number): number {
+  let n = 0;
+  let last = false;
+  for (let i = 0; i < size; i++) {
+    last = due > n && (!last || due - n > AGAIN_FIRST);
+    if (last) n++;
+  }
+  return n;
+}
 
 /** A mistake of yours in a game worth bringing back. */
 export interface GameMistake {
@@ -167,7 +203,7 @@ export const CARD_MIN_LOSS = 10;
 export const ALREADY_LOST = 30;
 
 /** You marked the move ? or ?? yourself: a card whatever the engine says. */
-const marked = (game: StoredGame, ply: number) => !!game.annotations?.[String(ply)]?.glyphs?.some((g) => g === '?' || g === '??');
+export const marked = (game: Pick<StoredGame, 'annotations'>, ply: number) => !!game.annotations?.[String(ply)]?.glyphs?.some((g) => g === '?' || g === '??');
 
 /**
  * Not a mistake worth a card: the engine's own move (a drop in the numbers there is two searches

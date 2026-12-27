@@ -18,8 +18,8 @@ describe('missed puzzles as spaced cards', () => {
     expect(isDueCard(c, noon + 3 * 3600_000)).toBe(false);
     expect(isDueCard(c, startOfDay(noon) + DAY + 1)).toBe(true);
   });
-  it('solved in time: 3 days, then done after two in a row; missed again: back to a day', () => {
-    const c = missedCard(puzzle, noon);
+  it('a mistake from your game solved in time: 3 days, then done after two in a row; missed again: back to a day', () => {
+    const c = { ...missedCard(puzzle, noon), source: 'game' as const };
     const once = reviewed(c, true, noon + DAY);
     expect([once.streak, once.step, once.retired]).toEqual([1, 1, undefined]);
     expect(once.due).toBe(startOfDay(noon + DAY) + REVIEW_DAYS[1] * DAY);

@@ -20,6 +20,7 @@ import { safeMode } from './services/crashGuard';
 import { leftFromToday } from './services/fromToday';
 import { alwaysSmall } from './lib/boardPeek';
 import { applyContrast } from './lib/contrast';
+import { isOpen } from './lib/tacticCards';
 
 export interface PageProps {
   route: Route;
@@ -223,7 +224,7 @@ export function App() {
       // Your plans for pawn structures due for recall (Study's Positional).
       db.structureNotes.where('due').belowOrEqual(now).count(),
     ]);
-    const cards = due.filter((c) => !c.retired);
+    const cards = due.filter(isOpen);
     const endgames = progress.filter((p) => studyEndgameDue(p, now)).length;
     const gameEndgames = progress.filter((p) => gameEndgameDue(p, now)).length;
     return { puzzles: cards.filter((c) => c.source !== 'game').length, mistakes: cards.filter((c) => c.source === 'game').length + gameEndgames, endgames, notes };

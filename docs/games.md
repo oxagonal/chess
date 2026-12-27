@@ -189,13 +189,15 @@ Downloading your games, and reviewing them.
   position already lost, not with under 10 seconds left, at most a point a game. A slip is won back its own way: its
   mistake solved again, cold, twice in a row on different days; at a slip in the endgame, the game's endgame played
   out clean twice in a row (or its card solved twice, if it has one; that drill asks what the result is with best play before each replay, so a separate
-  result question isn't needed); and where there was nothing clear to find (no card to solve), by answering its four
-  questions in the review (a reason tapped answers why it isn't ideal, the words under it optional). The app keeps those rules: what you see is when something comes back.
+  result question isn't needed); and where it has no card to solve (a third mistake, or nothing clear to find), by answering
+  its four questions in the review (a reason tapped answers why it isn't ideal, the words under it optional). The app keeps those rules: what you see is when something comes back.
   **A game's numbers are at the top of its review**, in one line: what's left to win back and the one thing that's
   next for it, with a button to do it: "0.42 to win back · 21...f5 comes back tomorrow to solve again (0 of 2)", or
   "13.Qxh7+ is due to solve again now" (*Solve it*), "the endgame from 31.Kd3 is due to play out" (*Play it out*),
   "answer the questions at 24.Rd1 to win it back" (*Go there*); before the review, which slips come back once you're
-  done; and "0.49 won back" once it all is. Once a game is reviewed, every counted slip is a card to solve again.
+  done ("8.c3 and 12.Nbd2, the costliest of 4, come back to solve again once you're done reviewing"); and "0.49 won
+  back" once it all is. Two mistakes a game come back, the ones that cost most, and any you marked ? or ?? yourself
+  ([tactics.md](tactics.md), "Keeping the pile small").
   Old addresses still work: #/winback opens the Games tab, #/winback/<game> that game's review, and
   #/winback/session Win back (or the Games tab with nothing to solve).
 - **The middlegame by kind of slip** (`src/lib/slipKinds.ts`) — "tactics are the fix" for every point lost in the
@@ -340,8 +342,7 @@ Downloading your games, and reviewing them.
   your move and Stockfish's side by side with what each is worth. The engine's move, or one that gives back less than
   5 points of win chance (as when the mistake is solved again), counts as found: the questions are then about your
   move, with your idea already the answer to *Why is it better?* A miss doesn't hold you up: one gray line names the
-  stronger move, the questions go on as usual (your idea isn't kept, it was about a move that doesn't work), and that
-  mistake comes first when it's due to solve again. If Stockfish doesn't answer, the move stays sealed. One you leave
+  stronger move, the questions go on as usual (your idea isn't kept, it was about a move that doesn't work). If Stockfish doesn't answer, the move stays sealed. One you leave
   sealed waits on that device, and Home says *Adjourned* under Your games. A move played with the review's pane closed
   is an ordinary side line, not a try. Settings → Training → *Find a better move before the questions* turns it off.
   (`src/services/sealedMoves.ts`, `src/components/SealedMove.tsx`)

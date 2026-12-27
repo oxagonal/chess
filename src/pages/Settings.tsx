@@ -191,7 +191,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
                 <input type="checkbox" checked={s.autoAnalyze} onChange={(e) => set({ autoAnalyze: e.target.checked })} />
                 Analyze my new games in the background (to pick the ones worth reviewing)
               </label>
-              <label className="check" title="In a game's review, at each mistake you haven't looked at yet: one try on the board at a better move before its questions (Stockfish's lines wait meanwhile). A miss is fine: the move is shown, and that mistake comes first when it's due to solve again.">
+              <label className="check" title="In a game's review, at each mistake you haven't looked at yet: one try on the board at a better move before its questions (Stockfish's lines wait meanwhile). A miss is fine: the move is shown.">
                 <input type="checkbox" checked={s.findBetterFirst} onChange={(e) => set({ findBetterFirst: e.target.checked })} />
                 Find a better move before the questions (game review)
               </label>

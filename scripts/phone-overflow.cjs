@@ -207,6 +207,8 @@ function views(s) {
     { name: "Win back's end, its Details open", click: '.end-details > summary', expect: '.end-details[open] .miss-card' },
     { name: "a game's endgame played out clean: once more turns ?? into !", end: ['endGameDrill'], expect: '.slip-mark.won' },
     { name: "a mistakes block's end", end: ['endWinback', 'quiet', 'apart'], expect: '.end-details' },
+    { name: 'Tactics: too many to get to, a clean start offered', end: ['bigPile'], expect: '.pz-mode button:text-is("Clean start")' },
+    { name: 'Tactics: a clean start made', click: '.pz-mode button:text-is("Clean start")', expect: '.pz-mode button:text-is("Bring them back")' },
     { name: "an openings review's end", end: ['endTraining', 'again'], expect: '.se-fix' },
   ];
 }

@@ -950,7 +950,8 @@ button.chip:hover:not(:disabled) { background: var(--gray-40); }
 .pz-mode-extra { padding: 0 var(--sp-16) var(--sp-12); margin-top: -6px; }
 /* A kind with nothing due: not a link, just when the next one comes back. */
 .pz-mode.idle .pz-mode-text b { color: var(--muted); }
-.pz-mode.idle:hover { background: none; }
+.pz-mode.idle:hover, .pz-mode.still:hover { background: none; }
+.pz-mode.still button { flex: none; }
 .pz-hero-go { display: flex; gap: var(--sp-8); flex-wrap: wrap; justify-content: flex-end; }
 /* Connecting Lichess: one line, which ✕ puts away. */
 .pz-connect { gap: var(--sp-8); align-items: center; flex-wrap: nowrap; padding-top: var(--sp-8); padding-bottom: var(--sp-8); }

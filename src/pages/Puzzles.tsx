@@ -23,8 +23,9 @@ import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puz
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
-import { BETTER_MOVE_OK_LOSS, cardId, cardJudgement, cardPly, inSessionOrder, isDueCard, missedCard, MISS_REASONS, needsLine, needsReform, putBefore, reformed, reviewed, solutionLines, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
-import { fillSlipLines, judgeAgainstBest, prepareGameCard, prepareGameCards, pruneGameCards, punishingLine, readyGameCard, readyTheirTactic, theirTactic } from '../services/tactics';
+import { AGAIN_FIRST, againInBlock, BETTER_MOVE_OK_LOSS, cardId, cardJudgement, cardPly, inSessionOrder, isDone, isDueCard, isOpen, missedCard, MISS_REASONS, needsLine, needsReform, putBefore, reformed, reviewed, solutionLines, startOfDay, type MissReason, type TacticCard } from '../lib/tacticCards';
+import { cleanStart, lastLetGo, worthACleanStart } from '../lib/cleanStart';
+import { fillSlipLines, judgeAgainstBest, letGoCards, prepareGameCard, prepareGameCards, pruneGameCards, punishingLine, readyGameCard, readyTheirTactic, theirTactic } from '../services/tactics';
 import { revealSlip } from '../lib/slipReveal';
 import { formatEvalShort } from '../lib/review';
 import { momentState } from '../lib/winback';
@@ -171,6 +172,7 @@ export function PuzzleSessionPage({
 /* ---------------------------------------------------------------- the home */
 
 const DAY = 86_400_000;
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** When, in words: "later today", "tomorrow", "on Friday", "on 12 Dec". */
 function whenLabel(t: number, now: number): string {
@@ -182,9 +184,9 @@ function whenLabel(t: number, now: number): string {
 }
 
 /**
- * The puzzles home: today's puzzles in one Start (a block, with the ones you missed first, or a run, as
- * the switch under it says), the puzzles you missed on their own, how your tactics time is going this
- * week, your settings (connecting Lichess among them) and history.
+ * The puzzles home: today's puzzles in one Start (a block, with ones you missed mixed in, or a run, as
+ * the switch under it says; on a block while many you missed wait), the puzzles you missed on their own, a clean
+ * start when more wait than you'll get to, how your tactics time is going this week, your settings (connecting Lichess among them) and history.
  */
 function PuzzleHome() {
   const settings = useSettings();
@@ -206,24 +208,27 @@ function PuzzleHome() {
   const from = weekStart(now);
   const week = useLiveQuery(() => db.activity.where('start').aboveOrEqual(from).toArray(), [from]);
   const openings = useOpeningAngles();
+  // (Run or block, picked on this visit.)
+  const [picked, setPicked] = useState<boolean>();
   if (!cards) return null;
 
   const count = (source: TacticCard['source']) => {
-    const live = cards.filter((c) => c.source === source && !c.retired);
+    const live = cards.filter((c) => c.source === source && isOpen(c));
     const coming = live.filter((c) => c.due > now).map((c) => c.due);
     return {
       due: live.filter((c) => c.due <= now).length,
-      soon: live.filter((c) => c.due > now && c.due <= now + 7 * DAY).length,
       nextAt: coming.length ? Math.min(...coming) : undefined,
     };
   };
   // (Your games' mistakes are on the Games tab now: Tactics is puzzles.)
   const missed = count('puzzle');
   const due = missed.due;
-  const upcoming = cards.filter((c) => c.source === 'puzzle' && !c.retired && c.due > now);
+  const upcoming = cards.filter((c) => c.source === 'puzzle' && isOpen(c) && c.due > now);
   const nextAt = upcoming.length ? Math.min(...upcoming.map((c) => c.due)) : undefined;
   const nextCount = nextAt === undefined ? 0 : upcoming.filter((c) => startOfDay(c.due) === startOfDay(nextAt)).length;
-  const later = (n: number) => (n ? `${n} more this week` : '');
+  // Is the pile going down? The puzzles that came in this week, and those solved clean.
+  const cameIn = cards.filter((c) => c.source === 'puzzle' && c.createdAt >= from).length;
+  const left = cards.filter((c) => c.source === 'puzzle' && isDone(c) && (c.lastAt ?? 0) >= from).length;
   const angle =
     settings.puzzleAngle === 'mix'
       ? 'A healthy mix'
@@ -234,8 +239,14 @@ function PuzzleHome() {
   const spent = (week ?? []).filter((a) => a.third === 'tactics').reduce((t, a) => t + a.ms, 0);
 
   const nextPuzzles = nextAt !== undefined ? `the next ${nextCount === 1 ? 'one comes' : `${nextCount} come`} back ${whenLabel(nextAt, now)}` : '';
-  // A run or a block: one switch, remembered (the puzzle screen reads it from the address as it opens).
-  const run = settings.puzzleRun !== false;
+  // A run or a block: one switch, remembered (the puzzle screen reads it from the address as it opens). While many you
+  // missed wait, it's on a block each time the page opens: a run mixes none of them in.
+  const many = due > AGAIN_FIRST;
+  const run = picked ?? (!many && settings.puzzleRun !== false);
+  const pick = (toRun: boolean) => {
+    setPicked(toRun);
+    void updateSettings({ puzzleRun: toRun });
+  };
   const size = settings.puzzleBlock;
   const strikes = settings.runStrikes === 1 ? 'one miss ends it' : `${settings.runStrikes} misses end it`;
   const title = waiting && b
@@ -246,13 +257,15 @@ function PuzzleHome() {
       ? 'A puzzle run'
       : size === 1
         ? 'One puzzle'
-        : `${size} puzzles`;
+        : `A block of ${size}`;
   const line = waiting
     ? `Your ${b?.run ? 'run' : 'block'} is waiting where you left it.`
     : run
       ? `From easy up, harder with every puzzle; ${strikes}.${due ? ` Your ${due} to solve again wait for a block.` : ''}`
+      : many
+        ? `All puzzles you missed while more than ${AGAIN_FIRST} wait. New ones come back after.`
       : due
-        ? `${Math.min(due, size)} you missed come${Math.min(due, size) === 1 ? 's' : ''} first, then new ones at your level.`
+        ? `${againInBlock(due, size)} you missed, mixed in with new ones at your level.`
         : nextPuzzles
           ? `New ones at your level · ${nextPuzzles}.`
           : 'New ones at your level, then a short break and your misses.';
@@ -269,10 +282,10 @@ function PuzzleHome() {
             {/* (One Start: the kind of session is a choice under it, not another way in.) */}
             {!waiting && (
               <div className="segmented pz-kind" role="group" aria-label="A block or a run">
-                <button className={run ? '' : 'active'} aria-pressed={!run} onClick={() => void updateSettings({ puzzleRun: false })}>
+                <button className={run ? '' : 'active'} aria-pressed={!run} onClick={() => pick(false)}>
                   {size === 1 ? 'Just one' : `Block of ${size}`}
                 </button>
-                <button className={run ? 'active' : ''} aria-pressed={run} onClick={() => void updateSettings({ puzzleRun: true })}>
+                <button className={run ? 'active' : ''} aria-pressed={run} onClick={() => pick(true)}>
                   Run
                 </button>
               </div>
@@ -306,10 +319,13 @@ function PuzzleHome() {
       </div>
 
       <div className="panel pz-modes">
-        <ModeRow href={href('puzzles', { go: 'missed' })} due={missed.due} later={later(missed.soon)} nextAt={missed.nextAt} now={now}>
+        <ModeRow href={href('puzzles', { go: 'missed' })} due={missed.due} nextAt={missed.nextAt} now={now}>
           <b>Puzzles you missed</b>
-          <span className="muted small">Solved again from scratch, after 1, 3, 7 and 30 days, until you get one twice in a row.</span>
+          <span className="muted small">
+            Solve one clean and it's done.{cameIn || left ? ` This week ${cameIn} came in and ${left} left.` : ''}
+          </span>
         </ModeRow>
+        <CleanStartRow cards={cards} now={now} />
       </div>
 
       <details className="panel pz-settings-box">
@@ -330,27 +346,51 @@ function PuzzleHome() {
   );
 }
 
-/** How many of a kind are due now (and how many more this week). */
-function ModeCount({ due, later }: { due: number; later: string }) {
+/**
+ * A clean start (lib/cleanStart), offered while more is due than you'll get to: what it keeps is said before the tap,
+ * and for a week after it the rest can be brought back. It's for your games' mistakes too: one pile to you.
+ */
+function CleanStartRow({ cards, now }: { cards: TacticCard[]; now: number }) {
+  const gone = useMemo(() => lastLetGo(cards, now), [cards, now]);
+  const plan = useMemo(() => (gone.length || !worthACleanStart(cards, now) ? undefined : cleanStart(cards)), [cards, now, gone]);
+  if (gone.length)
+    return (
+      <div className="pz-mode still">
+        <span className="pz-mode-text">
+          <b>You made a clean start</b>
+          <span className="muted small">{plural(gone.length, 'puzzle or mistake', 'puzzles and mistakes')} stopped coming back. Your games still have theirs marked.</span>
+        </span>
+        <button onClick={() => void letGoCards(gone.map((c) => c.id), undefined)}>Bring {gone.length === 1 ? 'it' : 'them'} back</button>
+      </div>
+    );
+  if (!plan?.letGo.length) return null;
+  const games = plan.keep.filter((c) => c.source === 'game').length;
+  const puzzles = plan.keep.length - games;
+  const kept = !puzzles ? 'all from your games' : !games ? 'the puzzles you missed last' : `${games} from your games and ${plural(puzzles, 'puzzle')}`;
   return (
-    <span className="pz-mode-count">
-      {due ? <span className="badge due">{due}</span> : <span className="muted small">none today</span>}
-      {later && <span className="muted small">{later}</span>}
-    </span>
+    <div className="pz-mode still">
+      <span className="pz-mode-text">
+        <b>Too many to get to?</b>
+        <span className="muted small">
+          {plan.keep.length + plan.letGo.length} puzzles and mistakes are still to solve again. Keep the {plan.keep.length} that cost you most ({kept}), and the rest stop coming back. You can undo it for a week.
+        </span>
+      </span>
+      <button onClick={() => void letGoCards(plan.letGo.map((c) => c.id), Date.now())}>Clean start</button>
+    </div>
   );
 }
 
 /**
  * A kind of card to solve again: a link to a block of them while some are due; otherwise not a link
- * (it would only open an empty screen), with when the next one comes back.
+ * (it would only open an empty screen), with when the next one comes back. How many wait is said once, small.
  */
-function ModeRow({ href: to, due, later, nextAt, now, children }: { href: string; due: number; later: string; nextAt?: number; now: number; children: ReactNode }) {
+function ModeRow({ href: to, due, nextAt, now, children }: { href: string; due: number; nextAt?: number; now: number; children: ReactNode }) {
   const text = <span className="pz-mode-text">{children}</span>;
   if (due)
     return (
       <a className="pz-mode" href={to}>
         {text}
-        <ModeCount due={due} later={later} />
+        <span className="pz-mode-count muted small">{due} waiting</span>
       </a>
     );
   return (
@@ -858,7 +898,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
       }
       return;
     }
-    // (The mistakes you tried to find a better move for in a review and missed go first.)
+    // (Your games' mistakes: the costliest first.)
     const left = inSessionOrder(due.filter((c) => !doneCards.current.has(c.id)));
     const card = left[0];
     // Your game mistakes: a block as long as what's due, up to your block size (at least 5: see gameBlockSize),
@@ -872,7 +912,8 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
         : cardsOnly
           ? Math.max(1, Math.min(blockSize, left.length))
           : blockSize;
-    if (card && (cardsOnly || !lastWasCard.current || !queue.length)) {
+    // (While many you missed wait, one after another: new ones would add to them faster than you solve them.)
+    if (card && (cardsOnly || !lastWasCard.current || !queue.length || left.length > AGAIN_FIRST)) {
       // Ready (made ready ahead, while you solved the one before): straight onto the board.
       const ready = readyGameCard(card);
       if (ready) return begin(ready.puzzle, ready, size);
@@ -1051,7 +1092,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
               ? 'Its slips come back spaced out: the line at the top of its review says when.'
               : mode === 'games'
                 ? 'Mistakes from the games you review come back here the next day, then spaced out.'
-                : 'Puzzles you miss come back here the next day, then spaced out.'}
+                : 'Puzzles you miss come back here the next day.'}
           </span>
           <div className="row">
             {/* (Win back: nothing to solve, so on to its next step.) */}
@@ -1647,9 +1688,9 @@ function History({ hideRating, noRatings = false }: { hideRating: boolean; noRat
   const why = MISS_REASONS.map((r) => ({ ...r, n: month.filter((a) => a.reason === r.key).length }))
     .filter((r) => r.n > 0)
     .sort((x, y) => y.n - x.n);
-  const waiting = (cards ?? []).filter((c) => !c.retired);
+  const waiting = (cards ?? []).filter(isOpen);
   const dueNow = waiting.filter((c) => isDueCard(c, Date.now())).length;
-  const doneCount = (cards ?? []).filter((c) => c.retired).length;
+  const doneCount = (cards ?? []).filter(isDone).length;
   const minutes = Math.round(month.reduce((a, x) => a + x.ms, 0) / 60000);
   return (
     <div className="panel col puzzle-history" style={{ gap: 10 }}>
@@ -1676,7 +1717,7 @@ function History({ hideRating, noRatings = false }: { hideRating: boolean; noRat
           {(waiting.length > 0 || doneCount > 0) && (
             <div className="muted">
               Missed puzzles and your games' mistakes coming back: {dueNow} due now, {waiting.length - dueNow} later
-              {doneCount > 0 && ` · ${doneCount} done (solved twice in a row)`}
+              {doneCount > 0 && ` · ${doneCount} done`}
             </div>
           )}
         </div>

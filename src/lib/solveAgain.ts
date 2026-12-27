@@ -96,19 +96,20 @@ const moreThan = (first: string, n: number) => (n > 1 ? `${first} and ${n - 1} m
 
 /**
  * The line at the top of a game's review: what's left to win back in it, and the one thing that's next for it.
- * Not reviewed yet: its slips come back once you're done. Reviewed: a slip due now (solve it), else the game's
+ * Not reviewed yet: which ones come back once you're done (`coming`, lib/comeBack: the two that cost most). Reviewed: a slip due now (solve it), else the game's
  * endgame to play out, else a slip to answer the questions at, else when the next one comes back.
  */
-export function reviewLine(at: { toWinBack: number; reviewed: boolean; slips: readonly LineSlip[]; now: number }): ReviewLine {
+export function reviewLine(at: { toWinBack: number; reviewed: boolean; slips: readonly LineSlip[]; coming?: readonly Pick<LineSlip, 'ply' | 'label'>[]; now: number }): ReviewLine {
   const { slips, now } = at;
   if (!slips.length) return { lead: 'Nothing to win back', text: 'no big slips after the opening' };
   const won = Math.min(at.toWinBack, slips.filter((s) => s.state === 'won').reduce((t, s) => t + s.value, 0));
   const left = Math.max(0, at.toWinBack - won);
-  if (!at.reviewed)
-    return {
-      lead: `${fmtPoints(at.toWinBack)} to win back`,
-      text: `${slips.length === 1 ? `${slips[0].label} comes` : `${and(slips.map((s) => s.label))} come`} back to solve again once you're done reviewing`,
-    };
+  if (!at.reviewed) {
+    const coming = at.coming?.length ? at.coming : slips;
+    const all = new Set([...coming, ...slips].map((s) => s.ply)).size;
+    const names = `${and(coming.map((s) => s.label))}${all > coming.length ? `, the costliest of ${all},` : ''}`;
+    return { lead: `${fmtPoints(at.toWinBack)} to win back`, text: `${names} ${coming.length === 1 ? 'comes' : 'come'} back to solve again once you're done reviewing` };
+  }
   const open = slips.filter((s) => s.state !== 'won');
   if (!open.length || left < 0.005) return { lead: `${fmtPoints(at.toWinBack)} won back`, text: slips.length === 1 ? 'well done' : `all ${slips.length} slips` };
   const lead = `${fmtPoints(left)} to win back${won >= 0.005 ? ` (${fmtPoints(won)} won back)` : ''}`;

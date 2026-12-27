@@ -32,8 +32,8 @@ export async function saveThought(gameId: string, ply: number, patch: Partial<Mo
 }
 
 /**
- * Your one try at a better move at a moment: found or not. A miss also marks the moment's
- * card, if it has one already, to come first when due (a card made later is marked as it's made).
+ * Your one try at a better move at a moment: found or not. A miss also marks the moment's card, if it has one
+ * already, to come before one that cost as much (a card made later is marked as it's made).
  */
 export async function markFound(gameId: string, ply: number, found: boolean) {
   await saveThought(gameId, ply, { found });
@@ -273,7 +273,7 @@ export function ThreeWhys({
         </>
       )}
       {took !== undefined && <span className="muted"> · you took {formatMoveTime(took)}</span>}
-      {!compared && t.found !== undefined && <span className={t.found ? 'good-text' : 'bad-text'}> · {t.found ? 'you found a better move' : 'missed: first in line to solve again'}</span>}
+      {!compared && t.found !== undefined && <span className={t.found ? 'good-text' : 'bad-text'}> · {t.found ? 'you found a better move' : 'missed'}</span>}
       {compared && evals.current && <span className="muted"> · {formatEvalShort(evals.current.played)} after it</span>}
       {!compared && better && (
         <>

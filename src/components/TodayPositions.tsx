@@ -11,7 +11,7 @@ import { parseFen } from 'chessops/fen';
 import { db } from '../db/db';
 import { fenOf, moveNumberPrefix, playSan, posFromFen, startPos } from '../lib/chess';
 import { puzzleStart, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
-import { cardPly, isDueCard, needsReform, reformed, type TacticCard } from '../lib/tacticCards';
+import { cardPly, inSessionOrder, isDueCard, needsReform, reformed, type TacticCard } from '../lib/tacticCards';
 import type { TodayPosition } from '../lib/todayPosition';
 import type { EndgameProgress } from '../lib/endgame';
 import { pickMoments } from '../lib/threeWhys';
@@ -22,12 +22,12 @@ import { MiniBoard } from './MiniBoard';
 /* ------------------------------------------------------------- picking */
 
 /**
- * The first due card of a kind, in the solver's order: the mistakes you tried to find a better move for
- * in a review and missed first, then by when they came due.
+ * The first due card of a kind, in the solver's order: your games' mistakes with the costliest first, then by when
+ * they came due.
  */
 function firstDue(cards: TacticCard[], now: number, games: boolean): TacticCard | undefined {
   const due = cards.filter((c) => isDueCard(c, now) && (c.source === 'game') === games);
-  return due.sort((x, y) => Number(!!y.game?.missed) - Number(!!x.game?.missed) || x.due - y.due || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0))[0];
+  return inSessionOrder(due.sort((x, y) => x.due - y.due || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)))[0];
 }
 
 /** The first of your game mistakes that's due, as the mistakes solver would serve it. */

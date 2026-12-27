@@ -17,8 +17,9 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   for and how to start: Openings has the sample, Games asks for your usernames.
 - **Today** (Home) — today's session: the three thirds of the 1/3 rule as parts with a number of positions and a
   finish line (`src/lib/dayParts.ts`), each capped so a backlog waits for tomorrow instead of making the day long.
-  **Tactics**: a block's worth of puzzles (your block size; "10 puzzles: 3 to solve again, 7 new"), the puzzles you
-  missed that are due first; a run counts its puzzles toward it too. **Your games**: the Games tab's two paths, in
+  **Tactics**: a block's worth of puzzles (your block size; "10 puzzles: 3 to solve again, 7 new"), every other one a
+  puzzle you missed that's due, or all of them while more than 30 wait ("10 puzzles to solve again"); a run counts its
+  puzzles toward it too. **Your games**: the Games tab's two paths, in
   order. *Win back*, one session: the game mistakes that are due (a block's worth at most), then the endgames from
   your games that are due (3 at most); then *Review a game*, the game picked to review (your reviews a day, Settings →
   Training): "5 mistakes, then 2 endgames to solve again, then the game vs X". The row's button says which is next
@@ -85,7 +86,7 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   Something you started and left (a training session, a puzzle block, an endgame drill) turns its third into
   Resume (Win back's block, or an endgame from your games, is Your games' Resume). Each third not done yet shows
   one position on a small board, with what to do there under its line; a tap on either opens it. **Your games**: the
-  first of your game mistakes that's due, as the mistakes solver serves them (the ones you missed in a review
+  first of your game mistakes that's due, as the mistakes solver serves them (the costliest
   first), as Win back puts it: your position before the move, from your side, their move before it marked, and
   "Your move, as in your game" (nothing about what kind of mistake it was); with none due, the first endgame from
   your games that's due ("Play it out: White to win"); once Win back is done, the game to review, at the first of its

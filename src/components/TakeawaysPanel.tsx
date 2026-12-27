@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { addGameCards } from '../services/tactics';
-import { gameMistakes } from '../lib/tacticCards';
+import { isOpen } from '../lib/tacticCards';
+import { toComeBack } from '../lib/comeBack';
 import { updateSettings, useSettings } from '../db/settings';
 import { tagOptions, toggleTag } from '../lib/takeaways';
 import { momentLessons } from '../lib/threeWhys';
@@ -165,12 +166,13 @@ export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: 
 }
 
 /**
- * Your crucial mistakes in this game, as positions to solve again from tomorrow (mixed into your puzzle
- * blocks): how many there are, or a button when they aren't yet (e.g. the computer review came later).
+ * The mistakes of this game that come back to solve again from tomorrow (lib/comeBack: the two that cost most): how many there are, or a button when they aren't yet (e.g. the computer review came later).
  */
 function MistakeCards({ game }: { game: StoredGame }) {
-  const have = useLiveQuery(() => db.tacticCards.where('id').startsWith(`g:${game.id}:`).count(), [game.id]);
-  const possible = gameMistakes(game).length;
+  const cards = useLiveQuery(() => db.tacticCards.where('id').startsWith(`g:${game.id}:`).toArray(), [game.id]);
+  const have = cards?.length;
+  const open = cards?.filter(isOpen).length;
+  const possible = useMemo(() => toComeBack(game, undefined, undefined, false).length, [game]);
   // A reviewed game's mistakes become cards by themselves (Done reviewing does it; a computer review that came
   // later is caught here): asked once, and said plainly if Stockfish couldn't set them up.
   const [adding, setAdding] = useState<'busy' | 'failed'>();
@@ -188,12 +190,13 @@ function MistakeCards({ game }: { game: StoredGame }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [have, possible, game.reviewedAt]);
   if (have === undefined) return null;
+  // (All of them won back, or let go: nothing more comes back.)
   if (have)
-    return (
+    return open ? (
       <span className="muted small mistake-cards" title="In Win back (Games tab, and Today's games part) from the next day, then further apart each time">
-        ↻ {have} of your mistakes here come back to solve again
+        ↻ {open === 1 ? 'One of your mistakes here comes' : `${open} of your mistakes here come`} back to solve again
       </span>
-    );
+    ) : null;
   if (!possible)
     return (
       <span className="muted small mistake-cards">

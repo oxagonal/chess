@@ -1042,7 +1042,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
         <div className="whys col find-first" ref={findCard}>
           {momentHead}
           <div className="small">
-            <b>Find a better move</b> first: play it on the board. It's sealed until you open it next to Stockfish's. One try: a miss comes first when it's due to solve again.
+            <b>Find a better move</b> first: play it on the board. It's sealed until you open it next to Stockfish's. You have one try.
           </div>
           <div className="row small whys-foot">
             <span className="spacer" />

@@ -11,7 +11,7 @@ import type { Color } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
 import type { LichessPuzzle } from '../lib/puzzle';
 import type { BlockAttempt } from '../services/exercises';
-import { missedCard, reviewed, type TacticCard } from '../lib/tacticCards';
+import { isDueCard, missedCard, reviewed, type TacticCard } from '../lib/tacticCards';
 import type { PuzzleAttempt, RepMove, ReviewLogEntry } from '../lib/types';
 import { newProgress, type EndgameProgress } from '../lib/endgame';
 import { playUci, posFromFen, positionsOf } from '../lib/chess';
@@ -361,6 +361,24 @@ export async function endReview(now = Date.now()) {
   return `games/${encodeURIComponent(g.id)}`;
 }
 
+/** More due to solve again than anyone gets to: 45 missed puzzles and 40 of your games' mistakes. */
+export async function bigPile(now = Date.now()) {
+  const cards = await db.tacticCards.toArray();
+  const [mistakes, puzzles] = [cards.filter((c) => c.game), cards.filter((c) => !c.game)];
+  await db.tacticCards.bulkPut([
+    ...Array.from({ length: 40 }, (_, i) => {
+      const c = mistakes[i % mistakes.length];
+      const id = `fx-pile-${i >> 1}`;
+      return { ...c, id: `g:${id}:${20 + 2 * (i % 2)}`, game: { ...c.game!, id }, streak: 0, step: 0, retired: undefined, due: now - DAY };
+    }),
+    ...Array.from({ length: 45 }, (_, i) => {
+      const c = missedCard({ ...puzzles[0].puzzle, puzzle: { ...puzzles[0].puzzle.puzzle, id: `fx-pile-${i}` } }, now - 2 * DAY);
+      return { ...c, due: now - DAY };
+    }),
+  ]);
+  return 'puzzles';
+}
+
 /** One plan due to recall. */
 export async function endRecall(now = Date.now()) {
   const g = (await db.games.toArray()).find((x) => x.userColor === 'white' && x.sans.length > 20)!;
@@ -374,7 +392,7 @@ export async function endDay(now = Date.now()) {
   await endTraining('quiet', now, true);
   await endWinback('quiet', 'end', now);
   await endBlock('quiet', now);
-  for (const c of await db.tacticCards.toArray()) if (!c.retired && c.due <= now) await db.tacticCards.update(c.id, { due: now + 2 * DAY });
+  for (const c of await db.tacticCards.toArray()) if (isDueCard(c, now)) await db.tacticCards.update(c.id, { due: now + 2 * DAY });
   for (const e of await db.endgames.toArray()) if (e.due && e.due <= now) await db.endgames.update(e.id, { due: now + 2 * DAY });
   await endReview(now);
   for (const [third, what, ms] of [['tactics', 'puzzles', 22], ['games', 'mistakes', 12], ['games', 'review', 14], ['study', 'train', 19]] as const)
