@@ -40,7 +40,7 @@ export const HomePage = memo(function HomePage() {
   // (Whether you have any games: counting them all read every game.)
   const anyGames = useLiveQuery(() => anyRows(db.games), []);
   const settings = useSettings();
-  const reviewsToday = useLiveQuery(() => db.reviewLog.where('reviewedAt').aboveOrEqual(startOfToday()).count(), []);
+  const reviewsToday = useLiveQuery(async () => (await db.reviewLog.where('reviewedAt').aboveOrEqual(startOfToday()).toArray()).filter((l) => l.source !== 'game').length, []);
   const coverageCount = useLiveQuery(() => db.coverage.count(), []);
   const puzzleCount = useLiveQuery(() => anyRows(db.puzzleLog), []);
   // The rest of Home waits until Today is on screen: what it reads and works out (each color's lines, your

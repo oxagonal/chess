@@ -69,6 +69,8 @@ export interface AppSettings {
    * review lines stop before a rarer position whose move you haven't learned.
    */
   trainOnlyLikely: boolean;
+  /** A prep move you play right in a game counts as its review (lib/gameCredit). */
+  gamesAsReviews: boolean;
   autoPlayDelayMs: number;
   /** Trainer: go straight to the next line instead of waiting for Continue (still waits after a miss). */
   trainAutoNext: boolean;
@@ -268,6 +270,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   maxIntervalDays: 365,
   // On by default: learn what comes up, and keep the rest as reference (Solon, Studer, Toth).
   trainOnlyLikely: true,
+  gamesAsReviews: true,
   autoPlayDelayMs: 350,
   // On by default: a review of 13 due moves took about a quarter fewer taps (no Continue after a clean
   // line, no replaying moves you've just played). Settings only store what you changed, so this

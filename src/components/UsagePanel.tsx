@@ -24,7 +24,7 @@ export function UsagePanel() {
     // Only what the summary reads: page, time, counts (not a note, nor the game a visit was about).
     return summarizeUsage({
       activity: activity.map(({ third, topic, what, start, ms }) => ({ third, topic, what, start, ms })),
-      reviews: reviews.map(({ reviewedAt, rating }) => ({ reviewedAt, rating })),
+      reviews: reviews.filter((l) => l.source !== 'game').map(({ reviewedAt, rating }) => ({ reviewedAt, rating })),
       puzzles: puzzles.map(({ startedAt, win, review, level }) => ({ startedAt, win, review, level })),
       gamesReviewed,
       now,

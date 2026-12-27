@@ -1,7 +1,7 @@
 import type { RepGraph } from './graph';
 import { chapterOfMoveId, sourcesOf } from './chapters';
 import type { RepMove, ReviewCard } from './types';
-import { State } from './srs';
+import { retrievability, State, type SrsSettings } from './srs';
 
 /**
  * quiz: graded (review) · show: shown then quizzed (learn; in a review, a move you never learned) ·
@@ -241,6 +241,16 @@ export function orderCards(cards: ReviewCard[], graph: RepGraph, probs?: Record<
     if (da !== db) return da - db;
     return a.due - b.due;
   });
+}
+
+/**
+ * A review shorter than what's due (Home's Today) takes the moves worth the most, not the most overdue: how likely
+ * the position is to come up × the chance you've forgotten your move there. A move you're learning again after a miss
+ * counts as forgotten. `reach`: how often each move's position comes up (undefined: not known, so all alike).
+ */
+export function usefulFirst(cards: readonly ReviewCard[], reach: (card: ReviewCard) => number | undefined, now = Date.now(), srs?: SrsSettings): ReviewCard[] {
+  const worth = new Map(cards.map((c) => [c.id, (reach(c) ?? 1) * (c.state === State.Review ? 1 - (retrievability(c, now, srs) ?? 0) : 1)]));
+  return [...cards].sort((a, b) => worth.get(b.id)! - worth.get(a.id)! || a.due - b.due);
 }
 
 /**

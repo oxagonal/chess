@@ -31,6 +31,7 @@ import { mapLine } from '../lib/map';
 import { loadScopeGraph, scopeIdsFor, useChaptersAndSets, type Scope } from '../db/scopes';
 import { coverageFor, learnedTodayCount, loadScopeCounts, metPositions, trainedCards } from '../db/training';
 import { EXTRA_BATCH, startSession } from '../components/SessionButtons';
+import { REVIEW_CAP } from '../lib/dayParts';
 import { SavedText } from '../components/NoteText';
 import { SquareWords } from '../components/SquareWords';
 import { cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
@@ -38,7 +39,7 @@ import { href, navigate, previousHash, replaceHash, scopeHref } from '../router'
 import { compactLine, formatLine, moveNumberPrefix, playUci, posFromFen, startPos, type Color } from '../lib/chess';
 import { sideArrow } from '../lib/lineTrail';
 import type { RepGraph } from '../lib/graph';
-import { asQuiz, metFirst, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, trainsAt, type PlannedStep, type StepKind } from '../lib/trainer';
+import { asQuiz, metFirst, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, trainsAt, usefulFirst, type PlannedStep, type StepKind } from '../lib/trainer';
 import { Builder } from './Repertoire';
 import { computeInsights, movesForLine, movesUnder, weakestAcross, type MoveInsight } from '../lib/insights';
 import { formatInterval, isDue, isNew, Rating, type Grade } from '../lib/srs';
@@ -163,7 +164,7 @@ function SessionLoader({
   under?: string;
   at?: string;
   extra?: number;
-  /** At most this many moves (Home's Today fitted to the time you have): a review's most pressing, or new ones. */
+  /** At most this many moves (the day's share on Home's Today): a review's most useful, or new ones. */
   max?: number;
   /** Drill what you missed: the `t` of the session whose misses to drill. */
   missedFrom?: string;
@@ -301,9 +302,16 @@ function SessionLoader({
         const fromGames = new Set(reps.flatMap((r) => [...(met?.[r.color] ?? [])]));
         finalQueue = metFirst(queue, fromGames).slice(0, max ? Math.min(left, max) : left);
       } else if (mode === 'review' && max && queue.length > max) {
-        // Fitted to Home's Time today: the most overdue, whichever color (the queue is White's, then Black's), then
-        // in the session's own order.
-        const keep = new Set([...queue].sort((a, b) => a.due - b.due).slice(0, max).map((c) => c.id));
+        // The day's share (Home's Today): the most useful of what's due, whichever color (the queue is White's, then
+        // Black's), then in the session's own order. How often each comes up is known once every color has a
+        // coverage run; a position the run doesn't have is rarer than its goal.
+        const covs = new Map(reps.map((r) => [r.color, coverageFor(r, runs)]));
+        const known = [...covs.values()].every((c) => !!c);
+        const reach = (c: ReviewCard) => {
+          const cov = known ? covs.get(c.color) : undefined;
+          return cov && (cov.probs[c.fromKey] ?? cov.threshold / 2);
+        };
+        const keep = new Set(usefulFirst(queue, reach, now, { requestRetention: s.requestRetention, maximumIntervalDays: s.maxIntervalDays }).slice(0, max).map((c) => c.id));
         finalQueue = queue.filter((c) => keep.has(c.id));
       }
       if (!cancelled)
@@ -1630,7 +1638,9 @@ function SessionDone({
   let next: { label: string; go: () => void } | undefined;
   if (counts && ready) {
     const fresh = Math.min(counts.fresh, Math.max(0, settings.newPerDay - learnedToday));
-    if (counts.due) next = { label: `Review ${counts.due} due`, go: () => startSession(repParam, 'review') };
+    // (A pile of them: the most useful, a day's share at a time.)
+    if (counts.due > REVIEW_CAP) next = { label: `Review ${REVIEW_CAP} more`, go: () => startSession(repParam, 'review', undefined, REVIEW_CAP) };
+    else if (counts.due) next = { label: `Review ${counts.due} due`, go: () => startSession(repParam, 'review') };
     else if (fresh) next = { label: `Learn ${fresh} new`, go: () => startSession(repParam, 'learn') };
     // Past today's limit, only right after learning: another batch is what you were doing.
     else if (mode === 'learn' && counts.fresh)

@@ -15,6 +15,7 @@ import { startScreenFit } from './lib/screenFit';
 import { completeLichessLogin } from './services/lichessAuth';
 import { signIn, startAutoSync } from './services/cloudSync';
 import { creditPracticedMoves } from './services/practiceCredit';
+import { startGameCredit } from './services/gameCredit';
 import { startAutoCoverage } from './services/autoCoverage';
 import { startBackgroundReview } from './services/backgroundReview';
 import { startButtonUsage } from './services/buttonUsage';
@@ -62,6 +63,8 @@ if (!safeMode()) {
       void resumePlayerDownloads().catch(() => {});
       // And analyze your recent games, to pick the ones worth reviewing.
       startBackgroundReview();
+      // And count the prep moves you played right in them as reviews.
+      startGameCredit();
     });
 
   // Which buttons you press, and which you never do (Settings → Data → What you use).

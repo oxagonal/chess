@@ -9,7 +9,8 @@ import { db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { COLORS, colorName, useChaptersAndSets } from '../db/scopes';
 import { loadTrainCounts } from '../db/training';
-import { useLearnedToday, useNow } from '../hooks';
+import { useLearnedToday, useNow, useOpeningDose } from '../hooks';
+import { REVIEW_CAP } from '../lib/dayParts';
 import { endgameDue, nextEndgameHref } from '../services/exercises';
 import { builderHref, href, scopeHref } from '../router';
 import { MoreMenu, PageHeader } from '../components/ui';
@@ -23,10 +24,11 @@ export function StudyPage() {
   const settings = useSettings();
   const train = useLiveQuery(() => loadTrainCounts(now), [now]);
   const learnedToday = useLearnedToday();
+  const dose = useOpeningDose(now);
   const endgames = useLiveQuery(() => db.endgames.filter((p) => endgameDue(p, now)).count(), [now]);
   const notes = useLiveQuery(() => db.structureNotes.where('due').belowOrEqual(now).count(), [now]);
   const { chapters } = useChaptersAndSets();
-  if (!train || !chapters || !settings.loaded) return null;
+  if (!train || !chapters || !settings.loaded || !dose) return null;
   const t = String(now);
   const due = train.all.due;
   // New moves within today's limit (as Today and the overview count them).
@@ -39,12 +41,12 @@ export function StudyPage() {
       <div className="study-cards">
         <StudyCard
           id="openings"
-          count={due}
-          status={!chapters.length ? 'No chapters yet' : [due ? `${due} due` : 'Nothing due', fresh ? `${fresh} new to learn` : ''].filter(Boolean).join(' · ')}
+          count={dose.left}
+          status={!chapters.length ? 'No chapters yet' : [!due ? 'Nothing due' : dose.left === due ? `${due} due` : dose.left ? `${dose.left} for today, ${due} due in all` : `Today’s reviews are done, ${due} more due`, fresh ? `${fresh} new to learn` : ''].filter(Boolean).join(' · ')}
           go={
             due ? (
-              <a className="btn" href={href('train', { rep: 'all', mode: 'review', t })}>
-                Review {due}
+              <a className="btn" href={href('train', { rep: 'all', mode: 'review', t, max: String(dose.left || REVIEW_CAP) })}>
+                Review {dose.left || `${Math.min(due, REVIEW_CAP)} more`}
               </a>
             ) : fresh ? (
               <a className="btn primary" href={href('train', { rep: 'all', mode: 'learn', t })}>

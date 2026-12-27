@@ -4,7 +4,7 @@ import { checkWatch, currentWatchHealth, onWatchHealth, type WatchHealth } from 
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from './db/db';
 import { RepGraph } from './lib/graph';
-import { moveGames, type Repertoire, type RepMove, type ReviewCard, type StoredGame } from './lib/types';
+import { moveGames, type Repertoire, type RepMove, type ReviewCard, type ReviewLogEntry, type StoredGame } from './lib/types';
 import { positionFinder } from './lib/mygames';
 import { trainable, unionGraph } from './lib/chapters';
 import { COLORS, colorName } from './db/scopes';
@@ -14,6 +14,8 @@ import { statsProvider } from './services/coverage';
 import type { GameRange } from './lib/gameRange';
 import { chaptersByColor, keepFor, liveCards, liveChapters, liveCollections, liveCoverage, liveMoves, movesByChapter, movesOfChapters, notYet, recentGames } from './db/live';
 import { trainCountsAt, type TrainCounts, type TrainingData } from './db/training';
+import { openingCap, planned } from './lib/dayParts';
+import { todayCaps, useTodayMinutes } from './services/todayTime';
 
 export function useRepertoires(): Repertoire[] | undefined {
   const chapters = liveChapters.use();
@@ -176,6 +178,33 @@ export function useLearnedToday() {
     const logs = await db.reviewLog.where('reviewedAt').aboveOrEqual(startOfToday()).toArray();
     return new Set(logs.filter((l) => l.state === 0).map((l) => l.cardId)).size;
   }, []);
+}
+
+/** Opening moves reviewed in training today, each once (not the ones counted from your games), and the misses. */
+export const reviewedIn = (logs: readonly ReviewLogEntry[]) => {
+  const reviews = logs.filter((l) => l.state !== 0 && l.source !== 'game');
+  return { moves: new Set(reviews.map((l) => l.cardId)).size, missed: reviews.filter((l) => l.rating === 1).length };
+};
+
+export interface OpeningDose {
+  /** Opening moves still to review today: the day's share of what's due, not the whole pile. */
+  left: number;
+  /** Everything that's due. */
+  due: number;
+  /** The share is done, and there's more due. */
+  over: boolean;
+}
+
+/** The day's opening reviews: 40 at most, 20 with another study focus, or what Today fitted to your time. */
+export function useOpeningDose(now: number): OpeningDose | undefined {
+  const settings = useSettings();
+  const due = useTrainCounts(now)?.all.due;
+  useTodayMinutes(); // (another time picked: another share)
+  const today = useLiveQuery(async () => reviewedIn(await db.reviewLog.where('reviewedAt').aboveOrEqual(startOfToday()).toArray()).moves, [now]);
+  if (!settings.loaded || due === undefined || today === undefined) return undefined;
+  const share = planned(today, due, todayCaps()?.reviews ?? openingCap(settings.studyFocus));
+  const left = share.total - share.done;
+  return { left, due, over: !left && due > 0 };
 }
 
 /** Whether a CSS media query matches, kept up to date (e.g. the phone layout: PHONE_QUERY). */

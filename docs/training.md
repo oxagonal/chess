@@ -20,6 +20,22 @@ How your moves are learned and reviewed.
   Hard — so ones you dig for come back sooner. Easy (which FSRS rewards with a much longer interval) is kept for
   moves you play at once — in the first quarter of the time, 2 s at most — that are already in regular reviews
   and that you didn't miss last time; never right after a miss or while a move is still being learned.
+  **Your games count as reviews** (`src/lib/gameCredit.ts`, `src/services/gameCredit.ts`): a move you've learned and
+  play right in a real game, after its last answer, is graded as if you'd reviewed it then: due by the time of the
+  game, a right answer (Good); not due yet, its wait starts again from the game. Moves you're still learning, or
+  learning again after a miss, keep their steps; daily and correspondence games don't count (you can look moves up),
+  and only the first 20 moves of a game are looked at. It runs as the app opens and when games come in, once this
+  device has what your others do; the Openings page says how many it counted this week. A move you forget in a
+  game still comes due only when you say so (*Drill this move now*, or the Games tab's button). Settings →
+  Training turns it off.
+  **A day has a share of what's due**: 40 moves at most, 20 with another study focus, or what fits the time you picked
+  on Today. It takes the most useful first (`usefulFirst` in `src/lib/trainer.ts`): how often the position comes up (from
+  Coverage) times the chance you've forgotten your move there, so a pile of rare moves waits and the ones your next
+  games will ask for don't. The tab counts, Study and the Openings page's *Review* go by the share ("20 to review
+  today, 62 due in all"); a color's or a chapter's own Review still takes everything due there. In a simulation (a made-up
+  repertoire of 1,700 moves learned 40 a day, 6 games a day, memory as FSRS models it), reviewing everything due took 59 moves a day and
+  prep was right in games 95.7% of the time; counting games as reviews and 20 a day, the most useful first, 97.5%; 20
+  a day, the most overdue first, 81.7%.
   By default a session goes straight on to the next line (it still stops after a miss, for your note) and
   asks only your due moves (⚙ Auto-advance, Due only). Which of your moves a review asks is a three-way choice
   in ⚙: **All moves** (every one, from move 1 to the end of the branch), **Skip repeats** (moves you've played
@@ -45,6 +61,6 @@ How your moves are learned and reviewed.
   every session](home-and-plan.md) ("52 moves · 1 missed" on its Details line, the lines with a miss inside; a miss on
   the way to a due move counts too). What it finds to fix is a move missed at least twice in 30 days, by its number
   ("Move 12", so the answer isn't given away) with *Drill it*. **Continue** goes on with today (Home once the day is
-  done); when that leaves the openings, what's next here (Review what's due, else Learn new moves) is beside it.
+  done); when that leaves the openings, what's next here (Review what's due, 40 at a time, else Learn new moves) is beside it.
 
 [← Back to the README](../README.md)

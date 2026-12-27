@@ -11,6 +11,13 @@
 
 /** At most this many opening moves to review in a day's session (about ten minutes). */
 export const REVIEW_CAP = 40;
+/**
+ * With another study focus, this many opening moves a day still, after it (about five minutes): picked by what they're
+ * worth (trainer usefulFirst), and with your games counting as reviews, that keeps what you know while the rest waits.
+ */
+export const UPKEEP_CAP = 20;
+/** The day's opening reviews at most, by study focus. */
+export const openingCap = (focus: string) => (focus === 'endgames' || focus === 'positional' ? UPKEEP_CAP : REVIEW_CAP);
 /** Endgames due, at most this many a day (study's, and your games' endgames in Win back). */
 export const ENDGAME_CAP = 3;
 /** Plans of pawn structures to recall, at most this many a day. */
@@ -31,7 +38,7 @@ export function planned(doneToday: number, left: number, cap = Infinity): Items 
 
 export const finished = (i: Items) => i.total > 0 && i.done >= i.total;
 
-const add = (a: Items, b: Items): Items => ({ done: a.done + b.done, total: a.total + b.total });
+export const add = (a: Items, b: Items): Items => ({ done: a.done + b.done, total: a.total + b.total });
 
 /** Tactics: a block's worth of puzzles (your block size); a run counts its puzzles toward it too. */
 export function tacticsItems(size: number, doneToday: number): Items {
@@ -137,9 +144,10 @@ const GAME_NEEDS = 12;
  * rule), the most overdue first in each (a part's own order: mistakes, then your games' endgames, with the game's
  * review when there's room for it; reviews before new moves),
  * and what one part doesn't need (nothing more due) going to the others. A short day keeps every part, smaller;
- * what isn't done stays due for tomorrow.
+ * what isn't done stays due for tomorrow. `upkeep`: the study focus isn't openings, so study's endgames or plans come
+ * before the opening moves.
  */
-export function fitTo(minutes: number, want: DayWant): DayWant {
+export function fitTo(minutes: number, want: DayWant, upkeep = false): DayWant {
   const per = MINUTES_PER;
   const out: DayWant = { puzzles: 0, mistakes: 0, gameEndgames: 0, games: 0, reviews: 0, learn: 0, endgames: 0, recalls: 0 };
   const fill = (share: number, part: 'tactics' | 'games' | 'study'): number => {
@@ -161,10 +169,14 @@ export function fitTo(minutes: number, want: DayWant): DayWant {
       take('mistakes', per.mistake);
       take('gameEndgames', per.endgame);
     } else {
-      take('reviews', per.review);
-      take('learn', per.learn);
+      const openings = () => {
+        take('reviews', per.review);
+        take('learn', per.learn);
+      };
+      if (!upkeep) openings();
       take('endgames', per.endgame);
       take('recalls', per.recall);
+      if (upkeep) openings();
     }
     return left;
   };

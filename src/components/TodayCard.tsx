@@ -16,7 +16,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { anyRows, db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { loadTrainCounts } from '../db/training';
-import { startOfToday, useLearnedToday, useNow, useTrainCounts } from '../hooks';
+import { reviewedIn, startOfToday, useLearnedToday, useNow, useTrainCounts } from '../hooks';
 import { dayTargets, fmtDuration, gameDurationMs, planTotals, weekStart, weekday, THIRD_LABEL, THIRDS, TOPIC_LABEL } from '../lib/plan';
 import type { Third } from '../lib/types';
 import { href } from '../router';
@@ -25,7 +25,7 @@ import { planText } from '../lib/solveAgain';
 import { currentTrainSession } from '../services/trainSession';
 import { RUN_STRIKES, runCombo } from '../lib/puzzle';
 import type { TodayPosition } from '../lib/todayPosition';
-import { aboutMinutes, ENDGAME_CAP, estimate, finished, fitTo, gamesItems, openingsItems, planned, RECALL_CAP, solveAgainDone, tacticsItems, TIME_CHOICES, weekDays, type Items } from '../lib/dayParts';
+import { aboutMinutes, add, ENDGAME_CAP, estimate, finished, fitTo, gamesItems, openingCap, openingsItems, planned, RECALL_CAP, REVIEW_CAP, solveAgainDone, tacticsItems, TIME_CHOICES, weekDays, type Items } from '../lib/dayParts';
 import { keepGoing, keepTodayCaps, keepTodayFit, setTodayMinutes, todayCaps, todayExtra, useTodayMinutes } from '../services/todayTime';
 import {
   blockHref,
@@ -138,6 +138,8 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
   // The next puzzle from Lichess the Tactics page would serve, if it's already here (not fetched for Home).
   const cached = useCachedPuzzle(boards ? cachedQueue(getBlock(), { angle: settings.puzzleAngle, level: settings.puzzleDifficulty ?? 'normal', run: settings.puzzleRun !== false }) : NO_QUEUE);
   const studyPosition = useStudyPosition(boards);
+  // (With another study focus: the opening moves that come after it.)
+  const openingPosition = useStudyPosition(boards && settings.loaded && openingCap(settings.studyFocus) !== REVIEW_CAP, 'openings');
   const speeds = settings.trainingSpeeds;
   const data = useLiveQuery(async () => {
     const today = startOfToday();
@@ -161,7 +163,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
     for (const g of played) if (g.source !== 'otb' && speeds.includes(g.timeClass)) playing += gameDurationMs(g);
     time.games += playing;
     const tactics = puzzlesToday.filter((a) => !isGameMistake(a));
-    const reviews = logsToday.filter((l) => l.state !== 0);
+    const reviewed = reviewedIn(logsToday);
     return {
       time,
       playing,
@@ -184,8 +186,8 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       puzzles: { n: tactics.length, right: tactics.filter((a) => a.win).length },
       mistakesToday: puzzlesToday.filter(isGameMistake),
       // Opening moves reviewed today (each once), and how many of those reviews were misses.
-      reviewedToday: new Set(reviews.map((l) => l.cardId)).size,
-      missedToday: reviews.filter((l) => l.rating === 1).length,
+      reviewedToday: reviewed.moves,
+      missedToday: reviewed.missed,
     };
   }, [now, speeds.join()]);
   // Positional is offered once there's something to do there: a plan to recall, or a structure your games reach
@@ -202,6 +204,8 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
   // Time today (picked on the card): the day's session fitted to the minutes you have, a third each and the most
   // overdue first (lib/dayParts fitTo). Each part's cap is then what's done plus what fits; the rest stays due.
   const focusKey = settings.studyFocus === 'endgames' || settings.studyFocus === 'positional' ? settings.studyFocus : 'openings';
+  // Studying something else, a few opening moves a day still come after it (the most useful of what's due).
+  const upkeep = focusKey !== 'openings';
   const fit = (() => {
     if (!minutes) return undefined;
     const left = (i: Items) => Math.max(0, i.total - i.done);
@@ -209,7 +213,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
     const m0 = planned(data.mistakesToday.length, data.mistakes, gameBlockSize(settings.puzzleBlock));
     const g0 = planned(data.gameEndgamesToday, data.gameEndgamesDue.length, ENDGAME_CAP);
     const gameLeft = !data.noGames && toReview.length && data.reviewedGames < Math.max(1, settings.gameReviewsPerDay) ? 1 : 0;
-    const o0 = openingsItems({ reviewedToday: data.reviewedToday, due: toTrain.all.due, learnedToday, fresh: toTrain.all.fresh, newPerDay: settings.newPerDay });
+    const o0 = openingsItems({ reviewedToday: data.reviewedToday, due: toTrain.all.due, learnedToday, fresh: toTrain.all.fresh, newPerDay: settings.newPerDay, reviewCap: openingCap(focusKey) });
     const e0 = planned(data.endgamesToday, data.endgamesDue, ENDGAME_CAP);
     const r0 = planned(data.notesToday, data.notesDue, RECALL_CAP);
     // What's done today in each part, whatever the plan was.
@@ -237,7 +241,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
               mistakes: data.mistakes,
               gameEndgames: data.gameEndgamesDue.length,
               games: !data.noGames && toReview.length ? 1 : 0,
-              reviews: focusKey === 'openings' ? toTrain.all.due : 0,
+              reviews: toTrain.all.due,
               learn: focusKey === 'openings' ? left(o0.learn) : 0,
               endgames: focusKey === 'endgames' ? data.endgamesDue : 0,
               recalls: focusKey === 'positional' ? data.notesDue : 0,
@@ -247,11 +251,12 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
               mistakes: left(m0),
               gameEndgames: left(g0),
               games: gameLeft,
-              reviews: focusKey === 'openings' ? left(o0.reviews) : 0,
+              reviews: left(o0.reviews),
               learn: focusKey === 'openings' ? left(o0.learn) : 0,
               endgames: focusKey === 'endgames' ? left(e0) : 0,
               recalls: focusKey === 'positional' ? left(r0) : 0,
             },
+        upkeep,
       );
       // (From what's actually done today, not the plan's share of it: past the plan, a part's count stops at the plan
       // (18 puzzles show as 8 of 8), and a round built on that would already be done.)
@@ -457,13 +462,14 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
   // 3. Study: your study focus first, the other topics to pick from.
   const study = { done: data.time.study, target: targets.study };
   const { due, fresh } = toTrain.all;
-  const oItems = openingsItems({ reviewedToday: data.reviewedToday, due, learnedToday, fresh, newPerDay: settings.newPerDay, reviewCap: fit?.reviewsCap, learnCap: fit?.learnCap });
+  const oItems = openingsItems({ reviewedToday: data.reviewedToday, due, learnedToday, fresh, newPerDay: settings.newPerDay, reviewCap: fit?.reviewsCap ?? openingCap(focusKey), learnCap: fit?.learnCap });
   // New moves only once the reviews are done (a backlog grows otherwise).
   const newLeft = oItems.learn.total - oItems.learn.done;
   const reviewsLeft = oItems.reviews.total - oItems.reviews.done;
   const openingsPlan = [reviewsLeft ? `${plural(reviewsLeft, 'move')} to review` : '', newLeft ? `${newLeft} new` : ''].filter(Boolean).join(', then ');
+  // (A review of the day's share, not of the whole pile; past it, another share of what's still due.)
   const openings: TodayChoice & { what: string; items?: Items; minutes: number } = due
-    ? { label: `Openings · ${due} due`, what: openingsPlan, href: href('train', { rep: 'all', mode: 'review', t, ...(fit ? { max: String(Math.max(1, reviewsLeft)) } : {}) }), items: oItems, minutes: estimate({ review: reviewsLeft, learn: newLeft }) }
+    ? { label: `Openings · ${reviewsLeft ? `${reviewsLeft} due` : `${Math.min(due, REVIEW_CAP)} more`}`, what: openingsPlan, href: href('train', { rep: 'all', mode: 'review', t, max: String(reviewsLeft || REVIEW_CAP) }), items: oItems, minutes: estimate({ review: reviewsLeft, learn: newLeft }) }
     : newLeft
       ? { label: `Openings · ${newLeft} new`, what: openingsPlan, href: href('train', { rep: 'all', mode: 'learn', t, ...(fit ? { max: String(newLeft) } : {}) }), items: oItems, minutes: estimate({ learn: newLeft }) }
       : { label: 'Openings', what: 'your repertoire', href: href('repertoire'), items: oItems.total ? oItems : undefined, minutes: 0 };
@@ -477,12 +483,19 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
     : { label: 'Positional', what: 'your structures', href: href('positional'), minutes: 0 };
   const topics = { openings, endgames, positional };
   const focus = settings.studyFocus in topics ? (settings.studyFocus as keyof typeof topics) : 'openings';
-  const main = topics[focus];
   // (Measured by its positions while there are some to count, else by its share of time.)
-  const sItems = main.items;
-  const studyDone = doneBy(sItems, study);
-  const studyLeft = sItems ? main.minutes : Math.max(0, Math.round((study.target - study.done) / 60_000));
-  const others = (Object.keys(topics) as (keyof typeof topics)[]).filter((k) => k !== focus && (k !== 'positional' || positionalReady)).map((k) => topics[k]);
+  const focusDone = doneBy(topics[focus].items, study);
+  // The opening moves after another focus: part of the row's count, and what it's about once the focus is done.
+  const also = upkeep && oItems.reviews.total ? oItems.reviews : undefined;
+  const alsoLeft = also ? also.total - also.done : 0;
+  const onOpenings = focusDone && alsoLeft > 0;
+  const main = onOpenings ? { ...openings, what: `${plural(alsoLeft, 'move')} to review` } : topics[focus];
+  const topic = onOpenings ? 'openings' : focus;
+  const sItems = also && (topics[focus].items || focusDone) ? add(topics[focus].items ?? { done: 0, total: 0 }, also) : topics[focus].items;
+  const studyDone = focusDone && !alsoLeft;
+  const studyWhat = alsoLeft && !onOpenings ? `${main.what}, then ${plural(alsoLeft, 'opening move')}` : main.what;
+  const studyLeft = onOpenings ? estimate({ review: alsoLeft }) : (topics[focus].items ? main.minutes : Math.max(0, Math.round((study.target - study.done) / 60_000))) + estimate({ review: alsoLeft });
+  const others = (Object.keys(topics) as (keyof typeof topics)[]).filter((k) => k !== topic && (k !== 'positional' || positionalReady)).map((k) => topics[k]);
   const session = currentTrainSession();
   // (An endgame from your games left half played is your games' Resume.)
   const playing = drill && !drill.over && !gameDrill ? drill : undefined;
@@ -506,22 +519,23 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
     });
   } else if (sItems || study.target > 0 || study.done > 0) {
     const doneLine =
-      focus === 'openings' && (data.reviewedToday || learnedToday)
-        ? [data.reviewedToday ? `${plural(data.reviewedToday, 'move')} reviewed${data.missedToday ? ` · ${data.missedToday} missed` : ''}` : '', learnedToday ? `${learnedToday} new learned` : ''].filter(Boolean).join(', ')
-        : focus === 'endgames' && data.endgamesToday
-          ? `${plural(data.endgamesToday, 'endgame')} played`
-          : focus === 'positional' && data.notesToday
-            ? `${plural(data.notesToday, 'plan')} recalled`
-            : 'Today’s share is in';
+      [
+        focus === 'endgames' && data.endgamesToday ? `${plural(data.endgamesToday, 'endgame')} played` : '',
+        focus === 'positional' && data.notesToday ? `${plural(data.notesToday, 'plan')} recalled` : '',
+        data.reviewedToday ? `${plural(data.reviewedToday, upkeep ? 'opening move' : 'move')} reviewed${data.missedToday ? ` · ${data.missedToday} missed` : ''}` : '',
+        focus === 'openings' && learnedToday ? `${learnedToday} new learned` : '',
+      ]
+        .filter(Boolean)
+        .join(', ') || 'Today’s share is in';
     steps.push({
       id: 'study',
       title: 'Study',
-      detail: studyDone ? doneLine : sItems?.done ? `${TOPIC_LABEL[focus]}: ${sItems.done} of ${sItems.total} done · ${main.what}` : `${TOPIC_LABEL[focus]}: ${main.what}`,
+      detail: studyDone ? doneLine : sItems?.done ? `${TOPIC_LABEL[topic]}: ${sItems.done} of ${sItems.total} done · ${studyWhat}` : `${TOPIC_LABEL[topic]}: ${studyWhat}`,
       time: study,
       items: sItems,
       minutesLeft: studyDone ? 0 : studyLeft,
       action: studyDone ? 'More' : main.label.split(' · ')[0],
-      next: `${TOPIC_LABEL[focus]}: ${main.what}`,
+      next: `${TOPIC_LABEL[topic]}: ${studyWhat}`,
       href: main.href,
       choices: studyDone
         ? [
@@ -531,7 +545,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
           ]
         : others.map(({ label, href: to }) => ({ label, href: to })),
       done: studyDone,
-      position: studyDone ? undefined : (studyPosition ?? undefined),
+      position: studyDone ? undefined : ((onOpenings ? openingPosition : studyPosition) ?? undefined),
     });
   }
 
@@ -591,15 +605,16 @@ function headLine(steps: TodayStep[]): string {
 /** Tomorrow's work, in a line, once today's is done: what comes due to solve again and to review. */
 function useTomorrow(on: boolean): string | undefined {
   const now = useNow(60_000);
+  const focus = useSettings().studyFocus;
   return useLiveQuery(async () => {
     if (!on) return undefined;
     const end = startOfToday() + 2 * 86_400_000;
     const [due, train] = await Promise.all([db.tacticCards.where('due').below(end).toArray(), loadTrainCounts(end - 1)]);
     const cards = due.filter((c) => !c.retired).length;
-    const parts = [cards ? `${cards} to solve again` : '', train.all.due ? `${plural(train.all.due, 'opening move')} due` : ''].filter(Boolean);
+    const parts = [cards ? `${cards} to solve again` : '', train.all.due ? `${plural(Math.min(train.all.due, openingCap(focus)), 'opening move')} to review` : ''].filter(Boolean);
     return parts.length ? `Tomorrow: ${parts.join(', ')}` : 'Nothing comes due tomorrow';
-    // (Today's misses come back from tomorrow, so they're in it.)
-  }, [on, now]);
+    // (Today's misses come back from tomorrow, so they're in it. Opening moves: the day's share of what's due.)
+  }, [on, now, focus]);
 }
 
 /** A row's board: its position, one tap to work on it; a done row's last one, dimmed and checked; else an empty board. */

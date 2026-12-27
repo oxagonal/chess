@@ -14,6 +14,7 @@ import { useNow } from '../hooks';
 import { behind, behindTargets, dayTargets, fmtDuration, gameDurationMs, minutesADay, periodBounds, planTotals, SPEEDS, THIRD_LABEL, THIRDS, tooMuchOpenings, TOPIC_LABEL, weekCatchUp, weekStart, weekday, type PlanTotals } from '../lib/plan';
 import type { Activity, StoredGame, StudyTopic, Third } from '../lib/types';
 import { focusFromTags } from '../lib/takeaways';
+import { UPKEEP_CAP } from '../lib/dayParts';
 import { logActivity } from '../services/activity';
 import { href } from '../router';
 import { PageHeader } from '../components/ui';
@@ -226,6 +227,7 @@ function YourPlan({ activities, games, now, next }: { activities: Activity[]; ga
                 </button>
               ))}
             </div>
+            {s.studyFocus !== 'openings' && <span className="muted small">Openings still get {UPKEEP_CAP} moves a day after it, the most useful first.</span>}
           </div>
           <div className="col" style={{ gap: 6 }}>
             <span className="kicker">Games that count as training</span>

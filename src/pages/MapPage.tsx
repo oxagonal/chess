@@ -20,6 +20,7 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { PracticeCreditNote } from '../components/PracticeCreditNote';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/db';
 import type { PageProps } from '../App';
 import { ALL_SCOPE, colorName, colorsWithChapters, scopeOf, useChaptersAndSets, type Scope } from '../db/scopes';
 import { updateSettings, useSettings } from '../db/settings';
@@ -32,7 +33,7 @@ import { ColorHead, Empty } from '../components/ui';
 import { HowCounted } from '../components/HowCounted';
 import { TodayResume } from '../components/TodayResume';
 import { choosePhoneTab } from '../components/PhoneStudio';
-import { PHONE_QUERY, useMediaQuery, useNow } from '../hooks';
+import { PHONE_QUERY, useMediaQuery, useNow, useOpeningDose } from '../hooks';
 import { chapterParts, chapterPosition, holeChapter, sourcesOf } from '../lib/chapters';
 import { lineEnds, needsPlan, type PlanRef } from '../lib/plans';
 import { setPlanStill } from '../db/repertoire';
@@ -349,6 +350,9 @@ function MapTraining({ children }: { children: (t: Training) => ReactNode }) {
 function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolean }) {
   const settings = useSettings();
   const all = train.countsOf('all');
+  const dose = useOpeningDose(train.now);
+  // The moves you played right in this week's games, counted as reviewed (services/gameCredit).
+  const fromGames = useLiveQuery(async () => (await db.reviewLog.where('reviewedAt').above(train.now - 7 * 86_400_000).toArray()).filter((l) => l.source === 'game' && l.rating > 1).length, [train.now]);
   return (
     <div className="panel col today" style={{ gap: 8 }}>
       {/* A session left part-way, to pick up again (when there is one). */}
@@ -358,9 +362,9 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
       <div className="row">
         <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
           <b>
-            {all ? (
+            {all && dose ? (
               <>
-                {all.due} due · {Math.min(train.newLeft, all.fresh)} new of {settings.newPerDay} a day
+                {dose.left < all.due ? (dose.left ? `${dose.left} to review today, ${all.due} due in all` : `Today’s reviews are done, ${all.due} more due`) : `${all.due} due`} · {Math.min(train.newLeft, all.fresh)} new of {settings.newPerDay} a day
               </>
             ) : (
               '…'
@@ -370,8 +374,9 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
             {bothColors ? 'All your chapters, both colors' : 'All your chapters'} · in today's session ·{' '}
             <a href={href('')}>Today ›</a>
           </span>
+          {!!fromGames && <span className="muted small">{fromGames === 1 ? '1 move' : `${fromGames} moves`} played right in your games this week, counted as reviewed</span>}
         </div>
-        {all && <SessionButtons rep="all" due={all.due} fresh={Math.min(all.fresh, train.newLeft)} unlearned={all.fresh} />}
+        {all && dose && <SessionButtons rep="all" due={all.due} dose={dose.left} fresh={Math.min(all.fresh, train.newLeft)} unlearned={all.fresh} />}
       </div>
       {all && train.backlog && all.fresh > 0 && <div className="backlog-note small">Over {BACKLOG} reviews are waiting: catch up on them before learning new moves.</div>}
       <details className="how-it-works small">
@@ -387,7 +392,9 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
           <b>Learn</b> shows you new moves line by line, then has you replay them from memory; moves you already know are played for you.
           Moves from positions you've reached in your own games (in your games range) come first.{' '}
           <b>Review</b> quizzes moves that are due: you play the whole line from move 1 to the end of the branch, so you meet them as they
-          arise in a game, and a move on the way you haven't learned yet is taught right there. <b>Drill</b> (on a chapter's row, or your
+          arise in a game, and a move on the way you haven't learned yet is taught right there. A day has a share of what's due (40 moves, 20
+          when your study focus is something else), the most useful first: how often the position comes up, and how likely you are to have
+          forgotten your move. A prep move you play right in a real game counts as its review (Settings → Training). <b>Drill</b> (on a chapter's row, or your
           weakest moves) practices whenever you like. Scheduling uses FSRS; the answer timer (⚙ in a session) makes slow answers Hard and
           instant ones on well-known moves Easy. When more than {BACKLOG} moves are due, Learn waits until you've caught up: a few
           minutes of reviews a day keeps what you know, and new moves on top of a pile only make it bigger.{' '}

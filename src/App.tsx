@@ -5,7 +5,7 @@ import { db } from './db/db';
 import { gameEndgameDue, studyEndgameDue } from './services/exercises';
 import { currentTrainSession } from './services/trainSession';
 import { setDueBadge } from './services/appBadge';
-import { useNow, useTrainCounts, useWatchCheck } from './hooks';
+import { useNow, useOpeningDose, useWatchCheck } from './hooks';
 import { useSettings } from './db/settings';
 import { useRoute, href, scopeHref, type Route } from './router';
 import { HomePage } from './pages/Home';
@@ -208,8 +208,8 @@ export function App() {
   }, [loaded, highContrast]);
   // Settings → Board → Moves you point at: on the page's board, or a small one.
   useEffect(() => alwaysSmall(smallPreview), [smallPreview]);
-  // What a review would actually have — not a due card of a move you've taken out of training.
-  const due = useTrainCounts(now)?.all.due;
+  // The opening moves left of today's share (not the whole pile, nor a due card of a move you've taken out of training).
+  const due = useOpeningDose(now)?.left;
   // Due today, by where it is: missed puzzles (Tactics), your games' mistakes and endgames (Games: Win back),
   // endgame drills (Study's Endgames; reviews, `due`, are Study's Openings).
   const counts = useLiveQuery(async () => {

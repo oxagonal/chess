@@ -165,12 +165,12 @@ function todayOf({ go, ...pick }: StudyPick): TodayPosition {
   return { ...pick, href: hrefOf(go), ...(go.to === 'builder' ? { onClick: () => choosePhoneTab('builder', 'explorer') } : {}) };
 }
 
-/** `on`: false where only Today's counts are wanted (an exercise's top bar): nothing is read. */
-export function useStudyPosition(on = true): TodayPosition | null | undefined {
+/** `on`: false where only Today's counts are wanted (an exercise's top bar): nothing is read. `topic`: not your study focus but this one. */
+export function useStudyPosition(on = true, topic?: 'openings'): TodayPosition | null | undefined {
   const settings = useSettings();
   // Asked again each minute (what's come due), and whenever what's read changes: as of then.
   const tick = useNow(60_000);
-  const focus = settings.loaded && on ? studyFocusOf(settings.studyFocus) : undefined;
+  const focus = settings.loaded && on ? (topic ?? studyFocusOf(settings.studyFocus)) : undefined;
   const opening = useOpeningPick(focus === 'openings', tick);
   const endgame = useLiveQuery(async () => (focus === 'endgames' ? (endgamePick(await endgameRows(), ENDGAME_DRILLS, Date.now()) ?? null) : null), [focus, tick]);
   const note = useLiveQuery(() => (focus === 'positional' ? notePickDue(Date.now()) : null), [focus, tick]);

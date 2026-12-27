@@ -20,6 +20,9 @@ their words if short) in the same commit as the change. A question they haven't 
   `primary` is drawn plain unless it's marked `next-step`.
 - **No engine line plays by itself after an answer** ("i don't learn anything when a engine line passes over really
   fast"): the board stays where they answered, the line is named in words and stepped through with →.
+- **Counts show the day's share, not the pile** ("i feel like i can't switch off openings … because there are so many to
+  review every day"): a badge or a button that says 200 makes the day feel lost before it starts. The whole pile is
+  said once, small, where they manage it.
 - **One next button at an end, not two** (a review, an endgame drill): where they came from picks it (`src/lib/endNext.ts`).
   From Today, what's next today; from their games or the list, the next one. Picked over a green and a gray one side by side.
 - **A small control gets a bigger reach, not a bigger look** ("A" for the move strip's arrows: 44 by 44 to a tap, drawn as

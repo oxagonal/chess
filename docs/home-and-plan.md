@@ -24,7 +24,10 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   Training): "5 mistakes, then 2 endgames to solve again, then the game vs X". The row's button says which is next
   (*Win back*, then *Review a game*), and its "or" the other one. **Study**: your study focus, the opening moves
   due (40 at most), then today's new moves (none while more than 60 are due), or the endgames due (3 at most; the
-  classics and your own positions: those from your games are your games' part) or the plans to recall (5 at most). A part's size is
+  classics and your own positions: those from your games are your games' part) or the plans to recall (5 at most).
+  With a study focus other than openings, up to 20 opening moves a day come after it ("3 endgames due, then 20 opening
+  moves"), so openings can take a back seat without being forgotten. Either way the review is only the day's share, not
+  the whole pile, and takes the most useful moves first ([training](training.md)). A part's size is
   what's done today plus what's left, so it holds still as you go. A part with nothing to count (nothing due, nothing
   new) is measured by its share of today's planned time instead, as the plan does: your week plan's slots for today,
   else a seventh of your weekly hours, a third each. The time is recorded either way, for the Plan tab and the week's
@@ -36,8 +39,8 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   (mistakes, then your games' endgames, before the game; reviews before new moves), and what one part doesn't need going to the parts that
   still have something to do. So a short day keeps every part, smaller ("5 puzzles", "6 moves"), and the game's
   review waits for a day with room for it (about 12 minutes of the games' share). The parts open at that size: a
-  block of that many puzzles or mistakes, a review or Learn of that many moves (the most overdue, whichever
-  color); what isn't done stays due. The fit is worked out once, when you pick the time, and kept for the day
+  block of that many puzzles or mistakes, a review or Learn of that many moves (the most useful, whichever
+  color); with another study focus, study's time goes to it before the opening moves; what isn't done stays due. The fit is worked out once, when you pick the time, and kept for the day
   (`src/services/todayTime.ts`): finishing a part doesn't make room for more of it. Picking again fits what's left
   to the new time.
   Each third is a row: its position on a board (about a third of a phone's width), then its title, how far along it
@@ -54,7 +57,7 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   the day), with what was done ("10 puzzles · 9 right", "9 of 10 solved again, 1 endgame played, 1 game reviewed", "7 moves reviewed")
   and *More puzzles*, *Another game* or the study topics as its "or" (a block or session still open is there to carry
   on with). With everything done, the card says so, what comes due tomorrow ("Tomorrow: 6 to solve again, 14 opening
-  moves due") and that a day off doesn't reset anything. Done before your daily goal (the plan's minutes for today),
+  moves to review", the day's share of them) and that a day off doesn't reset anything. Done before your daily goal (the plan's minutes for today),
   it offers **Keep going: N min** (the minutes left of the goal): one tap and the card fits another round of the
   three parts to those minutes, out of everything still due (mistakes, opening moves, endgames, new puzzles) rather
   than the day's plan, and opens its first part (with Win back already done today, your games' part is another
@@ -97,9 +100,9 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
 - **This week** (Home, under Today) — the days you trained this week as seven squares (today outlined; "4 of 7
   days"), and the week's time split between tactics, your games and study as one bar against the 1/3 rule, with the
   week's time against your weekly hours and the Plan tab for the detail (its per-third targets are unchanged).
-- **The counts in the tab bar** — by default one count on Home: everything due today together (opening moves, missed
-  puzzles, your game mistakes, endgames, plans). Settings → Training puts them back on each tab (Study, Tactics,
-  Games) or turns them off. The browser tab's title and the home-screen icon keep their own count.
+- **The counts in the tab bar** — by default one count on Home: everything due today together (what's left of the day's
+  share of opening moves, missed puzzles, your game mistakes, endgames, plans). Settings → Training puts them back on each tab (Study, Tactics,
+  Games) or turns them off. The browser tab's title and the home-screen icon keep their own count (the opening moves left today).
 - **Come back to** (Home, over Your openings, once there's something in it): the positions whose board corner you folded
   in the builder or a game review ([the board](board-and-phone.md)), the newest first, each with its board, the move it
   comes after and its chapter (or the game's opening). One tap opens it where it was: the builder on that line, or the

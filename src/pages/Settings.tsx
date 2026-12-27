@@ -234,6 +234,10 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
               <input type="checkbox" checked={s.trainOnlyLikely} onChange={(e) => set({ trainOnlyLikely: e.target.checked })} />
               Only learn new moves in positions as common as my coverage goal (moves I've learned keep coming up; rarer ones stay in my file, untrained)
             </label>
+            <label className="check" title="A move of your openings you've learned, played right in a game since you last reviewed it, counts as a right answer at the time of the game. Daily and correspondence games don't count.">
+              <input type="checkbox" checked={s.gamesAsReviews} onChange={(e) => set({ gamesAsReviews: e.target.checked })} />
+              Opening moves I play right in my games count as reviewed
+            </label>
             <label className="field">
               <span>Counts of what's due in the tab bar</span>
               <select value={s.tabBadges} onChange={(e) => set({ tabBadges: e.target.value as AppSettings['tabBadges'] })}>

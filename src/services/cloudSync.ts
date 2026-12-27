@@ -433,6 +433,13 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
   return running;
 }
 
+/** Whether this device has what the others do, syncing first (true when it doesn't sync): for jobs that write by themselves. */
+export async function upToDate(): Promise<boolean> {
+  if (!config) return true;
+  await runSync();
+  return status.state === 'idle';
+}
+
 /** Sync if this device has unsynced changes or another device synced since. */
 async function checkRemote() {
   if (!config || running) return;

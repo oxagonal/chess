@@ -56,4 +56,11 @@ describe('a day fitted to the time you have', () => {
     // Nothing is ever more than what's due.
     expect(fitTo(60, { ...none, puzzles: 3, reviews: 10 })).toEqual({ ...none, puzzles: 3, reviews: 10 });
   });
+
+  it('with another study focus, its endgames or plans come before the opening moves', () => {
+    const want: DayWant = { ...full, puzzles: 100, mistakes: 100, reviews: 20, learn: 0, endgames: 3 };
+    // Five minutes of study: one endgame, then the opening moves that fit.
+    expect(fitTo(15, want, true)).toMatchObject({ endgames: 1, reviews: 8 });
+    expect(fitTo(15, want)).toMatchObject({ endgames: 0, reviews: 20 });
+  });
 });
