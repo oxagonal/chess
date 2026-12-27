@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { playSan, startPos, START_KEY } from '../lib/chess';
-import { addVideos, countAt, hashKey, movesNext, openPack, openThumbs, packThumbs, packVideos, PACK_VIDEOS, readVideo, staysOf, unpackVideos, videosAt, type Pack, type PackedVideo, type ProgramVideo } from '../lib/videoList';
+import { playSan, posFromFen, startPos, START_KEY } from '../lib/chess';
+import { endgameKind, endgameKindName } from '../lib/endgameKind';
+import { structureKey } from '../lib/structureKey';
+import { addVideos, countAt, hashKey, kindAt, kindsOf, movesNext, openPack, openThumbs, packThumbs, packVideos, PACK_VIDEOS, readVideo, staysOf, unpackVideos, videosAt, videosLike, type Pack, type PackedVideo, type ProgramVideo } from '../lib/videoList';
 import { AccountTransport, accountSignIn } from '../services/account';
 import { clearVideoList, deleteVideoList, openVideoListDb, PROGRAM, readProgram, syncVideoList, thumbOf, type VideoListDB } from '../services/videoList';
 import { fakeServer } from './fixtures/accountServer';
@@ -52,6 +54,50 @@ describe('a video’s positions', () => {
     const far = keyAfter('d4 d5 c4 e6 Nc3 Nf6');
     const stays = staysOf({ seconds: 50, steps: [[0, START_KEY, 'start'], [5, e4[0], 'position'], [15, far, 'position']] });
     expect(stays.map((s) => s.next)).toEqual(['e4', undefined, undefined]);
+  });
+});
+
+describe('kinds: the same pawns, the same endgame', () => {
+  const kind = (fen: string) => endgameKind(posFromFen(fen)!);
+  it('an endgame is named by its pieces, whichever side has them; none with more pieces or bare kings', () => {
+    expect(kind('8/1k6/8/1p6/3N4/2K5/8/8 w - -')).toBe('E N-');
+    expect(kind('8/8/2k5/3n4/1P6/1K6/8/8 b - -')).toBe('E N-');
+    expect(kind('8/5p2/2k5/8/8/2K5/5P2/8 w - -')).toBe('E -');
+    expect(kind('8/5p2/2k5/3n4/8/1K2B3/5P2/8 w - -')).toBe('E B-N');
+    expect(kind('8/8/2k5/8/8/2K5/8/8 w - -')).toBeUndefined();
+    expect(kind(START_KEY)).toBeUndefined();
+    expect(['E N-', 'E -', 'E R-R', 'E B-N', 'E BN-', 'E RR-Q'].map(endgameKindName)).toEqual([
+      'A knight against pawns', 'Pawn endings', 'Rook endings', 'A bishop against a knight', 'A bishop and a knight against a king', 'Two rooks against a queen',
+    ]);
+  });
+
+  const CARLSBAD = 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 c6';
+  it('finds the videos with the same pawns by another way there, the closest first, and not a structure only passed through', () => {
+    const packs = packsOf([
+      readVideo(video('aaaaaaaaaaa', `${CARLSBAD} Bd3 O-O`, {}, 0, 30)),
+      readVideo(video('bbbbbbbbbbb', 'd4 Nf6 c4 e6 Nf3 d5 cxd5 exd5 Nc3 c6 Bf4 Bf5 e3 Be7 h3 h6', {}, 0, 30)),
+      readVideo(video('ccccccccccc', `${CARLSBAD} Bd3 O-O`, {}, 0, 2)),
+      readVideo(video('ddddddddddd', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6', {}, 0, 30)),
+    ]);
+    const at = kindAt(keyAfter(CARLSBAD), 12)!;
+    expect(at).toBe(structureKey(posFromFen(keyAfter(CARLSBAD))!));
+    expect(videosLike(packs, at).map((h) => h.video.id).sort()).toEqual(['aaaaaaaaaaa', 'bbbbbbbbbbb']);
+    expect(videosLike(packs, at)[0].distance).toBe(0);
+    // (The opening's first moves share their pawns with everything.)
+    expect(kindAt(keyAfter('d4 d5'), 2)).toBeUndefined();
+  });
+
+  it('a list from before kinds still opens, and the same reading brings them', () => {
+    const v = readVideo(video('aaaaaaaaaaa', CARLSBAD, {}, 0, 30));
+    const { kinds, ...old } = v;
+    const packs = packsOf([old]);
+    expect(packs[0].kinds).toEqual([undefined]);
+    expect(unpackVideos(packs[0])[0].kinds).toBeUndefined();
+    packsOf([v], packs);
+    expect(packs[0].kinds[0]).toEqual(kinds);
+    expect(kindsOf(video('aaaaaaaaaaa', CARLSBAD, {}, 0, 30))).toEqual(kinds);
+    // (And one without them doesn't take them away.)
+    expect(addVideos(packs, [old]).size).toBe(0);
   });
 });
 

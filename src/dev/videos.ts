@@ -7,7 +7,7 @@ import { makeBoardFen } from 'chessops/fen';
 import type { Position } from 'chessops/chess';
 import { keyOf, moveNumberPrefix, playSan, posFromFen } from '../lib/chess';
 import type { ProgramVideo } from '../lib/videoList';
-import { lessonOf, made as series } from './lessons';
+import { lessonOf, made as series, others } from './lessons';
 import { OPENINGS, positionsOf, REPERTOIRE_LINES, rng } from './fixtures';
 
 const CHANNELS = ['Sample Chess Channel', 'Example Chess Coach', 'A Made-up Club'];
@@ -108,7 +108,7 @@ const LESSONS_READ = 1_790_000_000;
 
 export async function videoProgram(url: URL): Promise<Response> {
   if (url.pathname === '/v1/series')
-    return Response.json({ series: series.map((s) => ({ id: s.id, name: s.name, videos: s.videos.map(({ id, title, seconds, state }) => ({ id, title, seconds, state, read: state === 'read' ? LESSONS_READ : null })) })) });
+    return Response.json({ series: series.map((s) => ({ id: s.id, name: s.name, videos: s.videos.map(({ id, title, seconds, state }) => ({ id, title, seconds, state, read: state === 'read' ? LESSONS_READ : null })) })), more: others.map((v) => ({ id: v.id, title: v.title, channel: 'Example Chess Coach', seconds: v.seconds, read: LESSONS_READ, cues: v.parts.filter((p) => p.asked).length })) });
   if (url.pathname.startsWith('/v1/lesson/')) {
     const lesson = lessonAnswer(decodeURIComponent(url.pathname.split('/').pop()!));
     return lesson ? Response.json(lesson) : new Response('', { status: 404 });

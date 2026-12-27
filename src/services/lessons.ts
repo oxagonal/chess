@@ -9,7 +9,7 @@ import { keyOf, playUci, posFromFen } from '../lib/chess';
 import { afterMove, outcomeOf, TB_PIECES, type Outcome, type TbAnswer } from '../lib/endgame';
 import { tryId, type EndgameTry, type TryMark } from '../lib/endgameTries';
 import { becameText, withTablebase } from '../lib/lessonAnswer';
-import { fenOf, keptSteps, turnOf, type Episode, type Lesson, type LessonStep, type LessonWork, type Series } from '../lib/lessons';
+import { fenOf, keptSteps, turnOf, type Episode, type Lesson, type LessonStep, type LessonWork, type MoreLesson, type Series } from '../lib/lessons';
 import { judge, winFor } from '../lib/review';
 import { solutionTree, type Ask, type SolutionTree } from '../lib/solutionTree';
 import type { SolverSnapshot } from '../components/PuzzleSolver';
@@ -22,10 +22,13 @@ import { ask as askProgram, NoAnswer, programConnected } from './videoList';
 
 /** The lists to solve along with, as the program last had them (synced, so a phone knows the series too). */
 const SERIES_KEY = 'lessonSeries';
+/** The other videos on your list whose speaker asks you to solve something (names only: a video's positions come when it's opened). */
+const MORE_KEY = 'lessonsMore';
 /** Videos you added yourself, by their address. */
 const ADDED_KEY = 'lessonsAdded';
 
 export const seriesNow = async (): Promise<Series[]> => ((await db.kv.get(SERIES_KEY))?.value as Series[] | undefined) ?? [];
+export const moreNow = async (): Promise<MoreLesson[]> => ((await db.kv.get(MORE_KEY))?.value as MoreLesson[] | undefined) ?? [];
 export const addedNow = async (): Promise<Episode[]> => ((await db.kv.get(ADDED_KEY))?.value as Episode[] | undefined) ?? [];
 
 export async function addVideo(id: string, patch: Partial<Episode> = {}) {
@@ -67,7 +70,8 @@ async function read(): Promise<LessonsRead> {
   if (!(await programConnected())) return { from: 'off', fresh: 0 };
   const res = await askProgram('/v1/series');
   if (!res.ok) return { from: 'old', fresh: 0 };
-  const got = ((await res.json().catch(() => undefined)) as { series?: { id: unknown; name: unknown; videos?: Record<string, unknown>[] }[] } | undefined)?.series;
+  const answer = (await res.json().catch(() => undefined)) as { series?: { id: unknown; name: unknown; videos?: Record<string, unknown>[] }[]; more?: Record<string, unknown>[] } | undefined;
+  const got = answer?.series;
   if (!Array.isArray(got)) throw new NoAnswer('Something on this computer answered, but not with a list of videos.');
   const newest = new Map<string, number>();
   const series: Series[] = got.map((s) => ({
@@ -80,16 +84,19 @@ async function read(): Promise<LessonsRead> {
   }));
   // (An empty answer is a program that started over: what's known here stays.)
   if (series.some((s) => s.videos.length) && JSON.stringify(series) !== JSON.stringify(await seriesNow())) await db.kv.put({ key: SERIES_KEY, value: series });
+  if (Array.isArray(answer?.more) && answer.more.length) {
+    const more = answer.more.map((v): MoreLesson => ({ id: str(v.id), title: str(v.title), channel: str(v.channel), seconds: num(v.seconds), read: num(v.read) ?? 0, cues: num(v.cues) ?? 0 }));
+    if (JSON.stringify(more) !== JSON.stringify(await moreNow())) await db.kv.put({ key: MORE_KEY, value: more });
+    // (Only those opened before are kept up to date here: all of them would be a sync too big for a phone.)
+    const opened = new Set(await db.lessons.toCollection().primaryKeys());
+    for (const m of more) if (opened.has(m.id)) newest.set(m.id, m.read);
+  }
   let fresh = 0;
   let problem: unknown;
   for (const [id, when] of newest) {
     if (((await db.lessons.get(id))?.read ?? 0) >= when) continue;
     try {
-      const one = await askProgram(`/v1/lesson/${encodeURIComponent(id)}`);
-      const l = one.ok ? lessonFrom(await one.json().catch(() => undefined)) : undefined;
-      if (!l) continue;
-      await db.lessons.put(l);
-      fresh++;
+      if (await openLesson(id)) fresh++;
     } catch (e) {
       // (One it can't give now doesn't keep the others away.)
       problem ??= e;
@@ -97,6 +104,14 @@ async function read(): Promise<LessonsRead> {
   }
   if (problem && !fresh) throw problem;
   return { from: 'program', fresh };
+}
+
+/** One video's positions, from the program onto this device. False when it doesn't have them; throws when it doesn't answer. */
+export async function openLesson(id: string): Promise<boolean> {
+  const one = await askProgram(`/v1/lesson/${encodeURIComponent(id)}`);
+  const l = one.ok ? lessonFrom(await one.json().catch(() => undefined)) : undefined;
+  if (l) await db.lessons.put(l);
+  return !!l;
 }
 
 /** A lesson as the program sends it, checked, without the positions that only flash by. */

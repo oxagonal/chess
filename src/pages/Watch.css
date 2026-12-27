@@ -20,6 +20,8 @@
 .wl-pips i { width: 12px; height: 4px; border-radius: var(--radius-5); background: var(--panel3); }
 .wl-pips i.solved { background: var(--accent); }
 .wl-pips i.missed { background: var(--bad); }
+.wl-find { max-width: 520px; }
+.wl-series > button { align-self: flex-start; }
 .wl-empty { gap: var(--sp-10); align-items: center; }
 .wl-add { gap: var(--sp-6); max-width: 520px; }
 .wl-add .row { flex-wrap: nowrap; }

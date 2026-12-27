@@ -7,8 +7,13 @@
  * sorted, so a lookup is a binary search in each pack and nothing has to be unpacked into objects. 5,000 videos are about
  * 50 packs. A pack is also what's synced (a file of its own in your account): a night's new videos change one pack, not
  * the whole list. Pure: no DOM, no database, no network.
+ *
+ * Beside its positions a video has its kinds: the pawn structures and the kinds of endgame (lib/endgameKind) that are on its
+ * board for a while. They find the videos about positions like yours when none shows yours exactly.
  */
 import { legalMoves, playSan, posFromFen } from './chess';
+import { endgameKind, isEndgameKind } from './endgameKind';
+import { structureDistance, structureKey } from './structureKey';
 
 /** What the program knows of a video, as it gives it (`steps`: every change of the board: second, position key or '', label). */
 export interface ProgramVideo {
@@ -49,9 +54,22 @@ export interface PackedStay {
   stay: number;
   next?: string;
 }
+/** A pawn structure (lib/structureKey) or a kind of endgame (lib/endgameKind) in a video. */
+export interface KindStay {
+  kind: string;
+  /** The second it first shows. */
+  first: number;
+  /** How long it's on the board, all its times together. */
+  stay: number;
+}
 export interface PackedVideo extends ListedVideo {
   stays: PackedStay[];
+  /** Missing in a video that was put on the list before kinds were kept. */
+  kinds?: KindStay[];
 }
+
+/** A structure or an endgame on the board for less than this in a video is only passed through. */
+const KIND_STAYS = 20;
 
 export const PACK_VIDEOS = 100;
 /** A pack is also full at this many positions (long videos), so each stays under a megabyte. */
@@ -111,6 +129,29 @@ export function staysOf(video: Pick<ProgramVideo, 'steps' | 'seconds'>): Stay[] 
   return [...out.values()].map(({ longest: _longest, ...s }) => s);
 }
 
+/** The pawn structures and kinds of endgame a video stays with, the first to show first. */
+export function kindsOf(video: Pick<ProgramVideo, 'steps' | 'seconds'>): KindStay[] {
+  const out = new Map<string, KindStay>();
+  const known = new Map<string, string[]>();
+  const { steps } = video;
+  steps.forEach(([sec, key], i) => {
+    if (!key) return;
+    let kinds = known.get(key);
+    if (!kinds) {
+      const pos = posFromFen(key);
+      const end = pos && endgameKind(pos);
+      known.set(key, (kinds = pos ? [structureKey(pos), ...(end ? [end] : [])] : []));
+    }
+    const stay = Math.max(0, (steps[i + 1]?.[0] ?? video.seconds ?? sec) - sec);
+    for (const kind of kinds) {
+      const k = out.get(kind);
+      if (k) k.stay += stay;
+      else out.set(kind, { kind, first: Math.floor(sec), stay });
+    }
+  });
+  return [...out.values()].filter((k) => k.stay >= KIND_STAYS).map((k) => ({ ...k, stay: Math.round(k.stay) }));
+}
+
 /** A video from the program, ready to pack. */
 export function readVideo(v: ProgramVideo): PackedVideo {
   const { id, title, channel, read } = v;
@@ -119,7 +160,7 @@ export function readVideo(v: ProgramVideo): PackedVideo {
     const [hi, lo] = hashKey(key);
     return { hi, lo, ...s };
   });
-  return { id, title: title || 'A video without a title', channel: channel || '', seconds: Math.round(seconds), read, stays };
+  return { id, title: title || 'A video without a title', channel: channel || '', seconds: Math.round(seconds), read, stays, kinds: kindsOf(v) };
 }
 
 // ───────────────────────── packs ─────────────────────────
@@ -127,6 +168,8 @@ export function readVideo(v: ProgramVideo): PackedVideo {
 /** A pack opened: its videos, and its positions in columns, sorted by hash. */
 export interface Pack {
   videos: ListedVideo[];
+  /** Each video's kinds, in the videos' order. */
+  kinds: (KindStay[] | undefined)[];
   sans: string[];
   hi: Uint32Array;
   lo: Uint32Array;
@@ -145,8 +188,12 @@ export function packVideos(videos: readonly PackedVideo[]): Uint8Array<ArrayBuff
   rows.sort((a, b) => a.hi - b.hi || a.lo - b.lo || a.i - b.i);
   const sans = [...new Set(rows.flatMap((r) => (r.next ? [r.next] : [])))].sort();
   const sanAt = new Map(sans.map((s, i) => [s, i + 1]));
+  // (Beside the rest of the head, so a Tabiya from before kinds still opens the pack.)
+  const names = [...new Set(videos.flatMap((v) => v.kinds?.map((k) => k.kind) ?? []))].sort();
+  const nameAt = new Map(names.map((k, i) => [k, i]));
+  const kinds = videos.some((v) => v.kinds) ? { names, kinds: videos.map((v) => v.kinds?.map((k) => [nameAt.get(k.kind)!, k.first, k.stay]) ?? null) } : {};
   const head = new TextEncoder().encode(
-    JSON.stringify({ f: FORMAT, n: rows.length, sans, videos: videos.map((v) => [v.id, v.title, v.channel, v.seconds, v.read]) }),
+    JSON.stringify({ f: FORMAT, n: rows.length, sans, videos: videos.map((v) => [v.id, v.title, v.channel, v.seconds, v.read]), ...kinds }),
   );
   const n = rows.length;
   const cap = (x: number) => Math.min(MAX_SEC, Math.max(0, Math.round(x)));
@@ -170,7 +217,7 @@ export function packVideos(videos: readonly PackedVideo[]): Uint8Array<ArrayBuff
 
 export function openPack(bytes: Uint8Array): Pack {
   const headLen = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0, true);
-  const head = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + headLen))) as { f: number; n: number; sans: string[]; videos: [string, string, string, number, number][] };
+  const head = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + headLen))) as { f: number; n: number; sans: string[]; videos: [string, string, string, number, number][]; names?: string[]; kinds?: ([number, number, number][] | null)[] };
   if (head.f !== FORMAT) throw new Error('Your video list was saved by a newer version of Tabiya. Reload the app to update.');
   const { n } = head;
   // (Copied out: the numbers start wherever the text before them ended, and columns need to start on an even spot.)
@@ -180,6 +227,7 @@ export function openPack(bytes: Uint8Array): Pack {
   const col = (i: number) => small.subarray(i * n, (i + 1) * n);
   return {
     videos: head.videos.map(([id, title, channel, seconds, read]) => ({ id, title, channel, seconds, read })),
+    kinds: head.videos.map((_, i) => head.kinds?.[i]?.map(([k, first, stay]) => ({ kind: head.names![k], first, stay }))),
     sans: head.sans,
     hi: wide.subarray(0, n),
     lo: wide.subarray(n),
@@ -192,7 +240,7 @@ export function openPack(bytes: Uint8Array): Pack {
 
 /** A pack's videos with their positions, to change it. */
 export function unpackVideos(p: Pack): PackedVideo[] {
-  const out = p.videos.map((v): PackedVideo => ({ ...v, stays: [] }));
+  const out = p.videos.map((v, i): PackedVideo => ({ ...v, stays: [], ...(p.kinds[i] ? { kinds: p.kinds[i] } : {}) }));
   for (let i = 0; i < p.hi.length; i++)
     out[p.video[i]].stays.push({ hi: p.hi[i], lo: p.lo[i], first: p.first[i], stay: p.stay[i], ...(p.next[i] ? { next: p.sans[p.next[i] - 1] } : {}) });
   return out;
@@ -200,7 +248,7 @@ export function unpackVideos(p: Pack): PackedVideo[] {
 
 /**
  * New videos into the packs: one that's on the list already takes its old one's place, the others fill the last pack and
- * start new ones. An older reading of a video never replaces a newer one. Gives the packs that changed, by their number.
+ * start new ones. An older reading of a video never replaces a newer one; the same one does when it brings the kinds. Gives the packs that changed, by their number.
  */
 export function addVideos(packs: readonly Pack[], videos: readonly PackedVideo[]): Map<number, PackedVideo[]> {
   const where = new Map<string, [pack: number, at: number]>();
@@ -222,8 +270,10 @@ export function addVideos(packs: readonly Pack[], videos: readonly PackedVideo[]
   for (const v of videos) {
     const at = where.get(v.id);
     if (at) {
-      const was = changed.get(at[0])?.[at[1]] ?? packs[at[0]].videos[at[1]];
-      if (v.read > was.read) open(at[0])[at[1]] = v;
+      const now = changed.get(at[0])?.[at[1]];
+      const was = now ?? packs[at[0]].videos[at[1]];
+      const kinds = now ? now.kinds : packs[at[0]].kinds[at[1]];
+      if (v.read > was.read || (v.read === was.read && v.kinds && !kinds)) open(at[0])[at[1]] = v;
       continue;
     }
     if (full(last)) last++;
@@ -276,6 +326,51 @@ export function countAt(packs: readonly Pack[], key: string): number {
     const [from, to] = rowsOf(p, hi, lo);
     return n + to - from;
   }, 0);
+}
+
+/** A video with a position like yours: the same pawns, or the same kind of endgame. */
+export interface KindHit {
+  video: ListedVideo;
+  first: number;
+  stay: number;
+  /** 0: the very same; more: nearly the same pawns (lib/structureKey's distance). */
+  distance: number;
+}
+
+/** Pawns this far apart or less are still the same plans: one c- or f-pawn a square on, or a flank pawn or two more or less. */
+const NEAR = 2;
+
+/** The videos with this structure or kind of endgame, the closest first, then the longest stay. One row per video. */
+export function videosLike(packs: readonly Pack[], kind: string): KindHit[] {
+  const out: KindHit[] = [];
+  const apart = new Map<string, number>();
+  const distance = (k: string) => {
+    if (k === kind) return 0;
+    if (isEndgameKind(k) || isEndgameKind(kind)) return Infinity;
+    let d = apart.get(k);
+    if (d === undefined) apart.set(k, (d = structureDistance(kind, k)));
+    return d;
+  };
+  for (const p of packs)
+    p.kinds.forEach((kinds, i) => {
+      let best: KindHit | undefined;
+      for (const k of kinds ?? []) {
+        const d = distance(k.kind);
+        if (d <= NEAR && (!best || d < best.distance || (d === best.distance && k.stay > best.stay))) best = { video: p.videos[i], first: k.first, stay: k.stay, distance: d };
+      }
+      if (best) out.push(best);
+    });
+  return out.sort((a, b) => a.distance - b.distance || b.stay - a.stay || b.video.read - a.video.read);
+}
+
+/** Pawns say something about the plans from here on (plies); before that every opening still shares them. */
+const PAWNS_FROM = 12;
+
+/** What to look for when no video shows the position itself: its kind of endgame, else its pawns (undefined in the opening's first moves). */
+export function kindAt(key: string, ply: number): string | undefined {
+  const pos = posFromFen(key);
+  if (!pos) return undefined;
+  return endgameKind(pos) ?? (ply >= PAWNS_FROM && pos.board.pawn.nonEmpty() ? structureKey(pos) : undefined);
 }
 
 /** The moves played next in those videos, the most common first. */

@@ -22,7 +22,7 @@ your devices.
 - **Tactics**: Lichess puzzles in runs that start easy, climb as you solve and end at three misses (no clock to beat), with your misses coming back spaced out.
   [More](docs/tactics.md)
 - **Endgames**: a small core of endgames drilled against perfect defense, practical ones from your games, and
-  *Watch and solve*: a video series that stops at each position for you to solve first.
+  *Watch and solve*: video lessons that stop at each position for you to solve first.
   [More](docs/endgames.md)
 - **Positional**: one pawn structure at a time, the one that costs you the most points, as a project with a finish
   line: strong games with those pawns guessed through (Stockfish judges your guesses, with stops to think), timed

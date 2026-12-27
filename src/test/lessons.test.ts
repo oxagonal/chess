@@ -6,8 +6,8 @@ import { videoProgram } from '../dev/videos';
 import { made } from '../dev/lessons';
 import { tryMoments } from '../lib/endgameTries';
 import { withTablebase } from '../lib/lessonAnswer';
-import { boardAt, keptSteps, nextEpisode, otherSetUps, ranInto, stopHere, stopId, stopsOf, stopStates, suggestedStops, tryDrill, turned, watchedThrough, youtubeId, type Lesson, type LessonStep, type LessonWork } from '../lib/lessons';
-import { addVideo, addedNow, dropVideo, lessonFrom, lessonTry, readLessons, saveWork, seriesNow } from '../services/lessons';
+import { AGAIN_A_DAY, boardAt, keptSteps, lessonsFor, nextEpisode, otherSetUps, ranInto, stopHere, stopId, stopsOf, stopStates, suggestedStops, toTryAgain, tryDrill, turned, watchedThrough, youtubeId, type Lesson, type LessonStep, type LessonWork } from '../lib/lessons';
+import { addVideo, addedNow, dropVideo, lessonFrom, lessonTry, moreNow, openLesson, readLessons, saveWork, seriesNow } from '../services/lessons';
 import type { TbAnswer } from '../lib/endgame';
 
 const program = vi.hoisted(() => ({ connected: true, answer: undefined as undefined | ((path: string) => Promise<Response>) }));
@@ -225,6 +225,24 @@ describe('from the program on your computer', () => {
     expect((await readLessons()).from).toBe('off');
     expect((await seriesNow())[0].videos).toHaveLength(5);
   });
+  it('the other lessons: their names only, until one is opened', async () => {
+    await readLessons();
+    const more = await moreNow();
+    expect(more.length).toBeGreaterThan(20);
+    expect(more[0]).toMatchObject({ id: 'lesson00101', channel: 'Example Chess Coach', cues: 2 });
+    expect(await db.lessons.get('lesson00101')).toBeUndefined();
+    expect(await openLesson('lesson00101')).toBe(true);
+    expect(stopsOf(await db.lessons.get('lesson00101'), undefined)).toHaveLength(2);
+    expect(await openLesson('nothing')).toBe(false);
+    // Opened once, it's kept up to date like the others.
+    await db.lessons.update('lesson00101', { read: 5 });
+    expect((await readLessons()).fresh).toBe(1);
+    // An older program doesn't send them: they stay.
+    program.answer = async () => Response.json({ series: [] });
+    await readLessons();
+    expect(await moreNow()).toHaveLength(more.length);
+    expect(lessonsFor(more, 'coach  SPEEDRUN').map((m) => m.id)).toEqual(['lesson00101']);
+  });
   it('one video it can’t give doesn’t keep the others away', async () => {
     program.answer = (path) => (path.endsWith('00002') ? Promise.reject(new Error('busy')) : videoProgram(new URL(`http://x${path}`)));
     expect((await readLessons()).fresh).toBe(2);
@@ -245,5 +263,26 @@ describe('from the program on your computer', () => {
     await new Promise((r) => setTimeout(r, 5));
     await saveWork('v', () => ({ at: 40 }), true);
     expect(await db.lessonWork.get('v')).toMatchObject({ at: 40, modifiedAt: stamped });
+  });
+});
+
+describe('missed before, to try again', () => {
+  const now = new Date(2026, 5, 20, 15).getTime();
+  const t = (drillId: string, daysAgo: number, ok = false) => ({ drillId, at: now - daysAgo * 86_400_000, result: ok ? ('done' as const) : ('slipped' as const) });
+  const again = (tries: ReturnType<typeof t>[], on = (_: string) => true) => toTryAgain(tries, now, on);
+  it('comes back the day after a miss, and once more a week after it’s solved', () => {
+    expect(again([t('a', 0)])).toEqual([]);
+    expect(again([t('a', 1)])).toEqual(['a']);
+    expect(again([t('a', 9), t('a', 3, true)])).toEqual([]);
+    expect(again([t('a', 9), t('a', 7, true)])).toEqual(['a']);
+    expect(again([t('a', 30), t('a', 20, true), t('a', 10, true)])).toEqual([]);
+    expect(again([t('a', 30, true)])).toEqual([]);
+    expect(again([t('a', 3)], () => false)).toEqual([]);
+  });
+  it('a few a day, the longest waiting first', () => {
+    const many = Array.from({ length: 9 }, (_, i) => t(`d${i}`, i + 1));
+    expect(again(many)).toEqual(['d8', 'd7', 'd6', 'd5', 'd4']);
+    expect(again([...many, t('d8', 0, true), t('d7', 0)])).toEqual(['d6', 'd5', 'd4']);
+    expect(AGAIN_A_DAY).toBe(5);
   });
 });

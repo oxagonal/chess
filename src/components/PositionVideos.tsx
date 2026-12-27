@@ -8,7 +8,8 @@ import { keyFromFen, moveNumberPrefix, playSan, posFromFen, startPos, START_KEY 
 import type { OpeningIndex } from '../lib/openingNames';
 import { indexDocs, SPEEDRUN_INDEX_PAGE, type IndexGame } from '../lib/speedrunIndex';
 import { STRUCTURES, structureOf } from '../lib/structures';
-import { countAt, movesNext, videosAt, type ListedVideo, type Pack } from '../lib/videoList';
+import { endgameKindName, isEndgameKind } from '../lib/endgameKind';
+import { countAt, kindAt, movesNext, videosAt, videosLike, type ListedVideo, type Pack } from '../lib/videoList';
 import { buildBook, matchVideos, prepareVideos, watchUrl, type OpeningBook, type VideoDoc, type VideoIndex } from '../lib/videoMatch';
 import { TAG_LEAD } from '../lib/videoTags';
 import { formatTimestamp } from '../lib/videoText';
@@ -206,6 +207,10 @@ export function PositionVideos({ fenKey, sans: sansIn, structureLabel, limit = 1
     })),
   ];
 
+  // The videos with the same pawns, or the same kind of endgame, that don't show this very position.
+  const kind = useMemo(() => kindAt(key, sans.length), [key, sans.length]);
+  const alike = useMemo(() => (kind ? videosLike(packs, kind).filter((h) => !hits.some((x) => x.video.id === h.video.id)) : []), [packs, kind, hits]);
+
   // A move's chip under the mouse: the position after it on the board.
   const [peek, setPeek] = useState<{ key: string; board: Element; pos: Position; uci: string }>();
   useBoardPeek(useMemo(() => (peek?.key === key ? { board: peek.board, pos: peek.pos, lastMove: peek.uci, onClose: () => setPeek(undefined) } : undefined), [peek, key]));
@@ -241,13 +246,13 @@ export function PositionVideos({ fenKey, sans: sansIn, structureLabel, limit = 1
   const named = useMemo(() => {
     if (!openings || !(names.length || sans.length)) return { titled: [], runs: [] };
     const ctx = { openingNames: names, sans, structureLabel: structure };
-    const had = new Set(hits.map((h) => h.video.id));
+    const had = new Set([...hits, ...alike].map((h) => h.video.id));
     const runs = speedruns && names.length ? matchVideos(speedruns.index, ctx, bookOf(openings), { limit: 6 }).filter((h) => !had.has(h.video.id)) : [];
     for (const h of runs) had.add(h.video.id);
     // (Read past the limit: the ones that show the position itself are above already.)
     const titled = packs.length ? matchVideos(titlesOf(packs), ctx, bookOf(openings), { limit: 40 + had.size }).filter((h) => !had.has(h.video.id)) : [];
     return { titled: titled.slice(0, 40), runs };
-  }, [openings, names, sans, structure, speedruns, packs, hits]);
+  }, [openings, names, sans, structure, speedruns, packs, hits, alike]);
   const runGame = (id: string, start?: number) => speedruns?.games.find((g) => g.videoId === id && g.start === start);
 
   if (!list.packs) return <div className="pv" aria-busy="true" />;
@@ -295,6 +300,28 @@ export function PositionVideos({ fenKey, sans: sansIn, structureLabel, limit = 1
           </div>
         )}
       </section>
+      {kind && alike.length > 0 && (
+        <section>
+          <h3>{isEndgameKind(kind) ? endgameKindName(kind) : 'The same pawns'} · {videosText(alike.length)}</h3>
+          <VideoRows
+            key={kind}
+            rows={alike.map((h) => ({
+              id: h.video.id,
+              key: h.video.id,
+              title: h.video.title,
+              at: Math.max(0, h.first - TAG_LEAD),
+              lines: [
+                <>
+                  <b className="pv-at">{formatTimestamp(h.first)}</b> · {formatTimestamp(h.stay)} with {isEndgameKind(kind) ? 'it' : h.distance ? 'nearly these pawns' : 'these pawns'}
+                </>,
+                h.video.channel,
+              ],
+            }))}
+            listed={listed}
+            limit={Math.min(limit, 5)}
+          />
+        </section>
+      )}
       <SpeedrunGames positionKey={key} num={num} limit={Math.min(limit, 5)} />
       {named.titled.length > 0 && (
         <section>

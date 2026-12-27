@@ -36,7 +36,7 @@ choosing (which structure, which games, which test positions, whether an answer 
 - **Your other structures** stay one tap away under the project, folded, costliest first, each with what it costs
   (a game it comes up in, and how many games are reviewed) and *Make this my project* inside. A structure's card:
   **Practice** (play a strong game through, Find the plan, play your own game out), its plans, **your plan** (the
-  notebook), **strong games with these pawns** (and a link to them in the model-game library), videos, **your mistakes
+  notebook), **strong games with these pawns** (and a link to them in the model-game library), videos (of the position, then others with the same pawns), **your mistakes
   with these pawns**, and your games with it.
 - **Laid out for your rating** (report idea 10): below about 2000 (the middle rating of your last 20 rated online
   games, Chess.com's turned into Lichess's scale), the page leads with the project and **the basics** (Find the plan

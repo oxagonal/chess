@@ -7,6 +7,7 @@ import { backOn } from '../lib/solveAgain';
 import { href } from '../router';
 import { endgameHref } from '../services/exercises';
 import { MiniBoard } from './MiniBoard';
+import { VideoMoment } from './VideoMoment';
 import { fmtDate } from './ui';
 import { EndgameMark, useEndgameSlip } from './WonMarks';
 
@@ -45,6 +46,7 @@ export function EndgameCard({ e, now }: { e: EndgameProgress; now: number }) {
         <div className="muted">
           {e.lastClean ? (state === 'won' ? 'Played out clean again' : `Played out clean, once more ${back}`) : `Not clean yet, back ${back}`}
         </div>
+        <VideoMoment fen={e.fen!} ply={g.ply} />
         <div className="miss-links">
           <a href={endgameHref(e.id)}>Open the endgame</a>
           <a href={href(`games/${encodeURIComponent(g.id)}`, { ply: String(g.ply) })}>Open the game</a>

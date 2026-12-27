@@ -15,6 +15,7 @@ import { keyOf, moveNumberPrefix, playUci, type Color } from '../lib/chess';
 import { tryMoments, type EndgameTry } from '../lib/endgameTries';
 import { lessonPos, tryDrill, turned, turnOf, type Stop } from '../lib/lessons';
 import type { LichessPuzzle } from '../lib/puzzle';
+import { watchUrl } from '../lib/videoMatch';
 import { formatTimestamp } from '../lib/videoText';
 import { answerFor, judgeLessonMove, lessonTry, readyAnswer, saveLessonTry, type Answer } from '../services/lessons';
 import { punishingLine } from '../services/tactics';
@@ -73,6 +74,8 @@ interface LessonSolveProps {
   tries: readonly EndgameTry[];
   /** Opened from the video as it played: done, it goes on. */
   playing: boolean;
+  /** Opened by itself, from the list of positions missed before. */
+  alone?: boolean;
   onSide: (turn: 'w' | 'b') => void;
   /** Not one to solve: the video doesn't stop here again. */
   onRemove: () => void;
@@ -110,7 +113,9 @@ export function LessonSolve(p: LessonSolveProps) {
   const [written, setWritten] = useState(false);
   const ask = asking || (doubt === 'lost' && !written && !p.tries.length);
 
-  const back: FrameBack = { label: 'The video', onClick: p.onBack, title: 'Back to the video (what you wrote is kept)' };
+  const back: FrameBack = p.alone
+    ? { label: 'Watch and solve', onClick: p.onBack, title: 'Back to your lessons (what you wrote is kept)' }
+    : { label: 'The video', onClick: p.onBack, title: 'Back to the video (what you wrote is kept)' };
   const bar = (
     <FrameBar
       part="study"
@@ -223,6 +228,7 @@ function Solve({
   stop,
   tries,
   playing,
+  alone,
   onDone,
   bar,
   answer,
@@ -293,7 +299,7 @@ function Solve({
     last.current = undefined;
     onDone();
   };
-  const goOn = playing ? 'On with the video' : 'Back to the video';
+  const goOn = alone ? 'Back to your lessons' : playing ? 'On with the video' : 'Back to the video';
   if (questions && saved) {
     const n = saved.moves.length;
     return (
@@ -350,7 +356,12 @@ function Solve({
         }
         gameNote={
           <>
-            {answer && answer.solution[0] && <SolutionWorth answer={answer} from={from} />}
+            {answer && answer.solution[0] && <SolutionWorth answer={answer} from={from} say={alone ? undefined : 'The video goes on to say why.'} />}
+            {alone && (
+              <a href={watchUrl(video, Math.floor(stop.sec))} target="_blank" rel="noreferrer">
+                The video says why, from {formatTimestamp(stop.sec)}
+              </a>
+            )}
             <TriesNote tries={before} />
           </>
         }
@@ -365,8 +376,11 @@ function Solve({
   );
 }
 
+/** Above this many pieces nothing is only held or lost: a move is best. */
+const ENDGAME_PIECES = 14;
+
 /** "1.Kd6 wins." */
-function SolutionWorth({ answer, from }: { answer: Answer; from: NonNullable<ReturnType<typeof lessonPos>> }) {
+function SolutionWorth({ answer, from, say }: { answer: Answer; from: NonNullable<ReturnType<typeof lessonPos>>; say?: string }) {
   const san = playUci(from, answer.solution[0])?.san;
   if (!san) return null;
   return (
@@ -375,7 +389,7 @@ function SolutionWorth({ answer, from }: { answer: Answer; from: NonNullable<Ret
         {moveNumberPrefix(from.turn === 'white' ? 0 : 1, true)}
         {san}
       </b>{' '}
-      {answer.goal === 'win' ? 'wins' : answer.lost ? 'holds out longest' : 'holds'}. The video goes on to say why.
+      {answer.goal === 'win' ? 'wins' : answer.lost ? 'holds out longest' : from.board.occupied.size() > ENDGAME_PIECES ? 'is best' : 'holds'}. {say}
     </div>
   );
 }

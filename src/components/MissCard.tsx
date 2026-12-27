@@ -2,7 +2,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { useHideRatings } from '../db/settings';
-import { compactLine, moveNumberPrefix, playUci } from '../lib/chess';
+import { compactLine, keyOf, moveNumberPrefix, playUci } from '../lib/chess';
 import { PUZZLE_THEMES, puzzleStart } from '../lib/puzzle';
 import { clock as fmtClock } from '../lib/quickReview';
 import { cardId, cardJudgement, MISS_REASONS } from '../lib/tacticCards';
@@ -11,6 +11,7 @@ import { href } from '../router';
 import type { BlockAttempt } from '../services/exercises';
 import { MiniBoard } from './MiniBoard';
 import { SlipMark } from './SlipMark';
+import { VideoMoment } from './VideoMoment';
 import { fmtDate } from './ui';
 
 const LICHESS = 'https://lichess.org';
@@ -86,6 +87,7 @@ export function MissCard({ a, budgetMs }: { a: BlockAttempt; budgetMs: number })
           {a.ms > budgetMs && ' (over your time)'}
           {reason && <> · {reason.label}</>}
         </div>
+        {g && <VideoMoment fen={keyOf(start.pos)} ply={p.puzzle.initialPly} />}
         <div className="miss-links">
           {g ? (
             <a href={href(`games/${encodeURIComponent(g.id)}`, { ply: String(yourPly) })}>Open the game</a>

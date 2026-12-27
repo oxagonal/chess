@@ -264,7 +264,7 @@ export function EndgamesPage({ route }: PageProps) {
       <a className="panel eg-watch" href={href('watch')}>
         <span className="col">
           <b>Watch and solve</b>
-          <span className="muted small">An endgame series, with the video stopping at each position for you to solve first</span>
+          <span className="muted small">An endgame series, and every other lesson, stopping at each position for you to solve first</span>
         </span>
         <span aria-hidden>›</span>
       </a>

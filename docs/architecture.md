@@ -38,6 +38,7 @@ src/
     playOut.ts      a position played out: how Maia's move is picked, when it's decided, where it slipped
     usage.ts        what you use: time per page, days used and counts, as plain text to copy (Settings → Data)
     videoList.ts    your video list: a video's positions, packed small, and looking a position up (below)
+    endgameKind.ts  which kind of endgame a position is (rooks, knight against pawns, …), for finding videos about it
     videoMatch.ts   which videos' titles are about a line: opening names, moves, pawn structure
     videoTags.ts    positions tagged by hand in videos (earlier versions), and finding them
     lessons.ts      Watch and solve: where a video stops for you to solve, your changes to that, how each went
@@ -51,7 +52,7 @@ src/
                   below)
   components/     chessground Board, explorer panel, small UI pieces (ui.tsx: PageHeader, the head of every top-level page;
                   Chip and Button, below); the videos that show a position
-                  (PositionVideos.tsx); ExerciseFrame.tsx: one frame for every exercise (the top bar with
+                  (PositionVideos.tsx; VideoMoment.tsx: one line under an answer); ExerciseFrame.tsx: one frame for every exercise (the top bar with
                   the day's parts, lib/dayStrip.ts; the feedback sheet), TodayCard.tsx's TodayNext / TodayContinue its ends
   pages/          one component per tab
   workers/        web workers: countParts.ts counts a scouted player's games into the position index; maia.ts runs
@@ -342,6 +343,9 @@ of the training data or in backups) and brings them up to date when the Videos p
   a pack at a time, when one of them is shown. Two computers that both added videos: the second save is refused, takes in the
   other's and goes again. The same videos always pack to the same bytes, so devices agree on the hashes.
 
+A pack's head also says which pawn structures and kinds of endgame are on the board for 20 seconds or more in each video
+(`kindsOf`), for *The same pawns*. A list made before that is read from the program once more, whole.
+
 ### Watch and solve
 
 `src/pages/Watch.tsx` plays a series in YouTube's embedded player (`src/services/ytPlayer.ts`, the IFrame Player API: no
@@ -350,6 +354,10 @@ key, nothing downloaded; the player is never covered or changed, and while you s
 `/v1/lesson/<id>` gives a video's positions by the second and the seconds at which the speaker asks for a solution; an older
 program answers 404, and the page says so. `src/lib/lessons.ts` turns that into stops. A stop's id is its position's (a hash of
 the pieces), so your changes and tries still belong to it when a video is read again with times a little off.
+
+`/v1/series` also has `more`: the other videos with something to solve in them, names only. They're kept as one small list
+(`kv`, `lessonsMore`), and a lesson of theirs is fetched when it's opened (`openLesson`): all of them would be a sync of tens
+of megabytes. An older program doesn't send `more`, and then what's here stays.
 
 A video's positions (`lessons`) and what you've done with it (`lessonWork`: where you left off, stops moved, added or
 taken out, whose move it is, notes) are two tables, so a place saved every 15 seconds of playing (quietly, without a sync)

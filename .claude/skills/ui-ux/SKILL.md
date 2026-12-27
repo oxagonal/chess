@@ -77,6 +77,9 @@ their words if short) in the same commit as the change. A question they haven't 
   side's color.
 - **Videos open on YouTube, at the moment** (the player in the app and the API key were dropped: "yes drop player and api
   key"). A video row says when the position shows, how long it stays and what's played next; the whole row is the link.
+- **Videos are part of the work, after the answer** (owner's yes to all four, 2026-12-27): one quiet line in a game's review and
+  on Win back's cards, *The same pawns* in the search, and *Watch and solve* for every lesson. A video says what to play,
+  so nothing of it shows before you've answered.
 - **No mint, no serif, no monospace.** Inter everywhere; same-width digits come from `tabular-nums`, not a font.
 - **The opening builder's controls stay as they are** ("leave buttons on builder as today"): change what they do,
   not how they look. They're listed in `BUILDER`/`BUILDER_PARTS` in scripts/style-scales.mjs.

@@ -145,6 +145,10 @@ Downloading your games, and reviewing them.
   games; the rest of the review is the same either way. It's Today's only until you go on to another page: come back
   to it another way (the Games tab returns to the last place you were in it) and ‹ goes to your games.
 
+- **In a video**: once you've answered at a moment of a review, one line links to the video on your list that shows the
+  position, at its second; else to one about the same kind of endgame, else to one with the same pawns. The review's prep
+  part has it for where you left your lines, and Win back's cards at the end of a session have it for each miss and
+  endgame. Never before you've answered, and nothing when no video fits (`src/components/VideoMoment.tsx`).
 - **One button for where you are in the game** (game review: by the move strip or in the bottom bar on a phone, in the
   header on a computer): **Builder** in the opening (the position in your repertoire), **Positional** in the
   middlegame (the pawn structures your games reach) and **Endgame** in the endgame (the position added to your

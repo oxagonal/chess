@@ -41,6 +41,9 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   - **This position · 17 videos**: each with its picture, title and channel, when the position first shows, how long it's
     on the board in all, and the move played next ("12:34 · 2:40 here, then 11. f3"), the longest stay first. A row opens
     YouTube two seconds before that moment.
+  - **The same pawns · 9 videos** (in an endgame, its kind: "Knight against pawns"): videos in which this pawn structure or
+    this kind of endgame is on the board for 20 seconds or more, at its first moment. The same line shows under an answer in
+    a game's review and on Win back's cards ([Games](games.md)).
   - **Played next**: the moves the videos go on with, and how many do. Point at one to see it on the board; press it to
     keep only its videos.
   - Nothing here: it says so, and a button goes back to the last position of the line that a video shows, with how many.

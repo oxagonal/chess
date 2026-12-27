@@ -52,8 +52,23 @@ const LESSONS: { id: string; name: string; videos: MadeLesson[] }[] = [
   },
 ];
 
+/** Lessons that are on no list to solve along with, but have something to solve in them. */
+export const others: MadeLesson[] = [
+  { id: 'lesson00101', title: 'Speedrun, episode 12: a clean win with 1.d4', state: 'read', seconds: 2710, parts: [
+    { at: 400, fen: 'r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N2N2/PP2BPPP/R1BQ1RK1 w', asked: 40, line: 'c5 b6 cxb6 axb6' },
+    { at: 1500, fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w', asked: 20, line: 'Rd8#' },
+  ] },
+  ...Array.from({ length: 24 }, (_, i): MadeLesson => ({
+    id: `lesson002${String(i).padStart(2, '0')}`,
+    title: `${['Minority attack, step by step', 'How to play against the Carlsbad structure', 'Caro-Kann: the short system explained'][i % 3]} (part ${1 + Math.floor(i / 3)})`,
+    state: 'read',
+    seconds: 1200 + i * 37,
+    parts: [{ at: 60, fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w', asked: 20, line: 'Rd8#' }],
+  })),
+];
+
 export const made = LESSONS;
-const all = LESSONS.flatMap((s) => s.videos);
+const all = [...LESSONS.flatMap((s) => s.videos), ...others];
 export const lessonOf = (id: string) => all.find((l) => l.id === id);
 export const lessonSeconds = (id: string) => lessonOf(id)?.seconds ?? 600;
 export const lessonTitle = (id: string) => lessonOf(id)?.title ?? 'A video of your own';

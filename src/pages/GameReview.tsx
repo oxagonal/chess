@@ -73,6 +73,7 @@ import { FrameBar } from '../components/ExerciseFrame';
 import { noteFromToday, openedFromToday } from '../services/fromToday';
 import { momentPath, type MomentBack } from '../lib/momentLink';
 import { SameMistake, SameMistakeAhead } from '../components/SameMistake';
+import { VideoMoment } from '../components/VideoMoment';
 import type { GameSource, StoredGame } from '../lib/types';
 import { markFound, saveThought, ThreeWhys } from '../components/ThreeWhys';
 import { lookAhead, sideBySide } from '../services/tactics';
@@ -1046,6 +1047,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
     const detail = (
       <>
         {sinceText && <div className="small">{sinceText}</div>}
+        {r.key && <VideoMoment fen={r.key} ply={outPly ?? 0} />}
         {rejoinNotes}
         <PrepActions game={game} r={r} graph={graph} since={since} added={justAdded?.gameId === game.id ? justAdded : undefined} onUndo={() => setJustAdded(undefined)} addHere={addHere} />
         {r.kind === 'you-deviated' &&
@@ -1179,6 +1181,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
       {openedHere && !findFirst && <OpenedSlips opened={openedHere} number={moveNumberPrefix(openedHere.ply, true)} best={playUci(replay.positions[openedHere.ply], openedHere.best)?.san} again={again} />}
       {whys}
       {!findFirst && showEngine}
+      {!findFirst && !answering && activeMoment && <VideoMoment fen={keyOf(replay.positions[activeMoment.ply])} ply={activeMoment.ply} />}
     </>
   );
   const quick = (

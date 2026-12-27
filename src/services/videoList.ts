@@ -68,6 +68,8 @@ interface Notes {
   program?: boolean;
   /** The newest video taken from it (its `read`). */
   last?: number;
+  /** Every video taken from it came with its structures and endgames (lists from before 2026-12-27 are read once more). */
+  kinds?: boolean;
   /** The account's file as last read or written here: whose, its version and its packs' hashes. */
   synced?: { account: string; version: string | null; packs: Record<string, string> };
   /** Something here isn't in the account yet. */
@@ -179,13 +181,13 @@ const askJson = async <T>(path: string, ms?: number): Promise<T> => {
 
 /** The videos the program has and this device doesn't, into the list. Gives how many. */
 export async function readProgram(d: VideoListDB, onStep: (s: string) => void = () => {}, firstMs?: number): Promise<number> {
-  const { last = 0 } = await notesOf(d);
+  const { last = 0, kinds } = await notesOf(d);
   const list = await askJson<{ format: number; videos: number; last: number }>('/v1/list', firstMs);
   if (list.format !== 1) throw new NoAnswer('The program on this computer and Tabiya don’t understand each other. Update both.');
   let after = last;
   let got = 0;
   // (The program's list started over: what's here stays, and all of it is read again.)
-  if (list.last < last) after = 0;
+  if (list.last < last || !kinds) after = 0;
   const packs = await openRows(await d.packs.toArray());
   while (list.last > after) {
     onStep(got ? `Reading your video list: ${got} new` : 'Reading your video list');
@@ -205,6 +207,7 @@ export async function readProgram(d: VideoListDB, onStep: (s: string) => void = 
     got += videos.length;
     if (!page.more) break;
   }
+  if (!kinds) await note(d, { kinds: true });
   return got;
 }
 

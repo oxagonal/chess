@@ -1,5 +1,5 @@
 /**
- * Watch and solve: an endgame series, with the video stopping at each position for you to solve first. A lesson is one
+ * Watch and solve: an endgame series, or any other lesson, with the video stopping at each position for you to solve first. A lesson is one
  * video: its positions with the second each comes on the board, and, when the speaker's words were read, the seconds at
  * which they ask you to solve something. From those come its stops; yours (added, moved, taken out, turned to the other
  * side to move) are kept apart from it, so a video that's read again keeps them. Pure.
@@ -7,6 +7,7 @@
 import type { Chess } from 'chessops/chess';
 import { keyOf, legalMoves, posFromFen, type Color } from './chess';
 import type { EndgameTry } from './endgameTries';
+import { startOfDay } from './tacticCards';
 
 /**
  * [second, position, label] at every change of the board; "" for no board. The position is a FEN's first four fields, with
@@ -262,6 +263,33 @@ export function stopStates(video: string, stops: readonly Stop[], tries: readonl
   return out;
 }
 
+/** A missed position comes back a day after the miss, and once more a week after you've solved it; then it's done. */
+const AGAIN_DAYS = [1, 7];
+/** How many come back in a day. */
+export const AGAIN_A_DAY = 5;
+
+/** The missed positions to try again today, the longest waiting first: what's left of the day's few. `on`: is it (still) a stop? */
+export function toTryAgain(tries: readonly Pick<EndgameTry, 'drillId' | 'at' | 'result'>[], now: number, on: (drillId: string) => boolean): string[] {
+  const by = new Map<string, Pick<EndgameTry, 'at' | 'result'>[]>();
+  for (const t of tries) by.set(t.drillId, [...(by.get(t.drillId) ?? []), t]);
+  const today = startOfDay(now);
+  const due: { id: string; since: number }[] = [];
+  let done = 0;
+  for (const [id, all] of by) {
+    all.sort((a, b) => a.at - b.at);
+    const missed = all.map((t) => t.result !== 'done').lastIndexOf(true);
+    // (Tried again today, after an earlier day's miss: one of today's.)
+    if (all[all.length - 1].at >= today && all.some((t) => t.at < today && t.result !== 'done')) done++;
+    if (missed < 0 || !on(id)) continue;
+    const days = AGAIN_DAYS[all.length - 1 - missed];
+    if (days === undefined) continue;
+    const since = startOfDay(all[all.length - 1].at) + days * 86_400_000;
+    // (Half a day's slack: a day the clocks change isn't 24 hours.)
+    if (since - 43_200_000 <= today) due.push({ id, since });
+  }
+  return due.sort((a, b) => a.since - b.since).slice(0, Math.max(0, AGAIN_A_DAY - done)).map((d) => d.id);
+}
+
 /** The steps worth keeping: a position gone again within a second is only passed through on the way to the next. */
 export function keptSteps(steps: readonly LessonStep[], shortest = 1): LessonStep[] {
   const out: LessonStep[] = [];
@@ -296,6 +324,20 @@ export interface Episode {
   title: string;
   seconds: number | null;
   state: 'new' | 'later' | 'waits' | 'read' | 'none' | 'skip';
+}
+/** Another video on your list with something to solve in it: `cues` times they ask. */
+export interface MoreLesson {
+  id: string;
+  title: string;
+  channel: string;
+  seconds: number | null;
+  read: number;
+  cues: number;
+}
+/** Those whose title or channel has every word typed. */
+export function lessonsFor(more: readonly MoreLesson[], typed: string): MoreLesson[] {
+  const words = typed.toLowerCase().split(/\s+/).filter(Boolean);
+  return more.filter((m) => words.every((w) => `${m.title} ${m.channel}`.toLowerCase().includes(w)));
 }
 export interface Series {
   id: string;
