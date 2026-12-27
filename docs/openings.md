@@ -181,6 +181,9 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   stepping back. On a phone, ▶ at a branch opens it as a sheet from the bottom, under the board, with big rows;
   holding ▶ to run through the moves stops at a branch and opens it. Not while you play from memory: it would give
   the answers away.
+- **Play it out** — the position on the board played on, as this chapter's color, against Maia at a rating you pick or
+  Stockfish, to get a feel for a line you rarely meet: ▷ under the board on a computer, ⋯ on a phone. At the end it
+  shows where it slipped ([games](games.md)). Nothing is added to the chapter.
 - **Opening names** (builder, game review, the Games list): above the moves, the opening the board's line is
   in, as Lichess names it (ECO code too, e.g. *D10 Slav Defense: Exchange Variation, Boor Attack*), however
   the position was reached. ✎ gives the position on the board your own name (*Naroditsky Variation* for

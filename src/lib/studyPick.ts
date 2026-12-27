@@ -41,7 +41,7 @@ export type StudyGo =
   | { to: 'recall' }
   /** Positional itself. */
   | { to: 'positional' }
-  /** Your game's position where the structure appeared, played out against Stockfish. */
+  /** Your game's position where the structure appeared, played out (pages/PlayOut). */
   | { to: 'playout'; gameId: string; ply: number }
   /** A structure's card on Positional (its Practice). */
   | { to: 'structure'; color: Color; key: string };

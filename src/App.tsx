@@ -65,6 +65,7 @@ const SettingsPage = page(() => import('./pages/Settings'), 'SettingsPage');
 const MistakesPage = page(() => import('./pages/Mistakes'), 'MistakesPage');
 const WinBackPage = page(() => import('./pages/WinBack'), 'WinBackPage');
 const SolveAgainPage = page(() => import('./pages/WinBack'), 'SolveAgainPage');
+const PlayOutPage = page(() => import('./pages/PlayOut'), 'PlayOutPage');
 const PositionalPage = page(() => import('./pages/Positional'), 'PositionalPage');
 const ModelLibraryPage = page(() => import('./pages/ModelLibrary'), 'ModelLibraryPage');
 const LinesMapPage = page(() => import('./pages/LinesMapPage'), 'LinesMapPage');
@@ -117,6 +118,8 @@ const TABS: Tab[] = [
   { path: 'outofbook', label: 'Out of book', page: OutOfBookPage, under: 'study' },
   // Positional play: the pawn structures your games reach and their plans.
   { path: 'positional', label: 'Positional', page: PositionalPage, under: 'study' },
+  // A position of the builder or of a game's review, played on against Maia or Stockfish.
+  { path: 'playout', label: 'Play it out', page: PlayOutPage, under: 'study' },
   // Endgame practice against the tablebase.
   { path: 'endgames', label: 'Endgames', page: EndgamesPage, under: 'study' },
   // Watch and solve: an endgame series, the video stopping at each position for you to solve first.

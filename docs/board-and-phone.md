@@ -131,10 +131,10 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   server when the page shows it, not copied into the app.
 - **Under the board in a studio** (the builder, game review and the endgame analysis board, on a computer or
   an iPad): the move buttons (start, back, forward, end) in an even row across the board, like Chess.com's, then small buttons for
-  Flip, Fit (the pane snaps to the board), Next gap (the builder) or *Where you left prep* (a review), and the
-  position elsewhere: *Lichess* (its analysis board), *Chessable* (its opening explorer, with the position's FEN
+  Flip, Fit (the pane snaps to the board), Next gap (the builder) or *Where you left prep* (a review), ▷ *Play* (the
+  position [played out](games.md) against Maia or Stockfish), and the position elsewhere: *Lichess* (its analysis board), *Chessable* (its opening explorer, with the position's FEN
   copied as it opens) and *FEN* (copies it). They keep to the board's edges; on a small board the moves get a row
-  of their own and the three show just their icons (pointing at one says what it does). On a touch screen
+  of their own and these four show just their icons (pointing at one says what it does). On a touch screen
   (an iPad) with the Compact layout the move strip, the phone's wheel, takes the move buttons' place: flick it to
   go through the line.
 - **Stockfish's lines**: click a line to play its first move, or a move in it to play the line up to there. With a
@@ -236,7 +236,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   there's no empty gap, and its room always comes from the tabs, never the board.
   The **game review** on a phone has the same move strip (the game's moves; in a line you tried, the game up to
   it and then the line, in italics) and one slim button beside it, ⋯ (the game: when and where, its links, Flip
-  the board, and the position in Lichess / Chessable / as a FEN); **‹** back to your games is at the top, at the
+  the board, *Play it out*, and the position in Lichess / Chessable / as a FEN); **‹** back to your games is at the top, at the
   start of the opponent's bar. Its tabs look like the builder's (each with its icon and color): *Moves*, *Review*
   (the quick review, your takeaways, then the computer review: one place) and a third named for what the position
   calls for: *Explorer*, *Similar games* or *Tablebase* (see the tabs above). Its material stays beside the players' names. The top row is ‹, the chapter
@@ -244,7 +244,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   move wheel in the compact layout (a target with how many are left under it), at the top in the bottom-bar ones.
   In the upright wheel a move too long for it (♖f5xf7#, bxc8=♕#) is made smaller, just enough to fit whole; the rest
   keep their size. The overview's top row is the same: ‹ and its chapter picker beside it. ⋯ stays shorter than the screen (and scrolls in
-  itself if it isn't): *Play from memory*, then *Train from here* (or *Train this chapter*), *Your choices* and
+  itself if it isn't): *Play from memory*, *Play it out* (against Maia or Stockfish), then *Train from here* (or *Train this chapter*), *Your choices* and
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,
   rename, delete), *View* (scoresheet or inline, ?! marks, Flip the board, moves as letters or
   piece icons, which thumb) and *This position* (Lichess, Chessable, Copy FEN). Moves you play

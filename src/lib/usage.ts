@@ -24,7 +24,7 @@ const PAGE_NAME: Record<string, string> = {
   'model-game': 'Model game',
   'out-of-book': 'Out of book',
   structures: 'Positional: structures',
-  'play-out': 'Positional: play your game out',
+  'play-out': 'A position played out',
   endgames: 'Endgames',
   log: 'Logged by hand',
 };

@@ -123,9 +123,9 @@ choosing (which structure, which games, which test positions, whether an answer 
 - **Add a position** (`#/positional/add`): a position from a book you own: its FEN, the answer (played on the board,
   optional) and your notes. It's kept in your browser like your other data (synced to your devices, in backups), never
   in the app itself, and comes up in your next test (your book's answer counts as good too).
-- **Play your game out** (and *▶ Play it out* beside each of your games with it) puts your game's position where the
-  structure appeared against Stockfish at your practice strength (the endgames' practical drill, recording nothing
-  here): clearly better there, convert it; otherwise keep it level for 20 moves, then go over it.
+- **Play your game out** (and *▶ Play it out* beside each of your games with it) plays your game's position on from where
+  the structure appeared, against Maia at a rating you pick or Stockfish, and shows where it slipped at the end
+  ([Play it out](games.md)).
 - **Your plan** (the notebook): write the plan for a structure in your own words on its card (saved when you click
   away, synced). A plan comes back to recall at the top of the page, *Recall your plans*: the structure's pawns, say
   your plan, *Show my plan*, then *I had it* (next time about 2.5 times later) or *I'd forgotten* (tomorrow again).

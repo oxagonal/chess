@@ -10,7 +10,7 @@
  * at) keeps its green: it isn't a button for the next step.
  */
 const { chromium, devices } = require('playwright');
-const { ROUTES, views, openEnd } = require('./phone-overflow.cjs');
+const { ROUTES, views, openEnd, playMove } = require('./phone-overflow.cjs');
 const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173';
 const { ALL, SHOTS } = process.env;
 const ONLY = process.env.ONLY && new RegExp(process.env.ONLY, 'i');
@@ -86,6 +86,7 @@ async function run(br, size, part) {
         await page.waitForTimeout(v.wait ?? 900);
       }
       if (v.tab !== undefined) await (typeof v.tab === 'number' ? page.locator('.ps-tabs [role=tab]').nth(v.tab - 1) : page.locator('.ps-tabs [role=tab]', { hasText: v.tab }).first()).click({ timeout: 4000 });
+      if (v.play) await playMove(page, v.play);
       for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 4000 });
       if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 4000 });
       if (v.key) await page.keyboard.press(v.key);

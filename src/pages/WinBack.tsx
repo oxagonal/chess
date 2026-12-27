@@ -609,8 +609,8 @@ function KindFixes({
       case 'thrown': {
         const at = thrown ? `${moveNumberPrefix(thrown.ply, true)}${thrown.game.sans[thrown.ply] ?? ''} vs ${opponent(thrown.game)}` : '';
         return {
-          text: `You were clearly winning (${rating !== undefined ? `+${clear.toFixed(1)} or more at about ${Math.round(rating / 50) * 50}` : `+${clear.toFixed(1)} or more`}) and let at least half of it go.${at ? ` Play the newest one, from ${at}, out against Stockfish.` : ''}`,
-          ...(thrown ? { go: { href: href('positional/play', { game: thrown.game.id, ply: String(thrown.ply) }), label: 'Play it out' } } : {}),
+          text: `You were clearly winning (${rating !== undefined ? `+${clear.toFixed(1)} or more at about ${Math.round(rating / 50) * 50}` : `+${clear.toFixed(1)} or more`}) and let at least half of it go.${at ? ` Play the newest one, from ${at}, out.` : ''}`,
+          ...(thrown ? { go: { href: href('playout', { game: thrown.game.id, ply: String(thrown.ply) }), label: 'Play it out' } } : {}),
         };
       }
       case 'positional':

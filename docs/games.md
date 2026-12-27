@@ -254,8 +254,7 @@ Downloading your games, and reviewing them.
   - *Thrown win*: you were clearly winning for your rating, before their last move as well, and the move took at
     least half your edge over a level game, whatever the mechanism. A position that became winning only because they
     had just blundered isn't a won position thrown away: it's their mistake left unpunished, told by its mechanism
-    (usually *missed*). Fix: *Play it out*, the newest one played out against Stockfish from your game's position
-    (Positional's play-out, which asks you to convert it from a winning position).
+    (usually *missed*). Fix: *Play it out*, the newest one played out from your game's position (below).
   - **Where the lines don't say** (what would be unclear by all of the above: a win or a loss past the lines, or in
     the king's trouble rather than in material), the side that had one move to find tells it: their reply 10 points or
     more of win chance above their second-best is *allowed* (*miscalculated* when your move started a line), and your
@@ -358,7 +357,27 @@ Downloading your games, and reviewing them.
   sealed waits on that device, and Home says *Adjourned* under Your games. A move played with the review's pane closed
   is an ordinary side line, not a try. Settings → Training → *Find a better move before the questions* turns it off.
   (`src/services/sealedMoves.ts`, `src/components/SealedMove.tsx`)
-  In a long run of puzzles (more than 30, such as all your game mistakes due at once) the track over the board is one
+- **Play it out** (`#/playout`, `src/pages/PlayOut.tsx`) — play any position on from where it is, against Maia (the
+  moves people of a rating play) or Stockfish: a rare line you want a feel for, or a winning position you don't know
+  how to win. It's in the review and in the opening builder: ▷ under the board on a computer, *Play it out* in ⋯ on a
+  phone. A line you're trying counts: it starts from the position on the board. You play your own side (the chapter's
+  color in the builder).
+  - **Who you play**: Maia at your rating, 200 under or 200 over it (every rating is in ⚙; they're Lichess blitz ones), or
+    Stockfish's best moves. The pick is kept, and syncs. Maia's first game on a device downloads it (5.3 MB).
+  - **While you play** nothing says how it's going. Take a move back, start again, or *End it here*. It ends by itself at
+    mate or a draw, or when it's decided: two of your turns running with a side 7 pawns up (from a start that was
+    already over 4.5, 3 pawns more than that). *Play on* goes on from there.
+  - **At the end** the board shows where it slipped: the move that cost you the most (10 points of win chance or more), yours in
+    red and Stockfish's in green, with the evaluation before and after it (+1.4 → +0.2). *Again from move 23* starts
+    there; your other mistakes are a tap away; *From the start*, and *Go over it* for all of it on the analysis board.
+    Nothing is saved but the time.
+  - **How well Maia plays a whole game** (played on from 78 Lichess games of June 2024 between players rated 2000–2250):
+    it gave away 4.2 points of win chance a move in middlegames and 3.0 in endings, where the people in those games
+    gave away 4.4 and 2.9. It blunders big a little more often than they did (4.8 a hundred moves in middlegames, not 3.4;
+    3.2 in endings, not 2.4). For that, moves that players there rarely choose are left out: under 5 in 100, or
+    under 15% of the likeliest one's share. With a queen it mated a bare king 7 times in 8 (one stalemate), with a rook
+    8 in 8. At 1500–1600 (12 games, a small sample) it was a bit stronger than the people were. (`src/lib/playOut.ts`)
+- In a long run of puzzles (more than 30, such as all your game mistakes due at once) the track over the board is one
   bar, a stretch per run of results, instead of a tick each.
 
 [← Back to the README](../README.md)

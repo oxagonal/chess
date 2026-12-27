@@ -19,7 +19,7 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { ROUTES: PAGES, views } = require('./phone-overflow.cjs');
+const { ROUTES: PAGES, views, playMove } = require('./phone-overflow.cjs');
 const { more } = require('./one-green.cjs');
 const ROUTES = PAGES.slice(0, PAGES.indexOf('settings') + 1); // (what follows is this script's own arguments)
 
@@ -147,6 +147,7 @@ async function openView(page, v, timed) {
     // (A page that crashed is quick too.)
     if (await page.getByText('This page hit an error').count()) throw new Error('the page hit an error');
     if (st.tab !== undefined) await (typeof st.tab === 'number' ? page.locator('.ps-tabs [role=tab]').nth(st.tab - 1) : page.locator('.ps-tabs [role=tab]', { hasText: st.tab }).first()).click({ timeout: 3000 });
+    if (st.play) await playMove(page, st.play);
     for (const c of [st.click ?? []].flat()) await page.locator(c).first().click({ timeout: 3000 });
     if (st.clickIf && (await page.locator(st.clickIf).count())) await page.locator(st.clickIf).first().click({ timeout: 3000 });
     if (st.key) await page.keyboard.press(st.key);

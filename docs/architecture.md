@@ -35,6 +35,7 @@ src/
     syncMerge.ts    merges two copies of the database row by row (device sync)
     dayParts.ts     today's session as positions with a finish line: each part's size, caps, the week's days
     maia.ts         what Maia's net reads and says: a position as numbers, which answer is which move, the ratings
+    playOut.ts      a position played out: how Maia's move is picked, when it's decided, where it slipped
     usage.ts        what you use: time per page, days used and counts, as plain text to copy (Settings → Data)
     videoList.ts    your video list: a video's positions, packed small, and looking a position up (below)
     videoMatch.ts   which videos' titles are about a line: opening names, moves, pawn structure

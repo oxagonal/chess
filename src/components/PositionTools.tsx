@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { BAR_ICONS, ChessableMark, LichessMark } from './icons';
+import { ACTION_ICONS, BAR_ICONS, ChessableMark, LichessMark } from './icons';
 import type { Position } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
 import type { Color } from '../lib/chess';
@@ -98,13 +98,19 @@ export function PositionTools({ pos, ply, orientation }: { pos: Position; ply?: 
 
 /**
  * The same as menu items (the phone's ⋯ menus): Analyze on Lichess, and Copy FEN — which stays open
- * to say it copied.
+ * to say it copied. `play`: the position played out (pages/PlayOut), where the board has it.
  */
-export function PositionMenuItems({ pos, ply, orientation, chessable = true }: { pos: Position; ply?: number; orientation: Color; chessable?: boolean }) {
+export const PLAY_TITLE = 'Play on from this position, against Maia or Stockfish';
+export function PositionMenuItems({ pos, ply, orientation, chessable = true, play }: { pos: Position; ply?: number; orientation: Color; chessable?: boolean; play?: string }) {
   const fen = fullFen(pos, ply);
   const [copied, setCopied] = useState(false);
   return (
     <>
+      {play && !pos.isEnd() && (
+        <button onClick={() => (window.location.hash = play)} title={PLAY_TITLE}>
+          Play it out
+        </button>
+      )}
       <button onClick={() => window.open(lichessAnalysisUrl(fen, orientation), '_blank', 'noreferrer')}>Analyze on Lichess ↗</button>
       {chessable && <ChessableMenuItem pos={pos} ply={ply} />}
       <button
@@ -140,8 +146,9 @@ export function ChessableMenuItem({ pos, ply }: { pos: Position; ply?: number })
  * Under a studio's board on a computer or iPad: Lichess's analysis board, Chessable's explorer (it copies the
  * FEN as it opens: paste it there) and Copy FEN, as three small buttons side by side, each with its word when
  * there's room (the phone's slim buttons, in a row). Each one does one thing, so none of them hides another.
+ * `play`: the position played out (pages/PlayOut), first.
  */
-export function PositionButtons({ pos, ply, orientation, className = '' }: { pos: Position; ply?: number; orientation: Color; className?: string }) {
+export function PositionButtons({ pos, ply, orientation, className = '', play }: { pos: Position; ply?: number; orientation: Color; className?: string; play?: string }) {
   const fen = fullFen(pos, ply);
   const [copied, setCopied] = useState<'fen' | 'chessable' | 'no' | null>(null);
   useEffect(() => setCopied(null), [fen]);
@@ -152,6 +159,12 @@ export function PositionButtons({ pos, ply, orientation, className = '' }: { pos
   }, [copied]);
   return (
     <span className={`pos-btns ${className}`}>
+      {play && !pos.isEnd() && (
+        <a className="pos-btn" href={play} title={PLAY_TITLE} aria-label="Play it out">
+          {ACTION_ICONS.play}
+          <span className="pos-btn-word">Play</span>
+        </a>
+      )}
       <a className="pos-btn lichess" href={lichessAnalysisUrl(fen, orientation)} target="_blank" rel="noreferrer" title="Analyze this position on Lichess (new tab)" aria-label="Analyze on Lichess">
         <LichessMark size={19} />
         <span className="pos-btn-word">Lichess</span>

@@ -182,6 +182,8 @@ export interface AppSettings {
   phoneEngineMaia: boolean;
   /** Whose moves Maia guesses: a Lichess rating, or 0 for yours (`rating` above). */
   maiaRating: number;
+  /** Who plays the other side when you play a position out: Maia at a Lichess rating, 0 for yours, or Stockfish. */
+  playOutWith: number | 'stockfish';
   /** Builder moves panel: a scoresheet with side lines, or inline notation (one block of text) — like a Lichess study. */
   builderNav: 'scoresheet' | 'inline';
   /** Builder: mark the line's inaccuracies, mistakes and blunders (?!, ?, ??) from Lichess's cloud analysis. */
@@ -331,6 +333,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   engineMaia: false,
   phoneEngineMaia: false,
   maiaRating: 0,
+  playOutWith: 0,
   builderNav: 'scoresheet',
   builderJudge: true,
   noteLineTrain: true,

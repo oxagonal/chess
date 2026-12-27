@@ -6,11 +6,8 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { makeFen } from 'chessops/fen';
 import { db } from '../db/db';
-import { PracticalDrill } from '../components/PracticalDrill';
 import { structureOfChapter } from '../lib/structurePractice';
-import { winChanceOf } from '../lib/review';
 import type { Position } from 'chessops/chess';
 import type { PageProps } from '../App';
 import { MiniBoard } from '../components/MiniBoard';
@@ -23,10 +20,11 @@ import { costOf, positionAt, useStructureGroups, type Group } from '../component
 import { fianchettosAround, type Fianchettos } from '../lib/structureSearch';
 import type { StoredGame } from '../lib/types';
 import { Empty, fmtDate, PageHeader } from '../components/ui';
-import { href, navigate } from '../router';
+import { href } from '../router';
 import { PositionVideos } from '../components/PositionVideos';
 import { playThrough, StructureSearch, useStrongGames } from '../components/StructureSearch';
 import { ProjectCard } from '../components/PositionalProject';
+import { PlayOutPage } from './PlayOut';
 import { AddPositionPage, PositionalTestPage } from './PositionalTest';
 import { TESTS_GOAL } from '../lib/positionalProject';
 import { isDue } from '../lib/positionTests';
@@ -42,50 +40,9 @@ import { formatEvalShort } from '../lib/review';
 export function PositionalPage({ route }: PageProps) {
   if (route.path[1] === 'test') return <PositionalTestPage />;
   if (route.path[1] === 'add') return <AddPositionPage />;
-  if (route.path[1] === 'play') return <PlayOut gameId={route.query.get('game') ?? ''} ply={Number(route.query.get('ply') ?? 0)} />;
+  // (Its address before it was a page of its own.)
+  if (route.path[1] === 'play') return <PlayOutPage route={route} />;
   return <Structures initial={route.query.get('open') ?? undefined} />;
-}
-
-/**
- * Your game's position where the structure appeared, played out against Stockfish at your practice strength
- * (the endgames' practical drill, recording nothing): clearly better there, convert it; otherwise keep it level
- * for 20 moves.
- */
-function PlayOut({ gameId, ply }: { gameId: string; ply: number }) {
-  useActivityClock({ third: 'study', topic: 'positional', what: 'play-out', refId: gameId });
-  const game = useLiveQuery(async () => (await db.games.get(gameId)) ?? null, [gameId]);
-  if (game === undefined) return null;
-  if (!game)
-    return (
-      <Empty>
-        That game isn't here any more. <a href={href('positional')}>Back to Positional</a>
-      </Empty>
-    );
-  // From your move: the structure's ply, or the one after it.
-  let at = ply;
-  let pos = positionAt(game.sans, at);
-  if (pos.turn !== game.userColor) pos = positionAt(game.sans, ++at);
-  const ev = game.review?.evals[at];
-  const win = ev ? winChanceOf(ev) : 50;
-  const mine = game.userColor === 'white' ? win : 100 - win;
-  const goal: 'win' | 'draw' = mine >= 70 ? 'win' : 'draw';
-  const opp = game.userColor === 'white' ? game.black : game.white;
-  const side = game.userColor === 'white' ? 'White' : 'Black';
-  return (
-    <PracticalDrill
-      drill={{ id: `pos-play:${game.id}:${at}`, title: `vs ${opp}, from move ${Math.floor(at / 2) + 1}`, fen: makeFen(pos.toSetup()), goal }}
-      onBack={() => navigate('positional')}
-      onNext={() => undefined}
-      hasNext={false}
-      practice={{
-        backLabel: 'Positional',
-        goalText:
-          goal === 'win'
-            ? `${side} to play: you were clearly better here (${ev ? formatEvalShort(ev) : ''}). Convert it`
-            : `${side} to play, from your game (${ev ? formatEvalShort(ev) : 'about level'}). Keep it level for 20 moves`,
-      }}
-    />
-  );
 }
 
 /** A structure's name: its standard one where it has one, else its pawns in words. */
@@ -472,12 +429,12 @@ function StructureCard({
       <div className="struct-label">Practice</div>
       <StructureSearch key={planFirst ? 'plan' : 'practice'} structure={g.key} pos={pos} fianchettos={fianchettos} you={you} only="practice" planFirst={planFirst} />
       <div className="ss-practice">
-        <a className="btn small" href={href('positional/play', { game: first.game.id, ply: String(first.s.ply) })}>
+        <a className="btn small" href={href('playout', { game: first.game.id, ply: String(first.s.ply) })}>
           ▶ Play your game out
         </a>
         <span className="muted small">
-          Your game vs {first.game.userColor === 'white' ? first.game.black : first.game.white} from where these pawns appeared, against Stockfish: keep it level for 20 moves, or
-          convert it if you were clearly better.
+          Your game vs {first.game.userColor === 'white' ? first.game.black : first.game.white} from where these pawns appeared, against Maia or Stockfish: at the end you see where it
+          slipped.
         </span>
       </div>
       {plans ? (
@@ -524,7 +481,7 @@ function StructureCard({
               </span>{' '}
               vs {game.userColor === 'white' ? game.black : game.white} · {fmtDate(game.playedAt)} · from move {Math.ceil(s.ply / 2)}
             </a>
-            <a className="small struct-play" href={href('positional/play', { game: game.id, ply: String(s.ply) })} title="Play it out from here against Stockfish">
+            <a className="small struct-play" href={href('playout', { game: game.id, ply: String(s.ply) })} title="Play on from here, against Maia or Stockfish">
               ▶ Play it out
             </a>
           </div>
@@ -641,7 +598,7 @@ function Basics({ onFindPlan, onPlayOut }: { onFindPlan: () => void; onPlayOut: 
   return (
     <div className="panel col pp-basics" style={{ gap: 6 }}>
       <b>The basics with your project's pawns</b>
-      <span className="muted small">Quick ones between the project's steps: the pawn break you'd aim for and where a piece goes, then your own game played out against Stockfish.</span>
+      <span className="muted small">Quick ones between the project's steps: the pawn break you'd aim for and where a piece goes, then your own game played out against Maia or Stockfish.</span>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
         <button className="small" onClick={onFindPlan}>
           Find the plan

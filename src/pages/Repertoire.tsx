@@ -35,7 +35,7 @@ import { NoteLineList, NoteLineMenu, type NoteLineActions, type NoteLineAsk } fr
 import { lineMoveContext, noteSegments, writtenLines, type WrittenLine } from '../lib/noteMoves';
 import type { NoteContext } from '../lib/noteMoves';
 import { EvalBar } from '../components/EvalBar';
-import { ChessableMenuItem, FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
+import { PLAY_TITLE, ChessableMenuItem, FenButton, PositionButtons, PositionMenuItems } from '../components/PositionTools';
 import { BoardControls, PaneButton, StepButtons, TOUCH_QUERY, useBoardWidth } from '../components/BoardControls';
 import { BoardBar, SlimButtons, useBoardLayout, withCount, type BoardAction } from '../components/BoardButtons';
 import { RepertoireHub } from './MapPage';
@@ -1083,6 +1083,8 @@ export function Builder({
   if (!rep || !graph) return <Empty>Chapter not found. <a href={href('repertoire')}>Back to Openings</a></Empty>;
 
   const orientation: Color = flipped ? (rep.color === 'white' ? 'black' : 'white') : rep.color;
+  // The position on the board, played out against Maia or Stockfish. (Not from a session's own small builder: it'd leave the session.)
+  const playHere = onDone || memory || pos.isEnd() ? undefined : href('playout', { rep: rep.id, line: line.slice(0, cursor).map((m) => m.san).join(' ') });
   /** A move's note with its moves as links (point at one for its position, tap to keep it open). */
   // (The line to the move: on the line shown, else the chapter's way to it, for the note's move numbers.)
   const lineTo = (m: { fromKey: string }, i?: number): string[] | undefined => {
@@ -1397,6 +1399,11 @@ export function Builder({
           title="It plays your opponents' most popular moves and you answer. Your moves are saved as already known (no need to learn them), until everything from here is filled in down to your 1-in-N goal."
         >
           ▶ Play from memory{cursor > 0 ? ' from here' : ''}
+        </button>
+      )}
+      {playHere && (
+        <button onClick={() => (window.location.hash = playHere)} title={PLAY_TITLE}>
+          Play it out
         </button>
       )}
       {!onDone && !zen && inRep && !(cursor === 0 && graph.size === 0) && (
@@ -1991,7 +1998,7 @@ export function Builder({
             </button>
           ) : null)}
         <span className="spacer" />
-        {!zen && <PositionButtons pos={pos} ply={cursor} orientation={orientation} />}
+        {!zen && <PositionButtons pos={pos} ply={cursor} orientation={orientation} play={playHere} />}
         {continueButton}
       </BoardControls>
     </>

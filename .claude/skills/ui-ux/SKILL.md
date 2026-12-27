@@ -40,6 +40,9 @@ their words if short) in the same commit as the change. A question they haven't 
   a piece" with links to the others, once they've answered, from the third time on. Broad kinds ("you missed their
   reply") happen about 100 times a month and say nothing. Puzzles lean a third toward the kind they slip on, and never
   say which ones beforehand (it would give the puzzle away).
+- **A game against the computer says nothing until it's over** ("7A", Play it out): no evaluation, no marks while they
+  play; at the end one move, where it slipped, with a start again from right there as the one green button. It's reached
+  from where the question comes up (the builder, a review), not from a page of its own.
 - **What rarely comes up gets less of their time, not a place in the queue** ("2A"): opening moves met in fewer than 1 in
   100 games come back at 80% remembered instead of 90%. Fewer reviews because they're worth less, not because they're hidden.
 - **One next button at an end, not two** (a review, an endgame drill): where they came from picks it (`src/lib/endNext.ts`).

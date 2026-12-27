@@ -408,6 +408,8 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   const lastMove = inLine ? tried.ucis[at - 1] : cur > 0 ? replay.ucis[cur - 1] : undefined;
   /** Moves played to reach the board's position (for move numbers). */
   const plyHere = inLine ? selLine.from + at : cur;
+  // The position on the board, a line you're trying included, played out against Maia or Stockfish.
+  const playHere = href('playout', { game: game.id, ply: String(inLine ? selLine.from : cur), line: inLine && at ? selLine.sans.slice(0, at).join(' ') : undefined });
 
   /**
    * A move made on the board (or picked from Stockfish / the explorer), or several (a move further along
@@ -815,7 +817,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
           </button>
         )}
         <span className="spacer" />
-        <PositionButtons pos={pos} ply={plyHere} orientation={orientation} />
+        <PositionButtons pos={pos} ply={plyHere} orientation={orientation} play={playHere} />
       </BoardControls>
     </>
   );
@@ -1494,7 +1496,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
             </button>
           </>
         )}
-        <PositionMenuItems pos={pos} ply={plyHere} orientation={orientation} />
+        <PositionMenuItems pos={pos} ply={plyHere} orientation={orientation} play={playHere} />
       </>
     );
     return (

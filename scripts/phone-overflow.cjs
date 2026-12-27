@@ -132,7 +132,7 @@ function measure() {
  * The views that need the seeded data or the stand-ins, in order (each goes on from the one before unless it
  * has `go`). `tab`: the phone studio's tab to open (by its label, or its place); `label`: what that tab must be
  * called (the review's third tab is named for the game's stage); `click` (one or a list), `clickIf` (when it's
- * there) and `key`: what to do then; `expect`: what must show (the data), else the view fails.
+ * there), `key` and `play` (a move on the board, before any click): what to do then; `expect`: what must show (the data), else the view fails.
  */
 const VIDEO_LINE = 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 O-O Bd3 Nbd7 Qc2 Re8 Nge2 Nf8 O-O c6';
 function views(s) {
@@ -215,6 +215,9 @@ function views(s) {
     { name: 'Tactics: new ones that lean toward your mistakes', end: ['leaning'], click: 'button:text-is("Block of 10")', expect: '.pz-hero .lead:has-text("defensive")' },
     { name: 'a review: the 4th time in a month', end: ['sameMistake'], tab: 'Review', click: 'button:text-is("Show it")', expect: '.whys-head .same-mistake a' },
     { name: 'a review: the 4th time in a month, the envelope opened', end: ['sameMistake', 'sealed'], tab: 'Review', click: '.sealed-card .next-step', expect: '.slips-box .same-mistake a' },
+    { name: 'Play it out: who plays the other side', go: 'playout?game=' + enc('lichess:fx-00002') + '&ply=28', expect: '.po-picks button.active' },
+    { name: 'Play it out: a move played', play: 'd3a6', expect: '.ex-layout .po-moves, .endgame-phone .menu-trigger' },
+    { name: 'Play it out: the end, where it slipped', click: '.endgame-phone .menu-trigger, .endgame-side button:text-is("End it here")', clickIf: 'button:text-is("End it here")', expect: '.primary:has-text("Again from move 15")' },
     { name: 'Tactics: too many to get to, a clean start offered', end: ['bigPile'], expect: '.pz-mode button:text-is("Clean start")' },
     { name: 'Tactics: a clean start made', click: '.pz-mode button:text-is("Clean start")', expect: '.pz-mode button:text-is("Bring them back")' },
     { name: "an openings review's end", end: ['endTraining', 'again'], expect: '.se-fix' },
@@ -237,7 +240,20 @@ async function openEnd(page, base, [fn, ...args]) {
   await page.waitForTimeout(1200);
 }
 
-module.exports = { ROUTES, views, openEnd };
+/** A move played on the page's board, by its two squares ("e2e4"). */
+async function playMove(page, uci) {
+  const at = await page.locator('.cg-wrap').first().evaluate((wrap, uci) => {
+    const b = wrap.querySelector('cg-board').getBoundingClientRect();
+    const white = !wrap.classList.contains('orientation-black');
+    return [0, 2].map((i) => {
+      const [file, rank] = [uci.charCodeAt(i) - 97, Number(uci[i + 1]) - 1];
+      return { x: b.left + ((white ? file : 7 - file) + 0.5) * (b.width / 8), y: b.top + ((white ? 7 - rank : rank) + 0.5) * (b.height / 8) };
+    });
+  }, uci);
+  for (const { x, y } of at) await page.mouse.click(x, y);
+  await page.waitForTimeout(900);
+}
+module.exports = { ROUTES, views, openEnd, playMove };
 
 /** While typing: the box and the board both on the part of the screen above the keyboard, one under the other. */
 function typingOff() {
@@ -295,6 +311,7 @@ async function visit(br, n, pick) {
           if (!label.includes(v.label)) problem = `its tab says "${label}", not "${v.label}"`;
         }
       }
+      if (v.play) await playMove(page, v.play);
       for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 5000 });
       if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 5000 });
       if (v.key) await page.keyboard.press(v.key);

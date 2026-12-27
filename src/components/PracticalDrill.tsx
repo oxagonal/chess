@@ -54,11 +54,6 @@ export interface PracticalProps {
   hasNext: boolean;
   /** One of today's Win back: Next goes on with that session. */
   inSession?: boolean;
-  /**
-   * Practice from elsewhere (Positional: your game's position played out): nothing recorded (no progress, no
-   * try), nothing said about it coming back, and the way back named.
-   */
-  practice?: { backLabel: string; goalText?: string };
   /** The way back's name when it isn't Endgames (one of Win back's endgames: Win back). Recorded as usual. */
   backLabel?: string;
 }
@@ -93,7 +88,7 @@ function boardEnd(pos: Chess, hist: Ply[], you: Color, goal: 'win' | 'draw'): Pr
   return goal === 'draw' ? { result: 'done', why: `${drawn}: drawn. You held it.` } : { result: 'slipped', why: `${drawn}: it’s a draw, and the win is gone.` };
 }
 
-export function PracticalDrill({ drill, onBack, onNext, hasNext, inSession, practice, backLabel }: PracticalProps) {
+export function PracticalDrill({ drill, onBack, onNext, hasNext, inSession, backLabel }: PracticalProps) {
   const settings = useSettings();
   const start = useMemo(() => startOf(drill.fen), [drill.fen]);
   const phone = useMediaQuery(PHONE_QUERY);
@@ -105,13 +100,13 @@ export function PracticalDrill({ drill, onBack, onNext, hasNext, inSession, prac
     return (
       <div className="col" style={{ gap: 10 }}>
         <button className="small" onClick={onBack} style={{ alignSelf: 'flex-start' }}>
-          ← {practice?.backLabel ?? backLabel ?? 'Endgames'}
+          ← {backLabel ?? 'Endgames'}
         </button>
         <div className="panel">This position can’t be played: it isn’t a legal position that’s still going.</div>
       </div>
     );
   if (!quizDone) return <LineQuiz start={start} line={drill.line!} title={drill.title} onDone={() => setQuizDone(true)} onSkip={() => setQuizDone(true)} />;
-  return <Practical key={drill.fen} start={start} drill={drill} elo={settings.endgameElo} timedOn={settings.endgameClock} phone={phone} boardSize={boardSize} onBack={onBack} onNext={onNext} hasNext={hasNext} inSession={inSession} practice={practice} backLabel={backLabel} />;
+  return <Practical key={drill.fen} start={start} drill={drill} elo={settings.endgameElo} timedOn={settings.endgameClock} phone={phone} boardSize={boardSize} onBack={onBack} onNext={onNext} hasNext={hasNext} inSession={inSession} backLabel={backLabel} />;
 }
 
 function Practical({
@@ -125,12 +120,11 @@ function Practical({
   onNext,
   hasNext,
   inSession,
-  practice,
   backLabel: backName,
 }: PracticalProps & { start: Chess; elo: number; timedOn: boolean; phone: boolean; boardSize: ReturnType<typeof useBoardScale> }) {
   const you = start.turn;
-  const goalText = practice?.goalText ?? `${sideName(you)} to play and ${drill.goal}`;
-  const backLabel = practice?.backLabel ?? backName ?? 'Endgames';
+  const goalText = `${sideName(you)} to play and ${drill.goal}`;
+  const backLabel = backName ?? 'Endgames';
   const reviewing = (drill.progress?.tries ?? 0) > 0;
   // A computer: the board as big as the window allows, the side column right beside it.
   const exerciseBoard = useExerciseBoard();
@@ -169,7 +163,7 @@ function Practical({
   useEffect(() => {
     if (clock.out && !over) {
       late.current = true;
-      setFeedback({ kind: 'bad', text: practice ? 'Out of time. Play on.' : 'Out of time. Play on, but it comes back tomorrow.' });
+      setFeedback({ kind: 'bad', text: 'Out of time. Play on, but it comes back tomorrow.' });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clock.out]);
@@ -178,10 +172,6 @@ function Practical({
     setVerdict(v);
     setThinking(false);
     const clean = v.result === 'done' && !helped && !wrongAnswer.current && !late.current && !opts.gaveUp;
-    if (practice) {
-      setFeedback({ kind: v.result === 'done' ? 'done' : 'bad', text: `${v.why} ${v.result === 'done' ? 'Well played.' : 'Start again for another go, or go over it on the analysis board.'}` });
-      return;
-    }
     void recordTry(drill.id, clean, drill.progress);
     // Kept for its review, your moves judged afterwards (the tablebase, else Stockfish) in the background.
     void saveTry(
@@ -313,7 +303,7 @@ function Practical({
         gameMove={drill.game?.played}
         backLabel="Back"
         onClose={() => setAnalysis(false)}
-        review={practice ? undefined : { drillId: drill.id, tryId: lastTry, open: over }}
+        review={{ drillId: drill.id, tryId: lastTry, open: over }}
       />
     );
 
@@ -362,7 +352,7 @@ function Practical({
       {hint && drill.hint && <div className="note small">{drill.hint}</div>}
       {drill.progress?.note && asked && <div className="note small">Your note: <PositionText text={drill.progress.note} pos={start} orientation={you} /></div>}
       {helped && !over && <div className="muted small">With help, this try won’t count as clean.</div>}
-      {over && drill.game && !practice && <EndgameOnce e={drill} />}
+      {over && drill.game && <EndgameOnce e={drill} />}
       {over && drill.game && (
         <DrillNote initial={drill.progress?.note} prompt="What went wrong in the game, and what’s the plan here?" onSave={(t) => saveEndgameNote(drill.id, t)} />
       )}
@@ -438,7 +428,7 @@ function Practical({
     },
   ];
 
-  // The frame's bar, the same on every exercise screen (Study lit: practice from Positional is study too).
+  // The frame's bar, the same on every exercise screen.
   const frameBar = (
     <FrameBar
       part={part}

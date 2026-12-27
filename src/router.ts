@@ -37,7 +37,8 @@ try {
   trail = [];
 }
 function leave(from: string, to: string) {
-  if (pageOf(from) === pageOf(to)) return;
+  // (Playing a position out is a side trip from a board: that board's own way back stays what it was.)
+  if (pageOf(from) === pageOf(to) || pageOf(from) === 'playout') return;
   trail = [...trail.filter((h) => pageOf(h) !== pageOf(from)), from].slice(-30);
   try {
     sessionStorage.setItem(TRAIL_KEY, JSON.stringify(trail));
@@ -65,6 +66,7 @@ export function pageName(hash: string): string {
   if (top === 'library') return 'Model games';
   if (top === 'watch') return 'Watch and solve';
   if (top === 'fix') return 'openings to fix';
+  if (top === 'playout') return 'playing it out';
   if (top === 'linesmap') return 'the map of your lines';
   return top[0].toUpperCase() + top.slice(1);
 }
