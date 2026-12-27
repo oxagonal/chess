@@ -524,6 +524,20 @@ export function oneIn(prob: number): string {
   return `1 in ${Math.round(n).toLocaleString()}`;
 }
 
+/**
+ * Whether a place a game left your lines is worth preparing: on the coverage run's list of holes ('listed'), as common
+ * as your goal though not listed yet ('common': added to since the run), or rarer ('rare': one move there is enough).
+ */
+export function worthPreparing(
+  prob: number,
+  run: Pick<CoverageResult, 'threshold' | 'boost' | 'gaps' | 'unfinished'>,
+  at: { fromKey?: string; san?: string; key: string },
+): 'listed' | 'common' | 'rare' {
+  if (run.gaps.some((g) => g.fromKey === at.fromKey && g.san === at.san) || run.unfinished.some((u) => u.key === at.key)) return 'listed';
+  const boost = run.boost?.[at.key] ?? (at.fromKey ? run.boost?.[at.fromKey] : undefined) ?? 1;
+  return prob * boost >= run.threshold ? 'common' : 'rare';
+}
+
 /** Just N from "1 in N" (e.g. "142", "2.5"); "1" for every game. */
 export function oneInNumber(prob: number): string {
   if (prob <= 0) return '—';

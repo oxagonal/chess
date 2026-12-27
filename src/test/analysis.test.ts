@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RepGraph } from '../lib/graph';
 import { movesFromLines } from '../lib/lines';
-import { computeCoverage, oneIn, oneInShort, likelyPositions, DEEPER } from '../lib/coverage';
+import { computeCoverage, oneIn, oneInShort, likelyPositions, worthPreparing, DEEPER } from '../lib/coverage';
 import { analyzeGame, summarize } from '../lib/prep';
 import { parseLichessGame } from '../lib/importers/lichess';
 import { parseChessComGame, archiveMonthIndex, importChessCom } from '../lib/importers/chesscom';
@@ -196,6 +196,17 @@ describe('coverage (1 in N)', () => {
     expect(oneIn(0.1)).toBe('1 in 10');
     expect(oneIn(1 / 37.2)).toBe('1 in 37');
     expect(oneIn(1)).toBe('every game');
+  });
+
+  it('says whether a place a game left your lines is worth preparing', async () => {
+    const res = await computeCoverage(g, async (k) => db[k], { repId: 'b', threshold: 1 / 20, source: 'lichess', paramsLabel: 't' });
+    const gap = res.gaps[0];
+    expect(worthPreparing(gap.prob, res, { fromKey: gap.fromKey, san: gap.san, key: 'after it' })).toBe('listed');
+    // Not on the list (added to since the run, say): by how often it comes up against your goal.
+    expect(worthPreparing(1 / 10, res, { fromKey: 'x', san: 'a3', key: 'y' })).toBe('common');
+    expect(worthPreparing(1 / 4700, res, { fromKey: 'x', san: 'a3', key: 'y' })).toBe('rare');
+    // A line prepared deeper needs rarer ones too.
+    expect(worthPreparing(1 / 50, { ...res, boost: { x: 3 } }, { fromKey: 'x', san: 'a3', key: 'y' })).toBe('common');
   });
 });
 

@@ -85,10 +85,15 @@ Downloading your games, and reviewing them.
   repertoires: where *you* left your prep ("forgot prep"), where *they* did ("they left your prep": gaps), or
   where the line simply ended, against your lines as they were when you played it (a game from before you had
   lines for that opening is checked against your lines now): an answer you added after the game doesn't make it
-  "forgot prep". Each game's review says so with one button: *Drill this move now* where you forgot it, *Add your
-  answer to* their move (the builder at that position, with the explorer open), or *Add the next move* where
-  your line ended; once you've added it, the review says so ("You've added 8.Qxd2 since; in the game you played
-  Nxd2") and the button drills it. Tried another opening on purpose (a Vienna instead of your 2.Nf3)? *I played
+  "forgot prep". Each game's review says so: *Drill this move now* where you forgot it; where they left your lines, or
+  your line ended, **how often you'll have that position** ("Comes up in about 1 of 4,700 of your games"), from the same
+  counts as your coverage. Rarer than your goal, it's too rare to prepare: add one move and go on (Nate Solon's one-move
+  rule). As common as your goal, it's on your list to fix, in Study. Either way your move goes in with one tap, without
+  leaving the review: *Add 8.Qxd2 (best)*, Stockfish's; the one you played, unless it was a mistake; or any other you play
+  on the board there. (When your move there was a mistake you haven't looked at yet, Stockfish's isn't given away: find the
+  better one first.) *Builder* opens the position there with the explorer, *Work it out* reads it first. Once
+  you've added one, the review says so ("You've added 8.Qxd2 since; in the game you played Nxd2"), with *Undo* and a button
+  that drills it. On a phone the card has the way on under it: *On to your mistakes*. (`src/components/AddOneMove.tsx`) Tried another opening on purpose (a Vienna instead of your 2.Nf3)? *I played
   it on purpose* marks the game so: it counts as a different opening, not forgotten prep (no drill, not in the
   Forgot prep counts or the prep payoff), and *No, I forgot it* undoes it. If the move you strayed with has got into
   your lines since (a gambit tried once, then saved from that game), it would count as your prep from then on: the

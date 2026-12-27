@@ -110,7 +110,7 @@ export function OutOfBookPage() {
     if (!r) return;
     setAddError(undefined);
     try {
-      if ((await addToFile(r.p.color, r.p.sans, r.p.key, san, readText(r.read, ''))) === 'added') setHistory((h) => h.map((x, k) => (k === i ? { ...x, added: san } : x)));
+      if ((await addToFile(r.p.color, r.p.sans, r.p.key, san, readText(r.read, ''))).where === 'added') setHistory((h) => h.map((x, k) => (k === i ? { ...x, added: san } : x)));
     } catch (e) {
       setAddError(friendlyError(e, 'your openings'));
     }

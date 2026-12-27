@@ -2902,6 +2902,7 @@ button.whys-step.on, button.whys-step.on:hover:not(:disabled) { background: var(
 .btn.next-game { display: inline-block; white-space: normal; text-align: left; }
 .qr-active { font-weight: var(--fw-heading); }
 .qr-steps { margin: 0; padding-left: var(--sp-20); display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-13); }
+.qr-steps li { overflow-wrap: anywhere; }
 .qr-steps li.done { color: var(--muted); }
 .qr-chip { font-size: var(--fs-11); font-weight: var(--fw-heading); padding: 1px var(--sp-8); border-radius: var(--radius-5); white-space: nowrap; background: var(--panel3); color: var(--text); }
 .qr-chip.bad { background: color-mix(in srgb, var(--bad) 20%, transparent); color: var(--bad-soft); }
@@ -2909,6 +2910,12 @@ button.whys-step.on, button.whys-step.on:hover:not(:disabled) { background: var(
 .qr-chip.good { background: var(--accent-a2); color: var(--good); }
 .qr-detail { margin-top: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-6); color: var(--text); }
 .qr-detail > .row { margin-top: 0 !important; }
+/* Where a game left your lines: how often it comes up, then your move there to add. */
+.add-here { gap: var(--sp-6); margin-top: var(--sp-8); }
+.qr-detail > .add-here { margin-top: 0; }
+.add-here > .row { gap: var(--sp-6); }
+.add-here button .muted { font-weight: var(--fw-text); }
+.prep-next { margin-top: var(--sp-8); align-self: flex-start; }
 .review-game-head { align-items: flex-start; gap: var(--sp-10); flex-wrap: nowrap; }
 .review-game-title { gap: var(--sp-2); min-width: 0; }
 .qr-steps li.done::marker { content: '✓  '; color: var(--good); }

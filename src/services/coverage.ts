@@ -2,7 +2,7 @@ import { db } from '../db/db';
 import { sharpProvider } from './sharpness';
 import { getSettings, repTarget, type AppSettings } from '../db/settings';
 import { loadScope, loadScopeGraph, movesOfChapterIds } from '../db/scopes';
-import { computeCoverage, COVERAGE_ALGO, deeperFactor, likelyPositions, OLD_DEEPER } from '../lib/coverage';
+import { computeCoverage, COVERAGE_ALGO, deeperFactor, likelyPositions, myShareOf, OLD_DEEPER } from '../lib/coverage';
 import { GameStatsIndex } from '../lib/mygames';
 import { bandsForRating, toLichessRating } from '../lib/ratings';
 import { moveGames, type CoverageResult, type PositionStats, type Repertoire } from '../lib/types';
@@ -232,6 +232,41 @@ export async function reachAlongLine(
     if (p === 0) return 0;
   }
   return p;
+}
+
+/** A move on the way to a position: from, the move, and the position after it. */
+export interface PathStep {
+  fromKey: string;
+  san: string;
+  key: string;
+}
+
+/**
+ * How often a position comes up, along the way to it: from the deepest position on it whose reach the coverage run
+ * knows (every move order of your repertoire summed, so the figure matches the gap list), then move by move. Your own
+ * moves split only between your saved choices (as often as you play each); an unsaved one counts as always played.
+ */
+export async function reachOf(
+  path: readonly PathStep[],
+  color: Color,
+  provider: StatsProvider,
+  graph?: RepGraph,
+  known?: Pick<CoverageResult, 'probs'>,
+): Promise<{ prob: number; viaRepertoire: boolean }> {
+  let start = 0;
+  let base = 1;
+  if (known) {
+    for (let i = path.length; i > 0; i--) {
+      const p = known.probs[path[i - 1].key];
+      if (p !== undefined && p > 0) {
+        start = i;
+        base = p;
+        break;
+      }
+    }
+  }
+  const myShare = (fromKey: string, san: string) => (graph ? myShareOf(graph, fromKey, san) : 1);
+  return { prob: base * (await reachAlongLine(path.slice(start), color, provider, myShare)), viaRepertoire: start > 0 };
 }
 
 const depthKey = (s: AppSettings, color: Color, n: number) => `depth|${sourceLabel(s)}|${color}|${n}`;

@@ -250,10 +250,10 @@ const KIND_RANK: Record<PrepKind, number> = {
  * `rejoins`, also the times it came back into that prep later (one game's review: it needs the game
  * worked out to move 40, which lists of games don't). With `asPlayed`, against your lines as they were
  * when the game was played (the moves added by then): a line you added after the game — the answer to
- * the move that took you out of your prep — doesn't make it look as if you forgot it.
+ * the move that took you out of your prep — doesn't make it look as if you forgot it. `asOf`: the same for another time.
  */
-export function analyzeGame(game: StoredGame, reps: readonly RepWithGraph[], opts?: { rejoins?: boolean; asPlayed?: boolean }): PrepResult {
-  const asOf = opts?.asPlayed && game.playedAt > 0 ? game.playedAt : undefined;
+export function analyzeGame(game: StoredGame, reps: readonly RepWithGraph[], opts?: { rejoins?: boolean; asPlayed?: boolean; asOf?: number }): PrepResult {
+  const asOf = opts?.asPlayed && game.playedAt > 0 ? game.playedAt : opts?.asOf;
   const then = addedBy(asOf);
   const candidates = reps.filter((r) => r.rep.color === game.userColor && r.graph.size > 0 && (asOf === undefined || r.graph.childrenOf(r.graph.root).some(then)));
   if (!candidates.length) return { gameId: game.id, kind: 'no-repertoire', bookPlies: 0 };
@@ -276,11 +276,13 @@ export function analyzeGame(game: StoredGame, reps: readonly RepWithGraph[], opt
 /**
  * A game against your lines as they were when you played it (analyzeGame's asPlayed), so a move you
  * added afterwards — the answer to the move that took you out of your prep — isn't "forgot prep". A
- * game from before your repertoire covered its opening at all is checked against your lines now.
+ * game from before your repertoire covered its opening at all is checked against your lines now (`now`: as they were at
+ * that time, so a move added from a review on screen doesn't move the place it's about).
  */
-export function analyzeAsPlayed(game: StoredGame, reps: readonly RepWithGraph[], opts: { rejoins?: boolean } = {}): PrepResult {
-  const then = analyzeGame(game, reps, { ...opts, asPlayed: true });
-  const r = then.kind === 'no-repertoire' ? analyzeGame(game, reps, opts) : then;
+export function analyzeAsPlayed(game: StoredGame, reps: readonly RepWithGraph[], opts: { rejoins?: boolean; now?: number } = {}): PrepResult {
+  const { rejoins, now } = opts;
+  const then = analyzeGame(game, reps, { rejoins, asPlayed: true });
+  const r = then.kind === 'no-repertoire' ? analyzeGame(game, reps, { rejoins, asOf: now }) : then;
   // Trying another opening on purpose isn't forgetting your prep: a different opening (no drill, not in the forgotten counts).
   return game.prepOnPurpose && r.kind === 'you-deviated' ? { ...r, kind: 'other-opening', onPurpose: true } : r;
 }

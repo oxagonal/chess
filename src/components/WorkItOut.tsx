@@ -60,20 +60,26 @@ export function engineMoves(pos: Chess, lines: readonly EngineLine[], color: Col
 /**
  * Add your move in a position to your file, in the chapter whose lines lead there, with `note` as its
  * comment. 'chosen': no one chapter has it, so the builder opens there to choose (adding asks, or
- * starts the right chapter).
+ * starts the right chapter). `undo` takes back what was added.
  */
-export async function addToFile(color: Color, path: readonly string[], fenKey: string, san: string, note?: string): Promise<'added' | 'chosen'> {
+export async function addToFile(
+  color: Color,
+  path: readonly string[],
+  fenKey: string,
+  san: string,
+  note?: string,
+): Promise<{ where: 'added'; undo: () => Promise<void> } | { where: 'chosen' }> {
   const target = await gapTarget(color, path);
   if (target.id === 'white' || target.id === 'black') {
     navigate(`repertoire/${target.id}`, { line: [...target.line, san].join(' ') });
-    return 'chosen';
+    return { where: 'chosen' };
   }
-  await addLine(target.id, [...target.line, san]);
+  const { undo } = await addLine(target.id, [...target.line, san]);
   if (note) {
     const m = await db.moves.where('[repId+fromKey]').equals([target.id, fenKey]).filter((x) => x.san === san).first();
     if (m) await setMoveComment(m.id, note);
   }
-  return 'added';
+  return { where: 'added', undo };
 }
 
 export function WorkItOut({
@@ -122,7 +128,7 @@ export function WorkItOut({
   const add = async (san: string) => {
     setError(undefined);
     try {
-      if ((await addToFile(color, path, fenKey, san, readText(read, plan))) === 'added') setAdded(san);
+      if ((await addToFile(color, path, fenKey, san, readText(read, plan))).where === 'added') setAdded(san);
     } catch (e) {
       setError(friendlyError(e, 'your openings'));
     }

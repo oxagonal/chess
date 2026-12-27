@@ -64,7 +64,7 @@ import { compactLine, formatLine, moveNumberPrefix, opposite, playSan, playUci, 
 import { sideArrow, sideArrows, sideTag, trailStep } from '../lib/lineTrail';
 import { atOf, keptLine, lastBuilder, rememberBuilder, type BuilderPlace } from '../lib/builderPlace';
 import { deeperFactor, myShareOf, myShares, oneIn, oneInShort, pct } from '../lib/coverage';
-import { coverageMatchesSettings, isCoverageFresh, reachAlongLine, runCoverageForGraph, sourceLabel, statsProvider } from '../services/coverage';
+import { coverageMatchesSettings, isCoverageFresh, reachOf, runCoverageForGraph, sourceLabel, statsProvider } from '../services/coverage';
 import { sharpProvider } from '../services/sharpness';
 import type { AppSettings } from '../db/settings';
 import { type Chapter, type Collection, type CoverageResult, type PositionStats, type RepMove, type Repertoire } from '../lib/types';
@@ -2372,27 +2372,9 @@ function useLineReach(
     const t = setTimeout(async () => {
       try {
         const provider = await statsProvider(settings, color, ctrl.signal);
-        // Split only between your saved choices (as often as you play each); an unsaved move you're
-        // trying out counts as always played.
-        const myShare = (fromKey: string, san: string) => (graph ? myShareOf(graph, fromKey, san) : 1);
-        // Start from the deepest position on this line whose total reach the coverage run knows — that
-        // counts every move order in your repertoire, so transpositions add up and the figure matches
-        // the gap list — then follow the rest of the line move by move.
-        let start = 0;
-        let base = 1;
-        if (known) {
-          for (let i = path.length; i > 0; i--) {
-            const p = known.probs[path[i - 1].key];
-            if (p !== undefined && p > 0) {
-              start = i;
-              base = p;
-              break;
-            }
-          }
-        }
-        const prob = base * (await reachAlongLine(path.slice(start), color, provider, myShare));
+        const { prob, viaRepertoire } = await reachOf(path, color, provider, graph, known);
         const here = turnOfKey(key) !== color ? await provider(key) : undefined;
-        if (!ctrl.signal.aborted) setState({ prob, here, loading: false, viaRepertoire: start > 0, key });
+        if (!ctrl.signal.aborted) setState({ prob, here, loading: false, viaRepertoire, key });
       } catch (e) {
         if ((e as Error).name !== 'AbortError') setState({ loading: false, error: friendlyError(e, 'the opening explorer') });
       }

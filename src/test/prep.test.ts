@@ -104,6 +104,18 @@ describe('a game checked against your lines as they were when you played it', ()
     const r = analyzeAsPlayed(played, [{ rep: { id: 'white', name: 'White', color: 'white' as const }, graph: newer }]);
     expect(r).toMatchObject({ kind: 'you-deviated', played: 'Nxd2' });
   });
+
+  it('…as they were when its review was opened: a move added from the review stays the one added there', () => {
+    const line = movesFromLines('r', 'white', ['d4 Nf6 c4 e6 g3 Bb4+ Bd2 Bxd2+ Nxd2']).map((m) => ({ ...m, createdAt: m.san === 'Nxd2' ? 2_000 : 1_000 }));
+    const graph = new RepGraph('white', line);
+    const reps = [{ rep: { id: 'white', name: 'White', color: 'white' as const }, graph }];
+    // Against your lines now the place has moved on to the next move…
+    expect(analyzeAsPlayed(played, reps)).toMatchObject({ kind: 'end-of-prep', ply: 9 });
+    // …against those of when it was opened it hasn't.
+    const r = analyzeAsPlayed(played, reps, { now: 1_500 });
+    expect(r).toMatchObject({ kind: 'end-of-prep', ply: 8 });
+    expect(addedSince(played, graph, r)).toMatchObject({ ply: 8, moves: ['Nxd2'] });
+  });
 });
 
 describe('leaving your prep on purpose', () => {
