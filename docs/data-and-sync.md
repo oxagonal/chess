@@ -114,4 +114,6 @@ doing when it last closed (the pages it was on and the jobs it had begun), for f
 brings back what was put aside; *Start normally, without the run or endgame I was in* leaves it out, in case it's
 what made the app close. In a browser, adding `?safe` to the address (chess.oxagon.workers.dev/?safe) starts in
 safe mode too. (services/crashGuard.ts: each start notes it's under way and takes the note off once it has been
-up 45 seconds or you leave the app; a start that still finds the note knows the last one crashed.)
+up 45 seconds or you leave the app; a start that still finds the note knows the last one crashed. An open tab
+says every 2 seconds that it's alive, so opening several tabs one after another isn't taken for crashes, and a tab
+opened in the background leaves no note.)

@@ -127,6 +127,8 @@ export interface CurrentPuzzle {
   /** Time on it while the app was on screen, when last kept. */
   elapsed?: number;
   solver?: SolverSnapshot;
+  /** The better move found, their tactic after the one you played still to find (`on`: being looked for): a reload doesn't lose it. */
+  their?: { at: number; puzzle: LichessPuzzle; on: boolean };
 }
 
 /**

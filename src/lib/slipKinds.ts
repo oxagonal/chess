@@ -14,6 +14,9 @@
  * - missed: the better move won 2 points or more (or mated) by force: a check, a capture or a threat that stood out
  *   from the second-best move by 10 points of win chance, or a second-best about as good but yours a big slip below
  *   both; or a pawn, when the better move takes it. You played something else.
+ * - where the lines come to nothing sure (unclear by the above), the side that had one move to find: their reply 10
+ *   points or more above their second-best is allowed (miscalc when your move started a line), your better move, a
+ *   forcing one, that far above your second-best is missed.
  * - miscalc: your move started a line (a capture that isn't just taking back, a check, a promotion) and the line
  *   lost: you went into a forcing line and it failed. (A quiet threat whose line fails is allowed.)
  * - positional: the two lines come to the same material (within a pawn), the better move was quiet (a pawn break
@@ -190,12 +193,14 @@ export interface SlipFacts {
   best?: string | null;
   bestLine?: readonly string[] | null;
   second?: Score | null;
-  /** Their best line after your move. */
+  /** Their best line after your move, and their second-best reply's evaluation. */
   replyLine?: readonly string[] | null;
+  replySecond?: Score | null;
 }
 
 /**
- * Why a slip is unclear, what kept it from a kind (shown on the panel's Unclear row, to tune the rules from):
+ * Why a slip is unclear, what kept it from a kind (shown on the panel's Unclear row, to tune the rules from). In all of
+ * them neither side had one move that stood out (or yours did, and was quiet):
  * - pawn: the lines only a pawn apart, but the pawn doesn't go at once (their first reply, or your better move, isn't
  *   the capture) and it isn't a slow squeeze either;
  * - mixed: the lines apart by a little of each (a pawn won by the better move, a pawn lost by yours);
@@ -277,6 +282,27 @@ function perpetual(before: Position, played: string, reply: readonly string[], e
 
 /** How a slip went (a thrown win is decided apart, with your rating), and why when it's unclear. */
 export function tellSlipWhy(f: SlipFacts): Told {
+  const told = tellByLines(f);
+  return told.how === 'unclear' ? (tellByOnlyMove(f) ?? told) : told;
+}
+
+/**
+ * Where the lines don't say (the win or the loss is past them, or it's in the king's trouble, not in material): which
+ * side had one move to find. Their reply far above their second-best: your move let it in (allowed, or miscalculated
+ * when your move started a line). Your better move, a forcing one, far above your second-best: you missed it. With both,
+ * the one that stood out more. Neither: still unclear.
+ */
+function tellByOnlyMove(f: SlipFacts): Told | undefined {
+  const you = f.before.turn;
+  const yours = f.second ? winFor(f.evalBefore, you) - winFor(f.second, you) : 0;
+  const theirs = f.replySecond ? winFor(f.replySecond, you) - winFor(f.evalAfter, you) : 0;
+  if (theirs >= ONLY_MOVE_GAP && theirs > yours) return { how: startsLine(f.before, f.played, f.retake) ? 'miscalc' : 'allowed' };
+  if (yours >= ONLY_MOVE_GAP && f.best && isForcing(f.before, f.best, f.retake)) return { how: 'missed' };
+  return undefined;
+}
+
+/** How a slip went by the material along the two lines. */
+function tellByLines(f: SlipFacts): Told {
   const you = f.before.turn;
   const them = opposite(you);
   const bestLine = f.best && f.bestLine?.[0] === f.best ? f.bestLine : undefined;
@@ -378,7 +404,7 @@ export function tellGameSlips(game: PlayedGame, slips: readonly Slip[]): GameTol
       continue;
     }
     const { base, retake } = baseAt(game.positions, game.ucis, s.ply, before.turn);
-    const t = tellSlipWhy({ before, played, base, ...(retake !== undefined ? { retake } : {}), evalBefore: s.before, evalAfter: s.after, best: r.best[s.ply], bestLine: r.lines?.[s.ply], second: r.second?.[s.ply], replyLine: r.lines?.[s.ply + 1] });
+    const t = tellSlipWhy({ before, played, base, ...(retake !== undefined ? { retake } : {}), evalBefore: s.before, evalAfter: s.after, best: r.best[s.ply], bestLine: r.lines?.[s.ply], second: r.second?.[s.ply], replyLine: r.lines?.[s.ply + 1], replySecond: r.second?.[s.ply + 1] });
     out.set(s.ply, t.how);
     if (t.why) out.why.set(s.ply, t.why);
     out.prev.set(s.ply, r.evals[s.ply - 1] ?? null);

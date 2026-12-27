@@ -241,6 +241,10 @@ Downloading your games, and reviewing them.
     had just blundered isn't a won position thrown away: it's their mistake left unpunished, told by its mechanism
     (usually *missed*). Fix: *Play it out*, the newest one played out against Stockfish from your game's position
     (Positional's play-out, which asks you to convert it from a winning position).
+  - **Where the lines don't say** (what would be unclear by all of the above: a win or a loss past the lines, or in
+    the king's trouble rather than in material), the side that had one move to find tells it: their reply 10 points or
+    more of win chance above their second-best is *allowed* (*miscalculated* when your move started a line), and your
+    better move, a forcing one, that far above your second-best is *missed*; with both, the one that stood out more.
   - *Unclear*: everything else, unlabeled rather than forced, each with its reason, shown on the Unclear row (its
     share of the points, biggest first; hover it for what each means): *a forcing move, nothing won* (no material
     between the lines and the better move a check, a capture or a piece's threat: a tactic past the lines, or a
@@ -264,6 +268,11 @@ Downloading your games, and reviewing them.
   taking back another way and the slow squeeze. Of the 169 slips outside the judged ones, 8 are labeled differently
   from the rules that test recommended (all but the last four of those): checked at depth 20, five of the eight were
   slips and are labeled right, three weren't slips at all.
+  **The one-move rule** came later (December 2026): of the 82 left unclear, the 70 not judged yet were judged too
+  (quicker calls, from the depth-20 lines, before the rule was tried on them). It labels 40 of the 82, 30 of them right
+  (75%, and 70–75% with the cutoff at 8 or 12 points instead of 10), so unclear goes from 32% to 17% of the slips and
+  the labels as a whole are right on 96 of the 113 judged (85%; 66 of 73, 90%, before). A second look at the unclear
+  ones at depth 16 (1.6 s each) would label 22 more, only 14 of them right, so the review doesn't take one.
   Tried and left out, as the judged games went against them: reading a pawn-sized slip as a tactic by its cost (15
   points or more: of three more labels, all wrong); carrying their line on along the game where the game played its
   moves, joining the line stored at a later move (4 judged slips worse, 1 better: the better move's line can't be

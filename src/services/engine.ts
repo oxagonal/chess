@@ -153,7 +153,10 @@ class Stockfish {
     this.worker = new Worker(`${import.meta.env.BASE_URL}engine/stockfish-19-lite-single.js`);
     this.ready = new Promise((resolve, reject) => {
       const w = this.worker!;
-      w.onerror = (e) => reject(new Error(`Stockfish failed to load: ${e.message}`));
+      w.onerror = (e) => {
+        reject(new Error(`Stockfish failed to load: ${e.message}`));
+        this.gone(w);
+      };
       w.onmessage = (ev: MessageEvent<string>) => {
         const line = String(ev.data);
         if (line === 'uciok') w.postMessage('isready');
@@ -165,6 +168,19 @@ class Stockfish {
       w.postMessage('uci');
     });
     return this.ready;
+  }
+
+  /** It didn't load, or stopped working: let go, so the next question starts a new one (it stayed dead until a reload). */
+  private gone(w: Worker) {
+    if (this.worker !== w) return;
+    w.terminate();
+    const unanswered = [...(this.current ? [this.current] : []), ...this.waiting];
+    this.worker = undefined;
+    this.ready = undefined;
+    this.lastFen = undefined;
+    this.current = undefined;
+    this.waiting = [];
+    for (const job of unanswered) job.resolve([]);
   }
 
   private sorted(job: NonNullable<typeof this.current>): EngineLine[] {

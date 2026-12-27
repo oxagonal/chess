@@ -281,6 +281,8 @@ export async function judgeAgainstBest(key: string, uci: string, best: Score | u
     const both = await sideBySide(key, played.uci, engine.uci);
     if (both) return { ok: lossOf(both.best, both.mine) < maxLoss, mine: both.mine, ref: both.best, refMove: engine.uci, line: both.line };
   }
+  // (Meant to be compared with the engine's move, and no answer: not known, which isn't the same as wrong.)
+  if (!best && engine) throw new Error("Stockfish didn't answer");
   if (!best) return { ok: false };
   const cloud = (await cloudLines(played.key).catch(() => undefined))?.[0];
   let after = cloud?.eval;

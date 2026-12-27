@@ -70,4 +70,9 @@ describe('3×3 review', () => {
     const merged = mergeGame({ id: 'g', thinking: { '12': { note: 'x' } }, modifiedAt: 9 }, { id: 'g', thinking: { '4': { wrong: 'y' } }, modifiedAt: 5 });
     expect(Object.keys(merged.thinking).sort()).toEqual(['12', '4']);
   });
+
+  it('keeps "I left my prep on purpose" when the other device touched the game last', () => {
+    expect(mergeGame({ id: 'g', prepOnPurpose: true, modifiedAt: 5 }, { id: 'g', reviewed: true, modifiedAt: 9 }).prepOnPurpose).toBe(true);
+    expect(mergeGame({ id: 'g', reviewed: true, modifiedAt: 9 }, { id: 'g', prepOnPurpose: true, modifiedAt: 5 }).prepOnPurpose).toBe(true);
+  });
 });
