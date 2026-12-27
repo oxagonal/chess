@@ -105,7 +105,7 @@ async function start(size, from) {
 /** Until the page has been quiet for `quiet` ms since the press (or `max`). */
 const settle = (page, quiet = 250, max = 4000) => page.evaluate(([quiet, max]) => new Promise((ok) => { const t0 = performance.now(); const S = window.__speed; const f = () => { const now = performance.now(); if (now - t0 > max || (now - t0 > quiet && now - Math.max(S.last, S.first, t0) > quiet)) ok(); else setTimeout(f, 30); }; f(); }), [quiet, max]);
 
-const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-|\.engine-top/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
+const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
 /** The views of a size: [the steps from one that opens its own page, up to it]. */
 function listOf(size, s, every = false) {
   const all = [...ROUTES.map((r) => ({ name: `#/${r}`, go: r })), ...more(s).filter((v) => !v.only || v.only === size), ...views(s).filter((v) => !v.typing && (size === 'phone' || !phoneOnly(v))),

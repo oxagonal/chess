@@ -4,10 +4,10 @@ import { migrateCardRows } from '../lib/chapters';
 import { MAIA_CACHE } from '../lib/maia';
 import { ownGameIds } from '../lib/structurePractice';
 import { notePlayerGamesGone } from './scoutGames';
-import { clearIndex } from './youtube';
+import { clearVideoList } from './videoList';
 import { forgetKept } from './keptLines';
 
-/** The Lichess login and the YouTube key are credentials: kept out of backup files, and kept on this device across restores. */
+/** The Lichess login (and the YouTube key older versions had) are credentials: kept out of backup files, and kept on this device across restores. */
 const CREDENTIALS = ['lichessToken', 'lichessAccount', 'lichessScopes', 'youtubeApiKey'] as const;
 const SETTINGS_KEY = 'settings';
 
@@ -84,8 +84,8 @@ export async function wipeEverything(): Promise<void> {
     await noteLocalDataReplaced();
   });
   notePlayerGamesGone();
-  // The video index lives in a database of its own (services/youtube).
-  await clearIndex().catch(() => undefined);
+  // The video list lives in a database of its own (services/videoList).
+  await clearVideoList().catch(() => undefined);
   // The Stockfish box's kept lines say which positions you looked at.
   await forgetKept().catch(() => undefined);
   // Maia's net.

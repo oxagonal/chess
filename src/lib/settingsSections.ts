@@ -1,13 +1,13 @@
 /**
  * Settings' sections (pages/Settings): the one long page split in five, one shown at a time, picked in the bar at
  * its top (#/settings?s=board). Each lists the ids of the parts in it, so a link to a part (#/settings?go=set-videos,
- * from Home's Getting started or the video finder) opens its section and scrolls to it.
+ * from Home's Getting started or the Videos pane) opens its section and scrolls to it.
  */
 export const SETTINGS_SECTIONS = [
   { id: 'accounts', label: 'Accounts', parts: ['set-connections', 'set-sync', 'set-import'] },
   { id: 'training', label: 'Training', parts: ['set-training', 'set-rating', 'set-ratings-shown'] },
   { id: 'board', label: 'Board', parts: ['set-board', 'set-engine'] },
-  { id: 'videos', label: 'Videos', parts: ['set-videos', 'yt-privacy'] },
+  { id: 'videos', label: 'Videos', parts: ['set-videos'] },
   { id: 'data', label: 'Data', parts: ['set-data', 'set-about'] },
 ] as const;
 

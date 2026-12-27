@@ -1,0 +1,22 @@
+/* The videos that show exactly the position on the board (PositionVideos.tsx). */
+.pv { display: flex; flex-direction: column; gap: var(--sp-16); min-width: 0; }
+.pv section { display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0; }
+.pv h3 { margin: 0; }
+.pv-next.ex-g-filter { align-items: center; gap: var(--sp-6); margin-bottom: 0; }
+.pv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+/* The whole row opens the video. Pointed at, its background runs a little past the text on both sides (a shadow, so nothing spills). */
+.pv-row { display: grid; grid-template-columns: 96px minmax(0, 1fr); column-gap: var(--sp-10); align-items: center; padding: var(--sp-6) 0; border-radius: var(--radius-8); color: var(--text); text-decoration: none; }
+.pv-row:hover { background: var(--panel2); box-shadow: calc(var(--sp-8) * -1) 0 var(--panel2), var(--sp-8) 0 var(--panel2); text-decoration: none; }
+.pv-thumb { display: block; width: 96px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-5); background: var(--panel2); }
+.pv-body { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.pv-title { font-size: var(--fs-14); font-weight: var(--fw-control); line-height: 1.35; overflow-wrap: anywhere; }
+.pv-meta { color: var(--muted); font-size: var(--fs-12); line-height: 1.4; font-variant-numeric: tabular-nums; }
+.pv-meta .pv-at { font-size: var(--fs-13); }
+.pv-meta b { color: var(--text); font-weight: var(--fw-heading); }
+.pv-none { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-8); color: var(--muted); font-size: var(--fs-13); }
+.pv-foot { color: var(--faint); font-size: var(--fs-12); }
+@media (max-width: 760px) {
+  .pv-next .chip { min-height: 32px; padding: var(--sp-4) var(--sp-10); font-size: var(--fs-13); }
+}
+.pv-row.pv-plain { grid-template-columns: minmax(0, 1fr); }
+.pv-more { align-self: flex-start; }

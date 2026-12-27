@@ -16,7 +16,7 @@ export interface PhoneTab {
   icon?: ReactNode;
   kind?: string;
   content: ReactNode;
-  /** Drawn only while it's the tab shown (heavy content, like the video finder, that shouldn't run behind the others). */
+  /** Drawn only while it's the tab shown (heavy content, like the Videos pane, that shouldn't run behind the others). */
   lazy?: boolean;
 }
 

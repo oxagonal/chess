@@ -15,7 +15,7 @@
   .cg-wrap, .cg-wrap *, .nav .badge, .sync-dot, .progress, .progress > div, .run-lives > span, .promo-btn, .move-badge, .gs-check, .fw-num,
   .explorer-cols.marked::after, .scout-as-dot, .strip-dot, .spinner, button.engine-switch, button.engine-switch > span, .today-dot,
   .today-check, .today-board-check, td .alt-count::before, .alt-dot, .score-icon, .todo-dot, .dd-dot, .dd-legend i, .lm-key, .plan-day i,
-  .yt-channel img, input[type='checkbox'], input[type='checkbox']::before { corner-shape: round; }
+  input[type='checkbox'], input[type='checkbox']::before { corner-shape: round; }
 }
 :root {
   /* A hairline: half a point where the screen can draw it. */
@@ -131,7 +131,6 @@ table.data tr.clickable:hover td { background: color-mix(in srgb, var(--white) 4
 .settings-page > .panel > .col > label.field, .settings-page > .panel > .col > label.check { background: var(--panel); border-radius: var(--radius-12); padding: var(--sp-10) var(--sp-16); margin: 0; }
 .settings-page > .panel > label.check, .settings-page > .panel > .col > label.check { width: 100%; }
 .settings-page .row > h3, .settings-page summary > h3 { padding: 0; margin: 0; }
-.settings-page .yt-set-head > h2 { padding-left: var(--sp-16); }
 .settings-page > .panel > .settings-more, .settings-page > .panel > .col > .settings-more, .settings-page > .panel > details:not(.row), .settings-page .usage > :is(.how-it-works, .usage-list, .col, div.muted) { padding-left: var(--sp-16); padding-right: var(--sp-16); }
 /* (Text inside one of those is in by the same 16 already.) */
 .settings-page .settings-more :is(p, h3), .settings-page > .panel > details:not(.row) :is(p, h3) { padding-left: 0; padding-right: 0; }

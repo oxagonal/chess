@@ -9,14 +9,11 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   it, **Your first week**: five steps that tick themselves off (add an opening, learn its first moves, bring in your
   games, solve your first puzzles, check your gaps), each with a line on it, and the next one with a button there.
   With one step left it's a single line ("One setup step left: check your gaps · Do it"). *Optional extras*: sync
-  your devices (Connect Lichess with *Also sync my devices*, then the same on each device), YouTube channels (signed
-  in with Lichess, the shared key does the rest), adding it to a phone's home screen, and where the data lives. It
+  your devices (Connect Lichess with *Also sync my devices*, then the same on each device), adding it to a phone's home screen, and where the data lives. It
   comes first on Home until your first moves are learned, then after Today until its steps are done; Hide puts it
   away (Settings → Data brings it back). How the buttons around the board look is asked the first time a board
-  appears ([the board](board-and-phone.md)). The key guides themselves are where the keys go: Settings → Accounts
-  (Lichess, Chess.com, sync) and Settings → Videos (signed in with Lichess: add channels, *Agree and update
-  the index*; your own key is optional: a Google Cloud project, enable YouTube Data API v3, *Create credentials → API
-  key* restricted to this site and that API, paste the `AIza…` key). Pages with nothing in them yet say what they're
+  appears ([the board](board-and-phone.md)). The guides themselves are where they're used: Settings → Accounts
+  (Lichess, Chess.com, sync). Pages with nothing in them yet say what they're
   for and how to start: Openings has the sample, Games asks for your usernames.
 - **Today** (Home) — today's session: the three thirds of the 1/3 rule as parts with a number of positions and a
   finish line (`src/lib/dayParts.ts`), each capped so a backlog waits for tomorrow instead of making the day long.

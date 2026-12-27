@@ -80,9 +80,7 @@ export function AboutPanel() {
           <a href={STS_LINKS.scores} target="_blank" rel="noreferrer">
             STS-Rating
           </a>
-          . Videos come from YouTube, through the YouTube API Services, and play in YouTube’s own player; the YouTube logo is
-          a trademark of Google LLC, shown as YouTube’s branding guidelines ask and not covered by Tabiya’s license. Not affiliated with
-          Lichess, Chess.com, Lumbra’s Gigabase or YouTube.
+          . Not affiliated with Lichess, Chess.com, Lumbra’s Gigabase or YouTube.
         </p>
       </details>
       <p className="muted small" style={{ margin: 0 }}>

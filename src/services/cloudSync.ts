@@ -62,7 +62,7 @@ const OLD_GIST = 'oldGist';
 /** The Lichess account this device last synced with (kept after signing out: its data came from there). */
 const LAST_ACCOUNT = 'lastAccount';
 const SETTINGS_KEY = 'settings';
-/** Kept on each device, never synced: account tokens and API keys. (The account's session isn't a setting: it's in syncState.) */
+/** Kept on each device, never synced: account tokens, and the YouTube API key older versions had. (The account's session isn't a setting: it's in syncState.) */
 const DEVICE_SETTINGS = ['lichessToken', 'lichessAccount', 'lichessScopes', 'youtubeApiKey'];
 
 async function getState<T>(db: ChessDB, key: string): Promise<T | undefined> {

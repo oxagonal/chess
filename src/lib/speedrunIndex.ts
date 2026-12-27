@@ -3,7 +3,7 @@
  * the openings in Danya's speedrun series (Sensei, Back to 3000, Masterclass, Top Gun, Beginner to
  * Master), recorded by hand while watching (its maker says there are some errors): each game's
  * series, episode, game number, Danya's color, the opening and where the game starts in the video.
- * Read here as chapters of the videos, so the video finder matches the openings by name like any
+ * Read here as chapters of the videos, so the Videos pane matches the openings by name like any
  * chapter, and each links to the game's time in the video. Nothing of it is kept in this repository:
  * the app reads the table from that site (it allows it).
  */
@@ -109,28 +109,15 @@ export function parseSpeedrunIndex(csv: string): IndexGame[] {
   return out;
 }
 
-/**
- * One video document per video, each game a chapter named by its opening, for the video finder's
- * matching. A video already in the index (its channel added in Settings) keeps its title, date, length
- * and thumbnail.
- */
-export function indexDocs(games: readonly IndexGame[], known: ReadonlyMap<string, Omit<VideoDoc, 'chapters'>>): VideoDoc[] {
+/** One video document per video, each game a chapter named by its opening, for the matching by name. */
+export function indexDocs(games: readonly IndexGame[]): VideoDoc[] {
   const byVideo = new Map<string, IndexGame[]>();
   for (const g of games) byVideo.set(g.videoId, [...(byVideo.get(g.videoId) ?? []), g]);
-  return [...byVideo].map(([id, list]) => {
-    const first = list[0];
-    const k = known.get(id);
-    return {
-      id,
-      channelId: k?.channelId ?? '',
-      channelTitle: k?.channelTitle ?? 'Daniel Naroditsky',
-      title: k?.title ?? `${first.series} speedrun, episode ${first.episode}`,
-      // Not the description or tags: only the games' openings say what's in it.
-      description: '',
-      publishedAt: k?.publishedAt ?? 0,
-      durationSec: k?.durationSec ?? 0,
-      thumb: k?.thumb,
-      chapters: [...list].sort((a, b) => a.start - b.start).map((g) => ({ start: g.start, title: g.opening })),
-    };
-  });
+  return [...byVideo].map(([id, list]) => ({
+    id,
+    channelTitle: 'Daniel Naroditsky',
+    title: `${list[0].series} speedrun, episode ${list[0].episode}`,
+    durationSec: 0,
+    chapters: [...list].sort((a, b) => a.start - b.start).map((g) => ({ start: g.start, title: g.opening })),
+  }));
 }

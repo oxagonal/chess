@@ -73,7 +73,7 @@ async function run(br, size, part) {
     await (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true });
     return r;
   });
-  const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-|\.engine-top/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
+  const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
   const all = part === 'pages' ? [...ROUTES.map((r) => ({ name: `#/${r}`, go: r, wait: 1200 })), ...more(s).filter((v) => !v.only || v.only === size)] : views(s).filter((v) => size === 'phone' || !phoneOnly(v));
   const list = all.filter((v) => !ONLY || ONLY.test(v.name));
   const lines = [];

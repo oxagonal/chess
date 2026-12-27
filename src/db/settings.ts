@@ -220,32 +220,6 @@ export interface AppSettings {
   stopGist?: string;
   /** The key of your stop rule's copy in your account (signed in with Lichess): the phone check's link carries it. */
   stopKey?: string;
-  /**
-   * Your own YouTube Data API key, for the video finder (optional: signed in with Lichess, Tabiya's
-   * shared key is used). Made in Google Cloud and restricted to this site's address and the YouTube
-   * Data API. Kept on this device only (not synced or in backups).
-   */
-  youtubeApiKey: string;
-  /** The YouTube channels the video finder looks in: handles (@danielnaroditskyGM) or channel ids. */
-  youtubeChannels: string[];
-  /** Speedrun series: which of a channel's videos, and the account their games are played on. */
-  youtubeSeries: SpeedrunSeries[];
-  /** When you agreed to YouTube's Terms of Service and the video finder's privacy note (0: not yet). */
-  youtubeAgreedAt: number;
-}
-
-/** A speedrun series on YouTube, and the Lichess or Chess.com account its games are played on. */
-export interface SpeedrunSeries {
-  id: string;
-  name: string;
-  /** The channel (as in youtubeChannels). */
-  channel: string;
-  /** Words every video of the series has in its title ("speedrun"), or a playlist's address. */
-  match: string;
-  site: 'lichess' | 'chesscom';
-  account: string;
-  /** The account is used only for the series: its games are lined up with the videos by their times. */
-  dedicated: boolean;
 }
 
 /** A slot in your weekly plan: a day, a time, a third and the exact task (Studer: plan it beforehand). */
@@ -350,10 +324,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   planSlots: [],
   stopRule: DEFAULT_STOP_RULE,
   trainingSpeeds: ['blitz', 'rapid', 'classical'],
-  youtubeApiKey: '',
-  youtubeChannels: [],
-  youtubeSeries: [],
-  youtubeAgreedAt: 0,
 };
 
 const KEY = 'settings';
@@ -400,6 +370,16 @@ export async function updateSettings(patch: Partial<AppSettings>): Promise<void>
     const row = await db.kv.get(KEY);
     // With when each setting changed: devices merge settings one by one (src/lib/settingsMerge.ts).
     await db.kv.put({ key: KEY, value: patchSettings(row?.value as Record<string, unknown> | undefined, row?.modifiedAt, patch, Date.now()) });
+  });
+}
+
+/** The YouTube API key saved by versions that searched YouTube themselves goes from this device: nothing uses it now. */
+export async function forgetYouTubeKey(): Promise<void> {
+  await db.transaction('rw', db.kv, async () => {
+    const row = await db.kv.get(KEY);
+    if (!row || !('youtubeApiKey' in ((row.value as object | undefined) ?? {}))) return;
+    const { youtubeApiKey: _gone, ...value } = row.value as Record<string, unknown>;
+    await db.kv.put({ key: KEY, value });
   });
 }
 

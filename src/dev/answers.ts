@@ -6,6 +6,7 @@
  *     and the games database (otbdb…, gamesdb/SPEC.md);
  *   - Lichess's opening explorer (masters and Lichess, their games' PGN), tablebase, puzzles and cloud eval (always
  *     "not there", so Stockfish here answers);
+ *   - the program on your computer that keeps your video list (src/dev/videos.ts);
  *   - game imports for the made-up account (Lichess's game export, Chess.com's archives) and its ratings.
  *
  * Anything else is left to the network: undefined.
@@ -14,7 +15,7 @@ import { makeFen } from 'chessops/fen';
 import { keyFromFen, keyOf, legalMoves, posFromFen, startPos, type PlayedMove } from '../lib/chess';
 import { encodeMoves, nameTokens, shardKey, type GameBucket, type GameEntry, type GamesDbManifest, type NameEntry } from '../lib/gamesdb';
 import { cellOf, MAX_PLY, positionHash, ratingBand, shardOf, structureFileOf, timeClassIndex, yearBand, type OtbExplorerManifest, type StoredMove, type StructureGame } from '../lib/otbExplorer';
-import { GAMES_DB_HOST, OTB_HOST } from './hosts';
+import { GAMES_DB_HOST, OTB_HOST, VIDEOS_HOST } from './hosts';
 import { fakeTablebase, movetext, pieceCount, positionsOf, PUZZLES, rng, strongGames, strongPgn, structureEntry, YOU, yourGames, type StrongGame } from './fixtures';
 import type { StoredGame } from '../lib/types';
 
@@ -297,6 +298,7 @@ export async function answer(url: URL, init: RequestInit = {}): Promise<Response
     if ((m = path.match(/^\/games\/(\d+)\.bin$/))) return d.buckets.has(Number(m[1])) ? gzipped(d.buckets.get(Number(m[1]))) : notFound();
     return notFound();
   }
+  if (host === VIDEOS_HOST) return url.pathname.startsWith('/v1/') ? (await import('./videos')).videoProgram(url) : undefined;
   if (host === 'tablebase.lichess.ovh') {
     const pos = posFromFen(q.get('fen') ?? '');
     if (!pos) return json({ error: 'Invalid fen' }, 400);

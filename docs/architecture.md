@@ -35,32 +35,27 @@ src/
     dayParts.ts     today's session as positions with a finish line: each part's size, caps, the week's days
     maia.ts         what Maia's net reads and says: a position as numbers, which answer is which move, the ratings
     usage.ts        what you use: time per page, days used and counts, as plain text to copy (Settings → Data)
-    videoText.ts    a YouTube video's duration, chapters, game links and episode number
-    videoMatch.ts   which videos are about a line: opening names, moves, pawn structure
-    videoTags.ts    follow-along tags: positions stamped with a video's time as it plays, and finding them
-    speedrunAlign.ts  which speedrun video a game is in, and where (links, then lining up the times)
+    videoList.ts    your video list: a video's positions, packed small, and looking a position up (below)
+    videoMatch.ts   which videos' titles are about a line: opening names, moves, pawn structure
+    videoTags.ts    positions tagged by hand in videos (earlier versions), and finding them
   db/             Dexie (IndexedDB) schema, settings, repertoire mutations, change stamps for sync; live.ts:
                   the reads everything on screen shares (chapters, moves, cards, settings…), read once
   services/       network + persistence glue: explorer cache, game sync, coverage runner, backup,
                   device sync (cloudSync.ts) through your account (account.ts: Sign in with Lichess;
-                  syncFiles.ts: the synced copy's groups of rows), the YouTube index (youtube.ts, its own database,
-                  never synced), YouTube's embedded player (ytPlayer.ts, its IFrame Player API),
-                  speedrun series (speedruns.ts) and Maia (maia.ts: how likely each move is for a human of a rating;
+                  syncFiles.ts: the synced copy's groups of rows), the video list (videoList.ts, its own database
+                  and its own file in the account, below) and Maia (maia.ts: how likely each move is for a human of a rating;
                   below)
   components/     chessground Board, explorer panel, small UI pieces (ui.tsx: PageHeader, the head of every top-level page;
-                  Chip and Button, below); the video finder (VideoFinder.tsx,
-                  VideoPlayer.tsx, VideoTagger.tsx); ExerciseFrame.tsx: one frame for every exercise (the top bar with
+                  Chip and Button, below); the videos that show a position
+                  (PositionVideos.tsx); ExerciseFrame.tsx: one frame for every exercise (the top bar with
                   the day's parts, lib/dayStrip.ts; the feedback sheet), TodayCard.tsx's TodayNext / TodayContinue its ends
-  assets/         files bundled with the app (YouTube's logo, from YouTube's own download: its trademark,
-                  not under the GPL)
   pages/          one component per tab
   workers/        web workers: countParts.ts counts a scouted player's games into the position index; maia.ts runs
                   Maia's net (maia.wasm, built from scripts/maia/)
   dev/            dev server only, never in a build: stand-ins for the network data and a sample profile (below)
   worker/         the Cloudflare Worker's routes, run by worker/index.ts: the phone stop check (stop.ts,
                   /api/stop), the stop watcher (watch.ts, /api/push/…), accounts for sync (account.ts,
-                  /api/account/…) and the shared YouTube key (/api/yt/…: ytProxy.ts, the Lichess sign-in
-                  check ytAuth.ts, the daily budget ytBudget.ts)
+                  /api/account/…)
   App.tsx         tab registry + hash router
   look.css        the look on top of the parts: groups, titles, corners, bars (after styles.css)
   styles.css      every style; its first blocks are the color tokens and the Higher contrast set, written by
@@ -218,8 +213,11 @@ server or in the phone check. `src/dev/` has stand-ins for it and a sample profi
   usernames with a made-up Lichess token (the explorer is only asked with one). `?seed` in the address runs it (and
   switches the stand-ins on); seeding again changes nothing.
 
-Not faked: YouTube (the video finder lists its own index, which needs a YouTube key to fill), the Worker's `/api`
-routes (sync, the stop watcher, the shared YouTube key: the dev server answers them with its page, which the app
+- `videos.ts` is the program on your computer that keeps the video list, made up: 40 videos that play the sample openings,
+  with drawn pictures. The sample profile is connected to it, so the Videos pane fills when it's opened. (Open the dev server
+  at `localhost`: at `127.0.0.1` it shares its name with the program.)
+
+Not faked: the Worker's `/api` routes (sync, the stop watcher: the dev server answers them with its page, which the app
 takes as "not there"), signing in with Lichess and its studies, our own copy of the Lichess explorer (asked only
 without a token) and the speedrun index. Their panes show the states they show anyone without them.
 
@@ -300,9 +298,9 @@ game on it. The Wikibook is a hard test for the paragraph kind, as its pages oft
 ## Accounts and sync on Cloudflare
 
 The site runs on Cloudflare's Workers Free plan: static files from `dist/`, and a Worker (`worker/index.ts`) for
-`/api/…`, with three kinds of Durable Object (SQLite-backed, listed in `wrangler.jsonc`; a new class needs a new
-migration tag, never an edit to an old one): `StopWatch`, one per phone with the stop watcher on, `Account`,
-one per Lichess username (`idFromName` of the lowercased name), and `YouTubeBudget`, one for the site (below).
+`/api/…`, with two kinds of Durable Object (SQLite-backed, listed in `wrangler.jsonc`; a new class needs a new
+migration tag, never an edit to an old one, and so does taking one out): `StopWatch`, one per phone with the stop watcher
+on, and `Account`, one per Lichess username (`idFromName` of the lowercased name).
 
 - **Sign in** (`POST /api/account/signin`): the app sends a Lichess token; the Worker checks it once with
   `GET https://lichess.org/api/account` and doesn't keep it; the account makes a session (32 random bytes) and
@@ -314,21 +312,31 @@ one per Lichess username (`idFromName` of the lowercased name), and `YouTubeBudg
   pieces first (`put`), then the save (`write`); pieces nothing refers to are deleted at the next save.
 - **Budget**: a sync is one to three requests (`head`, then `get` for new groups, `write` when something
   changed); a save writes a few rows (the version with the manifest, a row in and a row out per changed group).
+- **The video list** is a second file in the same account (`?file=videos` on `head`, `get`, `put` and `write`): the same
+  pieces, manifest and compare-and-swap, but a table, a version and a size limit (128 MB) of its own, so a big list never
+  slows or blocks the sync of the training data.
 - **Testing**: `src/test/account.test.ts` runs the Worker's routing and the `Account` object against an
   in-memory SQLite (`node:sqlite`), with a stand-in for lichess.org; never the deployed site.
 
-### The Worker and its secrets
+### The video list
 
-`worker/index.ts` serves the app's files and a few routes (see `wrangler.jsonc`). `/api/yt/<endpoint>`
-forwards the video finder's four read-only YouTube Data API calls (an allow-list of endpoints and
-parameters: anything else gets a 400) and adds the key from the Worker secret **`YOUTUBE_API_KEY`**, sent as
-the `x-goog-api-key` header. Without the secret it answers 503 (`sharedKeyMissing`) and the app says to add
-your own key; `/api/yt/status` says whether it's there. Only signed-in Lichess users may use it
-(`Authorization: Bearer <Lichess token>`, checked with lichess.org/api/account and remembered by the
-token's SHA-256 for a day); the units are counted per user and day in the `YT_BUDGET` Durable Object
-(`YouTubeBudget`, migration `youtube-budget`) before the call goes out. The secret is added in the
-Cloudflare dashboard (Workers & Pages → `chess` → Settings → Variables and Secrets → Add → type *Secret*),
-never in the repository; the key itself should be restricted to the YouTube Data API v3 in Google Cloud.
+`src/lib/videoList.ts` turns what the program on your computer knows of a video (every change of its board, by second) into
+its positions: the second each first shows, how long it stays, the move played next. They're packed 100 videos to a pack: a
+position is a 64-bit hash of its key with its numbers beside it, 16 bytes, in columns sorted by hash, so a lookup is a binary
+search per pack and nothing is unpacked into objects. Measured on 5,000 made-up videos (1.2 million positions, 20 MB): a
+lookup takes 0.01 ms, opening a pack 0.2 ms, matching 5,000 titles 8 ms.
+
+`src/services/videoList.ts` keeps the packs and the thumbnails in a database of their own (`tabiya-videos`, never in the sync
+of the training data or in backups) and brings them up to date when the Videos pane opens, at most once a minute:
+
+- **From the program**, once connected: `http://127.0.0.1:47614`, this computer only. `GET /v1/list` says how many videos
+  there are and the newest one's time, `/v1/videos?after=<time>` gives those read since, 50 or so at a time, and
+  `/v1/thumb/<id>` a picture. It answers only Tabiya's own pages. Browsers ask before a site may reach this computer, so the first
+  question is only asked when you press Connect.
+- **With the account**, signed in: a pack is a group (`p0`, `p1`, …) named by its hash, its thumbnails another (`t0`, …). New
+  videos go into the last pack, so a night's videos change one pack and a phone downloads only that. Thumbnails come down
+  a pack at a time, when one of them is shown. Two computers that both added videos: the second save is refused, takes in the
+  other's and goes again. The same videos always pack to the same bytes, so devices agree on the hashes.
 
 The data pipelines for the explorer sites are described in `gamesdb/` (`SPEC.md`, `LICHESS.md`, `POSITIONS.md`).
 

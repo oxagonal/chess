@@ -5,10 +5,10 @@ Where your data lives, backups, and keeping your devices in step.
 - **Sync between devices** — optional: turn it on on each device (it signs in with Lichess) and they keep in step (see below).
 - **Settings, in five sections** — **Accounts** (Lichess, Chess.com, sync, game import), **Training** (training,
   your rating and where the explorer's probabilities come from, hidden ratings), **Board** (the buttons around a
-  phone's board, which thumb, piece icons, where a move you point at shows, drawing, animation, Higher contrast, Stockfish), **Videos** (YouTube) and **Data** (what
+  phone's board, which thumb, piece icons, where a move you point at shows, drawing, animation, Higher contrast, Stockfish), **Videos** (your video list) and **Data** (what
   you use, backups, deleting data, About & credits). One section at a time, picked in the bar at the top (kept there
   as you scroll on a computer); the same settings as before, each section a screen or two on a phone where the one
-  page was six and a half. A link to a part of Settings (Home's Getting started, the video finder) opens its
+  page was six and a half. A link to a part of Settings (Home's Getting started, the Videos pane) opens its
   section at that part (`src/lib/settingsSections.ts`). The version the site was built from is at the foot of every
   section.
 - **Higher contrast** (Settings → Board) — the same colors further apart, everywhere in the app: lighter text (the
@@ -47,14 +47,11 @@ The app's own messages, already written for people, stay as they are.
 
 All data lives in your browser (IndexedDB). Nothing is uploaded anywhere unless you sign in to sync, and then
 only to your account on Tabiya's server; usernames are only sent to lichess.org / chess.com to download your games.
-The video finder asks YouTube's API about the channels you list (and searches when you ask): with your own
-key straight from the browser, otherwise through Tabiya's server with its shared key, which sees your
-Lichess username and counts your units for the day (Settings → Videos → *Privacy and YouTube's terms*).
+The Videos pane asks YouTube nothing: it searches your video list on the device and links to YouTube.
 Use **Settings → Data → Export backup** to keep a copy (Restore, clearing the explorer cache and deleting data are
 behind the ⋯ line under it). Scouted players' downloaded games aren't in it: after a
-restore they download again. The video index isn't either (it's YouTube's data, kept 30 days on each device),
-but the positions you tag in videos are: they're yours (each video's id, your positions and their seconds, in
-the `videoTags` table, one small row per video), and they sync like your notes.
+restore they download again. Your video list isn't either (the program on your computer has it), but the positions you
+tagged in videos by hand are (the `videoTags` table, one small row per video), and they sync like your notes.
 
 ## Syncing your phone, tablet and computer
 
@@ -75,9 +72,12 @@ the synced data and every device's session from the server (each device keeps it
 starts a new account from it). A device whose session ended elsewhere stops syncing and says so.
 
 Repertoires, notes, training progress and history, games, scouted players, coverage results, the positions you tagged
-in YouTube videos, the ones with a folded corner (to come back to) and settings sync — your Lichess connection and API keys stay on each device, and so do the scouted players' downloaded games: each device
+in YouTube videos, the ones with a folded corner (to come back to) and settings sync — your Lichess connection stays on each device, and so do the scouted players' downloaded games: each device
 downloads its own when you open the player (tens of thousands of a player's games made every sync too heavy for a
-phone). It syncs when the app opens, about 20 seconds after you change something (at most every 2 minutes while you
+phone). **Your video list** (Settings → Videos) syncs too, as a file of its own in the account, apart from all that: when the Videos
+pane opens, a device downloads the parts that changed, so a big list never slows the rest down.
+
+Everything else syncs when the app opens, about 20 seconds after you change something (at most every 2 minutes while you
 keep going), when you switch away from the app, and every minute while it's open if another device has synced (a
 check of the account's version, nothing more). The data is kept in groups (a busy month of games, your cards, each
 compressed), and a sync uploads only the groups that changed and downloads only the ones it doesn't have (nothing at

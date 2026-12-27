@@ -12,6 +12,10 @@
  * Free plan: a sync is one to three requests. A save writes a few rows (the version with the manifest,
  * and a row in and a row out per changed group), never one per row of your data, and reads only the rows
  * it needs (no scans of the whole table, except now and then to tidy up).
+ *
+ * Beside the synced data an account can keep a second file, your video list (`?file=videos` on head, get, put and
+ * write; services/videoList): the same pieces, manifest and compare-and-swap, in a table, a version and a size limit of
+ * their own, so a big list never slows, blocks or fills up the sync of your training data.
  */
 
 /** The parts of a SQLite-backed Durable Object's storage used here (tests use an in-memory SQLite). */
@@ -55,6 +59,8 @@ const MAX_GROUPS = 3000;
 
 /** At most this much of your data (all pieces together); yours is a few megabytes. */
 export const MAX_ACCOUNT_BYTES = 64_000_000;
+/** The video list's limit, apart from that (5,000 videos are about 40 MB, most of it thumbnails). */
+export const MAX_VIDEO_BYTES = 128_000_000;
 /** One piece at most (a SQLite row can hold 8 MB). */
 const MAX_CHUNK_CHARS = 6_000_000;
 /** One answer to a download holds about this much (the app asks again for the rest). */
@@ -67,6 +73,15 @@ const SESSION_TTL_MS = 400 * 86_400_000;
 const UPLOAD_TTL_MS = 3600_000;
 /** The whole table is looked at (the size limit, leftover uploads) after big uploads and every this many saves. */
 const TIDY_EVERY = 100;
+
+/** One of the account's two files: its table of pieces, what its bookkeeping is called, and how big it may get. */
+interface StoredFile {
+  table: string;
+  tag: string;
+  max: number;
+}
+const DATA: StoredFile = { table: 'chunks', tag: '', max: MAX_ACCOUNT_BYTES };
+const VIDEOS: StoredFile = { table: 'video_chunks', tag: ':videos', max: MAX_VIDEO_BYTES };
 
 /** The current version (0: nothing saved yet) and what it holds: one row, read by every sync. */
 interface Head {
@@ -126,7 +141,8 @@ export class Account {
   private schema() {
     if (this.ready) return;
     this.q('CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID');
-    this.q('CREATE TABLE IF NOT EXISTS chunks (key TEXT PRIMARY KEY, data TEXT NOT NULL, size INTEGER NOT NULL, at INTEGER NOT NULL, live INTEGER NOT NULL) WITHOUT ROWID');
+    for (const { table } of [DATA, VIDEOS])
+      this.q(`CREATE TABLE IF NOT EXISTS ${table} (key TEXT PRIMARY KEY, data TEXT NOT NULL, size INTEGER NOT NULL, at INTEGER NOT NULL, live INTEGER NOT NULL) WITHOUT ROWID`);
     this.q('CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, created INTEGER NOT NULL, seen INTEGER NOT NULL) WITHOUT ROWID');
     this.ready = true;
   }
@@ -143,8 +159,8 @@ export class Account {
   private setMeta(k: string, v: unknown) {
     this.q('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v', k, JSON.stringify(v));
   }
-  private head(): Head {
-    return this.meta<Head>('head') ?? { version: 0 };
+  private head(f: StoredFile): Head {
+    return this.meta<Head>(`head${f.tag}`) ?? { version: 0 };
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -160,15 +176,18 @@ export class Account {
       // The phone stop check (public, with the rule's own key: it gives nothing else away).
       if (action === 'stop-rule') return this.stopRule(url.searchParams.get('key') ?? '');
       if (!(await this.signedIn(req))) return fail(401, 'signed out');
+      const name = url.searchParams.get('file');
+      if (name !== null && name !== 'videos') return fail(400, 'bad request');
+      const f = name ? VIDEOS : DATA;
       switch (action) {
         case 'head':
-          return this.readHead(url.searchParams.get('manifest') !== '0' ? url.searchParams.get('known') : undefined);
+          return this.readHead(f, url.searchParams.get('manifest') !== '0' ? url.searchParams.get('known') : undefined);
         case 'get':
-          return this.get(await req.json());
+          return this.get(f, await req.json());
         case 'put':
-          return this.put(await req.json());
+          return this.put(f, await req.json());
         case 'write':
-          return this.write(await req.json());
+          return this.write(f, await req.json());
         case 'stop':
           return this.saveStopRule(await req.json());
         case 'signout':
@@ -230,18 +249,18 @@ export class Account {
     return json({ ok: true });
   }
 
-  // ───────────── the synced copy ─────────────
+  // ───────────── the synced copy, and the video list ─────────────
 
   /** The version, and the manifest unless the app already has this version (`known`) or only asked for the version. */
-  private readHead(known: string | null | undefined): Response {
-    const head = this.head();
+  private readHead(f: StoredFile, known: string | null | undefined): Response {
+    const head = this.head(f);
     const version = head.version ? String(head.version) : null;
     const manifest = known === undefined || known === version ? undefined : head.manifest;
     return json({ version, ...(manifest ? { manifest } : {}) });
   }
 
   /** Pieces by key, up to about ANSWER_CHARS an answer; `more`: the ones to ask for again. */
-  private get(body: { keys?: unknown }): Response {
+  private get(f: StoredFile, body: { keys?: unknown }): Response {
     const keys = Array.isArray(body?.keys) ? body.keys.slice(0, MAX_GROUPS).filter((k): k is string => typeof k === 'string' && KEY.test(k)) : [];
     const chunks: Record<string, string> = {};
     const missing: string[] = [];
@@ -249,7 +268,7 @@ export class Account {
     let i = 0;
     for (; i < keys.length; i++) {
       if (size > 0 && size >= ANSWER_CHARS) break;
-      const [row] = this.q('SELECT data FROM chunks WHERE key = ?', keys[i]);
+      const [row] = this.q(`SELECT data FROM ${f.table} WHERE key = ?`, keys[i]);
       if (!row) missing.push(keys[i]);
       else {
         chunks[keys[i]] = row.data as string;
@@ -259,8 +278,8 @@ export class Account {
     return json({ chunks, missing, more: keys.slice(i) });
   }
 
-  private storedBytes(): number {
-    const [row] = this.q('SELECT COALESCE(SUM(size), 0) AS total FROM chunks');
+  private storedBytes(f: StoredFile): number {
+    const [row] = this.q(`SELECT COALESCE(SUM(size), 0) AS total FROM ${f.table}`);
     return Number(row?.total ?? 0);
   }
 
@@ -268,36 +287,36 @@ export class Account {
    * Every piece's size together: kept as pieces come and go (counted from the table once, when it isn't kept
    * yet), so the account's size limit is checked on every save without reading the whole table.
    */
-  private total(): number {
-    const kept = this.meta<number>('bytes');
+  private total(f: StoredFile): number {
+    const kept = this.meta<number>(`bytes${f.tag}`);
     if (kept !== undefined) return kept;
-    const n = this.storedBytes();
-    this.setMeta('bytes', n);
+    const n = this.storedBytes(f);
+    this.setMeta(`bytes${f.tag}`, n);
     return n;
   }
-  private addBytes(d: number) {
-    if (d) this.setMeta('bytes', this.total() + d);
+  private addBytes(f: StoredFile, d: number) {
+    if (d) this.setMeta(`bytes${f.tag}`, this.total(f) + d);
   }
-  private has(key: string): boolean {
-    return this.q('SELECT 1 FROM chunks WHERE key = ?', key).length > 0;
+  private has(f: StoredFile, key: string): boolean {
+    return this.q(`SELECT 1 FROM ${f.table} WHERE key = ?`, key).length > 0;
   }
   /** A piece stored (counted), or only its time moved on when it's there already (the same key: the same contents). */
-  private storePiece(k: string, data: string, now: number, live: 0 | 1) {
-    if (this.has(k)) this.q('UPDATE chunks SET at = ?, live = MAX(live, ?) WHERE key = ?', now, live, k);
+  private storePiece(f: StoredFile, k: string, data: string, now: number, live: 0 | 1) {
+    if (this.has(f, k)) this.q(`UPDATE ${f.table} SET at = ?, live = MAX(live, ?) WHERE key = ?`, now, live, k);
     else {
-      this.q('INSERT INTO chunks (key, data, size, at, live) VALUES (?, ?, ?, ?, ?)', k, data, data.length, now, live);
-      this.addBytes(data.length);
+      this.q(`INSERT INTO ${f.table} (key, data, size, at, live) VALUES (?, ?, ?, ?, ?)`, k, data, data.length, now, live);
+      this.addBytes(f, data.length);
     }
   }
-  private dropPiece(k: string) {
-    const [row] = this.q('SELECT size FROM chunks WHERE key = ?', k);
+  private dropPiece(f: StoredFile, k: string) {
+    const [row] = this.q(`SELECT size FROM ${f.table} WHERE key = ?`, k);
     if (!row) return;
-    this.q('DELETE FROM chunks WHERE key = ?', k);
-    this.addBytes(-Number(row.size));
+    this.q(`DELETE FROM ${f.table} WHERE key = ?`, k);
+    this.addBytes(f, -Number(row.size));
   }
 
-  /** Validate pieces to store: keys, sizes, and the account's size limit (what's new counts: pieces it has cost nothing). */
-  private pieces(chunks: unknown): [string, string][] | Response {
+  /** Validate pieces to store: keys, sizes, and the file's size limit (what's new counts: pieces it has cost nothing). */
+  private pieces(f: StoredFile, chunks: unknown): [string, string][] | Response {
     if (chunks === undefined) return [];
     if (!chunks || typeof chunks !== 'object') return fail(400, 'bad request');
     const out = Object.entries(chunks as Record<string, unknown>);
@@ -305,27 +324,27 @@ export class Account {
     let fresh = 0;
     for (const [k, v] of out) {
       if (!KEY.test(k) || typeof v !== 'string' || v.length > MAX_CHUNK_CHARS) return fail(400, 'bad piece');
-      if (!this.has(k)) fresh += v.length;
+      if (!this.has(f, k)) fresh += v.length;
     }
-    if (fresh && this.total() + fresh > MAX_ACCOUNT_BYTES) return fail(413, 'too big');
+    if (fresh && this.total(f) + fresh > f.max) return fail(413, 'too big');
     return out as [string, string][];
   }
 
-  private stage(pieces: [string, string][], now: number) {
-    for (const [k, data] of pieces) this.storePiece(k, data, now, 0);
+  private stage(f: StoredFile, pieces: [string, string][], now: number) {
+    for (const [k, data] of pieces) this.storePiece(f, k, data, now, 0);
     // Leftovers, if the save never comes: tidied up at a later save.
-    if (pieces.length) this.setMeta('uploads', now);
+    if (pieces.length) this.setMeta(`uploads${f.tag}`, now);
   }
 
   /**
    * Store pieces ahead of a big save (sent in several requests). They count once the save refers to
    * them. A key stored already has the same contents: only its time is updated.
    */
-  private put(body: { chunks?: unknown }): Response {
-    const pieces = this.pieces(body?.chunks);
+  private put(f: StoredFile, body: { chunks?: unknown }): Response {
+    const pieces = this.pieces(f, body?.chunks);
     if (pieces instanceof Response) return pieces;
     const now = this.now();
-    this.storage.transactionSync(() => this.stage(pieces, now));
+    this.storage.transactionSync(() => this.stage(f, pieces, now));
     return json({ ok: true });
   }
 
@@ -334,13 +353,13 @@ export class Account {
    * needs come with it or were put before; any that are neither are listed (409 missing) and nothing
    * changes. Pieces no longer referred to are deleted.
    */
-  private write(body: { expected?: unknown; manifest?: unknown; chunks?: unknown }): Response {
+  private write(f: StoredFile, body: { expected?: unknown; manifest?: unknown; chunks?: unknown }): Response {
     const expected = body?.expected === null ? 0 : Number(body?.expected);
     if (!Number.isInteger(expected) || expected < 0 || !validManifest(body?.manifest)) return fail(400, 'bad request');
     const manifest = body.manifest as AccountManifest;
-    const head = this.head();
+    const head = this.head(f);
     const tidy = (head.version + 1) % TIDY_EVERY === 0;
-    const pieces = this.pieces(body.chunks);
+    const pieces = this.pieces(f, body.chunks);
     if (pieces instanceof Response) return pieces;
     const now = this.now();
     return this.storage.transactionSync(() => {
@@ -349,23 +368,23 @@ export class Account {
       const after = manifestKeys(manifest);
       const sent = new Map(pieces);
       const added = [...after].filter((k) => !before.has(k));
-      const missing = added.filter((k) => !sent.has(k) && !this.q('SELECT 1 FROM chunks WHERE key = ?', k).length);
+      const missing = added.filter((k) => !sent.has(k) && !this.has(f, k));
       if (missing.length) {
-        this.stage(pieces, now); // kept for the retry, so they needn't come again
+        this.stage(f, pieces, now); // kept for the retry, so they needn't come again
         return fail(409, 'missing', { missing });
       }
-      for (const [k, data] of pieces) this.storePiece(k, data, now, after.has(k) ? 1 : 0);
-      for (const k of added) if (!sent.has(k)) this.q('UPDATE chunks SET live = 1 WHERE key = ?', k);
-      for (const k of before) if (!after.has(k)) this.dropPiece(k);
+      for (const [k, data] of pieces) this.storePiece(f, k, data, now, after.has(k) ? 1 : 0);
+      for (const k of added) if (!sent.has(k)) this.q(`UPDATE ${f.table} SET live = 1 WHERE key = ?`, k);
+      for (const k of before) if (!after.has(k)) this.dropPiece(f, k);
       // Uploads for a save that never came (the only scan of the table: after uploads, and now and then).
-      const uploads = this.meta<number>('uploads');
+      const uploads = this.meta<number>(`uploads${f.tag}`);
       if (tidy || (uploads !== undefined && now - uploads > UPLOAD_TTL_MS)) {
-        this.q('DELETE FROM chunks WHERE live = 0 AND at < ?', now - UPLOAD_TTL_MS);
-        this.setMeta('bytes', this.storedBytes());
-        if (uploads !== undefined && now - uploads > UPLOAD_TTL_MS) this.q('DELETE FROM meta WHERE k = ?', 'uploads');
+        this.q(`DELETE FROM ${f.table} WHERE live = 0 AND at < ?`, now - UPLOAD_TTL_MS);
+        this.setMeta(`bytes${f.tag}`, this.storedBytes(f));
+        if (uploads !== undefined && now - uploads > UPLOAD_TTL_MS) this.q('DELETE FROM meta WHERE k = ?', `uploads${f.tag}`);
       }
       const version = head.version + 1;
-      this.setMeta('head', { version, manifest } satisfies Head);
+      this.setMeta(`head${f.tag}`, { version, manifest } satisfies Head);
       return json({ version: String(version) });
     });
   }

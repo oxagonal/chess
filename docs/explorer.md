@@ -33,110 +33,32 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   `node scripts/bench-players.cjs` (synthetic games, no real player's; `--count-runs 100` times the first
   count). Each explorer pane remembers its tab
   (Lichess, Masters, My games, Players) on this device.
-- **YouTube videos** (Settings → Videos) — videos about the position on the board, in the builder's
-  *Videos* pane (on a computer, add it from a pane's **+**; on a phone, the *Videos* tab, worked out only while it's open) and on each structure's card in Positional, from
-  YouTube channels you choose, read with YouTube's official Data API v3. Signed in with Lichess, nothing
-  more is needed: the finder uses **Tabiya's shared key**, through the site's server (`/api/yt/…`, a
-  Cloudflare Worker: `src/worker/ytProxy.ts`), which forwards only the four read-only calls the finder
-  makes (channels, playlist items, videos, search) with only the parameters it sends, and adds the key from
-  a Worker secret, so the key is never in the app or this repository. To keep the one Google Cloud project's
-  10,000 units a day for everyone, each Lichess user gets 1,000 units a day across their devices, three
-  searches of them, and the site stops at 9,500 (`src/worker/ytBudget.ts`, a Durable Object that counts
-  units per user and day, reset at midnight Pacific time like YouTube's quota). The server checks your
-  sign-in with Lichess (`/api/account`) and remembers whose it is for a day by the token's SHA-256 (never
-  the token, `src/worker/ytAuth.ts`). Indexing a channel of 1,000 videos takes about 40 units, and keeping
-  ten such channels up to date about 30 a day. **Your own key** stays optional (free: you make it in Google
-  Cloud and restrict it to this site's address and the YouTube Data API; Settings has the steps): when you
-  add one it's used instead, straight from the browser (your own 10,000 units, no sign-in needed, and the
-  shared quota is left to others). It stays on the device you paste it on, like the Lichess login: it isn't
-  synced or put in backups. Where the shared key isn't set up (the server answers 503, or a copy of the
-  site without the Worker), Settings and the finder say to add your own key. Nothing is downloaded or
-  scraped from YouTube: the videos play in YouTube's embedded player. Before the first update you agree to the YouTube Terms of
-  Service and the finder's privacy note (Settings → Videos → *Privacy and YouTube's terms*, also
-  linked under the finder, which names YouTube as the source), as YouTube's developer policies ask.
-  The index keeps each video's title, a shortened description, tags, chapters (the timestamps in its
-  description, "12:30 Sicilian Four Knights"), length and the game links in its description, on each device
-  in a database of its own (`tabiya-videos`, never synced and not in backups). An update asks only for the
-  uploads since last time (a channel's list of uploads costs 1 unit per 50 videos, their details 1 more, of
-  the 10,000 a day Google gives a project), asks again about videos older than 25 days and drops what's
-  older than 30 (YouTube's rule), stays under 9,000 units a day (with the shared key: under your 1,000)
-  and carries on the next day where it stopped. It runs by itself once a day while the finder is shown,
-  or with *Update the index now*; Settings shows the last update and the units used today.
-  Videos are matched by the opening names along the line (Lichess's, family, variation and sub-variation,
-  and your own names): a chapter or title that names the exact variation ranks first, and a chapter's link
-  starts at its time; videos on the whole opening come lower, and one about another line of the family or
-  another opening counts for little or nothing ("Sicilian Dragon" for a Najdorf, "Four Knights Game" for a
-  Sicilian Four Knights, "King's Indian Attack" for a King's Indian). Spellings are evened out (Grünfeld,
-  Gruenfeld; Defence, Defense; King's, Kings; 4 Knights), and how telling a name is comes from the whole
-  book of names ("Najdorf" alone is a Sicilian, "Four Knights" alone could be three openings). Numbered
-  moves in a title or chapter count for it when they're this line's (up to the board's move counts most)
-  and against it when they're another line's (6.Bg5 for a 6.Be3 Najdorf); the pawn structure's name
-  counts too. Lectures on many openings, Shorts and long streams without a chapter on it rank lower. Each
-  video says why it matched. A search of all of YouTube (100 units) is an extra you press for, and its
-  results aren't kept.
-- **Playing a video** — a video's picture or title plays it in the finder, in YouTube's embedded player
-  (its IFrame Player API, in privacy-enhanced mode: `youtube-nocookie.com`), above the lists and starting at
-  its chapter or game; it keeps playing while you step through the line on the board. With a modifier key
-  (or the middle button) the link opens YouTube instead. The player is YouTube's own, unchanged: never under
-  200x200 and never covered (YouTube's developer policies, III.I.6), `src/components/VideoPlayer.tsx`.
-- **Tagging positions as a video plays** — *Tag positions* under the player opens the video with a board
-  under it (on a phone) or beside it (on a wider screen), never over it. Choose where the video's moves
-  start (the position the finder is at, the start position, or a FEN) and press *Start tagging* when the
-  video shows it; then play the moves on the board as the video plays them, and each position is stamped
-  with the player's current time (`getCurrentTime()`). *Take back* removes a wrong move and the time it
-  made (never a time saved before); ◀ ▶ step along the moves you played, keeping their times, to play
-  another line from an earlier position; −10s, +10s and +30s skip through the video; *Mark here* stamps
-  the board's position at the time now (again, if it had one); a position the video reaches twice keeps
-  the first time. *Save* keeps the video's timeline: one row per video in the `videoTags` table, with the
-  video's id and a compact list of [position key, second, the move that got there], nothing from YouTube's
-  API (`src/lib/videoTags.ts`, `src/components/VideoTagger.tsx`). Tags are yours: they sync and are in
-  backups, like your notes. At a position you tagged, the finder lists the video first, under *You tagged
-  this position*, with "at 12:34"; opening it starts the player there (two seconds early, as you play a
-  move a moment after the video shows it), and while a video plays, *This position: at 12:34* jumps it to
-  the position on the board. Its title and picture come from the 30-day index (a tagged video no longer in
-  it shows only its id; the player shows the rest).
-- **YouTube's logo** — YouTube's developer policies (III.F.2) ask for YouTube's branding wherever what its
-  API gives is shown, following its branding guidelines
-  (developers.google.com/youtube/terms/branding-guidelines). Tabiya is useful without YouTube, so it shows
-  the YouTube logo (not "developed with YouTube") next to the feature: at the top of the finder, in the
-  tagging view, and in Settings → Videos (the channels there come from the API), linked to YouTube
-  as the guidelines require. It's the "Full Color" logo for dark backgrounds from YouTube's own download
-  (brand.youtube), shown 20px tall (the guidelines' minimum for Data API clients), with clear space around
-  it at least the size of the triangle in its icon (9px), on the app's solid background, never recolored or
-  otherwise changed, and never the most prominent thing on the page. No stable Google-hosted address serves
-  the logo on its own (only zip downloads), so the PNG ships with the app (`src/assets/youtube/`, cut to its
-  edges and resized, which the guidelines allow); it's YouTube's trademark, not covered by Tabiya's license
-  (Settings → Data → About & credits says so).
-- **Danya's speedruns, by opening** — the finder also reads the [Naroditsky Speedrun Opening
-  Index](https://ookinizay.github.io/openings.html), a fan's table of the openings in five of his series
-  (Sensei, Back to 3000, Masterclass, Top Gun, Beginner to Master: about 475 games, written down by hand,
-  so a few may be wrong), each with Danya's color and where the game starts in the video. Its games are
-  matched by their opening's name like a video's chapters, and each links to its time in the video. It
-  needs no YouTube key (it's shown even before you add one); the table is read from that site at most once
-  a week and kept on the device, and nothing of it is in this repository (`src/lib/speedrunIndex.ts`).
-- **Speedrun games in their videos** — many speedrunners play their series on a public Lichess or
-  Chess.com account, but the videos come out when they come out, not after each sitting. A series in
-  Settings is a channel's videos (the words their titles share, or a playlist) and the account; its games
-  download like a scouted player's (Builder → Players), and the games that reach the position on the
-  board come first in the finder, each with its video at the time the game starts. A game linked in a
-  video's description is in that video (at the timestamp on the link's line, if any), and so is one whose
-  opponent a chapter names. For an account used only for the series, the rest are lined up by their
-  times (`src/lib/speedrunAlign.ts`): the videos in order (by episode number when most have one), the
-  games in order, each video taking a run of consecutive games played before it came out (a live
-  stream's recording: while it ran) whose time adds up to the video's length. Each game's time is
-  worked out from when the next one started (Lichess) or the last one ended (Chess.com), pauses
-  included, as a recording has them; a long gap starts a new sitting. Every way of cutting the games into
-  runs gets a cost (the time not fitting the video's length, a run starting or ending mid-sitting, games
-  left out, a video with no games, "Game 1, Game 2…" chapters not matching the count), and a forward and
-  backward pass over all of them gives each game the chance it's in each video, not only one best
-  guess. Where in the video comes from the games before it in its run (or the nearest game whose place is
-  known), the video's cuts spread evenly. Each link says how sure it is (very likely, likely, maybe) and
-  how far off the time may be. On made-up series (sittings of 5–12 blitz games, some cut into two
-  videos, a few games left out, videos edited down to 80–100%), 99% of games land in the right video and
-  80% within a minute and a half; where every sitting is cut into two videos, 94%, with the links near
-  the cut marked less sure; of over 3,000 links it gave 95% or more, across harder mixes too, one was
-  wrong. Games on an account used for other things too are only linked by the description or the
-  chapters.
+- **Videos** — the videos that show the position on the board, in the builder's *Videos* pane (on a computer, add it from
+  a pane's **+**; on a phone, the *Videos* tab, worked out only while it's open) and on each structure's card in
+  Positional. They come from **your video list**: which position is in which video, and at what second. A program on your
+  computer makes the list; Tabiya only reads it (below). The search is by the exact position, so it finds a video
+  whatever move order it used and whatever its title says.
+  - **This position · 17 videos**: each with its picture, title and channel, when the position first shows, how long it's
+    on the board in all, and the move played next ("12:34 · 2:40 here, then 11. f3"), the longest stay first. A row opens
+    YouTube two seconds before that moment.
+  - **Played next**: the moves the videos go on with, and how many do. Point at one to see it on the board; press it to
+    keep only its videos.
+  - Nothing here: it says so, and a button goes back to the last position of the line that a video shows, with how many.
+  - Positions you **tagged by hand** in earlier versions are yours and stay: they show here too ("you tagged this position").
+  - **About this opening**: videos on the list whose titles name the opening, the exact variation first; another line of
+    the family or another opening counts for little or nothing ("Sicilian Dragon" for a Najdorf). Spellings are evened out
+    (Grünfeld, Gruenfeld; Defence, Defense), how telling a name is comes from the whole book of names, and numbered moves in
+    a title count for it when they're this line's and against it when they aren't (`src/lib/videoMatch.ts`).
+  - **In Danya's speedruns**: the [Naroditsky Speedrun Opening Index](https://ookinizay.github.io/openings.html), a fan's
+    table of the openings in five of his series (about 475 games, written down by hand, so a few may be wrong), matched by the
+    opening's name, each at the game's time. It needs no list. The table is read from that site at most once a week and
+    kept on the device; nothing of it is in this repository (`src/lib/speedrunIndex.ts`).
+- **Where the video list comes from** (Settings → Videos) — on the computer that has the program, open it and press
+  **Connect to the list on this computer** (once: the browser may ask whether Tabiya may reach this computer). From then on,
+  opening the Videos pane brings in what's new, whenever the program is open; with it closed, the copy in the browser
+  still works. Signed in to sync, the list reaches your other devices through your account, as a file of its own
+  ([your data](data-and-sync.md)). Tabiya itself never downloads anything from YouTube and asks YouTube nothing: the pane
+  only links to it. *Delete the list* takes it off this device, your account and your other devices.
 - **Explorer columns** — the explorer's ⚙ picks its columns (games, %, 1 in N, Stockfish eval, result, score
   at your level, moves to know, last played; saved with your settings, so they sync; columns added since you
   last chose show once, until you choose again). A **Σ** row under the moves totals the position, as

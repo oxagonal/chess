@@ -27,7 +27,7 @@ your devices.
   tests on positions the app picks, and your plan in your own words. Every model game in one library.
   [More](docs/positional.md)
 - **Explorer**: Lichess at your rating, Masters, over-the-board games, your own games and players you scout, plus
-  videos about the position, where you can tag the moment a video reaches each position as it plays.
+  the videos on your list that show exactly this position, each opened at its moment.
   [More](docs/explorer.md)
 - **Plan**: your week, the 1/3 split between tactics, your games and study, game picks and a stop rule.
   [More](docs/home-and-plan.md)
@@ -104,6 +104,4 @@ font: Inter (OFL). Positional's tests also use positions from the
 [Strategic Test Suite](https://www.chessprogramming.org/Strategic_Test_Suite) by Dann Corbit and Swaminathan Natarajan,
 with scores by Ferdinand Mosca's [STS-Rating](https://github.com/fsmosca/STS-Rating), in `public/sts/`. Opening names: [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings)
 (public domain / CC0), in `src/data/openings.json` (rebuilt by `scripts/openings-from-lichess.mjs`). Board sounds: made from
-CC0 recordings on Freesound (`src/sounds/SOURCES.txt`). The YouTube
-logo in `src/assets/youtube/` is a trademark of Google LLC, from YouTube's own download, shown as YouTube's branding
-guidelines ask; it isn't covered by Tabiya's license.
+CC0 recordings on Freesound (`src/sounds/SOURCES.txt`).

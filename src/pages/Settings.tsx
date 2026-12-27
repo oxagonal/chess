@@ -25,7 +25,7 @@ import { AboutPanel } from '../components/AboutPanel';
 import { useSyncStatus } from '../services/cloudSync';
 import { AnswerTimerInput } from '../components/AnswerTimerInput';
 import { AppBadgeSetting } from '../components/AppBadgeSetting';
-import { YouTubeSettings } from '../components/YouTubeSettings';
+import { VideoListSettings } from '../components/VideoListSettings';
 import { UsagePanel } from '../components/UsagePanel';
 import { PageHeader } from '../components/ui';
 import { SETTINGS_SECTIONS, settingsSection, type SettingsSection } from '../lib/settingsSections';
@@ -411,7 +411,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
         </>
       )}
 
-      {shown('videos') && <YouTubeSettings />}
+      {shown('videos') && <VideoListSettings />}
 
       {shown('data') && (
         <>

@@ -40,7 +40,7 @@ function describe(status: number, error: unknown): string {
 }
 
 /** A request to the account API; `session` signs it in. */
-async function call<T>(session: string | undefined, action: string, init: { body?: unknown; query?: Record<string, string> } = {}): Promise<T> {
+export async function call<T>(session: string | undefined, action: string, init: { body?: unknown; query?: Record<string, string> } = {}): Promise<T> {
   const query = init.query && Object.keys(init.query).length ? `?${new URLSearchParams(init.query)}` : '';
   const write = init.body !== undefined;
   const ctrl = new AbortController();
@@ -129,7 +129,7 @@ export function splitJson(s: string, size: number): string[] {
   return out.length ? out : [''];
 }
 
-function base64url(bytes: Uint8Array): string {
+export function base64url(bytes: Uint8Array): string {
   let s = '';
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -142,7 +142,7 @@ async function groupHash(json: string, partChars: number): Promise<string> {
 }
 
 /** Pieces into requests of about `max` characters (a bigger piece alone). */
-function batches(pieces: Map<string, string>, max: number): [string, string][][] {
+export function batches(pieces: Map<string, string>, max: number): [string, string][][] {
   const out: [string, string][][] = [];
   let cur: [string, string][] = [];
   let size = 0;

@@ -28,7 +28,7 @@ describe('the speedrun opening index', () => {
   });
 
   it('finds the game by its opening, at its time in the video', () => {
-    const docs = indexDocs(parseSpeedrunIndex(CSV), new Map());
+    const docs = indexDocs(parseSpeedrunIndex(CSV));
     expect(docs.map((d) => d.chapters.length)).toEqual([2, 1]);
     const hits = matchVideos(prepareVideos(docs), { openingNames: ['Sicilian Defense', 'Sicilian Defense: Najdorf Variation', 'Sicilian Defense: Najdorf Variation, English Attack'], sans: [] });
     expect(hits[0]).toMatchObject({ start: 725 });

@@ -22,6 +22,7 @@ import { lowerChapterGoal } from './services/chapterGoal';
 import { resumePlayerDownloads } from './services/players';
 import { watchConnection } from './db/idbHealth';
 import { db } from './db/db';
+import { forgetYouTubeKey } from './db/settings';
 
 // Higher contrast, if this device had it, before the first paint (the settings load after).
 applyRememberedContrast();
@@ -39,6 +40,8 @@ watchConnection(db);
 // Back from lichess.org's "Connect Lichess" page? Must run before the first render (it fixes the URL).
 // From Sign in with Lichess: the new token signs this device in to sync too.
 void completeLichessLogin().then((r) => (r?.then === 'signin' ? signIn(r.token).catch(() => {}) : undefined));
+// A key older versions kept.
+void forgetYouTubeKey().catch(() => {});
 // Ask the browser not to evict our IndexedDB data when the device is low on space.
 navigator.storage?.persist?.().catch(() => {});
 // (None of the background jobs in safe mode: the app kept closing by itself as it started.)

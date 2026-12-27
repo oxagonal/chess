@@ -87,8 +87,8 @@ interface Step {
 
 /**
  * Home's guide for someone new (a coach trying it, a friend): the first week's steps, each ticked off by itself
- * as it's done, the next one with a way there; then the optional extras (sync, the YouTube key, the home screen,
- * where the data lives). With one step left it's one line. It hides itself once the steps are done, or with
+ * as it's done, the next one with a way there; then the optional extras (sync, the home screen, where the
+ * data lives). With one step left it's one line. It hides itself once the steps are done, or with
  * Hide; Settings → Data brings it back. (How the board's buttons look is asked on the first board.)
  */
 export function GettingStarted({
@@ -176,13 +176,6 @@ export function GettingStarted({
             <b>Sync your devices</b> (free): connect Lichess in Settings → Accounts with <i>Also sync my devices</i> ticked, then do the same on
             your phone, tablet or computer. That's all.{' '}
             <button className="linklike" onClick={() => navigate('settings', { go: 'set-connections' })}>
-              Open it
-            </button>
-          </li>
-          <li>
-            <b>YouTube videos about the position</b>: once you're signed in with Lichess, just pick a few channels in Settings (Tabiya's shared
-            YouTube key does the rest; your own key is optional).{' '}
-            <button className="linklike" onClick={() => navigate('settings', { go: 'set-videos' })}>
               Open it
             </button>
           </li>

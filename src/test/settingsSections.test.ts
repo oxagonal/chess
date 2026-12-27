@@ -20,7 +20,6 @@ describe("Settings' sections", () => {
   it('opens the one asked for, else the one with the part a link goes to, else Accounts', () => {
     expect(settingsSection('board')).toBe('board');
     expect(settingsSection(null, 'set-videos')).toBe('videos');
-    expect(settingsSection(undefined, 'yt-privacy')).toBe('videos');
     expect(settingsSection(null, 'set-sync')).toBe('accounts');
     expect(settingsSection('data', 'set-videos')).toBe('data');
     expect(settingsSection('nonsense', 'nothing')).toBe('accounts');
@@ -37,7 +36,7 @@ describe("Settings' sections", () => {
 
   it("has every part it lists on the page (each id is an element's in Settings or its panels)", () => {
     const text = sources()
-      .filter((f) => /Settings\.tsx|SyncPanel|YouTubeSettings|AboutPanel/.test(f))
+      .filter((f) => /Settings\.tsx|SyncPanel|VideoListSettings|AboutPanel/.test(f))
       .map((f) => readFileSync(f, 'utf8'))
       .join('\n');
     for (const s of SETTINGS_SECTIONS) for (const id of s.parts) expect(text, id).toContain(`id="${id}"`);

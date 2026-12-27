@@ -24,7 +24,7 @@ import { fianchettosAround, type Fianchettos } from '../lib/structureSearch';
 import type { StoredGame } from '../lib/types';
 import { Empty, fmtDate, PageHeader } from '../components/ui';
 import { href, navigate } from '../router';
-import { VideoFinder } from '../components/VideoFinder';
+import { PositionVideos } from '../components/PositionVideos';
 import { playThrough, StructureSearch, useStrongGames } from '../components/StructureSearch';
 import { ProjectCard } from '../components/PositionalProject';
 import { AddPositionPage, PositionalTestPage } from './PositionalTest';
@@ -512,7 +512,7 @@ function StructureCard({
       </a>
       <StructureSearch structure={g.key} pos={pos} fianchettos={fianchettos} you={you} only="games" />
       <div className="struct-label">Videos</div>
-      <VideoFinder fenKey={keyOf(pos)} sans={first.game.sans.slice(0, first.s.ply)} structureLabel={info?.name} limit={5} />
+      <PositionVideos fenKey={keyOf(pos)} sans={first.game.sans.slice(0, first.s.ply)} structureLabel={info?.name} limit={5} />
       <StructureMistakes items={g.games} />
       <div className="struct-label">Your games with it</div>
       <div className="struct-games">

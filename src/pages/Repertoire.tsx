@@ -27,7 +27,7 @@ import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { MoveIconsChoice } from '../components/PieceIcon';
 import { choosePhoneTab, chosenPhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { PANE_ICONS } from '../components/paneIcons';
-import { VideoFinder } from '../components/VideoFinder';
+import { PositionVideos } from '../components/PositionVideos';
 import { SimilarGames } from '../components/SimilarGames';
 import { NoteText } from '../components/NoteText';
 import { addWrittenLine } from '../db/noteLines';
@@ -2025,7 +2025,7 @@ export function Builder({
                   lazy: true,
                   content: (
                     <div className="videos-pane">
-                      <VideoFinder fenKey={key} sans={line.slice(0, cursor).map((m) => m.san)} limit={10} />
+                      <PositionVideos fenKey={key} sans={line.slice(0, cursor).map((m) => m.san)} onStep={goTo} />
                     </div>
                   ),
                 },
@@ -2108,8 +2108,8 @@ export function Builder({
       ),
     },
     { type: 'explorer', title: 'Explorer', multiple: true, render: (api) => (zen ? hidden : explorerIn(`builder:${api.id}`)) },
-    // YouTube videos about the position (from the channels in Settings), added from the + menu.
-    { type: 'videos', title: 'Videos', whileVisible: true, render: () => (zen ? hidden : <div className="videos-pane"><VideoFinder fenKey={key} sans={line.slice(0, cursor).map((m) => m.san)} limit={12} /></div>) },
+    // The videos on your list that show the position (Settings → Videos), added from the + menu.
+    { type: 'videos', title: 'Videos', whileVisible: true, render: () => (zen ? hidden : <div className="videos-pane"><PositionVideos fenKey={key} sans={line.slice(0, cursor).map((m) => m.san)} onStep={goTo} /></div>) },
     // Strong games with the pawn structure on the board, from any opening (position search), added from the + menu.
     { type: 'similar', title: 'Similar games', whileVisible: true, render: () => (zen ? hidden : <div className="videos-pane"><SimilarGames fenKey={key} you={rep.color} /></div>) },
     {

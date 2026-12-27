@@ -131,6 +131,7 @@ function measure() {
  * called (the review's third tab is named for the game's stage); `click` (one or a list), `clickIf` (when it's
  * there) and `key`: what to do then; `expect`: what must show (the data), else the view fails.
  */
+const VIDEO_LINE = 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 O-O Bd3 Nbd7 Qc2 Re8 Nge2 Nf8 O-O c6';
 function views(s) {
   const game = (g) => `games/${enc(g.id)}?ply=${g.ply}`;
   return [
@@ -176,6 +177,10 @@ function views(s) {
     { name: "a chapter's model game", go: `model/${enc(s.modelGames.chapter)}`, expect: '.cg-wrap' },
     { name: 'the builder: the variation picker', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc(s.pickerLine)}`, key: 'ArrowRight', expect: '.vp-list' },
     { name: 'the builder: ⚙ of the engine, Maia turned on', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc(s.pickerLine)}`, click: ['.engine-top-buttons button.ghost', '.engine-options label:has-text("Maia")'], expect: '.engine-line-share' },
+    // (The sample profile is connected to the made-up program that keeps the video list: src/dev/videos.ts.)
+    { name: 'the builder: Videos that show the position', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc(VIDEO_LINE)}`, tab: 'Videos', expect: '.pv-next .chip' },
+    { name: 'the builder: Videos, one next move picked', click: '.pv-next .chip >> nth=0', expect: '.pv-next .chip.active' },
+    { name: 'the builder: Videos, none show the position', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc('d4 d5 c4 e6 Nc3 h6 Nf3 a6')}`, tab: 'Videos', expect: '.pv-none button' },
     // (Settings' other sections: the pages above showed Accounts.)
     { name: 'Settings: Training', go: 'settings?s=training', expect: '#set-training' },
     { name: 'Settings: Training, its More open', click: '#set-training .settings-more > summary', expect: '#set-training .settings-more[open]' },

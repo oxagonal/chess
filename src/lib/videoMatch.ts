@@ -1,24 +1,17 @@
 /**
- * Which videos talk about the line on the board: their titles, chapters, tags and descriptions
+ * Which videos talk about the line on the board: their titles (and a video's games, as its chapters)
  * matched against the line's opening names (Lichess's, family by variation), its moves and its pawn
  * structure. A video about the exact variation, or a chapter that names it, ranks above a lecture on
  * the whole opening; a chapter hit gives the second to start at. Pure: no DOM, no database.
  */
 import { formatTimestamp, type Chapter } from './videoText';
 
-/** A video as the matcher needs it (what the index keeps of the YouTube Data API's answer). */
+/** A video as the matcher needs it. */
 export interface VideoDoc {
   id: string;
-  channelId: string;
   channelTitle?: string;
   title: string;
-  /** The description as kept (see trimDescription): without links and timestamped lines. */
-  description: string;
-  tags?: string[];
-  /** Epoch ms. */
-  publishedAt: number;
   durationSec: number;
-  thumb?: string;
   chapters: Chapter[];
 }
 
@@ -30,7 +23,6 @@ export interface MatchContext {
   sans: readonly string[];
   /** The pawn structure's name ("Carlsbad", "Isolated queen’s pawn"). */
   structureLabel?: string;
-  now?: number;
 }
 
 export interface VideoHit {
@@ -429,8 +421,6 @@ function structureForms(label: string): string[][] {
 interface Prepared {
   doc: VideoDoc;
   title: string[];
-  tags: string[];
-  desc: string[];
   chapters: string[][];
 }
 
@@ -447,12 +437,10 @@ export function prepareVideos(docs: readonly VideoDoc[]): VideoIndex {
     const p: Prepared = {
       doc,
       title: words(doc.title),
-      tags: words((doc.tags ?? []).join(' | ')),
-      desc: words(doc.description ?? ''),
       chapters: doc.chapters.map((c) => words(c.title)),
     };
     videos.push(p);
-    const seen = new Set<string>([...p.title, ...p.tags, ...p.desc, ...p.chapters.flat()]);
+    const seen = new Set<string>([...p.title, ...p.chapters.flat()]);
     for (const w of seen) {
       const list = postings.get(w);
       if (list) list.push(i);
@@ -471,8 +459,6 @@ interface NameParts {
   vars: Phrase[];
 }
 
-type Field = { kind: 'title' } | { kind: 'tags' } | { kind: 'desc' } | { kind: 'chapter'; i: number };
-
 interface FieldScore {
   score: number;
   /** The name it matched, and how far down it went (1 family, 2 variation, 3 sub-variation). */
@@ -484,7 +470,6 @@ interface FieldScore {
   caveat?: string;
 }
 
-const FIELD_WEIGHT = { tags: 0.35, desc: 0.3 };
 const PART_WEIGHT = [1, 1.6, 1.2, 0.8];
 /** Below this a video isn't shown. */
 export const MIN_SCORE = 0.6;
@@ -496,7 +481,6 @@ export const MIN_SCORE = 0.6;
  * Shorts and long streams without a chapter on it rank lower.
  */
 export function matchVideos(index: VideoIndex, ctx: MatchContext, book?: OpeningBook, opts: { limit?: number } = {}): VideoHit[] {
-  const now = ctx.now ?? Date.now();
   const names: NameParts[] = [...new Set(ctx.openingNames)].map((name) => {
     const { family, vars } = splitName(name);
     const fam = phraseOf(family);
@@ -525,7 +509,7 @@ export function matchVideos(index: VideoIndex, ctx: MatchContext, book?: Opening
   for (const i of candidates) {
     const v = index.videos[i];
     const short = (ws: string[]) => ws.length <= 40;
-    const scoreField = (ws: string[], raw: string, field: Field): FieldScore => {
+    const scoreField = (ws: string[], raw: string): FieldScore => {
       let best: FieldScore = { score: 0, depth: 0 };
       const isShort = short(ws);
       for (const n of names) {
@@ -545,32 +529,27 @@ export function matchVideos(index: VideoIndex, ctx: MatchContext, book?: Opening
         });
         if (s > best.score) best = { score: s, name: n.name, depth };
       }
-      const strict = field.kind === 'title' || field.kind === 'chapter';
-      if (strict && best.score > 0 && book) {
+      if (best.score > 0 && book) {
         const caveat = otherOpening(ws, lineFamilies, lineCores, book, best);
         if (caveat) best = { ...best, score: best.score * caveat.factor, caveat: caveat.text };
       }
       if (structure.length && structure.some((f) => hasSeq(ws, f))) best = { ...best, score: best.score + 0.9, structure: true };
-      const pairs = field.kind === 'tags' ? [] : movesInText(raw);
-      const fit = moveFit(pairs, ctx.sans);
+      const fit = moveFit(movesInText(raw), ctx.sans);
       if (fit) {
-        if (fit.conflict && strict) best = { ...best, score: best.score * 0.3, moves: fit };
-        else if (!fit.conflict) best = { ...best, score: best.score + fit.score, moves: fit };
+        best = { ...best, score: fit.conflict ? best.score * 0.3 : best.score + fit.score, moves: fit };
       }
       return best;
     };
 
-    const title = scoreField(v.title, v.doc.title, { kind: 'title' });
+    const title = scoreField(v.title, v.doc.title);
     let chapter: { s: FieldScore; i: number } | undefined;
     v.chapters.forEach((ws, ci) => {
-      const s = scoreField(ws, v.doc.chapters[ci].title, { kind: 'chapter', i: ci });
+      const s = scoreField(ws, v.doc.chapters[ci].title);
       if (s.score > 0 && (!chapter || s.score > chapter.s.score)) chapter = { s, i: ci };
     });
-    const tags = scoreField(v.tags, '', { kind: 'tags' });
-    const desc = scoreField(v.desc, v.doc.description, { kind: 'desc' });
     const useChapter = !!chapter && chapter.s.score >= title.score && chapter.s.score > 0;
     const main = useChapter ? chapter!.s : title;
-    let score = main.score + FIELD_WEIGHT.tags * tags.score + FIELD_WEIGHT.desc * desc.score;
+    let score = main.score;
     if (!(score > 0)) continue;
 
     // How specific the video is.
@@ -579,24 +558,13 @@ export function matchVideos(index: VideoIndex, ctx: MatchContext, book?: Opening
     if (/\b(top \d+|best openings|every opening|all openings|openings? for beginners|opening principles)\b/i.test(v.doc.title)) score *= 0.6;
     if (v.doc.durationSec && v.doc.durationSec <= 75) score *= 0.6;
     if (v.doc.durationSec > 2 * 3600 && !useChapter) score *= 0.8;
-    // Newer videos a little higher (theory moves on).
-    const years = Math.max(0, (now - v.doc.publishedAt) / (365.25 * 86_400_000));
-    score *= 1 + 0.12 * Math.exp(-years / 3);
     if (score < MIN_SCORE) continue;
 
     const ch = useChapter ? v.doc.chapters[chapter!.i] : undefined;
-    // Said of the field that did most: the chapter or title, else the description or the tags.
-    const [field, said]: [Field, FieldScore] = useChapter
-      ? [{ kind: 'chapter', i: chapter!.i }, main]
-      : main.score > 0
-        ? [{ kind: 'title' }, main]
-        : desc.score >= tags.score
-          ? [{ kind: 'desc' }, desc]
-          : [{ kind: 'tags' }, tags];
-    const why = explain(field, said, ch, ctx);
+    const why = explain(main, ch, ctx);
     hits.push({ video: v.doc, score, why, ...(ch ? { start: ch.start, chapter: ch } : {}) });
   }
-  hits.sort((a, b) => b.score - a.score || b.video.publishedAt - a.video.publishedAt);
+  hits.sort((a, b) => b.score - a.score);
   return hits.slice(0, opts.limit ?? 40);
 }
 
@@ -631,15 +599,8 @@ function otherOpening(
   return undefined;
 }
 
-function explain(field: Field, s: FieldScore, ch: Chapter | undefined, ctx: MatchContext): string {
-  const where =
-    field.kind === 'chapter' && ch
-      ? `The chapter at ${formatTimestamp(ch.start)}, “${ch.title}”,`
-      : field.kind === 'title'
-        ? 'The title'
-        : field.kind === 'tags'
-          ? 'The video’s tags'
-          : 'The description';
+function explain(s: FieldScore, ch: Chapter | undefined, ctx: MatchContext): string {
+  const where = ch ? `The part at ${formatTimestamp(ch.start)}, “${ch.title}”,` : 'The title';
   const parts: string[] = [];
   if (s.name) parts.push(s.depth >= 2 ? `names ${s.name}` : `names the opening (${splitName(s.name).family})`);
   if (s.moves && !s.moves.conflict && s.moves.furthest >= 0) {

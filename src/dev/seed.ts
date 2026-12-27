@@ -31,6 +31,7 @@ import { gameCards, missedCard } from '../lib/tacticCards';
 import type { StoredGame } from '../lib/types';
 import type { WhyReason } from '../lib/threeWhys';
 import { sealMove, writeIdea } from '../services/sealedMoves';
+import { videoListDb } from '../services/videoList';
 import { fakeOutcome, fakeReview, fakeTablebase, OPENINGS, PICKER_LINE, positionsOf, PUZZLES, REPERTOIRE_LINES, strongGames, structureEntry, YOU, yourGames } from './fixtures';
 
 const DAY = 86_400_000;
@@ -56,6 +57,9 @@ async function chapter(name: string, color: 'white' | 'black'): Promise<string> 
 export async function seedSample(): Promise<Seeded> {
   const now = Date.now();
   await updateSettings({ lichessUsername: YOU, chesscomUsername: YOU, lichessToken: 'fixture-token', lichessAccount: YOU, lichessScopes: '' });
+
+  // Connected to the made-up program that keeps the video list (src/dev/videos.ts).
+  await videoListDb.meta.put({ key: 'notes', value: { program: true } });
 
   // Your repertoire.
   const qgd = await chapter(OPENINGS.qgd.name, 'white');
