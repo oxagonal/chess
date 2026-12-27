@@ -72,6 +72,8 @@ describe('a move judged on a game card', () => {
   it("throws when Stockfish didn't answer: not the same as a move that doesn't hold", async () => {
     engine.answers = false;
     await expect(judgeAgainstBest(KEY, 'g8f6', { cp: 20 }, 'black', 'e5d4', 5)).rejects.toThrow();
+    // (A move further on in your line, with only the solution's move to compare it with.)
+    await expect(judgeAgainstBest(KEY, 'g8f6', undefined, 'black', 'e5d4')).rejects.toThrow();
   });
 });
 

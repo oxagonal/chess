@@ -45,6 +45,7 @@ import type { PageProps } from '../App';
 import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
 import { fetchPuzzle, fetchPuzzles, fetchStreak, hasScope, reportPuzzles, type Glicko } from '../services/puzzles';
 import {
+  blockHref,
   blockActive,
   blockInProgress,
   blockOver,
@@ -278,7 +279,7 @@ function PuzzleHome() {
           </div>
           <span className="spacer" />
           <div className="pz-hero-go">
-            <a className="btn primary" href={waiting && b ? href('puzzles', { go: b.mode }) : href('puzzles', { go: 'all', as: run ? 'run' : 'block' })}>
+            <a className="btn primary" href={waiting && b ? blockHref(b) : href('puzzles', { go: 'all', as: run ? 'run' : 'block' })}>
               {waiting ? 'Continue' : 'Start'}
             </a>
           </div>
@@ -578,7 +579,11 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
   const [kept] = useState(() => {
     const b = getBlock();
     const other = !!b && (b.mode !== mode || (b.scope ?? '') !== (scope ?? '') || (!cardsOnly && !!as && !!b.run !== (as === 'run')) || (!!theme && b.angle !== theme));
-    if (other) dropBlock(b);
+    if (other) {
+      // (Win back's block, left for another kind: what was done counts in its session.)
+      recordSessionBlock(b, Date.now(), true);
+      dropBlock(b);
+    }
     // (As it was now: the block's puzzle on the board is kept in place as it changes. An older punishment card left on
     // the board is put the new way, from its position before your move: what you'd done on it is let go.)
     // (One with no better move stored can't be put the new way without the engine: the session picks it up again.)
@@ -886,17 +891,23 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
     }
   }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, asked, mode, isRun, streakReady, streakIds, queues, allDone, loading, error, load, passedOver]);
 
-  // A position from your game, its better move found: then their tactic after the move you played (theirStep). It's
+  // A position from your game, its better move found: then their tactic after the move you played (CurrentPuzzle.their). It's
   // worked out while you solve; not in by then, or nothing to find, and the next puzzle comes as ever.
-  const [their, setTheir] = useState(() => theirStep);
+  const [their, setTheir] = useState(() => cur && kept?.current?.their);
   const theirCard = cur?.card?.game ? cur.card : undefined;
   useEffect(() => {
     if (theirCard) void theirTactic(theirCard);
   }, [theirCard]);
-  const goTheir = (t: typeof theirStep) => setTheir((theirStep = t));
+  const goTheir = (t: CurrentPuzzle['their']) => {
+    setTheir(t);
+    const was = getBlock()?.current;
+    if (was) keepBlockState({ current: { ...was, their: t } });
+  };
 
   const budgetMs = settings.puzzleBudgetMin * 60_000;
   const finish = async (c: Current, win: boolean, soft = false) => {
+    // (Scored already: one puzzle, one result.)
+    if (getBlock()?.attempts.some((a) => a.startedAt === c.startedAt)) return;
     const puzzle = win && c.card?.game && !getBlock()?.endAfter ? readyTheirTactic(c.card) : undefined;
     if (puzzle) goTheir({ at: c.startedAt, puzzle, on: false });
     const ms = clock.elapsed();
@@ -1267,13 +1278,19 @@ function BlockProgress({
   );
 }
 
+/** Where a puzzle in your history opens: on Lichess, or (a mistake from your game: `g:<game>:<ply>`) the game's review at that move. */
+function attemptLink(puzzleId: string) {
+  const mine = /^g:(.+):(\d+)$/.exec(puzzleId);
+  return mine ? { href: href(`games/${encodeURIComponent(mine[1])}`, { ply: mine[2] }) } : { href: `${LICHESS}/training/${puzzleId}`, target: '_blank', rel: 'noreferrer' };
+}
+
 /**
  * Let a block go for another (another kind started over it). The puzzle on its board, if it was shown and not
  * answered yet, goes as a miss, back to solve again: a puzzle shown is a puzzle answered, not one to get rid of by
  * starting something else (a reload brings the same one back).
  */
 function dropBlock(b: Block) {
-  if (b.current && b.stage === 'solve' && !b.attempts.some((a) => a.startedAt === b.current!.startedAt)) void countAsMissed(b.current);
+  if (b.current && b.stage === 'solve' && !b.attempts.some((a) => a.startedAt === b.current!.startedAt)) void countAsMissed(b.current, b);
   setBlock(null, true);
 }
 
@@ -1282,9 +1299,24 @@ function dropBlock(b: Block) {
  * back to solve again from tomorrow, like a solution shown. A card of yours (a missed puzzle, a game mistake) as a
  * miss on it; a new puzzle becomes one. Logged as a miss with the time it had.
  */
-async function countAsMissed(c: CurrentPuzzle) {
+async function countAsMissed(c: CurrentPuzzle, b: Block) {
   const now = Date.now();
   try {
+    const p = c.puzzle.puzzle;
+    await db.puzzleLog.put({
+      id: `${p.id}|${c.startedAt}`,
+      puzzleId: p.id,
+      rating: p.rating,
+      themes: p.themes,
+      angle: b.angle ?? b.queues?.angle ?? 'mix',
+      win: false,
+      ...(c.card ? { review: true } : {}),
+      ...(c.level ? { level: c.level } : {}),
+      ms: Math.round(c.elapsed ?? 0),
+      startedAt: c.startedAt,
+      sitting: b.startedAt,
+      ...(b.run ? { run: true } : {}),
+    });
     if (c.card) await db.tacticCards.put(reviewed((await db.tacticCards.get(c.card.id)) ?? c.card, false, now));
     else await db.tacticCards.put(missedCard(c.puzzle, now, await db.tacticCards.get(cardId(c.puzzle.puzzle.id))));
   } catch {
@@ -1644,11 +1676,9 @@ function History({ hideRating, noRatings = false }: { hideRating: boolean; noRat
                 <td className="small">{fmtDate(a.startedAt)}</td>
                 <td>
                   <a
-                    href={`${LICHESS}/training/${a.puzzleId}`}
-                    target="_blank"
-                    rel="noreferrer"
+                    {...attemptLink(a.puzzleId)}
                     className={a.win ? (a.soft ? 'soft-text' : 'good-text') : 'warn-text'}
-                    title={a.soft ? 'Solved — a soft pass: you answered a reply you hadn\u2019t written when it came up. Open on Lichess' : 'Open on Lichess'}
+                    title={`${a.soft ? 'Solved — a soft pass: you answered a reply you hadn\u2019t written when it came up. ' : ''}${a.puzzleId.startsWith('g:') ? 'Open the game at this move' : 'Open on Lichess'}`}
                   >
                     {a.win ? (a.soft ? '✓~' : '✓') : '✗'}
                   </a>
@@ -1716,12 +1746,6 @@ function gameCardProps(card: TacticCard | undefined) {
     reviewNotes,
   };
 }
-
-/**
- * After a better move is found on a position from your game: their tactic after the one you played, still to find
- * (`on`: being looked for). Kept while the app is open, so coming back to the puzzle finds it where it was.
- */
-let theirStep: { at: number; puzzle: LichessPuzzle; on: boolean } | undefined;
 
 /** Their side's turn to be found: the board stays yours, and another move that punishes about as well counts too. */
 function theirProps(card: TacticCard, puzzle: LichessPuzzle) {

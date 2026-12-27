@@ -11,9 +11,9 @@ export function SafeModeNote() {
     <div className="panel safe-mode">
       <b>Safe mode</b>
       <div className="small">
-        Tabiya closed by itself {crash.crashes} times in a row as it started, so it opened in safe mode: no sync, no game
-        analysis or other background work, and the puzzle run or endgame you were in is put aside. Your data is all
-        here.
+        {crash.asked ? 'You opened Tabiya in safe mode' : `Tabiya closed by itself ${crash.crashes} times in a row as it started, so it opened in safe mode`}: no sync, no
+        game analysis or other background work, and the puzzle run or endgame you were in is put aside. Your data is
+        all here.
       </div>
       {crash.crumbs.length > 0 && (
         <div className="small">

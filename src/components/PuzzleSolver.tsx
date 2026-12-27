@@ -381,7 +381,21 @@ export function PuzzleSolver({
   };
   /** Solved as a soft pass (kept with the snapshot). */
   const softPass = useRef(!!restored?.soft);
+  /**
+   * One result per puzzle: over once it's scored (or shown), and gone once you leave it. A verdict Stockfish gives after
+   * that is let go: it scored the puzzle a second time (Show solution while it checked, or left and checked again).
+   */
+  const over = useRef(restored?.phase === 'done');
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
+  const tooLate = () => over.current || !here.current;
   const finish = (win: boolean, soft = false) => {
+    if (over.current) return;
+    over.current = true;
+    setChecking(false);
     setPhase('done');
     setWon(win);
     softPass.current = soft;
@@ -404,6 +418,16 @@ export function PuzzleSolver({
   // Checked with more than one move of yours somewhere: which one is your answer? (Going anywhere else is going on writing.)
   const [choosing, setChoosing] = useState<{ at: string; picks: Picks }>();
   useEffect(() => setChoosing((c) => (c && c.at !== cursor ? undefined : c)), [cursor]);
+  /** Stockfish didn't answer about a move of yours (offline, or it didn't load): nothing is scored, and you try again. */
+  const notJudged = (san: string) =>
+    setFeedback({
+      kind: 'hint',
+      text: (
+        <>
+          Stockfish couldn't judge {san} just now, so nothing is scored yet. {mode === 'write' && phase === 'solve' ? 'Check your line again, or change it.' : 'Play it again, or another move.'}
+        </>
+      ),
+    });
   /**
    * Your game's position: a first move that isn't the engine's. The one you played in the game is a miss, no need to
    * ask; another is checked with Stockfish. good or bad, the puzzle is over (a miss says what they'd answer);
@@ -419,16 +443,10 @@ export function PuzzleSolver({
     setChecking(true);
     setFeedback({ kind: 'info', text: <>Checking {san} with Stockfish…</> });
     const verdict = await judgeAlt(start.key, uci).catch(() => undefined);
+    if (tooLate()) return 'unknown';
     setChecking(false);
     if (!verdict) {
-      setFeedback({
-        kind: 'hint',
-        text: (
-          <>
-            Stockfish couldn't judge {san} just now, so nothing is scored yet. {mode === 'write' ? 'Check your line again, or change it.' : 'Play it again, or another move.'}
-          </>
-        ),
-      });
+      notJudged(san);
       return 'unknown';
     }
     if (!verdict.ok) {
@@ -531,14 +549,20 @@ export function PuzzleSolver({
     if (picks.size) go(answerEnd(tree, startId, picks));
     void grade(picks);
   };
-  /** A move further on in your line that isn't the solution's, on a position from your game: does it hold as well? */
+  /**
+   * A move further on in your line that isn't the solution's, on a position from your game: does it hold as well?
+   * Undefined: Stockfish didn't answer (said so: nothing is scored), or the puzzle was over by the time it did.
+   */
   const judgeLater = async (at: string, uci: string, expected: string): Promise<MoveJudged | undefined> => {
     const n = tree.get(at);
-    if (!judgeAlt || !playUci(n.pos, uci)) return undefined;
+    const san = playUci(n.pos, uci)?.san;
+    if (!judgeAlt || !san) return { ok: false };
     setChecking(true);
-    setFeedback({ kind: 'info', text: <>Checking {numbered(n.ply, playUci(n.pos, uci)!.san)} with Stockfish…</> });
+    setFeedback({ kind: 'info', text: <>Checking {numbered(n.ply, san)} with Stockfish…</> });
     const verdict = await judgeAlt(n.key, uci, expected).catch(() => undefined);
+    if (tooLate()) return undefined;
     setChecking(false);
+    if (!verdict) notJudged(numbered(n.ply, san));
     return verdict;
   };
   const grade = async (picks: Picks) => {
@@ -561,7 +585,8 @@ export function PuzzleSolver({
     while (g.wrong?.mine && judgeAlt) {
       const mine = g.wrong.mine;
       judged = await judgeLater(g.wrong.nodeId, tree.get(mine).uci, g.wrong.expected);
-      if (!judged?.ok) break;
+      if (!judged) return;
+      if (!judged.ok) break;
       holds.add(mine);
       g = regrade();
     }
@@ -694,7 +719,8 @@ export function PuzzleSolver({
     if (verdict === 'wrong' && judgeAlt) {
       const mine = playUci(node.pos, uci);
       judged = await judgeLater(node.id, uci, line[step]);
-      if (judged?.ok && mine) {
+      if (!judged) return;
+      if (judged.ok && mine) {
         // (It holds, and the solution has nothing to say after it: this line is done.)
         heldToo.current.push(`${node.id} ${mine.uci}`);
         verdict = 'solved';
@@ -1013,6 +1039,7 @@ export function PuzzleSolver({
     if (next) go(next.id);
   };
   const takeBackMove = () => {
+    if (checking) return;
     if (mode !== 'write' || phase !== 'solve' || !node.tags.includes('mine') || !node.parent) return;
     const parent = node.parent;
     tree.remove(cursor);
@@ -1103,8 +1130,8 @@ export function PuzzleSolver({
       arrows={blind && settings.puzzleArrows ? lineArrows : relearning && hint ? [{ uci: hint, brush: 'green' }] : undefined}
       squareLabels={blind && settings.puzzleArrows ? lineLabels : undefined}
       circles={blind && picked ? [{ square: picked, brush: 'yellow' }] : undefined}
-      onSquareClick={blind ? tap : undefined}
-      onSquareDrag={blind ? drag : undefined}
+      onSquareClick={blind && !checking ? tap : undefined}
+      onSquareDrag={blind && !checking ? drag : undefined}
       dragPaint={sideArrow(node.pos.turn === you)}
       // A promotion in your line: the pieces to choose from on the board, where you're looking.
       promotion={
@@ -1177,7 +1204,7 @@ export function PuzzleSolver({
   // Take back: always in its place while you write (grayed out on a move that isn't yours to take back),
   // so the row doesn't jump; Backspace does it too.
   const takeBack = mode === 'write' && phase === 'solve' && (
-    <button className="take-back" disabled={!hasMine} onClick={() => nav.current.takeBack()} title="Take back this move and what follows (Backspace)">
+    <button className="take-back" disabled={!hasMine || checking} onClick={() => nav.current.takeBack()} title="Take back this move and what follows (Backspace)">
       ↶ Take back
     </button>
   );
@@ -1256,7 +1283,7 @@ export function PuzzleSolver({
       ? { id: 'next', label: locked ? 'Replay the solution first' : nextLabel.replace(/\s*[→▸]$/, ''), short: /^next/i.test(nextLabel) ? 'Next' : /^done/i.test(nextLabel) ? 'Done' : /tactic/i.test(nextLabel) ? 'Their tactic' : 'Finish', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: onNext }
       : undefined,
     // (Once it's over these two keep their places, grayed out: the strip beside them doesn't move at the verdict.)
-    mode === 'write' && { id: 'takeback', label: 'Take back this move and what follows (Backspace)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: !takeBack || !hasMine, onClick: () => nav.current.takeBack() },
+    mode === 'write' && { id: 'takeback', label: 'Take back this move and what follows (Backspace)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: !takeBack || !hasMine || checking, onClick: () => nav.current.takeBack() },
     { id: 'solution', label: 'Show the solution (it counts as a miss)', short: 'Solution', icon: ACTION_ICONS.solution, side: true, disabled: phase !== 'solve', onClick: () => setConfirmGiveUp(true) },
   ];
   // Enter presses the main button of the moment, as the phone's bar has it: Check, then Replay or Next.
