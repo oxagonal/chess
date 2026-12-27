@@ -2927,6 +2927,8 @@ button.whys-step.on, button.whys-step.on:hover:not(:disabled) { background: var(
 .mt-move.current { background: var(--move-on); color: var(--white); }
 .mt-game { color: var(--faint); font-weight: var(--fw-control); }
 .mt-solution { color: var(--good); }
+/* (What the app added to Lichess's line: the same green, paler.) */
+.mt-extra { color: color-mix(in oklab, var(--good) 58%, var(--white)); }
 .mt-mine { color: var(--text); }
 .mt-explore { color: var(--muted); font-style: italic; font-weight: var(--fw-control); }
 .mt-wrong { color: var(--bad); text-decoration: line-through; }

@@ -576,6 +576,8 @@ export const PUZZLES = [
   { id: 'fx-p3', moves: 'e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6 Nxe5 Bxd1', initialPly: 9, solution: ['c4f7', 'e8e7', 'c3d5'], rating: 1250, themes: ['mateIn2', 'sacrifice'] },
   { id: 'fx-p4', moves: 'e4 e5 Nf3 Nc6 Bc4 Nd4 Nxe5 Qg5 Nxf7', initialPly: 8, solution: ['g5g2', 'h1f1', 'g2e4'], rating: 1400, themes: ['advantage', 'fork', 'long'] },
   { id: 'fx-p5', moves: 'd4 e5 dxe5 Nc6 Nf3 Qe7 Bf4 Qb4+', initialPly: 7, solution: ['f4d2', 'b4b2'], rating: 1300, themes: ['advantage', 'short'] },
+  // (Two more replies to see, for "Ask what Lichess leaves out": 6...Nxe5 7.Qxh5 and 6...Qg5 7.Ng4.)
+  { id: 'fx-p6', moves: 'e4 e5 Nf3 Nc6 Bc4 d6 Nc3 Bg4 h3 Bh5', initialPly: 9, solution: ['f3e5', 'h5d1', 'c4f7', 'e8e7', 'c3d5'], rating: 1500, themes: ['mateIn3', 'sacrifice', 'long'] },
 ].map((p) => ({
   game: {
     id: `g${p.id}`,

@@ -387,7 +387,7 @@ export async function onlyMoveIn(pos: Position): Promise<{ uci: string; best: Sc
 }
 
 /** The engine's lines for a card's solution: Lichess's cloud analysis when it has as many as asked for, else Stockfish. */
-const askWith =
+export const askWith =
   (search: Search): Ask =>
   async (pos, lines, depth) => {
     const key = keyOf(pos);

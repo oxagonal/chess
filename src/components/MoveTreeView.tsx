@@ -54,7 +54,7 @@ export function MoveTreeView({
   }, [cursor, size]);
 
   const cls = (n: TreeNode) =>
-    n.tags.includes('game') ? 'mt-game' : n.id === wrong ? 'mt-wrong' : n.tags.includes('solution') ? 'mt-solution' : n.tags.includes('mine') ? 'mt-mine' : 'mt-explore';
+    n.tags.includes('game') ? 'mt-game' : n.id === wrong ? 'mt-wrong' : n.tags.includes('solution') ? 'mt-solution' : n.tags.includes('extra') ? 'mt-extra' : n.tags.includes('mine') ? 'mt-mine' : 'mt-explore';
   const move = (n: TreeNode, numbered: boolean) => (
     <span key={n.id} className="mt-step">
       {(numbered || (n.ply + plyOffset) % 2 === 1) && <span className="mt-num">{moveNumberPrefix(n.ply + plyOffset - 1, numbered)}</span>}

@@ -8,7 +8,8 @@ import { makeSquare, squareRank } from 'chessops/util';
 import { keyOf, playSan, playUci, startPos } from './chess';
 import { judgeMove } from './puzzle';
 
-export type NodeTag = 'game' | 'mine' | 'solution' | 'explore';
+/** (`extra`: a line added to Lichess's, lib/puzzleExtend.) */
+export type NodeTag = 'game' | 'mine' | 'solution' | 'extra' | 'explore';
 
 export interface TreeNode {
   id: string;
@@ -215,6 +216,23 @@ function answers(tree: MoveTree, id: string, picks?: Picks): TreeNode[] {
   const written = tree.children(id).filter((k) => k.tags.includes('mine'));
   const pick = picks?.get(id);
   return pick === undefined ? written : written.filter((k) => k.id === pick);
+}
+
+/**
+ * A line added to a puzzle that's over (lib/puzzleExtend), its own solution in the tree: the first move of yours in the
+ * line that you haven't found or written (its place in the line). Undefined: you have it all.
+ */
+export function toAnswer(tree: MoveTree, startId: string, line: readonly string[], picks?: Picks): number | undefined {
+  let id = startId;
+  for (const [i, uci] of line.entries()) {
+    const next = `${id} ${uci}`;
+    const is = (tag: NodeTag) => tree.has(next) && tree.get(next).tags.includes(tag);
+    // (Their reply: written, or answered on the board, where only your answer is yours.)
+    const known = is('solution') || (i % 2 ? is('mine') || (tree.has(next) && tree.children(next).some((k) => k.uci === line[i + 1] && k.tags.includes('mine'))) : answers(tree, id, picks).some((k) => k.id === next));
+    if (!known) return i % 2 ? i + 1 : i;
+    id = next;
+  }
+  return undefined;
 }
 
 /**

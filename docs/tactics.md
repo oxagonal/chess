@@ -98,6 +98,22 @@ Puzzles, and the mistakes from your games as puzzles.
   and 21.gxf4"; "Stockfish found no reply to it that sets a problem, so only this move was checked"), all the lines
   are in the move list, in green, to step through, and *Replay the solution* goes through each. Solving move by move,
   only the main line is asked; the others are shown after.
+  **What Lichess leaves out** (off by default: *Ask what Lichess leaves out*, in ⚙ on the puzzle's bar and in Tactics'
+  settings; `src/lib/puzzleExtend.ts`, `src/services/puzzleExtra.ts`): Lichess asks for one line, against the one reply it
+  picked. With this on, a Lichess puzzle (new, or one you missed) goes on once it's solved: the board goes to another reply
+  they could try, or to the move after Lichess's last, and asks what you play. The puzzle's result is already in by then
+  and stays as it is, for Lichess too: a wrong move only says to try again, *Show it* gives the answer, and *Next* is
+  there all along. What you'd written already isn't asked again. After a miss the lines are only shown, and only Lichess's
+  is replayed. In the move list Lichess's line is green and what was added a paler green, with a line under it saying so.
+  The lines are the ones a game card would have (above), worked out in the background while you solve (about 8 seconds of
+  Stockfish for the middle puzzle; the next puzzle's too), at most two. Most of what that finds isn't worth asking: Lichess
+  picks the toughest reply, so the others are mostly answered by taking what's hanging. So a line is only asked when Maia
+  says that fewer than two in three players at your level find an answer in it, as far as the last such answer, and
+  when Stockfish at depth 20 still has it as the only good move. Not ready at the verdict, nothing is asked and the lines
+  are only shown when they come. On real puzzles rated 1600 to 2600 (Lichess's open database), for a player at 2100: every
+  critical line would have added something to 64 of 145 puzzles, and in the middle case 84% of players at that level find
+  its hardest answer; asked this way it's 28 of 163, one in six, with one or two more moves of yours each
+  (`scripts/bench/puzzleExtend.ts`).
   **A miss shows what they'd have done**: your game's move again is a
   miss without asking, and so is any move that doesn't hold; then the board stays on your move, and the words name
   their best line after it (as far as it wins something, three of their moves at most: "They'd answer 17...Nxe4 18.Bxe4

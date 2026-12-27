@@ -110,6 +110,8 @@ export interface AppSettings {
   puzzleDifficulty: 'easiest' | 'easier' | 'normal' | 'harder' | 'hardest';
   /** Puzzles: write the whole solution first (with the opponent's other replies) before it's checked. */
   puzzleWrite: boolean;
+  /** Lichess's puzzles, once solved: also ask the replies Lichess leaves out (lib/puzzleExtend). */
+  puzzleExtra: boolean;
   /** Puzzles written first and checked, counted up to WRITE_HOW_TO_UNTIL: after that the how-to stays behind ⓘ. */
   writeLinesDone?: number;
   /** Touch screens: draw arrows and circles with two fingers (one held on the board, the other drawing). */
@@ -293,6 +295,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   puzzleAngle: 'mix',
   puzzleDifficulty: 'normal',
   puzzleWrite: true,
+  puzzleExtra: false,
   twoFingerDraw: true,
   boardAnimation: true,
   highContrast: false,

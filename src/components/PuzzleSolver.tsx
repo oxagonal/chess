@@ -11,7 +11,7 @@ import { BoardControls, StepButtons } from './BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
 import { compactLine, illegalForTheKing, isPromotion, legalDests, moveNumberPrefix, opposite, playUci, type Color } from '../lib/chess';
 import { updateSettings, useSettings } from '../db/settings';
-import { answerEnd, gradeLines, lastWritten, type LinesGrade, MoveTree, openChoice, type Picks, restoreTree, rewriteLast, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
+import { answerEnd, gradeLines, lastWritten, type LinesGrade, MoveTree, openChoice, type Picks, restoreTree, rewriteLast, sameAnswer, snapshotTree, toAnswer, type TreeSnapshot } from '../lib/moveTree';
 import { judgeMove, type LichessPuzzle } from '../lib/puzzle';
 import { sideArrow, trailStep } from '../lib/lineTrail';
 import { formatEvalShort, type Score } from '../lib/review';
@@ -171,6 +171,7 @@ export function PuzzleSolver({
   from,
   answer,
   about,
+  extra,
 }: {
   puzzle: LichessPuzzle;
   mode: 'write' | 'play';
@@ -228,6 +229,12 @@ export function PuzzleSolver({
   answer?: readonly string[] | null;
   /** The small print under it, for a position that isn't a puzzle or a game's: where it's from and how it's judged. */
   about?: ReactNode;
+  /**
+   * Lichess's puzzle, gone on with: lines Lichess's solution leaves out (lib/puzzleExtend), each whole from your first
+   * move. Asked on the board once the puzzle is solved, and never part of its result; in the move list in a paler green.
+   * Null while they're worked out (not in by the verdict: they're only shown, when they come).
+   */
+  extra?: readonly (readonly string[])[] | null;
 }) {
   // (What it was opened with: later snapshots are only for keeping.)
   const [restored] = useState(() => saved);
@@ -410,6 +417,113 @@ export function PuzzleSolver({
     return () => void (here.current = false);
   }, []);
   const tooLate = () => over.current || !here.current;
+  /**
+   * The lines Lichess leaves out, once it's solved: `line[i]` is the move of yours asked for at the position `at` (`ready`:
+   * the board has got there), and `tried` the last one that wasn't it. Next is there all along: none of it is scored.
+   */
+  const [more, setMore] = useState<{ line: readonly string[]; i: number; at: string; ready: boolean; tried?: string }>();
+  /** They've been asked, or shown. */
+  const extraDone = useRef(false);
+  /** Which of your moves was your answer, where you wrote several (as you said when it was checked). */
+  const pickedLines = useRef<Picks>(new Map());
+  const showExtra = () => {
+    extraDone.current = true;
+    for (const line of extra ?? []) {
+      let id: string | undefined = startId;
+      for (const uci of line) id = id && tree.add(id, uci, 'extra');
+    }
+    bump();
+  };
+  /** The next of `lines` you don't have yet, asked on the board; false: you have them all. */
+  const askMore = (lines: readonly (readonly string[])[], wait: number): boolean => {
+    for (const line of lines) {
+      const i = toAnswer(tree, startId, line, pickedLines.current);
+      if (i === undefined) continue;
+      const at = [startId, ...line.slice(0, i)].join(' ');
+      const q = { line, i, at, ready: false };
+      setMore(q);
+      // (Their reply is seen being played, from the position before it.)
+      later(() => {
+        let id: string | undefined = startId;
+        for (const uci of line.slice(0, i)) id = id && tree.add(id, uci, 'extra');
+        bump();
+        go(tree.get(at).parent!);
+      }, wait);
+      later(() => {
+        go(at);
+        setMore({ ...q, ready: true });
+        setFeedback(moreQuestion(q));
+      }, wait + 600);
+      return true;
+    }
+    setMore(undefined);
+    showExtra();
+    return false;
+  };
+  const moreQuestion = ({ line, i, at, tried }: { line: readonly string[]; i: number; at: string; tried?: string }): Feedback => {
+    const reply = tree.get(at);
+    const name = <b>{numbered(reply.ply - 1, reply.san)}</b>;
+    // (Lichess's own line, gone on with; or another reply of theirs in it.)
+    const goesOn = tree.children(tree.get(reply.parent!).id).every((k) => !k.tags.includes('solution')) && tree.get(reply.parent!).tags.includes('solution');
+    const other = tree.children(at).find((k) => k.tags.includes('mine') && k.uci !== line[i]);
+    return {
+      kind: tried ? 'hint' : 'good',
+      text: (
+        <>
+          {tried ? (
+            <>✗ Not {tried}. After {name}, what else? </>
+          ) : goesOn ? (
+            <>✓ Solved. Lichess stops here, but after {name} there's one more move to find. </>
+          ) : other ? (
+            <>✓ Solved. One more they could try: {name}. You wrote {other.san} there, but there's better. </>
+          ) : (
+            <>✓ Solved. One more they could try: {name}. What do you play? </>
+          )}
+          <button className="linklike" onClick={showMore}>
+            Show it
+          </button>
+        </>
+      ),
+    };
+  };
+  const showMore = () => {
+    // (Asked where it's pressed, the question on the board then.)
+    const q = moreRef.current;
+    if (!q) return;
+    showExtra();
+    setMore(undefined);
+    const id = tree.add(q.at, q.line[q.i], 'extra');
+    if (!id) return;
+    go(id);
+    setFeedback({ kind: 'hint', text: <>It's <b>{numbered(tree.get(id).ply - 1, tree.get(id).san)}</b>. The puzzle still counts as solved.</> });
+  };
+  const moreRef = useRef(more);
+  moreRef.current = more;
+  const moreMove = (uci: string) => {
+    if (!more) return;
+    const verdict = judgeMove(node.pos, more.line, more.i, uci);
+    if (verdict === 'wrong') {
+      const q = { ...more, tried: playUci(node.pos, uci)?.san };
+      setMore(q);
+      setFeedback(moreQuestion(q));
+      return flashFor('bad');
+    }
+    tree.add(cursor, uci, 'extra');
+    const id = tree.add(cursor, uci, 'mine')!;
+    go(id);
+    bump();
+    flashFor('good');
+    // (Another mate than the line's: that line is done.)
+    const left = (extra ?? []).filter((l) => verdict !== 'solved' || l !== more.line);
+    const found = <b>{numbered(tree.get(id).ply - 1, tree.get(id).san)}</b>;
+    const on = askMore(left, 900);
+    setFeedback({ kind: 'good', text: on ? <>✓ Right: {found}.</> : <>✓ Right: {found}. That's everything here.</> });
+  };
+  // (Worked out only after the verdict, or a puzzle opened again once it was over: they're just in the move list.)
+  useEffect(() => {
+    if (over.current && extra?.length && !extraDone.current) showExtra();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [extra]);
   const finish = (win: boolean, soft = false) => {
     if (over.current) return;
     over.current = true;
@@ -418,6 +532,11 @@ export function PuzzleSolver({
     setWon(win);
     softPass.current = soft;
     if (!win) addSolution();
+    if (extra?.length) {
+      extraDone.current = true;
+      if (!win) showExtra();
+      else if (!askMore(extra, 1100)) later(() => setFeedback({ kind: 'good', text: <>✓ Right, and you had what Lichess leaves out too (in light green).</> }), 0);
+    }
     onResult(win, soft);
   };
   // For the first move of a position from your game, where another good move counts too, Stockfish already looks
@@ -585,6 +704,7 @@ export function PuzzleSolver({
   };
   const grade = async (picks: Picks) => {
     if (pending) return wait({ picks });
+    pickedLines.current = picks;
     // (Counted toward keeping the how-to short for good.)
     const done = settings.writeLinesDone ?? 0;
     if (done < WRITE_HOW_TO_UNTIL) void updateSettings({ writeLinesDone: done + 1 });
@@ -1025,6 +1145,7 @@ export function PuzzleSolver({
   /* ---- the board ---- */
   const onMove = (uci: string) => {
     if (phase === 'done' && relearn === 'active') return relearnMove(uci);
+    if (more?.ready && cursor === more.at) return moreMove(uci);
     if (phase === 'done') {
       // Asked for the only move here: it, or try again.
       if (only?.status === 'ask' && only.id === cursor) {
@@ -1062,7 +1183,7 @@ export function PuzzleSolver({
         ? tree.isUnder(cursor, startId)
         : cursor === tip && node.pos.turn === you && cursor !== built.beforeId;
   const interactive =
-    !checking && (phase === 'done' ? !relearning || (cursor === tip && node.pos.turn === you) : solvingNow);
+    !checking && (!more || more.ready) && (phase === 'done' ? !relearning || (cursor === tip && node.pos.turn === you) : solvingNow);
 
   /* ---- moving around ---- */
   const back = () => node.parent && go(node.parent);
@@ -1184,6 +1305,11 @@ export function PuzzleSolver({
   // phone after the verdict, your line and why you missed it: the box under the board is small.)
   const doneDetails = phase === 'done' && (
     <>
+          {!!extra?.length && !more && (
+            <div className="small line-key">
+              <span className="mt-solution">Lichess's line</span> <span className="muted">·</span> <span className="mt-extra">what it leaves out</span>
+            </div>
+          )}
           {gameNote && <div className="small" style={{ marginTop: 6 }}>{gameNote}</div>}
           {reviewNotes}
           {!gameNote && (
@@ -1406,7 +1532,7 @@ export function PuzzleSolver({
   // Stockfish, where nothing has to move for it: on a phone in the sheet, right under how it went; on a computer under
   // the sheet. (Above the board, or above the moves, it pushed everything under it down at the verdict.) The only move
   // it asks for goes in its place.
-  const engineShown = phase === 'done' && !asking;
+  const engineShown = phase === 'done' && !asking && !more;
   const engineEl = engineShown && (
     <EnginePanel top={phone} fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} />
   );

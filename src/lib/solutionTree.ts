@@ -86,7 +86,7 @@ export function plainRecapture(after: Position, reply: string, answer: string): 
 }
 
 /** A win chance for deciding what's worth asking (a mate counts as a won position, +10). */
-const chance = (s: Score, side: Color) => winFor(s.mate ? { cp: s.mate > 0 ? 1000 : -1000 } : s, side);
+export const chance = (s: Score, side: Color) => winFor(s.mate ? { cp: s.mate > 0 ? 1000 : -1000 } : s, side);
 
 /**
  * Your best answer is the only one that keeps what the solution is worth (`worth`: your win chance with it): the next

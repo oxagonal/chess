@@ -44,6 +44,7 @@ import { href, replaceHash } from '../router';
 import type { PageProps } from '../App';
 import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
 import { fetchPuzzle, fetchPuzzles, fetchStreak, hasScope, reportPuzzles, type Glicko } from '../services/puzzles';
+import { usePuzzleExtra } from '../services/puzzleExtra';
 import {
   blockHref,
   blockActive,
@@ -518,6 +519,7 @@ function PuzzlePicker({ canWrite }: { canWrite: boolean }) {
         <input type="checkbox" checked={settings.puzzleWrite} onChange={(e) => updateSettings({ puzzleWrite: e.target.checked })} />
         <span className="small">Write the line first</span>
       </label>
+      <PuzzleExtraCheck short />
       <label className="check" title={canWrite ? undefined : 'Connect Lichess (with puzzle permissions) first'}>
         <input type="checkbox" disabled={!canWrite} checked={canWrite && settings.puzzleRated} onChange={(e) => updateSettings({ puzzleRated: e.target.checked })} />
         <span className="small">Count toward my Lichess puzzle rating</span>
@@ -904,6 +906,12 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
     if (was) keepBlockState({ current: { ...was, their: t } });
   };
 
+  // What Lichess leaves out of its puzzles, worked out while you solve (Settings: off unless you turn it on): this one's,
+  // then the next one's.
+  const lichess = cur && !cur.card?.game ? cur.puzzle : undefined;
+  const upNext = isRun ? streakReady[1] : cur?.card ? queue[0] : queue[1];
+  const extra = usePuzzleExtra(settings.puzzleExtra ? lichess : undefined, settings.puzzleExtra && lichess ? upNext : undefined);
+
   const budgetMs = settings.puzzleBudgetMin * 60_000;
   const finish = async (c: Current, win: boolean, soft = false) => {
     // (Scored already: one puzzle, one result.)
@@ -1189,6 +1197,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
         nextLabel={second ? 'Now find their tactic →' : nextLabel}
         saved={kept?.current?.startedAt === cur.startedAt ? kept.current.solver : undefined}
         onKeep={keepCurrent}
+        extra={extra}
         kicker={<PuzzleKicker review={cur.card} level={b?.run && !cur.card ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} />}
       />
     </div>
@@ -1354,6 +1363,23 @@ function PuzzleKicker({ review, level }: { review?: TacticCard; level?: string }
   return null;
 }
 
+/** Whether a solved puzzle goes on to what Lichess leaves out (services/puzzleExtra). `short`: the name alone, on the Tactics page. */
+function PuzzleExtraCheck({ short = false }: { short?: boolean }) {
+  const settings = useSettings();
+  return (
+    <label className="check" title="Lichess asks for one line, against the one reply it picked. Stockfish looks for others while you solve, and Maia (5 MB, downloaded once) leaves out the ones most players at your level find.">
+      <input type="checkbox" checked={settings.puzzleExtra} onChange={(e) => void updateSettings({ puzzleExtra: e.target.checked })} />
+      {short ? (
+        <span className="small">Ask what Lichess leaves out</span>
+      ) : (
+        <span>
+          <b>Ask what Lichess leaves out.</b> Once it's solved: a reply or a follow-up that players at your level miss. Never scored.
+        </span>
+      )}
+    </label>
+  );
+}
+
 /**
  * ⚙ on a puzzle's bar: how you solve (write the line first, its arrows), your time per puzzle, which thumb; the
  * rest (where puzzles come from, a block's size, a run's misses) on the Tactics page.
@@ -1376,6 +1402,7 @@ function PuzzleFrameSettings() {
           <b>Arrows.</b> Your line as numbered arrows on the board (off: all in your head).
         </span>
       </label>
+      <PuzzleExtraCheck />
       <label className="field small" title="The time you aim to spend per puzzle — pick puzzles hard enough that you solve about 70% within it (Solon: 5–10 min; Studer: go easier past 15)">
         <span>Time per puzzle</span>
         <select value={settings.puzzleBudgetMin} onChange={(e) => void updateSettings({ puzzleBudgetMin: Number(e.target.value) })}>

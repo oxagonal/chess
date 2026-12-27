@@ -96,6 +96,8 @@ their words if short) in the same commit as the change. A question they haven't 
   (arrows and circles, `src/lib/lineTrail.ts`), all in the app's own arrow shape (`src/lib/arrowShape.ts`).
 - **Evaluations from White's side** everywhere, in text and color (+ White is better, even for Black's games).
 - **Plain words**: say what happens ("Check my line"), no jargon, few em dashes, American spelling.
+- **Two shades of the same green in a puzzle's moves**: Lichess's own line in green, what the app added to it paler
+  (`mt-solution`, `mt-extra`), with a line saying which is which. What's added never changes the puzzle's result.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make
   me learn"); in a review Stockfish stays hidden until they've answered, and their better move
   is **sealed** in the signed envelope until they open it (one extra tap on purpose, at every mistake), and why its move
