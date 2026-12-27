@@ -42,11 +42,13 @@ let dirty = false;
 
 let phone: MediaQueryList | undefined;
 
-/** Counts a button as shown (0) or pressed (1), in all and on the layout it's on now. */
-function bump(key: string, i: 0 | 1) {
-  const c = (pending[key] ??= [0, 0, 0, 0, 0, 0]);
+/** Counts a button as shown (0) or pressed (1), in all and on the layout it's on now; `first`: the first time this visit. */
+function bump(key: string, i: 0 | 1, first: boolean) {
+  const c = (pending[key] ??= [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+  const at = phone?.matches ? 0 : 2;
   c[i]++;
-  c[i + (phone?.matches ? 2 : 4)]++;
+  c[2 + at + i]++;
+  if (first) c[6 + at + i]++;
   dirty = true;
 }
 
@@ -60,8 +62,9 @@ const keyOf = (el: Element): string | undefined => {
 /** A page's address without what's after ? (stepping through a line changes that): another one is another visit. */
 const visitOf = () => location.hash.split('?')[0];
 
-/** What's been on screen this visit. */
+/** What's been on screen this visit, and what's been pressed. */
 let seen = new Set<string>();
+let used = new Set<string>();
 /** The buttons handed to the browser to watch this visit, with their words then: new words make it another button. */
 let watched = new WeakMap<Element, string>();
 let visit = '';
@@ -69,7 +72,15 @@ let visit = '';
 function countShown(key: string) {
   if (seen.has(key)) return;
   seen.add(key);
-  bump(key, 0);
+  bump(key, 0, true);
+}
+
+function countPressed(key: string) {
+  // (Pressed before the look that would have found it: it was on screen.)
+  countShown(key);
+  const first = !used.has(key);
+  used.add(key);
+  bump(key, 1, first);
 }
 
 /** Notices the buttons that come on screen, whenever they do; returns what starts a new visit. */
@@ -115,6 +126,7 @@ function watchShown(): (() => void) | undefined {
   const newVisit = () => {
     onScreen.disconnect();
     seen = new Set();
+    used = new Set();
     watched = new WeakMap();
     visit = visitOf();
     later();
@@ -155,6 +167,8 @@ export function startButtonUsage() {
   document.addEventListener(
     'click',
     (e) => {
+      // (Pressed by the app itself, not by you.)
+      if (!e.isTrusted) return;
       const el = (e.target as Element | null)?.closest?.(BUTTON);
       // A tap on a checkbox's label clicks the label, then the box: counted once, at the box.
       if (el instanceof HTMLLabelElement && el.control && e.target !== el.control) return;
@@ -162,7 +176,7 @@ export function startButtonUsage() {
       if (!k) return;
       // (Pressed before the next look: it was on screen, then.)
       if (newVisit) countShown(k);
-      bump(k, 1);
+      countPressed(k);
     },
     { capture: true, passive: true },
   );
@@ -176,7 +190,8 @@ export function startButtonUsage() {
       if (e.key === 'Enter' && onControl(e.target)) return;
       const k = `${pageOf(location.hash)}|${words}`;
       setTimeout(() => {
-        if (e.defaultPrevented) bump(k, 1);
+        // (A key is never on screen, so no visit is counted against it.)
+        if (e.defaultPrevented) bump(k, 1, false);
       });
     },
     { capture: true, passive: true },

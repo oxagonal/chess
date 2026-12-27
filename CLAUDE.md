@@ -60,6 +60,10 @@ branch: Cloudflare deploys every push to it.
 
 ## Things to keep in mind
 
+- Before telling the owner how the app behaves (what a setting does, which choices it has, where something is), look
+  it up in the code and name the screen or setting. Don't answer from memory, least of all in a long session whose
+  earlier parts have been summarized; if it wasn't checked, say so.
+
 - When asked to speed something up, start with a benchmark: time each step of the slow path over about 100 runs
   (as the player explorer's 100x benchmark did), find where the time goes, then fix that, and report the before and
   after timings.

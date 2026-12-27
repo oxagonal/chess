@@ -84,23 +84,24 @@ describe('counting buttons', () => {
     for (const r of rows) expect(foldWords(r.words, r.page)).toBe(r.words);
   });
 
-  it('tells phone and computer apart from now on, beside counts from before and from an older version', () => {
-    const phone: ButtonCounts = { [dayKey(now)]: { 'home|Start': [10, 4] } };
-    addCounts(phone, dayKey(now), { 'home|Start': [2, 1, 2, 1, 0, 0] }, now);
-    expect(phone[dayKey(now)]['home|Start']).toEqual([12, 5, 2, 1]);
-    // An older version adds to the first two and keeps the rest.
-    const cur = phone[dayKey(now)]['home|Start'];
-    cur[0] += 3;
+  it('sets visits against visits, never presses against visits', () => {
+    const phone: ButtonCounts = { [dayKey(now)]: { 'train|Continue': [9, 142] } };
+    // (Two visits on the phone, pressed 61 times on one of them; one on a computer, pressed twice.)
+    addCounts(phone, dayKey(now), { 'train|Continue': [2, 61, 2, 61, 0, 0, 2, 1, 0, 0] }, now);
+    // An older version adds to the first ones and keeps the rest.
+    phone[dayKey(now)]['train|Continue'][1] += 3;
     const computer: ButtonCounts = {};
-    addCounts(computer, dayKey(now), { 'home|Start': [5, 3, 0, 0, 5, 3] }, now);
+    addCounts(computer, dayKey(now), { 'train|Continue': [1, 2, 0, 0, 1, 2, 0, 0, 1, 1] }, now);
     const [row] = buttonRows([phone, computer], now);
-    expect(row).toEqual({ page: 'home', words: 'Start', seen: 20, pressed: 8, phone: [2, 1], computer: [5, 3] });
-    expect(buttonText([row], now)).toContain('Home: Start · pressed 8 of 20 shown (phone 1 of 2, computer 3 of 5)');
+    expect(row).toEqual({ page: 'train', words: 'Continue', seen: 12, pressed: 208, phone: [1, 2], computer: [1, 1] });
+    expect(buttonText([row], now)).toContain('Opening training: Continue · 208 times, on 2 of the 3 visits it was on screen (phone 1 of 2, computer 1 of 1)');
   });
 
-  it('says only the presses of a key, which is never shown', () => {
-    const rows = buttonRows([{ [dayKey(now)]: { 'repertoire/…|Key Home': [0, 12, 0, 0, 0, 12] } }], now);
-    expect(buttonText(rows, now)).toContain('Builder: Key Home · pressed 12 times (computer 12)');
+  it("says only the presses where visits weren't counted yet, and of a key", () => {
+    const rows = buttonRows([{ [dayKey(now)]: { 'repertoire/…|Key Home': [0, 12, 0, 0, 0, 12], 'train|Continue': [9, 142, 7, 61, 1, 7] } }], now);
+    const t = buttonText(rows, now).split('\n');
+    expect(t).toContain('  Builder: Key Home · 12 times');
+    expect(t).toContain('  Opening training: Continue · 142 times');
   });
 
   it('knows only the few keys that act as buttons', () => {
@@ -120,8 +121,8 @@ describe('counting buttons', () => {
       ],
       now - 5 * DAY,
     );
-    expect(t).toContain('Home: Start · pressed 25 of 30 shown');
-    expect(t).toContain('Tactics: Run · pressed 0 of 12 shown');
+    expect(t).toContain('Home: Start · 25 times');
+    expect(t).toContain('  Tactics: Run (12)');
     expect(t).toContain(SHOWN_MEANS);
     expect(SHOWN_MEANS).not.toContain('\n');
     // (Shown too few times to say.)

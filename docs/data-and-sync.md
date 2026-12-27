@@ -21,13 +21,14 @@ Where your data lives, backups, and keeping your devices in step.
   model games, Out of book, endgames, Positional) and per third, and how many opening moves were trained, puzzles
   solved and games reviewed. *Copy* puts it on the clipboard as plain text: page names, minutes and counts only,
   no usernames, games, opponents or notes (`src/lib/usage.ts`). Nothing is sent anywhere; *The text* shows what's
-  copied. It also lists **buttons**: the ones you press most, and the ones shown 10 or more times that you never
-  press, each with its page. The text also says how much of it was on a phone's layout and on a computer's (counted
-  apart since 2026-12-26).
-  - *Shown* means the visits to a page on which the button was on screen (at least half of it), however late it
-    appeared: a visit can hold many presses, so a button can be pressed more often than it was shown. Another page,
-    or coming back after half an hour away, is a new visit; stepping through a line isn't. A button under an open
-    window or sheet still counts as on screen.
+  copied. It also lists **buttons**: the ones you press most, and the ones on screen in 10 or more visits that you
+  never press, each with its page. The text gives the presses, then how many of the visits that had the button on
+  screen used it, in all and on a phone's layout and a computer's ("208 times, on 2 of the 3 visits it was on
+  screen"). Presses are never set against visits: one visit can hold sixty presses, and that read as "142 of 9". The
+  visits have been counted this way since 2026-12-27, so older counts show only their presses.
+  - A button was *on screen* in a visit if at least half of it was visible at some point, however late it
+    appeared, or if you pressed it. Another page, or coming back after half an hour away, is a new visit; stepping
+    through a line isn't. A button under an open window or sheet still counts as on screen.
   - A button is known by its words: numbers folded ("Review 7" and "Review 12" are one), an opponent's name cut,
     how many are left dropped, and a button that changes its words kept as one (*Next gap*, *Check my line* with or
     without its ✓, *Take back*, *Add line*). Moves on the page (c4, Nf3) aren't buttons and are left out. Both also

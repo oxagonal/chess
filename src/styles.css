@@ -3242,7 +3242,8 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
   .usage-bar { grid-area: bar; }
   .usage-time { grid-area: time; }
 }
-.usage-text { margin: var(--sp-6) 0 0; padding: var(--sp-10); border-radius: var(--radius-8); background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-12); color: var(--text); user-select: all; }
+.usage-text {
+  font-family: inherit; margin: var(--sp-6) 0 0; padding: var(--sp-10); border-radius: var(--radius-8); background: var(--bg); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-12); color: var(--text); user-select: all; }
 /* Settings' sections (lib/settingsSections): five tabs at the top, the one shown lit (not green: green is a screen's
    next step). Kept at the top while you scroll on a computer; on a phone they scroll away, their room to the settings. */
 .settings-jump {

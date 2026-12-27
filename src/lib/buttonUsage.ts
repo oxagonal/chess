@@ -13,9 +13,11 @@ export const BUTTON_DAYS = 60;
 const DAY = 86_400_000;
 
 /**
- * One button's counts: [times shown, times pressed], then how many of those were on a phone's layout [shown, pressed]
- * and on a computer's [shown, pressed]. Zeros at the end are left off, and counts from before the two were told apart
- * have only the first two; an older version adds to those and leaves the rest alone, so the totals always hold.
+ * One button's counts: [visits shown, presses], then how many of those were on a phone's layout [shown, presses] and on
+ * a computer's [shown, presses], and since December 27, 2026 the visits themselves, [on screen, pressed at least once]
+ * on a phone and [on screen, pressed at least once] on a computer. Presses against visits read as "142 of 9": only
+ * visits go against visits now. Zeros at the end are left off; an older version adds to the first ones and leaves the
+ * rest alone, so the totals always hold.
  */
 export type Count = number[];
 /** One day's counts: a button (`page|words`) → its counts. */
@@ -153,9 +155,11 @@ export function addCounts(into: ButtonCounts, day: string, add: DayCounts, now: 
 export interface ButtonRow {
   page: string;
   words: string;
+  /** Visits to the page on which it was on screen (missing some from before late buttons were counted). */
   seen: number;
+  /** Presses. */
   pressed: number;
-  /** Of those, on a phone's layout and on a computer's: [shown, pressed] (none: from before they were told apart). */
+  /** Visits on which it was pressed, of those on which it was on screen (since both were counted): [pressed, on screen]. */
   phone?: [number, number];
   computer?: [number, number];
 }
@@ -179,42 +183,48 @@ export function buttonRows(devices: readonly ButtonCounts[], now: number, days =
       }
     }
   return [...sum.entries()]
-    .map(([k, [seen, pressed, phoneSeen = 0, phonePressed = 0, computerSeen = 0, computerPressed = 0]]) => {
+    .map(([k, [seen, pressed, , , , , phoneOn = 0, phoneUsed = 0, computerOn = 0, computerUsed = 0]]) => {
       const i = k.indexOf('|');
       const row: ButtonRow = { page: k.slice(0, i), words: k.slice(i + 1), seen, pressed };
-      if (phoneSeen || phonePressed) row.phone = [phoneSeen, phonePressed];
-      if (computerSeen || computerPressed) row.computer = [computerSeen, computerPressed];
+      if (phoneOn) row.phone = [phoneUsed, phoneOn];
+      if (computerOn) row.computer = [computerUsed, computerOn];
       return row;
     })
     .sort((a, b) => b.pressed - a.pressed || b.seen - a.seen);
 }
 
-/** Where it was shown, for a line of the text: " (phone 3 of 12, computer 0 of 5)"; '' when it's from before that was counted. */
-export function rowLayouts(r: ButtonRow): string {
-  const part = (name: string, c?: [number, number]) => (c ? [`${name} ${c[0] ? `${c[1]} of ${c[0]}` : c[1]}`] : []);
-  const parts = [...part('phone', r.phone), ...part('computer', r.computer)];
-  return parts.length ? ` (${parts.join(', ')})` : '';
+/** How many of the visits that had it used it: ", on 5 of the 8 visits it was on screen (phone 3 of 5, computer 2 of 3)"; '' before that was counted. */
+export function rowVisits(r: ButtonRow): string {
+  const both = [r.phone, r.computer].filter((c) => !!c);
+  if (!both.length) return '';
+  const [used, on] = both.reduce(([a, b], c) => [a + c![0], b + c![1]], [0, 0]);
+  const part = (name: string, c?: [number, number]) => (c ? [`${name} ${c[0]} of ${c[1]}`] : []);
+  return `, on ${used} of the ${on} visit${on === 1 ? '' : 's'} it was on screen (${[...part('phone', r.phone), ...part('computer', r.computer)].join(', ')})`;
 }
 
 /** What the numbers mean, in one line (at the top of the copied text). */
 export const SHOWN_MEANS =
-  'Shown = visits to the page on which the button was on screen, so one visit can hold many presses. Counts from before phone and computer were told apart missed buttons that appeared late.';
+  'A visit is one time you came to a page, however often you pressed the button there. Visits are counted against visits since December 27, 2026; presses go back further.';
 
-/** Shown at least this often and never pressed: worth a look. */
+/** On screen in at least this many visits and never pressed: worth a look. */
 export const NEVER_MIN_SEEN = 10;
 
-/** The text for Copy: the most pressed, then the ones shown often and never pressed. */
+const times = (n: number) => `${n.toLocaleString('en-US')} time${n === 1 ? '' : 's'}`;
+
+/** The buttons on screen often and never pressed, the most often first. */
+export const neverPressed = (rows: readonly ButtonRow[]) => rows.filter((r) => r.pressed === 0 && r.seen >= NEVER_MIN_SEEN).sort((a, b) => b.seen - a.seen);
+
+/** The text for Copy: the most pressed, then the ones on screen often and never pressed, a line a page. */
 export function buttonText(rows: readonly ButtonRow[], since: number | undefined, top = 40): string {
   const pressed = rows.filter((r) => r.pressed > 0).slice(0, top);
-  const never = rows.filter((r) => r.pressed === 0 && r.seen >= NEVER_MIN_SEEN).sort((a, b) => b.seen - a.seen).slice(0, top);
-  // (Never counted as shown: a key, or a button that appeared late before that was counted.)
-  const line = (r: ButtonRow) => `  ${pageLabel(r.page)}: ${r.words} · pressed ${r.seen ? `${r.pressed} of ${r.seen} shown` : `${r.pressed} times`}${rowLayouts(r)}`;
+  const never = new Map<string, string[]>();
+  for (const r of neverPressed(rows)) never.set(r.page, [...(never.get(r.page) ?? []), `${r.words} (${r.seen})`]);
   return [
     `Buttons${since ? ` (counted since ${dayKey(since)})` : ''}`,
     SHOWN_MEANS,
     'Most pressed:',
-    ...(pressed.length ? pressed.map(line) : ['  (none yet)']),
-    `Shown ${NEVER_MIN_SEEN}+ times, never pressed:`,
-    ...(never.length ? never.map(line) : ['  (none yet)']),
+    ...(pressed.length ? pressed.map((r) => `  ${pageLabel(r.page)}: ${r.words} · ${times(r.pressed)}${rowVisits(r)}`) : ['  (none yet)']),
+    `Never pressed, with the visits each was on screen (${NEVER_MIN_SEEN} or more):`,
+    ...(never.size ? [...never].map(([page, words]) => `  ${pageLabel(page)}: ${words.join(', ')}`) : ['  (none yet)']),
   ].join('\n');
 }

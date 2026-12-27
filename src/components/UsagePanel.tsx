@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { placeOf, summarizeUsage, USAGE_DAYS, usageText, usageTime } from '../lib/usage';
-import { buttonRows, buttonText, NEVER_MIN_SEEN, pageLabel, rowLayouts, type ButtonCounts, type ButtonRow } from '../lib/buttonUsage';
+import { buttonRows, buttonText, NEVER_MIN_SEEN, neverPressed, pageLabel, rowVisits, type ButtonCounts, type ButtonRow } from '../lib/buttonUsage';
 import { BUTTONS_PREFIX } from '../services/buttonUsage';
 
 /**
@@ -99,24 +99,23 @@ export function UsagePanel() {
 /** The buttons you press most, and the ones shown often that you never press (each with its page). */
 function ButtonLists({ rows }: { rows: readonly ButtonRow[] }) {
   const pressed = rows.filter((r) => r.pressed > 0).slice(0, 8);
-  const never = rows.filter((r) => r.pressed === 0 && r.seen >= NEVER_MIN_SEEN).sort((a, b) => b.seen - a.seen).slice(0, 8);
+  const never = neverPressed(rows).slice(0, 8);
   if (!rows.length) return <p className="muted small" style={{ margin: 0 }}>Buttons: counting starts now, as you use the app.</p>;
   const item = (r: ButtonRow) => (
-    <li key={`${r.page}|${r.words}`} title={rowLayouts(r).trim() || undefined}>
+    <li key={`${r.page}|${r.words}`} title={r.pressed ? `Pressed ${r.pressed.toLocaleString()} times${rowVisits(r)}` : undefined}>
       <span className="usage-name">
         {r.words} <span className="muted small">· {pageLabel(r.page)}</span>
       </span>
       <span className="small usage-time">
-        {r.seen ? `${r.pressed} of ${r.seen}` : r.pressed}
+        {r.pressed ? `${r.pressed.toLocaleString()} times` : `${r.seen.toLocaleString()} visits`}
       </span>
     </li>
   );
   return (
     <div className="col" style={{ gap: 4 }}>
       <b className="small">Buttons you press most</b>
-      <span className="muted small">Presses, of the visits to the page on which the button was on screen.</span>
       {pressed.length ? <ol className="usage-list">{pressed.map(item)}</ol> : <span className="muted small">None pressed yet.</span>}
-      <b className="small">Shown {NEVER_MIN_SEEN}+ times, never pressed</b>
+      <b className="small">On screen in {NEVER_MIN_SEEN} or more visits, never pressed</b>
       {never.length ? <ol className="usage-list">{never.map(item)}</ol> : <span className="muted small">None yet.</span>}
     </div>
   );
