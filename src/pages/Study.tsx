@@ -17,6 +17,8 @@ import { MoreMenu, PageHeader } from '../components/ui';
 import { PART_ICONS, STUDY_PARTS, type StudyPartId } from '../components/StudyMenu';
 import { choosePhoneTab } from '../components/PhoneStudio';
 import { useTodayLeft } from '../services/todayLeft';
+import { useFixes } from '../services/fixToday';
+import { fixItems } from '../lib/fixToday';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -31,6 +33,9 @@ export function StudyPage() {
   const { chapters } = useChaptersAndSets();
   // The orange numbers: what's left of today. What's due in all is said in words.
   const left = useTodayLeft();
+  // The day's openings to fix (first in Today with openings as the focus; from here whatever the focus is).
+  const fixes = fixItems(useFixes(true)?.items);
+  const toFix = settings.fixesPerDay ? fixes.total - fixes.done : 0;
   if (!train || !chapters || !settings.loaded || !dose) return null;
   const t = String(now);
   const due = train.all.due;
@@ -68,6 +73,7 @@ export function StudyPage() {
                   {colorName(c)} · {train[c].due ? `${train[c].due} due` : plural(chapters.filter((ch) => ch.color === c).length, 'chapter')}
                 </a>
               ))}
+              {toFix > 0 && <a href={href('fix')}>Fix {plural(toFix, 'opening')}</a>}
               {chapters.length > 0 && (
                 <a href={builderHref(first)} onClick={() => choosePhoneTab('builder', 'explorer')}>
                   Explorer

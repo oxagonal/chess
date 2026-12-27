@@ -34,6 +34,8 @@ their words if short) in the same commit as the change. A question they haven't 
 - **A hole in their prep doesn't pull them out of what they're doing** ("4A", "still let me add a move as solon says the one
   move rule"): a review says how often the position comes up and adds one move on the spot with a tap; the builder is
   a quiet way there, not the next step. What needs more goes on a list with its own place in the day.
+- **Work that never ends gets a day's share with an end** ("5A"): three openings to fix a day, picked once, one after
+  another, then done and on with today. Finishing them doesn't bring in a fourth; the whole list stays where it was (Next gap).
 - **What rarely comes up gets less of their time, not a place in the queue** ("2A"): opening moves met in fewer than 1 in
   100 games come back at 80% remembered instead of 90%. Fewer reviews because they're worth less, not because they're hidden.
 - **One next button at an end, not two** (a review, an endgame drill): where they came from picks it (`src/lib/endNext.ts`).

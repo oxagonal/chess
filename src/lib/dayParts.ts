@@ -114,7 +114,7 @@ export function leftOf(parts: readonly PartLeft[]) {
 }
 
 /** About how long a part takes, in minutes (an estimate for the head line, not a target). */
-export const MINUTES_PER = { puzzle: 1.5, mistake: 1, game: 8, review: 0.25, learn: 0.5, endgame: 3, recall: 2 } as const;
+export const MINUTES_PER = { puzzle: 1.5, mistake: 1, game: 8, fix: 3, review: 0.25, learn: 0.5, endgame: 3, recall: 2 } as const;
 
 export function estimate(kinds: Partial<Record<keyof typeof MINUTES_PER, number>>): number {
   let m = 0;
@@ -152,6 +152,8 @@ export interface DayWant {
   /** The endgames from your games that are due (your games' third: Win back plays them after the mistakes). */
   gameEndgames: number;
   games: number;
+  /** Openings to fix (lib/fixToday). */
+  fixes: number;
   reviews: number;
   learn: number;
   endgames: number;
@@ -164,14 +166,14 @@ const GAME_NEEDS = 12;
 /**
  * The day's session fitted to `minutes`: a third of the time each for tactics, your games and study (the 1/3
  * rule), the most overdue first in each (a part's own order: mistakes, then your games' endgames, with the game's
- * review when there's room for it; reviews before new moves),
+ * review when there's room for it; reviews, then openings to fix, then new moves),
  * and what one part doesn't need (nothing more due) going to the others. A short day keeps every part, smaller;
  * what isn't done stays due for tomorrow. `upkeep`: the study focus isn't openings, so study's endgames or plans come
  * before the opening moves.
  */
 export function fitTo(minutes: number, want: DayWant, upkeep = false): DayWant {
   const per = MINUTES_PER;
-  const out: DayWant = { puzzles: 0, mistakes: 0, gameEndgames: 0, games: 0, reviews: 0, learn: 0, endgames: 0, recalls: 0 };
+  const out: DayWant = { puzzles: 0, mistakes: 0, gameEndgames: 0, games: 0, fixes: 0, reviews: 0, learn: 0, endgames: 0, recalls: 0 };
   const fill = (share: number, part: 'tactics' | 'games' | 'study'): number => {
     let left = share;
     const take = (k: keyof DayWant, each: number, max = Infinity) => {
@@ -193,6 +195,7 @@ export function fitTo(minutes: number, want: DayWant, upkeep = false): DayWant {
     } else {
       const openings = () => {
         take('reviews', per.review);
+        take('fixes', per.fix);
         take('learn', per.learn);
       };
       if (!upkeep) openings();
@@ -208,7 +211,7 @@ export function fitTo(minutes: number, want: DayWant, upkeep = false): DayWant {
       ? out.puzzles < want.puzzles
       : p === 'games'
         ? out.games < want.games || out.mistakes < want.mistakes || out.gameEndgames < want.gameEndgames
-        : out.reviews < want.reviews || out.learn < want.learn || out.endgames < want.endgames || out.recalls < want.recalls;
+        : out.reviews < want.reviews || out.fixes < want.fixes || out.learn < want.learn || out.endgames < want.endgames || out.recalls < want.recalls;
   let spare = parts.map((p) => fill(minutes / 3, p)).reduce((t, x) => t + x, 0);
   // What a part didn't need, to the parts that still have something to do, until it's used up (a few rounds: a
   // part can fill up with its share and give some back).

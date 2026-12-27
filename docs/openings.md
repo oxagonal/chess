@@ -157,6 +157,16 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   `.pgn` files or public Lichess studies; export back to PGN. The address keeps the chapter and the
   position you're on, so the Openings tab takes you back there after another tab (as the Games tab does
   with the game you were reviewing), and so does reloading; tap the tab again for the overview.
+- **Openings to fix** (#/fix) — the three positions your games reach most that your openings have no answer for, a day, so
+  a hole gets its time without one leading to the next. They're first in Today's Study while openings is your study focus
+  ("Openings to fix: 3, the commonest first", then the day's moves), and a link on the Study page's Openings card whatever
+  the focus is. The builder opens on the first one, the explorer up, with the exercises' bar over it (*Openings to fix · 1
+  of 3*, ‹ Today): play your move or press + on it, and **Next: 2 of 3** lights up; **Skip** until then, which leaves that one
+  for a week. Moves on the board that aren't in the chapter yet are added as you go on (*Add it and go on*), and **g** does
+  the same as the button. After the last: what you fixed, with your move and how often it comes up, how many more wait for
+  another day, and on with today. They're picked once a day, White's and Black's together, from the last coverage runs
+  (`src/services/fixToday.ts`), and kept, on every device: fixing one doesn't bring in a fourth. *Next gap* still goes through
+  all of them. Settings → Training → *Openings to fix per day* changes the number (0: none).
 - **The variation picker** (the builder) — → (and ▶) go on along the line you're on, then down the chapter's
   commonest continuation (the scoresheet shows it). At a branch you haven't gone down (the line you're on stops at
   a position where the chapter has two or more moves) → opens a small **Variations** box instead of picking one:

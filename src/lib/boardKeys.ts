@@ -75,7 +75,7 @@ export function keyScreen(hash: string): KeyScreen | undefined {
   const [top, sub] = path.split('/');
   const q = new URLSearchParams(query);
   if (top === 'train') return 'train';
-  if (top === 'repertoire' && sub) return 'builder';
+  if ((top === 'repertoire' && sub) || top === 'fix') return 'builder';
   if (top === 'games' && sub) return 'review';
   if ((top === 'puzzles' && q.has('go')) || (top === 'mistakes' && q.has('start'))) return 'puzzle';
   if (top === 'endgames' && q.has('drill')) return 'endgame';

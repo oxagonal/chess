@@ -139,6 +139,18 @@ function useDismiss(open: boolean, ref: RefObject<HTMLElement | null>, close: ()
 
 /** Inside ⋯'s sheet on a phone: FrameSettings draws its settings there, without ⚙. */
 const InMoreSheet = createContext(false);
+/** Closes that sheet (FrameMenu, after what was picked). */
+const CloseMore = createContext<() => void>(() => undefined);
+
+/** A menu's items as the last part of ⋯'s sheet (`settings` of a bar whose screen has a menu of its own: the builder's). The sheet goes once one is picked. */
+export function FrameMenu({ children }: { children: ReactNode }) {
+  const close = useContext(CloseMore);
+  return (
+    <div className="fb-sec fb-menu" role="menu" onClick={(e) => (e.target as Element).closest('button, a') && close()}>
+      {children}
+    </div>
+  );
+}
 
 /** Ending an exercise early (End early in a block of puzzles): in the bar on a computer, in ⋯'s sheet on a phone. */
 export interface FrameQuit {
@@ -186,7 +198,11 @@ function FrameMore({ part, quit, children }: { part: Third; quit?: FrameQuit; ch
               </button>
             </div>
           )}
-          {children && <InMoreSheet.Provider value>{children}</InMoreSheet.Provider>}
+          {children && (
+            <InMoreSheet.Provider value>
+              <CloseMore.Provider value={() => setOpen(false)}>{children}</CloseMore.Provider>
+            </InMoreSheet.Provider>
+          )}
         </div>
       )}
     </div>

@@ -53,6 +53,8 @@ export interface AppSettings {
   scopeTargets: Record<string, number>;
 
   newPerDay: number;
+  /** Openings to fix a day (services/fixToday): the likeliest positions without an answer, first in Today's Study. 0: none. */
+  fixesPerDay: number;
   /** Game reviews a day: the Today list ticks game review off after this many (a backlog doesn't keep it open). */
   gameReviewsPerDay: number;
   /** Analyze your recent games in the background (services/backgroundReview), to pick the ones worth reviewing. */
@@ -270,6 +272,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   oneInN: 200,
   scopeTargets: {},
   newPerDay: 15,
+  fixesPerDay: 3,
   gameReviewsPerDay: 3,
   autoAnalyze: true,
   findBetterFirst: true,

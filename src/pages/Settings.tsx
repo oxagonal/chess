@@ -175,6 +175,11 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
                 <span>New moves per day</span>
                 <input type="number" min={0} max={500} value={s.newPerDay} onChange={(e) => set({ newPerDay: Number(e.target.value) })} style={{ width: 100 }} />
               </label>
+              <label className="field" title="The positions your games reach most that your openings have no answer for yet: first in Today's Study, while your study focus is openings.">
+                <span>Openings to fix per day</span>
+                <input type="number" min={0} max={20} value={s.fixesPerDay} onChange={(e) => set({ fixesPerDay: Math.max(0, Math.min(20, Number(e.target.value) || 0)) })} style={{ width: 100 }} />
+                <small className="muted field-hint">A change starts tomorrow. 0: none.</small>
+              </label>
               <label className="field">
                 <span>Game reviews per day</span>
                 <input

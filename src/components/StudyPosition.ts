@@ -72,7 +72,9 @@ function useOpeningPick(on: boolean, tick: number): StudyPick | null | undefined
       const s = scope(color);
       return s && trainingGraph(s, moves);
     };
-    return openingPick(reviews.due, reviews.misses, graphOf, gaps) ?? openingStart(reviews.fresh, graphOf, games ?? NO_GAMES) ?? null;
+    // (With openings to fix each day, the gaps are theirs: a new move to learn comes before any more of them.)
+    const noMore = () => [];
+    return openingPick(reviews.due, reviews.misses, graphOf, settings.fixesPerDay && reviews.fresh.length ? noMore : gaps) ?? openingStart(reviews.fresh, graphOf, games ?? NO_GAMES) ?? null;
   }, [on, reviews, settings, chapters, collections, moves, runs, none, games]);
 }
 

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
@@ -181,6 +181,16 @@ const partOf = (t: Territory): ChapterPart => ({ id: t.chapter.id, name: t.chapt
 /** Where this chapter's lines that belong in another chapter start (misfiledLines). */
 type Misfiled = { territory: Territory; entries: { key: string; path: RepMove[]; after: Set<string> }[] };
 
+/** One of today's openings to fix, in the builder: the exercise's bar over it, and a way on that is Skip until it has an answer. */
+export interface BuilderFix {
+  /** The bar, in place of the builder's header: given what of the header it keeps (⋯'s menu on a phone, the chapter's name and the buttons on a computer). */
+  bar: (own: { menu: ReactNode; name: ReactNode; tools: ReactNode }) => ReactNode;
+  /** It has your answer. */
+  done: boolean;
+  /** What the way on says then: "Next: 2 of 3", "Done". */
+  next: string;
+}
+
 /**
  * The repertoire builder. `onDone`: opened from a training session (Edit line) — shows "Continue
  * training" instead of the links that would leave the session. `choices` (all of a color's chapters):
@@ -192,6 +202,7 @@ export function Builder({
   initialAt,
   onDone,
   doneLabel,
+  fix,
   choices,
   sheet,
   keep,
@@ -204,6 +215,8 @@ export function Builder({
   onDone?: () => void;
   /** The way back (`onDone`), when it isn't to a training session. */
   doneLabel?: string;
+  /** Opened on one of today's openings to fix (pages/FixOpenings; `onDone`: on to the next). */
+  fix?: BuilderFix;
   choices?: string;
   /** On a phone: the Openings overview's sheet, asked for open (on a part, for a scope) by the address. */
   sheet?: OverviewRequest;
@@ -874,6 +887,20 @@ export function Builder({
     if (gapAt) passedGaps.current.add(gapAt.line);
     void jump((list) => nextHole(list, hereLine ? hereLine.split(' ') : [], passedGaps.current));
   };
+  // On from one of today's openings to fix: with moves of yours on the board that the chapter doesn't have, they're
+  // added first, as Next gap does (called off, you stay).
+  const leaveFix = async () => {
+    if (!onDone || jumping.current) return;
+    if (yoursMissing) {
+      jumping.current = true;
+      try {
+        if (!(await saveLine(line.slice(0, cursor))).added) return;
+      } finally {
+        jumping.current = false;
+      }
+    }
+    onDone();
+  };
   // Past your goal: the likeliest rarer hole, when you ask for it.
   const goDeeper = () => void jump((list) => list.find((x) => x.beyondTarget && x.sans.join(' ') !== hereLine));
   // You've answered the hole you went to: Next gap offers the next one (one tap).
@@ -1000,9 +1027,12 @@ export function Builder({
       else if (e.key === 'x' || e.key === 'X') setFlipped((f) => !f);
       else {
         // a: Add line, g: Next gap (its button stops at your goal, and so does its key).
-        const does = builderKey(e, { closed: !!memory || !!asking || !!entering || !!noteTarget, unsaved: missingUpToCursor, gapsLeft: onDone ? 0 : (gapsLeft ?? 0) });
+        const does = builderKey(e, { closed: !!memory || !!asking || !!entering || !!noteTarget, unsaved: missingUpToCursor, gapsLeft: fix ? 1 : onDone ? 0 : (gapsLeft ?? 0) });
         if (does === 'add') void addLineToRep();
-        else if (does === 'gap') nextGap();
+        else if (does === 'gap') {
+          if (fix) void leaveFix();
+          else nextGap();
+        }
         else return;
       }
       e.preventDefault();
@@ -1398,7 +1428,7 @@ export function Builder({
           Your choices <span className="badge choices">{choicesLeft}</span>
         </button>
       )}
-      {!onDone && !pasting && !zen && (
+      {(!onDone || fix) && !pasting && !zen && (
         <button onClick={() => setPasting(true)} title={pasteTitle}>
           Paste from your course
         </button>
@@ -1595,11 +1625,33 @@ export function Builder({
     </div>
   );
   // Opened from a training session: back to it, under the board (in the bottom row on a phone).
+  // (One of today's openings to fix: plain Skip until it has an answer, then the green way on to the next.)
+  const fixLabel = fix && (yoursMissing ? 'Add it and go on' : fix.done ? fix.next : 'Skip');
+  const onGreen = !missingUpToCursor && (!fix || fix.done);
+  const goOn = fix ? () => void leaveFix() : onDone;
+  const goOnTitle = fix && (yoursMissing ? 'Adds the moves on the board, then goes on (g)' : fix.done ? `${fix.next} (g)` : 'Leave this one: it won’t come back for a week (g)');
   const continueButton = onDone && (
-    <button className={`continue-btn ${missingUpToCursor ? '' : 'primary next-step'}`} onClick={onDone}>
-      {doneLabel ?? (phone ? 'Continue →' : 'Continue training →')}
+    <button className={`continue-btn ${onGreen ? 'primary next-step' : ''}`} onClick={goOn} title={goOnTitle}>
+      {fixLabel ? `${fixLabel}${fix!.done || yoursMissing ? ' →' : ''}` : (doneLabel ?? (phone ? 'Continue →' : 'Continue training →'))}
     </button>
   );
+  // What the bar over it keeps of the header.
+  const fixBar = fix?.bar({
+    menu: phoneMenu,
+    name: <span className="keep-case">{rep.name}</span>,
+    tools: (
+      <>
+        {!pasting && (
+          <button className="small" onClick={() => setPasting(true)} title={pasteTitle}>
+            Paste
+          </button>
+        )}
+        <button className="small ghost" onClick={resetLayout} title="Put the panes back to their original sizes">
+          Reset layout
+        </button>
+      </>
+    ),
+  });
 
   // The plan for where you are: the line's moves so far, as saved (none once you've left the repertoire).
   const planPath = (() => {
@@ -2021,7 +2073,7 @@ export function Builder({
         page="builder"
         className={`builder-phone ${zen ? 'zen' : ''} ${withOverview ? 'with-overview' : ''}`}
         // (The top is the Openings overview's handle: pull it down.)
-        head={!zen && (withOverview ? <OverviewPull>{header}</OverviewPull> : header)}
+        head={fixBar ?? (!zen && (withOverview ? <OverviewPull>{header}</OverviewPull> : header))}
         board={board}
         // The line's moves, like Chess.com's: a wheel the board follows, upright beside a smaller board, else
         // sideways under it.
@@ -2088,7 +2140,15 @@ export function Builder({
           !bars && (
             <>
               {addControl}
-              {onDone && <StripButton className="continue-btn" icon={BAR_ICONS.next} label={doneLabel ?? 'Continue'} primary={!missingUpToCursor} onClick={onDone} />}
+              {fix ? (
+                // (Said in words under its arrow, as Next gap's count is: Skip and Next are two things.)
+                <button type="button" className={`strip-btn gap-strip continue-btn ${onGreen ? 'primary' : ''}`} onClick={goOn} title={goOnTitle} aria-label={fixLabel}>
+                  {BAR_ICONS.next}
+                  <span className="gap-strip-n">{yoursMissing ? 'Add' : fix.done ? fix.next.replace(/:.*/, '') : 'Skip'}</span>
+                </button>
+              ) : (
+                onDone && <StripButton className="continue-btn" icon={BAR_ICONS.next} label={doneLabel ?? 'Continue'} primary={!missingUpToCursor} onClick={onDone} />
+              )}
             </>
           )
         }
@@ -2120,7 +2180,7 @@ export function Builder({
               actions={[
                 builtHere ? trainAction : addAction,
                 gamesAction,
-                onDone && { id: 'continue', label: doneLabel ?? 'Continue', short: (doneLabel ?? 'Continue').replace(/\s*→$/, ''), icon: BAR_ICONS.next, primary: !missingUpToCursor, onClick: onDone },
+                onDone && { id: 'continue', label: fixLabel ?? doneLabel ?? 'Continue', short: fix ? (yoursMissing ? 'Add' : fix.done ? fix.next.replace(/:.*/, '') : 'Skip') : (doneLabel ?? 'Continue').replace(/\s*→$/, ''), icon: BAR_ICONS.next, primary: onGreen, onClick: goOn! },
               ]}
               menu={zen ? <button onClick={() => setFlipped(!flipped)}>Flip the board</button> : phoneMenu}
             />
@@ -2184,7 +2244,7 @@ export function Builder({
   return (
     <div className="builder studio">
       {createPortal(dialogs, document.body)}
-      {!zen && header}
+      {fixBar ?? (!zen && header)}
       {zen && <div className="builder-head" />}
       <div className="studio-wrap">
         <Suspense fallback={<div className="muted small">Loading the builder…</div>}>

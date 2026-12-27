@@ -18,6 +18,8 @@ export interface TodayCaps {
   mistakes: number;
   /** The endgames from your games (Win back plays them after the mistakes). */
   gameEndgames?: number;
+  /** Openings to fix. */
+  fixes?: number;
   reviews: number;
   learn: number;
   endgames: number;

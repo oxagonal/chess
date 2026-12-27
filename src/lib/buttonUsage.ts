@@ -51,6 +51,7 @@ const PAGE_NAMES: Record<string, string> = {
   positional: 'Positional',
   'positional/…': 'Positional: play your game out',
   outofbook: 'Out of book',
+  fix: 'Openings to fix',
   'model/…': 'Model game',
   explorer: 'Explorer',
 };

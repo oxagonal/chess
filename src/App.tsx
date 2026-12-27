@@ -59,6 +59,7 @@ const GamesPage = page(() => import('./pages/Games'), 'GamesPage');
 const PlanPage = page(() => import('./pages/Plan'), 'PlanPage');
 const EndgamesPage = page(() => import('./pages/Endgames'), 'EndgamesPage');
 const WatchPage = page(() => import('./pages/Watch'), 'WatchPage');
+const FixOpeningsPage = page(() => import('./pages/FixOpenings'), 'FixOpeningsPage');
 const OutOfBookPage = page(() => import('./pages/OutOfBook'), 'OutOfBookPage');
 const SettingsPage = page(() => import('./pages/Settings'), 'SettingsPage');
 const MistakesPage = page(() => import('./pages/Mistakes'), 'MistakesPage');
@@ -110,6 +111,8 @@ const TABS: Tab[] = [
   { path: 'library', label: 'Model games', page: ModelLibraryPage, under: 'study' },
   // The map of your lines: the whole repertoire as branches (the circle unwrapped), zooming in on one.
   { path: 'linesmap', label: 'Map of your lines', page: LinesMapPage, under: 'study' },
+  // Today's openings to fix: the likeliest positions without an answer, a few a day, one after another.
+  { path: 'fix', label: 'Openings to fix', page: FixOpeningsPage, under: 'study' },
   // Reading positions after an opponent's rare reply in your openings, checked by the engine.
   { path: 'outofbook', label: 'Out of book', page: OutOfBookPage, under: 'study' },
   // Positional play: the pawn structures your games reach and their plans.

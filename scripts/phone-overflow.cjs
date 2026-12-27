@@ -193,6 +193,11 @@ function views(s) {
     { name: 'the builder: Videos that show the position', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc(VIDEO_LINE)}`, tab: 'Videos', expect: '.pv-next .chip' },
     { name: 'the builder: Videos, one next move picked', click: '.pv-next .chip >> nth=0', expect: '.pv-next .chip.active' },
     { name: 'the builder: Videos, none show the position', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc('d4 d5 c4 e6 Nc3 h6 Nf3 a6')}`, tab: 'Videos', expect: '.pv-none button' },
+    // (Today's openings to fix come from the sample profile's coverage runs, a few seconds after it's seeded.)
+    { name: 'Openings to fix: the first one', go: 'fix', expect: '.continue-btn' },
+    { name: 'Openings to fix: the first one answered', click: '.explorer tbody button:has-text("+") >> nth=0', expect: '.continue-btn.primary' },
+    { name: 'Openings to fix: ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-menu' },
+    { name: 'Openings to fix: the end', go: 'fix', click: ['.continue-btn', 'div:has(.fb-title:has-text("2 of 3")) > div .continue-btn', 'div:has(.fb-title:has-text("3 of 3")) > div .continue-btn'], expect: '.fix-list' },
     // (Settings' other sections: the pages above showed Accounts.)
     { name: 'Settings: Training', go: 'settings?s=training', expect: '#set-training' },
     { name: 'Settings: Training, its More open', click: '#set-training .settings-more > summary', expect: '#set-training .settings-more[open]' },

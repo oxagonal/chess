@@ -466,12 +466,12 @@ a.list-title:hover { color: var(--accent2); text-decoration: none; }
   display: flex; flex-direction: column; gap: var(--sp-2);
   background: var(--panel2); border: 1px solid var(--border); border-radius: var(--radius-8); box-shadow: var(--shadow-float);
 }
-.menu-pop button { width: 100%; justify-content: flex-start; background: transparent; border-color: transparent; padding: var(--sp-8) var(--sp-12); }
-.menu-pop button:hover:not(:disabled) { background: var(--panel3); border-color: transparent; }
+:is(.menu-pop, .fb-menu) button { width: 100%; justify-content: flex-start; background: transparent; border-color: transparent; padding: var(--sp-8) var(--sp-12); }
+:is(.menu-pop, .fb-menu) button:hover:not(:disabled) { background: var(--panel3); border-color: transparent; }
 /* Never taller than the screen: a long menu scrolls in itself. */
 .menu-pop { max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; }
 /* A group that opens in place (MenuGroup): its name with a › that turns, its items indented under it. */
-.menu-pop button.menu-group { font-weight: var(--fw-heading); }
+:is(.menu-pop, .fb-menu) button.menu-group { font-weight: var(--fw-heading); }
 .menu-group > span:first-child { flex: 1; text-align: left; }
 .menu-caret { color: var(--muted); font-size: var(--fs-16); line-height: 1; transition: transform .15s; }
 .menu-group.open .menu-caret { transform: rotate(90deg); }
@@ -4206,6 +4206,8 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
 .ds-part.fb-day-bar.idle { opacity: 0.35; }
 .fb-day-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fb-day-open { align-self: flex-start; }
+/* (A screen's own menu in ⋯'s sheet: its items' words on the sheet's edge.) */
+.fb-menu { margin: 0 calc(-1 * var(--sp-12)); }
 .fb-quit { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-12); }
 .fb-quit > button { flex: none; }
 /* The exercise screens are full screen on a phone (‹ is the way back), their ends too. */
@@ -4291,6 +4293,12 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
 .end-details[open] > summary::after { content: '⌄'; }
 .end-details-body { display: flex; flex-direction: column; gap: var(--sp-12); padding: var(--sp-8) 0; }
 /* (The moves a session won back, by name, each with its green !.) */
+/* (Today's openings to fix, answered: where, how often it comes up, and your move there.) */
+.fix-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--sp-12); }
+.fix-list > li { display: flex; align-items: center; gap: var(--sp-12); }
+.fix-list .mini-board { flex: none; }
+.fix-list > li > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-2); overflow-wrap: anywhere; }
+.fix-list > li > .btn { flex: none; }
 .won-moves { display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-12); margin-top: var(--sp-4); color: var(--text); }
 @media (min-width: 701px) { .se-sheet { max-width: 760px; } }
 @media (max-width: 700px) {

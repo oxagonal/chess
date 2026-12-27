@@ -23,8 +23,8 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   order. *Win back*, one session: the game mistakes that are due (a block's worth at most), then the endgames from
   your games that are due (3 at most); then *Review a game*, the game picked to review (your reviews a day, Settings →
   Training): "5 mistakes, then 2 endgames to solve again, then the game vs X". The row's button says which is next
-  (*Win back*, then *Review a game*), and its "or" the other one. **Study**: your study focus, the opening moves
-  due (40 at most), then today's new moves (none while more than 60 are due), or the endgames due (3 at most; the
+  (*Win back*, then *Review a game*), and its "or" the other one. **Study**: your study focus, the day's openings to fix
+  (3; [openings](openings.md)), the opening moves due (40 at most), then today's new moves (none while more than 60 are due), or the endgames due (3 at most; the
   classics and your own positions: those from your games are your games' part) or the plans to recall (5 at most).
   With a study focus other than openings, up to 20 opening moves a day come after it ("3 endgames due, then 20 opening
   moves"), so openings can take a back seat without being forgotten. Either way the review is only the day's share, not
@@ -37,7 +37,7 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   *Bring in your games*, and isn't counted. Today waits until there's a chapter or a game.
   **Time today**, under the head line: 15, 30, 45 or 60 minutes, or *All* (the whole list, as above; the default
   each day). A pick fits every part to it (`fitTo`): a third of the time each, the most overdue first within each
-  (mistakes, then your games' endgames, before the game; reviews before new moves), and what one part doesn't need going to the parts that
+  (mistakes, then your games' endgames, before the game; reviews, then openings to fix, then new moves), and what one part doesn't need going to the parts that
   still have something to do. So a short day keeps every part, smaller ("5 puzzles", "6 moves"), and the game's
   review waits for a day with room for it (about 12 minutes of the games' share). The parts open at that size: a
   block of that many puzzles or mistakes, a review or Learn of that many moves (the most useful, whichever
@@ -94,7 +94,8 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   you left, else a puzzle you missed that's due again ("Try it again: you missed it on Dec 3", opening a block of the
   puzzles you missed, since a run mixes nothing in), else the next one Lichess already sent for a block ("Solve this
   one"). Home never asks Lichess for a puzzle just to show one, so with runs (fetched as they go) there's no board
-  until something is due. **Study**: a position from your study focus to drill or add to (openings), or an endgame or
+  until something is due. **Study**: with openings to fix left today, the commonest of them ("Openings to fix: 3,
+  the commonest first"); else a position from your study focus to drill or add to (openings), or an endgame or
   a pawn structure. With nothing due and no gap worked out yet, as when you're new, openings shows your first move not
   learned yet, else where your line ends ("see what they play next"), and with no chapters the position your own games
   reach most, to start one from there.
