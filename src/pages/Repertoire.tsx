@@ -1217,6 +1217,10 @@ export function Builder({
       ‹
     </button>
   );
+  // On a computer, opened from a game's review (its prep's end sends you here): back to that game, where the review
+  // has its own way back. (A phone's is in the overview; from training, Continue is.)
+  const cameFrom = phone || onDone ? undefined : backTarget((h) => pageOf(h).startsWith('repertoire/'));
+  const backToGame = cameFrom && /^games\/(?!new$)./.test(pageOf(cameFrom)) ? cameFrom : undefined;
   // Next gap: the hole after this one, from any tab; it stops at your goal (going deeper is a choice).
   // Not opened from a training session (Continue takes its place).
   const goalLabel = `1 in ${goalN.toLocaleString()}`;
@@ -1444,6 +1448,11 @@ export function Builder({
     <div className="builder-head">
       {cheer && <CheerToast text={cheer} onClose={() => setCheer(undefined)} />}
       {backButton}
+      {backToGame && (
+        <a className="btn small" href={backToGame} title="Back to the game's review, where you left it">
+          ← The game
+        </a>
+      )}
       <ChapterSwitcher chapter={rep} line={line.slice(0, cursor).map((m) => m.san)} />
       {/* (On a phone the board's side says it.) */}
       {!phone && <ColorPill color={rep.color} />}

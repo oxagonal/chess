@@ -1,5 +1,5 @@
 import { useHideRatings, useSettings } from '../db/settings';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { QuickReview, type PrepSummary } from '../components/QuickReview';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
@@ -941,8 +941,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
           )}
         </div>
         {rejoinNotes}
-        <PrepActions game={game} r={r} graph={graph} since={since} />
-        {workItOut && <div style={{ marginTop: 8 }}>{workItOut}</div>}
+        <PrepActions game={game} r={r} graph={graph} since={since} also={workItOut} />
       </div>
       {r.kind === 'you-deviated' &&
         r.key &&
@@ -986,8 +985,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
       <>
         {sinceText && <div className="small">{sinceText}</div>}
         {rejoinNotes}
-        <PrepActions game={game} r={r} graph={graph} since={since} />
-        {workItOut && <div style={{ marginTop: 8 }}>{workItOut}</div>}
+        <PrepActions game={game} r={r} graph={graph} since={since} also={workItOut} />
         {r.kind === 'you-deviated' &&
           r.key &&
           graph &&
@@ -1644,7 +1642,7 @@ function LookAhead({ at }: { at: string }) {
   return null;
 }
 
-function PrepActions({ game, r, graph, since }: { game: StoredGame; r: PrepResult; graph: RepGraph | undefined; since?: AddedSince }) {
+function PrepActions({ game, r, graph, since, also }: { game: StoredGame; r: PrepResult; graph: RepGraph | undefined; since?: AddedSince; also?: ReactNode }) {
   // The game's own moves to where it left your prep (its move order, not the repertoire's).
   const pathToDev = r.ply !== undefined ? game.sans.slice(0, r.ply) : [];
   // Open it where it belongs: the chapter whose opening the line goes through, or all your chapters
@@ -1720,6 +1718,8 @@ function PrepActions({ game, r, graph, since }: { game: StoredGame; r: PrepResul
           No, I forgot it
         </button>
       )}
+      {/* Work it out: a button beside these, the row's whole width once it's open. */}
+      {also}
     </div>
   );
 }

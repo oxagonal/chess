@@ -96,7 +96,8 @@ Downloading your games, and reviewing them.
   drill at that spot are always about the move you had prepared, not the stray one. On the board there, your prep is a
   green arrow beside the red one for what you played, as at a mistake. *Open this position in the
   builder* gets there by your own move order (1.d4 e6 2.e4 when that's how your file has it), with the game's moves
-  after the last position your file knows. One line at the top says when your games
+  after the last position your file knows. Opened from a game's review, the builder has *← The game* at its top left on a
+  computer, back to the review where you left it (on a phone the way back is in the overview, ‹). One line at the top says when your games
   were last looked for (*Check now*); opening the tab looks by itself (at most every 10 minutes, or a minute
   after a try that failed, which it says), and the accounts are set in Settings. Chess.com hands out a copy
   of your month's games until it makes a new one, by its own documentation at most every 12 hours (often within

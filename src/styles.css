@@ -3455,7 +3455,7 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
 .dd-recorded[open] summary { margin-bottom: var(--sp-6); }
 
 /* Work it out (game review) and Out of book (exercise): the five factors, your plan, the engine. */
-.work-it-out { display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-10) var(--sp-12); border-radius: var(--radius-8); background: var(--panel2); }
+.work-it-out { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-10) var(--sp-12); border-radius: var(--radius-8); background: var(--panel2); }
 .work-it-out textarea { width: 100%; box-sizing: border-box; }
 .factor-read { display: flex; flex-direction: column; gap: var(--sp-4); }
 .factor-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-8); }
