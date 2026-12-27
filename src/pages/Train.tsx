@@ -42,7 +42,7 @@ import type { RepGraph } from '../lib/graph';
 import { asQuiz, metFirst, moveOrders, newMovesQuiz, orderCards, ordersFor, planLine, trainsAt, usefulFirst, type PlannedStep, type StepKind } from '../lib/trainer';
 import { Builder } from './Repertoire';
 import { computeInsights, movesForLine, movesUnder, weakestAcross, type MoveInsight } from '../lib/insights';
-import { formatInterval, isDue, isNew, Rating, type Grade } from '../lib/srs';
+import { formatInterval, isDue, isNew, Rating, srsOf, type Grade } from '../lib/srs';
 import type { RepMove, ReviewCard, ReviewLogEntry } from '../lib/types';
 import { onControl, typingIn } from '../lib/typing';
 import { dropTrainSession, loadTrainSession, saveTrainSession, type SavedTrainSession, type SessionMode } from '../services/trainSession';
@@ -266,7 +266,7 @@ function SessionLoader({
           } else {
             const inScope = new Set(cards.map((c) => c.id));
             const logs = (await db.reviewLog.where('color').equals(rep.color).toArray()).filter((l) => inScope.has(l.cardId));
-            weakest.push({ pool, graph, probs: cov?.probs, moves: computeInsights({ graph, cards, logs }).moves });
+            weakest.push({ pool, graph, probs: cov?.probs, moves: computeInsights({ graph, cards, logs, srs: srsOf(s) }).moves });
             continue;
           }
           queue.push(...orderCards(pool, graph, cov?.probs));
@@ -311,7 +311,7 @@ function SessionLoader({
           const cov = known ? covs.get(c.color) : undefined;
           return cov && (cov.probs[c.fromKey] ?? cov.threshold / 2);
         };
-        const keep = new Set(usefulFirst(queue, reach, now, { requestRetention: s.requestRetention, maximumIntervalDays: s.maxIntervalDays }).slice(0, max).map((c) => c.id));
+        const keep = new Set(usefulFirst(queue, reach, now, srsOf(s)).slice(0, max).map((c) => c.id));
         finalQueue = queue.filter((c) => keep.has(c.id));
       }
       if (!cancelled)

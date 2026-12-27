@@ -9,7 +9,7 @@ import { db } from '../db/db';
 import { useAllGraphs, useCards, useRecentGames } from '../hooks';
 import { useScopeGraph } from '../db/scopes';
 import { cardIdOf, cardsOf, chapterOfMoveId, sourcesOf } from '../lib/chapters';
-import { useSettings } from '../db/settings';
+import { useSettings, useSrs } from '../db/settings';
 import { rangeLabel } from '../lib/gameRange';
 import { GameRangeSelect } from '../components/GameRangeSelect';
 import { computeInsights, movesUnder, type Insights, type LineInsight } from '../lib/insights';
@@ -63,15 +63,16 @@ export function useScopeInsights(scopeId: string): ScopeInsights | undefined {
     return { slips, surprises };
   }, [recentGames, allGraphs, graph, color]);
 
+  const srs = useSrs();
   return useMemo(() => {
     if (!scope || !graph || !cards || !logs) return undefined;
-    const insights = computeInsights({ graph, cards, logs, gameSlips: fromGames.slips, surprises: fromGames.surprises });
+    const insights = computeInsights({ graph, cards, logs, gameSlips: fromGames.slips, surprises: fromGames.surprises, srs });
     const chapterFor = (moveId: string) => {
       const m = graph.byId.get(moveId);
       return m ? chapterOfMoveId(sourcesOf(m)[0]) : (scope.chapterIds[0] ?? '');
     };
     return { graph, insights, cardById: new Map(cards.map((c) => [c.id, c])), chapterFor, recentGames: recentGames?.length ?? 0 };
-  }, [scope, graph, cards, logs, fromGames, recentGames]);
+  }, [scope, graph, cards, logs, fromGames, recentGames, srs]);
 }
 
 /** How many of a line's moves (yours, below and including its first) are at each strength. */

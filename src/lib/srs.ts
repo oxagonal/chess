@@ -15,17 +15,48 @@ export type { Grade };
 export interface SrsSettings {
   requestRetention: number; // 0.7 .. 0.97
   maximumIntervalDays: number;
+  /** FSRS's numbers fitted to your own answers (lib/fsrsFit), and since when they're in use; without them, the standard ones. */
+  w?: readonly number[];
+  since?: number;
 }
 
 export const DEFAULT_SRS: SrsSettings = { requestRetention: 0.9, maximumIntervalDays: 365 };
 
-function scheduler(s: SrsSettings) {
-  return fsrs({
+/** The scheduling part of your settings: retention, the longest interval, and your own fitted numbers when they're in use. */
+export function srsOf(s: { requestRetention: number; maxIntervalDays: number; fitMemory?: boolean; srsFit?: { w?: readonly number[]; since?: number } }): SrsSettings {
+  const w = s.fitMemory ? s.srsFit?.w : undefined;
+  return { requestRetention: s.requestRetention, maximumIntervalDays: s.maxIntervalDays, ...(w ? { w, since: s.srsFit?.since } : {}) };
+}
+
+type Scheduler = ReturnType<typeof fsrs>;
+/** The latest schedulers made (a page asks for thousands of moves with the same settings). */
+const made: { retention: number; max: number; w?: readonly number[]; fuzz: boolean; it: Scheduler }[] = [];
+
+/** At `now`: answers from before your own numbers came into use are read with the standard ones, as they were then. */
+function scheduler(s: SrsSettings, now: number, fuzz = true): Scheduler {
+  const w = s.w && now >= (s.since ?? 0) ? s.w : undefined;
+  const had = made.find((m) => m.retention === s.requestRetention && m.max === s.maximumIntervalDays && m.w === w && m.fuzz === fuzz);
+  if (had) return had.it;
+  const it = fsrs({
     request_retention: s.requestRetention,
     maximum_interval: s.maximumIntervalDays,
-    enable_fuzz: true,
+    enable_fuzz: fuzz,
     enable_short_term: true,
+    ...(w ? { w: [...w] } : {}),
   });
+  made.unshift({ retention: s.requestRetention, max: s.maximumIntervalDays, w, fuzz, it });
+  made.length = Math.min(made.length, 6);
+  return it;
+}
+
+/** How many days a move learned today waits before each of its next `n` reviews, when you get every one right. */
+export function spacing(s: SrsSettings, n = 4): number[] {
+  const it = scheduler({ ...s, since: 0 }, 0, false);
+  let c = createEmptyCard(new Date(0));
+  while (c.state !== State.Review) c = it.next(c, c.due, Rating.Good).card;
+  const out: number[] = [];
+  for (; out.length < n; c = it.next(c, c.due, Rating.Good).card) out.push(c.scheduled_days);
+  return out;
 }
 
 export function newCard(base: { id: string; color: Color; fromKey: string; san: string }, now = Date.now()): ReviewCard {
@@ -64,7 +95,7 @@ function fromFsrs(c: Card) {
 }
 
 export function grade(card: ReviewCard, rating: Grade, settings: SrsSettings = DEFAULT_SRS, now = Date.now()): ReviewCard {
-  const { card: next } = scheduler(settings).next(toFsrs(card), new Date(now), rating);
+  const { card: next } = scheduler(settings, now).next(toFsrs(card), new Date(now), rating);
   return { ...card, ...fromFsrs(next) };
 }
 
@@ -114,7 +145,7 @@ export function gradeAhead(card: ReviewCard, rating: Grade, settings: SrsSetting
 
 /** Predicted next interval (ms) for each grade — used for "next review in …" hints. */
 export function previewIntervals(card: ReviewCard, settings: SrsSettings = DEFAULT_SRS, now = Date.now()) {
-  const preview = scheduler(settings).repeat(toFsrs(card), new Date(now));
+  const preview = scheduler(settings, now).repeat(toFsrs(card), new Date(now));
   return {
     again: preview[Rating.Again].card.due.getTime() - now,
     good: preview[Rating.Good].card.due.getTime() - now,
@@ -148,7 +179,7 @@ export function formatInterval(ms: number): string {
 /** Probability (0..1) that you still remember the move right now; undefined for unlearned cards. */
 export function retrievability(card: ReviewCard, now = Date.now(), settings: SrsSettings = DEFAULT_SRS): number | undefined {
   if (card.state === State.New) return undefined;
-  return scheduler(settings).get_retrievability(toFsrs(card), new Date(now), false);
+  return scheduler(settings, now).get_retrievability(toFsrs(card), new Date(now), false);
 }
 
 /** FSRS difficulty (1–10) bucketed for display. */

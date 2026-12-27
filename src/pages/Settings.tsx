@@ -25,6 +25,7 @@ import { AboutPanel } from '../components/AboutPanel';
 import { useSyncStatus } from '../services/cloudSync';
 import { AnswerTimerInput } from '../components/AnswerTimerInput';
 import { AppBadgeSetting } from '../components/AppBadgeSetting';
+import { MemoryFitSetting } from '../components/MemoryFitSetting';
 import { VideoListSettings } from '../components/VideoListSettings';
 import { UsagePanel } from '../components/UsagePanel';
 import { PageHeader } from '../components/ui';
@@ -238,6 +239,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
               <input type="checkbox" checked={s.gamesAsReviews} onChange={(e) => set({ gamesAsReviews: e.target.checked })} />
               Opening moves I play right in my games count as reviewed
             </label>
+            <MemoryFitSetting />
             <label className="field">
               <span>Counts of what's due in the tab bar</span>
               <select value={s.tabBadges} onChange={(e) => set({ tabBadges: e.target.value as AppSettings['tabBadges'] })}>

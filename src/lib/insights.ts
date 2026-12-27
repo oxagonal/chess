@@ -10,7 +10,7 @@
  */
 import type { RepGraph } from './graph';
 import type { RepMove, ReviewCard, ReviewLogEntry } from './types';
-import { retrievability } from './srs';
+import { retrievability, type SrsSettings } from './srs';
 import { STRENGTHS, strengthOf } from './map';
 
 export interface Tally {
@@ -57,6 +57,8 @@ export interface InsightInput {
   /** position key → opponent deviations seen there */
   surprises?: Map<string, number>;
   now?: number;
+  /** How your reviews are spaced (the standard numbers without it). */
+  srs?: SrsSettings;
 }
 
 const empty = (): Tally => ({ moves: 0, learned: 0, attempts: 0, misses: 0, gameSlips: 0, surprises: 0, recallSum: 0, difficultySum: 0 });
@@ -103,7 +105,7 @@ export interface Insights {
   recentAttempts: number;
 }
 
-export function computeInsights({ graph, cards, logs, gameSlips, surprises, now = Date.now() }: InsightInput): Insights {
+export function computeInsights({ graph, cards, logs, gameSlips, surprises, now = Date.now(), srs }: InsightInput): Insights {
   const cardById = new Map(cards.map((c) => [c.id, c]));
   const attempts = new Map<string, { n: number; miss: number }>();
   let recentN = 0;
@@ -129,7 +131,7 @@ export function computeInsights({ graph, cards, logs, gameSlips, surprises, now 
     t.attempts = a?.n ?? 0;
     t.misses = a?.miss ?? 0;
     t.gameSlips = gameSlips?.get(m.id) ?? 0;
-    const r = retrievability(card, now);
+    const r = retrievability(card, now, srs);
     if (r !== undefined) {
       t.learned = 1;
       t.recallSum = r;

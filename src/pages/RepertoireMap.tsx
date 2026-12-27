@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
-import { useSettings } from '../db/settings';
+import { useSettings, useSrs } from '../db/settings';
 import { scopeOf, type Scope } from '../db/scopes';
 import { PHONE_QUERY, startOfToday, useCards, useChapterGraphs, useCoverage, useMediaQuery } from '../hooks';
 import { chapterGames, chapterLines, heldBack, STRENGTH_HINT, STRENGTH_LABEL, STRENGTHS, strengthHistory, strengthOf, type ChapterGames, type MapLine, type Strength } from '../lib/map';
@@ -211,14 +211,14 @@ export function useColorLogs(colors: Color | readonly Color[]) {
 
 /** Lines known well now, against a week ago (`colors`: the lines' colors, whose reviews to read). */
 export function useWeekGain(allLines: readonly MapLine[], today: number, colors: Color | readonly Color[]): number | undefined {
-  const settings = useSettings();
+  const srs = useSrs();
   const logs = useColorLogs(colors);
   return useMemo(() => {
     if (!logs || !allLines.length) return undefined;
-    const h = strengthHistory(allLines, logs, { requestRetention: settings.requestRetention, maximumIntervalDays: settings.maxIntervalDays }, 8, Date.now(), today);
+    const h = strengthHistory(allLines, logs, srs, 8, Date.now(), today);
     const well = (d: (typeof h)[number]) => WELL.reduce((a, s) => a + d.counts[s], 0);
     return well(h[h.length - 1]) - well(h[0]);
-  }, [allLines, logs, settings.requestRetention, settings.maxIntervalDays, today]);
+  }, [allLines, logs, srs, today]);
 }
 
 /** How the readiness bar is counted (behind "How is this counted?", and in the overview's Details). */
@@ -477,11 +477,8 @@ export function MemoryHeadline({
  * through it down at once, which reads as forgetting hundreds of lines when it's one move to get right again.
  */
 function HoldingBack({ lines, today }: { lines: readonly MapLine[]; today: number }) {
-  const settings = useSettings();
-  const held = useMemo(
-    () => heldBack(lines, { requestRetention: settings.requestRetention, maximumIntervalDays: settings.maxIntervalDays }),
-    [lines, settings.requestRetention, settings.maxIntervalDays],
-  );
+  const srs = useSrs();
+  const held = useMemo(() => heldBack(lines, srs), [lines, srs]);
   const ids = held.map((h) => h.card.id).join();
   // When each was last missed.
   const missed = useLiveQuery(async () => {

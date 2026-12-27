@@ -20,6 +20,8 @@ their words if short) in the same commit as the change. A question they haven't 
   `primary` is drawn plain unless it's marked `next-step`.
 - **No engine line plays by itself after an answer** ("i don't learn anything when a engine line passes over really
   fast"): the board stays where they answered, the line is named in words and stepped through with →.
+- **One very bad day doesn't count** in what the app works out about them ("that one super red day may skew it"): leave it
+  out, and say which day was left out.
 - **Counts show the day's share, not the pile** ("i feel like i can't switch off openings … because there are so many to
   review every day"): a badge or a button that says 200 makes the day feel lost before it starts. The whole pile is
   said once, small, where they manage it.

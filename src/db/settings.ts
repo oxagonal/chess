@@ -8,6 +8,8 @@ import type { RatingPool } from '../lib/ratings';
 import type { TimeClass } from '../lib/importers/common';
 import type { GameRange } from '../lib/gameRange';
 import type { Repertoire } from '../lib/types';
+import type { MemoryFit } from '../lib/fsrsFit';
+import { srsOf, type SrsSettings } from '../lib/srs';
 
 /** Columns the explorer table can show (chosen with its ⚙ button). */
 export type ExplorerColumn = 'games' | 'share' | 'reach' | 'result' | 'learn' | 'eval' | 'last' | 'prepared';
@@ -63,6 +65,10 @@ export interface AppSettings {
   endgameElo: number;
   requestRetention: number;
   maxIntervalDays: number;
+  /** Space opening reviews by how fast you forget, fitted to your own answers (lib/fsrsFit), when that predicts them better. */
+  fitMemory: boolean;
+  /** The latest fit (services/fsrsFit): what it found, and your numbers when they're better than the standard ones. */
+  srsFit?: MemoryFit;
   /**
    * Only learn new moves in positions reached at least once in N games (the coverage goal; needs a
    * coverage run), or that came up in your games. Moves you've learned keep coming up in reviews;
@@ -268,6 +274,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   endgameElo: 3200,
   requestRetention: 0.9,
   maxIntervalDays: 365,
+  fitMemory: true,
   // On by default: learn what comes up, and keep the rest as reference (Solon, Studer, Toth).
   trainOnlyLikely: true,
   gamesAsReviews: true,
@@ -402,4 +409,12 @@ export function useSettings(): AppSettings & { loaded: boolean } {
   // The same object until the settings change: what's worked out from them (a scope, its union graph)
   // isn't worked out again on every render.
   return s ? loadedSettings(s) : NOT_LOADED;
+}
+
+let lastSrs: SrsSettings | undefined;
+/** How your opening reviews are spaced: the same object until that changes (any other setting written gives new arrays). */
+export function useSrs(): SrsSettings {
+  const srs = srsOf(useSettings());
+  if (!lastSrs || JSON.stringify(lastSrs) !== JSON.stringify(srs)) lastSrs = srs;
+  return lastSrs;
 }

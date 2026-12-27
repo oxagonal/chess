@@ -7,7 +7,7 @@
  * Each row: what it measures, one number with what it's out of, a bar, and a line on what stands out.
  */
 import { useMemo, useState, type ReactNode } from 'react';
-import { useSettings } from '../db/settings';
+import { useSettings, useSrs } from '../db/settings';
 import { STRENGTH_LABEL, strengthCounts, strengthHistory, type MapLine, type Strength } from '../lib/map';
 import { prepStats, verdictOf, type PrepGame } from '../lib/prepPayoff';
 import { rangeLabel } from '../lib/gameRange';
@@ -264,14 +264,11 @@ const shortDate = (t: number) => new Date(t).toLocaleDateString(undefined, { mon
  * well at the bottom). Tap or hover a day for its numbers; today's show until you do.
  */
 export function StrengthHistory({ lines, color, today, days = 28 }: { lines: readonly MapLine[]; color: Color | readonly Color[]; today: number; days?: number }) {
-  const settings = useSettings();
+  const srs = useSrs();
   const logs = useColorLogs(color);
   const history = useMemo(
-    () =>
-      logs && lines.length
-        ? strengthHistory(lines, logs, { requestRetention: settings.requestRetention, maximumIntervalDays: settings.maxIntervalDays }, days, Date.now(), today)
-        : undefined,
-    [lines, logs, settings.requestRetention, settings.maxIntervalDays, days, today],
+    () => (logs && lines.length ? strengthHistory(lines, logs, srs, days, Date.now(), today) : undefined),
+    [lines, logs, srs, days, today],
   );
   const [picked, setPicked] = useState<number>();
   if (!history) return null;

@@ -21,6 +21,7 @@ src/
                     trend, Knowledge or skill?, the rating that sets the page's order
     positionTests.ts  Positional tests: which positions qualify, scoring a move, spaced misses, difficulty, sessions
     sts.ts          the Strategic Test Suite pool (public/sts/, read at run time): which positions, partial credit
+    fsrsFit.ts      FSRS's numbers fitted to your own answers, bad days left out (services/fsrsFit.ts runs it)
     slipKinds.ts    what kind of slip each middlegame slip was (allowed, missed, miscalculated, positional, a
                     thrown win by rating, unclear), from the review's stored lines; the check against your tags
     slipReveal.ts   a Win back card's slip told once you've answered it ("In your game this was: …")
@@ -51,7 +52,7 @@ src/
                   the day's parts, lib/dayStrip.ts; the feedback sheet), TodayCard.tsx's TodayNext / TodayContinue its ends
   pages/          one component per tab
   workers/        web workers: countParts.ts counts a scouted player's games into the position index; maia.ts runs
-                  Maia's net (maia.wasm, built from scripts/maia/)
+                  Maia's net (maia.wasm, built from scripts/maia/); fsrsFit.ts fits the review spacing to your answers
   dev/            dev server only, never in a build: stand-ins for the network data and a sample profile (below)
   worker/         the Cloudflare Worker's routes, run by worker/index.ts: the phone stop check (stop.ts,
                   /api/stop), the stop watcher (watch.ts, /api/push/…), accounts for sync (account.ts,

@@ -3,7 +3,7 @@ import { getSettings, type AppSettings } from './settings';
 import { moveId, RepGraph } from '../lib/graph';
 import { toRepMove, edgesForLine } from '../lib/lines';
 import { graphToPgn, pgnToEdges, type ImportedEdge } from '../lib/pgn';
-import { easyAllowed, grade, gradeAhead, gradeForAnswer, newCard, Rating, State } from '../lib/srs';
+import { easyAllowed, grade, gradeAhead, gradeForAnswer, newCard, Rating, srsOf, State } from '../lib/srs';
 import { START_KEY, type Color } from '../lib/chess';
 import type { Collection, Repertoire, RepMove, ReviewCard, ReviewSource } from '../lib/types';
 import type { Grade } from 'ts-fsrs';
@@ -637,7 +637,7 @@ export async function gradeCard(
     const card = await db.cards.get(cardId);
     if (!card) return undefined;
     const now = Date.now();
-    const srs = { requestRetention: settings.requestRetention, maximumIntervalDays: settings.maxIntervalDays };
+    const srs = srsOf(settings);
     const next = opts.ahead ? gradeAhead(card, rating, srs, now) : grade(card, rating, srs, now);
     await db.cards.put(next);
     await db.reviewLog.add({ cardId, color: card.color, rating, state: card.state, reviewedAt: now, source, gameId });
@@ -669,7 +669,7 @@ export async function gradeAnswer(
  */
 export async function markKnown(cardIds: readonly string[]): Promise<number> {
   const settings = await getSettings();
-  const srs = { requestRetention: settings.requestRetention, maximumIntervalDays: settings.maxIntervalDays };
+  const srs = srsOf(settings);
   return db.transaction('rw', db.cards, async () => {
     const now = Date.now();
     const cards = (await db.cards.bulkGet([...new Set(cardIds)])).filter((c): c is ReviewCard => !!c && c.state === State.New);

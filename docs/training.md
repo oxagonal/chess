@@ -28,6 +28,17 @@ How your moves are learned and reviewed.
   device has what your others do; the Openings page says how many it counted this week. A move you forget in a
   game still comes due only when you say so (*Drill this move now*, or the Games tab's button). Settings →
   Training turns it off.
+  **The spacing is fitted to you** (`src/lib/fsrsFit.ts`, `src/services/fsrsFit.ts`): FSRS starts from how fast people
+  forget on average. Once you have 400 reviews given a day or more after a move's last answer, its 21 numbers are fitted
+  to yours, in a worker a while after the app opens, then about once a month or once you've answered half as much again.
+  Yours are used only when they predict your later answers better than the standard ones (each stretch of your history
+  predicted from what came before it), and by more than chance would. A day with far more misses than your other days
+  (at least twice what's expected) is left out, so one bad evening doesn't make every review come sooner. Only training
+  answers count, not games. Nothing's due date changes when the numbers do: each move gets its new wait at its next
+  answer, and the memory chart reads earlier days with the numbers in use then. Settings → Training (*Space my opening
+  reviews by how fast I forget*) says what the last fit found, the waits next to the standard ones and any day left out,
+  has *Fit again*, and turns it off. In tests with made-up players it was as good as or better than FSRS's own optimizer
+  in 7 of 8 cases.
   **A day has a share of what's due**: 40 moves at most, 20 with another study focus, or what fits the time you picked
   on Today. It takes the most useful first (`usefulFirst` in `src/lib/trainer.ts`): how often the position comes up (from
   Coverage) times the chance you've forgotten your move there, so a pile of rare moves waits and the ones your next

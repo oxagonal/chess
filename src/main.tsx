@@ -16,6 +16,7 @@ import { completeLichessLogin } from './services/lichessAuth';
 import { signIn, startAutoSync } from './services/cloudSync';
 import { creditPracticedMoves } from './services/practiceCredit';
 import { startGameCredit } from './services/gameCredit';
+import { startMemoryFit } from './services/fsrsFit';
 import { startAutoCoverage } from './services/autoCoverage';
 import { startBackgroundReview } from './services/backgroundReview';
 import { startButtonUsage } from './services/buttonUsage';
@@ -65,6 +66,8 @@ if (!safeMode()) {
       startBackgroundReview();
       // And count the prep moves you played right in them as reviews.
       startGameCredit();
+      // And, about once a month, fit the reviews' spacing to how fast you forget.
+      startMemoryFit();
     });
 
   // Which buttons you press, and which you never do (Settings → Data → What you use).

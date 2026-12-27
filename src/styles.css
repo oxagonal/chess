@@ -3255,6 +3255,9 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .settings-page > .panel { scroll-margin-top: calc(116px + var(--safe-top)); }
 .settings-version { margin: 0; padding: 0 var(--sp-4); }
 .field-hint { font-size: var(--fs-12); max-width: 190px; line-height: 1.35; }
+/* What the last fit of the review spacing found, and "Fit again" beside it. */
+.fit-found { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-16); width: 100%; }
+.fit-found > button { flex: none; }
 @media (max-width: 700px) {
   .settings-jump { position: static; }
   .settings-tab { min-height: 44px; padding: 0 var(--sp-2); font-size: var(--fs-13); }
