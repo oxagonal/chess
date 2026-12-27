@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { byPressing, commonestStructure, drillPick, endgamePick, gapPick, notePick, openingPick, structurePick, studyFocusOf, type DueCard } from '../lib/studyPick';
+import { byPressing, commonestStructure, drillPick, endgamePick, gapPick, notePick, openingPick, openingStart, STRUCTURE_START, structurePick, studyFocusOf, type DueCard } from '../lib/studyPick';
 import { RepGraph } from '../lib/graph';
-import { keyFromFen, startPos, playSan, fenOf } from '../lib/chess';
+import { keyFromFen, posFromFen, startPos, playSan, fenOf } from '../lib/chess';
+import { cardIdOf } from '../lib/chapters';
+import { structureOf } from '../lib/structures';
 import type { EndgameProgress } from '../lib/endgame';
 import type { HeldStructure } from '../lib/structureKey';
 import type { Position } from 'chessops/chess';
@@ -60,6 +62,63 @@ describe('an opening position to drill', () => {
     expect(pick.lastMove).toBeUndefined();
     expect(pick.caption).toBe('Your first move: due to review');
     expect(pick.fen).toBe(`${fromKey} 0 1`);
+  });
+});
+
+describe('somewhere to start, with nothing due and no gap yet', () => {
+  /** A chapter of one line, as a graph. */
+  const chapter = (color: 'white' | 'black', sans: string[]) => {
+    let pos: Position = startPos();
+    return new RepGraph(
+      color,
+      sans.map((san, i) => {
+        const fromKey = keyFromFen(fenOf(pos));
+        const r = playSan(pos, san)!;
+        pos = r.pos;
+        return { id: `r|${fromKey}|${r.uci}`, repId: 'r', fromKey, toKey: r.key, san, uci: r.uci, mine: (i % 2 === 0) === (color === 'white'), createdAt: i };
+      }),
+    );
+  };
+  const only = (color: 'white' | 'black', g: RepGraph) => (c: string) => (c === color ? g : undefined);
+  const newCard = (color: 'white' | 'black', before: string[], san: string): DueCard => {
+    const fromKey = keyFromFen(fenOf(after(before)));
+    return { id: `${color}|${fromKey}|${san}`, color, fromKey, due: NOW, lapses: 0 };
+  };
+
+  it('your first move not learned yet, to learn from there', () => {
+    const g = chapter('white', ['e4', 'c5', 'Nf3', 'd6', 'd4']);
+    const cards = [newCard('white', ['e4', 'c5', 'Nf3', 'd6'], 'd4'), newCard('white', ['e4', 'c5'], 'Nf3')];
+    const pick = openingStart(cards.map((c) => ({ ...c, id: cardIdOf([...g.byId.values()].find((m) => m.fromKey === c.fromKey)!) })), only('white', g), [])!;
+    expect(pick.caption).toBe('Your move after 1...c5: new, to learn');
+    expect(pick.lastMove).toBe('c7c5');
+    expect(pick.go).toEqual({ to: 'learn', color: 'white', at: keyFromFen(fenOf(after(['e4', 'c5']))) });
+  });
+
+  it('else where your line ends, to go on from there', () => {
+    const end = openingStart([], only('white', chapter('white', ['e4', 'c5', 'Nf3'])), [])!;
+    expect(end.caption).toBe('Your line ends at 2.Nf3: see what they play next');
+    expect(end.go).toEqual({ to: 'builder', color: 'white', line: ['e4', 'c5', 'Nf3'] });
+    expect(openingStart([], only('black', chapter('black', ['e4', 'c5', 'Nf3'])), [])!.caption).toBe('Add your move after 2.Nf3');
+  });
+
+  it('with no chapters, what your games reach most, on your move', () => {
+    const game = (userColor: 'white' | 'black', line: string) => ({ userColor, sans: line.split(' ') });
+    const games = [
+      ...Array.from({ length: 6 }, () => game('white', 'e4 e5 Nf3 Nc6 Bb5 a6 Ba4')),
+      ...Array.from({ length: 4 }, () => game('white', 'e4 c5 Nf3 d6 d4 cxd4')),
+      game('black', 'd4 d5'),
+    ];
+    const pick = openingStart([], () => undefined, games)!;
+    expect(pick.go).toEqual({ to: 'builder', color: 'white', line: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6'] });
+    expect(pick.caption).toBe('Your games as White come here most: start a chapter');
+    // Too few to say, or none.
+    expect(openingStart([], () => undefined, games.slice(0, 2))!.caption).toBe('Start your first chapter here');
+    expect(openingStart([], () => undefined, [])).toBeUndefined();
+  });
+
+  it('a structure to begin with is a real position with an isolated queen’s pawn', () => {
+    const pos = posFromFen(STRUCTURE_START.fen)!;
+    expect(structureOf(pos)?.id).toMatch(/iqp|isolated/i);
   });
 });
 

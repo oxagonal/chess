@@ -1,15 +1,16 @@
 /**
  * Study's position on Home's Today list (components/StudyPosition): which one to show, by your study focus.
  *   - Openings: the position before your move on the most pressing review that's due (drill it), else your
- *     likeliest gap (an opponent's reply with no answer yet, or your move with nothing prepared: add to it).
+ *     likeliest gap (an opponent's reply with no answer yet, or your move with nothing prepared: add to it), else
+ *     somewhere to start (openingStart).
  *   - Endgames: the next drill, as the Endgames page plays them (?drill=next): what's due, your games' first,
  *     then the ones you added, then the classics; else the next classic you haven't played.
  *   - Positional: a plan due for recall (the top of the Positional page), else your commonest structure, as
- *     the page suggests, from your game's position where it appeared.
+ *     the page suggests, from your game's position where it appeared; an example of one before that.
  * Pure: the database is read in components/StudyPosition.
  */
 import type { Position } from 'chessops/chess';
-import { compactLine, fenOf, playSan, posFromFen, startPos, type Color } from './chess';
+import { compactLine, fenOf, playSan, posFromFen, START_KEY, startPos, type Color } from './chess';
 import { isDue as endgameIsDue, type EndgameProgress } from './endgame';
 import { plainText } from './endgameVariants';
 import { groupByStructure, type HeldStructure } from './structureKey';
@@ -30,12 +31,16 @@ export function studyFocusOf(topic: string | undefined): StudyFocus {
 export type StudyGo =
   /** A review session of the line to `at` and what follows it, in that color's chapters. */
   | { to: 'review'; color: Color; at: string }
+  /** The same for moves you haven't learned yet. */
+  | { to: 'learn'; color: Color; at: string }
   /** The builder, all of a color's chapters, along `line`. */
   | { to: 'builder'; color: Color; line: string[] }
   /** An endgame drill. */
   | { to: 'endgame'; id: string }
   /** Positional, where the plans due for recall come first. */
   | { to: 'recall' }
+  /** Positional itself. */
+  | { to: 'positional' }
   /** Your game's position where the structure appeared, played out against Stockfish. */
   | { to: 'playout'; gameId: string; ply: number }
   /** A structure's card on Positional (its Practice). */
@@ -155,6 +160,67 @@ export function openingPick<C extends DueCard>(
   return undefined;
 }
 
+/** Fewer games than this say little about what you play. */
+const FEW_GAMES = 3;
+
+/**
+ * Openings with nothing due and no gap worked out yet, as for someone new: the first move you haven't learned (the
+ * shallowest, White's first); else where a chapter's first line ends, to go on from there; and with no chapters, the
+ * position your own games reach most, to start one from (`games`: only asked for then).
+ */
+export function openingStart<C extends DueCard>(fresh: readonly C[], graphOf: (color: Color) => RepGraph | undefined, games: readonly Pick<StoredGame, 'userColor' | 'sans'>[]): StudyPick | undefined {
+  const graphs = (['white', 'black'] as Color[]).flatMap((color) => {
+    const graph = graphOf(color);
+    return graph?.size ? [{ color, graph }] : [];
+  });
+  for (const { color, graph } of graphs) {
+    const depths = graph.depths();
+    const depth = (c: C) => depths.get(c.fromKey) ?? Infinity;
+    const [first] = cardsOf(graph, fresh.filter((c) => c.color === color)).sort((a, b) => depth(a) - depth(b));
+    const path = first && graph.pathTo(first.fromKey);
+    if (!path) continue;
+    const last = path[path.length - 1];
+    return {
+      ...drillPick(first, path),
+      caption: last ? `Your move after ${moveText(last.san, path.length - 1)}: new, to learn` : 'Your first move: new, to learn',
+      go: { to: 'learn', color, at: first.fromKey },
+    };
+  }
+  for (const { color, graph } of graphs) {
+    const line: string[] = [];
+    const been = new Set<string>();
+    for (let key = START_KEY; !been.has(key); ) {
+      been.add(key);
+      const next = graph.childrenOf(key)[0];
+      if (!next) break;
+      line.push(next.san);
+      key = next.toKey;
+    }
+    const pick = gapPick({ color, path: line });
+    if (!pick) continue;
+    const yours = (line.length % 2 === 0) === (color === 'white');
+    return yours ? pick : { ...pick, caption: `Your line ends at ${moveText(line[line.length - 1], line.length - 1)}: see what they play next` };
+  }
+  if (graphs.length || !games.length) return undefined;
+  const of = (color: Color) => games.filter((g) => g.userColor === color);
+  const color: Color = of('black').length > of('white').length ? 'black' : 'white';
+  let here = of(color);
+  const enough = Math.max(FEW_GAMES, 0.3 * here.length);
+  const line: string[] = [];
+  while (line.length < 6) {
+    const next = new Map<string, number>();
+    for (const g of here) if (g.sans[line.length]) next.set(g.sans[line.length], (next.get(g.sans[line.length]) ?? 0) + 1);
+    const [san, n] = [...next].sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+    if (n < enough) break;
+    here = here.filter((g) => g.sans[line.length] === san);
+    line.push(san);
+  }
+  // (Your move next.)
+  if (line.length % 2 !== (color === 'white' ? 0 : 1)) line.pop();
+  const pick = gapPick({ color, path: line });
+  return pick && { ...pick, caption: line.length ? `Your games as ${sideName(color)} come here most: start a chapter` : 'Start your first chapter here' };
+}
+
 /* -------------------------------------------------------------- endgames */
 
 const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
@@ -212,6 +278,14 @@ export function notePick(note: Pick<StructureNote, 'color' | 'fenKey'>): StudyPi
   const name = structureName(pos);
   return { fen: fenOf(pos), orientation: note.color, caption: name ? `${name}: your plan here?` : 'Your plan for these pawns?', go: { to: 'recall' } };
 }
+
+/** Positional before your games have shown a structure: an isolated queen's pawn, as an example of one. */
+export const STRUCTURE_START: StudyPick = {
+  fen: 'r2q1rk1/pb1nbppp/1p2pn2/8/3P4/P1NB1N2/1P2QPPP/R1BR2K1 w - - 0 13',
+  orientation: 'white',
+  caption: 'The pawn structure your games reach most shows up here',
+  go: { to: 'positional' },
+};
 
 type StructureGame = Pick<StoredGame, 'id' | 'userColor' | 'playedAt' | 'sans'>;
 

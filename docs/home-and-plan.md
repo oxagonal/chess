@@ -90,7 +90,9 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   puzzles you missed, since a run mixes nothing in), else the next one Lichess already sent for a block ("Solve this
   one"). Home never asks Lichess for a puzzle just to show one, so with runs (fetched as they go) there's no board
   until something is due. **Study**: a position from your study focus to drill or add to (openings), or an endgame or
-  a pawn structure.
+  a pawn structure. With nothing due and no gap worked out yet, as when you're new, openings shows your first move not
+  learned yet, else where your line ends ("see what they play next"), and with no chapters the position your own games
+  reach most, to start one from there.
 - **This week** (Home, under Today) — the days you trained this week as seven squares (today outlined; "4 of 7
   days"), and the week's time split between tactics, your games and study as one bar against the 1/3 rule, with the
   week's time against your weekly hours and the Plan tab for the detail (its per-third targets are unchanged).

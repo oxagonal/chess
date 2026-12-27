@@ -16,7 +16,7 @@ import { likeliestAcross } from '../lib/byColor';
 import type { EndgameProgress } from '../lib/endgame';
 import { rangeCutoff, type GameRange } from '../lib/gameRange';
 import { gameStructures, type HeldStructure } from '../lib/structureKey';
-import { commonestStructure, endgamePick, notePick, openingPick, structurePick, studyFocusOf, type StudyGo, type StudyPick } from '../lib/studyPick';
+import { commonestStructure, endgamePick, notePick, openingPick, openingStart, STRUCTURE_START, structurePick, studyFocusOf, type StudyGo, type StudyPick } from '../lib/studyPick';
 import type { TodayPosition } from '../lib/todayPosition';
 import type { ReviewCard, StoredGame } from '../lib/types';
 import { scopeGaps } from '../pages/Coverage';
@@ -26,21 +26,24 @@ import { endgameHref } from '../services/exercises';
 import { choosePhoneTab } from './PhoneStudio';
 import { POSITIONAL_KV, type PositionalState } from '../lib/positionalProject';
 
-/** Your reviews that are due (not new moves), and how many times you missed each (answered Again, in the review log). */
-async function dueReviews(now: number): Promise<{ due: ReviewCard[]; misses: Map<string, number> }> {
+const NO_GAMES: StoredGame[] = [];
+
+/** Your reviews that are due, how many times you missed each (answered Again, in the review log), and the new moves. */
+async function dueReviews(now: number): Promise<{ due: ReviewCard[]; fresh: ReviewCard[]; misses: Map<string, number> }> {
   // (Read whole and sorted out here: a filter, or anyOf, reads a row at a time, each waiting its turn behind
   // everything else Home reads as it opens.)
-  const due = (await db.cards.where('due').belowOrEqual(now).toArray()).filter((c) => c.state !== 0);
+  const all = await db.cards.where('due').belowOrEqual(now).toArray();
+  const due = all.filter((c) => c.state !== 0);
   const misses = new Map<string, number>();
   const logs = await Promise.all(due.map((c) => db.reviewLog.where('cardId').equals(c.id).toArray()));
   for (const l of logs.flat()) if (l.rating === 1) misses.set(l.cardId, (misses.get(l.cardId) ?? 0) + 1);
-  return { due, misses };
+  return { due, fresh: all.filter((c) => c.state === 0), misses };
 }
 
 /**
  * Openings (`on`): the position before your move on the most pressing review that's due, among your trained
  * lines (as the due counts take them); else the likeliest gap of both colors, from their coverage runs while
- * those are up to date (as Home's Biggest gap). The due reviews are read; the chapters, moves and runs are the
+ * those are up to date (as Home's Biggest gap); else somewhere to start (openingStart). The due reviews are read; the chapters, moves and runs are the
  * reads everything on screen shares (db/live). null when there's none (or it isn't wanted).
  */
 function useOpeningPick(on: boolean, tick: number): StudyPick | null | undefined {
@@ -50,9 +53,12 @@ function useOpeningPick(on: boolean, tick: number): StudyPick | null | undefined
   const moves = liveMoves.use();
   const runs = liveCoverage.use();
   const reviews = useLiveQuery(() => (on ? dueReviews(Date.now()) : null), [on, tick]);
+  // (Your latest games, only while there's no chapter: what you play is where to start one.)
+  const none = on && chapters?.length === 0;
+  const games = useLiveQuery(() => (none ? db.games.orderBy('playedAt').reverse().limit(200).toArray() : NO_GAMES), [none]);
   return useMemo(() => {
     if (!on) return null;
-    if (!reviews || !settings.loaded || !chapters || !collections || !moves || !runs) return undefined;
+    if (!reviews || (none && !games) || !settings.loaded || !chapters || !collections || !moves || !runs) return undefined;
     const scope = (color: Color) => scopeOf(color, chapters, collections, settings);
     const gaps = () =>
       likeliestAcross(
@@ -66,8 +72,8 @@ function useOpeningPick(on: boolean, tick: number): StudyPick | null | undefined
       const s = scope(color);
       return s && trainingGraph(s, moves);
     };
-    return openingPick(reviews.due, reviews.misses, graphOf, gaps) ?? null;
-  }, [on, reviews, settings, chapters, collections, moves, runs]);
+    return openingPick(reviews.due, reviews.misses, graphOf, gaps) ?? openingStart(reviews.fresh, graphOf, games ?? NO_GAMES) ?? null;
+  }, [on, reviews, settings, chapters, collections, moves, runs, none, games]);
 }
 
 /** The endgame drills you have progress in or that are yours: not the notes that a game was checked (one per game). */
@@ -138,11 +144,14 @@ function hrefOf(go: StudyGo): string {
     case 'review':
       // (Train gives the session its `t` when it opens.)
       return href('train', { rep: go.color, mode: 'review', at: go.at });
+    case 'learn':
+      return href('train', { rep: go.color, mode: 'learn', at: go.at });
     case 'builder':
       return href(`repertoire/${go.color}`, { line: go.line.join(' ') });
     case 'endgame':
       return endgameHref(go.id);
     case 'recall':
+    case 'positional':
       return href('positional');
     case 'playout':
       return href('positional/play', { game: go.gameId, ply: String(go.ply) });
@@ -167,7 +176,7 @@ export function useStudyPosition(on = true): TodayPosition | null | undefined {
   const note = useLiveQuery(() => (focus === 'positional' ? notePickDue(Date.now()) : null), [focus, tick]);
   // A structure from your games only when no plan is due (reading your games costs more).
   const structure = useCommonestStructure(focus === 'positional' && note === null, settings.gameRange);
-  const pick = focus === 'openings' ? opening : focus === 'endgames' ? endgame : focus === 'positional' ? (note === undefined ? undefined : (note ?? structure)) : undefined;
+  const pick = focus === 'openings' ? opening : focus === 'endgames' ? endgame : focus === 'positional' ? (note === undefined ? undefined : (note ?? (structure === null ? STRUCTURE_START : structure))) : undefined;
   return useMemo(() => (pick ? todayOf(pick) : pick), [pick]);
 }
 
