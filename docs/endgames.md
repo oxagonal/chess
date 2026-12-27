@@ -10,7 +10,8 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   all learned the page says so, and review gaps grow past two months (1, 3, 7, 21, 60, 150, 365 days) so theory is
   kept up, not drilled forever. A drill you've played before asks first: **what's the result** (a win or a draw for
   the side to move; the card and the title don't give it away) and, for a classic, **which method** (pick it out of
-  three, the same kind of endgame first). A wrong answer means it comes back tomorrow, but you play it out anyway.
+  three, the same kind of endgame first). A wrong answer means it comes back tomorrow, but you play it out anyway. Leave
+  before you've said it and it's asked again when you come back.
   Once a drill has 2 clean finishes in a row it's played **against a clock** (a minute plus 3 seconds a move, 2½
   minutes for the long ones, 4 for practical ones; it runs only on your move; out of time, play on, but it comes back
   tomorrow; can be turned off). **Trade or not** drills ask whether to go into a pawn ending (one where trading rooks

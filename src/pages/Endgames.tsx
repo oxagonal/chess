@@ -776,7 +776,8 @@ function Drill({
   const settings = useSettings();
   // Played before (and not picked up where you were): say the result, and for a classic the method,
   // before your first move.
-  const [asked, setAsked] = useState(() => !!saved || !(drill.progress?.tries ?? 0));
+  // (Left before you said it: asked again, not told.)
+  const [asked, setAsked] = useState(() => (saved ? !saved.unasked : !(drill.progress?.tries ?? 0)));
   const [choices] = useState(() => {
     const d = ENDGAME_DRILLS.find((x) => x.id === drill.id);
     return d ? { right: d.method, choices: methodChoices(d) } : undefined;
@@ -836,9 +837,10 @@ function Drill({
       helped,
       hint,
       arrow,
+      unasked: !asked,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [line, slipped, over, gaveUp, feedback, helped, hint, arrow]);
+  }, [line, slipped, over, gaveUp, feedback, helped, hint, arrow, asked]);
   useEffect(() => {
     const c = new AbortController();
     ctrl.current = c;

@@ -168,7 +168,8 @@ function views(s) {
     { name: 'a review with a move sealed: opened', click: '.sealed-card .next-step', expect: '.slips' },
     // (The review's end names the next game and what's next today, both long: they ran past the edge once.)
     { name: "a reviewed game: Review, its end (what's next)", go: `games/${enc(s.review.reviewed)}`, tab: 'Review', expect: '.ps-tab:not([hidden]) .done-next .today-next' },
-    { name: 'Positional', go: 'positional', expect: '[data-struct]' },
+    // (The speed check's player is about 2400, where the full library leads and Find the plan isn't on the page.)
+    { name: 'Positional', go: 'positional', clickIf: 'button:text-is("The project and the basics first instead")', expect: '[data-struct]' },
     { name: 'Positional: Find the plan', click: 'button:text-is("Find the plan")', expect: '.find-plan .find-plan-options button' },
     // (Find the plan opened the project's structure; the button opens it if not.)
     { name: "Positional: the project's structure, its strong games", clickIf: 'button.pp-open[aria-expanded="false"]', expect: '.struct-body .ss-game' },

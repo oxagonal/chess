@@ -488,7 +488,8 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
   const playing = drill && !drill.over && !gameDrill ? drill : undefined;
   if ((session || playing) && !studyDone) {
     // Something you started and left: carry on with it.
-    const title = session ? `${session.label} (${session.name}): ${plural(session.left, 'move')} left` : `${playing!.variant?.title ?? playing!.title}`;
+    // (A drill whose result you haven't said yet isn't named: the name gives it away, as on its own page.)
+    const title = session ? `${session.label} (${session.name}): ${plural(session.left, 'move')} left` : playing!.unasked ? 'An endgame' : `${playing!.variant?.title ?? playing!.title}`;
     steps.push({
       id: 'study',
       title: 'Study',
@@ -497,7 +498,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       items: sItems,
       minutesLeft: studyLeft,
       action: 'Resume',
-      next: session ? `Finish your ${session.label.toLowerCase()} (${plural(session.left, 'move')} left)` : `Finish the endgame (${title})`,
+      next: session ? `Finish your ${session.label.toLowerCase()} (${plural(session.left, 'move')} left)` : playing!.unasked ? 'Finish the endgame' : `Finish the endgame (${title})`,
       href: session ? session.href : endgameHref(playing!.id),
       choices: [],
       done: false,

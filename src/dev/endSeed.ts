@@ -339,7 +339,9 @@ export async function endEndgame(studyDone: boolean, now = Date.now()) {
 
 /** The endgame from your game played out clean, over: the first time in a row, so one more turns its ?? into !. */
 export async function endGameDrill(now = Date.now()) {
-  const e = (await db.endgames.toArray()).find((x) => x.source === 'game' && x.fen && !x.practical)!;
+  // (One the tablebase knows: the speed check's made-up games end with the board still full.)
+  const pieces = (fen: string) => fen.split(' ')[0].replace(/[^a-z]/gi, '').length;
+  const e = (await db.endgames.toArray()).find((x) => x.source === 'game' && x.fen && !x.practical && pieces(x.fen) <= 7)!;
   await db.endgames.update(e.id, { tries: 2, clean: 1, streak: 1, step: 1, due: now + 3 * DAY, lastAt: now - MIN, lastClean: true });
   sessionStorage.setItem(
     'chess-prep:endgameDrill',

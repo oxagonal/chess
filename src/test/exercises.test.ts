@@ -114,6 +114,9 @@ describe('picking up where you were in the Exercises', () => {
     await new Promise((r) => setTimeout(r, 5));
     keepDrill(drill());
     expect(currentExercise()).toEqual({ href: '#/endgames?drill=lucena', label: 'Endgame: Lucena position' });
+    // Left before saying its result: not named, since the name gives it away.
+    keepDrill(drill({ moves: [], unasked: true }));
+    expect(currentExercise()?.label).toBe('Endgame: what’s the result?');
     keepDrill(drill({ over: true }));
     expect(currentExercise()).toEqual({ href: '#/puzzles?go=missed', label: 'Puzzles you missed: puzzle 1 of 5', left: 5 });
     setBlock(null);

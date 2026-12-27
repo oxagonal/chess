@@ -90,7 +90,8 @@ async function start(size, from) {
   const at = fs.mkdtempSync(path.join(os.tmpdir(), 'speed-'));
   fs.cpSync(path.join(dir, 'profile'), at, { recursive: true });
   const ctx = await chromium.launchPersistentContext(at, { ...(size === 'phone' ? { ...devices['iPhone 13'], defaultBrowserType: undefined, viewport: { width: 390, height: 844 } } : { viewport: { width: 1280, height: 800 } }), serviceWorkers: 'block' });
-  await ctx.addInitScript(() => localStorage.setItem('tabiya:fake-network', '1'));
+  // (A page of the app's only: a login that couldn't be opened has no storage, and said so as a page error.)
+  await ctx.addInitScript(() => { try { localStorage.setItem('tabiya:fake-network', '1'); } catch { /* not the app */ } });
   await ctx.addInitScript(watch);
   await ctx.route('**/*', (r) => (new URL(r.request().url()).host === new URL(base).host ? r.continue() : r.abort()));
   const page = ctx.pages()[0] ?? (await ctx.newPage());
@@ -121,6 +122,9 @@ function listOf(size, s, every = false) {
 
 async function openView(page, v, timed) {
   let t;
+  // (A press that led out of the app, to a login the network's stand-ins don't answer: back in first. Every view after
+  // it had no buttons.)
+  if (!page.url().startsWith(base)) { await page.goto(`${base}/#/`); await page.waitForTimeout(1200); }
   for (const [k, st] of v.steps.entries()) {
     const last = k === v.steps.length - 1;
     if (st.end) {
@@ -235,6 +239,7 @@ const LAST = /delete|remove|reset|erase|clear|sign out|drop|start over|disconnec
         let found;
         const look = async () => { await openView(page, v); await settle(page); return (await page.evaluate(pressables)).filter((b) => !seen.has(b.sig)); };
         try { found = await look().catch(async () => { await stop(); ({ page, stop } = await start(size, () => on)); return look(); }); } catch (e) { console.log(`${size} · ${v.name}: NOT OPENED: ${e.message.split('\n')[0]}`); if (opt('shots')) await page.screenshot({ path: path.join(opt('shots'), `${size}-${v.name.replace(/\W+/g, '-')}.png`) }); continue; }
+        if (!found.length && !(await page.evaluate(() => document.querySelectorAll('button, a[href]').length))) console.log(`${size} · ${v.name}: NOTHING ON THE PAGE`);
         for (const b of found) seen.add(b.sig);
         let fresh = true;
         for (const b of found) { if (LAST.test(b.text)) { later.push([v, b]); continue; } await one(v, b, fresh); fresh = false; }

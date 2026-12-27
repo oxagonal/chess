@@ -256,6 +256,8 @@ export interface DrillSnapshot {
   helped: boolean;
   hint: boolean;
   arrow?: string;
+  /** Left before saying the result it asks for first: it's asked again on the way back. */
+  unasked?: boolean;
   touchedAt: number;
 }
 
@@ -292,7 +294,7 @@ export function currentExercise(): CurrentExercise | undefined {
     label: `${b.then === 'winback' && b.startedAt >= new Date().setHours(0, 0, 0, 0) ? 'Win back' : b.scope ? "A game's mistakes" : MODE_LABEL[b.mode]}: ${b.size === 1 ? 'one puzzle' : `puzzle ${Math.min(b.size, b.attempts.length + 1)} of ${b.size}`}`,
     left: b.size - b.attempts.length,
   };
-  const drill: CurrentExercise | undefined = d && { href: endgameHref(d.id), label: `Endgame: ${d.variant?.title ?? d.title}` };
+  const drill: CurrentExercise | undefined = d && { href: endgameHref(d.id), label: `Endgame: ${d.unasked ? 'what’s the result?' : (d.variant?.title ?? d.title)}` };
   if (block && drill) return (b!.touchedAt ?? b!.startedAt) >= d!.touchedAt ? block : drill;
   return block ?? drill;
 }
