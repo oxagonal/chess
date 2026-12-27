@@ -73,8 +73,8 @@ function pressables() {
     if (el.tagName === 'A' && (el.target === '_blank' || !/^#|^\.?\/?#/.test(el.getAttribute('href')))) continue;
     const text = (el.getAttribute('aria-label') || el.innerText || el.closest('label')?.innerText || el.title || '').replace(/\s+/g, ' ').trim();
     const cls = String(el.className).split(' ').filter((c) => c && !/^(active|on|chosen|current|open|picked|sel|selected)$/.test(c)).slice(0, 2).join('.');
-    // (A move, a number, a name in a list: one stands for all of them.)
-    const kind = /^(\d+\.+ ?)?([KQRBN]?[a-h]?[1-8]?x?[a-h][1-8]|O-O)/.test(text) ? '<move>' : text.replace(/\d[\d.,:%/+−-]*/g, '#').slice(0, 40);
+    // (A move, a line or a day of a chart, a number, a name in a list: one stands for all of them.)
+    const kind = /^(\d+\.+ ?)?([KQRBN]?[a-h]?[1-8]?x?[a-h][1-8]|O-O)/.test(text) ? '<move>' : /^Line \d/.test(text) ? '<line>' : /^(\w{3}, )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w* \d/.test(text) ? '<day>' : text.replace(/\d[\d.,:%/+−-]*/g, '#').slice(0, 40);
     const inList = el.closest('table, ul, ol, .ml, [role=listbox]');
     const sig = `${el.tagName.toLowerCase()}.${cls}|${inList && cls ? '' : kind}`;
     const n = seen.get(sig) ?? 0;
