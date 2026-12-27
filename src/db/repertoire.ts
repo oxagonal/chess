@@ -401,11 +401,11 @@ export async function loadGraph(repId: string): Promise<{ rep: Repertoire; graph
  * `known`: you already know these moves (Play from memory) — your cards start as learned (graded
  * Easy now), so they skip Learn and go straight into normal reviews.
  */
-export async function addEdges(repId: string, edges: ImportedEdge[], opts: { known?: boolean } = {}): Promise<{ added: number; mineAdded: number }> {
+export async function addEdges(repId: string, edges: ImportedEdge[], opts: { known?: boolean } = {}): Promise<{ added: number; mineAdded: number; undo: () => Promise<void> }> {
   const rep = await db.repertoires.get(repId);
   if (!rep) throw new Error('Repertoire not found');
   const now = Date.now();
-  let added = 0;
+  let added: string[] = [];
   let mineAdded = 0;
   await db.transaction('rw', [db.moves, db.cards, db.repertoires], async () => {
     const candidates = edges.map((e, i) => toRepMove(repId, rep.color, e, now + i));
@@ -434,11 +434,18 @@ export async function addEdges(repId: string, edges: ImportedEdge[], opts: { kno
     }
     await db.moves.bulkAdd(toAdd);
     await db.cards.bulkPut(cards);
-    added = toAdd.length;
+    added = toAdd.map((m) => m.id);
     mineAdded = cards.length;
-    if (added) await db.repertoires.update(repId, { updatedAt: now });
+    if (added.length) await db.repertoires.update(repId, { updatedAt: now });
   });
-  return { added, mineAdded };
+  return {
+    added: added.length,
+    mineAdded,
+    /** Takes back what was added (deleting the first takes the ones after it along). */
+    undo: async () => {
+      for (const id of added) if (await db.moves.get(id)) await deleteMove(repId, id);
+    },
+  };
 }
 
 export async function addLine(repId: string, sans: string[], startKey: string = START_KEY) {

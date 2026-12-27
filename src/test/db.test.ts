@@ -32,6 +32,18 @@ describe('repertoire annotations', () => {
 });
 
 describe('repertoire persistence', () => {
+  it('takes back just what a line added: the moves you had, and their cards, stay', async () => {
+    const rep = await createRepertoire('W', 'white');
+    await addLine(rep.id, ['e4', 'e5', 'Nf3']);
+    const had = (await db.moves.toArray()).map((m) => m.id).sort();
+    const cards = (await db.cards.toArray()).map((c) => c.id).sort();
+    const { added, mineAdded, undo } = await addLine(rep.id, ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4']);
+    expect([added, mineAdded]).toEqual([4, 2]);
+    await undo();
+    expect((await db.moves.toArray()).map((m) => m.id).sort()).toEqual(had);
+    expect((await db.cards.toArray()).map((c) => c.id).sort()).toEqual(cards);
+  });
+
   it('adds lines, creates cards only for your moves, and prunes on delete', async () => {
     const rep = await createRepertoire('Sicilian', 'black');
     await addLine(rep.id, ['e4', 'c5', 'Nf3', 'd6', 'd4', 'cxd4']);

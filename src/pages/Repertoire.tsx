@@ -259,7 +259,7 @@ export function Builder({
    * In a chapter, a line going into another chapter's own part of the tree (a transposition, or the
    * wrong chapter) asks first: carry on there, add it here too, or not at all.
    */
-  const saveLine = async (path: LineMove[], opts?: { known?: boolean }) => {
+  const saveLine = async (path: LineMove[], opts?: { known?: boolean }): Promise<{ added: number; mineAdded: number; undo?: () => Promise<void> }> => {
     if (!colorMode && graph) {
       const others = territoriesRef.current.filter((t) => !addHereAnyway.current.has(t.chapter.id));
       const has = (fromKey: string, san: string) => !!graph.edge(fromKey, san);
@@ -457,7 +457,7 @@ export function Builder({
   // A move right-clicked in a note, and the move the note is on: its line, to add.
   const [noteLine, setNoteLine] = useState<{ ask: NoteLineAsk; sources: string[] } | null>(null);
   const closeNoteLine = useCallback(() => setNoteLine(null), []);
-  /** Takes back the line just added from a note (offered beside what was added, while that's said). */
+  /** Takes back the line just added from a note, or by Next gap (offered beside what was added, while that's said). */
   const [undoAdd, setUndoAdd] = useState<(() => Promise<void>) | undefined>();
   // Computers and tablets: a dockable "studio" (tabs, rows and columns you arrange; remembered per
   // device, with a layout of its own for a narrow window).
@@ -522,10 +522,18 @@ export function Builder({
   }, [graph, saving]);
   const lineInRep = line.map((m) => inChapter(m.fromKey, m.san));
   const missingUpToCursor = line.slice(0, cursor).some((_, i) => !lineInRep[i]);
+  // (A gap's own line ends in their move, which the chapter doesn't have either: nothing of yours to lose yet.)
+  const yoursMissing = line.slice(0, cursor).some((_, i) => !lineInRep[i] && (i % 2 === 0) === (rep?.color === 'white'));
+  const hereLine = line
+    .slice(0, cursor)
+    .map((m) => m.san)
+    .join(' ');
+  /** The gap Next gap went on to after adding your moves: what it added is said there, until you play on. */
+  const [saidAtGap, setSaidAtGap] = useState<string>();
   // Play the next move and Add line is back at once: what it said gives way (it kept the button away for 2.5 s,
   // so adding a line move by move meant waiting after each).
   const sayAdded = (text: string | null) =>
-    missingUpToCursor || !text ? null : (
+    (missingUpToCursor && hereLine !== saidAtGap) || !text ? null : (
       <>
         {text}
         {undoAdd && (
@@ -828,20 +836,46 @@ export function Builder({
     setCursor(l.length);
     setGapAt({ line: h.sans.join(' '), key: l.length ? l[l.length - 1].key : START_KEY });
   };
-  const hereLine = line
-    .slice(0, cursor)
-    .map((m) => m.san)
-    .join(' ');
+  /**
+   * On to another hole. If you've played moves the chapter doesn't have yet, the line is added first (it was lost), and
+   * Undo, for a moment, takes them out and brings you back to them. Called off, or carried on in another chapter: you stay.
+   */
+  const jumping = useRef(false);
+  const jump = async (pick: (list: ChapterGap[]) => ChapterGap | undefined) => {
+    if (jumping.current || !holes) return;
+    let list = holes.list;
+    if (yoursMissing) {
+      const from = { line, cursor, gapAt };
+      const path = line.slice(0, cursor);
+      jumping.current = true;
+      try {
+        const { added, undo } = await saveLine(path);
+        if (!added || !undo) return;
+        sayAddedWithUndo(added, async () => {
+          await undo();
+          if (from.gapAt) passedGaps.current.delete(from.gapAt.line);
+          setLine(from.line);
+          setCursor(from.cursor);
+          setGapAt(from.gapAt);
+        });
+      } finally {
+        jumping.current = false;
+      }
+      // (The holes are the ones from before these moves: the one they answer isn't one anymore.)
+      const left = new Set(path.map((m) => m.fromKey));
+      list = list.filter((h) => !left.has(lineFromSans(h.sans).at(-1)?.key ?? START_KEY));
+    }
+    const h = pick(list);
+    if (!h) return;
+    goToHole(h);
+    setSaidAtGap(h.sans.join(' '));
+  };
   const nextGap = () => {
     if (gapAt) passedGaps.current.add(gapAt.line);
-    const h = holes && nextHole(holes.list, hereLine ? hereLine.split(' ') : [], passedGaps.current);
-    if (h) goToHole(h);
+    void jump((list) => nextHole(list, hereLine ? hereLine.split(' ') : [], passedGaps.current));
   };
   // Past your goal: the likeliest rarer hole, when you ask for it.
-  const goDeeper = () => {
-    const h = holes?.list.find((x) => x.beyondTarget && x.sans.join(' ') !== hereLine);
-    if (h) goToHole(h);
-  };
+  const goDeeper = () => void jump((list) => list.find((x) => x.beyondTarget && x.sans.join(' ') !== hereLine));
   // You've answered the hole you went to: Next gap offers the next one (one tap).
   const answered = !!gapAt && !!graph?.childrenOf(gapAt.key).some((m) => m.mine);
   // One green per screen: Add line while there's something to add, then Next gap, else Play from memory.
@@ -880,6 +914,17 @@ export function Builder({
 
   const saidUntil = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(saidUntil.current), []);
+  /** What was added, with Undo beside it for a while. */
+  const sayAddedWithUndo = (added: number, undo: () => Promise<void>) => {
+    clearTimeout(saidUntil.current);
+    setMessage(`Added ${plural(added, 'move')}.`);
+    setUndoAdd(() => async () => {
+      clearTimeout(saidUntil.current);
+      setMessage(null);
+      await undo();
+    });
+    saidUntil.current = setTimeout(() => setMessage(null), 8000);
+  };
   const addLineToRep = async () => {
     const { added } = await saveLine(line.slice(0, cursor));
     // (None: you called it off, or it went into another chapter, which opens. Nothing was added here to speak of.)
@@ -900,16 +945,7 @@ export function Builder({
     const target = sources.length === 1 || !colorMode ? (colorMode ? chapterOfMoveId(sources[0]) : repId) : await chapterForNewLine(repId as Color, [...way, ...l.edges].map((e) => e.san), askChapter);
     if (!target) return undefined;
     const r = await addWrittenLine(target, l, { train, way });
-    if (r.added) {
-      clearTimeout(saidUntil.current);
-      setMessage(`Added ${plural(r.added, 'move')}.`);
-      setUndoAdd(() => async () => {
-        clearTimeout(saidUntil.current);
-        setMessage(null);
-        await r.undo();
-      });
-      saidUntil.current = setTimeout(() => setMessage(null), 8000);
-    }
+    if (r.added) sayAddedWithUndo(r.added, r.undo);
     return r;
   };
 
@@ -1197,7 +1233,7 @@ export function Builder({
         <button
           className={`small gap-btn ${gapNext ? 'primary next-step' : ''}`}
           onClick={nextGap}
-          title={`The next position you'll meet at least ${goalText} and have no answer for (g)${holes?.provisional ? ' (from the last run while the new one finishes)' : ''}`}
+          title={`${yoursMissing ? 'Adds the moves on the board, then goes to the' : 'The'} next position you'll meet at least ${goalText} and have no answer for (g)${holes?.provisional ? ' (from the last run while the new one finishes)' : ''}`}
         >
           <span>{answered ? 'Next gap →' : 'Next gap'}</span>
           <span className="gap-sub">{gapsLeft} left</span>
@@ -1880,8 +1916,14 @@ export function Builder({
             explorer in front), with what it said after. (A phone has its own, in the bottom row.) */}
         {!phone && !zen && !onDone &&
           (message ? (
-            // (With Undo, a short one: the row has no room for both, and Undo ended up under the next button.)
-            <span className="badge good add-msg">{undoAdd ? sayAdded('Added') : message}</span>
+            // (With Undo, just that: the row has no room for both, and Undo ended up under the next button. The moves' head says both.)
+            undoAdd ? (
+              <button className="small" onClick={() => void undoAdd()} title={`${said} Takes ${said === 'Added 1 move.' ? 'it' : 'them'} back.`}>
+                Undo add
+              </button>
+            ) : (
+              <span className="badge good add-msg">{message}</span>
+            )
           ) : missingUpToCursor ? (
             <button className="primary small next-step add-line-btn" onClick={addLineToRep} title="Add the moves on the board to the chapter (a)">
               + Add line

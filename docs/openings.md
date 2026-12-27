@@ -141,7 +141,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   **Next gap** (on a phone with the buttons by the move wheel, or at the top in the bottom-bar layouts, whatever the
   tab; under the board on a computer) goes to the
   likeliest position you have no answer for yet and says how many are left; once you've answered one it lights
-  up to take you on to the next. Where you're on a gap, the explorer and the moves say so ("A gap: 1 in 40 games
+  up to take you on to the next. If you've played moves there that the chapter doesn't have yet, it adds the
+  line before it goes (as *+ Add line* would), with **Undo** for a moment: it takes them out and brings you back to them. Where you're on a gap, the explorer and the moves say so ("A gap: 1 in 40 games
   reach here"), and the Coverage tab says how often this position is reached. At your goal it says **✓ Done to
   1 in 200**, with *Go deeper* for the likeliest position past it, and finishing a chapter — the
   last gap filled — sets off confetti (once per chapter and goal). Opened from a training session (Edit line),
