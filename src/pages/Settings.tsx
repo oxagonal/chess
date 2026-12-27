@@ -253,9 +253,9 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
             </label>
             <MemoryFitSetting />
             <label className="field">
-              <span>Counts of what's due in the tab bar</span>
+              <span>What's left of today, in the tab bar</span>
               <select value={s.tabBadges} onChange={(e) => set({ tabBadges: e.target.value as AppSettings['tabBadges'] })}>
-                <option value="home">One on Home, everything due today together</option>
+                <option value="home">One number on Home</option>
                 <option value="tabs">On each tab (Study, Tactics, Games)</option>
                 <option value="none">None</option>
               </select>

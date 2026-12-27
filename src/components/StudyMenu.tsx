@@ -49,7 +49,8 @@ export function studyPartOf(top: string): StudyPartId | undefined {
   return STUDY_PARTS.find((p) => p.paths.includes(top))?.id;
 }
 
-type Counts = Record<StudyPartId, number>;
+/** What's left of today in each (undefined until it's worked out). */
+type Counts = Record<StudyPartId, number> | undefined;
 
 function PartList({ counts, hrefOf, current, onPick }: { counts: Counts; hrefOf: (id: string, start: string) => string; current?: string; onPick?: () => void }) {
   return (
@@ -61,7 +62,7 @@ function PartList({ counts, hrefOf, current, onPick }: { counts: Counts; hrefOf:
             <b>{p.label}</b>
             <span className="muted small">{p.text}</span>
           </span>
-          {counts[p.id] > 0 && <span className="badge due">{counts[p.id]}</span>}
+          {!!counts?.[p.id] && <span className="badge due">{counts[p.id]}</span>}
         </a>
       ))}
     </div>
@@ -88,7 +89,7 @@ export function StudyMenu({ active, counts, hrefOf, current, badge = true }: { a
       document.removeEventListener('keydown', esc);
     };
   }, [open]);
-  const total = counts.openings + counts.positional + counts.endgames;
+  const total = counts ? counts.openings + counts.positional + counts.endgames : 0;
   const toggle = () => {
     if (open !== false) return setOpen(false);
     // (Out of the bar, which clips what hangs off it: the page's own layer.)

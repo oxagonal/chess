@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aboutMinutes, estimate, finished, gamesItems, LEARN_WAITS_OVER, openingsItems, planned, REVIEW_CAP, solveAgainDone, tacticsItems, weekDays } from '../lib/dayParts';
+import { aboutMinutes, estimate, finished, gamesItems, LEARN_WAITS_OVER, leftOf, openingsItems, planned, REVIEW_CAP, solveAgainDone, tacticsItems, weekDays } from '../lib/dayParts';
 
 describe("Today's parts as positions", () => {
   it('holds a part’s size still as you go: one solved moves from left to done', () => {
@@ -68,5 +68,22 @@ describe("Today's parts as positions", () => {
     expect(days.map((d) => d.trained)).toEqual([true, false, true, false, false, false, false]);
     expect(days.findIndex((d) => d.today)).toBe(2);
     expect(days.filter((d) => d.future).length).toBe(4);
+  });
+});
+
+describe('what is left of today (the orange number)', () => {
+  const day = [
+    { id: 'tactics' as const, left: 6, done: false },
+    { id: 'games' as const, left: 4, done: false },
+    { id: 'study' as const, left: 23, done: false, topics: { endgames: 3, openings: 20 } },
+  ];
+  it('adds up the parts, and study by topic', () => {
+    expect(leftOf(day)).toEqual({ all: 33, tactics: 6, games: 4, study: 23, openings: 20, positional: 0, endgames: 3 });
+  });
+  it('counts nothing for a part that is done or has nothing to do yet, and reaches zero with today', () => {
+    // (A session of Win back that's over passes over what's left of it: the part is done all the same.)
+    expect(leftOf([day[0], { ...day[1], done: true }, day[2]]).all).toBe(29);
+    expect(leftOf([day[0], { ...day[1], idle: true }]).all).toBe(6);
+    expect(leftOf(day.map((p) => ({ ...p, done: true })))).toEqual({ all: 0, tactics: 0, games: 0, study: 0, openings: 0, positional: 0, endgames: 0 });
   });
 });

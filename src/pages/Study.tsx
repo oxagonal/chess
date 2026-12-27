@@ -16,6 +16,7 @@ import { builderHref, href, scopeHref } from '../router';
 import { MoreMenu, PageHeader } from '../components/ui';
 import { PART_ICONS, STUDY_PARTS, type StudyPartId } from '../components/StudyMenu';
 import { choosePhoneTab } from '../components/PhoneStudio';
+import { useTodayLeft } from '../services/todayLeft';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -28,6 +29,8 @@ export function StudyPage() {
   const endgames = useLiveQuery(() => db.endgames.filter((p) => endgameDue(p, now)).count(), [now]);
   const notes = useLiveQuery(() => db.structureNotes.where('due').belowOrEqual(now).count(), [now]);
   const { chapters } = useChaptersAndSets();
+  // The orange numbers: what's left of today. What's due in all is said in words.
+  const left = useTodayLeft();
   if (!train || !chapters || !settings.loaded || !dose) return null;
   const t = String(now);
   const due = train.all.due;
@@ -41,7 +44,7 @@ export function StudyPage() {
       <div className="study-cards">
         <StudyCard
           id="openings"
-          count={dose.left}
+          count={left?.openings ?? 0}
           status={!chapters.length ? 'No chapters yet' : [!due ? 'Nothing due' : dose.left === due ? `${due} due` : dose.left ? `${dose.left} for today, ${due} due in all` : `Today’s reviews are done, ${due} more due`, fresh ? `${fresh} new to learn` : ''].filter(Boolean).join(' · ')}
           go={
             due ? (
@@ -83,7 +86,7 @@ export function StudyPage() {
         />
         <StudyCard
           id="positional"
-          count={notes ?? 0}
+          count={left?.positional ?? 0}
           status={notes ? `${plural(notes, 'plan')} to recall` : 'Structures from your games'}
           go={
             <a className="btn" href={href('positional')}>
@@ -93,7 +96,7 @@ export function StudyPage() {
         />
         <StudyCard
           id="endgames"
-          count={endgames ?? 0}
+          count={left?.endgames ?? 0}
           status={endgames ? `${endgames} due` : 'Nothing due'}
           go={
             endgames ? (

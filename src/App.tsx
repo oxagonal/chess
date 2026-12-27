@@ -1,11 +1,8 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
-import { useLiveQuery } from 'dexie-react-hooks';
 import { KeysHelp } from './components/KeysHelp';
-import { db } from './db/db';
-import { gameEndgameDue, studyEndgameDue } from './services/exercises';
 import { currentTrainSession } from './services/trainSession';
 import { setDueBadge } from './services/appBadge';
-import { useNow, useOpeningDose, useWatchCheck } from './hooks';
+import { useWatchCheck } from './hooks';
 import { useSettings } from './db/settings';
 import { useRoute, href, scopeHref, type Route } from './router';
 import { HomePage } from './pages/Home';
@@ -18,9 +15,10 @@ import { useTypingView } from './components/useTypingView';
 import { SafeModeNote } from './components/SafeModeNote';
 import { safeMode } from './services/crashGuard';
 import { leftFromToday } from './services/fromToday';
+import { useTodayLeft } from './services/todayLeft';
+import { TodayLeft } from './components/TodayLeft';
 import { alwaysSmall } from './lib/boardPeek';
 import { applyContrast } from './lib/contrast';
-import { isOpen } from './lib/tacticCards';
 
 export interface PageProps {
   route: Route;
@@ -203,7 +201,6 @@ function useLastPlaces(route: Route): Record<string, string> {
 
 export function App() {
   const route = useRoute();
-  const now = useNow();
   // Phones: the main buttons on the right, for your right thumb.
   const { thumbRight, tabBadges, highContrast, smallPreview, loaded } = useSettings();
   // Settings → Board → Higher contrast (lib/contrast.ts), once the settings have loaded.
@@ -212,24 +209,8 @@ export function App() {
   }, [loaded, highContrast]);
   // Settings → Board → Moves you point at: on the page's board, or a small one.
   useEffect(() => alwaysSmall(smallPreview), [smallPreview]);
-  // The opening moves left of today's share (not the whole pile, nor a due card of a move you've taken out of training).
-  const due = useOpeningDose(now)?.left;
-  // Due today, by where it is: missed puzzles (Tactics), your games' mistakes and endgames (Games: Win back),
-  // endgame drills (Study's Endgames; reviews, `due`, are Study's Openings).
-  const counts = useLiveQuery(async () => {
-    // (Read whole and sorted out here: a filter reads a row at a time, each waiting behind the page's other reads.)
-    const [due, progress, notes] = await Promise.all([
-      db.tacticCards.where('due').belowOrEqual(now).toArray(),
-      db.endgames.toArray(),
-      // Your plans for pawn structures due for recall (Study's Positional).
-      db.structureNotes.where('due').belowOrEqual(now).count(),
-    ]);
-    const cards = due.filter(isOpen);
-    const endgames = progress.filter((p) => studyEndgameDue(p, now)).length;
-    const gameEndgames = progress.filter((p) => gameEndgameDue(p, now)).length;
-    return { puzzles: cards.filter((c) => c.source !== 'game').length, mistakes: cards.filter((c) => c.source === 'game').length + gameEndgames, endgames, notes };
-  }, [now]);
-  const homeCount = (due ?? 0) + (counts ? counts.puzzles + counts.mistakes + counts.endgames + counts.notes : 0);
+  // What's left of Today, all together and by where it is: gone once Today is done, however much is still waiting.
+  const left = useTodayLeft();
   const moved = movedTo(route);
   useEffect(() => {
     if (moved) window.location.replace(moved);
@@ -257,10 +238,10 @@ export function App() {
   const partHref = (id: string, start: string) => placeOr(here !== id ? lastPlaces[id] : undefined, start);
 
   useEffect(() => {
-    document.title = due ? `(${due}) Tabiya` : 'Tabiya';
+    document.title = left?.all ? `(${left.all}) Tabiya` : 'Tabiya';
     // And on the installed app's icon, where the browser supports it.
-    if (due !== undefined) setDueBadge(due);
-  }, [due]);
+    if (left) setDueBadge(left.all);
+  }, [left]);
 
   return (
     <div className={`app ${thumbRight ? 'thumb-right' : ''}`}>
@@ -276,7 +257,7 @@ export function App() {
               <StudyMenu
                 key="study"
                 active={t === shownTab}
-                counts={{ openings: due ?? 0, positional: counts?.notes ?? 0, endgames: counts?.endgames ?? 0 }}
+                counts={left}
                 hrefOf={partHref}
                 current={here}
                 badge={tabBadges === 'tabs'}
@@ -285,10 +266,10 @@ export function App() {
               <a key={t.path} href={tabHref(t)} className={t === shownTab ? 'active' : ''} aria-current={t === shownTab ? 'page' : undefined}>
                 <span className="nav-icon">{NAV_ICONS[t.path]}</span>
                 <span className="nav-label">{t.label}</span>
-                {/* What's due: one count on Home (all of today's, together), or each on its tab (Settings → Training). */}
-                {t.path === '' && tabBadges === 'home' && !!homeCount && <span className="badge due">{homeCount}</span>}
-                {t.path === 'puzzles' && tabBadges === 'tabs' && !!counts?.puzzles && <span className="badge due">{counts.puzzles}</span>}
-                {t.path === 'games' && tabBadges === 'tabs' && !!counts?.mistakes && <span className="badge due">{counts.mistakes}</span>}
+                {/* What's left of today: one count on Home, or each part's on its tab (Settings → Training). */}
+                {t.path === '' && tabBadges === 'home' && !!left?.all && <span className="badge due">{left.all}</span>}
+                {t.path === 'puzzles' && tabBadges === 'tabs' && !!left?.tactics && <span className="badge due">{left.tactics}</span>}
+                {t.path === 'games' && tabBadges === 'tabs' && !!left?.games && <span className="badge due">{left.games}</span>}
                 {t.path === 'settings' && <SyncIndicator inNav />}
               </a>
             ),
@@ -304,6 +285,8 @@ export function App() {
           <Suspense fallback={null}>{!moved && <Page route={route} />}</Suspense>
         </ErrorBoundary>
       </main>
+      {/* (Home's Today has them worked out already.) */}
+      {tab.path !== '' && <TodayLeft />}
       <BoardLayoutAsk />
       <KeysHelp />
     </div>

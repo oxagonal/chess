@@ -25,6 +25,8 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Counts show the day's share, not the pile** ("i feel like i can't switch off openings … because there are so many to
   review every day"): a badge or a button that says 200 makes the day feel lost before it starts. The whole pile is
   said once, small, where they manage it.
+- **The orange number is what's left of Today** ("3a"), everywhere the same number: Home's tab, the browser tab, the app's
+  icon. It reaches nothing when Today is done. What's waiting beyond that is said in words, never in orange on a tab.
 - **A pile that only grows gets a rule, not a smaller number** ("they still pile up but i just don't see them anymore"):
   fewer come in and they leave sooner. One clean solve and a Lichess puzzle is done, the two costliest mistakes of a game
   come back, the costliest first, and a block is only missed puzzles while more than 30 wait (picked over hiding them or

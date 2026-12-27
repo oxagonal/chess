@@ -151,7 +151,7 @@ export interface AppSettings {
   /** A layout was picked (asked on the first board until it is: BoardLayoutAsk). */
   boardLayoutPicked: boolean;
   /**
-   * The counts of what's due in the tab bar: `home`, one on Home (everything due today, together); `tabs`, each on
+   * What's left of today in the tab bar: `home`, one number on Home (all of it, together); `tabs`, each part's on
    * its tab (Study, Tactics, Games); `none`.
    */
   tabBadges: 'home' | 'tabs' | 'none';

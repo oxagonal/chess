@@ -91,6 +91,28 @@ export function openingsItems(at: { reviewedToday: number; due: number; learnedT
   return { ...add(reviews, learn), reviews, learn };
 }
 
+/** One of Today's parts, as the orange numbers count it: positions to go, study's by topic. */
+export interface PartLeft {
+  id: 'tactics' | 'games' | 'study';
+  left: number;
+  topics?: Partial<Record<'openings' | 'positional' | 'endgames', number>>;
+  done: boolean;
+  /** Nothing to do there yet (no games at all). */
+  idle?: boolean;
+}
+
+/** What's left of today, together and by part: nothing once a part is done, whatever else is due. */
+export function leftOf(parts: readonly PartLeft[]) {
+  const out = { all: 0, tactics: 0, games: 0, study: 0, openings: 0, positional: 0, endgames: 0 };
+  for (const p of parts) {
+    if (p.done || p.idle) continue;
+    out[p.id] += p.left;
+    out.all += p.left;
+    for (const [k, n] of Object.entries(p.topics ?? {}) as ['openings' | 'positional' | 'endgames', number][]) out[k] += n;
+  }
+  return out;
+}
+
 /** About how long a part takes, in minutes (an estimate for the head line, not a target). */
 export const MINUTES_PER = { puzzle: 1.5, mistake: 1, game: 8, review: 0.25, learn: 0.5, endgame: 3, recall: 2 } as const;
 

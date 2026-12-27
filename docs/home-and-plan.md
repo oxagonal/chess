@@ -101,9 +101,11 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
 - **This week** (Home, under Today) — the days you trained this week as seven squares (today outlined; "4 of 7
   days"), and the week's time split between tactics, your games and study as one bar against the 1/3 rule, with the
   week's time against your weekly hours and the Plan tab for the detail (its per-third targets are unchanged).
-- **The counts in the tab bar** — by default one count on Home: everything due today together (what's left of the day's
-  share of opening moves, missed puzzles, your game mistakes, endgames, plans). Settings → Training puts them back on each tab (Study, Tactics,
-  Games) or turns them off. The browser tab's title and the home-screen icon keep their own count (the opening moves left today).
+- **The orange number is what's left of Today** (`src/services/todayLeft.ts`, `leftOf` in `src/lib/dayParts.ts`): one on
+  Home, the positions still to go in all three parts. It goes down with each one done and is gone when Today is done,
+  however much is still waiting; what's waiting in all is said in words where you manage it (Study, Tactics, the Openings
+  overview, Win back). The browser tab's title and the home-screen icon show the same number, and Study's menu and cards
+  show Study's share of it. Settings → Training puts it on each tab instead (Study, Tactics, Games) or turns it off.
 - **Come back to** (Home, over Your openings, once there's something in it): the positions whose board corner you folded
   in the builder or a game review ([the board](board-and-phone.md)), the newest first, each with its board, the move it
   comes after and its chapter (or the game's opening). One tap opens it where it was: the builder on that line, or the

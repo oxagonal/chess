@@ -48,6 +48,7 @@ import { useAdjourned } from '../services/sealedMoves';
 import { Envelope } from './SealedMove';
 import { usePositionalReady, useStudyPosition } from './StudyPosition';
 import { noteFromToday } from '../services/fromToday';
+import { useShareTodayLeft } from './TodayLeft';
 import type { MouseEvent } from 'react';
 
 /** A link followed out of Today (a row, its board, the big button, the end of a part): noted, so the page knows (services/fromToday). */
@@ -75,6 +76,9 @@ export interface TodayStep {
   time: { done: number; target: number };
   /** Its positions: how many today, how many done (none to count: it's measured by its time). */
   items?: Items;
+  /** Positions still to go (the orange numbers: lib/dayParts leftOf); study's by topic. */
+  left: number;
+  topics?: Partial<Record<'openings' | 'positional' | 'endgames', number>>;
   /** About how many minutes are left in it (an estimate). */
   minutesLeft: number;
   /** The button on its row ("Start", "Review"…). */
@@ -320,6 +324,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       detail: `${MODE_LABEL[block.mode]} in progress: ${leftText}`,
       time: tactics,
       items: tItems,
+      left: tLeft,
       minutesLeft: tacticsLeft,
       action: 'Resume',
       next: block.run ? `Carry on with your run (${leftText})` : `Finish your block (${leftText})`,
@@ -350,6 +355,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
           : [tacticsPosition ? toPlay(tacticsPosition.fen) : '', tacticsPlan].filter(Boolean).join(' · '),
       time: tactics,
       items: tItems,
+      left: tLeft,
       minutesLeft: tacticsLeft,
       action: tacticsDone ? 'More puzzles' : 'Puzzles',
       next: tItems.done ? `${tItems.total - tItems.done} more puzzles` : tacticsPlan,
@@ -383,6 +389,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       title: 'Your games',
       detail: 'No games yet. Bring in yours from Lichess or Chess.com, or add one played over the board.',
       time: gamesTime,
+      left: 0,
       minutesLeft: 0,
       action: 'Games',
       next: 'Your games',
@@ -448,6 +455,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
         .join(' · '),
       time: gamesTime,
       items,
+      left: (solveDone ? 0 : solveLeft.mistakes + solveLeft.endgames) + it.reviews.total - it.reviews.done,
       minutesLeft: done ? 0 : estimate({ mistake: solveDone ? 0 : solveLeft.mistakes, endgame: solveDone ? 0 : solveLeft.endgames, game: it.reviews.total - it.reviews.done }),
       action: done ? 'Another game' : !solveDone ? 'Win back' : 'Review a game',
       next: plan || 'Your games',
@@ -499,6 +507,11 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
   const studyDone = focusDone && !alsoLeft;
   const studyWhat = alsoLeft && !onOpenings ? `${main.what}, then ${plural(alsoLeft, 'opening move')}` : main.what;
   const studyLeft = onOpenings ? estimate({ review: alsoLeft }) : (topics[focus].items ? main.minutes : Math.max(0, Math.round((study.target - study.done) / 60_000))) + estimate({ review: alsoLeft });
+  // To go: the focus's positions, and the opening moves after another focus.
+  const inFocus = topics[focus].items;
+  const topicsLeft: Partial<Record<keyof typeof topics, number>> = { [focus]: inFocus ? inFocus.total - inFocus.done : 0 };
+  if (alsoLeft) topicsLeft.openings = alsoLeft;
+  const toGo = Object.values(topicsLeft).reduce((n, x) => n + x, 0);
   const others = (Object.keys(topics) as (keyof typeof topics)[]).filter((k) => k !== topic && (k !== 'positional' || positionalReady)).map((k) => topics[k]);
   const session = currentTrainSession();
   // (An endgame from your games left half played is your games' Resume.)
@@ -513,6 +526,8 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       detail: `${title} in progress`,
       time: study,
       items: sItems,
+      left: toGo,
+      topics: topicsLeft,
       minutesLeft: studyLeft,
       action: 'Resume',
       next: session ? `Finish your ${session.label.toLowerCase()} (${plural(session.left, 'move')} left)` : playing!.unasked ? 'Finish the endgame' : `Finish the endgame (${title})`,
@@ -537,6 +552,8 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
       detail: studyDone ? doneLine : sItems?.done ? `${TOPIC_LABEL[topic]}: ${sItems.done} of ${sItems.total} done · ${studyWhat}` : `${TOPIC_LABEL[topic]}: ${studyWhat}`,
       time: study,
       items: sItems,
+      left: toGo,
+      topics: topicsLeft,
       minutesLeft: studyDone ? 0 : studyLeft,
       action: studyDone ? 'More' : main.label.split(' · ')[0],
       next: `${TOPIC_LABEL[topic]}: ${studyWhat}`,
@@ -643,6 +660,7 @@ function RowBoard({ s, kept }: { s: TodayStep; kept?: KeptBoard }) {
 /** At the top of Home: the day's thirds, a row each with its position, and one big button for the next. `onShown`: once it's on screen. */
 export function TodayCard({ onShown }: { onShown?: () => void } = {}) {
   const steps = useToday();
+  useShareTodayLeft(steps);
   const kept = useKeptBoards(steps);
   const adjourned = useAdjourned(useSettings().findBetterFirst !== false);
   const shown = !!steps;
