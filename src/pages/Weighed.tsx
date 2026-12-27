@@ -426,7 +426,7 @@ export function LinesBelowBar({ w, scope, onOpen }: { w: WeighedData; scope: Sco
           chances (a gambit, say): every line through it stops being pointed out. <b>Learned</b>: of your moves that come up that often, how many you've learned; <b>open</b>: their replies that
           come up that often with no answer of yours yet. <b>Reviews right</b>: of your reviews of its moves over the last {RECALL_DAYS} days, how
           many you got right (anything but Again; the reviews are spaced so you'd get about {Math.round(settings.requestRetention * 10)} in 10
-          right, so a lot fewer means the chapter isn't sticking).
+          right{settings.rareRetention < settings.requestRetention ? `, ${Math.round(settings.rareRetention * 100)}% of moves rarer than 1 game in 100` : ''}, so a lot fewer means the chapter isn't sticking).
         </HowCounted>
       </div>
     </div>

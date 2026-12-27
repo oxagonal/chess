@@ -34,13 +34,13 @@ export const counts = (card: ReviewCard, game: Pick<StoredGame, 'playedAt'>, now
   card.state === State.Review && game.playedAt <= now && game.playedAt > card.createdAt && game.playedAt > (card.lastReview ?? 0);
 
 /**
- * The games' moves against the cards, oldest game first: the cards that change and what goes in the review log (at the
+ * The games' moves against the cards (`srs`: how they're spaced, or each one), oldest game first: the cards that change and what goes in the review log (at the
  * game's time, so two devices that both do it write the same entry).
  */
 export function creditFor(
   games: readonly { game: Played; ids: readonly string[] }[],
   cards: ReadonlyMap<string, ReviewCard>,
-  srs: SrsSettings,
+  srs: SrsSettings | ((card: ReviewCard) => SrsSettings),
   now = Date.now(),
 ): { cards: ReviewCard[]; logs: ReviewLogEntry[] } {
   const next = new Map<string, ReviewCard>();
@@ -49,7 +49,7 @@ export function creditFor(
     for (const id of new Set(ids)) {
       const card = next.get(id) ?? cards.get(id);
       if (!card || card.color !== game.userColor || !counts(card, game, now)) continue;
-      next.set(id, gradeAhead(card, Rating.Good, srs, game.playedAt));
+      next.set(id, gradeAhead(card, Rating.Good, typeof srs === 'function' ? srs(card) : srs, game.playedAt));
       logs.push({ cardId: id, color: card.color, rating: Rating.Good, state: card.state, reviewedAt: game.playedAt, source: 'game', gameId: game.id });
     }
   return { cards: [...next.values()], logs };

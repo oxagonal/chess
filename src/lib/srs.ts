@@ -59,6 +59,9 @@ export function spacing(s: SrsSettings, n = 4): number[] {
   return out;
 }
 
+/** How many days a move waits after its last answer at this spacing (no fuzz). */
+export const waitDays = (card: Pick<ReviewCard, 'stability'>, s: SrsSettings): number => scheduler(s, Infinity, false).next_interval(card.stability, 0);
+
 export function newCard(base: { id: string; color: Color; fromKey: string; san: string }, now = Date.now()): ReviewCard {
   const c = createEmptyCard(new Date(now));
   return { ...base, ...fromFsrs(c), createdAt: now };
@@ -160,9 +163,18 @@ export function isDue(card: ReviewCard, now = Date.now()): boolean {
   return card.state !== State.New && card.due <= now;
 }
 
-/** A card is "mature" once its scheduled interval reaches three weeks. */
+/**
+ * For how many days you'd know a move, as far as its wait tells: the wait itself at the usual target. One spaced wider
+ * (a rare move, lib/rareMoves) waits longer than you'd surely know it, so its memory counts instead (FSRS's stability:
+ * the days until 9 in 10 would still know it) — or a rare move would look better known for coming up less.
+ */
+export function knownDays(card: Pick<ReviewCard, 'scheduledDays'> & Partial<Pick<ReviewCard, 'stability'>>): number {
+  return card.stability && card.scheduledDays > card.stability * 1.25 ? card.stability : card.scheduledDays;
+}
+
+/** A card is "mature" once you'd know it for three weeks. */
 export function isMature(card: ReviewCard): boolean {
-  return card.state === State.Review && card.scheduledDays >= 21;
+  return card.state === State.Review && knownDays(card) >= 21;
 }
 
 export function formatInterval(ms: number): string {

@@ -28,6 +28,15 @@ How your moves are learned and reviewed.
   device has what your others do; the Openings page says how many it counted this week. A move you forget in a
   game still comes due only when you say so (*Drill this move now*, or the Games tab's button). Settings →
   Training turns it off.
+  **Rarer moves are spaced wider** (`src/lib/rareMoves.ts`, `src/db/spacing.ts`): a move whose position comes up in 1
+  of 100 games or more (the color's coverage run) comes back when 9 in 10 would still know it, a rarer one when 8 in 10
+  would, which is two to three times later. In a simulated month (1,700 moves learned, coming up as often as real
+  replies do) reviews went from 82 a day to about 15 with nothing left waiting, and prep was right in games 97.9% of the
+  time instead of 98.5%: about one more forgotten move in every 200. A move nobody has looked up yet (no run, or added
+  since) keeps the usual spacing. How well you know a move goes by its memory, so a rare one isn't "Solid" just for
+  coming up less. The rare moves you already knew when this came in got their later days at once, one time
+  (`src/services/rareSpacing.ts`). Settings → Training → More (*Retention, rare moves*) changes the 80% or makes it the
+  same for all.
   **The spacing is fitted to you** (`src/lib/fsrsFit.ts`, `src/services/fsrsFit.ts`): FSRS starts from how fast people
   forget on average. Once you have 400 reviews given a day or more after a move's last answer, its 21 numbers are fitted
   to yours, in a worker a while after the app opens, then about once a month or once you've answered half as much again.

@@ -209,6 +209,18 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
                 </select>
                 <small className="muted field-hint">Higher: more reviews. 90% suits most.</small>
               </label>
+              <label className="field" title="A move whose position comes up in fewer than 1 in 100 of your games comes back later, so your reviews go to what you meet. It takes effect at each move's next answer.">
+                <span>Retention, rare moves</span>
+                <select value={s.rareRetention} onChange={(e) => set({ rareRetention: Number(e.target.value) })}>
+                  {[0.75, 0.8, 0.85].map((r) => (
+                    <option key={r} value={r}>
+                      {Math.round(r * 100)}%
+                    </option>
+                  ))}
+                  <option value={1}>Same as the rest</option>
+                </select>
+                <small className="muted field-hint">Under 1 game in 100. Lower: they come back later.</small>
+              </label>
               <label className="field">
                 <span>Max interval (days)</span>
                 <input type="number" min={7} max={3650} value={s.maxIntervalDays} onChange={(e) => set({ maxIntervalDays: Number(e.target.value) })} style={{ width: 100 }} />

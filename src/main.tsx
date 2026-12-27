@@ -17,6 +17,7 @@ import { signIn, startAutoSync } from './services/cloudSync';
 import { creditPracticedMoves } from './services/practiceCredit';
 import { startGameCredit } from './services/gameCredit';
 import { startMemoryFit } from './services/fsrsFit';
+import { spaceRareMoves } from './services/rareSpacing';
 import { startAutoCoverage } from './services/autoCoverage';
 import { startBackgroundReview } from './services/backgroundReview';
 import { startButtonUsage } from './services/buttonUsage';
@@ -54,7 +55,7 @@ if (!safeMode()) {
   void startAutoSync()
     .then((upToDate) => {
       crumb('synced');
-      return upToDate ? Promise.all([creditPracticedMoves(), lowerChapterGoal(), moveOldSpeedruns()]) : undefined;
+      return upToDate ? Promise.all([creditPracticedMoves(), lowerChapterGoal(), moveOldSpeedruns()]).then(spaceRareMoves) : undefined;
     })
     .catch(() => {})
     // Then keep Coverage up to date in the background (Home's bars, the Map, the builder read it), and

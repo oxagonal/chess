@@ -64,6 +64,8 @@ export interface AppSettings {
   /** How Stockfish plays in practical endgames (more than 7 pieces): about this rating, or its best (BEST_DEFENSE). */
   endgameElo: number;
   requestRetention: number;
+  /** The target for moves whose position comes up in fewer than 1 in 100 games (lib/rareMoves); from `requestRetention` up: the same for all. */
+  rareRetention: number;
   maxIntervalDays: number;
   /** Space opening reviews by how fast you forget, fitted to your own answers (lib/fsrsFit), when that predicts them better. */
   fitMemory: boolean;
@@ -275,6 +277,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   // The most testing defense: Stockfish's best move every time.
   endgameElo: 3200,
   requestRetention: 0.9,
+  rareRetention: 0.8,
   maxIntervalDays: 365,
   fitMemory: true,
   // On by default: learn what comes up, and keep the rest as reference (Solon, Studer, Toth).

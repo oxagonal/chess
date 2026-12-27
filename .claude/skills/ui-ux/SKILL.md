@@ -29,6 +29,8 @@ their words if short) in the same commit as the change. A question they haven't 
   fewer come in and they leave sooner. One clean solve and a Lichess puzzle is done, the two costliest mistakes of a game
   come back, the costliest first, and a block is only missed puzzles while more than 30 wait (picked over hiding them or
   letting them run out). A clean start says what it keeps before the tap, deletes nothing and can be undone for a week.
+- **What rarely comes up gets less of their time, not a place in the queue** ("2A"): opening moves met in fewer than 1 in
+  100 games come back at 80% remembered instead of 90%. Fewer reviews because they're worth less, not because they're hidden.
 - **One next button at an end, not two** (a review, an endgame drill): where they came from picks it (`src/lib/endNext.ts`).
   From Today, what's next today; from their games or the list, the next one. Picked over a green and a gray one side by side.
 - **A small control gets a bigger reach, not a bigger look** ("A" for the move strip's arrows: 44 by 44 to a tap, drawn as

@@ -7,7 +7,7 @@
 import type { RepGraph } from './graph';
 import type { RepMove, ReviewCard, ReviewLogEntry } from './types';
 import { cardIdOf } from './chapters';
-import { grade, gradeAhead, isDue, newCard, Rating, type SrsSettings } from './srs';
+import { grade, gradeAhead, isDue, knownDays, newCard, Rating, type SrsSettings } from './srs';
 import type { Grade } from 'ts-fsrs';
 
 /** How well you know a line, weakest first. */
@@ -24,18 +24,19 @@ export const STRENGTH_HINT: Record<Strength, string> = {
   new: 'not learned yet',
   lapsed: 'a move on it was wrong the last time it came up in training',
   learning: 'next review in under a week',
-  growing: 'next review in 1–4 weeks',
+  growing: 'next review in 1–4 weeks, later for a rare move',
   solid: 'next review a month or more away',
 };
 
 const DAY = 86_400_000;
 
-/** A card's strength: by its state, then how far off its next review is. */
-export function strengthOf(card: Pick<ReviewCard, 'state' | 'scheduledDays'>): Strength {
+/** A card's strength: by its state, then how far off its next review is (a rare move's is further off: see knownDays). */
+export function strengthOf(card: Pick<ReviewCard, 'state' | 'scheduledDays'> & Partial<Pick<ReviewCard, 'stability'>>): Strength {
   if (card.state === 0) return 'new';
   if (card.state === 3) return 'lapsed';
-  if (card.state === 1 || card.scheduledDays < 7) return 'learning';
-  return card.scheduledDays < 30 ? 'growing' : 'solid';
+  const days = knownDays(card);
+  if (card.state === 1 || days < 7) return 'learning';
+  return days < 30 ? 'growing' : 'solid';
 }
 
 const rank = (s: Strength) => STRENGTHS.indexOf(s);

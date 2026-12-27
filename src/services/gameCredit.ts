@@ -6,8 +6,9 @@
 import { liveQuery } from 'dexie';
 import { db } from '../db/db';
 import { getSettings } from '../db/settings';
+import { spacingFor } from '../db/spacing';
 import { creditFor, yourMoves } from '../lib/gameCredit';
-import { srsOf, State } from '../lib/srs';
+import { State } from '../lib/srs';
 import type { StoredGame } from '../lib/types';
 import { upToDate } from './cloudSync';
 
@@ -69,11 +70,12 @@ export async function creditGames(now = Date.now()): Promise<number> {
     after = last;
     if (games.length < BATCH) break;
   }
+  const spacing = await spacingFor(s);
   const counted = played.length
     ? await db.transaction('rw', [db.cards, db.reviewLog], async () => {
         // (The cards read again: a review going on meanwhile counts.)
         const cards = new Map((await db.cards.bulkGet([...new Set(played.flatMap((p) => p.ids))])).flatMap((c) => (c ? [[c.id, c] as const] : [])));
-        const done = creditFor(played, cards, srsOf(s), now);
+        const done = creditFor(played, cards, spacing, now);
         if (!done.cards.length) return 0;
         const times = done.logs.map((l) => l.reviewedAt);
         const from = times.reduce((a, b) => Math.min(a, b)), to = times.reduce((a, b) => Math.max(a, b));
