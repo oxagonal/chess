@@ -27,8 +27,9 @@ export class MoveTree {
   readonly nodes = new Map<string, TreeNode>();
   readonly root = 'root';
 
-  constructor(start: Chess = startPos()) {
-    this.nodes.set(this.root, { id: this.root, uci: '', san: '', key: keyOf(start), pos: start, ply: 0, children: [], tags: [] });
+  /** `ply`: the plies before the start, for move numbers (1 when Black moves first: "1...Kd5"). */
+  constructor(start: Chess = startPos(), ply = 0) {
+    this.nodes.set(this.root, { id: this.root, uci: '', san: '', key: keyOf(start), pos: start, ply, children: [], tags: [] });
   }
 
   get(id: string): TreeNode {

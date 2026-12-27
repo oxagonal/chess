@@ -150,9 +150,13 @@ async function load(d: VideoListDB) {
 
 // ───────────────────────── the program ─────────────────────────
 
-class NoAnswer extends Error {}
+export class NoAnswer extends Error {}
 
-async function ask(path: string, ms = PROGRAM_MS): Promise<Response> {
+/** Does this browser read the program on this computer (Connect was pressed here)? */
+export const programConnected = async (d: VideoListDB = videoListDb) => !!(await notesOf(d)).program;
+
+/** Ask it something. A 404 comes back as it is (it doesn't have that, or it's an older one). */
+export async function ask(path: string, ms = PROGRAM_MS): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(`${PROGRAM}${path}`, { signal: AbortSignal.timeout(ms), cache: 'no-store' });

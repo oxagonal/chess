@@ -248,6 +248,8 @@ interface StudioProps {
   defaultLayout: (api: DockviewApi, narrow: boolean) => void;
   /** Change this number to reset to the default layout. */
   resetSignal?: number;
+  /** The kind of panel in front of its group when it opens, whatever was in front last time. */
+  front?: string;
 }
 
 export function Studio(props: StudioProps) {
@@ -255,7 +257,7 @@ export function Studio(props: StudioProps) {
   return <StudioDock key={narrow ? 'narrow' : 'wide'} {...props} narrow={narrow} storageKey={narrow ? `${props.storageKey}:narrow` : props.storageKey} />;
 }
 
-function StudioDock({ storageKey, panels, defaultLayout, resetSignal = 0, narrow }: StudioProps & { narrow: boolean }) {
+function StudioDock({ storageKey, panels, defaultLayout, resetSignal = 0, narrow, front }: StudioProps & { narrow: boolean }) {
   const apiRef = useRef<DockviewApi | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Saving waits a moment after the last change and then looks at the workspace as it is: when the
@@ -372,6 +374,7 @@ function StudioDock({ storageKey, panels, defaultLayout, resetSignal = 0, narrow
             addNewKinds(api);
           }
           rememberKinds();
+          if (front) api.getPanel(front)?.api.setActive();
           // (A pane asked to the front while this studio was opening: e.g. the Board, after "Add a move".)
           studioReady(storageKey, api);
           api.onDidLayoutChange(() => {

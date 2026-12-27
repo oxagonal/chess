@@ -4,7 +4,7 @@
  * moves judged afterwards by the tablebase or Stockfish), and the four questions at every mistake and
  * blunder, as in a game's review. Tapping a move shows its position on the analysis board.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
@@ -49,6 +49,7 @@ export function EndgameReview({
   orientation,
   stepped,
   onShow,
+  finish,
 }: {
   drillId: string;
   /** The try just made (opened first). */
@@ -60,6 +61,8 @@ export function EndgameReview({
   stepped?: boolean;
   /** Show a try's position on the analysis board: its moves from the start, and a move taken back there. */
   onShow: (moves: string[], slip?: string) => void;
+  /** At the last mistake: what comes next, beside "That's every mistake". */
+  finish?: ReactNode;
 }) {
   const tries = useLiveQuery(() => db.endgameTries.where('drillId').equals(drillId).toArray(), [drillId]);
   const sorted = useMemo(() => (tries ?? []).slice().sort((a, b) => b.at - a.at), [tries]);
@@ -72,9 +75,14 @@ export function EndgameReview({
   const positions = useMemo(() => (t ? positionsOf(t) : []), [t?.id, t?.moves.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const judged = t ? judgedMoves(t) : [];
   const ask = t ? tryMoments(t) : [];
-  const [open, setOpen] = useState<string>();
+  // The mistake whose questions are up (null: none, the last one was set aside).
+  const [open, setOpen] = useState<string | null>();
   const firstOpen = ask.find((m) => !done(t?.thinking?.[m.key]))?.key;
-  const activeKey = open ?? firstOpen;
+  const activeKey = open === null ? undefined : (open ?? firstOpen);
+  // (It stays open once it's up: three answers make it done, and the fourth question is still to come.)
+  useEffect(() => {
+    if (open === undefined && firstOpen) setOpen(firstOpen);
+  }, [open, firstOpen]);
   const active = ask.find((m) => m.key === activeKey);
   if (!tries) return null;
   if (!t)
@@ -150,7 +158,10 @@ export function EndgameReview({
           bestEval={active.mark.bestEval}
           playedEval={active.mark.playedEval}
           thinking={t.thinking?.[active.key]}
-          onSave={(patch) => void saveTryThought(t.id, active.key, patch)}
+          onSave={(patch) => {
+            void saveTryThought(t.id, active.key, patch);
+            if (patch.dropped) setOpen(next?.key ?? null);
+          }}
           next={next && { ply: ask.indexOf(next), label: `${moveNumberPrefix(startPly + next.at, true)}${sanOf(next)}` }}
           onNext={(i) => {
             const m = ask[i];
@@ -158,10 +169,21 @@ export function EndgameReview({
             show(m);
             setOpen(m.key);
           }}
-          finish={<span className="small good-text">That's every mistake in this try.</span>}
+          finish={
+            <>
+              <span className="small good-text">That's every mistake in this try.</span>
+              {finish}
+            </>
+          }
           stepped={stepped}
           orientation={orientation}
         />
+      )}
+      {!active && !judging && finish && (
+        <div className="row small">
+          <span className="spacer" />
+          {finish}
+        </div>
       )}
     </div>
   );

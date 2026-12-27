@@ -59,6 +59,7 @@ const PuzzlesPage = page(() => import('./pages/Puzzles'), 'PuzzlesPage');
 const GamesPage = page(() => import('./pages/Games'), 'GamesPage');
 const PlanPage = page(() => import('./pages/Plan'), 'PlanPage');
 const EndgamesPage = page(() => import('./pages/Endgames'), 'EndgamesPage');
+const WatchPage = page(() => import('./pages/Watch'), 'WatchPage');
 const OutOfBookPage = page(() => import('./pages/OutOfBook'), 'OutOfBookPage');
 const SettingsPage = page(() => import('./pages/Settings'), 'SettingsPage');
 const MistakesPage = page(() => import('./pages/Mistakes'), 'MistakesPage');
@@ -116,6 +117,8 @@ const TABS: Tab[] = [
   { path: 'positional', label: 'Positional', page: PositionalPage, under: 'study' },
   // Endgame practice against the tablebase.
   { path: 'endgames', label: 'Endgames', page: EndgamesPage, under: 'study' },
+  // Watch and solve: an endgame series, the video stopping at each position for you to solve first.
+  { path: 'watch', label: 'Watch and solve', page: WatchPage, under: 'study' },
   // Tactics, a third of their own: Lichess puzzles and the ones you missed. (Still #/puzzles.)
   { path: 'puzzles', label: 'Tactics', page: PuzzlesPage },
   // Your games, a third of their own: playing and reviewing them, and their mistakes to solve again.

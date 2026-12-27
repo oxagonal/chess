@@ -9,6 +9,7 @@ import type { ModelGame } from '../lib/modelGames';
 import type { BucketRow, PartMeta } from '../lib/positionIndex';
 import type { VideoTagRow } from '../lib/videoTags';
 import type { EndgameTry } from '../lib/endgameTries';
+import type { Lesson, LessonWork } from '../lib/lessons';
 import type { CheckLine, TestCard } from '../lib/positionTests';
 import type { KeptSet } from '../lib/keptLines';
 
@@ -115,6 +116,8 @@ export type ChessDB = Dexie & {
   testChecks: EntityTable<TestCheckRow, 'key'>;
   keptLines: EntityTable<KeptLinesRow, 'key'>;
   folds: EntityTable<Fold, 'id'>;
+  lessons: EntityTable<Lesson, 'id'>;
+  lessonWork: EntityTable<LessonWork, 'id'>;
 };
 
 export function openDb(name = 'chess-prep'): ChessDB {
@@ -217,6 +220,9 @@ export function openDb(name = 'chess-prep'): ChessDB {
   db.version(19).stores({ keptLines: 'key, at' });
   // Positions whose board corner you folded, to come back to (Home lists them; synced).
   db.version(20).stores({ folds: 'id' });
+  // Watch and solve: the videos to solve along with (their positions by the second), and what you've done with each: apart,
+  // so where you left off, saved often, doesn't send a video's positions again.
+  db.version(21).stores({ lessons: 'id', lessonWork: 'id' });
   trackChanges(db);
   return db;
 }

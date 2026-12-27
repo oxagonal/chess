@@ -53,7 +53,7 @@ function fenOf(squares: ({ color: Color; role: Role } | undefined)[], turn: Colo
 }
 
 /** A board to set a position up on: pick a piece (or the eraser), then tap squares. */
-function SetupBoard({ fen, onChange, orientation }: { fen: string; onChange: (fen: string) => void; orientation: Color }) {
+export function SetupBoard({ fen, onChange, orientation }: { fen: string; onChange: (fen: string) => void; orientation: Color }) {
   const [tool, setTool] = useState<Tool>({ color: 'white', role: 'pawn' });
   const squares = useMemo(() => squaresOf(fen), [fen]);
   const turn: Color = fen.split(' ')[1] === 'b' ? 'black' : 'white';

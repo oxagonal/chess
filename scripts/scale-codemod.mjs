@@ -3,7 +3,7 @@
 // (halfway, a size goes up: 12.5px becomes 13px; spacing and radii go to the coarser grid: 14px becomes 16, 18px 16).
 // Run it again any time: on-scale CSS comes out unchanged.
 //
-//   node scripts/scale-codemod.mjs           rewrite src/styles.css and src/components/PositionVideos.css
+//   node scripts/scale-codemod.mjs           rewrite src/styles.css and the pages' own files (FILES)
 //   node scripts/scale-codemod.mjs --dry     print what would change, change nothing
 //
 // The opening builder's controls are left alone (BUILDER in style-scales.mjs): the owner asked for them to stay
@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { FONT_SIZES, RADII, SPACES, declarations, frozen, parts, scaleBlock, scaleBlockIn, snap } from './style-scales.mjs';
 
-export const FILES = ['../src/styles.css', '../src/look.css', '../src/components/PositionVideos.css'].map((f) => new URL(f, import.meta.url));
+export const FILES = ['../src/styles.css', '../src/look.css', '../src/components/PositionVideos.css', '../src/pages/Watch.css'].map((f) => new URL(f, import.meta.url));
 
 // Weights halfway between two roles go by what the text is. 600 and 700 are headings, names and moves (650) unless
 // listed here; small labels get their own.

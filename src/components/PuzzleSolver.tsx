@@ -19,6 +19,7 @@ import { tokenizeMoveText } from '../lib/pgn';
 import { clock as fmtClock } from '../lib/quickReview';
 import { firstMoveVerdict, MISS_REASONS, type MissReason } from '../lib/tacticCards';
 import { shownPunishment } from '../lib/lineGain';
+import type { Chess } from 'chessops/chess';
 import { parseSquare } from 'chessops/util';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { onControl, typingIn } from '../lib/typing';
@@ -99,8 +100,12 @@ function HowToLine({ side, lead, below }: { side: string; lead?: ReactNode; belo
   );
 }
 
-/** The puzzle's game as a tree, up to the opponent's move that sets it up. */
-function buildTree(p: LichessPuzzle) {
+/** The puzzle's game as a tree, up to the opponent's move that sets it up; or just the position it starts from (`from`). */
+function buildTree(p: LichessPuzzle, from?: Chess) {
+  if (from) {
+    const tree = new MoveTree(from, from.turn === 'white' ? 0 : 1);
+    return { tree, startId: tree.root, beforeId: tree.root, you: from.turn };
+  }
   const tree = new MoveTree();
   let id = tree.root;
   for (const san of tokenizeMoveText(p.game.pgn).slice(0, p.puzzle.initialPly + 1)) {
@@ -163,6 +168,9 @@ export function PuzzleSolver({
   saved,
   onKeep,
   kicker,
+  from,
+  answer,
+  about,
 }: {
   puzzle: LichessPuzzle;
   mode: 'write' | 'play';
@@ -214,16 +222,25 @@ export function PuzzleSolver({
   onKeep?: (s: SolverSnapshot) => void;
   /** Over what to do: where the puzzle is from (one you missed, your game), or a run's level. */
   kicker?: ReactNode;
+  /** The position it starts from, when it's a position and not a game's (one from a video). The same object while it's open. */
+  from?: Chess;
+  /** The solution, when it's worked out while you solve (with `from`): null until it's there. Your line waits for it. */
+  answer?: readonly string[] | null;
+  /** The small print under it, for a position that isn't a puzzle or a game's: where it's from and how it's judged. */
+  about?: ReactNode;
 }) {
   // (What it was opened with: later snapshots are only for keeping.)
   const [restored] = useState(() => saved);
   const built = useMemo(() => {
-    const b = buildTree(puzzle);
+    const b = buildTree(puzzle, from);
     if (restored) restoreTree(b.tree, restored.tree);
     return b;
-  }, [puzzle, restored]);
+  }, [puzzle, restored, from]);
   const { tree, startId, you } = built;
-  const solution = puzzle.puzzle.solution;
+  const solution = answer ?? puzzle.puzzle.solution;
+  /** Still being worked out: what you asked for meanwhile (your line checked, the solution) comes when it's there. */
+  const pending = answer === null;
+  const [waiting, setWaiting] = useState<{ picks?: Picks }>();
   /** Every line your answer is checked against: the solution, and a game's position's other replies you must have seen. */
   const lines: readonly (readonly string[])[] = variations?.length ? [solution, ...variations] : [solution];
   const [version, setVersion] = useState(0);
@@ -359,9 +376,10 @@ export function PuzzleSolver({
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startId, mode, you, phone]);
+  const solutionDone = <>✓ That's the solution.{about ? null : ' It comes back tomorrow, to solve again from scratch.'}</>;
   /** What to say on a puzzle picked up again after it was done. */
   function doneFeedback(): Feedback {
-    if (restored?.relearned) return { kind: 'good', text: <>✓ That's the solution. It comes back tomorrow, to solve again from scratch.</> };
+    if (restored?.relearned) return { kind: 'good', text: solutionDone };
     if (restored?.won) return { kind: 'good', text: restored.soft ? '✓ Solved (a soft pass).' : '✓ Solved.' };
     return { kind: 'hint', text: phone ? 'Missed. The solution is in green.' : 'Missed. The solution is in green — step through it, try other moves, ask Stockfish.' };
   }
@@ -496,7 +514,7 @@ export function PuzzleSolver({
       </>
     ) : (
       <>
-        ✗ {yours} {miss}{numbers(mine.san, verdict)}.
+        ✗ {yours} {miss}{verdict?.why ? `: ${verdict.why}` : numbers(mine.san, verdict)}.
       </>
     );
     setWrong(mineId);
@@ -566,6 +584,7 @@ export function PuzzleSolver({
     return verdict;
   };
   const grade = async (picks: Picks) => {
+    if (pending) return wait({ picks });
     // (Counted toward keeping the how-to short for good.)
     const done = settings.writeLinesDone ?? 0;
     if (done < WRITE_HOW_TO_UNTIL) void updateSettings({ writeLinesDone: done + 1 });
@@ -617,7 +636,7 @@ export function PuzzleSolver({
       text: (
         <>
           ✗ {where} the solution is <b>{exp?.san}</b>
-          {exp && wrongChild && judged?.mine && judged.ref ? ` (${wrongChild.san} ${formatEvalShort(judged.mine)}, ${exp.san} ${formatEvalShort(judged.ref)})` : ''}.
+          {exp && wrongChild && judged?.mine && judged.ref ? ` (${wrongChild.san} ${formatEvalShort(judged.mine)}, ${exp.san} ${formatEvalShort(judged.ref)})` : judged?.why && wrongChild ? ` (after ${wrongChild.san}, ${judged.why})` : ''}.
           {passedOver && wrongChild ? <> You'd written it too, but your answer was {wrongChild.san}.</> : null}
         </>
       ),
@@ -737,7 +756,7 @@ export function PuzzleSolver({
         text: (
           <>
             ✗ Here the solution is <b>{exp?.san}</b>
-            {exp && mine && judged?.mine && judged.ref ? ` (${mine.san} ${formatEvalShort(judged.mine)}, ${exp.san} ${formatEvalShort(judged.ref)})` : ''} — that reply needed answering.
+            {exp && mine && judged?.mine && judged.ref ? ` (${mine.san} ${formatEvalShort(judged.mine)}, ${exp.san} ${formatEvalShort(judged.ref)})` : judged?.why && mine ? ` (after ${mine.san}, ${judged.why})` : ''} — that reply needed answering.
           </>
         ),
       });
@@ -878,11 +897,26 @@ export function PuzzleSolver({
   };
   const giveUp = () => {
     setConfirmGiveUp(false);
+    if (pending) return wait({});
     addSolution();
     setFeedback({ kind: 'hint', text: phone ? 'The solution is in green.' : 'The solution is in green — step through it, try other moves, ask Stockfish.' });
     setCursor(startId);
     finish(false);
   };
+
+  const wait = (what: { picks?: Picks }) => {
+    setWaiting(what);
+    setChecking(true);
+    setFeedback({ kind: 'info', text: <>Stockfish is still working this position out…</> });
+  };
+  useEffect(() => {
+    if (pending || !waiting) return;
+    setWaiting(undefined);
+    setChecking(false);
+    if (waiting.picks) void grade(waiting.picks);
+    else giveUp();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pending, waiting]);
 
   /* ---- playing it out (play mode) ---- */
   const playMove = async (uci: string) => {
@@ -981,7 +1015,7 @@ export function PuzzleSolver({
         return;
       }
       setRelearn('done');
-      setFeedback({ kind: 'good', text: <>✓ That's the solution. It comes back tomorrow, to solve again from scratch.</> });
+      setFeedback({ kind: 'good', text: solutionDone });
       return;
     }
     setFeedback({ kind: 'good', text: '✓ Right — on.' });
@@ -1101,7 +1135,7 @@ export function PuzzleSolver({
         <span className={`strip-dot ${c}`} />
         <span className="strip-name keep-case">
           {pl?.title && <span className="title-badge">{pl.title}</span>}
-          {pl?.name ?? (c === you ? 'White' : 'Black')}
+          {pl?.name ?? (c === 'white' ? 'White' : 'Black')}
         </span>
         {pl?.rating && !settings.hideRatings && <span className="muted small">{pl.rating}</span>}
         {c === (orientation ?? you) && <span className="badge">you</span>}
@@ -1280,7 +1314,7 @@ export function PuzzleSolver({
       : showMoveBtn
       ? { id: 'show', label: 'Show the move: an arrow for the solution’s move here', short: 'Show move', icon: BAR_ICONS.hint, onClick: () => setHint(relearnLine[node.ply - tree.get(startId).ply]) }
       : !relearning && !!nextBtn
-      ? { id: 'next', label: locked ? 'Replay the solution first' : nextLabel.replace(/\s*[→▸]$/, ''), short: /^next/i.test(nextLabel) ? 'Next' : /^done/i.test(nextLabel) ? 'Done' : /tactic/i.test(nextLabel) ? 'Their tactic' : 'Finish', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: onNext }
+      ? { id: 'next', label: locked ? 'Replay the solution first' : nextLabel.replace(/\s*[→▸]$/, ''), short: /^next/i.test(nextLabel) ? 'Next' : /^done/i.test(nextLabel) ? 'Done' : /tactic/i.test(nextLabel) ? 'Their tactic' : /question/i.test(nextLabel) ? 'Questions' : /video/i.test(nextLabel) ? 'The video' : 'Finish', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: onNext }
       : undefined,
     // (Once it's over these two keep their places, grayed out: the strip beside them doesn't move at the verdict.)
     mode === 'write' && { id: 'takeback', label: 'Take back this move and what follows (Backspace)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: !takeBack || !hasMine || checking, onClick: () => nav.current.takeBack() },
@@ -1512,7 +1546,7 @@ export function PuzzleSolver({
           (giveUpConfirm || pickAnswer || (
             <BoardBar
               layout={layout}
-              steps={{ first: () => go(tree.root), back, forward, last: () => stripLine.length && go(stripLine[stripLine.length - 1].id), canBack: !!node.parent, canForward: tree.children(cursor).length > 0, firstTitle: 'Start of the game' }}
+              steps={{ first: () => go(tree.root), back, forward, last: () => stripLine.length && go(stripLine[stripLine.length - 1].id), canBack: !!node.parent, canForward: tree.children(cursor).length > 0, firstTitle: from ? 'The position' : 'Start of the game' }}
               actions={list}
             />
           ))}
@@ -1546,13 +1580,13 @@ export function PuzzleSolver({
               last={() => stripLine.length && go(stripLine[stripLine.length - 1].id)}
               atStart={!node.parent}
               atEnd={!tree.children(cursor).length}
-              firstTitle="Start of the game"
+              firstTitle={from ? 'The position' : 'Start of the game'}
               lastTitle="End of the line"
             />
           }
         >
-          <button className="small bp-text" onClick={() => go(startId)} disabled={cursor === startId} title="The puzzle's position">
-            Puzzle
+          <button className="small bp-text" onClick={() => go(startId)} disabled={cursor === startId} title={from ? 'The position to solve' : "The puzzle's position"}>
+            {from ? 'Position' : 'Puzzle'}
           </button>
         </BoardControls>
         {/* The frame's feedback sheet: what to do and how it went, the buttons of the moment right under it, the main one
@@ -1586,7 +1620,8 @@ export function PuzzleSolver({
               {doneDetails}
               {missReview}
               <p className="muted small puzzle-note" style={{ margin: 0 }}>
-                {theirs
+                {about ??
+                  (theirs
                   ? 'What they had after your move in the game. It isn’t scored: the better move you found is what counts.'
                   : review && judgeAlt
                   ? 'A position from one of your games (not rated): your move, as it was. Any move that holds counts, not just Stockfish’s; Stockfish judges it. Get it right twice in a row in time and it’s retired.'
@@ -1594,7 +1629,7 @@ export function PuzzleSolver({
                   ? 'A puzzle you missed before, to solve again cold: it stays here (not rated). Solved twice in a row within your time, it’s done.'
                   : report
                   ? 'Counted toward your Lichess puzzle rating — the first time you play a puzzle, as on Lichess.'
-                  : 'Kept here only (with the time it took) — your Lichess rating isn’t touched.'}
+                  : 'Kept here only (with the time it took) — your Lichess rating isn’t touched.')}
               </p>
             </>
           }

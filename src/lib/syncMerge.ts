@@ -21,7 +21,7 @@ import { isStructureChapter, ownGameIds } from './structurePractice';
  * every sync read them all, and phones crashed. Each device downloads its own from Lichess and
  * Chess.com; what it has downloaded (Player.covered) stays on the device too (services/cloudSync).
  */
-export const SYNC_TABLES = ['repertoires', 'moves', 'cards', 'reviewLog', 'games', 'coverage', 'kv', 'players', 'collections', 'puzzleLog', 'activity', 'tacticCards', 'endgames', 'nicknames', 'modelGames', 'structureNotes', 'videoTags', 'endgameTries', 'testCards', 'folds'] as const;
+export const SYNC_TABLES = ['repertoires', 'moves', 'cards', 'reviewLog', 'games', 'coverage', 'kv', 'players', 'collections', 'puzzleLog', 'activity', 'tacticCards', 'endgames', 'nicknames', 'modelGames', 'structureNotes', 'videoTags', 'endgameTries', 'testCards', 'folds', 'lessons', 'lessonWork'] as const;
 export type SyncTable = (typeof SYNC_TABLES)[number];
 
 export type Row = Record<string, any>;
@@ -108,6 +108,10 @@ export function rowVersion(table: SyncTable, row: Row): number {
       return row.updatedAt ?? row.createdAt ?? 0;
     case 'endgameTries':
       return row.at ?? 0;
+    case 'lessons':
+      return (row.read ?? 0) * 1000;
+    case 'lessonWork':
+      return row.watchedAt ?? 0;
     default:
       return 0;
   }

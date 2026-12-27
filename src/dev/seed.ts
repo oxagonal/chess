@@ -24,6 +24,7 @@ import { setNickname } from '../db/nicknames';
 import { keyOf, playUci } from '../lib/chess';
 import { afterMove, gameFoldId, linesFoldId } from '../lib/folds';
 import { gameDrillId, newProgress } from '../lib/endgame';
+import { stopId, tryDrill } from '../lib/lessons';
 import { modelGameId } from '../lib/modelGames';
 import { structureModelGame } from '../lib/structurePractice';
 import { gameStructures } from '../lib/structureKey';
@@ -190,6 +191,24 @@ export async function seedSample(): Promise<Seeded> {
     createdAt: now - 5 * DAY,
   };
   await db.modelGames.bulkPut([played, chapterGame]);
+
+  // Watch and solve: the first episode half watched, its third position missed once (src/dev/lessons.ts).
+  const [video, missed] = ['lesson00001', '7K/8/k1P5/7p/8/8/8/8 w - -'];
+  const drillId = tryDrill(video, { id: stopId(missed), key: missed });
+  await db.lessonWork.put({ id: video, at: 250, watchedAt: now - DAY });
+  await db.endgameTries.put({
+    id: `${drillId}|${now - DAY}`,
+    drillId,
+    title: 'Endgames from zero 1: the king leads the pawn · 4:45',
+    fen: `${missed} 0 1`,
+    you: 'white',
+    goal: 'draw',
+    moves: ['c6c7'],
+    analysis: ['c6c7'],
+    at: now - DAY,
+    result: 'slipped',
+    marks: { 0: { judgement: 'mistake', loss: 50, best: 'h8g7', had: 'draw', left: 'loss' } },
+  });
 
   const mid = games[0].game;
   return {

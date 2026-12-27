@@ -39,6 +39,8 @@ src/
     videoList.ts    your video list: a video's positions, packed small, and looking a position up (below)
     videoMatch.ts   which videos' titles are about a line: opening names, moves, pawn structure
     videoTags.ts    positions tagged by hand in videos (earlier versions), and finding them
+    lessons.ts      Watch and solve: where a video stops for you to solve, your changes to that, how each went
+    lessonAnswer.ts Stockfish's lines put right by the tablebase, for a position's solution
   db/             Dexie (IndexedDB) schema, settings, repertoire mutations, change stamps for sync; live.ts:
                   the reads everything on screen shares (chapters, moves, cards, settings…), read once
   services/       network + persistence glue: explorer cache, game sync, coverage runner, backup,
@@ -215,7 +217,7 @@ server or in the phone check. `src/dev/` has stand-ins for it and a sample profi
   switches the stand-ins on); seeding again changes nothing.
 
 - `videos.ts` is the program on your computer that keeps the video list, made up: 40 videos that play the sample openings,
-  with drawn pictures. The sample profile is connected to it, so the Videos pane fills when it's opened. (Open the dev server
+  with drawn pictures, and a series to solve along with (`lessons.ts`). The sample profile is connected to it, so the Videos pane fills when it's opened. (Open the dev server
   at `localhost`: at `127.0.0.1` it shares its name with the program.)
 
 Not faked: the Worker's `/api` routes (sync, the stop watcher: the dev server answers them with its page, which the app
@@ -338,6 +340,26 @@ of the training data or in backups) and brings them up to date when the Videos p
   videos go into the last pack, so a night's videos change one pack and a phone downloads only that. Thumbnails come down
   a pack at a time, when one of them is shown. Two computers that both added videos: the second save is refused, takes in the
   other's and goes again. The same videos always pack to the same bytes, so devices agree on the hashes.
+
+### Watch and solve
+
+`src/pages/Watch.tsx` plays a series in YouTube's embedded player (`src/services/ytPlayer.ts`, the IFrame Player API: no
+key, nothing downloaded; the player is never covered or changed, and while you solve the page with it only waits, paused).
+`GET /v1/series` on the program on your computer says which playlists to solve along with and what's been read, and
+`/v1/lesson/<id>` gives a video's positions by the second and the seconds at which the speaker asks for a solution; an older
+program answers 404, and the page says so. `src/lib/lessons.ts` turns that into stops. A stop's id is its position's (a hash of
+the pieces), so your changes and tries still belong to it when a video is read again with times a little off.
+
+A video's positions (`lessons`) and what you've done with it (`lessonWork`: where you left off, stops moved, added or
+taken out, whose move it is, notes) are two tables, so a place saved every 15 seconds of playing (quietly, without a sync)
+doesn't send the positions again. Tries are endgame tries (`endgameTries`, drill id `v:<video>:<stop>:<side>`), so the
+endgames' *Your tries* and four questions work on them as they are.
+
+`src/services/lessons.ts` works a position out in the background while the video plays (`answerFor`): Stockfish at depth 22
+with the tablebase's word on each move's result (`lib/lessonAnswer.ts`), then the critical variations as for a game's card
+(`lib/solutionTree.ts`). `PuzzleSolver` takes the position itself (`from`) and an `answer` that may still be on its way.
+In the dev server the series is made up (`src/dev/lessons.ts`) and a stand-in takes the player's place (`src/dev/player.ts`,
+`window.fakePlayer.rate` to run it faster): YouTube itself is never asked.
 
 The data pipelines for the explorer sites are described in `gamesdb/` (`SPEC.md`, `LICHESS.md`, `POSITIONS.md`).
 

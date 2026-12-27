@@ -244,7 +244,7 @@ function aheadLines(key: string): EngineLine[] | undefined {
 }
 
 /**
- * A move judged: whether it holds, the evaluations it went by (White's view: yours, and the one it's compared with,
+ * A move judged: whether it holds (`why` not, where it can be said in words: "a win became a draw"), the evaluations it went by (White's view: yours, and the one it's compared with,
  * `refMove`'s, or best play's when that's not said), and its line when the search had it (from your move on).
  */
 export interface MoveJudged {
@@ -253,6 +253,7 @@ export interface MoveJudged {
   ref?: Score;
   refMove?: string;
   line?: string[];
+  why?: string;
 }
 
 /** holdsUp, with the evaluations it went by (White's view): your move's, and the one it's compared with; and your move's line. */

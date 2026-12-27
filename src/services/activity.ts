@@ -44,6 +44,11 @@ export class ActivityClock {
 
   constructor(private readonly spec: ActivitySpec) {}
 
+  /** Still at it, with no key or mouse to show for it: a video is playing. */
+  busy() {
+    this.lastInput = Date.now();
+  }
+
   /** Called with the time so far at every tick; returns the unsubscribe. */
   subscribe(fn: (ms: number) => void): () => void {
     this.listeners.add(fn);

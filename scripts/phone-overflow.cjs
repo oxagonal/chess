@@ -19,7 +19,7 @@
 const { chromium, devices } = require('playwright');
 const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173';
 const extra = process.argv.slice(process.argv[2]?.startsWith('http') ? 3 : 2);
-const ROUTES = ['', 'study', 'repertoire', 'linesmap', 'outofbook', 'positional', 'endgames', 'puzzles', 'games', 'mistakes', 'plan', 'settings', ...extra];
+const ROUTES = ['', 'study', 'repertoire', 'linesmap', 'outofbook', 'positional', 'endgames', 'watch', 'puzzles', 'games', 'mistakes', 'plan', 'settings', ...extra];
 /** SHOTS=<folder>: a screenshot of each page and view there too. */
 const SHOTS = process.env.SHOTS;
 /** ONLY=<regex>: just the views with data whose name matches (while fixing one); none matching is a failure. */
@@ -154,6 +154,14 @@ function views(s) {
     { name: 'review at 7 pieces or fewer: Tablebase', go: game(s.review.seven), tab: 3, label: 'Tablebase', expect: '.ps-tab:not([hidden]) .tb-row' },
     { name: 'review at 7 pieces or fewer: Moves', tab: 'Moves', expect: '.ps-tab:not([hidden]) *' },
     { name: "endgame from a game: what's the result?", go: `endgames?drill=${enc(s.drill)}`, expect: '.eg-ask .eg-choice' },
+    // (Watch and solve, its made-up series: src/dev/lessons.ts. A stop's id comes from its position.)
+    { name: 'a video to solve along with', go: 'watch?v=lesson00001', expect: '.wa-list li' },
+    { name: 'a position’s ⋯ in it', click: '.wa-list button[aria-label^="More for"] >> nth=2', expect: '.wa-list button:text-is("Watch from there")' },
+    { name: 'a position set up by hand', go: 'watch?v=lesson00002', click: 'button:text-is("Set one up by hand")', expect: '.wa-setup' },
+    { name: 'a position to solve: whose move is it?', go: 'watch?v=lesson00001&solve=19y5nql', expect: '.fs-sheet button:text-is("Black")' },
+    { name: 'a position to solve', go: 'watch?v=lesson00001&solve=16qnjah', expect: '.fs-sheet' },
+    { name: 'a position’s tries, with the four questions', go: 'watch?v=lesson00001&tries=ppufns', expect: '.endgame-review .whys' },
+    { name: 'a video of your own', go: 'watch?v=abcdefghijk', expect: '.watch .ytp' },
     // (Typing with a board on the page: the box with its question over the board, both above the keyboard.)
     { name: 'typing the takeaways of a game', typing: true, go: game(s.review.opening), tab: 'Review', click: '.takeaways-text', expect: '[data-typing-part=board]' },
     { name: 'typing an idea of a model game', typing: true, go: `model/${enc(s.modelGames.chapter)}/notes`, click: '.mg-ideas-fields textarea', expect: '[data-typing-part=board]' },

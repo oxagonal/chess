@@ -9,6 +9,7 @@
  * the browser's database with the sample profile (src/dev/seed.ts), and turns the stand-ins on.
  */
 import { FAKED_HOSTS } from './hosts';
+import { fakePlayerApi } from './player';
 
 const KEY = 'tabiya:fake-network';
 const params = new URLSearchParams(location.search);
@@ -32,6 +33,8 @@ if (localStorage.getItem(KEY) === '1') {
     }
     return real(input, init);
   };
+  // YouTube's player too (src/dev/player.ts): Watch and solve asks for window.YT before it loads YouTube's.
+  fakePlayerApi();
   console.info('[dev] Stand-ins on for', [...FAKED_HOSTS].join(', '), '(src/dev/answers.ts). ?fake=0 turns them off.');
 }
 

@@ -8,7 +8,7 @@
  * and says what the last move did; Stockfish shows lines to see the idea. One line of "Show me how"
  * says what wins, not why the other moves don't: this is for that.
  */
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { DockviewApi } from 'dockview-react';
 import type { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
@@ -81,9 +81,10 @@ export function EndgameAnalysis({
   tryFrom?: { goal: 'win' | 'draw'; onTry: (moves: string[]) => void };
   /**
    * The drill's tries (the Review tab): the one just made opened first, and the board opening on that
-   * tab when `open`. The lines you try here are kept with that try.
+   * tab when `open` (`front`: on a computer too, in front of the tablebase). The lines you try here are kept with that
+   * try. `finish`: said at its last mistake, when there's somewhere to go on to.
    */
-  review?: { drillId: string; tryId?: string; open?: boolean };
+  review?: { drillId: string; tryId?: string; open?: boolean; front?: boolean; finish?: (close: () => void) => ReactNode };
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
   // The buttons around the board (Settings → Board): the strip under an iPad's board in the compact layout.
@@ -246,7 +247,7 @@ export function EndgameAnalysis({
   // (The positions on the way here, for what people play.)
   const pathHere = [tree.get(tree.root)!, ...tree.path(cursor)].slice(0, -1).slice(-7).map((n) => n.key);
   const engine = <EnginePanel fenKey={node.key} path={pathHere} ply={ply} onPlay={(san) => playSans([san])} onJump={playSans} orientation={orientation} />;
-  const reviewPanel = review && <EndgameReview drillId={review.drillId} current={review.tryId} startPly={startPly} orientation={orientation} stepped={phone} onShow={showLine} />;
+  const reviewPanel = review && <EndgameReview drillId={review.drillId} current={review.tryId} startPly={startPly} orientation={orientation} stepped={phone} onShow={showLine} finish={review.finish?.(close)} />;
 
   // Phones: the board stays on screen with Stockfish above it; the tablebase and the moves are tabs
   // under it. The line is the builder's move strip (the moves to here, then the line on from here), with
@@ -287,7 +288,7 @@ export function EndgameAnalysis({
               last={toEnd}
               atStart={cursor === tree.root}
               atEnd={!node.children.length}
-              firstTitle="The drill's position (Home)"
+              firstTitle={review?.front ? 'The position (Home)' : "The drill's position (Home)"}
             />
           )
         }
@@ -344,8 +345,8 @@ export function EndgameAnalysis({
           layout !== 'compact' && (
             <BoardBar
               layout={layout}
-              steps={{ first: () => setCursor(tree.root), back, forward, last: toEnd, canBack: cursor !== tree.root, canForward: !!node.children.length, firstTitle: "The drill's position" }}
-              actions={[tryAction, { id: 'close', label: backLabel, short: backLabel === 'Try again' ? backLabel : 'The drill', icon: BAR_ICONS.back, side: true, onClick: close }]}
+              steps={{ first: () => setCursor(tree.root), back, forward, last: toEnd, canBack: cursor !== tree.root, canForward: !!node.children.length, firstTitle: review?.front ? 'The position' : "The drill's position" }}
+              actions={[tryAction, { id: 'close', label: backLabel, short: backLabel === 'Try again' || review?.front ? backLabel : 'The drill', icon: BAR_ICONS.back, side: true, onClick: close }]}
               menu={<PositionMenuItems pos={node.pos} ply={ply} orientation={orientation} />}
             />
           )
@@ -380,7 +381,7 @@ export function EndgameAnalysis({
       {head}
       <div className="studio-wrap">
         <Suspense fallback={<div className="muted small">Loading the studio…</div>}>
-          <Studio storageKey="endgame-studio-v2" panels={panels} defaultLayout={(api, narrow) => defaultLayout(api, narrow, !!reviewPanel)} resetSignal={layoutVersion} />
+          <Studio storageKey="endgame-studio-v2" panels={panels} defaultLayout={(api, narrow) => defaultLayout(api, narrow, !!reviewPanel)} resetSignal={layoutVersion} front={review?.front ? 'review' : undefined} />
         </Suspense>
       </div>
     </div>

@@ -1,11 +1,13 @@
 /**
  * The program that keeps your video list, made up (dev server only): it answers at the same address with 40 videos that
- * play the sample openings, a few games each, and a drawn picture of each one's board. Titles and channels are invented.
+ * play the sample openings, a few games each, and a drawn picture of each one's board, and with an endgame series to solve
+ * along with (src/dev/lessons.ts). Titles and channels are invented.
  */
 import { makeBoardFen } from 'chessops/fen';
 import type { Position } from 'chessops/chess';
-import { keyOf, moveNumberPrefix } from '../lib/chess';
+import { keyOf, moveNumberPrefix, playSan, posFromFen } from '../lib/chess';
 import type { ProgramVideo } from '../lib/videoList';
+import { lessonOf, made as series } from './lessons';
 import { OPENINGS, positionsOf, REPERTOIRE_LINES, rng } from './fixtures';
 
 const CHANNELS = ['Sample Chess Channel', 'Example Chess Coach', 'A Made-up Club'];
@@ -82,7 +84,35 @@ async function picture(pos: Position): Promise<Blob> {
   return c.convertToBlob({ type: 'image/jpeg', quality: 0.8 });
 }
 
+/** A made-up lesson as the program sends it: each change of the board, and when they asked for a solution. */
+function lessonAnswer(id: string) {
+  const l = lessonOf(id);
+  if (!l || l.state !== 'read') return undefined;
+  const steps: [number, string, string][] = [];
+  for (const { at, fen, asked, line, every = 9 } of l.parts) {
+    const [board, turn] = fen.split(' ');
+    steps.push([at, `${board} ${turn} - -`, 'position']);
+    let pos = posFromFen(`${board} ${turn === '?' ? 'w' : turn} - -`)!;
+    let sec = at + (asked ?? 0) + 45;
+    line.split(' ').forEach((san, i) => {
+      const r = playSan(pos, san)!;
+      pos = r.pos;
+      steps.push([sec, keyOf(pos), `${moveNumberPrefix(i + (turn === 'b' ? 1 : 0), true)}${r.san}`]);
+      sec += every;
+    });
+    steps.push([sec + 5, '', '']);
+  }
+  return { id, title: l.title, channel: 'Example Chess Coach', seconds: l.seconds, read: LESSONS_READ, steps, cues: l.silent ? null : l.parts.flatMap((p) => (p.asked ? [p.at + p.asked] : [])) };
+}
+const LESSONS_READ = 1_790_000_000;
+
 export async function videoProgram(url: URL): Promise<Response> {
+  if (url.pathname === '/v1/series')
+    return Response.json({ series: series.map((s) => ({ id: s.id, name: s.name, videos: s.videos.map(({ id, title, seconds, state }) => ({ id, title, seconds, state, read: state === 'read' ? LESSONS_READ : null })) })) });
+  if (url.pathname.startsWith('/v1/lesson/')) {
+    const lesson = lessonAnswer(decodeURIComponent(url.pathname.split('/').pop()!));
+    return lesson ? Response.json(lesson) : new Response('', { status: 404 });
+  }
   const { videos: list, boards } = videos();
   if (url.pathname === '/v1/list') return Response.json({ format: 1, videos: list.length, last: list[list.length - 1].read });
   if (url.pathname === '/v1/videos') {

@@ -261,6 +261,13 @@ export function EndgamesPage({ route }: PageProps) {
           <Stat value={String(fromGames.length)} label="from your games" />
         </div>
       </div>
+      <a className="panel eg-watch" href={href('watch')}>
+        <span className="col">
+          <b>Watch and solve</b>
+          <span className="muted small">An endgame series, with the video stopping at each position for you to solve first</span>
+        </span>
+        <span aria-hidden>›</span>
+      </a>
       {coreDone && (
         <div className="note small">
           <b>Core done.</b> You know the positions you can’t play without; from here they only come back now and then (the gaps grow to a year). Put
