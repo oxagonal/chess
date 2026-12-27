@@ -94,7 +94,11 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   that isn't known), the wide ones underneath. In lists, your move's name is amber and theirs light blue. Green and red on a board stay verdicts: the best move, the right answer, a mistake.
 - **Arrows the app draws** have Lichess's shape (sharp, with square barbs) and a short fade where they start: clear in the
   middle of the piece, so it stays easy to see, and in full by the edge of its square. They're about half see-through, so
-  where two lie on each other (e6 and e5, Be3 and Bf4) both shapes show. Arrows you draw yourself are Lichess's own.
+  where two lie on each other (e6 and e5, Be3 and Bf4) both shapes show.
+- **What you draw yourself** (a right-click drag, or two fingers on a phone) has the same shape in purple: arrows, the
+  circle on one square, and the circle on a square you point at in a note. Purple is the study color, a step deeper on the
+  board, so it stands apart from the blue for colorblind readers too. On a computer, Shift, Alt or both still draw in
+  red, blue or yellow.
 - **The last move**'s two squares are in the color of whoever moved, softer than the arrows: paler where the piece left,
   richer where it landed. Your side is the one at the bottom, and stays yours when you flip the board. A picked-up piece's
   square is its side's color too.

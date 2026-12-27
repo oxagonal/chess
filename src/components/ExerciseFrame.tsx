@@ -349,7 +349,8 @@ export type SheetKind = 'info' | 'good' | 'bad' | 'hint' | '';
 /**
  * Under the board: what to do now, right or wrong and why (`say`, in the kind's color), what else the screen keeps
  * with it (`children`: your line, the reasons, a note), and the main button of the moment (`main`) at the foot,
- * where it always is. `bodyClass`: the screen's own box for what scrolls (its children keep their styles).
+ * where it always is. `more`: the rest, under the button, on a computer: however much there is, the button stays put.
+ * `bodyClass`: the screen's own box for what scrolls (its children keep their styles).
  */
 export function FeedbackSheet({
   kind = 'info',
@@ -357,6 +358,7 @@ export function FeedbackSheet({
   say,
   children,
   main,
+  more,
   className = '',
   bodyClass = '',
   bodyRef,
@@ -366,6 +368,7 @@ export function FeedbackSheet({
   say?: ReactNode;
   children?: ReactNode;
   main?: ReactNode;
+  more?: ReactNode;
   className?: string;
   bodyClass?: string;
   bodyRef?: RefObject<HTMLDivElement | null>;
@@ -382,6 +385,7 @@ export function FeedbackSheet({
         {children}
       </div>
       {main && <div className="fs-main">{main}</div>}
+      {more && <div className="fs-more">{more}</div>}
     </section>
   );
 }

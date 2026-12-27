@@ -8,11 +8,13 @@ import { liveQuery } from 'dexie';
 import { fenOf, isPromotion, legalDests, playUci, uciSquares, type Color } from '../lib/chess';
 import { DEFAULT_SETTINGS, getSettings } from '../db/settings';
 import { arrowSvg, squaresAway, type ArrowLook } from '../lib/arrowShape';
+import { sideArrow } from '../lib/lineTrail';
 import { addBoard, closePeek, onPeek, peekOn } from '../lib/boardPeek';
 import { kindOfSan, soundBetween, soundKey } from '../lib/moveSound';
 import { onPointedSquare, pointedSquare } from '../lib/pointedSquare';
 import { loadSounds, playSound, steppedNow } from '../services/boardSound';
 import { bindTwoFingerDrawing } from './twoFingerDraw';
+import { DRAWN_BRUSH, dressDrawings, drawnBrush } from './drawnShapes';
 
 /** The two-finger drawing setting, watched once for every board. */
 let twoFingerDraw = DEFAULT_SETTINGS.twoFingerDraw;
@@ -82,6 +84,8 @@ interface BoardProps {
   onSquareClick?: (square: string) => void;
   /** With onSquareClick: a mouse drag (left or right button, like drawing an arrow) from one square to another. */
   onSquareDrag?: (from: string, to: string) => void;
+  /** How the arrow under such a drag looks (yours, unless said otherwise). */
+  dragPaint?: ArrowPaint;
   /**
    * A promotion to choose on the board itself, in the same column as moving a pawn there brings up:
    * for a board that takes taps (onSquareClick), where the board doesn't make the move itself.
@@ -103,7 +107,7 @@ const LANDS_MS = 150;
 const PROMO_SETTLE_MS = 250;
 
 export function Board(props: BoardProps) {
-  const { orientation, onMove, flash, coordinates = true, onSquareClick, onSquareDrag } = props;
+  const { orientation, onMove, flash, coordinates = true, onSquareClick, onSquareDrag, dragPaint } = props;
   const wrap = useRef<HTMLDivElement>(null);
   // A move pointed at in a note (lib/boardPeek): its position, darkened, without the arrows and marks of the board's own,
   // and taking no moves.
@@ -171,10 +175,11 @@ export function Board(props: BoardProps) {
         },
       },
       draggable: { showGhost: true },
-      drawable: { enabled: true, visible: true },
+      drawable: { enabled: true, visible: true, brushes: { [DRAWN_BRUSH]: drawnBrush } as Partial<DrawBrushes> as DrawBrushes },
       // (---cg-width: the squares' own width, a few pixels short of the box's: chessground rounds it to whole squares.)
       addDimensionsCssVarsTo: wrap.current!,
     });
+    dressDrawings(api.current, arrowId);
     // Skip redraws while the board has no size (e.g. a studio pane being moved): chessground would
     // draw arrows at NaN coordinates. Arrows set meanwhile are applied once it's visible again.
     const ro = new ResizeObserver(() => {
@@ -239,7 +244,7 @@ export function Board(props: BoardProps) {
   // A square pointed at in a note: circled, as a right-click on it would.
   const pointed = useSyncExternalStore(onPointedSquare, pointedSquare);
   // Arrows are compared by content so re-renders with a fresh array don't touch the board.
-  const shapesKey = JSON.stringify([orientation, arrows ?? [], markSquare ?? null, circles ?? [], dragArrow, pointed ?? null]);
+  const shapesKey = JSON.stringify([orientation, arrows ?? [], markSquare ?? null, circles ?? [], dragArrow, dragPaint ?? null, pointed ?? null]);
   useEffect(() => {
     const cg = api.current;
     if (!cg) return;
@@ -247,14 +252,14 @@ export function Board(props: BoardProps) {
       const sq = uciSquares(a.uci);
       return sq ? [{ from: sq[0], to: sq[1], look: a.paint ?? brushLook(cg.state.drawable.brushes, a.brush ?? 'green') }] : [];
     });
+    if (dragArrow) moves.push({ ...dragArrow, look: dragPaint ?? sideArrow(true) });
     const shapes: DrawShape[] = moves.map(({ from, to, look }) => ({
       orig: from as Key,
       customSvg: { html: arrowSvg(...squaresAway(from, to, orientation), look, arrowId, moves.some((m) => m.to === to && m.from !== from)), center: 'orig' },
     }));
     if (markSquare) shapes.push({ orig: markSquare as Key, brush: 'red' });
     for (const c of circles ?? []) shapes.push({ orig: c.square as Key, brush: c.brush ?? 'green' });
-    if (pointed) shapes.push({ orig: pointed as Key, brush: 'green' });
-    if (dragArrow) shapes.push({ orig: dragArrow.from as Key, dest: dragArrow.to as Key, brush: 'paleGreen' });
+    if (pointed) shapes.push({ orig: pointed as Key, brush: DRAWN_BRUSH });
     if (!el.current?.clientWidth) {
       pendingShapes.current = shapes;
       return;

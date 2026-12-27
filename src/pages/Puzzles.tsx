@@ -1229,10 +1229,11 @@ function BlockProgress({
                 ))}
               </span>
             )}
-            {b.attempts.length > 0 && (
+            {/* (From the first puzzle on, so End early beside it doesn't move at the first verdict.) */}
+            {b.size !== 1 && (
               <span className="block-tally" title={`${wins} solved, ${misses} missed`}>
-                <span className="good-text">{wins} ✓</span>
-                {misses > 0 && <span className="bad-text">{misses} ✗</span>}
+                <span className={wins ? 'good-text' : 'muted'}>{wins} ✓</span>
+                <span className={misses ? 'bad-text' : 'muted'}>{misses} ✗</span>
               </span>
             )}
           </>

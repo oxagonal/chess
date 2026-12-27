@@ -608,8 +608,10 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--picked) 7
 .board-wrap.flash-bad { box-shadow: 0 0 0 4px var(--bad), var(--shadow-raised); }
 .board-wrap.flash-hint { box-shadow: 0 0 0 4px var(--warn), var(--shadow-raised); }
 .cg-wrap coords { font-size: var(--fs-10); font-weight: var(--fw-heading); }
-/* The app's own arrows (arrowShape.ts): over the pieces and under one that's moving, like the arrows you draw. */
+/* Every arrow is drawn by arrowShape.ts: over the pieces and under one that's moving. Chessground's own line for an arrow
+   you draw is hidden (drawnShapes.ts draws it instead). */
 .cg-wrap .cg-custom-svgs { z-index: 2; }
+.cg-wrap .cg-shapes line { display: none; }
 /* Each label in its own square's corner, at any board size: chessground moves the ranks up a fixed 20px and the files
    24px across, a whole square off on the small board you type beside. */
 .cg-wrap { container-type: inline-size; }
@@ -969,14 +971,8 @@ button.chip:hover:not(:disabled) { background: var(--gray-40); }
   .pz-mode { padding: var(--sp-12) var(--sp-16); }
 }
 .puzzle-phone { --pp-reserve: 262px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6); container-type: size; }
-/* Once a puzzle is over, Stockfish's row (the studio's) sits above the board: its height (--pp-engine, measured)
-   comes out of the board's allowance, so the board is smaller only where the screen is too short for both. */
-.pp-board { flex: none; align-self: center; width: min(100cqw, calc(min(100cqw, max(160px, 100cqh - var(--pp-reserve) - var(--pp-engine, 0px))) * var(--board-scale, 1))); display: flex; flex-direction: column; gap: var(--sp-4); }
-/* Stockfish's bar on the board's left once a puzzle is over (as in the builder): the board gives up its width,
-   and the bar runs alongside the board itself, between the players' rows. */
-.pp-board-pair { flex: none; display: flex; gap: var(--sp-8); justify-content: center; }
-.puzzle-phone.pp-bar .pp-board { width: min(100cqw - 26px, calc(min(100cqw - 26px, max(160px, 100cqh - var(--pp-reserve) - var(--pp-engine, 0px))) * var(--board-scale, 1))); }
-.pp-evalbar { flex: none; width: 18px; display: flex; flex-direction: column; padding: var(--sp-32) 0; box-sizing: content-box; }
+/* (Nothing here gives up room at the verdict: Stockfish comes up in the sheet, under how it went.) */
+.pp-board { flex: none; align-self: center; width: min(100cqw, calc(min(100cqw, max(160px, 100cqh - var(--pp-reserve))) * var(--board-scale, 1))); display: flex; flex-direction: column; gap: var(--sp-4); }
 .pp-engine { flex: none; }
 .pp-board > .player-strip { min-height: 26px; padding-top: var(--sp-2); padding-bottom: var(--sp-2); font-size: var(--fs-13); }
 .pp-info { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-6); }
@@ -2984,6 +2980,7 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
   .ex-layout > .frame-side > .fs-sheet { position: static; margin-top: 0; flex: 0 1 auto; min-height: 120px; overflow: hidden; }
   .ex-layout > .frame-side > .fs-sheet > .fs-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
   .ex-layout > .frame-side > .fs-sheet > .fs-main { flex: none; }
+  .ex-layout > .frame-side > .fs-sheet > .fs-more { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
   .ex-layout > .frame-side > .bp-controls { width: 100%; align-self: stretch; }
   .puzzle-layout > .puzzle-side > .puzzle-tree { flex: 0 1 auto; min-height: 96px; overflow: hidden; }
   .puzzle-layout > .puzzle-side > .puzzle-tree > .move-tree { flex: 1 1 auto; min-height: 0; max-height: none; }
@@ -2996,6 +2993,7 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
   .ex-layout > .frame-side > .bp-controls { order: -1; }
   /* (Under the board, what you act on comes first: how it went and "Next puzzle", then Stockfish's lines, which
      pushed them off the screen.) */
+  .puzzle-layout > .puzzle-side > .fs-sheet { order: -1; position: static; margin-top: 0; }
   .puzzle-side > :has(.engine-lines) { order: 1; }
   .puzzle-side > .puzzle-note { order: 2; }
 }
@@ -4210,6 +4208,7 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
 .fs-say.hint { background: var(--warn-bg); box-shadow: inset 3px 0 0 var(--warn); }
 .fs-main { flex: none; display: flex; gap: var(--sp-8); align-items: center; flex-wrap: wrap; }
 .fs-main > .spacer { flex: 1; }
+.fs-more { min-width: 0; display: flex; flex-direction: column; gap: var(--sp-8); }
 /* Which of the moves you wrote is your answer: the question in the main button's place, a button per move. */
 .pick-answer { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--sp-8); min-width: 0; }
 .pick-answer-moves { display: flex; flex-wrap: wrap; gap: var(--sp-8); }

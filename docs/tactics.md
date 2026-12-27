@@ -146,17 +146,19 @@ Puzzles, and the mistakes from your games as puzzles.
   (the ✓ at the strip's end still works, plain while the big button shows: one green per step), then *Next puzzle*
   or *Replay the solution*. On a computer the board is as big as the window allows, and beside it come the moves,
   the step buttons under them and the sheet right under those, with Check, Take back and Show solution (then Next
-  or Replay) in its row. The whole
-  how-to is for the first puzzle of a sitting (six hours, kept on the device, so a phone reloading a page it put
+  or Replay) in its row, right under what to do or how it went. The whole
+  how-to (on a computer under the buttons) is for the first puzzle of a sitting (six hours, kept on the device, so a phone reloading a page it put
   away doesn't bring it back mid-block); after that what to do is one line, "White to play · write your whole
   line, then check it", with ⓘ for the rest, and after 20 lines checked (synced) it's always the one line. On a
   computer: Enter checks your line, then goes on to the next puzzle (or Replay the solution); ← → step, Home and
   End go to the puzzle's position (once it's over, the game's start) and your line's end, Backspace takes back a
   move, s asks to show the solution, and ? lists the keys (the page behind takes none while the list is open). After a miss the box
   shows the solution first, then why you missed it (six choices, two rows); the end of a block or a run
-  is [the end of every session](home-and-plan.md), its buttons at the bottom too. Once a puzzle is over, Stockfish's row comes up above the board (the players and
-  the board stay where they were; the box under the board gives up the room, and the board gets smaller only on a
-  screen too short for both). Your games' mistakes work the same way.
+  is [the end of every session](home-and-plan.md), its buttons at the bottom too. **Nothing moves at Check**: the board
+  keeps its place and size, *Next puzzle* or *Replay the solution* is where Check was, and the rest comes in around
+  them. On a phone the sheet has how it went, Stockfish's lines, why you missed it and your line, in that order (Take back and
+  Solution stay by the strip, grayed out); on a computer the reasons and your notes are under the buttons, and Stockfish
+  under the sheet. Your games' mistakes work the same way.
 
 With **Hide ratings** on (Settings → Training → Ratings, the default), puzzles' ratings, your Lichess puzzle rating and its
 changes aren't shown; puzzles are still picked and counted the same way.

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useBoardScale } from './BoardGrip';
 import { Board, type Arrow, type SquareLabel } from './Board';
 import { EnginePanel } from './EnginePanel';
@@ -6,7 +6,6 @@ import { MaterialBalance } from './MaterialBalance';
 import { MoveTreeView } from './MoveTreeView';
 import { MoveStrip, useStripBeside } from './MoveStrip';
 import { SIDE_BUTTONS_COL, SIDE_WHEEL, SideEvalBar } from './PhoneStudio';
-import { EvalBar } from './EvalBar';
 import { BoardBar, SlimButtons, useBoardLayout, type BoardAction } from './BoardButtons';
 import { BoardControls, StepButtons } from './BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
@@ -14,7 +13,7 @@ import { compactLine, illegalForTheKing, isPromotion, legalDests, moveNumberPref
 import { updateSettings, useSettings } from '../db/settings';
 import { answerEnd, gradeLines, lastWritten, type LinesGrade, MoveTree, openChoice, type Picks, restoreTree, rewriteLast, sameAnswer, snapshotTree, type TreeSnapshot } from '../lib/moveTree';
 import { judgeMove, type LichessPuzzle } from '../lib/puzzle';
-import { trailStep } from '../lib/lineTrail';
+import { sideArrow, trailStep } from '../lib/lineTrail';
 import { formatEvalShort, type Score } from '../lib/review';
 import { tokenizeMoveText } from '../lib/pgn';
 import { clock as fmtClock } from '../lib/quickReview';
@@ -75,15 +74,20 @@ function markTold() {
   }
 }
 
-/** The how-to once you've had it: one line, the rest behind ⓘ (`lead`: what the line starts with, else whose move it is). */
-function HowToLine({ side, lead }: { side: string; lead?: ReactNode }) {
+/**
+ * The how-to once you've had it: one line, the rest behind ⓘ (`lead`: what the line starts with, else whose move it is;
+ * `below`: the rest is on the screen already, under the buttons).
+ */
+function HowToLine({ side, lead, below }: { side: string; lead?: ReactNode; below?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       {lead ?? <b>{side} to play</b>} · write your whole line, then check it{' '}
-      <button className="how-to-i" onClick={() => setOpen((o) => !o)} aria-expanded={open} title="How writing your line works">
-        ⓘ
-      </button>
+      {!below && (
+        <button className="how-to-i" onClick={() => setOpen((o) => !o)} aria-expanded={open} title="How writing your line works">
+          ⓘ
+        </button>
+      )}
       {open && (
         <div className="small how-to-more">
           Tap or drag each move as things stand in your line: the board stays on the puzzle. Write your moves and their best replies until the
@@ -260,8 +264,7 @@ export function PuzzleSolver({
       const w = phoneBox.current?.clientWidth;
       return w ? [w - 8 - SIDE_WHEEL, w - 8 - SIDE_WHEEL - 8 - SIDE_BUTTONS_COL] : [];
     },
-    // (As wide as the screen, less Stockfish's bar when it's there.)
-    () => (phoneBox.current ? phoneBox.current.clientWidth - (phoneBox.current.classList.contains('pp-bar') ? 26 : 0) : undefined),
+    () => phoneBox.current?.clientWidth,
   );
 
   const [picked, setPicked] = useState<string>();
@@ -336,17 +339,11 @@ export function PuzzleSolver({
         setFeedback({
           kind: failed.current ? 'bad' : 'info',
           text:
-            mode === 'write' && !howTo ? (
-              <HowToLine side={side} lead={prompt} />
-            ) : mode === 'write' && phone ? (
-              <>
-                {lead} <b>Write your line to the end</b> — tap or drag each move as things stand in your line (the board stays put).
-              </>
+            mode === 'write' && (!howTo || !phone) ? (
+              <HowToLine side={side} lead={prompt} below={howTo} />
             ) : mode === 'write' ? (
               <>
-                {lead} <b>Write your line to the end without moving the pieces</b>: tap a piece's square, then where it goes, as things stand in
-                your line (the board stays on the puzzle) — your moves and their best replies, until the outcome is clear. Other replies are
-                optional. Nothing is checked until you say so.
+                {lead} <b>Write your line to the end</b> — tap or drag each move as things stand in your line (the board stays put).
               </>
             ) : failed.current ? (
               'That’s not it — the puzzle counts as missed. Try again, or show the solution.'
@@ -1116,6 +1113,7 @@ export function PuzzleSolver({
       circles={blind && picked ? [{ square: picked, brush: 'yellow' }] : undefined}
       onSquareClick={blind ? tap : undefined}
       onSquareDrag={blind ? drag : undefined}
+      dragPaint={sideArrow(node.pos.turn === you)}
       // A promotion in your line: the pieces to choose from on the board, where you're looking.
       promotion={
         blind && promoAsk
@@ -1265,8 +1263,9 @@ export function PuzzleSolver({
       : !relearning && !!nextBtn
       ? { id: 'next', label: locked ? 'Replay the solution first' : nextLabel.replace(/\s*[→▸]$/, ''), short: /^next/i.test(nextLabel) ? 'Next' : /^done/i.test(nextLabel) ? 'Done' : /tactic/i.test(nextLabel) ? 'Their tactic' : 'Finish', icon: BAR_ICONS.next, primary: true, disabled: locked, onClick: onNext }
       : undefined,
-    !!takeBack && { id: 'takeback', label: 'Take back this move and what follows (Backspace)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: !hasMine, onClick: () => nav.current.takeBack() },
-    !!showSolutionBtn && { id: 'solution', label: 'Show the solution (it counts as a miss)', short: 'Solution', icon: ACTION_ICONS.solution, side: true, onClick: () => setConfirmGiveUp(true) },
+    // (Once it's over these two keep their places, grayed out: the strip beside them doesn't move at the verdict.)
+    mode === 'write' && { id: 'takeback', label: 'Take back this move and what follows (Backspace)', short: 'Take back', icon: ACTION_ICONS.takeBack, disabled: !takeBack || !hasMine, onClick: () => nav.current.takeBack() },
+    { id: 'solution', label: 'Show the solution (it counts as a miss)', short: 'Solution', icon: ACTION_ICONS.solution, side: true, disabled: phase !== 'solve', onClick: () => setConfirmGiveUp(true) },
   ];
   // Enter presses the main button of the moment, as the phone's bar has it: Check, then Replay or Next.
   nav.current.enter = () => {
@@ -1306,9 +1305,12 @@ export function PuzzleSolver({
                 ))}
               </div>
             )}
-            {reason && <div className="small muted">{MISS_REASONS.find((r) => r.key === reason)!.tip}</div>}
-            {/* (Replay the solution is the sheet's main button.) */}
-            {relearn === 'todo' && !phone && <span className="muted small">Then replay the solution: you play your moves, their replies come by themselves. Doing it sticks better than watching.</span>}
+            {/* (Replay the solution is the sheet's main button. One line either way, so picking a reason moves nothing.) */}
+            {reason ? (
+              <div className="small muted">{MISS_REASONS.find((r) => r.key === reason)!.tip}</div>
+            ) : (
+              relearn === 'todo' && !phone && <span className="muted small">Replaying the solution, you play your moves and their replies come by themselves. Doing it sticks better than watching.</span>
+            )}
           </div>
         );
   // Stockfish once it's all over — not while the board asks for an only move (its lines would give it away).
@@ -1348,29 +1350,22 @@ export function PuzzleSolver({
         <b>{onlyHere.san}</b> was the only move: {formatEvalShort(onlyHere.best)}, and the next best {formatEvalShort(onlyHere.second)}.
       </div>
     ));
-  // Stockfish where every board has it: at the top, as in the studio (on a phone its row above the board, on a
-  // computer the top of the column beside it). The only move it asks for goes with what to do.
+  // Stockfish, where nothing has to move for it: on a phone in the sheet, right under how it went; on a computer under
+  // the sheet. (Above the board, or above the moves, it pushed everything under it down at the verdict.) The only move
+  // it asks for goes in its place.
   const engineShown = phase === 'done' && !asking;
   const engineEl = engineShown && (
     <EnginePanel top={phone} fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} />
   );
-  // On a phone, with Stockfish on, its bar stands upright on the board's left as in the builder (the row above
-  // the board drops its own bar then), and the move strip goes beside the board wherever there's room left.
-  const sideBar = phone && !!engineEl && settings.phoneEngineEnabled;
-  const stripBeside = useStripBeside(phoneBox, boardSize.boardRef, sideBar ? 26 : 0);
-  // On a phone the row's height comes out of the board's allowance (styles.css, .pp-board), so the board only gets
-  // smaller where the screen is too short for both; else the box under the board gives up the room.
-  const engineRow = useRef<HTMLDivElement>(null);
-  const [engineH, setEngineH] = useState(0);
-  useLayoutEffect(() => {
-    const el = engineRow.current;
-    if (!el) return setEngineH(0);
-    const measure = () => setEngineH(Math.ceil(el.getBoundingClientRect().height));
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [!!engineEl, phone]);
+  const stripBeside = useStripBeside(phoneBox, boardSize.boardRef);
+  // The whole how-to, on a computer's first puzzle: under the buttons, so they're where they'll be after the verdict.
+  const howToBelow = !phone && mode === 'write' && phase === 'solve' && !told && linesDone.current < WRITE_HOW_TO_UNTIL && (
+    <div className="small">
+      <b>Write your line to the end without moving the pieces</b>: tap a piece's square, then where it goes, as things stand in your line (the
+      board stays on the puzzle). Your moves and their best replies, until the outcome is clear; other replies are optional. Nothing is checked
+      until you say so.
+    </div>
+  );
   const treeEl = <MoveTreeView tree={tree} cursor={cursor} onSelect={go} wrong={wrong} from={phone ? built.beforeId : undefined} />;
   const exerciseBoard = useExerciseBoard();
 
@@ -1437,26 +1432,13 @@ export function PuzzleSolver({
       </div>
     );
     return (
-      <div className={`puzzle-phone bb-${layout} ${sideBar ? 'pp-bar' : ''}`} ref={phoneBox} style={{ '--pp-engine': `${engineH ? engineH + 6 : 0}px` } as CSSProperties}>
-        {/* Stockfish once it's over: the studio's row above the board. */}
-        {engineEl && (
-          <div className="ps-engine pp-engine" ref={engineRow}>
-            <SideEvalBar.Provider value={sideBar}>{engineEl}</SideEvalBar.Provider>
-          </div>
-        )}
+      <div className={`puzzle-phone bb-${layout}`} ref={phoneBox}>
         <div className={`tp-board-row ${beside ? (settings.thumbRight ? 'right' : 'left') : ''}`}>
           {beside && wide && compact && <div className="tp-far-buttons">{extras}{mains}</div>}
-          <div className="pp-board-pair">
-            {sideBar && (
-              <div className="ps-evalbar pp-evalbar">
-                <EvalBar fenKey={node.key} orientation={orientation ?? you} />
-              </div>
-            )}
-            <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
-              {strip(opposite(orientation ?? you))}
-              {boardEl}
-              {strip(orientation ?? you, clockEl)}
-            </div>
+          <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
+            {strip(opposite(orientation ?? you))}
+            {boardEl}
+            {strip(orientation ?? you, clockEl)}
           </div>
           {beside && (
             <div className="tp-side-strip">
@@ -1481,19 +1463,26 @@ export function PuzzleSolver({
             line, then Next or Replay) is at its foot, full width under your thumb, as well as the small icon by the strip. */}
         <FeedbackSheet
           kind={feedback?.kind}
-          kicker={!writingLine && kicker}
+          // (Once it's over, room for how it went and Stockfish.)
+          kicker={!writingLine && phase !== 'done' && kicker}
           say={writingLine ? undefined : (feedback?.text ?? '…')}
           bodyClass="pp-info"
           bodyRef={infoRef}
           main={compact && !(confirmGiveUp && phase === 'solve') && (pickAnswer || <SheetMain actions={list} check={checkBtn ? check : undefined} />)}
         >
           {error && <div className="error small">{error}</div>}
-          <div className="pp-tree">{treeEl}</div>
+          {onlyEl}
+          {/* (Its slim rows, without a bar of its own: each line has its evaluation, and the sheet is small.) */}
+          {engineEl && (
+            <div className="pp-engine">
+              <SideEvalBar.Provider value>{engineEl}</SideEvalBar.Provider>
+            </div>
+          )}
           {/* (Replaying the solution: room for what to do; why you missed it comes back after.) */}
           {!relearning && missReview}
+          <div className="pp-tree">{treeEl}</div>
           {writeTools}
           {doneDetails && <div className="pp-details">{doneDetails}</div>}
-          {onlyEl}
           {phase === 'done' && lichessLink && (
             <div className="row" style={{ gap: 6 }}>
               {lichessLink}
@@ -1525,8 +1514,6 @@ export function PuzzleSolver({
       <div className="col puzzle-side frame-side" style={{ gap: 10 }}>
         {/* (As tall as the player's strip above the board, clock or not: the first box starts where the board does.) */}
         <div className="puzzle-side-top">{clockEl}</div>
-        {engineEl}
-        {onlyEl}
         <div className="panel col puzzle-tree" style={{ gap: 8 }}>
           {treeEl}
           {writeTools}
@@ -1549,8 +1536,8 @@ export function PuzzleSolver({
             Puzzle
           </button>
         </BoardControls>
-        {/* The frame's feedback sheet: what to do and how it went, why you missed it, and the buttons of the moment,
-            the main one first. */}
+        {/* The frame's feedback sheet: what to do and how it went, the buttons of the moment right under it, the main one
+            first (Next is where Check was), then the rest: why you missed it, your notes. */}
         <FeedbackSheet
           kind={feedback?.kind}
           kicker={kicker}
@@ -1574,22 +1561,30 @@ export function PuzzleSolver({
               </>
             )
           }
+          more={
+            <>
+              {howToBelow}
+              {doneDetails}
+              {missReview}
+              <p className="muted small puzzle-note" style={{ margin: 0 }}>
+                {theirs
+                  ? 'What they had after your move in the game. It isn’t scored: the better move you found is what counts.'
+                  : review && judgeAlt
+                  ? 'A position from one of your games (not rated): your move, as it was. Any move that holds counts, not just Stockfish’s; Stockfish judges it. Get it right twice in a row in time and it’s retired.'
+                  : review
+                  ? 'A puzzle you missed before, to solve again cold: it stays here (not rated). Solved twice in a row within your time, it’s done.'
+                  : report
+                  ? 'Counted toward your Lichess puzzle rating — the first time you play a puzzle, as on Lichess.'
+                  : 'Kept here only (with the time it took) — your Lichess rating isn’t touched.'}
+              </p>
+            </>
+          }
         >
-          {doneDetails}
           {error && <div className="error small">{error}</div>}
-          {missReview}
-        <p className="muted small puzzle-note" style={{ margin: 0 }}>
-          {theirs
-            ? 'What they had after your move in the game. It isn’t scored: the better move you found is what counts.'
-            : review && judgeAlt
-            ? 'A position from one of your games (not rated): your move, as it was. Any move that holds counts, not just Stockfish’s; Stockfish judges it. Get it right twice in a row in time and it’s retired.'
-            : review
-            ? 'A puzzle you missed before, to solve again cold: it stays here (not rated). Solved twice in a row within your time, it’s done.'
-            : report
-            ? 'Counted toward your Lichess puzzle rating — the first time you play a puzzle, as on Lichess.'
-            : 'Kept here only (with the time it took) — your Lichess rating isn’t touched.'}
-        </p>
         </FeedbackSheet>
+        {/* Stockfish once it's over, under all that: nothing above it moves for it. */}
+        {onlyEl}
+        {engineEl}
       </div>
     </div>
   );

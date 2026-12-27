@@ -81,6 +81,8 @@ their words if short) in the same commit as the change. A question they haven't 
   picked button ("did you add shadows to the toggle? revert the toggles").
 - **A miss is said in one short gray line that names the better move** ("Ne4 was stronger."): not in red, no points, no
   announcement that it comes back.
+- **Three colors on the board**: amber is your move, blue is theirs, purple is what you draw or point at yourself
+  (arrows and circles, `src/lib/lineTrail.ts`), all in the app's own arrow shape (`src/lib/arrowShape.ts`).
 - **Evaluations from White's side** everywhere, in text and color (+ White is better, even for Black's games).
 - **Plain words**: say what happens ("Check my line"), no jargon, few em dashes, American spelling.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make
@@ -147,7 +149,7 @@ their words if short) in the same commit as the change. A question they haven't 
 - **A way back on every screen**, and no dead ends: an empty state says what to do and has the one green button.
 - **Nothing jumps while they read or tap**: no board that drops or shrinks at the verdict, no button that moves
   under the finger. On a phone the exercise board takes the space that's left, so anything that appears above or
-  below it moves and shrinks it: keep its room from the start or put it in the sheet.
+  below it moves and shrinks it: keep its room from the start or put it in the sheet. At a puzzle's Check nothing moves at all.
 - **A key for what's pressed often** (keys live in `src/lib/boardKeys.ts`, listed by `?` in `src/components/KeysHelp.tsx`).
 - **Act first, explain behind ⓘ.** A screen that needs a paragraph before the first tap is the wrong screen.
 - **Ask the usage counter before assuming** (Settings → Data → What you use; `src/services/buttonUsage.ts`). Know

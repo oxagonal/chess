@@ -36,6 +36,11 @@ const SIDE: Record<TrailSide, string> = { mine: '#c77815', theirs: '#3a8df5' };
 
 /** An arrow for a move of yours (or theirs) that isn't a step of a line being written. */
 export const sideArrow = (mine: boolean): TrailStep['arrow'] => ({ color: SIDE[mine ? 'mine' : 'theirs'], opacity: OPACITY[1], lineWidth: 10 });
+/**
+ * What you draw on a board yourself (components/drawnShapes): purple, the study purple's hue (--third-study) a step
+ * deeper, as at one lightness purple and the blue are the same color to some colorblind readers.
+ */
+export const DRAWN = { color: '#773ac1', opacity: 0.58, lineWidth: 10 };
 /** The picker's number on the chosen move's square: its side's color, dark enough for white text. */
 export const sideTag = (mine: boolean): string => (mine ? '#ab6900' : '#307bd0');
 

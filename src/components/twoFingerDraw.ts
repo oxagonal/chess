@@ -1,6 +1,7 @@
 import type { Api } from 'chessground/api';
 import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
+import { DRAWN_BRUSH } from './drawnShapes';
 
 /**
  * Arrows and circles on a touch screen, as in the Lichess app: keep one finger on the board and drag
@@ -44,7 +45,9 @@ export function bindTwoFingerDrawing(host: HTMLElement, getApi: () => Api | null
     if (!cg || !d) return;
     const shapes = cg.state.drawable.shapes;
     const same = (s: DrawShape) => s.orig === d.orig && s.dest === d.dest;
-    cg.setShapes(shapes.some(same) ? shapes.filter((s) => !same(s)) : [...shapes, { orig: d.orig, dest: d.dest, brush: 'green' }]);
+    const next: DrawShape[] = shapes.some(same) ? shapes.filter((s) => !same(s)) : [...shapes, { orig: d.orig, dest: d.dest, brush: DRAWN_BRUSH }];
+    cg.state.drawable.onChange?.(next); // (they get their look: drawnShapes.ts)
+    cg.setShapes(next);
   };
 
   const onStart = (e: TouchEvent) => {
