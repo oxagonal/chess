@@ -421,6 +421,8 @@ export interface Player {
    * some have no `to`: everything since `from` up to the newest game downloaded.)
    */
   covered?: Partial<Record<string, { from: number; to?: number; tc: TimeClass[] }>>;
+  /** A speedrun's account: its games show in the Videos pane, not in Players (false: you put it back in Players yourself). */
+  speedrun?: boolean;
   createdAt: number;
   /** Set automatically on every write; the newer copy wins when devices sync. */
   modifiedAt?: number;

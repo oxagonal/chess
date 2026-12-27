@@ -15,6 +15,7 @@ import { formatTimestamp } from '../lib/videoText';
 import { speedrunIndexGames } from '../services/speedrunIndex';
 import { thumbNow, thumbOf, updateVideoList, useVideoList } from '../services/videoList';
 import { useOpeningIndex } from './ChapterTree';
+import { SpeedrunGames } from './SpeedrunGames';
 import { useBoardPeek } from './useBoardPeek';
 import './PositionVideos.css';
 
@@ -294,6 +295,7 @@ export function PositionVideos({ fenKey, sans: sansIn, structureLabel, limit = 1
           </div>
         )}
       </section>
+      <SpeedrunGames positionKey={key} num={num} limit={Math.min(limit, 5)} />
       {named.titled.length > 0 && (
         <section>
           <h3>About this opening</h3>

@@ -75,6 +75,7 @@ export async function savePlayer(input: {
     dbLinks: input.dbLinks?.length ? input.dbLinks : undefined,
     since: input.since ?? old?.since,
     timeClasses: input.timeClasses?.length ? input.timeClasses : old?.timeClasses,
+    ...(old?.speedrun !== undefined ? { speedrun: old.speedrun } : {}),
     createdAt: old?.createdAt ?? Date.now(),
   };
   const linkKey = (p?: Player) => (p?.dbLinks ?? []).map((l) => l.id).sort().join(',');

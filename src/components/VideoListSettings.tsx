@@ -1,16 +1,23 @@
 import { useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '../db/db';
 import { useMediaQuery } from '../hooks';
 import { friendlyError } from '../lib/friendlyError';
 import { href } from '../router';
 import { useSyncStatus } from '../services/cloudSync';
+import { deletePlayer } from '../services/players';
+import { setSpeedrun } from '../services/speedrunPlayers';
+import { accountsOf, siteName } from '../lib/players';
 import { deleteVideoList, disconnectProgram, updateVideoList, useVideoList } from '../services/videoList';
 import { Button, timeAgo } from './ui';
+import './PositionVideos.css';
 
 /** Settings → Videos: your video list on this device, where it comes from (a program on your computer, or your account). */
 export function VideoListSettings() {
   const list = useVideoList();
   const sync = useSyncStatus();
   const computer = useMediaQuery('(pointer: fine)');
+  const speedruns = useLiveQuery(() => db.players.orderBy('name').filter((p) => !!p.speedrun).toArray(), []);
   const [error, setError] = useState<string>();
   const total = useMemo(() => (list.packs ?? []).reduce((n, p) => n + p.videos.length, 0), [list.packs]);
   if (!list.packs) return null;
@@ -78,6 +85,26 @@ export function VideoListSettings() {
         )}{' '}
         It isn’t part of backups.
       </p>
+      {!!speedruns?.length && (
+        <>
+          <h3>Speedruns</h3>
+          <p className="muted small">Their games that reach the position on the board show in the Videos pane. Each opens on Lichess or Chess.com.</p>
+          {speedruns.map((p) => (
+            <div key={p.id} className="row">
+              <span className="vl-run">
+                {p.name}
+                <span className="muted small">{accountsOf(p).map((a) => `${siteName(a.site)} ${a.username}`).join(', ')}</span>
+              </span>
+              <Button small onClick={() => void setSpeedrun(p.id, false)}>
+                Move to Players
+              </Button>
+              <Button small kind="ghost" onClick={() => confirm(`Remove ${p.name} and its downloaded games?`) && void deletePlayer(p.id)}>
+                Remove
+              </Button>
+            </div>
+          ))}
+        </>
+      )}
     </div>
   );
 }

@@ -45,6 +45,12 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
     keep only its videos.
   - Nothing here: it says so, and a button goes back to the last position of the line that a video shows, with how many.
   - Positions you **tagged by hand** in earlier versions are yours and stay: they show here too ("you tagged this position").
+  - **Speedrun games**: games from your speedrun accounts that reached this position, newest first, with the opponent, the
+    result and the move played next; a row opens the game on Lichess (at the position) or Chess.com. A speedrun account is
+    a player with `speedrun` set: its games are downloaded and counted as any player's (new ones looked for once a day
+    while the pane is open), but it isn't in the Players tab. The accounts of the speedrun series older versions had move
+    here by themselves (`src/services/speedrunPlayers.ts`); *Move to Videos* in the player's ⋯ menu moves another, and
+    Settings → Videos puts one back or removes it.
   - **About this opening**: videos on the list whose titles name the opening, the exact variation first; another line of
     the family or another opening counts for little or nothing ("Sicilian Dragon" for a Najdorf). Spellings are evened out
     (Grünfeld, Gruenfeld; Defence, Defense), how telling a name is comes from the whole book of names, and numbered moves in

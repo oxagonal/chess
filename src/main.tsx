@@ -21,6 +21,7 @@ import { startBackgroundReview } from './services/backgroundReview';
 import { startButtonUsage } from './services/buttonUsage';
 import { lowerChapterGoal } from './services/chapterGoal';
 import { resumePlayerDownloads } from './services/players';
+import { moveOldSpeedruns } from './services/speedrunPlayers';
 import { watchConnection } from './db/idbHealth';
 import { db } from './db/db';
 import { forgetYouTubeKey } from './db/settings';
@@ -52,7 +53,7 @@ if (!safeMode()) {
   void startAutoSync()
     .then((upToDate) => {
       crumb('synced');
-      return upToDate ? Promise.all([creditPracticedMoves(), lowerChapterGoal()]) : undefined;
+      return upToDate ? Promise.all([creditPracticedMoves(), lowerChapterGoal(), moveOldSpeedruns()]) : undefined;
     })
     .catch(() => {})
     // Then keep Coverage up to date in the background (Home's bars, the Map, the builder read it), and
