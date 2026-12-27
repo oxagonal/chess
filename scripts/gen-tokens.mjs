@@ -36,8 +36,8 @@ export const RULES = {
   // White at a strength, so they show on any surface: a hairline (borders, rows), a field's outline, a plain button and
   // one pointed at.
   whites: { border: 0.13, 'border-soft': 0.13, 'field-line': 0.17, fill: 0.09, 'fill-hover': 0.14 },
-  // Text levels by WCAG contrast on --panel, the surface most text sits on (faint still gets 4.5:1 on --panel2).
-  text: { text: 14.35, muted: 6.55, faint: 5.36 },
+  // Text levels by WCAG contrast on --panel, the surface most text sits on (faint still gets 4.5:1 on --panel3).
+  text: { text: 14.35, muted: 6.55, faint: 5.58 },
   // A fill carries white text at this ratio: the green buttons' 3.08:1, which the owner accepts.
   fillWhite: 3.08,
   // Above the fill, as OKLCH lightness offsets: the line step (green text, rings) and the soft step (light text).

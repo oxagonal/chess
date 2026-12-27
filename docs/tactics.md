@@ -99,9 +99,10 @@ Puzzles, and the mistakes from your games as puzzles.
   are in the move list, in green, to step through, and *Replay the solution* goes through each. Solving move by move,
   only the main line is asked; the others are shown after.
   **A miss shows what they'd have done**: your game's move again is a
-  miss without asking, and so is any move that doesn't hold; then your move and their best line after it are played
-  on the board (as far as it wins something, three of their moves at most: "They'd answer 17...Nxe4 18.Bxe4 Qxe4"),
-  with Stockfish's move in green. When Stockfish doesn't answer (offline, or it won't start), nothing is scored: it
+  miss without asking, and so is any move that doesn't hold; then the board stays on your move, and the words name
+  their best line after it (as far as it wins something, three of their moves at most: "They'd answer 17...Nxe4 18.Bxe4
+  Qxe4"), with Stockfish's move in green. Nothing plays by itself: their line is in the move list, and → steps through
+  it at your pace. When Stockfish doesn't answer (offline, or it won't start), nothing is scored: it
   says so, your line stays, and you check again, as Positional's test does. **The kind comes after you answer**,
   never before: what you played in the game (and, where many moves held, whether they found the punishment), with
   a link to it, then what kind of slip it was in the game, the Games tab's kinds ("In your game this was: Allowed

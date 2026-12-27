@@ -29,17 +29,29 @@ export function MoveTreeView({
   const box = useRef<HTMLDivElement>(null);
   // Long groups of replies with the same answer show their first few until opened.
   const [opened, setOpened] = useState<Set<string>>(() => new Set());
-  // Keep the current move in view — inside this box only (scrolling the panel around it would push
-  // what's above it, like the verdict, out of sight).
+  // Keep the current move in view, and the line under it (what comes next: their answer after a miss) — inside this
+  // box only (scrolling the panel around it would push what's above it, like the verdict, out of sight). Again when the
+  // box gets shorter (a verdict coming in under it).
+  const size = tree.nodes.size;
   useEffect(() => {
     const b = box.current;
-    const el = b?.querySelector('.mt-move.current');
-    if (!b || !el || b.scrollHeight <= b.clientHeight) return;
-    const r = el.getBoundingClientRect();
-    const top = b.getBoundingClientRect().top + b.clientTop;
-    if (r.top < top) b.scrollTop -= top - r.top;
-    else if (r.bottom > top + b.clientHeight) b.scrollTop += r.bottom - top - b.clientHeight;
-  }, [cursor]);
+    if (!b) return;
+    const keep = () => {
+      const el = b.querySelector('.mt-move.current');
+      if (!el || b.scrollHeight <= b.clientHeight) return;
+      const r = el.getBoundingClientRect();
+      const top = b.getBoundingClientRect().top + b.clientTop;
+      const all = [...b.querySelectorAll('.mt-move')];
+      const under = all.slice(all.indexOf(el) + 1).map((m) => m.getBoundingClientRect()).find((m) => m.top >= r.bottom - 4);
+      const bottom = (under ?? r).bottom;
+      if (r.top < top) b.scrollTop -= top - r.top;
+      else if (bottom > top + b.clientHeight) b.scrollTop += Math.min(r.top - top, bottom - top - b.clientHeight);
+    };
+    keep();
+    const seen = new ResizeObserver(keep);
+    seen.observe(b);
+    return () => seen.disconnect();
+  }, [cursor, size]);
 
   const cls = (n: TreeNode) =>
     n.tags.includes('game') ? 'mt-game' : n.id === wrong ? 'mt-wrong' : n.tags.includes('solution') ? 'mt-solution' : n.tags.includes('mine') ? 'mt-mine' : 'mt-explore';

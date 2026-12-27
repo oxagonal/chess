@@ -45,11 +45,11 @@ export function solutionLine(start: Position, pv: readonly string[]): string[] {
 }
 
 
-/** The most of their punishing line a miss plays on the board (plies: three of their moves). */
+/** The most of their punishing line a miss names (plies: three of their moves). */
 export const PUNISH_SHOWN = 5;
 
 /**
- * What a miss on a game card plays on the board after your move: their best line (`line`, from their reply, standard
+ * What a miss on a game card says they'd answer to your move: their best line (`line`, from their reply, standard
  * UCI) as far as it wins something (solutionLine, from their side), at most PUNISH_SHOWN plies, ending on their move.
  */
 export function shownPunishment(after: Position, line: readonly string[]): string[] {

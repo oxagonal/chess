@@ -197,7 +197,7 @@ export function PuzzleSolver({
   judgeAlt?: (fromKey: string, uci: string, expected?: string) => Promise<MoveJudged>;
   /** Your move in the game there (standard UCI): playing it again is a miss, without asking. */
   played?: string;
-  /** Their best line after a first move that doesn't hold, from their reply on: played on the board after a miss. */
+  /** Their best line after a first move that doesn't hold, from their reply on: named after a miss, and in the move list to step through. */
   punish?: (fromKey: string, uci: string) => Promise<string[]>;
   /** What the first line says, instead of whose turn it is ("Your move, as in your game vs …"). */
   prompt?: ReactNode;
@@ -394,8 +394,6 @@ export function PuzzleSolver({
   useEffect(() => {
     if (lookAtKey) lookAhead(lookAtKey);
   }, [lookAtKey]);
-  /** Their line after your first move, being played on the board (the board waits meanwhile). */
-  const [showing, setShowing] = useState(false);
 
   /* ---- writing ---- */
   const writtenMain = tree.mainline(startId).filter((n) => n.tags.includes('mine'));
@@ -408,7 +406,7 @@ export function PuzzleSolver({
   useEffect(() => setChoosing((c) => (c && c.at !== cursor ? undefined : c)), [cursor]);
   /**
    * Your game's position: a first move that isn't the engine's. The one you played in the game is a miss, no need to
-   * ask; another is checked with Stockfish. good or bad, the puzzle is over (a miss plays their reply on the board);
+   * ask; another is checked with Stockfish. good or bad, the puzzle is over (a miss says what they'd answer);
    * unknown (Stockfish didn't answer) scores nothing, and you try again.
    */
   const judgeFirst = async (uci: string, san: string): Promise<'good' | 'bad' | 'unknown'> => {
@@ -459,9 +457,9 @@ export function PuzzleSolver({
   /** The evaluations a verdict went by (White's view): " (Rd1 −0.2, Nf3 −0.1)". */
   const numbers = (san: string, v: MoveJudged | undefined) => (v?.mine && v.ref ? ` (${san} ${formatEvalShort(v.mine)}, ${refName(v)} ${formatEvalShort(v.ref)})` : '');
   /**
-   * A first move that doesn't hold, on a position from your game: a miss, and then what they'd have done, their
-   * line played on the board from your move (as far as it wins something, a few moves at most), with the solution
-   * in green beside it.
+   * A first move that doesn't hold, on a position from your game: a miss. The board stays on your move, and the words
+   * say what they'd have done: their line (as far as it wins something, a few moves at most), in the move list to
+   * step through, with the solution in green beside it. Nothing plays by itself: a line flying past taught nothing.
    */
   const missFirst = async (uci: string, verdict: MoveJudged | undefined, asPlayed = false) => {
     const start = tree.get(startId);
@@ -489,46 +487,40 @@ export function PuzzleSolver({
     setCursor(mineId);
     setTip(mineId);
     bump();
-    setShowing(true);
-    setFeedback({ kind: 'bad', text: punish ? <>{why} What they'd play…</> : why });
+    /** What's said, with their line once it's known (`sans`: undefined while it's looked up). */
+    const say = (sans: readonly string[] | undefined): Feedback => ({
+      kind: 'bad',
+      text: (
+        <>
+          {why}{' '}
+          {!sans || sans.length ? (
+            <>
+              They'd answer{sans ? <> <b>{compactLine([...sans], start.ply + 1)}</b>.</> : '…'}{' '}
+            </>
+          ) : null}
+          {best ? (
+            <>
+              The better move was <b>{moveNumberPrefix(start.ply, true)}{best}</b> (in green).
+            </>
+          ) : null}
+        </>
+      ),
+    });
+    const waiting = say(punish ? undefined : []);
+    setFeedback(waiting);
     const known = verdict?.line && verdict.line[0] === mine.uci && verdict.line.length > PUNISH_MIN_PLIES ? verdict.line.slice(1) : undefined;
     const line = known ?? (punish ? await punish(start.key, mine.uci).catch(() => []) : []);
-    const shown = shownPunishment(mine.pos, line);
-    const steps: string[] = [];
+    const sans: string[] = [];
     let id = mineId;
-    for (const u of shown) {
+    for (const u of shownPunishment(mine.pos, line)) {
       const next = tree.add(id, u, 'explore');
       if (!next) break;
-      steps.push(next);
+      sans.push(tree.get(next).san);
       id = next;
     }
     bump();
-    steps.forEach((step, i) => later(() => go(step), 650 * (i + 1)));
-    later(
-      () => {
-        setShowing(false);
-        const sans = steps.map((k) => tree.get(k).san);
-        setFeedback({
-          kind: 'bad',
-          text: (
-            <>
-              {why}{' '}
-              {sans.length ? (
-                <>
-                  They'd answer <b>{compactLine(sans, start.ply + 1)}</b>.{' '}
-                </>
-              ) : null}
-              {best ? (
-                <>
-                  The better move was <b>{moveNumberPrefix(start.ply, true)}{best}</b> (in green).
-                </>
-              ) : null}
-            </>
-          ),
-        });
-      },
-      650 * steps.length + 300,
-    );
+    // (Solving it again by now: what that says stays.)
+    setFeedback((f) => (f === waiting ? say(sans) : f));
   };
   /** Check your lines: first which move is your answer, wherever you wrote several, then only those are graded. */
   const check = () => settle(new Map());
@@ -1010,7 +1002,7 @@ export function PuzzleSolver({
         ? tree.isUnder(cursor, startId)
         : cursor === tip && node.pos.turn === you && cursor !== built.beforeId;
   const interactive =
-    !checking && !showing && (phase === 'done' ? !relearning || (cursor === tip && node.pos.turn === you) : solvingNow);
+    !checking && (phase === 'done' ? !relearning || (cursor === tip && node.pos.turn === you) : solvingNow);
 
   /* ---- moving around ---- */
   const back = () => node.parent && go(node.parent);

@@ -18,7 +18,7 @@
   /* Text, by contrast on --panel. */
   --text: #edeae6; /* oklch(0.938 0.006 75.4) */
   --muted: #a49f98; /* oklch(0.705 0.012 76.6) */
-  --faint: #948e88; /* oklch(0.650 0.011 67.6) */
+  --faint: #97928b; /* oklch(0.662 0.012 76.6) */
   /* The green: a fill for white text (3.08:1), deeper on hover and press; green text and rings; light text; tints. */
   --accent-strong: #5fa346; /* oklch(0.649 0.145 138.1) */
   --accent-hover: #569a3c; /* oklch(0.620 0.146 138.0) */
@@ -127,7 +127,7 @@
   /* Text, by contrast on --panel. */
   --text: #fffefe; /* oklch(0.998 0.001 17.2) */
   --muted: #b9b4af; /* oklch(0.773 0.009 67.7) */
-  --faint: #a7a29c; /* oklch(0.715 0.010 72.6) */
+  --faint: #aba69f; /* oklch(0.727 0.012 76.6) */
 }
 /* contrast:end */
 /* scales:start (written by scripts/scale-codemod.mjs from scripts/style-scales.mjs: change them there) */
@@ -2991,7 +2991,8 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
   .ex-layout > .frame-side > .fs-sheet { position: static; margin-top: 0; flex: 0 1 auto; min-height: 120px; overflow: hidden; }
   .ex-layout > .frame-side > .fs-sheet > .fs-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
   .ex-layout > .frame-side > .fs-sheet > .fs-main { flex: none; }
-  .ex-layout > .frame-side > .fs-sheet > .fs-more { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+  /* (What's under the button gives up its room first: the verdict is read whole.) */
+  .ex-layout > .frame-side > .fs-sheet > .fs-more { flex: 0 1000 auto; min-height: 0; overflow-y: auto; }
   .ex-layout > .frame-side > .bp-controls { width: 100%; align-self: stretch; }
   .puzzle-layout > .puzzle-side > .puzzle-tree { flex: 0 1 auto; min-height: 96px; overflow: hidden; }
   .puzzle-layout > .puzzle-side > .puzzle-tree > .move-tree { flex: 1 1 auto; min-height: 0; max-height: none; }
