@@ -181,6 +181,25 @@ describe('no material between the lines', () => {
   });
 });
 
+describe('where the lines don\'t say, the side that had one move to find', () => {
+  // ...Bb4+ wins nothing in its line, and White's 5.O-O takes nothing: unclear by the lines alone.
+  const f = facts({ before: ITALIAN, played: 'h7h6', evalBefore: cp(0), evalAfter: cp(150), best: 'f8b4', bestLine: ['f8b4', 'c2c3', 'b4a5', 'e1g1'], second: cp(60), replyLine: ['e1g1', 'd7d6', 'c2c3'] });
+
+  it('their one good reply: allowed; your one good move, a forcing one: missed; both: the one that stood out more', () => {
+    expect(tellSlipWhy({ ...f, replySecond: cp(100) })).toEqual({ how: 'unclear', why: 'forcing' });
+    expect(tellSlipWhy({ ...f, replySecond: cp(0) })).toEqual({ how: 'allowed' });
+    expect(tellSlipWhy({ ...f, second: cp(130) })).toEqual({ how: 'missed' });
+    expect(tellSlipWhy({ ...f, second: cp(130), replySecond: cp(-100) })).toEqual({ how: 'allowed' });
+    expect(tellSlipWhy({ ...f, second: cp(150), replySecond: cp(20) })).toEqual({ how: 'missed' });
+  });
+
+  it('miscalculated when your move started a line; a quiet better move that stood out stays unclear', () => {
+    // 4...Bb4+, a check, for 4...d5.
+    expect(tellSlipWhy({ ...f, played: 'f8b4', best: 'd7d5', bestLine: ['d7d5', 'e4d5', 'f6d5', 'e1g1'], second: cp(130), replyLine: ['c2c3', 'b4a5', 'e1g1'], replySecond: cp(-100) })).toEqual({ how: 'miscalc' });
+    expect(tellSlipWhy({ ...f, best: 'd7d6', bestLine: ['d7d6', 'c2c3', 'g7g6', 'e1g1'], second: cp(130) })).toEqual({ how: 'unclear', why: 'standout' });
+  });
+});
+
 describe('a thrown win depends on your rating', () => {
   it('reads the clear-win line off the rating bands', () => {
     expect(clearWinPawns(1200)).toBe(5);

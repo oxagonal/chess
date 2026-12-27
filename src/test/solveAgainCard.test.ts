@@ -125,7 +125,7 @@ describe('what a miss plays on the board', () => {
 describe('what kind of slip it was, said once you have answered', () => {
   // Légal's trap: 1.e4 e5 2.Nf3 d6 3.Bc4 Bg4 4.Nc3 g6?? (made-up players, rated 1500).
   const LEGAL = ['e4', 'e5', 'Nf3', 'd6', 'Bc4', 'Bg4', 'Nc3', 'g6', 'Nxe5', 'Bxd1', 'Bxf7+', 'Ke7', 'Nd5#'];
-  const game = (sans: string[], you: 'white' | 'black', at: { ply: number; before: Score; after: Score; best: string; line?: string[]; reply?: string; replyLine?: string[]; second?: Score }) => {
+  const game = (sans: string[], you: 'white' | 'black', at: { ply: number; before: Score; after: Score; best: string; line?: string[]; reply?: string; replyLine?: string[]; second?: Score; replySecond?: Score }) => {
     const n = sans.length + 1;
     const evals: (Score | null)[] = Array.from({ length: n }, () => cp(20));
     const best: (string | null)[] = Array.from({ length: n }, () => null);
@@ -138,6 +138,7 @@ describe('what kind of slip it was, said once you have answered', () => {
     lines[at.ply] = at.line ?? null;
     lines[at.ply + 1] = at.replyLine ?? null;
     second[at.ply] = at.second ?? null;
+    second[at.ply + 1] = at.replySecond ?? null;
     return {
       id: 'lichess:t', white: 'Ann Example', black: 'Bo Sample', whiteElo: 1500, blackElo: 1500, source: 'lichess', userColor: you, timeClass: 'blitz', playedAt: 1, sans,
       review: { depth: 18, analyzedAt: 1, complete: true, evals, best, ...(at.line || at.replyLine ? { lines, second } : {}) },
@@ -163,13 +164,22 @@ describe('what kind of slip it was, said once you have answered', () => {
   it('a review without the lines: not told yet, and worth asking the engine for them', () => {
     const g = game(LEGAL, 'black', { ply: 7, before: cp(40), after: { mate: 3 }, best: 'b8c6', reply: 'f3e5' });
     expect(revealSlip(g, 7)).toEqual({ kind: 'untold', name: KIND_NAME.untold, detail: 'looking at the lines…', wantsLines: true });
-    // No better move stored at all: nothing to ask for.
+    // No better move stored at all: nothing to ask for, and nothing to say.
     const none = game(LEGAL, 'black', { ply: 7, before: cp(40), after: { mate: 3 }, best: '' });
-    expect(revealSlip(none, 7)).toMatchObject({ kind: 'untold', detail: 'no engine line to tell it from' });
+    expect(revealSlip(none, 7)).toBeUndefined();
     // No evaluations on either side of the move (and none on the card): nothing to say.
     const bare = { ...g, review: undefined } as StoredGame;
     expect(revealSlip(bare, 7)).toBeUndefined();
-    expect(revealSlip(bare, 7, { before: cp(40), after: cp(-300) })).toMatchObject({ kind: 'untold' });
+    expect(revealSlip(bare, 7, { before: cp(40), after: cp(-300) })).toBeUndefined();
+  });
+
+  it('an unclear one says nothing; where one move stood out and nothing was won along the lines, that move', () => {
+    // 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6 4.d3 h6: ...Bb4+ is a check that wins nothing in its line.
+    const sans = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'd3', 'h6', 'O-O'];
+    const at = { ply: 7, before: cp(0), after: cp(110), best: 'f8b4', line: ['f8b4', 'c2c3', 'b4a5', 'e1g1'], replyLine: ['e1g1', 'd7d6', 'c2c3'], second: cp(60) };
+    expect(revealSlip(game(sans, 'black', at), 7)).toBeUndefined();
+    expect(revealSlip(game(sans, 'black', { ...at, second: cp(150) }), 7)).toMatchObject({ kind: 'missed', detail: '4...Bb4+ was the move to find' });
+    expect(revealSlip(game(sans, 'black', { ...at, replySecond: cp(-20) }), 7)).toMatchObject({ kind: 'allowed', detail: '5.O-O punished it' });
   });
 
   it('material in words', () => {

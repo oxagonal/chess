@@ -593,11 +593,11 @@ function KindFixes({
     switch (p.kind) {
       case 'allowed':
         return {
-          text: `Your move let them win material by force. Before each move, look at their checks, captures and threats${due ? '' : ' (Win back has none due now)'}.`,
+          text: `Your move let in a reply that won material or was their one strong move. Before each move, look at their checks, captures and threats${due ? '' : ' (Win back has none due now)'}.`,
           ...(due ? { go: { href: href('solve'), label: 'Win back' } } : {}),
         };
       case 'missed':
-        return { text: 'The better move won material by force (a check, a capture or a threat), and you played another.', go: { href: href('puzzles'), label: 'Tactics' } };
+        return { text: 'The better move was a check, a capture or a threat that won material or stood out from the rest, and you played another.', go: { href: href('puzzles'), label: 'Tactics' } };
       case 'miscalc':
         return {
           text: `You went into a forcing line and it failed within it. Write the line out to the end before you check it${puzzleWrite ? ' (Tactics does, as you have it set)' : ': turn on Write the line first in Tactics'}.`,

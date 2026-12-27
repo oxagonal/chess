@@ -47,7 +47,8 @@ export function materialWords(points: number): string | undefined {
 /**
  * What kind of slip your move at `ply` was, and what happened, from the game's computer review (with what the
  * Stockfish box found and the lines worked out since). `evals`: the card's own evaluations, for a review that lacks
- * them there. Undefined without evaluations on either side of the move.
+ * them there. Undefined when there's nothing to say: no evaluations on either side of the move, no engine line to be
+ * had, or an unclear slip.
  */
 export function revealSlip(game: StoredGame, ply: number, evals?: { before?: Score; after?: Score }, replay: Replay = replayOf(game)): SlipReveal | undefined {
   const r = replay.review;
@@ -85,7 +86,7 @@ export function revealSlip(game: StoredGame, ply: number, evals?: { before?: Sco
     }
     case 'missed': {
       const move = san(pos, bestLine?.[0], ply);
-      detail = move && (better?.mated === opposite(you) ? `${move} would have mated` : words ? `${move} would have won ${words}` : `${move} was the tactic`);
+      detail = move && (better?.mated === opposite(you) ? `${move} would have mated` : words ? `${move} would have won ${words}` : `${move} was the move to find`);
       break;
     }
     case 'miscalc':
@@ -98,10 +99,11 @@ export function revealSlip(game: StoredGame, ply: number, evals?: { before?: Sco
       detail = `no tactic, the position slipped: ${evalWords}`;
       break;
     case 'unclear':
-      detail = evalWords;
-      break;
+      // (Nothing to say: no "Unclear", which only read as a puzzle of its own.)
+      return undefined;
     case 'untold':
-      detail = wantsLines ? 'looking at the lines…' : 'no engine line to tell it from';
+      if (!wantsLines) return undefined;
+      detail = 'looking at the lines…';
       break;
   }
   return { kind, name: KIND_NAME[kind], ...(detail ? { detail } : {}), ...(wantsLines ? { wantsLines } : {}) };
