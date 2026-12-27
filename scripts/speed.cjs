@@ -106,6 +106,9 @@ async function start(size, from) {
 /** Until the page has been quiet for `quiet` ms since the press (or `max`). */
 const settle = (page, quiet = 250, max = 4000) => page.evaluate(([quiet, max]) => new Promise((ok) => { const t0 = performance.now(); const S = window.__speed; const f = () => { const now = performance.now(); if (now - t0 > max || (now - t0 > quiet && now - Math.max(S.last, S.first, t0) > quiet)) ok(); else setTimeout(f, 30); }; f(); }), [quiet, max]);
 
+/** What's remembered on the device (the tab you left a page on), back to how it was: a button that changes it can be pressed many times. */
+const asAtStart = (page, kept) => page.evaluate((kept) => { localStorage.clear(); for (const [k, v] of kept) localStorage.setItem(k, v); }, kept);
+
 const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
 /** The views of a size: [the steps from one that opens its own page, up to it]. */
 function listOf(size, s, every = false) {
@@ -163,12 +166,12 @@ async function press(page, size, sig) {
   await el.evaluate((e) => { for (let d = e.parentElement?.closest('details:not([open])'); d; d = d.parentElement?.closest('details:not([open])')) if (e !== d.firstElementChild) d.open = true; else break; }).catch(() => {});
   await el.scrollIntoViewIfNeeded({ timeout: 1500 }).catch(() => {});
   await settle(page, 80, 600);
-  const spot = () => el.evaluate((e) => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const hit = document.elementFromPoint(x, y); return { x, y, ok: !!hit && (e.contains(hit) || hit.contains(e) || !!hit.closest('label')?.contains(e)) }; }).catch(() => undefined);
+  const spot = () => el.evaluate((e) => { const r = e.getBoundingClientRect(); const x = r.left + r.width / 2, y = r.top + r.height / 2; const hit = document.elementFromPoint(x, y); return { x, y, on: hit ? `${hit.tagName.toLowerCase()}.${String(hit.className?.baseVal ?? hit.className).split(' ').slice(0, 2).join('.')}` : `off the screen at ${Math.round(x)},${Math.round(y)}`, ok: !!hit && (e.contains(hit) || hit.contains(e) || !!hit.closest('label')?.contains(e)) }; }).catch(() => undefined);
   let at = await spot();
   // (Under a bar that stays put: once more from the middle of the screen.)
   if (at && !at.ok) { await el.evaluate((e) => e.scrollIntoView({ block: 'center', inline: 'center' })).catch(() => {}); await settle(page, 80, 600); at = await spot(); }
   if (!at) return { gone: true };
-  if (!at.ok) return { covered: true };
+  if (!at.ok) return { covered: at.on };
   await page.evaluate(() => window.__speed.arm());
   if (size === 'phone') await page.touchscreen.tap(at.x, at.y);
   else await page.mouse.click(at.x, at.y);
@@ -282,13 +285,15 @@ const LAST = /delete|remove|reset|erase|clear|sign out|drop|start over|disconnec
       let on = '';
       const { page, stop } = await start(size, () => on);
       const all = new Map(listOf(size, s, true).map((v) => [v.name, v]));
+      const kept = await page.evaluate(() => Object.entries(localStorage));
       for (const r of slow.filter((r) => r.size === size)) {
         on = `${r.view}: ${r.text}`;
         const ts = [];
         let no = '';
-        for (let i = 0; i < runs; i++) { try { await openView(page, all.get(r.view)); const t = await press(page, size, r.sig); if (t.answers !== undefined) ts.push(t); else no = Object.keys(t).join(); } catch (e) { no = e.message.split('\n')[0]; } if (i > 2 && !ts.length) break; }
+        for (let i = 0; i < runs; i++) { try { await asAtStart(page, kept); await openView(page, all.get(r.view)); const t = await press(page, size, r.sig); if (t.answers !== undefined) ts.push(t); else no = t.covered ? `covered by ${t.covered}` : Object.keys(t).join(); } catch (e) { no = e.message.split('\n')[0]; } if (i > 2 && !ts.length) break; }
         if (ts.length) out.push({ ...r, answers: mid(ts.map((t) => t.answers)), done: mid(ts.map((t) => t.done)), work: mid(ts.map((t) => t.work)), n: ts.length, trail: ts[0].trail });
-        else console.log(`${size} · ${r.view} · ${r.text}: not pressed again (${no})`);
+        if (ts.length && no) console.log(`${size} · ${r.view} · ${r.text}: pressed ${ts.length} of ${runs} times (${no})`);
+        if (!ts.length) console.log(`${size} · ${r.view} · ${r.text}: not pressed again (${no})`);
       }
       await stop();
     }));
@@ -301,7 +306,7 @@ function report(out) {
   const done = out.filter((r) => r.answers !== undefined);
   console.log(`\n${done.length} pressed; ${out.length - done.length} not (gone, covered or left the page)`);
   console.log(`answers over ${over} ms: ${done.filter((r) => r.answers > over).length} · done over ${over} ms: ${done.filter((r) => r.done > over).length}\n answers  done  work`);
-  for (const r of done.filter((r) => r.answers > over || r.done > over).sort((a, b) => b.answers - a.answers || b.done - a.done)) console.log(`${String(Math.round(r.answers)).padStart(6)} ${String(Math.round(r.done)).padStart(6)} ${String(r.work ?? '').padStart(5)}  ${r.size} · ${r.view} · “${r.text}”  (${r.last})${args.includes('--why') ? why(r.trail) : ''}`);
+  for (const r of done.filter((r) => r.answers > over || r.done > over).sort((a, b) => b.answers - a.answers || b.done - a.done)) console.log(`${String(Math.round(r.answers)).padStart(6)} ${String(Math.round(r.done)).padStart(6)} ${String(r.work ?? '').padStart(5)}  ${r.size} · ${r.view} · “${r.text}”${r.n ? ` ×${r.n}` : ''}  (${r.last})${args.includes('--why') ? why(r.trail) : ''}`);
 }
 
 /** What changed on the page after a press, when: "12 div.panel ×40", a line per 25 ms (for finding what a slow one waits for). */

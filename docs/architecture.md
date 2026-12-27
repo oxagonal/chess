@@ -378,9 +378,13 @@ node scripts/speed.cjs rest --dir <dir>/prof --json <dir>/clicks.json --part 1/3
 node scripts/speed.cjs again --dir <dir>/prof --json <dir>/clicks.json --why   (the slow ones again, with what changed when)
 ```
 
-Run it with nothing else going, one size at a time (`--sizes phone`) for numbers to quote. In December 2026 it pressed
-760 of 803 buttons (the rest need a state it doesn't get back to); none takes over 100 ms to answer, and half take 16 or
-less. What still moves after that is numbers arriving from the network, the engine, and animations. Two things were slow.
+Run it with nothing else going, one size at a time (`--sizes phone`) for numbers to quote; the first pass is a screening,
+and `again` has the last word: it says how many times it could press each one, and one press right after a start is slower
+than the rest (the "In games" link on Openings: 88 ms, then 56). In December 2026 it opened every page in under 100 ms and
+pressed 1,208 of 1,320 buttons (the rest need a state it doesn't get back to): ten took 100 ms or more in the screening,
+none in a quiet run, and half take 16 or less. The stand-ins make up the network's answers on the page's own thread, so
+"done" is later here than on the site.
+What still moves after that is numbers arriving from the network, the engine, and animations. Two things were slow.
 Opening Games, 100 times each: 93 ms instead of 528 on a computer, 79 instead of 498 on a phone. And the first tap on the
 explorer's My games: 16 ms instead of 152, now that your games are counted once for everything on screen, ten milliseconds
 at a time, half a second after an explorer opens (`src/db/yourIndex.ts`).
