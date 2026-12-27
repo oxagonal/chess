@@ -129,7 +129,7 @@ export function SealedCard({
 const slipEval = (e: Score | undefined) => e && <span className="slip-eval">{formatEvalShort(e)}</span>;
 
 /** Opened: your move and Stockfish's side by side, over the moment's questions. */
-export function OpenedSlips({ opened: o, number, best }: { opened: OpenedMove; number: string; best?: string }) {
+export function OpenedSlips({ opened: o, number, best, again }: { opened: OpenedMove; number: string; best?: string; again?: ReactNode }) {
   return (
     <div className="slips-box">
       <div className="slips">
@@ -161,6 +161,7 @@ export function OpenedSlips({ opened: o, number, best }: { opened: OpenedMove; n
           {best ?? "Stockfish's move"} was stronger.
         </span>
       )}
+      {again}
     </div>
   );
 }

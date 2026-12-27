@@ -328,7 +328,10 @@ export async function answer(url: URL, init: RequestInit = {}): Promise<Response
         return json({ rounds: (body.solutions ?? []).map((s) => ({ id: s.id, win: s.win, ratingDiff: s.win ? 7 : -9 })), glicko, puzzles: [] });
       }
       const nb = Math.max(1, Math.min(50, Number(q.get('nb') ?? 10)));
-      return json({ puzzles: Array.from({ length: nb }, (_, i) => PUZZLES[i % PUZZLES.length]), glicko });
+      // (A theme has puzzles of its own, not the mix's again: the same positions under other ids.)
+      const theme = decodeURIComponent(path.slice('/api/puzzle/batch/'.length));
+      const of = theme === 'mix' ? PUZZLES : PUZZLES.map((p) => ({ ...p, puzzle: { ...p.puzzle, id: `${p.puzzle.id}-${theme}`, themes: [theme, ...p.puzzle.themes] } }));
+      return json({ puzzles: Array.from({ length: nb }, (_, i) => of[i % of.length]), glicko });
     }
     if (path === '/api/streak') return json({ ...PUZZLES[0], streak: PUZZLES.map((p) => p.puzzle.id).join(' ') });
     if ((m = path.match(/^\/api\/puzzle\/([^/]+)$/))) {

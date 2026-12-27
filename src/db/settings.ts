@@ -116,6 +116,8 @@ export interface AppSettings {
   puzzleWrite: boolean;
   /** Lichess's puzzles, once solved: also ask the replies Lichess leaves out (lib/puzzleExtend). */
   puzzleExtra: boolean;
+  /** A few of a block's new puzzles are the kind you slip on in your games (lib/slipPattern leanOf). */
+  puzzleLean: boolean;
   /** Puzzles written first and checked, counted up to WRITE_HOW_TO_UNTIL: after that the how-to stays behind ⓘ. */
   writeLinesDone?: number;
   /** Touch screens: draw arrows and circles with two fingers (one held on the board, the other drawing). */
@@ -302,6 +304,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   puzzleDifficulty: 'normal',
   puzzleWrite: true,
   puzzleExtra: false,
+  puzzleLean: true,
   twoFingerDraw: true,
   boardAnimation: true,
   highContrast: false,

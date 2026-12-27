@@ -65,6 +65,13 @@ Puzzles, and the mistakes from your games as puzzles.
   mistakes come in blocks too, as the first part of the Games tab's *Win back* (your block size, at least 5;
   "Another block" at the end while more are due), the costliest first, without the breathers, and time there counts as reviewing your
   games. One game's slips, from the line at the top of its review, come all together.
+  **New puzzles that lean toward your mistakes.** About a third of a block's new puzzles (3 of 8, never the first) are the
+  kind your games ask for (`leanOf` in `src/lib/slipPattern.ts`): defensive ones when you allow more tactics than you miss, long ones when
+  you miscalculate more. Tactics says how many and why before you start (*3 of the new ones are defensive: in your games you allow more tactics than
+  you miss*), but not which: the puzzle itself says so only once it's solved. It goes by your last 60 days of
+  reviewed games (at most 100), and needs 15 such mistakes before it says anything; when it's your own tactics you miss most, the usual mix is
+  already the right one. It trains the kind of thinking that failed; whether that carries over to your games isn't known. Runs and themes you picked yourself aren't
+  touched. Tactics → Settings → *Lean toward the mistakes in my games* turns it off.
   **Keeping the pile small.** Two of a game's mistakes, one solve for a puzzle and these three are there because
   the pile only grew: a month of missed puzzles and about three mistakes a game came in faster than anyone solves each
   of them twice. While more than 30 missed puzzles wait, the Tactics page opens on a block and the block is only those (new

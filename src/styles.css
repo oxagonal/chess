@@ -2529,7 +2529,7 @@ a.strip-btn:hover { text-decoration: none; }
   /* 1 2 3 4 on the question's line, where there's room above the keyboard (the row under the box would be under
      it): the less used ways out and Next question (the keyboard's return key goes on) wait for the keyboard to go. */
   .phone-studio.typing .whys.stepped .whys-steps.on-line { display: inline-flex; flex: none; }
-  .phone-studio.typing .whys-level, .phone-studio.typing .whys.stepped .whys-way-out, .phone-studio.typing .whys.stepped > .whys-foot, .phone-studio.typing .whys-engine, .phone-studio.typing .move-idea { display: none; }
+  .phone-studio.typing .whys-level, .phone-studio.typing .same-mistake, .phone-studio.typing .whys.stepped .whys-way-out, .phone-studio.typing .whys.stepped > .whys-foot, .phone-studio.typing .whys-engine, .phone-studio.typing .move-idea { display: none; }
   .phone-studio.typing .whys.stepped .whys-q-row { flex-wrap: nowrap; }
   .phone-studio.typing .whys.stepped .whys-q { min-width: 0; }
   /* Typing in any other box with a board on its page (useTypingView): the same screen. The box's group is fixed at the
@@ -2575,6 +2575,10 @@ a.strip-btn:hover { text-decoration: none; }
   .phone-studio .whys-box { font-size: 16px; }
   /* Opened, the two moves take the top of the card: the question, its box and Next question still fit under them. */
   .phone-studio .slip-why, .phone-studio .whys.compared > .whys-head { display: none; }
+  /* (A mistake you keep making takes the place of what it scores at your level: with both, Next question falls off the card.) */
+  .phone-studio .whys-head:has(> .same-mistake) > .whys-level, .phone-studio .same-mistake .past-phone { display: none; }
+  .phone-studio .slips-box:has(> .same-mistake) { gap: var(--sp-4); }
+  .phone-studio .slips-box > .same-mistake { margin-top: 0; }
   .phone-studio .slips-box { padding-top: 0; }
   .phone-studio .slip { padding: var(--sp-4) var(--sp-10) var(--sp-6); }
   .phone-studio:not(.typing) .whys.compared .whys-box { height: 42px; }
@@ -2849,6 +2853,10 @@ button.engine-switch.on > span { left: 17px; background: var(--white); }
 /* An answer or a move's note being read (its moves as links): looks like the box, click the words to write. */
 .movenote-view { padding: var(--sp-8) var(--sp-10); border: 1px solid var(--border-soft); border-radius: var(--radius-8); background: var(--bg2); font-size: var(--fs-14); line-height: 1.45; }
 .whys-box.note-view { padding: var(--sp-8) var(--sp-10); border: 1px solid var(--border-soft); border-radius: var(--radius-8); background: var(--bg2); resize: none; }
+/* A mistake you keep making: its earlier dates are links, each with room for a thumb (the line keeps its height). */
+.same-mistake { line-height: 1.5; margin-top: var(--sp-4); }
+.same-mistake a { position: relative; white-space: nowrap; }
+.same-mistake a::before { content: ''; position: absolute; inset: -10px -4px; }
 .whys-foot { gap: var(--sp-10); flex-wrap: wrap; }
 /* (A narrow pane: the longest of them wraps rather than running past its edge.) */
 .whys-foot .linklike { white-space: normal; text-align: left; }

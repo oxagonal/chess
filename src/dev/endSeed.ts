@@ -11,10 +11,13 @@ import type { Color } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
 import type { LichessPuzzle } from '../lib/puzzle';
 import type { BlockAttempt } from '../services/exercises';
+import { LEAN_KEY } from '../services/mistakes';
+import { sealMove } from '../services/sealedMoves';
 import { isDueCard, missedCard, reviewed, type TacticCard } from '../lib/tacticCards';
 import type { PuzzleAttempt, RepMove, ReviewLogEntry } from '../lib/types';
 import { newProgress, type EndgameProgress } from '../lib/endgame';
 import { playUci, posFromFen, positionsOf } from '../lib/chess';
+import { dayKey } from '../lib/buttonUsage';
 import { gameStructures } from '../lib/structureKey';
 import { analyzed } from '../lib/gamePicks';
 import { gamePoints, momentState, replayOf, tally } from '../lib/winback';
@@ -376,6 +379,23 @@ export async function bigPile(now = Date.now()) {
       return { ...c, due: now - DAY };
     }),
   ]);
+  return 'puzzles';
+}
+
+/** A mistake made four times in a month: three earlier copies of a game, and that game to review (or its better move sealed). */
+export async function sameMistake(sealed?: 'sealed') {
+  const g = (await db.games.get('lichess:fx-00002'))!;
+  const ply = 28;
+  await db.games.update(g.id, { reviewedAt: undefined, thinking: undefined });
+  const others = [6, 13, 18].map((d, i) => ({ ...g, id: `lichess:fx-again-${i}`, playedAt: g.playedAt - d * DAY, reviewedAt: Date.now() - d * DAY, thinking: undefined, black: ['mister.zugzwang', 'quiet.bishop', 'h.pawn.harry'][i] }));
+  await db.games.bulkPut(others);
+  if (sealed) sealMove({ gameId: g.id, ply, uci: 'f1e1', san: 'Rfe1' });
+  return `games/${encodeURIComponent(g.id)}?ply=${ply}`;
+}
+
+/** A player who allows more tactics than they miss: the next block's new puzzles lean to defensive ones. */
+export function leaning(now = Date.now()) {
+  localStorage.setItem(LEAN_KEY, JSON.stringify({ day: dayKey(now), counts: { allowed: 34, missed: 15, miscalc: 9 } }));
   return 'puzzles';
 }
 

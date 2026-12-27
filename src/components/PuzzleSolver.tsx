@@ -172,6 +172,7 @@ export function PuzzleSolver({
   answer,
   about,
   extra,
+  whyThis,
 }: {
   puzzle: LichessPuzzle;
   mode: 'write' | 'play';
@@ -186,6 +187,8 @@ export function PuzzleSolver({
   hideRating?: boolean;
   /** A puzzle you missed before, solved again (a card): not sent to Lichess. */
   review?: boolean;
+  /** Why this one was picked, said once it's done (before, it would give the idea away). */
+  whyThis?: string;
   /** Missed: why (the tap afterwards). */
   onReason?: (r: MissReason) => void;
   nextLabel?: string;
@@ -1321,6 +1324,7 @@ export function PuzzleSolver({
                 </>
               )}
               {p.themes.length > 0 && <span className="muted puzzle-themes">{settings.hideRatings ? 'Themes: ' : ' · '}{p.themes.slice(0, 4).join(', ')}</span>}
+              {whyThis && <span className="muted"> · {whyThis}</span>}
               {!hideRating && !settings.hideRatings && result?.rated && result.ratingDiff !== undefined && (
                 <>
                   {' '}

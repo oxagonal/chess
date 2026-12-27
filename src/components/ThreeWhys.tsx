@@ -72,6 +72,7 @@ export function ThreeWhys({
   onNext,
   finish,
   compared = false,
+  again,
   stepped = false,
   positions,
   orientation = 'white',
@@ -106,6 +107,8 @@ export function ThreeWhys({
   finish?: ReactNode;
   /** Your sealed move and Stockfish's are side by side just above: the line on top needn't name them again. */
   compared?: boolean;
+  /** A mistake you keep making, with the earlier ones ("4th time in a month"). */
+  again?: ReactNode;
   /** One question at a time, with Next under your thumb (a phone, where the keyboard takes half the screen). */
   stepped?: boolean;
   /** The game's positions (for moves written with their number in an answer), the board's side, and showing an answer's move on the board. */
@@ -288,6 +291,7 @@ export function ThreeWhys({
         </>
       )}
       {level}
+      {again}
     </div>
   );
   const skipped = t.skipped && (

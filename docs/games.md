@@ -56,7 +56,14 @@ Downloading your games, and reviewing them.
   (`src/lib/levelChance.ts`) is fitted for each rating on 68,229 rated blitz and rapid Lichess games, and read at the
   average of the game's two ratings (Chess.com's moved to Lichess's scale; yours in Settings for a game without any):
   tested on other games, it's off by 1.6 points on average at 1400–1600, where one curve for everybody is off by 3.3.
-  Nothing is downloaded for it. Can't see why the better move is
+  Nothing is downloaded for it.
+  **A mistake you keep making** says so there too, once you've answered: *4th time in a month you hung a piece: Dec 21 ·
+  Dec 14 · Dec 9* (`src/lib/slipPattern.ts`, `src/services/mistakes.ts`). Each date opens that game at that move, and the
+  way back returns you to this one. It counts only what's plain on the board: a mate, a piece for nothing, a fork, or a
+  check that wins something, walked into or missed, in the games you've reviewed over the 30 days up to this one, and it says nothing
+  before the third time. About one mistake in six is one of these: the broad kinds below ("allowed their tactic") come up more than once a
+  game, so "about the 100th time" would tell you nothing. On a phone it takes the place of the line about your level.
+  Can't see why the better move is
   better? Skip it: a wrong lesson is worse than none. Until you've answered something at a moment (a try
   for the better move, or a first answer), Stockfish's lines wait, your own thinking first; *Show Stockfish's lines*
   brings them now. Once you've answered, the better move is out anyway, so they show. Under *Why is a5 better?*, once

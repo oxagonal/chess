@@ -19,6 +19,7 @@ import { chapterPosition } from '../lib/chapters';
 import type { Color } from '../lib/chess';
 import { PuzzleSolver, type SolverSnapshot } from '../components/PuzzleSolver';
 import { nameParts } from '../lib/openingNames';
+import { leanCount, leanSays, leansNext } from '../lib/slipPattern';
 import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, ratingBand, COMBO_LIFE, RUN_CAP, RUN_RATED_FROM, RUN_STRIKES, runCombo, stepDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
@@ -46,6 +47,7 @@ import type { PageProps } from '../App';
 import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
 import { fetchPuzzle, fetchPuzzles, fetchStreak, hasScope, reportPuzzles, type Glicko } from '../services/puzzles';
 import { usePuzzleExtra } from '../services/puzzleExtra';
+import { useLean } from '../services/mistakes';
 import {
   blockHref,
   blockActive,
@@ -210,6 +212,7 @@ function PuzzleHome() {
   const openings = useOpeningAngles();
   // (Run or block, picked on this visit.)
   const [picked, setPicked] = useState<boolean>();
+  const lean = useLean(settings.puzzleLean && settings.puzzleAngle === 'mix');
   if (!cards) return null;
 
   const count = (source: TacticCard['source']) => {
@@ -269,6 +272,8 @@ function PuzzleHome() {
         : nextPuzzles
           ? `New ones at your level · ${nextPuzzles}.`
           : 'New ones at your level, then a short break and your misses.';
+  // Which way a few of the new ones lean, and why (never which ones: that would give them away).
+  const leans = !waiting && !run && !many && lean ? leanSays(lean, size - againInBlock(due, size)) : undefined;
   return (
     <div className="col puzzles-home" style={{ gap: 16 }}>
       <PageHeader title="Tactics" />
@@ -278,6 +283,7 @@ function PuzzleHome() {
             <h2 className="pz-hero-title">{title}</h2>
             <p className="muted lead" style={{ margin: 0 }}>
               {line}
+              {leans && ` ${leans}`}
             </p>
             {/* (One Start: the kind of session is a choice under it, not another way in.) */}
             {!waiting && (
@@ -560,6 +566,10 @@ function PuzzlePicker({ canWrite }: { canWrite: boolean }) {
         <span className="small">Write the line first</span>
       </label>
       <PuzzleExtraCheck short />
+      <label className="check" title="About a third of a block's new puzzles: defensive ones when you allow more tactics than you miss, long ones when your lines go wrong. Counted from your last 60 days of games with a computer review; only with a healthy mix picked.">
+        <input type="checkbox" checked={settings.puzzleLean} onChange={(e) => void updateSettings({ puzzleLean: e.target.checked })} />
+        <span className="small">Lean toward the mistakes in my games</span>
+      </label>
       <label className="check" title={canWrite ? undefined : 'Connect Lichess (with puzzle permissions) first'}>
         <input type="checkbox" disabled={!canWrite} checked={canWrite && settings.puzzleRated} onChange={(e) => updateSettings({ puzzleRated: e.target.checked })} />
         <span className="small">Count toward my Lichess puzzle rating</span>
@@ -594,7 +604,7 @@ function useVisibleClock(from?: number) {
 }
 
 /** The puzzle being worked on, and when it started — a card when it's one you missed before. */
-type Current = Pick<CurrentPuzzle, 'puzzle' | 'startedAt' | 'card' | 'level'>;
+type Current = Pick<CurrentPuzzle, 'puzzle' | 'startedAt' | 'card' | 'level' | 'lean'>;
 /** (A level with nothing asked for yet: the same empty list every time.) */
 const NONE: LichessPuzzle[] = [];
 
@@ -650,6 +660,11 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
   const [isRun] = useState(() => !cardsOnly && (kept ? !!kept.run : as ? as === 'run' : settings.puzzleRun !== false));
   // Lichess's next puzzles, by level (a run climbs and falls back).
   const [queues, setQueues] = useState<Partial<Record<PuzzleDifficulty, LichessPuzzle[]>>>(() => (kept?.queues?.angle === angle ? kept.queues.byLevel : {}));
+  // A few of a mixed block's new ones are the kind you slip on in your games (lib/slipPattern): Lichess's next ones of
+  // that theme, beside the mix's.
+  const lean = useLean(settings.puzzleLean && !isRun && !cardsOnly && angle === 'mix');
+  const [leaning, setLeaning] = useState(kept?.leaning);
+  const leanQueue = lean && leaning?.theme === lean.theme ? leaning.queue : NONE;
   const [cur, setCur] = useState<Current | undefined>(() => (kept?.stage === 'solve' ? kept.current : undefined));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
@@ -714,7 +729,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
   }, [isRun, streakIds, streakReady, cur, b]);
   const queue = queues[level] ?? NONE;
   const queueKey = `${angle}|${level}`;
-  const seen = useRef(new Set<string>([...Object.values(queues).flat(), ...(kept?.attempts.map((a) => a.puzzle) ?? []), ...(cur ? [cur.puzzle] : [])].map((p) => p.puzzle.id)));
+  const seen = useRef(new Set<string>([...Object.values(queues).flat(), ...(leaning?.queue ?? []), ...(kept?.attempts.map((a) => a.puzzle) ?? []), ...(cur ? [cur.puzzle] : [])].map((p) => p.puzzle.id)));
   const report = settings.puzzleRated && hasScope(settings, 'puzzle:write');
 
   // Kept as it changes: the puzzle on the board (a new one starts with nothing on it), Lichess's next ones.
@@ -728,6 +743,9 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
   useEffect(() => {
     keepBlockState({ queues: { angle, byLevel: queues } });
   }, [queues, angle, b]);
+  useEffect(() => {
+    if (leaning) keepBlockState({ leaning });
+  }, [leaning, b]);
   /** The time on the puzzle, and what you'd done on it (the solver's snapshot). */
   const keepCurrent = useCallback(
     (solver?: SolverSnapshot) => {
@@ -766,6 +784,8 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
   );
   /** Off that level's queue. */
   const drop = useCallback((p: LichessPuzzle, lv: PuzzleDifficulty) => setQueues((qs) => ({ ...qs, [lv]: (qs[lv] ?? []).filter((x) => x !== p) })), []);
+
+  const dropLean = useCallback((p: LichessPuzzle) => setLeaning((l) => l && { ...l, queue: l.queue.filter((x) => x !== p) }), []);
 
   // Levels being asked for right now (the next one is asked for ahead, quietly).
   const asking = useRef(new Set<PuzzleDifficulty>());
@@ -806,6 +826,31 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
     },
     [angle, add, onGlicko],
   );
+  // The theme's puzzles, asked for once a block that has room for one, quietly: without them it's the mix alone.
+  const leanAsked = useRef<string>(undefined);
+  const loadLean = useCallback(
+    async (theme: string, lv: PuzzleDifficulty) => {
+      if (leanAsked.current === theme) return;
+      leanAsked.current = theme;
+      const key = `${theme}|${lv}`;
+      try {
+        for (let nb = reachFor.get(key) ?? 5; ; nb = Math.min(MAX_BATCH, nb + 15)) {
+          reachFor.set(key, nb);
+          const { puzzles } = await fetchPuzzles(theme, { nb, difficulty: lv });
+          const novel = await novelOf(puzzles);
+          if (novel.length) {
+            setLeaning((l) => ({ theme, queue: [...(l?.theme === theme ? l.queue : []), ...novel] }));
+            leanAsked.current = undefined;
+            return;
+          }
+          if (nb >= MAX_BATCH || puzzles.length < nb) return;
+        }
+      } catch {
+        /* no connection, or none of that theme: the mix's own */
+      }
+    },
+    [novelOf],
+  );
   /** Every puzzle Lichess sends for this has been done here: play them again after all. */
   const allowRepeats = () => {
     repeats.current = true;
@@ -817,13 +862,14 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
   // Cards passed over (one that can't be put on the board): counted, so the next one is picked.
   const [passedOver, setPassedOver] = useState(0);
   const begin = useCallback(
-    (p: LichessPuzzle, card?: TacticCard, size = settings.puzzleBlock, lv?: PuzzleDifficulty) => {
+    (p: LichessPuzzle, card?: TacticCard, size = settings.puzzleBlock, lv?: PuzzleDifficulty, leans?: string) => {
       // (An older punishment card that couldn't be put the new way yet, with no engine to find its better move: another day.)
       if (!puzzleStart(p) || (card && !putBefore(card))) {
         if (card) {
           doneCards.current.add(card.id);
           setPassedOver((n) => n + 1);
-        } else if (lv) drop(p, lv);
+        } else if (leans) dropLean(p);
+        else if (lv) drop(p, lv);
         return;
       }
       setResult(undefined);
@@ -840,10 +886,10 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
           ...(scope ? { scope } : then ? { then } : {}),
           ...(only ? { angle: only } : {}),
         });
-      setCur({ puzzle: p, startedAt: Date.now(), card, ...(lv ? { level: lv } : {}) });
+      setCur({ puzzle: p, startedAt: Date.now(), card, ...(lv ? { level: lv } : {}), ...(leans ? { lean: leans } : {}) });
       clock.reset();
     },
-    [clock, settings.puzzleBlock, settings.runStrikes, mode, isRun, drop, scope, then, only],
+    [clock, settings.puzzleBlock, settings.runStrikes, mode, isRun, drop, dropLean, scope, then, only],
   );
   // Puzzles you missed before and your games' mistakes, due to solve again: mixed in, every other
   // puzzle (or only them, or none).
@@ -880,6 +926,12 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
     const up = PUZZLE_DIFFICULTIES[PUZZLE_DIFFICULTIES.indexOf(level) + 1];
     if (isRun && up && !queues[up]?.length && allDone !== up) void load(up, true);
   }, [cardsOnly, isRun, level, queue.length, queues, loading, error, allDone, load]);
+  const leanTheme = lean?.theme;
+  const blockOf = b?.size ?? asked ?? settings.puzzleBlock;
+  const roomToLean = !!due && leanCount(blockOf - againInBlock(due.length, blockOf)) > 0;
+  useEffect(() => {
+    if (leanTheme && roomToLean && !leanQueue.length) void loadLean(leanTheme, level);
+  }, [leanTheme, roomToLean, leanQueue.length, loadLean, level]);
   // The next puzzle — unless the block is at a breather or its end: a card that's due (every other
   // puzzle, while there are some), else the next from Lichess.
   const solving = !b || b.stage === 'solve';
@@ -926,13 +978,17 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
           upgrading.current = false;
           begin(c.puzzle, c, size);
         });
-    } else if (!cardsOnly && queue.length) begin(queue[0], undefined, size, level);
+    } else if (!cardsOnly && queue.length) {
+      const fresh = getBlock()?.attempts.filter((a) => !a.card) ?? [];
+      if (leanTheme && leanQueue.length && leansNext(fresh.length, fresh.filter((a) => a.lean).length)) begin(leanQueue[0], undefined, size, level, leanTheme);
+      else begin(queue[0], undefined, size, level);
+    }
     // Nothing more due: the block ends here.
     else {
       const bl = getBlock();
       if (cardsOnly && bl?.attempts.length && bl.stage === 'solve') setBlock({ ...bl, stage: 'summary' });
     }
-  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, asked, mode, isRun, streakReady, streakIds, queues, allDone, loading, error, load, passedOver]);
+  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, asked, mode, isRun, streakReady, streakIds, queues, allDone, loading, error, load, passedOver, leanTheme, leanQueue]);
 
   // A position from your game, its better move found: then their tactic after the move you played (CurrentPuzzle.their). It's
   // worked out while you solve; not in by then, or nothing to find, and the next puzzle comes as ever.
@@ -966,7 +1022,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
       puzzleId: c.puzzle.puzzle.id,
       rating: c.puzzle.puzzle.rating,
       themes: c.puzzle.puzzle.themes,
-      angle,
+      angle: c.lean ?? angle,
       win,
       ...(soft ? { soft: true } : {}),
       ...(overTime ? { overTime: true } : {}),
@@ -977,7 +1033,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
     };
     const bl = getBlock();
     if (bl) Object.assign(attempt, { sitting: bl.startedAt, ...(bl.run ? { run: true } : {}) });
-    if (bl) setBlock({ ...bl, attempts: [...bl.attempts, { puzzle: c.puzzle, startedAt: c.startedAt, card: c.card, ...(c.level ? { level: c.level } : {}), win, soft, overTime, ms, rated: false }] });
+    if (bl) setBlock({ ...bl, attempts: [...bl.attempts, { puzzle: c.puzzle, startedAt: c.startedAt, card: c.card, ...(c.level ? { level: c.level } : {}), ...(c.lean ? { lean: c.lean } : {}), win, soft, overTime, ms, rated: false }] });
     await db.puzzleLog.put(attempt);
     // A card: when it comes back next (or it's done). A miss: it becomes one, back tomorrow.
     const now = Date.now();
@@ -992,7 +1048,8 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
       // (A run's puzzles go to Lichess unrated, as its Puzzle Streak's are: done there, nothing more.)
       const lv = c.level ?? level;
       const rated = !isRun && PUZZLE_DIFFICULTIES.indexOf(lv) >= RUN_RATED_FROM;
-      const r = await reportPuzzles(angle, [{ id: attempt.puzzleId, win, rated }], { nb: !isRun && (queues[lv]?.length ?? 0) < 4 ? 10 : 0, difficulty: lv });
+      // (One that leans goes back under its own theme, whose puzzles aren't the mix's: none asked for with it.)
+      const r = await reportPuzzles(c.lean ?? angle, [{ id: attempt.puzzleId, win, rated }], { nb: !isRun && !c.lean && (queues[lv]?.length ?? 0) < 4 ? 10 : 0, difficulty: lv });
       const diff = r.rounds.find((x) => x.id === attempt.puzzleId)?.ratingDiff;
       await db.puzzleLog.update(attempt.id, { reported: true, rated, ratingDiff: diff });
       if (r.glicko) onGlicko(r.glicko);
@@ -1018,6 +1075,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
     goTheir(undefined);
     if (cur?.card) doneCards.current.add(cur.card.id);
     else if (cur && isRun && !cur.level) setStreakReady((q) => q.filter((x) => x !== cur.puzzle));
+    else if (cur?.lean) dropLean(cur.puzzle);
     else if (cur) drop(cur.puzzle, cur.level ?? level);
     lastWasCard.current = !!cur?.card;
     setCur(undefined);
@@ -1239,6 +1297,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
         saved={kept?.current?.startedAt === cur.startedAt ? kept.current.solver : undefined}
         onKeep={keepCurrent}
         extra={extra}
+        whyThis={cur.lean && lean?.theme === cur.lean ? `picked because in your games ${lean.why}` : undefined}
         kicker={<PuzzleKicker review={cur.card} level={b?.run && !cur.card ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} />}
       />
     </div>
@@ -1358,7 +1417,7 @@ async function countAsMissed(c: CurrentPuzzle, b: Block) {
       puzzleId: p.id,
       rating: p.rating,
       themes: p.themes,
-      angle: b.angle ?? b.queues?.angle ?? 'mix',
+      angle: c.lean ?? b.angle ?? b.queues?.angle ?? 'mix',
       win: false,
       ...(c.card ? { review: true } : {}),
       ...(c.level ? { level: c.level } : {}),

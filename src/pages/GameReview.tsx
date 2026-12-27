@@ -70,7 +70,9 @@ import type { StudioPanelDef } from '../components/Studio';
 import { SimilarGames } from '../components/SimilarGames';
 import { href, navigate, replaceHash } from '../router';
 import { FrameBar } from '../components/ExerciseFrame';
-import { openedFromToday } from '../services/fromToday';
+import { noteFromToday, openedFromToday } from '../services/fromToday';
+import { momentPath, type MomentBack } from '../lib/momentLink';
+import { SameMistake, SameMistakeAhead } from '../components/SameMistake';
 import type { GameSource, StoredGame } from '../lib/types';
 import { markFound, saveThought, ThreeWhys } from '../components/ThreeWhys';
 import { lookAhead, sideBySide } from '../services/tactics';
@@ -112,9 +114,10 @@ const LOOK_LABEL: Record<Look, string> = { explorer: 'Explorer', similar: 'Simil
 
 /**
  * One game, on its board. `initialPly`: opened at a position; `initialLine`: in a line tried there. `fresh`: at that
- * very place, not where you last left it (a position you folded, opened from Home).
+ * very place, not where you last left it (a position you folded, opened from Home). `backTo`: the review whose moment
+ * linked here ("4th time in a month"): the way back is to it.
  */
-export function GameReview({ id, initialPly, initialLine, fresh }: { id: string; initialPly?: number; initialLine?: { id: string; at: number }; fresh?: boolean }) {
+export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id: string; initialPly?: number; initialLine?: { id: string; at: number }; fresh?: boolean; backTo?: MomentBack }) {
   const game = useLiveQuery(() => db.games.get(id), [id]);
   const graphs = useAllGraphs();
   // Reviewing your games: the games third (the Plan tab), per game — for its review timer too, which
@@ -130,6 +133,15 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
   // Opened from Home's Today (its row, its button, the end of the part before): one of the day's exercises, so its
   // top bar is the frame's, with the day's parts and the way back to Today. (Opened anywhere else, the studio's own.)
   const [fromToday] = useState(() => openedFromToday(`#/games/${encodeURIComponent(id)}`));
+  // The way back from it: the review it was linked from (which is Today's again, if it was), else your games.
+  const linkedFrom = backTo && momentPath(backTo.gameId, backTo.ply);
+  const backTitle = linkedFrom ? 'Back to the game you were reviewing' : 'Back to your games';
+  const wayBack = {
+    href: linkedFrom ? href(linkedFrom.path, linkedFrom.query) : gamesListHref(),
+    title: backTitle,
+    'aria-label': backTitle,
+    onClick: linkedFrom && backTo.today ? () => noteFromToday(`#/${linkedFrom.path}`) : undefined,
+  };
   // The buttons around the board (Settings → Board): an iPad has the move strip under the board in the compact
   // layout, the arrows in the others; a phone, the bar at the foot in the bottom-bar layouts.
   const layout = useBoardLayout();
@@ -1075,6 +1087,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
   const findFirst = finding && activeMoment && (
     <>
       <LookAhead at={keyOf(replay.positions[activeMoment.ply])} />
+      <SameMistakeAhead game={game} ply={activeMoment.ply} />
       {sealedHere ? (
         <SealedCard
           cardRef={findCard}
@@ -1129,6 +1142,10 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
   );
   const stockfishBest = openedHere?.best ?? (activeMoment && review?.best[activeMoment.ply]);
   const stockfishToo = activeThought?.found && stockfishBest && activeBest && stockfishBest !== activeBest ? { best: stockfishBest, against: activeBest } : undefined;
+  // A mistake you keep making: said with the answer (beside your sealed move and Stockfish's, when they're out).
+  const again = activeMoment && !findFirst && (
+    <SameMistake game={game} ply={activeMoment.ply} today={fromToday} move={openedHere ? replay.sans[activeMoment.ply] : undefined} />
+  );
   const whys = activeMoment && (findFirst || (
     <ThreeWhys
       key={activeMoment.ply}
@@ -1148,6 +1165,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
       onNext={goTo}
       finish={finish}
       compared={!!openedHere}
+      again={openedHere ? undefined : again}
       stepped={phone}
       positions={replay.positions}
       orientation={orientation}
@@ -1156,7 +1174,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
   ));
   const whysShown = whys && (
     <>
-      {openedHere && !findFirst && <OpenedSlips opened={openedHere} number={moveNumberPrefix(openedHere.ply, true)} best={playUci(replay.positions[openedHere.ply], openedHere.best)?.san} />}
+      {openedHere && !findFirst && <OpenedSlips opened={openedHere} number={moveNumberPrefix(openedHere.ply, true)} best={playUci(replay.positions[openedHere.ply], openedHere.best)?.san} again={again} />}
       {whys}
       {!findFirst && showEngine}
     </>
@@ -1496,7 +1514,7 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
               />
             ) : (
               <div className="builder-head review-head">
-                <a className="small ghost back-btn top-back" href={gamesListHref()} title="Back to your games" aria-label="Back to your games">
+                <a className="small ghost back-btn top-back" {...wayBack}>
                   ‹
                 </a>
                 <b className="keep-case review-head-name">vs {game.userColor === 'white' ? game.black : game.white}</b>
@@ -1658,8 +1676,8 @@ export function GameReview({ id, initialPly, initialLine, fresh }: { id: string;
         />
       ) : (
         <div className="builder-head">
-          <a href={gamesListHref()} className="btn small">
-            ← Games
+          <a {...wayBack} className="btn small">
+            ← {backTo ? 'Your review' : 'Games'}
           </a>
           <h1 className="keep-case">
             {game.white} – {game.black}

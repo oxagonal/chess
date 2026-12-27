@@ -36,6 +36,10 @@ their words if short) in the same commit as the change. A question they haven't 
   a quiet way there, not the next step. What needs more goes on a list with its own place in the day.
 - **Work that never ends gets a day's share with an end** ("5A"): three openings to fix a day, picked once, one after
   another, then done and on with today. Finishing them doesn't bring in a fourth; the whole list stays where it was (Next gap).
+- **What their games say is said narrowly, and at the moment it's true** ("6A"): a review says "4th time in a month you hung
+  a piece" with links to the others, once they've answered, from the third time on. Broad kinds ("you missed their
+  reply") happen about 100 times a month and say nothing. Puzzles lean a third toward the kind they slip on, and never
+  say which ones beforehand (it would give the puzzle away).
 - **What rarely comes up gets less of their time, not a place in the queue** ("2A"): opening moves met in fewer than 1 in
   100 games come back at 80% remembered instead of 90%. Fewer reviews because they're worth less, not because they're hidden.
 - **One next button at an end, not two** (a review, an endgame drill): where they came from picks it (`src/lib/endNext.ts`).

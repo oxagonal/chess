@@ -107,6 +107,8 @@ export interface BlockAttempt {
   card?: TacticCard;
   /** The run's level it came from (lib/puzzle runState). */
   level?: PuzzleDifficulty;
+  /** The theme it was picked by, one of the few that lean toward your game mistakes (lib/slipPattern). */
+  lean?: string;
   /** One of the block's easy first puzzles (the warm-up, before runs). */
   warmUp?: boolean;
   win: boolean;
@@ -124,6 +126,8 @@ export interface CurrentPuzzle {
   card?: TacticCard;
   /** The run's level it came from. */
   level?: PuzzleDifficulty;
+  /** The theme it leans to (see BlockAttempt.lean). */
+  lean?: string;
   /** Time on it while the app was on screen, when last kept. */
   elapsed?: number;
   solver?: SolverSnapshot;
@@ -166,6 +170,8 @@ export interface Block {
   endAfter?: boolean;
   /** Lichess's next puzzles for the angle they were asked for, by level. */
   queues?: { angle: string; byLevel: Partial<Record<PuzzleDifficulty, LichessPuzzle[]>> };
+  /** And its next ones of the theme the block leans to. */
+  leaning?: { theme: string; queue: LichessPuzzle[] };
   touchedAt?: number;
 }
 
@@ -215,7 +221,7 @@ export function setBlock(b: Block | null, quiet = false) {
  * Kept quietly (nothing on screen depends on it): the puzzle on the board, Lichess's next ones. In
  * place, so the block on screen stays the same object and nothing renders again for it.
  */
-export function keepBlockState(part: Pick<Block, 'current'> | Pick<Block, 'queues'> | Pick<Block, 'streak'>) {
+export function keepBlockState(part: Pick<Block, 'current'> | Pick<Block, 'queues'> | Pick<Block, 'leaning'> | Pick<Block, 'streak'>) {
   if (!currentBlock) return;
   Object.assign(currentBlock, part, { touchedAt: Date.now() });
   saveBlock(currentBlock);
