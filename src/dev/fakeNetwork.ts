@@ -33,7 +33,7 @@ if (localStorage.getItem(KEY) === '1') {
     }
     return real(input, init);
   };
-  // YouTube's player too (src/dev/player.ts): Watch and solve asks for window.YT before it loads YouTube's.
+  // YouTube's player too (src/dev/player.ts): Lessons asks for window.YT before it loads YouTube's.
   fakePlayerApi();
   console.info('[dev] Stand-ins on for', [...FAKED_HOSTS].join(', '), '(src/dev/answers.ts). ?fake=0 turns them off.');
 }

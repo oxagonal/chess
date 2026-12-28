@@ -34,6 +34,8 @@ import { judgeOutcomes, type TrySlip } from '../lib/endgameTries';
 import { defenseLines } from '../services/engine';
 import { chooseReply, onScan, recordTry, saveEndgameNote, scanCutShort, scanGames, scanState, strongestDefense, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
+import { endgameSeries } from '../lib/lessons';
+import { seriesNow } from '../services/lessons';
 import { holdBackground, probe, TablebaseError } from '../services/tablebase';
 import { href, navigate, replaceHash } from '../router';
 import { endgameHref, getDrill, keepDrill, type DrillSnapshot } from '../services/exercises';
@@ -103,6 +105,7 @@ const KIND_TAG: Record<NonNullable<NonNullable<EndgameProgress['game']>['kind']>
  */
 export function EndgamesPage({ route }: PageProps) {
   const rows = useLiveQuery(() => db.endgames.toArray(), []);
+  const series = useLiveQuery(async () => endgameSeries(await seriesNow()), []);
   const now = useNow();
   const drillId = route.query.get('drill') ?? undefined;
   // Today's study part: the next one that's study's (not from your games).
@@ -261,10 +264,10 @@ export function EndgamesPage({ route }: PageProps) {
           <Stat value={String(fromGames.length)} label="from your games" />
         </div>
       </div>
-      <a className="panel eg-watch" href={href('watch')}>
+      <a className="panel eg-watch" href={href('watch', series ? { series: series.id } : undefined)}>
         <span className="col">
-          <b>Watch and solve</b>
-          <span className="muted small">An endgame series, and every other lesson, stopping at each position for you to solve first</span>
+          <b>{series ? series.name : 'Lessons'}</b>
+          <span className="muted small">{series ? 'Your endgame series: each video stops at its positions for you to solve first' : 'Videos that stop at each position for you to solve first'}</span>
         </span>
         <span aria-hidden>›</span>
       </a>

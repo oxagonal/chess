@@ -1,4 +1,4 @@
-// Watch and solve: where a video stops, what you've changed about it, and a try as it's kept. Made-up lessons only.
+// Lessons: where a video stops, what you've changed about it, and a try as it's kept. Made-up lessons only.
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../db/db';
@@ -229,10 +229,10 @@ describe('from the program on your computer', () => {
     await readLessons();
     const more = await moreNow();
     expect(more.length).toBeGreaterThan(20);
-    expect(more[0]).toMatchObject({ id: 'lesson00101', channel: 'Example Chess Coach', cues: 2 });
+    expect(more[0]).toMatchObject({ id: 'lesson00101', channel: 'Example Chess Coach', cues: 3 });
     expect(await db.lessons.get('lesson00101')).toBeUndefined();
     expect(await openLesson('lesson00101')).toBe(true);
-    expect(stopsOf(await db.lessons.get('lesson00101'), undefined)).toHaveLength(2);
+    expect(stopsOf(await db.lessons.get('lesson00101'), undefined)).toHaveLength(3);
     expect(await openLesson('nothing')).toBe(false);
     // Opened once, it's kept up to date like the others.
     await db.lessons.update('lesson00101', { read: 5 });

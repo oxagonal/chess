@@ -119,32 +119,7 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   Win back goes on with that session); opened from the list, the next drill; while it's shown how, back and on, Play
   and Try it yourself (on a computer, back and on are the move buttons under the moves beside the board). In a practical endgame
   Take back sits beside the main button, as everywhere, not under Help (it still counts as help).
-- **Watch and solve** (Study → Endgames → Watch and solve, `#/watch`): an endgame series, or any other lesson on your video list, played in the app beside a
-  board, the video stopping at each position for you to solve before you see the answer. The list has the series, each
-  episode's positions as little marks (solved, missed, still to do) and where you left off; its one green button goes
-  on from there. In an episode YouTube's own player is on the left and a board on the right follows the video (move a
-  piece on it to try something; *Follow the video* puts it back).
-  - **Where it stops**: where the speaker asks you to solve something, when their words were read (only the seconds
-    come to the app, not the words); otherwise at every position they set up and leave standing for 15 seconds, ten
-    seconds in. *Solve this position* stops at what's on the video's board now; *Set one up by hand* works with
-    nothing read at all. In *Positions to solve* each has a ⋯: watch from there, your tries and answers, the other side
-    to move, stop at this second instead, don't stop here (*Put back* undoes it). Positions that are set up without
-    being asked about can be made stops with one tap. Your changes are kept when a video is read again. A position you
-    have already tried doesn't stop the video again; solve it again from the list.
-  - **Solving** is Win back's: write your line to the end, their critical replies too, and only then is it checked, by
-    Stockfish and (7 pieces or fewer) the tablebase, not by what the video says next. Any move that holds counts. The
-    answer is worked out ahead while the video plays. A position set up on a board doesn't say whose move it is: where
-    the video doesn't show it, or the side to move would be lost anyway, you're asked once (*Black to move instead* is in ⚙,
-    or ⋯ on a phone, after that). A line half written is kept while you're away from it.
-  - **After a miss** you replay the solution, then answer the same four questions as at a drill's mistakes, on the
-    analysis board's *Your tries*; then the video goes on. Every try is kept with its lines and answers, apart per side
-    to move. A position you missed comes back at the top of the list the next day, and once more a week after you've
-    solved it, at most five a day (`toTryAgain` in `src/lib/lessons.ts`); it isn't added to what's due anywhere else.
-  - **More lessons**: every other video on your list whose speaker asks you to solve something, those you've started first,
-    then the last read, with a box to find one by its title or channel. Only their names are on every device: a lesson's
-    positions come over when it's opened on the computer with the program, and sync from there.
-  - **Where the videos come from**: a program on your computer that reads them (Settings → Videos), given the series'
-    playlist. Without it, add a video by its address and set its positions up by hand. What's been read syncs, so a phone
-    shows the series too. The time counts as study on endgames; a playing video keeps the clock going.
+- **Your endgame series**: with an endgame playlist among your video lessons, a line at the top of the page goes to it. The
+  videos themselves are in Study → Lessons ([Lessons](lessons.md)).
 
 [← Back to the README](../README.md)

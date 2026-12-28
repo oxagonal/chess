@@ -129,10 +129,10 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
 - **The tabs follow the 1/3 rule** (tactics · your games · study): **Home · Study · Tactics · Games · Plan ·
   Settings**. *Study* opens a menu of its parts, each a page of its own: **Openings** (your repertoire:
   chapters, the builder, training, model games, Out of book), **Positional** (the pawn structures your games
-  reach and their plans) and **Endgames**; each shows what's due in it (and, with the counts on each tab, the Study
+  reach and their plans), **Endgames** and **Lessons** (videos that stop at positions for you to solve); each shows what's due in it (and, with the counts on each tab, the Study
   tab the total). The Study page
   itself (#/study) shows them as cards: what's due in each, one button for the next step (*Review*, else *Learn*;
-  *Recall* the plans that are due, else *Practice*; *Practice N due* endgames), the other ways in under it (each color's
+  *Recall* the plans that are due, else *Practice*; *Practice N due* endgames; *Continue* the lesson you're in), the other ways in under it (each color's
   overview, the Explorer, *+ Add a position*) and ⋯ for the rarer ones (New chapter, Import, Out of book, Map of your
   lines). *Tactics*
   is puzzles and the ones you missed. *Games* is your games, their reviews and their mistakes to solve again.

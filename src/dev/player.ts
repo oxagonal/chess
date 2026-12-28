@@ -1,6 +1,6 @@
 /**
  * A stand-in for YouTube's player (dev server only, with the stand-ins on): no video, a clock that runs, play and pause,
- * ten seconds back and on, so Watch and solve can be tried without YouTube. It answers what services/ytPlayer uses.
+ * ten seconds back and on, so Lessons can be tried without YouTube. It answers what services/ytPlayer uses.
  * `window.fakePlayer.rate` makes it run faster (the checks do).
  */
 import type { YTPlayer } from '../services/ytPlayer';

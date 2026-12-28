@@ -1,6 +1,6 @@
 /**
- * Watch and solve (Study, Endgames): an endgame series, played here beside a board, the video stopping at each position
- * for you to solve first. The list (#/watch) has the series and how far you are in each episode, and under it every other
+ * Lessons, a part of Study: videos played here beside a board, an endgame series or any other lesson, stopping at each
+ * position for you to solve first. The list (#/watch; &series=… goes straight to one) has the series and how far you are in each episode, and under it every other
  * lesson on your video list with something to solve in it (its positions come over when it's opened); an episode
  * (#/watch?v=…) has YouTube's player, a board that follows it (move the pieces to try something), the positions it stops
  * at, and your notes. A position to solve (&solve=…, components/LessonSolve) is worked through as in Win back, then the
@@ -8,6 +8,9 @@
  *
  * The positions come from the program on your computer that reads your videos (services/lessons); without one, a video can
  * be added by its address and its positions set up by hand.
+ *
+ * Each position is tagged with the part of your training it belongs to (lib/lessonPart, components/LessonTag), and the
+ * time counts there once you've answered it (services/lessonClock).
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -17,13 +20,14 @@ import { SetupBoard } from '../components/AddEndgame';
 import { Board } from '../components/Board';
 import { EndgameAnalysis } from '../components/EndgameAnalysis';
 import { LessonSolve } from '../components/LessonSolve';
+import { LessonTag } from '../components/LessonTag';
 import { MiniBoard } from '../components/MiniBoard';
 import { YouTubePlayer, type PlayerHandle } from '../components/YouTubePlayer';
 import { Button, ButtonLink, Empty, MoreMenu, PageHeader } from '../components/ui';
-import { useActivityClock } from '../hooks';
 import { friendlyError } from '../lib/friendlyError';
 import { keyOf, playUci, type Color } from '../lib/chess';
 import type { EndgameTry } from '../lib/endgameTries';
+import { partTag, type LessonPart, type PartTag } from '../lib/lessonPart';
 import {
   boardAt,
   lessonPos,
@@ -53,7 +57,8 @@ import {
 } from '../lib/lessons';
 import { formatTimestamp } from '../lib/videoText';
 import { href, navigate, replaceHash } from '../router';
-import { addedNow, addVideo, dropVideo, moreNow, openLesson, prepareAnswers, readLessons, saveWork, seriesNow, type LessonsRead } from '../services/lessons';
+import { LessonClock } from '../services/lessonClock';
+import { addedNow, addVideo, answerFor, dropVideo, moreNow, openLesson, prepareAnswers, readLessons, saveWork, seriesNow, type LessonsRead } from '../services/lessons';
 import type { PageProps } from '../App';
 import './Watch.css';
 
@@ -61,11 +66,22 @@ const sideName = (c: Color | undefined) => (c === 'black' ? 'Black' : 'White');
 const watchHref = (v: string, more?: Record<string, string>) => href('watch', { v, ...more });
 
 export function WatchPage({ route }: PageProps) {
-  const clock = useActivityClock({ third: 'study', topic: 'endgames', what: 'endgames' });
   const v = route.query.get('v') ?? undefined;
   const read = useReadLessons();
-  if (!v) return <EpisodeList read={read} />;
-  return <LessonPage key={v} id={v} solve={route.query.get('solve') ?? undefined} fromList={route.query.get('from') === 'list'} going={route.query.get('tries') ?? undefined} onPlaying={() => clock?.busy()} />;
+  if (!v) return <EpisodeList read={read} at={route.query.get('series') ?? undefined} />;
+  return <LessonPage key={v} id={v} solve={route.query.get('solve') ?? undefined} fromList={route.query.get('from') === 'list'} going={route.query.get('tries') ?? undefined} />;
+}
+
+/** A visit's clock: its time counts once a position is answered. */
+function useLessonClock(): LessonClock | undefined {
+  const [clock, setClock] = useState<LessonClock>();
+  useEffect(() => {
+    const c = new LessonClock();
+    setClock(c);
+    c.begin();
+    return () => c.end();
+  }, []);
+  return clock;
 }
 
 /** What the program on your computer has that's new, asked as the page opens and every minute while it's up. */
@@ -123,7 +139,7 @@ const STATE_TEXT: Partial<Record<Episode['state'], string>> = {
   skip: 'It couldn’t be read.',
 };
 
-function EpisodeList({ read }: { read: { state?: LessonsRead; problem?: string } }) {
+function EpisodeList({ read, at }: { read: { state?: LessonsRead; problem?: string }; /** Opened at this series. */ at?: string }) {
   const lists = useLiveQuery(async () => {
     const [series, added, more, work, tries] = await Promise.all([seriesNow(), addedNow(), moreNow(), db.lessonWork.toArray(), db.endgameTries.where('drillId').startsWith('v:').toArray()]);
     return { series, added, more, work: new Map(work.map((w) => [w.id, w])), tries };
@@ -155,6 +171,20 @@ function EpisodeList({ read }: { read: { state?: LessonsRead; problem?: string }
     };
   }, [episodes, lists, fresh]);
 
+  // To the series asked for, and once more when what's missed has come in above it (unless you've scrolled since).
+  const here = !!at && !!lists;
+  const all = stops.size >= episodes.length;
+  const touched = useRef(false);
+  useEffect(() => {
+    const on = () => (touched.current = true);
+    const kinds = ['wheel', 'touchmove', 'keydown'] as const;
+    for (const k of kinds) window.addEventListener(k, on, { passive: true });
+    return () => kinds.forEach((k) => window.removeEventListener(k, on));
+  }, []);
+  useEffect(() => {
+    if (here && !touched.current) document.getElementById(`series-${at}`)?.scrollIntoView({ block: 'start' });
+  }, [here, at, all]);
+
   if (!lists) return null;
   const progress = new Map([...stops].map(([id, s]) => [id, progressOf(id, s, lists.tries)]));
   // Gone through: watched to the end, with nothing left that hasn't been tried.
@@ -176,7 +206,7 @@ function EpisodeList({ read }: { read: { state?: LessonsRead; problem?: string }
   const off = read.state?.from === 'off';
   return (
     <div className="col watch-list">
-      <PageHeader title="Watch and solve" back={{ href: href('endgames'), label: 'Endgames' }} sub="Lessons that stop at each position for you to solve before you see the answer." />
+      <PageHeader title="Lessons" sub="Videos that stop at each position for you to solve before you see the answer." />
       {next && (
         <div className="panel wl-hero">
           <HeroBoard stops={np?.stops} states={np?.states} at={w?.at} />
@@ -217,7 +247,7 @@ function EpisodeList({ read }: { read: { state?: LessonsRead; problem?: string }
         </section>
       )}
       {lists.series.filter((s) => s.videos.length).map((s) => (
-        <section className="col wl-series" key={s.id}>
+        <section className="col wl-series" key={s.id} id={`series-${s.id}`}>
           <h2>{s.name}</h2>
           <ol className="panel wl-rows">
             {s.videos.map((e, i) => (
@@ -263,7 +293,11 @@ function EpisodeList({ read }: { read: { state?: LessonsRead; problem?: string }
         <summary>How it works</summary>
         The video stops where the speaker asks you to solve a position (or where a new position is set up, when their words weren’t read). You write
         your line to the end, it’s checked by Stockfish and the tablebase, and after a miss you answer the four questions. Then the video goes on.
-        A position you missed comes back here the next day, and once more a week after you’ve solved it, a few a day. Every try is kept with your lines and answers. The time counts as study on the <a href={href('plan')}>Plan</a> tab.
+        A position you missed comes back here the next day, and once more a week after you’ve solved it, a few a day. Every try is kept with your lines and answers.
+        <br />
+        Each position has a tag, the part of your training it belongs to: openings, tactics, positional or endgames. The app picks it by the rules
+        it sorts your games’ mistakes with; tap it to change it. Watching alone doesn’t count as study: the time counts on the{' '}
+        <a href={href('plan')}>Plan</a> tab once you’ve answered a position, under its tag, with the video that led up to it.
       </details>
     </div>
   );
@@ -387,7 +421,7 @@ function AddVideo() {
 const LOOK_MS = 250;
 const KEEP_EVERY_S = 15;
 
-function LessonPage({ id, solve, fromList, going, onPlaying }: { id: string; solve?: string; fromList?: boolean; going?: string; onPlaying: () => void }) {
+function LessonPage({ id, solve, fromList, going }: { id: string; solve?: string; fromList?: boolean; going?: string }) {
   const data = useLiveQuery(async () => {
     const [lesson, work, tries, series, added, more] = await Promise.all([
       db.lessons.get(id),
@@ -416,7 +450,7 @@ function LessonPage({ id, solve, fromList, going, onPlaying }: { id: string; sol
     };
   }, [id, fetchIt]);
   if (!data) return null;
-  return <LessonView id={id} solve={solve} fromList={fromList} going={going} onPlaying={onPlaying} missing={fetchIt ? (failed ? 'failed' : 'coming') : undefined} {...data} />;
+  return <LessonView id={id} solve={solve} fromList={fromList} going={going} missing={fetchIt ? (failed ? 'failed' : 'coming') : undefined} {...data} />;
 }
 
 function LessonView({
@@ -424,7 +458,6 @@ function LessonView({
   solve,
   fromList,
   going,
-  onPlaying,
   lesson,
   work,
   tries,
@@ -437,7 +470,6 @@ function LessonView({
   /** The position was opened from the list (missed before): done, it's back there. */
   fromList?: boolean;
   going?: string;
-  onPlaying: () => void;
   lesson?: Lesson;
   work?: LessonWork;
   tries: EndgameTry[];
@@ -467,6 +499,41 @@ function LessonView({
   useEffect(() => {
     if (!away) setShown(true);
   }, [away]);
+
+  /* ---- each position's tag, and the time under it ---- */
+  const clock = useLessonClock();
+  const tagOf = (s: Stop) => partTag(s, work, !!states.get(s.id)?.state);
+  // The app's tag for those you've answered, once Stockfish has their lines (it has for the one just solved).
+  const untagged = stops.filter((s) => states.get(s.id)?.state && !work?.sorted?.[s.id]).map((s) => `${s.id}|${s.key}`).join();
+  useEffect(() => {
+    if (!untagged) return;
+    let off = false;
+    void (async () => {
+      for (const [stop, key] of untagged.split(',').map((x) => x.split('|'))) {
+        const part = await answerFor(key).then((a) => a.part, () => undefined);
+        if (off) return;
+        if (part) await saveWork(id, (w) => ({ sorted: { ...w.sorted, [stop]: part } }));
+      }
+    })();
+    return () => {
+      off = true;
+    };
+  }, [id, untagged]);
+  const setTag = (s: Stop, part: LessonPart | undefined) => {
+    const now = part ?? work?.sorted?.[s.id];
+    if (now) clock?.retag(s.id, now);
+    return saveWork(id, (w) => {
+      const { [s.id]: _, ...rest } = w.parts ?? {};
+      return { parts: part ? { ...rest, [s.id]: part } : rest };
+    });
+  };
+  // Going over a position's tries counts under its tag; the video, and one not answered yet, wait for an answer.
+  const overId = reviewing?.id;
+  const overPart = reviewing && (tagOf(reviewing).part ?? 'positional');
+  useEffect(() => {
+    if (overId && overPart) clock?.goOver(overId, overPart);
+    else clock?.watching();
+  }, [clock, overId, overPart, solving?.id]);
 
   /* ---- where you are, kept ---- */
   const keepPlace = useCallback(
@@ -514,7 +581,7 @@ function LessonView({
     const from = now.current;
     now.current = at;
     if (playing) {
-      onPlaying();
+      clock?.busy();
       const s = ranInto(stops, from, at);
       if (s && !states.get(s.id)?.state) return openStop(s, true);
       keepPlace(true);
@@ -556,7 +623,12 @@ function LessonView({
     saveWork(id, (w) =>
       w.added?.some((x) => x.id === s.id) ? { added: w.added.filter((x) => x.id !== s.id) } : { removed: [...(w.removed ?? []), s.id] },
     );
-  const setSide = (s: Stop, turn: 'w' | 'b') => saveWork(id, (w) => ({ sides: { ...w.sides, [s.id]: turn } }));
+  // (With the other side to move it's another problem: the app sorts it again.)
+  const setSide = (s: Stop, turn: 'w' | 'b') =>
+    saveWork(id, (w) => {
+      const { [s.id]: _, ...sorted } = w.sorted ?? {};
+      return { sides: { ...w.sides, [s.id]: turn }, sorted };
+    });
   const moveStop = (s: Stop, to: number) =>
     saveWork(id, (w) => ({ moved: { ...w.moved, [s.id]: Math.round(to * 10) / 10 } }));
 
@@ -585,6 +657,9 @@ function LessonView({
         tries={triesOf(solving)}
         playing={resume}
         alone={fromList}
+        tag={tagOf(solving)}
+        onTag={(p) => void setTag(solving, p)}
+        onAnswered={(p) => clock?.answered(solving.id, work?.parts?.[solving.id] ?? p)}
         onSide={(t) => void setSide(solving, t)}
         onRemove={() => {
           leave(true);
@@ -629,7 +704,7 @@ function LessonView({
   return (
     <>
       <div className="watch" hidden={away}>
-        <PageHeader title={title} back={{ href: href('watch'), label: 'Watch and solve' }} />
+        <PageHeader title={title} back={{ href: href('watch'), label: 'Lessons' }} />
         <div className="watch-cols">
           <div className="col watch-video">
             {shown && <YouTubePlayer videoId={id} start={start} onHandle={setPlayer} title={title} />}
@@ -690,6 +765,8 @@ function LessonView({
             onMove={(s) => void moveStop(s, now.current)}
             onSide={(s, t) => void setSide(s, t)}
             onRemove={(s) => void removeStop(s)}
+            tagOf={tagOf}
+            onTag={(s, p) => void setTag(s, p)}
           >
             {(others > 0 || at > 0) && (
               <div className="row wa-more">
@@ -809,6 +886,8 @@ function StopList({
   onMove,
   onSide,
   onRemove,
+  tagOf,
+  onTag,
   children,
 }: {
   className?: string;
@@ -822,6 +901,8 @@ function StopList({
   onMove: (s: Stop) => void;
   onSide: (s: Stop, turn: 'w' | 'b') => void;
   onRemove: (s: Stop) => void;
+  tagOf: (s: Stop) => PartTag;
+  onTag: (s: Stop, p: LessonPart | undefined) => void;
   children?: ReactNode;
 }) {
   if (!stops.length && !children) return null;
@@ -859,6 +940,7 @@ function StopList({
                   )}
                 </span>
               </button>
+              <LessonTag tag={tagOf(s)} onPick={(p) => onTag(s, p)} />
               <MoreMenu label={`More for the position at ${formatTimestamp(s.sec)}`}>
                 <button onClick={() => onSeek(s)}>Watch from there</button>
                 {n > 0 && <button onClick={() => onTries(s)}>{n === 1 ? 'Your try and answers' : `Your ${n} tries and answers`}</button>}

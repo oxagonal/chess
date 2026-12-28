@@ -1,5 +1,5 @@
 /**
- * One position of a video, solved before its answer is watched (pages/Watch): whose move it is, when the video doesn't
+ * One position of a video lesson, solved before its answer is watched (pages/Watch): whose move it is, when the video doesn't
  * say; the line written to the end, as in Win back (PuzzleSolver, the critical variations checked with it); then, after a
  * miss, the four questions, on the endgames' own analysis board (its Your tries tab). Each try is kept with its lines and
  * answers. The solution is worked out by Stockfish and the tablebase (services/lessons), not taken from the video.
@@ -8,12 +8,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Board } from './Board';
 import { EndgameAnalysis } from './EndgameAnalysis';
 import { FeedbackSheet, FrameBar, FrameSettings, useExerciseBoard, type FrameBack } from './ExerciseFrame';
+import { LessonTag } from './LessonTag';
 import { PuzzleSolver, type SolverSnapshot } from './PuzzleSolver';
 import { fmtDate } from './ui';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { keyOf, moveNumberPrefix, playUci, type Color } from '../lib/chess';
 import { tryMoments, type EndgameTry } from '../lib/endgameTries';
 import { lessonPos, tryDrill, turned, turnOf, type Stop } from '../lib/lessons';
+import type { LessonPart, PartTag } from '../lib/lessonPart';
 import type { LichessPuzzle } from '../lib/puzzle';
 import { watchUrl } from '../lib/videoMatch';
 import { formatTimestamp } from '../lib/videoText';
@@ -76,6 +78,11 @@ interface LessonSolveProps {
   playing: boolean;
   /** Opened by itself, from the list of positions missed before. */
   alone?: boolean;
+  /** Its tag, shown once it's over. */
+  tag: PartTag;
+  onTag: (p: LessonPart | undefined) => void;
+  /** An answer was given (right or not): the lesson's time counts now, under this part. */
+  onAnswered: (p: LessonPart) => void;
   onSide: (turn: 'w' | 'b') => void;
   /** Not one to solve: the video doesn't stop here again. */
   onRemove: () => void;
@@ -114,7 +121,7 @@ export function LessonSolve(p: LessonSolveProps) {
   const ask = asking || (doubt === 'lost' && !written && !p.tries.length);
 
   const back: FrameBack = p.alone
-    ? { label: 'Watch and solve', onClick: p.onBack, title: 'Back to your lessons (what you wrote is kept)' }
+    ? { label: 'Lessons', onClick: p.onBack, title: 'Back to your lessons (what you wrote is kept)' }
     : { label: 'The video', onClick: p.onBack, title: 'Back to the video (what you wrote is kept)' };
   const bar = (
     <FrameBar
@@ -229,6 +236,9 @@ function Solve({
   tries,
   playing,
   alone,
+  tag,
+  onTag,
+  onAnswered,
   onDone,
   bar,
   answer,
@@ -279,6 +289,7 @@ function Solve({
     }
     const t = lessonTry({ drillId, title: `${title} · ${formatTimestamp(stop.sec)}`, key: stop.key, goal: answer?.goal ?? 'draw', at, snap, mark });
     await saveLessonTry(t);
+    if (t.result !== 'given up') onAnswered(answer?.part ?? 'positional');
     if (last.current) keep((last.current = { ...last.current, tryId: t.id }));
     setSaved(t);
   };
@@ -363,6 +374,10 @@ function Solve({
               </a>
             )}
             <TriesNote tries={before} />
+            <div className="row lesson-tag-row">
+              <span className="muted">Counts as</span>
+              <LessonTag tag={tag} onPick={onTag} />
+            </div>
           </>
         }
         about="Checked by Stockfish and, with 7 pieces or fewer, the tablebase, not by what the video says next. Any move that holds counts."

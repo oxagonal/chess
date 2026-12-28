@@ -1,5 +1,5 @@
 /**
- * Watch and solve (lib/lessons): the videos to solve along with, read from the program on your computer once it's
+ * Lessons (lib/lessons): the videos to solve along with, read from the program on your computer once it's
  * connected; what you've done with each; and a position's solution, worked out ahead while the video plays (Stockfish,
  * with the tablebase's word on the result where there are 7 pieces or fewer).
  */
@@ -10,6 +10,7 @@ import { afterMove, outcomeOf, TB_PIECES, type Outcome, type TbAnswer } from '..
 import { tryId, type EndgameTry, type TryMark } from '../lib/endgameTries';
 import { becameText, withTablebase } from '../lib/lessonAnswer';
 import { fenOf, keptSteps, turnOf, type Episode, type Lesson, type LessonStep, type LessonWork, type MoreLesson, type Series } from '../lib/lessons';
+import { sortPosition, type LessonPart } from '../lib/lessonPart';
 import { judge, winFor } from '../lib/review';
 import { solutionTree, type Ask, type SolutionTree } from '../lib/solutionTree';
 import type { SolverSnapshot } from '../components/PuzzleSolver';
@@ -150,6 +151,8 @@ export interface Answer extends SolutionTree {
   goal: 'win' | 'draw';
   /** Whoever is to move is lost with best play: more likely the other side's move. */
   lost: boolean;
+  /** The part of your training it belongs to, as the app sorts it. */
+  part: LessonPart;
 }
 
 /** Stockfish's depth for the move to find (these are endgames: it gets there quickly). */
@@ -186,11 +189,12 @@ export function answerFor(key: string): Promise<Answer> {
 async function work(key: string): Promise<Answer> {
   const pos = posFromFen(key);
   if (!pos) throw new Error('Not a position');
-  const [top] = await ask(pos, 3, FIRST_DEPTH);
+  const lines = await ask(pos, 3, FIRST_DEPTH);
+  const [top] = lines;
   if (!top?.moves[0]) throw new Error("Stockfish didn't answer");
   const chance = winFor(top.eval, pos.turn);
   const tree = await solutionTree(pos, top.moves[0], ask);
-  return { ...tree, goal: chance >= WINS ? 'win' : 'draw', lost: chance < LOST };
+  return { ...tree, goal: chance >= WINS ? 'win' : 'draw', lost: chance < LOST, part: sortPosition(pos, lines) };
 }
 
 let ahead: Promise<void> = Promise.resolve();

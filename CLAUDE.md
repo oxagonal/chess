@@ -2,7 +2,7 @@
 
 Tabiya (formerly Chess Prep): a local-first opening trainer (React + Vite + Dexie/IndexedDB), deployed as a static site on
 Cloudflare at https://chess.oxagon.workers.dev. README.md is the short overview; the features are in docs/, one page
-per area (openings, training, games, tactics, endgames, positional, explorer, home-and-plan, board-and-phone,
+per area (openings, training, games, tactics, endgames, lessons, positional, explorer, home-and-plan, board-and-phone,
 data-and-sync), and the project layout is in docs/architecture.md.
 
 ## Saving work — do it automatically, don't ask

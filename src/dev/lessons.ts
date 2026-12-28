@@ -56,6 +56,7 @@ const LESSONS: { id: string; name: string; videos: MadeLesson[] }[] = [
 export const others: MadeLesson[] = [
   { id: 'lesson00101', title: 'Speedrun, episode 12: a clean win with 1.d4', state: 'read', seconds: 2710, parts: [
     { at: 400, fen: 'r1bq1rk1/pp2bppp/2n1pn2/3p4/2PP4/2N2N2/PP2BPPP/R1BQ1RK1 w', asked: 40, line: 'c5 b6 cxb6 axb6' },
+    { at: 900, fen: '2r2rk1/pp1q1ppp/2n1pn2/3p4/3P4/P1N1PN2/1P1Q1PPP/2R2RK1 w', asked: 30, line: 'b4 a6 Na4 Qd6 Nc5' },
     { at: 1500, fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w', asked: 20, line: 'Rd8#' },
   ] },
   ...Array.from({ length: 24 }, (_, i): MadeLesson => ({

@@ -64,7 +64,7 @@ export function pageName(hash: string): string {
   if (top === 'train') return 'training';
   if (top === 'model') return 'the model game';
   if (top === 'library') return 'Model games';
-  if (top === 'watch') return 'Watch and solve';
+  if (top === 'watch') return 'Lessons';
   if (top === 'fix') return 'openings to fix';
   if (top === 'playout') return 'playing it out';
   if (top === 'linesmap') return 'the map of your lines';

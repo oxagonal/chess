@@ -4,7 +4,7 @@ import { currentTrainSession } from './services/trainSession';
 import { setDueBadge } from './services/appBadge';
 import { useWatchCheck } from './hooks';
 import { useSettings } from './db/settings';
-import { useRoute, href, scopeHref, type Route } from './router';
+import { useRoute, href, pageOf, scopeHref, type Route } from './router';
 import { HomePage } from './pages/Home';
 import { StudyMenu, STUDY_PARTS, studyPartOf } from './components/StudyMenu';
 import { SyncIndicator } from './components/SyncPanel';
@@ -122,8 +122,8 @@ const TABS: Tab[] = [
   { path: 'playout', label: 'Play it out', page: PlayOutPage, under: 'study' },
   // Endgame practice against the tablebase.
   { path: 'endgames', label: 'Endgames', page: EndgamesPage, under: 'study' },
-  // Watch and solve: an endgame series, the video stopping at each position for you to solve first.
-  { path: 'watch', label: 'Watch and solve', page: WatchPage, under: 'study' },
+  // Lessons: videos that stop at each position for you to solve first. (Still #/watch, from its first name.)
+  { path: 'watch', label: 'Lessons', page: WatchPage, under: 'study' },
   // Tactics, a third of their own: Lichess puzzles and the ones you missed. (Still #/puzzles.)
   { path: 'puzzles', label: 'Tactics', page: PuzzlesPage },
   // Your games, a third of their own: playing and reviewing them, and their mistakes to solve again.
@@ -177,7 +177,9 @@ function useLastPlaces(route: Route): Record<string, string> {
     for (const t of REMEMBERED) {
       try {
         const v = sessionStorage.getItem(LAST_KEY(t));
-        if (v) out[t] = v;
+        // (A page that has moved to another part of Study since, as lessons did from Endgames, isn't this one's place.)
+        const part = v ? studyPartOf(pageOf(v).split('/')[0]) : undefined;
+        if (v && (!part || part === t)) out[t] = v;
       } catch {
         /* storage unavailable: just not remembered */
       }

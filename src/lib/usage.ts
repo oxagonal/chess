@@ -26,6 +26,7 @@ const PAGE_NAME: Record<string, string> = {
   structures: 'Positional: structures',
   'play-out': 'A position played out',
   endgames: 'Endgames',
+  lesson: 'Lessons',
   log: 'Logged by hand',
 };
 

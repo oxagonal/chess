@@ -21,9 +21,10 @@ your devices.
   your openings, can be played out against Maia (it plays like people of a rating) or Stockfish. [More](docs/games.md)
 - **Tactics**: Lichess puzzles in runs that start easy, climb as you solve and end at three misses (no clock to beat), with your misses coming back spaced out.
   [More](docs/tactics.md)
-- **Endgames**: a small core of endgames drilled against perfect defense, practical ones from your games, and
-  *Watch and solve*: video lessons that stop at each position for you to solve first.
-  [More](docs/endgames.md)
+- **Endgames**: a small core of endgames drilled against perfect defense, and practical ones from your
+  games. [More](docs/endgames.md)
+- **Lessons**: videos that stop at each position for you to solve first, each position tagged with the part of your
+  training it belongs to. [More](docs/lessons.md)
 - **Positional**: one pawn structure at a time, the one that costs you the most points, as a project with a finish
   line: strong games with those pawns guessed through (Stockfish judges your guesses, with stops to think), timed
   tests on positions the app picks, and your plan in your own words. Every model game in one library.

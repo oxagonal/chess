@@ -390,6 +390,8 @@ const WHAT: Record<string, string> = {
   'model-game': 'Model game',
   review: 'Game review',
   puzzles: 'Puzzles',
+  endgames: 'Endgames',
+  lesson: 'Video lesson',
   log: 'Logged',
 };
 

@@ -1,5 +1,5 @@
 /**
- * #/study, for when you land on the tab itself: Study's parts as cards (Openings, Positional, Endgames), each with
+ * #/study, for when you land on the tab itself: Study's parts as cards (Openings, Positional, Endgames, Lessons), each with
  * what's due, one clear button for the next step and its other ways in, the rarer ones behind ⋯. The tab in the bar
  * stays a menu of the parts (components/StudyMenu).
  */
@@ -19,8 +19,25 @@ import { choosePhoneTab } from '../components/PhoneStudio';
 import { useTodayLeft } from '../services/todayLeft';
 import { useFixes } from '../services/fixToday';
 import { fixItems } from '../lib/fixToday';
+import { stillAsked, toTryAgain, watchedThrough } from '../lib/lessons';
+import { formatTimestamp } from '../lib/videoText';
+import { addedNow, moreNow, seriesNow } from '../services/lessons';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** The lesson you're in the middle of, how many there are, and how many positions missed in them are back today. */
+async function lessonsNow(now: number) {
+  const [series, added, more, work, tries] = await Promise.all([seriesNow(), addedNow(), moreNow(), db.lessonWork.toArray(), db.endgameTries.where('drillId').startsWith('v:').toArray()]);
+  const all = new Map([...more, ...added, ...series.flatMap((s) => s.videos)].map((v) => [v.id, { title: v.title, seconds: v.seconds }]));
+  const last = work.filter((w) => w.watchedAt && all.has(w.id)).sort((a, b) => b.watchedAt! - a.watchedAt!)[0];
+  const video = last && all.get(last.id);
+  const by = new Map(work.map((w) => [w.id, w]));
+  return {
+    count: all.size,
+    again: toTryAgain(tries, now, (id) => all.has(id.split(':')[1]) && stillAsked(id, by)).length,
+    on: video && !watchedThrough(video.seconds, last) ? { id: last.id, title: video.title || 'Your video', at: last.at ?? 0, seconds: video.seconds } : undefined,
+  };
+}
 
 export function StudyPage() {
   const now = useNow(60_000);
@@ -30,6 +47,7 @@ export function StudyPage() {
   const dose = useOpeningDose(now);
   const endgames = useLiveQuery(() => db.endgames.filter((p) => endgameDue(p, now)).count(), [now]);
   const notes = useLiveQuery(() => db.structureNotes.where('due').belowOrEqual(now).count(), [now]);
+  const lessons = useLiveQuery(() => lessonsNow(now), [now]);
   const { chapters } = useChaptersAndSets();
   // The orange numbers: what's left of today. What's due in all is said in words.
   const left = useTodayLeft();
@@ -116,6 +134,25 @@ export function StudyPage() {
             )
           }
           links={<a href={href('endgames', { add: '1' })}>+ Add a position</a>}
+        />
+        <StudyCard
+          id="lessons"
+          count={0}
+          status={
+            lessons?.on
+              ? `${lessons.on.title} · at ${formatTimestamp(lessons.on.at)}${lessons.on.seconds ? ` of ${formatTimestamp(lessons.on.seconds)}` : ''}`
+              : lessons?.count
+                ? plural(lessons.count, 'video')
+                : 'No videos yet'
+          }
+          go={
+            <a className="btn" href={lessons?.on ? href('watch', { v: lessons.on.id }) : href('watch')}>
+              {lessons?.on ? 'Continue' : 'Lessons'}
+            </a>
+          }
+          links={
+            lessons?.again ? <a href={href('watch')}>{plural(lessons.again, 'position')} to try again</a> : lessons?.on ? <a href={href('watch')}>All lessons</a> : undefined
+          }
         />
       </div>
     </div>

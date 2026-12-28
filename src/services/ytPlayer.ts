@@ -1,6 +1,6 @@
 /**
  * YouTube's embedded player, through its IFrame Player API (https://developers.google.com/youtube/iframe_api_reference):
- * Watch and solve (pages/Watch) plays an endgame series in it, reads its time and pauses it at the positions to solve.
+ * Lessons (pages/Watch) plays its videos in it, reads its time and pauses it at the positions to solve.
  * It needs no key. The player is YouTube's own, unchanged: never covered, never under 200x200 (YouTube API Services
  * Developer Policies III.I.6), and nothing is downloaded. The page's address goes with it as its referrer, which YouTube
  * asks for (public/_headers).

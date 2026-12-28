@@ -154,9 +154,11 @@ function views(s) {
     { name: 'review at 7 pieces or fewer: Tablebase', go: game(s.review.seven), tab: 3, label: 'Tablebase', expect: '.ps-tab:not([hidden]) .tb-row' },
     { name: 'review at 7 pieces or fewer: Moves', tab: 'Moves', expect: '.ps-tab:not([hidden]) *' },
     { name: "endgame from a game: what's the result?", go: `endgames?drill=${enc(s.drill)}`, expect: '.eg-ask .eg-choice' },
-    // (Watch and solve, its made-up series: src/dev/lessons.ts. A stop's id comes from its position.)
+    // (Lessons, its made-up series: src/dev/lessons.ts. A stop's id comes from its position.)
+    { name: 'Lessons', go: 'watch', expect: '.wl-hero' },
     { name: 'a video to solve along with', go: 'watch?v=lesson00001', expect: '.wa-list li' },
     { name: 'a position’s ⋯ in it', click: '.wa-list button[aria-label^="More for"] >> nth=2', expect: '.wa-list button:text-is("Watch from there")' },
+    { name: 'a position’s tag open, on a middlegame not answered yet', go: 'watch?v=lesson00101', click: '.wa-list .lesson-tag >> nth=1', expect: '.wa-list button:text-is("Positional")' },
     { name: 'a position set up by hand', go: 'watch?v=lesson00002', click: 'button:text-is("Set one up by hand")', expect: '.wa-setup' },
     { name: 'a position to solve: whose move is it?', go: 'watch?v=lesson00001&solve=19y5nql', expect: '.fs-sheet button:text-is("Black")' },
     { name: 'a position to solve', go: 'watch?v=lesson00001&solve=16qnjah', expect: '.fs-sheet' },

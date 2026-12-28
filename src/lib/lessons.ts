@@ -1,5 +1,5 @@
 /**
- * Watch and solve: an endgame series, or any other lesson, with the video stopping at each position for you to solve first. A lesson is one
+ * Lessons: an endgame series, or any other video lesson, with the video stopping at each position for you to solve first. A lesson is one
  * video: its positions with the second each comes on the board, and, when the speaker's words were read, the seconds at
  * which they ask you to solve something. From those come its stops; yours (added, moved, taken out, turned to the other
  * side to move) are kept apart from it, so a video that's read again keeps them. Pure.
@@ -7,6 +7,7 @@
 import type { Chess } from 'chessops/chess';
 import { keyOf, legalMoves, posFromFen, type Color } from './chess';
 import type { EndgameTry } from './endgameTries';
+import type { PartsSaid } from './lessonPart';
 import { startOfDay } from './tacticCards';
 
 /**
@@ -30,8 +31,8 @@ export interface Lesson {
   modifiedAt?: number;
 }
 
-/** What you've done with one: its row has the video's id. */
-export interface LessonWork {
+/** What you've done with one, its positions' tags included (yours and the app's): its row has the video's id. */
+export interface LessonWork extends PartsSaid {
   id: string;
   /** Where you left off (seconds), and when. */
   at?: number;
@@ -351,6 +352,19 @@ export function nextEpisode<T extends { id: string }>(episodes: readonly T[], wo
   if (last && !finished(last.id)) return last;
   const from = last ? episodes.indexOf(last) + 1 : 0;
   return [...episodes.slice(from), ...episodes.slice(0, from)].find((e) => !finished(e.id));
+}
+
+/** The series about endgames, by its name or most of its videos' (the Endgames page has a way straight to it). */
+export function endgameSeries(series: readonly Series[]): Series | undefined {
+  const says = (t: string) => /\bend(\s|-)?(game|ing)s?\b/i.test(t);
+  return series.find((s) => s.videos.length && (says(s.name) || s.videos.filter((v) => says(v.title)).length > s.videos.length / 2));
+}
+
+/** Is a try's position still one its video stops at, as far as your changes say? (`drillId`: v:<video>:<stop>:<side>.) */
+export function stillAsked(drillId: string, work: ReadonlyMap<string, LessonWork>): boolean {
+  const [, video, stop, side] = drillId.split(':');
+  const w = work.get(video);
+  return !w?.removed?.includes(stop) && (w?.sides?.[stop] ?? side) === side;
 }
 
 /** Watched to (nearly) the end. */

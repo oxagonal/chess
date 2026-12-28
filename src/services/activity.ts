@@ -21,7 +21,7 @@ const MAX_GAP_MS = 10_000;
 /** No mouse, key or touch for this long: you've stepped away, the clock stops. */
 export const IDLE_MS = 90_000;
 /** Visits shorter than this aren't worth a row. */
-const MIN_MS = 15_000;
+export const MIN_MS = 15_000;
 /** Saved this often while it runs (and when you leave): rarely, so syncing isn't kept busy. */
 const SAVE_EVERY_MS = 120_000;
 
@@ -31,7 +31,7 @@ export class ActivityClock {
   ms = 0;
   private last = Date.now();
   private lastInput = Date.now();
-  private saved = 0;
+  protected saved = 0;
   private timer?: ReturnType<typeof setInterval>;
   private readonly listeners = new Set<(ms: number) => void>();
   private readonly onInput = () => {
@@ -42,7 +42,7 @@ export class ActivityClock {
     if (document.visibilityState === 'hidden') void this.save();
   };
 
-  constructor(private readonly spec: ActivitySpec) {}
+  constructor(private readonly spec?: ActivitySpec) {}
 
   /** Still at it, with no key or mouse to show for it: a video is playing. */
   busy() {
@@ -61,18 +61,29 @@ export class ActivityClock {
     this.timer = setInterval(() => this.tick(), TICK_MS);
   }
 
-  private tick() {
+  protected tick() {
     const now = Date.now();
     const dt = Math.min(now - this.last, MAX_GAP_MS);
     this.last = now;
-    if (document.visibilityState === 'visible' && now - this.lastInput < IDLE_MS) this.ms += dt;
+    if (document.visibilityState === 'visible' && now - this.lastInput < IDLE_MS) {
+      this.ms += dt;
+      this.ticked(dt);
+    }
     if (this.ms - this.saved >= SAVE_EVERY_MS) void this.save();
     for (const fn of this.listeners) fn(this.ms);
   }
 
-  private async save() {
+  /** Time that counted just went by (a LessonClock says what for). */
+  protected ticked(_ms: number) {}
+
+  protected async save() {
     if (this.ms < MIN_MS || this.ms === this.saved) return;
     this.saved = this.ms;
+    await this.write();
+  }
+
+  protected async write() {
+    if (!this.spec) return;
     const row: Activity = { id: this.id, ...this.spec, start: this.start, ms: this.ms };
     await db.activity.put(row);
   }

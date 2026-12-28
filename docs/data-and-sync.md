@@ -48,13 +48,13 @@ The app's own messages, already written for people, stay as they are.
 
 All data lives in your browser (IndexedDB). Nothing is uploaded anywhere unless you sign in to sync, and then
 only to your account on Tabiya's server; usernames are only sent to lichess.org / chess.com to download your games.
-The Videos pane asks YouTube nothing: it searches your video list on the device and links to YouTube. *Watch and solve*
-(Study → Endgames) plays its videos in YouTube's own player, so YouTube sees you watch them, as on any page with a video.
+The Videos pane asks YouTube nothing: it searches your video list on the device and links to YouTube. *Lessons*
+(in Study) plays its videos in YouTube's own player, so YouTube sees you watch them, as on any page with a video.
 Use **Settings → Data → Export backup** to keep a copy (Restore, clearing the explorer cache and deleting data are
 behind the ⋯ line under it). Scouted players' downloaded games aren't in it: after a
 restore they download again. Your video list isn't either (the program on your computer has it), but the positions you
 tagged in videos by hand are (the `videoTags` table, one small row per video), and they sync like your notes. So are
-the videos of *Watch and solve*: their positions, and your place, stops and notes in each.
+the videos of *Lessons*: their positions, and your place, stops, tags and notes in each.
 
 ## Syncing your phone, tablet and computer
 

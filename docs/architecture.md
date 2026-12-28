@@ -41,7 +41,8 @@ src/
     endgameKind.ts  which kind of endgame a position is (rooks, knight against pawns, …), for finding videos about it
     videoMatch.ts   which videos' titles are about a line: opening names, moves, pawn structure
     videoTags.ts    positions tagged by hand in videos (earlier versions), and finding them
-    lessons.ts      Watch and solve: where a video stops for you to solve, your changes to that, how each went
+    lessons.ts      Lessons: where a video stops for you to solve, your changes to that, how each went
+    lessonPart.ts   a lesson position's tag: openings, tactics, positional or endgames, by the mistake sorter's rules
     lessonAnswer.ts Stockfish's lines put right by the tablebase, for a position's solution
   db/             Dexie (IndexedDB) schema, settings, repertoire mutations, change stamps for sync; live.ts:
                   the reads everything on screen shares (chapters, moves, cards, settings…), read once
@@ -346,7 +347,7 @@ of the training data or in backups) and brings them up to date when the Videos p
 A pack's head also says which pawn structures and kinds of endgame are on the board for 20 seconds or more in each video
 (`kindsOf`), for *The same pawns*. A list made before that is read from the program once more, whole.
 
-### Watch and solve
+### Lessons
 
 `src/pages/Watch.tsx` plays a series in YouTube's embedded player (`src/services/ytPlayer.ts`, the IFrame Player API: no
 key, nothing downloaded; the player is never covered or changed, and while you solve the page with it only waits, paused).
@@ -367,6 +368,11 @@ endgames' *Your tries* and four questions work on them as they are.
 `src/services/lessons.ts` works a position out in the background while the video plays (`answerFor`): Stockfish at depth 22
 with the tablebase's word on each move's result (`lib/lessonAnswer.ts`), then the critical variations as for a game's card
 (`lib/solutionTree.ts`). `PuzzleSolver` takes the position itself (`from`) and an `answer` that may still be on its way.
+The same lines sort the position (`sortPosition` in `lib/lessonPart.ts`): a lone good move is read as `slipKinds.ts` would read
+playing the second best. The app's tags (`sorted`) and yours (`parts`) are two maps on `lessonWork`, so the app can sort again
+without touching yours. `services/lessonClock.ts` keeps the time: an `ActivityClock` that waits for an answer, and writes a row per
+part and visit (`what: 'lesson'`).
+
 In the dev server the series is made up (`src/dev/lessons.ts`) and a stand-in takes the player's place (`src/dev/player.ts`,
 `window.fakePlayer.rate` to run it faster): YouTube itself is never asked.
 

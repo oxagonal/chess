@@ -192,7 +192,7 @@ export async function seedSample(): Promise<Seeded> {
   };
   await db.modelGames.bulkPut([played, chapterGame]);
 
-  // Watch and solve: the first episode half watched, its third position missed once (src/dev/lessons.ts).
+  // Lessons: the first episode half watched, its third position missed once (src/dev/lessons.ts).
   const [video, missed] = ['lesson00001', '7K/8/k1P5/7p/8/8/8/8 w - -'];
   const drillId = tryDrill(video, { id: stopId(missed), key: missed });
   await db.lessonWork.put({ id: video, at: 250, watchedAt: now - DAY });

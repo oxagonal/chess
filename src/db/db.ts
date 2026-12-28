@@ -220,7 +220,7 @@ export function openDb(name = 'chess-prep'): ChessDB {
   db.version(19).stores({ keptLines: 'key, at' });
   // Positions whose board corner you folded, to come back to (Home lists them; synced).
   db.version(20).stores({ folds: 'id' });
-  // Watch and solve: the videos to solve along with (their positions by the second), and what you've done with each: apart,
+  // Lessons: the videos to solve along with (their positions by the second), and what you've done with each: apart,
   // so where you left off, saved often, doesn't send a video's positions again.
   db.version(21).stores({ lessons: 'id', lessonWork: 'id' });
   trackChanges(db);

@@ -1,6 +1,6 @@
 /**
  * Study, a third of your training under the 1/3 rule, and its parts: Openings (your repertoire),
- * Positional (pawn structures and their plans) and Endgames. Each part is a page of its own; the Study
+ * Positional (pawn structures and their plans), Endgames and Lessons (videos to solve along with). Each part is a page of its own; the Study
  * tab in the bar opens a menu of them (above the bar on a phone, under it on a computer), so the bar
  * keeps its six tabs. #/study shows them as cards (pages/Study).
  */
@@ -34,6 +34,14 @@ export const PART_ICONS = {
       <path d="M8 20.5h8l1-6.5c1.6-.8 2.5-2.1 2.5-3.7 0-2-1.7-3.3-3.6-3.3-1.7 0-3.2 1-3.9 2.6-.7-1.6-2.2-2.6-3.9-2.6-1.9 0-3.6 1.3-3.6 3.3 0 1.6.9 2.9 2.5 3.7z" />
     </Svg>
   ),
+  // A screen with a video on it.
+  lessons: (
+    <Svg>
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M10.3 7.8v5.4l4.6-2.7z" />
+      <path d="M8 20.5h8" />
+    </Svg>
+  ),
 };
 
 export type StudyPartId = keyof typeof PART_ICONS;
@@ -41,7 +49,9 @@ export type StudyPartId = keyof typeof PART_ICONS;
 export const STUDY_PARTS: { id: StudyPartId; label: string; text: string; start: string; paths: string[] }[] = [
   { id: 'openings', label: 'Openings', text: 'Your repertoire: build it, train it, how much of your games it covers', start: href('repertoire'), paths: ['repertoire', 'train', 'model', 'outofbook', 'linesmap'] },
   { id: 'positional', label: 'Positional', text: 'The pawn structures your games reach, and their plans', start: href('positional'), paths: ['positional'] },
-  { id: 'endgames', label: 'Endgames', text: 'Drills against perfect defense, and the endgames from your games', start: href('endgames'), paths: ['endgames', 'watch'] },
+  { id: 'endgames', label: 'Endgames', text: 'Drills against perfect defense, and the endgames from your games', start: href('endgames'), paths: ['endgames'] },
+  // (Its page is still at #/watch.)
+  { id: 'lessons', label: 'Lessons', text: 'Videos that stop at each position for you to solve first', start: href('watch'), paths: ['watch'] },
 ];
 
 /** The part of Study a page belongs to (by the first part of its address), if any. */
@@ -49,8 +59,8 @@ export function studyPartOf(top: string): StudyPartId | undefined {
   return STUDY_PARTS.find((p) => p.paths.includes(top))?.id;
 }
 
-/** What's left of today in each (undefined until it's worked out). */
-type Counts = Record<StudyPartId, number> | undefined;
+/** What's left of today in each (undefined until it's worked out). Lessons aren't in Today. */
+type Counts = Record<Exclude<StudyPartId, 'lessons'>, number> & { lessons?: number } | undefined;
 
 function PartList({ counts, hrefOf, current, onPick }: { counts: Counts; hrefOf: (id: string, start: string) => string; current?: string; onPick?: () => void }) {
   return (
