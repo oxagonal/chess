@@ -181,7 +181,9 @@ their words if short) in the same commit as the change. A question they haven't 
    commit; a new step is a new decision.
 5. **No inline colors or sizes in TSX** (`style={{ color: … }}`): the lint can't see them and Higher contrast won't
    reach them. Use a class.
-6. **Phone hit areas**: aim for 44px with padding or a transparent `::before`, not a bigger look.
+6. **Phone hit areas**: 44px to press, without a bigger look. The rule at the end of src/styles.css gives every button a
+   see-through edge up to that; a line of text with room around it sets a longer `--reach-y`, buttons close together a
+   shorter one. `node scripts/touch-size.cjs http://localhost:<port>` measures it and fails when one lies over its neighbor.
 
 ## UX: the rules for a flow change
 

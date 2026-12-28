@@ -254,6 +254,10 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   once, it stays closed on that phone for every game (the quick review's first step, under it, has the same words
   and buttons, and *Show the card where your prep ended* in ⋯ brings it back), and *← Games*
   in the bottom row goes back to the list.
+- **Under a thumb every button has 44 by 44 pixels to press**, with the look it had: a see-through edge around the small
+  ones, as far as the gap to the next one goes. Buttons that stand close share the gap between them, and a few are smaller
+  on purpose: the moves in the wheel (you swipe it), Stockfish's lines (close together so the board keeps its size), the
+  board's folded corner (the squares come first) and the rows of a menu.
 - **In a narrow window** (half a computer screen, a tablet held upright) nothing scrolls either: the studio
   keeps a layout of its own for narrow windows (the board as big as fits, Stockfish, the moves and the review
   or the explorer beside it, or under it when the window is taller than wide), saved apart from the

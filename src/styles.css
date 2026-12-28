@@ -2282,8 +2282,8 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
   .mstrip.h { position: relative; z-index: 4; }
   .mstrip.h .ms-bar { overflow: visible; }
   .mstrip.h .ms-chev.ms-prev { border-radius: 9px 0 0 9px; }
-  .mstrip.h .ms-chev.ms-prev:not(:disabled)::before { inset: -4px -14px -4px 0; }
-  .mstrip.h .ms-chev.ms-next:not(:disabled)::before { inset: -4px 0 -4px -14px; }
+  .mstrip.h .ms-chev.ms-prev:not(:disabled)::before { inset: -4px -15px -4px 0; }
+  .mstrip.h .ms-chev.ms-next:not(:disabled)::before { inset: -4px 0 -4px -15px; }
   .mstrip.v .ms-chev.ms-prev:not(:disabled)::before { bottom: -18px; }
   .mstrip.v .ms-chev.ms-next:not(:disabled)::before { top: -23px; }
 }
@@ -4422,3 +4422,58 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
 .wb-bracket > span { position: absolute; left: 0; bottom: 8px; white-space: nowrap; color: var(--muted); }
 .wb-kind-dot { display: inline-block; width: 9px; height: 9px; border-radius: var(--radius-5); margin-right: var(--sp-4); }
 .wb-kind-name { color: var(--text); font-weight: var(--fw-heading); }
+
+/* ---- Under a thumb: 44 px to press around every button, with the look it has (scripts/touch-size.cjs checks it) ----
+   A see-through edge around a control smaller than 44 px, at most --reach-y and --reach-x past what's drawn, so it stays
+   in the gap and off its neighbors: more for a line of text with room around it, less where buttons stand close. */
+@media (pointer: coarse) {
+  :where(button, summary, label.check, a:is(.btn, .chip-link, .strip-btn, .back-btn, .today-title, .today-caption, .struct-game, .struct-play, .study-card-title), :is(.row, .col, .yo-head, .glance-weak, .today-choices, .miss-links, .study-card-links, .struct-body) > a, .video-moment a) { position: relative; }
+  :where(button:not(:disabled), summary:not(.ctree-summary, .pz-settings-box > summary, .settings-more > summary), label.check, a:is(.btn, .chip-link, .strip-btn, .back-btn, .today-title, .today-caption, .struct-game, .struct-play, .study-card-title), :is(.row, .col, .yo-head, .glance-weak, .today-choices, .miss-links, .study-card-links, .struct-body) > a, .video-moment a)::before,
+  .settings-more > summary::after, .pz-settings-box > summary::after {
+    content: ''; position: absolute; inset: max(-1 * var(--reach-y, 8px), min(0px, 50% - 23px)) max(-1 * var(--reach-x, 8px), min(0px, 50% - 23px));
+  }
+  /* Lines of text. */
+  :where(summary, .linklike, .today-title, .today-caption, .struct-play, .study-card-title, .video-moment a) { --reach-y: 14px; }
+  :where(:is(.row, .col, .yo-head, .glance-weak, .today-choices, .miss-links, .study-card-links, .struct-body) > a:not(.btn, .struct-game)) { --reach-y: 9px; }
+  .struct-body > a, .yo-head > a, .week-split-legend > a { --reach-y: 14px; }
+  :is(.today-choices, .miss-links, .study-card-links, .glance-weak) > :is(a, button) { --reach-y: 13px; }
+  :where(label.check) { --reach-y: 10px; }
+  .settings-page label.check { min-height: 32px; }
+  /* Joined buttons: up and down only, each to its neighbor. (The track doesn't cut them off, so its ends are round themselves.) */
+  :where(.segmented, .seg, .ps-tabs, .src-tabs, .ex-view, .whys-steps) > button { --reach-x: 2px; --reach-y: 9px; }
+  .segmented, .seg { overflow: visible; }
+  :is(.segmented, .seg) > :first-child { border-top-left-radius: var(--radius-8); border-bottom-left-radius: var(--radius-8); }
+  :is(.segmented, .seg) > :last-child { border-top-right-radius: var(--radius-8); border-bottom-right-radius: var(--radius-8); }
+  .look-pick > button { overflow: visible; }
+  /* Rows of a menu, moves in the wheel or in a text, Stockfish's lines: they touch each other. */
+  :where(.menu-pop, .fb-menu) button, .ms-item, .engine-line, .mg-move { --reach-x: 0px; --reach-y: 0px; }
+  .eg-fold-head { position: relative; --reach-x: 0px; --reach-y: 2px; }
+  .qr-steps .linklike { --reach-y: 3px; }
+  .sync-line .linklike { --reach-y: 5px; }
+  .whys-way-out > .linklike { --reach-y: 7px; }
+  .qr-finish { margin-top: var(--sp-4); }
+  .eg-jump { padding-block: var(--sp-8); }
+  .whys-steps > button { --reach-x: 3px; }
+  a.struct-game { --reach-y: 3px; }
+  .struct-game-row { row-gap: 0; }
+  .struct-game-row > .struct-play { padding-block: 8px; }
+  .video-moment > a { padding-block: var(--sp-12); margin-block: calc(-1 * var(--sp-12)); }
+  .back-btn.top-back { --reach-y: 12px; }
+  .engine-top-buttons > button::before { inset: -21px -8px -14px -1px; }
+  .pz-live .engine-top-buttons > button.ghost::before { right: 0; } /* (at the edge of a list that scrolls) */
+  .engine-top-buttons > .engine-switch::before { inset: -21px 0 -14px -4px; }
+  .same-mistake a::before { inset: -13px -4px; }
+  .how-it-works > summary::after, .session-note > summary::after { inset: -13px 0; }
+  .how-to-i::after { inset: -15px -11px; }
+  /* A ✓ or ✗ in a table: its cell. */
+  table.data td > a:is(.good-text, .soft-text, .warn-text) { position: relative; }
+  table.data td > a:is(.good-text, .soft-text, .warn-text)::before { content: ''; position: absolute; inset: -10px -16px; }
+  .lm-back { margin-left: 0; }
+  .lm-back::before { right: -28px; }
+  /* Links that wrap onto a second line, and a list of games, stand a little further apart. */
+  .today-choices, .miss-links, .study-card-links, .glance-weak { row-gap: var(--sp-20); }
+  .glance-weak + .glance-weak { margin-top: var(--sp-8); }
+  .study-card-go { row-gap: var(--sp-16); }
+  .settings-page .row:has(> label.check) { row-gap: var(--sp-16); }
+  a.struct-game { padding-block: 10px; }
+}

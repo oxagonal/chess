@@ -39,6 +39,9 @@ branch: Cloudflare deploys every push to it.
   seeded it also checks the views that need data; add a new one to `views()` in the script.
 - `node scripts/one-green.cjs` (with the dev server running) — the one-green rule: no screen may have more than one filled
   green button, on a phone or a computer. Run it after adding or moving a `primary` button; add a new screen to `more()`.
+- `node scripts/touch-size.cjs` (with the dev server running) — the touch check: on a phone every button has 44 by 44 px to
+  press around it, measured by what a finger gets, not by what's drawn. A new small button gets it from the rule at the end
+  of src/styles.css (`--reach-x`, `--reach-y`); something small on purpose goes into `KNOWN` with its reason.
 - `node scripts/alignment.cjs` (with the dev server running) — do things line up: icons and labels on one line, one left
   edge in a panel, gaps on the scale, corners inside corners. A row out of line fails, and so does an exercise's board that isn't level with the box beside it; the rest is a list to look
   through. Run it after a round of layout changes. Don't edit files while a browser check runs: the page reloads under it.
