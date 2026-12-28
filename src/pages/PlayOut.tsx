@@ -21,7 +21,7 @@ import { Empty } from '../components/ui';
 import { db } from '../db/db';
 import { updateSettings, useSettings } from '../db/settings';
 import { PHONE_QUERY, useActivityClock, useMediaQuery } from '../hooks';
-import { formatLine, keyOf, moveNumberPrefix, playSan, playUci, startPos, type Color } from '../lib/chess';
+import { formatLine, keyOf, moveNumberPrefix, playTried, playUci, startPos, type Color } from '../lib/chess';
 import { MAIA_RATINGS, yourMaiaRating } from '../lib/maia';
 import { decided, fromTo, opponentPicks, pickHuman, standing, whereItSlipped, type Costly, type Opponent, type YourMove } from '../lib/playOut';
 import { formatEvalShort, type Score } from '../lib/review';
@@ -51,7 +51,8 @@ function along(sans: readonly string[]): { pos: Chess; before: string[] } {
   let pos = startPos();
   const before: string[] = [];
   for (const san of sans) {
-    const r = playSan(pos, san);
+    // (A line you tried may pass a move.)
+    const r = playTried(pos, san);
     if (!r) break;
     before.push(keyOf(pos));
     pos = r.pos;

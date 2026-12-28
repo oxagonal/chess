@@ -25,26 +25,37 @@ import { ask as askProgram, lessonKept, NoAnswer, programConnected } from './vid
 const SERIES_KEY = 'lessonSeries';
 /** The other videos on your list whose speaker asks you to solve something (names only: a video's positions come when it's opened). */
 const MORE_KEY = 'lessonsMore';
-/** Videos you added yourself, by their address. */
+/** Videos you added yourself, by their address: a row each, so two devices that each add one keep both. (Before, one row with the list.) */
+const ADDED = 'lessonAdded:';
 const ADDED_KEY = 'lessonsAdded';
+type AddedRow = Episode & { addedAt?: number };
 
 export const seriesNow = async (): Promise<Series[]> => ((await db.kv.get(SERIES_KEY))?.value as Series[] | undefined) ?? [];
 export const moreNow = async (): Promise<MoreLesson[]> => ((await db.kv.get(MORE_KEY))?.value as MoreLesson[] | undefined) ?? [];
-export const addedNow = async (): Promise<Episode[]> => ((await db.kv.get(ADDED_KEY))?.value as Episode[] | undefined) ?? [];
+const listAdded = async (): Promise<Episode[]> => ((await db.kv.get(ADDED_KEY))?.value as Episode[] | undefined) ?? [];
+/** In the order you added them. */
+export async function addedNow(): Promise<Episode[]> {
+  const [list, rows] = await Promise.all([listAdded(), db.kv.where('key').startsWith(ADDED).toArray()]);
+  const own = rows.map((r) => r.value as AddedRow).sort((a, b) => (a.addedAt ?? 0) - (b.addedAt ?? 0));
+  const ids = new Set(own.map((e) => e.id));
+  return [...list.filter((e) => !ids.has(e.id)), ...own.map(({ addedAt: _, ...e }) => e)];
+}
 
 export async function addVideo(id: string, patch: Partial<Episode> = {}) {
   await db.transaction('rw', db.kv, async () => {
-    const list = await addedNow();
-    const had = list.find((e) => e.id === id);
-    const next: Episode = { ...(had ?? { id, title: '', seconds: null, state: 'new' }), ...patch };
+    const own = (await db.kv.get(ADDED + id))?.value as AddedRow | undefined;
+    const had = own ?? (await listAdded()).find((e) => e.id === id);
+    const next: AddedRow = { ...(had ?? { id, title: '', seconds: null, state: 'new', addedAt: Date.now() }), ...patch };
     if (had && JSON.stringify(had) === JSON.stringify(next)) return;
-    await db.kv.put({ key: ADDED_KEY, value: had ? list.map((e) => (e === had ? next : e)) : [...list, next] });
+    await db.kv.put({ key: ADDED + id, value: next });
   });
 }
 /** Off your list: the video, and what was noted for it (tries stay with the endgames' own). */
 export async function dropVideo(id: string) {
   await db.transaction('rw', db.kv, db.lessonWork, async () => {
-    await db.kv.put({ key: ADDED_KEY, value: (await addedNow()).filter((e) => e.id !== id) });
+    await db.kv.delete(ADDED + id);
+    const list = await listAdded();
+    if (list.some((e) => e.id === id)) await db.kv.put({ key: ADDED_KEY, value: list.filter((e) => e.id !== id) });
     await db.lessonWork.delete(id);
   });
 }

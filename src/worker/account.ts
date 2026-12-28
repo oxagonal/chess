@@ -41,7 +41,8 @@ export type Encoding = 'gzip-base64' | 'json';
 export interface AccountManifest {
   format: number;
   savedAt: number;
-  groups: Record<string, { enc: Encoding; h: string; n: number }>;
+  /** (`read`: when a lesson in the video list's file was read, so an older reading doesn't take a newer one's place.) */
+  groups: Record<string, { enc: Encoding; h: string; n: number; read?: number }>;
 }
 
 export const chunkKey = (group: string, h: string, i: number) => `${group}@${h}.${i}`;

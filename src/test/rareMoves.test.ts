@@ -39,6 +39,9 @@ describe('which moves are rare', () => {
     expect(isRare({ fromKey: 'new', createdAt: NOW }, run())).toBe(false);
     // A run that stopped at 1 in 50 can't tell 1 in 60 from 1 in 1,000.
     expect(isRare(known('unseen', 1), run({ threshold: 1 / 50 }))).toBe(false);
+    // Counted from your own games: one you haven't met yet isn't known to be rare.
+    expect(isRare(known('unseen', 1), run({ source: 'mygames' }))).toBe(false);
+    expect(isRare(known('rare', 1), run({ source: 'mygames' }))).toBe(true);
   });
 });
 

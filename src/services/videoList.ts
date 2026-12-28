@@ -251,9 +251,11 @@ export async function keepLessons(d: VideoListDB, names: readonly { id: string; 
   const had = new Map((await d.lessons.toArray()).map((r) => [r.id, r.read]));
   const fresh = want.filter((n) => (had.get(n.id) ?? -1) < n.read);
   let got = 0;
+  let failed: unknown;
   for (const n of fresh) {
     onStep(fresh.length > 5 ? `Reading your lessons: ${got} of ${fresh.length}` : 'Reading your lessons');
-    const lesson = await get(n.id);
+    // (One it can't give doesn't keep the others: said once they're in.)
+    const lesson = await get(n.id).catch((e: unknown) => void (failed ??= e));
     if (!lesson) continue;
     const bytes = new TextEncoder().encode(JSON.stringify(lesson));
     const row = { id: n.id, read: n.read, hash: await hashOf(bytes), data: await gzip(bytes) };
@@ -266,6 +268,7 @@ export async function keepLessons(d: VideoListDB, names: readonly { id: string; 
   // (An empty answer is a program that started over: what's here stays.)
   const kept = new Set(want.map((n) => n.id));
   if (kept.size) await d.lessons.bulkDelete([...had.keys()].filter((id) => !kept.has(id)));
+  if (failed) throw failed;
   return got;
 }
 
@@ -416,8 +419,12 @@ async function syncOnce(d: VideoListDB, session: string, onStep: (s: string) => 
   const lessons = await d.lessons.toArray();
   for (const r of lessons) {
     const g = lessonGroup(r.id);
-    if (theirs[g]?.h === r.hash) groups[g] = theirs[g];
-    else send(g, r.hash, r.data);
+    // (Another computer may have read it again since: the newer reading stays.)
+    if (theirs[g]?.h === r.hash || (theirs[g]?.read ?? 0) > r.read) groups[g] = theirs[g];
+    else {
+      send(g, r.hash, r.data);
+      groups[g].read = r.read;
+    }
   }
   const others = Object.keys(theirs).filter((g) => isLesson(g) && !groups[g]);
   for (const g of others.slice(0, Math.max(0, LESSONS_KEPT - lessons.length))) groups[g] = theirs[g];
@@ -508,7 +515,10 @@ export function updateVideoList(opts: { connect?: boolean; now?: boolean } = {})
         try {
           await readProgram(d, step, opts.connect ? ASK_MS : undefined);
           if (opts.connect) await note(d, { program: true });
-          await keepLessons(d, ...(await lessonsToKeep()), step);
+          // (A lesson it couldn't give is asked for again next time: what came goes to the account all the same.)
+          await keepLessons(d, ...(await lessonsToKeep()), step).catch((e: unknown) => {
+            if (opts.connect || opts.now) problem = friendlyError(e, 'the program on your computer');
+          });
         } catch (e) {
           // (Closed is how it often is: only said when you asked.)
           if (!(e instanceof NoAnswer)) throw e;

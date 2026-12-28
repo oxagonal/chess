@@ -271,6 +271,20 @@ describe('from the program on your computer', () => {
     await dropVideo('abcdefghijk');
     expect([await addedNow(), await db.lessonWork.count()]).toEqual([[], 0]);
   });
+  it('two devices that each add a video keep both', async () => {
+    const rowsOf = async () => new Map((await db.kv.where('key').startsWith('lessonAdded').toArray()).map((r) => [r.key, r]));
+    // (One from the time the list was a single row, which both devices have.)
+    await db.kv.put({ key: 'lessonsAdded', value: [{ id: 'oldoldoldol', title: 'Old', seconds: 60, state: 'new' }] });
+    await addVideo('phonephonep');
+    const phone = await rowsOf();
+    await dropVideo('phonephonep');
+    await addVideo('deskdeskdes');
+    // The phone's row comes in beside this one's: neither replaces the other.
+    await db.kv.bulkPut([...phone.values()]);
+    expect((await addedNow()).map((e) => e.id).sort()).toEqual(['deskdeskdes', 'oldoldoldol', 'phonephonep']);
+    await dropVideo('oldoldoldol');
+    expect((await addedNow()).map((e) => e.id).sort()).toEqual(['deskdeskdes', 'phonephonep']);
+  });
   it('where the video’s at while it plays is kept without syncing', async () => {
     await saveWork('v', () => ({ at: 10 }));
     const stamped = (await db.lessonWork.get('v'))?.modifiedAt;

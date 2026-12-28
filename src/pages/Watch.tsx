@@ -529,6 +529,8 @@ function LessonView({
   const [sec, setSec] = useState(start);
   const now = useRef(start);
   const kept = useRef(start);
+  /** The second of the last save that syncs (the quiet ones while it plays don't). */
+  const synced = useRef(start);
   const solving = solve ? stops.find((s) => s.id === solve) : undefined;
   const reviewing = going ? stops.find((s) => s.id === going) : undefined;
   const away = !!(solving || reviewing);
@@ -578,8 +580,9 @@ function LessonView({
     (quiet = false) => {
       const at = Math.round(now.current);
       if (quiet && Math.abs(at - kept.current) < KEEP_EVERY_S) return;
-      if (!quiet && at === Math.round(kept.current)) return;
+      if (!quiet && at === Math.round(kept.current) && at === Math.round(synced.current)) return;
       kept.current = at;
+      if (!quiet) synced.current = at;
       void saveWork(id, () => ({ at, watchedAt: Date.now() }), quiet);
     },
     [id],
@@ -616,6 +619,8 @@ function LessonView({
     if (!player || away) return;
     const at = player.time();
     const playing = player.playing();
+    // (Not started yet, it may say 0: that isn't where you are.)
+    if (!playing && !at && !wasPlaying.current) return;
     const from = now.current;
     now.current = at;
     if (playing) {
@@ -657,10 +662,9 @@ function LessonView({
       added: [...(w.added ?? []).filter((x) => x.id !== s.id), { id: s.id, sec: s.sec, key: s.key, ...(s.sure ? {} : { unsure: true }) }],
       removed: w.removed?.filter((x) => x !== s.id),
     }));
+  // (Out of both lists: one the app suggested, taken out and put back by hand, is in both.)
   const removeStop = (s: Stop) =>
-    saveWork(id, (w) =>
-      w.added?.some((x) => x.id === s.id) ? { added: w.added.filter((x) => x.id !== s.id) } : { removed: [...(w.removed ?? []), s.id] },
-    );
+    saveWork(id, (w) => ({ added: w.added?.filter((x) => x.id !== s.id), removed: [...(w.removed ?? []).filter((x) => x !== s.id), s.id] }));
   // (With the other side to move it's another problem: the app sorts it again.)
   const setSide = (s: Stop, turn: 'w' | 'b') =>
     saveWork(id, (w) => {

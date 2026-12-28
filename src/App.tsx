@@ -188,7 +188,8 @@ function useLastPlaces(route: Route): Record<string, string> {
   });
   useEffect(() => {
     // (A page opened from Today stays Today's only until you go on to another.)
-    leftFromToday(window.location.hash);
+    // (Playing its position out is a step to the side: the way back is the page, still Today's.)
+    if (route.path[0] !== 'playout') leftFromToday(window.location.hash);
     const [top, sub] = route.path;
     // A page under a tab (a training session, an endgame drill) is that tab's place; a part of Study is its part's.
     const tab = TABS.find((t) => t.path === top);

@@ -165,7 +165,7 @@ function views(s) {
     { name: 'a position’s tries, with the four questions', go: 'watch?v=lesson00001&tries=ppufns', expect: '.endgame-review .whys' },
     { name: 'a video of your own', go: 'watch?v=abcdefghijk', expect: '.watch .ytp' },
     // (Typing with a board on the page: the box with its question over the board, both above the keyboard.)
-    { name: 'typing in a game’s note', typing: true, go: `games/${enc(s.review.reviewed)}`, tab: 'Review', click: '.takeaways-text', expect: '[data-typing-part=board]' },
+    { name: 'typing in a game’s note', typing: true, go: `games/${enc(s.review.reviewed)}`, tab: 'Review', click: ['.ps-popup-close', '.takeaways-text'], expect: '[data-typing-part=board]' },
     { name: 'typing an idea of a model game', typing: true, go: `model/${enc(s.modelGames.chapter)}/notes`, click: '.mg-ideas-fields textarea', expect: '[data-typing-part=board]' },
     { name: 'typing a plan for a structure', typing: true, go: 'positional', click: ['button:text-is("Find the plan")', '.sn-editor textarea'], expect: '[data-typing-part=board]' },
     { name: 'Solve again', go: 'solve', expect: '.cg-wrap' },
@@ -221,7 +221,7 @@ function views(s) {
     { name: 'a review: they left your prep, the five to answer', end: ['leftPrep'], tab: 'Review', expect: '.ps-popup .factor-read' },
     { name: 'a review: they left your prep, all five answered', click: ['Material', 'King safety', 'Piece activity', 'Center', 'Pawn structure'].map((f) => `.ps-popup .factor-row:has-text("${f}") button:text-is("Even")`), expect: '.ps-popup .prep-step:not(:has(.factor-read)) .prep-move button' },
     { name: 'a review: they left your prep, your move picked', click: '.ps-popup .prep-move button', expect: '.ps-popup .prep-go .primary' },
-    { name: 'a review: they left your prep, writing why', typing: true, click: '.ps-popup .prep-why', expect: '[data-typing-part=board]' },
+    { name: 'a review: they left your prep, writing why', click: '.ps-popup .prep-why', expect: '.phone-studio.typing .prep-why' },
     { name: 'a review: they left your prep, which chapter?', end: ['leftPrep', 'tie'], tab: 'Review', click: ['.ps-popup .prep-move button', '.ps-popup .prep-go .primary'], expect: '.ps-popup .prep-chapters button' },
     { name: 'a review: a mate missed twice in the game', end: ['mateTwice'], tab: 'Review', click: 'button:text-is("Show it")', expect: '.whys-head .same-mistake button' },
     { name: 'a review: a mate missed twice in the game, the envelope opened', end: ['mateTwice', 'sealed'], tab: 'Review', click: '.sealed-card .next-step', expect: '.slips-box .same-mistake button' },

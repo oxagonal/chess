@@ -14,14 +14,16 @@ import type { CoverageResult, ReviewCard } from './types';
 /** Rarer than this (of your games with the color) counts as rare. */
 export const RARE = 0.01;
 
-type Run = Pick<CoverageResult, 'probs' | 'threshold' | 'computedAt'>;
+type Run = Pick<CoverageResult, 'probs' | 'threshold' | 'computedAt'> & Partial<Pick<CoverageResult, 'source'>>;
 
 /** Whether a move's position is known to come up less than RARE. */
 export function isRare(card: Pick<ReviewCard, 'fromKey' | 'createdAt'>, run: Run | undefined): boolean {
   if (!run) return false;
   const p = run.probs[card.fromKey];
   if (p !== undefined) return p < RARE;
-  // The run didn't get there: rarer than its goal, unless the move was added after it.
+  // The run didn't get there: rarer than its goal, unless the move was added after it. (Counted from your own games it
+  // says only that you haven't met it yet, which a few games can't make rare.)
+  if (run.source === 'mygames') return false;
   return run.threshold <= RARE && card.createdAt <= run.computedAt;
 }
 

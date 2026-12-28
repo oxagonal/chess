@@ -304,6 +304,36 @@ describe('the list on this device and in your account', () => {
     await other.delete();
   });
 
+  it('one lesson the program can’t give doesn’t keep the others, and it’s asked for again', async () => {
+    let busy = true;
+    const get = async (id: string) => {
+      if (id === 'new' && busy) throw new Error('busy');
+      return { id };
+    };
+    const names = [{ id: 'new', read: 3 }, { id: 'mid', read: 2 }, { id: 'old', read: 1 }];
+    await expect(keepLessons(desk, names, get)).rejects.toThrow('busy');
+    expect((await desk.lessons.toArray()).map((r) => r.id).sort()).toEqual(['mid', 'old']);
+    busy = false;
+    expect(await keepLessons(desk, names, get)).toBe(1);
+  });
+
+  it('a computer with an older reading of a lesson leaves the newer one in the account', async () => {
+    const p = program([v(1)]);
+    fakeServer((url) => p.answer(url));
+    const { session } = await accountSignIn('lip_sampletokenone');
+    const get = (read: number) => async (id: string) => ({ id, read });
+    await readProgram(desk);
+    await keepLessons(desk, [{ id: 'a', read: 9 }], get(9));
+    await syncVideoList(desk, session);
+    const other = openVideoListDb(`other-${Math.random()}`);
+    await readProgram(other);
+    await keepLessons(other, [{ id: 'a', read: 1 }, { id: 'b', read: 1 }], get(1));
+    await syncVideoList(other, session);
+    expect(await lessonKept('a', phone, session)).toEqual({ id: 'a', read: 9 });
+    expect(await lessonKept('b', phone, session)).toEqual({ id: 'b', read: 1 });
+    await other.delete();
+  });
+
   it('a program that started over takes no lesson away, and only the last read are kept', async () => {
     const get = async (id: string) => ({ id });
     await keepLessons(desk, [{ id: 'a', read: 1 }], get);
