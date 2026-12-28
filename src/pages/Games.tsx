@@ -16,8 +16,9 @@ import { momentFrom } from '../lib/momentLink';
 import { formatLine } from '../lib/chess';
 import type { GameSource, StoredGame } from '../lib/types';
 import { MoveNote } from '../components/MoveNote';
-import { ColorPill, Empty, PageHeader, Stat, TableWrap, fmtDate, timeAgo } from '../components/ui';
+import { ColorPill, Empty, MoreMenu, PageHeader, Stat, TableWrap, fmtDate, timeAgo } from '../components/ui';
 import { GamesWork, useSlipMarks } from './WinBack';
+import { rematchTitle } from '../lib/rematch';
 import { href, navigate, replaceHash } from '../router';
 import { rangeCutoff } from '../lib/gameRange';
 import { hasFilters, PANEL_KEYS, passes, readFilters, sortGames, withFilters, type GameFilters, type GameSort } from '../lib/gameFilters';
@@ -622,9 +623,9 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
         <PageHeader
           title="Games"
           action={
-            <a className="btn" href={href('games/new')}>
-              + Over-the-board game
-            </a>
+            <MoreMenu label="More">
+              <button onClick={() => navigate('games/new')}>+ Over-the-board game</button>
+            </MoreMenu>
           }
         />
         <SyncLine hideEmpty={!anyGames} />
@@ -722,6 +723,11 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                             <span className={`badge ${g.userScore === 1 ? 'good' : g.userScore === 0 ? 'bad' : ''}`}>
                               {g.userScore === 1 ? 'Won' : g.userScore === 0 ? 'Lost' : g.userScore === 0.5 ? 'Draw' : '—'}
                             </span>
+                            {g.rematch && (
+                              <span className="badge good rematch-won" title={rematchTitle(g.rematch)}>
+                                Rematch
+                              </span>
+                            )}
                           </td>
                           <td className="review-cell">
                             {/* Still to review (a game of the speeds you train with, or over the board). */}

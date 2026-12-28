@@ -128,6 +128,8 @@ export interface CurrentPuzzle {
   level?: PuzzleDifficulty;
   /** The theme it leans to (see BlockAttempt.lean). */
   lean?: string;
+  /** Why, said once it's solved: "you allow more tactics than you miss". */
+  why?: string;
   /** Time on it while the app was on screen, when last kept. */
   elapsed?: number;
   solver?: SolverSnapshot;

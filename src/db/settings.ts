@@ -3,6 +3,7 @@ import { keepFor, sharedRead } from './live';
 import { patchSettings } from '../lib/settingsMerge';
 import { DEFAULT_STOP_RULE, type StopRule } from '../lib/stopRule';
 import { DEEPER } from '../lib/coverage';
+import type { Wish } from '../lib/slipPattern';
 import type { ProbabilitySource, StudyTopic, Third } from '../lib/types';
 import type { RatingPool } from '../lib/ratings';
 import type { TimeClass } from '../lib/importers/common';
@@ -118,6 +119,10 @@ export interface AppSettings {
   puzzleExtra: boolean;
   /** A few of a block's new puzzles are the kind you slip on in your games (lib/slipPattern leanOf). */
   puzzleLean: boolean;
+  /** A few puzzles asked for by a mistake you'd made before, at a moment of a review (lib/slipPattern Wish). */
+  puzzleWishes?: Wish[];
+  /** The last month you looked at ("2026-12", lib/month): the Plan tab offers each one until then. */
+  monthSeen?: string;
   /** Puzzles written first and checked, counted up to WRITE_HOW_TO_UNTIL: after that the how-to stays behind ⓘ. */
   writeLinesDone?: number;
   /** Touch screens: draw arrows and circles with two fingers (one held on the board, the other drawing). */

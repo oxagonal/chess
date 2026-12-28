@@ -288,11 +288,6 @@ export function GameReviewPanel({
             Continue ({review.evals.length}/{positions.length})
           </button>
         )}
-        {review && !partial && !progress && (
-          <button className="small ghost" onClick={() => run.redo(review.depth)} title="Throw this review away and go through the game again">
-            Re-analyze
-          </button>
-        )}
         {!review && !progress && (
           <button className="small primary next-step" onClick={run.resume}>
             Analyze game

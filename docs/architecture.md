@@ -36,6 +36,8 @@ src/
     dayParts.ts     today's session as positions with a finish line: each part's size, caps, the week's days
     maia.ts         what Maia's net reads and says: a position as numbers, which answer is which move, the ratings
     playOut.ts      a position played out: how Maia's move is picked, when it's decided, where it slipped
+    rematch.ts      where a lost game's rematch starts (your last move that let a won game go), and one that's won
+    month.ts        what a month came to: its numbers against the month before's, a move you got and one that still slips
     usage.ts        what you use: time per page, days used and counts, as plain text to copy (Settings → Data)
     videoList.ts    your video list: a video's positions, packed small, and looking a position up (below)
     endgameKind.ts  which kind of endgame a position is (rooks, knight against pawns, …), for finding videos about it

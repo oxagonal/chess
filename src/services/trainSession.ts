@@ -21,7 +21,7 @@ export interface SavedLine {
   wrong: number;
   hint: boolean;
   /** The missed move whose note is open. */
-  noteMove?: { id: string; san: string };
+  noteMove?: { id: string; san: string; card?: string };
   /** The moves missed in this line so far (SAN). */
   missed: string[];
 }

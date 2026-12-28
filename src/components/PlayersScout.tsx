@@ -403,7 +403,7 @@ export function PlayersBar({ playerId, onSelect, as, onAs, source, onSource, sco
               </button>
             </li>
             <li>
-              games you played against them — <a href={href('games/new', { opponent: p.name })}>add one</a> (Games → + Over-the-board game)
+              games you played against them — <a href={href('games/new', { opponent: p.name })}>add one</a> (Games → ⋯ → + Over-the-board game)
             </li>
             <li>
               their games as PGN, e.g. from a tournament —{' '}
@@ -508,7 +508,7 @@ function PlayerEditor({ player, onDone }: { player?: Player; onDone: (saved?: Pl
             </span>
           ) : (
             <span className="muted">
-              You haven’t entered any over-the-board games against this name (Games → + Over-the-board game).
+              You haven’t entered any over-the-board games against this name (Games → ⋯ → + Over-the-board game).
             </span>
           )}
         </div>

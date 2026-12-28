@@ -1,7 +1,7 @@
 /**
  * The mistakes you keep making, over your games: how a new block's puzzles lean toward them (a few defensive ones when
- * you allow more tactics than you miss), and "4th time in a month" at a moment of a review, with the earlier ones (or
- * "2nd time this game", when it happened earlier in the same one).
+ * you allow more tactics than you miss), and "You've missed a mate before" at a moment of a review, with the earlier ones
+ * (or "earlier this game too", when it happened in the same one) and a few puzzles of that kind to come.
  *
  * A mistake's kind is the Games tab's (lib/slipKinds), told from the computer review's stored lines. A kind is too wide
  * to count at a moment: in 60 reviewed Lichess games (both sides) "allowed their tactic" came 1.4 times a game, so at
@@ -24,7 +24,7 @@ export type Motif = 'mate' | 'hanging' | 'fork' | 'check';
 /** A mistake that can be counted: you allowed it, or you missed your own. */
 export type Pattern = `${'allowed' | 'missed'}:${Motif}`;
 
-/** Each pattern as a review says it, short enough for one line on a phone with its dates: "4th time in a month you hung a piece". */
+/** Each pattern as a review says it: "You missed a mate earlier this game too". */
 export const PATTERN_SAYS: Record<Pattern, string> = {
   'allowed:mate': 'you walked into mate',
   'allowed:hanging': 'you hung a piece',
@@ -34,6 +34,18 @@ export const PATTERN_SAYS: Record<Pattern, string> = {
   'missed:hanging': 'you missed a free piece',
   'missed:fork': 'you missed a fork',
   'missed:check': 'you missed a check',
+};
+
+/** And over the month, with the dates: "You've missed a mate before". No count: it said how often it happens, and that only discouraged. */
+export const PATTERN_BEFORE: Record<Pattern, string> = {
+  'allowed:mate': "You've walked into mate before",
+  'allowed:hanging': "You've hung a piece before",
+  'allowed:fork': "You've walked into a fork before",
+  'allowed:check': "You've missed their check before",
+  'missed:mate': "You've missed a mate before",
+  'missed:hanging': "You've missed a free piece before",
+  'missed:fork': "You've missed a fork before",
+  'missed:check': "You've missed a check before",
 };
 
 const VALUE: Record<Role, number> = { pawn: 1, knight: 3, bishop: 3, rook: 5, queen: 9, king: 100 };
@@ -117,9 +129,8 @@ export interface Before {
 }
 
 export interface Again {
-  /** This time counted: 4 for "4th time". */
-  nth: number;
-  /** What it's counted over: this game when it happened earlier in it, else the month. */
+  pattern: Pattern;
+  /** Where the earlier ones are: this game when it happened earlier in it, else the month's others. */
   over: 'game' | 'month';
   says: string;
   /** The latest earlier ones, newest first. */
@@ -135,22 +146,87 @@ export const earlierHere = (mistakes: readonly Mistake[], ply: number): number[]
 /** What a moment says when it happened earlier in the same game (`here`, the latest first). */
 export function againHere(pattern: Pattern | undefined, here: readonly Before[]): Again | undefined {
   if (!pattern || !here.length) return undefined;
-  return { nth: here.length + 1, over: 'game', says: PATTERN_SAYS[pattern], links: here.slice(0, AGAIN_LINKS) };
+  return { pattern, over: 'game', says: `${PATTERN_SAYS[pattern].replace(/^y/, 'Y')} earlier this game too`, links: here.slice(0, AGAIN_LINKS) };
 }
 
 /** What a moment says about the earlier times in other games: nothing until it's a habit. */
 export function againAt(pattern: Pattern | undefined, before: readonly Before[]): Again | undefined {
-  const nth = before.length + 1;
-  if (!pattern || nth < AGAIN_FROM) return undefined;
-  return { nth, over: 'month', says: PATTERN_SAYS[pattern], links: [...before].sort((a, b) => b.playedAt - a.playedAt || b.ply - a.ply).slice(0, AGAIN_LINKS) };
+  if (!pattern || before.length + 1 < AGAIN_FROM) return undefined;
+  return { pattern, over: 'month', says: PATTERN_BEFORE[pattern], links: [...before].sort((a, b) => b.playedAt - a.playedAt || b.ply - a.ply).slice(0, AGAIN_LINKS) };
 }
 
-/** 1st, 2nd, 3rd, 4th, 11th, 21st. */
-export function ordinal(n: number): string {
-  const tens = n % 100;
-  const end = tens >= 11 && tens <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th');
-  return `${n}${end}`;
+/* ------------------------------------------------------------------ a few puzzles after one you keep making */
+
+/** Lichess's theme for a pattern: your own tactic to find, or theirs to stop. (A check that wins has none.) */
+const WISH_THEME: Partial<Record<Pattern, string>> = {
+  'allowed:mate': 'defensiveMove',
+  'allowed:hanging': 'defensiveMove',
+  'allowed:fork': 'defensiveMove',
+  'allowed:check': 'defensiveMove',
+  'missed:mate': 'mate',
+  'missed:hanging': 'hangingPiece',
+  'missed:fork': 'fork',
+};
+/** "3 new ones are mates". */
+const WISH_WORD: Record<string, [one: string, more: string]> = {
+  defensiveMove: ['is defensive', 'are defensive'],
+  mate: ['is a mate', 'are mates'],
+  hangingPiece: ['has a piece to take for free', 'have a piece to take for free'],
+  fork: ['is a fork', 'are forks'],
+};
+/** "3 mates wait for a block". */
+const WISH_NOUN: Record<string, [one: string, more: string]> = {
+  defensiveMove: ['defensive one', 'defensive ones'],
+  mate: ['mate', 'mates'],
+  hangingPiece: ['piece to take for free', 'pieces to take for free'],
+  fork: ['fork', 'forks'],
+};
+/** "Your next block of puzzles will include a few mates". */
+const WISH_FEW: Record<string, string> = { defensiveMove: 'a few where you defend', mate: 'a few mates', hangingPiece: 'a few free pieces', fork: 'a few forks' };
+export const fewOf = (pattern: Pattern): string => WISH_FEW[WISH_THEME[pattern] ?? ''] ?? 'a few';
+/** How many puzzles it brings, and for how long it waits for them. */
+export const WISH_PUZZLES = 3;
+const WISH_MS = 30 * 86_400_000;
+/** The wishes kept: a moment opened again doesn't ask twice. */
+const WISHES_KEPT = 30;
+
+/** Asked for at a moment of a review (synced with the settings): a few of your next puzzles of this kind. */
+export interface Wish {
+  /** `gameId|ply`. */
+  from: string;
+  pattern: Pattern;
+  at: number;
 }
+
+/** What of it is still to come: every puzzle of the theme since counts, whatever picked it. */
+export function wishLeft(w: Wish, done: readonly { angle: string; startedAt: number }[], now: number): number {
+  const theme = WISH_THEME[w.pattern];
+  if (!theme || now - w.at > WISH_MS) return 0;
+  return Math.max(0, WISH_PUZZLES - done.filter((a) => a.angle === theme && a.startedAt >= w.at).length);
+}
+
+/** The wishes with this moment's, when it brings one that isn't there: a kind already on its way is one wish, not two. */
+export function withWish(wishes: readonly Wish[], w: Wish, done: readonly { angle: string; startedAt: number }[]): Wish[] | undefined {
+  const theme = WISH_THEME[w.pattern];
+  if (!theme || wishes.some((x) => x.from === w.from || (WISH_THEME[x.pattern] === theme && wishLeft(x, done, w.at) > 0))) return undefined;
+  return [...wishes, w].slice(-WISHES_KEPT);
+}
+
+/** Whether this pattern's puzzles are on their way. */
+export const wishOn = (wishes: readonly Wish[], pattern: Pattern, done: readonly { angle: string; startedAt: number }[], now: number): boolean =>
+  wishes.some((w) => WISH_THEME[w.pattern] === WISH_THEME[pattern] && wishLeft(w, done, now) > 0);
+
+/** The oldest wish still open, as the block's lean. */
+export function wishLean(wishes: readonly Wish[], done: readonly { angle: string; startedAt: number }[], now: number): Lean | undefined {
+  for (const w of wishes) {
+    const left = wishLeft(w, done, now);
+    if (left) return { theme: WISH_THEME[w.pattern]!, word: '', why: `${PATTERN_SAYS[w.pattern]} again`, left };
+  }
+  return undefined;
+}
+
+/** With a run picked, which mixes nothing in: "3 mates", which wait for a block. */
+export const wishWaits = (lean: Lean | undefined): string | undefined => lean?.left ? `${lean.left} ${WISH_NOUN[lean.theme][lean.left === 1 ? 0 : 1]}` : undefined;
 
 /* ------------------------------------------------------------------ the puzzles' lean */
 
@@ -170,11 +246,13 @@ export const countKinds = (mistakes: Iterable<Pick<Mistake, 'how'>>): KindCounts
 /** What a few of a block's new puzzles lean toward. */
 export interface Lean {
   /** Lichess's theme for them. */
-  theme: 'defensiveMove' | 'long';
+  theme: string;
   /** "3 of the new ones are defensive". */
   word: string;
   /** Why, from your games: "you allow more tactics than you miss". */
   why: string;
+  /** A wish: how many are still to come. They go anywhere in the block, also among the ones you missed. */
+  left?: number;
 }
 
 /** Said from this many mistakes on: fewer, and one game would turn it. */
@@ -202,6 +280,7 @@ export const leansNext = (fresh: number, leaned: number) => leaned < leanCount(f
 
 /** "3 of the new ones are defensive: in your games you allow more tactics than you miss." */
 export function leanSays(lean: Lean, fresh: number): string | undefined {
-  const n = leanCount(fresh);
+  const n = Math.min(leanCount(fresh), lean.left ?? Infinity);
+  if (lean.left && n) return `${n} new ${n === 1 ? `one ${WISH_WORD[lean.theme][0]}` : `ones ${WISH_WORD[lean.theme][1]}`}: in your games ${lean.why}.`;
   return n ? `${n} of the new ones ${n === 1 ? 'is' : 'are'} ${lean.word}: in your games ${lean.why}.` : undefined;
 }

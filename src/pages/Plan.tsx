@@ -14,7 +14,9 @@ import { useNow } from '../hooks';
 import { behind, behindTargets, dayTargets, fmtDuration, gameDurationMs, minutesADay, periodBounds, planTotals, SPEEDS, THIRD_LABEL, THIRDS, tooMuchOpenings, TOPIC_LABEL, weekCatchUp, weekStart, weekday, type PlanTotals } from '../lib/plan';
 import type { Activity, StoredGame, StudyTopic, Third } from '../lib/types';
 import { workOn } from '../lib/takeaways';
+import { monthName, monthOf, monthOffered } from '../lib/month';
 import { useWorkOn, WORK_ON_DAYS } from '../services/mistakes';
+import { monthHasData } from '../services/month';
 import { UPKEEP_CAP } from '../lib/dayParts';
 import { logActivity } from '../services/activity';
 import { href } from '../router';
@@ -69,6 +71,7 @@ export function PlanPage() {
   return (
     <div className="col plan-page" style={{ gap: 16 }}>
       <PageHeader title="Plan" sub="Your training week: a third each for tactics, your games and study." />
+      <MonthOffer now={now} seen={settings.monthSeen} />
       <YourPlan
         activities={weekActivities}
         games={weekGames}
@@ -115,11 +118,41 @@ export function PlanPage() {
       </div>
       <Balance totals={totals} target={target} thirdTargets={thirdTargets} planned={planned} focus={settings.studyFocus} period={period} />
       <YourDays now={now} donut={(p) => <PlanDonut {...p} focus={settings.studyFocus} />} />
+      <MonthLink now={now} />
       <LookBack />
       <LogTime focus={settings.studyFocus} />
       </div>
       </details>
     </div>
+  );
+}
+
+/** Last month, once it's over: offered at the top until you've looked (two weeks at most), then a line in History. */
+function MonthOffer({ now, seen }: { now: number; seen?: string }) {
+  const month = monthOffered(now, seen);
+  const has = useLiveQuery(async () => !!month && (await monthHasData(month)), [month?.id]);
+  if (!month || !has) return null;
+  return (
+    <div className="panel row month-offer">
+      <div className="col" style={{ gap: 2, flex: 1, minWidth: 0 }}>
+        <b>Your {monthName(month)}</b>
+        <span className="muted small">What it came to, what changed, and one thing for {monthName(monthOf(now))}.</span>
+      </div>
+      <a className="btn small" href={href('month')}>
+        See it
+      </a>
+    </div>
+  );
+}
+
+function MonthLink({ now }: { now: number }) {
+  const month = monthOf(now, -1);
+  const has = useLiveQuery(() => monthHasData(month), [month.id]);
+  if (!has) return null;
+  return (
+    <a className="small" href={href('month')}>
+      Your {monthName(month)}: what it came to ›
+    </a>
   );
 }
 

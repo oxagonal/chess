@@ -57,13 +57,14 @@ Downloading your games, and reviewing them.
   average of the game's two ratings (Chess.com's moved to Lichess's scale; yours in Settings for a game without any):
   tested on other games, it's off by 1.6 points on average at 1400–1600, where one curve for everybody is off by 3.3.
   Nothing is downloaded for it.
-  **A mistake you keep making** says so there too, once you've answered: *4th time in a month you hung a piece: Dec 21 ·
-  Dec 14 · Dec 9* (`src/lib/slipPattern.ts`, `src/services/mistakes.ts`). Each date opens that game at that move, and the
+  **A mistake you keep making** says so there too, once you've answered: *You've hung a piece before: Dec 21 · Dec 14 ·
+  Dec 9. Your next block of puzzles will include a few where you defend.* (`src/lib/slipPattern.ts`, `src/services/mistakes.ts`). Each date opens that game at that move, and the
   way back returns you to this one. It counts only what's plain on the board: a mate, a piece for nothing, a fork, or a
   check that wins something, walked into or missed, in the games you've reviewed over the 30 days up to this one, and it says nothing
-  before the third time. Made twice in the same game, it says that instead, from the second time on: *2nd time this game you
-  missed a mate: 19...Qb6*, the move going there. About one mistake in six is one of these: the broad kinds below ("allowed their tactic") come up more than once a
-  game, so "about the 100th time" would tell you nothing. On a phone it takes the place of the line about your level;
+  before the third time (how many times it was isn't said). Made twice in the same game, it says that instead, from the
+  second time on: *You missed a mate earlier this game too: 19...Qb6*, the move going there. The puzzles do come
+  ([tactics](tactics.md)): three of that kind, once per moment, while you're reviewing the game for the first time. About one mistake in six is one of these: the broad kinds below ("allowed their tactic") come up more than once a
+  game, so saying so would tell you nothing. On a phone it takes the place of the line about your level;
   how long you took stays, also over an opened envelope (*Rxc3 took you 4.2s*).
   Can't see why the better move is
   better? Skip it: a wrong lesson is worse than none. Until you've answered something at a moment (a try
@@ -150,7 +151,7 @@ Downloading your games, and reviewing them.
 - **A review opened from Today** (its Your games row, its big button, the end of the part before) is one of the day's
   exercises, so its top bar is the one every exercise shares ([the board](board-and-phone.md)): ‹ back to Today, "Review
   · vs …" with the result, the speed and the date, and the day's three parts with Your games lit (on a computer the
-  one button below and Reset layout sit in it too). Opened anywhere else it keeps its own header, ‹ back to your
+  ⋯ described below sits in it too). Opened anywhere else it keeps its own header, ‹ back to your
   games; the rest of the review is the same either way. It's Today's only until you go on to another page: come back
   to it another way (the Games tab returns to the last place you were in it) and ‹ goes to your games.
 
@@ -158,10 +159,11 @@ Downloading your games, and reviewing them.
   position, at its second; else to one about the same kind of endgame, else to one with the same pawns. The review's prep
   part has it for where you left your lines, and Win back's cards at the end of a session have it for each miss and
   endgame. Never before you've answered, and nothing when no video fits (`src/components/VideoMoment.tsx`).
-- **One button for where you are in the game** (game review: by the move strip or in the bottom bar on a phone, in the
-  header on a computer): **Builder** in the opening (the position in your repertoire), **Positional** in the
-  middlegame (the pawn structures your games reach) and **Endgame** in the endgame (the position added to your
-  endgame positions to practice, from *+ Add a position*). The phases are Lichess's, worked out the way its game review
+- **What's rarely needed is in ⋯** (a review's header on a computer, by the move strip or in the bottom bar on a phone):
+  one line for where you are in the game, *Open this position in the builder* in the opening, *Pawn structures in your
+  games* (Positional) in the middlegame and *Practice this endgame* in the endgame (the position added to your
+  endgame positions, from *+ Add a position*); *Re-analyze the game*; and on a computer *Reset layout*. On the Games tab ⋯
+  has *+ Over-the-board game*. The phases are Lichess's, worked out the way its game review
   does (scalachess's Divider: the middlegame when 10 or fewer pieces besides kings and pawns are left, a back rank
   empties or the armies mix; the endgame at 6 or fewer), with the middlegame never starting before your prep is over:
   a game that left your prep early, on a rare move, stays in the opening until the position says otherwise.
@@ -283,7 +285,7 @@ Downloading your games, and reviewing them.
     by force, another was about as good, and yours wasn't a big slip below that one); *a perpetual check*; *no
     second-best score*.
   - *No engine line*: slips with no line to tell from (a review from before lines were kept, a line that doesn't
-    play from the position), striped gray. *Re-analyze* in a game's computer review tells them.
+    play from the position), striped gray. *Re-analyze the game*, in a review's ⋯, tells them.
   **Checked on real games**: 60 Lichess club games (1400–2100, blitz and rapid), reviewed the way the app's background
   review does (Stockfish 19 lite, depth 10, two lines, the best line's first 12 moves kept), gave 254 middlegame slips
   from both sides; 85 of them were judged by hand with Stockfish at depth 20. The first rules labeled 46 of the 85
@@ -390,6 +392,12 @@ Downloading your games, and reviewing them.
     3.2 in endings, not 2.4). For that, moves that players there rarely choose are left out: under 5 in 100, or
     under 15% of the likeliest one's share. With a queen it mated a bare king 7 times in 8 (one stalemate), with a rook
     8 in 8. At 1500–1600 (12 games, a small sample) it was a bit stronger than the people were. (`src/lib/playOut.ts`)
+- **Rematch** (`src/lib/rematch.ts`, `src/components/RematchCard.tsx`): a game you lost after being clearly better (70% win
+  chance or more) offers one at the end of its review: *You were winning until move 16. Play on from there, against a computer
+  at their rating.* It's Play it out from the last of your moves that let it go, against Maia at your opponent's rating (on
+  Lichess's scale; another pick holds for that one game), with no taking back. Not won, the green button starts it again; the
+  move that slipped is a tap away. Won from the start, the game keeps it: *Rematch* beside *Lost* in your list, and *Rematch
+  won* in the review. Nothing is due and nothing counts it: a game lost on the clock while still ahead, or never better, has none.
 - In a long run of puzzles (more than 30, such as all your game mistakes due at once) the track over the board is one
   bar, a stretch per run of results, instead of a tick each.
 

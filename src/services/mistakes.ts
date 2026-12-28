@@ -4,10 +4,12 @@
  * which way a block's new puzzles lean.
  */
 import { useEffect, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
+import { getSettings, updateSettings, useSettings } from '../db/settings';
 import { dayKey } from '../lib/buttonUsage';
 import { moveNumberPrefix } from '../lib/chess';
-import { againAt, AGAIN_DAYS, againHere, countKinds, earlierHere, leanOf, mistakesIn, type Again, type Before, type Lean, type Mistake } from '../lib/slipPattern';
+import { againAt, AGAIN_DAYS, againHere, countKinds, earlierHere, leanOf, mistakesIn, wishLean, wishOn, withWish, type Again, type Before, type Lean, type Mistake } from '../lib/slipPattern';
 import { countParts, type PartCounts } from '../lib/takeaways';
 import type { StoredGame } from '../lib/types';
 import { replayOf } from '../lib/winback';
@@ -34,7 +36,7 @@ export function mistakesOf(g: StoredGame): Mistake[] {
 }
 
 /** Each of these games (by id) with its mistakes, the page kept free in between. `go`: false to stop. */
-async function eachGame(ids: readonly string[], f: (g: StoredGame, mistakes: Mistake[]) => void, go: () => boolean) {
+export async function eachGame(ids: readonly string[], f: (g: StoredGame, mistakes: Mistake[]) => void, go: () => boolean) {
   let since = performance.now();
   for (let i = 0; i < ids.length && go(); i += READ) {
     for (const g of await db.games.bulkGet(ids.slice(i, i + READ))) {
@@ -133,8 +135,38 @@ function daily<T>(key: string, days: number, count: (mistakes: Mistake[]) => T) 
 
 const kinds = daily(LEAN_KEY, LEAN_DAYS, countKinds);
 
-/** Which way your new puzzles lean, if any (`on`: asked for at all). Yesterday's answer stands while today's is counted. */
+/** The puzzles done since the first wish still kept: what's left of each goes by them. */
+const sinceWishes = async (wishes: readonly { at: number }[]) =>
+  wishes.length ? db.puzzleLog.where('startedAt').aboveOrEqual(Math.min(...wishes.map((w) => w.at))).toArray() : [];
+
+/**
+ * A mistake you'd made before asks for a few puzzles of its kind, once, while the game is being reviewed (not when an old
+ * review is opened again). True while they're on their way: that's what the moment says.
+ */
+export function useWish(game: StoredGame, ply: number, again: Again | undefined): boolean {
+  const s = useSettings();
+  const pattern = s.puzzleLean && s.puzzleAngle === 'mix' ? again?.pattern : undefined;
+  const from = `${game.id}|${ply}`;
+  const reviewing = !game.reviewedAt;
+  useEffect(() => {
+    if (!pattern || !reviewing) return;
+    void (async () => {
+      const wishes = (await getSettings()).puzzleWishes ?? [];
+      const next = withWish(wishes, { from, pattern, at: Date.now() }, await sinceWishes(wishes));
+      if (next) await updateSettings({ puzzleWishes: next });
+    })().catch(() => undefined);
+  }, [pattern, from, reviewing]);
+  const wishes = s.puzzleWishes;
+  return !!useLiveQuery(async () => !!pattern && !!wishes?.length && wishOn(wishes, pattern, await sinceWishes(wishes), Date.now()), [pattern, wishes]);
+}
+
+/**
+ * Which way your new puzzles lean, if any (`on`: asked for at all): the kind a review asked for first, while they're still
+ * to come, else by your games of two months. Yesterday's answer stands while today's is counted.
+ */
 export function useLean(on: boolean): Lean | undefined {
+  const wishes = useSettings().puzzleWishes;
+  const wished = useLiveQuery(async () => (on && wishes?.length ? (wishLean(wishes, await sinceWishes(wishes), Date.now()) ?? null) : null), [on, wishes]);
   const [counts, setCounts] = useState(() => kinds.kept()?.counts);
   useEffect(() => {
     if (!on) return;
@@ -147,7 +179,8 @@ export function useLean(on: boolean): Lean | undefined {
       here = false;
     };
   }, [on]);
-  return on && counts ? leanOf(counts) : undefined;
+  // (Not known yet: no kind, rather than one that changes under a block.)
+  return !on || wished === undefined ? undefined : (wished ?? (counts ? leanOf(counts) : undefined));
 }
 
 /* ------------------------------------------------------------- what to study */

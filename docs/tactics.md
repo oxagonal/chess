@@ -72,6 +72,13 @@ Puzzles, and the mistakes from your games as puzzles.
   reviewed games (at most 100), and needs 15 such mistakes before it says anything; when it's your own tactics you miss most, the usual mix is
   already the right one. It trains the kind of thinking that failed; whether that carries over to your games isn't known. Runs and themes you picked yourself aren't
   touched. Tactics → Settings → *Lean toward the mistakes in my games* turns it off.
+  **A mistake you'd made before asks for a few of its kind** (`Wish` in `src/lib/slipPattern.ts`): a review that says *You've
+  missed a mate before* sends three mates into your next blocks, before the lean above (forks after a missed fork, a piece to
+  take for free after a missed one, defensive ones after walking into something). About every third puzzle, never the first, also while a block is only
+  missed ones. Tactics says so before you start (*3 new ones are mates: in your games you missed a mate again*); any puzzle of that
+  kind you do counts, and after a month it's dropped. A run stays Lichess's own streak, so with one picked Tactics says they wait
+  for a block (*Your 14 to solve again and 3 mates wait for a block*). It's kept with your settings, so a review on the phone counts for a
+  block on the computer.
   **Keeping the pile small.** Two of a game's mistakes, one solve for a puzzle and these three are there because
   the pile only grew: a month of missed puzzles and about three mistakes a game came in faster than anyone solves each
   of them twice. While more than 30 missed puzzles wait, the Tactics page opens on a block and the block is only those (new

@@ -40,15 +40,19 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Work that never ends gets a day's share with an end** ("5A"): three openings to fix a day, picked once, one after
   another, then done and on with today. Finishing them doesn't bring in a fourth; the whole list stays where it was (Next gap).
 - **A card goes away when there's nothing left to do in it**, and what it covers never says the same thing under it.
-- **What their games say is said narrowly, and at the moment it's true** ("6A"): a review says "4th time in a month you hung
-  a piece" with links to the others, once they've answered, from the third time on (or "2nd time this game", when it
-  happened earlier in the same one). How long they took over the move is always in the review box ("I 100% miss
+- **What their games say is said narrowly, and at the moment it's true** ("6A", then "7A"): a review says "You've hung a piece
+  before" with the dates as links, once they've answered, from the third time on (or "earlier this game too"). Never the
+  count: "for me it is a little discouraging but also makes me want to do more tactics", so it says what comes of it
+  instead (three puzzles of that kind, and they do come). How long they took over the move is always in the review box ("I 100% miss
   seeing how long it took me"): never the thing dropped to make room on a phone. Broad kinds ("you missed their
   reply") happen about 100 times a month and say nothing. Puzzles lean a third toward the kind they slip on, and never
   say which ones beforehand (it would give the puzzle away).
 - **A game against the computer says nothing until it's over** ("7A", Play it out): no evaluation, no marks while they
   play; at the end one move, where it slipped, with a start again from right there as the one green button. It's reached
   from where the question comes up (the builder, a review), not from a page of its own.
+- **A loss gets a rematch only where they were winning** ("1A"): from the move that let it go, against a computer at the
+  opponent's rating, under the review's next step and never green there. Won, the game says *Rematch* beside *Lost*; no
+  count, nothing due.
 - **What rarely comes up gets less of their time, not a place in the queue** ("2A"): opening moves met in fewer than 1 in
   100 games come back at 80% remembered instead of 90%. Fewer reviews because they're worth less, not because they're hidden.
 - **One next button at an end, not two** (a review, an endgame drill): where they came from picks it (`src/lib/endNext.ts`).
@@ -130,6 +134,12 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Plain words**: say what happens ("Check my line"), no jargon, few em dashes, American spelling.
 - **Two shades of the same green in a puzzle's moves**: Lichess's own line in green, what the app added to it paler
   (`mt-solution`, `mt-extra`), with a line saying which is which. What's added never changes the puzzle's result.
+- **What they never press goes behind ⋯, not away** ("8A"): the builder link, Re-analyze and Reset layout in a review, + Over-the-board
+  game on Games, after zero presses in 30 to 77 visits.
+- **After a line with a miss, it only waits for a move missed before** ("6B"): a first miss gets two seconds, and any touch of the
+  note or the board keeps it there.
+- **Once a month, what it came to** ("2A", Your month): facts and no praise, one page behind one plain button on Plan until
+  they've looked, and one thing for the month that starts. It never comes back by itself after that.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make
   me learn"); in a review Stockfish stays hidden until they've answered, and their better move
   is **sealed** in the signed envelope until they open it (one extra tap on purpose, at every mistake), and why its move

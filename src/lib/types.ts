@@ -1,3 +1,4 @@
+import type { RematchWon } from './rematch';
 import type { GameReview, LiveEval } from './review';
 import type { MoveAnnotation, SavedLine } from './annotations';
 import type { Color } from './chess';
@@ -182,6 +183,8 @@ export interface StoredGame {
   workOn?: string[];
   /** When you marked the review done — a ✓ beside the game on the Games tab. */
   reviewedAt?: number;
+  /** A lost game's rematch, won (lib/rematch). */
+  rematch?: RematchWon;
   /** The 3×3 review: what you wrote at the game's moments, by the move's index. */
   thinking?: Record<string, MomentThought>;
   /** Set automatically on every write; the newer copy wins when devices sync. */

@@ -194,6 +194,20 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   than 45 minutes apart) as strips of squares — won green, drew gray, lost dark, ✓ once reviewed, a green ring
   around the picked ones, each opening its review — with the score, the rating from the first game to the last, and a line where your stop rule would have
   said stop (and how the games after it went), then the time recorded that day (✕ deletes one).
+- **Your month** (`#/month`, `src/pages/Month.tsx`, counted by `src/lib/month.ts`) — once a month is over, the Plan tab offers
+  what it came to, at the top, until you've looked (two weeks at most); after that it's a line under *History*. A month with
+  fewer than three days of training has none. On the page:
+  - the days you trained, the hours (with your games at the speeds that count, as on Plan) and the games you reviewed;
+  - **what changed** since the month before: opening moves you know well (the lines map's Growing or Solid, at each month's end,
+    from your answers), new puzzles solved the first time (from 20 a month), pieces hung per 10 games (from 10 reviewed by the
+    computer). The month before is left out when it has too little;
+  - **the move you finally got**: missed three times or more over the two months, then right at least three times running, the last
+    miss a week or more behind; and **the one that still slips**: missed most of its last six times. A day counts once, by its
+    first answer, and the first time you ever saw a move doesn't. Each on a small board;
+  - **one thing for the new month**: the part of your training your games' mistakes cost the most points in, and a button that makes
+    the study topic with the most your study focus. Moves in time trouble (under 10 seconds) don't count.
+
+  It says facts only. `?m=2026-11` in the address shows an earlier month.
 - **Stop rule** (Plan tab) — pick it before you play: stop after so many games, losses in a row, rating points
   down, or a loss on time. Games less than 45 minutes apart count as one session. Once it says stop, it keeps
   saying so for two hours: a win after it (which ends a losing streak) or a break that starts a new session

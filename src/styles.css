@@ -2909,6 +2909,12 @@ button.whys-step.on, button.whys-step.on:hover:not(:disabled) { background: var(
 .qr-steps li.qr-finish { color: var(--text); }
 .done-next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); min-width: 0; }
 .done-next { max-width: 100%; }
+/* A lost game's rematch, under a finished review: what it is on the left, its button on the right. */
+.rematch-card { display: flex; align-items: center; gap: var(--sp-12); margin-top: var(--sp-6); padding: var(--sp-10) var(--sp-12); border-radius: var(--radius-5); background: var(--panel2); }
+.rematch-card > .col { flex: 1; min-width: 0; gap: var(--sp-2); }
+.rematch-card > .btn { flex: none; }
+/* In the games list, beside Lost where there's room and under it on a phone. */
+.rematch-won { margin-left: var(--sp-4); }
 .btn.next-game { display: inline-block; white-space: normal; text-align: left; }
 .qr-active { font-weight: var(--fw-heading); }
 .qr-steps { margin: 0; padding-left: var(--sp-20); display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-13); }
@@ -4039,7 +4045,7 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .today-time-pick .segmented button.active { background: var(--panel3); color: var(--text); }
 
 /* Plan → Your plan: the plan in a line, the week as seven days, Adjust's four answers. */
-.your-plan .kicker, .your-plan-form .kicker { font-size: var(--label-size); font-weight: var(--label-weight); color: var(--muted); }
+.your-plan .kicker, .your-plan-form .kicker, .month-move .kicker { font-size: var(--label-size); font-weight: var(--label-weight); color: var(--muted); }
 .your-plan-line { font-size: var(--fs-16); }
 .plan-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-6); }
 .plan-day { display: flex; flex-direction: column; align-items: center; gap: var(--sp-4); font-size: var(--fs-11); color: var(--muted); }
@@ -4055,6 +4061,24 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .chip-btn { padding: var(--sp-4) var(--sp-12); border-radius: var(--radius-8); font-size: var(--fs-13); }
 .your-plan-form .segmented { flex-wrap: wrap; }
 .your-plan-form .segmented button { padding: var(--sp-4) var(--sp-10); font-size: var(--fs-13); }
+/* Your month: three numbers, what changed as two columns of numbers, a move got and one that slips on small boards. */
+.month-offer { gap: var(--sp-12); align-items: center; }
+.month-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-12); }
+.month-stat { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.month-stat b { font-size: var(--fs-30); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.month-changes { border-collapse: collapse; width: 100%; }
+/* (On a computer: what changed beside the one thing for next month, the two boards under them.) */
+@media (min-width: 900px) {
+  .month-parts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-16); }
+  .month-parts > :is(.month-stats, .month-moves) { grid-column: 1 / -1; }
+  .month-moves { order: 1; }
+}
+.month-changes :is(th, td) { padding: var(--sp-6) 0; text-align: left; font-weight: var(--fw-text); vertical-align: baseline; }
+.month-changes td { text-align: right; width: 1%; padding-left: var(--sp-16); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.month-moves { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: var(--sp-16); }
+.month-move { display: flex; gap: var(--sp-16); align-items: center; min-width: 0; }
+.month-move .mini-board { flex: none; }
+.month-san { font-size: var(--fs-18); }
 .plan-fold > summary { cursor: pointer; padding: var(--sp-10) var(--sp-2); list-style: revert; }
 .plan-fold[open] > summary { margin-bottom: var(--sp-8); }
 

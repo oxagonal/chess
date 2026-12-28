@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { posFromFen } from '../lib/chess';
-import { againAt, againHere, countKinds, earlierHere, leanCount, leanOf, leanSays, leansNext, mistakesIn, motifOf, ordinal, type Before } from '../lib/slipPattern';
+import { againAt, againHere, countKinds, earlierHere, leanCount, leanOf, leanSays, leansNext, mistakesIn, motifOf, wishLean, wishOn, wishWaits, withWish, type Before, type Wish } from '../lib/slipPattern';
 import { momentFrom, momentPath } from '../lib/momentLink';
 import { replayOf } from '../lib/winback';
 import type { StoredGame } from '../lib/types';
@@ -59,14 +59,13 @@ describe('your mistakes in a game', () => {
   });
 });
 
-describe('4th time in a month', () => {
+describe('a mistake made before', () => {
   const b = (gameId: string, playedAt: number): Before => ({ gameId, ply: 10, playedAt, what: '' });
   it('is said from the third time on, with the latest three linked', () => {
     expect(againAt('allowed:hanging', [b('a', 1)])).toBeUndefined();
-    expect(againAt('allowed:hanging', [b('a', 1), b('b', 2)])?.nth).toBe(3);
+    expect(againAt('allowed:hanging', [b('a', 1), b('b', 2)])?.says).toBe("You've hung a piece before");
     const many = againAt('allowed:fork', [b('a', 1), b('d', 4), b('b', 2), b('c', 3)])!;
-    expect(many.nth).toBe(5);
-    expect(many.says).toBe('you walked into a fork');
+    expect(many.says).toBe("You've walked into a fork before");
     expect(many.links.map((x) => x.gameId)).toEqual(['d', 'c', 'b']);
     expect(againAt(undefined, [b('a', 1), b('b', 2)])).toBeUndefined();
   });
@@ -100,10 +99,7 @@ describe('4th time in a month', () => {
     expect(earlierHere([{ ply: 2, how: 'missed', phase: 'opening', pattern: 'missed:fork' }, { ply: 4, how: 'positional', phase: 'opening' }, ...mistakes], 8)).toEqual([6]);
     expect(earlierHere([{ ply: 2, how: 'positional', phase: 'opening' }, { ply: 4, how: 'positional', phase: 'opening' }], 4)).toEqual([]);
     expect(againHere('missed:mate', [])).toBeUndefined();
-    expect(againHere('missed:mate', [b('x', 1)])).toMatchObject({ nth: 2, over: 'game', says: 'you missed a mate' });
-  });
-  it('counts in words', () => {
-    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 111].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '111th']);
+    expect(againHere('missed:mate', [b('x', 1)])).toMatchObject({ over: 'game', says: 'You missed a mate earlier this game too' });
   });
   it('links to the moment, and back', () => {
     const back = { gameId: 'lichess:ab~c', ply: 30, today: true };
@@ -112,6 +108,45 @@ describe('4th time in a month', () => {
     expect(query.ply).toBe('12');
     expect(momentFrom(query.back)).toEqual(back);
     expect(momentFrom('nothing')).toBeUndefined();
+  });
+});
+
+describe('a few puzzles after a mistake made before', () => {
+  const day = 86_400_000;
+  const mate = (from: string, at: number): Wish => ({ from, pattern: 'missed:mate', at });
+  const solved = (angle: string, startedAt: number) => ({ angle, startedAt });
+  it('is asked once a moment, and once while the kind is on its way', () => {
+    const one = withWish([], mate('a|10', 100), [])!;
+    expect(one).toHaveLength(1);
+    expect(withWish(one, mate('a|10', 200), [])).toBeUndefined();
+    expect(withWish(one, mate('b|10', 200), [])).toBeUndefined();
+    // All three done: another moment asks again, this one doesn't.
+    const done = [110, 120, 130].map((t) => solved('mate', t));
+    expect(withWish(one, mate('b|10', 200), done)).toHaveLength(2);
+    expect(withWish(one, mate('a|10', 200), done)).toBeUndefined();
+    // Another kind goes beside it; a check that wins has no theme of its own.
+    expect(withWish(one, { from: 'b|4', pattern: 'allowed:fork', at: 200 }, [])).toHaveLength(2);
+    expect(withWish(one, { from: 'b|4', pattern: 'missed:check', at: 200 }, [])).toBeUndefined();
+  });
+  it('leans the next block until three are done, or a month is over', () => {
+    const wishes: Wish[] = [mate('a|10', 100), { from: 'b|4', pattern: 'allowed:hanging', at: 150 }];
+    expect(wishLean(wishes, [solved('mate', 50), solved('mix', 120)], 200)).toMatchObject({ theme: 'mate', left: 3 });
+    expect(wishLean(wishes, [solved('mate', 120)], 200)).toMatchObject({ theme: 'mate', left: 2 });
+    const done = [110, 120, 130].map((t) => solved('mate', t));
+    expect(wishLean(wishes, done, 200)).toMatchObject({ theme: 'defensiveMove', left: 3 });
+    expect(wishOn(wishes, 'missed:mate', done, 200)).toBe(false);
+    expect(wishOn(wishes, 'allowed:fork', done, 200)).toBe(true);
+    expect(wishLean(wishes, [], 200 + 31 * day)).toBeUndefined();
+  });
+  it('says so before a block, and never more than are left', () => {
+    const lean = wishLean([mate('a|10', 100)], [], 200)!;
+    expect(leanSays(lean, 10)).toBe('3 new ones are mates: in your games you missed a mate again.');
+    expect(leanSays({ ...lean, left: 1 }, 10)).toBe('1 new one is a mate: in your games you missed a mate again.');
+    expect(leanSays(lean, 1)).toBeUndefined();
+    // (With a run picked: a run mixes nothing in.)
+    expect(wishWaits(lean)).toBe('3 mates');
+    expect(wishWaits({ ...lean, left: 1 })).toBe('1 mate');
+    expect(wishWaits(undefined)).toBeUndefined();
   });
 });
 

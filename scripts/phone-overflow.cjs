@@ -222,8 +222,8 @@ function views(s) {
     { name: "a game's endgame played out clean: once more turns ?? into !", end: ['endGameDrill'], expect: '.slip-mark.won' },
     { name: "a mistakes block's end", end: ['endWinback', 'quiet', 'apart'], expect: '.end-details' },
     { name: 'Tactics: new ones that lean toward your mistakes', end: ['leaning'], click: 'button:text-is("Block of 10")', expect: '.pz-hero .lead:has-text("defensive")' },
-    { name: 'a review: the 4th time in a month', end: ['sameMistake'], tab: 'Review', click: 'button:text-is("Show it")', expect: '.whys-head .same-mistake a' },
-    { name: 'a review: the 4th time in a month, the envelope opened', end: ['sameMistake', 'sealed'], tab: 'Review', click: '.sealed-card .next-step', expect: '.slips-box .same-mistake a' },
+    { name: 'a review: a mistake made before', end: ['sameMistake'], tab: 'Review', click: 'button:text-is("Show it")', expect: '.whys-head .same-mistake a' },
+    { name: 'a review: a mistake made before, the envelope opened', end: ['sameMistake', 'sealed'], tab: 'Review', click: '.sealed-card .next-step', expect: '.slips-box .same-mistake a' },
     { name: 'a review: they left your prep, the five to answer', end: ['leftPrep'], tab: 'Review', expect: '.ps-popup .factor-read' },
     { name: 'a review: they left your prep, all five answered', click: ['Material', 'King safety', 'Piece activity', 'Center', 'Pawn structure'].map((f) => `.ps-popup .factor-row:has-text("${f}") button:text-is("Even")`), expect: '.ps-popup .prep-step:not(:has(.factor-read)) .prep-move button' },
     { name: 'a review: they left your prep, your move picked', click: '.ps-popup .prep-move button', expect: '.ps-popup .prep-go .primary' },
@@ -235,6 +235,12 @@ function views(s) {
     { name: 'Play it out: who plays the other side', go: 'playout?game=' + enc('lichess:fx-00002') + '&ply=28', expect: '.po-picks button.active' },
     { name: 'Play it out: a move played', play: 'd3a6', expect: '.ex-layout .po-moves, .endgame-phone .menu-trigger' },
     { name: 'Play it out: the end, where it slipped', click: '.endgame-phone .menu-trigger, .endgame-side button:text-is("End it here")', clickIf: 'button:text-is("End it here")', expect: '.primary:has-text("Again from move 15")' },
+    { name: 'a review of a game lost from winning: the rematch', end: ['lostWinning'], tab: 'Review', both: true, expect: '.rematch-card a' },
+    { name: 'the rematch: before the first move', click: '.rematch-card a', expect: '.po-picks button.active' },
+    { name: 'the rematch: not won yet', play: 'b1c3', click: '.endgame-phone .menu-trigger, .endgame-side button:text-is("End it here")', clickIf: 'button:text-is("End it here")', expect: '.primary:has-text("Rematch again")' },
+    { name: 'a review of a game lost from winning: the rematch won', end: ['lostWinning', 'won'], tab: 'Review', both: true, expect: '.rematch-card a' },
+    { name: 'Games: a rematch won in the list', go: 'games', expect: '.rematch-won' },
+    { name: 'Your month, all of it', end: ['lastMonth'], expect: '.month-moves .month-move >> nth=1' },
     { name: 'Tactics: too many to get to, a clean start offered', end: ['bigPile'], expect: '.pz-mode button:text-is("Clean start")' },
     { name: 'Tactics: a clean start made', click: '.pz-mode button:text-is("Clean start")', expect: '.pz-mode button:text-is("Bring them back")' },
     { name: "an openings review's end", end: ['endTraining', 'again'], expect: '.se-fix' },
@@ -270,8 +276,8 @@ async function playMove(page, uci) {
   for (const { x, y } of at) await page.mouse.click(x, y);
   await page.waitForTimeout(900);
 }
-/** A view that uses the phone's own parts (its tabs, sheets, keyboard): a computer has no such screen. */
-const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.ps-popup|\.phone-studio|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
+/** A view that uses the phone's own parts (its tabs, sheets, keyboard): a computer has no such screen (`both`: there it needs no tab). */
+const phoneOnly = (v) => v.typing || (v.tab !== undefined && !v.both) || /\.ps-tab|\.ps-popup|\.phone-studio|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
 
 module.exports = { ROUTES, views, openEnd, playMove, phoneOnly, showView };
 
@@ -297,7 +303,7 @@ async function showView(page, base, v, { wait = 900, then = 500 } = {}) {
         await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
         await page.waitForTimeout(v.wait ?? wait);
       }
-      if (v.tab !== undefined) await tabOf(page, v).click({ timeout: 5000 });
+      if (v.tab !== undefined && !(v.both && page.viewportSize().width > 900)) await tabOf(page, v).click({ timeout: 5000 });
       if (v.play) await playMove(page, v.play);
       for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 5000 });
       if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 5000 }).catch(() => {}); // (gone by now: `expect` says whether it's there)

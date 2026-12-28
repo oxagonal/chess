@@ -5,6 +5,8 @@
  * from there (lib/playOut).
  *
  * #/playout?game=<id>&ply=<n>[&line=<moves after it>]   a game's position, as you
+ * …&rematch=1                                           a lost game from where it slipped (lib/rematch): their rating, no take
+ *                                                       back, and won from the start it's kept with the game
  * #/playout?rep=<chapter or color>&line=<moves>         the builder's position, as its color
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
@@ -28,6 +30,7 @@ import { formatEvalShort, type Score } from '../lib/review';
 import type { Third } from '../lib/types';
 import { backTarget, href, pageName, pageOf } from '../router';
 import type { PageProps } from '../App';
+import { theirMaiaRating } from '../lib/rematch';
 import { BEST_DEFENSE } from '../lib/endgame';
 import { holdForReview } from '../services/backgroundReview';
 import { evaluatePosition, opponentMove } from '../services/engine';
@@ -44,6 +47,8 @@ interface Source {
   back: FrameBack;
   third: Third;
   topic?: 'openings' | 'positional';
+  /** A lost game's rematch: which game, and their rating as Maia's. */
+  rematch?: { gameId: string; ply: number; rating?: number };
 }
 
 /** The position after `sans`, and the ones on the way. */
@@ -64,6 +69,7 @@ const capital = (s: string) => s[0].toUpperCase() + s.slice(1);
 /** The page's position, from its address: undefined while it's read, null when it's gone. */
 function useSource(query: URLSearchParams): Source | null | undefined {
   const [gameId, rep, line, ply] = [query.get('game'), query.get('rep'), query.get('line') ?? '', Number(query.get('ply') ?? 0)];
+  const rematch = query.get('rematch') === '1';
   // (Read once: the way back is the page you came from.)
   const [came] = useState(() => backTarget(() => false));
   return useLiveQuery(async (): Promise<Source | null> => {
@@ -88,6 +94,7 @@ function useSource(query: URLSearchParams): Source | null | undefined {
         back: elsewhere ? { href: came, label: capital(pageName(came)) } : { href: href(path, Object.fromEntries(q)), label: 'The game' },
         third: page === 'positional' ? 'study' : 'games',
         ...(page === 'positional' ? { topic: 'positional' as const } : {}),
+        ...(rematch && !own.length ? { rematch: { gameId: game.id, ply, rating: theirMaiaRating(game) } } : {}),
       };
     }
     // (A color's whole tree, every chapter of it: its id is the color.)
@@ -105,7 +112,7 @@ function useSource(query: URLSearchParams): Source | null | undefined {
       third: 'study',
       topic: 'openings',
     };
-  }, [gameId, rep, line, ply, came]);
+  }, [gameId, rep, line, ply, came, rematch]);
 }
 
 export function PlayOutPage({ route }: PageProps) {
@@ -186,7 +193,11 @@ function PlayOut({ source }: { source: Source }) {
   // (The background review of your games waits: one Stockfish at a time is enough.)
   useEffect(() => holdForReview(), []);
   const yours = yourMaiaRating(settings);
-  const opponent: Opponent = settings.playOutWith || yours;
+  // A rematch is against their rating, and another pick there is for this one only.
+  const { rematch } = source;
+  const [rematchWith, setRematchWith] = useState<Opponent>();
+  const theirs = rematch?.rating ?? yours;
+  const opponent: Opponent = rematch ? (rematchWith ?? theirs) : settings.playOutWith || yours;
   const maia = opponent !== 'stockfish';
   const them = maia ? 'Maia' : 'Stockfish';
 
@@ -274,7 +285,8 @@ function PlayOut({ source }: { source: Source }) {
   };
   const setOpponent = (o: Opponent) => {
     setError(false);
-    void updateSettings({ playOutWith: o });
+    if (rematch) setRematchWith(o);
+    else void updateSettings({ playOutWith: o });
     // (Before your first move: theirs, if they began, is played again.)
     if (!yourMoves) setLine(line.slice(0, from + 1));
   };
@@ -326,6 +338,15 @@ function PlayOut({ source }: { source: Source }) {
     return undefined;
   })();
   const wonIt = headline?.kind === 'good';
+  // Won from its start: kept with the game (its row in your list says so).
+  const rematchWon = !!rematch && wonIt && from === 0;
+  const kept = useRef(false);
+  useEffect(() => {
+    if (!rematchWon) return void (kept.current = false);
+    if (kept.current) return;
+    kept.current = true;
+    void db.games.update(rematch!.gameId, { rematch: { at: Date.now(), ply: rematch!.ply, against: opponent } });
+  });
   const costly = (s: Costly, first: string) => (
     <>
       {first} <b className="nowrap">{name(s.at)}</b> <span className="nowrap">({fromTo(s)})</span>
@@ -340,6 +361,8 @@ function PlayOut({ source }: { source: Source }) {
   const said = result ? (
     <>
       <b>{headline?.text}</b>{' '}
+      {rematchWon && 'The rematch is yours. '}
+      {rematch && wonIt && from > 0 && `The rematch starts at move ${moveNo(0)}. `}
       {looking
         ? `Looking for where it slipped… ${line.length - judge.left} of ${line.length}`
         : shown
@@ -373,7 +396,7 @@ function PlayOut({ source }: { source: Source }) {
   );
   const picks = playing && !yourMoves && (
     <div className="segmented po-picks" role="group" aria-label="Who plays the other side">
-      {opponentPicks(yours, MAIA_RATINGS).map((r) => (
+      {opponentPicks(theirs, MAIA_RATINGS).map((r) => (
         <button key={r} type="button" className={opponent === r ? 'active' : ''} aria-pressed={opponent === r} onClick={() => setOpponent(r)} title={`Maia, as players around ${r} on Lichess play`}>
           {r}
         </button>
@@ -400,7 +423,8 @@ function PlayOut({ source }: { source: Source }) {
   const arrows: Arrow[] | undefined = result && shown ? [{ uci: shown.uci, brush: 'red' }, ...(shown.best ? [{ uci: shown.best, brush: 'green' as const }] : [])] : undefined;
   const board = <Board pos={line[at].pos} orientation={you} interactive={playing && yourTurn} lastMove={line[at].uci} onMove={onMove} arrows={arrows} />;
   const sans = line.slice(1).map((p) => p.san!);
-  const canTakeBack = playing && yourTurn && yourMoves > 0;
+  // (A rematch is a game: no taking back.)
+  const canTakeBack = playing && yourTurn && yourMoves > 0 && !rematch;
   const stop = () => setResult({ how: 'stopped' });
   const startAgain = () => again(0);
   const decidedOnly = result && (result.how === 'won' || result.how === 'lost' || result.how === 'stopped');
@@ -409,20 +433,29 @@ function PlayOut({ source }: { source: Source }) {
     setPicked(undefined);
     setPlayedOn(true);
   };
-  const next = shown && !looking ? { label: `Again from move ${moveNo(shown.at)}`, onClick: () => again(shown.at) } : undefined;
+  const next = shown && !looking && !rematchWon ? { label: `Again from move ${moveNo(shown.at)}`, onClick: () => again(shown.at) } : undefined;
   const small = phone ? '' : 'small';
+  // A rematch not won yet: the next step is the rematch again, from its start.
+  const rematchNext = !!rematch && !rematchWon && !looking;
   const main = result ? (
     <>
-      {next && (
-        <button className={`${small} primary`} onClick={next.onClick}>
+      {rematchNext && (
+        <button className={`${small} primary`} onClick={startAgain}>
+          Rematch again
+        </button>
+      )}
+      {next && (!rematch || shown!.at > 0) && (
+        <button className={`${small} ${rematchNext ? '' : 'primary'}`} onClick={next.onClick}>
           {next.label}
         </button>
       )}
-      <button className={small} onClick={startAgain}>
-        From the start
-      </button>
+      {!rematchNext && (
+        <button className={small} onClick={startAgain}>
+          From the start
+        </button>
+      )}
       {!phone && moreAtEnd()}
-      {next ? (
+      {next || rematchNext ? (
         <a className={`btn ghost ${small}`} href={source.back.href}>
           Done
         </a>
@@ -449,9 +482,11 @@ function PlayOut({ source }: { source: Source }) {
     !phone &&
     yourMoves > 0 && (
       <>
-        <button className="small" onClick={takeBack} disabled={!canTakeBack}>
-          Take back
-        </button>
+        {!rematch && (
+          <button className="small" onClick={takeBack} disabled={!canTakeBack}>
+            Take back
+          </button>
+        )}
         <button className="small ghost" onClick={stop} title="Stop here, and see where it slipped">
           End it here
         </button>
@@ -477,7 +512,10 @@ function PlayOut({ source }: { source: Source }) {
   }
   const actions: (BoardAction | false | undefined)[] = [
     canTakeBack && { id: 'takeback', label: 'Take your last move back', short: 'Take back', icon: ACTION_ICONS.takeBack, onClick: takeBack },
-    !!result && next && { id: 'again', label: next.label, short: 'Again', icon: ACTION_ICONS.restart, primary: layout !== 'compact', onClick: next.onClick },
+    !!result &&
+      (rematchNext
+        ? { id: 'again', label: 'Rematch again', short: 'Again', icon: ACTION_ICONS.restart, primary: layout !== 'compact', onClick: startAgain }
+        : next && { id: 'again', label: next.label, short: 'Again', icon: ACTION_ICONS.restart, primary: layout !== 'compact', onClick: next.onClick }),
     !!result && { id: 'analysis', label: 'Go over it', icon: ACTION_ICONS.analysis, onClick: () => setAnalysis(true) },
   ];
   const menu = result
@@ -498,7 +536,7 @@ function PlayOut({ source }: { source: Source }) {
     <FrameBar
       part={source.third}
       back={source.back}
-      title={`Play it out · move ${moveNo(0)}`}
+      title={`${rematch ? 'Rematch' : 'Play it out'} · move ${moveNo(0)}`}
       settings={
         <FrameSettings label="Play it out">
           <b className="fb-pop-head">Play it out</b>
@@ -508,7 +546,7 @@ function PlayOut({ source }: { source: Source }) {
               {MAIA_RATINGS.map((r) => (
                 <option key={r} value={r}>
                   Maia, {r}
-                  {r === yours ? ' (about yours)' : ''}
+                  {rematch?.rating === r ? ' (about theirs)' : r === yours ? ' (about yours)' : ''}
                 </option>
               ))}
               <option value="stockfish">Stockfish, its best moves</option>
@@ -550,7 +588,7 @@ function PlayOut({ source }: { source: Source }) {
         <div className="board-col col">{board}</div>
         <div className="col endgame-side frame-side">
           <div className="panel col" style={{ gap: 8 }}>
-            <h2>Play it out against {them}</h2>
+            <h2>{rematch ? 'Rematch' : `Play it out against ${them}`}</h2>
             <div className="muted small">
               {source.from} {maia ? 'Maia plays the moves people of that rating play, not the best ones.' : 'Stockfish plays its best moves.'} At the end the board shows where it slipped.
             </div>

@@ -19,7 +19,7 @@ import { chapterPosition } from '../lib/chapters';
 import type { Color } from '../lib/chess';
 import { PuzzleSolver, type SolverSnapshot } from '../components/PuzzleSolver';
 import { nameParts } from '../lib/openingNames';
-import { leanCount, leanSays, leansNext } from '../lib/slipPattern';
+import { leanCount, leanSays, leansNext, wishWaits, type Lean } from '../lib/slipPattern';
 import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, ratingBand, COMBO_LIFE, RUN_CAP, RUN_RATED_FROM, RUN_STRIKES, runCombo, stepDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
@@ -261,19 +261,22 @@ function PuzzleHome() {
       : size === 1
         ? 'One puzzle'
         : `A block of ${size}`;
+  // (A run mixes nothing in: what's due, and what a review asked for, come in a block.)
+  const asked = run ? wishWaits(lean) : undefined;
+  const waits = due ? `Your ${due} to solve again${asked ? ` and ${asked}` : ''} wait` : asked && `${asked} ${lean?.left === 1 ? 'waits' : 'wait'}`;
   const line = waiting
     ? `Your ${b?.run ? 'run' : 'block'} is waiting where you left it.`
     : run
-      ? `From easy up, harder with every puzzle; ${strikes}.${due ? ` Your ${due} to solve again wait for a block.` : ''}`
+      ? `From easy up, harder with every puzzle; ${strikes}.${waits ? ` ${waits} for a block.` : ''}`
       : many
-        ? `All puzzles you missed while more than ${AGAIN_FIRST} wait. New ones come back after.`
+        ? `${lean?.left ? 'Puzzles' : 'All puzzles'} you missed while more than ${AGAIN_FIRST} wait. New ones come back after.`
       : due
         ? `${againInBlock(due, size)} you missed, mixed in with new ones at your level.`
         : nextPuzzles
           ? `New ones at your level · ${nextPuzzles}.`
           : 'New ones at your level, then a short break and your misses.';
   // Which way a few of the new ones lean, and why (never which ones: that would give them away).
-  const leans = !waiting && !run && !many && lean ? leanSays(lean, size - againInBlock(due, size)) : undefined;
+  const leans = !waiting && !run && lean && (lean.left || !many) ? leanSays(lean, lean.left ? size : size - againInBlock(due, size)) : undefined;
   return (
     <div className="col puzzles-home" style={{ gap: 16 }}>
       <PageHeader title="Tactics" />
@@ -618,7 +621,7 @@ function useVisibleClock(from?: number) {
 }
 
 /** The puzzle being worked on, and when it started — a card when it's one you missed before. */
-type Current = Pick<CurrentPuzzle, 'puzzle' | 'startedAt' | 'card' | 'level' | 'lean'>;
+type Current = Pick<CurrentPuzzle, 'puzzle' | 'startedAt' | 'card' | 'level' | 'lean' | 'why'>;
 /** (A level with nothing asked for yet: the same empty list every time.) */
 const NONE: LichessPuzzle[] = [];
 
@@ -876,7 +879,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
   // Cards passed over (one that can't be put on the board): counted, so the next one is picked.
   const [passedOver, setPassedOver] = useState(0);
   const begin = useCallback(
-    (p: LichessPuzzle, card?: TacticCard, size = settings.puzzleBlock, lv?: PuzzleDifficulty, leans?: string) => {
+    (p: LichessPuzzle, card?: TacticCard, size = settings.puzzleBlock, lv?: PuzzleDifficulty, leans?: Lean) => {
       // (An older punishment card that couldn't be put the new way yet, with no engine to find its better move: another day.)
       if (!puzzleStart(p) || (card && !putBefore(card))) {
         if (card) {
@@ -900,7 +903,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
           ...(scope ? { scope } : then ? { then } : {}),
           ...(only ? { angle: only } : {}),
         });
-      setCur({ puzzle: p, startedAt: Date.now(), card, ...(lv ? { level: lv } : {}), ...(leans ? { lean: leans } : {}) });
+      setCur({ puzzle: p, startedAt: Date.now(), card, ...(lv ? { level: lv } : {}), ...(leans ? { lean: leans.theme, why: leans.why } : {}) });
       clock.reset();
     },
     [clock, settings.puzzleBlock, settings.runStrikes, mode, isRun, drop, dropLean, scope, then, only],
@@ -942,7 +945,8 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
   }, [cardsOnly, isRun, level, queue.length, queues, loading, error, allDone, load]);
   const leanTheme = lean?.theme;
   const blockOf = b?.size ?? asked ?? settings.puzzleBlock;
-  const roomToLean = !!due && leanCount(blockOf - againInBlock(due.length, blockOf)) > 0;
+  const wished = !!lean?.left;
+  const roomToLean = !!due && leanCount(wished ? blockOf : blockOf - againInBlock(due.length, blockOf)) > 0;
   useEffect(() => {
     if (leanTheme && roomToLean && !leanQueue.length) void loadLean(leanTheme, level);
   }, [leanTheme, roomToLean, leanQueue.length, loadLean, level]);
@@ -978,6 +982,9 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
         : cardsOnly
           ? Math.max(1, Math.min(blockSize, left.length))
           : blockSize;
+    // Asked for by a review (a mate missed again): about every third, also among the ones you missed.
+    const all = getBlock()?.attempts ?? [];
+    if (wished && leanQueue.length && leansNext(all.length, all.filter((a) => a.lean).length)) return begin(leanQueue[0], undefined, size, level, lean);
     // (While many you missed wait, one after another: new ones would add to them faster than you solve them.)
     if (card && (cardsOnly || !lastWasCard.current || !queue.length || left.length > AGAIN_FIRST)) {
       // Ready (made ready ahead, while you solved the one before): straight onto the board.
@@ -994,7 +1001,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
         });
     } else if (!cardsOnly && queue.length) {
       const fresh = getBlock()?.attempts.filter((a) => !a.card) ?? [];
-      if (leanTheme && leanQueue.length && leansNext(fresh.length, fresh.filter((a) => a.lean).length)) begin(leanQueue[0], undefined, size, level, leanTheme);
+      if (leanTheme && leanQueue.length && leansNext(fresh.length, fresh.filter((a) => a.lean).length)) begin(leanQueue[0], undefined, size, level, lean);
       else begin(queue[0], undefined, size, level);
     }
     // Nothing more due: the block ends here.
@@ -1002,7 +1009,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
       const bl = getBlock();
       if (cardsOnly && bl?.attempts.length && bl.stage === 'solve') setBlock({ ...bl, stage: 'summary' });
     }
-  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, asked, mode, isRun, streakReady, streakIds, queues, allDone, loading, error, load, passedOver, leanTheme, leanQueue]);
+  }, [cur, queue, level, begin, solving, due, pruned, cardsOnly, settings.puzzleBlock, asked, mode, isRun, streakReady, streakIds, queues, allDone, loading, error, load, passedOver, leanTheme, leanQueue, wished]);
 
   // A position from your game, its better move found: then their tactic after the move you played (CurrentPuzzle.their). It's
   // worked out while you solve; not in by then, or nothing to find, and the next puzzle comes as ever.
@@ -1311,7 +1318,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
         saved={kept?.current?.startedAt === cur.startedAt ? kept.current.solver : undefined}
         onKeep={keepCurrent}
         extra={extra}
-        whyThis={cur.lean && lean?.theme === cur.lean ? `picked because in your games ${lean.why}` : undefined}
+        whyThis={cur.lean && cur.why ? `picked because in your games ${cur.why}` : undefined}
         kicker={<PuzzleKicker review={cur.card} level={b?.run && !cur.card ? levelBadge(cur.puzzle.puzzle.rating, settings.hideRatings) : undefined} />}
       />
     </div>

@@ -19,6 +19,8 @@ import type { PuzzleAttempt, RepMove, ReviewLogEntry } from '../lib/types';
 import { newProgress, type EndgameProgress } from '../lib/endgame';
 import { playUci, posFromFen, positionsOf } from '../lib/chess';
 import { dayKey } from '../lib/buttonUsage';
+import { monthOf, type Month } from '../lib/month';
+import { newCard } from '../lib/srs';
 import { gameStructures } from '../lib/structureKey';
 import { analyzed } from '../lib/gamePicks';
 import { gamePoints, momentState, replayOf, tally } from '../lib/winback';
@@ -392,6 +394,54 @@ export async function sameMistake(sealed?: 'sealed') {
   await db.games.bulkPut(others);
   if (sealed) sealMove({ gameId: g.id, ply, uci: 'f1e1', san: 'Rfe1' });
   return `games/${encodeURIComponent(g.id)}?ply=${ply}`;
+}
+
+/** Two whole months of training behind you, so the month page (#/month) has all its parts: the last one's is open. */
+export async function lastMonth(now = Date.now()) {
+  const [month, before] = [monthOf(now, -1), monthOf(now, -2)];
+  const noon = (m: Month, day: number) => m.from + (day - 1) * DAY + 12 * 60 * MIN;
+  const games = (await db.games.toArray()).filter((g) => g.review && g.source === 'lichess');
+  for (const [k, m] of [before, month].entries()) {
+    for (let d = 1; d <= m.days; d += k ? 1 : 2) {
+      if (k && d % 6 === 5) continue;
+      await db.activity.put({ id: `fx-m${m.id}-${d}`, third: (['tactics', 'games', 'study'] as const)[d % 3], ...(d % 3 === 2 ? { topic: 'openings' as const } : {}), what: 'puzzles', start: noon(m, d), ms: (35 + ((d * 17) % 60)) * MIN });
+    }
+    for (let i = 0; i < 40; i++) await db.puzzleLog.put(attempt(`fx-m${k}-${i}`, i % 5 < (k ? 3 : 2) || i % 7 === 0 ? 'w' : 'm', noon(m, 1 + (i % 28)) + i * MIN, 1500, ['fork'], 40_000));
+    await db.games.bulkPut(Array.from({ length: 14 }, (_, i) => ({ ...games[i % games.length], id: `lichess:fx-m${k}-${i}`, playedAt: noon(m, 1 + 2 * i), reviewedAt: noon(m, 1 + 2 * i) + 60 * MIN })));
+  }
+  // Your White moves, learned over the two months: one missed often and got in the end, one that still slips.
+  const graph = (await loadScopeGraph('white'))!.graph;
+  const moves = [...graph.byId.values()].filter((m) => graph.isMyTurn(m.fromKey)).sort((a, b) => (graph.pathTo(b.fromKey)?.length ?? 0) - (graph.pathTo(a.fromKey)?.length ?? 0));
+  const [deep, slips] = moves;
+  const words: [Month, number, boolean][][] = moves.map((m, i) =>
+    m === deep
+      ? [[before, 2, true], [before, 6, false], [before, 12, false], [before, 19, false], [before, 26, false], [month, 4, false], [month, 8, true], [month, 13, true], [month, 22, true]]
+      : m === slips
+        ? [[before, 3, true], [before, 20, true], [month, 3, false], [month, 9, true], [month, 14, false], [month, 20, false], [month, 26, false]]
+        : i % 3
+          ? [[before, 2, true], [before, 5, true], [before, 14, true], [month, 8, true]]
+          : [[month, 2, true], [month, 5, true], [month, 14, true]],
+  );
+  await db.cards.bulkPut(moves.map((m) => ({ ...newCard({ id: m.id, color: 'white', fromKey: m.fromKey, san: m.san }, before.from), due: now + 5 * DAY, stability: 20, difficulty: 5, elapsedDays: 5, scheduledDays: 20, reps: 4, state: 2, lastReview: now - 5 * DAY })));
+  await db.reviewLog.bulkAdd(words.flatMap((w, i) => w.map(([m, day, right], k) => ({ cardId: moves[i].id, color: 'white' as const, rating: right ? 3 : 1, state: k ? 2 : 0, reviewedAt: noon(m, day), source: 'review' as const }))));
+  await updateSettings({ studyFocus: 'openings', monthSeen: undefined });
+  return 'month';
+}
+
+/** A game lost after a mate in one went by (4.Nc3 for 4.Qxf7#), reviewed: its end offers the rematch (or says it's won). */
+export async function lostWinning(won?: 'won') {
+  const g = (await db.games.get('lichess:fx-00000'))!;
+  const id = 'lichess:fx-lost';
+  const sans = 'e4 e5 Qh5 Nc6 Bc4 a6 Nc3 g6 Qf3 Nf6 Nd5 Bg7'.split(' ');
+  const each = <T>(f: (ply: number) => T) => Array.from({ length: sans.length + 1 }, (_, i) => f(i));
+  await db.games.put({
+    ...g,
+    ...{ id, sans, clocks: undefined, thinking: undefined, liveEvals: undefined, bestLines: undefined },
+    ...{ userColor: 'white', userScore: 0, result: '0-1', playedAt: Date.now() - 20 * MIN, reviewedAt: Date.now() - MIN },
+    review: { ...g.review!, complete: true, evals: each((i) => (i === 6 ? { mate: 1 } : { cp: i > 6 ? -30 : 10 })), best: each((i) => (i === 6 ? 'h5f7' : null)), second: each(() => ({ cp: 0 })), lines: each((i) => (i === 6 ? ['h5f7'] : null)) },
+    ...(won ? { rematch: { at: Date.now() - MIN, ply: 6, against: 1700 } } : {}),
+  });
+  return `games/${encodeURIComponent(id)}?ply=${sans.length}`;
 }
 
 /** A made-up game with the same mate missed twice (Qxf7# on moves 4 and 5), at the second one (or its better move sealed). */

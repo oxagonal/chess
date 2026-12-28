@@ -29,7 +29,7 @@ import { PHONE_QUERY, useActivityClock, useCards, useLearnedToday, useMediaQuery
 import { LineCard } from '../components/LineCard';
 import { mapLine } from '../lib/map';
 import { loadScopeGraph, scopeIdsFor, useChaptersAndSets, type Scope } from '../db/scopes';
-import { coverageFor, learnedTodayCount, loadScopeCounts, metPositions, trainedCards } from '../db/training';
+import { coverageFor, learnedTodayCount, loadScopeCounts, metPositions, missedThisMonth, trainedCards } from '../db/training';
 import { EXTRA_BATCH, startSession } from '../components/SessionButtons';
 import { REVIEW_CAP } from '../lib/dayParts';
 import { SavedText } from '../components/NoteText';
@@ -407,7 +407,10 @@ function AnswerClock({ limitMs, elapsed }: { limitMs: number; elapsed: () => num
 }
 
 /** The note to show for a move you missed: its first chapter's (a union move can stand for several). */
-const noteFor = (m: RepMove) => ({ id: sourcesOf(m)[0], san: m.san });
+const noteFor = (m: RepMove) => ({ id: sourcesOf(m)[0], san: m.san, card: m.id });
+/** How long a line with a miss stays before the next one starts by itself (ms), and without one. */
+const AFTER_MISS_MS = 2000;
+const AFTER_LINE_MS = 800;
 
 /** Steps the app plays for you: the opponent's moves, and your moves that aren't being asked. */
 function playedForYou(step: PlannedStep): boolean {
@@ -709,9 +712,9 @@ function Session({ setup }: { setup: SessionSetup }) {
   }, [nextLine, live.loaded]);
 
   // The move you last missed — its note opens for reading/editing once the answer is revealed.
-  const [noteMove, setNoteMove] = useState<{ id: string; san: string } | undefined>(restored.lineSaved?.noteMove);
-  // A finished line waits for Continue (so you can edit it or its note) — unless Auto-advance is on,
-  // which still stops after a missed move so you can write down why.
+  const [noteMove, setNoteMove] = useState<{ id: string; san: string; card?: string } | undefined>(restored.lineSaved?.noteMove);
+  // A finished line waits for Continue (so you can edit it or its note) — unless Auto-advance is on: then one with a
+  // miss stays a moment, and waits only for a move you'd missed before this month, or once you touch the note or the board.
   // (Missed positions again go straight on when you get them right.)
   // A review line that taught you new moves isn't over: their replay comes next.
   const teaching = !!line && line.phase === 'quiz' && !line.repeat && !line.newMoves && line.steps.some((s) => s.kind === 'show');
@@ -733,6 +736,37 @@ function Session({ setup }: { setup: SessionSetup }) {
     line.phase === 'quiz' &&
     idx >= line.steps.length &&
     ((teaching ? !!noteMove : (!live.trainAutoNext && !line.repeat) || !!noteMove) || planHold);
+  const lineSince = useRef(Date.now());
+  const missedCard = noteMove?.card ?? noteMove?.id;
+  const [missedBefore, setMissedBefore] = useState<{ card: string; yes: boolean }>();
+  useEffect(() => {
+    if (!missedCard) return;
+    let on = true;
+    void missedThisMonth(missedCard, lineSince.current).then((yes) => on && setMissedBefore({ card: missedCard, yes }));
+    return () => {
+      on = false;
+    };
+  }, [missedCard]);
+  // (Missed again as one of the missed positions: that's twice today.)
+  const again = !!line?.repeat || (missedBefore?.card === missedCard && missedBefore?.yes);
+  const [stay, setStay] = useState(false);
+  const goesOn = holdAtEnd && live.trainAutoNext && !!noteMove && !planHold && !again && missedBefore?.card === missedCard && !stay;
+  // A touch of the note any time after the miss, or of anything once the line is over, and it stays.
+  const overRef = useRef(false);
+  overRef.current = holdAtEnd;
+  const asksNote = !!noteMove;
+  useEffect(() => {
+    if (!asksNote) return;
+    const touched = (e: Event) => {
+      if (e instanceof KeyboardEvent && (e.key === 'Enter' || ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key))) return;
+      if (overRef.current || (e.target instanceof Element && e.target.closest('.movenote'))) setStay(true);
+    };
+    const kinds = ['pointerdown', 'keydown', 'wheel'] as const;
+    for (const k of kinds) window.addEventListener(k, touched, { capture: true, passive: true });
+    return () => {
+      for (const k of kinds) window.removeEventListener(k, touched, { capture: true });
+    };
+  }, [asksNote]);
   // Learn: where a new line is going, up front.
   const planUpFront = line?.phase === 'show' && plans && lineGraph ? planAhead(lineGraph, linePath, plans) : undefined;
   // The lines you played (with the moves you missed), for the cards at the end of the session.
@@ -781,7 +815,7 @@ function Session({ setup }: { setup: SessionSetup }) {
   useEffect(() => {
     if (!line || finished) return;
     if (idx >= line.steps.length) {
-      if (holdAtEnd) return;
+      if (holdAtEnd && !goesOn) return;
       const t = setTimeout(() => {
         if (line.phase === 'show') {
           setLine({ ...line, steps: asQuiz(line.steps), phase: 'quiz' });
@@ -795,7 +829,7 @@ function Session({ setup }: { setup: SessionSetup }) {
           recordLine();
           nextLine();
         }
-      }, 800);
+      }, goesOn ? AFTER_MISS_MS : AFTER_LINE_MS);
       return () => clearTimeout(t);
     }
     const step = line.steps[idx];
@@ -813,7 +847,7 @@ function Session({ setup }: { setup: SessionSetup }) {
       setIdx(idx + 1);
     }, delay);
     return () => clearTimeout(t);
-  }, [line, idx, pos, finished, nextLine, settings.autoPlayDelayMs, holdAtEnd]);
+  }, [line, idx, pos, finished, nextLine, settings.autoPlayDelayMs, holdAtEnd, goesOn]);
 
   const step = line && idx < line.steps.length ? line.steps[idx] : undefined;
   const waiting = !!step && !!line && !playedForYou(step);
@@ -997,6 +1031,8 @@ function Session({ setup }: { setup: SessionSetup }) {
     if (shownLine.current === line) return;
     shownLine.current = line;
     setNoteMove(undefined);
+    setStay(false);
+    lineSince.current = Date.now();
     setPlanShown(false);
     missedRef.current = new Set();
     setView(null);
@@ -1115,7 +1151,8 @@ function Session({ setup }: { setup: SessionSetup }) {
       <label className="check">
         <input type="checkbox" checked={live.trainAutoNext} onChange={(e) => updateSettings({ trainAutoNext: e.target.checked })} />
         <span>
-          <b>Auto-advance.</b> Next line without Continue. Stops after a miss, for your note.
+          <b>Auto-advance.</b> Next line without Continue. After a miss it gives you 2 seconds to tap the note or the board, and waits
+          if you missed that move earlier this month too.
         </span>
       </label>
       <div className="col train-moves" style={{ gap: 6 }}>
@@ -1380,9 +1417,17 @@ function Session({ setup }: { setup: SessionSetup }) {
         </div>
       )}
       {!waiting && !feedback && <span className="muted">…</span>}
-      {holdAtEnd && !phone && (
+      {holdAtEnd && (!phone || (noteMove && live.trainAutoNext)) && (
         <div className="muted small" style={{ marginTop: 6 }}>
-          {noteMove ? 'Line done. Write your note below, or just Continue (Enter).' : 'Line done. Continue (Enter), or Edit line to change it.'}
+          {!noteMove
+            ? 'Line done. Continue (Enter), or Edit line to change it.'
+            : goesOn
+              ? `Next line in a moment. ${phone ? 'Tap' : 'Click'} the note or the board to stay.`
+              : again && live.trainAutoNext
+                ? `You missed ${noteMove.san} earlier this month too. ${phone ? 'Write why, or Continue.' : 'Write down why, or Continue (Enter).'}`
+                : phone
+                  ? 'Write your note, or Continue.'
+                  : 'Line done. Write your note below, or just Continue (Enter).'}
         </div>
       )}
       {planPanel}

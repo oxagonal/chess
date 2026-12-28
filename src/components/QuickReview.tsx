@@ -60,6 +60,7 @@ export function QuickReview({
   visited,
   done,
   finish,
+  after,
   onGo,
 }: {
   timeClass: string;
@@ -81,6 +82,8 @@ export function QuickReview({
   done: boolean;
   /** The last step: "Done reviewing", then the next game to review. */
   finish?: ReactNode;
+  /** Under the steps, once they're done (a rematch). */
+  after?: ReactNode;
   onGo: (ply: number) => void;
 }) {
   const over = time.earlierMs + useClockMs(time.clock) > reviewBudgetMs(timeClass);
@@ -138,6 +141,7 @@ export function QuickReview({
         </li>
         <li className={`qr-finish ${done ? 'done' : ''}`}>{finish ?? 'Done reviewing'}</li>
       </ol>
+      {after}
       {over && (
         <div className="note warn-note small">
           Over {reviewBudgetMs(timeClass) / 60_000} minutes: finish the moment you're on and move on. A fast game doesn't need more (Studer reviews 2–6

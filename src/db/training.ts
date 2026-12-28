@@ -122,6 +122,13 @@ export async function learnedTodayCount(): Promise<number> {
   return new Set(logs.filter((l) => l.state === 0).map((l) => l.cardId)).size;
 }
 
+const MONTH_MS = 30 * 86_400_000;
+
+/** Whether a move of yours was missed in the 30 days before `before` (a line's start, say: this time isn't counted). */
+export async function missedThisMonth(cardId: string, before: number): Promise<boolean> {
+  return (await db.reviewLog.where('cardId').equals(cardId).toArray()).some((l) => l.rating === 1 && l.reviewedAt < before && l.reviewedAt >= before - MONTH_MS);
+}
+
 /** What there is to train, everything and per color. */
 export function trainCountsAt(data: TrainingData, now = Date.now()): Record<'all' | Color, TrainCounts> {
   const [white, black] = COLORS.map((c) => trainCounts(c, data, now));

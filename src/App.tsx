@@ -57,6 +57,7 @@ const ModelGamePage = page(() => import('./pages/ModelGame'), 'ModelGamePage');
 const PuzzlesPage = page(() => import('./pages/Puzzles'), 'PuzzlesPage');
 const GamesPage = page(() => import('./pages/Games'), 'GamesPage');
 const PlanPage = page(() => import('./pages/Plan'), 'PlanPage');
+const MonthPage = page(() => import('./pages/Month'), 'MonthPage');
 const EndgamesPage = page(() => import('./pages/Endgames'), 'EndgamesPage');
 const WatchPage = page(() => import('./pages/Watch'), 'WatchPage');
 const FixOpeningsPage = page(() => import('./pages/FixOpenings'), 'FixOpeningsPage');
@@ -135,6 +136,8 @@ const TABS: Tab[] = [
   { path: 'winback', label: 'Games', page: WinBackPage, under: 'games' },
   // Your training time against the 1/3 rule, and your week's plan.
   { path: 'plan', label: 'Plan', page: PlanPage },
+  // What a month came to, once it's over.
+  { path: 'month', label: 'Your month', page: MonthPage, under: 'plan' },
   { path: 'settings', label: 'Settings', page: SettingsPage },
   // Which setup keeps iOS from blurring the top of the home-screen app (temporary; from the foot of Settings).
 ];

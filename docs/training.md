@@ -56,8 +56,10 @@ How your moves are learned and reviewed.
   repertoire of 1,700 moves learned 40 a day, 6 games a day, memory as FSRS models it), reviewing everything due took 59 moves a day and
   prep was right in games 95.7% of the time; counting games as reviews and 20 a day, the most useful first, 97.5%; 20
   a day, the most overdue first, 81.7%.
-  By default a session goes straight on to the next line (it still stops after a miss, for your note) and
-  asks only your due moves (⚙ Auto-advance, Due only). Which of your moves a review asks is a three-way choice
+  By default a session goes straight on to the next line and asks only your due moves (⚙ Auto-advance, Due only). After
+  a miss the line stays for two seconds, and for as long as you like once you tap its note or the board (or press a key);
+  it waits for *Continue* only when you'd missed that move before in the last 30 days, or miss it again when it comes
+  back at the end: that's when a note helps. Which of your moves a review asks is a three-way choice
   in ⚙: **All moves** (every one, from move 1 to the end of the branch), **Skip repeats** (moves you've played
   this session are played for you), or **Due only** (the default): only the due moves are asked, the rest of the
   line plays itself quickly up to them, so you still see the moves that lead there, and the line stops after the
