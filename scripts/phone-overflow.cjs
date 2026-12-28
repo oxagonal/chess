@@ -270,7 +270,10 @@ async function playMove(page, uci) {
   for (const { x, y } of at) await page.mouse.click(x, y);
   await page.waitForTimeout(900);
 }
-module.exports = { ROUTES, views, openEnd, playMove, showView };
+/** A view that uses the phone's own parts (its tabs, sheets, keyboard): a computer has no such screen. */
+const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.ps-popup|\.phone-studio|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
+
+module.exports = { ROUTES, views, openEnd, playMove, phoneOnly, showView };
 
 /** While typing: the box and the board both on the part of the screen above the keyboard, one under the other. */
 function typingOff() {
@@ -297,7 +300,7 @@ async function showView(page, base, v, { wait = 900, then = 500 } = {}) {
       if (v.tab !== undefined) await tabOf(page, v).click({ timeout: 5000 });
       if (v.play) await playMove(page, v.play);
       for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 5000 });
-      if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 5000 });
+      if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 5000 }).catch(() => {}); // (gone by now: `expect` says whether it's there)
       if (v.key) await page.keyboard.press(v.key);
       if (v.expect) await page.locator(v.expect).first().waitFor({ state: 'attached', timeout: 12000 });
       return await page.waitForTimeout(then);

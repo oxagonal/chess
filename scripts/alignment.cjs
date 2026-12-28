@@ -13,7 +13,7 @@
  * The page's own font matters to the last pixel, so Google Fonts is let through; everything else is off the network.
  */
 const { chromium, devices } = require('playwright');
-const { ROUTES, views, showView } = require('./phone-overflow.cjs');
+const { ROUTES, views, showView, phoneOnly } = require('./phone-overflow.cjs');
 const { more } = require('./one-green.cjs');
 const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173';
 const { SHOTS } = process.env;
@@ -156,7 +156,6 @@ async function run(br, size, part) {
     await (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true });
     return r;
   });
-  const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
   const data = views(s).filter((v) => size === 'phone' || !phoneOnly(v));
   const cut = data.findIndex((v) => v.name === 'Positional'); // (the views before it go on from each other)
   const parts = [ROUTES.map((r) => ({ name: `#/${r}`, go: r, wait: 1200 })), more(s).filter((v) => !v.only || v.only === (size === 'phone' ? 'phone' : 'computer')), data.slice(0, cut), data.slice(cut)];

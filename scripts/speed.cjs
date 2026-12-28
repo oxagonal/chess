@@ -19,7 +19,7 @@ const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { ROUTES: PAGES, views, playMove } = require('./phone-overflow.cjs');
+const { ROUTES: PAGES, views, playMove, phoneOnly } = require('./phone-overflow.cjs');
 const { more } = require('./one-green.cjs');
 const ROUTES = PAGES.slice(0, PAGES.indexOf('settings') + 1); // (what follows is this script's own arguments)
 
@@ -109,7 +109,6 @@ const settle = (page, quiet = 250, max = 4000) => page.evaluate(([quiet, max]) =
 /** What's remembered on the device (the tab you left a page on), back to how it was: a button that changes it can be pressed many times. */
 const asAtStart = (page, kept) => page.evaluate((kept) => { localStorage.clear(); for (const [k, v] of kept) localStorage.setItem(k, v); }, kept);
 
-const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
 /** The views of a size: [the steps from one that opens its own page, up to it]. */
 function listOf(size, s, every = false) {
   const all = [...ROUTES.map((r) => ({ name: `#/${r}`, go: r })), ...more(s).filter((v) => !v.only || v.only === size), ...views(s).filter((v) => !v.typing && (size === 'phone' || !phoneOnly(v))),
