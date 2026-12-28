@@ -731,16 +731,11 @@ function GamesOverview({ query }: { query: URLSearchParams }) {
                               </span>
                             )}
                             {g.reviewedAt && (
-                              <span className="reviewed-check" title={[`Reviewed ${fmtDate(g.reviewedAt)}`, ...momentLessons(g.thinking).map((l) => l.next), g.takeaways?.trim()].filter(Boolean).join(' — ')}>
+                              <span className="reviewed-check" title={[`Reviewed ${fmtDate(g.reviewedAt)}`, ...momentLessons(g.thinking).map((l) => l.next), g.takeaways?.trim(), g.workOn?.join(', ')].filter(Boolean).join(' — ')}>
                                 ✓
                               </span>
                             )}
                             {slipMarks(g)}
-                            {g.workOn?.map((t) => (
-                              <span key={t} className="badge work-tag hide-sm">
-                                {t}
-                              </span>
-                            ))}
                           </td>
                           <td className="small muted hide-sm hide-md">
                             {g.source === 'otb' ? 'OTB' : sourceName(g.source)} · {g.timeClass}

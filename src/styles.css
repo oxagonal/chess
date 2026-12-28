@@ -2680,12 +2680,8 @@ a.strip-btn:hover { text-decoration: none; }
 .position-tools-panel { padding: var(--sp-8) var(--sp-10); }
 .tp-info > .position-tools { flex: none; }
 
-/* Game review: takeaways, what to work on, done. */
+/* Game review: the takeaways (an older note on the game, and what each mistake was). */
 .takeaways-text { width: 100%; box-sizing: border-box; min-height: 84px; resize: vertical; }
-.tag-row { gap: var(--sp-4); }
-.tag-toggle { border-radius: var(--radius-5); padding: var(--sp-4) var(--sp-10); font-weight: var(--fw-control); color: var(--muted); background: transparent; }
-.tag-toggle.on, .tag-toggle.on:hover:not(:disabled) { background: var(--blue-fill); border-color: var(--blue-fill); color: var(--white); }
-.tag-add input { width: 110px; padding: var(--sp-4) var(--sp-10); border-radius: var(--radius-pill); font-size: var(--fs-13); }
 /* The opening the board's line is in, above the moves: your name for it, the book's, and ✎. */
 .opening-name { padding: var(--sp-4) var(--sp-2) var(--sp-6); line-height: 1.35; }
 div.opening-name > * { margin-right: var(--sp-8); }
@@ -2720,7 +2716,6 @@ form.opening-name { display: flex; align-items: center; gap: var(--sp-6); }
 .slip-marks { display: inline-flex; align-items: center; gap: var(--sp-4); margin-right: var(--sp-8); vertical-align: middle; white-space: nowrap; font-size: var(--fs-12); }
 .ml-marked { display: inline-flex; align-items: center; gap: var(--sp-6); }
 .reviewed-check { color: var(--good); font-weight: var(--fw-strong); margin-right: var(--sp-4); cursor: help; }
-.badge.work-tag { background: color-mix(in srgb, var(--accent2) 16%, transparent); color: var(--theirs); margin: 1px var(--sp-4) 1px 0; }
 /* A game still to review (no ✓ yet). */
 .badge.to-review { background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--warn); font-weight: var(--fw-heading); white-space: nowrap; }
 @media (max-width: 700px) {
@@ -2729,7 +2724,6 @@ form.opening-name { display: flex; align-items: center; gap: var(--sp-6); }
   /* A long name ends in "…" instead of widening the column (and pushing Result off the screen) for every row. */
   .recent-games td.games-opp { max-width: 0; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
-@media (max-width: 700px) { .tag-add input { font-size: var(--fs-16); } }
 
 /* Searching the games behind an explorer's 🔍. */
 .search-progress { gap: var(--sp-8); }
@@ -2923,10 +2917,6 @@ button.whys-step.on, button.whys-step.on:hover:not(:disabled) { background: var(
 .qr-detail { margin-top: var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-6); color: var(--text); }
 .qr-detail > .row { margin-top: 0 !important; }
 /* Where a game left your lines: how often it comes up, then your move there to add. */
-.add-here { gap: var(--sp-6); margin-top: var(--sp-8); }
-.qr-detail > .add-here { margin-top: 0; }
-.add-here > .row { gap: var(--sp-6); }
-.add-here button .muted { font-weight: var(--fw-text); }
 .prep-next { margin-top: var(--sp-8); align-self: flex-start; }
 .review-game-head { align-items: flex-start; gap: var(--sp-10); flex-wrap: nowrap; }
 .review-game-title { gap: var(--sp-2); min-width: 0; }
@@ -3475,8 +3465,14 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
 .dd-recorded[open] summary { margin-bottom: var(--sp-6); }
 
 /* Work it out (game review) and Out of book (exercise): the five factors, your plan, the engine. */
-.work-it-out { flex: 1 1 100%; display: flex; flex-direction: column; gap: var(--sp-8); padding: var(--sp-10) var(--sp-12); border-radius: var(--radius-8); background: var(--panel2); }
-.work-it-out textarea { width: 100%; box-sizing: border-box; }
+/* A review's first step, where the game left your prep: the read, your move, then into your file. */
+.prep-step { gap: var(--sp-8); }
+.prep-step textarea { width: 100%; box-sizing: border-box; resize: none; }
+.prep-move { gap: var(--sp-6) var(--sp-8); flex-wrap: wrap; }
+.prep-move button .muted { font-weight: var(--fw-text); }
+.prep-chapters { gap: var(--sp-6); flex-wrap: wrap; }
+.prep-go { gap: var(--sp-8); flex-wrap: wrap; }
+.prep-often:empty { display: none; }
 .factor-read { display: flex; flex-direction: column; gap: var(--sp-4); }
 .factor-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2) var(--sp-8); }
 .factor-row > span { min-width: 7em; }

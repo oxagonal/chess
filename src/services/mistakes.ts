@@ -7,7 +7,8 @@ import { useEffect, useState } from 'react';
 import { db } from '../db/db';
 import { dayKey } from '../lib/buttonUsage';
 import { moveNumberPrefix } from '../lib/chess';
-import { againAt, AGAIN_DAYS, againHere, countKinds, earlierHere, leanOf, mistakesIn, type Again, type Before, type KindCounts, type Lean, type Mistake } from '../lib/slipPattern';
+import { againAt, AGAIN_DAYS, againHere, countKinds, earlierHere, leanOf, mistakesIn, type Again, type Before, type Lean, type Mistake } from '../lib/slipPattern';
+import { countParts, type PartCounts } from '../lib/takeaways';
 import type { StoredGame } from '../lib/types';
 import { replayOf } from '../lib/winback';
 
@@ -93,47 +94,52 @@ export function useAgain(game: StoredGame | undefined, ply: number | undefined):
 
 /** The day's counts, on this device (they're worked out from your games again tomorrow). */
 export const LEAN_KEY = 'tabiya:mistakeKinds';
-interface Kept {
+interface Kept<T> {
   day: string;
-  counts: KindCounts;
+  counts: T;
 }
-const readKept = (): Kept | undefined => {
-  try {
-    return (JSON.parse(localStorage.getItem(LEAN_KEY) ?? 'null') as Kept | null) ?? undefined;
-  } catch {
-    return undefined;
-  }
-};
 
-let counting: Promise<KindCounts> | undefined;
-/** Your last two months' mistakes by kind, counted once a day. */
-function kindCounts(): Promise<KindCounts> {
-  const day = dayKey(Date.now());
-  const kept = readKept();
-  if (kept?.day === day) return Promise.resolve(kept.counts);
-  counting ??= (async () => {
-    const all: Mistake[] = [];
-    await eachGame((await gamesBefore(Date.now(), LEAN_DAYS)).slice(0, LEAN_GAMES), (_, mistakes) => void all.push(...mistakes), () => true);
-    const counts = countKinds(all);
+/** Something counted over your last `days` of games (the newest LEAN_GAMES of them), once a day: yesterday's is there at once. */
+function daily<T>(key: string, days: number, count: (mistakes: Mistake[]) => T) {
+  const kept = (): Kept<T> | undefined => {
     try {
-      localStorage.setItem(LEAN_KEY, JSON.stringify({ day, counts } satisfies Kept));
+      return (JSON.parse(localStorage.getItem(key) ?? 'null') as Kept<T> | null) ?? undefined;
     } catch {
-      /* storage unavailable: counted again next time */
+      return undefined;
     }
-    return counts;
-  })().finally(() => {
-    counting = undefined;
-  });
-  return counting;
+  };
+  let counting: Promise<T> | undefined;
+  const today = (): Promise<T> => {
+    const day = dayKey(Date.now());
+    const had = kept();
+    if (had?.day === day) return Promise.resolve(had.counts);
+    counting ??= (async () => {
+      const all: Mistake[] = [];
+      await eachGame((await gamesBefore(Date.now(), days)).slice(0, LEAN_GAMES), (_, mistakes) => void all.push(...mistakes), () => true);
+      const counts = count(all);
+      try {
+        localStorage.setItem(key, JSON.stringify({ day, counts } satisfies Kept<T>));
+      } catch {
+        /* storage unavailable: counted again next time */
+      }
+      return counts;
+    })().finally(() => {
+      counting = undefined;
+    });
+    return counting;
+  };
+  return { kept, today };
 }
+
+const kinds = daily(LEAN_KEY, LEAN_DAYS, countKinds);
 
 /** Which way your new puzzles lean, if any (`on`: asked for at all). Yesterday's answer stands while today's is counted. */
 export function useLean(on: boolean): Lean | undefined {
-  const [counts, setCounts] = useState(() => readKept()?.counts);
+  const [counts, setCounts] = useState(() => kinds.kept()?.counts);
   useEffect(() => {
     if (!on) return;
     let here = true;
-    void kindCounts().then(
+    void kinds.today().then(
       (c) => here && setCounts(c),
       () => undefined,
     );
@@ -142,4 +148,27 @@ export function useLean(on: boolean): Lean | undefined {
     };
   }, [on]);
   return on && counts ? leanOf(counts) : undefined;
+}
+
+/* ------------------------------------------------------------- what to study */
+
+/** The Plan tab looks at your games of this many days. */
+export const WORK_ON_DAYS = 30;
+export const WORK_ON_KEY = 'tabiya:mistakeParts';
+const parts = daily(WORK_ON_KEY, WORK_ON_DAYS, countParts);
+
+/** Your last month's mistakes by the part of your training they belong to. Yesterday's count stands while today's is made. */
+export function useWorkOn(): PartCounts | undefined {
+  const [counts, setCounts] = useState(() => parts.kept()?.counts);
+  useEffect(() => {
+    let on = true;
+    void parts.today().then(
+      (c) => on && setCounts(c),
+      () => undefined,
+    );
+    return () => {
+      on = false;
+    };
+  }, []);
+  return counts;
 }

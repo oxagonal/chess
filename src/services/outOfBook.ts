@@ -8,10 +8,12 @@ import { getSettings, repTarget } from '../db/settings';
 import { COLORS } from '../db/scopes';
 import { trainable, unionGraph } from '../lib/chapters';
 import { keyOf, playUci, posFromFen, type Color } from '../lib/chess';
-import { pickWeighted, rareReplies, type RareReply } from '../lib/outOfBook';
+import { forYou, pickWeighted, rareReplies, verdictOf, type RareReply, type Verdict } from '../lib/outOfBook';
+import type { Score } from '../lib/review';
 import { analyseOnce, cloudLines, evalScore, type EngineLine } from './engine';
 import { fetchExplorer } from './explorer';
 import { lichessParams } from './coverage';
+import { sideBySide } from './tactics';
 
 /** Depth of the Stockfish search when the cloud has nothing: quick, still enough to tell a sound move from a bad one. */
 const LOCAL_DEPTH = 16;
@@ -29,6 +31,35 @@ export async function moveScore(key: string, uci: string, lines: readonly Engine
   if (known) return evalScore(known.eval);
   const own = await analyseOnce(key, LOCAL_DEPTH - 2, 1, [uci]);
   return own[0] ? evalScore(own[0].eval) : undefined;
+}
+
+/** Your move where a game left your lines, next to Stockfish's: both evaluations (White's view), and how it does. */
+export interface Judged {
+  mine: Score;
+  best: { uci: string; score: Score };
+  verdict: Verdict;
+}
+
+/**
+ * How `uci` does at `key` for `you`. From the game's review where it has the answer (`review`: its best move there, and
+ * the game's own with what came of it), else both moves looked at together. Undefined when nothing can say.
+ */
+export async function judgeMove(
+  key: string,
+  uci: string,
+  you: Color,
+  review: { best?: { uci: string; score: Score }; played?: { uci: string; score: Score } },
+): Promise<Judged | undefined> {
+  const judged = (mine: Score, best: Judged['best']): Judged => ({ mine, best, verdict: best.uci === uci ? 'good' : verdictOf(forYou(evalScore(best.score), you) - forYou(evalScore(mine), you)) });
+  if (review.best?.uci === uci) return judged(review.best.score, review.best);
+  if (review.best && review.played?.uci === uci) return judged(review.played.score, review.best);
+  const lines = review.best ? undefined : await bestMoves(key, 3);
+  const top = review.best?.uci ?? lines?.[0]?.moves[0];
+  if (!top) return undefined;
+  const known = lines?.find((l) => l.moves[0] === uci);
+  if (known) return judged(known.eval, { uci: top, score: lines![0].eval });
+  const both = await sideBySide(key, uci, top);
+  return both && judged(both.mine, { uci: top, score: both.best });
 }
 
 /** A position for the exercise: your lines up to it, their rare reply, and how often it comes up. */

@@ -176,7 +176,7 @@ export interface StoredGame {
   annotations?: Record<string, MoveAnnotation>;
   /** Lines you tried in the review (side lines off the game's moves), with their own annotations. */
   lines?: SavedLine[];
-  /** Your takeaways from the game, written in the review. */
+  /** A note on the game, written in the review before the app filled the takeaways in by itself (lib/takeaways). */
   takeaways?: string;
   /** What the game says to work on (Tactics, Endgames, Time management…). */
   workOn?: string[];

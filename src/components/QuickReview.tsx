@@ -58,7 +58,6 @@ export function QuickReview({
   pick,
   whys,
   visited,
-  takeaway,
   done,
   finish,
   onGo,
@@ -79,7 +78,6 @@ export function QuickReview({
   whys?: ReactNode;
   /** Positions of the game you've been to (move counts). */
   visited: ReadonlySet<number>;
-  takeaway: boolean;
   done: boolean;
   /** The last step: "Done reviewing", then the next game to review. */
   finish?: ReactNode;
@@ -138,12 +136,11 @@ export function QuickReview({
           )}
           {whys && <div className="qr-detail">{whys}</div>}
         </li>
-        <li className={takeaway ? 'done' : ''}>Next time I will… (at each moment, then the overall lesson in Takeaways)</li>
         <li className={`qr-finish ${done ? 'done' : ''}`}>{finish ?? 'Done reviewing'}</li>
       </ol>
       {over && (
         <div className="note warn-note small">
-          Over {reviewBudgetMs(timeClass) / 60_000} minutes: write your takeaway and move on — a fast game doesn't need more (Studer reviews 2–6
+          Over {reviewBudgetMs(timeClass) / 60_000} minutes: finish the moment you're on and move on. A fast game doesn't need more (Studer reviews 2–6
           games a session).
         </div>
       )}

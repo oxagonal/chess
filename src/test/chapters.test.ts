@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db, openDb } from '../db/db';
-import { addLine, chapterForNewLine, createRepertoire, deleteMove, deleteRepertoire, deleteUnionMove, loadGraph, mergeChapter, moveLinesTo, setMoveComment, setNoTrain, splitChapter, splitOff } from '../db/repertoire';
+import { addLine, addMoveAt, chapterForNewLine, createRepertoire, deleteMove, deleteRepertoire, deleteUnionMove, loadGraph, mergeChapter, moveLinesTo, setMoveComment, setNoTrain, splitChapter, splitOff } from '../db/repertoire';
 import { loadScopeGraph, repertoireScopeId } from '../db/scopes';
 import { cardIdOf, cardsOf, catchAllName, catchAllOf, chapterConflicts, chapterForLine, chapterGap, chapterHoles, chapterPosition, chapterTerritory, chapterTrunk, entersOtherChapter, entersOtherOpening, holds, lineOwner, matchChapter, migrateCardRows, misfiledLines, nextHole, outranks, routeLine, scopeAt, trainable, unionGraph, type ChapterPart, type ClaimRules } from '../lib/chapters';
 import openings from '../data/openings.json';
@@ -669,5 +669,47 @@ describe('transpositions between chapters', () => {
     expect(lineOwner('d4 Nf6 c4 g6 g3 c6 Bg2 d5 Nf3 Bg7 O-O O-O b3'.split(' '), chapters, names)).toEqual({ id: 's', line: 'd4 Nf6 c4 c6 Nf3 d5 g3 g6 Bg2 Bg7 O-O O-O b3'.split(' ') });
     // Its gap before that (4...d5, answered now by 5.Nf3's transposition) is the King's Indian's.
     expect(lineOwner('d4 Nf6 c4 g6 g3 c6 Bg2 d5 Qc2'.split(' '), chapters, names)?.id).toBe('k');
+  });
+});
+
+describe('one move added from a review', () => {
+  const at = async (id: string, sans: string[]) => (await db.moves.where('[repId+fromKey]').equals([id, keyAfter(sans.slice(0, -1))]).toArray()).find((m) => m.san === sans.at(-1));
+
+  it('goes in the chapter whose lines lead there, with your reason as its note; Undo takes it all back', async () => {
+    const qg = await createRepertoire("Queen's Gambit", 'white');
+    await createRepertoire('Italian', 'white').then((r) => addLine(r.id, ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']));
+    await addLine(qg.id, ['d4', 'd5', 'c4', 'e6', 'Nc3']);
+    const before = await db.moves.count();
+    const r = await addMoveAt('white', ['d4', 'd5', 'c4', 'e5'], 'dxe5', { note: 'Center you.' });
+    if ('choose' in r) throw new Error('asked');
+    expect(r.id).toBe(qg.id);
+    expect((await at(qg.id, ['d4', 'd5', 'c4', 'e5']))?.san).toBe('e5');
+    expect((await at(qg.id, ['d4', 'd5', 'c4', 'e5', 'dxe5']))?.comment).toBe('Center you.');
+    await r.undo();
+    expect(await db.moves.count()).toBe(before);
+  });
+
+  it('asks which chapter on a tie, adding nothing until one is picked', async () => {
+    const names = { a: 'Vienna Game: Stanley Variation', b: 'Vienna Game: Vienna Gambit' };
+    const a = await createRepertoire(names.a, 'white');
+    const b = await createRepertoire(names.b, 'white');
+    await addLine(a.id, ['e4', 'e5', 'Nc3', 'Nf6', 'Bc4', 'Nxe4', 'Qh5']);
+    await addLine(b.id, ['e4', 'e5', 'Nc3', 'Nf6', 'f4', 'd5', 'fxe5']);
+    const line = ['e4', 'e5', 'Nc3', 'Bc5'];
+    const before = await db.moves.count();
+    const asked = await addMoveAt('white', line, 'Nf3');
+    expect(asked).toEqual({ choose: expect.arrayContaining([{ id: a.id, name: names.a }, { id: b.id, name: names.b }]) });
+    expect(await db.moves.count()).toBe(before);
+    expect(await addMoveAt('white', line, 'Nf3', { into: b.id })).toMatchObject({ id: b.id });
+    expect(await at(b.id, [...line, 'Nf3'])).toBeDefined();
+    expect(await at(a.id, [...line, 'Nf3'])).toBeUndefined();
+  });
+
+  it('keeps a note the move already had', async () => {
+    const qg = await createRepertoire("Queen's Gambit", 'white');
+    await addLine(qg.id, ['d4', 'd5', 'c4', 'e5', 'dxe5']);
+    await setMoveComment((await at(qg.id, ['d4', 'd5', 'c4', 'e5', 'dxe5']))!.id, 'mine');
+    await addMoveAt('white', ['d4', 'd5', 'c4', 'e5'], 'dxe5', { note: 'new' });
+    expect((await at(qg.id, ['d4', 'd5', 'c4', 'e5', 'dxe5']))?.comment).toBe('mine');
   });
 });

@@ -15,7 +15,7 @@ your devices.
 - **Training**: every move you prepared is a spaced-repetition card. Learn new lines, review the due ones, drill
   the weakest. [More](docs/training.md)
 - **Your games**: downloads your Lichess and Chess.com games (and takes over-the-board ones), shows where each
-  left your prep, and keeps the review short: a 5-minute quick review, your takeaways and the computer's. Two
+  left your prep, and keeps the review short: a 5-minute quick review and the computer's, with what to work on filled in by itself. Two
   paths: *Win back* (your mistakes and endgames as they come due) and *Review a game*, with the points you've won
   back as the score and where they went (the middlegame by kind of slip, each with its fix). Any position, here or in
   your openings, can be played out against Maia (it plays like people of a rating) or Stockfish. [More](docs/games.md)

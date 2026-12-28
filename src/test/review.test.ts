@@ -6,7 +6,7 @@ import { canPromote, glyphsFromNags, lineTree, moveGlyph, nagsOf, otherGlyphs, p
 import { biggestSwingsFor, formatEvalShort, swings, withLiveEvals, type GameReview } from '../lib/review';
 import { clocksAt, formatClock, formatMoveTime, inferIncrement, moveTimes, timeSpent } from '../lib/clocks';
 import { materialBalance } from '../lib/material';
-import { WORK_ON_TAGS, tagOptions, toggleTag, focusFromTags } from '../lib/takeaways';
+import { countParts, mistakePart, mistakeSays, workOn } from '../lib/takeaways';
 import { playSan, startPos } from '../lib/chess';
 import { emptySnapshot, mergeSync } from '../lib/syncMerge';
 import type { StoredGame } from '../lib/types';
@@ -195,15 +195,21 @@ describe('side lines in the game review', () => {
 });
 
 describe('what a game says to work on', () => {
-  it('offers the built-in tags, then yours, each once', () => {
-    const o = tagOptions(['Pawn breaks', 'tactics'], ['Old tag']);
-    expect(o.slice(0, WORK_ON_TAGS.length)).toEqual(WORK_ON_TAGS);
-    expect(o.slice(WORK_ON_TAGS.length)).toEqual(['Pawn breaks', 'Old tag']);
+  it('sorts each mistake into a part of your training, by what it was and the phase', () => {
+    expect(mistakePart({ how: 'allowed', phase: 'middlegame' })).toBe('tactics');
+    expect(mistakePart({ how: 'miscalc', phase: 'middlegame' })).toBe('tactics');
+    expect(mistakePart({ how: 'missed', phase: 'opening' })).toBe('tactics');
+    expect(mistakePart({ how: 'unclear', phase: 'opening' })).toBe('openings');
+    expect(mistakePart({ how: 'positional', phase: 'middlegame' })).toBe('positional');
+    expect(mistakePart({ how: 'missed', phase: 'endgame' })).toBe('endgames');
+    // A mate is tactics in an endgame too; and nothing's said where the review can't tell.
+    expect(mistakePart({ how: 'missed', pattern: 'missed:mate', phase: 'endgame' })).toBe('tactics');
+    expect(mistakePart({ how: 'unclear', phase: 'middlegame' })).toBeUndefined();
   });
-  it('toggles a tag, keeping the offered order', () => {
-    const o = tagOptions([]);
-    expect(toggleTag(['Endgames'], 'Tactics', o)).toEqual(['Tactics', 'Endgames']);
-    expect(toggleTag(['Tactics', 'Endgames'], 'tactics', o)).toEqual(['Endgames']);
+  it('says what it was in a few words', () => {
+    expect(mistakeSays({ how: 'allowed', pattern: 'allowed:fork' })).toBe('you walked into a fork');
+    expect(mistakeSays({ how: 'miscalc' })).toBe('you miscalculated');
+    expect(mistakeSays({ how: 'unclear' })).toBeUndefined();
   });
 });
 
@@ -265,24 +271,16 @@ describe('the live engine and the computer review', () => {
   });
 });
 
-describe('what your reviews say to study', () => {
-  it('counts each tag once a game and picks the topic most games point to', () => {
-    const games = [
-      { workOn: ['Endgames', 'Tactics'] },
-      { workOn: ['endgames', 'Converting', 'Endgames'] },
-      { workOn: ['Opening prep'] },
-      { workOn: ['Tactics', 'My own tag'] },
-      {},
-    ];
-    const f = focusFromTags(games);
-    expect(f.tags).toEqual([['Endgames', 2], ['Tactics', 2], ['Converting', 1], ['Opening prep', 1], ['My own tag', 1]]);
-    expect(f.topic).toBe('endgames');
-    expect(f.topicGames).toBe(2);
+describe('what your games say to study', () => {
+  it('counts the mistakes of each part, most first, and picks the topic of study with the most', () => {
+    const m = (how: 'allowed' | 'positional' | 'unclear', phase: 'opening' | 'middlegame' | 'endgame') => ({ how, phase });
+    const w = workOn(countParts([m('allowed', 'middlegame'), m('allowed', 'middlegame'), m('allowed', 'middlegame'), m('positional', 'endgame'), m('unclear', 'endgame'), m('unclear', 'opening'), m('unclear', 'middlegame')]));
+    expect(w.parts.map((p) => [p.label, p.n])).toEqual([['Tactics', 3], ['Endgames', 2], ['Openings', 1]]);
+    expect([w.topic, w.topicMistakes]).toEqual(['endgames', 2]);
   });
-  it('a tie goes to your current focus; tactics alone point to no study topic', () => {
-    const tie = [{ workOn: ['Opening trap'] }, { workOn: ['Defending'] }];
-    expect(focusFromTags(tie, 'positional').topic).toBe('positional');
-    expect(focusFromTags(tie).topic).toBe('openings');
-    expect(focusFromTags([{ workOn: ['Tactics', 'Calculation', 'Time management'] }]).topic).toBeUndefined();
+  it('a tie goes to your current focus; tactics alone point to no topic', () => {
+    expect(workOn({ openings: 2, positional: 2 }, 'positional').topic).toBe('positional');
+    expect(workOn({ openings: 2, positional: 2 }).topic).toBe('openings');
+    expect(workOn({ tactics: 9 }).topic).toBeUndefined();
   });
 });

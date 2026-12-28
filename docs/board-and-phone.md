@@ -240,7 +240,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   it and then the line, in italics) and one slim button beside it, ⋯ (*Play it out* first, then the game: when and where, its links, Flip
   the board, and the position in Lichess / Chessable / as a FEN); **‹** back to your games is at the top, at the
   start of the opponent's bar. Its tabs look like the builder's (each with its icon and color): *Moves*, *Review*
-  (the quick review, your takeaways, then the computer review: one place) and a third named for what the position
+  (the quick review, the takeaways, then the computer review: one place) and a third named for what the position
   calls for: *Explorer*, *Similar games* or *Tablebase* (see the tabs above). Its material stays beside the players' names. The top row is ‹, the chapter
   switcher, the Overview icon and ⋯ (no color chip: the board's side says it). *Next gap* is with the buttons by the
   move wheel in the compact layout (a target with how many are left under it), at the top in the bottom-bar ones.

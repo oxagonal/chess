@@ -74,8 +74,10 @@ Downloading your games, and reviewing them.
   it threatens to win if they do nothing, best play, and what they play after your move instead, each with how it comes
   out. The moves show on the board like any note's. If your own better move held, it's still Stockfish's move that's
   told, next to yours. What you write saves as you type and shows under the move
-  in the scoresheet, and each *Next time I will…* heads the game's takeaways, with a box under them for the
-  overall lesson. The better move a moment asks about stays the one you opened it with (and is kept with your
+  in the scoresheet, and each *Next time I will…* shows in the game's **takeaways**, which the app fills in by itself: each
+  mistake you've answered, with what it was ("15.Ba6 you walked into a fork") and the part of your training it
+  belongs to, sorted as a lesson's positions are (`src/lib/takeaways.ts`). Nothing shows there before you've answered, since
+  it would tell you what to look for. A note you wrote on a game before that stays there, to read or change. The better move a moment asks about stays the one you opened it with (and is kept with your
   answers), even when a deeper search prefers another. On a phone the questions come one at a time (the
   keyboard's return key goes on to the next). While you type, the screen above the keyboard holds just the
   question with its box, 1 2 3 4 on the question's line (to go from one question to another without closing the
@@ -95,14 +97,18 @@ Downloading your games, and reviewing them.
   where the line simply ended, against your lines as they were when you played it (a game from before you had
   lines for that opening is checked against your lines now): an answer you added after the game doesn't make it
   "forgot prep". Each game's review says so: *Drill this move now* where you forgot it; where they left your lines, or
-  your line ended, **how often you'll have that position** ("Comes up in about 1 of 4,700 of your games"), from the same
-  counts as your coverage. Rarer than your goal, it's too rare to prepare: add one move and go on (Nate Solon's one-move
-  rule). As common as your goal, it's on your list to fix, in Study. Either way your move goes in with one tap, without
-  leaving the review: *Add 8.Qxd2 (best)*, Stockfish's; the one you played, unless it was a mistake; or any other you play
-  on the board there. (When your move there was a mistake you haven't looked at yet, Stockfish's isn't given away: find the
-  better one first.) *Builder* opens the position there with the explorer, *Work it out* reads it first. Once
-  you've added one, the review says so ("You've added 8.Qxd2 since; in the game you played Nxd2"), with *Undo* and a button
-  that drills it. On a phone the card has the way on under it: *On to your mistakes*. (`src/components/AddOneMove.tsx`) Tried another opening on purpose (a Vienna instead of your 2.Nf3)? *I played
+  your line ended, it's worked out **right there**, whatever the position's rarity (Nate Solon's one-move rule: one move,
+  and on with the review). The review opens at your move there and says how often you'll have the position ("1 of 4,700 of
+  your games", from the same counts as your coverage). *Work it out* asks who has the better of five things (material, king
+  safety, piece activity, the center, pawn structure); once all five are answered they fold into a line. Then your move:
+  played on the board, or the game's own in one tap. Until then Stockfish's lines are hidden (*Show Stockfish's lines*
+  brings them; not in a game you've reviewed). Your move is then put next to Stockfish's: *Good*, *Playable* or *A
+  mistake*, as in *Out of book* (`judgeMove`, services/outOfBook), and *Add 14.e4 to your prep* puts it in your file with
+  your read, and why if you say, as its note. For a mistake the button adds Stockfish's move. It goes in the chapter whose
+  lines lead there; when two could take it, the review asks which. The builder is never opened for it. (When the
+  game's move there was a mistake you haven't looked at yet, that comes first: the better move you find is the one to
+  add.) Once added, the review says so ("You've added 8.Qxd2 since; in the game you played Nxd2"), with *Undo* and a button
+  that drills it. On a phone the card has the way on under it: *On to your mistakes*. (`src/components/PrepStep.tsx`) Tried another opening on purpose (a Vienna instead of your 2.Nf3)? *I played
   it on purpose* marks the game so: it counts as a different opening, not forgotten prep (no drill, not in the
   Forgot prep counts or the prep payoff), and *No, I forgot it* undoes it. If the move you strayed with has got into
   your lines since (a gambit tried once, then saved from that game), it would count as your prep from then on: the
@@ -137,8 +143,8 @@ Downloading your games, and reviewing them.
   many it found and your score in them. All of it is kept in the list's address, so coming back from a game finds
   it as you left it; a game still to review says *To review*. Recent games scroll inside their
   box (its header staying on top, more coming in as you near the end), so what's under it is close. On a phone the
-  list keeps Date, Opponent, Result and Review in view: a long opponent name ends in "…", and the Prep column and the
-  review's work tags fold away (both are in the game).
+  list keeps Date, Opponent, Result and Review in view: a long opponent name ends in "…", and the Prep column folds
+  away (it's in the game).
 
 - **A review opened from Today** (its Your games row, its big button, the end of the part before) is one of the day's
   exercises, so its top bar is the one every exercise shares ([the board](board-and-phone.md)): ‹ back to Today, "Review

@@ -17,7 +17,7 @@ import { opposite, playUci, type Color } from './chess';
 import { swings, type Score } from './review';
 import { MATE_SOON, settle, tellGameSlips, type Mechanism } from './slipKinds';
 import type { StoredGame } from './types';
-import { clockBefore, SCRAMBLE, type Replay, type Slip } from './winback';
+import { clockBefore, phaseOf, SCRAMBLE, type Phase, type Replay, type Slip } from './winback';
 
 /** What the first move of a line does. */
 export type Motif = 'mate' | 'hanging' | 'fork' | 'check';
@@ -74,6 +74,8 @@ export interface Mistake {
   ply: number;
   how: Mechanism | 'untold';
   pattern?: Pattern;
+  /** The game's phase there (lib/divider). */
+  phase: Phase;
 }
 
 /** Your mistakes and blunders in a reviewed game, out of time trouble (there it was the clock). */
@@ -92,7 +94,7 @@ export function mistakesIn(game: Pick<StoredGame, 'userColor' | 'clocks'>, repla
   return slips.map(({ ply, before, after }) => {
     const how = told.get(ply) ?? 'untold';
     const motif = how === 'allowed' ? motifOf(replay.positions[ply + 1], r.lines?.[ply + 1], after) : how === 'missed' ? motifOf(replay.positions[ply], r.lines?.[ply], before) : undefined;
-    return { ply, how, ...(motif ? { pattern: `${how as 'allowed' | 'missed'}:${motif}` as const } : {}) };
+    return { ply, how, phase: phaseOf(replay.division, ply), ...(motif ? { pattern: `${how as 'allowed' | 'missed'}:${motif}` as const } : {}) };
   });
 }
 

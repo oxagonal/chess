@@ -203,8 +203,6 @@ export interface AppSettings {
   explorerColumns: ExplorerColumn[];
   /** Which explorer columns there were when you last chose yours (newer ones are shown until you choose again). */
   explorerColumnsVersion?: number;
-  /** Game review: "work on" tags you've added yourself (offered after the built-in ones). */
-  workOnTags: string[];
   /**
    * Each chapter also covers the positions reached in at least 1 in this many of its own games (the
    * games reaching its opening), where that goes deeper than the overall goal; 0 = off. 1 in 20 by
@@ -341,7 +339,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   gameRange: '1m',
   opponentRange: '1y',
   explorerColumns: ['games', 'share', 'reach', 'result', 'learn', 'last'],
-  workOnTags: [],
   chapterOneInN: 20,
   deeperFactor: DEEPER,
   weeklyMinutes: 420,

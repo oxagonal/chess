@@ -5,7 +5,7 @@ import { moveId, RepGraph } from '../lib/graph';
 import { toRepMove, edgesForLine } from '../lib/lines';
 import { graphToPgn, pgnToEdges, type ImportedEdge } from '../lib/pgn';
 import { easyAllowed, grade, gradeAhead, gradeForAnswer, newCard, Rating, State } from '../lib/srs';
-import { START_KEY, type Color } from '../lib/chess';
+import { keyOf, playSan, START_KEY, startPos, type Color } from '../lib/chess';
 import type { Collection, Repertoire, RepMove, ReviewCard, ReviewSource } from '../lib/types';
 import type { Grade } from 'ts-fsrs';
 import { cardIdOf, catchAllName, chapterOfMoveId, lineOwner, ownWay, routeLine, sourcesOf, type LineRoute } from '../lib/chapters';
@@ -259,6 +259,45 @@ export async function gapTarget(color: Color, sans: readonly string[]): Promise<
   const graphs = chapters.map((c) => c.graph);
   if (r.kind !== 'one') return { id: color, line: ownWay(sans, graphs) };
   return { id: r.id, line: ownWay(sans, chapters.filter((c) => c.id === r.id).map((c) => c.graph)) };
+}
+
+/** A chapter to choose from, when a move could go in more than one. */
+export interface ChapterChoice {
+  id: string;
+  name: string;
+}
+
+/**
+ * Add one move of yours after `sans`, where you are (a game's review): in the chapter whose lines lead there, with
+ * `note` as its comment. On a tie it says which chapters could take it (`choose`), to call again with the one picked
+ * (`into`); a line none of them has starts its own, named after its opening. `undo` takes back what was added.
+ */
+export async function addMoveAt(
+  color: Color,
+  sans: readonly string[],
+  san: string,
+  { note, into }: { note?: string; into?: string } = {},
+): Promise<{ id: string; undo: () => Promise<void> } | { choose: ChapterChoice[] }> {
+  const target = await gapTarget(color, sans);
+  const { line } = target;
+  let { id } = target;
+  if (into) id = into;
+  else if (id === color) {
+    const r = await routeNewLine(color, sans);
+    if (r.kind === 'tie') {
+      const reps = await db.repertoires.bulkGet(r.ids);
+      return { choose: reps.flatMap((x) => (x ? [{ id: x.id, name: x.name }] : [])) };
+    }
+    id = (await chapterForNewLine(color, sans))!;
+  }
+  const { undo } = await addLine(id, [...line, san]);
+  if (note) {
+    let pos = startPos();
+    for (const m of line) pos = playSan(pos, m)?.pos ?? pos;
+    const m = await db.moves.where('[repId+fromKey]').equals([id, keyOf(pos)]).filter((x) => x.san === san).first();
+    if (m && !m.comment?.trim()) await setMoveComment(m.id, note);
+  }
+  return { id, undo };
 }
 
 /** Delete a move of a union graph: from every chapter that has it (with what only it led to there). */

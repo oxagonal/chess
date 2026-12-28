@@ -13,7 +13,8 @@ import { updateSettings, useSettings, type PlanSlot } from '../db/settings';
 import { useNow } from '../hooks';
 import { behind, behindTargets, dayTargets, fmtDuration, gameDurationMs, minutesADay, periodBounds, planTotals, SPEEDS, THIRD_LABEL, THIRDS, tooMuchOpenings, TOPIC_LABEL, weekCatchUp, weekStart, weekday, type PlanTotals } from '../lib/plan';
 import type { Activity, StoredGame, StudyTopic, Third } from '../lib/types';
-import { focusFromTags } from '../lib/takeaways';
+import { workOn } from '../lib/takeaways';
+import { useWorkOn, WORK_ON_DAYS } from '../services/mistakes';
 import { UPKEEP_CAP } from '../lib/dayParts';
 import { logActivity } from '../services/activity';
 import { href } from '../router';
@@ -302,44 +303,39 @@ function Balance({
           <NextAction third={next} focus={focus} toReview={totals.toReview} />
         </div>
       )}
-      <TagsFocus focus={focus} />
+      <MistakesFocus focus={focus} />
     </div>
   );
 }
 
-/** How far back your reviews' Work-on tags count toward what to study. */
-const TAGS_DAYS = 30;
-/** Games tagged for a topic before it's suggested. */
-const TAGS_MIN = 2;
+/** Mistakes in a topic of study before it's suggested. */
+const WORK_ON_MIN = 5;
 
 /**
- * What your reviews say to study: the Work-on tags on the last 30 days' games, counted, and the study
- * topic most of them point to, with a button to make it your focus.
+ * What your games say to study: the last 30 days' mistakes by the part of your training they belong to (told by the
+ * app, services/mistakes), and the topic of study with the most of them, with a button to make it your focus.
  */
-function TagsFocus({ focus }: { focus: StudyTopic }) {
-  const now = useNow(3_600_000);
-  const since = now - TAGS_DAYS * DAY_MS;
-  const tagged = useLiveQuery(() => db.games.where('playedAt').above(since).filter((g) => !!g.workOn?.length).toArray(), [since]);
-  if (!tagged?.length) return null;
-  const f = focusFromTags(tagged, focus);
-  const top = f.tags.slice(0, 5);
-  const suggest = f.topic && f.topicGames >= TAGS_MIN ? f.topic : undefined;
+function MistakesFocus({ focus }: { focus: StudyTopic }) {
+  const counts = useWorkOn();
+  const w = workOn(counts ?? {}, focus);
+  if (!w.parts.length) return null;
+  const suggest = w.topic && w.topicMistakes >= WORK_ON_MIN ? w.topic : undefined;
   return (
     <div className="row plan-tags small">
       <span>
-        Your reviews ({TAGS_DAYS} days) say work on{' '}
-        {top.map(([tag, n], i) => (
-          <span key={tag}>
+        Your mistakes ({WORK_ON_DAYS} days):{' '}
+        {w.parts.map(({ part, label, n }, i) => (
+          <span key={part}>
             {i > 0 && ' · '}
-            <b>{tag}</b> <span className="muted">×{n}</span>
+            <b>{label}</b> <span className="muted">×{n}</span>
           </span>
         ))}
-        {f.tags.length > top.length && <span className="muted"> · {f.tags.length - top.length} more</span>}.
-        {suggest && suggest === focus && <span className="muted"> Your study focus, {TOPIC_LABEL[focus].toLowerCase()}, is where they point.</span>}
+        .
+        {suggest && suggest === focus && <span className="muted"> Your study focus, {TOPIC_LABEL[focus].toLowerCase()}, is where most outside tactics are.</span>}
         {suggest && suggest !== focus && (
           <>
             {' '}
-            For study that's <b>{TOPIC_LABEL[suggest].toLowerCase()}</b> ({f.topicGames} games); your focus is {TOPIC_LABEL[focus].toLowerCase()}.
+            Outside tactics most are in <b>{TOPIC_LABEL[suggest].toLowerCase()}</b>; your study focus is {TOPIC_LABEL[focus].toLowerCase()}.
           </>
         )}
       </span>

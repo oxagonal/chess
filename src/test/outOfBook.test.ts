@@ -4,6 +4,7 @@ import { movesFromLines } from '../lib/lines';
 import { keyOf, playUci, posFromFen } from '../lib/chess';
 import { pickWeighted, rareReplies, readText, verdictOf } from '../lib/outOfBook';
 import type { MoveStat, PositionStats } from '../lib/types';
+import { judgeMove } from '../services/outOfBook';
 
 describe('out of book', () => {
   it('writes the five-factor read and the plan as a note', () => {
@@ -47,5 +48,15 @@ describe('out of book', () => {
     const items = ['a', 'b', 'c'];
     const w = (x: string) => ({ a: 1, b: 2, c: 1 })[x]!;
     expect([pickWeighted(items, w, 0), pickWeighted(items, w, 0.3), pickWeighted(items, w, 0.6), pickWeighted(items, w, 0.99)]).toEqual(['a', 'b', 'b', 'c']);
+  });
+});
+
+describe('your move where a game left your lines, next to Stockfish’s', () => {
+  const best = { uci: 'd4e5', score: { cp: 45 } };
+  it('the best move, and the game’s own, are judged by the review without asking the engine', async () => {
+    expect(await judgeMove('any', 'd4e5', 'white', { best })).toMatchObject({ verdict: 'good', mine: { cp: 45 } });
+    expect(await judgeMove('any', 'e2e4', 'white', { best, played: { uci: 'e2e4', score: { cp: -260 } } })).toMatchObject({ verdict: 'mistake', best });
+    // (Black's side: a lower number is better for Black.)
+    expect(await judgeMove('any', 'g8f6', 'black', { best: { uci: 'd7d5', score: { cp: 10 } }, played: { uci: 'g8f6', score: { cp: 90 } } })).toMatchObject({ verdict: 'playable' });
   });
 });

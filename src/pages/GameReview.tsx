@@ -1,5 +1,5 @@
 import { useHideRatings, useSettings } from '../db/settings';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QuickReview, type PrepSummary } from '../components/QuickReview';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
@@ -13,8 +13,7 @@ import { gameNoteLines } from '../lib/gameNoteLines';
 import { uid } from '../db/db';
 import { PHONE_QUERY, useActivityClock, useAllGraphs, useMediaQuery } from '../hooks';
 import { addedSince, analyzeAsPlayed, PREP_LABEL, prepThere, strayInPrep, type AddedSince, type PrepResult } from '../lib/prep';
-import { AddOneMove } from '../components/AddOneMove';
-import { WorkItOut } from '../components/WorkItOut';
+import { HowOften, NO_DRAFT, PrepStep, type PrepDraft } from '../components/PrepStep';
 import { countBelow, type RepGraph } from '../lib/graph';
 import { keyOf, moveNumberPrefix, opposite, PASS, playSan, playTried, playUci, startPos } from '../lib/chess';
 import { sideArrow, sideArrows } from '../lib/lineTrail';
@@ -96,6 +95,8 @@ const LIVE_MIN_DEPTH = 12;
 /** An envelope takes at least this long to open (its slip slides out), however fast Stockfish answers. */
 const OPENING_MS = 600;
 
+/** What you'd worked out where each game left your lines, this session, till it's in your file. */
+const prepDrafts = new Map<string, PrepDraft>();
 /** Where each game's review was left this session (move, side line, board flipped). */
 const reviewPlaces = new Map<string, { cursor: number | null; flipped: boolean; sel: { id: string; at: number } | null }>();
 
@@ -174,6 +175,12 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   const [whysClosed, setWhysClosed] = useState<number | undefined>(undefined);
   /** The moment whose questions you asked to answer with Stockfish's lines on screen (they're hidden till then). */
   const [engineAt, setEngineAt] = useState<number | undefined>(undefined);
+  /** Where the game left your lines: your read and your move there, not in your file yet. */
+  const [prepDraft, setDraft] = useState<PrepDraft>(prepDrafts.get(id) ?? NO_DRAFT);
+  const setPrepDraft = (d: PrepDraft) => {
+    prepDrafts.set(id, d);
+    setDraft(d);
+  };
   /** Your one try at a better move at a moment, while it's being checked. */
   const [checking, setChecking] = useState<number | undefined>(undefined);
   // A better move first, at each mistake (Settings → Training turns it off).
@@ -327,7 +334,19 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   // Where your opening knowledge ended: where you left your prep, or where it ran out.
   const prepEndPly = devPly ?? (r.kind === 'end-of-prep' ? r.bookPlies : undefined);
   const last = replay.positions.length - 1;
-  const cur = Math.min(cursor ?? devPly ?? Math.min(r.bookPlies, last), last);
+  const graph = r.repId ? graphs.find((x) => x.rep.id === r.repId)?.graph : undefined;
+  // Where it left your lines, the move you've added there since the game.
+  const since = graph ? addedSince(game, graph, r) : undefined;
+  // Where they took you out of your lines (or your line ended): your move there, to work out.
+  const outPly =
+    r.ply !== undefined && (r.kind === 'opponent-deviated' || r.kind === 'end-of-prep') && !since
+      ? (r.ply % 2 === 0) === (game.userColor === 'white')
+        ? r.ply
+        : r.ply + 1
+      : undefined;
+  // The review opens there: at your move to work out, else at the move that left your lines.
+  const leftPly = outPly !== undefined && outPly <= last ? outPly : devPly;
+  const cur = Math.min(cursor ?? leftPly ?? Math.min(r.bookPlies, last), last);
   // The game's phases, as Lichess divides a game for its review (lib/divider), with the middlegame never before
   // your prep is over (a game that left your prep early, on a 1-in-100 move, is still in the opening until the
   // position says otherwise). One button follows the phase: your prep in the builder, the structure in
@@ -362,27 +381,6 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
     setCursor(Math.max(0, Math.min(last, ply)));
     setSel(null);
   };
-  const graph = r.repId ? graphs.find((x) => x.rep.id === r.repId)?.graph : undefined;
-  // Where it left your lines, the move you've added there since the game.
-  const since = graph ? addedSince(game, graph, r) : undefined;
-  // Where they took you out of your lines (or your line ended): your move there, to work out.
-  const outPly =
-    r.ply !== undefined && (r.kind === 'opponent-deviated' || r.kind === 'end-of-prep') && !since
-      ? (r.ply % 2 === 0) === (game.userColor === 'white')
-        ? r.ply
-        : r.ply + 1
-      : undefined;
-  const workItOut = outPly !== undefined && outPly < replay.positions.length && (
-    <WorkItOut
-      key={`${game.id}|${outPly}`}
-      color={game.userColor}
-      pos={replay.positions[outPly]}
-      fenKey={keyOf(replay.positions[outPly])}
-      path={game.sans.slice(0, outPly)}
-      played={replay.sans[outPly]}
-      onOpen={() => goTo(outPly)}
-    />
-  );
   const sinceText = since && (
     <>
       You've added <b>{since.moves.map((m) => moveNumber(since.ply) + m).join(' or ')}</b> since
@@ -812,8 +810,8 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
         <PaneButton icon={BAR_ICONS.flip} title="Flip the board (x)" onClick={() => setFlipped(!flipped)} />
         <PaneButton icon={BAR_ICONS.pass} title={`${passTitle}${canPass ? ' (p)' : ''}`} onClick={pass} disabled={passAction.disabled} />
         <PaneButton icon={STEP_ICONS.fit} title="Fit: snap this pane to the board, no spare space around it" onClick={(e) => fitBoard(e.currentTarget)} />
-        {devPly !== undefined && (
-          <button className="small bp-text" onClick={() => goTo(devPly)}>
+        {leftPly !== undefined && (
+          <button className="small bp-text" onClick={() => goTo(leftPly)}>
             Where you left prep
           </button>
         )}
@@ -933,38 +931,78 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
       </button>
     </div>
   ));
-  // Your move where they took you out of your lines (or your line ended): added from here with one tap.
+  // The moments still to do, and the next of them.
+  const notDone = moments.filter((m) => m.ply !== activeMoment?.ply && !isDone(game.thinking?.[String(m.ply)]));
+  const nextMoment = (activeMoment && notDone.find((m) => m.ply > activeMoment.ply)) ?? notDone[0];
+  // Your move where they took you out of your lines (or your line ended): worked out and added right here.
   const outMoment = moments.find((m) => m.ply === outPly);
-  const addHere = outPly !== undefined && outPly < replay.positions.length && graph && (
-    <AddOneMove
-      key={`${game.id}|${outPly}`}
+  const outBad = outMoment?.judgement === 'mistake' || outMoment?.judgement === 'blunder';
+  const outThought = outPly !== undefined ? game.thinking?.[String(outPly)] : undefined;
+  const outHere = outPly !== undefined && outPly < replay.positions.length && graph ? outPly : undefined;
+  const outBest = outHere !== undefined && outBad ? playUci(replay.positions[outHere], outThought?.better ?? review?.best[outHere] ?? '') : undefined;
+  // Your own thinking first there too: Stockfish's lines wait for your move (or until you ask for them). Not in a game
+  // you've reviewed, or with the phone's card closed.
+  const prepAsking = outHere !== undefined && !prepDraft.move && !outBad && !game.reviewedAt && engineAt !== outHere && !(phone && prepClosed);
+  const prepStep = outHere !== undefined && (
+    <PrepStep
+      key={`${game.id}|${outHere}`}
       color={game.userColor}
       positions={replay.positions}
-      sans={replay.sans.slice(0, outPly)}
-      graph={graph}
-      tried={inLine && selLine.from === outPly && selLine.sans[0] !== PASS ? selLine.sans[0] : undefined}
-      best={bestSanAt(outPly)}
+      sans={replay.sans.slice(0, outHere)}
+      tried={inLine && selLine.from === outHere && selLine.sans[0] !== PASS ? { san: selLine.sans[0], uci: tried!.ucis[0] } : undefined}
       // (A move that was a mistake isn't one to prepare.)
-      played={outMoment?.judgement === 'mistake' || outMoment?.judgement === 'blunder' ? undefined : replay.sans[outPly]}
-      sealed={toFind(outMoment)}
+      played={!outBad && replay.sans[outHere] ? { san: replay.sans[outHere], uci: replay.ucis[outHere] } : undefined}
+      review={{
+        best: review?.best[outHere] && review.evals[outHere] ? { uci: review.best[outHere]!, score: review.evals[outHere]! } : undefined,
+        played: replay.ucis[outHere] && review?.evals[outHere + 1] ? { uci: replay.ucis[outHere], score: review.evals[outHere + 1]! } : undefined,
+      }}
+      toFind={outBad && toFind(outMoment)}
+      found={outBad && (outThought?.found !== undefined || isDone(outThought)) ? outBest : undefined}
+      draft={prepDraft}
+      onDraft={setPrepDraft}
+      onHere={() => (inLine || cur !== outHere) && goTo(outHere)}
       onAdded={(a) => setJustAdded({ ...a, gameId: game.id })}
-    >
-      <button
-        className="small ghost"
-        title="Open this position in the builder, with the explorer"
-        onClick={() => {
-          choosePhoneTab('builder', 'explorer');
-          void gapTarget(game.userColor, game.sans.slice(0, outPly)).then(({ id, line }) => navigate(`repertoire/${id}`, { line: line.join(' ') }));
-        }}
-      >
-        Builder
-      </button>
-      {workItOut}
-    </AddOneMove>
+      engine={
+        prepAsking &&
+        cur === outHere && (
+          <button className="linklike small whys-engine" onClick={() => setEngineAt(outHere)}>
+            Show Stockfish's lines
+          </button>
+        )
+      }
+    />
+  );
+  const howOften = (before?: string) => outHere !== undefined && <HowOften color={game.userColor} positions={replay.positions} sans={replay.sans.slice(0, outHere)} graph={graph} before={before} />;
+  // (The phone's card covers the quick review's own list of them.)
+  const onToMistakes = nextMoment && nextMoment.ply !== outPly && (
+    <button className="small prep-next" onClick={() => goTo(nextMoment.ply)}>
+      On to your mistakes: {moveNumberPrefix(nextMoment.ply, true)}
+      {replay.sans[nextMoment.ply]} →
+    </button>
   );
   // Where the game left your prep (or your prep ended), and the note on your prepared move: on a phone, popping up
   // when the board reaches that move, until you close it (the quick review's first step has it too).
-  const prepOutcome = (popup = false) => (
+  const prepOutcome = (popup = false) => prepStep ? (
+    <>
+      <div className="small prep-step-head">
+        <b>{PREP_LABEL[r.kind]}</b>{' '}
+        <span className="muted">
+          {r.kind === 'opponent-deviated' ? (
+            <>
+              with {moveNumberPrefix(devPly!, true)}
+              {r.played}
+            </>
+          ) : (
+            `after ${Math.ceil(r.bookPlies / 2)} moves`
+          )}
+          {howOften(' · ')}
+        </span>
+      </div>
+      {rejoinNotes}
+      {prepStep}
+      {onToMistakes}
+    </>
+  ) : (
     <>
       <div className={`feedback ${r.kind === 'you-deviated' ? 'bad' : r.kind === 'opponent-deviated' ? 'hint' : 'good'}`}>
         <b>{r.onPurpose ? 'On purpose' : PREP_LABEL[r.kind]}</b>
@@ -997,7 +1035,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
           )}
         </div>
         {rejoinNotes}
-        <PrepActions game={game} r={r} graph={graph} since={since} added={justAdded?.gameId === game.id ? justAdded : undefined} onUndo={() => setJustAdded(undefined)} addHere={addHere} />
+        <PrepActions game={game} r={r} graph={graph} since={since} added={justAdded?.gameId === game.id ? justAdded : undefined} onUndo={() => setJustAdded(undefined)} />
       </div>
       {r.kind === 'you-deviated' &&
         r.key &&
@@ -1007,12 +1045,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
           // every time the board passes the move.
           .map((m) => <MoveNote key={m.id} id={sourcesOf(m)[0]} san={m.san} label="(your prep)" compact prompt autoFocus={popup ? false : undefined} />)}
       {/* The card covers the quick review's own list of them. */}
-      {popup && nextMoment && nextMoment.ply !== outPly && (
-        <button className="small prep-next" onClick={() => goTo(nextMoment.ply)}>
-          On to your mistakes: {moveNumberPrefix(nextMoment.ply, true)}
-          {replay.sans[nextMoment.ply]} →
-        </button>
-      )}
+      {popup && onToMistakes}
     </>
   );
   // The same, in one line for the quick review — what to do about it shows when the board is there.
@@ -1049,7 +1082,14 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
         {sinceText && <div className="small">{sinceText}</div>}
         {r.key && <VideoMoment fen={r.key} ply={outPly ?? 0} />}
         {rejoinNotes}
-        <PrepActions game={game} r={r} graph={graph} since={since} added={justAdded?.gameId === game.id ? justAdded : undefined} onUndo={() => setJustAdded(undefined)} addHere={addHere} />
+        {prepStep ? (
+          <>
+            <div className="small muted prep-often">{howOften()}</div>
+            {prepStep}
+          </>
+        ) : (
+          <PrepActions game={game} r={r} graph={graph} since={since} added={justAdded?.gameId === game.id ? justAdded : undefined} onUndo={() => setJustAdded(undefined)} />
+        )}
         {r.kind === 'you-deviated' &&
           r.key &&
           graph &&
@@ -1060,14 +1100,13 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
     return { label: r.onPurpose ? 'On purpose' : PREP_LABEL[r.kind], tone, text: <>{text}{r.rejoins?.length ? ' — then it transposed back into your prep' : ''}</>, detail };
   };
   // The board is where the game left your prep: at that move, on your move after it, or in a line tried from there (a
-  // move you play on the board there can be added).
+  // move you play on the board there is your answer).
   const atPrepHere = prepEndPly !== undefined && (inLine ? selLine.from === outPly : cur === prepEndPly || cur === outPly);
-  // The three whys at the moment the board is at.
-  const notDone = moments.filter((m) => m.ply !== activeMoment?.ply && !isDone(game.thinking?.[String(m.ply)]));
-  const nextMoment = (activeMoment && notDone.find((m) => m.ply > activeMoment.ply)) ?? notDone[0];
   // The end of the review: "Done reviewing", then the next game to review. (The green one, unless the computer's
   // review is still to start or carry on: that's the next step then.)
   const reviewWaits = !doneReview && !reviewRun.progress;
+  // (Where the game left your prep, with your move picked: adding it is the next step.)
+  const prepLead = !!prepStep && !!prepDraft.move && !outBad && atPrepHere;
   const finish = <DoneReviewing game={game} plain={reviewWaits} />;
   // The quick review's copy is plain while a moment's questions have the green one ("Next question", or this same
   // button after the last moment), or a sealed move has it ("Open it").
@@ -1218,10 +1257,9 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
       }
       whys={phone ? undefined : whysShown}
       visited={visitedRef.current.plies}
-      takeaway={!!game.takeaways?.trim() || Object.values(game.thinking ?? {}).some((t) => !t.dropped && !!t.next?.trim())}
       done={!!game.reviewedAt}
       // (On a computer the last moment's questions, right above, end with the button on.)
-      finish={<DoneReviewing game={game} plain={reviewWaits || whysLead} next={phone || !whysLead || finding || !!nextMoment} />}
+      finish={<DoneReviewing game={game} plain={reviewWaits || whysLead || prepLead} next={phone || !whysLead || finding || !!nextMoment} />}
       onGo={goTo}
     />
   );
@@ -1279,7 +1317,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
     />
   );
   // (Out of sight while you look for a better move at a mistake: your one try.)
-  const engineHidden = finding && !inLine && cur === activeMoment?.ply ? 'Hidden while you look for a better move' : answering ? 'Hidden while you answer' : undefined;
+  const engineHidden = finding && !inLine && cur === activeMoment?.ply ? 'Hidden while you look for a better move' : answering ? 'Hidden while you answer' : prepAsking && !inLine && cur === outPly ? 'Hidden while you work it out' : undefined;
   // (The positions on the way here, for what people play: the game's, then the line's.)
   const pathHere = (inLine ? [...replay.positions.slice(0, selLine.from), ...tried.positions.slice(0, at)] : replay.positions.slice(0, cur)).slice(-7).map(keyOf);
   const engine = <EnginePanel fenKey={key} path={pathHere} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} />;
@@ -1427,7 +1465,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
     />
   );
 
-  // Your takeaways, what to work on, and "Done reviewing" (the ✓ on the Games tab).
+  // What the game says to work on, filled in from its mistakes, and when you reviewed it.
   const takeaways = <TakeawaysPanel key={game.id} game={game} sans={replay.sans} onGo={goTo} />;
   // The studio's one review pane: the game and the quick review, the computer review, your takeaways.
   // The game's points, one line at the top of the review's own content: what's left to win back, and what's next.
@@ -1735,7 +1773,6 @@ function PrepActions({
   since,
   added,
   onUndo,
-  addHere,
 }: {
   game: StoredGame;
   r: PrepResult;
@@ -1744,14 +1781,9 @@ function PrepActions({
   /** The one of them you added just now, here. */
   added?: { san: string; undo: () => Promise<void> };
   onUndo: () => void;
-  /** Where they took you out of your lines, or your line ended: your move there to add (AddOneMove). */
-  addHere?: ReactNode;
 }) {
-  // The game's own moves to where it left your prep (its move order, not the repertoire's).
-  const pathToDev = r.ply !== undefined ? game.sans.slice(0, r.ply) : [];
-  // Open it where it belongs: the chapter whose opening the line goes through, or all your chapters
-  // of the color when that's unclear (adding a move there asks, or starts the right chapter).
-  // (On a phone, the studio opens on the explorer: what's played there, to choose your move.)
+  // The move you forgot, opened where it belongs: the chapter whose opening the line goes through, or all your chapters
+  // of the color when that's unclear. (On a phone, the studio opens on the explorer.)
   const open = async (sans: string[]) => {
     choosePhoneTab('builder', 'explorer');
     const { id, line } = await gapTarget(game.userColor, sans);
@@ -1764,7 +1796,6 @@ function PrepActions({
     if (!confirm(`Take ${stray!.san} out of your file${more ? `, and the ${more === 1 ? 'move' : `${more} moves`} only it leads to` : ''}?`)) return;
     await deleteUnionMove(stray!);
   };
-  if (addHere) return <div className="col add-here">{addHere}</div>;
   return (
     <div className="row" style={{ marginTop: 8 }}>
       {stray && (
@@ -1799,18 +1830,8 @@ function PrepActions({
           Undo
         </button>
       )}
-      {r.kind === 'opponent-deviated' && chapter && !since && (
-        <button className="small" onClick={() => void open([...pathToDev, r.played!])}>
-          Add your answer to {r.played}
-        </button>
-      )}
-      {r.kind === 'end-of-prep' && chapter && !since && (
-        <button className="small" onClick={() => void open(pathToDev.length ? pathToDev : game.sans.slice(0, r.bookPlies))}>
-          Add the next move
-        </button>
-      )}
       {r.kind === 'you-deviated' && chapter && (
-        <button className="small" onClick={() => void open(pathToDev)}>
+        <button className="small" onClick={() => void open(game.sans.slice(0, r.ply ?? 0))}>
           Open position in repertoire
         </button>
       )}

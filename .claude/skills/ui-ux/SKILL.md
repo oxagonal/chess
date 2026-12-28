@@ -32,8 +32,11 @@ their words if short) in the same commit as the change. A question they haven't 
   come back, the costliest first, and a block is only missed puzzles while more than 30 wait (picked over hiding them or
   letting them run out). A clean start says what it keeps before the tap, deletes nothing and can be undone for a week.
 - **A hole in their prep doesn't pull them out of what they're doing** ("4A", "still let me add a move as solon says the one
-  move rule"): a review says how often the position comes up and adds one move on the spot with a tap; the builder is
-  a quiet way there, not the next step. What needs more goes on a list with its own place in the day.
+  move rule"; then "instead of sucking me into builder"): where a game left their prep, whatever the rarity, the review
+  itself asks for the five-factor read, then a move, and adds it. No button to the builder there. What needs more goes on
+  a list with its own place in the day.
+- **Don't ask for what the app already knows** ("do we even need takeaways … we know already what types of mistakes were
+  made"): a game's takeaways and what to study fill themselves in from the mistakes; no box or tags to fill by hand.
 - **Work that never ends gets a day's share with an end** ("5A"): three openings to fix a day, picked once, one after
   another, then done and on with today. Finishing them doesn't bring in a fourth; the whole list stays where it was (Next gap).
 - **What their games say is said narrowly, and at the moment it's true** ("6A"): a review says "4th time in a month you hung

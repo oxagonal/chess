@@ -51,7 +51,7 @@ describe('your mistakes in a game', () => {
     const [m, ...more] = mistakesIn(game, replayOf(game));
     expect(more).toEqual([]);
     // (3.Nxe5 took something: a line of yours that lost, so it has no pattern.)
-    expect(m).toEqual({ ply: 4, how: 'miscalc' });
+    expect(m).toEqual({ ply: 4, how: 'miscalc', phase: 'middlegame' });
   });
   it('leaves out the other side, and time trouble', () => {
     expect(mistakesIn({ ...game, userColor: 'black' }, replayOf(game))).toEqual([]);
@@ -91,14 +91,14 @@ describe('4th time in a month', () => {
     } as unknown as StoredGame;
     const mistakes = mistakesIn(game, replayOf(game));
     expect(mistakes).toEqual([
-      { ply: 6, how: 'missed', pattern: 'missed:mate' },
-      { ply: 8, how: 'missed', pattern: 'missed:mate' },
+      { ply: 6, how: 'missed', pattern: 'missed:mate', phase: 'middlegame' },
+      { ply: 8, how: 'missed', pattern: 'missed:mate', phase: 'middlegame' },
     ]);
     expect(earlierHere(mistakes, 6)).toEqual([]);
     expect(earlierHere(mistakes, 8)).toEqual([6]);
     // (A mistake of another kind in between isn't the same one, nor is one without a pattern.)
-    expect(earlierHere([{ ply: 2, how: 'missed', pattern: 'missed:fork' }, { ply: 4, how: 'positional' }, ...mistakes], 8)).toEqual([6]);
-    expect(earlierHere([{ ply: 2, how: 'positional' }, { ply: 4, how: 'positional' }], 4)).toEqual([]);
+    expect(earlierHere([{ ply: 2, how: 'missed', phase: 'opening', pattern: 'missed:fork' }, { ply: 4, how: 'positional', phase: 'opening' }, ...mistakes], 8)).toEqual([6]);
+    expect(earlierHere([{ ply: 2, how: 'positional', phase: 'opening' }, { ply: 4, how: 'positional', phase: 'opening' }], 4)).toEqual([]);
     expect(againHere('missed:mate', [])).toBeUndefined();
     expect(againHere('missed:mate', [b('x', 1)])).toMatchObject({ nth: 2, over: 'game', says: 'you missed a mate' });
   });

@@ -4,9 +4,10 @@ import { db } from '../db/db';
 import { addGameCards } from '../services/tactics';
 import { isOpen } from '../lib/tacticCards';
 import { toComeBack } from '../lib/comeBack';
-import { updateSettings, useSettings } from '../db/settings';
-import { tagOptions, toggleTag } from '../lib/takeaways';
-import { momentLessons } from '../lib/threeWhys';
+import { PART_LABEL } from '../lib/lessonPart';
+import { mistakePart, mistakeSays } from '../lib/takeaways';
+import { isDone, momentLessons } from '../lib/threeWhys';
+import { mistakesOf } from '../services/mistakes';
 import { moveNumberPrefix } from '../lib/chess';
 import type { StoredGame } from '../lib/types';
 import { fmtDate } from './ui';
@@ -16,8 +17,8 @@ import { openedFromToday } from '../services/fromToday';
 import { endNext } from '../lib/endNext';
 
 /** "Done reviewing": the ✓ on the Games tab, and your crucial mistakes come back as puzzles. */
-export function markReviewed(game: StoredGame, takeaways?: string) {
-  void db.games.update(game.id, { ...(takeaways !== undefined ? { takeaways } : {}), reviewedAt: Date.now() });
+export function markReviewed(game: StoredGame) {
+  void db.games.update(game.id, { reviewedAt: Date.now() });
   // Your crucial mistakes come back as puzzles, to solve again cold (Nate Solon's spaced review).
   void addGameCards(game);
 }
@@ -34,11 +35,11 @@ function AfterReview({ game, className }: { game: StoredGame; className: string 
 }
 
 /**
- * The end of a review, wherever it's reached (the quick review, the last moment, the takeaways):
- * "Done reviewing", then one button on (AfterReview). `plain`: not the screen's green button (the takeaways'
- * copy, when the quick review beside it has the green one). `next: false`: the button on is shown beside it already.
+ * The end of a review, wherever it's reached (the quick review, the last moment): "Done reviewing", then one button on
+ * (AfterReview). `plain`: not the screen's green button (another step has it). `next: false`: the button on is shown
+ * beside it already.
  */
-export function DoneReviewing({ game, takeaways, plain = false, next = true }: { game: StoredGame; takeaways?: string; plain?: boolean; next?: boolean }) {
+export function DoneReviewing({ game, plain = false, next = true }: { game: StoredGame; plain?: boolean; next?: boolean }) {
   if (game.reviewedAt)
     return (
       <span className="done-next">
@@ -47,23 +48,20 @@ export function DoneReviewing({ game, takeaways, plain = false, next = true }: {
       </span>
     );
   return (
-    <button className={plain ? 'small' : 'primary small next-step'} title="Mark the review finished: a ✓ and the tags appear beside the game on the Games tab" onClick={() => markReviewed(game, takeaways)}>
+    <button className={plain ? 'small' : 'primary small next-step'} title="Mark the review finished: a ✓ beside the game on the Games tab, and its mistakes come back to solve again" onClick={() => markReviewed(game)}>
       ✓ Done reviewing
     </button>
   );
 }
 
 /**
- * The end of a game review: what you'll do next time from each moment (as you write them
- * there), your overall takeaways in your own words, what to work on (tags), and "Done reviewing" —
- * which puts a ✓ and the tags beside the game on the Games tab. Everything saves as you go (and syncs
- * with the game).
+ * What the game says to work on, filled in by itself: each mistake you've answered, with what it was and the part of
+ * your training it belongs to (lib/takeaways), and what you wrote to do next time. (Not before you've answered it: that
+ * would tell you what to look for.) A game's own note from before the app filled this in stays, to read or change.
  */
 export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: readonly string[]; onGo?: (ply: number) => void }) {
-  const lessons = momentLessons(game.thinking);
-  const settings = useSettings();
   const [text, setText] = useState(game.takeaways ?? '');
-  const [adding, setAdding] = useState('');
+  const [hadText] = useState(!!game.takeaways?.trim());
   const latest = useRef({ text, saved: game.takeaways ?? '' });
   latest.current = { text, saved: game.takeaways ?? '' };
 
@@ -81,86 +79,62 @@ export function TakeawaysPanel({ game, sans, onGo }: { game: StoredGame; sans?: 
     [game.id],
   );
 
-  const tags = game.workOn ?? [];
-  const options = tagOptions(settings.workOnTags, tags);
-  const setTags = (next: string[]) => void db.games.update(game.id, { workOn: next.length ? next : undefined });
-  const addTag = () => {
-    const t = adding.trim();
-    if (!t) return;
-    setAdding('');
-    if (!options.some((o) => o.toLowerCase() === t.toLowerCase())) void updateSettings({ workOnTags: [...settings.workOnTags, t] });
-    if (!tags.some((x) => x.toLowerCase() === t.toLowerCase())) setTags(toggleTag(tags, t, [...options, t]));
-  };
-
+  const next = new Map(momentLessons(game.thinking).map((l) => [l.ply, l.next]));
+  const answered = (ply: number) => !!game.reviewedAt || isDone(game.thinking?.[String(ply)]);
+  const told = new Map(mistakesOf(game).filter((m) => answered(m.ply) && !game.thinking?.[String(m.ply)]?.dropped).map((m) => [m.ply, m]));
+  const plies = [...new Set([...told.keys(), ...next.keys()])].sort((a, b) => a - b);
+  if (!plies.length && !hadText && !game.reviewedAt) return null;
   return (
     <div className="panel col takeaways" style={{ gap: 10 }}>
       <h3 style={{ margin: 0 }}>Takeaways</h3>
-      {lessons.length > 0 && (
+      {plies.length > 0 && (
         <ul className="lessons">
-          {lessons.map((l) => (
-            <li key={l.ply}>
-              {sans?.[l.ply] && (
-                <>
-                  <button className="linklike" onClick={() => onGo?.(l.ply)} title="Go to the moment (change it there)">
-                    {moveNumberPrefix(l.ply, true)}
-                    {sans[l.ply]}
-                  </button>
-                  {': '}
-                </>
-              )}
-              {l.next}
-            </li>
-          ))}
-        </ul>
-      )}
-      <textarea
-        className="takeaways-text"
-        rows={4}
-        placeholder={lessons.length ? 'Overall: what ties these together? What will you do differently?' : 'What did this game teach you? What will you do differently?'}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        onBlur={() => text !== (game.takeaways ?? '') && void db.games.update(game.id, { takeaways: text })}
-      />
-      <div>
-        <div className="anno-label">Work on</div>
-        <div className="row tag-row">
-          {options.map((t) => {
-            const on = tags.some((x) => x.toLowerCase() === t.toLowerCase());
+          {plies.map((ply) => {
+            const m = told.get(ply);
+            // ("Tactics: you allowed their tactic" says it twice.)
+            const part = m && [mistakePart(m)].find((p) => p !== 'tactics');
+            const says = m && mistakeSays(m);
             return (
-              <button key={t} className={`small tag-toggle ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => setTags(toggleTag(tags, t, options))}>
-                {t}
-              </button>
+              <li key={ply}>
+                {sans?.[ply] && (
+                  <button className="linklike" onClick={() => onGo?.(ply)} title="Go to the moment (change it there)">
+                    {moveNumberPrefix(ply, true)}
+                    {sans[ply]}
+                  </button>
+                )}{' '}
+                {part && <b>{PART_LABEL[part]}</b>}
+                {part && says && ': '}
+                {says ?? (!part && !next.has(ply) && <span className="muted">not told what it was</span>)}
+                {next.has(ply) && (
+                  <div className="muted">
+                    Next time: <span className="keep-case">{next.get(ply)}</span>
+                  </div>
+                )}
+              </li>
             );
           })}
-          <form
-            className="tag-add"
-            onSubmit={(e) => {
-              e.preventDefault();
-              addTag();
-            }}
-          >
-            <input value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="+ your own" aria-label="Add a tag" />
-          </form>
+        </ul>
+      )}
+      {hadText && (
+        <textarea
+          className="takeaways-text"
+          rows={3}
+          aria-label="Your note on the game"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => text !== (game.takeaways ?? '') && void db.games.update(game.id, { takeaways: text })}
+        />
+      )}
+      {game.reviewedAt && (
+        <div className="row">
+          <span className="badge good">✓ Reviewed {fmtDate(game.reviewedAt)}</span>
+          <span className="spacer" />
+          <button className="small ghost" onClick={() => void db.games.update(game.id, { reviewedAt: undefined })}>
+            Not done yet
+          </button>
+          <MistakeCards game={game} />
         </div>
-      </div>
-      <div className="row">
-        {game.reviewedAt ? (
-          <>
-            <span className="badge good">✓ Reviewed {fmtDate(game.reviewedAt)}</span>
-            <span className="spacer" />
-            <button className="small ghost" onClick={() => void db.games.update(game.id, { reviewedAt: undefined })}>
-              Not done yet
-            </button>
-            <MistakeCards game={game} />
-          </>
-        ) : (
-          <>
-            {/* (Plain: one green per screen, and the quick review's last step has it.) */}
-            <DoneReviewing game={game} takeaways={text} plain />
-            <span className="muted small">A ✓ and the tags then show beside the game on the Games tab.</span>
-          </>
-        )}
-      </div>
+      )}
     </div>
   );
 }

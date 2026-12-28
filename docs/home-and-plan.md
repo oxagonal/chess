@@ -177,9 +177,9 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   name and its parts carry the colors. Your games show how many of the picked ones you've reviewed (the goal
   is all of those, not every game), a link to the latest one that isn't, and a warning once more than one
   session's picks (3) are waiting. Under it, what your
-  reviews say: the *Work on* tags on the last 30 days' games, counted, and the study topic most of them point
-  to (opening prep and traps: openings; endgames; king safety, positional misunderstandings, converting and
-  defending: positional play), with a button to make it your study focus. *Looking back*:
+  games say to study: the last 30 days' mistakes, sorted by the app into tactics, openings, positional and endgames
+  (`src/lib/takeaways.ts`, counted once a day), and the topic of study most of them are in, with a button to make it
+  your study focus (from 5 mistakes; tactics isn't a topic of study, it's a third of its own). *Looking back*:
   the last 4, 8 or 12 weeks side by side — training time by third against your weekly hours, games, score and
   rating per speed, and your sessions checked against your stop rule: where it said stop, whether you kept
   playing, and how you scored in the games after "stop" against the ones before (weeks with nothing at all fold

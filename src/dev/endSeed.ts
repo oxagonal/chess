@@ -5,6 +5,7 @@
  */
 import { makeFen } from 'chessops/fen';
 import { db } from '../db/db';
+import { addLine, createRepertoire } from '../db/repertoire';
 import { loadScopeGraph } from '../db/scopes';
 import { updateSettings } from '../db/settings';
 import type { Color } from '../lib/chess';
@@ -422,6 +423,45 @@ export async function mateTwice(sealed?: 'sealed') {
   });
   if (sealed) sealMove({ gameId: id, ply: 8, uci: 'h5f7', san: 'Qxf7#' });
   return `games/${encodeURIComponent(id)}?ply=8`;
+}
+
+/**
+ * A made-up game that left your lines early (1.d4 d5 2.c4 e5, which the sample chapter has nothing against), open at
+ * your move there: 'theirs' answered well, 'mistake' answered badly (your better move comes first); 'tie' is an
+ * Vienna that neither of two chapters has, so adding your move asks which one.
+ */
+export async function leftPrep(kind: 'theirs' | 'mistake' | 'tie' = 'theirs') {
+  const g = (await db.games.get('lichess:fx-00002'))!;
+  const id = 'lichess:fx-left';
+  const bad = kind === 'mistake';
+  const tie = kind === 'tie';
+  const sans = tie ? 'e4 e5 Nc3 Bc5 Nf3 d6 Bc4 Nf6 d3 O-O O-O c6'.split(' ') : ['d4', 'd5', 'c4', 'e5', bad ? 'e4' : 'dxe5', 'd4', 'Nf3', 'Nc6', 'g3', 'Nge7', 'Bg2', 'Ng6'];
+  if (tie) {
+    await addLine((await createRepertoire('Vienna Game: Stanley Variation', 'white')).id, 'e4 e5 Nc3 Nf6 Bc4 Nxe4 Qh5'.split(' '));
+    await addLine((await createRepertoire('Vienna Game: Vienna Gambit', 'white')).id, 'e4 e5 Nc3 Nf6 f4 d5 fxe5'.split(' '));
+  }
+  const { ucis } = replayOf({ ...g, sans, review: undefined });
+  const after = bad ? -260 : 40;
+  await db.games.put({
+    ...g,
+    id,
+    sans,
+    userColor: 'white',
+    clocks: sans.map((_, i) => 180 - 4 * i),
+    reviewedAt: undefined,
+    thinking: undefined,
+    liveEvals: undefined,
+    bestLines: undefined,
+    review: {
+      ...g.review!,
+      complete: true,
+      evals: [...sans, ''].map((_, i) => ({ cp: i <= 4 ? 45 : after })),
+      best: [...sans, ''].map((_, i) => (i === 4 && !tie ? 'd4e5' : (ucis[i] ?? 'e1g1'))),
+      second: [...sans, ''].map(() => ({ cp: 0 })),
+      lines: [...sans, ''].map((_, i) => (i === 4 && !tie ? ['d4e5', 'd5d4', 'g1f3'] : ucis[i] ? [ucis[i]] : null)),
+    },
+  });
+  return `games/${encodeURIComponent(id)}`;
 }
 
 /** A player who allows more tactics than they miss: the next block's new puzzles lean to defensive ones. */

@@ -38,7 +38,7 @@ export function formatEval(e: MoveEval): string {
 }
 
 /** Better for White = higher (mates beyond any centipawn score). */
-export function evalScore(e: MoveEval): number {
+export function evalScore(e: Pick<MoveEval, 'cp' | 'mate'>): number {
   if (e.mate !== undefined) return e.mate > 0 ? 100000 - e.mate : -100000 - e.mate;
   return e.cp ?? 0;
 }
