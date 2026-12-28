@@ -40,7 +40,7 @@ import { MaterialBalance } from '../components/MaterialBalance';
 import { Board, type Arrow } from '../components/Board';
 import { choosePhoneTab, PhoneStudio } from '../components/PhoneStudio';
 import { EvalBar } from '../components/EvalBar';
-import { PositionButtons, PositionMenuItems } from '../components/PositionTools';
+import { PLAY_TITLE, PositionButtons, PositionMenuItems } from '../components/PositionTools';
 import { PANE_ICONS } from '../components/paneIcons';
 import { BoardControls, PaneButton, StepButtons, useBoardWidth } from '../components/BoardControls';
 import { ActionButton, BoardBar, SlimButtons, useBoardLayout, type BoardAction } from '../components/BoardButtons';
@@ -1466,6 +1466,11 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
     // The game's menu: when and where it was played, its links, and the position elsewhere.
     const gameMenu = (
       <>
+        {!pos.isEnd() && (
+          <button onClick={() => (window.location.hash = playHere)} title={PLAY_TITLE}>
+            Play it out
+          </button>
+        )}
         <button onClick={() => setFlipped(!flipped)}>Flip the board</button>
         {prepClosed && prepPly !== undefined && (
           <button
@@ -1499,7 +1504,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
             </button>
           </>
         )}
-        <PositionMenuItems pos={pos} ply={plyHere} orientation={orientation} play={playHere} />
+        <PositionMenuItems pos={pos} ply={plyHere} orientation={orientation} />
       </>
     );
     return (

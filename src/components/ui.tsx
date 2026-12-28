@@ -318,8 +318,11 @@ export function MoreMenu({ children, label = 'More actions', trigger = '⋯', tr
       const b = a.getBoundingClientRect();
       clipped = r.top < b.top - 1 || r.bottom > b.bottom + 1 || r.left < b.left - 1 || r.right > b.right + 1;
     }
-    if (!clipped || !ref.current) return;
+    if (!ref.current) return;
     const t = ref.current.getBoundingClientRect();
+    // Past the screen's foot (a phone's review, its ⋯ under a big board), and it fits over the button: it opens upward.
+    clipped ||= r.bottom > window.innerHeight - 8 && t.top - 6 - r.height >= 8;
+    if (!clipped) return;
     const room = t.bottom + 6 + r.height <= window.innerHeight - 8 || t.top - 6 - r.height < 8;
     const top = room ? t.bottom + 6 : t.top - 6 - r.height;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - r.width - 8));

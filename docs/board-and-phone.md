@@ -235,8 +235,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   Chess.com's (your side's on the left); when the material is even the row folds away with a quick slide, so
   there's no empty gap, and its room always comes from the tabs, never the board.
   The **game review** on a phone has the same move strip (the game's moves; in a line you tried, the game up to
-  it and then the line, in italics) and one slim button beside it, ⋯ (the game: when and where, its links, Flip
-  the board, *Play it out*, and the position in Lichess / Chessable / as a FEN); **‹** back to your games is at the top, at the
+  it and then the line, in italics) and one slim button beside it, ⋯ (*Play it out* first, then the game: when and where, its links, Flip
+  the board, and the position in Lichess / Chessable / as a FEN); **‹** back to your games is at the top, at the
   start of the opponent's bar. Its tabs look like the builder's (each with its icon and color): *Moves*, *Review*
   (the quick review, your takeaways, then the computer review: one place) and a third named for what the position
   calls for: *Explorer*, *Similar games* or *Tablebase* (see the tabs above). Its material stays beside the players' names. The top row is ‹, the chapter

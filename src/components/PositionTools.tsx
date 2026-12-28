@@ -98,19 +98,13 @@ export function PositionTools({ pos, ply, orientation }: { pos: Position; ply?: 
 
 /**
  * The same as menu items (the phone's ⋯ menus): Analyze on Lichess, and Copy FEN — which stays open
- * to say it copied. `play`: the position played out (pages/PlayOut), where the board has it.
+ * to say it copied.
  */
-export const PLAY_TITLE = 'Play on from this position, against Maia or Stockfish';
-export function PositionMenuItems({ pos, ply, orientation, chessable = true, play }: { pos: Position; ply?: number; orientation: Color; chessable?: boolean; play?: string }) {
+export function PositionMenuItems({ pos, ply, orientation, chessable = true }: { pos: Position; ply?: number; orientation: Color; chessable?: boolean }) {
   const fen = fullFen(pos, ply);
   const [copied, setCopied] = useState(false);
   return (
     <>
-      {play && !pos.isEnd() && (
-        <button onClick={() => (window.location.hash = play)} title={PLAY_TITLE}>
-          Play it out
-        </button>
-      )}
       <button onClick={() => window.open(lichessAnalysisUrl(fen, orientation), '_blank', 'noreferrer')}>Analyze on Lichess ↗</button>
       {chessable && <ChessableMenuItem pos={pos} ply={ply} />}
       <button
@@ -141,6 +135,9 @@ export function ChessableMenuItem({ pos, ply }: { pos: Position; ply?: number })
     </button>
   );
 }
+
+/** What *Play it out* does (the ▷ under the board, and the first thing in a phone's ⋯). */
+export const PLAY_TITLE = 'Play on from this position, against Maia or Stockfish';
 
 /**
  * Under a studio's board on a computer or iPad: Lichess's analysis board, Chessable's explorer (it copies the
