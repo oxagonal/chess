@@ -50,7 +50,7 @@ Downloading your games, and reviewing them.
   under the move in the scoresheet); the reason's tip is then one tap away
   as your *Next time I will…* (as a miss's reason is in puzzles, and a missed mistake's puzzle shows it). One
   line says how long you took over the move and what Stockfish preferred, and what the two moves are worth between
-  players like you: *At your level White scores about 52 of 100 after 16.Nd2, 30 after 16.Bc4* (a draw is half; always
+  players like you: *At your level White wins 52% after Nd2, 30% after Bc4* (a draw counts as half a win; always
   White's side, as evaluations are; the missed tactics say it too). It judges nothing: which moves are mistakes, and
   the 5-point rule, still go by Stockfish's evaluation alone, so old reviews and cards stay as they are. The curve
   (`src/lib/levelChance.ts`) is fitted for each rating on 68,229 rated blitz and rapid Lichess games, and read at the

@@ -47,7 +47,7 @@ export async function markFound(gameId: string, ply: number, found: boolean) {
 }
 
 export const LEVEL_TITLE =
-  "Points out of 100 games (a draw is half), from Lichess blitz and rapid games between players of about the two ratings in this game. It's what the evaluation is worth to people; which moves count as mistakes still goes by Stockfish's evaluation alone.";
+  "White's win chance (a draw counts as half a win), from Lichess blitz and rapid games between players of about the two ratings in this game. It's what the evaluation is worth to people; which moves count as mistakes still goes by Stockfish's evaluation alone.";
 
 type Field = 'note' | 'wrong' | 'works' | 'next';
 const FIELDS: Field[] = ['note', 'wrong', 'works', 'next'];
@@ -250,16 +250,13 @@ export function ThreeWhys({
   const no = moveNumberPrefix(m.ply, true);
   const level = game && settings.loaded && evals.current && (
     <div className="muted whys-level" title={LEVEL_TITLE}>
-      At your level White scores about{' '}
+      At your level White wins{' '}
       {better && evals.current.best && (
         <>
-          <b>{points(evals.current.best)}</b> of 100 after {no}
-          {better},{' '}
+          <b>{points(evals.current.best)}%</b> after {better},{' '}
         </>
       )}
-      <b>{points(evals.current.played)}</b>
-      {better && evals.current.best ? '' : ' of 100'} after {no}
-      {played}.
+      <b>{points(evals.current.played)}%</b> after {played}.
     </div>
   );
   const head = (

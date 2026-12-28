@@ -236,7 +236,7 @@ export function GameReviewPanel({
   const tactics = candidates.filter((t) => t.tactic === true || (t.tactic === undefined && !checking));
   const yourTactics = tactics.filter((t) => t.mover === userColor);
   const theirTactics = tactics.filter((t) => t.mover !== userColor);
-  // White's points out of 100 at your level (lib/levelChance), as beside the better move of a moment.
+  // White's win chance at your level, in percent (lib/levelChance), as beside the better move of a moment.
   const level = levelOf(game, useSettings());
   const points = (s?: Score | null) => (s ? Math.round(levelChance(s, level)) : undefined);
   const tacticRow = (t: MissedTactic) => <TacticRow key={t.ply} t={t} points={[points(shown?.evals[t.ply]), points(shown?.evals[t.ply + 1]), points(shown?.second?.[t.ply])]} san={sans[t.ply]} prev={sans[t.ply - 1]} pos={positions[t.ply]} yours={t.mover === userColor} active={cursor === t.ply} onJump={onJump} />;
@@ -337,7 +337,7 @@ function TacticRow({ t, points, san, prev, pos, yours, active, onJump }: { t: Mi
         <span className="small muted">
           {yours ? 'you' : 'they'} played <span className="keep-case">{san}</span> ·{' '}
           <span title={LEVEL_TITLE}>
-            at your level White scores {points[0]} of 100 with it{points[2] !== undefined ? ` (${points[2]} with the next best move)` : ''}, {points[1]} after <span className="keep-case">{san}</span>
+            at your level White wins {points[0]}% with it{points[2] !== undefined ? ` (${points[2]}% with the next best move)` : ''}, {points[1]}% after <span className="keep-case">{san}</span>
           </span>
         </span>
       </span>

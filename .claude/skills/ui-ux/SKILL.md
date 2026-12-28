@@ -105,8 +105,8 @@ their words if short) in the same commit as the change. A question they haven't 
   Evaluations shown side by side come from searches about as deep as each other.
 - **A threat is shown by passing** (`--`, as ChessBase writes it; `p` in a review): "so i can show the mate instead of
   making a random move in between". Only in lines tried in a game, never in the repertoire.
-- **What an evaluation is worth at their level is said, never judged by** ("at your level White scores 61 of 100", in
-  reviews, White's side, no download): the 5-point rule, old reviews and cards stay as they are.
+- **What an evaluation is worth at their level is said, never judged by** ("At your level White wins 61% after e4", one line
+  on a phone: "to save space just use win %"; in reviews, White's side, no download): the 5-point rule, old reviews and cards stay as they are.
 - **Words in a box are read from the move the box is about**: the idea of a sealed move from after that move, "Why is Rc2
   better?" from after Rc2, not from the game's own move.
 - **A move tried once isn't their prep** ("e4 is not my prep. i was tilted and decided to play this gambit"): what's said
