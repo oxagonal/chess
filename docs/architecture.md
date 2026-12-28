@@ -423,7 +423,8 @@ Run it with nothing else going, one size at a time (`--sizes phone`) for numbers
 and `again` has the last word: it says how many times it could press each one, and one press right after a start is slower
 than the rest (the "In games" link on Openings: 88 ms, then 56). In December 2026 it opened every page in under 100 ms and
 pressed 1,208 of 1,320 buttons (the rest need a state it doesn't get back to): ten took 100 ms or more in the screening,
-none in a quiet run, and half take 16 or less. The stand-ins make up the network's answers on the page's own thread, so
+none in a quiet run, and half take 16 or less. (The same on December 28: 849 pressed, four at 104 to 112 in the screening,
+80 at most alone.) The stand-ins make up the network's answers on the page's own thread, so
 "done" is later here than on the site.
 What still moves after that is numbers arriving from the network, the engine, and animations. Two things were slow.
 Opening Games, 100 times each: 93 ms instead of 528 on a computer, 79 instead of 498 on a phone. And the first tap on the

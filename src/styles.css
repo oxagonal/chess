@@ -2462,7 +2462,7 @@ a.strip-btn:hover { text-decoration: none; }
   .ps-tab > .points-line { margin-bottom: 8px; }
   .ps-tab > .position-tools { padding: 4px 0 6px; }
   /* The tab already says what it is. */
-  .ps-tab > .explorer > h3, .ps-tab > .review-panel > .row:first-child > h3, .ps-tab > .takeaways > h3 { display: none; }
+  .ps-tab > .explorer > h3, .ps-tab > .review-panel > .row:first-child > h3 { display: none; }
   /* Tables fit the phone: the result bar takes what's left (its numbers go when it's narrow). */
   .ps-tab .table-wrap { margin: 0 -8px; padding: 0 4px; }
   .phone-studio .explorer td.result, .phone-studio .explorer th.result { width: 100%; }

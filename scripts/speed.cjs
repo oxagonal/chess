@@ -7,7 +7,7 @@
  *   node scripts/speed.cjs pages  [--sizes phone,computer] [--runs 5] [--only <regex>]      (each view opened)
  *   node scripts/speed.cjs clicks [--sizes …] [--only <regex of views>] [--part 1/3] [--json <file>] [--shots <dir>] (each button pressed once; shots: of a view that didn't open)
  *   node scripts/speed.cjs rest   --json <file> [--part 1/3] [--out <file>]               (what clicks couldn't press, from a fresh profile)
- *   node scripts/speed.cjs again  --json <file> [--over 100] [--runs 20] [--why]            (the slow ones, many times; --why: what changed when)
+ *   node scripts/speed.cjs again  --json <file> [--over 100] [--done] [--runs 20] [--why]   (the ones slow to answer, many times; --done: also those slow to finish, hundreds; --why: what changed when)
  *
  * Two times each, in ms from the press: `answers`, to the first frame painted after it (the browser's own Event
  * Timing: what INP measures), and `done`, to the last change of the page it brings (then 250 ms of quiet; clocks and
@@ -280,7 +280,7 @@ const LAST = /delete|remove|reset|erase|clear|sign out|drop|start over|disconnec
   }
   if (cmd === 'again') {
     const runs = Number(opt('runs', 20));
-    const slow = opt('json').split(',').flatMap((f) => JSON.parse(fs.readFileSync(f, 'utf8'))).filter((r) => Math.max(r.answers ?? 0, r.done ?? 0) > over && sizes.includes(r.size) && (!only || only.test(`${r.view}: ${r.text}`)));
+    const slow = opt('json').split(',').flatMap((f) => JSON.parse(fs.readFileSync(f, 'utf8'))).filter((r) => Math.max(r.answers ?? 0, args.includes('--done') ? (r.done ?? 0) : 0) > over && sizes.includes(r.size) && (!only || only.test(`${r.view}: ${r.text}`)));
     await Promise.all(sizes.map(async (size) => {
       let on = '';
       const { page, stop } = await start(size, () => on);
