@@ -183,9 +183,12 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Don't open what the owner will close.** If they close something every visit, it shouldn't open by itself.
 - **Remember the last choice** (a tab, a source, a filter) instead of resetting to a default each visit.
 - **A way back on every screen**, and no dead ends: an empty state says what to do and has the one green button.
+- **Stockfish is at the top on every board** ("ppl always know where to look for the same info", asked for twice: a puzzle's was moved into the
+  sheet to keep the board still, and they wanted it back). Its box is there from the start with its lines hidden
+  ("Hidden while you solve"), so nothing moves when they come.
 - **Nothing jumps while they read or tap**: no board that drops or shrinks at the verdict, no button that moves
   under the finger. On a phone the exercise board takes the space that's left, so anything that appears above or
-  below it moves and shrinks it: keep its room from the start or put it in the sheet. At a puzzle's Check nothing moves at all.
+  below it moves and shrinks it: keep its room from the start (Stockfish) or put it in the sheet (the rest). At a puzzle's Check nothing moves at all.
 - **A key for what's pressed often** (keys live in `src/lib/boardKeys.ts`, listed by `?` in `src/components/KeysHelp.tsx`).
 - **Act first, explain behind ⓘ.** A screen that needs a paragraph before the first tap is the wrong screen.
 - **Ask the usage counter before assuming** (Settings → Data → What you use; `src/services/buttonUsage.ts`). Know
@@ -217,8 +220,8 @@ node scripts/alignment.cjs http://localhost:<port>                     # rows, l
 
 - **Two greens for one step** (the strip's ✓ and "Check my line" on a phone puzzle): pick the one next step; the
   other goes plain.
-- **The board dropped 51px and shrank at the verdict** (Stockfish's line appeared above it): keep the room, or show
-  it in the feedback sheet.
+- **The board dropped 51px and shrank at the verdict** (Stockfish's line appeared above it): keep the room
+  from the start.
 - **A 0.5px font change re-wrapped a nearly full line** (Win back's prompt gained a line on a phone): check both sizes
   after any size change.
 - **A container's padding moved every child** (the builder's Explorer tabs grew when a panel's padding changed):

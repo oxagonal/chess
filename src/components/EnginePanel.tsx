@@ -85,6 +85,7 @@ export function EnginePanel({
   top: atTop = false,
   orientation = 'white',
   hidden,
+  asleep = false,
   path,
 }: {
   fenKey: string;
@@ -100,12 +101,15 @@ export function EnginePanel({
   orientation?: Color;
   /** The lines are kept out of sight, saying why (while you look for a move yourself); the box keeps its size. */
   hidden?: string;
+  /** With `hidden`: nothing is searched meanwhile either (a puzzle, whose own checks need Stockfish). */
+  asleep?: boolean;
 }) {
   const settings = useSettings();
   const k = KEYS[useMediaQuery(PHONE_QUERY) ? 'phone' : 'computer'];
   const enabled = settings[k.enabled];
   const depth = settings[k.depth];
   const on = settings.loaded && enabled;
+  const searching = on && !asleep;
   const lineCount = Math.min(5, Math.max(1, settings[k.lines]));
   // What Stockfish found, and in which position: after a move the box has the new position's lines, kept from before,
   // or is empty until they come — never, for a frame, the last position's lines against the new board.
@@ -113,8 +117,8 @@ export function EnginePanel({
   // When the position last changed: stepping quickly through a line waits a moment before each search.
   const changedAt = useRef(-Infinity);
   const before = useMemo(
-    () => (on && performance.now() - changedAt.current >= STEPPING_MS ? keptAnalysis(fenKey, depth, lineCount) : undefined),
-    [fenKey, on, depth, lineCount],
+    () => (searching && performance.now() - changedAt.current >= STEPPING_MS ? keptAnalysis(fenKey, depth, lineCount) : undefined),
+    [fenKey, searching, depth, lineCount],
   );
   const shown = found?.key === fenKey ? found : before;
   const lines = shown?.lines ?? [];
@@ -136,7 +140,7 @@ export function EnginePanel({
       const kept = keptAnalysis(fenKey, depth, lineCount);
       setFound(kept && { key: fenKey, ...kept });
     };
-    if (!on) {
+    if (!searching) {
       setFound(undefined);
       return;
     }
@@ -160,7 +164,7 @@ export function EnginePanel({
       clearTimeout(t);
       stop?.();
     };
-  }, [fenKey, on, depth, lineCount]);
+  }, [fenKey, searching, depth, lineCount]);
 
   /** Mouse over a move: its position on the page's board, or a small one under it (above it, near the bottom of the window). */
   const hover = (e: ReactPointerEvent<HTMLElement>, step: { uci: string; pos: Position }) => {

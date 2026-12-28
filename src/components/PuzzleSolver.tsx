@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useBoardScale } from './BoardGrip';
 import { Board, type Arrow, type SquareLabel } from './Board';
 import { EnginePanel } from './EnginePanel';
@@ -1533,13 +1533,29 @@ export function PuzzleSolver({
         <b>{onlyHere.san}</b> was the only move: {formatEvalShort(onlyHere.best)}, and the next best {formatEvalShort(onlyHere.second)}.
       </div>
     ));
-  // Stockfish, where nothing has to move for it: on a phone in the sheet, right under how it went; on a computer under
-  // the sheet. (Above the board, or above the moves, it pushed everything under it down at the verdict.) The only move
-  // it asks for goes in its place.
-  const engineShown = phase === 'done' && !asking && !more;
-  const engineEl = engineShown && (
-    <EnginePanel top={phone} fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} />
+  // Stockfish at the top, where every board has it (a phone: above the board; a computer: first in the column beside
+  // it). Its box is there from the start, its lines hidden while there's something to find, so nothing moves for them
+  // at the verdict.
+  const engineHidden = asking ? 'Hidden while you find the only move' : relearning ? 'Hidden while you replay it' : phase !== 'done' || more ? 'Hidden while you solve' : undefined;
+  const engineEl = (
+    <EnginePanel top={phone} fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} hidden={engineHidden} asleep={!!engineHidden} />
   );
+  // On a phone its height comes out of the board's allowance (styles.css, .pp-board). Not its ⚙'s row: while that's
+  // open the sheet under the board gives up the room.
+  const engineRow = useRef<HTMLDivElement>(null);
+  const [engineH, setEngineH] = useState(0);
+  useLayoutEffect(() => {
+    const el = engineRow.current;
+    if (!el) return;
+    const measure = () => {
+      const passing = el.querySelector('[data-passing]');
+      setEngineH(Math.ceil(el.getBoundingClientRect().height - (passing ? passing.getBoundingClientRect().height + 2 : 0)));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [phone]);
   const stripBeside = useStripBeside(phoneBox, boardSize.boardRef);
   // The whole how-to, on a computer's first puzzle: under the buttons, so they're where they'll be after the verdict.
   const howToBelow = !phone && mode === 'write' && phase === 'solve' && !told && linesDone.current < WRITE_HOW_TO_UNTIL && (
@@ -1615,7 +1631,11 @@ export function PuzzleSolver({
       </div>
     );
     return (
-      <div className={`puzzle-phone bb-${layout}`} ref={phoneBox}>
+      <div className={`puzzle-phone bb-${layout}`} ref={phoneBox} style={{ '--pp-engine': `${engineH}px` } as CSSProperties}>
+        {/* (Its slim rows, without a bar of its own: each line has its evaluation.) */}
+        <div className="pp-engine" ref={engineRow}>
+          <SideEvalBar.Provider value>{engineEl}</SideEvalBar.Provider>
+        </div>
         <div className={`tp-board-row ${beside ? (settings.thumbRight ? 'right' : 'left') : ''}`}>
           {beside && wide && compact && <div className="tp-far-buttons">{extras}{mains}</div>}
           <div className="pp-board" ref={boardSize.boardRef} style={{ '--board-scale': boardSize.scale } as CSSProperties}>
@@ -1646,7 +1666,7 @@ export function PuzzleSolver({
             line, then Next or Replay) is at its foot, full width under your thumb, as well as the small icon by the strip. */}
         <FeedbackSheet
           kind={feedback?.kind}
-          // (Once it's over, room for how it went and Stockfish.)
+          // (Once it's over, room for how it went.)
           kicker={!writingLine && phase !== 'done' && kicker}
           say={writingLine ? undefined : (feedback?.text ?? '…')}
           bodyClass="pp-info"
@@ -1655,12 +1675,6 @@ export function PuzzleSolver({
         >
           {error && <div className="error small">{error}</div>}
           {onlyEl}
-          {/* (Its slim rows, without a bar of its own: each line has its evaluation, and the sheet is small.) */}
-          {engineEl && (
-            <div className="pp-engine">
-              <SideEvalBar.Provider value>{engineEl}</SideEvalBar.Provider>
-            </div>
-          )}
           {/* (Replaying the solution: room for what to do; why you missed it comes back after.) */}
           {!relearning && missReview}
           <div className="pp-tree">{treeEl}</div>
@@ -1684,8 +1698,7 @@ export function PuzzleSolver({
     );
   }
 
-  // A computer: the board as big as the window allows, the column right beside it: the clock, Stockfish once it's
-  // over, the moves with the studio's move buttons under them (then the puzzle's position), and the frame's
+  // A computer: the board as big as the window allows, the column right beside it: the clock, Stockfish, the moves with the studio's move buttons under them (then the puzzle's position), and the frame's
   // feedback sheet right under those.
   return (
     <div className="board-layout puzzle-layout ex-layout" ref={exerciseBoard}>
@@ -1697,6 +1710,7 @@ export function PuzzleSolver({
       <div className="col puzzle-side frame-side" style={{ gap: 10 }}>
         {/* (As tall as the player's strip above the board, clock or not: the first box starts where the board does.) */}
         <div className="puzzle-side-top">{clockEl}</div>
+        {engineEl}
         <div className="panel col puzzle-tree" style={{ gap: 8 }}>
           {treeEl}
           {writeTools}
@@ -1766,9 +1780,7 @@ export function PuzzleSolver({
         >
           {error && <div className="error small">{error}</div>}
         </FeedbackSheet>
-        {/* Stockfish once it's over, under all that: nothing above it moves for it. */}
         {onlyEl}
-        {engineEl}
       </div>
     </div>
   );

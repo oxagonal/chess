@@ -170,6 +170,7 @@ function views(s) {
     // (The exercise bar's ⋯: the day's parts, End early, the settings, in a sheet over the board.)
     { name: 'Solve again: ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-quit' },
     { name: 'Tactics: new Lichess puzzles', go: 'puzzles?go=new', expect: '.cg-wrap' },
+    { name: 'Tactics: a puzzle checked, Stockfish in its box', play: 'h5f7', click: '.fs-main button', expect: '.fs-sheet button:has-text("Next puzzle")' },
     { name: 'Tactics: a puzzle, ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-day' },
     { name: 'Games: where your points went, the middlegame by kind of slip', go: 'games', click: '.points-fold > summary', expect: '.wb-kinds .wb-focus a.btn' },
     { name: 'Games: Review a game', go: 'games', expect: '.games-paths a.btn' },

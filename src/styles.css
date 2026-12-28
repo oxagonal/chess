@@ -972,8 +972,11 @@ button.chip:hover:not(:disabled) { background: var(--gray-40); }
   .pz-mode { padding: var(--sp-12) var(--sp-16); }
 }
 .puzzle-phone { --pp-reserve: 262px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6); container-type: size; }
-/* (Nothing here gives up room at the verdict: Stockfish comes up in the sheet, under how it went.) */
-.pp-board { flex: none; align-self: center; width: min(100cqw, calc(min(100cqw, max(160px, 100cqh - var(--pp-reserve))) * var(--board-scale, 1))); display: flex; flex-direction: column; gap: var(--sp-4); }
+/* (Nothing here gives up room at the verdict: Stockfish's box, above the board, is there from the start.) */
+.pp-board { flex: none; align-self: center; width: min(100cqw, calc(min(100cqw, max(160px, 100cqh - var(--pp-reserve) - var(--pp-engine, 0px))) * var(--board-scale, 1))); display: flex; flex-direction: column; gap: var(--sp-4); }
+/* A puzzle's board, once Stockfish's box leaves it narrower than the screen: the move strip then stands beside it, not
+   under it (MoveStrip.tsx, 62px and the gap), so it takes the strip's height back, up to where the strip still fits. */
+.puzzle-phone > .tp-board-row > .pp-board { --pp-fit: max(160px, 100cqh - var(--pp-reserve) - var(--pp-engine, 0px)); width: min(100cqw, calc(max(min(100cqw, var(--pp-fit)), min(100cqw - 70px, var(--pp-fit) + 46px)) * var(--board-scale, 1))); }
 .pp-engine { flex: none; }
 .pp-board > .player-strip { min-height: 26px; padding-top: var(--sp-2); padding-bottom: var(--sp-2); font-size: var(--fs-13); }
 .pp-info { flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--sp-6); }

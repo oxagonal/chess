@@ -49,8 +49,8 @@ Puzzles, and the mistakes from your games as puzzles.
   reply" in two clicks). If Lichess's line goes another way, it's played to that reply and you answer it on
   the board: find the rest and it's a soft pass (✓~), a wrong move a miss. Move-by-move solving instead is
   "Write the line first" turned off in Tactics' settings or ⚙ on the puzzle's bar (Write first is the default). Afterwards the puzzle is a small study: the game from move 1 with the players'
-  names, titles and ratings, Stockfish (at the top, where every board has it: on a phone the studio's row above
-  the board with its bar upright on the board's left, as in the builder; on a computer the top of the column beside it), any move you like. After a miss: one tap for why (didn't see the
+  names, titles and ratings, Stockfish (at the top, where every board has it: on a phone the row above
+  the board; on a computer the top of the column beside it), any move you like. After a miss: one tap for why (didn't see the
   move · missed their defense · miscalculated · didn't calculate far enough · misjudged the end · rushed), then you replay the solution
   yourself — your moves, their replies played for you, a hint arrow when you go wrong — before the next
   puzzle; doing it sticks better than watching it. The missed puzzle then comes back the next day to solve again cold,
@@ -193,9 +193,13 @@ Puzzles, and the mistakes from your games as puzzles.
   shows the solution first, then why you missed it (six choices, two rows); the end of a block or a run
   is [the end of every session](home-and-plan.md), its buttons at the bottom too. **Nothing moves at Check**: the board
   keeps its place and size, *Next puzzle* or *Replay the solution* is where Check was, and the rest comes in around
-  them. On a phone the sheet has how it went, Stockfish's lines, why you missed it and your line, in that order (Take back and
-  Solution stay by the strip, grayed out); on a computer the reasons and your notes are under the buttons, and Stockfish
-  under the sheet. Your games' mistakes work the same way.
+  them. **Stockfish's box is at the top from the start** (a phone: above the board; a computer: first in the column beside
+  it), as in the builder and a game's review: it says *Hidden while you solve*, searches nothing, and its lines come up in it once the
+  puzzle is over (not while you replay the solution or look for an only move). On a phone its room comes out of the board's: with 2 lines
+  the board stays nearly as wide as the screen, with 5 it's about 300 px with the move strip beside it (⚙ on the box sets how many; drag
+  the grip for a bigger board). The sheet under it has how it went, why you missed it and your line (Take back and
+  Solution stay by the strip, grayed out); on a computer the reasons and your notes are under the buttons. Your games' mistakes work
+  the same way.
 
 With **Hide ratings** on (Settings → Training → Ratings, the default), puzzles' ratings, your Lichess puzzle rating and its
 changes aren't shown; puzzles are still picked and counted the same way.
