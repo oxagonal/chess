@@ -3224,7 +3224,7 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
   .today-card { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-12); padding: var(--sp-16); }
   /* The day's next step stays in view, just over the tab bar, while the parts scroll by under it (as at a session's
      end); past the parts it's in its own place. Its second line, "or tap a part…", waits behind the tab bar meanwhile. */
-  .today-go-box { position: sticky; bottom: calc(40px + var(--safe-bottom)); z-index: 5; margin: -8px -12px 0; padding: var(--sp-8) var(--sp-12) 0; background: var(--bg); }
+  .today-go-box { position: sticky; bottom: calc(40px + var(--safe-bottom)); z-index: 5; margin-top: -8px; padding-top: var(--sp-8); background: var(--bg); }
   .today-card > .today-time-pick { order: 1; }
   .today-card .today-head h1 { font-size: var(--fs-24); }
   .today-rows { grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }

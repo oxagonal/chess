@@ -10,7 +10,7 @@
  * at) keeps its green: it isn't a button for the next step.
  */
 const { chromium, devices } = require('playwright');
-const { ROUTES, views, openEnd, playMove } = require('./phone-overflow.cjs');
+const { ROUTES, views, showView } = require('./phone-overflow.cjs');
 const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173';
 const { ALL, SHOTS } = process.env;
 const ONLY = process.env.ONLY && new RegExp(process.env.ONLY, 'i');
@@ -83,18 +83,7 @@ async function run(br, size, part) {
   let bad = 0;
   for (const v of list) {
     try {
-      if (v.end) await openEnd(page, base, v.end);
-      if (v.go !== undefined) {
-        await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
-        await page.waitForTimeout(v.wait ?? 900);
-      }
-      if (v.tab !== undefined) await (typeof v.tab === 'number' ? page.locator('.ps-tabs [role=tab]').nth(v.tab - 1) : page.locator('.ps-tabs [role=tab]', { hasText: v.tab }).first()).click({ timeout: 4000 });
-      if (v.play) await playMove(page, v.play);
-      for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 4000 });
-      if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 4000 });
-      if (v.key) await page.keyboard.press(v.key);
-      if (v.expect) await page.locator(v.expect).first().waitFor({ state: 'attached', timeout: 12000 });
-      await page.waitForTimeout(600);
+      await showView(page, base, v, { then: 600 });
     } catch (e) {
       bad++;
       lines.push(`${size} · ${v.name}: NOT CHECKED: ${e.message.split('\n')[0]}`);

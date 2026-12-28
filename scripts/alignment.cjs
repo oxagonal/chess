@@ -13,7 +13,7 @@
  * The page's own font matters to the last pixel, so Google Fonts is let through; everything else is off the network.
  */
 const { chromium, devices } = require('playwright');
-const { ROUTES, views, openEnd, playMove } = require('./phone-overflow.cjs');
+const { ROUTES, views, showView } = require('./phone-overflow.cjs');
 const { more } = require('./one-green.cjs');
 const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173';
 const { SHOTS } = process.env;
@@ -163,18 +163,7 @@ async function run(br, size, part) {
   const res = [];
   for (const v of parts[part].filter((v) => !ONLY || ONLY.test(v.name))) {
     try {
-      if (v.end) await openEnd(page, base, v.end);
-      if (v.go !== undefined) {
-        await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
-        await page.waitForTimeout(v.wait ?? 900);
-      }
-      if (v.tab !== undefined) await (typeof v.tab === 'number' ? page.locator('.ps-tabs [role=tab]').nth(v.tab - 1) : page.locator('.ps-tabs [role=tab]', { hasText: v.tab }).first()).click({ timeout: 4000 });
-      if (v.play) await playMove(page, v.play);
-      for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 4000 });
-      if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 4000 });
-      if (v.key) await page.keyboard.press(v.key);
-      if (v.expect) await page.locator(v.expect).first().waitFor({ state: 'attached', timeout: 12000 });
-      await page.waitForTimeout(500);
+      await showView(page, base, v);
     } catch (e) {
       res.push({ size, view: v.name, failed: e.message.split('\n')[0] });
       continue;

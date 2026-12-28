@@ -13,7 +13,7 @@
  * room up to its neighbor, a link inside a sentence, and the ones in KNOWN, each with its reason.
  */
 const { chromium, devices } = require('playwright');
-const { ROUTES, views, openEnd, playMove } = require('./phone-overflow.cjs');
+const { ROUTES, views, showView } = require('./phone-overflow.cjs');
 const { more } = require('./one-green.cjs');
 const base = (process.argv[2] || 'http://localhost:5173').replace(/\/$/, '');
 const ONLY = process.env.ONLY && new RegExp(process.env.ONLY, 'i');
@@ -131,18 +131,7 @@ async function run(br, part) {
   const res = [];
   for (const v of parts[part].filter((v) => !ONLY || ONLY.test(v.name))) {
     try {
-      if (v.end) await openEnd(page, base, v.end);
-      if (v.go !== undefined) {
-        await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
-        await page.waitForTimeout(v.wait ?? 900);
-      }
-      if (v.tab !== undefined) await (typeof v.tab === 'number' ? page.locator('.ps-tabs [role=tab]').nth(v.tab - 1) : page.locator('.ps-tabs [role=tab]', { hasText: v.tab }).first()).click({ timeout: 4000 });
-      if (v.play) await playMove(page, v.play);
-      for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 4000 });
-      if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 4000 });
-      if (v.key) await page.keyboard.press(v.key);
-      if (v.expect) await page.locator(v.expect).first().waitFor({ state: 'attached', timeout: 12000 });
-      await page.waitForTimeout(500);
+      await showView(page, base, v);
     } catch (e) {
       res.push({ view: v.name, failed: e.message.split('\n')[0] });
       continue;

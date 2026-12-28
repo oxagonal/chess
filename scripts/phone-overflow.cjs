@@ -270,7 +270,7 @@ async function playMove(page, uci) {
   for (const { x, y } of at) await page.mouse.click(x, y);
   await page.waitForTimeout(900);
 }
-module.exports = { ROUTES, views, openEnd, playMove };
+module.exports = { ROUTES, views, openEnd, playMove, showView };
 
 /** While typing: the box and the board both on the part of the screen above the keyboard, one under the other. */
 function typingOff() {
@@ -281,6 +281,34 @@ function typingOff() {
   if (board.bottom > seen + 1) return `the board ends at ${Math.round(board.bottom)}px, under the keyboard (${seen}px)`;
   return board.width < seen * 0.4 ? `the board is only ${Math.round(board.width)}px` : '';
 }
+
+/**
+ * Put the app on a view (from `views()`, or a check's own): open it, then do its clicks. A slow start (other checks running)
+ * is tried once more from the top; a view that goes on from the one before it can't be. All four browser checks use it.
+ */
+async function showView(page, base, v, { wait = 900, then = 500 } = {}) {
+  for (let again = !!v.end || v.go !== undefined; ; again = false) {
+    try {
+      if (v.end) await openEnd(page, base, v.end);
+      if (v.go !== undefined) {
+        await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
+        await page.waitForTimeout(v.wait ?? wait);
+      }
+      if (v.tab !== undefined) await tabOf(page, v).click({ timeout: 5000 });
+      if (v.play) await playMove(page, v.play);
+      for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 5000 });
+      if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 5000 });
+      if (v.key) await page.keyboard.press(v.key);
+      if (v.expect) await page.locator(v.expect).first().waitFor({ state: 'attached', timeout: 12000 });
+      return await page.waitForTimeout(then);
+    } catch (e) {
+      if (!again) throw e;
+      await page.evaluate(() => (window.location.hash = '#/settings'));
+      await page.waitForTimeout(1500);
+    }
+  }
+}
+const tabOf = (page, v) => (typeof v.tab === 'number' ? page.locator('.ps-tabs [role=tab]').nth(v.tab - 1) : page.locator('.ps-tabs [role=tab]', { hasText: v.tab }).first());
 
 /** A phone of its own with the sample profile, going through `pick(seeded)`; what it found, a line each. */
 async function visit(br, n, pick) {
@@ -315,25 +343,11 @@ async function visit(br, n, pick) {
   for (const v of list) {
     let problem = '';
     try {
-      if (v.end) await openEnd(page, base, v.end);
-      if (v.go !== undefined) {
-        await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
-        await page.waitForTimeout(v.page ? 2500 : 1500);
+      await showView(page, base, v, { wait: v.page ? 2500 : 1500, then: v.page ? 0 : 800 });
+      if (v.label) {
+        const label = (await tabOf(page, v).innerText()).trim();
+        if (!label.includes(v.label)) problem = `its tab says "${label}", not "${v.label}"`;
       }
-      if (v.tab !== undefined) {
-        const tab = typeof v.tab === 'number' ? page.locator('.ps-tabs [role=tab]').nth(v.tab - 1) : page.locator('.ps-tabs [role=tab]', { hasText: v.tab }).first();
-        await tab.click({ timeout: 5000 });
-        if (v.label) {
-          const label = (await tab.innerText()).trim();
-          if (!label.includes(v.label)) problem = `its tab says "${label}", not "${v.label}"`;
-        }
-      }
-      if (v.play) await playMove(page, v.play);
-      for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 5000 });
-      if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 5000 });
-      if (v.key) await page.keyboard.press(v.key);
-      if (v.expect) await page.locator(v.expect).first().waitFor({ state: 'attached', timeout: 10000 });
-      if (!v.page) await page.waitForTimeout(800);
       if (v.typing) problem ||= await page.evaluate(typingOff);
     } catch (e) {
       problem ||= `didn't show (${e.message.split('\n')[0]})`;
