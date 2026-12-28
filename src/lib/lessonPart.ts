@@ -3,8 +3,9 @@
  * app with the rules your games' mistakes are sorted by, and yours to change:
  *   - the phase, as Lichess divides a game (lib/divider): few pieces left is Endgames, not out of the opening yet is
  *     Openings;
- *   - in the middlegame, lib/slipKinds' rules, asked as if the second-best move had been played: a win missed, or one
- *     that gives something away, is Tactics; several moves about as good and nothing won is Positional;
+ *   - in the middlegame, lib/slipKinds' rules, asked as if the second-best move had been played: where that would have
+ *     missed or allowed something it's Tactics, and so is a win of material; several moves about as good and nothing
+ *     won is Positional;
  *   - a win by force counts as Tactics in the opening too (a trap, a piece left hanging), and a forced mate anywhere.
  * Pure.
  */
@@ -39,8 +40,12 @@ function tactical(pos: Position, lines: readonly Line[]): { yes: boolean; wins: 
   const you = pos.turn;
   const [best, second] = lines;
   const base = pointsFor(pos, you);
-  const wins = (settle(pos, best.moves, you)?.material ?? base) - base >= LINE_GAIN;
-  if (!second?.moves[0]) return { yes: wins, wins };
+  const gain = (l: Line | undefined) => (l ? (settle(pos, l.moves, you)?.material ?? base) - base : 0);
+  // (Two moves that both get a piece back and leave you level: in the middle of a trade, not a win.)
+  const back = gain(second) >= LINE_GAIN && base + gain(best) < LINE_GAIN;
+  const wins = gain(best) >= LINE_GAIN && !back;
+  // The mistakes' rules are for a move that cost something: with another move about as good, only a win makes it a tactic.
+  if (!second?.moves[0] || winFor(best.eval, you) - winFor(second.eval, you) < ONLY_MOVE_GAP) return { yes: wins, wins };
   const { how } = tellSlipWhy({
     before: pos,
     played: second.moves[0],
@@ -52,9 +57,7 @@ function tactical(pos: Position, lines: readonly Line[]): { yes: boolean; wins: 
     second: second.eval,
     replyLine: second.moves.slice(1),
   });
-  if (how === 'positional') return { yes: false, wins };
-  if (how === 'unclear' || how === 'untold') return { yes: wins || winFor(best.eval, you) - winFor(second.eval, you) >= ONLY_MOVE_GAP, wins };
-  return { yes: true, wins };
+  return { yes: how !== 'positional', wins };
 }
 
 /** A mate the side to move has within reach. */
