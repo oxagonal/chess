@@ -328,10 +328,15 @@ export function MoreMenu({ children, label = 'More actions', trigger = '⋯', tr
     const left = Math.max(8, Math.min(r.left, window.innerWidth - r.width - 8));
     Object.assign(el.style, { position: 'fixed', top: `${top}px`, bottom: 'auto', left: `${left}px`, right: 'auto' });
     const close = () => setOpen(false);
-    window.addEventListener('scroll', close, true);
+    // (Only once the button has moved: a scroll that was over as it opened, or another pane's, leaves it.)
+    const scrolled = () => {
+      const now = ref.current?.getBoundingClientRect();
+      if (!now || Math.abs(now.top - t.top) > 1 || Math.abs(now.left - t.left) > 1) close();
+    };
+    window.addEventListener('scroll', scrolled, true);
     window.addEventListener('resize', close);
     return () => {
-      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('scroll', scrolled, true);
       window.removeEventListener('resize', close);
     };
   }, [open]);

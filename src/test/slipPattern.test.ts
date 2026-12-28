@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { posFromFen } from '../lib/chess';
-import { againAt, countKinds, leanCount, leanOf, leanSays, leansNext, mistakesIn, motifOf, ordinal, type Before } from '../lib/slipPattern';
+import { againAt, againHere, countKinds, earlierHere, leanCount, leanOf, leanSays, leansNext, mistakesIn, motifOf, ordinal, type Before } from '../lib/slipPattern';
 import { momentFrom, momentPath } from '../lib/momentLink';
 import { replayOf } from '../lib/winback';
 import type { StoredGame } from '../lib/types';
@@ -69,6 +69,38 @@ describe('4th time in a month', () => {
     expect(many.says).toBe('you walked into a fork');
     expect(many.links.map((x) => x.gameId)).toEqual(['d', 'c', 'b']);
     expect(againAt(undefined, [b('a', 1), b('b', 2)])).toBeUndefined();
+  });
+  it('says so when it happened earlier in the same game, from the second time', () => {
+    // 1.e4 e5 2.Qh5 Nc6 3.Bc4 a6 4.Nc3 b5 5.Nf3: Qxf7# missed on moves 4 and 5.
+    const mate = (i: number) => i === 6 || i === 8;
+    const sans = ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'a6', 'Nc3', 'b5', 'Nf3', 'g6'];
+    const plies = [...sans, ''].map((_, i) => i);
+    const game = {
+      id: 'x',
+      sans,
+      userColor: 'white',
+      review: {
+        depth: 10,
+        analyzedAt: 1,
+        complete: true,
+        evals: plies.map((i) => (mate(i) ? { mate: 1 } : { cp: 10 })),
+        best: plies.map((i) => (mate(i) ? 'h5f7' : null)),
+        second: plies.map(() => ({ cp: 0 })),
+        lines: plies.map((i) => (mate(i) ? ['h5f7'] : i === 7 ? ['g7g6'] : i === 9 ? ['g7g6'] : null)),
+      },
+    } as unknown as StoredGame;
+    const mistakes = mistakesIn(game, replayOf(game));
+    expect(mistakes).toEqual([
+      { ply: 6, how: 'missed', pattern: 'missed:mate' },
+      { ply: 8, how: 'missed', pattern: 'missed:mate' },
+    ]);
+    expect(earlierHere(mistakes, 6)).toEqual([]);
+    expect(earlierHere(mistakes, 8)).toEqual([6]);
+    // (A mistake of another kind in between isn't the same one, nor is one without a pattern.)
+    expect(earlierHere([{ ply: 2, how: 'missed', pattern: 'missed:fork' }, { ply: 4, how: 'positional' }, ...mistakes], 8)).toEqual([6]);
+    expect(earlierHere([{ ply: 2, how: 'positional' }, { ply: 4, how: 'positional' }], 4)).toEqual([]);
+    expect(againHere('missed:mate', [])).toBeUndefined();
+    expect(againHere('missed:mate', [b('x', 1)])).toMatchObject({ nth: 2, over: 'game', says: 'you missed a mate' });
   });
   it('counts in words', () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 111].map(ordinal)).toEqual(['1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '111th']);

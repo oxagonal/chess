@@ -393,6 +393,37 @@ export async function sameMistake(sealed?: 'sealed') {
   return `games/${encodeURIComponent(g.id)}?ply=${ply}`;
 }
 
+/** A made-up game with the same mate missed twice (Qxf7# on moves 4 and 5), at the second one (or its better move sealed). */
+export async function mateTwice(sealed?: 'sealed') {
+  const g = (await db.games.get('lichess:fx-00002'))!;
+  const id = 'lichess:fx-mates';
+  const sans = ['e4', 'e5', 'Qh5', 'Nc6', 'Bc4', 'a6', 'Nc3', 'b5', 'Nf3', 'g6', 'Qh4', 'Nf6'];
+  const mate = (i: number) => i === 6 || i === 8;
+  const plies = [...sans, ''].map((_, i) => i);
+  const { ucis } = replayOf({ ...g, sans, review: undefined });
+  await db.games.put({
+    ...g,
+    id,
+    sans,
+    userColor: 'white',
+    clocks: sans.map((_, i) => 180 - 4 * i),
+    reviewedAt: undefined,
+    thinking: undefined,
+    liveEvals: undefined,
+    bestLines: undefined,
+    review: {
+      ...g.review!,
+      complete: true,
+      evals: plies.map((i) => (mate(i) ? { mate: 1 } : { cp: 10 })),
+      best: plies.map((i) => (mate(i) ? 'h5f7' : (ucis[i] ?? 'd2d3'))),
+      second: plies.map(() => ({ cp: 0 })),
+      lines: plies.map((i) => (mate(i) ? ['h5f7'] : ucis[i] ? [ucis[i]] : null)),
+    },
+  });
+  if (sealed) sealMove({ gameId: id, ply: 8, uci: 'h5f7', san: 'Qxf7#' });
+  return `games/${encodeURIComponent(id)}?ply=8`;
+}
+
 /** A player who allows more tactics than they miss: the next block's new puzzles lean to defensive ones. */
 export function leaning(now = Date.now()) {
   localStorage.setItem(LEAN_KEY, JSON.stringify({ day: dayKey(now), counts: { allowed: 34, missed: 15, miscalc: 9 } }));

@@ -1,7 +1,7 @@
 /**
  * Lessons, a part of Study: videos played here beside a board, an endgame series or any other lesson, stopping at each
  * position for you to solve first. The list (#/watch; &series=… goes straight to one) has the series and how far you are in each episode, and under it every other
- * lesson on your video list with something to solve in it (its positions come over when it's opened); an episode
+ * lesson on your video list with something to solve in it (its positions are fetched when it's opened); an episode
  * (#/watch?v=…) has YouTube's player, a board that follows it (move the pieces to try something), the positions it stops
  * at, and your notes. A position to solve (&solve=…, components/LessonSolve) is worked through as in Win back, then the
  * four questions; &tries=… goes over the tries you've made.
@@ -24,6 +24,7 @@ import { LessonTag } from '../components/LessonTag';
 import { MiniBoard } from '../components/MiniBoard';
 import { YouTubePlayer, type PlayerHandle } from '../components/YouTubePlayer';
 import { Button, ButtonLink, Empty, MoreMenu, PageHeader } from '../components/ui';
+import { useMediaQuery } from '../hooks';
 import { friendlyError } from '../lib/friendlyError';
 import { keyOf, playUci, type Color } from '../lib/chess';
 import type { EndgameTry } from '../lib/endgameTries';
@@ -57,8 +58,10 @@ import {
 } from '../lib/lessons';
 import { formatTimestamp } from '../lib/videoText';
 import { href, navigate, replaceHash } from '../router';
+import { checkRemote, runSync, useSyncStatus } from '../services/cloudSync';
 import { LessonClock } from '../services/lessonClock';
 import { addedNow, addVideo, answerFor, dropVideo, moreNow, openLesson, prepareAnswers, readLessons, saveWork, seriesNow, type LessonsRead } from '../services/lessons';
+import { updateVideoList } from '../services/videoList';
 import type { PageProps } from '../App';
 import './Watch.css';
 
@@ -84,7 +87,10 @@ function useLessonClock(): LessonClock | undefined {
   return clock;
 }
 
-/** What the program on your computer has that's new, asked as the page opens and every minute while it's up. */
+/**
+ * What the program on your computer has that's new, asked as the page opens and every minute while it's up; what it gives
+ * goes to your account, for your other devices. One of those looks in the account.
+ */
 const ASK_EVERY_MS = 60_000;
 function useReadLessons(): { state?: LessonsRead; problem?: string } {
   const [out, setOut] = useState<{ state?: LessonsRead; problem?: string }>({});
@@ -93,7 +99,11 @@ function useReadLessons(): { state?: LessonsRead; problem?: string } {
     const go = () => {
       if (document.visibilityState !== 'visible') return;
       readLessons().then(
-        (state) => !off && setOut({ state }),
+        (state) => {
+          if (!off) setOut({ state });
+          void updateVideoList();
+          if (state.from === 'off') void checkRemote();
+        },
         (e) => !off && setOut({ problem: friendlyError(e, 'the program on this computer') }),
       );
     };
@@ -203,7 +213,6 @@ function EpisodeList({ read, at }: { read: { state?: LessonsRead; problem?: stri
   const again = toTryAgain(lists.tries, Date.now(), (id) => stopsBy.has(id)).map((id) => stopsBy.get(id)!);
   const w = next && lists.work.get(next.id);
   const np = next && progress.get(next.id);
-  const off = read.state?.from === 'off';
   return (
     <div className="col watch-list">
       <PageHeader title="Lessons" sub="Videos that stop at each position for you to solve before you see the answer." />
@@ -268,23 +277,7 @@ function EpisodeList({ read, at }: { read: { state?: LessonsRead; problem?: stri
         </section>
       )}
       {!episodes.length && !lists.more.length && (
-        <Empty>
-          <div className="col wl-empty">
-            <b>No videos here yet</b>
-            <span className="muted">
-              {read.state?.from === 'program'
-                ? 'The program on your computer is connected. Give it the address of an endgame playlist to solve along with (it’s in its menu), and the episodes show here as it reads them.'
-                : read.state?.from === 'old'
-                  ? 'The program on your computer is connected, but it’s an older one. Open its newest version, and give it an endgame playlist to solve along with.'
-                  : 'The positions come from the program on your computer that reads your videos: connect to it once, and give it an endgame playlist to solve along with. Or add one video below, and set its positions up yourself.'}
-            </span>
-            {off && (
-              <ButtonLink kind="primary" href={href('settings', { go: 'set-videos' })}>
-                Connect it in Settings
-              </ButtonLink>
-            )}
-          </div>
-        </Empty>
+        <NoLessons from={read.state?.from} />
       )}
       <AddVideo />
       {read.problem && episodes.length > 0 && <span className="muted small">New episodes come in when the program on your computer is open.</span>}
@@ -300,6 +293,51 @@ function EpisodeList({ read, at }: { read: { state?: LessonsRead; problem?: stri
         <a href={href('plan')}>Plan</a> tab once you’ve answered a position, under its tag, with the video that led up to it.
       </details>
     </div>
+  );
+}
+
+/** Nothing here yet: where lessons come from, and the one thing to do about it on this device. */
+function NoLessons({ from }: { from?: LessonsRead['from'] }) {
+  const computer = useMediaQuery('(pointer: fine)');
+  const sync = useSyncStatus();
+  const [looked, setLooked] = useState(false);
+  const busy = sync.state === 'syncing';
+  let what: string;
+  let act: ReactNode = null;
+  if (from === 'program')
+    what = 'The program on your computer is connected. Lessons show here as it reads videos that ask you to solve something. To solve along with a whole playlist, give it the address (it’s in its menu).';
+  else if (from === 'old') what = 'The program on your computer is connected, but it’s an older one. Open its newest version.';
+  else if (computer) {
+    what = 'The positions come from the program on your computer that reads your videos: connect to it once. Or add one video below, and set its positions up yourself.';
+    act = (
+      <ButtonLink kind="primary" href={href('settings', { go: 'set-videos' })}>
+        Connect it in Settings
+      </ButtonLink>
+    );
+  } else if (sync.connected) {
+    what = 'Lessons come here through your account. Open Lessons on your computer, with the program that reads your videos running: a minute or two later they’re here.';
+    act = (
+      <Button kind="primary" disabled={busy} onClick={() => void runSync().then(() => setLooked(true))}>
+        {busy ? 'Looking in your account…' : looked ? 'Look again' : 'Look now'}
+      </Button>
+    );
+  } else {
+    what = 'Lessons come from your computer, through your account: sign in on both.';
+    act = (
+      <ButtonLink kind="primary" href={href('settings', { go: 'set-sync' })}>
+        Turn on sync
+      </ButtonLink>
+    );
+  }
+  return (
+    <Empty>
+      <div className="col wl-empty">
+        <b>No videos here yet</b>
+        <span className="muted">{what}</span>
+        {act}
+        {looked && !busy && <span className="muted small">{sync.state === 'idle' ? 'Nothing in your account yet.' : (sync.message ?? 'Your account couldn’t be reached.')}</span>}
+      </div>
+    </Empty>
   );
 }
 
@@ -437,20 +475,20 @@ function LessonPage({ id, solve, fromList, going }: { id: string; solve?: string
   }, [id]);
   // Another lesson, opened for the first time: its positions come over now.
   const fetchIt = !!data && !data.lesson && data.other;
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'none' | 'away'>();
   useEffect(() => {
     if (!fetchIt) return;
     let off = false;
     openLesson(id).then(
-      (ok) => !off && setFailed(!ok),
-      () => !off && setFailed(true),
+      (ok) => !off && setFailed(ok ? undefined : 'none'),
+      () => !off && setFailed('away'),
     );
     return () => {
       off = true;
     };
   }, [id, fetchIt]);
   if (!data) return null;
-  return <LessonView id={id} solve={solve} fromList={fromList} going={going} missing={fetchIt ? (failed ? 'failed' : 'coming') : undefined} {...data} />;
+  return <LessonView id={id} solve={solve} fromList={fromList} going={going} missing={fetchIt ? (failed ?? 'coming') : undefined} {...data} />;
 }
 
 function LessonView({
@@ -475,8 +513,8 @@ function LessonView({
   tries: EndgameTry[];
   listed?: { v: Episode; in: { videos: Episode[] } };
   added?: Episode;
-  /** Its positions aren't on this device: on their way, or the program didn't answer. */
-  missing?: 'coming' | 'failed';
+  /** Its positions aren't on this device: on their way, not in your account yet, or it couldn't be asked. */
+  missing?: 'coming' | 'none' | 'away';
 }) {
   const title = lesson?.title || listed?.v.title || added?.title || 'Your video';
   const seconds = lesson?.seconds ?? listed?.v.seconds ?? added?.seconds;
@@ -696,11 +734,13 @@ function LessonView({
   const wait =
     missing === 'coming'
       ? 'Its positions are on their way.'
-      : missing
-        ? 'Its positions are still on your computer: open this lesson there once, with the program open, and they sync to your other devices.'
-        : !lesson && listed
-          ? STATE_TEXT[listed.v.state]
-          : undefined;
+      : missing === 'away'
+        ? 'Its positions couldn’t be fetched: open it again once you’re online.'
+        : missing
+          ? 'Its positions aren’t in your account yet. Open Lessons on your computer with the program running, and they come here a minute or two later.'
+          : !lesson && listed
+            ? STATE_TEXT[listed.v.state]
+            : undefined;
   return (
     <>
       <div className="watch" hidden={away}>

@@ -342,7 +342,8 @@ of the training data or in backups) and brings them up to date when the Videos p
 - **With the account**, signed in: a pack is a group (`p0`, `p1`, …) named by its hash, its thumbnails another (`t0`, …). New
   videos go into the last pack, so a night's videos change one pack and a phone downloads only that. Thumbnails come down
   a pack at a time, when one of them is shown. Two computers that both added videos: the second save is refused, takes in the
-  other's and goes again. The same videos always pack to the same bytes, so devices agree on the hashes.
+  other's and goes again. The same videos always pack to the same bytes, so devices agree on the hashes. A lesson's positions are a
+  group too (`l.<video>`), fetched when the lesson is opened.
 
 A pack's head also says which pawn structures and kinds of endgame are on the board for 20 seconds or more in each video
 (`kindsOf`), for *The same pawns*. A list made before that is read from the program once more, whole.
@@ -357,8 +358,10 @@ program answers 404, and the page says so. `src/lib/lessons.ts` turns that into 
 the pieces), so your changes and tries still belong to it when a video is read again with times a little off.
 
 `/v1/series` also has `more`: the other videos with something to solve in them, names only. They're kept as one small list
-(`kv`, `lessonsMore`), and a lesson of theirs is fetched when it's opened (`openLesson`): all of them would be a sync of tens
-of megabytes. An older program doesn't send `more`, and then what's here stays.
+(`kv`, `lessonsMore`), and a lesson of theirs is fetched when it's opened (`openLesson`): all of them in every sync would be
+too much for a phone. Their positions go with the video list instead, in the account's own file for it: the computer keeps
+the last 1,000 read (`keepLessons`, about 7 KB for a 48-minute lesson) and sends each as a group of its own (`l.<video>`), so another
+device downloads just the one it opens (`lessonKept`). An older program doesn't send `more`, and then what's here stays.
 
 A video's positions (`lessons`) and what you've done with it (`lessonWork`: where you left off, stops moved, added or
 taken out, whose move it is, notes) are two tables, so a place saved every 15 seconds of playing (quietly, without a sync)

@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { db } from '../db/db';
 import { dayKey } from '../lib/buttonUsage';
 import { moveNumberPrefix } from '../lib/chess';
-import { againAt, AGAIN_DAYS, countKinds, leanOf, mistakesIn, type Again, type Before, type KindCounts, type Lean, type Mistake } from '../lib/slipPattern';
+import { againAt, AGAIN_DAYS, againHere, countKinds, earlierHere, leanOf, mistakesIn, type Again, type Before, type KindCounts, type Lean, type Mistake } from '../lib/slipPattern';
 import type { StoredGame } from '../lib/types';
 import { replayOf } from '../lib/winback';
 
@@ -56,13 +56,15 @@ const said = new Map<string, Again | undefined>();
 const whatItWas = (g: StoredGame, ply: number) => `${moveNumberPrefix(ply, true)}${g.sans[ply]} vs ${g.userColor === 'white' ? g.black : g.white}`;
 
 /**
- * Whether the mistake at a moment of this game is one you'd made before, in the games you'd reviewed of the month up to
- * it. (Worked out while you look for the better move, so it's there with the answer.)
+ * Whether the mistake at a moment of this game is one you'd made before: earlier in this game, or else in the games
+ * you'd reviewed of the month up to it. (Worked out while you look for the better move, so it's there with the answer.)
  */
 export function useAgain(game: StoredGame | undefined, ply: number | undefined): Again | undefined {
   const [, setFound] = useState(0);
-  const pattern = game && ply !== undefined ? mistakesOf(game).find((m) => m.ply === ply)?.pattern : undefined;
-  const at = game && pattern ? `${game.id}|${ply}|${pattern}` : undefined;
+  const mistakes = game && ply !== undefined ? mistakesOf(game) : [];
+  const pattern = mistakes.find((m) => m.ply === ply)?.pattern;
+  const here = game && againHere(pattern, earlierHere(mistakes, ply!).map((p) => ({ gameId: game.id, ply: p, playedAt: game.playedAt, what: whatItWas(game, p) })));
+  const at = game && pattern && !here ? `${game.id}|${ply}|${pattern}` : undefined;
   const { id, playedAt } = game ?? {};
   useEffect(() => {
     if (!at || !pattern || playedAt === undefined || said.has(at)) return;
@@ -84,7 +86,7 @@ export function useAgain(game: StoredGame | undefined, ply: number | undefined):
       on = false;
     };
   }, [at, pattern, id, playedAt]);
-  return at ? said.get(at) : undefined;
+  return here ?? (at ? said.get(at) : undefined);
 }
 
 /* ------------------------------------------------------------- the puzzles' lean */

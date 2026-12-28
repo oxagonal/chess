@@ -128,8 +128,11 @@ export function SealedCard({
 
 const slipEval = (e: Score | undefined) => e && <span className="slip-eval">{formatEvalShort(e)}</span>;
 
-/** Opened: your move and Stockfish's side by side, over the moment's questions. */
-export function OpenedSlips({ opened: o, number, best, again }: { opened: OpenedMove; number: string; best?: string; again?: ReactNode }) {
+/**
+ * Opened: your move and Stockfish's side by side, over the moment's questions. `took`: the game's move and how long
+ * you took over it, where the line that says so has no room under them (a phone).
+ */
+export function OpenedSlips({ opened: o, number, best, took, again }: { opened: OpenedMove; number: string; best?: string; took?: { san: string; time: string }; again?: ReactNode }) {
   return (
     <div className="slips-box">
       <div className="slips">
@@ -153,14 +156,23 @@ export function OpenedSlips({ opened: o, number, best, again }: { opened: Opened
           </div>
         )}
       </div>
-      {o.ok ? (
-        <b className="small good-text">{o.same ? 'The same move Stockfish picks.' : 'Yours holds too.'}</b>
-      ) : (
-        <span className="small muted">
-          {o.again && "That's your move from the game. "}
-          {best ?? "Stockfish's move"} was stronger.
-        </span>
-      )}
+      <div className="small">
+        {o.ok ? (
+          <b className="good-text">{o.same ? 'The same move Stockfish picks.' : 'Yours holds too.'}</b>
+        ) : (
+          <span className="muted">
+            {/* (One line on a phone, the time in it.) */}
+            {o.again && (took ? `Your move from the game (${took.time}). ` : "That's your move from the game. ")}
+            {best ?? "Stockfish's move"} was stronger.
+          </span>
+        )}
+        {took && !o.again && (
+          <span className="muted">
+            {' '}
+            {took.san} took you {took.time}.
+          </span>
+        )}
+      </div>
       {again}
     </div>
   );

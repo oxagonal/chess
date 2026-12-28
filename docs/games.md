@@ -61,8 +61,10 @@ Downloading your games, and reviewing them.
   Dec 14 · Dec 9* (`src/lib/slipPattern.ts`, `src/services/mistakes.ts`). Each date opens that game at that move, and the
   way back returns you to this one. It counts only what's plain on the board: a mate, a piece for nothing, a fork, or a
   check that wins something, walked into or missed, in the games you've reviewed over the 30 days up to this one, and it says nothing
-  before the third time. About one mistake in six is one of these: the broad kinds below ("allowed their tactic") come up more than once a
-  game, so "about the 100th time" would tell you nothing. On a phone it takes the place of the line about your level.
+  before the third time. Made twice in the same game, it says that instead, from the second time on: *2nd time this game you
+  missed a mate: 19...Qb6*, the move going there. About one mistake in six is one of these: the broad kinds below ("allowed their tactic") come up more than once a
+  game, so "about the 100th time" would tell you nothing. On a phone it takes the place of the line about your level;
+  how long you took stays, also over an opened envelope (*Rxc3 took you 4.2s*).
   Can't see why the better move is
   better? Skip it: a wrong lesson is worse than none. Until you've answered something at a moment (a try
   for the better move, or a first answer), Stockfish's lines wait, your own thinking first; *Show Stockfish's lines*

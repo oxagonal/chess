@@ -6,10 +6,11 @@
  *   Tabiya may reach this computer). Tabiya asks it for the videos it doesn't have yet, whenever the Videos pane opens.
  *   With the program closed, the copy kept here still works.
  * - **The database** ('tabiya-videos') is never part of the training data's sync or of backups: a pack of positions per
- *   100 videos, and the thumbnails.
+ *   100 videos, the thumbnails, and on a computer the positions of its lessons (services/lessons).
  * - **The account's file** (`?file=videos`, src/worker/account.ts) holds the same packs. A device without the program
  *   downloads the packs that changed when its Videos pane opens, and a pack's thumbnails when one of them is shown. A
- *   device that added videos uploads the packs that changed.
+ *   device that added videos uploads the packs that changed. A lesson (a video that asks you to solve something) is a
+ *   group of its own, and only comes down when it's opened.
  */
 import Dexie, { type EntityTable } from 'dexie';
 import { useSyncExternalStore } from 'react';
@@ -39,6 +40,13 @@ interface ThumbRow {
   /** Empty: there is none. */
   data: Uint8Array<ArrayBuffer>;
 }
+/** A lesson's positions, as the program sent them: JSON, gzipped. */
+interface LessonRow {
+  id: string;
+  read: number;
+  hash: string;
+  data: Uint8Array<ArrayBuffer>;
+}
 interface MetaRow {
   key: string;
   value: unknown;
@@ -47,6 +55,7 @@ interface MetaRow {
 export type VideoListDB = Dexie & {
   packs: EntityTable<PackRow, 'n'>;
   thumbs: EntityTable<ThumbRow, 'id'>;
+  lessons: EntityTable<LessonRow, 'id'>;
   meta: EntityTable<MetaRow, 'key'>;
 };
 
@@ -57,6 +66,7 @@ export function openVideoListDb(name = 'tabiya-videos'): VideoListDB {
   d.version(2)
     .stores({ channels: null, videos: null, playlists: null, packs: 'n', thumbs: 'id', meta: 'key' })
     .upgrade((tx) => tx.table('meta').clear());
+  d.version(3).stores({ lessons: 'id' });
   return d;
 }
 
@@ -229,6 +239,59 @@ async function put(d: VideoListDB, videos: readonly PackedVideo[], thumbs: reado
   });
 }
 
+/** So many lessons, the last read, go to your other devices (each is a group in the account's file, which holds 3,000). */
+export const LESSONS_KEPT = 1000;
+
+/**
+ * The positions of the lessons the program has (`names`), kept here so they go to the account with the list: those read since the
+ * last look, each asked for with `get`. Gives how many came.
+ */
+export async function keepLessons(d: VideoListDB, names: readonly { id: string; read: number }[], get: (id: string) => Promise<object | undefined>, onStep: (s: string) => void = () => {}): Promise<number> {
+  const want = [...names].sort((a, b) => b.read - a.read).slice(0, LESSONS_KEPT);
+  const had = new Map((await d.lessons.toArray()).map((r) => [r.id, r.read]));
+  const fresh = want.filter((n) => (had.get(n.id) ?? -1) < n.read);
+  let got = 0;
+  for (const n of fresh) {
+    onStep(fresh.length > 5 ? `Reading your lessons: ${got} of ${fresh.length}` : 'Reading your lessons');
+    const lesson = await get(n.id);
+    if (!lesson) continue;
+    const bytes = new TextEncoder().encode(JSON.stringify(lesson));
+    const row = { id: n.id, read: n.read, hash: await hashOf(bytes), data: await gzip(bytes) };
+    await d.transaction('rw', d.lessons, d.meta, async () => {
+      await d.lessons.put(row);
+      await note(d, { dirty: true });
+    });
+    got++;
+  }
+  // (An empty answer is a program that started over: what's here stays.)
+  const kept = new Set(want.map((n) => n.id));
+  if (kept.size) await d.lessons.bulkDelete([...had.keys()].filter((id) => !kept.has(id)));
+  return got;
+}
+
+/** A lesson's positions, from this device or your account. Undefined when neither has it; throws when the account can't be asked. */
+export async function lessonKept(id: string, d: VideoListDB = videoListDb, session = accountSession()?.session): Promise<unknown> {
+  const open = async (data: Uint8Array<ArrayBuffer>) => JSON.parse(new TextDecoder().decode(await gunzip(data))) as unknown;
+  const row = await d.lessons.get(id);
+  if (row) return open(row.data);
+  if (!session) return undefined;
+  const group = lessonGroup(id);
+  // (By the manifest as last read; if it isn't in there, or has changed since, by the newest.)
+  for (const again of [false, true]) {
+    if (again) {
+      const head: Head = await call<Head>(session, 'head', { query: FILE });
+      if (head.manifest) shown = { session, manifest: head.manifest };
+    }
+    if (shown?.session !== session || !shown.manifest.groups[group]) continue;
+    try {
+      return await open((await download(session, shown.manifest, [group])).get(group)!);
+    } catch (e) {
+      if (again || !(e instanceof AccountError && e.status === 409)) throw e;
+    }
+  }
+  return undefined;
+}
+
 // ───────────────────────── the account's file ─────────────────────────
 
 const FILE = { file: 'videos' };
@@ -258,6 +321,9 @@ async function download(session: string, m: AccountManifest, groups: readonly st
 let shown: { session: string; manifest: AccountManifest } | undefined;
 
 const isPack = (g: string) => g[0] === 'p';
+const isThumbs = (g: string) => g[0] === 't';
+const isLesson = (g: string) => g.startsWith('l.');
+const lessonGroup = (id: string) => `l.${id}`;
 const packHashes = (g: Groups) => Object.fromEntries(Object.entries(g).flatMap(([k, v]) => (isPack(k) ? [[k, v.h]] : [])));
 
 /**
@@ -289,8 +355,8 @@ async function syncOnce(d: VideoListDB, session: string, onStep: (s: string) => 
 
   // Deleted on another device: here too, and Connect gets it all from the program again.
   if (mine && Object.keys(mine.packs).length && head.version && !Object.keys(theirs).some(isPack)) {
-    await d.transaction('rw', d.packs, d.thumbs, d.meta, async () => {
-      await Promise.all([d.packs.clear(), d.thumbs.clear(), d.meta.clear()]);
+    await d.transaction('rw', [d.packs, d.thumbs, d.lessons, d.meta], async () => {
+      await Promise.all([d.packs.clear(), d.thumbs.clear(), d.lessons.clear(), d.meta.clear()]);
       await note(d, { synced: { account, version: head.version, packs: {} } });
     });
     return;
@@ -340,12 +406,21 @@ async function syncOnce(d: VideoListDB, session: string, onStep: (s: string) => 
     // (Another computer's videos: their pictures are in the account, in whichever pack it had them.)
     if (!looked && pictures.some((x) => !x)) {
       looked = true;
-      if (head.manifest) await takeThumbs(d, session, head.manifest, Object.keys(theirs).filter((g) => !isPack(g)));
+      if (head.manifest) await takeThumbs(d, session, head.manifest, Object.keys(theirs).filter(isThumbs));
       pictures = await d.thumbs.bulkGet(ids);
     }
     const thumbs = packThumbs(pictures.flatMap((x) => (x?.data.length ? [[x.id, x.data] as [string, Uint8Array]] : [])));
     send(t, await hashOf(thumbs), await gzip(thumbs));
   }
+  // The lessons kept here, and another computer's as they are.
+  const lessons = await d.lessons.toArray();
+  for (const r of lessons) {
+    const g = lessonGroup(r.id);
+    if (theirs[g]?.h === r.hash) groups[g] = theirs[g];
+    else send(g, r.hash, r.data);
+  }
+  const others = Object.keys(theirs).filter((g) => isLesson(g) && !groups[g]);
+  for (const g of others.slice(0, Math.max(0, LESSONS_KEPT - lessons.length))) groups[g] = theirs[g];
   const manifest: AccountManifest = { format: 1, savedAt: Date.now(), groups };
   let version = head.version;
   if (upload.size || Object.keys(groups).length !== Object.keys(theirs).length) {
@@ -433,6 +508,7 @@ export function updateVideoList(opts: { connect?: boolean; now?: boolean } = {})
         try {
           await readProgram(d, step, opts.connect ? ASK_MS : undefined);
           if (opts.connect) await note(d, { program: true });
+          await keepLessons(d, ...(await lessonsToKeep()), step);
         } catch (e) {
           // (Closed is how it often is: only said when you asked.)
           if (!(e instanceof NoAnswer)) throw e;
@@ -452,6 +528,13 @@ export function updateVideoList(opts: { connect?: boolean; now?: boolean } = {})
   return running;
 }
 
+/** The lessons the program has now, and how to ask it for one. (The lessons' own code comes when it's needed: it's a page's.) */
+async function lessonsToKeep(): Promise<[{ id: string; read: number }[], (id: string) => Promise<object | undefined>]> {
+  const { readLessons, moreNow, lessonFromProgram } = await import('./lessons');
+  await readLessons();
+  return [await moreNow(), lessonFromProgram];
+}
+
 /** Stop reading the program on this computer. The list stays. */
 export async function disconnectProgram(d: VideoListDB = videoListDb) {
   await note(d, { program: false });
@@ -460,9 +543,10 @@ export async function disconnectProgram(d: VideoListDB = videoListDb) {
 
 /** The list goes from this device ("Delete all data"). */
 export async function clearVideoList(d: VideoListDB = videoListDb) {
-  await d.transaction('rw', d.packs, d.thumbs, d.meta, async () => {
+  await d.transaction('rw', [d.packs, d.thumbs, d.lessons, d.meta], async () => {
     await d.packs.clear();
     await d.thumbs.clear();
+    await d.lessons.clear();
     await d.meta.clear();
   });
   for (const u of urls.values()) if (u) URL.revokeObjectURL(u);

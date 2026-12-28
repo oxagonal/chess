@@ -1148,7 +1148,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   const stockfishToo = activeThought?.found && stockfishBest && activeBest && stockfishBest !== activeBest ? { best: stockfishBest, against: activeBest } : undefined;
   // A mistake you keep making: said with the answer (beside your sealed move and Stockfish's, when they're out).
   const again = activeMoment && !findFirst && (
-    <SameMistake game={game} ply={activeMoment.ply} today={fromToday} move={openedHere ? replay.sans[activeMoment.ply] : undefined} />
+    <SameMistake game={game} ply={activeMoment.ply} today={fromToday} move={openedHere ? replay.sans[activeMoment.ply] : undefined} onGo={goTo} />
   );
   const whys = activeMoment && (findFirst || (
     <ThreeWhys
@@ -1178,7 +1178,15 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   ));
   const whysShown = whys && (
     <>
-      {openedHere && !findFirst && <OpenedSlips opened={openedHere} number={moveNumberPrefix(openedHere.ply, true)} best={playUci(replay.positions[openedHere.ply], openedHere.best)?.san} again={again} />}
+      {openedHere && !findFirst && (
+        <OpenedSlips
+          opened={openedHere}
+          number={moveNumberPrefix(openedHere.ply, true)}
+          best={playUci(replay.positions[openedHere.ply], openedHere.best)?.san}
+          took={phone && times[openedHere.ply] !== undefined ? { san: replay.sans[openedHere.ply], time: formatMoveTime(times[openedHere.ply]!) } : undefined}
+          again={again}
+        />
+      )}
       {whys}
       {!findFirst && showEngine}
       {!findFirst && !answering && activeMoment && <VideoMoment fen={keyOf(replay.positions[activeMoment.ply])} ply={activeMoment.ply} />}

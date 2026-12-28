@@ -4,7 +4,7 @@ import { db } from '../db/db';
 import { useMediaQuery } from '../hooks';
 import { friendlyError } from '../lib/friendlyError';
 import { href } from '../router';
-import { useSyncStatus } from '../services/cloudSync';
+import { checkRemote, useSyncStatus } from '../services/cloudSync';
 import { deletePlayer } from '../services/players';
 import { setSpeedrun } from '../services/speedrunPlayers';
 import { accountsOf, siteName } from '../lib/players';
@@ -52,7 +52,7 @@ export function VideoListSettings() {
             </Button>
           )}
           {(list.program || sync.connected) && (
-            <Button disabled={!!list.busy} onClick={() => void updateVideoList({ now: true })}>
+            <Button disabled={!!list.busy} onClick={() => (void updateVideoList({ now: true }), void checkRemote())}>
               Check now
             </Button>
           )}

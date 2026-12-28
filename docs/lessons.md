@@ -35,10 +35,12 @@ Video lessons that stop at each position for you to solve before you see the ans
   the others to Study), with the video that led up to it. Watching alone isn't counted: what you watch after your last answer waits for the
   next one. *Show solution* isn't an answer. Changing a tag moves the time of this visit with it, not of earlier ones. A playing video keeps the clock going.
 - **More lessons**: every other video on your list whose speaker asks you to solve something, those you've started first,
-  then the last read, with a box to find one by its title or channel. Only their names are on every device: a lesson's
-  positions come over when it's opened on the computer with the program, and sync from there.
+  then the last read, with a box to find one by its title or channel. Their names are on every device; a lesson's
+  positions are fetched when you open it, from the program or, on another device, from your account.
 - **Where the videos come from**: a program on your computer that reads them (Settings → Videos), given the series'
-  playlist. Without it, add a video by its address and set its positions up by hand. What's been read syncs, so a phone
-  shows the series too.
+  playlist. Without it, add a video by its address and set its positions up by hand. On your other
+  devices the lessons come through your account: the computer sends them whenever it looks for new videos (Lessons, a
+  Videos pane or *Check now* in Settings opened with the program running), and a phone has them a minute or two later. *Look now*
+  on an empty Lessons page looks at once.
 
 [← Back to the README](../README.md)

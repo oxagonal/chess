@@ -17,7 +17,7 @@ import type { SolverSnapshot } from '../components/PuzzleSolver';
 import { analyseInBackground } from './engine';
 import { probe } from './tablebase';
 import { judgeAgainstBest, type MoveJudged } from './tactics';
-import { ask as askProgram, NoAnswer, programConnected } from './videoList';
+import { ask as askProgram, lessonKept, NoAnswer, programConnected } from './videoList';
 
 /* ------------------------------------------------------------- the videos */
 
@@ -97,7 +97,7 @@ async function read(): Promise<LessonsRead> {
   for (const [id, when] of newest) {
     if (((await db.lessons.get(id))?.read ?? 0) >= when) continue;
     try {
-      if (await openLesson(id)) fresh++;
+      if (await keep(await lessonFromProgram(id))) fresh++;
     } catch (e) {
       // (One it can't give now doesn't keep the others away.)
       problem ??= e;
@@ -107,12 +107,23 @@ async function read(): Promise<LessonsRead> {
   return { from: 'program', fresh };
 }
 
-/** One video's positions, from the program onto this device. False when it doesn't have them; throws when it doesn't answer. */
-export async function openLesson(id: string): Promise<boolean> {
+/** One video's positions from the program; undefined when it doesn't have them. Throws when it doesn't answer. */
+export async function lessonFromProgram(id: string): Promise<Lesson | undefined> {
   const one = await askProgram(`/v1/lesson/${encodeURIComponent(id)}`);
-  const l = one.ok ? lessonFrom(await one.json().catch(() => undefined)) : undefined;
+  return one.ok ? lessonFrom(await one.json().catch(() => undefined)) : undefined;
+}
+async function keep(l: Lesson | undefined): Promise<boolean> {
   if (l) await db.lessons.put(l);
   return !!l;
+}
+
+/**
+ * One video's positions onto this device: from the program where it's connected, else as your computer put them in your
+ * account with the video list. False when neither has them; throws when they couldn't be asked.
+ */
+export async function openLesson(id: string): Promise<boolean> {
+  if ((await programConnected()) && (await keep(await lessonFromProgram(id).catch(() => undefined)))) return true;
+  return keep(lessonFrom(await lessonKept(id)));
 }
 
 /** A lesson as the program sends it, checked, without the positions that only flash by. */

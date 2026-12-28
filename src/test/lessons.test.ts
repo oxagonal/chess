@@ -10,10 +10,11 @@ import { AGAIN_A_DAY, boardAt, keptSteps, lessonsFor, nextEpisode, otherSetUps, 
 import { addVideo, addedNow, dropVideo, lessonFrom, lessonTry, moreNow, openLesson, readLessons, saveWork, seriesNow } from '../services/lessons';
 import type { TbAnswer } from '../lib/endgame';
 
-const program = vi.hoisted(() => ({ connected: true, answer: undefined as undefined | ((path: string) => Promise<Response>) }));
+const program = vi.hoisted(() => ({ connected: true, answer: undefined as undefined | ((path: string) => Promise<Response>), kept: new Map<string, unknown>() }));
 vi.mock('../services/videoList', async (orig) => ({
   ...(await orig<typeof import('../services/videoList')>()),
   programConnected: async () => program.connected,
+  lessonKept: async (id: string) => program.kept.get(id),
   ask: (path: string) => program.answer!(path),
 }));
 
@@ -237,6 +238,19 @@ describe('from the program on your computer', () => {
     // Opened once, it's kept up to date like the others.
     await db.lessons.update('lesson00101', { read: 5 });
     expect((await readLessons()).fresh).toBe(1);
+    // On another device they come from the account, where the computer put them.
+    program.connected = false;
+    expect(await openLesson('lesson00201')).toBe(false);
+    program.kept.set('lesson00201', await from('lesson00201'));
+    expect(await openLesson('lesson00201')).toBe(true);
+    expect((await db.lessons.get('lesson00201'))?.title).toBeTruthy();
+    // And on the computer too, when the program is closed.
+    program.connected = true;
+    const answers = program.answer;
+    program.answer = () => Promise.reject(new Error('closed'));
+    program.kept.set('lesson00202', await from('lesson00202'));
+    expect(await openLesson('lesson00202')).toBe(true);
+    program.answer = answers;
     // An older program doesn't send them: they stay.
     program.answer = async () => Response.json({ series: [] });
     await readLessons();

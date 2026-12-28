@@ -5,7 +5,7 @@ import { endgameKind, endgameKindName } from '../lib/endgameKind';
 import { structureKey } from '../lib/structureKey';
 import { addVideos, countAt, hashKey, kindAt, kindsOf, movesNext, openPack, openThumbs, packThumbs, packVideos, PACK_VIDEOS, readVideo, staysOf, unpackVideos, videosAt, videosLike, type Pack, type PackedVideo, type ProgramVideo } from '../lib/videoList';
 import { AccountTransport, accountSignIn } from '../services/account';
-import { clearVideoList, deleteVideoList, openVideoListDb, PROGRAM, readProgram, syncVideoList, thumbOf, type VideoListDB } from '../services/videoList';
+import { clearVideoList, deleteVideoList, keepLessons, LESSONS_KEPT, lessonKept, openVideoListDb, PROGRAM, readProgram, syncVideoList, thumbOf, type VideoListDB } from '../services/videoList';
 import { fakeServer } from './fixtures/accountServer';
 
 // Every video, title and channel here is made up.
@@ -266,6 +266,52 @@ describe('the list on this device and in your account', () => {
     expect(after.get(0)).toBe(before.get(0));
     expect(after.get(1)).not.toBe(before.get(1));
     expect(await titles(phone)).toContain('Video 300');
+  });
+
+  it('a lesson’s positions go along, and only the one that’s opened comes down', async () => {
+    const p = program([v(1)]);
+    const server = fakeServer(p.answer);
+    const { session } = await accountSignIn('lip_sampletokenone');
+    const lesson = (id: string, read: number) => ({ id, read, steps: [[1, START_KEY, 'start']] });
+    const asked: string[] = [];
+    const get = async (id: string) => (asked.push(id), id === 'none' ? undefined : lesson(id, id === 'a-_1' && asked.filter((x) => x === id).length > 1 ? 9 : 1));
+    await readProgram(desk);
+    await syncVideoList(desk, session);
+    // Kept once each, and up with the list although no video is new.
+    expect(await keepLessons(desk, [{ id: 'a-_1', read: 1 }, { id: 'b', read: 1 }, { id: 'none', read: 1 }], get)).toBe(2);
+    expect(await keepLessons(desk, [{ id: 'a-_1', read: 1 }, { id: 'b', read: 1 }], get)).toBe(0);
+    await syncVideoList(desk, session);
+
+    await syncVideoList(phone, session);
+    expect(await phone.lessons.count()).toBe(0);
+    server.calls.length = 0;
+    expect(await lessonKept('a-_1', phone, session)).toEqual(lesson('a-_1', 1));
+    expect(server.calls).toEqual(['get']);
+    expect(await lessonKept('nowhere', phone, session)).toBeUndefined();
+    expect(await lessonKept('a-_1', phone, undefined)).toBeUndefined();
+
+    // Read again on the computer: the phone, which has the old list, gets the new reading.
+    await keepLessons(desk, [{ id: 'a-_1', read: 9 }, { id: 'b', read: 1 }], get);
+    await syncVideoList(desk, session);
+    expect(await lessonKept('a-_1', phone, session)).toEqual(lesson('a-_1', 9));
+
+    // Another computer, with a video of its own and none of the lessons, leaves them where they are.
+    const other = openVideoListDb(`other-${Math.random()}`);
+    p.videos.push(v(2));
+    await readProgram(other);
+    await syncVideoList(other, session);
+    expect(await lessonKept('b', phone, session)).toEqual(lesson('b', 1));
+    await other.delete();
+  });
+
+  it('a program that started over takes no lesson away, and only the last read are kept', async () => {
+    const get = async (id: string) => ({ id });
+    await keepLessons(desk, [{ id: 'a', read: 1 }], get);
+    await keepLessons(desk, [], get);
+    expect(await desk.lessons.count()).toBe(1);
+    await keepLessons(desk, Array.from({ length: LESSONS_KEPT + 5 }, (_, i) => ({ id: `n${i}`, read: 10 + i })), get);
+    expect(await desk.lessons.count()).toBe(LESSONS_KEPT);
+    expect(await desk.lessons.bulkGet(['a', 'n4'])).toEqual([undefined, undefined]);
   });
 
   it('two computers that both added videos: the second save is refused, merged and nothing is lost, thumbnails included', async () => {

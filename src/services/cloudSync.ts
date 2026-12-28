@@ -441,7 +441,7 @@ export async function upToDate(): Promise<boolean> {
 }
 
 /** Sync if this device has unsynced changes or another device synced since. */
-async function checkRemote() {
+export async function checkRemote() {
   if (!config || running) return;
   if (dirtySince) return void runSync();
   try {

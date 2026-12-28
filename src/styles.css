@@ -766,7 +766,8 @@ cg-board square.move-dest:hover { background: color-mix(in srgb, var(--picked) 7
 .engine-line-eval.white { background: var(--text); color: var(--bg); }
 .engine-line-eval.black { background: var(--bg); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-soft); }
 /* What people play (Maia): the share of a line's first move, and whose the last line is. */
-.engine-line-share { flex: 0 0 34px; text-align: right; color: var(--text); font-weight: var(--fw-heading); font-variant-numeric: tabular-nums; }
+/* (Room for two digits; 100% reaches into the gap before it, so the column never moves.) */
+.engine-line-share { flex: 0 0 2.45em; min-width: 0; display: flex; justify-content: flex-end; color: var(--text); font-weight: var(--fw-heading); font-variant-numeric: tabular-nums; }
 .engine-line-who { flex: none; align-self: center; display: inline-flex; margin-right: -4px; color: var(--muted); }
 .engine-line-who svg { width: 13px; height: 13px; }
 .engine-line-moves { overflow: hidden; text-overflow: ellipsis; color: var(--muted); }

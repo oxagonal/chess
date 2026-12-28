@@ -37,7 +37,9 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Work that never ends gets a day's share with an end** ("5A"): three openings to fix a day, picked once, one after
   another, then done and on with today. Finishing them doesn't bring in a fourth; the whole list stays where it was (Next gap).
 - **What their games say is said narrowly, and at the moment it's true** ("6A"): a review says "4th time in a month you hung
-  a piece" with links to the others, once they've answered, from the third time on. Broad kinds ("you missed their
+  a piece" with links to the others, once they've answered, from the third time on (or "2nd time this game", when it
+  happened earlier in the same one). How long they took over the move is always in the review box ("I 100% miss
+  seeing how long it took me"): never the thing dropped to make room on a phone. Broad kinds ("you missed their
   reply") happen about 100 times a month and say nothing. Puzzles lean a third toward the kind they slip on, and never
   say which ones beforehand (it would give the puzzle away).
 - **A game against the computer says nothing until it's over** ("7A", Play it out): no evaluation, no marks while they

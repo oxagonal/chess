@@ -78,7 +78,9 @@ Repertoires, notes, training progress and history, games, scouted players, cover
 in YouTube videos, the videos you solve along with, the ones with a folded corner (to come back to) and settings sync — your Lichess connection stays on each device, and so do the scouted players' downloaded games: each device
 downloads its own when you open the player (tens of thousands of a player's games made every sync too heavy for a
 phone). **Your video list** (Settings → Videos) syncs too, as a file of its own in the account, apart from all that: when the Videos
-pane opens, a device downloads the parts that changed, so a big list never slows the rest down.
+pane or Lessons opens, a device downloads the parts that changed, so a big list never slows the rest down. The positions read from your
+lessons (the newest 1,000) go in the same file, and a phone fetches a lesson's when you open it. *Check now* looks for
+both the list and everything else.
 
 Everything else syncs when the app opens, about 20 seconds after you change something (at most every 2 minutes while you
 keep going), when you switch away from the app, and every minute while it's open if another device has synced (a

@@ -1,6 +1,7 @@
 /**
  * The mistakes you keep making, over your games: how a new block's puzzles lean toward them (a few defensive ones when
- * you allow more tactics than you miss), and "4th time in a month" at a moment of a review, with the earlier ones.
+ * you allow more tactics than you miss), and "4th time in a month" at a moment of a review, with the earlier ones (or
+ * "2nd time this game", when it happened earlier in the same one).
  *
  * A mistake's kind is the Games tab's (lib/slipKinds), told from the computer review's stored lines. A kind is too wide
  * to count at a moment: in 60 reviewed Lichess games (both sides) "allowed their tactic" came 1.4 times a game, so at
@@ -99,7 +100,7 @@ export function mistakesIn(game: Pick<StoredGame, 'userColor' | 'clocks'>, repla
 
 /** How far back a moment looks. */
 export const AGAIN_DAYS = 30;
-/** Said from this many times on: twice is a coincidence. */
+/** Said from this many times on: twice in a month is a coincidence (twice in one game isn't). */
 export const AGAIN_FROM = 3;
 /** The latest earlier ones linked. */
 export const AGAIN_LINKS = 3;
@@ -116,16 +117,30 @@ export interface Before {
 export interface Again {
   /** This time counted: 4 for "4th time". */
   nth: number;
+  /** What it's counted over: this game when it happened earlier in it, else the month. */
+  over: 'game' | 'month';
   says: string;
   /** The latest earlier ones, newest first. */
   links: Before[];
 }
 
-/** What a moment says about the earlier times (in other games): nothing until it's a habit. */
+/** The plies earlier in the same game with the pattern of the mistake at `ply`, the latest first. */
+export const earlierHere = (mistakes: readonly Mistake[], ply: number): number[] => {
+  const pattern = mistakes.find((m) => m.ply === ply)?.pattern;
+  return pattern ? mistakes.flatMap((m) => (m.ply < ply && m.pattern === pattern ? [m.ply] : [])).sort((a, b) => b - a) : [];
+};
+
+/** What a moment says when it happened earlier in the same game (`here`, the latest first). */
+export function againHere(pattern: Pattern | undefined, here: readonly Before[]): Again | undefined {
+  if (!pattern || !here.length) return undefined;
+  return { nth: here.length + 1, over: 'game', says: PATTERN_SAYS[pattern], links: here.slice(0, AGAIN_LINKS) };
+}
+
+/** What a moment says about the earlier times in other games: nothing until it's a habit. */
 export function againAt(pattern: Pattern | undefined, before: readonly Before[]): Again | undefined {
   const nth = before.length + 1;
   if (!pattern || nth < AGAIN_FROM) return undefined;
-  return { nth, says: PATTERN_SAYS[pattern], links: [...before].sort((a, b) => b.playedAt - a.playedAt || b.ply - a.ply).slice(0, AGAIN_LINKS) };
+  return { nth, over: 'month', says: PATTERN_SAYS[pattern], links: [...before].sort((a, b) => b.playedAt - a.playedAt || b.ply - a.ply).slice(0, AGAIN_LINKS) };
 }
 
 /** 1st, 2nd, 3rd, 4th, 11th, 21st. */
