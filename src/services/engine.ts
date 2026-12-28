@@ -11,6 +11,7 @@ import { BEST_DEFENSE, materialRisk, materialTaken, pickOpponentMove } from '../
 import { Chess } from 'chessops/chess';
 import { parseFen } from 'chessops/fen';
 import { legalMoves, playUci, posFromFen } from '../lib/chess';
+import { LineSet } from '../lib/engineLines';
 import { depthOf, fromKept, KEEP_FROM_DEPTH, meetsDepth, pickKept, toKept, type KeptSet } from '../lib/keptLines';
 import { keepLines, keptFor, keptNow, whileSearching } from './keptLines';
 
@@ -122,7 +123,7 @@ interface Job {
   fen: string;
   multiPv: number;
   depth: number;
-  /** `whole`: every line has been updated (Stockfish says them one at a time), and the search wasn't told to stop. */
+  /** Each time every line has been said again (lib/engineLines). `whole`: and the search wasn't told to stop. */
   onUpdate: (lines: EngineLine[], depth: number, whole: boolean) => void;
   /** With the move it chose (`bestmove`: with a strength limit, not always its best line's first). */
   resolve: (lines: EngineLine[], bestmove?: string) => void;
@@ -140,7 +141,7 @@ interface Job {
 class Stockfish {
   private worker?: Worker;
   private ready?: Promise<void>;
-  private current?: Job & { lines: Map<number, EngineLine>; whiteToMove: boolean; stopped?: boolean };
+  private current?: Job & { said: LineSet<EngineLine>; whiteToMove: boolean; stopped?: boolean };
   /** Waiting to run: one-off searches (kept, in order), then at most one of the box's. */
   private waiting: Job[] = [];
   private idleTimer?: ReturnType<typeof setTimeout>;
@@ -183,14 +184,10 @@ class Stockfish {
     for (const job of unanswered) job.resolve([]);
   }
 
-  private sorted(job: NonNullable<typeof this.current>): EngineLine[] {
-    return [...job.lines.entries()].sort((a, b) => a[0] - b[0]).map(([, l]) => l);
-  }
-
   private onLine(line: string) {
     const job = this.current;
     if (!job) return;
-    if (line.startsWith('info ') && line.includes(' pv ') && !/ (lower|upper)bound/.test(line)) {
+    if (line.startsWith('info ') && line.includes(' pv ')) {
       const depth = Number(/ depth (\d+)/.exec(line)?.[1] ?? 0);
       const score = / score (cp|mate) (-?\d+)/.exec(line);
       const slot = Number(/ multipv (\d+)/.exec(line)?.[1] ?? 1);
@@ -198,13 +195,12 @@ class Stockfish {
       if (!score || !pv?.length || depth < 1) return;
       const v = Number(score[2]) * (job.whiteToMove ? 1 : -1); // engine reports side-to-move POV
       const ev: MoveEval = score[1] === 'cp' ? { cp: v, depth, source: 'local' } : { mate: v, depth, source: 'local' };
-      job.lines.set(slot, { eval: ev, moves: pv });
       // (Told to stop, Stockfish says its lines once more, a depth further than it got.)
-      job.onUpdate(this.sorted(job), depth, slot === job.lines.size && !job.stopped);
+      if (job.said.hear(slot, / (lower|upper)bound/.test(line) ? undefined : { eval: ev, moves: pv })) job.onUpdate(job.said.lines, depth, !job.stopped);
     } else if (line.startsWith('bestmove')) {
       this.current = undefined;
       const best = /^bestmove (\S+)/.exec(line)?.[1];
-      job.resolve(this.sorted(job), best && best !== '(none)' ? best : undefined);
+      job.resolve(job.said.lines, best && best !== '(none)' ? best : undefined);
       const next = this.waiting.shift();
       if (next) this.run(next);
     }
@@ -212,7 +208,7 @@ class Stockfish {
 
   private run(job: Job) {
     const w = this.worker!;
-    this.current = { ...job, lines: new Map(), whiteToMove: job.fen.split(' ')[1] !== 'b' };
+    this.current = { ...job, said: new LineSet(), whiteToMove: job.fen.split(' ')[1] !== 'b' };
     // A new position starts Stockfish afresh; the same one again (a search ahead, then the question about your
     // move there) keeps what it found, so the second search starts most of the way there.
     if (job.fen !== this.lastFen) w.postMessage('ucinewgame');

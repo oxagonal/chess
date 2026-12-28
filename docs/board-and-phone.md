@@ -144,6 +144,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   lines is in ⚙ (phones and computers each keep their own). Lichess's cloud analysis is used when it goes deeper
   than Stockfish here and has as many lines as you asked for; it often keeps only one, and then Stockfish's own
   lines show.
+  The lines change all together, once Stockfish has said the whole set at a new depth, so a move never shows on two rows
+  (`src/lib/engineLines.ts`).
   Whatever depth it got to in a position is kept, finished or not, and there at once when you come back, even
   after a reload or closing the app: "kept · depth 32" while Stockfish searches again (its lines take over once they
   go deeper), just "depth 32" when that's already as deep as your depth setting, and nothing is searched again. With
