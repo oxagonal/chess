@@ -79,7 +79,8 @@ Puzzles, and the mistakes from your games as puzzles.
   row says how many came in this week and how many left. And with more than 60 due, puzzles and game mistakes together,
   the row under it offers a **clean start** (`src/lib/cleanStart.ts`): it keeps the 40 that cost you most (your games'
   mistakes by the win chance they lost, two of a game at most, then the puzzles you missed last) and the rest stop
-  coming back. It says what it would keep before you tap it. Nothing is deleted: for a week the row says *Bring them back*,
+  coming back. It says what it would keep before you tap it. After it, the row says what's still to solve and where (your games' mistakes are
+  on the Games tab, in *Win back*). Nothing is deleted: for a week it also has *Bring them back*,
   the mistakes stay marked in their games (won back by answering their questions there), and a puzzle missed again comes back as ever.
   Each position comes straight after the last: a card's solution (below) takes about five searches to
   work out, once per card, so the next few are worked out in the background on the review's own Stockfish while

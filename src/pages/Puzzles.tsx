@@ -359,16 +359,30 @@ function PuzzleHome() {
 function CleanStartRow({ cards, now }: { cards: TacticCard[]; now: number }) {
   const gone = useMemo(() => lastLetGo(cards, now), [cards, now]);
   const plan = useMemo(() => (gone.length || !worthACleanStart(cards, now) ? undefined : cleanStart(cards)), [cards, now, gone]);
-  if (gone.length)
+  if (gone.length) {
+    // What it left you with, and where: your games' mistakes are solved on the Games tab, so this page alone looks empty after it.
+    const open = cards.filter(isOpen);
+    const mistakes = open.filter((c) => c.source === 'game').length;
+    const missed = open.length - mistakes;
     return (
       <div className="pz-mode still">
         <span className="pz-mode-text">
           <b>You made a clean start</b>
-          <span className="muted small">{plural(gone.length, 'puzzle or mistake', 'puzzles and mistakes')} stopped coming back. Your games still have theirs marked.</span>
+          <span className="muted small">
+            {mistakes > 0 && (
+              <>
+                {plural(mistakes, 'mistake')} from your games {mistakes === 1 ? 'is' : 'are'} still to solve, in <a href={href('games')}>Win back</a>
+                {missed ? `, and ${plural(missed, 'puzzle')} here` : ''}.{' '}
+              </>
+            )}
+            {!mistakes && missed > 0 && `${plural(missed, 'puzzle')} ${missed === 1 ? 'is' : 'are'} still to solve. `}
+            The other {gone.length} stopped coming back.
+          </span>
         </span>
         <button onClick={() => void letGoCards(gone.map((c) => c.id), undefined)}>Bring {gone.length === 1 ? 'it' : 'them'} back</button>
       </div>
     );
+  }
   if (!plan?.letGo.length) return null;
   const games = plan.keep.filter((c) => c.source === 'game').length;
   const puzzles = plan.keep.length - games;
