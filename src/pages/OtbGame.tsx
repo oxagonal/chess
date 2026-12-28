@@ -5,7 +5,7 @@ import { updateSettings, useSettings } from '../db/settings';
 import { Board } from '../components/Board';
 import { PositionButtons, PositionTools } from '../components/PositionTools';
 import { BoardControls, StepButtons } from '../components/BoardControls';
-import { LineView } from '../components/ui';
+import { Empty, LineView } from '../components/ui';
 import { MoveStrip } from '../components/MoveStrip';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 import { href, navigate } from '../router';
@@ -87,7 +87,7 @@ export function OtbGameEditor({ editId, initialOpponent }: { editId?: string; in
   }, [line.length]);
 
   const phone = useMediaQuery(PHONE_QUERY);
-  if (existing === null && editId) return <div className="empty">Game not found.</div>;
+  if (existing === null && editId) return <Empty>This game isn't here any more. <a href={href('games')}>Your games</a></Empty>;
   if (!draft) return null;
   const set = (patch: Partial<OtbDraft>) => setDraft({ ...draft, ...patch });
   const outcome = outcomeOf(draft.result, draft.userColor);

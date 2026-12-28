@@ -57,6 +57,9 @@ function more(s) {
     { name: 'Positional: add a position', go: 'positional/add', expect: 'main' },
     { name: "a model game's notes", go: `model/${enc(s.modelGames.chapter)}/notes`, expect: 'main' },
     { name: 'Enter a game', go: 'games/new', expect: 'main' },
+    { name: 'a review: they left your prep, the five to answer, on a computer', end: ['leftPrep'], expect: '.prep-step .factor-read', only: 'computer' },
+    { name: 'a review: they left your prep, all five answered, on a computer', click: ['Material', 'King safety', 'Piece activity', 'Center', 'Pawn structure'].map((f) => `.prep-step .factor-row:has-text("${f}") button:text-is("Even")`), expect: '.prep-step:not(:has(.factor-read)) .prep-move button', only: 'computer' },
+    { name: 'a review: they left your prep, your move picked, on a computer', click: '.prep-step .prep-move button', expect: '.prep-step .prep-go .primary', only: 'computer' },
     { name: 'the builder: Maia on, on a computer', go: `repertoire/${enc(s.chapters.qgd)}`, click: '.engine button:text-is("Maia")', expect: '.engine-line-share', only: 'computer' },
   ];
 }
@@ -73,7 +76,7 @@ async function run(br, size, part) {
     await (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true });
     return r;
   });
-  const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
+  const phoneOnly = (v) => v.typing || v.tab !== undefined || /\.ps-tab|\.ps-popup|\.phone-studio|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
   const all = part === 'pages' ? [...ROUTES.map((r) => ({ name: `#/${r}`, go: r, wait: 1200 })), ...more(s).filter((v) => !v.only || v.only === size)] : views(s).filter((v) => size === 'phone' || !phoneOnly(v));
   const list = all.filter((v) => !ONLY || ONLY.test(v.name));
   const lines = [];

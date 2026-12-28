@@ -2506,6 +2506,10 @@ a.strip-btn:hover { text-decoration: none; }
   .ps-popup .whys { margin-top: 0; }
   .ps-popup .whys-head { padding-right: 34px; min-height: 30px; }
   .ps-popup .movenote { margin-top: 6px; }
+  /* (Where the game left your prep: the card fills the tab, so what's under it doesn't show as a strip below, and its
+     words stay clear of the ✕.) */
+  .phone-studio:not(.typing) .ps-popup:has(.prep-step) { min-height: 100%; }
+  .ps-popup .prep-step-head, .ps-popup .prep-step > .small:first-child { padding-right: 34px; }
   .ps-popup-close { position: absolute; top: 8px; right: 8px; z-index: 1; }
   /* Typing in the popup (PhoneStudio `typing`): the screen above the keyboard (--vv-top, --vv-h,
      from the visual viewport) holds just the box with its question, at the top where the keyboard
@@ -3217,7 +3221,11 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
   .today-board { width: 112px; height: 112px; }
 }
 @media (max-width: 700px) {
-  .today-card { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'rows' 'go'; gap: var(--sp-12); padding: var(--sp-16); }
+  .today-card { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-12); padding: var(--sp-16); }
+  /* The day's next step stays in view, just over the tab bar, while the parts scroll by under it (as at a session's
+     end); past the parts it's in its own place. Its second line, "or tap a part…", waits behind the tab bar meanwhile. */
+  .today-go-box { position: sticky; bottom: calc(40px + var(--safe-bottom)); z-index: 5; margin: -8px -12px 0; padding: var(--sp-8) var(--sp-12) 0; background: var(--bg); }
+  .today-card > .today-time-pick { order: 1; }
   .today-card .today-head h1 { font-size: var(--fs-24); }
   .today-rows { grid-template-columns: minmax(0, 1fr); gap: var(--sp-6); }
   .today-board { width: 124px; height: 124px; }
@@ -3478,6 +3486,13 @@ a.gsq:hover { outline: 2px solid var(--text); outline-offset: 1px; text-decorati
 .factor-row > span { min-width: 7em; }
 .factor-row .segmented { flex: none; }
 .factor-row .segmented button.small { padding: var(--sp-4) var(--sp-8); }
+/* (A narrow pane, as the review's beside a computer's board: still a line each, so all five and your move fit without
+   scrolling.) */
+.factor-read { container: factor-read / inline-size; }
+@container factor-read (max-width: 240px) {
+  .factor-row > span { min-width: 0; }
+  .factor-row .segmented button.small { padding: var(--sp-4); }
+}
 .oob-layout { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: var(--sp-16); align-items: start; }
 .oob-board { width: 100%; max-width: 520px; }
 @media (max-width: 760px) { .oob-layout { grid-template-columns: 1fr; } }

@@ -39,6 +39,7 @@ their words if short) in the same commit as the change. A question they haven't 
   made"): a game's takeaways and what to study fill themselves in from the mistakes; no box or tags to fill by hand.
 - **Work that never ends gets a day's share with an end** ("5A"): three openings to fix a day, picked once, one after
   another, then done and on with today. Finishing them doesn't bring in a fourth; the whole list stays where it was (Next gap).
+- **A card goes away when there's nothing left to do in it**, and what it covers never says the same thing under it.
 - **What their games say is said narrowly, and at the moment it's true** ("6A"): a review says "4th time in a month you hung
   a piece" with links to the others, once they've answered, from the third time on (or "2nd time this game", when it
   happened earlier in the same one). How long they took over the move is always in the review box ("I 100% miss

@@ -120,7 +120,9 @@ const LOOK_LABEL: Record<Look, string> = { explorer: 'Explorer', similar: 'Simil
  * linked here ("4th time in a month"): the way back is to it.
  */
 export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id: string; initialPly?: number; initialLine?: { id: string; at: number }; fresh?: boolean; backTo?: MomentBack }) {
-  const game = useLiveQuery(() => db.games.get(id), [id]);
+  // (null: no such game here, an old link or one deleted on another device.)
+  const found = useLiveQuery(async () => (await db.games.get(id)) ?? null, [id]);
+  const game = found ?? undefined;
   const graphs = useAllGraphs();
   // Reviewing your games: the games third (the Plan tab), per game — for its review timer too, which
   // adds the time of earlier visits to this one.
@@ -326,8 +328,13 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   const nicknames = useNicknames();
   const folded = useFolded();
 
-  if (game === undefined || !graphs || !replay) return <div className="muted">Loading…</div>;
-  if (!game) return <Empty>Game not found.</Empty>;
+  if (found === null)
+    return (
+      <Empty>
+        This game isn't here any more. <a href={href('games')}>Your games</a>
+      </Empty>
+    );
+  if (!game || !graphs || !replay) return <div className="muted">Loading…</div>;
 
   const r = result!;
   const devPly = r.ply;
@@ -338,14 +345,16 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   // Where it left your lines, the move you've added there since the game.
   const since = graph ? addedSince(game, graph, r) : undefined;
   // Where they took you out of your lines (or your line ended): your move there, to work out.
-  const outPly =
-    r.ply !== undefined && (r.kind === 'opponent-deviated' || r.kind === 'end-of-prep') && !since
+  const yourPly =
+    r.ply !== undefined && (r.kind === 'opponent-deviated' || r.kind === 'end-of-prep')
       ? (r.ply % 2 === 0) === (game.userColor === 'white')
         ? r.ply
         : r.ply + 1
       : undefined;
-  // The review opens there: at your move to work out, else at the move that left your lines.
-  const leftPly = outPly !== undefined && outPly <= last ? outPly : devPly;
+  const outPly = since ? undefined : yourPly;
+  // The review opens there: at your move, to work out or added since (so adding it doesn't move the board), else at
+  // the move that left your lines.
+  const leftPly = yourPly !== undefined && yourPly <= last ? yourPly : devPly;
   const cur = Math.min(cursor ?? leftPly ?? Math.min(r.bookPlies, last), last);
   // The game's phases, as Lichess divides a game for its review (lib/divider), with the middlegame never before
   // your prep is over (a game that left your prep early, on a 1-in-100 move, is still in the opening until the
@@ -1000,6 +1009,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
       </div>
       {rejoinNotes}
       {prepStep}
+      {r.key && <VideoMoment fen={r.key} ply={outPly ?? 0} />}
       {onToMistakes}
     </>
   ) : (
@@ -1101,7 +1111,10 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   };
   // The board is where the game left your prep: at that move, on your move after it, or in a line tried from there (a
   // move you play on the board there is your answer).
-  const atPrepHere = prepEndPly !== undefined && (inLine ? selLine.from === outPly : cur === prepEndPly || cur === outPly);
+  const atPrepHere = prepEndPly !== undefined && (inLine ? selLine.from === yourPly : cur === prepEndPly || cur === yourPly);
+  // On a phone that pops up over the Review tab, until you close it or your move is in your prep (the quick review's
+  // first step, under it, then says so), or a moment's questions do.
+  const prepCardUp = phone && atPrepHere && !prepClosed && !since && !(activeMoment && whysClosed !== activeMoment.ply);
   // The end of the review: "Done reviewing", then the next game to review. (The green one, unless the computer's
   // review is still to start or carry on: that's the next step then.)
   const reviewWaits = !doneReview && !reviewRun.progress;
@@ -1238,7 +1251,8 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
       sans={replay.sans}
       prep={prepSummary()}
       prepPly={prepEndPly}
-      atPrep={atPrepHere}
+      // (Not twice: the phone's card over it has the same.)
+      atPrep={atPrepHere && !prepCardUp}
       moments={
         doneReview
           ? moments.map((m) => ({
@@ -1488,7 +1502,6 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
     // ran out) — so instead of a tab it pops up over the Review tab (the quick review's first step)
     // when the board gets there. A game opens there, so not over the other tabs: they'd be hidden.
     const prepPly = prepEndPly;
-    const atPrep = atPrepHere;
     // Closed once, it stays closed: the quick review's first step, under it, has the same words and buttons.
     // At one of the moments (or in a line tried from it): its three whys pop up. (Closed for this visit only:
     // on a phone the questions are nowhere else.)
@@ -1501,7 +1514,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
         <div className="ps-popup-body">{whysShown}</div>
       </>
     );
-    const prepCard = atPrep && !prepClosed && (
+    const prepCard = prepCardUp && (
       <>
         <button className="ghost small ps-popup-close" onClick={() => showPrepCard(false)} aria-label="Close your prep's card" title="Close, for the next games too: the quick review's first step says the same (the game's ⋯ brings the card back)">
           ✕
@@ -1558,6 +1571,8 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
         <PhoneStudio
           page="review"
           className="review-phone"
+          // (Until you've picked a tab yourself: a game not reviewed yet opens on its review.)
+          initialTab={game.reviewedAt ? undefined : 'review'}
           // The way back at the top-left, as in the builder (full screen: no tab bar).
           head={
             fromToday ? (

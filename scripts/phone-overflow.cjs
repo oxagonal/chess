@@ -231,6 +231,7 @@ function views(s) {
     { name: 'a review: they left your prep, which chapter?', end: ['leftPrep', 'tie'], tab: 'Review', click: ['.ps-popup .prep-move button', '.ps-popup .prep-go .primary'], expect: '.ps-popup .prep-chapters button' },
     { name: 'a review: a mate missed twice in the game', end: ['mateTwice'], tab: 'Review', click: 'button:text-is("Show it")', expect: '.whys-head .same-mistake button' },
     { name: 'a review: a mate missed twice in the game, the envelope opened', end: ['mateTwice', 'sealed'], tab: 'Review', click: '.sealed-card .next-step', expect: '.slips-box .same-mistake button' },
+    { name: "a game that isn't here any more", go: 'games/' + enc('lichess:gone'), expect: '.empty a' },
     { name: 'Play it out: who plays the other side', go: 'playout?game=' + enc('lichess:fx-00002') + '&ply=28', expect: '.po-picks button.active' },
     { name: 'Play it out: a move played', play: 'd3a6', expect: '.ex-layout .po-moves, .endgame-phone .menu-trigger' },
     { name: 'Play it out: the end, where it slipped', click: '.endgame-phone .menu-trigger, .endgame-side button:text-is("End it here")', clickIf: 'button:text-is("End it here")', expect: '.primary:has-text("Again from move 15")' },
