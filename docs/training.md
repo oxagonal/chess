@@ -58,7 +58,7 @@ How your moves are learned and reviewed.
   a day, the most overdue first, 81.7%.
   By default a session goes straight on to the next line and asks only your due moves (⚙ Auto-advance, Due only). After
   a miss the line stays for two seconds, and for as long as you like once you tap its note or the board (or press a key);
-  it waits for *Continue* only when you'd missed that move before in the last 30 days, or miss it again when it comes
+  it waits for *Continue* only when you'd missed that move before in the last 30 days (*You missed Nc3 on Dec 20 too*), or miss it again when it comes
   back at the end: that's when a note helps. Which of your moves a review asks is a three-way choice
   in ⚙: **All moves** (every one, from move 1 to the end of the branch), **Skip repeats** (moves you've played
   this session are played for you), or **Due only** (the default): only the due moves are asked, the rest of the

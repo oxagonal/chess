@@ -31,7 +31,7 @@ change for it to come up again. Newest first in each part.
 - **A better move's line playing by itself** after a wrong answer: "i don't learn anything when a engine line passes over
   really fast".
 - **Takeaways to write after a game**: "i don't come back to a game based on these tags". The app fills them in.
-- **A pause after every line with a miss**: only after a move missed before that month.
+- **A pause after every line with a miss**: only at a move already missed in the 30 days before.
 - **Hiding a pile to make it smaller**: "they still pile up but i just don't see them anymore". It needs a rule for what comes in.
 - **A YouTube player in the app**: videos open on YouTube, at the moment.
 

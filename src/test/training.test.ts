@@ -4,7 +4,7 @@ import { db } from '../db/db';
 import { addLine, createRepertoire, gradeAnswer, markKnown, setNoTrain } from '../db/repertoire';
 import { getSettings, updateSettings } from '../db/settings';
 import { loadScopeGraph } from '../db/scopes';
-import { learnedTodayCount, loadDueCount, loadTrainCounts, missedThisMonth, trainedCards } from '../db/training';
+import { learnedTodayCount, loadDueCount, loadTrainCounts, lastMissed, trainedCards } from '../db/training';
 import { creditPracticedMoves, findPracticedUnlearned } from '../services/practiceCredit';
 import { cardIdOf } from '../lib/chapters';
 import { playSan, START_KEY, startPos } from '../lib/chess';
@@ -184,13 +184,13 @@ describe('moves you never learned that reviews had you play', () => {
 });
 
 describe('a move missed before', () => {
-  it('counts the misses of the 30 days before this line, not this one, a right answer or another move', async () => {
+  it('says when, in the 30 days before this line: not this one, a right answer or another move', async () => {
     const day = 86_400_000;
     const now = 100 * day;
     const log = (cardId: string, rating: number, reviewedAt: number) => ({ cardId, rating, reviewedAt, color: 'white' as const, state: 2, source: 'review' as const });
-    await db.reviewLog.bulkAdd([log('once', 1, now + 5), log('twice', 1, now - 3 * day), log('twice', 1, now + 5), log('old', 1, now - 31 * day), log('right', 3, now - day)]);
-    const said = await Promise.all(['once', 'twice', 'old', 'right', 'never'].map((id) => missedThisMonth(id, now)));
-    expect(said).toEqual([false, true, false, false, false]);
+    await db.reviewLog.bulkAdd([log('once', 1, now + 5), log('twice', 1, now - 3 * day), log('twice', 1, now - 9 * day), log('twice', 1, now + 5), log('old', 1, now - 31 * day), log('right', 3, now - day)]);
+    const said = await Promise.all(['once', 'twice', 'old', 'right', 'never'].map((id) => lastMissed(id, now)));
+    expect(said).toEqual([undefined, now - 3 * day, undefined, undefined, undefined]);
   });
 });
 

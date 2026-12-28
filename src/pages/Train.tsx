@@ -29,7 +29,8 @@ import { PHONE_QUERY, useActivityClock, useCards, useLearnedToday, useMediaQuery
 import { LineCard } from '../components/LineCard';
 import { mapLine } from '../lib/map';
 import { loadScopeGraph, scopeIdsFor, useChaptersAndSets, type Scope } from '../db/scopes';
-import { coverageFor, learnedTodayCount, loadScopeCounts, metPositions, missedThisMonth, trainedCards } from '../db/training';
+import { dayKey } from '../lib/buttonUsage';
+import { coverageFor, lastMissed, learnedTodayCount, loadScopeCounts, metPositions, trainedCards } from '../db/training';
 import { EXTRA_BATCH, startSession } from '../components/SessionButtons';
 import { REVIEW_CAP } from '../lib/dayParts';
 import { SavedText } from '../components/NoteText';
@@ -738,17 +739,19 @@ function Session({ setup }: { setup: SessionSetup }) {
     ((teaching ? !!noteMove : (!live.trainAutoNext && !line.repeat) || !!noteMove) || planHold);
   const lineSince = useRef(Date.now());
   const missedCard = noteMove?.card ?? noteMove?.id;
-  const [missedBefore, setMissedBefore] = useState<{ card: string; yes: boolean }>();
+  const [missedBefore, setMissedBefore] = useState<{ card: string; at?: number }>();
   useEffect(() => {
     if (!missedCard) return;
     let on = true;
-    void missedThisMonth(missedCard, lineSince.current).then((yes) => on && setMissedBefore({ card: missedCard, yes }));
+    void lastMissed(missedCard, lineSince.current).then((at) => on && setMissedBefore({ card: missedCard, at }));
     return () => {
       on = false;
     };
   }, [missedCard]);
   // (Missed again as one of the missed positions: that's twice today.)
-  const again = !!line?.repeat || (missedBefore?.card === missedCard && missedBefore?.yes);
+  const lastMiss = missedBefore?.card === missedCard ? missedBefore?.at : undefined;
+  const again = !!line?.repeat || lastMiss !== undefined;
+  const missedOn = lastMiss === undefined || dayKey(lastMiss) === dayKey(Date.now()) ? 'earlier today' : `on ${new Date(lastMiss).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
   const [stay, setStay] = useState(false);
   const goesOn = holdAtEnd && live.trainAutoNext && !!noteMove && !planHold && !again && missedBefore?.card === missedCard && !stay;
   // A touch of the note any time after the miss, or of anything once the line is over, and it stays.
@@ -1152,7 +1155,7 @@ function Session({ setup }: { setup: SessionSetup }) {
         <input type="checkbox" checked={live.trainAutoNext} onChange={(e) => updateSettings({ trainAutoNext: e.target.checked })} />
         <span>
           <b>Auto-advance.</b> Next line without Continue. After a miss it gives you 2 seconds to tap the note or the board, and waits
-          if you missed that move earlier this month too.
+          if you missed that move in the last 30 days too.
         </span>
       </label>
       <div className="col train-moves" style={{ gap: 6 }}>
@@ -1424,7 +1427,7 @@ function Session({ setup }: { setup: SessionSetup }) {
             : goesOn
               ? `Next line in a moment. ${phone ? 'Tap' : 'Click'} the note or the board to stay.`
               : again && live.trainAutoNext
-                ? `You missed ${noteMove.san} earlier this month too. ${phone ? 'Write why, or Continue.' : 'Write down why, or Continue (Enter).'}`
+                ? `You missed ${noteMove.san} ${missedOn} too. ${phone ? 'Write why, or Continue.' : 'Write down why, or Continue (Enter).'}`
                 : phone
                   ? 'Write your note, or Continue.'
                   : 'Line done. Write your note below, or just Continue (Enter).'}
