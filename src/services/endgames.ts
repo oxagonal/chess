@@ -10,9 +10,14 @@ import { db, uid } from '../db/db';
 import { playUci, stdUci } from '../lib/chess';
 import {
   afterTry,
+  givesAway,
+  keepersOf,
+  otherTries,
+  queensAtOnce,
   testingReplies,
   wantsEngine,
   materialRisk,
+  materialTaken,
   safestFirst,
   pickReply,
   gameDrillId,
@@ -24,7 +29,6 @@ import {
   scanId,
   TB_PIECES,
   worse,
-  keepersOf,
   type EndgameProgress,
   type Outcome,
   type Slip,
@@ -97,9 +101,56 @@ export async function chooseReply(
     options.push({ move, after, ends: ends(r.pos), risk: materialRisk(pos, move.uci) });
     if (tied.length > 1 && !after) break;
   }
-  const move = pickReply(options, goal) ?? tb.moves[0];
-  return move && { move, after: options.find((o) => o.move === move)?.after };
+  const move = pickReply(options, goal, Math.random) ?? tb.moves[0];
+  if (!move) return undefined;
+  const after = options.find((o) => o.move === move)?.after;
+  return (goal === 'win' && (await keepFromQueening(pos, tb, { move, after }, ends, signal))) || { move, after };
 }
+
+/** At most this many other tries are asked about, for this long. */
+const TRIES = 8;
+const TRIES_MS = 1500;
+/**
+ * The chosen reply lets you queen at once, and the drill is over? Then another losing move that doesn't, the one that leaves
+ * you the fewest winning moves: it's lost either way, but the test (a check, a stalemate trick) is in the one that goes on.
+ * Undefined: the chosen one is fine, or nothing else goes on.
+ */
+async function keepFromQueening(
+  pos: Chess,
+  tb: TbAnswer,
+  chosen: { move: TbMove; after?: TbAnswer },
+  ends: (after: Chess) => boolean,
+  signal?: AbortSignal,
+): Promise<{ move: TbMove; after: TbAnswer } | undefined> {
+  const next = playUci(pos, chosen.move.uci);
+  // (Taking something is reason enough. And with no pawn of yours a move from queening there's nothing to ask.)
+  if (!next || materialTaken(pos, chosen.move.uci) || !canQueen(next.pos)) return undefined;
+  const until = Date.now() + TRIES_MS;
+  const ask = (p: Chess) =>
+    Promise.race([
+      probe(makeFen(p.toSetup()), signal).catch((e) => {
+        if ((e as Error).name === 'AbortError') throw e;
+        return undefined;
+      }),
+      new Promise<undefined>((done) => setTimeout(() => done(undefined), Math.max(0, until - Date.now()))),
+    ]);
+  const after = chosen.after ?? (await ask(next.pos));
+  if (!after || !queensAtOnce(next.pos, after)) return undefined;
+  let best: { move: TbMove; after: TbAnswer; left: number } | undefined;
+  for (const move of otherTries(pos, tb, [chosen.move]).slice(0, TRIES)) {
+    const r = playUci(pos, move.uci);
+    if (!r || ends(r.pos)) continue;
+    const a = await ask(r.pos);
+    if (!a) break;
+    if (queensAtOnce(r.pos, a) || givesAway(pos, move.uci, a)) continue;
+    const left = keepersOf(a, 'win').length;
+    if (!best || left < best.left) best = { move, after: a, left };
+    if (left === 1) break;
+  }
+  return best;
+}
+/** The side to move has a pawn it can queen with now. */
+const canQueen = (pos: Chess): boolean => [...pos.allDests()].some(([from, dests]) => pos.board.pawn.has(from) && [...dests].some((to) => to >> 3 === (pos.turn === 'white' ? 7 : 0)));
 
 export async function recordTry(id: string, clean: boolean, base?: EndgameProgress): Promise<void> {
   const p = (await db.endgames.get(id)) ?? base ?? newProgress(id);

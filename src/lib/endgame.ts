@@ -7,7 +7,7 @@
  */
 import type { Position } from 'chessops/chess';
 import { makeSan } from 'chessops/san';
-import type { Role } from 'chessops/types';
+import type { Move, NormalMove, Role } from 'chessops/types';
 import { parseUci } from 'chessops/util';
 import { keyOf, type Color } from './chess';
 import { startOfDay } from './tacticCards';
@@ -264,19 +264,88 @@ export function safestFirst(pos: Position, moves: TbMove[]): TbMove[] {
  * Of the other side's equal best replies, the one that leaves you the fewest moves that keep the goal
  * (the hardest to answer). `after`: the tablebase's answer once it's played (unknown: after the known
  * ones); `ends`: it would end the drill (a repetition, a draw locked in…), only if they all do; `risk`:
- * material it gives away (materialRisk), only if they all do. Ties keep the order given.
+ * material it gives away (materialRisk), only if they all do. Ties keep the order given, or with `rnd` any of
+ * them, so a drill that comes back isn't the same line each time.
  */
-export function pickReply(options: { move: TbMove; after?: TbAnswer; ends?: boolean; risk?: number }[], goal: Outcome): TbMove | undefined {
-  let pick: TbMove | undefined;
-  let least = Infinity;
-  for (const o of options) {
-    const score = (o.ends ? 1e6 : 0) + (o.risk ?? 0) * 1e4 + (o.after ? keepersOf(o.after, goal).length : 1e3);
-    if (score < least) {
-      pick = o.move;
-      least = score;
-    }
-  }
-  return pick;
+export function pickReply(options: { move: TbMove; after?: TbAnswer; ends?: boolean; risk?: number }[], goal: Outcome, rnd?: () => number): TbMove | undefined {
+  const score = (o: (typeof options)[number]) => (o.ends ? 1e6 : 0) + (o.risk ?? 0) * 1e4 + (o.after ? keepersOf(o.after, goal).length : 1e3);
+  const least = Math.min(...options.map(score));
+  const tied = options.filter((o) => score(o) === least);
+  // (Only of the same kind: a draw the 50-move rule alone saves is harder than another.)
+  const same = tied.filter((o) => o.move.category === tied[0].move.category);
+  return (rnd ? same[Math.floor(rnd() * same.length)] : tied[0])?.move;
+}
+
+/**
+ * Winning, and you can queen at once with nothing to take the queen: the drill would be over (see finished). `after`: the
+ * tablebase's answer for the position, your move.
+ */
+export function queensAtOnce(pos: Position, after: TbAnswer): boolean {
+  return keepersOf(after, 'win').some((m) => {
+    const move = m.uci.endsWith('q') ? parseUci(m.uci) : undefined;
+    if (!move || !('from' in move)) return false;
+    return !canTake(played(pos, move), move.to);
+  });
+}
+
+/** The position after a move. */
+function played(pos: Position, move: Move): Position {
+  const next = pos.clone();
+  next.play(move);
+  return next;
+}
+const movesFrom = (pos: Position): NormalMove[] => [...pos.allDests()].flatMap(([from, dests]) => [...dests].map((to): NormalMove => ({ from, to })));
+
+/**
+ * Queening here runs into a trick: a check after it that every answer pays for, with the queen (taken next) or a stalemate.
+ * Your move. Looked up on the device, no tablebase: it's which of their tries to ask about first.
+ */
+export function queeningTrapped(pos: Position): boolean {
+  const last = pos.turn === 'white' ? 7 : 0;
+  return movesFrom(pos).some((m) => {
+    if (!pos.board.pawn.has(m.from) || m.to >> 3 !== last) return false;
+    const queened = played(pos, { ...m, promotion: 'queen' });
+    if (canTake(queened, m.to)) return false;
+    return movesFrom(queened).some((check) => {
+      const checked = played(queened, check);
+      if (!checked.isCheck()) return false;
+      const you = checked.turn;
+      return movesFrom(checked).every((answer) => {
+        const after = played(checked, answer);
+        return after.isStalemate() || [...after.board[you].intersect(after.board.queen)].some((q) => canTake(after, q));
+      });
+    });
+  });
+}
+
+/**
+ * The losing side's other tries, when its slowest loss lets you queen at once (Saavedra: the longest way to mate is to let
+ * the pawn through and play rook against queen, so its stalemate trick never came up): every other losing move, the ones
+ * that set a trap for the queen first, then checks, then the slowest.
+ */
+export function otherTries(pos: Position, tb: TbAnswer, not: readonly TbMove[]): TbMove[] {
+  const by = movesByOutcome(tb);
+  if (by.win.length || by.draw.length) return [];
+  const order = (m: TbMove) => {
+    const move = parseUci(m.uci);
+    if (!move) return 3;
+    const next = played(pos, move);
+    return queeningTrapped(next) ? 0 : next.isCheck() ? 1 : 2;
+  };
+  return rankByDistance(by.loss, 'loss')
+    .moves.filter((m) => !not.includes(m))
+    .map((m, i) => ({ m, i, o: order(m) }))
+    .sort((a, b) => a.o - b.o || a.i - b.i)
+    .map((x) => x.m);
+}
+
+/** A move that gives a piece away for nothing: it can be taken, and taking it keeps the win (when it doesn't, it's a trick). */
+export function givesAway(pos: Position, uci: string, after: TbAnswer): boolean {
+  if (!materialRisk(pos, uci)) return false;
+  const move = parseUci(uci);
+  if (!move) return false;
+  const next = played(pos, move);
+  return keepersOf(after, 'win').some((m) => materialTaken(next, m.uci) > 0);
 }
 
 /** Pieces on the board, kings included (the tablebase knows up to 7). */
@@ -331,9 +400,10 @@ export function finished(opts: {
   if (pos.isCheckmate()) return pos.turn === you ? undefined : 'Checkmate.';
   if (goal === 'win') {
     if (opts.mateOnly) return undefined;
-    // (A queen they take next move is no promotion: then it goes on.)
+    // (A queen they take next move is no promotion: then it goes on. A rook or less is there for a reason, such as
+    // stalemate, and rook against rook still has to be won: it goes on too.)
     const to = opts.promoted ? parseUci(opts.promoted) : undefined;
-    if (to && 'from' in to && !canTake(pos, to.to)) return 'Promoted, and it’s still a win.';
+    if (to && 'from' in to && to.promotion === 'queen' && !canTake(pos, to.to)) return 'Promoted, and it’s still a win.';
     if (basicMateLeft(pos, you)) return 'Their king is on its own against your major piece: the rest is a basic mate.';
     return undefined;
   }

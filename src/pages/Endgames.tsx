@@ -33,7 +33,7 @@ import { BEST_DEFENSE, clockFor, finished, isDue, timedNow, judgeMove, keepersOf
 import { saveTry } from '../services/endgameTries';
 import { judgeOutcomes, type TrySlip } from '../lib/endgameTries';
 import { defenseLines } from '../services/engine';
-import { chooseReply, onScan, recordTry, saveEndgameNote, scanCutShort, scanGames, scanState, strongestDefense, variantOf, type ScanState } from '../services/endgames';
+import { chooseReply, onScan, recordTry, saveEndgameNote, scanCutShort, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
 import { endgameSeries } from '../lib/lessons';
 import { seriesNow } from '../services/lessons';
@@ -947,7 +947,7 @@ function Drill({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fen, playing, yourTurn, attempt]);
 
-  // Stockfish loaded while you think about your first move, for the replies it has a say in (strongestDefense).
+  // Stockfish loaded while you think about your first move, for the replies it has a say in (services/endgames strongestDefense).
   useEffect(() => {
     if (playing && pieceCount(line[0].pos) > 5) void defenseLines(makeFen(line[0].pos.toSetup()), 50);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -986,9 +986,10 @@ function Drill({
     const pos = hist[hist.length - 1].pos;
     const mine = pos.turn === you;
     const next = async () => {
+      // Theirs: the same defense as in the drill.
+      if (!mine) return (await chooseReply(pos, drill.goal, (p) => !!ends(p, [...hist, { pos: p }]), ctrl.current?.signal))?.move;
       const a = await probe(makeFen(pos.toSetup()), ctrl.current?.signal);
-      // Theirs: the most stubborn defense (Stockfish's, where the tablebase can't tell), giving no material away.
-      return (mine ? keepersOf(a, drill.goal) : await strongestDefense(pos, a))[0] ?? a.moves[0];
+      return keepersOf(a, drill.goal)[0] ?? a.moves[0];
     };
     next().then(
       (m) => {
