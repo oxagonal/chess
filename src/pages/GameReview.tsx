@@ -1,5 +1,5 @@
 import { useHideRatings, useSettings } from '../db/settings';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QuickReview, type PrepSummary } from '../components/QuickReview';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
@@ -67,6 +67,7 @@ import { AnnotationMenu, type AnnotationTarget } from '../components/AnnotationM
 import { annotateProps } from '../components/NotePopover';
 import { Empty, MoreMenu, fmtDate } from '../components/ui';
 import type { StudioPanelDef } from '../components/Studio';
+import { Studio } from '../components/LateStudio';
 import { SimilarGames } from '../components/SimilarGames';
 import { href, navigate, replaceHash } from '../router';
 import { FrameBar } from '../components/ExerciseFrame';
@@ -87,8 +88,6 @@ import { PointsLine, useWonBack } from './WinBack';
 import { SlipMark } from '../components/SlipMark';
 
 /** Outline piece symbols for the material balance (text presentation, never emoji). */
-
-const Studio = lazy(() => import('../components/Studio').then((m) => ({ default: m.Studio })));
 
 /** The Stockfish box's evaluations are kept with the game from this depth on (shallower ones say little). */
 const LIVE_MIN_DEPTH = 12;
@@ -1771,9 +1770,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
         </div>
       )}
       <div className="studio-wrap">
-        <Suspense fallback={<div className="muted small">Loading the studio…</div>}>
-          <Studio storageKey="review-studio-v2" panels={panels} defaultLayout={defaultReviewLayout} resetSignal={layoutVersion} />
-        </Suspense>
+        <Studio storageKey="review-studio-v2" panels={panels} defaultLayout={defaultReviewLayout} resetSignal={layoutVersion} />
       </div>
       {annotationMenu}
     </div>

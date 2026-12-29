@@ -8,7 +8,7 @@
  * and says what the last move did; Stockfish shows lines to see the idea. One line of "Show me how"
  * says what wins, not why the other moves don't: this is for that.
  */
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { DockviewApi } from 'dockview-react';
 import type { Chess } from 'chessops/chess';
 import { makeFen } from 'chessops/fen';
@@ -27,6 +27,7 @@ import { BAR_ICONS } from './icons';
 import { TablebasePanel } from './TablebasePanel';
 import { MoreMenu } from './ui';
 import type { StudioPanelDef } from './Studio';
+import { Studio } from './LateStudio';
 import { MoveTree, type NodeTag } from '../lib/moveTree';
 import type { Color } from '../lib/chess';
 import { typingIn } from '../lib/typing';
@@ -35,8 +36,6 @@ import { probe } from '../services/tablebase';
 import { saveTryAnalysis } from '../services/endgameTries';
 import { EndgameReview } from './EndgameReview';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
-
-const Studio = lazy(() => import('./Studio').then((m) => ({ default: m.Studio })));
 
 export interface SeedMove {
   uci: string;
@@ -380,9 +379,7 @@ export function EndgameAnalysis({
     <div className="builder studio endgame-studio">
       {head}
       <div className="studio-wrap">
-        <Suspense fallback={<div className="muted small">Loading the studio…</div>}>
-          <Studio storageKey="endgame-studio-v2" panels={panels} defaultLayout={(api, narrow) => defaultLayout(api, narrow, !!reviewPanel)} resetSignal={layoutVersion} front={review?.front ? 'review' : undefined} />
-        </Suspense>
+        <Studio storageKey="endgame-studio-v2" panels={panels} defaultLayout={(api, narrow) => defaultLayout(api, narrow, !!reviewPanel)} resetSignal={layoutVersion} front={review?.front ? 'review' : undefined} />
       </div>
     </div>
   );

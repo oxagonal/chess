@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
@@ -17,9 +17,7 @@ import { PHONE_QUERY, useActivityClock, useCards, useChapterGraphs, useCoverage,
 import { byName, cardIdOf, cardsOf } from '../lib/chapters';
 import { ALL_SCOPE, colorName, scopeOf, useChaptersAndSets, useScopeGraph } from '../db/scopes';
 import type { StudioPanelDef } from '../components/Studio';
-// The studio (dockview) loads only when the desktop builder opens it — phones never download it.
-
-const Studio = lazy(() => import('../components/Studio').then((m) => ({ default: m.Studio })));
+import { Studio } from '../components/LateStudio';
 import type { DockviewApi, DockviewPanelApi } from 'dockview-react';
 import { Board, type Arrow, type SquareLabel } from '../components/Board';
 import { MaterialBalance } from '../components/MaterialBalance';
@@ -2257,9 +2255,7 @@ export function Builder({
       {fixBar ?? (!zen && header)}
       {zen && <div className="builder-head" />}
       <div className="studio-wrap">
-        <Suspense fallback={<div className="muted small">Loading the builder…</div>}>
-          <Studio storageKey="builder-studio-v1" panels={studioPanels} defaultLayout={defaultBuilderLayout} resetSignal={layoutVersion} />
-        </Suspense>
+        <Studio storageKey="builder-studio-v1" panels={studioPanels} defaultLayout={defaultBuilderLayout} resetSignal={layoutVersion} />
       </div>
     </div>
   );

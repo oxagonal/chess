@@ -401,8 +401,10 @@ The data pipelines for the explorer sites are described in `gamesdb/` (`SPEC.md`
 
 Loading: every page but Home is a chunk of its own (`src/App.tsx`), so the app opens with only what Home needs
 (289 KB of script gzipped instead of 514), and the other pages are fetched two seconds later in the
-background, so a tab still opens at once and the service worker has them for offline use. A page whose chunk
-is in is rendered as it is, not through Suspense (which holds a fallback for 300 ms). To measure opening:
+background, so a tab still opens at once and the service worker has them for offline use. Late code is loaded by
+`late` (`src/lib/late.tsx`), not React's `lazy`: a Suspense keeps its fallback up for 300 ms once it has shown, so every
+page opened in the app's first two seconds waited that long, as did a computer's first builder or review
+(`src/components/LateStudio.tsx`: the panes, fetched ahead with the pages, never on a phone). To measure opening:
 `node scripts/bench-load.cjs` against `vite preview` of a build (100 loads as a returning user, the CPU slowed
 4x: Home's content in 563 ms instead of 611, script 289 ms instead of 310).
 

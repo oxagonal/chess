@@ -1,8 +1,8 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
+import { useEffect, useMemo, useState, type ComponentType } from 'react';
 import { KeysHelp } from './components/KeysHelp';
 import { currentTrainSession } from './services/trainSession';
 import { setDueBadge } from './services/appBadge';
-import { useWatchCheck } from './hooks';
+import { PHONE_QUERY, useWatchCheck } from './hooks';
 import { useSettings } from './db/settings';
 import { useRoute, href, pageOf, scopeHref, type Route } from './router';
 import { HomePage } from './pages/Home';
@@ -12,6 +12,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { BoardLayoutAsk } from './components/BoardButtons';
 import { BrandMark, NAV_ICONS } from './components/icons';
 import { usePageTurn } from './components/usePageTurn';
+import { Studio } from './components/LateStudio';
 import { useTypingView } from './components/useTypingView';
 import { SafeModeNote } from './components/SafeModeNote';
 import { safeMode } from './services/crashGuard';
@@ -20,6 +21,7 @@ import { useTodayLeft } from './services/todayLeft';
 import { TodayLeft } from './components/TodayLeft';
 import { alwaysSmall } from './lib/boardPeek';
 import { applyContrast } from './lib/contrast';
+import { late } from './lib/late';
 
 export interface PageProps {
   route: Route;
@@ -41,16 +43,9 @@ interface Tab {
  */
 const loaders: (() => Promise<unknown>)[] = [];
 function page<K extends string>(load: () => Promise<Record<K, ComponentType<PageProps>>>, name: K): ComponentType<PageProps> {
-  let loaded: ComponentType<PageProps> | undefined;
-  const fetchIt = () => load().then((m) => (loaded = m[name] as ComponentType<PageProps>));
-  loaders.push(fetchIt);
-  const Lazy = lazy(() => fetchIt().then((C) => ({ default: C })));
-  // Once fetched, rendered as it is: through Suspense every switch to it waited 300 ms (React holds a
-  // fallback that long). Fixed for the page's life, so it never mounts again half way.
-  return function Page(props: PageProps) {
-    const [C] = useState<ComponentType<PageProps>>(() => loaded ?? (Lazy as unknown as ComponentType<PageProps>));
-    return <C {...props} />;
-  };
+  const Page = late(() => load().then((m) => m[name] as ComponentType<PageProps>));
+  loaders.push(Page.fetch);
+  return Page;
 }
 const RepertoirePage = page(() => import('./pages/Repertoire'), 'RepertoirePage');
 const TrainPage = page(() => import('./pages/Train'), 'TrainPage');
@@ -81,6 +76,8 @@ function usePreloadPages() {
     let idle: number | undefined;
     const go = () => {
       for (const load of loaders) void load().catch(() => undefined);
+      // (A phone has no panes.)
+      if (!window.matchMedia(PHONE_QUERY).matches) void Studio.fetch().catch(() => undefined);
     };
     const t = setTimeout(() => {
       if (typeof requestIdleCallback === 'function') idle = requestIdleCallback(go, { timeout: 3000 });
@@ -300,7 +297,7 @@ export function App() {
         {safeMode() && <SafeModeNote />}
         {/* A page that breaks shows the error, and the tab bar still works (a new page starts clean). */}
         <ErrorBoundary key={turn.page.path[0] ?? ''}>
-          <Suspense fallback={null}>{!moved && page}</Suspense>
+          {!moved && page}
         </ErrorBoundary>
       </main>
       <div className="main page-copy" ref={turn.copy} onClickCapture={turn.onCopyPress} aria-hidden="true" hidden />

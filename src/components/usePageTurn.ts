@@ -25,16 +25,19 @@ const LIVE_COPY_MS = 1500;
 /** When the last start's copies are read in: after the first page has its data. */
 const LOAD_AFTER_MS = 800;
 
-/** Calls back once `el` hasn't changed for `quiet` ms (or `latest` ms from now); returns what calls it off. */
+/** Calls back once `el` hasn't changed for `quiet` ms (or `latest` ms from now); returns what calls it off. Nothing on it yet isn't quiet: it's still coming. */
 function whenQuiet(el: Element, quiet: number, latest: number | undefined, then: () => void): () => void {
   const done = () => {
     stop();
     then();
   };
-  let timer = setTimeout(done, quiet);
+  const settled = () => {
+    if (el.childElementCount) done();
+  };
+  let timer = setTimeout(settled, quiet);
   const seen = new MutationObserver(() => {
     clearTimeout(timer);
-    timer = setTimeout(done, quiet);
+    timer = setTimeout(settled, quiet);
   });
   const last = latest === undefined ? undefined : setTimeout(done, latest);
   const stop = () => {
