@@ -246,6 +246,8 @@ export interface AppSettings {
    * (a new phone, Tabiya put on the Home Screen again) they're off, and Home says so.
    */
   stopNotify?: boolean;
+  /** The key of your chess time's copy in your account, while it's shared with a planner (services/timeShare); '' once stopped. */
+  timeKey?: string;
   /** Your phone's key at Bark: with a stop, a message goes there too, for an automation that locks Chess.com. */
   stopLock?: string;
 }

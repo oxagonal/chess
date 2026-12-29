@@ -320,6 +320,13 @@ export function useSyncStatus(): SyncStatus {
   );
 }
 
+const syncedListeners = new Set<() => void>();
+/** Told after each sync that worked: this device has what the others do. */
+export function onSynced(fn: () => void): () => void {
+  syncedListeners.add(fn);
+  return () => syncedListeners.delete(fn);
+}
+
 // ───────────────────────── scheduling ─────────────────────────
 
 /** Wait this long after the last change before syncing… (leaving the app syncs at once anyway) */
@@ -388,6 +395,7 @@ export function runSync(opts: { replaceLocal?: boolean } = {}): Promise<void> {
         opts = {};
         failures = 0;
         setStatus({ state: 'idle', lastSyncAt: Date.now(), message: undefined });
+        for (const fn of syncedListeners) fn();
       } catch (e) {
         // What this device changed still has to go out.
         if (wasDirty && !dirtySince) dirtySince = wasDirty;

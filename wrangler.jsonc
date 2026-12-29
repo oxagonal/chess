@@ -2,7 +2,7 @@
 // `npx wrangler deploy` uploads it. Cloudflare's Git integration runs both on every push to `main`.
 // Hash-based routing (#/…) means no SPA fallback or redirects are needed. The app's files are served
 // first; anything else (/api/stop, the phone stop check; /api/push/…, the stop watcher; /api/account/…, Sign in
-// with Lichess and device sync) goes to the Worker in worker/index.ts.
+// with Lichess and device sync; /api/time, your chess time for a planner) goes to the Worker in worker/index.ts.
 {
   "name": "chess",
   "compatibility_date": "2026-11-01",

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { deleteAccount, runSync, signIn, signOut, useSyncStatus, type SyncStatus } from '../services/cloudSync';
 import { AccountError } from '../services/account';
-import { getSettings } from '../db/settings';
+import { chessTimeCode, shareChessTime, stopChessTime } from '../services/timeShare';
+import { getSettings, useSettings } from '../db/settings';
 import { startLichessLogin, useLichessLoginStatus } from '../services/lichessAuth';
 import { href } from '../router';
 import { timeAgo } from './ui';
@@ -139,6 +140,7 @@ function AccountSync({ st }: { st: SyncStatus }) {
           <i>Turn on sync</i>.
         </p>
         <PrivacyNote />
+        <ChessTime />
       </>
     );
   }
@@ -159,5 +161,51 @@ function AccountSync({ st }: { st: SyncStatus }) {
       {error && <div className="note bad">{error}</div>}
       <PrivacyNote />
     </>
+  );
+}
+
+/** Your chess hours for a planner of yours: off until you share them; then the code to paste there. */
+function ChessTime() {
+  const code = chessTimeCode(useSettings().timeKey);
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const act = async (f: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await f();
+    } catch (e) {
+      setError(friendlyError(e, 'Tabiya’s server'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="col" id="set-chess-time">
+      <h3>Share your chess time</h3>
+      {code ? (
+        <>
+          <input readOnly value={code} aria-label="Your chess time code" onFocus={(e) => e.currentTarget.select()} />
+          <div className="row">
+            <button onClick={() => void act(async () => { await navigator.clipboard.writeText(code); setCopied(true); })}>{copied ? 'Copied' : 'Copy code'}</button>
+            <button disabled={busy} onClick={() => confirm('Stop sharing? The code stops working.') && void act(stopChessTime)}>
+              Stop sharing
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="row">
+          <button disabled={busy} onClick={() => void act(shareChessTime)}>
+            Get a code
+          </button>
+        </div>
+      )}
+      {error && <div className="note bad">{error}</div>}
+      <p className="muted small">
+        For a time planner like Bumbai: whoever has the code can read how many minutes a day you played and trained in the last five
+        weeks, and nothing else.
+      </p>
+    </div>
   );
 }

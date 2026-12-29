@@ -10,7 +10,7 @@
  */
 import { SYNC_FORMAT, SYNC_TABLES, emptyDoc, type Row, type SyncDoc, type SyncTable } from '../lib/syncMerge';
 import { RemoteChangedError, decode, docGroups, encode, parseGroup, type Transport } from './syncFiles';
-import { chunkKey, type AccountManifest, type Encoding } from '../worker/account';
+import { chunkKey, type AccountManifest, type ChessDay, type Encoding } from '../worker/account';
 
 const API = '/api/account';
 /** JSON characters per stored piece (each piece is compressed on its own: a few hundred KB). */
@@ -97,6 +97,16 @@ export function accountDelete(session: string): Promise<unknown> {
 /** Save your stop rule for the phone stop check; answers the key its link carries. */
 export function saveAccountStopRule(session: string, doc: unknown): Promise<{ key: string }> {
   return call(session, 'stop', { body: { doc } });
+}
+
+/** Save your chess minutes a day for a planner to read (`create`: start sharing); answers the key its code carries. */
+export function saveChessTime(session: string, days: Record<string, ChessDay>, create = false): Promise<{ key: string }> {
+  return call(session, 'time', { body: { days, ...(create ? { create } : {}) } });
+}
+
+/** Stop sharing it: the copy and its key are gone, so a code given out stops working. */
+export function endChessTime(session: string): Promise<unknown> {
+  return call(session, 'time-off', { body: {} });
 }
 
 // ───────────────────────── the transport ─────────────────────────

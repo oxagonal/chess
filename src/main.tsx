@@ -20,6 +20,7 @@ import { startMemoryFit } from './services/fsrsFit';
 import { spaceRareMoves } from './services/rareSpacing';
 import { startAutoCoverage } from './services/autoCoverage';
 import { startBackgroundReview } from './services/backgroundReview';
+import { startTimeShare } from './services/timeShare';
 import { startButtonUsage } from './services/buttonUsage';
 import { lowerChapterGoal } from './services/chapterGoal';
 import { resumePlayerDownloads } from './services/players';
@@ -50,6 +51,8 @@ void forgetYouTubeKey().catch(() => {});
 navigator.storage?.persist?.().catch(() => {});
 // (None of the background jobs in safe mode: the app kept closing by itself as it started.)
 if (!safeMode()) {
+  // Your chess time, for a planner (only if you share it): sent after a sync.
+  startTimeShare();
   // Sync with your other devices (if connected in Settings) — then, up to date, one-time fixes.
   crumb('syncing');
   void startAutoSync()

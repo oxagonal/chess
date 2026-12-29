@@ -100,6 +100,15 @@ syncs with your settings. What you write at a model game's stops is kept with th
 synced settings table. When a newer version of the app saves the synced data in a new form, a device still on an older one stops syncing and says to
 reload the app; once it has updated, it syncs again with nothing lost (its own changes are upgraded on the device first).
 
+### Your chess time in a planner
+
+**Settings → Accounts → Share your chess time** gives a code for a time planner (Bumbai). It reads `GET /api/time` with the
+code in the Authorization header and gets your minutes a day for the last five weeks, playing (your games' clocks, at
+every speed) and training (recorded or logged by hand), and when they were last sent. Nothing else: no games, names or
+notes. The days are sent after each sync that changed them (`src/services/timeShare.ts`, `src/lib/chessTime.ts`), so games
+played elsewhere count once Tabiya has downloaded them. *Stop sharing* deletes the days and the code. Nothing is kept
+unless you turn it on.
+
 ### Sync before accounts
 
 Before accounts, sync went through a secret gist in your own GitHub account. That's gone: a device that still

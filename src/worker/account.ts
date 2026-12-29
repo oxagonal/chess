@@ -18,6 +18,12 @@
  * their own, so a big list never slows, blocks or fills up the sync of your training data.
  */
 
+/** A day's chess (minutes): playing, and everything else. */
+export interface ChessDay {
+  play: number;
+  train: number;
+}
+
 /** The parts of a SQLite-backed Durable Object's storage used here (tests use an in-memory SQLite). */
 export interface AccountSql {
   exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
@@ -55,6 +61,8 @@ const USER = /^[a-z0-9][a-z0-9_-]{1,29}$/;
 const SESSION = /^Bearer ([a-z0-9][a-z0-9_-]{1,29})\.([A-Za-z0-9_-]{43})$/;
 const KEY = /^[A-Za-z0-9_.-]{1,160}@[A-Za-z0-9_-]{8,64}\.\d{1,4}$/;
 const STOP_KEY = /^[A-Za-z0-9_-]{16,64}$/;
+/** Days of chess time kept for the planner that reads them (services/timeShare sends five weeks). */
+const MAX_TIME_DAYS = 62;
 /** Groups in a manifest at most (yours are a few hundred), and pieces asked for in one request. */
 const MAX_GROUPS = 3000;
 
@@ -124,6 +132,14 @@ function validManifest(m: unknown): m is AccountManifest {
   );
 }
 
+function validDays(x: unknown): Record<string, ChessDay> | undefined {
+  if (!x || typeof x !== 'object') return undefined;
+  const days = Object.entries(x as Record<string, Partial<ChessDay> | null>);
+  const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1440;
+  if (days.length > MAX_TIME_DAYS || !days.every(([d, v]) => /^\d{4}-\d\d-\d\d$/.test(d) && !!v && ok(v.play) && ok(v.train))) return undefined;
+  return Object.fromEntries(days.map(([d, v]) => [d, { play: v!.play!, train: v!.train! }]));
+}
+
 export class Account {
   private readonly storage: AccountStorage;
   private readonly now: () => number;
@@ -169,13 +185,15 @@ export class Account {
     const action = url.pathname.slice(1);
     // (Nothing is made for a request that isn't a sign-in until it's known to be someone's: a made-up session or
     // stop key for a name that never signed in leaves no account behind.)
-    if (action !== 'signin' && !this.ready && !this.exists()) return action === 'stop-rule' ? fail(404, 'not found') : fail(401, 'signed out');
+    if (action !== 'signin' && !this.ready && !this.exists()) return action === 'stop-rule' || action === 'time-read' ? fail(404, 'not found') : fail(401, 'signed out');
     this.schema();
     try {
       // From the Worker, once it has checked the Lichess token: a new session for this device.
       if (action === 'signin') return this.signIn(await req.json());
       // The phone stop check (public, with the rule's own key: it gives nothing else away).
       if (action === 'stop-rule') return this.stopRule(url.searchParams.get('key') ?? '');
+      // Your chess time, for a planner of yours (public, with a key of its own).
+      if (action === 'time-read') return this.readTime(await req.json());
       if (!(await this.signedIn(req))) return fail(401, 'signed out');
       const name = url.searchParams.get('file');
       if (name !== null && name !== 'videos') return fail(400, 'bad request');
@@ -191,6 +209,11 @@ export class Account {
           return this.write(f, await req.json());
         case 'stop':
           return this.saveStopRule(await req.json());
+        case 'time':
+          return this.saveTime(await req.json());
+        case 'time-off':
+          this.q('DELETE FROM meta WHERE k = ?', 'time');
+          return json({ ok: true });
         case 'signout':
           return this.signOut(req);
         case 'delete':
@@ -406,6 +429,25 @@ export class Account {
     if (!stop || !STOP_KEY.test(key) || stop.key !== key) return fail(404, 'not found');
     return json(stop.doc);
   }
+
+  // ───────────── your chess time a day, for a planner to read ─────────────
+
+  /** Save the days (minutes only). `create` turns sharing on; without it nothing is kept once it's off. */
+  private saveTime(body: { days?: unknown; create?: unknown }): Response {
+    const days = validDays(body?.days);
+    if (!days) return fail(400, 'bad request');
+    const had = this.meta<{ key: string }>('time');
+    if (!had && body.create !== true) return fail(404, 'not shared');
+    const key = had?.key ?? randomSecret();
+    this.setMeta('time', { key, days, at: this.now() });
+    return json({ key });
+  }
+
+  private readTime(body: { key?: unknown }): Response {
+    const t = this.meta<{ key: string; days: Record<string, ChessDay>; at: number }>('time');
+    if (!t || t.key !== body?.key) return fail(404, 'not found');
+    return json({ days: t.days, at: t.at });
+  }
 }
 
 /** Asks lichess.org whose a token is (GET /api/account). The token isn't kept. */
@@ -424,7 +466,7 @@ interface Namespace {
   get(id: unknown): { fetch(request: Request): Promise<Response> };
 }
 
-export const ACCOUNT_PATH = /^\/api\/account\/(signin|head|get|put|write|stop|signout|delete)$/;
+export const ACCOUNT_PATH = /^\/api\/account\/(signin|head|get|put|write|stop|time|time-off|signout|delete)$/;
 
 /**
  * /api/account/… in the Worker: sign-in checks the Lichess token and hands over to the account; every
@@ -460,4 +502,15 @@ export async function accountStopRule(ns: Namespace, ref: string): Promise<unkno
   if (!m) return undefined;
   const res = await ns.get(ns.idFromName(m[1])).fetch(new Request(`https://account/stop-rule?key=${encodeURIComponent(m[2])}`));
   return res.ok ? res.json() : undefined;
+}
+
+/**
+ * GET /api/time: your chess minutes a day, for a planner of yours. The code you gave it (`<username>.<key>`) comes in
+ * the Authorization header, so it's in no address or log.
+ */
+export async function handleTime(req: Request, ns: Namespace): Promise<Response> {
+  if (req.method !== 'GET') return fail(405, 'GET only');
+  const m = SESSION.exec(req.headers.get('authorization') ?? '');
+  if (!m) return fail(404, 'not found');
+  return ns.get(ns.idFromName(m[1])).fetch(new Request('https://account/time-read', { method: 'POST', body: JSON.stringify({ key: m[2] }) }));
 }

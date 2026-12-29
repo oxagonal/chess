@@ -63,7 +63,7 @@ src/
   dev/            dev server only, never in a build: stand-ins for the network data and a sample profile (below)
   worker/         the Cloudflare Worker's routes, run by worker/index.ts: the phone stop check (stop.ts,
                   /api/stop), the stop watcher (watch.ts, /api/push/…), accounts for sync (account.ts,
-                  /api/account/…)
+                  /api/account/…; /api/time, your chess minutes a day for a planner)
   App.tsx         tab registry + hash router
   look.css        the look on top of the parts: groups, titles, corners, bars (after styles.css)
   styles.css      every style; its first blocks are the color tokens and the Higher contrast set, written by
