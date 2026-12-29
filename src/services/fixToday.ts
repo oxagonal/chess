@@ -36,18 +36,20 @@ const isOpen = async (f: FixItem) => {
   return s.there && !s.done;
 };
 
-let picking: Promise<boolean> | undefined;
+/** Picked; none to pick; or not known yet: a color's openings haven't been looked through on this device. */
+type Picked = 'picked' | 'none' | 'waiting';
+let picking: Promise<Picked> | undefined;
 /**
  * Picks the day's holes, unless they are (or there's nothing to pick from yet: no run, no hole). Both colors' last
- * runs, up to date or not: a hole you've answered since is left out, and the likeliest are the same ones. Whether it did.
+ * runs, up to date or not: a hole you've answered since is left out, and the likeliest are the same ones.
  */
-export function pickToday(): Promise<boolean> {
+export function pickToday(): Promise<Picked> {
   picking ??= (async () => {
     const now = Date.now();
     const kept = await readDay();
-    if (kept?.day === dayName(now)) return true;
+    if (kept?.day === dayName(now)) return 'picked';
     const { fixesPerDay: n } = await getSettings();
-    if (!n) return false;
+    if (!n) return 'none';
     const parts = [];
     for (const color of COLORS) {
       const scope = await loadScope(color);
@@ -55,25 +57,26 @@ export function pickToday(): Promise<boolean> {
       const run = await db.coverage.get(color);
       if (!run) {
         // (Its first run is still to come: the day's holes are both colors'. A color with no moves yet has none.)
-        if (await db.moves.where('repId').anyOf(scope.chapterIds).count()) return false;
+        if (await db.moves.where('repId').anyOf(scope.chapterIds).count()) return 'waiting';
         continue;
       }
       parts.push({ color, items: scopeGaps(run) });
     }
     const later = Object.fromEntries(Object.entries(kept?.later ?? {}).filter(([, t]) => t > now));
     const { items, more } = await pickFixes(likeliestAcross(parts), n, isOpen, later, now);
-    if (!items.length) return false;
+    if (!items.length) return 'none';
     await db.kv.put({ key: FIX_KEY, value: { day: dayName(now), items, more, later } satisfies FixDay });
-    return true;
+    return 'picked';
   })().finally(() => (picking = undefined));
   return picking;
 }
 
 /**
  * Today's holes and how many more wait: undefined while they're read, null when there are none for today. `pick`: on a
- * page that shows them, which picks the day's (undefined until it has tried); elsewhere they're only read.
+ * page that shows them, which picks the day's (undefined until it has tried); elsewhere they're only read. `waiting`: they
+ * can't be picked before your openings have been looked through (the first time on a device), and come by themselves then.
  */
-export function useFixes(pick = false): { items: FixNow[]; more: number } | null | undefined {
+export function useFixes(pick = false): { items: FixNow[]; more: number; waiting?: boolean } | null | undefined {
   const today = dayName(useNow(60_000));
   const now = useLiveQuery(async () => {
     const day = await readDay();
@@ -85,20 +88,20 @@ export function useFixes(pick = false): { items: FixNow[]; more: number } | null
   // (A run that came in since may have found some.)
   const runs = (pick ? liveCoverage : notYet).use();
   const none = now?.today === today && !now.fixes;
-  const [tried, setTried] = useState<string>();
+  const [tried, setTried] = useState<{ day: string; got: Picked }>();
   useEffect(() => {
     if (!pick || !none || !runs) return;
     let live = true;
     // (Picked: they come with the read above, a moment later.)
     void pickToday()
-      .catch(() => false)
-      .then((picked) => live && !picked && setTried(today));
+      .catch(() => 'none' as const)
+      .then((got) => live && got !== 'picked' && setTried({ day: today, got }));
     return () => {
       live = false;
     };
   }, [pick, none, runs, today]);
   if (!now || now.today !== today) return undefined;
-  if (pick && none && tried !== today) return undefined;
+  if (pick && none) return tried?.day !== today ? undefined : tried.got === 'waiting' ? { items: [], more: 0, waiting: true } : null;
   return now.fixes;
 }
 

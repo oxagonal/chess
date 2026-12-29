@@ -24,6 +24,8 @@ export interface SavedLine {
   noteMove?: { id: string; san: string; card?: string };
   /** The moves missed in this line so far (SAN). */
   missed: string[];
+  /** When this line came up: a miss from before it is an earlier one. */
+  since?: number;
 }
 
 export interface SavedTrainSession {

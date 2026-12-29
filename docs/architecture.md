@@ -102,8 +102,9 @@ goes to the place you had scrolled to, which has a copy of its own.
 
 - **What's kept** (`src/services/pageCopies.ts`): the first screenful of each page in the bar and Study's parts, for the
   day, on this device (the cache `tabiya-pages`: not synced, not in a backup, gone with *Delete all data* and with each
-  new version), so the first visit after the app opens is as quick; and builders and reviews as you left them, until the
-  app closes. A new page that people come back to goes into `KEPT`.
+  new version), so the first visit after the app opens is as quick; and builders and reviews as you left them (one copy a
+  chapter or game, not one a move), until the app closes. A page is copied under its plain address only while nothing on it has
+  been pressed: what you open there isn't what that address opens. A new page that people come back to goes into `KEPT`.
 - **An address changed in place** (`replaceHash`) is the same page, not a turn.
 - **The check**: `node scripts/page-turn.cjs` (dev server running) goes round all of them on a phone and a computer: the
   copy is there at once and looks like the page, Back finds its place, a press on the copy arrives, quick changes end on

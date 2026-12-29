@@ -396,7 +396,7 @@ Downloading your games, and reviewing them.
   at their rating.* It's Play it out from the last of your moves that let it go, against Maia at your opponent's rating (on
   Lichess's scale; another pick holds for that one game), with no taking back. Not won, the green button starts it again; the
   move that slipped is a tap away. Won from the start, the game keeps it: *Rematch* beside *Lost* in your list, and *Rematch
-  won* in the review. Nothing is due and nothing counts it: a game lost on the clock while still ahead, or never better, has none.
+  won* in the review. Nothing is due and nothing counts it: a game lost on the clock while still ahead (whatever dips there were on the way), or never better, has none.
 - In a long run of puzzles (more than 30, such as all your game mistakes due at once) the track over the board is one
   bar, a stretch per run of results, instead of a tick each.
 

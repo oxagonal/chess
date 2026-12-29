@@ -308,19 +308,6 @@ function PlayOut({ source }: { source: Source }) {
   const shown = slips.find((s) => s.at === picked) ?? story?.slip;
   const bestSan = (s: Costly) => (s.best ? playUci(line[s.at].pos, s.best)?.san : undefined);
 
-  if (analysis)
-    return (
-      <EndgameAnalysis
-        title={`Play it out · move ${moveNo(0)}`}
-        start={start}
-        moves={line.slice(1).map((p) => ({ uci: p.uci!, tag: 'mine' as const }))}
-        orientation={you}
-        startPly={startPly}
-        backLabel="Back"
-        onClose={() => setAnalysis(false)}
-      />
-    );
-
   const now = judge.at(cur.pos)?.eval;
   const headline = ((): { kind: SheetKind; text: string } | undefined => {
     switch (result?.how) {
@@ -347,6 +334,21 @@ function PlayOut({ source }: { source: Source }) {
     kept.current = true;
     void db.games.update(rematch!.gameId, { rematch: { at: Date.now(), ply: rematch!.ply, against: opponent } });
   });
+
+  // (After every hook above: the board to go over it on takes the page's place, and comes and goes.)
+  if (analysis)
+    return (
+      <EndgameAnalysis
+        title={`Play it out · move ${moveNo(0)}`}
+        start={start}
+        moves={line.slice(1).map((p) => ({ uci: p.uci!, tag: 'mine' as const }))}
+        orientation={you}
+        startPly={startPly}
+        backLabel="Back"
+        onClose={() => setAnalysis(false)}
+      />
+    );
+
   const costly = (s: Costly, first: string) => (
     <>
       {first} <b className="nowrap">{name(s.at)}</b> <span className="nowrap">({fromTo(s)})</span>

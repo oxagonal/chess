@@ -66,6 +66,9 @@ describe('stop watcher', () => {
     expect(oneFromStop(s([0, 1, 1]), rule, now)).toBeUndefined(); // a loss on time could stop any game: not counted
     expect(oneFromStop(s([1, 1, 1, 1, 1, 1, 1, 1, 1]), rule, now)).toMatch(/9 of 10 games/);
     expect(oneFromStop({ reasons: ['x'], session: s([0, 0, 0]).session }, rule, now)).toBeUndefined();
+    // The points rule goes by one site's rating at one speed, so the loss it tries is there too.
+    const rated = [1984, 1992, 2000].map((rating, i) => ({ at: now - (i + 1) * 10 * MIN, score: i < 2 ? 0 : 1, lostOnTime: false, rating, speed: 'blitz', site: 'chesscom' as const }));
+    expect(oneFromStop({ reasons: [], session: rated }, { games: 0, losses: 0, drop: 20, onTime: false }, now)).toBeTruthy();
   });
 
   it('signs its pushes with its own key (VAPID)', async () => {
@@ -519,6 +522,14 @@ describe("Chess.com's copies, each handed out for 30 minutes", () => {
     expect(s.asked.slice(1, 3).map((a) => a.what)).toEqual(['list', 'pgn']);
     expect(last).toMatchObject({ games: 9, failed: [] });
     expect(T0 + 80 * MIN - last!.seen!).toBeLessThanOrEqual(10.5 * MIN);
+  });
+
+  it('tells you once a session that you are one from your stop, whichever copy the first game was read from', async () => {
+    for (let phase = 0; phase < 30; phase++) {
+      const games = session('LL', T0 + 90 * MIN + phase * MIN, 5 * MIN);
+      const { told } = await play(site(games), T0, games.at(-1)!.at + 100 * MIN);
+      expect(told.filter((m) => m.title === 'One more and you stop').length, `phase ${phase}`).toBeLessThanOrEqual(1);
+    }
   });
 
   it('one that fails: the next one is asked a minute later, and the site is said not to answer meanwhile', async () => {

@@ -37,6 +37,8 @@ branch: Cloudflare deploys every push to it.
   just clips). Run it after any change to a page's layout, and add the hash route of any new page or view as an
   argument (e.g. `node scripts/phone-overflow.cjs linesmap?scope=white`). With the stand-ins on and a sample profile
   seeded it also checks the views that need data; add a new one to `views()` in the script.
+  Now and then, and after a change to the board's buttons or its size, also: `LAYOUT=bar`, `LAYOUT=named` (Settings → Board's other
+  two layouts), `BOARD=0.6` (a small board) and `SIZE=393x852` (one-green and touch-size take them too).
 - `node scripts/one-green.cjs` (with the dev server running) — the one-green rule: no screen may have more than one filled
   green button, on a phone or a computer. Run it after adding or moving a `primary` button; add a new screen to `more()`.
 - `node scripts/touch-size.cjs` (with the dev server running) — the touch check: on a phone every button has 44 by 44 px to

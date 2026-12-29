@@ -165,7 +165,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   for a week. Moves on the board that aren't in the chapter yet are added as you go on (*Add it and go on*), and **g** does
   the same as the button. After the last: what you fixed, with your move and how often it comes up, how many more wait for
   another day, and on with today. They're picked once a day, White's and Black's together, from the last coverage runs
-  (`src/services/fixToday.ts`), and kept, on every device: fixing one doesn't bring in a fourth. *Next gap* still goes through
+  (`src/services/fixToday.ts`), and kept, on every device: fixing one doesn't bring in a fourth. The first time on a
+  device, before your openings have been looked through, the page says so and goes on by itself. *Next gap* still goes through
   all of them. Settings → Training → *Openings to fix per day* changes the number (0: none).
 - **The variation picker** (the builder) — → (and ▶) go on along the line you're on, then down the chapter's
   commonest continuation (the scoresheet shows it). At a branch you haven't gone down (the line you're on stops at

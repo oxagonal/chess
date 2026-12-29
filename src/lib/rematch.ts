@@ -25,6 +25,9 @@ export interface Rematch {
 export function rematchOf(game: Pick<StoredGame, 'userColor' | 'userScore' | 'review'>): Rematch | undefined {
   const { userColor: you, userScore, review: r } = game;
   if (userScore !== 0 || !r?.evals || r.complete === false) return undefined;
+  // (Still clearly better at the end: the clock lost it, whatever dips there were on the way.)
+  const end = r.evals.filter((e) => !!e).at(-1);
+  if (end && winFor(end, you) >= BETTER) return undefined;
   for (let ply = r.evals.length - 2; ply >= 0; ply--) {
     const [before, after] = [r.evals[ply], r.evals[ply + 1]];
     if ((ply % 2 === 0) !== (you === 'white') || !before || !after) continue;

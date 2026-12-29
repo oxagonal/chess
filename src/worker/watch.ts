@@ -8,7 +8,7 @@
  * (chesscomCopies.ts). The phone check only runs when you open the Chess.com app; this catches the
  * games you play without leaving it.
  */
-import { COOL_OFF, pointsLost, reasonsSentence, sinceText, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
+import { COOL_OFF, SESSION_GAP, pointsLost, reasonsSentence, sinceText, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
 import { isPushEndpoint, makeVapid, sendPush, type PushSub, type Vapid } from './push';
 import { SPREAD_MS, knownGames, lookAtChesscom, nextLook, seenAt, type ChesscomKnown } from './chesscomCopies';
 import { loadDoc, runCheck, type AccountRule, type Fetcher } from './stop';
@@ -121,7 +121,7 @@ export function oneFromStop(check: StopCheck, rule: StopRule, now: number): stri
   const s = check.session;
   if (!s.length || check.reasons.length) return undefined;
   const last = s[0];
-  const loss: SessionGame = { at: now, score: 0, lostOnTime: false, rating: last.rating !== undefined ? last.rating - 8 : undefined, speed: last.speed };
+  const loss: SessionGame = { at: now, score: 0, lostOnTime: false, rating: last.rating !== undefined ? last.rating - 8 : undefined, speed: last.speed, site: last.site };
   if (!stopCheck([loss, ...s], rule, now).reasons.length) return undefined;
   let streak = 0;
   while (streak < s.length && s[streak].score === 0) streak++;
@@ -269,9 +269,10 @@ export class StopWatch {
         if (known) wait = Math.min(wait, Math.max(1000, nextLook(known) - now));
         const failed = known?.again ? [...run.failed, 'Chess.com'] : run.failed;
         await this.s.put('last', { at: now, games: run.check.session.length, reasons: run.check.reasons, failed, seen: run.seen });
-        // One heads-up a session, as you get one game from your stop.
+        // One heads-up a session, as you get one game from your stop. (The same one when its first game's time is a little
+        // off: Chess.com's list says it more exactly than the ratings page, read first.)
         const session = playing ? run.check.session[run.check.session.length - 1].at : undefined;
-        if (near && session !== undefined && (await this.s.get<number>('warned')) !== session) {
+        if (near && session !== undefined && Math.abs(session - ((await this.s.get<number>('warned')) ?? 0)) >= SESSION_GAP) {
           const status = await this.push({ title: 'One more and you stop', body: near }, now);
           if (gone(status)) return this.lost(now);
           if (status >= 200 && status < 300) await this.s.put('warned', session);

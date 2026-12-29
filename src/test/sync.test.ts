@@ -127,6 +127,16 @@ describe('merge', () => {
     expect(merged.review.depth).toBe(18);
   });
 
+  it('keeps a rematch won on one device when the game was changed on another since', () => {
+    const game = { id: 'g', playedAt: 1, sans: ['e4'] };
+    const rematch = { at: 5, ply: 6, against: 1500 };
+    const local = emptySnapshot();
+    local.games.set('g', { ...game, rematch, modifiedAt: 5 });
+    const doc = mergeSync({ local: emptySnapshot(), remote: null, base: null, now: 0 }).doc;
+    doc.tables.games.rows = [{ ...game, reviewedAt: 9, modifiedAt: 9 }];
+    expect(mergeSync({ local, remote: doc, base: null, now: 10 }).doc.tables.games.rows[0]).toMatchObject({ reviewedAt: 9, rematch });
+  });
+
   it("keeps a review done on the phone when the computer downloads the same game later", () => {
     const game = { id: 'g', playedAt: 1, sans: ['e4'] };
     // Reviewed on the phone at 5…

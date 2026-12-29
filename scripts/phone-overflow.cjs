@@ -14,6 +14,9 @@
  * screenshot of each. THEME=<file.css> injects that stylesheet into every page (kept last in <head>), to check a
  * proposed style before it's in src/styles.css (the show-on-real-app skill uses it). ONLY=<regex> checks just the
  * views with data whose name has them.
+ * Another phone or another way to hold it (touch-size.cjs and one-green.cjs take these too): SIZE=393x852 for its
+ * screen, LAYOUT=bar or named for the board's buttons (Settings → Board), BOARD=0.6 for a board pulled smaller with the
+ * grip (the moves and the buttons are beside it then).
  * Safari can be stricter than Chromium: anything spilling past its box here can drag the page sideways there.
  */
 const { chromium, devices } = require('playwright');
@@ -25,6 +28,17 @@ const SHOTS = process.env.SHOTS;
 /** ONLY=<regex>: just the views with data whose name matches (while fixing one); none matching is a failure. */
 const ONLY = process.env.ONLY && new RegExp(process.env.ONLY, 'i');
 const enc = encodeURIComponent;
+const [PW, PH] = (process.env.SIZE ?? '390x844').split('x').map(Number);
+/** The phone the checks use. */
+const PHONE = { ...devices['iPhone 13'], viewport: { width: PW, height: PH } };
+/** Before the app starts: the stand-ins on, and a board of that size on every page that has a grip. */
+const beforeApp = (ctx) =>
+  ctx.addInitScript((scale) => {
+    localStorage.setItem('tabiya:fake-network', '1');
+    if (scale) for (const p of ['puzzles', 'train', 'model', 'endgames', 'playout', 'endgame-analysis', 'builder', 'review']) localStorage.setItem(`chess-prep:phoneBoard:${p}`, scale);
+  }, process.env.BOARD);
+/** Once it's seeded: the question about the board's buttons answered. */
+const pickLayout = (page) => page.evaluate(async (boardLayout) => (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true, boardLayout }), process.env.LAYOUT ?? 'compact');
 
 /** What spills on the page now (run in the page). */
 function measure() {
@@ -111,6 +125,8 @@ function measure() {
           .filter((c) => c.content === '""' && c.position === 'absolute' && c.backgroundColor === 'rgba(0, 0, 0, 0)' && c.backgroundImage === 'none')
           .map((c) => e.getBoundingClientRect().right - (parseFloat(c.right) || 0)),
       );
+      // (A count on a button's corner, half over its edge on purpose: components/BoardButtons.)
+      if ([...el.querySelectorAll('.ic-count')].some((i) => i.getBoundingClientRect().right + 1 >= rc.left + el.clientLeft + el.scrollWidth && i.getBoundingClientRect().right <= W + 1)) continue;
       if (past.some((x) => x > right && x <= W + 1 && rc.left + el.clientLeft + el.scrollWidth <= x + 2)) continue;
       out.push(`spills: ${name(el)} ${el.clientWidth} < ${el.scrollWidth}${kid && kid[1] > right + 1 ? ` (${name(kid[0])} ends ${Math.round(kid[1] - right)}px past it)` : ' (its text runs past it)'}`);
     }
@@ -141,6 +157,9 @@ function measure() {
  * called (the review's third tab is named for the game's stage); `click` (one or a list), `clickIf` (when it's
  * there), `key` and `play` (a move on the board, before any click): what to do then; `expect`: what must show (the data), else the view fails.
  */
+// (In the Bottom bar and Named buttons, LAYOUT, an exercise's big button and its ⋯ are in the bar along the bottom.)
+const NEXT = ':is(.continue-btn, .board-bar .primary, .board-bar button:has-text("Skip"))';
+const MORE = ':is(.endgame-phone, .board-bar) .menu-trigger, .endgame-side button:text-is("End it here")';
 const VIDEO_LINE = 'd4 d5 c4 e6 Nc3 Nf6 cxd5 exd5 Bg5 Be7 e3 O-O Bd3 Nbd7 Qc2 Re8 Nge2 Nf8 O-O c6';
 function views(s) {
   const game = (g) => `games/${enc(g.id)}?ply=${g.ply}`;
@@ -179,7 +198,7 @@ function views(s) {
     // (The exercise bar's ⋯: the day's parts, End early, the settings, in a sheet over the board.)
     { name: 'Solve again: ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-quit' },
     { name: 'Tactics: new Lichess puzzles', go: 'puzzles?go=new', expect: '.cg-wrap' },
-    { name: 'Tactics: a puzzle checked, Stockfish in its box', play: 'h5f7', click: '.fs-main button', expect: '.fs-sheet button:has-text("Next puzzle")' },
+    { name: 'Tactics: a puzzle checked, Stockfish in its box', play: 'h5f7', click: '.fs-main button, .board-bar .primary', expect: ':is(.fs-sheet, .board-bar) button:has-text("Next")' },
     { name: 'Tactics: a puzzle, ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-day' },
     { name: 'Games: where your points went, the middlegame by kind of slip', go: 'games', click: '.points-fold > summary', expect: '.wb-kinds .wb-focus a.btn' },
     { name: 'Games: Review a game', go: 'games', expect: '.games-paths a.btn' },
@@ -204,10 +223,10 @@ function views(s) {
     { name: 'the builder: Videos, one next move picked', click: '.pv-next .chip >> nth=0', expect: '.pv-next .chip.active' },
     { name: 'the builder: Videos, none show the position', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc('d4 d5 c4 e6 Nc3 h6 Nf3 a6')}`, tab: 'Videos', expect: '.pv-none button' },
     // (Today's openings to fix come from the sample profile's coverage runs, a few seconds after it's seeded.)
-    { name: 'Openings to fix: the first one', go: 'fix', expect: '.continue-btn' },
-    { name: 'Openings to fix: the first one answered', click: '.explorer tbody button:has-text("+") >> nth=0', expect: '.continue-btn.primary' },
+    { name: 'Openings to fix: the first one', go: 'fix', expect: NEXT },
+    { name: 'Openings to fix: the first one answered', click: '.explorer tbody button:has-text("+") >> nth=0', expect: ':is(.continue-btn, .board-bar button).primary' },
     { name: 'Openings to fix: ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-menu' },
-    { name: 'Openings to fix: the end', go: 'fix', click: ['.continue-btn', 'div:has(.fb-title:has-text("2 of 3")) > div .continue-btn', 'div:has(.fb-title:has-text("3 of 3")) > div .continue-btn'], expect: '.fix-list' },
+    { name: 'Openings to fix: the end', go: 'fix', click: ['.frame-bar .fb-title', NEXT, `div:has(.fb-title:has-text("2 of 3")) > div ${NEXT}`, `div:has(.fb-title:has-text("3 of 3")) > div ${NEXT}`], expect: '.fix-list' },
     // (Settings' other sections: the pages above showed Accounts.)
     { name: 'Settings: locking the apps', go: 'settings?go=set-lock', expect: '#set-lock input' },
     { name: 'Settings: Training', go: 'settings?s=training', expect: '#set-training' },
@@ -236,10 +255,11 @@ function views(s) {
     { name: "a game that isn't here any more", go: 'games/' + enc('lichess:gone'), expect: '.empty a' },
     { name: 'Play it out: who plays the other side', go: 'playout?game=' + enc('lichess:fx-00002') + '&ply=28', expect: '.po-picks button.active' },
     { name: 'Play it out: a move played', play: 'd3a6', expect: '.ex-layout .po-moves, .endgame-phone .menu-trigger' },
-    { name: 'Play it out: the end, where it slipped', click: '.endgame-phone .menu-trigger, .endgame-side button:text-is("End it here")', clickIf: 'button:text-is("End it here")', expect: '.primary:has-text("Again from move 15")' },
+    { name: 'Play it out: the end, where it slipped', click: MORE, clickIf: 'button:text-is("End it here")', expect: '.primary:has-text("again")' },
+    { name: 'Play it out: going over it', click: ':is(button:has-text("Go over it"), button[aria-label="Go over it"]):visible', expect: ':is(.ps-tabs, .moves-panel):visible' },
     { name: 'a review of a game lost from winning: the rematch', end: ['lostWinning'], tab: 'Review', both: true, expect: '.rematch-card a' },
     { name: 'the rematch: before the first move', click: '.rematch-card a', expect: '.po-picks button.active' },
-    { name: 'the rematch: not won yet', play: 'b1c3', click: '.endgame-phone .menu-trigger, .endgame-side button:text-is("End it here")', clickIf: 'button:text-is("End it here")', expect: '.primary:has-text("Rematch again")' },
+    { name: 'the rematch: not won yet', play: 'b1c3', click: MORE, clickIf: 'button:text-is("End it here")', expect: '.primary:has-text("again")' },
     { name: 'a review of a game lost from winning: the rematch won', end: ['lostWinning', 'won'], tab: 'Review', both: true, expect: '.rematch-card a' },
     { name: 'Games: a rematch won in the list', go: 'games', expect: '.rematch-won' },
     { name: 'Your month, all of it', end: ['lastMonth'], expect: '.month-moves .month-move >> nth=1' },
@@ -281,7 +301,16 @@ async function playMove(page, uci) {
 /** A view that uses the phone's own parts (its tabs, sheets, keyboard): a computer has no such screen (`both`: there it needs no tab). */
 const phoneOnly = (v) => v.typing || (v.tab !== undefined && !v.both) || /\.ps-tab|\.ps-popup|\.phone-studio|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
 
-module.exports = { ROUTES, views, openEnd, playMove, phoneOnly, showView };
+/**
+ * The views in three parts, each for a browser of its own: a view goes on from the one before it, so a part starts only
+ * where one opens its own page. (All in one browser, the last ones didn't show: the ones before had left too much behind.)
+ */
+function viewParts(all) {
+  const cuts = ['Solve again', "a run's end: a fact, and an idea to fix"].map((name) => all.findIndex((v) => v.name === name));
+  return [all.slice(0, cuts[0]), all.slice(cuts[0], cuts[1]), all.slice(cuts[1])];
+}
+
+module.exports = { ROUTES, views, viewParts, openEnd, playMove, phoneOnly, showView, PHONE, beforeApp, pickLayout };
 
 /** While typing: the box and the board both on the part of the screen above the keyboard, one under the other. */
 function typingOff() {
@@ -323,9 +352,9 @@ const tabOf = (page, v) => (typeof v.tab === 'number' ? page.locator('.ps-tabs [
 
 /** A phone of its own with the sample profile, going through `pick(seeded)`; what it found, a line each. */
 async function visit(br, n, pick) {
-  const ctx = await br.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 } });
+  const ctx = await br.newContext(PHONE);
   // The stand-ins on (they answer the other sites in the page); everything else off the network.
-  await ctx.addInitScript(() => localStorage.setItem('tabiya:fake-network', '1'));
+  await beforeApp(ctx);
   if (process.env.THEME) {
     const css = require('fs').readFileSync(process.env.THEME, 'utf8');
     await ctx.addInitScript((css) => {
@@ -350,7 +379,7 @@ async function visit(br, n, pick) {
   });
   const list = pick(seeded);
   // (The question about the board's buttons shows on the pages; answered for the views, it would cover them.)
-  if (list.some((v) => !v.page)) await page.evaluate(async () => (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true }));
+  if (list.some((v) => !v.page)) await pickLayout(page);
   for (const v of list) {
     let problem = '';
     try {
@@ -382,13 +411,9 @@ async function visit(br, n, pick) {
 if (require.main === module) (async () => {
   const br = await chromium.launch();
   const pages = ONLY ? [] : ROUTES.map((r) => ({ name: `#/${r}`, go: r, page: true }));
-  // Four phones side by side. (Views go on from the one before them: a part starts only where one opens its own page.)
-  const between = (from, to) => (s) => {
-    const all = views(s);
-    const at = (name) => (name ? all.findIndex((v) => v.name === name) : undefined);
-    return all.slice(at(from) ?? 0, at(to)).filter((v) => !ONLY || ONLY.test(v.name));
-  };
-  const found = await Promise.all([() => pages, between(undefined, 'Solve again'), between('Solve again', "a run's end: a fact, and an idea to fix"), between("a run's end: a fact, and an idea to fix")].map((pick, n) => visit(br, n, pick)));
+  // Four phones side by side.
+  const part = (n) => (s) => viewParts(views(s))[n].filter((v) => !ONLY || ONLY.test(v.name));
+  const found = await Promise.all([() => pages, part(0), part(1), part(2)].map((pick, n) => visit(br, n, pick)));
   for (const f of found) for (const l of f.lines) console.log(l);
   await br.close();
   const none = !found.some((f) => f.lines.length);

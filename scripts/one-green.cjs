@@ -9,8 +9,8 @@
  * counts, the page behind an open dialog doesn't). A choice that's switched on (a toggle, a tab, the move you're
  * at) keeps its green: it isn't a button for the next step.
  */
-const { chromium, devices } = require('playwright');
-const { ROUTES, views, showView, phoneOnly } = require('./phone-overflow.cjs');
+const { chromium } = require('playwright');
+const { ROUTES, views, viewParts, showView, phoneOnly, PHONE, beforeApp, pickLayout } = require('./phone-overflow.cjs');
 const base = process.argv[2]?.startsWith('http') ? process.argv[2] : 'http://localhost:5173';
 const { ALL, SHOTS } = process.env;
 const ONLY = process.env.ONLY && new RegExp(process.env.ONLY, 'i');
@@ -65,18 +65,15 @@ function more(s) {
 }
 
 async function run(br, size, part) {
-  const ctx = await br.newContext(size === 'phone' ? { ...devices['iPhone 13'], viewport: { width: 390, height: 844 } } : { viewport: { width: 1280, height: 800 } });
-  await ctx.addInitScript(() => localStorage.setItem('tabiya:fake-network', '1'));
+  const ctx = await br.newContext(size === 'phone' ? PHONE : { viewport: { width: 1280, height: 800 } });
+  await beforeApp(ctx);
   await ctx.route('**/*', (r) => (new URL(r.request().url()).hostname === new URL(base).hostname ? r.continue() : r.abort()));
   const page = await ctx.newPage();
   await page.goto(base + '/');
   await page.waitForTimeout(1500);
-  const s = await page.evaluate(async () => {
-    const r = await (await import('/src/dev/seed.ts')).seedSample();
-    await (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true });
-    return r;
-  });
-  const all = part === 'pages' ? [...ROUTES.map((r) => ({ name: `#/${r}`, go: r, wait: 1200 })), ...more(s).filter((v) => !v.only || v.only === size)] : views(s).filter((v) => size === 'phone' || !phoneOnly(v));
+  const s = await page.evaluate(async () => (await import('/src/dev/seed.ts')).seedSample());
+  await pickLayout(page);
+  const all = part === 0 ? [...ROUTES.map((r) => ({ name: `#/${r}`, go: r, wait: 1200 })), ...more(s).filter((v) => !v.only || v.only === size)] : viewParts(views(s))[part - 1].filter((v) => size === 'phone' || !phoneOnly(v));
   const list = all.filter((v) => !ONLY || ONLY.test(v.name));
   const lines = [];
   let bad = 0;
@@ -103,7 +100,9 @@ module.exports = { more };
 
 if (require.main === module) (async () => {
   const br = await chromium.launch();
-  const res = await Promise.all(['phone', 'computer'].flatMap((size) => ['pages', 'views'].map((part) => run(br, size, part))));
+  // (Four browsers at a time.)
+  const res = [];
+  for (const size of ['phone', 'computer']) res.push(...(await Promise.all([0, 1, 2, 3].map((part) => run(br, size, part)))));
   for (const r of res) for (const l of r.lines) console.log(l);
   const bad = res.reduce((n, r) => n + r.bad, 0);
   const n = res.reduce((n, r) => n + r.n, 0);

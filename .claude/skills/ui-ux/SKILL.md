@@ -39,6 +39,9 @@ their words if short) in the same commit as the change. A question they haven't 
   made"): a game's takeaways and what to study fill themselves in from the mistakes; no box or tags to fill by hand.
 - **Work that never ends gets a day's share with an end** ("5A"): three openings to fix a day, picked once, one after
   another, then done and on with today. Finishing them doesn't bring in a fourth; the whole list stays where it was (Next gap).
+- **What can't be taken back has one button, away from what's flicked** ("i accidentally pressed check puzzle a couple times
+  today … take it away from the scroll bar and just have the big bottom bar"): Check is only the big one at the foot of a
+  phone puzzle. No "are you sure?" ("idk if i want to have to press another button every time").
 - **A card goes away when there's nothing left to do in it**, and what it covers never says the same thing under it.
 - **What their games say is said narrowly, and at the moment it's true** ("6A", then "7A"): a review says "You've hung a piece
   before" with the dates as links, once they've answered, from the third time on (or "earlier this game too"). Never the
@@ -244,8 +247,8 @@ node scripts/alignment.cjs http://localhost:<port>                     # rows, l
 
 ## Mistakes that happened here, and what to do instead
 
-- **Two greens for one step** (the strip's ✓ and "Check my line" on a phone puzzle): pick the one next step; the
-  other goes plain.
+- **One step on two buttons** (the strip's ✓ and "Check my line" on a phone puzzle): first both were green, then one went
+  plain, and the small one was still pressed by accident while turning the wheel beside it. One step, one button.
 - **The board dropped 51px and shrank at the verdict** (Stockfish's line appeared above it): keep the room
   from the start.
 - **A 0.5px font change re-wrapped a nearly full line** (Win back's prompt gained a line on a phone): check both sizes

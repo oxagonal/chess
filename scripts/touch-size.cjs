@@ -12,8 +12,8 @@
  * Exits 1 when a control not in KNOWN is smaller. Three kinds are listed and don't fail: a control that has all the
  * room up to its neighbor, a link inside a sentence, and the ones in KNOWN, each with its reason.
  */
-const { chromium, devices } = require('playwright');
-const { ROUTES, views, showView } = require('./phone-overflow.cjs');
+const { chromium } = require('playwright');
+const { ROUTES, views, showView, viewParts, PHONE, beforeApp, pickLayout } = require('./phone-overflow.cjs');
 const { more } = require('./one-green.cjs');
 const base = (process.argv[2] || 'http://localhost:5173').replace(/\/$/, '');
 const ONLY = process.env.ONLY && new RegExp(process.env.ONLY, 'i');
@@ -113,21 +113,16 @@ async function small(min) {
 }
 
 async function run(br, part) {
-  const ctx = await br.newContext({ ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
-  await ctx.addInitScript(() => localStorage.setItem('tabiya:fake-network', '1'));
+  const ctx = await br.newContext({ ...PHONE, deviceScaleFactor: 1 });
+  await beforeApp(ctx);
   await ctx.route('**/*', (r) => (new URL(r.request().url()).hostname === new URL(base).hostname ? r.continue() : r.abort()));
   const page = await ctx.newPage();
   await page.goto(base + '/');
   await page.waitForTimeout(1500);
-  const s = await page.evaluate(async () => {
-    const r = await (await import('/src/dev/seed.ts')).seedSample();
-    await (await import('/src/db/settings.ts')).updateSettings({ boardLayoutPicked: true });
-    return r;
-  });
+  const s = await page.evaluate(async () => (await import('/src/dev/seed.ts')).seedSample());
+  await pickLayout(page);
   const data = views(s).filter((v) => !v.typing);
-  // (Views go on from the one before them: a part starts only where one opens its own page.)
-  const at = (name) => data.findIndex((v) => v.name === name);
-  const parts = [[...ROUTES.map((r) => ({ name: `#/${r}`, go: r, wait: 1200 })), ...more(s).filter((v) => v.only !== 'computer')], data.slice(0, at('Solve again')), data.slice(at('Solve again'), at("a run's end: a fact, and an idea to fix")), data.slice(at("a run's end: a fact, and an idea to fix"))];
+  const parts = [[...ROUTES.map((r) => ({ name: `#/${r}`, go: r, wait: 1200 })), ...more(s).filter((v) => v.only !== 'computer')], ...viewParts(data)];
   const res = [];
   for (const v of parts[part].filter((v) => !ONLY || ONLY.test(v.name))) {
     try {

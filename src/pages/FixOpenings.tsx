@@ -48,6 +48,16 @@ export function FixOpeningsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
   if (day === undefined) return null;
+  if (day?.waiting)
+    return (
+      <div className={`col session-end ${phone ? 'frame-page' : ''}`} style={{ gap: 8 }}>
+        <FrameBar part="study" back={TODAY} title="Openings to fix" />
+        <FeedbackSheet className="se-sheet session-end-sheet">
+          <p className="se-fact">Looking through your openings…</p>
+          <p className="se-line muted">The first time on a device, finding the positions you have no answer for can take a while, and it needs the internet. They open here by themselves.</p>
+        </FeedbackSheet>
+      </div>
+    );
   if (!fixes?.length || !cur) return <FixDone fixes={fixes ?? []} more={day?.more ?? 0} phone={phone} />;
 
   const n = fixes.indexOf(cur) + 1;

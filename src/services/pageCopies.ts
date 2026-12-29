@@ -70,6 +70,11 @@ export function keepCopy(page: Element, addresses: readonly Route[], left = fals
   for (const el of lists) el.removeAttribute(SCROLLED);
   for (const el of screen.querySelectorAll(OVER)) el.remove();
   const c: Copy = { nodes: [...screen.childNodes], top: 0, width: window.innerWidth, day: today() };
+  // (A chapter or a game is kept as you left it, once: not at each move you went through, which pushed the other pages out.)
+  if (live) {
+    const its = `${addressOf(addresses[0]).split('?')[0]}?`;
+    for (const k of [...copies.keys()]) if (k.startsWith(its)) copies.delete(k);
+  }
   for (const r of addresses) {
     copies.delete(addressOf(r));
     copies.set(addressOf(r), c);

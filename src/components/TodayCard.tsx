@@ -314,8 +314,14 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
   const tItems = tacticsItems(fit?.puzzlesCap ?? settings.puzzleBlock, data.puzzles.n);
   const tacticsDone = finished(tItems);
   const tLeft = tItems.total - tItems.done;
-  const againIn = againInBlock(data.toSolve, tLeft);
-  const tacticsPlan = againIn && againIn === tLeft ? `${plural(tLeft, 'puzzle')} to solve again` : `${plural(tItems.total, 'puzzle')}${againIn ? `: ${againIn} to solve again, ${tItems.total - againIn} new` : ''}`;
+  // (Its button starts what was picked last on the Tactics page. A run mixes none of the missed ones in, so it doesn't
+  // say so; while many of those wait, or fitted to the time you have, it's a block whatever was picked.)
+  const asBlock = data.toSolve > AGAIN_FIRST ? { as: 'block' } : undefined;
+  const startsRun = settings.puzzleRun !== false && !asBlock && !block && !(fit && !going);
+  const againIn = startsRun ? 0 : againInBlock(data.toSolve, tLeft);
+  const tacticsPlan = startsRun
+    ? `a run of new ones, ${settings.runStrikes === 1 ? 'one miss ends' : `${settings.runStrikes} misses end`} it`
+    : againIn && againIn === tLeft ? `${plural(tLeft, 'puzzle')} to solve again` : `${plural(tItems.total, 'puzzle')}${againIn ? `: ${againIn} to solve again, ${tItems.total - againIn} new` : ''}`;
   const tacticsLeft = estimate({ puzzle: tItems.total - tItems.done });
   const missedAgain: TodayChoice[] = data.toSolve ? [{ label: `Missed puzzles · ${data.toSolve}`, href: puzzleBlockHref('missed') }] : [];
   // Its puzzle, one tap from solving it: the one on the board of the block you left (a block of your game
@@ -349,9 +355,7 @@ export function useToday({ boards = true }: { boards?: boolean } = {}): TodaySte
     });
   } else {
     const tacticsPosition = tacticsDone ? undefined : tacticsPuzzle();
-    // (With the session's block under way, puzzles start a block of today's mix rather than carry that one on. While
-    // many you missed wait, a block, whatever the switch on the Tactics page says: a run mixes none of them in.)
-    const asBlock = data.toSolve > AGAIN_FIRST ? { as: 'block' } : undefined;
+    // (With the session's block under way, puzzles start a block of today's mix rather than carry that one on.)
     const start =
       fit && !going
         ? href('puzzles', { go: 'all', start: '1', as: 'block', size: String(Math.max(1, fit.puzzles)) })

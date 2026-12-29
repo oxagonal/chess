@@ -185,7 +185,12 @@ export function usePageTurn(route: Route): PageTurn {
   // The page has settled: copied for the next time you come to it, and again when more has come in, until you press
   // something on it (what you open there is closed again the next time).
   const from = useRef(route);
-  if (pathOf(route) !== pathOf(from.current)) from.current = route;
+  /** Something was pressed on it since it was opened: another screen of it, which its first address doesn't open. */
+  const pressedOn = useRef(false);
+  if (route !== from.current && (pathOf(route) !== pathOf(from.current) || !changedInPlace())) {
+    from.current = route;
+    pressedOn.current = false;
+  }
   useLayoutEffect(() => {
     const back = main.current;
     if (!back || !canKeep(page)) return;
@@ -202,7 +207,7 @@ export function usePageTurn(route: Route): PageTurn {
     const copyIt = () => {
       if (turn.current || !back.isConnected || now.current !== page) return;
       // (By the address it was opened at too, when it has made that one more exact.)
-      keepCopy(back, pathOf(opened) === pathOf(page) && !isLive(page) ? [page, opened] : [page]);
+      keepCopy(back, pathOf(opened) === pathOf(page) && !isLive(page) && !pressedOn.current ? [page, opened] : [page]);
       changed.current = false;
     };
     const watch = (soonest: number) => {
@@ -227,6 +232,7 @@ export function usePageTurn(route: Route): PageTurn {
     };
     const over = () => {
       off();
+      pressedOn.current = true;
       // (A builder or a review stays as you leave it: copied again once what you did there has settled.)
       if (isLive(page) && now.current === page) {
         changed.current = true;

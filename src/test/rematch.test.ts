@@ -21,6 +21,8 @@ describe('a rematch', () => {
     expect(rematchOf(game([20, 20, 100, 0]))).toBeUndefined();
     // Still ahead at the end: lost on the clock.
     expect(rematchOf(game([20, 20, 300, 320, 350]))).toBeUndefined();
+    // …also when it had dipped on the way, and come back.
+    expect(rematchOf(game([300, 100, 100, 100, 400, 400, 400]))).toBeUndefined();
     const g = game([20, 20, 300, 0]);
     expect(rematchOf({ ...g, review: { ...g.review, complete: false } })).toBeUndefined();
     expect(rematchOf({ ...g, review: undefined })).toBeUndefined();

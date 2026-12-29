@@ -506,8 +506,10 @@ export function Builder({
     const sans = line.map((m) => m.san).join(' ');
     const at = cursor < line.length ? String(cursor) : undefined;
     lastInitial.current = `${sans}@${at ?? ''}`; // (already there: no re-sync)
+    // (Gone to another page meanwhile: that address stays. This one is still drawn while the next comes in.)
+    const was = window.location.hash;
     const t = setTimeout(() => {
-      replaceHash(href(`repertoire/${repId}`, { line: sans || undefined, at, choices: reviewing ? (reviewing.chapter ?? 'all') : undefined }));
+      if (window.location.hash === was) replaceHash(href(`repertoire/${repId}`, { line: sans || undefined, at, choices: reviewing ? (reviewing.chapter ?? 'all') : undefined }));
       rememberBuilder({ id: repId, line: sans, at, color: rep?.color });
     }, 300);
     return () => clearTimeout(t);

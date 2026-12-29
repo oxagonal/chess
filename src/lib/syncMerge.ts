@@ -231,14 +231,14 @@ function resolve(table: SyncTable, l: Row, r: Row): Row {
  * A game both devices have: the newer copy, plus what you added on the other one that it doesn't
  * have — a game is downloaded on each device on its own, and the copy downloaded later is "newer"
  * even though it has none of the review you did on the first (done, takeaways, what to work on,
- * played on purpose, notes, side lines, the computer review, what the Stockfish box found).
+ * played on purpose, notes, side lines, the computer review, what the Stockfish box found, a rematch won).
  */
 export function mergeGame(newer: Row, older: Row): Row {
   const g = { ...newer };
   if (older.prepApplied && !g.prepApplied) g.prepApplied = true;
   if (!g.review && older.review) g.review = older.review;
   // Cleared notes / side lines / takeaways are stored as {} / [] / '', so only a copy that never had them takes the other's.
-  for (const k of ['annotations', 'lines', 'takeaways', 'workOn', 'reviewedAt', 'prepOnPurpose'] as const) if (g[k] === undefined && older[k] !== undefined) g[k] = older[k];
+  for (const k of ['annotations', 'lines', 'takeaways', 'workOn', 'reviewedAt', 'prepOnPurpose', 'rematch'] as const) if (g[k] === undefined && older[k] !== undefined) g[k] = older[k];
   // By position: both devices' (the newer's where both have one) — engine findings, and what you
   // wrote at the game's moments (the 3×3 review).
   for (const k of ['liveEvals', 'bestLines', 'thinking'] as const) if (older[k]) g[k] = { ...older[k], ...(g[k] ?? {}) };

@@ -51,16 +51,17 @@ function moveOf(graphs: readonly (RepGraph | undefined)[], cardId: string): Mont
   return undefined;
 }
 
-const read = new Map<string, Promise<MonthData>>();
+const read = new Map<string, { at: number; data: Promise<MonthData> }>();
+/** Worked out this long ago or less, it's as it was: later, a sync may have brought more in. */
+const FRESH_MS = 60_000;
 /** A month's page (worked out once a visit). */
 export function monthData(month: Month, before: Month): Promise<MonthData> {
-  let p = read.get(month.id);
-  if (!p) {
-    p = readMonth(month, before);
-    read.set(month.id, p);
-    p.catch(() => read.delete(month.id));
-  }
-  return p;
+  const was = read.get(month.id);
+  if (was && Date.now() - was.at < FRESH_MS) return was.data;
+  const data = readMonth(month, before);
+  read.set(month.id, { at: Date.now(), data });
+  data.catch(() => read.delete(month.id));
+  return data;
 }
 
 async function readMonth(month: Month, before: Month): Promise<MonthData> {

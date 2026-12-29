@@ -737,7 +737,7 @@ function Session({ setup }: { setup: SessionSetup }) {
     line.phase === 'quiz' &&
     idx >= line.steps.length &&
     ((teaching ? !!noteMove : (!live.trainAutoNext && !line.repeat) || !!noteMove) || planHold);
-  const lineSince = useRef(Date.now());
+  const lineSince = useRef(restored.lineSaved?.since ?? Date.now());
   const missedCard = noteMove?.card ?? noteMove?.id;
   const [missedBefore, setMissedBefore] = useState<{ card: string; at?: number }>();
   useEffect(() => {
@@ -1109,6 +1109,7 @@ function Session({ setup }: { setup: SessionSetup }) {
               hint,
               noteMove,
               missed: [...missedRef.current],
+              since: lineSince.current,
             }
           : undefined,
       editing: editing ?? undefined,

@@ -141,9 +141,10 @@ export function PuzzleSessionPage({
   page: string;
   back: { href: string; label: string };
 }) {
-  useState(() => {
+  /** `start`: a block that's over, or of another kind, is let go. Whether one was. */
+  const letOld = () => {
     const b = getBlock();
-    if (!start || !b) return;
+    if (!start || !b) return false;
     // (A session block left from an earlier session today isn't this one's: a new one starts.)
     const s = getSession();
     const stale = then === 'winback' && !!s && !inSessionBlock(b, s);
@@ -151,11 +152,24 @@ export function PuzzleSessionPage({
       // (Today's session's block, over without its summary or left half done: what was done counts in the session.)
       recordSessionBlock(b, Date.now(), true);
       dropBlock(b);
+      return true;
     }
-  });
+    return false;
+  };
+  // The session on the screen: a new one when `start` comes in on a page already open (Finish tactics at the end of a
+  // run that ended before the day's puzzles were done: the same address, so nothing opens anew).
+  const [round, setRound] = useState(() => (letOld(), 0));
+  const opened = useRef(false);
+  // What it was asked for (a run or a block, of how many), kept once `start` leaves the address.
+  const asked = useRef({ of: '', as, size });
+  const of = `${mode}|${angle ?? ''}`;
+  if (start || as || size || asked.current.of !== of) asked.current = { of, as, size };
   // (Then the address is the block's own, the one to come back to: a session block's keeps `then`, so a reload keeps it.)
   useEffect(() => {
+    if (opened.current && letOld()) setRound((n) => n + 1);
+    opened.current = true;
     if (start) replaceHash(page === 'puzzles' ? href('puzzles', { go: mode, ...(angle ? { angle } : {}) }) : href(page, scope ? { only: scope } : then ? { then } : undefined));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [start, mode, page, scope, then, angle]);
   const settings = useSettings();
   const phone = useMediaQuery(PHONE_QUERY);
@@ -165,7 +179,7 @@ export function PuzzleSessionPage({
     <div className={`col puzzles ${phone ? 'phone' : ''}`} style={phone ? undefined : { gap: 14 }}>
       <div className="pz-live">
         {/* (Once your settings are in: the session settles run or block as it opens, from them.) */}
-        {settings.loaded && <PuzzleSession key={`${mode}|${settings.puzzleAngle}|${scope ?? ''}`} mode={mode} as={as} scope={scope} then={then} size={size} theme={angle} onGlicko={(g) => (lastGlicko = g)} back={back} />}
+        {settings.loaded && <PuzzleSession key={`${mode}|${settings.puzzleAngle}|${scope ?? ''}|${round}`} mode={mode} as={asked.current.as} scope={scope} then={then} size={asked.current.size} theme={angle} onGlicko={(g) => (lastGlicko = g)} back={back} />}
       </div>
     </div>
   );

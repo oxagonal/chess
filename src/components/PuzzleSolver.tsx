@@ -1434,9 +1434,10 @@ export function PuzzleSolver({
       {nextLabel}
     </button>
   );
-  // The same buttons for a phone's layout (Settings → Board): small icons at the strip's end (compact), or named in a
-  // bar at the foot. The main one under your thumb (Check, then Next or Replay), take back beside it, Solution at
-  // the far end.
+  // The same buttons for a phone's layout (Settings → Board): named in a bar at the foot, the main one under your thumb
+  // (Check, then Next or Replay), take back beside it, Solution at the far end. In Compact the main one is the sheet's
+  // full-width button and nowhere else (it was a ✓ by the strip too, pressed by accident while turning the wheel);
+  // the others are small icons at the strip's end.
   const phoneActions: (BoardAction | false | undefined)[] = [
     !!checkBtn && { id: 'check', label: "Check your line (when you've written it to the end)", short: 'Check', icon: ACTION_ICONS.check, primary: true, disabled: !writtenMain.length || checking || !!asked, onClick: check },
     replayBtn
@@ -1616,10 +1617,9 @@ export function PuzzleSolver({
     const list = phoneActions.filter((a): a is BoardAction => !!a);
     const compact = layout === 'compact';
     const { beside, wide } = stripBeside;
-    // One green per step: while the sheet's full-width button shows (Compact), the strip's icon for the same
-    // thing (✓, →) stays plain.
-    const sheetMain = compact && !(confirmGiveUp && phase === 'solve') && list.find((a) => a.primary);
-    const slim = asked || (sheetMain && !sheetMain.disabled) ? list.map((a) => (a.primary ? { ...a, primary: false } : a)) : list;
+    // By the strip only what the sheet's full-width button isn't.
+    // (Show the move, while you replay the solution, has Take back's place: that one is grayed out by then.)
+    const slim = list.filter((a) => !a.primary && !(a.id === 'takeback' && showMoveBtn));
     const extras = (
       <div className="ps-strip-buttons ps-extras">
         <SlimButtons actions={slim.filter((a) => a.side)} />
@@ -1663,7 +1663,7 @@ export function PuzzleSolver({
             )}
         {/* The frame's feedback sheet: what to do and how it went, your line, why you missed it; the instructions step
             aside once you've started writing (room for your line). In Compact the main button of the moment (Check my
-            line, then Next or Replay) is at its foot, full width under your thumb, as well as the small icon by the strip. */}
+            line, then Next or Replay) is at its foot, full width under your thumb, and only there. */}
         <FeedbackSheet
           kind={feedback?.kind}
           // (Once it's over, room for how it went.)
@@ -1829,7 +1829,7 @@ function PuzzleClock({ timer, running, compact = false }: { timer: { elapsed: ()
 
 /**
  * The feedback sheet's main button on a phone in Compact: the main button of the moment, full width at the sheet's
- * foot (the board's buttons keep their small icon by the strip). Check shows once your line has a move; a main
+ * foot, and only there (the small icons by the strip are the other ones). Check shows once your line has a move; a main
  * button that can't be pressed yet (Next, until the solution is replayed) isn't shown: the one to press is.
  */
 function SheetMain({ actions, check }: { actions: BoardAction[]; check?: () => void }) {

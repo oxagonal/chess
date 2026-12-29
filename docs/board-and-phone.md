@@ -50,8 +50,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
     line, why you missed it, a missed move's note), and the main button of the moment at its foot. On a phone the
     sheet takes the room under the board (the board's size never depends on it) and in Compact the main button is
     full width at its foot, under the thumb: *Check my line ✓*, *Next puzzle*, *Replay the solution*, *Continue* at
-    a line's end, *Take back* after a slip, *Next* (the small icon by the strip stays, plain in a puzzle while the big
-    button shows: one green per step); in the bottom-bar layouts the bar at the foot has it. On a computer the sheet
+    a line's end, *Take back* after a slip, *Next* (a puzzle has it only there; in training and
+    the endgame drills its small icon by the strip stays); in the bottom-bar layouts the bar at the foot has it. On a computer the sheet
     sits right under the moves and the step buttons beside the board, its buttons in one row with the main one first.
   - **The end of a session** is the same everywhere (a puzzle block or run, a training session, Win back): the
     [short end](home-and-plan.md) in the sheet, and its main button is **Continue: (the next part)**, or Home once the
