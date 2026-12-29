@@ -245,14 +245,16 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   A watcher that Tabiya hasn't been opened on its phone to renew for 30 days ends by itself (the phone may be
   gone); opening Tabiya there starts it again. The watcher only takes a browser's push service (Google's,
   Mozilla's, Apple's or Microsoft's) as the address to notify, and *Send a test* works once a minute.
-  **Locking the app.** *Lock the Chess.com app* (or *the Chess.com and Lichess apps*, by your usernames; under *Notify me when to stop*;
-  iPhone and iPad, iOS 27): Shortcuts can run
-  something when a notification comes in, but lists only apps from the App Store, not a web app on the Home Screen. So the
-  watcher also sends a message to [Bark](https://github.com/Finb/Bark) (free, open source), an automation on Bark's
+  **Locking the app** (**Settings → Accounts → Lock the Chess.com app**, or *the Chess.com and Lichess apps*, by your
+  usernames; iPhone and iPad, iOS 27; *Notify me when to stop* has a link to it that says whether it's set up): Shortcuts can
+  run something when a notification comes in, but lists only apps from the App Store, not a web app on the Home Screen. So
+  the watcher also sends a message to [Bark](https://github.com/Finb/Bark) (free, open source), an automation on Bark's
   notification starts a profile in [Foqos](https://www.foqos.app/) (free), and Foqos blocks the apps in it for as long as the
-  profile says, whichever site the stop came from. Paste one of Bark's links on the Plan tab and *Send a test lock*. It goes out with the notification when
-  your rule says stop, again if you play on, and is tried again for half an hour if Bark doesn't answer
-  (`src/worker/lock.ts`). Bark's server gets a title and a fixed sentence, nothing about your games.
+  profile says, whichever site the stop came from. The box for Bark's link is at the top (any of the examples Bark shows will
+  do), then *Send a test lock*, and the four steps are under it. The message goes out with the notification, so the panel
+  offers to turn *Notify me when to stop* on where it's off. It's sent when your rule says stop, again if you play on, and is
+  tried again for half an hour if Bark doesn't answer (`src/worker/lock.ts`). Bark's server gets a title and a fixed
+  sentence, nothing about your games.
 - **Ratings hidden** (Settings → Training → Ratings, on by default) — yours, your opponents' and puzzles' ratings, and what
   you gained or lost, aren't shown anywhere: the games list, the game review, the Plan tab's sessions and look back,
   review picks and puzzles. A stop rule's "points down" is only offered while they're shown. After Noël Studer's

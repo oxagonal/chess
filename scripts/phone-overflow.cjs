@@ -194,7 +194,6 @@ function views(s) {
     // (Find the plan opened the project's structure; the button opens it if not.)
     { name: "Positional: the project's structure, its strong games", clickIf: 'button.pp-open[aria-expanded="false"]', expect: '.struct-body .ss-game' },
     { name: 'Model games (the library)', go: 'library', expect: '.lib-page' },
-    { name: 'Stop rule: locking the app', go: 'plan', click: '.while-playing button.linklike', expect: '.stop-lock input' },
     { name: 'a model game played through', go: `model/${enc(s.modelGames.played)}`, expect: '.cg-wrap' },
     { name: "a chapter's model game", go: `model/${enc(s.modelGames.chapter)}`, expect: '.cg-wrap' },
     { name: 'the builder: the variation picker', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc(s.pickerLine)}`, key: 'ArrowRight', expect: '.vp-list' },
@@ -209,6 +208,7 @@ function views(s) {
     { name: 'Openings to fix: ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-menu' },
     { name: 'Openings to fix: the end', go: 'fix', click: ['.continue-btn', 'div:has(.fb-title:has-text("2 of 3")) > div .continue-btn', 'div:has(.fb-title:has-text("3 of 3")) > div .continue-btn'], expect: '.fix-list' },
     // (Settings' other sections: the pages above showed Accounts.)
+    { name: 'Settings: locking the apps', go: 'settings?go=set-lock', expect: '#set-lock input' },
     { name: 'Settings: Training', go: 'settings?s=training', expect: '#set-training' },
     { name: 'Settings: Training, its More open', click: '#set-training .settings-more > summary', expect: '#set-training .settings-more[open]' },
     { name: 'Settings: Board', go: 'settings?s=board', expect: '#set-board' },

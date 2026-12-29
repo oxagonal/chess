@@ -3038,9 +3038,12 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 
 /* Plan → Stop rule: the phone check's link and steps. */
 .stop-link { padding: var(--sp-4) var(--sp-8); border-radius: var(--radius-8); background: var(--panel2); overflow-wrap: anywhere; user-select: all; }
-.stop-lock { gap: var(--sp-8); }
-.stop-lock .row { gap: var(--sp-8); margin-top: var(--sp-4); }
-.stop-lock input { display: block; width: 100%; max-width: 360px; margin-top: var(--sp-4); }
+/* Settings → Accounts: locking the app. */
+.stop-lock .row { gap: var(--sp-8); }
+.stop-lock .field { width: 100%; }
+.stop-lock input { width: 100%; max-width: 420px; }
+.stop-lock .good-text { flex-basis: 100%; }
+.stop-lock > .stop-steps { padding-left: var(--sp-32); padding-right: var(--sp-16); }
 .stop-steps { margin: 0; padding-left: var(--sp-20); display: flex; flex-direction: column; gap: var(--sp-4); }
 
 @media (display-mode: standalone) and (max-width: 700px), (display-mode: standalone) and (max-height: 500px) {

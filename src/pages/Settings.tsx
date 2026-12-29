@@ -9,6 +9,7 @@ import { SoundChoice } from '../components/SoundChoice';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { updateSettings, useSettings, type AppSettings } from '../db/settings';
 import { LichessAccount } from '../components/LichessConnect';
+import { StopLock } from '../components/StopLock';
 import { GameRangeSelect } from '../components/GameRangeSelect';
 import { db } from '../db/db';
 import { LICHESS_BANDS, POOL_LABEL, bandLabel, toLichessRating, type RatingPool } from '../lib/ratings';
@@ -144,6 +145,8 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
               or in backups) and is only sent to lichess.org.
             </p>
           </div>
+
+          <StopLock />
 
           <div className="panel col" id="set-import">
             <h2>Game import</h2>

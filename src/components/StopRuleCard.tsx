@@ -7,10 +7,10 @@ import { href } from '../router';
 import { checkWatch, STALE_MS, startWatch, stopWatch, testWatch, updateWatch, watchId, watchStatus, watchSupport, type WatchStatus } from '../services/stopWatch';
 import { useWatchHealth } from '../hooks';
 import { friendlyError } from '../lib/friendlyError';
-import { StopLock } from './StopLock';
+import { appsOf, lockLabel } from './StopLock';
 
-/** "Lock the Chess.com app", or both apps, by your usernames. */
-const lockLabel = (apps: string) => `Lock the ${apps} app${apps.includes(' and ') ? 's' : ''}`;
+/** Locking the apps is set up in Settings (components/StopLock). */
+const LOCK_HREF = href('settings', { go: 'set-lock' });
 
 /**
  * Your stop rule (Noël Studer: decide before you start how many games you'll play, and when a
@@ -61,8 +61,7 @@ export function StopRuleCard() {
     </label>
   );
   const names = !!(s.chesscomUsername.trim() || s.lichessUsername.trim());
-  // The apps your games are played in (the rule counts both sites' games together).
-  const apps = [s.chesscomUsername.trim() && 'Chess.com', s.lichessUsername.trim() && 'Lichess'].filter(Boolean).join(' and ') || 'Chess.com';
+  const apps = appsOf(s);
   const link = stopCheckLink(s, sync);
   const setUp = async () => {
     setBusy(true);
@@ -168,7 +167,7 @@ export function StopRuleCard() {
             </li>
           </ol>
           <div className="muted small">
-            On its own it can't lock an app (<i>{lockLabel(apps)}</i> does). If you close the alert and open the app again, it just checks again. Chess.com can take up to
+            On its own it can't lock an app (<a href={LOCK_HREF}>{lockLabel(apps)}</a> does). If you close the alert and open the app again, it just checks again. Chess.com can take up to
             30 minutes to list a game, so the last one or two may be missing.
           </div>
         </div>
@@ -185,7 +184,6 @@ export function StopRuleCard() {
 function WhilePlaying({ query, chesscom, apps }: { query?: string; chesscom: boolean; apps: string }) {
   const support = watchSupport();
   const [on, setOn] = useState(() => !!watchId());
-  const [showLock, setShowLock] = useState(false);
   const lock = useSettings().stopLock;
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: 'error' | 'ok'; text: string }>();
@@ -283,13 +281,10 @@ function WhilePlaying({ query, chesscom, apps }: { query?: string; chesscom: boo
       {note && <div className={note.kind === 'error' ? 'error small' : 'muted small'}>{note.text}</div>}
       {query && (
         <div className="small">
-          <button className="linklike small" onClick={() => setShowLock(!showLock)} aria-expanded={showLock}>
-            {showLock ? 'Hide locking the app' : lockLabel(apps)}
-          </button>
-          {lock && !showLock && <span className="muted"> · on, through Bark</span>}
+          <a href={LOCK_HREF}>{lockLabel(apps)}</a>
+          <span className="muted"> · {!lock ? 'set it up in Settings' : on && st?.lockFailed ? 'the last message didn’t go through' : 'connected to Bark'}</span>
         </div>
       )}
-      {showLock && <StopLock apps={apps} on={on} status={st} />}
     </div>
   );
 }

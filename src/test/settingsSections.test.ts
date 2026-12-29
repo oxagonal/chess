@@ -36,7 +36,7 @@ describe("Settings' sections", () => {
 
   it("has every part it lists on the page (each id is an element's in Settings or its panels)", () => {
     const text = sources()
-      .filter((f) => /Settings\.tsx|SyncPanel|VideoListSettings|AboutPanel/.test(f))
+      .filter((f) => /Settings\.tsx|SyncPanel|VideoListSettings|StopLock|AboutPanel/.test(f))
       .map((f) => readFileSync(f, 'utf8'))
       .join('\n');
     for (const s of SETTINGS_SECTIONS) for (const id of s.parts) expect(text, id).toContain(`id="${id}"`);

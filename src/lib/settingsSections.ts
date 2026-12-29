@@ -4,7 +4,7 @@
  * from Home's Getting started or the Videos pane) opens its section and scrolls to it.
  */
 export const SETTINGS_SECTIONS = [
-  { id: 'accounts', label: 'Accounts', parts: ['set-connections', 'set-sync', 'set-import'] },
+  { id: 'accounts', label: 'Accounts', parts: ['set-connections', 'set-sync', 'set-lock', 'set-import'] },
   { id: 'training', label: 'Training', parts: ['set-training', 'set-rating', 'set-ratings-shown'] },
   { id: 'board', label: 'Board', parts: ['set-board', 'set-engine'] },
   { id: 'videos', label: 'Videos', parts: ['set-videos'] },
