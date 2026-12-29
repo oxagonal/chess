@@ -9,6 +9,9 @@ import { useWatchHealth } from '../hooks';
 import { friendlyError } from '../lib/friendlyError';
 import { StopLock } from './StopLock';
 
+/** "Lock the Chess.com app", or both apps, by your usernames. */
+const lockLabel = (apps: string) => `Lock the ${apps} app${apps.includes(' and ') ? 's' : ''}`;
+
 /**
  * Your stop rule (Noël Studer: decide before you start how many games you'll play, and when a
  * session is over), and the phone check that holds you to it: an iPhone Shortcuts automation that
@@ -58,6 +61,8 @@ export function StopRuleCard() {
     </label>
   );
   const names = !!(s.chesscomUsername.trim() || s.lichessUsername.trim());
+  // The apps your games are played in (the rule counts both sites' games together).
+  const apps = [s.chesscomUsername.trim() && 'Chess.com', s.lichessUsername.trim() && 'Lichess'].filter(Boolean).join(' and ') || 'Chess.com';
   const link = stopCheckLink(s, sync);
   const setUp = async () => {
     setBusy(true);
@@ -94,10 +99,10 @@ export function StopRuleCard() {
           or a loss on time
         </label>
       </div>
-      <WhilePlaying query={stopCheckQuery(s, sync)} chesscom={!!s.chesscomUsername.trim()} />
+      <WhilePlaying query={stopCheckQuery(s, sync)} chesscom={!!s.chesscomUsername.trim()} apps={apps} />
       <p className="muted small lead" style={{ margin: 0 }}>
         Games less than 45 minutes apart count as one session. Set a number to 0 to turn it off. Home will tell you when you hit
-        your rule, and your phone can check every time you open Chess.com.{' '}
+        your rule, and your phone can check every time you open {apps.replace(' and ', ' or ')}.{' '}
         <button className="linklike small" onClick={() => setShowSetup(!showSetup)} aria-expanded={showSetup}>
           {showSetup ? 'Hide the phone check' : 'Set up the phone check'}
         </button>
@@ -148,7 +153,7 @@ export function StopRuleCard() {
           {error && <div className="error small">{error}</div>}
           <ol className="small stop-steps">
             <li>
-              In the Shortcuts app, go to <b>Automation</b>, tap <b>+</b> and pick <b>App</b>. Choose <b>Chess.com</b>, check <b>Is Opened</b>{' '}
+              In the Shortcuts app, go to <b>Automation</b>, tap <b>+</b> and pick <b>App</b>. Choose <b>{apps}</b>, check <b>Is Opened</b>{' '}
               and <b>Run Immediately</b>, then tap Next and <b>New Blank Automation</b>.
             </li>
             <li>
@@ -163,7 +168,7 @@ export function StopRuleCard() {
             </li>
           </ol>
           <div className="muted small">
-            On its own it can't lock Chess.com (<i>Lock the Chess.com app</i> does). If you close the alert and open the app again, it just checks again. Chess.com can take up to
+            On its own it can't lock an app (<i>{lockLabel(apps)}</i> does). If you close the alert and open the app again, it just checks again. Chess.com can take up to
             30 minutes to list a game, so the last one or two may be missing.
           </div>
         </div>
@@ -177,12 +182,11 @@ export function StopRuleCard() {
  * watcher keeps looking while you play and notifies you over the app when your rule says stop.
  * `query`: what it's handed (undefined: no username yet).
  */
-function WhilePlaying({ query, chesscom }: { query?: string; chesscom: boolean }) {
+function WhilePlaying({ query, chesscom, apps }: { query?: string; chesscom: boolean; apps: string }) {
   const support = watchSupport();
   const [on, setOn] = useState(() => !!watchId());
   const [showLock, setShowLock] = useState(false);
   const lock = useSettings().stopLock;
-  const app = chesscom ? 'Chess.com' : 'Lichess';
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: 'error' | 'ok'; text: string }>();
   const [status, setStatus] = useState<WatchStatus>();
@@ -280,12 +284,12 @@ function WhilePlaying({ query, chesscom }: { query?: string; chesscom: boolean }
       {query && (
         <div className="small">
           <button className="linklike small" onClick={() => setShowLock(!showLock)} aria-expanded={showLock}>
-            {showLock ? 'Hide locking the app' : `Lock the ${app} app`}
+            {showLock ? 'Hide locking the app' : lockLabel(apps)}
           </button>
           {lock && !showLock && <span className="muted"> · on, through Bark</span>}
         </div>
       )}
-      {showLock && <StopLock app={app} on={on} status={st} />}
+      {showLock && <StopLock apps={apps} on={on} status={st} />}
     </div>
   );
 }

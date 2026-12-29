@@ -49,7 +49,13 @@ describe('look back', () => {
       [4, 0, 1],
       [2, 2, 1],
     ]);
-    expect(looks[0].ratings).toEqual([{ speed: 'blitz', games: 4, from: 2000, to: 1976 }]);
+    expect(looks[0].ratings).toEqual([{ speed: 'blitz', site: 'lichess', games: 4, from: 2000, to: 1976 }]);
+    // Each site has its own rating.
+    const both = lookBack([], [...games, game(t0 + 45 * MIN, 1, 1700, { source: 'chesscom' }), game(t0 + 55 * MIN, 1, 1708, { source: 'chesscom' })], { weeks: 1, now: t0 + 60 * MIN, speeds: ['blitz'], rule });
+    expect(both[0].ratings).toEqual([
+      { speed: 'blitz', site: 'lichess', games: 4, from: 2000, to: 1976 },
+      { speed: 'blitz', site: 'chesscom', games: 2, from: 1700, to: 1708 },
+    ]);
     expect(looks[0].totals.by.games).toBeGreaterThan(0); // the games count as play
     expect(keptRule(looks)).toEqual({ sessions: 2, stopped: 1, playedOn: 1, gamesAfter: 1, pointsAfter: 0, gamesBefore: 5, pointsBefore: 2 });
   });

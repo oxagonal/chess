@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COOL_OFF, DEFAULT_STOP_RULE, ruleText, stopCheck, stopText, type SessionGame } from '../lib/stopRule';
+import { COOL_OFF, DEFAULT_STOP_RULE, ruleText, sinceText, stopCheck, stopText, type SessionGame } from '../lib/stopRule';
 import { chesscomGames, handleStop } from '../worker/stop';
 
 const now = Date.UTC(2026, 10, 25, 20, 0);
@@ -25,6 +25,13 @@ describe('the stop rule', () => {
     expect(stopCheck(session, { games: 0, losses: 0, drop: 0, onTime: false }, now).reasons).toEqual([]);
     // Points at the speed you're playing now only.
     expect(stopCheck([g(3, 0, 1500, { speed: 'rapid' }), g(10, 0, 2000)], { ...rule, losses: 0 }, now).reasons).toEqual([]);
+    // And on the site you're playing on: a Lichess rating isn't a Chess.com one. Losses count across both.
+    const cc = { site: 'chesscom' as const };
+    const li = { site: 'lichess' as const };
+    expect(stopCheck([g(3, 1, 2100, cc), g(10, 1, 2300, li)], rule, now).reasons).toEqual([]);
+    expect(stopCheck([g(3, 0, 2060, cc), g(8, 1, 2300, li), g(14, 0, 2100, cc)], rule, now).reasons).toEqual(["you're down 40 points"]);
+    expect(stopCheck([g(3, 0, 2060, cc), g(8, 0, 2300, li)], rule, now).reasons).toEqual(["you've lost 2 in a row"]);
+    expect(sinceText({ at: 0, game: g(20, 0, 2300, li), reasons: [], since: [g(3, 1, 2100, cc)], until: 0 })).toBe('won 1 and lost 0');
   });
   it('once it says stop, it keeps saying so for two hours: a win, or a break and a new session, does not undo it', () => {
     const rule = { games: 0, losses: 3, drop: 0, onTime: false };

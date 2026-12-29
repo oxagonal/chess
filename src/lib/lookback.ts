@@ -48,9 +48,10 @@ export function checkSession(games: StoredGame[], rule: StopRule): SessionLook {
   return { games, playedOn: 0, pointsAfter: 0, points };
 }
 
-/** Your rating at one speed over a week: from the first game's to the last's (as the sites report it). */
+/** Your rating at one speed on one site over a week: from the first game's to the last's (as the site reports it). */
 export interface RatingMove {
   speed: string;
+  site: StoredGame['source'];
   games: number;
   from: number;
   to: number;
@@ -62,7 +63,7 @@ export interface WeekLook {
   totals: PlanTotals;
   games: number;
   points: number;
-  /** By speed, most games first (speeds whose games have ratings). */
+  /** By speed and site, most games first (those whose games have ratings). */
   ratings: RatingMove[];
   sessions: SessionLook[];
 }
@@ -81,16 +82,20 @@ export function lookBack(
     const from = weekStart(opts.now) - w * 7 * DAY;
     const to = from + 7 * DAY;
     const inWeek = games.filter((g) => g.playedAt >= from && g.playedAt < to).sort((a, b) => a.playedAt - b.playedAt);
-    const bySpeed = new Map<string, StoredGame[]>();
-    for (const g of inWeek) if (ratingOf(g) && g.source !== 'otb') bySpeed.set(g.timeClass, [...(bySpeed.get(g.timeClass) ?? []), g]);
+    const pools = new Map<string, StoredGame[]>();
+    for (const g of inWeek) {
+      if (!ratingOf(g) || g.source === 'otb') continue;
+      const key = `${g.source} ${g.timeClass}`;
+      pools.set(key, [...(pools.get(key) ?? []), g]);
+    }
     out.push({
       from,
       to,
       totals: planTotals(activities, games, from, to, opts.speeds),
       games: inWeek.length,
       points: inWeek.reduce((a, g) => a + (g.userScore ?? 0.5), 0),
-      ratings: [...bySpeed]
-        .map(([speed, gs]) => ({ speed, games: gs.length, from: ratingOf(gs[0])!, to: ratingOf(gs[gs.length - 1])! }))
+      ratings: [...pools.values()]
+        .map((gs) => ({ speed: gs[0].timeClass, site: gs[0].source, games: gs.length, from: ratingOf(gs[0])!, to: ratingOf(gs[gs.length - 1])! }))
         .sort((a, b) => b.games - a.games),
       // A session belongs to the week it started in.
       sessions: all.filter((s) => s[0].playedAt >= from && s[0].playedAt < to).map((s) => checkSession(s, opts.rule)),

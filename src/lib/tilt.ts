@@ -4,7 +4,7 @@
  * Pure — the games come from the database (imported from Lichess / Chess.com).
  */
 import type { StoredGame } from './types';
-import { DEFAULT_STOP_RULE, SESSION_GAP, sessionIndexes, stopCheck, stopWords, type SessionGame, type StopRule } from './stopRule';
+import { DEFAULT_STOP_RULE, SESSION_GAP, samePool, sessionIndexes, stopCheck, stopWords, type SessionGame, type StopRule } from './stopRule';
 
 export { SESSION_GAP, STILL_PLAYING } from './stopRule';
 
@@ -32,7 +32,7 @@ export function liveOnline(g: Pick<StoredGame, 'source' | 'timeClass'>): boolean
 /** A game as the stop rule sees it. */
 export function asSessionGame(g: StoredGame): SessionGame {
   const rating = g.userColor === 'white' ? g.whiteElo : g.blackElo;
-  return { at: g.playedAt, score: g.userScore ?? 0.5, lostOnTime: lostOnTime(g), rating, speed: g.timeClass };
+  return { at: g.playedAt, score: g.userScore ?? 0.5, lostOnTime: lostOnTime(g), rating, speed: g.timeClass, site: g.source };
 }
 
 /** Your current session's warning signs by your stop rule, if you've played recently and there are any. */
@@ -69,7 +69,7 @@ export interface PastSession {
   /** Your stop rule said stop after this game (its index), and why; more games followed it. */
   stopAfter?: number;
   reasons?: string[];
-  /** The speed most of its games were, and your rating at it from the first of them to the last (as stored). */
+  /** The speed most of its games were, and your rating at it from the first of them to the last, on the site you played most of them on (as stored). */
   speed: string;
   ratingFrom?: number;
   ratingTo?: number;
@@ -88,7 +88,9 @@ export function pastSessions(games: readonly StoredGame[], rule: StopRule): Past
     const counts = new Map<string, number>();
     for (const g of list) counts.set(g.timeClass, (counts.get(g.timeClass) ?? 0) + 1);
     const speed = [...counts].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
-    const rated = list.map(asSessionGame).filter((g) => g.speed === speed && g.rating !== undefined);
+    const atSpeed = list.map(asSessionGame).filter((g) => g.speed === speed && g.rating !== undefined);
+    const pools = atSpeed.map((g) => atSpeed.filter((x) => samePool(x, g)));
+    const rated = pools.reduce((a, b) => (b.length > a.length ? b : a), []);
     const out: PastSession = { games: list, speed };
     if (rated.length >= 2) {
       out.ratingFrom = rated[0].rating;

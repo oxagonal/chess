@@ -8,9 +8,9 @@ import { Button } from './ui';
  * Locking the app you play in when it's time to stop (iPhone, iOS 27). A web app can't do it, and Shortcuts only lists apps
  * from the App Store when it's asked to act on a notification, so two free apps stand in: Bark gets the message
  * (src/worker/lock.ts), and an automation on it starts Foqos, which does the locking. `on`: "Notify me when to stop" is on
- * here; the message goes out with it.
+ * here; the message goes out with it. `apps`: "Chess.com", "Lichess" or both, by your usernames.
  */
-export function StopLock({ app, on, status }: { app: string; on: boolean; status?: WatchStatus }) {
+export function StopLock({ apps, on, status }: { apps: string; on: boolean; status?: WatchStatus }) {
   const s = useSettings();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,7 +30,7 @@ export function StopLock({ app, on, status }: { app: string; on: boolean; status
     setNote(undefined);
     try {
       await testLock();
-      setNote({ kind: 'ok', text: `Sent. Bark shows “Time to stop” in a few seconds, and ${app} should lock.` });
+      setNote({ kind: 'ok', text: `Sent. Bark shows “Time to stop” in a few seconds, and ${apps} should lock.` });
     } catch (e) {
       setNote({ kind: 'error', text: friendlyError(e, 'Tabiya’s server') });
     }
@@ -40,7 +40,7 @@ export function StopLock({ app, on, status }: { app: string; on: boolean; status
     <div className="col stop-setup stop-lock">
       <div className="muted small">
         For an iPhone or iPad with iOS 27. Tabiya can't lock another app by itself, so two free apps do it: Bark gets the message, Foqos locks{' '}
-        {app}. Set it up on the phone you play on.
+        {apps}. Set it up on the phone you play on.
       </div>
       <ol className="small stop-steps">
         <li>
@@ -48,7 +48,7 @@ export function StopLock({ app, on, status }: { app: string; on: boolean; status
           <a href="https://www.foqos.app/" target="_blank" rel="noreferrer">
             Foqos
           </a>
-          . Make a profile that blocks {app}, on a timer of 2 hours. Start it once to see it lock, then end it.
+          . Make a profile that blocks {apps}, on a timer of 2 hours. Start it once to see it lock, then end it.
         </li>
         <li>
           Get{' '}
@@ -90,8 +90,8 @@ export function StopLock({ app, on, status }: { app: string; on: boolean; status
         <div className="error small">The last lock message didn't go through ({failed.status ? `Bark answered ${failed.status}` : 'no answer from Bark'}).</div>
       )}
       <div className="muted small">
-        As a backup, put <b>Start Foqos Profile</b> in the phone check too, in place of Go to Home Screen: opening {app} after your stop then
-        locks it as well. Bark's server gets the title and “Your stop rule says so.”, nothing about your games.
+        As a backup, put <b>Start Foqos Profile</b> in the phone check too, in place of Go to Home Screen: opening {apps.replace(' and ', ' or ')} after
+        your stop then locks it as well. Bark's server gets the title and “Your stop rule says so.”, nothing about your games.
       </div>
     </div>
   );

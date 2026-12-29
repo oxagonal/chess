@@ -155,7 +155,7 @@ export function knownGames(k: ChesscomKnown, now: number): { games: SessionGame[
     if (n <= 0 || w < 0 || l < 0 || d < 0) continue;
     // Only the last one's end is known; the others are spread out since the games were last read.
     const from = Math.min(Math.max(full, ...read.map((g) => g.at)), b.last - n * 60_000);
-    for (let i = 1; i <= n; i++) slots.push({ at: Math.round(from + ((b.last - from) * i) / n), score: 0, lostOnTime: false, speed, rating: i === n ? b.rating : undefined });
+    for (let i = 1; i <= n; i++) slots.push({ at: Math.round(from + ((b.last - from) * i) / n), score: 0, lostOnTime: false, speed, site: 'chesscom', rating: i === n ? b.rating : undefined });
     wins += w;
     draws += d;
     losses += l;

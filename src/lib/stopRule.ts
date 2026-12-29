@@ -40,12 +40,16 @@ export interface SessionGame {
   score: number;
   /** You lost on time. */
   lostOnTime: boolean;
-  /** Your rating with it (as the site reports it), and its speed (ratings are per speed). */
+  /** Your rating with it (as the site reports it), its speed and its site (each site has a rating per speed). */
   rating?: number;
   speed?: string;
+  site?: 'chesscom' | 'lichess' | 'otb';
   /** Rated or not, where the site says. */
   rated?: boolean;
 }
+
+/** Their ratings can be compared: the same speed on the same site (a Lichess blitz rating isn't a Chess.com one). */
+export const samePool = (a: SessionGame, b: SessionGame): boolean => a.speed === b.speed && a.site === b.site;
 
 export interface StopCheck {
   /** Time to stop: the reasons, in words (empty: carry on). */
@@ -126,14 +130,14 @@ export function fmtSpan(ms: number): string {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
 }
 
-/** Since the stop: "won 4, lost 8 and 40 points down" (points at the speed you were playing). */
+/** Since the stop: "won 4, lost 8 and 40 points down" (points at the speed and on the site you were playing). */
 export function sinceText(stopped: NonNullable<StopCheck['stopped']>): string {
   const { since, game: at } = stopped;
   const w = since.filter((g) => g.score === 1).length;
   const l = since.filter((g) => g.score === 0).length;
   const d = since.length - w - l;
   const parts = [`won ${w}`, `lost ${l}`, d ? `drew ${d}` : ''].filter(Boolean);
-  const latest = since.find((g) => g.speed === at.speed && g.rating !== undefined);
+  const latest = since.find((g) => samePool(g, at) && g.rating !== undefined);
   const delta = at.rating !== undefined && latest ? latest.rating! - at.rating : undefined;
   if (delta) parts.push(delta < 0 ? `${-delta} points down` : `${delta} points up`);
   return list(parts);
@@ -157,10 +161,9 @@ function ruleSays(session: readonly SessionGame[], rule: StopRule): string[] {
   return reasons;
 }
 
-/** Rating points lost since the session began, at the speed you're playing now (undefined: unknown). */
+/** Rating points lost since the session began, at the speed and on the site you're playing now (undefined: unknown). */
 export function pointsLost(session: readonly SessionGame[]): number | undefined {
-  const speed = session[0]?.speed;
-  const same = session.filter((g) => g.speed === speed && g.rating !== undefined);
+  const same = session.filter((g) => samePool(g, session[0]) && g.rating !== undefined);
   if (same.length < 2) return undefined;
   return Math.max(0, same[same.length - 1].rating! - same[0].rating!);
 }

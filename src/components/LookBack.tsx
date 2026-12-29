@@ -8,7 +8,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { useNow } from '../hooks';
-import { keptRule, lookBack, type WeekLook } from '../lib/lookback';
+import { keptRule, lookBack, type RatingMove, type WeekLook } from '../lib/lookback';
 import { fmtDuration, THIRD_LABEL, THIRDS, weekStart } from '../lib/plan';
 import { normalRule } from '../lib/stopRule';
 
@@ -40,17 +40,19 @@ export function LookBack() {
   const kept = keptRule(looks);
   const target = settings.weeklyMinutes * 60_000;
   const widest = Math.max(target, ...looks.map((w) => w.totals.total), 1);
-  // Your rating over the whole stretch, at the speed you played most.
-  const bySpeed = new Map<string, { games: number; first?: { at: number; r: number }; last?: { at: number; r: number } }>();
+  // Your rating over the whole stretch, at the speed (and on the site) you played most. The site is named when you play on both.
+  const bothSites = new Set(looks.flatMap((w) => w.ratings.map((r) => r.site))).size > 1;
+  const poolName = (r: RatingMove) => `${bothSites ? `${r.site === 'lichess' ? 'Lichess' : 'Chess.com'} ` : ''}${r.speed}`;
+  const byPool = new Map<string, { games: number; first?: { at: number; r: number }; last?: { at: number; r: number } }>();
   for (const w of looks)
     for (const r of w.ratings) {
-      const s = bySpeed.get(r.speed) ?? { games: 0 };
+      const s = byPool.get(poolName(r)) ?? { games: 0 };
       s.games += r.games;
       if (!s.first || w.from < s.first.at) s.first = { at: w.from, r: r.from };
       if (!s.last || w.from > s.last.at) s.last = { at: w.from, r: r.to };
-      bySpeed.set(r.speed, s);
+      byPool.set(poolName(r), s);
     }
-  const main = [...bySpeed].sort((a, b) => b[1].games - a[1].games)[0];
+  const main = [...byPool].sort((a, b) => b[1].games - a[1].games)[0];
   // A week on average: the full weeks (this one isn't over), from the first with anything recorded
   // (weeks before you used the app aren't weeks you didn't train).
   const empty = (w: WeekLook) => !w.totals.total && !w.games;
@@ -168,9 +170,9 @@ export function LookBack() {
                   <>
                     {w.games} game{w.games === 1 ? '' : 's'} · {pct(w.points / w.games)}
                     {(settings.hideRatings ? [] : w.ratings.slice(0, 2)).map((r) => (
-                      <span key={r.speed}>
+                      <span key={poolName(r)}>
                         {' '}
-                        · {r.speed} {r.from}→{r.to}{' '}
+                        · {poolName(r)} {r.from}→{r.to}{' '}
                         <span className={r.to < r.from ? 'warn-text' : r.to > r.from ? 'good-text' : ''}>({signed(r.to - r.from)})</span>
                       </span>
                     ))}

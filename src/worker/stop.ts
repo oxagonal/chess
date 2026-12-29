@@ -311,6 +311,7 @@ export async function readMonths(copy: 'list' | 'pgn', user: string, now: number
         lostOnTime: me.result === 'timeout',
         rating: me.rating,
         speed: g.time_class,
+        site: 'chesscom',
         ...(g.rated === undefined ? {} : { rated: g.rated }),
       });
     }
@@ -363,6 +364,7 @@ export async function lichessGames(user: string, now: number, fetcher: Fetcher =
       lostOnTime: g.status === 'outoftime' && !!g.winner && g.winner !== side,
       rating: p.rating !== undefined ? p.rating + (p.ratingDiff ?? 0) : undefined,
       speed: g.speed,
+      site: 'lichess',
     });
   }
   return out;

@@ -182,7 +182,7 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   (`src/lib/takeaways.ts`, counted once a day), and the topic of study most of them are in, with a button to make it
   your study focus (from 5 mistakes; tactics isn't a topic of study, it's a third of its own). *Looking back*:
   the last 4, 8 or 12 weeks side by side — training time by third against your weekly hours, games, score and
-  rating per speed, and your sessions checked against your stop rule: where it said stop, whether you kept
+  rating per speed (and per site, when you play on both), and your sessions checked against your stop rule: where it said stop, whether you kept
   playing, and how you scored in the games after "stop" against the ones before (weeks with nothing at all fold
   into one line, and the weekly average starts at the first week with anything recorded). The stop rule comes first.
   *Your days*, under the ring, zooms Year / Month / Day. **Month**: a small ring a day (its time split by third,
@@ -209,7 +209,8 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
 
   It says facts only. `?m=2026-11` in the address shows an earlier month.
 - **Stop rule** (Plan tab) — pick it before you play: stop after so many games, losses in a row, rating points
-  down, or a loss on time. Games less than 45 minutes apart count as one session. Once it says stop, it keeps
+  down, or a loss on time. Games less than 45 minutes apart count as one session, Chess.com's and Lichess's together (points
+  down are counted on one site at one speed, the one you're playing now: a Lichess rating isn't a Chess.com one). Once it says stop, it keeps
   saying so for two hours: a win after it (which ends a losing streak) or a break that starts a new session
   doesn't undo it, and it says how many games you've played since, how they went and how long it holds.
   Home tells you when you hit it, and your phone can too: an iPhone/iPad Shortcut runs when you open Chess.com, asks `/api/stop` about your
@@ -244,11 +245,12 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   A watcher that Tabiya hasn't been opened on its phone to renew for 30 days ends by itself (the phone may be
   gone); opening Tabiya there starts it again. The watcher only takes a browser's push service (Google's,
   Mozilla's, Apple's or Microsoft's) as the address to notify, and *Send a test* works once a minute.
-  **Locking the app.** *Lock the Chess.com app* (under *Notify me when to stop*; iPhone and iPad, iOS 27): Shortcuts can run
+  **Locking the app.** *Lock the Chess.com app* (or *the Chess.com and Lichess apps*, by your usernames; under *Notify me when to stop*;
+  iPhone and iPad, iOS 27): Shortcuts can run
   something when a notification comes in, but lists only apps from the App Store, not a web app on the Home Screen. So the
   watcher also sends a message to [Bark](https://github.com/Finb/Bark) (free, open source), an automation on Bark's
-  notification starts a profile in [Foqos](https://www.foqos.app/) (free), and Foqos blocks Chess.com for as long as the
-  profile says. Paste one of Bark's links on the Plan tab and *Send a test lock*. It goes out with the notification when
+  notification starts a profile in [Foqos](https://www.foqos.app/) (free), and Foqos blocks the apps in it for as long as the
+  profile says, whichever site the stop came from. Paste one of Bark's links on the Plan tab and *Send a test lock*. It goes out with the notification when
   your rule says stop, again if you play on, and is tried again for half an hour if Bark doesn't answer
   (`src/worker/lock.ts`). Bark's server gets a title and a fixed sentence, nothing about your games.
 - **Ratings hidden** (Settings → Training → Ratings, on by default) — yours, your opponents' and puzzles' ratings, and what
