@@ -153,6 +153,8 @@
 }
 /* scales:end */
 :root {
+  /* The screen's height. (An iPhone's home-screen app sets it while iOS still leaves room for a closed keyboard: lib/screenFit.) */
+  --dvh: 100dvh;
   /* Room under the status bar for the app's top edge (where the page runs under a translucent one). */
   --safe-top: env(safe-area-inset-top);
   /* …and over the home indicator at its foot. */
@@ -240,6 +242,9 @@ code { background: var(--panel2); padding: 1px var(--sp-4); border-radius: var(-
     display: grid !important; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0; /* as many equal columns as there are tabs */
     background: color-mix(in srgb, var(--bg2) 96%, transparent); backdrop-filter: blur(12px);
     border-top: 1px solid var(--border); padding: var(--sp-4) max(2px, env(safe-area-inset-right)) calc(3px + var(--safe-bottom)) max(2px, env(safe-area-inset-left)); }
+  /* An iPhone's home-screen app: what's held to the foot of the screen is placed from the top, since iOS can leave the foot
+     above a keyboard that has closed (lib/screenFit, appHeight). */
+  html.app-height :is(.topbar .nav, .bl-ask, .vp-sheet) { top: var(--app-h); bottom: auto; translate: 0 -100%; }
   .topbar .nav a { flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) 0 var(--sp-4); font-size: var(--fs-10); font-weight: var(--fw-control); border-radius: var(--radius-8); justify-content: center; min-width: 0; }
   .topbar .nav a:hover { background: transparent; }
   .topbar .nav .nav-icon { display: block; height: 22px; }
@@ -469,7 +474,7 @@ a.list-title:hover { color: var(--accent2); text-decoration: none; }
 :is(.menu-pop, .fb-menu) button { width: 100%; justify-content: flex-start; background: transparent; border-color: transparent; padding: var(--sp-8) var(--sp-12); }
 :is(.menu-pop, .fb-menu) button:hover:not(:disabled) { background: var(--panel3); border-color: transparent; }
 /* Never taller than the screen: a long menu scrolls in itself. */
-.menu-pop { max-height: calc(100dvh - 96px); overflow-y: auto; overscroll-behavior: contain; }
+.menu-pop { max-height: calc(var(--dvh) - 96px); overflow-y: auto; overscroll-behavior: contain; }
 /* A group that opens in place (MenuGroup): its name with a › that turns, its items indented under it. */
 :is(.menu-pop, .fb-menu) button.menu-group { font-weight: var(--fw-heading); }
 .menu-group > span:first-child { flex: 1; text-align: left; }
@@ -528,7 +533,7 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
    for (the header, the page's padding and the rows under the board: --below-board). A narrow window
    (half a computer screen) keeps the two columns, the side one narrower; only a phone stacks them. */
 .board-layout {
-  --board-max: calc(100dvh - 56px - var(--safe-top) - 48px - var(--below-board, 56px));
+  --board-max: calc(var(--dvh) - 56px - var(--safe-top) - 48px - var(--below-board, 56px));
   display: grid; grid-template-columns: minmax(280px, min(640px, var(--board-max))) minmax(340px, 1fr); gap: var(--sp-24); align-items: start;
 }
 .board-layout > * { min-width: 0; }
@@ -540,7 +545,7 @@ button.linklike:hover:not(:disabled) { background: none; text-decoration: underl
    was a narrow strip and half the screen stayed empty, so what goes with the board goes under it, as in the studio:
    one column as wide as the board, the board as big as leaves room for what's under it. */
 @media (min-width: 701px) and (max-width: 1100px) and (max-aspect-ratio: 4/5) {
-  :root { --board-tall: min(100%, max(480px, calc(100dvh - 56px - var(--safe-top) - 48px - 436px))); }
+  :root { --board-tall: min(100%, max(480px, calc(var(--dvh) - 56px - var(--safe-top) - 48px - 436px))); }
   .board-layout { grid-template-columns: minmax(0, var(--board-tall)); justify-content: center; gap: var(--sp-16); }
   .board-layout > .board-col { position: static; }
   /* (A puzzle's bar and progress above the board keep to the same column.) */
@@ -906,7 +911,7 @@ button.chip:hover:not(:disabled) { background: var(--gray-40); }
   .puzzle-note { display: none; }
   /* The board first, as big as the screen allows above the tab bar (with the players and the buttons);
      what to do and the moves under it, the moves in a short box of their own. */
-  .puzzle-layout > .board-col { width: min(100%, calc(100dvh - 62px - var(--safe-bottom) - 250px)); justify-self: center; }
+  .puzzle-layout > .board-col { width: min(100%, calc(var(--dvh) - 62px - var(--safe-bottom) - 250px)); justify-self: center; }
   .puzzle-side .move-tree { max-height: 128px; }
   .puzzle-side .feedback { font-size: var(--fs-14); }
   .puzzle-picker > .field { flex: 1 1 140px; }
@@ -918,7 +923,7 @@ button.chip:hover:not(:disabled) { background: var(--gray-40); }
 @media (max-width: 700px) {
   .main:has(> .puzzles.phone) { padding-top: var(--sp-8); padding-bottom: calc(8px + var(--safe-bottom)); }
 }
-.puzzles.phone { height: calc(100dvh - var(--safe-top) - 8px - 8px - var(--safe-bottom)); gap: 0 !important; }
+.puzzles.phone { height: calc(var(--dvh) - var(--safe-top) - 8px - 8px - var(--safe-bottom)); gap: 0 !important; }
 .puzzles.phone > .pz-live { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
 .pz-live > .pz-session { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6) !important; }
 .pz-session > .puzzle-block-bar { flex: none; flex-wrap: nowrap; min-height: 32px; font-size: var(--fs-14); }
@@ -1382,7 +1387,7 @@ a.map-row-name:hover { color: var(--accent2); text-decoration: none; }
 .anno-actions { gap: var(--sp-6); flex-wrap: wrap; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 120; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; background: color-mix(in srgb, var(--black) 45%, transparent); padding: var(--sp-16); }
 /* Within the screen, however long the chapter names: the buttons' text wraps. */
-.choose-chapter { width: min(420px, 100%); min-width: 0; max-height: calc(100dvh - 32px); overflow-y: auto; box-shadow: var(--shadow-float); overflow-wrap: anywhere; }
+.choose-chapter { width: min(420px, 100%); min-width: 0; max-height: calc(var(--dvh) - 32px); overflow-y: auto; box-shadow: var(--shadow-float); overflow-wrap: anywhere; }
 .choose-chapter > button:not(.cp-item) { white-space: normal; justify-content: center; text-align: center; }
 .choose-chapter-foot { gap: var(--sp-8); align-items: center; }
 .choose-chapter-foot > span:first-child { flex: 1 1 0; min-width: 0; }
@@ -1399,7 +1404,7 @@ a.map-row-name:hover { color: var(--accent2); text-decoration: none; }
   /* On a phone the button sits at the bottom, just over the tab bar, under your thumb: the page fills
      the screen, and the button stays there while the lines scroll by. */
   .main:has(> .session-done) { padding-bottom: calc(62px + var(--safe-bottom)); }
-  .session-done { min-height: calc(100dvh - var(--safe-top) - 14px - 62px - var(--safe-bottom)); }
+  .session-done { min-height: calc(var(--dvh) - var(--safe-top) - 14px - 62px - var(--safe-bottom)); }
   .session-done-head { padding: var(--sp-16); }
   .session-done-head h1 { font-size: var(--fs-22); }
   .session-next.phone {
@@ -1736,7 +1741,7 @@ button.chip.on-purpose { background: var(--accent-a2); color: var(--good); }
 .train-phone {
   --tp-reserve: 236px;
   display: flex; flex-direction: column; gap: var(--sp-8); container-type: size;
-  height: calc(100dvh - var(--safe-top) - 8px - 8px - var(--safe-bottom));
+  height: calc(var(--dvh) - var(--safe-top) - 8px - 8px - var(--safe-bottom));
 }
 @media (max-width: 700px) {
   .main:has(> .train-phone) { padding-top: var(--sp-8); padding-bottom: calc(8px + var(--safe-bottom)); }
@@ -1860,7 +1865,7 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
 .inline-field select { padding: var(--sp-4) var(--sp-6); }
 /* Desktop builder "studio": edge to edge, a dockview workspace (tabs, rows, columns, floating). */
 .main:has(.studio) { max-width: none; padding: var(--sp-8) max(10px, env(safe-area-inset-right)) calc(10px + var(--safe-bottom)) max(10px, env(safe-area-inset-left)); }
-.studio { height: calc(100dvh - 56px - var(--safe-top) - 18px - var(--safe-bottom)); gap: var(--sp-8); }
+.studio { height: calc(var(--dvh) - 56px - var(--safe-top) - 18px - var(--safe-bottom)); gap: var(--sp-8); }
 .studio .builder-head h1 { font-size: 19px; }
 /* The builder's counts make room for its buttons on a smaller screen (an iPad sideways): they're at the foot of ⋯ too. */
 @media (max-width: 1280px) { .builder-head > .head-counts { display: none; } }
@@ -2416,12 +2421,12 @@ a.strip-btn:hover { text-decoration: none; }
      session, a model game): the way back is ‹ at its top-left, so no tab bar, and its room goes to the board. */
   body:has(.phone-studio.builder-phone, .phone-studio.review-phone, .puzzles.phone, .train-phone) .topbar .nav { display: none !important; }
   .main:has(> .phone-studio.builder-phone, > .phone-studio.review-phone) { padding-bottom: calc(6px + var(--safe-bottom)); }
-  .phone-studio.builder-phone, .phone-studio.review-phone { height: calc(100dvh - var(--safe-top) - 6px - var(--studio-top, 0px) - 6px - var(--safe-bottom)); }
+  .phone-studio.builder-phone, .phone-studio.review-phone { height: calc(var(--dvh) - var(--safe-top) - 6px - var(--studio-top, 0px) - 6px - var(--safe-bottom)); }
   /* The way back, the same everywhere: ‹ at the top-left of the screen's first row. */
   .back-btn.top-back { flex: none; min-width: 30px; padding: 0 var(--sp-6); font-size: var(--fs-22); line-height: 1; margin-left: -4px; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
   .phone-studio .builder-head > .back-btn { flex: none; min-width: 30px; padding: 0 6px; font-size: 22px; line-height: 1; margin-left: -4px; color: var(--text); }
   .phone-studio {
-    height: calc(100dvh - var(--safe-top) - 6px - var(--studio-top, 0px) - 62px - var(--safe-bottom));
+    height: calc(var(--dvh) - var(--safe-top) - 6px - var(--studio-top, 0px) - 62px - var(--safe-bottom));
     display: flex; flex-direction: column; gap: 5px; container-type: size; font-size: 13px;
   }
   .phone-studio > * { flex: none; margin-inline: 8px; }
@@ -3040,6 +3045,7 @@ table.tb-table th.num:last-child, table.tb-table td.num:last-child { width: auto
 .stop-link { padding: var(--sp-4) var(--sp-8); border-radius: var(--radius-8); background: var(--panel2); overflow-wrap: anywhere; user-select: all; }
 /* Settings → Accounts: locking the app. */
 .stop-lock .row { gap: var(--sp-8); }
+.lock-link { gap: 0 var(--sp-8); }
 .stop-lock .field { width: 100%; }
 .stop-lock input { width: 100%; max-width: 420px; }
 .stop-lock .good-text { flex-basis: 100%; }
@@ -3748,7 +3754,7 @@ a.struct-game .res.draw { color: var(--muted); }
 @media (max-width: 700px) {
   .main:has(> .lines-map-page) { padding-top: var(--sp-8); padding-bottom: calc(62px + var(--safe-bottom)); }
   .lines-map-page {
-    height: calc(100dvh - var(--safe-top) - 8px - 62px - var(--safe-bottom)); overflow: hidden; gap: var(--sp-8) !important;
+    height: calc(var(--dvh) - var(--safe-top) - 8px - 62px - var(--safe-bottom)); overflow: hidden; gap: var(--sp-8) !important;
   }
   .lines-map-page > * { flex: none; min-width: 0; }
   .lines-map-page > .row { flex-wrap: nowrap !important; gap: var(--sp-6) !important; }
@@ -3805,7 +3811,7 @@ a.struct-game .res.draw { color: var(--muted); }
   /* Stockfish's lines start a pull too (a clear one: a tap plays a line), so the browser mustn't take the drag. */
   .with-overview > .ps-engine { touch-action: none; }
   .ov-sheet {
-    position: fixed; top: 0; left: 0; right: 0; height: 100dvh; z-index: 34; box-sizing: border-box;
+    position: fixed; top: 0; left: 0; right: 0; height: var(--dvh); z-index: 34; box-sizing: border-box;
     display: flex; flex-direction: column; padding-top: var(--safe-top); background: var(--bg);
     box-shadow: 0 10px 28px color-mix(in srgb, var(--black) 50%, transparent); transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); will-change: transform;
   }
@@ -4101,7 +4107,7 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .pp-check { flex: none; width: 100%; min-height: 46px; font-size: var(--fs-16); }
 
 /* ? anywhere: the board screens' keys. */
-.keys-help { width: min(760px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; gap: var(--sp-12); box-shadow: var(--shadow-float); }
+.keys-help { width: min(760px, 100%); max-height: calc(var(--dvh) - 32px); overflow-y: auto; gap: var(--sp-12); box-shadow: var(--shadow-float); }
 .keys-help-head { align-items: center; }
 .keys-help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--sp-16) var(--sp-24); }
 .keys-help-grid section { min-width: 0; }
@@ -4268,7 +4274,7 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
 @media (max-width: 700px) {
   body:has(.frame-page) .topbar .nav { display: none !important; }
   .main:has(> .frame-page) { padding-top: var(--sp-8); padding-bottom: calc(8px + var(--safe-bottom)); }
-  .frame-page { height: calc(100dvh - var(--safe-top) - 8px - 8px - var(--safe-bottom)); display: flex; flex-direction: column; gap: var(--sp-6); }
+  .frame-page { height: calc(var(--dvh) - var(--safe-top) - 8px - 8px - var(--safe-bottom)); display: flex; flex-direction: column; gap: var(--sp-6); }
 }
 
 /* The feedback sheet: what to do and how it went (in the kind's color), what goes with it, and the main button at
@@ -4323,7 +4329,7 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
 @media (min-width: 701px) {
   .main:has(.frame-bar):not(:has(.studio)) { padding-top: var(--sp-12); }
 }
-.train-frame > .board-layout, .endgame-frame > .board-layout { --board-max: calc(100dvh - 56px - var(--safe-top) - 36px - 49px - var(--below-board, 56px)); }
+.train-frame > .board-layout, .endgame-frame > .board-layout { --board-max: calc(var(--dvh) - 56px - var(--safe-top) - 36px - 49px - var(--below-board, 56px)); }
 /* (In the sheet, why you missed it is part of it, not a box of its own.) */
 .fs-sheet .miss-review { padding: 0; background: none; border: none; box-shadow: none; }
 .fs-sheet .puzzle-note { margin-top: var(--sp-2) !important; }
@@ -4480,7 +4486,7 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
   /* Lines of text. */
   :where(summary, .linklike, .today-title, .today-caption, .struct-play, .study-card-title, .video-moment a) { --reach-y: 14px; }
   :where(:is(.row, .col, .yo-head, .glance-weak, .today-choices, .miss-links, .study-card-links, .struct-body) > a:not(.btn, .struct-game)) { --reach-y: 9px; }
-  .struct-body > a, .yo-head > a, .week-split-legend > a { --reach-y: 14px; }
+  .struct-body > a, .yo-head > a, .week-split-legend > a, .lock-link > a { --reach-y: 14px; }
   :is(.today-choices, .miss-links, .study-card-links, .glance-weak) > :is(a, button) { --reach-y: 13px; }
   :where(label.check) { --reach-y: 10px; }
   .settings-page label.check { min-height: 32px; }

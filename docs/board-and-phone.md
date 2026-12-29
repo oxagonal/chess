@@ -303,6 +303,11 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   bar's height (WebKit bug 313800; it depends on when the icon was added). Nothing can be drawn in the strip, so the
   tab bar drops the room it otherwise leaves for the home indicator (`src/lib/screenFit.ts`). The line with the version
   at the foot of Settings says how much of the screen the app has.
+- **The tab bar stays at the foot after typing** (an iPhone's home-screen app): iOS can go on treating the screen as ending
+  above the keyboard once it has closed, and what's held to the foot of the screen then floats halfway up while what's
+  held to the top is right. So the tab bar and the sheets at the foot are placed from the top, by the app's own height
+  (`appHeight` in `src/lib/screenFit.ts`), and pages as tall as the screen take that height (`--dvh` in `src/styles.css`,
+  used instead of `100dvh`). When it has happened, the version line at the foot of Settings says so ("keyboard left 399").
 - **The move you're on** is solid blue in every list of moves, with a blue line under it in a phone's move strip:
   solid green is for the one button to press next. A game review's win-chance graph has the same blue line where you
   are, and a green one where your prep ended.

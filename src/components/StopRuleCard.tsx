@@ -280,9 +280,9 @@ function WhilePlaying({ query, chesscom, apps }: { query?: string; chesscom: boo
       )}
       {note && <div className={note.kind === 'error' ? 'error small' : 'muted small'}>{note.text}</div>}
       {query && (
-        <div className="small">
+        <div className="small row lock-link">
           <a href={LOCK_HREF}>{lockLabel(apps)}</a>
-          <span className="muted"> · {!lock ? 'set it up in Settings' : on && st?.lockFailed ? 'the last message didn’t go through' : 'connected to Bark'}</span>
+          <span className="muted">{!lock ? 'Set it up in Settings' : on && st?.lockFailed ? 'The last message didn’t go through' : 'Connected to Bark'}</span>
         </div>
       )}
     </div>
