@@ -7,6 +7,10 @@ import { tiltCheck } from '../lib/tilt';
 import { checkRecentGames } from '../services/sync';
 import { useSettings } from '../db/settings';
 import { normalRule } from '../lib/stopRule';
+import { friendlyError } from '../lib/friendlyError';
+import { useSyncStatus } from '../services/cloudSync';
+import { stopCheckQuery } from '../services/stopCheck';
+import { missingHere, notHere, startWatch } from '../services/stopWatch';
 import { Button } from './ui';
 
 const DISMISSED_KEY = 'chess-prep:tiltDismissed';
@@ -54,10 +58,57 @@ export function TiltNote() {
   );
 }
 
-/** On Home when "Tell me while I play" has stopped on this device and needs you to turn it back on. */
+/**
+ * On Home when "Notify me when to stop" has stopped on this device and needs you to turn it back on, or was never turned
+ * on here though a phone of yours has it: notifications belong to one install, so Tabiya put on the Home Screen again
+ * starts without them, and nothing else would say so.
+ */
 export function WatchNote() {
   const h = useWatchHealth();
-  if (h?.state !== 'needs-you') return null;
+  const settings = useSettings();
+  const sync = useSyncStatus();
+  const [closed, setClosed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const query = settings.loaded ? stopCheckQuery(settings, sync) : undefined;
+  if (h?.state !== 'needs-you') {
+    if (closed || !query || !missingHere(settings.stopNotify)) return null;
+    const turnOn = async () => {
+      setBusy(true);
+      setError(undefined);
+      try {
+        await startWatch(query);
+      } catch (e) {
+        setError(friendlyError(e, 'Tabiya’s server'));
+      }
+      setBusy(false);
+    };
+    return (
+      <div className="panel row tilt-note" role="status">
+        <span className="tilt-icon" aria-hidden="true">
+          🔕
+        </span>
+        <span className="small">
+          <b>“Notify me when to stop” is off here.</b> {error ?? 'Notifications start off on a new phone, and when Tabiya is put on the Home Screen again.'}
+        </span>
+        <span className="spacer" />
+        <Button small disabled={busy} onClick={() => void turnOn()}>
+          {busy ? 'Turning it on…' : 'Turn it on'}
+        </Button>
+        <Button
+          kind="ghost"
+          small
+          aria-label="Close"
+          onClick={() => {
+            notHere();
+            setClosed(true);
+          }}
+        >
+          ✕
+        </Button>
+      </div>
+    );
+  }
   return (
     <div className="panel row tilt-note" role="status">
       <span className="tilt-icon" aria-hidden="true">

@@ -213,27 +213,37 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   saying so for two hours: a win after it (which ends a losing streak) or a break that starts a new session
   doesn't undo it, and it says how many games you've played since, how they went and how long it holds.
   Home tells you when you hit it, and your phone can too: an iPhone/iPad Shortcut runs when you open Chess.com, asks `/api/stop` about your
-  latest Chess.com and Lichess games, and sends you back to the Home Screen if it says STOP. With device sync
+  latest Chess.com and Lichess games, and sends you back to the Home Screen if it says STOP (when Chess.com's list is over 5 minutes
+  old it says how old). With device sync
   on, the rule lives in your account and Tabiya keeps it up to date, so you only ever change it in Tabiya. A link
   from when sync went through a GitHub gist answers that it's out of date: copy the new one from Plan into the
   Shortcut.
   That check only runs when you open the app, so for the games you play without leaving it there's *Notify me
-  when to stop*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) looks at
-  your games every minute while you're playing (every 10 seconds once one more loss would hit your rule, with a
-  heads-up right then, before you press New game) and sends a notification the moment your rule says stop,
+  when to stop*: a watcher on Tabiya's server (a Cloudflare Durable Object per device, `/api/push/…`) keeps looking at
+  your games and sends a notification when your rule says stop, with a heads-up when one more loss would hit it,
   then, if you keep playing, the running total since (won 4, lost 8 and 40 points down) at most every half
   hour, not after every game; the rule saying stop again within those two hours is the same stop (on an
-  iPhone, from Tabiya on the Home Screen). Daily games don't count toward a
-  session. Chess.com hands out a copy of your games until it makes a new one, so a notice about a Chess.com game can
-  come minutes late, sometimes more (until December 2026 there was a way to ask for them as they were right then).
-  The watcher reads both copies Chess.com keeps, the month's list and its PGN download, and goes by the newer. It can't quietly stop: each look books the next one before it starts, it reads only the newest end
-  of Chess.com's month of games (a busy month runs to 5 MB, and reading all of it every minute could be cut
-  off by Cloudflare's limits), and when a phone drops its notifications the watcher keeps a note of it. Each
+  iPhone, from Tabiya on the Home Screen). Daily games don't count toward a session.
+  **How soon.** Lichess is asked every minute while you're playing (every 10 seconds once one more loss would hit your
+  rule), so a Lichess stop comes within a minute. Chess.com's public answers are copies: each is made when someone first
+  asks for it and handed out unchanged for 30 minutes (measured on December 28, 2026; before December there was a way to
+  ask for the games as they were right then, and a stop came within a minute). Three of them have your games: the
+  month's list, its PGN download and your ratings page, which counts wins, losses and draws. The watcher reads one every 10
+  minutes in turn (`src/worker/chesscomCopies.ts`), so a Chess.com stop usually comes within 10 minutes: about 6 typically,
+  where asking for the list and the PGN together took 15 and up to 30. The ratings page doesn't say in which order you won and
+  lost, so it only counts as a stop when every order would be one; otherwise the next list decides (up to 20 minutes).
+  The Plan tab shows how old the newest copy it has is ("Chess.com's games as of 4 min ago: 3 games this session").
+  It can't quietly stop: each look books the next one before it starts, it reads only the newest end
+  of Chess.com's month of games (a busy month runs to 5 MB, and reading all of it each time could be cut
+  off by Cloudflare's limits), if your rule can't be read it goes by the last one it read, and when a phone drops its
+  notifications the watcher keeps a note of it. Each
   time Tabiya opens it asks the watcher how it's doing, starts it again if it stopped looking, hands it a
   renewed subscription, and if only you can fix it (notifications turned off) says so on Home and the Plan
-  tab. A watcher that Tabiya hasn't been opened on its phone to renew for 30 days ends by itself (the phone may be
+  tab. Notifications belong to one install: a new phone, or Tabiya put on the Home Screen again, starts without them, so if
+  a phone of yours has had them on, Home on the new one says they're off, with *Turn it on* (✕ and it isn't said there again).
+  A watcher that Tabiya hasn't been opened on its phone to renew for 30 days ends by itself (the phone may be
   gone); opening Tabiya there starts it again. The watcher only takes a browser's push service (Google's,
-  Mozilla's, Apple's or Microsoft's) as the address to notify, and *Send a test* works once a minute. The Plan tab also shows how late your games show up on Chess.com, since a notice can only come after.
+  Mozilla's, Apple's or Microsoft's) as the address to notify, and *Send a test* works once a minute.
 - **Ratings hidden** (Settings → Training → Ratings, on by default) — yours, your opponents' and puzzles' ratings, and what
   you gained or lost, aren't shown anywhere: the games list, the game review, the Plan tab's sessions and look back,
   review picks and puzzles. A stop rule's "points down" is only offered while they're shown. After Noël Studer's

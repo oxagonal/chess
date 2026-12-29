@@ -62,17 +62,20 @@ describe('the phone check (/api/stop)', () => {
     for (const [k, body] of Object.entries(routes)) if (url.includes(k)) return new Response(typeof body === 'string' ? body : JSON.stringify(body));
     return new Response('{}', { status: 404 });
   };
-  it("asks Chess.com for the archive as it is now, not its CDN's copy", async () => {
+  it("asks for the PGN too when Chess.com's list is an old copy, and says how old the newer of the two is", async () => {
     const urls: string[] = [];
-    const f = async (url: string) => {
+    const site = (age: number, pgnAge: number) => async (url: string) => {
       urls.push(url);
-      return new Response(JSON.stringify(ccArchive));
+      return url.endsWith('/pgn') ? new Response('', { headers: { age: String(pgnAge) } }) : new Response(JSON.stringify(ccArchive), { headers: { age: String(age) } });
     };
-    const games = await chesscomGames('MyName', now, f);
-    await chesscomGames('MyName', now + 10_000, f);
-    expect(games.length).toBeGreaterThan(0);
-    expect(urls[0]).toMatch(/^https:\/\/api\.chess\.com\/pub\/player\/myname\/games\/2026\/11\?at=\d+$/);
-    expect(new Set(urls).size).toBe(urls.length);
+    const list = 'https://api.chess.com/pub/player/myname/games/2026/11';
+    expect((await chesscomGames('MyName', now, site(20, 0))).taken).toBe(now - 20_000);
+    expect(urls.splice(0)).toEqual([list]);
+    expect(await chesscomGames('MyName', now, site(25 * 60, 12 * 60))).toMatchObject({ taken: now - 12 * min, games: [{}, {}, {}, {}] });
+    expect(urls.splice(0)).toEqual([list, `${list}/pgn`]);
+    const link = new URL('https://x/api/stop?cc=MyName&games=5&losses=3&ontime=0');
+    expect(await (await handleStop(link, now, site(20, 0))).text()).toBe('OK. 3 of 5 games so far.');
+    expect(await (await handleStop(link, now, site(25 * 60, 12 * 60))).text()).toBe("OK. 3 of 5 games so far. Chess.com's list of your games is 12 min old, so a newer one may be missing.");
   });
 
   it('reads your rule from your account and answers STOP or OK', async () => {

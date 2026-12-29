@@ -83,9 +83,6 @@ const KIND_BADGE: Record<PrepKind, string> = {
 const SITE_NAME: Record<GameSource, string> = { lichess: 'Lichess', chesscom: 'Chess.com', otb: 'Over the board' };
 const names = (sources: GameSource[]) => sources.map((x) => SITE_NAME[x]).join(' and ');
 
-/** Chess.com's list of your games this old when it was read: the line says so. */
-const LIST_OLD_MS = 5 * 60_000;
-
 /**
  * One line at the top of the list: when your games were last looked for, and "Check now". Opening the
  * tab looks by itself (no more than every 10 minutes, or a minute after a try that failed); a try
@@ -139,10 +136,9 @@ function SyncLine({ hideEmpty = false }: { hideEmpty?: boolean }) {
   const fine = sources.filter((x) => !failed.some((st) => st.source === x));
   const checked = fine.map((x) => status?.find((st) => st?.source === x)?.lastSyncAt);
   const oldest = checked.every((t) => t) ? Math.min(...(checked as number[])) : undefined;
-  // Chess.com hands out a copy of your games until it makes a new one: an old one is said, or a game missing from it
-  // looks like one that was skipped.
-  const chesscom = fine.includes('chesscom') ? status?.find((st) => st?.source === 'chesscom') : undefined;
-  const listOld = chesscom?.listedAt && chesscom.lastSyncAt && chesscom.lastSyncAt - chesscom.listedAt > LIST_OLD_MS ? chesscom.listedAt : undefined;
+  // Chess.com hands out a copy of your games for half an hour: said after a check, or a game missing from it looks like
+  // one that was skipped. (How old the copy is, a browser isn't told.)
+  const late = added !== undefined && fine.includes('chesscom');
   return (
     <div className="sync-line small" title={`${sources.map((x) => `${SITE_NAME[x]}: ${users[x]}`).join(', ')} — games since ${settings.importSince} (${settings.importTimeClasses.join(', ')})`}>
       {failed.map((st) => (
@@ -163,12 +159,12 @@ function SyncLine({ hideEmpty = false }: { hideEmpty?: boolean }) {
       <button className="linklike small" onClick={() => void checkNow()}>
         {failed.length ? 'Try again' : 'Check now'}
       </button>
-      {listOld && (
+      {late && (
         <span
           className="muted sync-old"
-          title="Chess.com makes a new list of your games every so often, by its own account up to 12 hours apart. A game you finished after this one was made comes in once there's a new one."
+          title="Chess.com makes a new list of your games for other sites every 30 minutes. A game you finished after the last one comes in with the next."
         >
-          Chess.com's list is from {timeAgo(listOld)}
+          Chess.com can take 30 min to list a game
         </span>
       )}
     </div>

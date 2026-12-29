@@ -232,7 +232,7 @@ export function App() {
   // The tab lit in the bar (a training session lights Study, where it was started).
   const shownTab = (tab.under && TABS.find((t) => t.path === tab.under)) || tab;
   const lastPlaces = useLastPlaces(route);
-  // Is "Tell me while I play" still going on this device? Mended here if it stopped.
+  // Is "Notify me when to stop" still going on this device? Mended here if it stopped.
   useWatchCheck();
   usePreloadPages();
   useTypingView();

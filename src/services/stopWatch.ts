@@ -1,15 +1,18 @@
 /**
- * "Tell me while I play": this phone's stop watcher (src/worker/watch.ts). The phone check only runs
- * when you open the Chess.com app; the watcher looks at your games every minute while you play and
- * sends a notification when your stop rule says stop — and after each game past it. Needs
+ * "Notify me when to stop": this phone's stop watcher (src/worker/watch.ts). The phone check only runs
+ * when you open the Chess.com app; the watcher keeps looking at your games while you play and sends a
+ * notification when your stop rule says stop, then the running total if you play on. Needs
  * notifications, which on an iPhone means Tabiya added to the Home Screen. Each time the app opens
  * it checks the watcher is still going (checkWatch), mends it if it can, and says so if it can't.
  */
+import { getSettings, updateSettings } from '../db/settings';
 import type { WatchInfo } from '../worker/watch';
 
 const ID_KEY = 'chess-prep:stopWatchId';
 const QUERY_KEY = 'chess-prep:stopWatchQuery';
 const RENEWED_KEY = 'chess-prep:stopWatchRenewed';
+/** The note on Home that it isn't on here was closed: not shown on this device again. */
+const NOT_HERE_KEY = 'chess-prep:stopWatchNotHere';
 const PUSH_CACHE = 'tabiya-push';
 /** The watcher looks every few minutes at most: this long without a look, it had stopped. */
 export const STALE_MS = 10 * 60_000;
@@ -44,6 +47,16 @@ export function watchSupport(): 'ok' | 'install' | 'no' {
   const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
   if ('serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window) return ios && !standalone ? 'install' : 'ok';
   return ios && !standalone ? 'install' : 'no';
+}
+
+const isPhone = () => matchMedia('(pointer: coarse)').matches;
+
+/** It's on on a phone of yours (the setting `stopNotify`), but not on this one, which could have it. */
+export const missingHere = (stopNotify: boolean | undefined) => !!stopNotify && !watchId() && !read(NOT_HERE_KEY) && isPhone() && watchSupport() === 'ok';
+export const notHere = () => write(NOT_HERE_KEY, '1');
+/** Remember in your settings that a phone of yours has it (or, turned off there, that none should). */
+async function noteOnPhone(on: boolean): Promise<void> {
+  if (isPhone() && !!(await getSettings()).stopNotify !== on) await updateSettings({ stopNotify: on });
 }
 
 async function post(path: string, id: string, body?: unknown): Promise<Record<string, unknown>> {
@@ -89,6 +102,8 @@ export async function startWatch(query: string): Promise<void> {
   const id = watchId() ?? crypto.randomUUID();
   const reg = await navigator.serviceWorker.ready;
   await register(id, await subscribe(reg, id), query);
+  write(NOT_HERE_KEY, null);
+  await noteOnPhone(true);
   setHealth({ state: 'ok', status: await watchStatus() });
 }
 
@@ -109,6 +124,7 @@ export async function stopWatch(): Promise<void> {
   write(ID_KEY, null);
   write(QUERY_KEY, null);
   write(RENEWED_KEY, null);
+  await noteOnPhone(false);
   setHealth(undefined);
 }
 
@@ -182,6 +198,7 @@ async function doCheck(): Promise<WatchHealth | undefined> {
   const stale = status.watching && (!status.last || now - status.last.at > STALE_MS);
   const renew = now - Number(read(RENEWED_KEY) ?? 0) > RENEW_MS;
   let sub = await reg.pushManager.getSubscription();
+  await noteOnPhone(true);
   if (status.watching && !stale && !renew && sub) {
     setHealth({ state: 'ok', status });
     return health;

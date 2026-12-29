@@ -102,18 +102,17 @@ const getJson = async <T>(url: string, signal?: AbortSignal): Promise<T> => (awa
 
 /**
  * This month's games. With `latest`, a list that isn't new is filled in from the month's PGN download, a copy Chess.com
- * makes at another time (lib/chesscomPgn): a game can be missing from the list for hours.
+ * makes at another time (lib/chesscomPgn): a game can be missing from either for half an hour.
  */
 async function thisMonth(url: string, opts: ImportOptions): Promise<ChessComGameJson[]> {
   const at = `?at=${Date.now()}`; // (past the browser's own copy; Chess.com's servers no longer look at it)
   const res = await get(url + at, opts.signal);
-  let made = madeAt(res.headers);
+  const made = madeAt(res.headers);
   const { games } = (await res.json()) as { games: ChessComGameJson[] };
   if (!opts.latest || made === undefined) return games;
   if (Date.now() - made > COPY_OLD_MS) {
     try {
       const other = await get(`${url}/pgn${at}`, opts.signal);
-      made = Math.max(made, madeAt(other.headers) ?? 0);
       const have = new Set(games.map((g) => g.uuid));
       for (const text of splitMonth(await other.text())) if (!have.has(uuidOf(text))) games.push(...[readMonthGame(text)].filter((g) => !!g));
     } catch (e) {
@@ -121,7 +120,6 @@ async function thisMonth(url: string, opts: ImportOptions): Promise<ChessComGame
       // (The list on its own, then: as good as it was before.)
     }
   }
-  opts.onListed?.(made);
   return games;
 }
 

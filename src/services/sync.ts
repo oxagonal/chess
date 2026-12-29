@@ -14,8 +14,6 @@ interface SyncState {
   /** The last try, if it failed: when and why. Cleared by the next one that works. */
   failedAt?: number;
   error?: string;
-  /** When the site made the list of games the last download read (Chess.com hands out a copy that can be hours old). */
-  listedAt?: number;
 }
 
 const stateKey = (source: GameSource, user: string) => `sync:${source}:${user.toLowerCase()}`;
@@ -110,12 +108,11 @@ async function download(source: GameSource, signal: AbortSignal, full: boolean |
     added += await saveNewGames(games);
     for (const g of games) newest = Math.max(newest, g.playedAt);
   };
-  let listedAt: number | undefined;
   const common = { username: user, since, timeClasses: s.importTimeClasses, signal, onGames, onProgress };
   let result: SyncResult = { source, added };
   try {
     if (source === 'lichess') await importLichess({ ...common, token: s.lichessToken || undefined });
-    else await importChessCom({ ...common, latest: true, onListed: (at) => (listedAt = at) });
+    else await importChessCom({ ...common, latest: true });
     result = { source, added };
   } catch (e) {
     if ((e as Error).name === 'AbortError') result = { source, added, stopped: true };
@@ -131,7 +128,7 @@ async function download(source: GameSource, signal: AbortSignal, full: boolean |
     ? { ...base, ...(state?.lastSyncAt ? { lastSyncAt: state.lastSyncAt } : {}), failedAt: Date.now(), error: result.error }
     : result.stopped
       ? { ...base, ...(state?.lastSyncAt ? { lastSyncAt: state.lastSyncAt } : {}), ...(state?.failedAt ? { failedAt: state.failedAt, error: state.error } : {}) }
-      : { ...base, lastSyncAt: Date.now(), ...(listedAt ? { listedAt } : {}) };
+      : { ...base, lastSyncAt: Date.now() };
   await db.kv.put({ key: stateKey(source, user), value: next });
   return { ...result, added };
 }
@@ -147,14 +144,13 @@ export interface SyncStatus {
   lastSyncAt?: number;
   failedAt?: number;
   error?: string;
-  listedAt?: number;
 }
 
 export async function syncStatus(source: GameSource, user: string): Promise<SyncStatus | undefined> {
   if (!user) return undefined;
   const row = await db.kv.get(stateKey(source, user.trim()));
   const st = row?.value as SyncState | undefined;
-  return st && { source, lastSyncAt: st.lastSyncAt, failedAt: st.failedAt, error: st.error, listedAt: st.listedAt };
+  return st && { source, lastSyncAt: st.lastSyncAt, failedAt: st.failedAt, error: st.error };
 }
 
 export async function lastSync(source: GameSource, user: string): Promise<number | undefined> {

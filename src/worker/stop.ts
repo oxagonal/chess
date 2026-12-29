@@ -6,12 +6,14 @@
  * GitHub gist (`?rule=<github user>/<gist id>`) says to copy the new one.
  * Runs on Cloudflare (worker/index.ts); `fetcher` is swappable for tests.
  */
-import { normalRule, pointsLost, ruleText, sessionText, stopCheck, stopText, stopWords, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
-import { COPY_OLD_MS, madeAt, readMonthGame, splitMonth, type PgnMonthGame } from '../lib/chesscomPgn';
+import { fmtSpan, normalRule, pointsLost, ruleText, sessionText, stopCheck, stopText, stopWords, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
+import { COPY_OLD_MS, copyTaken, readMonthGame, splitMonth, type PgnMonthGame } from '../lib/chesscomPgn';
 
-const UA = 'Tabiya stop check (+https://chess.oxagon.workers.dev)';
+export const UA = 'Tabiya stop check (+https://chess.oxagon.workers.dev)';
 /** How far back to look: a session ends after STILL_PLAYING without a game, and sessions run long. */
-const LOOK_BACK = 12 * 3600_000;
+export const LOOK_BACK = 12 * 3600_000;
+/** A copy of your Chess.com games older than this: the phone check says so. */
+const OLD_MS = 5 * 60_000;
 const DRAWS = new Set(['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient']);
 
 export type Fetcher = (url: string, init?: RequestInit) => Promise<Response>;
@@ -57,25 +59,44 @@ export interface CheckRun {
   rule: StopRule;
   /** Sites that couldn't be reached. */
   failed: string[];
+  /** When the newest copy of your Chess.com games was made. */
+  seen?: number;
 }
 
-/** Your latest games against your rule (undefined: no username to check). */
-export async function runCheck(doc: StopRuleDoc, now: number, fetcher: Fetcher = fetch): Promise<CheckRun | undefined> {
+/** A player's latest games, and when the newest copy they were read from was made. */
+export interface LatestGames {
+  games: SessionGame[];
+  taken?: number;
+}
+
+/**
+ * Your latest games against your rule (undefined: no username to check). The watcher keeps track of your Chess.com games
+ * itself (chesscomCopies.ts) and hands them in; the phone check reads them here.
+ */
+export async function runCheck(
+  doc: StopRuleDoc,
+  now: number,
+  fetcher: Fetcher = fetch,
+  chesscom: (user: string) => Promise<LatestGames> = (user) => chesscomGames(user, now, fetcher),
+): Promise<CheckRun | undefined> {
   const rule = normalRule(doc);
-  const sources: [string, Promise<SessionGame[]>][] = [];
-  if (doc.chesscom?.trim()) sources.push(['Chess.com', chesscomGames(doc.chesscom.trim(), now, fetcher)]);
-  if (doc.lichess?.trim()) sources.push(['Lichess', lichessGames(doc.lichess.trim(), now, fetcher)]);
+  const sources: [string, Promise<LatestGames>][] = [];
+  if (doc.chesscom?.trim()) sources.push(['Chess.com', chesscom(doc.chesscom.trim())]);
+  if (doc.lichess?.trim()) sources.push(['Lichess', lichessGames(doc.lichess.trim(), now, fetcher).then((games) => ({ games }))]);
   if (!sources.length) return undefined;
   const games: SessionGame[] = [];
   const failed: string[] = [];
+  let seen: number | undefined;
   for (const [name, p] of sources) {
     try {
-      games.push(...(await p));
+      const got = await p;
+      games.push(...got.games);
+      seen ??= got.taken;
     } catch {
       failed.push(name);
     }
   }
-  return { check: stopCheck(games, rule, now), rule, failed };
+  return { check: stopCheck(games, rule, now), rule, failed, seen };
 }
 
 export async function handleStop(url: URL, now = Date.now(), fetcher: Fetcher = fetch, headers?: Headers, accountRule?: AccountRule): Promise<Response> {
@@ -85,14 +106,16 @@ export async function handleStop(url: URL, now = Date.now(), fetcher: Fetcher = 
   if ('error' in loaded) return text(loaded.error, loaded.status);
   const run = await runCheck(loaded.doc, now, fetcher);
   if (!run) return text("OK. There's no Chess.com or Lichess username to check. Add yours in Tabiya's Settings.");
-  const { check, rule, failed } = run;
+  const { check, rule, failed, seen } = run;
+  // Chess.com's copy of your games can be a while old: said, or a game missing from the count looks like a mistake.
+  const old = seen !== undefined && now - seen > OLD_MS ? `Chess.com's list of your games is ${fmtSpan(now - seen)} old, so a newer one may be missing.` : '';
   if (q.get('format') === 'json') {
     return new Response(JSON.stringify({ stop: check.reasons.length > 0, reasons: check.reasons, games: check.session.length, rule, failed }), {
       headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' },
     });
   }
-  if (page) return new Response(stopPage(check, rule, failed, now), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
-  return text(stopText(check, rule, now) + (failed.length ? ` (Couldn't reach ${failed.join(' or ')}.)` : ''));
+  if (page) return new Response(stopPage(check, rule, failed, now, old), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  return text(stopText(check, rule, now) + (failed.length ? ` (Couldn't reach ${failed.join(' or ')}.)` : '') + (old && ` ${old}`));
 }
 
 const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -101,7 +124,7 @@ const esc = (x: string) => x.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 /** The app's colors (styles.css's tokens, from scripts/gen-tokens.mjs; a test checks they still match). */
 export const STOP_COLORS = { bg: '#090808', panel: '#1c1b19', border: 'rgba(255, 255, 255, 0.13)', text: '#edeae6', muted: '#a49f98', good: '#74b95b', bad: '#ea6761' };
 
-export function stopPage(c: StopCheck, rule: StopRule, failed: string[] = [], now = Date.now()): string {
+export function stopPage(c: StopCheck, rule: StopRule, failed: string[] = [], now = Date.now(), old = ''): string {
   const k = STOP_COLORS;
   const stop = c.reasons.length > 0;
   // Oldest first, like a scoresheet: a dot per game.
@@ -136,6 +159,7 @@ ${stop ? `<p class="why">${esc(stopWords(c, now))}</p>` : ''}
 ${c.session.length ? `<div class="dots" aria-label="This session's games">${dots}</div>` : ''}
 ${meta ? `<p class="meta">${esc(meta)}</p>` : ''}
 ${failed.length ? `<p class="meta">Couldn't reach ${esc(failed.join(' or '))} just now.</p>` : ''}
+${old ? `<p class="meta">${esc(old)}</p>` : ''}
 <div class="rule">Your rule: ${esc(ruleLine)}</div>
 <a class="btn" href="/#/${stop ? 'games' : 'plan'}">${stop ? 'Review a game' : 'Open Tabiya'}</a>
 </main></body></html>`;
@@ -149,6 +173,7 @@ interface ChesscomSide {
 interface ChesscomGame {
   end_time: number;
   rules?: string;
+  rated?: boolean;
   time_class?: string;
   white: ChesscomSide;
   black: ChesscomSide;
@@ -247,8 +272,11 @@ export async function newestOfPgn(res: Response, since: number, max = TAIL_BYTES
   }
 }
 
-/** Your latest Chess.com games (this month's archive, and last month's just after it turns). */
-export async function chesscomGames(user: string, now: number, fetcher: Fetcher = fetch): Promise<SessionGame[]> {
+/**
+ * Your latest games from one of Chess.com's two copies of a month, its list or its PGN download (this month's, and last
+ * month's just after it turns), and when that copy was made.
+ */
+export async function readMonths(copy: 'list' | 'pgn', user: string, now: number, fetcher: Fetcher): Promise<{ games: SessionGame[]; taken: number }> {
   const d = new Date(now);
   const months = [[d.getUTCFullYear(), d.getUTCMonth() + 1]];
   if (now - Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1) < LOOK_BACK) {
@@ -257,23 +285,20 @@ export async function chesscomGames(user: string, now: number, fetcher: Fetcher 
   }
   const name = user.toLowerCase();
   const out: SessionGame[] = [];
+  let taken: number | undefined;
   for (const [y, m] of months) {
-    // Chess.com hands out a copy of the archive until it makes a new one, so a game you just finished can be missing
-    // for a good while. (A query string of its own each time used to get the archive as it was right then; not since
-    // December 2026.) An old one is filled in from the month's PGN download, a copy made at another time.
-    const url = `https://api.chess.com/pub/player/${encodeURIComponent(name)}/games/${y}/${String(m).padStart(2, '0')}?at=${now}`;
+    const url = `https://api.chess.com/pub/player/${encodeURIComponent(name)}/games/${y}/${String(m).padStart(2, '0')}${copy === 'pgn' ? '/pgn' : ''}`;
     const res = await fetcher(url, { headers: { 'User-Agent': UA } });
-    if (res.status === 404) continue;
-    if (!res.ok) throw new Error(`Chess.com ${res.status}`);
-    const { text, cut } = await tailText(res);
-    let games = newestGames(text, now - LOOK_BACK);
-    // Not laid out as expected: the whole month, the slow way.
-    if (!games) games = ((cut ? await (await fetcher(url, { headers: { 'User-Agent': UA } })).json() : JSON.parse(text)) as { games?: ChesscomGame[] }).games ?? [];
-    const made = madeAt(res.headers);
-    if (made !== undefined && now - made > COPY_OLD_MS) {
-      const other = await fetcher(url.replace('?', '/pgn?'), { headers: { 'User-Agent': UA } }).catch(() => undefined);
-      const have = new Set(games.map((g) => g.end_time));
-      if (other?.ok) games.push(...(await newestOfPgn(other, now - LOOK_BACK)).filter((g) => !have.has(g.end_time)));
+    if (!res.ok && res.status !== 404) throw new Error(`Chess.com ${res.status}`);
+    taken ??= copyTaken(res.headers, now);
+    if (!res.ok) continue; // (no games in it yet)
+    let games: ChesscomGame[] | undefined;
+    if (copy === 'pgn') games = await newestOfPgn(res, now - LOOK_BACK);
+    else {
+      const { text, cut } = await tailText(res);
+      games = newestGames(text, now - LOOK_BACK);
+      // Not laid out as expected: the whole month, the slow way.
+      if (!games) games = ((cut ? await (await fetcher(url, { headers: { 'User-Agent': UA } })).json() : JSON.parse(text)) as { games?: ChesscomGame[] }).games ?? [];
     }
     for (const g of games) {
       const at = g.end_time * 1000;
@@ -286,10 +311,24 @@ export async function chesscomGames(user: string, now: number, fetcher: Fetcher 
         lostOnTime: me.result === 'timeout',
         rating: me.rating,
         speed: g.time_class,
+        ...(g.rated === undefined ? {} : { rated: g.rated }),
       });
     }
   }
-  return out;
+  return { games: out, taken: taken ?? now };
+}
+
+/**
+ * Your latest Chess.com games, read once. Chess.com hands out a copy of the month's list for 30 minutes, so a game you
+ * just finished can be missing from it: an old one is filled in from the month's PGN download, a copy made at another time.
+ */
+export async function chesscomGames(user: string, now: number, fetcher: Fetcher = fetch): Promise<LatestGames> {
+  const list = await readMonths('list', user, now, fetcher);
+  if (now - list.taken <= COPY_OLD_MS) return list;
+  const other = await readMonths('pgn', user, now, fetcher).catch(() => undefined);
+  if (!other) return list;
+  const have = new Set(list.games.map((g) => g.at));
+  return { games: [...list.games, ...other.games.filter((g) => !have.has(g.at))], taken: Math.max(list.taken, other.taken) };
 }
 
 interface LichessGame {

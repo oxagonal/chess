@@ -55,11 +55,10 @@ export interface ImportOptions {
    */
   order?: 'asc' | 'desc';
   /**
-   * Chess.com only: these are your own games, so the newest matter. This month's list is a copy that can be hours old;
-   * then its other copy is asked too (lib/chesscomPgn), and `onListed` told when the newer of the two was made.
+   * Chess.com only: these are your own games, so the newest matter. This month's list is a copy that can be half an
+   * hour old; then its other copy is asked too (lib/chesscomPgn).
    */
   latest?: boolean;
-  onListed?: (madeAt: number) => void;
 }
 
 export class HttpError extends Error {

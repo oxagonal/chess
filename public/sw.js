@@ -54,7 +54,7 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// The stop watcher (Plan tab → Tell me while I play): a push only wakes this up; what to say comes
+// The stop watcher (Plan tab → Notify me when to stop): a push only wakes this up; what to say comes
 // from the watcher itself. iOS wants every push to show a notification.
 self.addEventListener('push', (event) => {
   event.waitUntil(

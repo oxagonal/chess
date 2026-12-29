@@ -84,35 +84,34 @@ describe('a list Chess.com made hours ago', () => {
   };
   const run = async (latest = true) => {
     const got: StoredGame[] = [];
-    let made: number | undefined;
-    await importChessCom({ username: 'Me', since: Date.UTC(2026, 11, 1), timeClasses: ['blitz'], latest, onListed: (at) => (made = at), onGames: async (g) => void got.push(...g) });
-    return { ids: got.map((g) => g.id), made };
+    await importChessCom({ username: 'Me', since: Date.UTC(2026, 11, 1), timeClasses: ['blitz'], latest, onGames: async (g) => void got.push(...g) });
+    return got.map((g) => g.id);
   };
   const YESTERDAY: [string, number] = ['old-1', NOW - 26 * HOUR];
   const MORNING: [string, number] = ['new-1', NOW - 2.4 * HOUR];
 
   it('is filled in from the PGN download, each game once', async () => {
     const { urls } = site([YESTERDAY, MORNING], NOW - 5 * HOUR, NOW - 60_000 * 3);
-    expect(await run()).toEqual({ ids: ['chesscom:old-1', 'chesscom:new-1'], made: NOW - 60_000 * 3 });
+    expect(await run()).toEqual(['chesscom:old-1', 'chesscom:new-1']);
     expect(urls).toEqual(['archives', '2026/12', '2026/12/pgn']);
   });
 
   it('one just made is enough, and a scouted player only gets the list', async () => {
-    expect(site([YESTERDAY, MORNING], NOW - 20_000, 0) && (await run()).ids).toEqual(['chesscom:old-1', 'chesscom:new-1']);
+    expect(site([YESTERDAY, MORNING], NOW - 20_000, 0) && (await run())).toEqual(['chesscom:old-1', 'chesscom:new-1']);
     const { urls } = site([YESTERDAY, MORNING], NOW - 5 * HOUR, NOW);
-    expect((await run(false)).ids).toEqual(['chesscom:old-1']);
+    expect(await run(false)).toEqual(['chesscom:old-1']);
     expect(urls).toEqual(['archives', '2026/12']);
   });
 
   it('a month not in the list of months yet is asked for all the same', async () => {
     const { urls } = site([MORNING], NOW, NOW, ['https://api.chess.com/pub/player/me/games/2026/11']);
-    expect((await run()).ids).toEqual(['chesscom:new-1']);
+    expect(await run()).toEqual(['chesscom:new-1']);
     expect(urls).toEqual(['archives', '2026/12']);
   });
 
   it('the stop alert sees the game too, reading only the newest of the download', async () => {
     const { f } = site([YESTERDAY, MORNING], NOW - 5 * HOUR, NOW - 60_000 * 3);
-    expect((await chesscomGames('Me', NOW, f)).map((g) => [g.at, g.score, g.speed])).toEqual([[MORNING[1], 1, 'blitz']]);
+    expect((await chesscomGames('Me', NOW, f)).games.map((g) => [g.at, g.score, g.speed])).toEqual([[MORNING[1], 1, 'blitz']]);
     let sent = 0;
     const long = new ReadableStream<Uint8Array>({
       pull(c) {

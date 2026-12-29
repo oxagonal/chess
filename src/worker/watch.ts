@@ -1,13 +1,16 @@
 /**
- * The stop watcher: a Durable Object per phone that has turned on "Tell me while I play" (Plan tab).
+ * The stop watcher: a Durable Object per phone that has turned on "Notify me when to stop" (Plan tab).
  * It checks your latest games against your stop rule — the same check as the phone link, /api/stop —
- * every minute while you're playing (every 10 seconds once one more loss would hit it, with a heads-up
- * then; every few minutes when you're not playing), and sends a notification the moment the rule says
- * stop, then again after each game you play past it. The phone check only runs
- * when you open the Chess.com app; this catches the games you play without leaving it.
+ * and sends a notification when the rule says stop, with a heads-up when one more loss would, and the
+ * running total if you play on. Lichess is asked every minute while you're playing (every 10 seconds
+ * once one more loss would hit your rule, every few minutes when you're not playing). Chess.com's
+ * answers are 30-minute copies, so its three are read in turn, one every 10 minutes
+ * (chesscomCopies.ts). The phone check only runs when you open the Chess.com app; this catches the
+ * games you play without leaving it.
  */
 import { COOL_OFF, pointsLost, reasonsSentence, sinceText, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
 import { isPushEndpoint, makeVapid, sendPush, type PushSub, type Vapid } from './push';
+import { SPREAD_MS, knownGames, lookAtChesscom, nextLook, seenAt, type ChesscomKnown } from './chesscomCopies';
 import { loadDoc, runCheck, type AccountRule, type Fetcher } from './stop';
 import { accountStopRule } from './account';
 
@@ -25,16 +28,15 @@ export interface WatchState {
 }
 
 /**
- * How often it looks: one game from your stop (or past it) — the moment the danger is pressing "New
- * game" straight after a loss —, while you're playing (a game in the last 90 minutes), and otherwise.
+ * How often it asks Lichess: one game from your stop (or past it) — the moment the danger is pressing
+ * "New game" straight after a loss —, while you're playing (a game in the last 90 minutes), and
+ * otherwise. (IDLE_MS is also the longest it goes without a look, so the app can tell it's still going.)
  */
 export const FAST_MS = 10_000;
 export const BUSY_MS = 60_000;
 export const IDLE_MS = 3 * 60_000;
 /** Your rule is read again (from your account) this often. */
 const DOC_MS = 10 * 60_000;
-/** How many of Chess.com's delays (a game's end to the watcher first seeing it) are kept. */
-const LAGS = 12;
 /**
  * A watcher the app hasn't handed its subscription again for this long ends (the app does at least every
  * 6 hours while it's opened: services/stopWatch): a phone that's gone, or Tabiya removed from it, isn't
@@ -51,18 +53,16 @@ const MAX_BODY = 8_000;
 /** What the app is told about the watcher. */
 export interface WatchInfo {
   watching: boolean;
-  /** The last look: when, the session's games, the rule's reasons, sites that couldn't be reached. */
-  last: { at: number; games: number; reasons: string[]; failed?: string[] } | null;
+  /**
+   * The last look: when, the session's games, the rule's reasons, sites that couldn't be reached, and
+   * when the newest copy of your Chess.com games it has was made.
+   */
+  last: { at: number; games: number; reasons: string[]; failed?: string[]; seen?: number } | null;
   /** The phone's subscription was refused by its push service (expired, or notifications turned off): when. */
   gone?: number;
-  /** How late your games show up, typically (ms from a game's end to the watcher seeing it). */
-  lagMs?: number;
   /** It ended because the app hadn't handed it its subscription for WATCH_TTL_MS: when. */
   expired?: number;
 }
-
-/** The middle one. */
-const median = (xs: readonly number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 /** What it last told you about a stop (known by the time of the game the rule said stop after). */
 export interface Told {
@@ -93,7 +93,8 @@ export function decide(check: StopCheck, prev: Told | undefined, now: number): {
   if (!s) return {};
   const past = s.since.length;
   if (prev && Math.abs(s.at - prev.session) < COOL_OFF) {
-    if (!past || (s.at === prev.session && past <= prev.told) || now - (prev.lastAt ?? 0) < REMIND_MS) return {};
+    // (The same stop can move by a few minutes: known from Chess.com's ratings page first, then from its list.)
+    if (!past || (Math.abs(s.at - prev.session) < SPREAD_MS && past <= prev.told) || now - (prev.lastAt ?? 0) < REMIND_MS) return {};
     const tally = sinceText(s);
     return {
       message: {
@@ -170,9 +171,12 @@ export class StopWatch {
         await this.s.delete('gone');
         await this.s.delete('expired');
         await this.s.put('renewed', now);
+        // The rule is read again now; the last one read stands in if that fails (unless it's another rule's link).
+        const doc = await this.s.get<{ at: number; doc: StopRuleDoc }>('doc');
+        if (doc && (await this.s.get<string>('query')) === body.query) await this.s.put('doc', { ...doc, at: 0 });
+        else await this.s.delete('doc');
         await this.s.put('query', body.query);
         await this.s.put('subject', /^https:\/\/[a-z0-9.-]{1,200}(:\d{1,5})?$/.test(body.origin ?? '') ? body.origin : 'https://chess.oxagon.workers.dev');
-        await this.s.delete('doc');
         await this.s.setAlarm(now + 1000);
         return json({ ok: true });
       }
@@ -191,12 +195,10 @@ export class StopWatch {
       case 'message':
         return json((await this.s.get<Message>('message')) ?? {});
       case 'status': {
-        const lags = (await this.s.get<number[]>('lags')) ?? [];
         const info: WatchInfo = {
           watching: !!(await this.s.get('sub')),
           last: (await this.s.get<WatchInfo['last']>('last')) ?? null,
           gone: await this.s.get<number>('gone'),
-          lagMs: lags.length ? median(lags) : undefined,
           expired: await this.s.get<number>('expired'),
         };
         return json(info);
@@ -206,7 +208,7 @@ export class StopWatch {
     }
   }
 
-  /** Look at your games; tell you if it's time; look again in a minute (or a few). */
+  /** Look at your games; tell you if it's time; look again when there's something new to see. */
   async alarm(): Promise<void> {
     const query = await this.s.get<string>('query');
     const sub = await this.s.get<PushSub>('sub');
@@ -227,23 +229,27 @@ export class StopWatch {
     let wait = IDLE_MS;
     try {
       const doc = await this.doc(query, now);
-      const run = doc && (await runCheck(doc, now, this.fetcher));
+      if (!doc) await this.s.put('last', { at: now, games: 0, reasons: [], failed: ['your stop rule'] });
+      let known: ChesscomKnown | undefined;
+      let sure = true;
+      const run =
+        doc &&
+        (await runCheck(doc, now, this.fetcher, async (user) => {
+          const was = await this.s.get<ChesscomKnown>('chesscom');
+          known = await lookAtChesscom(was, user, now, this.fetcher);
+          if (known !== was) await this.s.put('chesscom', known);
+          const got = knownGames(known, now);
+          sure = got.sure;
+          return { games: got.games, taken: seenAt(known) };
+        }));
       if (run) {
         const playing = run.check.session.length > 0;
-        const near = oneFromStop(run.check, run.rule, now);
-        wait = playing && (near || run.check.reasons.length) ? FAST_MS : playing ? BUSY_MS : IDLE_MS;
-        const prev = await this.s.get<NonNullable<WatchInfo['last']>>('last');
-        await this.s.put('last', { at: now, games: run.check.session.length, reasons: run.check.reasons, failed: run.failed });
-        // How late Chess.com (or Lichess) lists a game: its end to the first look that sees it — counted
-        // only when the look before was recent, so the wait between looks doesn't swamp it.
-        const newest = run.check.session[0]?.at;
-        if (newest !== undefined && newest > ((await this.s.get<number>('newest')) ?? 0)) {
-          await this.s.put('newest', newest);
-          if (prev && now - prev.at <= BUSY_MS + 15_000) {
-            const lags = (await this.s.get<number[]>('lags')) ?? [];
-            await this.s.put('lags', [...lags, Math.max(0, now - newest - (now - prev.at) / 2)].slice(-LAGS));
-          }
-        }
+        // (Not from games whose order isn't known: "2 losses in a row" could be wrong.)
+        const near = sure ? oneFromStop(run.check, run.rule, now) : undefined;
+        if (doc.lichess?.trim()) wait = playing && (near || run.check.reasons.length) ? FAST_MS : playing ? BUSY_MS : IDLE_MS;
+        if (known) wait = Math.min(wait, Math.max(1000, nextLook(known) - now));
+        const failed = known?.again ? [...run.failed, 'Chess.com'] : run.failed;
+        await this.s.put('last', { at: now, games: run.check.session.length, reasons: run.check.reasons, failed, seen: run.seen });
         // One heads-up a session, as you get one game from your stop.
         const session = playing ? run.check.session[run.check.session.length - 1].at : undefined;
         if (near && session !== undefined && (await this.s.get<number>('warned')) !== session) {

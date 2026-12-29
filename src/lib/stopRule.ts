@@ -43,6 +43,8 @@ export interface SessionGame {
   /** Your rating with it (as the site reports it), and its speed (ratings are per speed). */
   rating?: number;
   speed?: string;
+  /** Rated or not, where the site says. */
+  rated?: boolean;
 }
 
 export interface StopCheck {

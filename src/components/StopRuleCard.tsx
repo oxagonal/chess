@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { updateSettings, useSettings } from '../db/settings';
 import { normalRule, type StopRule } from '../lib/stopRule';
 import { useSyncStatus } from '../services/cloudSync';
-import { accountStopCheckLink, plainStopCheckLink, publishStopRule, stopRuleDoc } from '../services/stopCheck';
+import { publishStopRule, stopCheckLink, stopCheckQuery, stopRuleDoc } from '../services/stopCheck';
 import { href } from '../router';
 import { checkWatch, STALE_MS, startWatch, stopWatch, testWatch, updateWatch, watchId, watchStatus, watchSupport, type WatchStatus } from '../services/stopWatch';
 import { useWatchHealth } from '../hooks';
@@ -57,7 +57,7 @@ export function StopRuleCard() {
     </label>
   );
   const names = !!(s.chesscomUsername.trim() || s.lichessUsername.trim());
-  const link = !sync.connected ? plainStopCheckLink(s) : s.stopKey && sync.login ? accountStopCheckLink(sync.login, s.stopKey) : undefined;
+  const link = stopCheckLink(s, sync);
   const setUp = async () => {
     setBusy(true);
     setError(undefined);
@@ -93,7 +93,7 @@ export function StopRuleCard() {
           or a loss on time
         </label>
       </div>
-      <WhilePlaying link={link ?? (names ? plainStopCheckLink(s) : undefined)} names={names} />
+      <WhilePlaying query={stopCheckQuery(s, sync)} chesscom={!!s.chesscomUsername.trim()} />
       <p className="muted small lead" style={{ margin: 0 }}>
         Games less than 45 minutes apart count as one session. Set a number to 0 to turn it off. Home will tell you when you hit
         your rule, and your phone can check every time you open Chess.com.{' '}
@@ -162,8 +162,8 @@ export function StopRuleCard() {
             </li>
           </ol>
           <div className="muted small">
-            It can't actually lock Chess.com. If you close the alert and open the app again, it just checks again. Games show up a few
-            seconds after they finish.
+            It can't actually lock Chess.com. If you close the alert and open the app again, it just checks again. Chess.com can take up to
+            30 minutes to list a game, so the last one or two may be missing.
           </div>
         </div>
       )}
@@ -172,17 +172,16 @@ export function StopRuleCard() {
 }
 
 /**
- * "Tell me while I play": the phone check runs when you open Chess.com, not between games; the stop
- * watcher looks every minute while you play and notifies you over the app the moment your rule says
- * stop — and after each game past it.
+ * "Notify me when to stop": the phone check runs when you open Chess.com, not between games; the stop
+ * watcher keeps looking while you play and notifies you over the app when your rule says stop.
+ * `query`: what it's handed (undefined: no username yet).
  */
-function WhilePlaying({ link, names }: { link?: string; names: boolean }) {
+function WhilePlaying({ query, chesscom }: { query?: string; chesscom: boolean }) {
   const support = watchSupport();
   const [on, setOn] = useState(() => !!watchId());
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: 'error' | 'ok'; text: string }>();
   const [status, setStatus] = useState<WatchStatus>();
-  const query = link ? new URL(link).search.slice(1) : undefined;
   // A link with the rule in it changes with the rule: hand the watcher the new one.
   useEffect(() => {
     if (on && query) void updateWatch(query).catch(() => undefined);
@@ -226,18 +225,20 @@ function WhilePlaying({ link, names }: { link?: string; names: boolean }) {
   const st = status ?? health?.status;
   const last = st?.last;
   const stale = !!st && (!st.watching || !last || Date.now() - last.at > STALE_MS);
-  const lagMin = st?.lagMs !== undefined ? Math.round(st.lagMs / 60_000) : undefined;
+  const ago = (t: number) => `${Math.max(0, Math.round((Date.now() - t) / 60_000))} min ago`;
   return (
     <div className="col while-playing" style={{ gap: 6 }}>
       <label className="check">
-        <input type="checkbox" checked={on} disabled={busy || support !== 'ok' || !names} onChange={(e) => void toggle(e.target.checked)} />
+        <input type="checkbox" checked={on} disabled={busy || support !== 'ok' || !query} onChange={(e) => void toggle(e.target.checked)} />
         <b>Notify me when to stop</b>
       </label>
       <details className="how-it-works small muted">
         <summary>How it works</summary>
-        A notification shows up over the Chess.com app the moment your rule says stop, and after every game you play past it. It checks your
-        games every minute while you're playing, and every 10 seconds once you're one loss from your stop, with a heads-up then, before you
-        press New game.
+        A notification shows up over the app you're playing in when your rule says stop, with a heads-up when you're one loss away, and the
+        running total if you play on.{' '}
+        {chesscom
+          ? 'Chess.com only renews what it shows other apps every 30 minutes. Tabiya reads three of its pages in turn, one every 10 minutes, so it usually tells you within 10 minutes of the game. Lichess games count within a minute.'
+          : 'Lichess games count within a minute.'}
       </details>
       {support === 'install' && (
         <div className="muted small">On an iPhone this needs Tabiya on your Home Screen: in Safari, Share → Add to Home Screen, then turn it on there.</div>
@@ -263,14 +264,8 @@ function WhilePlaying({ link, names }: { link?: string; names: boolean }) {
               : !st.watching
                 ? 'On for this device, but the watcher has stopped. Turn it off and on again.'
                 : last
-                  ? `${stale ? '⚠ ' : ''}On for this device. Last looked ${Math.max(0, Math.round((Date.now() - last.at) / 60_000))} min ago${last.games ? `: ${last.games} game${last.games === 1 ? '' : 's'} this session` : ''}${last.failed?.length ? ` (couldn't reach ${last.failed.join(' or ')})` : ''}.`
+                  ? `${stale ? '⚠ ' : ''}On for this device. ${last.seen && !stale ? `Chess.com's games as of ${ago(last.seen)}` : `Last looked ${ago(last.at)}`}${last.games ? `: ${last.games} game${last.games === 1 ? '' : 's'} this session` : ''}${last.failed?.length ? ` (couldn't reach ${last.failed.join(' or ')})` : ''}.`
                   : 'On for this device. It hasn’t looked yet.'}
-            {lagMin !== undefined && lagMin >= 1 && (
-              <>
-                {' '}
-                Your games show up about {lagMin} min after they end, so a notice can come a game late.
-              </>
-            )}
           </span>
           <button className="small" disabled={busy} onClick={() => void run(testWatch, 'Sent. It should show up in a few seconds.')}>
             Send a test

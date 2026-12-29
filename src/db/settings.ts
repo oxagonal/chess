@@ -241,6 +241,11 @@ export interface AppSettings {
   stopGist?: string;
   /** The key of your stop rule's copy in your account (signed in with Lichess): the phone check's link carries it. */
   stopKey?: string;
+  /**
+   * "Notify me when to stop" has been turned on on a phone of yours. Notifications belong to one install, so on another
+   * (a new phone, Tabiya put on the Home Screen again) they're off, and Home says so.
+   */
+  stopNotify?: boolean;
 }
 
 /** A slot in your weekly plan: a day, a time, a third and the exact task (Studer: plan it beforehand). */

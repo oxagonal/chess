@@ -2,8 +2,8 @@ import { START_FEN } from './chess';
 
 /**
  * A month of a player's games as Chess.com's PGN download has them (".../games/2026/12/pgn"), read into the shape its
- * list (".../games/2026/12") has. Chess.com keeps a copy of each and hands it out until it makes a new one, by its own
- * documentation up to 12 hours later; the two are made at different times, so one often has a game the other doesn't.
+ * list (".../games/2026/12") has. Chess.com keeps a copy of each and hands it out for 30 minutes (measured in December 2026;
+ * its documentation says up to 12 hours); the two are made at different times, so one often has a game the other doesn't.
  * Checked on 2,481 games of five players: the same moves, clocks, ratings, times and endings in both. Only whether a
  * game was rated isn't said (and hyperbullet's tenth of a second a move).
  */
@@ -83,11 +83,23 @@ export const COPY_OLD_MS = 60_000;
 const MONTHS = 'janfebmaraprmayjunjulaugsepoctnovdec';
 
 /**
- * When Chess.com made the copy it handed out, epoch ms. Its header says "Saturday, 26-Dec-2026 21:33:39 GMT+0000", not
+ * When Chess.com last changed what's in the copy it handed out, epoch ms. Its header says "Saturday, 26-Dec-2026 21:33:39 GMT+0000", not
  * a form every browser's Date reads, so it's read here.
  */
 export function madeAt(headers: Pick<Headers, 'get'>): number | undefined {
   const m = headers.get('last-modified')?.match(/(\d{1,2})[- ]([A-Za-z]{3})[- ](\d{4}) (\d\d):(\d\d):(\d\d)/);
   const month = m ? MONTHS.indexOf(m[2].toLowerCase()) / 3 : -1;
   return m && Number.isInteger(month) && month >= 0 ? Date.UTC(Number(m[3]), month, Number(m[1]), Number(m[4]), Number(m[5]), Number(m[6])) : undefined;
+}
+
+/**
+ * When a copy was made by the page's age, which only a server gets to read (a browser isn't shown it). `madeAt` is when
+ * the games in it last changed, which for someone who hasn't played today is yesterday, however new the copy.
+ */
+export function copyTaken(headers: Pick<Headers, 'get'>, now: number): number {
+  const age = headers.get('age');
+  if (age !== null && Number.isFinite(Number(age))) return now - Number(age) * 1000;
+  // (Just made: no age, and what Chess.com's cache did about it.)
+  if (headers.get('cf-cache-status')) return now;
+  return Math.min(now, madeAt(headers) ?? now);
 }

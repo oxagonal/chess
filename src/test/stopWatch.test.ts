@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decide, handlePush, oneFromStop, StopWatch, FAST_MS, MAX_QUERY, REMIND_MS, TEST_EVERY_MS, WATCH_TTL_MS, type WatchInfo, type WatchStorage } from '../worker/watch';
+import { kindestOrder, knownGames, type ChesscomKnown } from '../worker/chesscomCopies';
 import { newestGames, tailText } from '../worker/stop';
 import { isPushEndpoint, makeVapid, sendPush, vapidJwt } from '../worker/push';
 import { COOL_OFF, stopCheck, type SessionGame } from '../lib/stopRule';
@@ -77,20 +78,21 @@ describe('stop watcher', () => {
     expect(await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, pub, bytes, new TextEncoder().encode(`${h}.${c}`))).toBe(true);
   });
 
-  it('watches your Chess.com games and pushes once the rule says stop', async () => {
+  it('watches your games and pushes once the rule says stop', async () => {
     const now = Date.now();
     const pushes: string[] = [];
     let games = 2;
     const fetcher = async (url: string, init?: RequestInit) => {
-      if (url.startsWith('https://api.chess.com/')) {
+      if (url.startsWith('https://lichess.org/')) {
         const list = Array.from({ length: games }, (_, i) => ({
-          end_time: Math.floor((now - (games - i) * 8 * MIN) / 1000),
-          time_class: 'blitz',
-          rules: 'chess',
-          white: { username: 'Me', result: 'resigned', rating: 1950 - i * 8 },
-          black: { username: 'opp', result: 'win' },
+          createdAt: now - (games - i) * 8 * MIN - 5 * MIN,
+          lastMoveAt: now - (games - i) * 8 * MIN,
+          status: 'resign',
+          speed: 'blitz',
+          winner: 'black',
+          players: { white: { user: { id: 'me' }, rating: 1950 - i * 8, ratingDiff: -8 }, black: { user: { id: 'opp' } } },
         }));
-        return new Response(JSON.stringify({ games: list }));
+        return new Response(list.map((g) => JSON.stringify(g)).join('\n'));
       }
       if (url.startsWith('https://fcm.googleapis.com/')) {
         pushes.push(String((init?.headers as Record<string, string>).Authorization).slice(0, 6));
@@ -101,7 +103,7 @@ describe('stop watcher', () => {
     const storage = memoryStorage();
     const w = new StopWatch({ storage }, undefined, fetcher);
     await w.fetch(new Request('https://watch/key', { method: 'POST' }));
-    const res = await w.fetch(new Request('https://watch/watch', { method: 'POST', body: JSON.stringify({ subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc1' }, query: 'cc=Me&games=0&losses=3&drop=0&ontime=0' }) }));
+    const res = await w.fetch(new Request('https://watch/watch', { method: 'POST', body: JSON.stringify({ subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc1' }, query: 'li=Me&games=0&losses=3&drop=0&ontime=0' }) }));
     expect(res.status).toBe(200);
     await w.alarm();
     // Two losses: one from your stop — a heads-up, and it looks every few seconds now.
@@ -173,21 +175,24 @@ describe('the stop watcher keeps going', () => {
     expect((await status(w)).gone).toBeUndefined();
   });
 
-  it('learns how late your games show up', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const t0 = Date.UTC(2026, 11, 3, 14);
-    vi.setSystemTime(t0);
-    const games = [loss(t0 - 30 * MIN, 1990)];
-    const { w } = setup(async (url) => (url.startsWith('https://api.chess.com/') ? new Response(JSON.stringify({ games })) : new Response(null, { status: 201 })));
-    await watch(w);
+  it('keeps your rule as last read when reading it again fails, and says so when it never could', async () => {
+    const now = Date.now();
+    let rule: unknown = { chesscom: 'Me', games: 0, losses: 3, drop: 0, onTime: false };
+    const storage = memoryStorage();
+    const w = new StopWatch({ storage }, undefined, async (url) => (url.startsWith('https://api.chess.com/') ? new Response(JSON.stringify({ games: [loss(now - MIN)] })) : new Response(null, { status: 201 })));
+    (w as unknown as { accountRule: () => Promise<unknown> }).accountRule = async () => rule;
+    const hand = () => w.fetch(new Request('https://watch/watch', { method: 'POST', body: JSON.stringify({ subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc1' }, query: 'acct=me/k1' }) }));
+    await w.fetch(new Request('https://watch/key', { method: 'POST' }));
+    await hand();
     await w.alarm();
-    // A game ends at t0 + 1 min; Chess.com lists it by the look at t0 + 5 min (the one before, at t0 + 4 min, didn't see it).
-    vi.setSystemTime(t0 + 4 * MIN);
+    expect((await status(w)).last).toMatchObject({ games: 1, failed: [] });
+    rule = undefined;
+    await hand();
     await w.alarm();
-    games.push(loss(t0 + MIN, 1982));
-    vi.setSystemTime(t0 + 5 * MIN);
+    expect((await status(w)).last).toMatchObject({ games: 1, failed: [] });
+    await storage.delete('doc');
     await w.alarm();
-    expect((await status(w)).lagMs).toBe(3.5 * MIN);
+    expect((await status(w)).last).toMatchObject({ games: 0, failed: ['your stop rule'] });
   });
 });
 
@@ -363,5 +368,144 @@ describe("reading the end of Chess.com's archive", () => {
     expect(tail.length).toBeLessThan(30_000);
     const since = (1_000_000 + 295 * 600) * 1000;
     expect(newestGames(tail, since)!.slice(-5).map((g) => g.end_time)).toEqual(newestGames(text, since)!.slice(-5).map((g) => g.end_time));
+  });
+});
+
+describe("Chess.com's copies, each handed out for 30 minutes", () => {
+  afterEach(() => vi.useRealTimers());
+  const T0 = Date.UTC(2026, 11, 28, 18);
+  const two = (n: number) => String(n).padStart(2, '0');
+  type Played = { at: number; r: 'W' | 'L' | 'D' | 'T' };
+  /** Blitz games ending `at`; T is a loss on time. */
+  const session = (results: string, first: number, gap: number): Played[] => [...results].map((r, i) => ({ at: first + i * gap, r: r as Played['r'] }));
+  const pgn = (g: Played, i: number) => {
+    const d = new Date(g.at);
+    const how = { W: 'Me won by checkmate', L: 'opp won by resignation', T: 'opp won on time', D: 'Game drawn by agreement' }[g.r];
+    return `[Event "Live Chess"]\n[White "Me"]\n[Black "opp"]\n[Result "${g.r === 'W' ? '1-0' : g.r === 'D' ? '1/2-1/2' : '0-1'}"]\n[TimeControl "300"]\n[Termination "${how}"]\n[EndDate "${d.getUTCFullYear()}.${two(d.getUTCMonth() + 1)}.${two(d.getUTCDate())}"]\n[EndTime "${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())} GMT+0000"]\n[Link "https://www.chess.com/game/live/${i}"]\n\n1. e4 *`;
+  };
+  /** Chess.com as it was measured: a copy is made when it's first asked for, then handed out for 30 minutes. */
+  const site = (games: Played[]) => {
+    const copies = new Map<string, { at: number; body: string }>();
+    const asked: { at: number; what: string; age: number }[] = [];
+    const down = new Set<string>();
+    const make = (what: string, now: number) => {
+      const done = games.filter((g) => g.at <= now);
+      if (what === 'pgn') return done.map(pgn).reverse().join('\n\n');
+      const n = (rs: string) => done.filter((g) => rs.includes(g.r)).length;
+      if (what === 'stats') return JSON.stringify({ chess_blitz: { last: { date: (done.at(-1)?.at ?? T0 - 86_400_000) / 1000, rating: 1900 }, record: { win: 500 + n('W'), loss: 480 + n('LT'), draw: 60 + n('D') } } });
+      return JSON.stringify({ games: done.map((g) => ({ end_time: g.at / 1000, time_class: 'blitz', rules: 'chess', rated: true, white: { username: 'Me', rating: 1900, result: { W: 'win', L: 'resigned', T: 'timeout', D: 'agreed' }[g.r] }, black: { username: 'opp', result: g.r === 'W' ? 'checkmated' : 'win' } })) });
+    };
+    const fetcher = async (url: string) => {
+      if (!url.startsWith('https://api.chess.com/')) return new Response(null, { status: 201 });
+      const what = url.endsWith('/stats') ? 'stats' : url.endsWith('/pgn') ? 'pgn' : 'list';
+      const now = Date.now();
+      if (down.has(what)) {
+        asked.push({ at: now, what, age: -1 });
+        return new Response('', { status: 503 });
+      }
+      let c = copies.get(what);
+      if (!c || now - c.at >= 30 * MIN) copies.set(what, (c = { at: now, body: make(what, now) }));
+      asked.push({ at: now, what, age: now - c.at });
+      return new Response(c.body, { headers: { age: String(Math.floor((now - c.at) / 1000)) } });
+    };
+    return { fetcher, asked, copies, down };
+  };
+  /** The real watcher from `from` until `to`, waking when it asked to: what it told you, and when. */
+  const play = async (s: ReturnType<typeof site>, from: number, to: number, rule = 'games=10&losses=3&drop=0&ontime=1') => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(from);
+    const storage = memoryStorage();
+    const w = new StopWatch({ storage }, undefined, s.fetcher);
+    await w.fetch(new Request('https://watch/key', { method: 'POST' }));
+    await w.fetch(new Request('https://watch/watch', { method: 'POST', body: JSON.stringify({ subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc1' }, query: `cc=Me&${rule}` }) }));
+    const told: { at: number; title: string; body: string }[] = [];
+    let longest = 0;
+    while (storage.alarm! < to) {
+      longest = Math.max(longest, storage.alarm! - Date.now());
+      vi.setSystemTime(storage.alarm!);
+      await w.alarm();
+      const m = (await (await w.fetch(new Request('https://watch/message'))).json()) as (typeof told)[number];
+      if (m.at && m.at !== told.at(-1)?.at) told.push(m);
+    }
+    const last = ((await (await w.fetch(new Request('https://watch/status'))).json()) as WatchInfo).last;
+    return { told, longest, last };
+  };
+
+  it('are read in turn, so a stop is usually told within 10 minutes, with a request every 10', async () => {
+    const waits: number[] = [];
+    for (let phase = 0; phase < 30; phase += 3) {
+      // Three losses in a row at the 8th game, and five more after it.
+      const games = session('LWLLWLLLWLLLL', T0 + 90 * MIN + phase * MIN, 6.5 * MIN);
+      const s = site(games);
+      const { told, longest } = await play(s, T0, games.at(-1)!.at + 60 * MIN);
+      const stop = told.find((m) => m.title === 'Time to stop')!;
+      expect(stop.body).toMatch(/^You've lost 3 in a row\./);
+      waits.push((stop.at - games[7].at) / MIN);
+      expect(told.filter((m) => m.title === 'Time to stop')).toHaveLength(1);
+      // Never the same copy twice, and never long without a look (the app takes 10 minutes for a stopped watcher).
+      expect(s.asked.every((a) => a.age === 0)).toBe(true);
+      expect(s.asked.length).toBeLessThanOrEqual((games.at(-1)!.at + 60 * MIN - T0) / (10 * MIN) + 1);
+      expect(longest).toBeLessThanOrEqual(3 * MIN);
+    }
+    expect(Math.min(...waits)).toBeGreaterThanOrEqual(0);
+    // (One of the ten waits for the next list: a win came right after the third loss, and the ratings page can't say so.)
+    expect(waits.filter((m) => m > 10.5)).toHaveLength(1);
+    expect(Math.max(...waits)).toBeLessThanOrEqual(20.5);
+    expect(waits.reduce((a, b) => a + b) / waits.length).toBeLessThan(6.5);
+  });
+
+  it('says nothing about a session with no stop in it, and starts from copies someone else asked for', async () => {
+    const games = session('WLWLDWLLW', T0 + 5 * MIN, 7 * MIN);
+    const s = site(games);
+    // (The phone check read the list at the start of the session.)
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(T0 + 6 * MIN);
+    await s.fetcher('https://api.chess.com/pub/player/me/games/2026/12');
+    const { told, last } = await play(s, T0 + 20 * MIN, T0 + 80 * MIN);
+    expect(told.filter((m) => m.title !== 'One more and you stop')).toEqual([]);
+    expect(s.asked.slice(1, 3).map((a) => a.what)).toEqual(['list', 'pgn']);
+    expect(last).toMatchObject({ games: 9, failed: [] });
+    expect(T0 + 80 * MIN - last!.seen!).toBeLessThanOrEqual(10.5 * MIN);
+  });
+
+  it('one that fails: the next one is asked a minute later, and the site is said not to answer meanwhile', async () => {
+    const games = session('LLL', T0 + 5 * MIN, 6 * MIN);
+    const s = site(games);
+    s.down.add('list');
+    const { told } = await play(s, T0 + 18 * MIN, T0 + 30 * MIN);
+    expect(told.map((m) => m.title)).toEqual(['Time to stop']);
+    expect(s.asked.slice(0, 2).map((a) => [a.what, (a.at - s.asked[0].at) / MIN])).toEqual([['list', 0], ['pgn', 1]]);
+    for (const x of ['pgn', 'stats']) s.down.add(x);
+    s.copies.clear();
+    const { last } = await play(s, T0 + 18 * MIN, T0 + 30 * MIN);
+    expect(last).toMatchObject({ games: 0, failed: ['Chess.com'] });
+  });
+
+  it('games only the ratings page counts yet: put in the order least like a stop', () => {
+    const show = (streak: number, w: number, d: number, l: number) => kindestOrder(streak, w, d, l).map((x) => (x === 1 ? 'W' : x ? 'D' : 'L')).join('');
+    expect(show(0, 0, 0, 3)).toBe('LLL');
+    expect(show(2, 1, 0, 2)).toBe('WLL');
+    expect(show(0, 1, 0, 2)).toBe('LWL');
+    expect(show(1, 1, 1, 5)).toBe('LWLLDLL');
+    expect(show(5, 1, 1, 0)).toBe('WD');
+    const g = (min: number, score: number, more: Partial<SessionGame> = {}): SessionGame => ({ at: T0 + min * MIN, score, lostOnTime: false, speed: 'blitz', rated: true, ...more });
+    const tally = (win: number, loss: number, draw: number, last: number) => ({ blitz: { win, loss, draw, last: T0 + last * MIN, rating: 1880 } });
+    const at = (m: number) => T0 + m * MIN;
+    // The page at 10 minutes, the list at 20 (two more games, one of them unrated), the page again at 40.
+    const known = (win: number, loss: number, draw: number, last: number): ChesscomKnown => ({
+      user: 'me',
+      games: [g(5, 1), g(12, 0), g(18, 0, { rated: false })],
+      taken: { list: at(20), stats: at(40) },
+      before: { at: at(10), speeds: tally(10, 10, 1, 5) },
+      stats: { at: at(40), speeds: tally(win, loss, draw, last) },
+    });
+    // Two losses since the list, the last at 36.
+    const two = knownGames(known(10, 13, 1, 36), at(40));
+    expect(two.sure).toBe(true);
+    expect(two.games.slice(3).map((x) => [(x.at - T0) / MIN, x.score, x.rating])).toEqual([[28, 0, undefined], [36, 0, 1880]]);
+    // A win among them: which came last isn't known.
+    expect(knownGames(known(11, 13, 1, 36), at(40)).sure).toBe(false);
+    // Nothing new, a tally that doesn't add up, or a page too old to count from: only what was read.
+    for (const [k, now] of [[known(10, 11, 1, 12), at(40)], [known(9, 13, 1, 36), at(40)], [known(10, 13, 1, 36), at(13 * 60)]] as const) expect(knownGames(k, now)).toEqual({ games: k.games, sure: true });
   });
 });

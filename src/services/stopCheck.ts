@@ -35,6 +35,18 @@ export function plainStopCheckLink(s: Pick<AppSettings, 'stopRule' | 'chesscomUs
   return `${location.origin}/api/stop?${p}`;
 }
 
+/** The link of your check: from your account with sync on (`login`; undefined until its copy is made), or with the rule in it. */
+export function stopCheckLink(s: AppSettings, sync: { connected: boolean; login?: string }): string | undefined {
+  if (!sync.connected) return plainStopCheckLink(s);
+  return s.stopKey && sync.login ? accountStopCheckLink(sync.login, s.stopKey) : undefined;
+}
+
+/** What the stop watcher is handed: the link's query (undefined: no username to look at). */
+export function stopCheckQuery(s: AppSettings, sync: { connected: boolean; login?: string }): string | undefined {
+  if (!s.chesscomUsername.trim() && !s.lichessUsername.trim()) return undefined;
+  return new URL(stopCheckLink(s, sync) ?? plainStopCheckLink(s)).search.slice(1);
+}
+
 const lastWritten = () => {
   try {
     return localStorage.getItem(LAST_KEY);

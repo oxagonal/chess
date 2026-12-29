@@ -122,11 +122,10 @@ Downloading your games, and reviewing them.
   computer, back to the review where you left it (on a phone the way back is in the overview, ‹). One line at the top says when your games
   were last looked for (*Check now*); opening the tab looks by itself (at most every 10 minutes, or a minute
   after a try that failed, which it says), and the accounts are set in Settings. Chess.com hands out a copy
-  of your month's games until it makes a new one, by its own documentation at most every 12 hours (often within
-  minutes, sometimes hours), so a game you've just played can be missing from it. Unless that copy is new, Tabiya also
-  reads the month's PGN download, a second copy made at another time, and takes the games the first one lacks
-  (`src/lib/chesscomPgn.ts`); when the newer of the two is still over 5 minutes old the line says so ("Chess.com's list
-  is from 2 h ago"), and the game comes in once there's a new one. **Search** (`src/lib/gameSearch.ts`):
+  of your month's games for 30 minutes before it makes a new one, so a game you've just played can be missing from it. Unless
+  that copy is new, Tabiya also reads the month's PGN download, a second copy made at another time, and takes the games the
+  first one lacks (`src/lib/chesscomPgn.ts`); after a check the line says that Chess.com can take 30 minutes to list a
+  game (a browser isn't told how old the copy is). **Search** (`src/lib/gameSearch.ts`):
   type anything in the box over the list and it's read as what it looks like, every part having to hold: a time
   control (*blitz*) or a clock (*3+0*, *180+2*, *10 min*; kept from each game since this, worked out from the first
   clock readings for older ones), your result (*won*, *lost*, *draw*), color (*white*, *as black*), site (*lichess*,
