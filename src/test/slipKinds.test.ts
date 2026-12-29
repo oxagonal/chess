@@ -277,6 +277,8 @@ describe('against your own tags', () => {
     expect(tagKind({ why: 'short' })).toBe('miscalc');
     expect(tagKind({ why: 'unseen' })).toBeUndefined();
     expect(tagKind({ why: 'eval' })).toBeUndefined();
+    expect(tagKind({ why: 'doubted' })).toBeUndefined();
+    expect(tagKind({ why: 'doubted', miss: 'unseen', card: 'best' })).toBe('missed');
     expect(tagKind({ miss: 'unseen', card: 'best' })).toBe('missed');
     expect(tagKind({ miss: 'unseen', card: 'punish' })).toBe('allowed');
     expect(tagKind({ miss: 'calc', card: 'punish' })).toBeUndefined();

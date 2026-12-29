@@ -10,15 +10,17 @@ import type { Color } from './chess';
 import { swings, type GameReview, type Judgement, type Score } from './review';
 
 /** What went wrong in your thinking at a moment (one tap). */
-export type WhyReason = 'unseen' | 'defence' | 'calc' | 'short' | 'eval' | 'rushed' | 'time';
+export type WhyReason = 'unseen' | 'defence' | 'calc' | 'short' | 'eval' | 'doubted' | 'rushed' | 'time';
 
-/** `short`: the chip's word or two, where a phone has two rows for all of them. */
+/** `short`: the chip's word or two, where a phone has three rows for all of them. */
 export const WHY_REASONS: { key: WhyReason; label: string; short: string; tip: string }[] = [
   { key: 'unseen', label: "Didn't see it", short: "Didn't see it", tip: 'Before you move, look at your candidates: every check, capture, threat and pawn break — yours first.' },
   { key: 'defence', label: 'Missed their reply', short: 'Missed their reply', tip: "Before you move, ask what your opponent will do after it: their checks, captures and threats." },
   { key: 'calc', label: 'Miscalculated', short: 'Miscalculated', tip: 'Calculate to the end of the line, one move at a time, and picture each position before going on.' },
   { key: 'short', label: "Didn't calculate far enough", short: 'Stopped too soon', tip: "Don't stop at a capture or a check: go on until nothing hangs and they have no checks, captures or threats left, then judge the position." },
   { key: 'eval', label: 'Misjudged it', short: 'Misjudged it', tip: 'At the end of a line, count the material and look for their counterplay before calling it good.' },
+  // (A device with an older version, sent this by sync, shows the key itself where it counts the reasons.)
+  { key: 'doubted', label: 'Saw it, talked myself out of it', short: 'Talked out of it', tip: "When a move looks right but something holds you back, find the reply you're worried about and play it through. If there isn't one, play your move." },
   { key: 'rushed', label: 'Played too fast', short: 'Too fast', tip: 'At a critical moment (a capture, a check, a change in the pawns), slow down and look at your candidates.' },
   { key: 'time', label: 'Short of time', short: 'No time', tip: 'Spend less early on: keep time for the critical moments (and play faster in the opening you know).' },
 ];

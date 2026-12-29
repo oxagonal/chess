@@ -63,6 +63,7 @@ describe('3×3 review', () => {
     );
     expect(thoughtText({ dropped: true }, 'Rb8')).toBeUndefined();
     expect(thoughtText({ reason: 'defence' }, 'Rb8')).toBe("Why it's not ideal: Missed their reply");
+    expect(thoughtText({ reason: 'doubted' }, 'Rb8')).toBe("Why it's not ideal: Saw it, talked myself out of it");
     expect(thoughtText({ reason: 'calc', wrong: 'missed Qxb2' }, 'Rb8')).toBe("Why it's not ideal: Miscalculated. missed Qxb2");
   });
 

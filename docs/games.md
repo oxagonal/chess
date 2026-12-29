@@ -45,8 +45,8 @@ Downloading your games, and reviewing them.
   yours (a cleaner game makes up three with its biggest inaccuracies), or a move you pick because something
   felt wrong (take one out with *Not this moment*) — and three whys at
   each: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. Why isn't
-  it ideal is a tap first: didn't see it, missed their reply, miscalculated, stopped too soon, misjudged it, too
-  fast, no time (two rows on a phone), with a few words under it optional (the reason alone answers it, and shows
+  it ideal is a tap first: didn't see it, missed their reply, miscalculated, stopped too soon, misjudged it, talked
+  out of it (you saw the better move and didn't trust it), too fast, no time, with a few words under it optional (the reason alone answers it, and shows
   under the move in the scoresheet); the reason's tip is then one tap away
   as your *Next time I will…* (as a miss's reason is in puzzles, and a missed mistake's puzzle shows it). One
   line says how long you took over the move and what Stockfish preferred, and what the two moves are worth between
@@ -343,8 +343,8 @@ Downloading your games, and reviewing them.
   anywhere from −2.3 to +5, so at 0.10 the tactical signal can already show.
   **Against your own tags**: the reasons you tap that clearly say how it went are matched to the kinds, the rest left
   out: in the review's *Why isn't it ideal?*, Missed their reply is *allowed*, Miscalculated and Stopped too soon are
-  *miscalculated* (Didn't see it could be your move or theirs, Misjudged it the end of a line or the position, too
-  fast and no time say when, not how); on a game mistake's card missed when solving it again, Didn't see the move is
+  *miscalculated* (Didn't see it could be your move or theirs, Misjudged it the end of a line or the position, Talked
+  out of it says why, not how, and too fast and no time say when); on a game mistake's card missed when solving it again, Didn't see the move is
   *missed* where one move stood out and *allowed* where many moves held (their reply not seen, as on the old "How
   could they punish…?" cards, whose reasons keep that meaning), Missed their defense and the calculation ones
   *miscalculated* where one move stood out (where many held they say how you solved it, not how the game went). The review's reason comes first, else the puzzle's. Over the middlegame moments you tagged so, a

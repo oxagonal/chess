@@ -561,7 +561,8 @@ export function middlegameSplit(games: readonly ToldGame[]): { parts: KindPart[]
 
 /**
  * Your reasons at a moment ("Why isn't it ideal?") that clearly say how it went. Left out: "Didn't see it" (your
- * move or theirs?), "Misjudged it" (the end of a line, or the position?), too fast and no time (when, not how).
+ * move or theirs?), "Misjudged it" (the end of a line, or the position?), "Talked myself out of it" (why, not how: the
+ * better move could have won material or only been the better plan), too fast and no time (when, not how).
  */
 export const WHY_KIND: Partial<Record<WhyReason, Mechanism>> = { defence: 'allowed', calc: 'miscalc', short: 'miscalc' };
 
