@@ -184,7 +184,7 @@ export function PositionButtons({ pos, ply, orientation, className = '', play }:
       </a>
       <button
         type="button"
-        className={`pos-btn ${copied === 'fen' ? 'done' : ''}`}
+        className={`pos-btn pos-fen ${copied === 'fen' ? 'done' : ''}`}
         onClick={() => void copyText(fen, null).then((ok) => setCopied(ok ? 'fen' : 'no'))}
         title={copied === 'no' ? "Couldn't copy: your browser blocked it" : `Copy FEN (${fen})`}
         aria-label="Copy FEN"

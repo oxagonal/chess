@@ -50,7 +50,8 @@ export function DayProgress({ part }: { part: Third }) {
           </span>
         ))}
       </span>
-      <span className="ds-text">{strip.short}</span>
+      {/* (Said whole: beside "Position 3 of 3", "0 of 3 done" reads as the exercise's.) */}
+      <span className="ds-text">{strip.done < strip.counted ? `Today: ${strip.short}` : strip.short}</span>
     </a>
   );
 }

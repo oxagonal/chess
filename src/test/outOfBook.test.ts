@@ -56,6 +56,9 @@ describe('your move where a game left your lines, next to Stockfish’s', () => 
   it('the best move, and the game’s own, are judged by the review without asking the engine', async () => {
     expect(await judgeMove('any', 'd4e5', 'white', { best })).toMatchObject({ verdict: 'good', mine: { cp: 45 } });
     expect(await judgeMove('any', 'e2e4', 'white', { best, played: { uci: 'e2e4', score: { cp: -260 } } })).toMatchObject({ verdict: 'mistake', best });
+    // A move that scores better than the review's best is the best one: nothing worse is named beside it, for either side.
+    expect(await judgeMove('any', 'e2e4', 'white', { best, played: { uci: 'e2e4', score: { cp: 180 } } })).toMatchObject({ verdict: 'good', best: { uci: 'e2e4', score: { cp: 180 } } });
+    expect(await judgeMove('any', 'g8f6', 'black', { best: { uci: 'd7d5', score: { cp: 10 } }, played: { uci: 'g8f6', score: { cp: -40 } } })).toMatchObject({ verdict: 'good', best: { uci: 'g8f6' } });
     // (Black's side: a lower number is better for Black.)
     expect(await judgeMove('any', 'g8f6', 'black', { best: { uci: 'd7d5', score: { cp: 10 } }, played: { uci: 'g8f6', score: { cp: 90 } } })).toMatchObject({ verdict: 'playable' });
   });

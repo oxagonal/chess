@@ -172,7 +172,7 @@ export function PrepStep({
   };
   const addButton = (san: string, lead: boolean, label = `Add ${no}${san}`) => (
     // (The box keeps the cursor until it's pressed: a phone's keyboard closing would move the button away.)
-    <button className={`small ${lead ? 'primary' : ''}`} disabled={busy} title={`Put ${no}${san} in your prep, with the moves to it`} onMouseDown={(e) => e.preventDefault()} onClick={() => void add(san)}>
+    <button className={`small ${lead ? 'primary next-step' : ''}`} disabled={busy} title={`Put ${no}${san} in your prep, with the moves to it`} onMouseDown={(e) => e.preventDefault()} onClick={() => void add(san)}>
       {label}
     </button>
   );

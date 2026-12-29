@@ -149,7 +149,9 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   the builder has just **Continue** where Next gap would be. On a computer *+ Add line* is under the board too, beside
   Next gap, while the line on the board has moves the chapter doesn't (whichever tab is in front: in the moves' head
   it was out of reach with the explorer in front). What it added is said in its place for a moment, and it's back at once
-  when you play the next move. On a computer **a** is *+ Add line* and **g** is *Next gap*. On a phone, once the line on the board is all in the
+  when you play the next move. On a small board (a laptop's) that row drops what's needed least, so nothing is cut off at
+  its end: the count of gaps left, then *Flip* (**x** does it too), then *Copy FEN* (Chessable's button copies it too).
+  On a computer **a** is *+ Add line* and **g** is *Next gap*. On a phone, once the line on the board is all in the
   chapter, *+ Add line* gives its place to **Train** (from here: the due moves, else the new ones, else play from
   memory; the count on it is how many) and, while your recent games left these lines somewhere you haven't dealt
   with yet, **Your games** (the count of those places; it opens the overview at its top, at From your games). Add

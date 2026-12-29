@@ -1336,7 +1336,8 @@ export function PuzzleSolver({
                 </>
               )}
               {hideRating && !settings.hideRatings && result?.rated && <span className="muted"> · rating change at the end of the block</span>}
-              {!review && result && !result.rated && <span className="muted"> · kept here only</span>}
+              {/* (Not when the note under it says so anyway.) */}
+              {!review && result && !result.rated && (report || about) && <span className="muted"> · kept here only</span>}
               {review && <span className="muted"> · a puzzle you missed before (not rated)</span>}
             </div>
           )}

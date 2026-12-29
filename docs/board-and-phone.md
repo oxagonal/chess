@@ -24,7 +24,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
     (the way back), what you're doing ("Tactics · 3 of 10", "Mistakes · 2 of 6", "Review · 4 of 7", "Endgame · Queen
     mate"), the exercise's own small things (✓ and ✗ so far, a run's misses left, a drill's clock), *End early* in a
     block of puzzles, then **the day's three parts** (tactics, your games, study: a short bar each in its color,
-    filled as far as it's come today, the one this exercise counts toward lit; a tap opens Today; "1 of 3 done"
+    filled as far as it's come today, the one this exercise counts toward lit; a tap opens Today; "Today: 1 of 3 done"
     beside them) and **⚙**, this exercise's settings in a sheet that hangs over the board (a puzzle: write the line
     first, its arrows, your time per puzzle, which thumb; training: its options; an endgame: the clock, how
     Stockfish defends a practical one, which thumb). On a phone the bar keeps to four things so the title fits in

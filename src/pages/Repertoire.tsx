@@ -1980,7 +1980,7 @@ export function Builder({
           )
         }
       >
-        <PaneButton icon={BAR_ICONS.flip} title="Flip the board (x)" onClick={() => setFlipped(!flipped)} />
+        <PaneButton className="bp-flip" icon={BAR_ICONS.flip} title="Flip the board (x)" onClick={() => setFlipped(!flipped)} />
         <PaneButton icon={STEP_ICONS.fit} title="Fit: snap this pane to the board, no spare space around it" onClick={(e) => fitBoard(e.currentTarget)} />
         {gapControl}
         {/* + Add line under the board too, whichever tab is in front (in the moves' head it was out of reach with the
@@ -1989,7 +1989,7 @@ export function Builder({
           (message ? (
             // (With Undo, just that: the row has no room for both, and Undo ended up under the next button. The moves' head says both.)
             undoAdd ? (
-              <button className="small" onClick={() => void undoAdd()} title={`${said} Takes ${said === 'Added 1 move.' ? 'it' : 'them'} back.`}>
+              <button className="small bp-undo" onClick={() => void undoAdd()} title={`${said} Takes ${said === 'Added 1 move.' ? 'it' : 'them'} back.`}>
                 Undo add
               </button>
             ) : (

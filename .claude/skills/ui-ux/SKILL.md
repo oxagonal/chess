@@ -248,7 +248,11 @@ node scripts/alignment.cjs http://localhost:<port>                     # rows, l
 ## Mistakes that happened here, and what to do instead
 
 - **One step on two buttons** (the strip's ✓ and "Check my line" on a phone puzzle): first both were green, then one went
-  plain, and the small one was still pressed by accident while turning the wheel beside it. One step, one button.
+  plain, and the small one was still pressed by accident while turning the wheel beside it. One step, one button. (Again in the
+  review on a computer: the last moment's questions and the list under them both ended with *Done reviewing*.)
+- **A row under a small board cut off its last buttons** (the builder with *+ Add line*, on laptop windows of 1280x720 and
+  1366x768: Lichess's button was out of reach). A row that can't wrap needs an order for what goes first, the never
+  pressed and what a key does; look at it at those sizes too.
 - **The board dropped 51px and shrank at the verdict** (Stockfish's line appeared above it): keep the room
   from the start.
 - **A 0.5px font change re-wrapped a nearly full line** (Win back's prompt gained a line on a phone): check both sizes

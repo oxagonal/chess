@@ -1288,8 +1288,8 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
       whys={phone ? undefined : whysShown}
       visited={visitedRef.current.plies}
       done={!!game.reviewedAt}
-      // (On a computer the last moment's questions, right above, end with the button on.)
-      finish={<DoneReviewing game={game} plain={reviewWaits || whysLead || prepLead} next={phone || !whysLead || finding || !!nextMoment} />}
+      // (Not twice: on a computer the last moment's questions, right above, end with the same.)
+      finish={!phone && whysLead && !finding && !nextMoment ? undefined : <DoneReviewing game={game} plain={reviewWaits || whysLead || prepLead} />}
       after={<RematchCard game={game} />}
       onGo={goTo}
     />

@@ -88,7 +88,7 @@ Downloading your games, and reviewing them.
   answer scrolls in its box; Stockfish, the tabs, the move buttons and the tab bar come back when the keyboard goes. The quick review's first step is where the game left your prep, with what to do about it there (and, if the game
   came back into your prep later, a button to that move). On a phone it's a card over the Review tab, and goes away once your move is in your prep;
   the board stays where it was. *Done reviewing* is the
-  quick review's last step (and the last moment's), and then there's one button on: opened from Today, what's next
+  quick review's last step (with the last moment open on a computer, that moment's own ending: it's there once), and then there's one button on: opened from Today, what's next
   today; opened from your games, the **next game to review**: your newest picked game not reviewed yet (see Game picks; of the Games tab's period) or over-the-board game, which opens
   on the Review tab on a phone.
 - **Games** — downloads your Lichess and Chess.com games (incrementally), and takes **over-the-board games** you

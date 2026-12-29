@@ -36,15 +36,14 @@ function AfterReview({ game, className }: { game: StoredGame; className: string 
 
 /**
  * The end of a review, wherever it's reached (the quick review, the last moment): "Done reviewing", then one button on
- * (AfterReview). `plain`: not the screen's green button (another step has it). `next: false`: the button on is shown
- * beside it already.
+ * (AfterReview). `plain`: not the screen's green button (another step has it).
  */
-export function DoneReviewing({ game, plain = false, next = true }: { game: StoredGame; plain?: boolean; next?: boolean }) {
+export function DoneReviewing({ game, plain = false }: { game: StoredGame; plain?: boolean }) {
   if (game.reviewedAt)
     return (
       <span className="done-next">
         <span>Reviewed.</span>
-        {next && <AfterReview game={game} className={plain ? 'btn small' : 'btn small primary next-step'} />}
+        <AfterReview game={game} className={plain ? 'btn small' : 'btn small primary next-step'} />
       </span>
     );
   return (

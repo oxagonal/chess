@@ -80,7 +80,7 @@ export function QuickReview({
   /** Positions of the game you've been to (move counts). */
   visited: ReadonlySet<number>;
   done: boolean;
-  /** The last step: "Done reviewing", then the next game to review. */
+  /** The last step: "Done reviewing", then the next game to review. None: it's right above already. */
   finish?: ReactNode;
   /** Under the steps, once they're done (a rematch). */
   after?: ReactNode;
@@ -139,7 +139,7 @@ export function QuickReview({
           )}
           {whys && <div className="qr-detail">{whys}</div>}
         </li>
-        <li className={`qr-finish ${done ? 'done' : ''}`}>{finish ?? 'Done reviewing'}</li>
+        {finish && <li className={`qr-finish ${done ? 'done' : ''}`}>{finish}</li>}
       </ol>
       {after}
       {over && (

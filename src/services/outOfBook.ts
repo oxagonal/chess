@@ -50,7 +50,11 @@ export async function judgeMove(
   you: Color,
   review: { best?: { uci: string; score: Score }; played?: { uci: string; score: Score } },
 ): Promise<Judged | undefined> {
-  const judged = (mine: Score, best: Judged['best']): Judged => ({ mine, best, verdict: best.uci === uci ? 'good' : verdictOf(forYou(evalScore(best.score), you) - forYou(evalScore(mine), you)) });
+  const judged = (mine: Score, best: Judged['best']): Judged => {
+    const behind = forYou(evalScore(best.score), you) - forYou(evalScore(mine), you);
+    // (Yours comes out ahead, looked at together deeper than the review went: it's the best move, not second to a worse one.)
+    return { mine, best: behind < 0 ? { uci, score: mine } : best, verdict: best.uci === uci ? 'good' : verdictOf(behind) };
+  };
   if (review.best?.uci === uci) return judged(review.best.score, review.best);
   if (review.best && review.played?.uci === uci) return judged(review.played.score, review.best);
   const lines = review.best ? undefined : await bestMoves(key, 3);
