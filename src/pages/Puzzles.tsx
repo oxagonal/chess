@@ -20,7 +20,7 @@ import type { Color } from '../lib/chess';
 import { PuzzleSolver, type SolverSnapshot } from '../components/PuzzleSolver';
 import { nameParts } from '../lib/openingNames';
 import { leanCount, leanSays, leansNext, wishWaits, type Lean } from '../lib/slipPattern';
-import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, ratingBand, COMBO_LIFE, RUN_CAP, RUN_RATED_FROM, RUN_STRIKES, runCombo, stepDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
+import { difficultyAdvice, openingAngle, PUZZLE_DIFFICULTIES, PUZZLE_THEMES, puzzleStart, ratingBand, withoutPuzzles, COMBO_LIFE, RUN_CAP, RUN_RATED_FROM, RUN_STRIKES, runCombo, stepDifficulty, type LichessPuzzle, type PuzzleDifficulty } from '../lib/puzzle';
 import { clock as fmtClock } from '../lib/quickReview';
 import type { PuzzleAttempt } from '../lib/types';
 import { puzzleTilt } from '../lib/tilt';
@@ -639,6 +639,11 @@ type Current = Pick<CurrentPuzzle, 'puzzle' | 'startedAt' | 'card' | 'level' | '
 /** (A level with nothing asked for yet: the same empty list every time.) */
 const NONE: LichessPuzzle[] = [];
 
+type Queues = Partial<Record<PuzzleDifficulty, LichessPuzzle[]>>;
+const queuesWithout = (qs: Queues, ids: readonly string[]): Queues => Object.fromEntries(Object.entries(qs).map(([lv, q]) => [lv, withoutPuzzles(q, ids)]));
+/** The ids of the puzzles done in a block, new ones and ones to solve again alike: a block has each puzzle once. */
+const doneIn = (b: Block | null | undefined) => b?.attempts.map((a) => a.puzzle.puzzle.id) ?? [];
+
 /** How many puzzles to ask Lichess for at most (its limit). */
 const MAX_BATCH = 50;
 /**
@@ -690,11 +695,12 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
    */
   const [isRun] = useState(() => !cardsOnly && (kept ? !!kept.run : as ? as === 'run' : settings.puzzleRun !== false));
   // Lichess's next puzzles, by level (a run climbs and falls back).
-  const [queues, setQueues] = useState<Partial<Record<PuzzleDifficulty, LichessPuzzle[]>>>(() => (kept?.queues?.angle === angle ? kept.queues.byLevel : {}));
+  // (Picked up again: without the ones done in this block, which an older version could leave in there.)
+  const [queues, setQueues] = useState<Queues>(() => (kept?.queues?.angle === angle ? queuesWithout(kept.queues.byLevel, doneIn(kept)) : {}));
   // A few of a mixed block's new ones are the kind you slip on in your games (lib/slipPattern): Lichess's next ones of
   // that theme, beside the mix's.
   const lean = useLean(settings.puzzleLean && !isRun && !cardsOnly && angle === 'mix');
-  const [leaning, setLeaning] = useState(kept?.leaning);
+  const [leaning, setLeaning] = useState(() => kept?.leaning && { ...kept.leaning, queue: withoutPuzzles(kept.leaning.queue, doneIn(kept)) });
   const leanQueue = lean && leaning?.theme === lean.theme ? leaning.queue : NONE;
   const [cur, setCur] = useState<Current | undefined>(() => (kept?.stage === 'solve' ? kept.current : undefined));
   const [loading, setLoading] = useState(false);
@@ -756,7 +762,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
       });
   }, [isRun, streakIds, streakReady.length]);
   useEffect(() => {
-    if (isRun && streakIds) keepBlockState({ streak: [...streakReady.slice(cur ? 1 : 0).map((p) => p.puzzle.id), ...streakIds] });
+    if (isRun && streakIds) keepBlockState({ streak: [...streakReady.filter((p) => p.puzzle.id !== cur?.puzzle.puzzle.id).map((p) => p.puzzle.id), ...streakIds] });
   }, [isRun, streakIds, streakReady, cur, b]);
   const queue = queues[level] ?? NONE;
   const queueKey = `${angle}|${level}`;
@@ -799,7 +805,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
 
   /** Lichess's puzzles, less those already here or in your history (it can send the same ones again). */
   const novelOf = useCallback(async (ps: LichessPuzzle[]) => {
-    const fresh = ps.filter((p) => !seen.current.has(p.puzzle.id));
+    const fresh = withoutPuzzles(ps, seen.current);
     fresh.forEach((p) => seen.current.add(p.puzzle.id));
     const done = repeats.current ? new Set<string>() : new Set((await db.puzzleLog.where('puzzleId').anyOf(fresh.map((p) => p.puzzle.id)).toArray()).map((a) => a.puzzleId));
     return fresh.filter((p) => !done.has(p.puzzle.id));
@@ -813,10 +819,13 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
     },
     [novelOf],
   );
-  /** Off that level's queue. */
-  const drop = useCallback((p: LichessPuzzle, lv: PuzzleDifficulty) => setQueues((qs) => ({ ...qs, [lv]: (qs[lv] ?? []).filter((x) => x !== p) })), []);
-
-  const dropLean = useCallback((p: LichessPuzzle) => setLeaning((l) => l && { ...l, queue: l.queue.filter((x) => x !== p) }), []);
+  /** Off every list of puzzles still to come: done (as a new one or one to solve again), or it can't be put on the board. */
+  const forget = useCallback((p: LichessPuzzle) => {
+    const ids = [p.puzzle.id];
+    setQueues((qs) => queuesWithout(qs, ids));
+    setLeaning((l) => l && { ...l, queue: withoutPuzzles(l.queue, ids) });
+    setStreakReady((q) => withoutPuzzles(q, ids));
+  }, []);
 
   // Levels being asked for right now (the next one is asked for ahead, quietly).
   const asking = useRef(new Set<PuzzleDifficulty>());
@@ -899,8 +908,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
         if (card) {
           doneCards.current.add(card.id);
           setPassedOver((n) => n + 1);
-        } else if (leans) dropLean(p);
-        else if (lv) drop(p, lv);
+        } else forget(p);
         return;
       }
       setResult(undefined);
@@ -920,7 +928,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
       setCur({ puzzle: p, startedAt: Date.now(), card, ...(lv ? { level: lv } : {}), ...(leans ? { lean: leans.theme, why: leans.why } : {}) });
       clock.reset();
     },
-    [clock, settings.puzzleBlock, settings.runStrikes, mode, isRun, drop, dropLean, scope, then, only],
+    [clock, settings.puzzleBlock, settings.runStrikes, mode, isRun, forget, scope, then, only],
   );
   // Puzzles you missed before and your games' mistakes, due to solve again: mixed in, every other
   // puzzle (or only them, or none).
@@ -983,7 +991,9 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
       return;
     }
     // (Your games' mistakes: the costliest first.)
-    const left = inSessionOrder(due.filter((c) => !doneCards.current.has(c.id)));
+    // (One missed as a new puzzle earlier in this block, due by now as the block went past midnight: another block's.)
+    const done = new Set(doneIn(getBlock()));
+    const left = inSessionOrder(due.filter((c) => !doneCards.current.has(c.id) && !done.has(c.puzzle.puzzle.id)));
     const card = left[0];
     // Your game mistakes: a block as long as what's due, up to your block size (at least 5: see gameBlockSize),
     // so 134 due is a short block, not a slog. One game's (a scope, from its Win back page): all of its slips.
@@ -1041,7 +1051,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
   // What Lichess leaves out of its puzzles, worked out while you solve (Settings: off unless you turn it on): this one's,
   // then the next one's.
   const lichess = cur && !cur.card?.game ? cur.puzzle : undefined;
-  const upNext = isRun ? streakReady[1] : cur?.card ? queue[0] : queue[1];
+  const upNext = (isRun ? streakReady : queue).find((p) => p.puzzle.id !== cur?.puzzle.puzzle.id);
   const extra = usePuzzleExtra(settings.puzzleExtra ? lichess : undefined, settings.puzzleExtra && lichess ? upNext : undefined);
 
   const budgetMs = settings.puzzleBudgetMin * 60_000;
@@ -1109,9 +1119,7 @@ function PuzzleSession({ mode, as, scope, then, size: sizeAsked, theme, onGlicko
   const next = () => {
     goTheir(undefined);
     if (cur?.card) doneCards.current.add(cur.card.id);
-    else if (cur && isRun && !cur.level) setStreakReady((q) => q.filter((x) => x !== cur.puzzle));
-    else if (cur?.lean) dropLean(cur.puzzle);
-    else if (cur) drop(cur.puzzle, cur.level ?? level);
+    if (cur) forget(cur.puzzle);
     lastWasCard.current = !!cur?.card;
     setCur(undefined);
     const bl = getBlock();

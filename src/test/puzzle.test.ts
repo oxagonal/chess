@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { answerEnd, gradeWritten, lastWritten, MoveTree, openChoice, rewriteLast, sameAnswer } from '../lib/moveTree';
 import { describe, expect, it } from 'vitest';
-import { difficultyAdvice, judgeMove, openingAngle, puzzleStart, runCombo, runState, RUN_STRIKES, stepDifficulty, type LichessPuzzle } from '../lib/puzzle';
+import { difficultyAdvice, judgeMove, openingAngle, puzzleStart, runCombo, runState, RUN_STRIKES, stepDifficulty, withoutPuzzles, type LichessPuzzle } from '../lib/puzzle';
 import { fenOf, playUci, posFromFen } from '../lib/chess';
 
 // The daily puzzle of 2026-11-20, as /api/puzzle/daily sent it (its fen and lastMove are what the
@@ -11,6 +11,23 @@ const daily: LichessPuzzle = {
   game: { id: 'g', pgn: DAILY.pgn },
   puzzle: { id: DAILY.id, rating: DAILY.rating, solution: DAILY.solution, themes: DAILY.themes, initialPly: DAILY.initialPly },
 };
+
+describe('puzzles still to come', () => {
+  const p = (id: string): LichessPuzzle => ({ ...daily, puzzle: { ...daily.puzzle, id } });
+  const ids = (l: LichessPuzzle[]) => l.map((x) => x.puzzle.id);
+
+  it('takes a solved one off a list that came back from the device as new objects (a reload mid-block)', () => {
+    const block = { on: p('a'), queue: [p('a'), p('b'), p('c')] };
+    const back = JSON.parse(JSON.stringify(block)) as typeof block;
+    expect(ids(withoutPuzzles(back.queue, [back.on.puzzle.id]))).toEqual(['b', 'c']);
+  });
+
+  it('has each puzzle once, and stays the same list when nothing goes', () => {
+    expect(ids(withoutPuzzles([p('a'), p('b'), p('a')], []))).toEqual(['a', 'b']);
+    const list = [p('a'), p('b')];
+    expect(withoutPuzzles(list, ['x'])).toBe(list);
+  });
+});
 
 describe('puzzles', () => {
   it('sets a puzzle up from its game: after the opponent’s move, your turn', () => {

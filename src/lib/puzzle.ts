@@ -101,6 +101,16 @@ export const PUZZLE_THEMES: [string, string][] = [
 export const PUZZLE_DIFFICULTIES = ['easiest', 'easier', 'normal', 'harder', 'hardest'] as const;
 export type PuzzleDifficulty = (typeof PUZZLE_DIFFICULTIES)[number];
 
+/**
+ * A list of puzzles without the ones with these ids, each one once. By id, never by object: a list kept on the device
+ * comes back as new objects after a reload, and the puzzle on the board as another one still.
+ */
+export function withoutPuzzles(list: LichessPuzzle[], ids: Iterable<string>): LichessPuzzle[] {
+  const gone = new Set(ids);
+  const left = list.filter((p) => !gone.has(p.puzzle.id) && !!gone.add(p.puzzle.id));
+  return left.length === list.length ? list : left;
+}
+
 /** Solved within the time budget: below this share, the next block is a step easier (Studer: under 60%). */
 export const IN_TIME_EASIER = 0.6;
 /** Above this share, with time to spare, a step harder (around 70% is the sweet spot — Solon). */

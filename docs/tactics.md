@@ -11,7 +11,7 @@ Puzzles, and the mistakes from your games as puzzles.
   reviewed games whose mistakes aren't cards yet); a kind with nothing due today says when the next one comes
   back. A block keeps your place: leave it for another tab (or reload) and its address
   (`#/puzzles?go=…`) opens it on the same puzzle, with the line you'd written and the time on it. Puzzles
-  already in your history aren't dealt again (without Lichess connected, Lichess sends the same ones each
+  already in your history aren't dealt again, and a block has each puzzle once, after a reload too (without Lichess connected, Lichess sends the same ones each
   time: further ones are asked for, and if you've done them all it says so).
   New puzzles come from Lichess: a healthy mix, from your own openings, or by theme. They come as a **run**,
   survival style rather than a set number, like Lichess's Puzzle Streak and Chess.com's Puzzle Rush: Lichess's own
