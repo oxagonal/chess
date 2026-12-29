@@ -24,6 +24,14 @@ export interface ChessDay {
   train: number;
 }
 
+/** The week's plan (Plan → Your plan) a planner shows and keeps to. `at`: when its hours were last changed, here or there. */
+export interface ChessPlan {
+  minutes: number;
+  at: number;
+  /** The week's set times (Monday 0). */
+  slots: { id: string; day: number; time: string; minutes: number; task: string }[];
+}
+
 /** The parts of a SQLite-backed Durable Object's storage used here (tests use an in-memory SQLite). */
 export interface AccountSql {
   exec(query: string, ...bindings: unknown[]): { toArray(): Record<string, unknown>[] };
@@ -138,6 +146,29 @@ function validDays(x: unknown): Record<string, ChessDay> | undefined {
   const ok = (n: unknown) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= 1440;
   if (days.length > MAX_TIME_DAYS || !days.every(([d, v]) => /^\d{4}-\d\d-\d\d$/.test(d) && !!v && ok(v.play) && ok(v.train))) return undefined;
   return Object.fromEntries(days.map(([d, v]) => [d, { play: v!.play!, train: v!.train! }]));
+}
+
+const MAX_WEEK_MINUTES = 6000;
+const weekMinutes = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= MAX_WEEK_MINUTES;
+
+function validPlan(x: unknown): ChessPlan | undefined {
+  const p = x as Partial<ChessPlan> | null | undefined;
+  if (!p || !weekMinutes(p.minutes) || !Number.isFinite(p.at) || !Array.isArray(p.slots) || p.slots.length > 100) return undefined;
+  const ok = p.slots.every(
+    (s) =>
+      !!s && typeof s.id === 'string' && s.id.length <= 64 && Number.isInteger(s.day) && s.day >= 0 && s.day <= 6 &&
+      /^\d\d:\d\d$/.test(s.time) && Number.isInteger(s.minutes) && s.minutes > 0 && s.minutes <= 1440 && typeof s.task === 'string',
+  );
+  if (!ok) return undefined;
+  return { minutes: p.minutes, at: p.at!, slots: p.slots.map((s) => ({ id: s.id, day: s.day, time: s.time, minutes: s.minutes, task: s.task.slice(0, 200) })) };
+}
+
+/** What a planner reads with its code. */
+interface SharedTime {
+  key: string;
+  days: Record<string, ChessDay>;
+  at: number;
+  plan?: ChessPlan;
 }
 
 export class Account {
@@ -433,20 +464,32 @@ export class Account {
   // ───────────── your chess time a day, for a planner to read ─────────────
 
   /** Save the days (minutes only). `create` turns sharing on; without it nothing is kept once it's off. */
-  private saveTime(body: { days?: unknown; create?: unknown }): Response {
+  /** A device's days and plan. Weekly hours the planner changed since are kept, and answered for the device to take. */
+  private saveTime(body: { days?: unknown; plan?: unknown; create?: unknown }): Response {
     const days = validDays(body?.days);
-    if (!days) return fail(400, 'bad request');
-    const had = this.meta<{ key: string }>('time');
+    const sent = body?.plan === undefined ? undefined : validPlan(body.plan);
+    if (!days || (body.plan !== undefined && !sent)) return fail(400, 'bad request');
+    const had = this.meta<SharedTime>('time');
     if (!had && body.create !== true) return fail(404, 'not shared');
     const key = had?.key ?? randomSecret();
-    this.setMeta('time', { key, days, at: this.now() });
-    return json({ key });
+    const now = this.now();
+    // (A device whose clock runs ahead can't hold on to the hours for good.)
+    let plan = sent ? { ...sent, at: Math.min(sent.at, now) } : had?.plan;
+    if (sent && had?.plan && had.plan.at > sent.at) plan = { ...sent, minutes: had.plan.minutes, at: had.plan.at };
+    this.setMeta('time', { key, days, at: now, plan });
+    return json({ key, plan });
   }
 
-  private readTime(body: { key?: unknown }): Response {
-    const t = this.meta<{ key: string; days: Record<string, ChessDay>; at: number }>('time');
+  /** With `minutes`: the planner set the week's hours. */
+  private readTime(body: { key?: unknown; minutes?: unknown }): Response {
+    const t = this.meta<SharedTime>('time');
     if (!t || t.key !== body?.key) return fail(404, 'not found');
-    return json({ days: t.days, at: t.at });
+    if (body.minutes !== undefined) {
+      if (!weekMinutes(body.minutes)) return fail(400, 'bad request');
+      t.plan = { slots: [], ...t.plan, minutes: body.minutes, at: this.now() };
+      this.setMeta('time', t);
+    }
+    return json({ days: t.days, at: t.at, plan: t.plan });
   }
 }
 
@@ -505,12 +548,19 @@ export async function accountStopRule(ns: Namespace, ref: string): Promise<unkno
 }
 
 /**
- * GET /api/time: your chess minutes a day, for a planner of yours. The code you gave it (`<username>.<key>`) comes in
+ * GET /api/time: your chess minutes a day and your week's plan, for a planner of yours; POST `{minutes}` sets the week's
+ * hours, and nothing else can be changed with it. The code you gave it (`<username>.<key>`) comes in
  * the Authorization header, so it's in no address or log.
  */
 export async function handleTime(req: Request, ns: Namespace): Promise<Response> {
-  if (req.method !== 'GET') return fail(405, 'GET only');
+  if (req.method !== 'GET' && req.method !== 'POST') return fail(405, 'GET or POST only');
   const m = SESSION.exec(req.headers.get('authorization') ?? '');
   if (!m) return fail(404, 'not found');
-  return ns.get(ns.idFromName(m[1])).fetch(new Request('https://account/time-read', { method: 'POST', body: JSON.stringify({ key: m[2] }) }));
+  let minutes: unknown;
+  if (req.method === 'POST') {
+    const body = (await req.json().catch(() => null)) as { minutes?: unknown } | null;
+    if (!weekMinutes(body?.minutes)) return fail(400, 'bad request');
+    minutes = body.minutes;
+  }
+  return ns.get(ns.idFromName(m[1])).fetch(new Request('https://account/time-read', { method: 'POST', body: JSON.stringify({ key: m[2], minutes }) }));
 }

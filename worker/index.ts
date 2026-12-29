@@ -2,8 +2,8 @@
  * The Cloudflare Worker in front of the static site: /api/stop (the phone stop check,
  * src/worker/stop.ts), /api/push/… (the stop watcher that notifies you while you play,
  * src/worker/watch.ts — one Durable Object per phone), /api/account/… (Sign in with Lichess and
- * device sync, src/worker/account.ts — one Durable Object per account), /api/time (your chess minutes a day, for a
- * planner you gave the code to); everything else is the app's files.
+ * device sync, src/worker/account.ts — one Durable Object per account), /api/time (your chess minutes a day and
+ * week's plan, for a planner you gave the code to); everything else is the app's files.
  */
 import { handleStop } from '../src/worker/stop';
 import { handlePush, PUSH_PATH, StopWatch } from '../src/worker/watch';

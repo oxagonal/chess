@@ -104,9 +104,11 @@ reload the app; once it has updated, it syncs again with nothing lost (its own c
 
 **Settings → Accounts → Share your chess time** gives a code for a time planner (Bumbai). It reads `GET /api/time` with the
 code in the Authorization header and gets your minutes a day for the last five weeks, playing (your games' clocks, at
-every speed) and training (recorded or logged by hand), and when they were last sent. Nothing else: no games, names or
-notes. The days are sent after each sync that changed them (`src/services/timeShare.ts`, `src/lib/chessTime.ts`), so games
-played elsewhere count once Tabiya has downloaded them. *Stop sharing* deletes the days and the code. Nothing is kept
+every speed) and training (recorded or logged by hand), when they were last sent, and the week's plan: its hours and the
+set times. No games, names or notes. `POST /api/time` with `{minutes}` sets the week's hours (`weeklyMinutes`), the one thing
+the code can change: whichever side changed them last wins, and Tabiya takes the planner's at its next sync (within ten
+minutes, or as the app opens). The days and plan are sent after each sync that changed them (`src/services/timeShare.ts`, `src/lib/chessTime.ts`), so games
+played elsewhere count once Tabiya has downloaded them. *Stop sharing* deletes the days, the plan and the code. Nothing is kept
 unless you turn it on.
 
 ### Sync before accounts

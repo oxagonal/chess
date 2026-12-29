@@ -1,6 +1,6 @@
 import { db } from './db';
 import { keepFor, sharedRead } from './live';
-import { patchSettings } from '../lib/settingsMerge';
+import { FIELD_TIMES, patchSettings } from '../lib/settingsMerge';
 import { DEFAULT_STOP_RULE, type StopRule } from '../lib/stopRule';
 import { DEEPER } from '../lib/coverage';
 import type { Wish } from '../lib/slipPattern';
@@ -407,6 +407,15 @@ export async function updateSettings(patch: Partial<AppSettings>): Promise<void>
     // With when each setting changed: devices merge settings one by one (src/lib/settingsMerge.ts).
     await db.kv.put({ key: KEY, value: patchSettings(row?.value as Record<string, unknown> | undefined, row?.modifiedAt, patch, Date.now()) });
   });
+}
+
+/** When a setting was last changed, on any device; 0 for one never set. */
+export async function settingChangedAt(k: keyof AppSettings): Promise<number> {
+  const row = await db.kv.get(KEY);
+  const value = row?.value as Record<string, unknown> | undefined;
+  if (!value || !(k in value)) return 0;
+  const times = value[FIELD_TIMES] as Record<string, number> | undefined;
+  return times?.[k] ?? times?.['*'] ?? row?.modifiedAt ?? 0;
 }
 
 /** The YouTube API key saved by versions that searched YouTube themselves goes from this device: nothing uses it now. */

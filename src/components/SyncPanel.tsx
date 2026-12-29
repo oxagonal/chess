@@ -204,7 +204,7 @@ function ChessTime() {
       {error && <div className="note bad">{error}</div>}
       <p className="muted small">
         For a time planner like Bumbai: whoever has the code can read how many minutes a day you played and trained in the last five
-        weeks, and nothing else.
+        weeks and your week’s plan, and can change its weekly hours. Nothing else.
       </p>
     </div>
   );

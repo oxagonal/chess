@@ -10,7 +10,7 @@
  */
 import { SYNC_FORMAT, SYNC_TABLES, emptyDoc, type Row, type SyncDoc, type SyncTable } from '../lib/syncMerge';
 import { RemoteChangedError, decode, docGroups, encode, parseGroup, type Transport } from './syncFiles';
-import { chunkKey, type AccountManifest, type ChessDay, type Encoding } from '../worker/account';
+import { chunkKey, type AccountManifest, type ChessDay, type ChessPlan, type Encoding } from '../worker/account';
 
 const API = '/api/account';
 /** JSON characters per stored piece (each piece is compressed on its own: a few hundred KB). */
@@ -99,9 +99,12 @@ export function saveAccountStopRule(session: string, doc: unknown): Promise<{ ke
   return call(session, 'stop', { body: { doc } });
 }
 
-/** Save your chess minutes a day for a planner to read (`create`: start sharing); answers the key its code carries. */
-export function saveChessTime(session: string, days: Record<string, ChessDay>, create = false): Promise<{ key: string }> {
-  return call(session, 'time', { body: { days, ...(create ? { create } : {}) } });
+/**
+ * Save your chess minutes a day and week's plan for a planner to read (`create`: start sharing). Answers the key its code
+ * carries, and the plan as kept: with the planner's hours when those were changed later than yours.
+ */
+export function saveChessTime(session: string, days: Record<string, ChessDay>, plan?: ChessPlan, create = false): Promise<{ key: string; plan?: ChessPlan }> {
+  return call(session, 'time', { body: { days, plan, ...(create ? { create } : {}) } });
 }
 
 /** Stop sharing it: the copy and its key are gone, so a code given out stops working. */
