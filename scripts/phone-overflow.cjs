@@ -70,8 +70,9 @@ function measure() {
     const rc = el.getBoundingClientRect();
     if (!rc.width || !rc.height || el.closest('svg') || getComputedStyle(el).visibility === 'hidden') continue;
     const cs = getComputedStyle(el);
-    // A vertical scroll box that scrolls sideways too.
-    if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && !sidewaysOnPurpose(el) && el.scrollWidth > el.clientWidth + 2) {
+    // A vertical scroll box that scrolls sideways too. (Not by one pixel: an iPhone then drags all of it sideways, and it
+    // springs back.)
+    if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && !sidewaysOnPurpose(el) && el.scrollWidth > el.clientWidth) {
       out.push(`scrolls sideways: ${name(el)} ${el.clientWidth} < ${el.scrollWidth}`);
     }
     // Inside a box that scrolls sideways on purpose, or one that cuts it off (a line ending in …) and is itself

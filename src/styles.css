@@ -929,7 +929,8 @@ button.chip:hover:not(:disabled) { background: var(--gray-40); }
   .main:has(> .puzzles.phone) { padding-top: var(--sp-8); padding-bottom: calc(8px + var(--safe-bottom)); }
 }
 .puzzles.phone { height: calc(var(--dvh) - var(--safe-top) - 8px - 8px - var(--safe-bottom)); gap: 0 !important; }
-.puzzles.phone > .pz-live { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+/* (Up and down only: a pixel too wide, a touch edge past ⋯, and an iPhone dragged the whole puzzle sideways.) */
+.puzzles.phone > .pz-live { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; }
 .pz-live > .pz-session { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--sp-6) !important; }
 .pz-session > .puzzle-block-bar { flex: none; flex-wrap: nowrap; min-height: 32px; font-size: var(--fs-14); }
 .pz-session .puzzle-block-bar .badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
@@ -4511,6 +4512,8 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
   .qr-finish { margin-top: var(--sp-4); }
   .eg-jump { padding-block: var(--sp-8); }
   .whys-steps > button { --reach-x: 3px; }
+  /* (44 px wide as drawn, at the screen's edge.) */
+  .fb-more { --reach-x: 0px; }
   a.struct-game { --reach-y: 3px; }
   .struct-game-row { row-gap: 0; }
   .struct-game-row > .struct-play { padding-block: 8px; }
