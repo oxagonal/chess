@@ -2,7 +2,7 @@
  * The small board over a move written in a note, while you point at it (NoteText) or write around it (NoteInput): where
  * the page's own board can't show it (lib/boardPeek).
  */
-import type { Color } from '../lib/chess';
+import { PASS, type Color } from '../lib/chess';
 import type { NoteLineView, NoteMove } from '../lib/noteMoves';
 import { MiniBoard } from './MiniBoard';
 
@@ -10,7 +10,8 @@ const PREVIEW = 180;
 
 /** Whose plan a move for later is: the side to move where it started (the other side passed). */
 const laterSide = (m: NoteMove) => (m.from.turn === 'white' ? 'White' : 'Black');
-export const laterWords = (m: NoteMove) => `${laterSide(m)}'s ${m.line.join(' ')}, later (a plan)`;
+/** ("Bd2 -- Bc3", the other side passing in between, is "Bd2, then Bc3".) */
+export const laterWords = (m: NoteMove) => `${laterSide(m)}'s ${m.line.join(' ').replaceAll(` ${PASS} `, ', then ')}, later (a plan)`;
 
 /**
  * Where the small board goes for a move on the page: under it, or over it when there's no room (or a phone's keyboard)
@@ -36,7 +37,7 @@ export function NotePreview({ m, view, orientation }: { m: NoteMove; /** Its who
         <>
           <MiniBoard pos={view.positions[view.at]} orientation={orientation} lastMove={view.ucis[view.at - 1]} size={PREVIEW} />
           <div className="note-preview-line small" style={{ width: PREVIEW }}>
-            {view.sans.map((san, k) => (
+            {view.sans.map((san, k) => m.later && san === PASS ? null : (
               <span key={k} className={k === view.at - 1 ? 'on' : k >= view.at ? 'later' : ''}>
                 {san}{' '}
               </span>

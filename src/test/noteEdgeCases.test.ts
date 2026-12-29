@@ -52,6 +52,29 @@ describe('which line a numbered move goes on from', () => {
   });
 });
 
+describe('one side’s list of moves in a plan', () => {
+  /** Each move with what's on the board when it's shown: the note's move played (or not), then its line, -- a side passing. */
+  const shownAfter = (moves: string, note: string) => {
+    const ctx = after(moves.split(' '));
+    return noteSegments(note, ctx).filter((s) => s.move).map(({ move: m }) => `${(m!.after?.from ?? m!.from) === ctx.bases[0] ? 'after it' : 'before it'}: ${[...(m!.after ? [...m!.after.line, '--'] : []), ...m!.line].join(' ')}`);
+  };
+  const benko = 'd4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6 Bxa6 Nc3 d6 e4 Bxf1 Kxf1 g6 g3 Bg7 Kg2 O-O Nf3 Nbd7 a4 Qb6 Qc2 Rfb8 Nb5 Ne8 Rb1';
+
+  it('is played after the note’s move, each pair in its order', () => {
+    expect(shownAfter(benko, '15.Ra3 is fine too.\nWhite also takes the file, to follow up with either Bd2/Bc3 or b3/Bb2.')).toEqual(['before it: Ra3', 'after it: -- Bd2', 'after it: -- Bd2 -- Bc3', 'after it: -- b3', 'after it: -- b3 -- Bb2']);
+    // The same without "either", and with words between.
+    expect(shownAfter(benko, 'The plan is Bd2 and Bc3, or b3 followed by Bb2.')).toEqual(['after it: -- Bd2', 'after it: -- Bd2 -- Bc3', 'after it: -- b3', 'after it: -- b3 -- Bb2']);
+  });
+
+  it('is instead of the note’s move when the sentence says so', () => {
+    expect(shownAfter(benko, 'White should also have a look at Bd2. Also possible is b3.')).toEqual(['before it: Bd2', 'before it: b3']);
+  });
+
+  it('takes a move from the same place when it can be played there', () => {
+    expect(shownAfter('e4 e5 Nf3 Nc6 Bc4', 'White wants to play d3 and c3, then d4.')).toEqual(['after it: -- d3', 'after it: -- c3', 'after it: -- c3 -- d4']);
+  });
+});
+
 describe('a square or a pawn’s move', () => {
   it('leaves nearly every square in the answer key as a word, and finds most of the moves', () => {
     const right = { square: 0, move: 0 };

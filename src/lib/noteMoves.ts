@@ -28,6 +28,10 @@
  * number that leaves out the other side's move, "White gets to play 2.e4" after 1.d4): a later move, shown on the position after the note's move as if the other side passed, and never played on the
  * page's board. Without a word to tell, a bare White move is a plan for later and a "...Black" move is instead.
  *
+ * A plan's moves are one side's: "follow up with either Bd2/Bc3 or b3/Bb2" is Bd2 or b3 after the note's move, and
+ * Bc3 after Bd2 (it can't be played before), the other side passing in between. "or" is instead of the last one,
+ * "then" and "followed by" after it.
+ *
  * A move made already, named again with no number ("the point of f3"), is where it was played.
  *
  * How well it reads is measured on a free book, and against every case it once got wrong, by
@@ -187,6 +191,11 @@ const posOf = (l: Line) => l.positions[l.positions.length - 1];
 /** The line up to its first `k` moves. */
 const upTo = (l: Line, k: number): Line => ({ from: l.from, line: l.line.slice(0, k), positions: l.positions.slice(0, k + 1), startPly: l.startPly, ...(l.later ? { later: true, after: l.after } : {}), ...(l.idea !== undefined && k > l.idea ? { idea: l.idea } : {}), ...(l.aside !== undefined && k > l.aside ? { aside: l.aside } : {}) });
 
+/** The same side's next move after the last one of a plan ("Bd2/Bc3"): the other side passes again. Not when it's in check. */
+function planOn(l: Line): Line | undefined {
+  const p = passed(posOf(l));
+  return p && { ...l, line: [...l.line, PASS], positions: [...l.positions, p] };
+}
 /** A plan for later, from the end of `l`: the side to move there passes (so it's a ply on). Not when it's in check. */
 function planFrom(l: Line): Line | undefined {
   const p = passed(posOf(l));
@@ -194,7 +203,17 @@ function planFrom(l: Line): Line | undefined {
 }
 /** Words before a move that make it a plan for later, or another try instead of the note's move. */
 const LATER = /\b(eventual(ly)?|later|plans?|planning|aims?|aiming|prepar\w*|support\w*|ideas?|follow\w*|intend\w*|next|soon|threat\w*|will|wants?|waits?|waiting|hop(e|es|ing)|going)\b/i;
-const INSTEAD = /\b(better|best|instead|rather|should|could|alternative\w*|preferable|compared|than|possible|also|miss(ed)?|overlook\w*|forgot|didn['’]t|considered)\b/i;
+const INSTEAD = /\b(better|best|instead|rather|alternative\w*|preferable|compared|than|possible|miss(ed)?|overlook\w*|forgot|didn['’]t|considered)\b/i;
+/** Words that do too, unless a plan comes after them ("White also takes the file, to follow up with Bd2"). */
+const INSTEAD_IF_LAST = /\b(?:should|could|also)\b/gi;
+const meansInstead = (words: string) => {
+  const last = [...words.matchAll(INSTEAD_IF_LAST)].pop();
+  return INSTEAD.test(words) || (!!last && !LATER.test(words.slice(last.index)));
+};
+/** Only words like these between two moves of a plan: the same side's next one ("Bd2 and Bc3", "b3, followed by Bb2"). */
+const LISTED = /^(?:\s*(?:and|or|&|then|later|next|finally|eventually|perhaps|maybe|even|followed|by))*$/i;
+/** Of those, the ones that say it comes after the move before it. */
+const AFTER_IT = /\b(?:then|later|next|finally|eventually|followed)\b/i;
 /** Words that make a bare move the other side's answer now, convention or not ("the reply Nf6", "forced: Kh8"). */
 const REPLY = /\b(repl(y|ies|ied)|answer\w*|respon\w*|defen\w*|forced|meets?|met)\b/i;
 /** Who the sentence says is moving ("Black can play c5"): right about nine times in ten, with these words after it. */
@@ -401,6 +420,8 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
       if (inRun) again = undefined;
       pending = undefined;
       const san = san0(tok.move);
+      const between = words;
+      const slash = parts[i - 1] === '/';
       if (/^(?:\s*(?:and|or|&|then))*$/i.test(words)) words = wordsBefore;
       // A move number must match where the line is (when it's known), else at least whose move it is; "...c5" is Black's.
       const fits = (l: Line) =>
@@ -451,10 +472,24 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
       // (Unless they can't make it: "Black has a pawn on f5, so f3 comes first" is White's.)
       const can = (c: 'white' | 'black') => [...ctx.bases, ...(cont ? [posOf(cont)] : [])].some((p) => (p.turn === c ? play(p, san) : passed(p) && play(passed(p)!, san)));
       const mover = named && !number && !inRun && !can(named) && can(named === 'white' ? 'black' : 'white') ? (named === 'white' ? 'black' : 'white') : named;
-      // "the threat of Bf2+ or Nf2": the list's next plan is from the same place.
-      if (!number && !inRun && cont?.later && cont.line.length === 1 && words === wordsBefore && play(cont.from, san)) {
-        start = upTo(cont, 0);
-        later = true;
+      // A list of one side's moves ("the threat of Bf2+ or Nf2", "either Bd2/Bc3 or b3/Bb2"): the next is from the same
+      // place, or after the one before it when it can't be played there (Bc3 only once the bishop is on d2).
+      const byOne = !!cont?.later && cont.line.every((m, k) => k % 2 === 0 || m === PASS);
+      const oneSide = !number && !inRun && !!cont?.line.length && LISTED.test(between) && (!tok.side || posOf(cont).turn !== tok.side);
+      // (Of the side the sentence is about, White's when nothing says so: not "Bxc6 and dxc6".)
+      const theirs = oneSide && posOf(cont!).turn !== (tok.side ?? mover ?? 'white');
+      if (oneSide && cont && (byOne || slash || (theirs && AFTER_IT.test(between)))) {
+        const next = byOne ? planOn(cont) : planFrom(cont);
+        // ("d6, and Bg4 or Bf5": Bf5 instead of Bg4, after d6.)
+        const other = slash || /\bor\b/i.test(between) ? upTo(cont, cont.line.length - 1) : undefined;
+        const places = [...(byOne ? [upTo(cont, 0)] : []), other];
+        // ("either Be2/Nf3 or Bc4/Ne2": two pairs, the second move of each after the first.)
+        const goesOn = AFTER_IT.test(between) || (slash && /\beither\b/i.test(words));
+        // (The note's own move named again isn't one more of the plan.)
+        const own = !goesOn && !slash && ctx.bases[1] && play(ctx.bases[1], san);
+        const named = !!own && keyOf(own.pos) === keyOf(ctx.bases[0]);
+        start = (goesOn ? [next, ...places] : named ? places : [...places, next]).find((l) => l && !!play(posOf(l), san));
+        later = !!start?.later;
       }
       const side = tok.side ?? (!number && !inRun && !REPLY.test(words) ? (mover ?? 'white') : undefined);
       const after = ctx.bases[0];
@@ -468,7 +503,9 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
         const plan = [...(ahead ? [ahead] : []), ...(after.turn !== side ? [lineFrom(after, ctx.basePlies?.[0])] : [])]
           .map(planFrom)
           .find((l) => l && play(l.from, san));
-        const laterFirst = INSTEAD.test(words) ? false : LATER.test(words) ? true : !tok.side;
+        // (A plan's sentence goes on: "plans like ...b6, or even a timely ...e5".)
+        const goingOn = fresh && !!cont?.later && cont.from.turn === side;
+        const laterFirst = meansInstead(words) ? false : LATER.test(words) || goingOn ? true : !tok.side;
         const pick = laterFirst ? (plan ? 'plan' : instead ? 'instead' : undefined) : instead ? 'instead' : plan ? 'plan' : undefined;
         if (pick === 'plan') {
           start = plan;
@@ -502,6 +539,14 @@ export function noteSegments(note: string, ctx: NoteContext): NoteSegment[] {
           later = true;
           break;
         }
+      // "g3 and Bg2", with White to move: Bg2 after g3, when nothing else fits.
+      if (!start && theirs && !cont!.later) {
+        const next = planFrom(cont!);
+        if (next && play(posOf(next), san)) {
+          start = next;
+          later = true;
+        }
+      }
       if (!start && !number && !inRun) {
         // A move made already, named again ("the point of f3", after it): where it was played.
         start = made(san, tok.side);

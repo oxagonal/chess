@@ -267,7 +267,7 @@ python3 -m venv <scratch>/venv && <scratch>/venv/bin/pip install chess
   `train` learns from it, `check` and the app's tests (`src/test/noteEdgeCases.test.ts`) hold it. `labels.json` is the
   answer key: 527 squares and pawn moves of the Wikibook, picked at random and labeled by hand, never trained on.
 - **Where it stands** (`check`, 2,773 notes): 91% of numbered moves are links, none to another move number; the rest
-  mostly need moves the note leaves out. In the answer key, 382 of 400 squares stay words (96%) and 125 of 127 pawn
+  mostly need moves the note leaves out. 84% of the other moves are links too. In the answer key, 382 of 400 squares stay words (96%) and 125 of 127 pawn
   moves are links (98%).
 
 ### Moves without their letters (`src/lib/pasteRows.ts`, `src/lib/bareMoves.ts`)

@@ -126,6 +126,30 @@
       "moves": "d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 cxd4 exd4 Nh5 Be3",
       "note": "White kicks the knight with g4 later. The other one comes to f6 or e7.A game from last year: 7...e5 8.dxe5 Nxe5 with an open file 9.Ngf3 Nxf3+, and Black was fine.",
       "reads": "White kicks the knight with [g4~] later. The other one comes to f6 or e7. A game from last year: [7...e5] [8.dxe5] [Nxe5] with an open file [9.Ngf3] [Nxf3+], and Black was fine."
+    },
+    {
+      "about": "A plan's moves in pairs, after the note's own move: Bc3 comes after Bd2 (and isn't Black's bishop), and \"also\" doesn't mean instead (reported 29 Dec 2026)",
+      "moves": "d4 Nf6 c4 c5 d5 b5 cxb5 a6 bxa6 Bxa6 Nc3 d6 e4 Bxf1 Kxf1 g6 g3 Bg7 Kg2 O-O Nf3 Nbd7 a4 Qb6 Qc2 Rfb8 Nb5 Ne8 Rb1",
+      "note": "The other rook move, 15.Ra3, is fine too.\n\nWhite also takes the open file here, and can follow up with either Bd2/Bc3 or b3/Bb2.",
+      "reads": "The other rook move, [15.Ra3], is fine too.\n\nWhite also takes the open file here, and can follow up with either [Bd2~]/[Bc3~] or [b3~]/[Bb2~]."
+    },
+    {
+      "about": "One side's list, where a move is only possible after the one before it",
+      "moves": "e4 g6 d4 Bg7 Nc3 d6",
+      "note": "White prepares Be3, Qd2 and O-O-O. A slower way is g3, then Bg2.",
+      "reads": "White prepares [Be3], [Qd2~] and [O-O-O~]. A slower way is [g3], then [Bg2~]."
+    },
+    {
+      "about": "\"or\" is instead of the last move of a plan, and the plan goes on to the end of its sentence",
+      "moves": "e4 h6",
+      "note": "Black often follows with d6, and Bg4 or Bf5, or even an early ...a6.",
+      "reads": "Black often follows with [d6~], and [Bg4~] or [Bf5~], or even an early [...a6~]."
+    },
+    {
+      "about": "Moves taken in turn, not one side's list",
+      "moves": "e4 e5 Nf3 Nc6 Bb5 a6",
+      "note": "After Bxc6 and dxc6 White has the better pawns.",
+      "reads": "After [Bxc6] and [dxc6] White has the better pawns."
     }
   ]
 }

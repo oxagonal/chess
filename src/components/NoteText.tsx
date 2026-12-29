@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } 
 import { createPortal } from 'react-dom';
 import { boardInView, type Peek } from '../lib/boardPeek';
 import type { Position } from 'chessops/chess';
-import type { Color } from '../lib/chess';
+import { PASS, type Color } from '../lib/chess';
 import { keysTo, lineMoveContext, noteLineView, noteSegments, type NoteContext, type NoteLineView, type NoteMove } from '../lib/noteMoves';
 import { NoteInput } from './NoteInput';
 import { noteLineProps, type NoteLineAsk } from './NoteLineMenu';
@@ -30,7 +30,8 @@ export function NoteText({
   /** Right-clicked (held, on a touch screen): the line up to that move, to add (the builder). */
   onLine?: (ask: NoteLineAsk) => void;
 }) {
-  const segs = useMemo(() => noteSegments(text, ctx), [text, ctx]);
+  // (Copied text can have a space in front of a paragraph.)
+  const segs = useMemo(() => noteSegments(text.replace(/^[ \t]+/gm, ''), ctx), [text, ctx]);
   // Pointed at: the move's position, on the page's board (`board`) or a small one. Kept on (a tap, or a click where the
   // page doesn't go there itself): its whole line, stepped through with ← →, Esc goes back.
   const [preview, setPreview] = useState<{ m: NoteMove; board?: Element; x: number; y: number; pinned?: boolean; view?: NoteLineView }>();
@@ -60,7 +61,10 @@ export function NoteText({
       const step = (d: number | 'start' | 'end') =>
         setPreview((p) => {
           if (!p?.view) return p;
-          const at = d === 'start' ? 0 : d === 'end' ? p.view.sans.length : Math.max(0, Math.min(p.view.sans.length, p.view.at + d));
+          const { sans } = p.view;
+          let at = d === 'start' ? 0 : d === 'end' ? sans.length : Math.max(0, Math.min(sans.length, p.view.at + d));
+          // (In a plan the other side's pass between two moves shows nothing: on to the next one.)
+          if (p.m.later && typeof d === 'number') while (at > 0 && at < sans.length && sans[at - 1] === PASS) at += d;
           return { ...p, view: { ...p.view, at } };
         });
       if (e.key === 'ArrowLeft') step(-1);

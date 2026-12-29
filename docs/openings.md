@@ -253,7 +253,9 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   word to tell for a White move: shown on the position after the note's move as if the other side passed, said
   "White's c5, later (a plan)", and never played on the board) or instead of the note's move ("better", "instead",
   "compared"…, and with no word to tell for a "...Black" move). After "the reply", "forced", "answers"…, a bare move
-  is the side to move's, as is one only it can make. Brackets after a move are a
+  is the side to move's, as is one only it can make. A plan's list is one side's moves: "follow up with either Bd2/Bc3 or
+  b3/Bb2" is Bd2 or b3 after the note's move, and Bc3 after Bd2 (it can't be played before), the other side passing in
+  between. Brackets after a move are a
   variation instead of it, nested as deep as you like, and the line goes on after them; brackets around words
   stay words; a comma ends a run (a list of separate ideas) and a new line starts over. Point at a move and
   the page's own board shows its position, darkened, with its own arrows put away, until you point elsewhere
