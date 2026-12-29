@@ -1,7 +1,7 @@
 import { isValidElement, useEffect, useRef, type ReactNode } from 'react';
 import { moveNumberPrefix } from '../lib/chess';
 import type { RepGraph } from '../lib/graph';
-import { revealInBox } from './MoveList';
+import { beforePaint, revealInBox } from './MoveList';
 import type { RepMove } from '../lib/types';
 import { glyphClass, glyphName, moveGlyph, sanWithGlyphs } from '../lib/annotations';
 import { San } from './PieceIcon';
@@ -57,7 +57,7 @@ export function InlineMoves({
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    revealInBox(box.current?.querySelector('.iv-move.current'));
+    return beforePaint(() => revealInBox(box.current?.querySelector('.iv-move.current')));
   }, [current, line.length]);
 
   if (!line.length && !graph.childrenOf(graph.root).length) return <div className="inline-moves muted">Starting position</div>;

@@ -480,7 +480,7 @@ function MapView({
   };
   const toGaps = () => {
     todo.show('gaps');
-    setTimeout(() => document.getElementById('map-gaps')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+    requestAnimationFrame(() => document.getElementById('map-gaps')?.scrollIntoView({ block: 'start' }));
   };
 
   const chapterList = (plain: boolean) => <ChapterList data={data} plain={plain} train={train} prepGames={prepGames} rows={rows} />;
@@ -668,7 +668,7 @@ function AllView({
   };
   const toGaps = (color: Color) => {
     todo.show('gaps');
-    setTimeout(() => document.getElementById(`map-gaps-${color}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+    requestAnimationFrame(() => document.getElementById(`map-gaps-${color}`)?.scrollIntoView({ block: 'start' }));
   };
   const both = parts.length > 1;
   const chapterLists = (plain: boolean) =>

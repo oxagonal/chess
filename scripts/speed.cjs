@@ -9,9 +9,9 @@
  *   node scripts/speed.cjs rest   --json <file> [--part 1/3] [--out <file>]               (what clicks couldn't press, from a fresh profile)
  *   node scripts/speed.cjs again  --json <file> [--over 100] [--done] [--runs 20] [--why]   (the ones slow to answer, many times; --done: also those slow to finish, hundreds; --why: what changed when)
  *
- * Two times each, in ms from the press: `answers`, to the first frame painted after it (the browser's own Event
- * Timing: what INP measures), and `done`, to the last change of the page it brings (then 250 ms of quiet; clocks and
- * the engine's lines aside). A button that shows up on many screens is pressed once. Views come from the phone and
+ * Three times each, in ms from the press: `answers`, to the first frame painted after it (the browser's own Event
+ * Timing: what INP measures), `shown`, until nine tenths of the new elements it brings are on the page, and `done`, to
+ * the last change of the page it brings (then 250 ms of quiet; clocks and the engine's lines aside). A button that shows up on many screens is pressed once. Views come from the phone and
  * one-green checks. Pressing everything changes the data, so each run starts from a copy of the seeded profile.
  */
 const { chromium, devices } = require('playwright');
@@ -38,9 +38,10 @@ const slowOf = (xs) => [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) 
 /** In the page: times a press or a change of page. */
 function watch() {
   const S = (window.__speed = { t: 0, first: 0, last: 0, lastEl: '', ev: [], long: 0, trail: [] });
+  // (Not what's drawn out of sight either, behind the copy of a page you go back to: components/usePageTurn.)
   // Things that change by themselves: clocks, the engine's lines, bars that fill, pieces on their way (and, below, the
   // panes' own scrollbars and focus).
-  const own = '.engine, .engine-lines, .sf-lines, [class*=clock], [class*=timer], .answer-clock, .eval-bar, .evalbar, .ph-lines, .studio-engine, cg-container, .progress, [role=timer], [class*=thinking], .confetti, canvas, [data-engine]';
+  const own = '.engine, .engine-lines, .sf-lines, [class*=clock], [class*=timer], .answer-clock, .eval-bar, .evalbar, .ph-lines, .studio-engine, cg-container, .progress, [role=timer], [class*=thinking], .confetti, canvas, [data-engine], [data-turn]';
   new MutationObserver((list) => {
     const now = performance.now();
     const m = list.find((x) => { const el = x.target.nodeType === 1 ? x.target : x.target.parentElement; return el && document.body?.contains(el) && !el.closest(own) && !el.matches('.dv-scrollable, .dv-groupview'); });
@@ -48,12 +49,21 @@ function watch() {
     if (!S.first) { S.first = -1; requestAnimationFrame(() => setTimeout(() => (S.first = performance.now()))); }
     S.last = now;
     const el = m.target.nodeType === 1 ? m.target : m.target.parentElement;
-    S.trail.push([Math.round(now - S.t), 0, list.length]);
+    let more = 0;
+    for (const x of list) for (const n of x.addedNodes) if (n.nodeType === 1 && n.isConnected && !n.closest(own)) more += 1 + n.getElementsByTagName('*').length;
+    S.trail.push([Math.round(now - S.t), 0, list.length, more]);
     S.lastEl = `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(' ').slice(0, 2).join('.')}`;
     S.trail[S.trail.length - 1][1] = S.lastEl;
   }).observe(document, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class', 'hidden', 'open', 'aria-selected', 'aria-expanded', 'aria-pressed', 'aria-checked'] });
+  // When most of what it brings is there: nine tenths of the new elements (or the last change, when it brings none).
+  S.shown = () => {
+    const all = S.trail.reduce((n, x) => n + x[3], 0);
+    let n = 0;
+    for (const x of S.trail) if ((n += x[3]) >= all * 0.9 && (all || x === S.trail[S.trail.length - 1])) return x[0];
+    return 0;
+  };
   try {
-    new PerformanceObserver((l) => l.getEntries().forEach((e) => S.ev.push([e.name, e.startTime, e.duration, e.processingEnd - e.startTime]))).observe({ type: 'event', durationThreshold: 16, buffered: true });
+    new PerformanceObserver((l) => l.getEntries().forEach((e) => S.ev.push([e.name, e.startTime, e.duration, e.processingEnd - e.startTime, e.processingEnd - e.processingStart]))).observe({ type: 'event', durationThreshold: 16, buffered: true });
     new PerformanceObserver((l) => l.getEntries().forEach((e) => e.startTime + e.duration > S.t && (S.long += e.duration))).observe({ type: 'longtask' });
   } catch {}
   window.addEventListener('pointerdown', (e) => { S.downAt = e.timeStamp; }, true);
@@ -141,7 +151,7 @@ async function openView(page, v, timed) {
       await settle(page, 150, 2500);
       await page.evaluate((h) => { const S = window.__speed; S.arm(); S.t = performance.now(); location.hash = '#/' + h; }, st.go);
       await settle(page);
-      if (last && timed) t = await page.evaluate(() => { const S = window.__speed; return { answers: S.first - S.t, done: S.last - S.t, last: S.lastEl, long: S.long }; });
+      if (last && timed) t = await page.evaluate(() => { const S = window.__speed; return { answers: S.first - S.t, shown: S.shown(), done: S.last - S.t, last: S.lastEl, long: S.long, trail: S.trail }; });
     }
     // (A page that crashed is quick too.)
     if (await page.getByText('This page hit an error').count()) throw new Error('the page hit an error');
@@ -179,8 +189,45 @@ async function press(page, size, sig) {
   return page.evaluate(() => {
     const S = window.__speed;
     const evs = S.ev.filter((e) => ['pointerdown', 'pointerup', 'click', 'mousedown', 'mouseup', 'touchstart', 'touchend'].includes(e[0]));
-    return { answers: Math.max(0, ...evs.map((e) => e[2])), work: Math.round(Math.max(0, ...evs.map((e) => e[3]))), done: S.t && S.last > S.t ? S.last - S.t : 0, last: S.lastEl, long: S.long, trail: S.trail };
+    return { answers: Math.max(0, ...evs.map((e) => e[2])), work: Math.round(Math.max(0, ...evs.map((e) => e[3]))), own: Math.round(evs.reduce((n, e) => n + e[4], 0)), shown: S.shown(), done: S.t && S.last > S.t ? S.last - S.t : 0, last: S.lastEl, long: S.long, trail: S.trail };
   }).catch(() => ({ left: true }));
+}
+
+/**
+ * Where a press's time goes, from the browser's own trace, in ms up to the first frame after it: `script` (the app's own
+ * code), `style` (matching the stylesheet's rules), `layout`, `paint`, `gc`; and `wait`, before the press reached the page.
+ */
+async function traced(page, run) {
+  const cdp = await page.context().newCDPSession(page);
+  const evs = [];
+  cdp.on('Tracing.dataCollected', (d) => evs.push(...d.value));
+  await cdp.send('Tracing.start', { transferMode: 'ReportEvents', categories: 'devtools.timeline,v8' });
+  const r = await run();
+  const over = new Promise((ok) => cdp.once('Tracing.tracingComplete', ok));
+  await cdp.send('Tracing.end');
+  await over;
+  await cdp.detach();
+  if (opt('raw')) fs.writeFileSync(path.join(opt('raw'), `${Date.now()}.json`), JSON.stringify({ r, evs }));
+  const click = evs.filter((e) => e.name === 'EventDispatch' && e.args?.data?.type === 'click').sort((a, b) => b.dur - a.dur)[0];
+  if (!click) return r;
+  const mine = evs.filter((e) => e.pid === click.pid && e.tid === click.tid && e.ph === 'X' && e.dur >= 0 && e.ts >= click.ts).sort((a, b) => a.ts - b.ts || b.dur - a.dur);
+  const end = mine.find((e) => e.name === 'Commit' && e.ts > click.ts + click.dur);
+  const to = end ? end.ts + end.dur : click.ts + click.dur;
+  const KIND = { UpdateLayoutTree: 'style', RecalcStyle: 'style', Layout: 'layout', PrePaint: 'paint', Paint: 'paint', Layerize: 'paint', Commit: 'paint', UpdateLayer: 'paint', MinorGC: 'gc', MajorGC: 'gc', 'V8.GCScavenger': 'gc', EventDispatch: 'script', FunctionCall: 'script', FireAnimationFrame: 'script', TimerFire: 'script', RunMicrotasks: 'script', 'v8.callFunction': 'script' };
+  // (Each one's own time: what's inside it is counted as itself.)
+  const own = { script: 0, style: 0, layout: 0, paint: 0, gc: 0 };
+  const open = [];
+  const styled = [];
+  for (const e of mine) {
+    if (e.ts >= to || !KIND[e.name]) continue;
+    while (open.length && open[open.length - 1].till <= e.ts) open.pop();
+    own[KIND[e.name]] += e.dur;
+    if (open.length) own[open[open.length - 1].kind] -= e.dur;
+    open.push({ till: e.ts + e.dur, kind: KIND[e.name] });
+    if (e.name === 'UpdateLayoutTree') styled.push(e.args?.elementCount);
+  }
+  for (const k of Object.keys(own)) own[k] = Math.round(own[k] / 100) / 10;
+  return { ...r, parts: { frame: Math.round((to - click.ts) / 100) / 10, ...own, restyled: styled } };
 }
 
 /** (Pressed last: what they take away the other views need.) */
@@ -216,12 +263,13 @@ const LAST = /delete|remove|reset|erase|clear|sign out|drop|start over|disconnec
         on = v.name;
         const ts = [];
         for (let i = 0; i < runs; i++) { try { ts.push(await openView(page, v, true)); } catch (e) { console.log(`${size} · ${v.name}: NOT OPENED: ${e.message.split('\n')[0]}`); break; } }
-        if (ts.length) out.push({ size, view: v.name, answers: mid(ts.map((t) => t.answers)), done: mid(ts.map((t) => t.done)), long: mid(ts.map((t) => t.long)), last: ts[0].last, slow: slowOf(ts.map((t) => t.done)) });
+        if (ts.length) out.push({ size, view: v.name, answers: mid(ts.map((t) => t.answers)), shown: mid(ts.map((t) => t.shown)), trail: ts[ts.length - 1].trail, done: mid(ts.map((t) => t.done)), long: mid(ts.map((t) => t.long)), last: ts[0].last, slow: slowOf(ts.map((t) => t.done)) });
       }
       await stop();
     }));
     out.sort((a, b) => b.answers - a.answers);
-    for (const r of out) console.log(`${r.answers.toFixed(0).padStart(5)} ${r.done.toFixed(0).padStart(5)}  ${r.size} · ${r.view}  (${r.last})`);
+    console.log('answers shown done');
+    for (const r of out) console.log(`${r.answers.toFixed(0).padStart(5)} ${r.shown.toFixed(0).padStart(5)} ${r.done.toFixed(0).padStart(5)}  ${r.size} · ${r.view}  (${r.last})${args.includes('--why') ? why(r.trail) : ''}`);
   }
   if (cmd === 'clicks') {
     await Promise.all(sizes.map(async (size) => {
@@ -290,8 +338,8 @@ const LAST = /delete|remove|reset|erase|clear|sign out|drop|start over|disconnec
         on = `${r.view}: ${r.text}`;
         const ts = [];
         let no = '';
-        for (let i = 0; i < runs; i++) { try { await asAtStart(page, kept); await openView(page, all.get(r.view)); const t = await press(page, size, r.sig); if (t.answers !== undefined) ts.push(t); else no = t.covered ? `covered by ${t.covered}` : Object.keys(t).join(); } catch (e) { no = e.message.split('\n')[0]; } if (i > 2 && !ts.length) break; }
-        if (ts.length) out.push({ ...r, answers: mid(ts.map((t) => t.answers)), done: mid(ts.map((t) => t.done)), work: mid(ts.map((t) => t.work)), n: ts.length, trail: ts[0].trail });
+        for (let i = 0; i < runs; i++) { try { await asAtStart(page, kept); await openView(page, all.get(r.view)); const go = () => press(page, size, r.sig); const t = args.includes('--parts') ? await traced(page, go) : await go(); if (t.answers !== undefined) ts.push(t); else no = t.covered ? `covered by ${t.covered}` : Object.keys(t).join(); } catch (e) { no = e.message.split('\n')[0]; } if (i > 2 && !ts.length) break; }
+        if (ts.length) out.push({ ...r, answers: mid(ts.map((t) => t.answers)), shown: mid(ts.map((t) => t.shown)), done: mid(ts.map((t) => t.done)), work: mid(ts.map((t) => t.work)), own: mid(ts.map((t) => t.own)), n: ts.length, trail: ts[0].trail, parts: ts[0].parts && Object.fromEntries(Object.keys(ts[0].parts).map((k) => [k, k === 'restyled' ? ts[0].parts[k] : mid(ts.filter((t) => t.parts).map((t) => t.parts[k]))])) });
         if (ts.length && no) console.log(`${size} · ${r.view} · ${r.text}: pressed ${ts.length} of ${runs} times (${no})`);
         if (!ts.length) console.log(`${size} · ${r.view} · ${r.text}: not pressed again (${no})`);
       }
@@ -305,13 +353,13 @@ const LAST = /delete|remove|reset|erase|clear|sign out|drop|start over|disconnec
 function report(out) {
   const done = out.filter((r) => r.answers !== undefined);
   console.log(`\n${done.length} pressed; ${out.length - done.length} not (gone, covered or left the page)`);
-  console.log(`answers over ${over} ms: ${done.filter((r) => r.answers > over).length} · done over ${over} ms: ${done.filter((r) => r.done > over).length}\n answers  done  work`);
-  for (const r of done.filter((r) => r.answers > over || r.done > over).sort((a, b) => b.answers - a.answers || b.done - a.done)) console.log(`${String(Math.round(r.answers)).padStart(6)} ${String(Math.round(r.done)).padStart(6)} ${String(r.work ?? '').padStart(5)}  ${r.size} · ${r.view} · “${r.text}”${r.n ? ` ×${r.n}` : ''}  (${r.last})${args.includes('--why') ? why(r.trail) : ''}`);
+  console.log(`answers over ${over} ms: ${done.filter((r) => r.answers > over).length} · done over ${over} ms: ${done.filter((r) => r.done > over).length}\n answers shown  done  work`);
+  for (const r of done.filter((r) => r.answers > over || r.done > over).sort((a, b) => b.answers - a.answers || b.done - a.done)) console.log(`${String(Math.round(r.answers)).padStart(6)} ${String(Math.round(r.shown ?? 0)).padStart(5)} ${String(Math.round(r.done)).padStart(5)} ${String(r.work ?? '').padStart(5)}  ${r.size} · ${r.view} · “${r.text}”${r.n ? ` ×${r.n}` : ''}  (${r.last})${args.includes('--why') ? why(r.trail) : ''}`);
 }
 
 /** What changed on the page after a press, when: "12 div.panel ×40", a line per 25 ms (for finding what a slow one waits for). */
 function why(trail = []) {
   const by = new Map();
-  for (const [t, el, n] of trail) { const k = `${Math.floor(t / 25) * 25} ${el}`; by.set(k, (by.get(k) ?? 0) + n); }
-  return [...by].map(([k, n]) => `\n          ${k} ×${n}`).join('');
+  for (const [t, el, n, more] of trail) { const k = `${Math.floor(t / 25) * 25} ${el}`; const [a, b] = by.get(k) ?? [0, 0]; by.set(k, [a + n, b + (more ?? 0)]); }
+  return [...by].map(([k, [n, more]]) => `\n          ${k} ×${n}${more ? ` +${more}` : ''}`).join('');
 }

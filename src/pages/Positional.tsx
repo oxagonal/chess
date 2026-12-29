@@ -22,7 +22,7 @@ import type { StoredGame } from '../lib/types';
 import { Empty, fmtDate, PageHeader } from '../components/ui';
 import { href } from '../router';
 import { PositionVideos } from '../components/PositionVideos';
-import { playThrough, StructureSearch, useStrongGames } from '../components/StructureSearch';
+import { playThrough, strongGamesAhead, StructureSearch, useStrongGames } from '../components/StructureSearch';
 import { ProjectCard } from '../components/PositionalProject';
 import { PlayOutPage } from './PlayOut';
 import { AddPositionPage, PositionalTestPage } from './PositionalTest';
@@ -46,12 +46,24 @@ export function PositionalPage({ route }: PageProps) {
 }
 
 /** A structure's name: its standard one where it has one, else its pawns in words. */
-function nameOf(g: Group): { name: string; pos: Position; named: ReturnType<typeof structureOf>; fianchettos?: Fianchettos } {
+interface GroupName {
+  name: string;
+  pos: Position;
+  named: ReturnType<typeof structureOf>;
+  fianchettos?: Fianchettos;
+}
+/** (Played through once a group: every card is drawn again whenever one opens.) */
+const groupNames = new WeakMap<Group, GroupName>();
+function nameOf(g: Group): GroupName {
+  const known = groupNames.get(g);
+  if (known) return known;
   const pos = positionAt(g.games[0].game.sans, g.games[0].s.ply);
   const named = structureOf(pos);
   // (Your fianchettos with these pawns, one played a few moves in too: strong games matched against them.)
   const fianchettos = fianchettosAround(g.games[0].game.sans, g.games[0].s.ply);
-  return { name: named ? STRUCTURES[named.id].name : describeStructure(g.key), pos, named, fianchettos };
+  const out = { name: named ? STRUCTURES[named.id].name : describeStructure(g.key), pos, named, fianchettos };
+  groupNames.set(g, out);
+  return out;
 }
 
 /** `initial`: a structure's card to open (`<color>|<key>`, e.g. from Home's Today), as Practice would. */
@@ -104,7 +116,7 @@ function Structures({ initial }: { initial?: string }) {
     if (!projectKey) return;
     setPlanFirst(plan);
     setOpen(projectKey);
-    requestAnimationFrame(() => document.querySelector(`[data-struct="${CSS.escape(projectKey)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    requestAnimationFrame(() => document.querySelector(`[data-struct="${CSS.escape(projectKey)}"]`)?.scrollIntoView({ block: 'start' }));
   };
   const cardOf = (g: Group, rank?: StructureCost, opts: { inProject?: boolean } = {}) => (
     <StructureCard
@@ -119,7 +131,7 @@ function Structures({ initial }: { initial?: string }) {
       onMakeProject={() => {
         void startProject(g.you, g.key);
         setOpen(undefined);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo(0, 0);
       }}
     />
   );
@@ -164,7 +176,7 @@ function Structures({ initial }: { initial?: string }) {
           onToggleStructure={() => setOpen(open === projectKey ? undefined : projectKey)}
           onOther={() => {
             setOthersOpen(true);
-            requestAnimationFrame(() => document.querySelector('.struct-others')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+            requestAnimationFrame(() => document.querySelector('.struct-others')?.scrollIntoView({ block: 'start' }));
           }}
           nextUp={others[0]}
           card={cardOf(projectItem.group, projectItem.rank, { inProject: true })}
@@ -201,7 +213,7 @@ function Structures({ initial }: { initial?: string }) {
               const k = `${color}|${key}`;
               setOpen(k);
               if (k !== projectKey) setOthersOpen(true);
-              requestAnimationFrame(() => document.querySelector(`[data-struct="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+              requestAnimationFrame(() => document.querySelector(`[data-struct="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'start' }));
             }}
           />
           <TestsBlock />
@@ -222,7 +234,7 @@ function Structures({ initial }: { initial?: string }) {
               const k = `${color}|${key}`;
               setOpen(k);
               if (k !== projectKey) setOthersOpen(true);
-              requestAnimationFrame(() => document.querySelector(`[data-struct="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+              requestAnimationFrame(() => document.querySelector(`[data-struct="${CSS.escape(k)}"]`)?.scrollIntoView({ block: 'start' }));
             }}
           />
           <div className="panel row pp-library">
@@ -301,7 +313,7 @@ function Project({
     if (!structureOpen) onToggleStructure();
     requestAnimationFrame(() => {
       const box = document.querySelector<HTMLTextAreaElement>(`[data-struct="${CSS.escape(key)}"] .sn-editor textarea`);
-      box?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      box?.scrollIntoView({ block: 'center' });
       box?.focus();
     });
   };
@@ -415,7 +427,8 @@ function StructureCard({
   const score = g.games.reduce((t, x) => t + (x.game.userScore ?? 0.5), 0);
   const plans = named ? yourPlans(named, you) : undefined;
   const whose = named ? holderText(named, you) : undefined;
-  const body = (
+  // (Only when it's shown.)
+  const body = (isOpen || inProject) && (
     <div className="struct-body">
       {!inProject && (
         <div className="ss-practice" style={{ marginTop: 6 }}>
@@ -497,7 +510,7 @@ function StructureCard({
     );
   return (
     <div className={`panel struct-card ${isOpen ? 'open' : ''}`} data-struct={k}>
-      <button className="struct-head" onClick={onToggle} aria-expanded={isOpen}>
+      <button className="struct-head" onPointerDown={() => strongGamesAhead(g.key, pos, fianchettos)} onClick={onToggle} aria-expanded={isOpen}>
         <span className="struct-board">
           <MiniBoard pos={pawnsOnly(pos)} orientation={you} size={96} />
         </span>
@@ -524,7 +537,7 @@ function StructureCard({
           {isOpen ? '▾' : '▸'}
         </span>
       </button>
-      {isOpen && body}
+      {body}
     </div>
   );
 }

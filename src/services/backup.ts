@@ -6,6 +6,7 @@ import { ownGameIds } from '../lib/structurePractice';
 import { notePlayerGamesGone } from './scoutGames';
 import { clearVideoList } from './videoList';
 import { forgetKept } from './keptLines';
+import { forgetCopies } from './pageCopies';
 
 /** The Lichess login (and the YouTube key older versions had) are credentials: kept out of backup files, and kept on this device across restores. */
 const CREDENTIALS = ['lichessToken', 'lichessAccount', 'lichessScopes', 'youtubeApiKey'] as const;
@@ -88,6 +89,8 @@ export async function wipeEverything(): Promise<void> {
   await clearVideoList().catch(() => undefined);
   // The Stockfish box's kept lines say which positions you looked at.
   await forgetKept().catch(() => undefined);
+  // How your pages looked.
+  await forgetCopies();
   // Maia's net.
   if (typeof caches !== 'undefined') await caches.delete(MAIA_CACHE).catch(() => undefined);
 }

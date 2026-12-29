@@ -340,7 +340,7 @@ function RevisitItem({ r, chapter, model }: { r: Revisit; chapter: string; model
   const [finding, setFinding] = useState(false);
   const allModels = () => {
     openScope(r.chapterId);
-    setTimeout(() => document.getElementById('model-games')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 400);
+    setTimeout(() => document.getElementById('model-games')?.scrollIntoView({ block: 'start' }), 400);
   };
   return (
     <li className="inbox-item">

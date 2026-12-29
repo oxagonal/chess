@@ -65,7 +65,7 @@ function NotesEditor({ game }: { game: ModelGame }) {
   const [engineArrow, setEngineArrow] = useState(true);
   const engineHere = !draft && game.engine && cursor < game.engine.evals.length ? { score: game.engine.evals[cursor], best: game.engine.best[cursor], san: engineSan(game, cursor) } : undefined;
   // (On a phone the board is above the panels: back up to it.)
-  const toBoard = () => phone && document.querySelector('.mg-notes .board-col')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const toBoard = () => phone && document.querySelector('.mg-notes .board-col')?.scrollIntoView({ block: 'start' });
 
   // ← / → step through the game (not while making a variation).
   useEffect(() => {

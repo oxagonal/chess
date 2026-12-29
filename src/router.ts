@@ -71,13 +71,33 @@ export function pageName(hash: string): string {
   return top[0].toUpperCase() + top.slice(1);
 }
 
+/** The page you're on was gone back (or forward) to: its step in the browser's history was there already, and is marked so. */
+let back = false;
+export const cameBack = () => back;
+/** The address was changed by the page you're on (replaceHash): it's the same page still. */
+let inPlace = false;
+export const changedInPlace = () => inPlace;
+function markStep() {
+  const been = (history.state as { been?: boolean } | null)?.been === true;
+  try {
+    if (!been) history.replaceState({ ...(history.state as object | null), been: true }, '');
+  } catch {
+    /* Safari, too many in a row: going back to it counts as going there */
+  }
+  return been;
+}
+
 if (typeof window !== 'undefined') {
+  markStep();
   window.addEventListener('hashchange', () => {
+    back = markStep();
+    inPlace = false;
     previous = current;
     current = window.location.hash;
     leave(previous, current);
   });
   window.addEventListener(REPLACED, () => {
+    inPlace = true;
     current = window.location.hash;
   });
 }

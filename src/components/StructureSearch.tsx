@@ -7,10 +7,9 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { Position } from 'chessops/chess';
-import type { Color } from '../lib/chess';
+import { fenOf, type Color } from '../lib/chess';
 import { matchStructure, nextIdeas, NEXT_PLIES, type Fianchettos, type NextIdea, type StructureMatch } from '../lib/structureSearch';
 import { structureGames } from '../services/otbExplorer';
-import type { StructureGame } from '../lib/otbExplorer';
 import { MiniBoard } from './MiniBoard';
 import { Board, type Arrow } from './Board';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -229,43 +228,63 @@ function GameRow({ m, you, open, onToggle, played, onPlay }: { m: StructureMatch
   );
 }
 
+/** What's worked out from a structure's strong games, for one position with it. */
+interface Strong {
+  matches: StructureMatch[];
+  exact: StructureMatch[];
+  /** What was played next: in the games with exactly these pawns, or the near ones too when there are few. */
+  ideas: ReturnType<typeof nextIdeas>;
+}
+/** Kept for the session (the last dozen): the page asks for the same ones in three places, and each opening of a structure again. */
+const strongKept = new Map<string, Strong>();
+const strongKey = (structure: string, pos: Position, fianchettos?: Fianchettos) => `${structure}|${fenOf(pos)}|${fianchettos ? JSON.stringify(fianchettos) : ''}`;
+
+async function findStrong(structure: string, pos: Position, fianchettos?: Fianchettos): Promise<void> {
+  const k = strongKey(structure, pos, fianchettos);
+  const games = await structureGames(structure);
+  if (strongKept.has(k)) return;
+  const matches = matchStructure(games, structure, pos, 200, fianchettos);
+  const exact = matches.filter((m) => !m.distance);
+  strongKept.set(k, { matches, exact, ideas: nextIdeas(exact.length >= 8 ? exact : matches) });
+  for (const old of strongKept.keys()) if (strongKept.size > 12) strongKept.delete(old);
+}
+
+/** Worked out before it's asked for (a structure about to be opened): it's there when it opens. */
+export const strongGamesAhead = (structure: string, pos: Position, fianchettos?: Fianchettos) => void findStrong(structure, pos, fianchettos).catch(() => undefined);
+
 /**
  * The strong games with a structure (the structure index), matched to your position, the ones you've played
  * through, and the next to play: the closest of these pawns exactly (else a near variant) not played through yet.
  */
 export function useStrongGames(structure: string, pos: Position, you: Color, fianchettos?: Fianchettos) {
-  const [games, setGames] = useState<StructureGame[]>();
-  const [error, setError] = useState<string>();
+  // (Your fianchettos: as given, from your game's moves after the structure began, else the position's own.)
+  const k = strongKey(structure, pos, fianchettos);
+  const [, found] = useState('');
+  const [failed, setFailed] = useState<{ k: string; error: string }>();
   useEffect(() => {
+    if (strongKept.has(k)) return;
     let off = false;
-    setGames(undefined);
-    setError(undefined);
-    structureGames(structure).then(
-      (g) => !off && setGames(g),
-      (e: Error) => !off && setError(friendlyError(e, 'the games database')),
+    setFailed(undefined);
+    findStrong(structure, pos, fianchettos).then(
+      () => !off && found(k),
+      (e: Error) => !off && setFailed({ k, error: friendlyError(e, 'the games database') }),
     );
     return () => {
       off = true;
     };
-  }, [structure]);
-  // (Your fianchettos: as given, from your game's moves after the structure began, else the position's own.)
-  const fKey = fianchettos ? JSON.stringify(fianchettos) : '';
-  const matches = useMemo(
-    () => (games ? matchStructure(games, structure, pos, 200, fianchettos) : undefined),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [games, structure, pos, fKey],
-  );
+  }, [k]);
+  const strong = strongKept.get(k);
+  const { matches, ideas } = strong ?? {};
+  const exact = strong?.exact ?? [];
   // The games of this structure you've played through (model games under the structure's "chapter"), by their games' own ids.
   const playedRows = useLiveQuery(() => db.modelGames.where('chapterId').equals(structureChapterId(you, structure)).toArray(), [you, structure]);
   const keptOf = useMemo(() => keptGames(playedRows ?? []), [playedRows]);
-  const exact = useMemo(() => matches?.filter((m) => !m.distance) ?? [], [matches]);
-  // What was played next: in the games with exactly these pawns, or the near ones too when there are few.
-  const ideas = useMemo(() => (matches ? nextIdeas(exact.length >= 8 ? exact : matches) : undefined), [matches, exact]);
   const playedOf = (m: StructureMatch) => keptOf(m.game, m.sans);
   const next = matches && [...exact, ...matches].find((m) => !playedOf(m)?.studiedAt);
   const tally = practiceTally(playedRows ?? []);
   const ideaGames = exact.length >= 8 ? exact.length : (matches?.length ?? 0);
-  return { matches, exact, ideas, ideaGames, error, next, tally, playedOf, playedRows };
+  return { matches, exact, ideas, ideaGames, error: failed?.k === k ? failed.error : undefined, next, tally, playedOf, playedRows };
 }
 
 export function StructureSearch({

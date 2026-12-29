@@ -63,7 +63,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
   const shown = (id: SettingsSection) => section === id;
   useEffect(() => {
     if (!go) return;
-    const t = setTimeout(() => document.getElementById(go)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
+    const t = setTimeout(() => document.getElementById(go)?.scrollIntoView({ block: 'start' }), 300);
     return () => clearTimeout(t);
   }, [go]);
   const cacheCount = useLiveQuery(() => db.explorerCache.count(), []);

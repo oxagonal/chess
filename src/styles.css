@@ -222,6 +222,11 @@ code { background: var(--panel2); padding: 1px var(--sp-4); border-radius: var(-
 .nav .badge { margin-left: 0; }
 .nav-icon { display: none; }
 .main { flex: 1; padding: var(--sp-24) max(24px, env(safe-area-inset-right)) calc(24px + var(--safe-bottom)) max(24px, env(safe-area-inset-left)); max-width: 1440px; width: 100%; margin: 0 auto; min-width: 0; }
+/* Going back to a page: a copy of it in front for a moment, the page itself drawn behind it, the same size (usePageTurn). */
+.main[hidden] { display: none; }
+.main[data-turn='behind'] { position: absolute; left: 0; right: 0; visibility: hidden; }
+/* (The page you leave keeps its size, out to the side: with none, the builder's panes were saved squeezed.) */
+.main[data-turn='away'] { position: absolute; left: 0; right: 0; transform: translateX(-200vw); }
 
 /* Phones: navigation moves to a bottom tab bar so every tab is reachable with a thumb. The app runs
    edge to edge (viewport-fit=cover, translucent status bar), so the safe areas are padded here. */
@@ -2419,7 +2424,7 @@ a.strip-btn:hover { text-decoration: none; }
      back to the page you came from), and its room goes to the board and the tabs under it. */
   /* Every board screen on a phone is full screen like it (the builder, game review, a puzzle block, a training
      session, a model game): the way back is ‹ at its top-left, so no tab bar, and its room goes to the board. */
-  body:has(.phone-studio.builder-phone, .phone-studio.review-phone, .puzzles.phone, .train-phone) .topbar .nav { display: none !important; }
+  body:has(.main:not([data-turn='away']) :is(.phone-studio.builder-phone, .phone-studio.review-phone, .puzzles.phone, .train-phone)) .topbar .nav { display: none !important; }
   .main:has(> .phone-studio.builder-phone, > .phone-studio.review-phone) { padding-bottom: calc(6px + var(--safe-bottom)); }
   .phone-studio.builder-phone, .phone-studio.review-phone { height: calc(var(--dvh) - var(--safe-top) - 6px - var(--studio-top, 0px) - 6px - var(--safe-bottom)); }
   /* The way back, the same everywhere: ‹ at the top-left of the screen's first row. */
@@ -4272,7 +4277,7 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
 .fb-quit > button { flex: none; }
 /* The exercise screens are full screen on a phone (‹ is the way back), their ends too. */
 @media (max-width: 700px) {
-  body:has(.frame-page) .topbar .nav { display: none !important; }
+  body:has(.main:not([data-turn='away']) .frame-page) .topbar .nav { display: none !important; }
   .main:has(> .frame-page) { padding-top: var(--sp-8); padding-bottom: calc(8px + var(--safe-bottom)); }
   .frame-page { height: calc(var(--dvh) - var(--safe-top) - 8px - 8px - var(--safe-bottom)); display: flex; flex-direction: column; gap: var(--sp-6); }
 }

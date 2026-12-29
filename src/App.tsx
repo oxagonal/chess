@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type ComponentType } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ComponentType } from 'react';
 import { KeysHelp } from './components/KeysHelp';
 import { currentTrainSession } from './services/trainSession';
 import { setDueBadge } from './services/appBadge';
@@ -11,6 +11,7 @@ import { SyncIndicator } from './components/SyncPanel';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { BoardLayoutAsk } from './components/BoardButtons';
 import { BrandMark, NAV_ICONS } from './components/icons';
+import { usePageTurn } from './components/usePageTurn';
 import { useTypingView } from './components/useTypingView';
 import { SafeModeNote } from './components/SafeModeNote';
 import { safeMode } from './services/crashGuard';
@@ -227,8 +228,13 @@ export function App() {
   useEffect(() => {
     if (moved) window.location.replace(moved);
   }, [moved]);
-  const tab = TABS.find((t) => t.path === (moved ? 'repertoire' : (route.path[0] ?? ''))) ?? TABS[0];
-  const Page = tab.page;
+  const tabAt = (r: Route) => TABS.find((t) => t.path === (moved ? 'repertoire' : (r.path[0] ?? ''))) ?? TABS[0];
+  const tab = tabAt(route);
+  // The page drawn: the address's, or for a moment the one before it, while a copy of the new one is shown.
+  const turn = usePageTurn(route);
+  const drawn = tabAt(turn.page);
+  const Page = drawn.page;
+  const page = useMemo(() => <Page route={turn.page} />, [Page, turn.page]);
   // The tab lit in the bar (a training session lights Study, where it was started).
   const shownTab = (tab.under && TABS.find((t) => t.path === tab.under)) || tab;
   const lastPlaces = useLastPlaces(route);
@@ -290,15 +296,16 @@ export function App() {
         <span className="spacer" />
         <SyncIndicator />
       </header>
-      <main className="main">
+      <main className="main" ref={turn.main}>
         {safeMode() && <SafeModeNote />}
         {/* A page that breaks shows the error, and the tab bar still works (a new page starts clean). */}
-        <ErrorBoundary key={route.path[0] ?? ''}>
-          <Suspense fallback={null}>{!moved && <Page route={route} />}</Suspense>
+        <ErrorBoundary key={turn.page.path[0] ?? ''}>
+          <Suspense fallback={null}>{!moved && page}</Suspense>
         </ErrorBoundary>
       </main>
+      <div className="main page-copy" ref={turn.copy} onClickCapture={turn.onCopyPress} aria-hidden="true" hidden />
       {/* (Home's Today has them worked out already.) */}
-      {tab.path !== '' && <TodayLeft />}
+      {drawn.path !== '' && <TodayLeft />}
       <BoardLayoutAsk />
       <KeysHelp />
     </div>

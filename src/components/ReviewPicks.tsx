@@ -95,7 +95,7 @@ export function ReviewPicks() {
       </div>
       <div className="small">
         <b>Next session:</b> {ruleText(rule)}.{' '}
-        <a href="#stop-rule" onClick={(e) => (e.preventDefault(), document.getElementById('stop-rule')?.scrollIntoView({ behavior: 'smooth' }))}>
+        <a href="#stop-rule" onClick={(e) => (e.preventDefault(), document.getElementById('stop-rule')?.scrollIntoView())}>
           Change
         </a>
       </div>

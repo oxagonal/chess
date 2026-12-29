@@ -19,6 +19,15 @@ export function revealInBox(el: Element | null | undefined) {
   }
 }
 
+/**
+ * What reads where things are, put off to just before the frame is painted: by then every change the move made is in, and the
+ * page is laid out once for all of it. Read right after the move, it was laid out there and again for the rest.
+ */
+export function beforePaint(f: () => void): () => void {
+  const frame = requestAnimationFrame(f);
+  return () => cancelAnimationFrame(frame);
+}
+
 /** One move in the list. */
 export interface ListMove {
   san: string;
@@ -157,7 +166,7 @@ export function MoveList({
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    revealInBox(box.current?.querySelector('.ml-move.current'));
+    return beforePaint(() => revealInBox(box.current?.querySelector('.ml-move.current')));
   }, [current, moves.length]);
 
   if (!moves.length) return <div className="movelist2 empty muted">{empty}</div>;

@@ -107,7 +107,7 @@ export function ImportWizard({ chapters, onClose }: { chapters: Chapter[]; onClo
   const box = useRef<HTMLDivElement>(null);
   // (In braces: scrollIntoView returns a promise in newer browsers, and an effect may only return a cleanup.)
   useEffect(() => {
-    box.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    box.current?.scrollIntoView({ block: 'start' });
   }, [step]);
 
   // Each study chapter goes, by default, into the existing chapter covering the same part of the

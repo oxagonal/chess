@@ -93,6 +93,22 @@ A text or a post that has the site's link shows a card: the `og:` tags in `index
 `scripts/share-card.cjs` (the two commands are at its top). Every page has the same card: the part of an address after
 `#` never reaches the server. Messaging apps keep a card they've already fetched for a while.
 
+### Going to a page you've been to
+
+The next frame after the press shows how the page looked (a copy of its elements), while the page itself is drawn out of
+sight; it takes the copy's place once nothing on it has moved for 120 ms, 0.6 seconds at most
+(`src/components/usePageTurn.ts`). A press on the copy is made on the page as soon as the same button is there. Back
+goes to the place you had scrolled to, which has a copy of its own.
+
+- **What's kept** (`src/services/pageCopies.ts`): the first screenful of each page in the bar and Study's parts, for the
+  day, on this device (the cache `tabiya-pages`: not synced, not in a backup, gone with *Delete all data* and with each
+  new version), so the first visit after the app opens is as quick; and builders and reviews as you left them, until the
+  app closes. A new page that people come back to goes into `KEPT`.
+- **An address changed in place** (`replaceHash`) is the same page, not a turn.
+- **The check**: `node scripts/page-turn.cjs` (dev server running) goes round all of them on a phone and a computer: the
+  copy is there at once and looks like the page, Back finds its place, a press on the copy arrives, quick changes end on
+  the last page, and the builder's panes keep their size.
+
 ### Adding a tab (e.g. engine-powered game review)
 
 Tabs are registered in the `TABS` array in `src/App.tsx`; add a page component under `src/pages` and an
@@ -410,7 +426,8 @@ write has the page read again. Dexie's own cache is off (`openDb`): it copied ev
 
 **The speed check** opens every page and presses every button, on a phone and a computer, against a production build
 with the stand-ins and a made-up profile of two years of use (3,000 games, 1,500 moves). `answers` is the time to the
-first frame after the press (what INP measures), `done` the last change of the page it brings:
+first frame after the press (what INP measures), `shown` to the moment nine tenths of what it brings is on the page, and
+`done` the last change of the page it brings:
 
 ```
 node scripts/speed.cjs build --out <dir>/dist && npx vite preview --outDir <dir>/dist --port 5480 &

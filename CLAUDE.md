@@ -45,6 +45,9 @@ branch: Cloudflare deploys every push to it.
 - `node scripts/alignment.cjs` (with the dev server running) — do things line up: icons and labels on one line, one left
   edge in a panel, gaps on the scale, corners inside corners. A row out of line fails, and so does an exercise's board that isn't level with the box beside it; the rest is a list to look
   through. Run it after a round of layout changes. Don't edit files while a browser check runs: the page reloads under it.
+- `node scripts/page-turn.cjs` (with the dev server running) — going to a page you've been to shows a copy of it at once
+  (docs/architecture.md, "Going to a page you've been to"): is it there, does it look like the page, does a press on it
+  arrive, does Back find its place. Run it after a change to a page's layout, the router or the builder's panes.
 - `node scripts/speed.cjs` — the speed check: opens every page and presses every button on a production build and times
   each (docs/architecture.md, "The speed check", has the commands). Run it after a change to what a big page reads;
   nothing should take over 100 ms to answer. Quote numbers only from a run with nothing else going.

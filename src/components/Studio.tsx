@@ -112,7 +112,9 @@ function PanelBody({ api, params }: IDockviewPanelProps<{ type: string }>) {
     const fix = () => {
       const group = api.group;
       if (group.panels.length !== 1) return free();
-      const chrome = Math.max(0, group.api.height - api.height); // the tab bar
+      // The tab bar, as it stands on the page: the pane's own numbers have it only once it has been laid out, and the panes
+      // under it moved by that much two seconds later.
+      const chrome = el.closest('.dv-groupview')?.querySelector<HTMLElement>('.dv-tabs-and-actions-container')?.offsetHeight ?? Math.max(0, group.api.height - api.height);
       const h = tallest + chrome + 2;
       group.api.setConstraints({ minimumHeight: h, maximumHeight: h });
       group.api.setSize({ height: h });
@@ -230,6 +232,9 @@ function Watermark({ containerApi }: IWatermarkPanelProps) {
 const components = { panel: PanelBody };
 
 /** A pane's tab: its icon in the pane's color (as on the phone's tabs and the Repertoire tab's views), then dockview's own tab. */
+/** (One and the same each time: with a new one the panes were all laid out again at every move.) */
+const tabMenu = (): ('maximize' | 'float' | 'separator' | 'close' | 'closeOthers')[] => ['maximize', 'float', 'separator', 'close', 'closeOthers'];
+
 function PaneTab(props: IDockviewPanelHeaderProps<{ type?: string }>) {
   const kind = props.params?.type ?? '';
   return (
@@ -353,7 +358,7 @@ function StudioDock({ storageKey, panels, defaultLayout, resetSignal = 0, narrow
         defaultTabComponent={PaneTab}
         rightHeaderActionsComponent={AddMenu}
         watermarkComponent={Watermark}
-        getTabContextMenuItems={() => ['maximize', 'float', 'separator', 'close', 'closeOthers']}
+        getTabContextMenuItems={tabMenu}
         onReady={({ api }) => {
           apiRef.current = api;
           let restored = false;

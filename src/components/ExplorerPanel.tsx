@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { createPortal } from 'react-dom';
 import { DEFAULT_SETTINGS, EXPLORER_COLUMNS_VERSION, updateSettings, useSettings, type ExplorerColumn } from '../db/settings';
 import { ConnectLichessButton } from './LichessConnect';
-import { explorerWaitLeft, fetchExplorer, onExplorerStatus, paramsLabel, type ExplorerParams } from '../services/explorer';
+import { explorerWaitLeft, fetchExplorer, knownExplorer, onExplorerStatus, paramsLabel, prefetchExplorer, type ExplorerParams } from '../services/explorer';
 import { getOtbManifest, otbMoves } from '../services/otbExplorer';
 import { statsOf } from '../lib/otbExplorer';
 import { OtbFilterBar } from './OtbFilterBar';
@@ -27,6 +27,7 @@ import { SOURCE_ICONS, VIEW_ICONS } from './paneIcons';
 import type { RepGraph } from '../lib/graph';
 import type { Repertoire, RepMove } from '../lib/types';
 import { keepFor, liveChapters, liveMoves, movesOfChapters } from '../db/live';
+import { useStepPause } from './useStepPause';
 import { useWeights } from './Weigh';
 import { friendlyError } from '../lib/friendlyError';
 
@@ -80,12 +81,12 @@ function useMoveEvals(key: string, ucis: string[], enabled: boolean): Map<string
   const [cloud, setCloud] = useState<Map<string, MoveEval>>(new Map());
   const [engine, setEngine] = useState<EngineLine[] | undefined>();
   const sig = ucis.join(',');
+  const pause = useStepPause(250);
   useEffect(() => {
     setCloud(new Map());
     if (!enabled || !ucis.length) return;
     let stop: (() => void) | undefined;
-    // A moment's pause so stepping quickly through a line doesn't send requests for every position.
-    const t = setTimeout(() => (stop = cloudMoveEvals(key, ucis, setCloud)), 250);
+    const t = setTimeout(() => (stop = cloudMoveEvals(key, ucis, setCloud)), pause());
     return () => {
       clearTimeout(t);
       stop?.();
@@ -368,7 +369,8 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
   const [otbGames, setOtbGames] = useState<number>();
   // Which player and choice of games the answer shown is for (Players tab).
   const scoutShown = useRef('');
-  useEffect(() => {
+  // (Before the frame is painted: what's known already is there with the move.)
+  useLayoutEffect(() => {
     setError(undefined);
     setNeedsLogin(false);
     if (tab !== 'players') scoutShown.current = '';
@@ -438,6 +440,13 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
       };
     }
     if (!settings.loaded || !params) return;
+    const known = knownExplorer(params, fenKey);
+    if (known) {
+      setData(known);
+      setLoading(false);
+      onOpening?.(known.opening?.name);
+      return;
+    }
     const ctrl = new AbortController();
     setLoading(true);
     let again: ReturnType<typeof setTimeout> | undefined;
@@ -461,6 +470,15 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fenKey, tab, paramsKey, counted, retry, settings.loaded, settings.lichessToken, tab === 'otb' ? otbFilterKey : '']);
+
+  // The tables after the moves listed here, read ahead from what's kept on this device (nothing is asked for).
+  useEffect(() => {
+    if (!params || !data) return;
+    const pos = posFromFen(fenKey);
+    const t = pos && setTimeout(() => void prefetchExplorer(params, [...data.moves.slice(0, TOP_ROWS).map((m) => m.uci), ...saved.map((s) => s.uci)].flatMap((u) => (u && playUci(pos, u)?.key) || [])), 50);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, paramsKey]);
 
   const total = data?.total ?? 0;
   // Database moves in popularity order, with your saved moves merged in; saved moves the database
@@ -967,11 +985,12 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
 
 /**
  * After each reply (UCI, comma-separated in `targets`) in position `fenKey`: how many of your moves
- * hold (services/sharpness — Lichess's cloud analysis, cached). Asked a moment after you stop on a
- * position, one reply at a time, so stepping through moves doesn't fire a burst of requests.
+ * hold (services/sharpness — Lichess's cloud analysis, cached). Asked one reply at a time, and while you
+ * step through moves only once you stop.
  */
 function useHoldingAfterReplies(fenKey: string, targets: string): Map<string, number> {
   const [found, setFound] = useState<{ key: string; by: Map<string, number> }>();
+  const pause = useStepPause(400);
   useEffect(() => {
     if (!targets) return;
     let off = false;
@@ -988,7 +1007,7 @@ function useHoldingAfterReplies(fenKey: string, targets: string): Map<string, nu
         by.set(uci, n);
         setFound({ key: fenKey, by: new Map(by) });
       }
-    }, 400);
+    }, pause());
     return () => {
       off = true;
       clearTimeout(t);

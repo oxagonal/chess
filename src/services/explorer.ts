@@ -267,7 +267,13 @@ export async function getCachedExplorer(p: ExplorerParams, key: string, maxAge =
   return row && Date.now() - row.fetchedAt < maxAge ? row.data : undefined;
 }
 
-/** Read many positions from the cache at once (one IndexedDB request), ahead of a coverage run. */
+/** A position already read this session, without waiting for anything: its table is there in the same frame as the move. */
+export function knownExplorer(p: ExplorerParams, key: string): PositionStats | undefined {
+  const row = memo.get(cacheKey(p, key));
+  return row && Date.now() - row.fetchedAt < MAX_AGE ? row.data : undefined;
+}
+
+/** Read many positions from the cache at once (one IndexedDB request), ahead of a coverage run or of the next move. */
 export async function prefetchExplorer(p: ExplorerParams, keys: Iterable<string>): Promise<void> {
   const all = [...keys];
   const wanted = [...new Set(all.map((k) => cacheKey(p, k)))].filter((k) => !memo.has(k));

@@ -12,6 +12,7 @@ import { makeSquare } from 'chessops/util';
 import { mateIn, moveEffect, movesByOutcome, outcomeOf, pieceCount, rankByDistance, TB_PIECES, type Outcome, type TbAnswer, type TbMove } from '../lib/endgame';
 import { HowCounted } from './HowCounted';
 import { TableWrap } from './ui';
+import { useStepPause } from './useStepPause';
 import { probe, TablebaseError } from '../services/tablebase';
 import { friendlyError } from '../lib/friendlyError';
 
@@ -137,11 +138,12 @@ export function TablebasePanel({
   const [answers, setAnswers] = useState<Record<string, TbAnswer>>({});
   const [error, setError] = useState<{ message: string; retryAt?: number }>();
   const [attempt, setAttempt] = useState(0);
+  const pause = useStepPause(250);
   useEffect(() => {
     setError(undefined);
     if (!known && !eight) return;
     const c = new AbortController();
-    // A moment after you stop stepping: Lichess takes one question at a time.
+    // (While you step through moves, once you stop: Lichess takes one question at a time.)
     const t = setTimeout(async () => {
       try {
         for (const f of eight ? captures.map((x) => x.fen) : [pos.isEnd() ? undefined : fen, beforeFen]) {
@@ -153,7 +155,7 @@ export function TablebasePanel({
         if ((e as Error).name === 'AbortError') return;
         setError({ message: friendlyError(e, 'Lichess’s tablebase'), retryAt: e instanceof TablebaseError ? e.retryAt : undefined });
       }
-    }, 250);
+    }, pause());
     return () => {
       clearTimeout(t);
       c.abort();

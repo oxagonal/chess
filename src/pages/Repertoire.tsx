@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PageProps } from '../App';
@@ -51,7 +51,7 @@ import { glyphClass, glyphName, moveGlyph, sanWithGlyphs } from '../lib/annotati
 import { formatEvalShort, JUDGEMENT_GLYPH } from '../lib/review';
 import { judgeLine } from '../lib/judgeLine';
 import { useLineEvals } from '../services/lineEvals';
-import { MoveList, revealInBox, type SideLine } from '../components/MoveList';
+import { beforePaint, MoveList, revealInBox, type SideLine } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
 import { ColorPill, Empty, LineView, MenuGroup, MoreMenu } from '../components/ui';
 import { ThumbChoice } from '../components/ThumbChoice';
@@ -78,6 +78,7 @@ import { countBelow, RepGraph } from '../lib/graph';
 import { moveShares, opensPicker, orderedChoices, pickerPlace, pickerRows, siblingMove } from '../lib/variationPicker';
 import { VariationPicker } from '../components/VariationPicker';
 import { confetti } from '../components/Confetti';
+import { useStepPause } from '../components/useStepPause';
 import { builderKey } from '../lib/boardKeys';
 import { typingIn } from '../lib/typing';
 import { friendlyError } from '../lib/friendlyError';
@@ -697,6 +698,7 @@ export function Builder({
   useEffect(() => {
     if (!memory || !rep || !settings.loaded) return;
     const ctrl = new AbortController();
+    const starting = !memStats.current.size;
     setMemState({ status: 'searching' });
     let animate: ReturnType<typeof setTimeout> | undefined;
     (async () => {
@@ -731,10 +733,11 @@ export function Builder({
         }
         const l = target.path as LineMove[];
         setLine(l);
-        // Show the opponent's move being played, then wait for yours.
+        // Show the opponent's move being played, then wait for yours. (At once when you've just started: the position
+        // before it is the one on the board.)
         if (l.length > memory.startPath.length) {
           setCursor(l.length - 1);
-          animate = setTimeout(() => setCursor(l.length), 350);
+          animate = setTimeout(() => setCursor(l.length), starting && l.length === memory.startPath.length + 1 ? 0 : 350);
         } else setCursor(l.length);
         setMemState({ status: 'waiting', targetKey: l.length ? l[l.length - 1].key : START_KEY, prob: target.prob });
       } catch (e) {
@@ -988,7 +991,7 @@ export function Builder({
   // Play from memory on a phone shows the line as text in a small box: keep the current move in it.
   const lineBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    revealInBox(lineBox.current?.querySelector('.mv.current'));
+    return beforePaint(() => revealInBox(lineBox.current?.querySelector('.mv.current')));
   }, [cursor, line.length, memory, phone]);
   // On a gap, a phone's Moves tab shows its note, under the current move.
   const holeKey = holeHere?.sans.join(' ');
@@ -2426,17 +2429,14 @@ function useLineReach(
   const lineSig = path.map((m) => m.san).join(' ');
   const key = path.length ? path[path.length - 1].key : START_KEY;
   const sig = `${lineSig}|${color}|${graph?.size}|${sourceLabel(settings)}|${known?.computedAt ?? 0}`;
-  // When it last changed: stepping quickly through a line waits a moment before each lookup; a move on its own doesn't.
-  const changedAt = useRef(-Infinity);
-  useEffect(() => {
+  const pause = useStepPause(120);
+  // (Before the frame is painted: with the positions on the way read already, the figure is there with the move.)
+  useLayoutEffect(() => {
     if (!color || !settings.loaded) return;
     const ctrl = new AbortController();
     // Drop the previous position's figure at once — showing it while the new one loads is misleading.
     setState({ loading: true });
-    const now = performance.now();
-    const stepping = now - changedAt.current < 250;
-    changedAt.current = now;
-    const t = setTimeout(async () => {
+    const look = async () => {
       try {
         const provider = await statsProvider(settings, color, ctrl.signal);
         const { prob, viaRepertoire } = await reachOf(path, color, provider, graph, known);
@@ -2445,7 +2445,9 @@ function useLineReach(
       } catch (e) {
         if ((e as Error).name !== 'AbortError') setState({ loading: false, error: friendlyError(e, 'the opening explorer') });
       }
-    }, stepping ? 120 : 0);
+    };
+    const wait = pause();
+    const t = wait ? setTimeout(() => void look(), wait) : void look();
     return () => {
       clearTimeout(t);
       ctrl.abort();

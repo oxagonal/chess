@@ -135,6 +135,8 @@ export function Board(props: BoardProps) {
   // (Names the arrows' fades on the page: each board its own, as two can be on screen.)
   const arrowId = `fade${useId().replace(/\W/g, '')}`;
   const pendingShapes = useRef<DrawShape[] | null>(null);
+  /** The board's width as last seen: asking for it afresh with every move had the page laid out twice. */
+  const width = useRef<number | undefined>(undefined);
   const api = useRef<Api | null>(null);
   const drawn = useRef<{ fen: string; shapes: DrawShape[] } | undefined>(undefined);
   const onMoveRef = useRef(onMove);
@@ -183,7 +185,8 @@ export function Board(props: BoardProps) {
     // Skip redraws while the board has no size (e.g. a studio pane being moved): chessground would
     // draw arrows at NaN coordinates. Arrows set meanwhile are applied once it's visible again.
     const ro = new ResizeObserver(() => {
-      if (!node.clientWidth) return;
+      width.current = node.clientWidth;
+      if (!width.current) return;
       if (pendingShapes.current) {
         api.current?.setAutoShapes(pendingShapes.current);
         pendingShapes.current = null;
@@ -260,7 +263,7 @@ export function Board(props: BoardProps) {
     if (markSquare) shapes.push({ orig: markSquare as Key, brush: 'red' });
     for (const c of circles ?? []) shapes.push({ orig: c.square as Key, brush: c.brush ?? 'green' });
     if (pointed) shapes.push({ orig: pointed as Key, brush: DRAWN_BRUSH });
-    if (!el.current?.clientWidth) {
+    if (!(width.current ?? el.current?.clientWidth)) {
       pendingShapes.current = shapes;
       return;
     }

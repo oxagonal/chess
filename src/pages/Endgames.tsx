@@ -6,6 +6,7 @@
  * slip brings it back tomorrow. Time here counts as study (endgames) on the Plan tab.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Chess } from 'chessops/chess';
 import { makeFen, parseFen } from 'chessops/fen';
@@ -203,11 +204,15 @@ export function EndgamesPage({ route }: PageProps) {
   const up = next();
   // Nothing due or new: when the first comes back.
   const back = up ? undefined : Math.min(...all.map((p) => p.progress?.due ?? Infinity));
-  // (A group folded to its line opens as you jump to it.)
+  // (A group folded to its line opens as you jump to it. No gliding there: it took a second. Its first boards are drawn
+  // on the way, not once they've been seen to be on the screen.)
   const jump = (id: string) => {
     const el = document.getElementById(id);
     el?.querySelector<HTMLButtonElement>('.eg-fold-head[aria-expanded="false"]')?.click();
-    setTimeout(() => el?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+    requestAnimationFrame(() => {
+      flushSync(() => el?.querySelectorAll('.eg-thumb-box').forEach((box, i) => i < 8 && drawThumb.get(box)?.()));
+      el?.scrollIntoView({ block: 'start' });
+    });
   };
   const sections = [{ name: 'From your games', id: 'eg-games', items: fromGames }, { name: 'Your positions', id: 'eg-yours', items: yours }, ...groups];
   const upDue = !!up && (isDue(up.progress, now) || ((up.game || up.custom) && !up.progress?.tries));
@@ -461,6 +466,8 @@ function useScan(): ScanState {
  * once was more than a phone's Safari could hold (the page crashed).
  */
 const positions = new Map<string, Chess | null>();
+/** Draws a small board now, ahead of being seen. */
+const drawThumb = new WeakMap<Element, () => void>();
 function Thumb({ fen }: { fen: string }) {
   const box = useRef<HTMLSpanElement>(null);
   const near = useNearScreen(box);
@@ -493,6 +500,7 @@ function useNearScreen(ref: RefObject<HTMLElement | null>): boolean {
     while (root && !/(auto|scroll)/.test(getComputedStyle(root).overflowY)) root = root.parentElement;
     const io = new IntersectionObserver((es) => setNear(es[es.length - 1].isIntersecting), { root, rootMargin: '600px 0px' });
     io.observe(el);
+    drawThumb.set(el, () => setNear(true));
     return () => io.disconnect();
   }, [ref]);
   return near;

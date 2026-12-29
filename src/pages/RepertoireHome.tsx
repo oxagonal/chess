@@ -283,7 +283,7 @@ function MergePanel({ chapter, chapters, onClose }: { chapter: Chapter; chapters
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    box.current?.scrollIntoView({ block: 'center' });
   }, []);
   return (
     <div className="panel col merge-panel takes-green" ref={box} style={{ gap: 10 }}>
@@ -513,7 +513,7 @@ export function ImportPanel({ repId, onClose }: { repId: string; onClose: () => 
   const rep = useLiveQuery(() => db.repertoires.get(repId), [repId]);
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    panelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    panelRef.current?.scrollIntoView({ block: 'start' });
   }, [repId]);
   const [text, setText] = useState('');
   const [study, setStudy] = useState('');
