@@ -11,6 +11,8 @@ import type { WatchInfo } from '../worker/watch';
 const ID_KEY = 'chess-prep:stopWatchId';
 const QUERY_KEY = 'chess-prep:stopWatchQuery';
 const RENEWED_KEY = 'chess-prep:stopWatchRenewed';
+/** The lock message's key as last handed over. */
+const LOCK_KEY = 'chess-prep:stopWatchLock';
 /** The note on Home that it isn't on here was closed: not shown on this device again. */
 const NOT_HERE_KEY = 'chess-prep:stopWatchNotHere';
 const PUSH_CACHE = 'tabiya-push';
@@ -49,7 +51,7 @@ export function watchSupport(): 'ok' | 'install' | 'no' {
   return ios && !standalone ? 'install' : 'no';
 }
 
-const isPhone = () => matchMedia('(pointer: coarse)').matches;
+export const isPhone = () => matchMedia('(pointer: coarse)').matches;
 
 /** It's on on a phone of yours (the setting `stopNotify`), but not on this one, which could have it. */
 export const missingHere = (stopNotify: boolean | undefined) => !!stopNotify && !watchId() && !read(NOT_HERE_KEY) && isPhone() && watchSupport() === 'ok';
@@ -86,12 +88,15 @@ async function subscribe(reg: ServiceWorkerRegistration, id: string): Promise<Pu
 
 /** Hand the watcher this device's subscription and your check; the service worker keeps both, to renew it. */
 async function register(id: string, sub: PushSubscription, query: string): Promise<void> {
-  await post('watch', id, { subscription: sub.toJSON(), query, origin: location.origin });
+  // (Only a phone's watcher sends the lock message: a computer's would send it a second time.)
+  const lock = isPhone() ? ((await getSettings()).stopLock ?? '') : '';
+  await post('watch', id, { subscription: sub.toJSON(), query, origin: location.origin, lock });
   const cache = await caches.open(PUSH_CACHE);
   await cache.put('/push-id', new Response(id));
   await cache.put('/push-query', new Response(query));
   write(ID_KEY, id);
   write(QUERY_KEY, query);
+  write(LOCK_KEY, lock);
   write(RENEWED_KEY, String(Date.now()));
 }
 
@@ -107,10 +112,10 @@ export async function startWatch(query: string): Promise<void> {
   setHealth({ state: 'ok', status: await watchStatus() });
 }
 
-/** Your rule or accounts changed (a link with the rule in it): tell the watcher. */
-export async function updateWatch(query: string): Promise<void> {
+/** Your rule or accounts (a link with the rule in it) or the lock message's key changed: tell the watcher. */
+export async function updateWatch(query: string, lock = ''): Promise<void> {
   const id = watchId();
-  if (!id || read(QUERY_KEY) === query) return;
+  if (!id || (read(QUERY_KEY) === query && (!isPhone() || (read(LOCK_KEY) ?? '') === lock))) return;
   const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
   if (!sub) return;
   await register(id, sub, query);
@@ -124,6 +129,7 @@ export async function stopWatch(): Promise<void> {
   write(ID_KEY, null);
   write(QUERY_KEY, null);
   write(RENEWED_KEY, null);
+  write(LOCK_KEY, null);
   await noteOnPhone(false);
   setHealth(undefined);
 }
@@ -134,6 +140,17 @@ export async function testWatch(): Promise<void> {
   if (!id) return;
   const { status } = (await post('test', id)) as { status: number };
   if (!(status >= 200 && status < 300)) throw new Error(`The notification didn't go through (${status || 'no subscription'}). Turn it off and on again.`);
+}
+
+/** The key in what was pasted from Bark: one of its links (https://api.day.app/<key>/…), or the key itself. */
+export const lockKeyIn = (text: string): string | undefined => (text.match(/api\.day\.app\/([A-Za-z0-9]{16,40})(?![A-Za-z0-9])/) ?? text.trim().match(/^([A-Za-z0-9]{16,40})$/))?.[1];
+
+/** The lock message now, as a stop would send it. */
+export async function testLock(): Promise<void> {
+  const id = watchId();
+  if (!id) return;
+  const { status } = (await post('lock', id)) as { status: number };
+  if (status !== 200) throw new Error(status ? `Bark didn't take the message (${status}). Copy its link again.` : "Bark's server didn't answer. Try again in a minute.");
 }
 
 export type WatchStatus = WatchInfo;

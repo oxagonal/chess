@@ -7,6 +7,7 @@ import { href } from '../router';
 import { checkWatch, STALE_MS, startWatch, stopWatch, testWatch, updateWatch, watchId, watchStatus, watchSupport, type WatchStatus } from '../services/stopWatch';
 import { useWatchHealth } from '../hooks';
 import { friendlyError } from '../lib/friendlyError';
+import { StopLock } from './StopLock';
 
 /**
  * Your stop rule (Noël Studer: decide before you start how many games you'll play, and when a
@@ -162,7 +163,7 @@ export function StopRuleCard() {
             </li>
           </ol>
           <div className="muted small">
-            It can't actually lock Chess.com. If you close the alert and open the app again, it just checks again. Chess.com can take up to
+            On its own it can't lock Chess.com (<i>Lock the Chess.com app</i> does). If you close the alert and open the app again, it just checks again. Chess.com can take up to
             30 minutes to list a game, so the last one or two may be missing.
           </div>
         </div>
@@ -179,13 +180,16 @@ export function StopRuleCard() {
 function WhilePlaying({ query, chesscom }: { query?: string; chesscom: boolean }) {
   const support = watchSupport();
   const [on, setOn] = useState(() => !!watchId());
+  const [showLock, setShowLock] = useState(false);
+  const lock = useSettings().stopLock;
+  const app = chesscom ? 'Chess.com' : 'Lichess';
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ kind: 'error' | 'ok'; text: string }>();
   const [status, setStatus] = useState<WatchStatus>();
   // A link with the rule in it changes with the rule: hand the watcher the new one.
   useEffect(() => {
-    if (on && query) void updateWatch(query).catch(() => undefined);
-  }, [on, query]);
+    if (on && query) void updateWatch(query, lock).catch(() => undefined);
+  }, [on, query, lock]);
   const health = useWatchHealth();
   useEffect(() => {
     if (!on) return;
@@ -273,6 +277,15 @@ function WhilePlaying({ query, chesscom }: { query?: string; chesscom: boolean }
         </div>
       )}
       {note && <div className={note.kind === 'error' ? 'error small' : 'muted small'}>{note.text}</div>}
+      {query && (
+        <div className="small">
+          <button className="linklike small" onClick={() => setShowLock(!showLock)} aria-expanded={showLock}>
+            {showLock ? 'Hide locking the app' : `Lock the ${app} app`}
+          </button>
+          {lock && !showLock && <span className="muted"> · on, through Bark</span>}
+        </div>
+      )}
+      {showLock && <StopLock app={app} on={on} status={st} />}
     </div>
   );
 }

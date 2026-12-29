@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { decide, handlePush, oneFromStop, StopWatch, FAST_MS, MAX_QUERY, REMIND_MS, TEST_EVERY_MS, WATCH_TTL_MS, type WatchInfo, type WatchStorage } from '../worker/watch';
 import { kindestOrder, knownGames, type ChesscomKnown } from '../worker/chesscomCopies';
 import { newestGames, tailText } from '../worker/stop';
+import { lockKeyIn } from '../services/stopWatch';
 import { isPushEndpoint, makeVapid, sendPush, vapidJwt } from '../worker/push';
 import { COOL_OFF, stopCheck, type SessionGame } from '../lib/stopRule';
 
@@ -213,6 +214,58 @@ describe('the stop watcher only does what a phone needs', () => {
     w.fetch(new Request(`https://watch/${action}`, { method: body === undefined && (action === 'status' || action === 'message') ? 'GET' : 'POST', body: body === undefined ? undefined : JSON.stringify(body) }));
   const watch = (w: StopWatch, endpoint = 'https://fcm.googleapis.com/fcm/send/abc1', query = QUERY) => call(w, 'watch', { subscription: { endpoint }, query });
   const status = async (w: StopWatch) => (await (await call(w, 'status')).json()) as WatchInfo;
+
+  it('sends the lock message with a stop, again if it fails and if you play on, and once per stop', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const t0 = Date.UTC(2026, 11, 28, 18);
+    vi.setSystemTime(t0);
+    const KEY = 'aB3dE5fG7hJ9kL2mN4pQ6r';
+    const ends = [20, 12, 4].map((m) => t0 - m * MIN);
+    const locks: unknown[] = [];
+    let bark = 500;
+    const fetcher = async (url: string, init?: RequestInit) => {
+      if (url.startsWith('https://lichess.org/')) return new Response(ends.map((at) => JSON.stringify({ createdAt: at - 5 * MIN, lastMoveAt: at, status: 'resign', speed: 'blitz', winner: 'black', players: { white: { user: { id: 'me' } }, black: { user: { id: 'opp' } } } })).join('\n'));
+      if (url === 'https://api.day.app/push') {
+        locks.push(JSON.parse(String(init!.body)));
+        return new Response('{}', { status: bark });
+      }
+      return new Response(null, { status: 201 });
+    };
+    const w = new StopWatch({ storage: memoryStorage() }, undefined, fetcher);
+    const hand = (lock?: string) => call(w, 'watch', { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc1' }, query: 'li=Me&games=0&losses=3&drop=0&ontime=0', lock });
+    await call(w, 'key');
+    await hand('../evil');
+    expect((await call(w, 'lock', {})).status).toBe(409);
+    await hand(KEY);
+    await hand(); // (the service worker renewing the subscription: the key stays)
+    await w.alarm();
+    expect(locks).toEqual([{ device_key: KEY, title: 'Time to stop', body: 'Your stop rule says so.', group: 'Tabiya', level: 'timeSensitive' }]);
+    expect((await status(w)).lockFailed).toEqual({ at: t0, status: 500 });
+    bark = 200;
+    vi.setSystemTime(t0 + MIN);
+    await w.alarm();
+    await w.alarm();
+    expect(locks).toHaveLength(2);
+    expect((await status(w)).lockFailed).toBeUndefined();
+    // Two more games half an hour on: the running total, and the lock again.
+    ends.push(t0 + 20 * MIN, t0 + 30 * MIN);
+    vi.setSystemTime(t0 + 33 * MIN);
+    await w.alarm();
+    await w.alarm();
+    expect(locks).toHaveLength(3);
+    // A test, at most once a minute; then taken out.
+    expect(await (await call(w, 'lock', {})).json()).toEqual({ status: 200 });
+    expect((await call(w, 'lock', {})).status).toBe(429);
+    await hand('');
+    expect((await call(w, 'lock', {})).status).toBe(409);
+    expect(locks).toHaveLength(4);
+  });
+
+  it("finds the key in what's pasted from Bark", () => {
+    const KEY = 'aB3dE5fG7hJ9kL2mN4pQ6r';
+    for (const t of [KEY, ` ${KEY}\n`, `https://api.day.app/${KEY}`, `https://api.day.app/${KEY}/Title/Body?sound=x`, `curl https://api.day.app/${KEY}/hi`]) expect(lockKeyIn(t), t).toBe(KEY);
+    for (const t of ['', 'hello', 'https://api.day.app/', 'https://example.com/aB3dE5fG7hJ9kL2mN4pQ6r']) expect(lockKeyIn(t), t).toBeUndefined();
+  });
 
   it("knows the browsers' push services, and nothing else", () => {
     for (const ok of [

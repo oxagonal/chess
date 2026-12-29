@@ -13,6 +13,7 @@ import { isPushEndpoint, makeVapid, sendPush, type PushSub, type Vapid } from '.
 import { SPREAD_MS, knownGames, lookAtChesscom, nextLook, seenAt, type ChesscomKnown } from './chesscomCopies';
 import { loadDoc, runCheck, type AccountRule, type Fetcher } from './stop';
 import { accountStopRule } from './account';
+import { isLockKey, sendLock } from './lock';
 
 /** What a Durable Object gets (the parts used here). */
 export interface WatchStorage {
@@ -60,6 +61,8 @@ export interface WatchInfo {
   last: { at: number; games: number; reasons: string[]; failed?: string[]; seen?: number } | null;
   /** The phone's subscription was refused by its push service (expired, or notifications turned off): when. */
   gone?: number;
+  /** The last lock message didn't go through: when, and what Bark answered (0: nothing). */
+  lockFailed?: { at: number; status: number };
   /** It ended because the app hadn't handed it its subscription for WATCH_TTL_MS: when. */
   expired?: number;
 }
@@ -162,7 +165,7 @@ export class StopWatch {
         return json({ publicKey: v.publicKey });
       }
       case 'watch': {
-        const body = (await req.json().catch(() => undefined)) as { subscription?: PushSub; query?: string; origin?: string } | undefined;
+        const body = (await req.json().catch(() => undefined)) as { subscription?: PushSub; query?: string; origin?: string; lock?: string } | undefined;
         const endpoint = body?.subscription?.endpoint;
         // Only a browser's push service: anything else would have the watcher posting wherever it's told.
         if (!isPushEndpoint(endpoint) || typeof body?.query !== 'string' || body.query.length > MAX_QUERY) return json({ error: 'bad request' }, 400);
@@ -176,6 +179,9 @@ export class StopWatch {
         if (doc && (await this.s.get<string>('query')) === body.query) await this.s.put('doc', { ...doc, at: 0 });
         else await this.s.delete('doc');
         await this.s.put('query', body.query);
+        // The phone's key for the lock message ('' takes it out; not said, as when the service worker renews: it stays).
+        if (isLockKey(body.lock)) await this.s.put('lock', body.lock);
+        else if (body.lock === '') for (const k of ['lock', 'lockDue', 'lockFailed']) await this.s.delete(k);
         await this.s.put('subject', /^https:\/\/[a-z0-9.-]{1,200}(:\d{1,5})?$/.test(body.origin ?? '') ? body.origin : 'https://chess.oxagon.workers.dev');
         await this.s.setAlarm(now + 1000);
         return json({ ok: true });
@@ -192,6 +198,18 @@ export class StopWatch {
         if (gone(status)) await this.lost(now);
         return json({ status });
       }
+      case 'lock': {
+        const key = await this.s.get<string>('lock');
+        if (!key) return json({ error: 'no key' }, 409);
+        const tested = (await this.s.get<number>('lockTested')) ?? 0;
+        if (now - tested < TEST_EVERY_MS) return json({ error: 'too soon', retryAfter: Math.ceil((tested + TEST_EVERY_MS - now) / 1000) }, 429);
+        const status = await sendLock(key, 'A test from Tabiya.', this.fetcher).catch(() => 0);
+        if (status === 200) {
+          await this.s.put('lockTested', now);
+          await this.s.delete('lockFailed');
+        }
+        return json({ status });
+      }
       case 'message':
         return json((await this.s.get<Message>('message')) ?? {});
       case 'status': {
@@ -199,6 +217,7 @@ export class StopWatch {
           watching: !!(await this.s.get('sub')),
           last: (await this.s.get<WatchInfo['last']>('last')) ?? null,
           gone: await this.s.get<number>('gone'),
+          lockFailed: await this.s.get<WatchInfo['lockFailed']>('lockFailed'),
           expired: await this.s.get<number>('expired'),
         };
         return json(info);
@@ -258,6 +277,16 @@ export class StopWatch {
           if (status >= 200 && status < 300) await this.s.put('warned', session);
         }
         const d = decide(run.check, await this.s.get<Told>('told'), now);
+        // The lock first: it doesn't hang on this phone's own notifications. (Playing on past a stop sends it again: the
+        // first one may have been missed.)
+        if (d.next && (await this.s.get<string>('lock'))) {
+          const which = `${d.next.session}/${d.next.told}`;
+          if ((await this.s.get<string>('locked')) !== which) {
+            await this.s.put('locked', which);
+            await this.s.put('lockDue', now);
+          }
+        }
+        if (!(await this.lockPhone(now))) wait = Math.min(wait, BUSY_MS);
         if (d.message) {
           const status = await this.push(d.message, now);
           if (gone(status)) return this.lost(now);
@@ -268,6 +297,19 @@ export class StopWatch {
       /* a passing failure: look again next time */
     }
     await this.s.setAlarm(now + wait);
+  }
+
+  /** Send the lock message that's due, if any; false: it didn't go through, so it's tried again (for half an hour). */
+  private async lockPhone(now: number): Promise<boolean> {
+    const due = await this.s.get<number>('lockDue');
+    const key = await this.s.get<string>('lock');
+    if (due === undefined || !key) return true;
+    const status = await sendLock(key, 'Your stop rule says so.', this.fetcher).catch(() => 0);
+    const sent = status === 200;
+    if (sent) await this.s.delete('lockFailed');
+    else await this.s.put('lockFailed', { at: now, status });
+    if (sent || now - due > REMIND_MS) await this.s.delete('lockDue');
+    return sent;
   }
 
   /**
@@ -318,9 +360,9 @@ export interface WatchNamespace {
   get(id: unknown): { fetch(request: Request): Promise<Response> };
 }
 
-export const PUSH_PATH = /^\/api\/push\/(key|watch|stop|test|message|status)$/;
+export const PUSH_PATH = /^\/api\/push\/(key|watch|stop|test|lock|message|status)$/;
 /** What the app (and its service worker) send each with: changes are POSTs, reads GETs. */
-const METHODS: Record<string, string> = { key: 'POST', watch: 'POST', stop: 'POST', test: 'POST', message: 'GET', status: 'GET' };
+const METHODS: Record<string, string> = { key: 'POST', watch: 'POST', stop: 'POST', test: 'POST', lock: 'POST', message: 'GET', status: 'GET' };
 
 /** /api/push/<action>?id=… in the Worker: checks the request and hands it to that phone's watcher. */
 export async function handlePush(request: Request, action: string, ns: WatchNamespace): Promise<Response> {

@@ -246,6 +246,8 @@ export interface AppSettings {
    * (a new phone, Tabiya put on the Home Screen again) they're off, and Home says so.
    */
   stopNotify?: boolean;
+  /** Your phone's key at Bark: with a stop, a message goes there too, for an automation that locks Chess.com. */
+  stopLock?: string;
 }
 
 /** A slot in your weekly plan: a day, a time, a third and the exact task (Studer: plan it beforehand). */

@@ -194,6 +194,7 @@ function views(s) {
     // (Find the plan opened the project's structure; the button opens it if not.)
     { name: "Positional: the project's structure, its strong games", clickIf: 'button.pp-open[aria-expanded="false"]', expect: '.struct-body .ss-game' },
     { name: 'Model games (the library)', go: 'library', expect: '.lib-page' },
+    { name: 'Stop rule: locking the app', go: 'plan', click: '.while-playing button.linklike', expect: '.stop-lock input' },
     { name: 'a model game played through', go: `model/${enc(s.modelGames.played)}`, expect: '.cg-wrap' },
     { name: "a chapter's model game", go: `model/${enc(s.modelGames.chapter)}`, expect: '.cg-wrap' },
     { name: 'the builder: the variation picker', go: `repertoire/${enc(s.chapters.qgd)}?line=${enc(s.pickerLine)}`, key: 'ArrowRight', expect: '.vp-list' },
