@@ -97,6 +97,7 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Lessons are Study's fourth part**, not a seventh tab (owner's yes, 2026-12-28): a lesson can be about any part of the
   training. Each position has an editable tag, one of the plan's four parts, picked by the mistake sorter; the time counts under it, and only
   once a position is answered (watching isn't training). Before that a middlegame position's tag says only *Middlegame*: "Tactics" would give it away.
+  *Next position* under the video skips the video itself to just before the next one (asked for: "can we have it do that on the embed").
 - **No mint, no serif, no monospace.** Inter everywhere; same-width digits come from `tabular-nums`, not a font.
 - **The opening builder's controls stay as they are** ("leave buttons on builder as today"): change what they do,
   not how they look. They're listed in `BUILDER`/`BUILDER_PARTS` in scripts/style-scales.mjs.

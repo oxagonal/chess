@@ -12,6 +12,7 @@ export interface YTPlayer {
   getDuration(): number;
   getVideoData?(): { title?: string; author?: string };
   seekTo(seconds: number, allowSeekAhead: boolean): void;
+  loadVideoById(video: { videoId: string; startSeconds?: number }): void;
   playVideo(): void;
   pauseVideo(): void;
   getPlayerState(): number;
@@ -46,6 +47,8 @@ export const PLAYER_HOST = 'https://www.youtube-nocookie.com';
 /** YouTube's player states. */
 export const PLAYING = 1;
 export const PAUSED = 2;
+/** Never played yet: loaded, or its picture up. */
+export const NOT_STARTED = [-1, 5];
 
 let loading: Promise<YTNamespace> | undefined;
 

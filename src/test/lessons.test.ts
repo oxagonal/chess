@@ -6,7 +6,7 @@ import { videoProgram } from '../dev/videos';
 import { made } from '../dev/lessons';
 import { tryMoments } from '../lib/endgameTries';
 import { withTablebase } from '../lib/lessonAnswer';
-import { AGAIN_A_DAY, boardAt, keptSteps, lessonsFor, nextEpisode, otherSetUps, ranInto, stopHere, stopId, stopsOf, stopStates, suggestedStops, toTryAgain, tryDrill, turned, watchedThrough, youtubeId, type Lesson, type LessonStep, type LessonWork } from '../lib/lessons';
+import { AGAIN_A_DAY, boardAt, keptSteps, leadIn, lessonsFor, nextEpisode, otherSetUps, ranInto, skipTo, stopHere, stopId, stopsOf, stopStates, suggestedStops, toTryAgain, tryDrill, turned, watchedThrough, youtubeId, type Lesson, type LessonStep, type LessonWork } from '../lib/lessons';
 import { addVideo, addedNow, dropVideo, lessonFrom, lessonTry, moreNow, openLesson, readLessons, saveWork, seriesNow } from '../services/lessons';
 import type { TbAnswer } from '../lib/endgame';
 
@@ -103,6 +103,15 @@ describe('your changes to them', () => {
     expect(ranInto([a, b], 24.1, 24.4)).toBeUndefined();
     expect(ranInto([a, b], 10, 139)).toBeUndefined();
     expect(ranInto([a, b], 141, 139)).toBeUndefined();
+  });
+  it('skips on to the next position you haven’t tried, a little before it', () => {
+    const none = () => false;
+    expect(skipTo([a, b], 0, none)).toEqual({ stop: a, from: a.sec - 12 });
+    // (Nearly there: it plays on from here.)
+    expect(skipTo([a, b], a.sec - 3, none)).toEqual({ stop: a, from: a.sec - 3 });
+    expect(skipTo([a, b], 0, (s) => s === a)?.stop).toBe(b);
+    expect(skipTo([a, b], b.sec, none)).toBeUndefined();
+    expect(leadIn({ ...a, sec: 5 })).toBe(0);
   });
 });
 

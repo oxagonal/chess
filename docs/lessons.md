@@ -8,6 +8,10 @@ Video lessons that stop at each position for you to solve before you see the ans
   the videos you added.
 - **A lesson** is played in the app beside a board: YouTube's own player is on the left and a board on the right follows
   the video (move a piece on it to try something; *Follow the video* puts it back).
+- **Skipping to a position**: *Next position · 12:40*, under the video, plays it from just before the next position you haven't
+  tried, so you hear it set up, and it stops there for you to solve. Pressing a position in *Positions to solve* solves it at once;
+  if you hadn't tried it, the video goes on from there afterwards, with the answer (going back without answering leaves the
+  video where it was).
 - **Where it stops**: where the speaker asks you to solve something, when their words were read (only the seconds
   come to the app, not the words); otherwise at every position they set up and leave standing for 15 seconds, ten
   seconds in. *Solve this position* stops at what's on the video's board now; *Set one up by hand* works with

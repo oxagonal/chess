@@ -253,6 +253,16 @@ export function ranInto(stops: readonly Stop[], from: number, to: number, most =
   return stops.find((s) => s.sec > from && s.sec <= to);
 }
 
+/** How long before a position the video is played from when you go to it: they set it up and ask. */
+const LEAD_S = 12;
+
+/** Skipping on from a second of the video: the next position you haven't tried, and where to play from so that it stops there. */
+export function skipTo(stops: readonly Stop[], sec: number, tried: (s: Stop) => boolean): { stop: Stop; from: number } | undefined {
+  const stop = stops.find((s) => s.sec > sec && !tried(s));
+  return stop && { stop, from: Math.max(sec, leadIn(stop)) };
+}
+export const leadIn = (s: Stop): number => Math.max(0, s.sec - LEAD_S);
+
 /** How a position went, by its latest try. */
 export type StopState = 'solved' | 'missed' | undefined;
 export function stopStates(video: string, stops: readonly Stop[], tries: readonly Pick<EndgameTry, 'drillId' | 'at' | 'result'>[]): Map<string, { state: StopState; tries: number }> {

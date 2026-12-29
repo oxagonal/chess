@@ -31,11 +31,13 @@ import type { EndgameTry } from '../lib/endgameTries';
 import { partTag, type LessonPart, type PartTag } from '../lib/lessonPart';
 import {
   boardAt,
+  leadIn,
   lessonPos,
   lessonsFor,
   nextEpisode,
   otherSetUps,
   ranInto,
+  skipTo,
   stepAt,
   stopHere,
   stopId,
@@ -597,21 +599,27 @@ function LessonView({
   }, [keepPlace]);
 
   /* ---- the video plays: the board follows, and it stops at a position you haven't tried ---- */
-  // (Opened while it played: done, it plays on.)
-  const [resume, setResume] = useState(false);
+  // (Opened while it played: done, it plays on. From the list, one you hadn't tried: done, it plays on from there.)
+  const [resume, setResume] = useState<'here' | 'there'>();
   const cameFrom = useRef(false);
-  const openStop = (s: Stop, playing: boolean) => {
+  const goTo = (at: number) => {
+    now.current = at;
+    setSec(at);
+    player?.playFrom(at);
+  };
+  const openStop = (s: Stop, then?: 'here' | 'there') => {
     player?.pause();
     keepPlace();
-    setResume(playing);
+    setResume(then);
     cameFrom.current = true;
     navigate('watch', { v: id, solve: s.id });
   };
-  const leave = (play: boolean) => {
+  const leave = (how: 'back' | 'done' | 'dropped') => {
     if (cameFrom.current) history.back();
     else replaceHash(fromList ? href('watch') : watchHref(id));
     cameFrom.current = false;
-    if (play && resume) player?.play();
+    if (how === 'done' && resume === 'there' && solving) goTo(solving.sec);
+    else if (how !== 'back' && resume === 'here') player?.play();
   };
   const look = useRef<() => void>(() => undefined);
   const wasPlaying = useRef(false);
@@ -626,7 +634,7 @@ function LessonView({
     if (playing) {
       clock?.busy();
       const s = ranInto(stops, from, at);
-      if (s && !states.get(s.id)?.state) return openStop(s, true);
+      if (s && !states.get(s.id)?.state) return openStop(s, 'here');
       keepPlace(true);
     } else if (wasPlaying.current) keepPlace();
     wasPlaying.current = playing;
@@ -682,7 +690,7 @@ function LessonView({
     const s = lesson && stopHere(lesson, stops, at);
     if (!s) return setSettingUp(true);
     if (!stops.some((x) => x.id === s.id)) await addStop(s);
-    openStop(s, true);
+    openStop(s, 'here');
   };
 
   /* ---- solving, or going over the tries ---- */
@@ -697,18 +705,18 @@ function LessonView({
         stop={solving}
         place={`Position ${stops.indexOf(solving) + 1} of ${stops.length}`}
         tries={triesOf(solving)}
-        playing={resume}
+        playing={!!resume}
         alone={fromList}
         tag={tagOf(solving)}
         onTag={(p) => void setTag(solving, p)}
         onAnswered={(p) => clock?.answered(solving.id, work?.parts?.[solving.id] ?? p)}
         onSide={(t) => void setSide(solving, t)}
         onRemove={() => {
-          leave(true);
+          leave('dropped');
           void removeStop(solving);
         }}
-        onBack={() => leave(false)}
-        onDone={() => leave(true)}
+        onBack={() => leave('back')}
+        onDone={() => leave('done')}
       />
     );
   else if (reviewing) {
@@ -726,7 +734,7 @@ function LessonView({
         orientation={you}
         startPly={you === 'white' ? 0 : 1}
         backLabel="Back to the video"
-        onClose={() => leave(false)}
+        onClose={() => leave('back')}
         review={{ drillId: tryDrill(id, reviewing), tryId: t?.id, open: true, front: true }}
       />
     );
@@ -734,6 +742,7 @@ function LessonView({
 
   /* ---- the page ---- */
   const at = work?.removed?.length ?? 0;
+  const skip = player && skipTo(stops, sec, (s) => !!states.get(s.id)?.state);
   const next = listed && listed.in.videos.slice(listed.in.videos.indexOf(listed.v) + 1).find((e) => e.state === 'read');
   const wait =
     missing === 'coming'
@@ -758,6 +767,11 @@ function LessonView({
                 <Button kind="primary" onClick={() => void solveNow()}>
                   {steps.length ? 'Solve this position' : 'Set up a position to solve'}
                 </Button>
+                {skip && (
+                  <Button onClick={() => goTo(Math.max(now.current, skip.from))} title="The video goes to just before the next position you haven’t tried, and stops there for you to solve">
+                    Next position · {formatTimestamp(skip.stop.sec)}
+                  </Button>
+                )}
                 {steps.length > 0 && (
                   <Button kind="ghost" onClick={() => (player?.pause(), setSettingUp(true))}>
                     Set one up by hand
@@ -781,7 +795,7 @@ function LessonView({
                   const s: Stop = { id: stopId(key), sec: Math.round((player?.time() ?? now.current) * 10) / 10, key, sure: true, from: 'yours' };
                   await addStop(s);
                   await setSide(s, key.split(' ')[1] as 'w' | 'b');
-                  openStop(s, true);
+                  openStop(s, 'here');
                 }}
               />
             ) : (
@@ -794,13 +808,8 @@ function LessonView({
             states={states}
             sec={sec}
             triesOf={triesOf}
-            onSolve={(s) => openStop(s, false)}
-            onSeek={(s) => {
-              player?.seek(Math.max(0, s.sec - 12));
-              now.current = Math.max(0, s.sec - 12);
-              setSec(now.current);
-              player?.play();
-            }}
+            onSolve={(s) => openStop(s, states.get(s.id)?.state ? undefined : 'there')}
+            onSeek={(s) => goTo(leadIn(s))}
             onTries={(s) => {
               player?.pause();
               cameFrom.current = true;

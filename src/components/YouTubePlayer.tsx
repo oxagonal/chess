@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadPlayerApi, PLAYER_HOST, PLAYING, playerErrorText, type YTPlayer } from '../services/ytPlayer';
+import { loadPlayerApi, NOT_STARTED, PLAYER_HOST, PLAYING, playerErrorText, type YTPlayer } from '../services/ytPlayer';
 import { friendlyError } from '../lib/friendlyError';
 
 /** What a page asks of the player. */
@@ -13,7 +13,8 @@ export interface PlayerHandle {
   playing(): boolean;
   play(): void;
   pause(): void;
-  seek(sec: number): void;
+  /** Goes to a second and plays from there. */
+  playFrom(sec: number): void;
 }
 
 /**
@@ -56,7 +57,13 @@ export function YouTubePlayer({ videoId, start, onHandle, title }: { videoId: st
                 playing: () => p.getPlayerState() === PLAYING,
                 play: () => p.playVideo(),
                 pause: () => p.pauseVideo(),
-                seek: (sec) => p.seekTo(Math.max(0, sec), true),
+                playFrom: (sec) => {
+                  const at = Math.max(0, sec);
+                  // (Not started yet, it's told where to start: a phone may not let the page start a video, and then your tap on it does, from there.)
+                  if (NOT_STARTED.includes(p.getPlayerState())) return p.loadVideoById({ videoId, startSeconds: at });
+                  p.seekTo(at, true);
+                  p.playVideo();
+                },
               });
             },
             onError: (e) => !off && setError(playerErrorText(e.data)),

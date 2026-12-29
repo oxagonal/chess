@@ -57,6 +57,10 @@ export function fakePlayerApi() {
       if (this.since !== undefined) this.since = performance.now();
       this.draw();
     }
+    loadVideoById(v: { startSeconds?: number }) {
+      this.seekTo(v.startSeconds ?? 0);
+      this.playVideo();
+    }
     playVideo() {
       if (this.since === undefined) this.since = performance.now();
       this.draw();
