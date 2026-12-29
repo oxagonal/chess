@@ -79,7 +79,8 @@ their words if short) in the same commit as the change. A question they haven't 
   colors already in the site"): arrows from `sideArrow`/`trailStep` in src/lib/lineTrail.ts, names `--mine`/`--theirs`.
   Green and red on a board are verdicts only (best move, right, wrong).
 - **Several saved moves: each arrow's weight is how often it's played** (`sideArrows`; picked over all alike and over one
-  bold move), the wide ones underneath; a puzzle's written line does the same with time, the latest move thickest. Arrows
+  bold move), the wide ones underneath. A puzzle's written line is one thickness, its older moves darker and a little fainter
+  (they were thinner too: "don't make the arrows thinner"). Arrows
   must stay apart where they stack ("the arrows blur together"), and light, not deep ("those ambers are too dark").
 - **Arrows: Lichess's shape, a short fade over the piece, about half see-through** (`arrowShape.ts`), "so that when two arrows
   clash the shapes are clear". Turned down: a gap cut around the arrow on top ("distracts from the board"), rounded corners,

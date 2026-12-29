@@ -13,18 +13,14 @@ const light = (hex: string) => rgb(hex).reduce((a, b) => a + b) / 3;
 const near = (a: string, b: string) => rgb(a).every((x, k) => Math.abs(x - rgb(b)[k]) <= 2);
 
 describe("a written line's arrows as a color trail", () => {
-  it('the latest move is at the bright end, the oldest at the deep end; thicker and a little stronger toward the latest, all see-through', () => {
+  it('the latest move is at the bright end, the oldest at the deep end; equally thick, a little stronger toward the latest, all see-through', () => {
     expect(near(trailStep(7, 8, 'mine').arrow.color, '#d78707')).toBe(true);
     expect(near(trailStep(0, 8, 'mine').arrow.color, '#b06215')).toBe(true);
     expect(near(trailStep(7, 8, 'theirs').arrow.color, '#439ffa')).toBe(true);
     expect(near(trailStep(0, 8, 'theirs').arrow.color, '#3873de')).toBe(true);
-    const widths = Array.from({ length: 8 }, (_, i) => trailStep(i, 8, 'mine').arrow);
-    expect(widths.every((w) => w.opacity > 0.4 && w.opacity < 0.6)).toBe(true);
-    expect([widths[0].lineWidth, widths[7].lineWidth]).toEqual([5.5, 11.5]);
-    for (let i = 1; i < 8; i++) {
-      expect(widths[i].lineWidth).toBeGreaterThan(widths[i - 1].lineWidth);
-      expect(widths[i].opacity).toBeGreaterThan(widths[i - 1].opacity);
-    }
+    const steps = Array.from({ length: 8 }, (_, i) => trailStep(i, 8, 'mine').arrow);
+    expect(steps.every((w) => w.opacity > 0.4 && w.opacity < 0.6 && w.lineWidth === 11.5)).toBe(true);
+    for (let i = 1; i < 8; i++) expect(steps[i].opacity).toBeGreaterThan(steps[i - 1].opacity);
     // A single move is the latest.
     expect(near(trailStep(0, 1, 'mine').arrow.color, '#d78707')).toBe(true);
   });

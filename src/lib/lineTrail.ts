@@ -1,6 +1,7 @@
 /**
  * A written line's arrows as a trail (puzzles, "Write the line first"): each move a step along a color
- * gradient, the latest at the bright end, the thickest and the least see-through, so the eye lands on the end of the line. Your moves are
+ * gradient, the latest at the bright end and the least see-through, so the eye lands on the end of the line. All of them
+ * are equally thick ("don't make the arrows thinner"). Your moves are
  * amber and theirs blue, on every board; each hue turns a little as it lightens, and at the same step the two are
  * equally light (OKLCH), so neither side stands out. The bright end is also the lighter one, so the trail reads without
  * telling hues apart. Both sides follow it by their place in the line. The move numbers' tags take the arrow's hue,
@@ -25,7 +26,7 @@ const RAMP: Record<TrailSide, [string, string]> = {
   mine: ['#b06215', '#d78707'],
   theirs: ['#3873de', '#439ffa'],
 };
-/** The width of an arrow with the least weight (a line's oldest move, the rarest of several) and with the most. */
+/** The width of an arrow with the least weight (the rarest of several moves) and with the most (and of every step of a line). */
 const WIDTH = [5.5, 11.5];
 /** And how much of it shows (0–1). */
 const OPACITY = [0.44, 0.54];
@@ -84,7 +85,7 @@ export function trailStep(i: number, n: number, side: TrailSide): TrailStep {
   const back = trailFade(i, n);
   const color = ramp(latest, oldest, back);
   const [l, c, h] = oklch(color);
-  return { arrow: { color, ...weigh(1 - back) }, label: hex(Math.min(l, LABEL_LIGHTNESS), c, h) };
+  return { arrow: { color, ...weigh(1 - back), lineWidth: WIDTH[1] }, label: hex(Math.min(l, LABEL_LIGHTNESS), c, h) };
 }
 
 /** Two #rrggbb colors mixed through OKLCH (the hue the short way round): t = 0 is `a`, 1 is `b`. */
