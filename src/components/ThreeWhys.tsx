@@ -12,6 +12,7 @@ import { moveNumberPrefix, playSan, playUci } from '../lib/chess';
 import { formatMoveTime } from '../lib/clocks';
 import { levelChance, levelOf } from '../lib/levelChance';
 import { formatEvalShort, JUDGEMENT_GLYPH, type Score } from '../lib/review';
+import { guesses, NATURAL, tapWhy, whyLabel } from '../lib/whyPlayed';
 import { WHY_REASONS, type Moment, type MomentThought, type WhyReason } from '../lib/threeWhys';
 import type { StoredGame } from '../lib/types';
 import type { Position } from 'chessops/chess';
@@ -200,6 +201,34 @@ export function ThreeWhys({
       ))}
     </div>
   );
+  // Why you played it, in a tap: a few guesses from the board and from what you played next (lib/whyPlayed), never one
+  // picked for you. A tap writes it in the box, where you can go on; again takes it out.
+  const whys = useMemo(() => {
+    const uci = playSan(pos, played)?.uci;
+    if (!uci) return [];
+    const at = positions?.[m.ply] === pos ? positions : undefined;
+    const move = (ply: number) => (at?.[ply] && game?.sans[ply] ? playSan(at[ply], game.sans[ply])?.uci : undefined);
+    const then = move(m.ply + 2);
+    return [...guesses({ pos, uci, last: move(m.ply - 1), before: at?.[m.ply - 1], then: then ? { uci: then, pos: at![m.ply + 2] } : undefined }).map((w) => w.text), NATURAL];
+  }, [pos, played, positions, game?.sans, m.ply]);
+  const whyChips = whys.length > 0 && (
+    <div className="row whys-reasons" role="group" aria-label={`Why did I play ${played}?`}>
+      {whys.map((text) => {
+        const on = drafts.note.includes(text);
+        return (
+          <button key={text} className={`small chip ${on ? 'active' : ''}`} aria-pressed={on} title={on ? 'Take it out' : 'Put it in the box (one of a few guesses: only you know)'} onMouseDown={keepFocus} onClick={() => edit('note', tapWhy(drafts.note, text))}>
+            {whyLabel(text)}
+          </button>
+        );
+      })}
+      {/* (On a phone the box can be under the card's foot: this opens it with the keyboard.) */}
+      {stepped && (
+        <button className="small chip" onClick={() => document.getElementById(`why-${m.ply}`)?.focus()} title="Write it in your own words">
+          Other…
+        </button>
+      )}
+    </div>
+  );
   const tip = reason && WHY_REASONS.find((r) => r.key === reason)?.tip;
   const useTip = tip && !drafts.next.trim() && (
     <button className="linklike small whys-tip" onMouseDown={keepFocus} onClick={() => edit('next', tip)} title="Put this in Next time I will…">
@@ -338,6 +367,7 @@ export function ThreeWhys({
               {step === 2 && <span className="whys-way-out">{skip("Can't see why? Skip it")}</span>}
               {steps('line')}
             </div>
+            {q.field === 'note' && whyChips}
             {q.field === 'wrong' && reasonChips}
             <NoteInput
               id={`why-${m.ply}`}
@@ -345,8 +375,8 @@ export function ThreeWhys({
               ctx={ctxOf(q.field)}
               orientation={orientation}
               className="whys-box"
-              rows={q.field === 'wrong' ? 1 : 2}
-              placeholder={q.field === 'wrong' ? 'A few words (optional)' : undefined}
+              rows={q.field === 'wrong' || (q.field === 'note' && whyChips) ? 1 : 2}
+              placeholder={q.field === 'wrong' ? 'A few words (optional)' : q.field === 'note' && whyChips ? 'Or in your own words' : undefined}
               value={drafts[q.field]}
               // The keyboard's return key goes on to the next question (answers are a line or two).
               enterKeyHint={step < questions.length - 1 ? 'next' : 'done'}
@@ -384,15 +414,15 @@ export function ThreeWhys({
       {skipped ||
         questions.map((q) => (
           <div key={q.field} className="col whys-field" data-typing-with>
-            {q.field === 'wrong' && (
+            {(q.field === 'wrong' || (q.field === 'note' && whyChips)) && (
               <>
                 <span className="small muted">{q.text}</span>
-                {reasonChips}
+                {q.field === 'note' ? whyChips : reasonChips}
               </>
             )}
             <NoteBox
               className="whys-box"
-              placeholder={q.field === 'wrong' ? 'A few words (optional)' : q.text}
+              placeholder={q.field === 'wrong' ? 'A few words (optional)' : q.field === 'note' && whyChips ? 'Or in your own words' : q.text}
               value={drafts[q.field]}
               onChange={(v) => edit(q.field, v)}
               onBlur={flush}

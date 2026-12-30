@@ -2538,6 +2538,8 @@ a.strip-btn:hover { text-decoration: none; }
   .ps-popup .feedback { margin: 0; padding-right: 36px; border-radius: var(--radius-5); }
   .ps-popup .whys { margin-top: 0; }
   .ps-popup .whys-head { padding-right: 34px; min-height: 30px; }
+  /* (1 2 3 4 and Next question stay in sight when the choices and the box are taller than the card.) */
+  .phone-studio:not(.typing) .ps-popup .whys.stepped > .whys-foot { position: sticky; bottom: 0; z-index: 1; margin: 0 -6px -6px; padding: 6px 6px 8px; background: var(--bg2); border-radius: 0 0 var(--radius-12) var(--radius-12); }
   .ps-popup .movenote { margin-top: 6px; }
   /* (Where the game left your prep: the card fills the tab, so what's under it doesn't show as a strip below, and its
      words stay clear of the ✕.) */
@@ -4157,8 +4159,8 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .move-idea.open { display: flex; flex-direction: column; gap: var(--sp-4); line-height: 1.4; }
 .idea-result { white-space: nowrap; }
 @media (max-width: 700px) {
-  .whys-reasons { gap: var(--sp-4); }
-  .whys-reasons .chip { min-height: 30px; padding: var(--sp-4) var(--sp-8); font-size: var(--fs-13); }
+  .phone-studio:not(.typing) .whys-reasons { gap: var(--sp-12) var(--sp-4); margin-top: var(--sp-6); }
+  .whys-reasons .chip, .phone-studio .whys-reasons button.chip { min-height: 32px; padding: var(--sp-4) var(--sp-8); font-size: var(--fs-13); }
 }
 
 /* ---------- Positional's project ---------- */
@@ -4530,6 +4532,7 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
   .qr-steps .linklike { --reach-y: 3px; }
   .sync-line .linklike { --reach-y: 5px; }
   .whys-way-out > .linklike { --reach-y: 7px; }
+  .whys-reasons > .chip { --reach-y: 6px; --reach-x: 2px; }
   .qr-finish { margin-top: var(--sp-4); }
   .eg-jump { padding-block: var(--sp-8); }
   .whys-steps > button { --reach-x: 3px; }
