@@ -3,6 +3,7 @@ import { keepFor, sharedRead } from './live';
 import { FIELD_TIMES, patchSettings } from '../lib/settingsMerge';
 import { DEFAULT_STOP_RULE, type StopRule } from '../lib/stopRule';
 import { DEEPER } from '../lib/coverage';
+import { focusAt, withPicked, type StudyTurns } from '../lib/studyTurns';
 import type { Wish } from '../lib/slipPattern';
 import type { ProbabilitySource, StudyTopic, Third } from '../lib/types';
 import type { RatingPool } from '../lib/ratings';
@@ -223,8 +224,10 @@ export interface AppSettings {
   weeklyMinutes: number;
   /** Plan: the days you train (Monday 0 … Sunday 6); unset, every day. Your weekly time is split over them. */
   trainDays?: number[];
-  /** Plan: what the study third works on now — one thing at a time. */
+  /** Plan: what the study third works on now — one thing at a time. (With turns on, the topic whose turn it is: see getSettings.) */
   studyFocus: StudyTopic;
+  /** Plan: openings, endgames and positional take turns as the study focus (lib/studyTurns); unset, it stays what you picked. */
+  studyTurns?: StudyTurns;
   /** Plan: your week's training slots. */
   planSlots: PlanSlot[];
   /** Plan: the speeds whose games count as training games (time spent playing). */
@@ -397,6 +400,7 @@ export async function getSettings(): Promise<AppSettings> {
   }
   // 1 in 200 is the shallowest depth on offer.
   s.oneInN = Math.min(ONE_IN_N_MAX, Math.max(ONE_IN_N_MIN, s.oneInN));
+  s.studyFocus = focusAt(s, Date.now());
   return s;
 }
 
@@ -404,8 +408,9 @@ export async function getSettings(): Promise<AppSettings> {
 export async function updateSettings(patch: Partial<AppSettings>): Promise<void> {
   await db.transaction('rw', db.kv, async () => {
     const row = await db.kv.get(KEY);
+    const now = Date.now();
     // With when each setting changed: devices merge settings one by one (src/lib/settingsMerge.ts).
-    await db.kv.put({ key: KEY, value: patchSettings(row?.value as Record<string, unknown> | undefined, row?.modifiedAt, patch, Date.now()) });
+    await db.kv.put({ key: KEY, value: patchSettings(row?.value as Record<string, unknown> | undefined, row?.modifiedAt, withPicked(patch, row?.value as Partial<AppSettings> | undefined, now), now) });
   });
 }
 
@@ -437,13 +442,13 @@ export function useHideRatings(): boolean {
 /** The settings, read once for everything on screen (db/live). */
 const liveSettings = sharedRead(getSettings);
 const NOT_LOADED = { ...DEFAULT_SETTINGS, loaded: false };
-const loadedSettings = keepFor((s: AppSettings) => ({ ...s, loaded: true }));
+const loadedSettings = keepFor((s: AppSettings, studyFocus: StudyTopic) => ({ ...s, studyFocus, loaded: true }));
 
 export function useSettings(): AppSettings & { loaded: boolean } {
   const s = liveSettings.use();
   // The same object until the settings change: what's worked out from them (a scope, its union graph)
-  // isn't worked out again on every render.
-  return s ? loadedSettings(s) : NOT_LOADED;
+  // isn't worked out again on every render. (Or a turn of Study's ends with the app left open.)
+  return s ? loadedSettings(s, focusAt(s, Date.now())) : NOT_LOADED;
 }
 
 let lastSrs: SrsSettings | undefined;

@@ -200,6 +200,8 @@ function views(s) {
     { name: 'Tactics: new Lichess puzzles', go: 'puzzles?go=new', expect: '.cg-wrap' },
     { name: 'Tactics: a puzzle checked, Stockfish in its box', play: 'h5f7', click: '.fs-main button, .board-bar .primary', expect: ':is(.fs-sheet, .board-bar) button:has-text("Next")' },
     { name: 'Tactics: a puzzle, ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-day' },
+    { name: 'Plan: Adjust open, topics taking turns', go: 'plan', click: ['.your-plan button:has-text("Adjust")', '.turns-row button:has-text("2 weeks")'], expect: '.turns-row + .muted' },
+    { name: 'Plan: the turns off again', click: '.turns-row button:has-text("Off")', expect: '.your-plan-form' },
     { name: 'Games: where your points went, the middlegame by kind of slip', go: 'games', click: '.points-fold > summary', expect: '.wb-kinds .wb-focus a.btn' },
     { name: 'Games: Review a game', go: 'games', expect: '.games-paths a.btn' },
     { name: 'Review a game: the review', click: '.games-paths .gp-row >> nth=1 >> a.btn', expect: '.ps-tabs' },

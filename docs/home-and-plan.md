@@ -140,7 +140,12 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   Each tab, and each part of Study, takes you back to where you were in it; old addresses (#/repertoire,
   #/puzzles, #/endgames) still work.
 - **Plan tab, planning first.** At the top, **Your plan**, made from four answers (*Adjust*): the days you can
-  train, the time on a training day, your study focus and the games that count as training. Tabiya fills in the
+  train, the time on a training day, your study focus and the games that count as training. Under the focus, **Take turns**
+  (off, or 1, 2 or 4 weeks each) has openings, endgames and positional follow each other as the focus, changing on Mondays:
+  the plan's line says "endgames until Jan 10, then positional play". Whose turn it is is worked out from the day the first one
+  started (`src/lib/studyTurns.ts`), so your devices agree and nothing waits for a tap; picking a focus anywhere starts its turn
+  there, from the nearest Monday, and *Other* ends the turns. Endgames and plans that come due outside their turn wait for it;
+  openings keep their 20 moves a day. Tabiya fills in the
   week, a third each, nothing on the days off (`dayTargets`, `trainDays`). The plan in one line ("5 days a week ·
   1 h 15 min a day"), the week as seven days with each one's time (✓ once in, dashed for a day off, the past ones
   missed dimmed), and one line on where it stands: this week's time against the plan, and when behind, about

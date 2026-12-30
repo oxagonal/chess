@@ -18,6 +18,7 @@ import { monthName, monthOf, monthOffered } from '../lib/month';
 import { useWorkOn, WORK_ON_DAYS } from '../services/mistakes';
 import { monthHasData } from '../services/month';
 import { UPKEEP_CAP } from '../lib/dayParts';
+import { startTurns, TURN_WEEKS, turnAt } from '../lib/studyTurns';
 import { logActivity } from '../services/activity';
 import { href } from '../router';
 import { PageHeader } from '../components/ui';
@@ -42,6 +43,9 @@ const PERIODS: [Period, string][] = [
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const TOPICS: StudyTopic[] = ['openings', 'endgames', 'positional', 'other'];
 const DAY_MS = 86_400_000;
+/** "Jan 11": the last day of a turn that ends at `t`'s midnight. */
+const lastDay = (t: number) => new Date(t - DAY_MS / 2).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const weeks = (n: number) => (n === 1 ? '1 week' : `${n} weeks`);
 
 export function PlanPage() {
   const settings = useSettings();
@@ -184,6 +188,7 @@ function YourPlan({ activities, games, now, next }: { activities: Activity[]; ga
     void updateSettings({ trainDays: sorted.length === 7 ? undefined : sorted, weeklyMinutes: perDay * sorted.length });
   };
   const behindBy = week.plannedMs - doneMs;
+  const turn = s.studyTurns && turnAt(s.studyTurns, now);
   return (
     <div className="panel col your-plan" style={{ gap: 10 }}>
       <div className="row" style={{ alignItems: 'center' }}>
@@ -193,7 +198,7 @@ function YourPlan({ activities, games, now, next }: { activities: Activity[]; ga
             {days.length === 7 ? 'Every day' : `${days.length} days a week`} · {fmtDuration(perDay * 60_000)} a day
           </b>
           <span className="muted small">
-            Study focus: {TOPIC_LABEL[s.studyFocus].toLowerCase()} · {s.trainingSpeeds.length ? `${s.trainingSpeeds.join(', ')} games count` : 'no games count'}
+            Study focus: {TOPIC_LABEL[s.studyFocus].toLowerCase()}{turn && ` until ${lastDay(turn.until)}, then ${TOPIC_LABEL[turn.next].toLowerCase()}`} · {s.trainingSpeeds.length ? `${s.trainingSpeeds.join(', ')} games count` : 'no games count'}
           </span>
         </div>
         <button className="small" onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -263,6 +268,27 @@ function YourPlan({ activities, games, now, next }: { activities: Activity[]; ga
                 </button>
               ))}
             </div>
+            <div className="row turns-row">
+              <span className="small">Take turns</span>
+              <div className="segmented" role="group" aria-label="Openings, endgames and positional take turns">
+                {[0, ...TURN_WEEKS].map((w) => (
+                  <button
+                    key={w}
+                    className={w === (s.studyTurns?.weeks ?? 0) ? 'active' : ''}
+                    aria-pressed={w === (s.studyTurns?.weeks ?? 0)}
+                    title={w ? `Openings, endgames and positional, ${weeks(w)} each` : 'Your focus stays what you picked'}
+                    onClick={() => void updateSettings({ studyFocus: s.studyFocus, studyTurns: w ? startTurns(w, s.studyFocus, now) : undefined })}
+                  >
+                    {w ? weeks(w) : 'Off'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {turn && (
+              <span className="muted small">
+                {TOPIC_LABEL[turn.topic]} until {lastDay(turn.until)}, then {TOPIC_LABEL[turn.next].toLowerCase()}, then {TOPIC_LABEL[turnAt(s.studyTurns!, turn.until).next].toLowerCase()}. Pick one above to start its turn now.
+              </span>
+            )}
             {s.studyFocus !== 'openings' && <span className="muted small">Openings still get {UPKEEP_CAP} moves a day after it, the most useful first.</span>}
           </div>
           <div className="col" style={{ gap: 6 }}>

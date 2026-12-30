@@ -4096,6 +4096,7 @@ button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .plan-day i.today { border-color: var(--accent); color: var(--text); }
 .plan-day i.rest { border-style: dashed; opacity: .45; }
 .plan-day i.missed { color: var(--faint); border-color: var(--border-soft); }
+.turns-row { gap: var(--sp-10); align-items: center; flex-wrap: wrap; }
 .plan-day-pick { gap: var(--sp-6); flex-wrap: wrap; }
 .plan-day-pick button { justify-content: center; width: 38px; height: 38px; padding: 0; border-radius: 50%; font-weight: var(--fw-heading); }
 .plan-day-pick button.active, .chip-btn.active { background: var(--blue-fill); border-color: var(--blue-fill); color: var(--white); }
@@ -4523,6 +4524,8 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
   /* Joined buttons: up and down only, each to its neighbor. (The track doesn't cut them off, so its ends are round themselves.) */
   :where(.segmented, .seg, .ps-tabs, .src-tabs, .ex-view, .whys-steps) > button { --reach-x: 2px; --reach-y: 9px; }
   .segmented, .seg { overflow: visible; }
+  /* (Its times go over two rows on a phone.) */
+  .your-plan-form .segmented > button { min-height: 44px; --reach-y: 0px; }
   :is(.segmented, .seg) > :first-child { border-top-left-radius: var(--radius-8); border-bottom-left-radius: var(--radius-8); }
   :is(.segmented, .seg) > :last-child { border-top-right-radius: var(--radius-8); border-bottom-right-radius: var(--radius-8); }
   .look-pick > button { overflow: visible; }

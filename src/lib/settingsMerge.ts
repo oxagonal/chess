@@ -29,7 +29,11 @@ function unionById(a: unknown, b: unknown): unknown {
   return [...b, ...a.filter((x: { id?: string }) => !seen.has(x?.id))];
 }
 
-/** Two devices' settings (`at`: each row's modifiedAt), merged setting by setting. Ties go to `b`. */
+/**
+ * Two devices' settings (`at`: each row's modifiedAt), merged setting by setting. Ties go to `b`. A setting put back to
+ * unset (training every day again, turns off) isn't in that device's row any more once it's been through sync, only when
+ * it changed is: the later of the two still wins.
+ */
 export function mergeSettings(a: Value, aAt: number, b: Value, bAt: number): Value {
   const ta = timesOf(a, aAt);
   const tb = timesOf(b, bAt);
@@ -40,12 +44,16 @@ export function mergeSettings(a: Value, aAt: number, b: Value, bAt: number): Val
     const known = ta.fields[k] !== undefined || tb.fields[k] !== undefined;
     const at = ta.fields[k] ?? ta.base;
     const bt = tb.fields[k] ?? tb.base;
-    if (!(k in b)) out[k] = a[k];
-    else if (!(k in a)) out[k] = b[k];
-    else if (k === 'planSlots' && !known) out[k] = unionById(a[k], b[k]);
+    if (!(k in b)) {
+      if (!(tb.fields[k] > at)) out[k] = a[k];
+    } else if (!(k in a)) {
+      if (!(ta.fields[k] > bt)) out[k] = b[k];
+    } else if (k === 'planSlots' && !known) out[k] = unionById(a[k], b[k]);
     else out[k] = at > bt ? a[k] : b[k];
     if (known) times[k] = Math.max(at, bt);
   }
+  // (Unset on both: when that was still counts against a third device's old value.)
+  for (const k of new Set([...Object.keys(ta.fields), ...Object.keys(tb.fields)])) if (k !== '*') times[k] ??= Math.max(ta.fields[k] ?? 0, tb.fields[k] ?? 0);
   out[FIELD_TIMES] = times;
   return out;
 }

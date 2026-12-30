@@ -17,6 +17,7 @@ import { anyRows, db } from '../db/db';
 import { useSettings } from '../db/settings';
 import { loadTrainCounts } from '../db/training';
 import { reviewedIn, startOfToday, useLearnedToday, useNow, useTrainCounts } from '../hooks';
+import { focusAt } from '../lib/studyTurns';
 import { dayTargets, fmtDuration, gameDurationMs, planTotals, weekStart, weekday, THIRD_LABEL, THIRDS, TOPIC_LABEL } from '../lib/plan';
 import type { Third } from '../lib/types';
 import { href } from '../router';
@@ -659,7 +660,8 @@ function headLine(steps: TodayStep[]): string {
 /** Tomorrow's work, in a line, once today's is done: what comes due to solve again and to review. */
 function useTomorrow(on: boolean): string | undefined {
   const now = useNow(60_000);
-  const focus = useSettings().studyFocus;
+  // (Tomorrow's: a turn of Study's can end tonight.)
+  const focus = focusAt(useSettings(), now + 86_400_000);
   return useLiveQuery(async () => {
     if (!on) return undefined;
     const end = startOfToday() + 2 * 86_400_000;
