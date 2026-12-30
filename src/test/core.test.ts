@@ -481,7 +481,15 @@ describe('the 1/3 plan', () => {
   it('counts a game from its clocks: the time each side used', () => {
     // 3+0: each side spends 10 s a move for 4 moves.
     const clocks = [180, 180, 170, 170, 160, 160, 150, 150];
-    expect(gameDurationMs({ clocks, sans: clocks.map(() => 'x'), timeClass: 'blitz' })).toBe((60 + 8) * 1000);
+    const sans = clocks.map(() => 'x');
+    expect(gameDurationMs({ clocks, sans, timeClass: 'blitz' })).toBe((60 + 2) * 1000);
+    expect(gameDurationMs({ clocks, sans, timeClass: 'blitz', timeControl: '180+0' })).toBe((60 + 2) * 1000);
+    // 3+2: the same clocks with 2 s added a move took 2 s a move longer.
+    expect(gameDurationMs({ clocks, sans, timeClass: 'blitz', timeControl: '180+2' })).toBe((60 + 16 + 2) * 1000);
+    // An increment that wasn't kept shows in a clock that goes up: 5 s here.
+    expect(gameDurationMs({ clocks: [600, 600, 604.5, 600, 600, 595], sans, timeClass: 'rapid' })).toBe((15 + 20 + 1.5) * 1000);
+    // Black berserked in a Lichess arena: half the time, nothing added.
+    expect(gameDurationMs({ clocks: [180, 90, 172, 80, 164, 70], sans, timeClass: 'blitz', timeControl: '180+2' })).toBe((22 + 20 + 1.5) * 1000);
     expect(gameDurationMs({ sans: [], timeClass: 'rapid' })).toBe(20 * MIN);
   });
   it('adds up the thirds, playing and reviewing, and study by topic — only games of the chosen speeds', () => {

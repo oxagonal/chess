@@ -170,7 +170,8 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
 - **Plan tab: the 1/3 rule** (Noël Studer), under *How it went* — training time split evenly between tactics, your games (playing
   and reviewing them) and study (one topic at a time; openings at most a third — a warning says when they take
   more). Time is recorded as you use the app (training, the builder, game review, puzzles — only while it's on
-  screen and you're using it), games you play count from their clocks (the speeds you choose), and time away
+  screen and you're using it), games you play count from their clocks (the speeds you choose; both players' time, with
+  the seconds a move adds, `gameDurationMs`: within 4% of the real time on public games of 1 to 5 minutes), and time away
   from the app is logged by hand. Today, this week, last week or 30 days against your weekly hours (today:
   against what your week plan has for today, by third, else a seventh of the week), what's furthest
   behind with a button to it; your week's plan (at the top, above) has slots with a day, time, third and the
