@@ -47,7 +47,7 @@ Downloading your games, and reviewing them.
   listed under them, *2 more, if you want them*, and is never the next step: after the three comes *Done reviewing*. Three whys at
   each moment: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. *Why did I
   play it* starts with up to three guesses to tap (*Win the pawn on e5*, *Get my knight out of attack*, *Play Ba3 next*) and *It just looked
-  natural*; a tap writes it in the box (on a phone *Other…* opens the box for your own words), and nothing is picked for you: only you know. They're read off the board (what the move takes,
+  natural*; a tap writes it in the box (on a phone they're one row that goes on sideways, with *Other…* at its end for your own words, and the two evaluations wait for the third question, where they help), and nothing is picked for you: only you know. They're read off the board (what the move takes,
   attacks, protects, frees or stops, by simple rules, `src/lib/whyPlayed.ts`) and off the game (the move you went on to play, when this one made it possible),
   never from Stockfish, on your device in under a millisecond. On 95 real mistakes by players of 1700–2250 on Lichess, judged by hand, about 5 in 6 had a believable reason
   among the three; what the players were really thinking isn't known. Why isn't

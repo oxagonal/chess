@@ -309,7 +309,7 @@ export function ThreeWhys({
           {' '}
           · better: <b>{better}</b>
           {evals.current && (
-            <span className="muted">
+            <span className="muted whys-evals">
               {' '}
               {evals.current.best ? `(${formatEvalShort(evals.current.best)}, not ${formatEvalShort(evals.current.played)})` : `(${played} was ${formatEvalShort(evals.current.played)})`}
             </span>
@@ -352,7 +352,7 @@ export function ThreeWhys({
         </span>
       );
     return (
-      <div className={`whys col stepped ${compared ? 'compared' : ''}`}>
+      <div className={`whys col stepped ${compared ? 'compared' : ''} ${step === 2 ? 'on-works' : ''}`}>
         {head}
         {skipped && idea}
         {skipped || (

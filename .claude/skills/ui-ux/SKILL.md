@@ -268,6 +268,8 @@ node scripts/alignment.cjs http://localhost:<port>                     # rows, l
   from the start.
 - **A 0.5px font change re-wrapped a nearly full line** (Win back's prompt gained a line on a phone): check both sizes
   after any size change.
+- **A new row of choices was under the card's foot on the owner's phone**: checked with two lines of Stockfish, they have five and Maia's
+  row, so the card is 80 px shorter. Look at a phone screen with `phoneEngineLines: 5` and `phoneEngineMaia: true` too.
 - **A container's padding moved every child** (the builder's Explorer tabs grew when a panel's padding changed):
   scope padding to your own box.
 - **A renamed token broke old rules silently** (the value just drops, no error): search for every use before

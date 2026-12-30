@@ -4160,7 +4160,15 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .move-idea.open { display: flex; flex-direction: column; gap: var(--sp-4); line-height: 1.4; }
 .idea-result { white-space: nowrap; }
 @media (max-width: 700px) {
-  .phone-studio:not(.typing) .whys-reasons { gap: var(--sp-12) var(--sp-4); margin-top: var(--sp-6); }
+  /* (One row that goes on sideways: over two or three, with five lines of Stockfish on, they were under Next question.
+     Its padding is the room to press; the last one shown is cut, which says there are more.) */
+  .phone-studio:not(.typing) .whys-reasons { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; margin: 0 -6px; padding: var(--sp-6); }
+  .phone-studio:not(.typing) .whys-reasons::-webkit-scrollbar { display: none; }
+  .phone-studio:not(.typing) .whys-reasons > .chip { flex: none; }
+  /* (The two evaluations, and what they come to at your level: with the question they help with, why the better move is better.) */
+  .phone-studio .whys.stepped:not(.on-works) :is(.whys-level, .whys-evals) { display: none; }
+  .phone-studio:not(.typing) .whys.stepped { gap: var(--sp-6); }
+  .phone-studio:not(.typing) .whys.stepped .whys-way-out > .linklike { min-height: 24px; padding-block: 0; }
   .whys-reasons .chip, .phone-studio .whys-reasons button.chip { min-height: 32px; padding: var(--sp-4) var(--sp-8); font-size: var(--fs-13); }
 }
 
@@ -4534,7 +4542,7 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
   .eg-fold-head { position: relative; --reach-x: 0px; --reach-y: 2px; }
   .qr-steps .linklike { --reach-y: 3px; }
   .sync-line .linklike { --reach-y: 5px; }
-  .whys-way-out > .linklike { --reach-y: 7px; }
+  .whys-way-out > .linklike { --reach-y: 10px; }
   .whys-reasons > .chip { --reach-y: 6px; --reach-x: 2px; }
   .qr-finish { margin-top: var(--sp-4); }
   .eg-jump { padding-block: var(--sp-8); }
