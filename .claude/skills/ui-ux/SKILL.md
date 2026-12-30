@@ -58,6 +58,8 @@ their words if short) in the same commit as the change. A question they haven't 
   count, nothing due.
 - **What rarely comes up gets less of their time, not a place in the queue** ("2A"): opening moves met in fewer than 1 in
   100 games come back at 80% remembered instead of 90%. Fewer reviews because they're worth less, not because they're hidden.
+- **An endgame drill is a different line each time it's played** ("just have it play a different line each time i play", "and likely more if i
+  get them wrong"), and each one has to test them: "don't let it blunder a pawn or a fork or go straight into a 3 fold repetition".
 - **One next button at an end, not two** (a review, an endgame drill): where they came from picks it (`src/lib/endNext.ts`).
   From Today, what's next today; from their games or the list, the next one. Picked over a green and a gray one side by side.
 - **Setting something up is done in Settings, with the thing to paste or type at the top** ("can you move this to settings

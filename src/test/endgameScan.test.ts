@@ -144,12 +144,12 @@ describe('the other side in a drill', () => {
     answers.set(after('e5d5'), tb('draw', [mv('e7d7', 'Kd7', 'draw'), mv('e7e8', 'Ke8', 'draw'), mv('e7f8', 'Kf8', 'draw'), mv('e7d8', 'Kd8', 'win')]));
     answers.set(after('e5f5'), tb('draw', [mv('e7f7', 'Kf7', 'draw'), mv('e7d6', 'Kd6', 'win')]));
     answers.set(after('e5d4'), tb('draw', [mv('e7d6', 'Kd6', 'draw'), mv('e7e6', 'Ke6', 'draw')]));
-    const r = await chooseReply(pos, 'draw', () => false);
+    const r = await chooseReply(pos, 'draw', { ends: () => false });
     expect(r?.move.san).toBe('Kf5');
     // With the answer for the position it leaves you.
     expect(r?.after?.moves.map((m) => m.san)).toEqual(['Kf7', 'Kd6']);
     // A move that would end the drill (here: Kf5) only if nothing else is as good.
-    expect((await chooseReply(pos, 'draw', (p) => key(p) === after('e5f5')))?.move.san).toBe('Kd4');
+    expect((await chooseReply(pos, 'draw', { ends: (p) => key(p) === after('e5f5') }))?.move.san).toBe('Kd4');
 
     // A slow tablebase: weighing stops after a moment, and the best weighed so far is played (the
     // drill looked frozen for 16 seconds weighing six replies one by one).
@@ -157,7 +157,7 @@ describe('the other side in a drill', () => {
     delay = 500;
     try {
       const t0 = Date.now();
-      const slow = await chooseReply(pos, 'draw', () => false);
+      const slow = await chooseReply(pos, 'draw', { ends: () => false });
       expect(Date.now() - t0).toBeLessThan(WEIGH_MS + 400);
       expect(slow?.move.san).toBe('Kd5');
       expect(slow?.after).toBeDefined();

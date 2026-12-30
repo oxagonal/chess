@@ -37,6 +37,9 @@ change for it to come up again. Newest first in each part.
 - **A second press to check a puzzle**: "idk if i want to have to press another button every time". Check moved away from the
   move strip instead.
 
+- **A second try after each endgame drill**, to see its other line: "ehh just have it play a different line each time i play". The
+  other side remembers the lines played and picks another when the drill comes back.
+
 ## Looked at and left alone
 
 The Games page, *Take back*, *Replay the solution*, *Next puzzle*, and the builder's buttons ("leave buttons on builder as

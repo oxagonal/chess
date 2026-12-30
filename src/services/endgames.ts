@@ -10,14 +10,16 @@ import { db, uid } from '../db/db';
 import { playUci, stdUci } from '../lib/chess';
 import {
   afterTry,
-  givesAway,
   keepersOf,
+  kingToPawns,
   otherTries,
   queensAtOnce,
   testingReplies,
   wantsEngine,
+  materialLost,
   materialRisk,
   materialTaken,
+  movesByOutcome,
   safestFirst,
   pickReply,
   gameDrillId,
@@ -31,10 +33,12 @@ import {
   worse,
   type EndgameProgress,
   type Outcome,
+  type ReplyOption,
   type Slip,
   type TbAnswer,
   type TbMove,
 } from '../lib/endgame';
+import { sameKey, testsYou } from '../lib/endgameLines';
 import { noNewTargets, randomVariant, type Variant } from '../lib/endgameVariants';
 import { clockAt, endedBy, findPractical } from '../lib/endgameGames';
 import type { CustomEndgame } from '../lib/endgame';
@@ -64,17 +68,42 @@ export async function strongestDefense(pos: Chess, tb: TbAnswer): Promise<TbMove
   return safestFirst(pos, testingReplies(tb, engine, pos.turn));
 }
 
+/** An answer from the tablebase, if it's there by then (it's kept for later all the same) and there's no error. */
+async function askUntil(pos: Chess, until: number, signal?: AbortSignal): Promise<TbAnswer | undefined> {
+  return Promise.race([
+    probe(makeFen(pos.toSetup()), signal).catch((e) => {
+      if ((e as Error).name === 'AbortError') throw e;
+      return undefined;
+    }),
+    new Promise<undefined>((done) => setTimeout(() => done(undefined), Math.max(0, until - Date.now()))),
+  ]);
+}
+
+interface Reply {
+  move: TbMove;
+  after?: TbAnswer;
+}
+
+/** What's happened in the drill so far, as the other side's reply needs to know it. */
+export interface DrillSoFar {
+  /** It would end the drill (a third repetition, a draw locked in…). */
+  ends: (after: Chess) => boolean;
+  /** The position has been on the board already. */
+  again?: (after: Chess) => boolean;
+  /** The lines you've played in it before (lib/endgameLines playedReplies). */
+  played?: ReadonlyMap<string, number>;
+  signal?: AbortSignal;
+}
+
 /**
  * The other side's reply in a drill: the best defense (the tablebase's, and Stockfish's where the tablebase can't tell
- * them apart) and, of equally good moves, the one that leaves you the fewest moves keeping the goal, and doesn't end
- * the drill (`ends`) if another doesn't. Also the tablebase's answer for the position it leaves you (when known).
+ * them apart) and, of equally good moves, the one that loses no material, repeats nothing and leaves you the fewest moves
+ * keeping the goal, and doesn't end the drill if another doesn't. Played against it before, or it goes back to a position
+ * you've had? Then another reply that tests you, if there is one (anotherLine). Also the tablebase's answer for the
+ * position it leaves you (when known).
  */
-export async function chooseReply(
-  pos: Chess,
-  goal: 'win' | 'draw',
-  ends: (after: Chess) => boolean,
-  signal?: AbortSignal,
-): Promise<{ move: TbMove; after?: TbAnswer } | undefined> {
+export async function chooseReply(pos: Chess, goal: 'win' | 'draw', soFar: DrillSoFar): Promise<Reply | undefined> {
+  const { ends, again, signal } = soFar;
   let started = Date.now();
   const tb = await probe(makeFen(pos.toSetup()), signal);
   const asked = Date.now();
@@ -82,70 +111,92 @@ export async function chooseReply(
   started += Date.now() - asked; // (Stockfish's time is its own.)
   // (Weighed: the ones that don't give material away, in a draw there can be dozens.)
   const tied = strongest.slice(0, REPLY_CHOICES);
-  const options: { move: TbMove; after?: TbAnswer; ends?: boolean; risk?: number }[] = [];
+  const options: ReplyOption[] = [];
   for (const move of tied) {
     const r = playUci(pos, move.uci);
     if (!r) continue;
-    let after: TbAnswer | undefined;
     // (One question at a time, for WEIGH_MS at most; once one fails or time's up, the moves weighed so
     // far will do. A question cut short still gets its answer kept for later.)
-    const left = WEIGH_MS - (Date.now() - started);
-    if (tied.length > 1 && left > 0)
-      after = await Promise.race([
-        probe(makeFen(r.pos.toSetup()), signal).catch((e) => {
-          if ((e as Error).name === 'AbortError') throw e;
-          return undefined;
-        }),
-        new Promise<undefined>((done) => setTimeout(() => done(undefined), left)),
-      ]);
-    options.push({ move, after, ends: ends(r.pos), risk: materialRisk(pos, move.uci) });
+    const until = started + WEIGH_MS;
+    const after = tied.length > 1 && until > Date.now() ? await askUntil(r.pos, until, signal) : undefined;
+    const risk = after ? materialLost(pos, move.uci, r.pos, after, goal) : materialRisk(pos, move.uci);
+    options.push({ move, after, ends: ends(r.pos), risk, again: again?.(r.pos), times: timesPlayed(r.pos, soFar), far: kingToPawns(r.pos, pos.turn) });
     if (tied.length > 1 && !after) break;
   }
-  const move = pickReply(options, goal, Math.random) ?? tb.moves[0];
+  const move = pickReply(options, goal) ?? tb.moves[0];
   if (!move) return undefined;
-  const after = options.find((o) => o.move === move)?.after;
-  return (goal === 'win' && (await keepFromQueening(pos, tb, { move, after }, ends, signal))) || { move, after };
+  const best: Reply = { move, after: options.find((o) => o.move === move)?.after };
+  const chosen = (goal === 'win' && (await harderReply(pos, tb, best, soFar))) || best;
+  return (await anotherLine(pos, tb, goal, chosen, strongest, soFar)) ?? chosen;
 }
+
+/** In how many of the lines you've played this position came after their reply (your move now). */
+const timesPlayed = (after: Chess, { played }: DrillSoFar) => (played?.size ? (played.get(sameKey(after, after.turn)) ?? 0) : 0);
 
 /** At most this many other tries are asked about, for this long. */
 const TRIES = 8;
 const TRIES_MS = 1500;
+
 /**
- * The chosen reply lets you queen at once, and the drill is over? Then another losing move that doesn't, the one that leaves
- * you the fewest winning moves: it's lost either way, but the test (a check, a stalemate trick) is in the one that goes on.
- * Undefined: the chosen one is fine, or nothing else goes on.
+ * You've played against the chosen reply before, or it brings back a position: another one you've met less often (the never
+ * met first) that tests you (testsYou), loses no more material than the chosen one and repeats nothing. Undefined: the
+ * chosen one is fine, or there's no other.
  */
-async function keepFromQueening(
-  pos: Chess,
-  tb: TbAnswer,
-  chosen: { move: TbMove; after?: TbAnswer },
-  ends: (after: Chess) => boolean,
-  signal?: AbortSignal,
-): Promise<{ move: TbMove; after: TbAnswer } | undefined> {
-  const next = playUci(pos, chosen.move.uci);
-  // (Taking something is reason enough. And with no pawn of yours a move from queening there's nothing to ask.)
-  if (!next || materialTaken(pos, chosen.move.uci) || !canQueen(next.pos)) return undefined;
+async function anotherLine(pos: Chess, tb: TbAnswer, goal: 'win' | 'draw', chosen: Reply, strongest: readonly TbMove[], soFar: DrillSoFar): Promise<Reply | undefined> {
+  const now = playUci(pos, chosen.move.uci)?.pos;
+  if (!now) return undefined;
+  const before = timesPlayed(now, soFar);
+  const back = !!soFar.again?.(now);
+  if (!before && !back) return undefined;
+  // The ones about as good first (Stockfish's, where it had a say), then the rest that keep the same result.
+  const pool = [...strongest, ...(goal === 'win' ? otherTries(pos, tb, strongest) : movesByOutcome(tb).draw.filter((m) => !strongest.includes(m)))];
+  const others = pool.flatMap((move, i) => {
+    const next = move === chosen.move ? undefined : playUci(pos, move.uci)?.pos;
+    if (!next || soFar.ends(next) || soFar.again?.(next)) return [];
+    const n = timesPlayed(next, soFar);
+    return n < before || (back && n === before) ? [{ move, next, n, i }] : [];
+  });
+  if (!others.length) return undefined;
+  others.sort((a, b) => a.n - b.n || a.i - b.i);
   const until = Date.now() + TRIES_MS;
-  const ask = (p: Chess) =>
-    Promise.race([
-      probe(makeFen(p.toSetup()), signal).catch((e) => {
-        if ((e as Error).name === 'AbortError') throw e;
-        return undefined;
-      }),
-      new Promise<undefined>((done) => setTimeout(() => done(undefined), Math.max(0, until - Date.now()))),
-    ]);
-  const after = chosen.after ?? (await ask(next.pos));
-  if (!after || !queensAtOnce(next.pos, after)) return undefined;
-  let best: { move: TbMove; after: TbAnswer; left: number } | undefined;
-  for (const move of otherTries(pos, tb, [chosen.move]).slice(0, TRIES)) {
-    const r = playUci(pos, move.uci);
-    if (!r || ends(r.pos)) continue;
-    const a = await ask(r.pos);
+  const answer = chosen.after ?? (await askUntil(now, until, soFar.signal));
+  const least = answer ? materialLost(pos, chosen.move.uci, now, answer, goal) : 0;
+  for (const { move, next } of others.slice(0, TRIES)) {
+    const after = await askUntil(next, until, soFar.signal);
+    if (!after) return undefined;
+    if (testsYou(next, after, goal) && materialLost(pos, move.uci, next, after, goal) <= least) return { move, after };
+  }
+  return undefined;
+}
+
+/**
+ * The chosen reply is the slowest loss, but it lets you queen at once and the drill is over, or it drops a pawn or a piece?
+ * Then another losing move that doesn't, the one that leaves you the fewest winning moves: it's lost either way, but the
+ * test (a check, a stalemate trick, a king that stays by its pawn) is in the one that goes on. Undefined: the chosen one is
+ * fine, or nothing else goes on.
+ */
+async function harderReply(pos: Chess, tb: TbAnswer, chosen: Reply, { ends, signal }: DrillSoFar): Promise<Reply | undefined> {
+  const next = playUci(pos, chosen.move.uci)?.pos;
+  // (Taking something is reason enough. And what the device can tell is enough when there's nothing to ask.)
+  if (!next || materialTaken(pos, chosen.move.uci)) return undefined;
+  if (!canQueen(next) && !materialLost(pos, chosen.move.uci, next, undefined, 'win')) return undefined;
+  const until = Date.now() + TRIES_MS;
+  const after = chosen.after ?? (await askUntil(next, until, signal));
+  if (!after) return undefined;
+  const queens = queensAtOnce(next, after);
+  const least = queens ? 1 : materialLost(pos, chosen.move.uci, next, after, 'win');
+  let best: (Reply & { lost: number; left: number }) | undefined;
+  let asked = 0;
+  for (const move of least ? otherTries(pos, tb, [chosen.move]) : []) {
+    const r = playUci(pos, move.uci)?.pos;
+    if (!r || ends(r) || (!queens && materialLost(pos, move.uci, r, undefined, 'win') >= least)) continue;
+    const a = ++asked <= TRIES ? await askUntil(r, until, signal) : undefined;
     if (!a) break;
-    if (queensAtOnce(r.pos, a) || givesAway(pos, move.uci, a)) continue;
+    const lost = materialLost(pos, move.uci, r, a, 'win');
+    if (lost >= least || queensAtOnce(r, a)) continue;
     const left = keepersOf(a, 'win').length;
-    if (!best || left < best.left) best = { move, after: a, left };
-    if (left === 1) break;
+    if (!best || lost < best.lost || (lost === best.lost && left < best.left)) best = { move, after: a, lost, left };
+    if (!lost && left === 1) break;
   }
   return best;
 }

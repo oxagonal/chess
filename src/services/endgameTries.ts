@@ -8,6 +8,7 @@ import { Chess } from 'chessops/chess';
 import { db } from '../db/db';
 import { keyOf, playUci, type Color } from '../lib/chess';
 import { afterMove } from '../lib/endgame';
+import { playedReplies } from '../lib/endgameLines';
 import { judgeChances, judgeOutcomes, tryId, type EndgameTry, type TryMark } from '../lib/endgameTries';
 import type { MomentThought } from '../lib/threeWhys';
 import { probe } from './tablebase';
@@ -26,6 +27,11 @@ export async function saveTry(t: Omit<EndgameTry, 'id'>, opts: { judge?: boolean
   await db.endgameTries.put({ ...t, id });
   if (opts.judge) void judgeTry(id).catch((e) => console.warn('Judging an endgame try failed', e));
   return id;
+}
+
+/** The lines you've played in a drill, for the other side to play another (chooseReply): its kept tries, and `more` (started again, not kept). */
+export async function linesPlayed(drillId: string, more: readonly Pick<EndgameTry, 'fen' | 'you' | 'moves'>[] = []): Promise<Map<string, number>> {
+  return playedReplies([...(await db.endgameTries.where('drillId').equals(drillId).toArray()), ...more]);
 }
 
 const judging = new Map<string, Promise<void>>();

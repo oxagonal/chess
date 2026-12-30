@@ -80,12 +80,18 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   bishop away to a fork that way, into a won pawn ending. So where the tablebase can't tell its moves apart
   (`wantsEngine`), Stockfish says which are the most stubborn (0.6 seconds, the moves within half a pawn of its
   best; without it, within 2 seconds, the longest DTZ as before). When the other side has several equally good moves, it plays the one that leaves you
-  the fewest moves that keep the result, without giving material away (in a draw, every drawing move counts
-  as equally good, so the side trying to win doesn't just hand over a piece for a pawn); of those that are as testing, any of them,
-  so a drill that comes back isn't the same line each time. The slowest loss isn't always the test: in Saavedra's study it's to let
-  the pawn queen and play rook against queen, so the stalemate trick never came up. So a losing side doesn't let you queen at once
-  while another losing move goes on (`keepFromQueening`): of those, one where queening runs into a check that costs the queen or is
-  stalemate is asked about first (`queeningTrapped`, worked out on the device), then checks, then the slowest. A win is done at mate, or
+  the fewest moves that keep the result. It doesn't give material away, not even to a fork two moves on (`materialLost`, worked out on
+  the device: what your next right move wins by force), and it doesn't go back to a position that's been on the board, unless every
+  good move does. The slowest loss isn't always the test: in Saavedra's study it's to let the pawn queen and play rook against queen,
+  so the stalemate trick never came up, and a king alone with its pawn holds out longest by walking away from it. So a losing side
+  doesn't let you queen at once or drop something while another losing move goes on (`harderReply`): of those, one where queening runs
+  into a check that costs the queen or is stalemate is asked about first (`queeningTrapped`), then checks, then the slowest.
+  **A different line each time**: it remembers every line you've played in a drill (all your tries, the ones that went wrong and the
+  ones you started again too; the same position mirrored, moved along or with the colors swapped counts as the same:
+  `src/lib/endgameLines.ts`). Where you've met its reply before, it looks for one you've met less often, and plays it only if that one
+  tests you as well: a choice of moves with few right ones, no more material lost than by its best defense, nothing repeated, no queening
+  at once (`testsYou`, `anotherLine`). So Saavedra's trick comes every time and what follows changes; where only one line tests you, it's
+  that one again. A win is done at mate, or
   once you promote to a queen (a rook or less plays on: 6.c8=R in Saavedra's study still has 7.Kb3 to find), or their king is alone
   against your queen or rook that they can't take, with the win intact (a promotion they can take at once plays on, as does a bare king against a bishop, a knight or pawns:
   the pawn has to queen, and stalemate is never far; a stalemating move says so); a draw once you've held it for 10 moves, it's drawn, or they no longer have enough to mate

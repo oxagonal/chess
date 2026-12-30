@@ -30,8 +30,8 @@ import { fmtDate, PageHeader } from '../components/ui';
 import { ENDGAME_DRILLS, ENDGAME_GROUPS, methodChoices, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
 import { BEST_DEFENSE, clockFor, finished, isDue, timedNow, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
-import { saveTry } from '../services/endgameTries';
-import { judgeOutcomes, type TrySlip } from '../lib/endgameTries';
+import { linesPlayed, saveTry } from '../services/endgameTries';
+import { judgeOutcomes, type EndgameTry, type TrySlip } from '../lib/endgameTries';
 import { defenseLines } from '../services/engine';
 import { chooseReply, onScan, recordTry, saveEndgameNote, scanCutShort, scanGames, scanState, variantOf, type ScanState } from '../services/endgames';
 import { plainText, type Variant } from '../lib/endgameVariants';
@@ -661,6 +661,8 @@ const repeated = (pos: Chess, hist: Ply[]) => {
   const k = keyOf(pos);
   return hist.filter((p) => keyOf(p.pos) === k).length >= 3;
 };
+/** The position has been on the board. */
+const onBoard = (pos: Chess, hist: Ply[]) => hist.some((p) => keyOf(p.pos) === keyOf(pos));
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** "Show me how": the tablebase plays both sides from where you are, a move at a time, like a video. */
 interface Demo {
@@ -834,6 +836,14 @@ function Drill({
   const slipLog = useRef<TrySlip[]>([]);
   // The try just kept (opened first in the analysis board's Review tab).
   const [lastTry, setLastTry] = useState<string>();
+  // The lines played so far, so the other side plays another one this time; those of this visit started again before their end too.
+  const dropped = useRef<Pick<EndgameTry, 'fen' | 'you' | 'moves'>[]>([]);
+  const lines = useRef<Promise<ReadonlyMap<string, number>>>(undefined);
+  const readLines = () => {
+    lines.current = linesPlayed(drill.id, dropped.current).catch(() => new Map());
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(readLines, [drill.id]);
   const ctrl = useRef<AbortController>(undefined);
   const phone = useMediaQuery(PHONE_QUERY);
   const layout = useBoardLayout();
@@ -958,7 +968,9 @@ function Drill({
     if (!playing || yourTurn) return;
     let off = false;
     const signal = ctrl.current?.signal;
-    Promise.all([chooseReply(cur.pos, drill.goal, (p) => !!ends(p, [...line, { pos: p }]), signal), sleep(350)]).then(
+    // (A mate has its pieces somewhere else each time, and nearly every move wins: no lines to it.)
+    const choose = async () => chooseReply(cur.pos, drill.goal, { ends: (p) => !!ends(p, [...line, { pos: p }]), again: (p) => onBoard(p, line), played: drill.mate ? undefined : await lines.current, signal });
+    Promise.all([choose(), sleep(350)]).then(
       ([reply]) => {
         if (off) return;
         const r = reply && playUci(cur.pos, reply.move.uci);
@@ -987,7 +999,7 @@ function Drill({
     const mine = pos.turn === you;
     const next = async () => {
       // Theirs: the same defense as in the drill.
-      if (!mine) return (await chooseReply(pos, drill.goal, (p) => !!ends(p, [...hist, { pos: p }]), ctrl.current?.signal))?.move;
+      if (!mine) return (await chooseReply(pos, drill.goal, { ends: (p) => !!ends(p, [...hist, { pos: p }]), again: (p) => onBoard(p, hist), signal: ctrl.current?.signal }))?.move;
       const a = await probe(makeFen(pos.toSetup()), ctrl.current?.signal);
       return keepersOf(a, drill.goal)[0] ?? a.moves[0];
     };
@@ -1177,6 +1189,9 @@ function Drill({
     setFeedback({ kind: 'info', text: `${goalText(drill)}. Try another move.` });
   };
   const restart = () => {
+    // (Over: it's kept already, see finish.)
+    if (!over && line.length > 2) dropped.current.push({ fen: makeFen(start.toSetup()), you, moves: line.slice(1).map((p) => p.uci!) });
+    readLines();
     setLine([{ pos: start }]);
     setSlipped(undefined);
     setOver(false);

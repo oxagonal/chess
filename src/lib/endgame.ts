@@ -8,7 +8,7 @@
 import type { Position } from 'chessops/chess';
 import { makeSan } from 'chessops/san';
 import type { Move, NormalMove, Role } from 'chessops/types';
-import { parseUci } from 'chessops/util';
+import { makeUci, parseUci } from 'chessops/util';
 import { keyOf, type Color } from './chess';
 import { startOfDay } from './tacticCards';
 
@@ -260,20 +260,40 @@ export function safestFirst(pos: Position, moves: TbMove[]): TbMove[] {
     .map((x) => x.m);
 }
 
+/** One of the other side's replies, with what's known of it (pickReply). */
+export interface ReplyOption {
+  move: TbMove;
+  after?: TbAnswer;
+  ends?: boolean;
+  risk?: number;
+  again?: boolean;
+  times?: number;
+  far?: number;
+}
+/** How far a side's king is from the pawns it has business with: the other side's, or with none of those its own. */
+export function kingToPawns(pos: Position, side: Color): number {
+  const king = pos.board.kingOf(side);
+  const theirs = pos.board.pawn.intersect(pos.board[side === 'white' ? 'black' : 'white']);
+  const pawns = [...(theirs.nonEmpty() ? theirs : pos.board.pawn)];
+  if (king === undefined || !pawns.length) return 0;
+  return Math.min(...pawns.map((p) => Math.max(Math.abs((p & 7) - (king & 7)), Math.abs((p >> 3) - (king >> 3)))));
+}
 /**
  * Of the other side's equal best replies, the one that leaves you the fewest moves that keep the goal
  * (the hardest to answer). `after`: the tablebase's answer once it's played (unknown: after the known
  * ones); `ends`: it would end the drill (a repetition, a draw locked in…), only if they all do; `risk`:
- * material it gives away (materialRisk), only if they all do. Ties keep the order given, or with `rnd` any of
- * them, so a drill that comes back isn't the same line each time.
+ * material it gives away (materialLost), only if they all do; `again`: it brings back a position already on the board, only
+ * if they all do; `times`: how often you've played against it, fewest first of those that test you as much; `far`: its king's
+ * way to the pawns, the shortest of those. Ties keep the order given.
  */
-export function pickReply(options: { move: TbMove; after?: TbAnswer; ends?: boolean; risk?: number }[], goal: Outcome, rnd?: () => number): TbMove | undefined {
-  const score = (o: (typeof options)[number]) => (o.ends ? 1e6 : 0) + (o.risk ?? 0) * 1e4 + (o.after ? keepersOf(o.after, goal).length : 1e3);
+export function pickReply(options: ReplyOption[], goal: Outcome): TbMove | undefined {
+  const score = (o: ReplyOption) => (o.ends ? 1e6 : 0) + (o.risk ?? 0) * 1e4 + (o.again ? 5e3 : 0) + (o.after ? keepersOf(o.after, goal).length : 1e3);
   const least = Math.min(...options.map(score));
   const tied = options.filter((o) => score(o) === least);
   // (Only of the same kind: a draw the 50-move rule alone saves is harder than another.)
   const same = tied.filter((o) => o.move.category === tied[0].move.category);
-  return (rnd ? same[Math.floor(rnd() * same.length)] : tied[0])?.move;
+  const by = (o: ReplyOption) => (o.times ?? 0) * 100 + (o.far ?? 0);
+  return same.reduce<ReplyOption | undefined>((best, o) => (best && by(best) <= by(o) ? best : o), undefined)?.move;
 }
 
 /**
@@ -339,14 +359,33 @@ export function otherTries(pos: Position, tb: TbAnswer, not: readonly TbMove[]):
     .map((x) => x.m);
 }
 
-/** A move that gives a piece away for nothing: it can be taken, and taking it keeps the win (when it doesn't, it's a trick). */
-export function givesAway(pos: Position, uci: string, after: TbAnswer): boolean {
-  if (!materialRisk(pos, uci)) return false;
-  const move = parseUci(uci);
-  if (!move) return false;
-  const next = played(pos, move);
-  return keepersOf(after, 'win').some((m) => materialTaken(next, m.uci) > 0);
+/**
+ * Material (in pawns) a reply loses by force in the next two moves: a pawn or a piece left to be taken, or a fork. Your first
+ * move is one that keeps the goal (a rook you can't take without stalemate isn't lost). `next`: the position after the
+ * reply, your move; `after`: the tablebase's answer for it (without one, any move of yours: a first guess, on the device).
+ */
+export function materialLost(pos: Position, uci: string, next: Position, after: TbAnswer | undefined, goal: Outcome): number {
+  const yours = after ? keepersOf(after, goal).map((m) => m.uci) : movesFrom(next).map((m) => makeUci(m));
+  const won = yours.map((u) => {
+    const move = parseUci(u);
+    return move ? materialTaken(next, u) - gain(played(next, move), true) : 0;
+  });
+  return Math.max(0, Math.max(0, ...won) - materialTaken(pos, uci));
 }
+/** What the side to move wins with its best move (`any`), or only by taking something (or nothing: it needn't). */
+function gain(pos: Position, any: boolean): number {
+  const moves = movesFrom(pos);
+  if (!moves.length) return pos.isCheck() ? -MATED : 0;
+  let best = any ? -MATED : 0;
+  for (const m of moves) {
+    const takes = materialTaken(pos, makeUci(m));
+    if (!any && !takes) continue;
+    best = Math.max(best, takes - gain(played(pos, pos.board.pawn.has(m.from) && (m.to < 8 || m.to >= 56) ? { ...m, promotion: 'queen' } : m), false));
+  }
+  return best;
+}
+/** (Being mated: worse than losing everything.) */
+const MATED = 100;
 
 /** Pieces on the board, kings included (the tablebase knows up to 7). */
 export function pieceCount(pos: Position): number {
