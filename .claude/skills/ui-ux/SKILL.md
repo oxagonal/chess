@@ -152,6 +152,9 @@ their words if short) in the same commit as the change. A question they haven't 
   note or the board keeps it there.
 - **Once a month, what it came to** ("2A", Your month): facts and no praise, one page behind one plain button on Plan until
   they've looked, and one thing for the month that starts. It never comes back by itself after that.
+- **Three moments a review, not every mistake**: "it is a bit too much sometimes and i've lost the scope" (six moments of four
+  questions kept them from reviewing at all). The three costliest; the rest listed under them, *2 more, if you want them*, never
+  the next step. Keep the thinking (finding the better move, saying why it's better), take the length off.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make
   me learn"); in a review Stockfish stays hidden until they've answered, and their better move
   is **sealed** in the signed envelope until they open it (one extra tap on purpose, at every mistake), and why its move

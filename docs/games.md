@@ -41,10 +41,11 @@ Downloading your games, and reviewing them.
   good move (Stockfish's best, every other move far worse: 19.gxf5 Nxf5 20.Qxb4!, +1.7 where the next best
   is −4.7), the board stops and asks you to find it before Stockfish's lines show. That's the move a tactic hangs
   on: try again if you miss, or *Show it*. Each position is asked once.
-  **3×3** (after Noël Studer, part of the quick review): the moments of a game — every mistake and blunder of
-  yours (a cleaner game makes up three with its biggest inaccuracies), or a move you pick because something
-  felt wrong (take one out with *Not this moment*) — and three whys at
-  each: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. Why isn't
+  **3×3** (after Noël Studer, part of the quick review): three moments of a game, your costliest mistakes (a
+  cleaner game makes up three with its biggest inaccuracies), or a move you pick because something
+  felt wrong (take one out with *Not this moment*, and the next costliest takes its place). Any other mistake is
+  listed under them, *2 more, if you want them*, and is never the next step: after the three comes *Done reviewing*. Three whys at
+  each moment: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. Why isn't
   it ideal is a tap first: didn't see it, missed their reply, miscalculated, stopped too soon, misjudged it, talked
   out of it (you saw the better move and didn't trust it), too fast, no time, with a few words under it optional (the reason alone answers it, and shows
   under the move in the scoresheet); the reason's tip is then one tap away

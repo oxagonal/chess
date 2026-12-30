@@ -588,7 +588,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   const review = withLiveEvals(game.review, game.liveEvals, replay.positions.length, replay.ucis, game.bestLines);
   if (!inLine) visitedRef.current.plies.add(cur);
   const allSwings = review ? swings(review) : [];
-  // The 3×3 review: the moments (every mistake of yours, or ones you pick), three whys at each. The board
+  // The 3×3 review: the moments (your three costliest mistakes, or ones you pick; the rest extra), three whys at each. The board
   // at one — or in a line tried from it — brings up its questions.
   const doneReview = review?.complete !== false ? review : undefined;
   const moments = pickMoments(doneReview, game.userColor, game.thinking);
@@ -956,8 +956,8 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
       </button>
     </div>
   ));
-  // The moments still to do, and the next of them.
-  const notDone = moments.filter((m) => m.ply !== activeMoment?.ply && !isDone(game.thinking?.[String(m.ply)]));
+  // The moments still to do, and the next of them (never an extra one: those are there to open, not to get through).
+  const notDone = moments.filter((m) => !m.extra && m.ply !== activeMoment?.ply && !isDone(game.thinking?.[String(m.ply)]));
   const nextMoment = (activeMoment && notDone.find((m) => m.ply > activeMoment.ply)) ?? notDone[0];
   // Your move where they took you out of your lines (or your line ended): worked out and added right here.
   const outMoment = moments.find((m) => m.ply === outPly);
@@ -1277,6 +1277,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
               mark: wonBack.has(m.ply) ? <SlipMark won judgement={m.judgement} /> : undefined,
               done: isDone(game.thinking?.[String(m.ply)]),
               active: m.ply === activeMoment?.ply,
+              extra: m.extra,
             }))
           : undefined
       }

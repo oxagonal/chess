@@ -12,8 +12,20 @@ describe('3×3 review', () => {
     best: ['d2d4', null, 'g1f3', null, 'b1c3', null, 'f1c4', null],
   };
 
-  it('takes every mistake and blunder of yours, in game order — and the ones you pick or keep', () => {
-    // All four of White's moves are mistakes or blunders: four moments, not three.
+  const asked = (ms: ReturnType<typeof pickMoments>) => ms.filter((m) => !m.extra).map((m) => m.ply);
+
+  it('asks for your three costliest, and leaves the other mistakes there to open', () => {
+    // Four mistakes: the cheapest (move 0) is extra.
+    expect(asked(pickMoments(review, 'white'))).toEqual([2, 4, 6]);
+    // One taken out: the next costliest takes its place.
+    expect(asked(pickMoments(review, 'white', { '6': { dropped: true } }))).toEqual([0, 2, 4]);
+    // One you pick is asked for too, without pushing out one of the three.
+    expect(asked(pickMoments(review, 'white', { '1': { picked: true } }))).toEqual([1, 2, 4, 6]);
+    // Writing about the extra one keeps the three as they were.
+    expect(asked(pickMoments(review, 'white', { '0': { note: 'wanted the center' } }))).toEqual([0, 2, 4, 6]);
+  });
+
+  it('knows every mistake and blunder of yours, in game order — and the ones you pick or keep', () => {
     expect(pickMoments(review, 'white').map((m) => m.ply)).toEqual([0, 2, 4, 6]);
     expect(pickMoments(review, 'white')[1].best).toBe('g1f3');
     // Take one out: it stays out.

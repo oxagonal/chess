@@ -1,7 +1,7 @@
 /**
- * Reviewing a game the 3×3 way (after Noël Studer): the moments of a game — every mistake and blunder of
- * yours (at least three, with the biggest inaccuracies in a cleaner game), and ones you pick because
- * something felt wrong — and three questions at each: why did I play my move, why
+ * Reviewing a game the 3×3 way (after Noël Studer): three moments of a game, your costliest mistakes (the biggest
+ * inaccuracies make up three in a cleaner game; any other mistake is there to open, but not asked for), and ones you
+ * pick because something felt wrong — and three questions at each: why did I play my move, why
  * isn't it ideal, why is the better move better; then what you'll do next time. Short enough to do
  * for every game (a blitz game shouldn't take 15 minutes), and aimed at the next game, not this one.
  * A move you can't understand yet is skipped: a wrong lesson is worse than none. Pure.
@@ -54,7 +54,7 @@ export interface MomentThought {
   result?: 'win' | 'draw';
 }
 
-/** At least this many moments a game: every mistake and blunder, and in a cleaner game the biggest inaccuracies too. */
+/** This many moments a game are asked for, the costliest; the other mistakes and blunders are extra. */
 export const MOMENTS = 3;
 
 export interface Moment {
@@ -65,13 +65,15 @@ export interface Moment {
   /** Win chance lost (0–100). */
   loss: number;
   picked?: boolean;
+  /** Past the three: there to open if you want it, never the next step. */
+  extra?: boolean;
 }
 
 const wrote = (t: MomentThought | undefined) => !!t && !!(t.note || t.wrong || t.works || t.next || t.reason || t.skipped);
 
 /**
  * The game's moments: the ones you picked or wrote about, then your biggest swings (any judgment)
- * until there are three — leaving out ones you took out. In game order.
+ * until there are three, and the mistakes and blunders left as extra — leaving out ones you took out. In game order.
  */
 export function pickMoments(review: GameReview | undefined, you: Color, thinking: Record<string, MomentThought> = {}): Moment[] {
   const t = (ply: number) => thinking[String(ply)];
@@ -85,13 +87,16 @@ export function pickMoments(review: GameReview | undefined, you: Color, thinking
     chosen.set(ply, { ply, loss: s?.loss ?? 0, ...(s?.judgement ? { judgement: s.judgement } : {}), ...(best ? { best } : {}), ...(picked ? { picked } : {}) });
   };
   for (const [k, v] of Object.entries(thinking)) if (!v.dropped && (v.picked || wrote(v))) add(Number(k), !!v.picked);
-  // Every mistake and blunder of yours; inaccuracies only to make up three.
+  // Every mistake and blunder of yours (past the three, extra); inaccuracies only to make up three.
   for (const s of [...yours].sort((a, b) => b.loss - a.loss)) {
     const serious = s.judgement === 'mistake' || s.judgement === 'blunder';
     if (!serious && chosen.size >= MOMENTS) continue;
     if (!chosen.has(s.ply) && !t(s.ply)?.dropped) add(s.ply);
   }
-  return [...chosen.values()].sort((a, b) => a.ply - b.ply);
+  // (Ranked by what they cost, so writing about an extra one never pushes out one of the three.)
+  const all = [...chosen.values()].sort((a, b) => b.loss - a.loss);
+  for (const m of all.slice(MOMENTS)) if (!m.picked && !wrote(t(m.ply))) m.extra = true;
+  return all.sort((a, b) => a.ply - b.ply);
 }
 
 /**

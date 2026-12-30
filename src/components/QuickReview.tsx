@@ -40,6 +40,8 @@ export interface MomentChip {
   mark?: ReactNode;
   done: boolean;
   active: boolean;
+  /** Past the three: listed after them, to open if you want it. */
+  extra?: boolean;
 }
 
 /**
@@ -88,6 +90,19 @@ export function QuickReview({
 }) {
   const over = time.earlierMs + useClockMs(time.clock) > reviewBudgetMs(timeClass);
   const moveLabel = (ply: number) => `${moveNumberPrefix(ply, true)}${sans[ply] ?? ''}`;
+  const three = moments?.filter((m) => !m.extra);
+  const extra = moments?.filter((m) => m.extra) ?? [];
+  const links = (list: MomentChip[], quiet = '') =>
+    list.map((m, i) => (
+      <span key={m.ply}>
+        {i > 0 && ' · '}
+        <button className={`linklike ${quiet} ${m.done ? 'qr-seen' : ''} ${m.active ? 'qr-active' : ''}`} onClick={() => onGo(m.ply)} title="Why did I play it? Why isn't it ideal? Why is the better move better?">
+          {m.done ? '✓ ' : ''}
+          {m.label}
+        </button>
+        {m.mark && <> {m.mark}</>}
+      </span>
+    ));
   const seen = (ply: number) => visited.has(ply) || visited.has(ply + 1);
   return (
     <div className="quick-review col">
@@ -110,23 +125,14 @@ export function QuickReview({
           {prep.text}
           {atPrep && prep.detail && <div className="qr-detail">{prep.detail}</div>}
         </li>
-        <li className={moments?.length && moments.every((m) => m.done) ? 'done' : ''}>
-          {moments?.length ? `${moments.length} moment${moments.length === 1 ? '' : 's'}:` : 'Your mistakes'}{' '}
-          {moments === undefined ? (
-            <span className="muted">— every mistake of yours, once Stockfish has gone through the game</span>
+        <li className={three?.length && three.every((m) => m.done) ? 'done' : ''}>
+          {three?.length ? `${three.length} moment${three.length === 1 ? '' : 's'}:` : 'Your mistakes'}{' '}
+          {three === undefined ? (
+            <span className="muted">— your three costliest, once Stockfish has gone through the game</span>
           ) : (
             <>
-              {moments.map((m, i) => (
-                <span key={m.ply}>
-                  {i > 0 && ' · '}
-                  <button className={`linklike ${m.done ? 'qr-seen' : ''} ${m.active ? 'qr-active' : ''}`} onClick={() => onGo(m.ply)} title="Why did I play it? Why isn't it ideal? Why is the better move better?">
-                    {m.done ? '✓ ' : ''}
-                    {m.label}
-                  </button>
-                  {m.mark && <> {m.mark}</>}
-                </span>
-              ))}
-              {!moments.length && <span className="muted">— none in this game</span>}
+              {links(three)}
+              {!three.length && <span className="muted">— none in this game</span>}
               {pick && (
                 <>
                   {' · '}
@@ -134,6 +140,11 @@ export function QuickReview({
                     + this move
                   </button>
                 </>
+              )}
+              {extra.length > 0 && (
+                <div className="small muted qr-extra">
+                  {extra.length} more, if you want {extra.length === 1 ? 'it' : 'them'}: {links(extra, 'muted')}
+                </div>
               )}
             </>
           )}
