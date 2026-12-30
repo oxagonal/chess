@@ -253,7 +253,14 @@ Where a session starts (Home), how the tabs are laid out, and the Plan tab: your
   profile says, whichever site the stop came from. The box for Bark's link is at the top (any of the examples Bark shows will
   do), then *Send a test lock*, and the four steps are under it. The message goes out with the notification, so the panel
   offers to turn *Notify me when to stop* on where it's off. It's sent when your rule says stop, again if you play on, and is
-  tried again for half an hour if Bark doesn't answer (`src/worker/lock.ts`). Bark's server gets a title and a fixed
+  tried again for half an hour if Bark doesn't answer (`src/worker/lock.ts`). **It lets you finish the game you're in**, and the
+  notification says when it locks. Lichess says live whether you're in a game and which one: asked every 5 seconds while the lock
+  waits (as often as Lichess says is fine), so it locks within seconds of that game's end, and a game started after it gets no
+  such wait. Chess.com doesn't say, and its games come up to 10 minutes late, when the next one has usually begun: there it waits
+  as long as a game at your time control can last (both clocks run down: 6 minutes at 3+0; 30 at most), so a game you start after
+  the notification can still be cut off. Over 250 made-up sessions of someone who plays on, the lock used to come in the middle of a
+  game 229 times on Chess.com and 6 on Lichess; now never in the game you were in when you were told, and on Lichess in none at all.
+  The phone check lets a Lichess game in progress be finished too ("OK. Finish the game you're in, then stop"). Bark's server gets a title and a fixed
   sentence, nothing about your games.
 - **Ratings hidden** (Settings → Training → Ratings, on by default) — yours, your opponents' and puzzles' ratings, and what
   you gained or lost, aren't shown anywhere: the games list, the game review, the Plan tab's sessions and look back,

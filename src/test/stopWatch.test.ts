@@ -227,6 +227,7 @@ describe('the stop watcher only does what a phone needs', () => {
     const locks: unknown[] = [];
     let bark = 500;
     const fetcher = async (url: string, init?: RequestInit) => {
+      if (url.startsWith('https://lichess.org/api/users/status')) return new Response('[{"id":"me"}]');
       if (url.startsWith('https://lichess.org/')) return new Response(ends.map((at) => JSON.stringify({ createdAt: at - 5 * MIN, lastMoveAt: at, status: 'resign', speed: 'blitz', winner: 'black', players: { white: { user: { id: 'me' } }, black: { user: { id: 'opp' } } } })).join('\n'));
       if (url === 'https://api.day.app/push') {
         locks.push(JSON.parse(String(init!.body)));

@@ -58,6 +58,8 @@ their words if short) in the same commit as the change. A question they haven't 
   count, nothing due.
 - **What rarely comes up gets less of their time, not a place in the queue** ("2A"): opening moves met in fewer than 1 in
   100 games come back at 80% remembered instead of 90%. Fewer reviews because they're worth less, not because they're hidden.
+- **The stop lock never comes in the middle of the game they're in** ("bark + foqos shut me out during a game"): it waits for that game's end
+  (Lichess says when; on Chess.com, as long as a game can last), and the notification says when it locks. The next game gets no wait.
 - **An endgame drill is a different line each time it's played** ("just have it play a different line each time i play", "and likely more if i
   get them wrong"), and each one has to test them: "don't let it blunder a pawn or a fork or go straight into a 3 fold repetition".
 - **One next button at an end, not two** (a review, an endgame drill): where they came from picks it (`src/lib/endNext.ts`).

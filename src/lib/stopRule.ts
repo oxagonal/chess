@@ -46,6 +46,8 @@ export interface SessionGame {
   site?: 'chesscom' | 'lichess' | 'otb';
   /** Rated or not, where the site says. */
   rated?: boolean;
+  /** The longest a game at its time control lasts (ms), where the site says it. */
+  longest?: number;
 }
 
 /** Their ratings can be compared: the same speed on the same site (a Lichess blitz rating isn't a Chess.com one). */

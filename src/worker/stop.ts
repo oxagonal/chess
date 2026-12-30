@@ -115,6 +115,8 @@ export async function handleStop(url: URL, now = Date.now(), fetcher: Fetcher = 
     });
   }
   if (page) return new Response(stopPage(check, rule, failed, now, old), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  // In the middle of a game (Lichess says so; Chess.com doesn't): that one can be finished.
+  if (check.reasons.length && loaded.doc.lichess?.trim() && (await lichessPlaying(loaded.doc.lichess, fetcher).catch(() => undefined))) return text(`OK. Finish the game you're in, then stop. ${stopWords(check, now)}`);
   return text(stopText(check, rule, now) + (failed.length ? ` (Couldn't reach ${failed.join(' or ')}.)` : '') + (old && ` ${old}`));
 }
 
@@ -172,6 +174,7 @@ interface ChesscomSide {
 }
 interface ChesscomGame {
   end_time: number;
+  time_control?: string;
   rules?: string;
   rated?: boolean;
   time_class?: string;
@@ -272,6 +275,12 @@ export async function newestOfPgn(res: Response, since: number, max = TAIL_BYTES
   }
 }
 
+/** The longest a game at this time control ("180", "180+2") lasts: both clocks run down, over 40 moves. */
+export function longestGame(timeControl: string | undefined): number | undefined {
+  const m = /^(\d+)(?:\+(\d+))?$/.exec(timeControl ?? '');
+  return m ? 2 * (Number(m[1]) + 40 * Number(m[2] ?? 0)) * 1000 : undefined;
+}
+
 /**
  * Your latest games from one of Chess.com's two copies of a month, its list or its PGN download (this month's, and last
  * month's just after it turns), and when that copy was made.
@@ -313,6 +322,7 @@ export async function readMonths(copy: 'list' | 'pgn', user: string, now: number
         speed: g.time_class,
         site: 'chesscom',
         ...(g.rated === undefined ? {} : { rated: g.rated }),
+        ...(longestGame(g.time_control) ? { longest: longestGame(g.time_control) } : {}),
       });
     }
   }
@@ -330,6 +340,14 @@ export async function chesscomGames(user: string, now: number, fetcher: Fetcher 
   if (!other) return list;
   const have = new Set(list.games.map((g) => g.at));
   return { games: [...list.games, ...other.games.filter((g) => !have.has(g.at))], taken: Math.max(list.taken, other.taken) };
+}
+
+/** The game you're in on Lichess right now (undefined: none). Lichess is fine with being asked this every 5 seconds. */
+export async function lichessPlaying(user: string, fetcher: Fetcher = fetch): Promise<string | undefined> {
+  const res = await fetcher(`https://lichess.org/api/users/status?ids=${encodeURIComponent(user.trim().toLowerCase())}&withGameIds=true`, { headers: { Accept: 'application/json', 'User-Agent': UA } });
+  if (!res.ok) throw new Error(`Lichess ${res.status}`);
+  const [who] = (await res.json()) as { playing?: boolean; playingId?: string }[];
+  return who?.playing ? (who.playingId ?? 'a game') : undefined;
 }
 
 interface LichessGame {

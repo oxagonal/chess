@@ -8,10 +8,10 @@
  * (chesscomCopies.ts). The phone check only runs when you open the Chess.com app; this catches the
  * games you play without leaving it.
  */
-import { COOL_OFF, SESSION_GAP, pointsLost, reasonsSentence, sinceText, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
+import { COOL_OFF, SESSION_GAP, fmtSpan, pointsLost, reasonsSentence, sinceText, stopCheck, type SessionGame, type StopCheck, type StopRule, type StopRuleDoc } from '../lib/stopRule';
 import { isPushEndpoint, makeVapid, sendPush, type PushSub, type Vapid } from './push';
 import { SPREAD_MS, knownGames, lookAtChesscom, nextLook, seenAt, type ChesscomKnown } from './chesscomCopies';
-import { loadDoc, runCheck, type AccountRule, type Fetcher } from './stop';
+import { lichessPlaying, loadDoc, runCheck, type AccountRule, type Fetcher } from './stop';
 import { accountStopRule } from './account';
 import { isLockKey, sendLock } from './lock';
 
@@ -36,6 +36,12 @@ export interface WatchState {
 export const FAST_MS = 10_000;
 export const BUSY_MS = 60_000;
 export const IDLE_MS = 3 * 60_000;
+/** While the lock waits for your Lichess game to end, Lichess is asked whether it has this often (as often as it says is fine). */
+export const GAME_MS = 5_000;
+/** The longest a game lasts where its time control isn't known. */
+const LONGEST: Record<string, number> = { bullet: 3 * 60_000, blitz: 10 * 60_000, rapid: 20 * 60_000 };
+/** The lock waits no longer than this for a game nobody can see. */
+export const MAX_GAME_WAIT = 30 * 60_000;
 /** Your rule is read again (from your account) this often. */
 const DOC_MS = 10 * 60_000;
 /**
@@ -78,6 +84,29 @@ export interface Told {
 
 /** After "Time to stop", the running total at most this often (while you keep playing): not after every game. */
 export const REMIND_MS = 30 * 60_000;
+
+/**
+ * A lock message to send, once you're not in the middle of a game: the one you're in when your rule says stop can be finished,
+ * one started after that can't. Lichess says whether you're in one, and which. Chess.com doesn't, and its games come up to
+ * 10 minutes late, when the next one has usually begun: so there it waits as long as a game can last.
+ */
+export interface LockDue {
+  /** Not before this. */
+  from: number;
+  /** Your Lichess name, and the game it's waiting for. */
+  lichess?: string;
+  game?: string;
+  /** Lichess or Bark hasn't answered since. */
+  failed?: number;
+}
+
+/** When a lock may go out at the earliest, by the last game known of: at once, or after a Chess.com game that may be going on. */
+export function lockFrom(session: readonly SessionGame[], now: number): number {
+  const last = session[0];
+  if (last?.site !== 'chesscom') return now;
+  const longest = session.find((g) => g.site === 'chesscom' && g.speed === last.speed && g.longest)?.longest ?? LONGEST[last.speed ?? ''] ?? LONGEST.blitz;
+  return now + Math.min(longest, MAX_GAME_WAIT);
+}
 
 export interface Message {
   title: string;
@@ -245,7 +274,14 @@ export class StopWatch {
     // The next look first: a look that fails or is cut short (a site that hangs, Cloudflare's CPU
     // limit) must never end the watching — Cloudflare gives up on a failing alarm after a few retries.
     await this.s.setAlarm(now + BUSY_MS);
+    // Only here for the lock (waiting for a game to end): the next look at your games is later.
+    const lookAt = (await this.s.get<number>('lookAt')) ?? 0;
+    if (now < lookAt - 500 && (await this.s.get('lockDue')) !== undefined) {
+      const wait = await this.lockPhone(now).catch(() => BUSY_MS);
+      return this.s.setAlarm(Math.min(lookAt, now + Math.max(1000, wait)));
+    }
     let wait = IDLE_MS;
+    let lockWait = Infinity;
     try {
       const doc = await this.doc(query, now);
       if (!doc) await this.s.put('last', { at: now, games: 0, reasons: [], failed: ['your stop rule'] });
@@ -284,12 +320,15 @@ export class StopWatch {
           const which = `${d.next.session}/${d.next.told}`;
           if ((await this.s.get<string>('locked')) !== which) {
             await this.s.put('locked', which);
-            await this.s.put('lockDue', now);
+            // (One that's still waiting stays as it is, or playing on would put it off for good.)
+            if ((await this.s.get('lockDue')) === undefined) await this.s.put('lockDue', { from: lockFrom(run.check.session, now), lichess: doc.lichess?.trim() || undefined } satisfies LockDue);
           }
         }
-        if (!(await this.lockPhone(now))) wait = Math.min(wait, BUSY_MS);
+        lockWait = await this.lockPhone(now);
         if (d.message) {
-          const status = await this.push(d.message, now);
+          const due = lockWait < Infinity ? await this.s.get<LockDue>('lockDue') : undefined;
+          const lock = !due ? '' : due.game ? " Finish the game you're in: it locks after that." : due.from > now ? ` Finish the game you're in: it locks in ${fmtSpan(due.from - now)}.` : '';
+          const status = await this.push({ ...d.message, body: d.message.body + lock }, now);
           if (gone(status)) return this.lost(now);
           if (status >= 200 && status < 300) await this.s.put('told', d.next);
         }
@@ -297,20 +336,46 @@ export class StopWatch {
     } catch {
       /* a passing failure: look again next time */
     }
-    await this.s.setAlarm(now + wait);
+    if (lockWait < wait) await this.s.put('lookAt', now + wait);
+    await this.s.setAlarm(now + Math.min(wait, Math.max(1000, lockWait)));
   }
 
-  /** Send the lock message that's due, if any; false: it didn't go through, so it's tried again (for half an hour). */
-  private async lockPhone(now: number): Promise<boolean> {
-    const due = await this.s.get<number>('lockDue');
+  /**
+   * Send the lock message that's due, if any and if you're not in a game (LockDue). How long until it's tried again
+   * (Infinity: nothing's due any more): it didn't go through (tried for half an hour), or a game is going on.
+   */
+  private async lockPhone(now: number): Promise<number> {
+    const kept = await this.s.get<LockDue | number>('lockDue');
     const key = await this.s.get<string>('lock');
-    if (due === undefined || !key) return true;
+    if (kept === undefined || !key) return Infinity;
+    // (A number: from before it waited for games.)
+    const due: LockDue = typeof kept === 'number' ? { from: kept } : kept;
+    if (now < due.from) return due.from - now;
+    const given = due.failed !== undefined && now - due.failed > REMIND_MS;
+    if (due.lichess) {
+      try {
+        const game = await lichessPlaying(due.lichess, this.fetcher);
+        if (game && (due.game ?? game) === game) {
+          if (!due.game || due.failed !== undefined) await this.s.put('lockDue', { ...due, game, failed: undefined });
+          return GAME_MS;
+        }
+      } catch {
+        if (!given) {
+          if (due.failed === undefined) await this.s.put('lockDue', { ...due, failed: now });
+          return BUSY_MS;
+        }
+      }
+    }
     const status = await sendLock(key, 'Your stop rule says so.', this.fetcher).catch(() => 0);
     const sent = status === 200;
     if (sent) await this.s.delete('lockFailed');
     else await this.s.put('lockFailed', { at: now, status });
-    if (sent || now - due > REMIND_MS) await this.s.delete('lockDue');
-    return sent;
+    if (sent || given) {
+      await this.s.delete('lockDue');
+      return Infinity;
+    }
+    if (due.failed === undefined) await this.s.put('lockDue', { ...due, failed: now });
+    return BUSY_MS;
   }
 
   /**

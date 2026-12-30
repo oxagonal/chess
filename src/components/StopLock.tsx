@@ -77,6 +77,11 @@ export function StopLock() {
     <div className="panel col stop-lock" id="set-lock">
       <h2>{lockLabel(apps)}</h2>
       <p className="muted small">When your stop rule says stop, Tabiya messages Bark, and Foqos locks {apps}. Two free apps, for an iPhone or iPad with iOS 27.</p>
+      <p className="muted small">
+        You can finish the game you're in.
+        {apps.includes('Lichess') && ' On Lichess it locks as that game ends.'}
+        {apps.includes('Chess.com') && ' Chess.com doesn’t say when you’re in a game, so there it locks once a game could be over (6 minutes at 3+0), and a game you start in between gets cut off.'}
+      </p>
       {lock ? (
         <div className="row">
           <span className="good-text">✓ Bark is connected</span>
