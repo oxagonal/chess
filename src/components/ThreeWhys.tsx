@@ -75,6 +75,8 @@ export function ThreeWhys({
   compared = false,
   again,
   stepped = false,
+  onStep,
+  under,
   positions,
   orientation = 'white',
   onShowMove,
@@ -112,6 +114,9 @@ export function ThreeWhys({
   again?: ReactNode;
   /** One question at a time, with Next under your thumb (a phone, where the keyboard takes half the screen). */
   stepped?: boolean;
+  /** Then: another question picked, and what goes under the box, above the buttons at the foot. */
+  onStep?: () => void;
+  under?: (question: number) => ReactNode;
   /** The game's positions (for moves written with their number in an answer), the board's side, and showing an answer's move on the board. */
   positions?: readonly Position[];
   orientation?: 'white' | 'black';
@@ -221,7 +226,7 @@ export function ThreeWhys({
           </button>
         );
       })}
-      {/* (On a phone the box can be under the card's foot: this opens it with the keyboard.) */}
+      {/* (On a phone the box can be under the buttons at the foot: this opens it with the keyboard.) */}
       {stepped && (
         <button className="small chip" onClick={() => document.getElementById(`why-${m.ply}`)?.focus()} title="Write it in your own words">
           Other…
@@ -242,6 +247,7 @@ export function ThreeWhys({
   const box = useRef<HTMLTextAreaElement>(null);
   const goStep = (i: number) => {
     flush();
+    onStep?.();
     const typing = document.activeElement === box.current;
     setStep(i);
     // The same box stays, so the keyboard stays up for the next question.
@@ -278,7 +284,7 @@ export function ThreeWhys({
   const points = (s: Score) => Math.round(levelChance(s, levelOf(game, settings)));
   const no = moveNumberPrefix(m.ply, true);
   const level = game && settings.loaded && evals.current && (
-    <div className="muted whys-level" title={LEVEL_TITLE}>
+    <div className="muted whys-level" title={LEVEL_TITLE} data-typing-hide>
       At your level White wins{' '}
       {better && evals.current.best && (
         <>
@@ -331,8 +337,8 @@ export function ThreeWhys({
 
   if (stepped) {
     const q = questions[step];
-    // 1 2 3 4: under the box, and on the question's line while you type (PhoneStudio's typing screen, which has room
-    // for no more than the box above the keyboard): from one question to another without closing the keyboard.
+    // 1 2 3 4: at the foot, and on the question's line while you type (useTypingView's screen, which has room for no
+    // more than the box above the keyboard): from one question to another without closing the keyboard.
     const steps = (where: 'foot' | 'line') =>
       !t.skipped && (
         <span className={`whys-steps ${where === 'line' ? 'on-line' : ''}`}>
@@ -352,7 +358,7 @@ export function ThreeWhys({
         </span>
       );
     return (
-      <div className={`whys col stepped ${compared ? 'compared' : ''} ${step === 2 ? 'on-works' : ''}`}>
+      <div className={`whys col stepped ${compared ? 'compared' : ''} ${step === 2 ? 'on-works' : ''}`} data-typing-with>
         {head}
         {skipped && idea}
         {skipped || (
@@ -363,8 +369,8 @@ export function ThreeWhys({
               </label>
               <span className="spacer" />
               {/* (the less used ways out, where they apply) */}
-              {step === 0 && <span className="whys-way-out">{notThis}</span>}
-              {step === 2 && <span className="whys-way-out">{skip("Can't see why? Skip it")}</span>}
+              {step === 0 && <span className="whys-way-out" data-typing-hide>{notThis}</span>}
+              {step === 2 && <span className="whys-way-out" data-typing-hide>{skip("Can't see why? Skip it")}</span>}
               {steps('line')}
             </div>
             {q.field === 'note' && whyChips}
@@ -393,7 +399,8 @@ export function ThreeWhys({
             {(q.field === 'works' || (q.field === 'next' && !!t.works?.trim())) && idea}
           </>
         )}
-        <div className="row small whys-foot">
+        {under && <div data-typing-hide>{under(step + 1)}</div>}
+        <div className="row small whys-foot" data-typing-hide>
           {steps('foot')}
           <span className="spacer" />
           {!t.skipped && step < questions.length - 1 ? (

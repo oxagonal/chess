@@ -21,7 +21,7 @@ import { coverageMatchesSettings, reachOf, statsProvider } from '../services/cov
 import { judgeMove, type Judged } from '../services/outOfBook';
 import { FactorRead } from './WorkItOut';
 
-/** Your answer so far: the read, the move you'd play, and why. (Kept by the page: the phone's card and the list under it are one step.) */
+/** Your answer so far: the read, the move you'd play, and why. (Kept by the page, so it's still there after a look at another tab or move.) */
 export interface PrepDraft {
   read: Read;
   move?: { san: string; uci: string };
@@ -205,8 +205,12 @@ export function PrepStep({
     // (A mistake isn't one to prepare: Stockfish's move is, or another of yours.)
     const lead = j?.verdict === 'mistake' && bestSan ? bestSan : mine.san;
     return (
-      <div className="prep-step col">
-        {read && <div className="small muted">{read}</div>}
+      <div className="prep-step col" data-typing-with>
+        {read && (
+          <div className="small muted" data-typing-hide>
+            {read}
+          </div>
+        )}
         <div className="small prep-verdict">
           <b>
             {no}

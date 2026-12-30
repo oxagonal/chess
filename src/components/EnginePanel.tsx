@@ -85,6 +85,7 @@ export function EnginePanel({
   top: atTop = false,
   orientation = 'white',
   hidden,
+  onHidden,
   asleep = false,
   path,
 }: {
@@ -99,8 +100,13 @@ export function EnginePanel({
   top?: boolean;
   /** How the board is turned (the preview of a move in a line is turned the same way). */
   orientation?: Color;
-  /** The lines are kept out of sight, saying why (while you look for a move yourself); the box keeps its size. */
+  /**
+   * The lines are kept out of sight, saying why (while you look for a move yourself). At the top of a phone the box
+   * closes to that one line, and the board and all under it move up; elsewhere it keeps its size.
+   */
   hidden?: string;
+  /** That line pressed, at the top of a phone: where the move is asked for. */
+  onHidden?: () => void;
   /** With `hidden`: nothing is searched meanwhile either (a puzzle, whose own checks need Stockfish). */
   asleep?: boolean;
 }) {
@@ -250,7 +256,7 @@ export function EnginePanel({
   );
   // Always as many rows as lines were asked for — empty ones while Stockfish thinks, or when it finds
   // fewer (few legal moves, a short cloud answer) — so the box keeps its height as you step through
-  // moves and nothing sized around it (on a phone, the board) jumps.
+  // moves and nothing sized around it (on a phone, the board) jumps. (But for a phone's while they're hidden: `closed`.)
   // (At the top the head row already says so.)
   const note = hidden ?? (atTop && !slim ? '' : over ? 'Game over in this position.' : !lines.length ? 'Thinking…' : '');
   const shareOf = (san?: string) => {
@@ -295,9 +301,12 @@ export function EnginePanel({
         Getting Maia ({MAIA_MB}, once): {Math.min(100, Math.round((state.loaded / MAIA_BYTES) * 100))}%
       </span>
     ) : null;
+  const rows = lineCount + (maiaOn ? 1 : 0);
+  // (`data-closed`: how many lines it opens to, for the board's size: PhoneStudio's `closedBy`.)
+  const closed = atTop && !!hidden;
   const linesList = on && (
-    <div className="engine-lines">
-      {Array.from({ length: lineCount + (maiaOn ? 1 : 0) }, (_, i) => {
+    <div className="engine-lines" data-closed={closed ? rows : undefined}>
+      {Array.from({ length: closed ? 1 : rows }, (_, i) => {
         const people = maiaOn && i === alsoRow;
         const l = over || hidden ? undefined : people ? alsoLine : lines[i > alsoRow ? i - 1 : i];
         if (people && !l)
@@ -314,6 +323,16 @@ export function EnginePanel({
             <div key="people" className="engine-line empty" aria-hidden={maiaNote ? undefined : true}>
               <span className="engine-line-eval engine-line-who">{maiaNote && PANE_ICONS.maia}</span>
               <span className="engine-line-moves">{maiaNote ?? '\u00a0'}</span>
+            </div>
+          );
+        if (closed)
+          return onHidden ? (
+            <button key="hidden" className="engine-line empty engine-hidden" onClick={onHidden}>
+              <span className="engine-line-moves">{hidden} ›</span>
+            </button>
+          ) : (
+            <div key="hidden" className="engine-line empty">
+              <span className="engine-line-moves">{hidden}</span>
             </div>
           );
         if (!l)
@@ -407,8 +426,8 @@ export function EnginePanel({
             {onOff}
             {settingsBtn}
           </div>
-          {/* (With one line there's no room under them: it's in ⚙.) */}
-          {lineCount > 1 && shortDepth && (
+          {/* (With one line, or closed, there's no room under them: it's in ⚙.) */}
+          {lineCount > 1 && !closed && shortDepth && (
             <span className="engine-top-depth muted" title={depthTitle ?? (depthText || undefined)}>
               {shortDepth}
             </span>

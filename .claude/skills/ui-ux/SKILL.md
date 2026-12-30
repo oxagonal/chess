@@ -155,6 +155,12 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Three moments a review, not every mistake**: "it is a bit too much sometimes and i've lost the scope" (six moments of four
   questions kept them from reviewing at all). The three costliest; the rest listed under them, *2 more, if you want them*, never
   the next step. Keep the thinking (finding the better move, saying why it's better), take the length off.
+- **On a phone a review asks in its Review tab, nothing over the tabs** ("not use pop ups for the questions, instead putting them in
+  the review tab now that we have more space. this will make it easier to press"): the moments are buttons 44 px high, the
+  question is right under them, 1 2 3 4 and *Next question* at the tab's foot, and the tab comes to it by itself.
+- **While Stockfish's lines are hidden, a phone's box is one line** ("when the engine is hidden it takes up a lot of blank
+  space"): the board moves up and keeps its size, and moves down when the lines are back. They picked it knowing it moves; it's
+  the one thing that may move the board. A computer's box keeps its rows.
 - **Why did I play it is a tap** ("maybe we can do a button for why i played it too?… the choice is always to me"): up to three
   guesses and *It just looked natural*, none picked for them. Why the better move is better stays typed.
 - **Study's topics can take turns** ("can i have the openings endgames and positional switch in a rotation?"): one topic at a time,
@@ -225,10 +231,11 @@ their words if short) in the same commit as the change. A question they haven't 
 - **A way back on every screen**, and no dead ends: an empty state says what to do and has the one green button.
 - **Stockfish is at the top on every board** ("ppl always know where to look for the same info", asked for twice: a puzzle's was moved into the
   sheet to keep the board still, and they wanted it back). Its box is there from the start with its lines hidden
-  ("Hidden while you solve"), so nothing moves when they come.
+  ("Hidden while you solve"); on a phone it's one line until they come.
 - **Nothing jumps while they read or tap**: no board that drops or shrinks at the verdict, no button that moves
   under the finger. On a phone the exercise board takes the space that's left, so anything that appears above or
-  below it moves and shrinks it: keep its room from the start (Stockfish) or put it in the sheet (the rest). At a puzzle's Check nothing moves at all.
+  below it moves and shrinks it: keep its room from the start or put it in the sheet. (Stockfish's box alone may move it, never
+  resize it: one line while hidden.) At a puzzle's Check nothing moves at all.
 - **A key for what's pressed often** (keys live in `src/lib/boardKeys.ts`, listed by `?` in `src/components/KeysHelp.tsx`).
 - **Act first, explain behind ⓘ.** A screen that needs a paragraph before the first tap is the wrong screen.
 - **Ask the usage counter before assuming** (Settings → Data → What you use; `src/services/buttonUsage.ts`). Know

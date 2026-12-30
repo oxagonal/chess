@@ -2529,53 +2529,16 @@ a.strip-btn:hover { text-decoration: none; }
   .ps-tabs button:has(> .ps-reach) > .ps-reach { grid-column: 2; font-size: 10.5px; line-height: 1.15; justify-self: start; }
   @container (max-width: 370px) { .ps-reach-word { display: none; } }
   .ps-tabs button.active .ps-reach { color: var(--kc, var(--accent)); }
-  /* Over the tabs, at the move it's about (e.g. where the game left your prep). */
-  .ps-popup {
-    position: absolute; z-index: 6; top: 0; left: 8px; right: 8px; max-height: 100%; display: flex;
-    border-radius: var(--radius-12); background: var(--bg2); border: 1px solid var(--border); box-shadow: 0 10px 30px color-mix(in srgb, var(--black) 55%, transparent);
-  }
-  .ps-popup-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
-  .ps-popup .feedback { margin: 0; padding-right: 36px; border-radius: var(--radius-5); }
-  .ps-popup .whys { margin-top: 0; }
-  .ps-popup .whys-head { padding-right: 34px; min-height: 30px; }
-  /* (1 2 3 4 and Next question stay in sight when the choices and the box are taller than the card.) */
-  .phone-studio:not(.typing) .ps-popup .whys.stepped > .whys-foot { position: sticky; bottom: 0; z-index: 1; margin: 0 -6px -6px; padding: 6px 6px 8px; background: var(--bg2); border-radius: 0 0 var(--radius-12) var(--radius-12); }
-  .ps-popup .movenote { margin-top: 6px; }
-  /* (Where the game left your prep: the card fills the tab, so what's under it doesn't show as a strip below, and its
-     words stay clear of the ✕.) */
-  .phone-studio:not(.typing) .ps-popup:has(.prep-step) { min-height: 100%; }
-  .ps-popup .prep-step-head, .ps-popup .prep-step > .small:first-child { padding-right: 34px; }
-  .ps-popup-close { position: absolute; top: 8px; right: 8px; z-index: 1; }
-  /* Typing in the popup (PhoneStudio `typing`): the screen above the keyboard (--vv-top, --vv-h,
-     from the visual viewport) holds just the box with its question, at the top where the keyboard
-     can't cover it, and the board under it as big as fits. A screen behind covers the rest. */
-  .phone-studio.typing {
-    position: fixed; z-index: 50; left: 0; right: 0; top: var(--vv-top, 0px); height: var(--vv-h, 100dvh);
-    margin: 0; padding: calc(var(--safe-top) + 6px) 0 6px; background: var(--bg); justify-content: flex-start;
-    box-shadow: 0 0 0 100vmax var(--bg);
-  }
-  .phone-studio.typing > :not(.ps-board-row):not(.ps-pane) { display: none; }
-  /* The board: as big as the space under the box (a size container: no measuring needed). */
-  .phone-studio.typing > .ps-board-row { flex: 1 1 0; min-height: 0; align-items: flex-start; container-type: size; }
-  .phone-studio.typing .ps-board { width: min(100cqw - 16px, 100cqh); }
-  .phone-studio.typing .ps-evalbar { display: none; }
-  .phone-studio.typing > .ps-pane { flex: 0 1 auto; order: -1; display: flex; flex-direction: column; }
-  .phone-studio.typing .ps-tab { display: none; }
-  .phone-studio.typing .ps-popup { flex: 0 1 auto; min-height: 0; position: relative; top: auto; left: auto; right: auto; max-height: none; margin: 0 8px; box-shadow: none; }
-  .phone-studio.typing .ps-popup-body { display: flex; flex-direction: column; overflow: hidden; }
-  /* A long answer doesn't push the board down to nothing: the board keeps almost half of the
-     space above the keyboard, and past that the answer scrolls in its box (at least two lines of it). */
-  .phone-studio.typing > .ps-board-row { flex: 1 0 calc((var(--vv-h, 100dvh) - var(--safe-top) - 12px) * 0.45); }
-  .phone-studio.typing .ps-popup-body > *, .phone-studio.typing .whys > * { flex: none; }
-  .phone-studio.typing .ps-popup-body > .whys, .phone-studio.typing .whys > .note-input { flex: 0 1 auto; min-height: 0; }
-  .phone-studio.typing .whys > .note-input { min-height: calc(2 * 1.4 * 16px + 18px); }
-  /* 1 2 3 4 on the question's line, where there's room above the keyboard (the row under the box would be under
-     it): the less used ways out and Next question (the keyboard's return key goes on) wait for the keyboard to go. */
-  .phone-studio.typing .whys.stepped .whys-steps.on-line { display: inline-flex; flex: none; }
-  .phone-studio.typing .whys-level, .phone-studio.typing .same-mistake, .phone-studio.typing .whys.stepped .whys-way-out, .phone-studio.typing .whys.stepped > .whys-foot, .phone-studio.typing .whys-engine, .phone-studio.typing .move-idea { display: none; }
-  .phone-studio.typing .whys.stepped .whys-q-row { flex-wrap: nowrap; }
-  .phone-studio.typing .whys.stepped .whys-q { min-width: 0; }
-  /* Typing in any other box with a board on its page (useTypingView): the same screen. The box's group is fixed at the
+  /* A review's questions, in its tab at the moment the board is at: they fill it (--ps-tab-h, --ps-over: PhoneStudio), the box
+     taking the room that's left, so 1 2 3 4 and the next step are at the foot of the screen for every question; they stay
+     in sight when the choices and the box are taller than the tab. */
+  .qr-asks { display: flex; flex-direction: column; gap: var(--sp-8); }
+  .qr-asks:has(> .whys.stepped) { min-height: calc(var(--ps-tab-h, 0px) + var(--ps-over, 0px) - 2px); }
+  .qr-asks > .whys { margin-top: 0; }
+  .qr-asks > .whys.stepped { flex: 1; }
+  .qr-asks > .whys.stepped > .note-input { flex: 1 0 auto; }
+  .ps-tab .whys:is(.stepped, .sealed-card) > .whys-foot { position: sticky; bottom: -10px; z-index: 1; padding: 4px 0 2px; background: var(--bg); box-shadow: -8px 0 var(--bg), 8px 0 var(--bg); } /* (a shadow, not a margin: a margin would make the list wider than its tab) */
+  /* Typing in a box with a board on its page (useTypingView). The box's group is fixed at the
      top (at most 55% of what's above the keyboard, then it scrolls), the board under it takes the rest, and all else is
      hidden where it is, so nothing moves and it's all back after. */
   html[data-typing] body { visibility: hidden; }
@@ -2592,6 +2555,15 @@ a.strip-btn:hover { text-decoration: none; }
   /* (A plain box grows with its words, as a note's does.) */
   html[data-typing] :is(textarea[data-typing-part='box'], [data-typing-part='box'] textarea:not(.note-input > *)) { field-sizing: content; min-height: calc(2lh + 18px); resize: none; }
   [data-typing-part='box'] [data-typing-hide] { display: none !important; }
+  /* A review's question: 1 2 3 4 on its line (the row at the foot is hidden: the keyboard's return key goes on), and a
+     long answer scrolls in its box, at least two lines of it, so the question stays. */
+  [data-typing-part='box'] .whys-steps.on-line { display: inline-flex; flex: none; }
+  [data-typing-part='box'] .whys-q-row { flex-wrap: nowrap; }
+  [data-typing-part='box'] .whys-q { min-width: 0; }
+  [data-typing-part='box'] .same-mistake { display: none; }
+  [data-typing-part='box'].whys { min-height: 0 !important; overflow: hidden; }
+  [data-typing-part='box'].whys > * { flex: none; }
+  [data-typing-part='box'].whys > .note-input { flex: 0 1 auto; min-height: calc(2 * 1.4 * 16px + 18px); }
   [data-typing-part='board'] {
     --ty: min(100vw - 16px, max(120px, var(--vv-h, 100dvh) - var(--safe-top) - var(--ty-box, 0px) - 20px));
     top: calc(var(--vv-top, 0px) + var(--safe-top) + var(--ty-box, 0px) + 14px); left: calc(50vw - var(--ty) / 2); width: var(--ty) !important; height: var(--ty) !important; margin: 0 !important;
@@ -2624,7 +2596,6 @@ a.strip-btn:hover { text-decoration: none; }
   .phone-studio .slips-box > .same-mistake { margin-top: 0; }
   .phone-studio .slips-box { padding-top: 0; }
   .phone-studio .slip { padding: var(--sp-4) var(--sp-10) var(--sp-6); }
-  .phone-studio:not(.typing) .whys.compared .whys-box { height: 42px; }
   /* The builder's Next gap (or ✓ Done) and, opened from a training session, Continue. */
   .ps-controls > button.gap-btn { flex: none; padding: 0 10px; font-size: 13px; }
   /* + Add line: as tall as the arrows beside it. */
@@ -2804,6 +2775,7 @@ button.engine-switch.on, button.engine-switch.on:hover:not(:disabled) { backgrou
 button.engine-switch.on > span { left: 17px; background: var(--white); }
 .engine-top .engine-lines .engine-line { min-height: 0; padding: 1px 2px; font-size: 12px; line-height: 1.5; }
 .engine-top .engine-line-eval { min-width: 40px; font-size: 11px; }
+.engine-line.engine-hidden { cursor: pointer; }
 .engine-top .engine-options { margin: 2px 0; }
 /* The bar is beside the board: the lines alone, the switch and ⚙ at the end of the first (no taller
    than a line, so dropping the head row saves all of its height). */
@@ -2902,7 +2874,7 @@ button.engine-switch.on > span { left: 17px; background: var(--white); }
 .whys-q-row { gap: var(--sp-4) var(--sp-10); flex-wrap: wrap; align-items: baseline; }
 .whys.stepped .whys-foot { gap: var(--sp-8); align-items: center; }
 .whys-steps { display: inline-flex; gap: var(--sp-4); }
-/* (On the question's line only while typing on a phone: see .phone-studio.typing.) */
+/* (On the question's line only while typing on a phone: see [data-typing-part].) */
 .whys-steps.on-line { display: none; }
 button.whys-step { min-width: 26px; min-height: 26px; padding: 0; border-radius: var(--radius-8); font-size: var(--fs-12); justify-content: center; color: var(--muted); }
 button.whys-step.filled { color: var(--good); border-color: var(--accent-a4); }
@@ -2972,6 +2944,19 @@ button.whys-step.on, button.whys-step.on:hover:not(:disabled) { background: var(
 .review-timer.near { color: var(--warn); }
 .review-timer.over { color: var(--bad); }
 .review-phone .quick-review { margin-bottom: var(--sp-8); }
+/* On a phone (QuickReview `touch`): where the game left your prep and each moment as buttons, 44 px high; what's asked at
+   one goes across the whole tab. */
+.review-phone .quick-review { border: none; background: none; padding: 0; }
+button.qr-prep { display: block; width: 100%; min-height: 44px; padding: var(--sp-8) var(--sp-12); text-align: left; white-space: normal; font-weight: var(--fw-text); font-size: var(--fs-13); line-height: 1.5; background: var(--panel2); border-radius: var(--radius-5); }
+.qr-moments { display: flex; flex-wrap: wrap; gap: var(--sp-8); margin-top: var(--sp-6); }
+button.qr-moment { flex: 1 1 0; min-width: max-content; max-width: 50%; min-height: 44px; padding: 0 var(--sp-10); justify-content: center; gap: var(--sp-4); font-size: var(--fs-14); font-weight: var(--fw-heading); background: var(--panel2); border-radius: var(--radius-5); }
+.qr-extra > .qr-moments > .qr-moment { flex: 0 1 auto; }
+button.qr-moment.qr-seen { color: var(--muted); }
+button.qr-moment.active, button.qr-moment.active:hover:not(:disabled) { background: var(--blue-fill); color: var(--white); }
+.qr-tick { color: var(--good); }
+.qr-moment.active .qr-tick { color: inherit; }
+.qr-pick { float: right; margin-block: -6px; }
+.qr-asks, .qr-extra:has(> .qr-moments), .review-phone .qr-steps li > .qr-detail { margin-left: calc(-1 * var(--sp-20)); }
 
 /* ------------------------------------------------ puzzles: the move tree */
 .move-tree { line-height: 1.9; font-size: var(--fs-14); max-height: 260px; overflow-y: auto; }
@@ -4160,15 +4145,16 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .move-idea.open { display: flex; flex-direction: column; gap: var(--sp-4); line-height: 1.4; }
 .idea-result { white-space: nowrap; }
 @media (max-width: 700px) {
-  /* (One row that goes on sideways: over two or three, with five lines of Stockfish on, they were under Next question.
-     Its padding is the room to press; the last one shown is cut, which says there are more.) */
-  .phone-studio:not(.typing) .whys-reasons { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; margin: 0 -6px; padding: var(--sp-6); }
-  .phone-studio:not(.typing) .whys-reasons::-webkit-scrollbar { display: none; }
-  .phone-studio:not(.typing) .whys-reasons > .chip { flex: none; }
+  /* (In a low tab, one row that goes on sideways: over two or three they were under Next question. Its padding is the
+     room to press; the last one shown is cut, which says there are more.) */
+  .ps-pane[data-short] .whys-reasons { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; margin: 0 -6px; padding: var(--sp-6); }
+  .ps-pane[data-short] .whys-reasons::-webkit-scrollbar { display: none; }
+  .ps-pane[data-short] .whys-reasons > .chip { flex: none; }
+  .ps-pane:not([data-short]) .whys-reasons { gap: var(--sp-6); }
   /* (The two evaluations, and what they come to at your level: with the question they help with, why the better move is better.) */
   .phone-studio .whys.stepped:not(.on-works) :is(.whys-level, .whys-evals) { display: none; }
-  .phone-studio:not(.typing) .whys.stepped { gap: var(--sp-6); }
-  .phone-studio:not(.typing) .whys.stepped .whys-way-out > .linklike { min-height: 24px; padding-block: 0; }
+  .phone-studio .whys.stepped { gap: var(--sp-6); }
+  .phone-studio .whys.stepped .whys-way-out > .linklike { min-height: 24px; padding-block: 0; }
   .whys-reasons .chip, .phone-studio .whys-reasons button.chip { min-height: 32px; padding: var(--sp-4) var(--sp-8); font-size: var(--fs-13); }
 }
 
@@ -4540,13 +4526,13 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
   /* Rows of a menu, moves in the wheel or in a text, Stockfish's lines: they touch each other. */
   :where(.menu-pop, .fb-menu) button, .ms-item, .engine-line, .mg-move { --reach-x: 0px; --reach-y: 0px; }
   .eg-fold-head { position: relative; --reach-x: 0px; --reach-y: 2px; }
-  .qr-steps .linklike { --reach-y: 3px; }
   .sync-line .linklike { --reach-y: 5px; }
   .whys-way-out > .linklike { --reach-y: 10px; }
   .whys-reasons > .chip { --reach-y: 6px; --reach-x: 2px; }
   .qr-finish { margin-top: var(--sp-4); }
   .eg-jump { padding-block: var(--sp-8); }
-  .whys-steps > button { --reach-x: 3px; }
+  .whys-steps { gap: var(--sp-8); }
+  .whys-steps > button.whys-step { min-width: 36px; min-height: 36px; font-size: var(--fs-13); --reach-x: 5px; --reach-y: 5px; }
   /* (44 px wide as drawn, at the screen's edge.) */
   .fb-more { --reach-x: 0px; }
   a.struct-game { --reach-y: 3px; }
@@ -4554,6 +4540,8 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
   .struct-game-row > .struct-play { padding-block: 8px; }
   .video-moment > a { padding-block: var(--sp-12); margin-block: calc(-1 * var(--sp-12)); }
   .back-btn.top-back { --reach-y: 12px; }
+  .engine-hidden { position: relative; }
+  .engine-line.engine-hidden::before { inset: -2px 0 -22px; }
   .engine-top-buttons > button::before { inset: -21px -8px -14px -1px; }
   .pz-live .engine-top-buttons > button.ghost::before { right: 0; } /* (at the edge of a list that scrolls) */
   .engine-top-buttons > .engine-switch::before { inset: -21px 0 -14px -4px; }

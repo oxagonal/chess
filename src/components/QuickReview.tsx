@@ -53,6 +53,7 @@ export function QuickReview({
   timeClass,
   time,
   sans,
+  touch = false,
   prep,
   prepPly,
   atPrep,
@@ -68,6 +69,8 @@ export function QuickReview({
   timeClass: string;
   time: ReviewTime;
   sans: readonly string[];
+  /** On a phone: the steps' moves as buttons for a finger, and what's asked at one in the whole width of its tab. */
+  touch?: boolean;
   prep: PrepSummary;
   /** Where your prep ended (the move's index), if it did. */
   prepPly?: number;
@@ -92,6 +95,8 @@ export function QuickReview({
   const moveLabel = (ply: number) => `${moveNumberPrefix(ply, true)}${sans[ply] ?? ''}`;
   const three = moments?.filter((m) => !m.extra);
   const extra = moments?.filter((m) => m.extra) ?? [];
+  // (On a phone the one you're at is up with the three.)
+  const others = extra.filter((m) => !m.active);
   const links = (list: MomentChip[], quiet = '') =>
     list.map((m, i) => (
       <span key={m.ply}>
@@ -103,6 +108,28 @@ export function QuickReview({
         {m.mark && <> {m.mark}</>}
       </span>
     ));
+  const buttons = (list: MomentChip[]) =>
+    list.map((m) => (
+      <button key={m.ply} className={`qr-moment ${m.done ? 'qr-seen' : ''} ${m.active ? 'active' : ''}`} aria-current={m.active ? 'step' : undefined} onClick={() => onGo(m.ply)}>
+        {m.done && <span className="qr-tick">✓</span>}
+        {m.label}
+        {m.mark}
+      </button>
+    ));
+  const prepLine = (
+    <>
+      <span className={`qr-chip ${prep.tone}`}>{prep.label}</span>{' '}
+      {prepPly !== undefined && (touch ? <b>{moveLabel(prepPly)}: </b> : (
+        <>
+          <button className="linklike" onClick={() => onGo(prepPly)} title="Go to the position">
+            {moveLabel(prepPly)}
+          </button>
+          {': '}
+        </>
+      ))}
+      {prep.text}
+    </>
+  );
   const seen = (ply: number) => visited.has(ply) || visited.has(ply + 1);
   return (
     <div className="quick-review col">
@@ -112,23 +139,40 @@ export function QuickReview({
         <ReviewTimer time={time} timeClass={timeClass} />
       </div>
       <ol className="qr-steps">
-        <li className={prepPly === undefined || seen(prepPly) ? 'done' : ''}>
-          <span className={`qr-chip ${prep.tone}`}>{prep.label}</span>{' '}
-          {prepPly !== undefined && (
-            <>
-              <button className="linklike" onClick={() => onGo(prepPly)} title="Go to the position">
-                {moveLabel(prepPly)}
-              </button>
-              {': '}
-            </>
+        <li className={prepPly === undefined || seen(prepPly) ? 'done' : ''} data-reveal={atPrep && prep.detail ? '' : undefined}>
+          {touch && prepPly !== undefined ? (
+            <button className="qr-prep" onClick={() => onGo(prepPly)}>
+              <span>{prepLine}</span>
+            </button>
+          ) : (
+            prepLine
           )}
-          {prep.text}
           {atPrep && prep.detail && <div className="qr-detail">{prep.detail}</div>}
         </li>
         <li className={three?.length && three.every((m) => m.done) ? 'done' : ''}>
-          {three?.length ? `${three.length} moment${three.length === 1 ? '' : 's'}:` : 'Your mistakes'}{' '}
+          {three?.length ? `${three.length} moment${three.length === 1 ? '' : 's'}${touch ? '' : ':'}` : 'Your mistakes'}{' '}
           {three === undefined ? (
             <span className="muted">— your three costliest, once Stockfish has gone through the game</span>
+          ) : touch ? (
+            <>
+              {!three.length && <span className="muted">— none in this game</span>}
+              {pick && (
+                <button className="small ghost qr-pick" onClick={pick}>
+                  + this move
+                </button>
+              )}
+              {/* (One of the others, while you're at it: with the three.) */}
+              <div className="qr-asks" data-reveal={whys ? '' : undefined}>
+                {three.length + extra.filter((m) => m.active).length > 0 && <div className="qr-moments">{buttons([...three, ...extra.filter((m) => m.active)])}</div>}
+                {whys}
+              </div>
+              {others.length > 0 && (
+                <div className="small muted qr-extra">
+                  {others.length} more, if you want {others.length === 1 ? 'it' : 'them'}
+                  <div className="qr-moments">{buttons(others)}</div>
+                </div>
+              )}
+            </>
           ) : (
             <>
               {links(three)}
@@ -148,7 +192,7 @@ export function QuickReview({
               )}
             </>
           )}
-          {whys && <div className="qr-detail">{whys}</div>}
+          {whys && !(touch && three) && <div className="qr-detail">{whys}</div>}
         </li>
         {finish && <li className={`qr-finish ${done ? 'done' : ''}`}>{finish}</li>}
       </ol>

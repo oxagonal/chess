@@ -191,7 +191,7 @@ function views(s) {
     { name: 'a position’s tries, with the four questions', go: 'watch?v=lesson00001&tries=ppufns', expect: '.endgame-review .whys' },
     { name: 'a video of your own', go: 'watch?v=abcdefghijk', expect: '.watch .ytp' },
     // (Typing with a board on the page: the box with its question over the board, both above the keyboard.)
-    { name: 'typing in a game’s note', typing: true, go: `games/${enc(s.review.reviewed)}`, tab: 'Review', click: ['.ps-popup-close', '.takeaways-text'], expect: '[data-typing-part=board]' },
+    { name: 'typing in a game’s note', typing: true, go: `games/${enc(s.review.reviewed)}`, tab: 'Review', click: '.takeaways-text', expect: '[data-typing-part=board]' },
     { name: 'typing an idea of a model game', typing: true, go: `model/${enc(s.modelGames.chapter)}/notes`, click: '.mg-ideas-fields textarea', expect: '[data-typing-part=board]' },
     { name: 'typing a plan for a structure', typing: true, go: 'positional', click: ['button:text-is("Find the plan")', '.sn-editor textarea'], expect: '[data-typing-part=board]' },
     { name: 'Solve again', go: 'solve', expect: '.cg-wrap' },
@@ -208,6 +208,12 @@ function views(s) {
     { name: 'Home, a move still sealed', go: '', expect: '.today-adjourned' },
     { name: 'a review with a move sealed', go: game(s.review.sealed), expect: '.sealed-card .next-step' },
     { name: 'a review with a move sealed: opened', click: '.sealed-card .next-step', expect: '.slips' },
+    { name: 'a review with a move sealed: opened, the second question', click: '.ps-tab .whys-foot .whys-step >> nth=1', expect: '.ps-tab .whys-reasons .chip:has-text("Too fast")' },
+    { name: 'a review: a better move to find first', go: game(s.review.middlegame), tab: 'Review', click: '.qr-moment >> nth=1', expect: '.ps-tab .find-first' },
+    // (On the Moves tab Stockfish's closed box leads to it.)
+    { name: 'a review: from the Moves tab to what’s asked', click: ['.ps-tabs .k-moves', '.engine-hidden'], expect: '.ps-tab:not([hidden]) .find-first' },
+    { name: 'a review: the questions, the third', click: ['.find-first button:text-is("Show it")', '.ps-tab .whys-foot .whys-step >> nth=2'], expect: '.ps-tab .whys-foot .whys-step.on:text-is("3")' },
+    { name: 'typing an answer in a review', typing: true, click: '.whys.stepped .whys-box', expect: '[data-typing-part=board]' },
     // (The review's end names the next game, which can be long: it ran past the edge once.)
     { name: "a reviewed game: Review, its end (what's next)", go: `games/${enc(s.review.reviewed)}`, tab: 'Review', expect: '.ps-tab:not([hidden]) .done-next .btn' },
     // (The speed check's player is about 2400, where the full library leads and Find the plan isn't on the page.)
@@ -247,11 +253,11 @@ function views(s) {
     { name: 'Tactics: new ones that lean toward your mistakes', end: ['leaning'], click: 'button:text-is("Block of 10")', expect: '.pz-hero .lead:has-text("defensive")' },
     { name: 'a review: a mistake made before', end: ['sameMistake'], tab: 'Review', click: 'button:text-is("Show it")', expect: '.whys-head .same-mistake a' },
     { name: 'a review: a mistake made before, the envelope opened', end: ['sameMistake', 'sealed'], tab: 'Review', click: '.sealed-card .next-step', expect: '.slips-box .same-mistake a' },
-    { name: 'a review: they left your prep, the five to answer', end: ['leftPrep'], tab: 'Review', expect: '.ps-popup .factor-read' },
-    { name: 'a review: they left your prep, all five answered', click: ['Material', 'King safety', 'Piece activity', 'Center', 'Pawn structure'].map((f) => `.ps-popup .factor-row:has-text("${f}") button:text-is("Even")`), expect: '.ps-popup .prep-step:not(:has(.factor-read)) .prep-move button' },
-    { name: 'a review: they left your prep, your move picked', click: '.ps-popup .prep-move button', expect: '.ps-popup .prep-go .primary' },
-    { name: 'a review: they left your prep, writing why', click: '.ps-popup .prep-why', expect: '.phone-studio.typing .prep-why' },
-    { name: 'a review: they left your prep, which chapter?', end: ['leftPrep', 'tie'], tab: 'Review', click: ['.ps-popup .prep-move button', '.ps-popup .prep-go .primary'], expect: '.ps-popup .prep-chapters button' },
+    { name: 'a review: they left your prep, the five to answer', end: ['leftPrep'], tab: 'Review', expect: '.ps-tab .factor-read' },
+    { name: 'a review: they left your prep, all five answered', click: ['Material', 'King safety', 'Piece activity', 'Center', 'Pawn structure'].map((f) => `.ps-tab .factor-row:has-text("${f}") button:text-is("Even")`), expect: '.ps-tab .prep-step:not(:has(.factor-read)) .prep-move button' },
+    { name: 'a review: they left your prep, your move picked', click: '.ps-tab .prep-move button', expect: '.ps-tab .prep-go .primary' },
+    { name: 'a review: they left your prep, writing why', typing: true, click: '.ps-tab .prep-why', expect: '[data-typing-part=box] .prep-why' },
+    { name: 'a review: they left your prep, which chapter?', end: ['leftPrep', 'tie'], tab: 'Review', click: ['.ps-tab .prep-move button', '.ps-tab .prep-go .primary'], expect: '.ps-tab .prep-chapters button' },
     { name: 'a review: a mate missed twice in the game', end: ['mateTwice'], tab: 'Review', click: 'button:text-is("Show it")', expect: '.whys-head .same-mistake button' },
     { name: 'a review: a mate missed twice in the game, the envelope opened', end: ['mateTwice', 'sealed'], tab: 'Review', click: '.sealed-card .next-step', expect: '.slips-box .same-mistake button' },
     { name: "a game that isn't here any more", go: 'games/' + enc('lichess:gone'), expect: '.empty a' },
@@ -301,7 +307,7 @@ async function playMove(page, uci) {
   await page.waitForTimeout(900);
 }
 /** A view that uses the phone's own parts (its tabs, sheets, keyboard): a computer has no such screen (`both`: there it needs no tab). */
-const phoneOnly = (v) => v.typing || (v.tab !== undefined && !v.both) || /\.ps-tab|\.ps-popup|\.phone-studio|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
+const phoneOnly = (v) => v.typing || (v.tab !== undefined && !v.both) || /\.ps-tab|\.phone-studio|\.frame-bar|\.fb-|\.engine-top|\.pv-/.test([v.click ?? [], v.expect ?? ''].flat().join(' '));
 
 /**
  * The views in three parts, each for a browser of its own: a view goes on from the one before it, so a part starts only

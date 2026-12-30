@@ -1,14 +1,14 @@
 /**
  * Typing on a phone, wherever a board is on the page: the keyboard takes half the screen and the browser scrolls
- * the page to the box, the board half off the top. So, as in the game review's questions (PhoneStudio `typing`), the
- * screen becomes just what you need: the box with its question at the top, where the keyboard never covers it, and
- * the board under it as big as the rest of the screen above the keyboard allows. Everything else is back when you're
- * done. A page without a board stays as it is: the browser scrolls its box into view.
+ * the page to the box, the board half off the top. So the screen becomes just what you need: the box with its question
+ * at the top, where the keyboard never covers it, and the board under it as big as the rest of the screen above the
+ * keyboard allows. Everything else is back when you're done. A page without a board stays as it is: the browser
+ * scrolls its box into view.
  *
  * Nothing is moved in the page (React owns it): the box's group and the board are marked, and styles.css
  * ([data-typing]) fixes the two to the screen and hides the rest. What comes along with a box is the nearest
  * [data-typing-with] around it (its question, its Save button), less any [data-typing-hide] in it; without one, just
- * the box. PhoneStudio's popup has its own layout for this.
+ * the box.
  */
 import { useEffect } from 'react';
 import { PHONE_QUERY } from '../hooks';
@@ -49,10 +49,6 @@ export function watchVisibleViewport(onSet?: (height: number) => void): () => vo
     root.removeProperty('--vv-top');
     root.removeProperty('--vv-h');
   };
-}
-
-export function useVisibleViewport(on: boolean) {
-  useEffect(() => (on ? watchVisibleViewport() : undefined), [on]);
 }
 
 /** A board to write beside, not a small picture of one. */
@@ -131,7 +127,7 @@ export function useTypingView() {
       at = undefined;
     };
     const enter = (box: HTMLElement) => {
-      if (!phone.matches || box.closest('.ps-popup')) return;
+      if (!phone.matches) return;
       clearTimeout(leaving);
       const group = groupOf(box);
       if (at?.group === group) return;

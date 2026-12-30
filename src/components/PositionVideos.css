@@ -26,4 +26,3 @@
 .video-moment { display: flex; gap: var(--sp-6); align-items: baseline; min-width: 0; line-height: 1.5; margin-top: var(--sp-4); }
 .video-moment > span { flex: none; }
 .video-moment > a { position: relative; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.phone-studio.typing .video-moment { display: none; }

@@ -152,6 +152,11 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   more lines asked for than were kept, the kept ones fill in until the search has them all at depth 12. Lichess's
   lines are kept too: the deepest wins. Kept on each device for the last 5,000 positions, from depth 12 on
   (`src/services/keptLines.ts`). Judging your moves never uses them.
+- **On a phone the box is one line while its lines are hidden** (a review's questions, a puzzle you're solving): it says why
+  (*Hidden while you work it out ›*, and in a review a tap goes to what's asked), and the board and everything under it move up by the
+  rows that aren't drawn: with 5 lines and Maia's row, 100 px. The board keeps its size (`closedBy`, PhoneStudio): it
+  moves down again when the lines come back, which is when you go on to the next question, not the moment you tap an answer. On a computer the
+  box keeps its room.
 - **What people play (Maia)**, in the same box as Stockfish's lines. On a computer the pane is called **Engine**, and
   *Maia* beside its ⚙ turns it on or off; on a phone it's in ⚙ (each keeps its own, and it starts off). It's there in
   the opening builder, the game review and the endgame analysis, not in puzzles. Maia is a neural network trained on
@@ -250,10 +255,7 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   *Paste from your course*, then groups that open in place: *This chapter* (its page, Map of your lines,
   rename, delete), *View* (scoresheet or inline, ?! marks, Flip the board, moves as letters or
   piece icons, which thumb) and *This position* (Lichess, Chessable, Copy FEN). Moves you play
-  on the board aren't saved until you press **+** (Add line). In a review, where the game left your prep pops up over the Review tab at that move until you close it: closed
-  once, it stays closed on that phone for every game (the quick review's first step, under it, has the same words
-  and buttons, and *Show the card where your prep ended* in ⋯ brings it back), and *← Games*
-  in the bottom row goes back to the list.
+  on the board aren't saved until you press **+** (Add line). In a review, *← Games* in the bottom row goes back to the list.
 - **Under a thumb every button has 44 by 44 pixels to press**, with the look it had: a see-through edge around the small
   ones, as far as the gap to the next one goes. Buttons that stand close share the gap between them, and a few are smaller
   on purpose: the moves in the wheel (you swipe it), Stockfish's lines (close together so the board keeps its size), the
@@ -285,8 +287,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   it draws a circle; a tap on an empty square clears them; it can be turned off in Settings).
 - **Typing beside a board** (`src/components/useTypingView.ts`): tap a text box on a page with a board and, while the
   keyboard is up, the screen holds just the box with its question at the top and the whole board under it, as big as
-  fits; everything else comes back, where you were on the page, when the keyboard goes. It's the game review's
-  questions' view, for every box: a move's note and the plan (builder and training), *What did you learn?*, a model
+  fits; everything else comes back, where you were on the page, when the keyboard goes. It's the same for
+  every box: a review's questions, a move's note and the plan (builder and training), *What did you learn?*, a model
   game's ideas and stops, an endgame's note, Positional's plans and notebook, a pasted game. A long answer grows its
   box to about half the space, then scrolls in it. A box that takes the cursor by itself (after a move on the board)
   doesn't switch the view until you tap or type. For a new box: mark what belongs with it `data-typing-with` (else a

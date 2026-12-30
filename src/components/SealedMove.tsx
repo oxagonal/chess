@@ -85,7 +85,7 @@ export function SealedCard({
     cardRef.current?.scrollIntoView({ block: 'nearest' });
   }, [cardRef]);
   return (
-    <div className="whys col sealed-card" ref={cardRef}>
+    <div className="whys col sealed-card" ref={cardRef} data-typing-with>
       {head}
       <div className="sealed-row" role="status">
         <Envelope open={opening} san={sealed.san} />

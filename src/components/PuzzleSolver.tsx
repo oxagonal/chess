@@ -5,7 +5,7 @@ import { EnginePanel } from './EnginePanel';
 import { MaterialBalance } from './MaterialBalance';
 import { MoveTreeView } from './MoveTreeView';
 import { MoveStrip, useStripBeside } from './MoveStrip';
-import { SIDE_BUTTONS_COL, SIDE_WHEEL, SideEvalBar } from './PhoneStudio';
+import { closedBy, SIDE_BUTTONS_COL, SIDE_WHEEL, SideEvalBar } from './PhoneStudio';
 import { BoardBar, SlimButtons, useBoardLayout, type BoardAction } from './BoardButtons';
 import { BoardControls, StepButtons } from './BoardControls';
 import { ACTION_ICONS, BAR_ICONS } from './icons';
@@ -1536,8 +1536,8 @@ export function PuzzleSolver({
       </div>
     ));
   // Stockfish at the top, where every board has it (a phone: above the board; a computer: first in the column beside
-  // it). Its box is there from the start, its lines hidden while there's something to find, so nothing moves for them
-  // at the verdict.
+  // it). Its box is there from the start, its lines hidden while there's something to find. A phone's closes to one line
+  // meanwhile: the board is as big as it'll be with them, only higher, and the sheet under it has their room.
   const engineHidden = asking ? 'Hidden while you find the only move' : relearning ? 'Hidden while you replay it' : phase !== 'done' || more ? 'Hidden while you solve' : undefined;
   const engineEl = (
     <EnginePanel top={phone} fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} hidden={engineHidden} asleep={!!engineHidden} />
@@ -1551,7 +1551,7 @@ export function PuzzleSolver({
     if (!el) return;
     const measure = () => {
       const passing = el.querySelector('[data-passing]');
-      setEngineH(Math.ceil(el.getBoundingClientRect().height - (passing ? passing.getBoundingClientRect().height + 2 : 0)));
+      setEngineH(Math.ceil(el.getBoundingClientRect().height + closedBy(el) - (passing ? passing.getBoundingClientRect().height + 2 : 0)));
     };
     measure();
     const ro = new ResizeObserver(measure);

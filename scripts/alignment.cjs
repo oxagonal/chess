@@ -88,7 +88,7 @@ function measure() {
   }
 
   // Edges: what comes first on its line in a panel, by its distance from the panel's side.
-  const panels = [...document.querySelectorAll('.panel, .pane-body, .ps-tab, .today-row, .settings-page > *, .card, .modal, main > div, .ps-popup-body')].filter((p) => !skip(p) && seen(p));
+  const panels = [...document.querySelectorAll('.panel, .pane-body, .ps-tab, .today-row, .settings-page > *, .card, .modal, main > div')].filter((p) => !skip(p) && seen(p));
   for (const p of panels) {
     const P = p.getBoundingClientRect();
     const starts = new Map();

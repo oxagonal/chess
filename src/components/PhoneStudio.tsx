@@ -1,7 +1,6 @@
 import { WHEEL_WIDTH } from './MoveStrip';
-import { useVisibleViewport } from './useTypingView';
 import { revealPane } from '../lib/studioReveal';
-import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FocusEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { createContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { revealInBox } from './MoveList';
 import { detent } from './BoardGrip';
 import { useSettings } from '../db/settings';
@@ -50,6 +49,21 @@ const SIDE_SPLIT = SIDE_WHEEL + 6 + SIDE_BUTTONS_COL;
 /** True inside the strip above the board while the evaluation bar is shown beside the board. */
 export const SideEvalBar = createContext(false);
 
+/**
+ * How much shorter Stockfish's box is than with its lines on screen: closed to one line while they're hidden
+ * (EnginePanel `hidden`). The board keeps the size it has with them there: it only moves up, and the room goes to
+ * what's under it.
+ */
+export function closedBy(box: Element | null | undefined): number {
+  const lines = box?.querySelector<HTMLElement>('.engine-lines[data-closed]');
+  return lines ? (Number(lines.dataset.closed) - 1) * lines.getBoundingClientRect().height : 0;
+}
+
+/** A tab lower than this has little room for a review's questions: their choices go on one row (styles.css). */
+const SHORT_TAB = 280;
+/** Of a question's box, what may be under the buttons at the foot of its tab. */
+const A_BIT_UNDER = 32;
+
 const tabKey = (page: string) => `chess-prep:phoneTab:${page}`;
 
 const TAB_EVENT = 'chess-prep:phoneTab';
@@ -90,8 +104,7 @@ export function PhoneStudio({
   tabs,
   initialTab,
   controls,
-  popup,
-  popupTabs,
+  reveal,
   evalBar,
   engine,
   bar,
@@ -130,10 +143,11 @@ export function PhoneStudio({
   initialTab?: string;
   /** The bottom row: the move buttons. */
   controls: ReactNode;
-  /** Something that matters at the move you're on: shown over the tabs (never the board). */
-  popup?: ReactNode;
-  /** The tabs the popup shows over (by id); without it, all of them. */
-  popupTabs?: string[];
+  /**
+   * What the move you're on asks (a review's questions there), in one of the tabs, marked `data-reveal`: when this
+   * changes, or that tab comes into view, the tab scrolls to it.
+   */
+  reveal?: string;
   /** An evaluation bar, shown on the board's left when there's room beside it. */
   evalBar?: ReactNode;
   /** Stockfish, at the top like Chess.com's (it switches itself on and off there). */
@@ -183,29 +197,6 @@ export function PhoneStudio({
       return 1;
     }
   });
-  // The popup, over the tabs it belongs to; typing in it.
-  const popupShown = !!popup && (!popupTabs || (!!active && popupTabs.includes(active.id)));
-  const [typingIn, setTypingIn] = useState(false);
-  useEffect(() => {
-    if (!popupShown) setTypingIn(false);
-  }, [popupShown]);
-  /**
-   * Typing in the popup: the keyboard takes half the screen, and a phone's browser keeps the page its
-   * size and scrolls it up to show the box (the board half off the top, the move buttons and tab bar
-   * above the keyboard). So the screen becomes just what you need: the box and its question at the top,
-   * where the keyboard can never cover what you type, and the board under it as big as the rest of the
-   * screen above the keyboard allows; everything else (Stockfish, the tabs, the move buttons, the tab
-   * bar) goes until you're done.
-   */
-  const typing = popupShown && typingIn;
-  useVisibleViewport(typing);
-  const isField = (el: EventTarget | null) => el instanceof HTMLElement && el.matches('textarea, input:not([type=checkbox]):not([type=radio]), [contenteditable]');
-  // (from one box to another in it is still typing)
-  const blurred = (e: FocusEvent) => isField(e.target) && !(isField(e.relatedTarget) && e.currentTarget.contains(e.relatedTarget as Node)) && setTypingIn(false);
-  // The board's size for now: the one chosen. (A popup opening as you step through the moves, e.g. a moment's
-  // three whys in game review, doesn't change it: the board jumping at every such move was worse than the box
-  // covering part of the tabs. Typing in it, the screen becomes the box and the board, as above.)
-  const shown = typing ? 1 : scale;
   const root = useRef<HTMLDivElement>(null);
   const boardBox = useRef<HTMLDivElement>(null);
   // The largest board that fits: the screen's width, or the height left once every other row (header,
@@ -216,8 +207,7 @@ export function PhoneStudio({
   const headRow = useRef(30);
   const controlsH = useRef(48);
   const stripH = useRef(43);
-  // (Typing: the box takes the height it needs, measured like the rows around the board.)
-  const paneMin = typing ? 0 : tabs.length > 1 ? 140 : 150;
+  const paneMin = tabs.length > 1 ? 140 : 150;
   useLayoutEffect(() => {
     const el = root.current;
     if (!el) return;
@@ -231,7 +221,7 @@ export function PhoneStudio({
     const ownRow = (k: Element) => k.classList.contains('ps-strip') || k.classList.contains('ps-controls');
     const others = () =>
       ([...el.children] as HTMLElement[]).filter(
-        (k) => !k.classList.contains('ps-board-row') && !k.classList.contains('ps-material') && !ownRow(k) && (typing || !k.classList.contains('ps-pane')),
+        (k) => !k.classList.contains('ps-board-row') && !k.classList.contains('ps-material') && !ownRow(k) && !k.classList.contains('ps-pane'),
       );
     const outer = (k: HTMLElement) => {
       const st = getComputedStyle(k);
@@ -239,19 +229,18 @@ export function PhoneStudio({
     };
     const measure = () => {
       const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
-      // (Gaps only between the rows on screen: typing hides most of them.)
+      // (Gaps only between the rows on screen.)
       const rows = [...el.children].filter((k) => getComputedStyle(k).display !== 'none' && !k.classList.contains('ps-material') && !ownRow(k)).length;
-      let taken = gap * (rows - 1) + paneMin;
+      let taken = gap * (rows - 1) + paneMin + closedBy(el.querySelector(':scope > .ps-engine'));
       const showing = (k: HTMLElement | null): k is HTMLElement => !!k && getComputedStyle(k).display !== 'none';
       if (strip) {
         const row = el.querySelector<HTMLElement>(':scope > .ps-strip');
         if (showing(row)) stripH.current = outer(row);
-        // (Typing, it's put away.)
-        if (!typing) taken += stripH.current + gap;
+        taken += stripH.current + gap;
       } else {
         const buttons = el.querySelector<HTMLElement>(':scope > .ps-controls');
         if (showing(buttons)) controlsH.current = outer(buttons);
-        if (buttons ? showing(buttons) : !typing) taken += controlsH.current + gap;
+        if (!buttons || showing(buttons)) taken += controlsH.current + gap;
       }
       for (const k of others()) {
         const st = getComputedStyle(k);
@@ -285,21 +274,20 @@ export function PhoneStudio({
       ro.disconnect();
       mo.disconnect();
     };
-  }, [paneMin, typing, !!head, !!engine, !!top, !!bottom, !!strip]);
+  }, [paneMin, !!head, !!engine, !!top, !!bottom, !!strip]);
   // With Stockfish's lines showing, the bar always goes beside the board (like the Lichess app) and the
   // strip's head row goes: the tabs get that row, and the 24px the board gives up for the bar.
-  const side = !typing && !!(dims && evalBar && engine && dims.lines);
-  // (Typing, the board may be smaller than usual: it's what's left above the keyboard.)
+  const side = !!(dims && evalBar && engine && dims.lines);
   const fit =
     dims &&
     Math.max(
-      typing ? 120 : 180,
-      Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / Math.min(shown, 1)) : Math.min(dims.width, dims.left)),
+      180,
+      Math.floor(side ? Math.min(dims.width, dims.left + dims.headRow, (dims.width - SIDE_BAR) / Math.min(scale, 1)) : Math.min(dims.width, dims.left)),
     );
   // Where the screen's height keeps the board narrower than the screen, the grip goes on past "as big as fits"
   // to a board as wide as the screen (less Stockfish's bar beside it, when that's there).
   const most = dims && fit ? Math.max(1, (dims.width - (side ? SIDE_BAR : 0)) / fit) : 1;
-  const big = Math.min(shown, most);
+  const big = Math.min(scale, most);
   const room = dims && fit ? dims.width - fit * big : 0;
   // A smaller board leaves room beside it: the buttons go there, in a column on your thumb's side.
   const thumbRight = useSettings().thumbRight;
@@ -308,7 +296,7 @@ export function PhoneStudio({
   const barMaterial = material && side ? material('bar') : undefined;
   const rowMaterial = material && !side ? material('row') : undefined;
   const besideRoom = room - (barShown ? SIDE_BAR + 6 : 0) - 6;
-  const beside = !typing && (strip ? besideRoom >= SIDE_WHEEL : !!controls && besideRoom >= SIDE_BUTTONS);
+  const beside = strip ? besideRoom >= SIDE_WHEEL : !!controls && besideRoom >= SIDE_BUTTONS;
   const split = beside && !!strip && !!(extras || controls) && besideRoom >= SIDE_SPLIT;
   const saveScale = (v: number) => {
     try {
@@ -379,11 +367,52 @@ export function PhoneStudio({
     const box = pane.current?.querySelector(`[data-tab="${active?.id}"]`);
     revealInBox(box?.querySelector('.ml-move.current, .iv-move.current, .mv.current'));
   }, [active?.id]);
+  // What the move asks, at the top of its tab: with the moments above it, or from the two moves side by side or the
+  // question on, whichever is the first to have the question and its buttons on screen. It fills the tab from there
+  // (`--ps-over`: how much of it is above).
+  const shownAt = useRef<{ box: HTMLElement; top: number }>(undefined);
+  const bringUp = (id: string | undefined) => {
+    const box = pane.current?.querySelector<HTMLElement>(`[data-tab="${id}"]`);
+    const asked = box && [...box.querySelectorAll<HTMLElement>('[data-reveal]')].pop();
+    if (!box || !asked) return;
+    pane.current!.style.setProperty('--ps-over', '0px');
+    const { top, bottom: end } = asked.getBoundingClientRect();
+    const from = [asked, ...asked.querySelectorAll<HTMLElement>('.slips-box, .whys')];
+    const to = from.find((el) => end - el.getBoundingClientRect().top < box.clientHeight + A_BIT_UNDER) ?? (asked.querySelector<HTMLElement>('.whys.stepped') ?? asked);
+    const gap = to === asked ? 2 : 8; // (room above for a finger on the question's link)
+    pane.current!.style.setProperty('--ps-over', `${Math.round(to.getBoundingClientRect().top - top) - gap + 2}px`);
+    box.scrollTop += to.getBoundingClientRect().top - box.getBoundingClientRect().top - gap;
+    shownAt.current = { box, top: box.scrollTop };
+  };
+  useLayoutEffect(() => {
+    if (reveal) bringUp(active?.id);
+    else shownAt.current = undefined;
+  }, [active?.id, reveal]);
+  // How tall a tab is, for what fills it (a review's questions, their buttons at its foot), and whether that's little.
+  // Lower or higher (Stockfish's lines back, or hidden), what's asked is brought back in sight, unless you've scrolled away.
+  useLayoutEffect(() => {
+    const el = pane.current;
+    if (!el) return;
+    let was = 0;
+    const set = () => {
+      const h = el.clientHeight;
+      if (h === was) return;
+      el.style.setProperty('--ps-tab-h', `${h}px`);
+      el.toggleAttribute('data-short', h < SHORT_TAB);
+      const at = shownAt.current;
+      if (was && at && at.box.checkVisibility() && Math.abs(at.box.scrollTop - at.top) < 40) bringUp(at.box.dataset.tab);
+      was = h;
+    };
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
     <div
       ref={root}
-      className={`phone-studio ${tabs.length > 1 ? '' : 'one-tab'} ${typing ? 'typing' : ''} ${className}`}
+      className={`phone-studio ${tabs.length > 1 ? '' : 'one-tab'} ${className}`}
       style={{ '--ps-scale': big, ...(fit ? { '--ps-fit': `${fit}px` } : {}) } as CSSProperties}
     >
       {head && <div className="ps-head">{head}</div>}
@@ -408,7 +437,7 @@ export function PhoneStudio({
         {beside && (thumbRight ? side_(true) : far(true))}
       </div>
       {bottom}
-      {rowMaterial && !typing && (
+      {rowMaterial && (
         <div className="ps-material">
           <div className="ps-material-in">
             <span>{rowMaterial.bottom}</span>
@@ -433,7 +462,7 @@ export function PhoneStudio({
         <span />
       </div>
       {/* (Under the grip, never over it: a swipe along the strip mustn't catch the grip and resize the board.) */}
-      {strip && !beside && !typing && (
+      {strip && !beside && (
         <div className={`ps-strip ${thumbRight ? 'right' : 'left'}`}>
           {strip(false)}
           {extras && <div className="ps-strip-buttons ps-extras">{extras}</div>}
@@ -457,11 +486,6 @@ export function PhoneStudio({
             {(!t.lazy || t === active) && t.content}
           </div>
         ))}
-        {popupShown && (
-          <div className="ps-popup" role="dialog" onFocus={(e) => isField(e.target) && setTypingIn(true)} onBlur={blurred}>
-            {popup}
-          </div>
-        )}
       </div>
       {bar && <div className="ps-bar">{bar}</div>}
       {!strip && !beside && !bar && <div className="ps-controls">{controls}</div>}

@@ -27,7 +27,6 @@ const KNOWN = [
   ['.move-tree', 'a move in a text'],
   ['table.data a', 'as tall as its row of the table'],
   ['button.eg-fold-head', 'a heading, as wide as the page'],
-  ['.qr-steps button.linklike', 'a move in a step’s sentence'],
   ['.same-mistake', 'a move or a date in a sentence'],
   ['.menu-pop button', 'a row of a menu, as wide as the menu'],
   ['.fb-menu button', 'a row of a menu, as wide as the menu'],

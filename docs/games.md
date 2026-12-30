@@ -44,10 +44,11 @@ Downloading your games, and reviewing them.
   **3×3** (after Noël Studer, part of the quick review): three moments of a game, your costliest mistakes (a
   cleaner game makes up three with its biggest inaccuracies), or a move you pick because something
   felt wrong (take one out with *Not this moment*, and the next costliest takes its place). Any other mistake is
-  listed under them, *2 more, if you want them*, and is never the next step: after the three comes *Done reviewing*. Three whys at
+  listed under them, *2 more, if you want them*, and is never the next step: after the three comes *Done reviewing*. (On a phone
+  each is a button 44 px high, and what's asked about the one you're at is right under them, in the Review tab.) Three whys at
   each moment: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. *Why did I
   play it* starts with up to three guesses to tap (*Win the pawn on e5*, *Get my knight out of attack*, *Play Ba3 next*) and *It just looked
-  natural*; a tap writes it in the box (on a phone they're one row that goes on sideways, with *Other…* at its end for your own words, and the two evaluations wait for the third question, where they help), and nothing is picked for you: only you know. They're read off the board (what the move takes,
+  natural*; a tap writes it in the box (on a phone *Other…* at their end is for your own words, and the two evaluations wait for the third question, where they help; the choices go over two or three rows, or in one that goes on sideways where the tab is low), and nothing is picked for you: only you know. They're read off the board (what the move takes,
   attacks, protects, frees or stops, by simple rules, `src/lib/whyPlayed.ts`) and off the game (the move you went on to play, when this one made it possible),
   never from Stockfish, on your device in under a millisecond. On 95 real mistakes by players of 1700–2250 on Lichess, judged by hand, about 5 in 6 had a believable reason
   among the three; what the players were really thinking isn't known. Why isn't
@@ -85,15 +86,15 @@ Downloading your games, and reviewing them.
   mistake you've answered, with what it was ("15.Ba6 you walked into a fork") and the part of your training it
   belongs to, sorted as a lesson's positions are (`src/lib/takeaways.ts`). Nothing shows there before you've answered, since
   it would tell you what to look for. A note you wrote on a game before that stays there, to read or change. The better move a moment asks about stays the one you opened it with (and is kept with your
-  answers), even when a deeper search prefers another. On a phone the questions come one at a time (the
-  keyboard's return key goes on to the next). While you type, the screen above the keyboard holds just the
+  answers), even when a deeper search prefers another. On a phone the questions come one at a time, in the Review tab,
+  with 1 2 3 4 and *Next question* at its foot (the keyboard's return key goes on to the next). While you type, the screen above the keyboard holds just the
   question with its box, 1 2 3 4 on the question's line (to go from one question to another without closing the
   keyboard; Next question and the less used links wait for it to go), at the top where the keyboard can't cover what you type, and the whole
   board under it, as big as fits (when the phone doesn't say how tall its keyboard is, it counts on the usual
   share of the screen). The app's other text boxes beside a board do the same ([board and phone](board-and-phone.md)). A long answer doesn't shrink the board: it keeps almost half that space, and past that the
   answer scrolls in its box; Stockfish, the tabs, the move buttons and the tab bar come back when the keyboard goes. The quick review's first step is where the game left your prep, with what to do about it there (and, if the game
-  came back into your prep later, a button to that move). On a phone it's a card over the Review tab, and goes away once your move is in your prep;
-  the board stays where it was. *Done reviewing* is the
+  came back into your prep later, a button to that move). On a phone all of it is in the Review tab too: nothing opens over
+  the tabs, and the tab comes to what's asked by itself (`reveal`, PhoneStudio). *Done reviewing* is the
   quick review's last step (with the last moment open on a computer, that moment's own ending: it's there once), and then there's one button on: opened from Today, what's next
   today; opened from your games, the **next game to review**: your newest picked game not reviewed yet (see Game picks; of the Games tab's period) or over-the-board game, which opens
   on the Review tab on a phone.
@@ -116,7 +117,7 @@ Downloading your games, and reviewing them.
   lines lead there; when two could take it, the review asks which. The builder is never opened for it. (When the
   game's move there was a mistake you haven't looked at yet, that comes first: the better move you find is the one to
   add.) Once added, the review says so ("You've added 8.Qxd2 since; in the game you played Nxd2"), with *Undo* and a button
-  that drills it. On a phone the card has the way on under it: *On to your mistakes*. (`src/components/PrepStep.tsx`) Tried another opening on purpose (a Vienna instead of your 2.Nf3)? *I played
+  that drills it. (`src/components/PrepStep.tsx`) Tried another opening on purpose (a Vienna instead of your 2.Nf3)? *I played
   it on purpose* marks the game so: it counts as a different opening, not forgotten prep (no drill, not in the
   Forgot prep counts or the prep payoff), and *No, I forgot it* undoes it. If the move you strayed with has got into
   your lines since (a gambit tried once, then saved from that game), it would count as your prep from then on: the
@@ -162,7 +163,7 @@ Downloading your games, and reviewing them.
 
 - **In a video**: once you've answered at a moment of a review, one line links to the video on your list that shows the
   position, at its second; else to one about the same kind of endgame, else to one with the same pawns. The review's prep
-  part has it for where you left your lines, and Win back's cards at the end of a session have it for each miss and
+  part has it for where you left your lines (on a phone a moment's comes with the third question), and Win back's cards at the end of a session have it for each miss and
   endgame. Never before you've answered, and nothing when no video fits (`src/components/VideoMoment.tsx`).
 - **What's rarely needed is in ⋯** (a review's header on a computer, by the move strip or in the bottom bar on a phone):
   one line for where you are in the game, *Open this position in the builder* in the opening, *Pawn structures in your
@@ -366,7 +367,7 @@ Downloading your games, and reviewing them.
   game's points, and both are kept until its review changes, so that's the first showing only.
 
 - **A better move first** — the review asks at each mistake you haven't looked at yet for a better move before its
-  questions: one try on the board (Stockfish's lines are hidden meanwhile; *Show it* skips). Your move is **sealed**:
+  questions: one try on the board (Stockfish's lines are hidden meanwhile, on a phone its box is [one line](board-and-phone.md); *Show it* skips). Your move is **sealed**:
   it goes in a signed envelope and you can write your idea (on a computer the cursor is already there, and Enter opens
   it; on a phone the keyboard's Go does). Moves in your idea are read from after the move you sealed, not the one the
   game went on with, and so are the answers to *Why is it better?* from after the better move. *Take it back*, or another move on the board, changes it. *Open it* shows

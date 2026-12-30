@@ -34,6 +34,9 @@ change for it to come up again. Newest first in each part.
 - **A pause after every line with a miss**: only at a move already missed in the 30 days before.
 - **Hiding a pile to make it smaller**: "they still pile up but i just don't see them anymore". It needs a rule for what comes in.
 - **A YouTube player in the builder's Videos**: those open on YouTube, at the moment. (Lessons does play its video in the app.)
+- **A review's questions over the phone's tabs** (a card that opens at a move and is closed): they're in the Review tab, where
+  there's room and nothing to close.
+- **The question written in Stockfish's empty box**, and **keeping the box's empty rows on a phone**: the box closes to one line.
 - **A second press to check a puzzle**: "idk if i want to have to press another button every time". Check moved away from the
   move strip instead.
 

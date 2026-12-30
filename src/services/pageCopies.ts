@@ -13,7 +13,7 @@ const KEPT = new Set(['', 'study', 'repertoire', 'linesmap', 'library', 'puzzles
 const LIVE = new Set(['repertoire', 'games']);
 /** What's open over a page for a moment isn't there when you come back to it: left out of its copy. */
 const OVER =
-  ':is([role="menu"], [role="dialog"], [role="listbox"], .menu-pop, .pop-box, .fb-pop, .ps-popup, .map-pop, .otb-pop, .chapter-switch-pop, .anno-popover):not([aria-hidden="true"])';
+  ':is([role="menu"], [role="dialog"], [role="listbox"], .menu-pop, .pop-box, .fb-pop, .map-pop, .otb-pop, .chapter-switch-pop, .anno-popover):not([aria-hidden="true"])';
 /** It looks different from how it opens (playing from memory, a paste under way, a piece on its way): not copied. */
 const OTHERWISE = '.memory-panel, .paste-panel, .choices-panel, piece.anim';
 /** This many of them, the last ones you were on. */

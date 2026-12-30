@@ -203,7 +203,8 @@ Puzzles, and the mistakes from your games as puzzles.
   keeps its place and size, *Next puzzle* or *Replay the solution* is where Check was, and the rest comes in around
   them. **Stockfish's box is at the top from the start** (a phone: above the board; a computer: first in the column beside
   it), as in the builder and a game's review: it says *Hidden while you solve*, searches nothing, and its lines come up in it once the
-  puzzle is over (not while you replay the solution or look for an only move). On a phone its room comes out of the board's: with 2 lines
+  puzzle is over (not while you replay the solution or look for an only move). On a phone the box is one line until then, so the board is that much
+  higher: at Check nothing moves, and the board comes down, the same size, when the lines come up. Their room comes out of the board's: with 2 lines
   the board stays nearly as wide as the screen, with 5 it's about 300 px with the move strip beside it (⚙ on the box sets how many; drag
   the grip for a bigger board). The sheet under it has how it went, why you missed it and your line (Take back and
   Solution stay by the strip, grayed out); on a computer the reasons and your notes are under the buttons. Your games' mistakes work

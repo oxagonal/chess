@@ -82,7 +82,6 @@ import { openedThought, openMove, sealMove, unseal, useSealedMoves, writeIdea, t
 import { OpenedSlips, SealedCard } from '../components/SealedMove';
 import { isDone, pickMoments, thoughtText, type Moment } from '../lib/threeWhys';
 import { typingIn } from '../lib/typing';
-import { keepPrepCard, prepCardOff } from '../lib/prepCard';
 import { gamesListHref } from './gamesPlace';
 import { PointsLine, useWonBack } from './WinBack';
 import { SlipMark } from '../components/SlipMark';
@@ -167,14 +166,11 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   /** The phone's third tab (explorer, similar games or tablebase, by the game's stage): one picked by hand, for that stage. */
   const [lookPick, setLookPick] = useState<{ stage: Look; pick: Look }>();
   const [menu, setMenu] = useState<AnnotationTarget | null>(null);
-  /** Phones: the card about your prep; closed with its ✕, it stays closed (lib/prepCard). */
-  const [prepClosed, setPrepClosed] = useState(prepCardOff);
-  const showPrepCard = (on: boolean) => {
-    setPrepClosed(!on);
-    keepPrepCard(on);
-  };
-  /** Phones: the three whys at a moment, likewise. */
-  const [whysClosed, setWhysClosed] = useState<number | undefined>(undefined);
+  /** Phones: Stockfish's closed box pressed, to go to what's asked here (counted: again scrolls there again). */
+  const [asked, setAsked] = useState(0);
+  /** Phones: the moment where you've gone on from the question you answered first, and whether you'd answered any when you came to it. */
+  const [movedOn, setMovedOn] = useState<number>();
+  const cameTo = useRef<{ ply?: number; wrote: boolean }>({ wrote: false });
   /** The moment whose questions you asked to answer with Stockfish's lines on screen (they're hidden till then). */
   const [engineAt, setEngineAt] = useState<number | undefined>(undefined);
   /** Where the game left your lines: your read and your move there, not in your file yet. */
@@ -966,8 +962,8 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   const outHere = outPly !== undefined && outPly < replay.positions.length && graph ? outPly : undefined;
   const outBest = outHere !== undefined && outBad ? playUci(replay.positions[outHere], outThought?.better ?? review?.best[outHere] ?? '') : undefined;
   // Your own thinking first there too: Stockfish's lines wait for your move (or until you ask for them). Not in a game
-  // you've reviewed, or with the phone's card closed.
-  const prepAsking = outHere !== undefined && !prepDraft.move && !outBad && !game.reviewedAt && engineAt !== outHere && !(phone && prepClosed);
+  // you've reviewed.
+  const prepAsking = outHere !== undefined && !prepDraft.move && !outBad && !game.reviewedAt && engineAt !== outHere;
   const prepStep = outHere !== undefined && (
     <PrepStep
       key={`${game.id}|${outHere}`}
@@ -998,83 +994,8 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
     />
   );
   const howOften = (before?: string) => outHere !== undefined && <HowOften color={game.userColor} positions={replay.positions} sans={replay.sans.slice(0, outHere)} graph={graph} before={before} />;
-  // (The phone's card covers the quick review's own list of them.)
-  const onToMistakes = nextMoment && nextMoment.ply !== outPly && (
-    <button className="small prep-next" onClick={() => goTo(nextMoment.ply)}>
-      On to your mistakes: {moveNumberPrefix(nextMoment.ply, true)}
-      {replay.sans[nextMoment.ply]} →
-    </button>
-  );
-  // Where the game left your prep (or your prep ended), and the note on your prepared move: on a phone, popping up
-  // when the board reaches that move, until you close it (the quick review's first step has it too).
-  const prepOutcome = (popup = false) => prepStep ? (
-    <>
-      <div className="small prep-step-head">
-        <b>{PREP_LABEL[r.kind]}</b>{' '}
-        <span className="muted">
-          {r.kind === 'opponent-deviated' ? (
-            <>
-              with {moveNumberPrefix(devPly!, true)}
-              {r.played}
-            </>
-          ) : (
-            `after ${Math.ceil(r.bookPlies / 2)} moves`
-          )}
-          {howOften(' · ')}
-        </span>
-      </div>
-      {rejoinNotes}
-      {prepStep}
-      {r.key && <VideoMoment fen={r.key} ply={outPly ?? 0} />}
-      {onToMistakes}
-    </>
-  ) : (
-    <>
-      <div className={`feedback ${r.kind === 'you-deviated' ? 'bad' : r.kind === 'opponent-deviated' ? 'hint' : 'good'}`}>
-        <b>{r.onPurpose ? 'On purpose' : PREP_LABEL[r.kind]}</b>
-        <div style={{ marginTop: 4 }}>
-          {r.kind === 'you-deviated' && (
-            <>
-              On move {moveNumber(devPly!)} you played <b>{r.played}</b>, but your repertoire says <b>{r.expected?.join(' or ')}</b>.
-            </>
-          )}
-          {r.kind === 'opponent-deviated' && (
-            <>
-              On move {moveNumber(devPly!)} {opp} played <b>{r.played}</b>, which your repertoire didn't cover then.
-            </>
-          )}
-          {r.kind === 'end-of-prep' && <>You stayed in book for {Math.ceil(r.bookPlies / 2)} moves until your prepared line ended.</>}
-          {sinceText && <div style={{ marginTop: 4 }}>{sinceText}</div>}
-          {r.kind === 'still-in-book' && <>The whole game stayed inside your repertoire.</>}
-          {r.kind === 'other-opening' &&
-            (r.onPurpose ? (
-              <>
-                On move {moveNumber(devPly!)} you played <b>{r.played}</b> on purpose (your repertoire says <b>{r.expected?.join(' or ')}</b>): trying another opening, not forgotten prep.
-              </>
-            ) : (
-              <>You chose an opening that isn't in your repertoire ({r.played}).</>
-            ))}
-          {r.kind === 'no-repertoire' && (
-            <>
-              You have no {game.userColor} repertoire yet. <a href={href('repertoire')}>Create one</a>.
-            </>
-          )}
-        </div>
-        {rejoinNotes}
-        <PrepActions game={game} r={r} graph={graph} since={since} added={justAdded?.gameId === game.id ? justAdded : undefined} onUndo={() => setJustAdded(undefined)} />
-      </div>
-      {r.kind === 'you-deviated' &&
-        r.key &&
-        graph &&
-        prepThere(graph, r.key, [r.played])
-          // In the phone's pop-up the box doesn't grab the cursor: that would bring up the keyboard
-          // every time the board passes the move.
-          .map((m) => <MoveNote key={m.id} id={sourcesOf(m)[0]} san={m.san} label="(your prep)" compact prompt autoFocus={popup ? false : undefined} />)}
-      {/* The card covers the quick review's own list of them. */}
-      {popup && onToMistakes}
-    </>
-  );
-  // The same, in one line for the quick review — what to do about it shows when the board is there.
+  // Where the game left your prep (or your prep ended), in one line for the quick review — what to do about it, and the
+  // note on your prepared move, show when the board is there.
   const prepSummary = (): PrepSummary => {
     const tone = r.kind === 'you-deviated' ? 'bad' : r.kind === 'opponent-deviated' ? 'hint' : 'good';
     const text =
@@ -1128,9 +1049,6 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   // The board is where the game left your prep: at that move, on your move after it, or in a line tried from there (a
   // move you play on the board there is your answer).
   const atPrepHere = prepEndPly !== undefined && (inLine ? selLine.from === yourPly : cur === prepEndPly || cur === yourPly);
-  // On a phone that pops up over the Review tab, until you close it or your move is in your prep (the quick review's
-  // first step, under it, then says so), or a moment's questions do.
-  const prepCardUp = phone && atPrepHere && !prepClosed && !since && !(activeMoment && whysClosed !== activeMoment.ply);
   // The end of the review: "Done reviewing", then the next game to review. (The green one, unless the computer's
   // review is still to start or carry on: that's the next step then.)
   const reviewWaits = !doneReview && !reviewRun.progress;
@@ -1139,7 +1057,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   const finish = <DoneReviewing game={game} plain={reviewWaits} />;
   // The quick review's copy is plain while a moment's questions have the green one ("Next question", or this same
   // button after the last moment), or a sealed move has it ("Open it").
-  const whysLead = !!activeMoment && (!finding || !!sealedHere) && whysClosed !== activeMoment.ply && (phone || !nextMoment || !!sealedHere);
+  const whysLead = !!activeMoment && (!finding || !!sealedHere) && (phone || !nextMoment || !!sealedHere);
   const momentHead = activeMoment && (
     <div className="small whys-head">
       <b>
@@ -1192,19 +1110,16 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   );
   // Before you've answered anything at a moment, your own thinking first: Stockfish's lines wait (or until you
   // ask for them), as they do while you look for a better move. Once you've answered (tried for the better move,
-  // or written an answer) the better move is out anyway, so they show. Not with the questions closed (a phone's
-  // ✕): the button that shows them went with them.
-  const answeredHere =
-    activeThought?.found !== undefined ||
-    isDone(activeThought) ||
-    (['note', 'wrong', 'works', 'next'] as const).some((f) => activeThought?.[f]?.trim()) ||
-    !!activeThought?.reason;
+  // or written an answer) the better move is out anyway, so they show. On a phone the board and the questions move
+  // down for them: not a moment after you tap an answer, but as you go on to the next question.
+  const wrote = (['note', 'wrong', 'works', 'next'] as const).some((f) => activeThought?.[f]?.trim()) || !!activeThought?.reason;
+  if (cameTo.current.ply !== activeMoment?.ply) cameTo.current = { ply: activeMoment?.ply, wrote };
+  const answeredHere = activeThought?.found !== undefined || isDone(activeThought) || (wrote && (!phone || cameTo.current.wrote || movedOn === activeMoment?.ply));
   const answering =
     !finding &&
     !!activeMoment &&
     !inLine &&
     cur === activeMoment.ply &&
-    whysClosed !== activeMoment.ply &&
     !answeredHere &&
     engineAt !== activeMoment.ply;
   const showEngine = answering && (
@@ -1217,6 +1132,14 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   // A mistake you keep making: said with the answer (beside your sealed move and Stockfish's, when they're out).
   const again = activeMoment && !findFirst && (
     <SameMistake game={game} ply={activeMoment.ply} today={fromToday} move={openedHere ? replay.sans[activeMoment.ply] : undefined} onGo={goTo} />
+  );
+  // (Under the questions; on a phone above their buttons, which stay at the foot, and the video from the third on: the
+  // first two have their choices there.)
+  const under = (question = 4) => (
+    <>
+      {showEngine}
+      {!answering && activeMoment && question > 2 && <VideoMoment fen={keyOf(replay.positions[activeMoment.ply])} ply={activeMoment.ply} />}
+    </>
   );
   const whys = activeMoment && (findFirst || (
     <ThreeWhys
@@ -1239,6 +1162,8 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
       compared={!!openedHere}
       again={openedHere ? undefined : again}
       stepped={phone}
+      onStep={() => setMovedOn(activeMoment.ply)}
+      under={phone ? under : undefined}
       positions={replay.positions}
       orientation={orientation}
       onShowMove={showNote}
@@ -1256,19 +1181,18 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
         />
       )}
       {whys}
-      {!findFirst && showEngine}
-      {!findFirst && !answering && activeMoment && <VideoMoment fen={keyOf(replay.positions[activeMoment.ply])} ply={activeMoment.ply} />}
+      {!findFirst && !phone && under()}
     </>
   );
   const quick = (
     <QuickReview
+      touch={phone}
       timeClass={game.timeClass}
       time={reviewTime}
       sans={replay.sans}
       prep={prepSummary()}
       prepPly={prepEndPly}
-      // (Not twice: the phone's card over it has the same.)
-      atPrep={atPrepHere && !prepCardUp}
+      atPrep={atPrepHere}
       moments={
         doneReview
           ? moments.map((m) => ({
@@ -1286,11 +1210,11 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
           ? () => void saveThought(game.id, cur, { picked: true, dropped: undefined })
           : undefined
       }
-      whys={phone ? undefined : whysShown}
+      whys={whysShown}
       visited={visitedRef.current.plies}
       done={!!game.reviewedAt}
-      // (Not twice: on a computer the last moment's questions, right above, end with the same.)
-      finish={!phone && whysLead && !finding && !nextMoment ? undefined : <DoneReviewing game={game} plain={reviewWaits || whysLead || prepLead} />}
+      // (Not twice: the last moment's questions, right above, end with the same.)
+      finish={whysLead && !finding && !nextMoment ? undefined : <DoneReviewing game={game} plain={reviewWaits || whysLead || prepLead} />}
       after={<RematchCard game={game} />}
       onGo={goTo}
     />
@@ -1516,30 +1440,11 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   // Phones: the players and the board stay on screen; the moves, computer review, Stockfish,
   // explorer, your takeaways and the game's prep are tabs under it, the move buttons at the bottom.
   if (phone) {
-    // What the game did with your prep matters at one move — where it left your prep (or your prep
-    // ran out) — so instead of a tab it pops up over the Review tab (the quick review's first step)
-    // when the board gets there. A game opens there, so not over the other tabs: they'd be hidden.
-    const prepPly = prepEndPly;
-    // Closed once, it stays closed: the quick review's first step, under it, has the same words and buttons.
-    // At one of the moments (or in a line tried from it): its three whys pop up. (Closed for this visit only:
-    // on a phone the questions are nowhere else.)
-    if (whysClosed !== undefined && whysClosed !== activeMoment?.ply) setWhysClosed(undefined);
-    const whysCard = activeMoment && whysClosed !== activeMoment.ply && (
-      <>
-        <button className="ghost small ps-popup-close" onClick={() => setWhysClosed(activeMoment.ply)} aria-label="Close the questions" title="Close (it comes back when you return to this move)">
-          ✕
-        </button>
-        <div className="ps-popup-body">{whysShown}</div>
-      </>
-    );
-    const prepCard = prepCardUp && (
-      <>
-        <button className="ghost small ps-popup-close" onClick={() => showPrepCard(false)} aria-label="Close your prep's card" title="Close, for the next games too: the quick review's first step says the same (the game's ⋯ brings the card back)">
-          ✕
-        </button>
-        <div className="ps-popup-body">{prepOutcome(true)}</div>
-      </>
-    );
+    // From Stockfish's closed box, on whichever tab: what's asked before its lines show.
+    const toAsked = () => {
+      choosePhoneTab('review', 'review');
+      setAsked((n) => n + 1);
+    };
     // The game's menu: when and where it was played, its links, and the position elsewhere.
     const gameMenu = (
       <>
@@ -1550,17 +1455,6 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
         )}
         <button onClick={() => setFlipped(!flipped)}>Flip the board</button>
         {rarely}
-        {prepClosed && prepPly !== undefined && (
-          <button
-            onClick={() => {
-              showPrepCard(true);
-              goTo(prepPly);
-              choosePhoneTab('review', 'review');
-            }}
-          >
-            Show the card where your prep ended
-          </button>
-        )}
         <div className="menu-note muted small keep-case">
           {fmtDate(game.playedAt)} · {sourceName(game.source)} {game.timeClass}
           {game.event ? ` · ${game.event}` : ''} · {game.result}
@@ -1620,7 +1514,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
           // (the computer review's evaluation of a game position until Stockfish has one)
           evalBar={<EvalBar fenKey={key} orientation={orientation} fallback={inLine ? undefined : (review?.evals[cur] ?? undefined)} />}
           // Stockfish at the top, like Chess.com
-          engine={<EnginePanel top fenKey={key} path={pathHere} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} />}
+          engine={<EnginePanel top fenKey={key} path={pathHere} ply={plyHere} onPlay={(san) => play({ san })} onJump={playLine} orientation={orientation} hidden={engineHidden} onHidden={toAsked} />}
           // The builder's tabs' look: each with its icon and color.
           tabs={[
             { id: 'moves', label: 'Moves', kind: 'moves', icon: PANE_ICONS.moves, content: movesPanel },
@@ -1672,12 +1566,9 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
               ),
             },
           ]}
-          popup={whysCard || prepCard || undefined}
-          // The three whys over the review and the moves (the ways you go through the game); where
-          // you left your prep only over the review.
-          popupTabs={whysCard ? ['review', 'moves'] : ['review']}
-          // Answering takes room: a smaller board while a moment is open, smaller still while you type
-          // (the keyboard takes half the screen). The size you chose comes back after.
+          // At one of the moments (or in a line tried from it), and where the game left your prep: the Review tab
+          // scrolls to its questions, a step of the quick review.
+          reveal={activeMoment ? `${activeMoment.ply}|${asked}|${openedHere ? 'opened' : ''}` : atPrepHere ? `prep|${asked}` : undefined}
           // The game's moves (or, in a line you tried, the game up to it and then the line), like the builder's:
           // a wheel the board follows, upright beside a smaller board, else sideways under it.
           strip={(vertical) => reviewStrip(vertical)}
