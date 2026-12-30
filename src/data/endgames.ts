@@ -295,8 +295,6 @@ export const ENDGAME_DRILLS: EndgameDrill[] = [
   },
 ];
 
-export const ENDGAME_GROUPS: EndgameDrill['group'][] = ['Mates', 'King and pawn', 'Queen against pawn', 'Rook endings', 'Trade or not', 'Studies'];
-
 /** The core drills (EndgameDrill.core). */
 export const CORE_DRILLS = ENDGAME_DRILLS.filter((d) => d.core);
 

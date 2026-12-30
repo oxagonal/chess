@@ -179,6 +179,8 @@ function views(s) {
     { name: 'review at 8 pieces: Tablebase picked', click: '.ps-tab:not([hidden]) .look-pick button:text-is("Tablebase")', expect: '.ps-tab:not([hidden]) .tb-row' },
     { name: 'review at 7 pieces or fewer: Tablebase', go: game(s.review.seven), tab: 3, label: 'Tablebase', expect: '.ps-tab:not([hidden]) .tb-row' },
     { name: 'review at 7 pieces or fewer: Moves', tab: 'Moves', expect: '.ps-tab:not([hidden]) *' },
+    { name: 'Endgames: a kind opened', go: 'endgames', click: '#eg-rook-endings .eg-fold-head', expect: '#eg-rook-endings .eg-card' },
+    { name: 'Endgames: only your games’', go: 'endgames', click: '.eg-from button >> nth=1', expect: '.eg-from button.active:has-text("Your games")' },
     { name: "endgame from a game: what's the result?", go: `endgames?drill=${enc(s.drill)}`, expect: '.eg-ask .eg-choice' },
     // (Lessons, its made-up series: src/dev/lessons.ts. A stop's id comes from its position.)
     { name: 'Lessons', go: 'watch', expect: '.wl-hero' },

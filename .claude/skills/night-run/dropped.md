@@ -37,6 +37,7 @@ change for it to come up again. Newest first in each part.
 - **A review's questions over the phone's tabs** (a card that opens at a move and is closed): they're in the Review tab, where
   there's room and nothing to close.
 - **The question written in Stockfish's empty box**, and **keeping the box's empty rows on a phone**: the box closes to one line.
+- **Endgames grouped by where they came from** (your games, yours, the classics): by kind of ending, with a filter for where from.
 - **A second press to check a puzzle**: "idk if i want to have to press another button every time". Check moved away from the
   move strip instead.
 

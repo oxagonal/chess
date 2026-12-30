@@ -110,12 +110,17 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   the tablebase first (the same result, a move that would let it slip, and the mates far enough from mate), and the
   hint's squares move with it. **Another position** deals a new one; **Textbook position** goes back.
   The page opens on what's next (its position, what to do, and one button for everything due), with how many
-  you've learned and how many are due; chips jump to each section and fill with its progress. *From your games*
-  and *Your positions* say in a line what's there (none yet, or their cards; which games' endgames come is one tap
-  away), and each group of the classics is one line (its name, how many are learned, its bar) until opened: the
-  group of the drill up next starts open, and a chip opens the group it jumps to. Every drill
-  is a card with its position, the side and the goal (win, draw or mate), and where it is: due, new, or a pip
-  per clean finish in a row and when it's back.
+  you've learned and how many are due. Under it the drills are **by kind of ending**, wherever each is from (`familyOf`,
+  src/lib/endgameKind.ts): *Pawn endings*, *Rook endings*, *Bishops and knights*, *Queen endings*, *Mixed pieces* (more than one
+  sort of piece) and *Basic mates* (no pawns, one king alone), so a rook ending you let slip sits next to the technique it
+  needed. Each kind is one line (its name, how many are learned and due, its bar) until opened; the one with the drill up
+  next starts open. Inside: what's due first, then your games', then the ones you added, then the classics. *All*, *Your games*, *Added* and
+  *Core* above them say where from (with one of the last three, the kinds are open), and the filter and what you opened stay as
+  you left them until the app is closed. Every drill
+  is a card with its position, a small gray tag for where it's from, the side and the goal (win, draw or mate), and where it is: due, new, or a pip
+  per clean finish in a row and when it's back. *Practice N due* goes through all kinds mixed, as before. While your games are
+  checked for endgames, a line along the foot of *Your games* says how far; which games' endgames come is in *How it works*.
+  Lessons, *Do endgames decide your games?* and the page's settings (folded) are below the list.
   A drill has its own address (`#/endgames?drill=…`; `?drill=next` plays the next one due): leave it for another
   tab, or let the phone put the page away, and it opens where you were: the same position, your moves and
   what had been said (kept for the session). On a phone a drill is one screen, like a puzzle, in the frame every
@@ -130,7 +135,7 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   Win back goes on with that session); opened from the list, the next drill; while it's shown how, back and on, Play
   and Try it yourself (on a computer, back and on are the move buttons under the moves beside the board). In a practical endgame
   Take back sits beside the main button, as everywhere, not under Help (it still counts as help).
-- **Your endgame series**: with an endgame playlist among your video lessons, a line at the top of the page goes to it. The
+- **Your endgame series**: with an endgame playlist among your video lessons, a line under the drills goes to it. The
   videos themselves are in Study → Lessons ([Lessons](lessons.md)).
 
 [← Back to the README](../README.md)

@@ -6,7 +6,6 @@
  * slip brings it back tomorrow. Time here counts as study (endgames) on the Plan tab.
  */
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
-import { flushSync } from 'react-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Chess } from 'chessops/chess';
 import { makeFen, parseFen } from 'chessops/fen';
@@ -27,9 +26,10 @@ import { EndgameAnalysis } from '../components/EndgameAnalysis';
 import { MiniBoard } from '../components/MiniBoard';
 import { PositionText } from '../components/NoteText';
 import { fmtDate, PageHeader } from '../components/ui';
-import { ENDGAME_DRILLS, ENDGAME_GROUPS, methodChoices, type EndgameDrill } from '../data/endgames';
+import { ENDGAME_DRILLS, methodChoices, type EndgameDrill } from '../data/endgames';
 import { formatLine, keyOf, playUci, type Color } from '../lib/chess';
 import { BEST_DEFENSE, clockFor, finished, isDue, timedNow, judgeMove, keepersOf, outcomeOf, pieceCount, rankByDistance, repetitionAfter, REVIEW_DAYS, TB_PIECES, type EndgameProgress, type TbAnswer, type TbMove } from '../lib/endgame';
+import { ENDGAME_FAMILIES, familyOf } from '../lib/endgameKind';
 import { linesPlayed, saveTry } from '../services/endgameTries';
 import { judgeOutcomes, type EndgameTry, type TrySlip } from '../lib/endgameTries';
 import { defenseLines } from '../services/engine';
@@ -71,6 +71,9 @@ interface Playable {
   hard?: boolean;
 }
 
+/** To play today: due again, or from your games or added by you and never tried. */
+const isUp = (p: Playable, now: number) => isDue(p.progress, now) || (!!(p.game || p.custom) && !p.progress?.tries);
+
 const sideName = (c: Color) => (c === 'white' ? 'White' : 'Black');
 /** Waiting this long for the tablebase's answer, the drill says it's slow. */
 const SLOW_MS = 5000;
@@ -88,6 +91,17 @@ function fromCustom(p: EndgameProgress): Playable | undefined {
   if (!p.fen || !p.goal || !p.custom) return undefined;
   return { id: p.id, title: p.custom.title, fen: p.fen, goal: p.goal, hint: p.custom.idea, custom: p.custom, progress: p, practical: p.practical };
 }
+
+/** Where they're from: the page's filter. */
+type From = 'all' | 'games' | 'yours' | 'core';
+const FROM: Record<From, [name: string, is: (p: Playable) => boolean]> = {
+  all: ['All', () => true],
+  games: ['Your games', (p) => !!p.game],
+  yours: ['Added', (p) => !!p.custom],
+  core: ['Core', (p) => !!p.core],
+};
+/** The filter, and the kinds opened or closed by hand: as you left them, until the app is closed. */
+let left: { from: From; open: Record<string, boolean> } = { from: 'all', open: {} };
 
 /** What happened in your game there, in a few words (the card's tag). */
 const KIND_TAG: Record<NonNullable<NonNullable<EndgameProgress['game']>['kind']>, string> = {
@@ -134,7 +148,7 @@ export function EndgamesPage({ route }: PageProps) {
   );
   const all = useMemo(() => [...fromGames, ...yours, ...ENDGAME_DRILLS.map((d) => fromDrill(d, progress.get(d.id)))], [fromGames, yours, progress]);
   // Next: what's due (your games' first, then yours), then the classics you haven't done, in order.
-  const due = all.filter((p) => isDue(p.progress, now) || ((p.game || p.custom) && !p.progress?.tries));
+  const due = all.filter((p) => isUp(p, now));
   const fresh = all.filter((p) => !p.game && !p.custom && !p.progress?.tries);
   const next = (skip?: string) => [...due, ...fresh].find((p) => p.id !== skip);
   // "The next one": its own address in its place (the list if there's none).
@@ -143,11 +157,15 @@ export function EndgamesPage({ route }: PageProps) {
     if (nextId !== undefined) replaceHash(nextId ? endgameHref(nextId) : href('endgames'));
   }, [nextId]);
   const setPlaying = useCallback((p: Playable) => navigate('endgames', { drill: p.id }), []);
-  // Made again only when your progress changes (not on every step of the check of your games).
-  const groups = useMemo(
-    () => ENDGAME_GROUPS.map((g) => ({ name: g, id: `eg-${g.toLowerCase().replace(/[^a-z]+/g, '-')}`, items: ENDGAME_DRILLS.filter((d) => d.group === g).map((d) => fromDrill(d, progress.get(d.id))) })),
-    [progress],
-  );
+  // By kind of ending, wherever a position is from: what's due first, then your games', then yours, then the classics in their order.
+  const [view, setView] = useState(left);
+  const change = (v: Partial<typeof left>) => setView((left = { ...view, ...v }));
+  const { from } = view;
+  const families = useMemo(() => {
+    const rank = (p: Playable) => (isUp(p, now) ? 0 : p.game ? 1 : p.custom ? 2 : 3);
+    const shown = all.filter(FROM[from][1]).sort((a, b) => rank(a) - rank(b));
+    return ENDGAME_FAMILIES.map((name) => ({ name, id: `eg-${name.toLowerCase().replace(/[^a-z]+/g, '-')}`, items: shown.filter((p) => familyOf(p.fen) === name) })).filter((f) => f.items.length);
+  }, [all, from, now]);
   const playing = drillId && drillId !== 'next' ? all.find((p) => p.id === drillId) : undefined;
   // Time here is study (endgames); going over your own games' endgames is part of reviewing your games.
   useActivityClock(playing?.game ? { third: 'games', what: 'review', refId: playing.game.id } : { third: 'study', topic: 'endgames', what: 'endgames' });
@@ -198,24 +216,14 @@ export function EndgamesPage({ route }: PageProps) {
   }
 
   const learned = (ps: Playable[]) => ps.filter((p) => (p.progress?.clean ?? 0) > 0).length;
-  const classics = groups.flatMap((g) => g.items);
+  const classics = all.filter((p) => !p.game && !p.custom);
   const core = classics.filter((p) => p.core);
   const coreDone = core.length > 0 && learned(core) === core.length;
   const up = next();
   // Nothing due or new: when the first comes back.
   const back = up ? undefined : Math.min(...all.map((p) => p.progress?.due ?? Infinity));
-  // (A group folded to its line opens as you jump to it. No gliding there: it took a second. Its first boards are drawn
-  // on the way, not once they've been seen to be on the screen.)
-  const jump = (id: string) => {
-    const el = document.getElementById(id);
-    el?.querySelector<HTMLButtonElement>('.eg-fold-head[aria-expanded="false"]')?.click();
-    requestAnimationFrame(() => {
-      flushSync(() => el?.querySelectorAll('.eg-thumb-box').forEach((box, i) => i < 8 && drawThumb.get(box)?.()));
-      el?.scrollIntoView({ block: 'start' });
-    });
-  };
-  const sections = [{ name: 'From your games', id: 'eg-games', items: fromGames }, { name: 'Your positions', id: 'eg-yours', items: yours }, ...groups];
-  const upDue = !!up && (isDue(up.progress, now) || ((up.game || up.custom) && !up.progress?.tries));
+  const upDue = !!up && isUp(up, now);
+  const checking = `Checking your games’ endgames…${scan.total ? ` ${scan.done} of ${scan.total}` : ''}${scan.found ? ` · ${scan.found} found` : ''}`;
   return (
     <div className="col endgames-page" style={{ gap: 16 }}>
       <div className="col" style={{ gap: 4 }}>
@@ -233,6 +241,9 @@ export function EndgamesPage({ route }: PageProps) {
           With 7 pieces or fewer you play against perfect defense from Lichess’s tablebase; with more, against Stockfish at your chosen strength,
           judged by the result. Each comes back later, sooner if it went wrong. Time here counts as study on the <a href={href('plan')}>Plan</a> tab
           (your games’ endgames count as reviewing your games).
+          <br />
+          <b>From your games</b> of the last six months: with 7 pieces or fewer, where the tablebase says you let a win or a draw slip (or resigned, or
+          agreed a draw, too soon); with more, from games the computer has reviewed, where you were clearly winning and didn’t win, or level and lost.
         </details>
       </div>
 
@@ -269,13 +280,6 @@ export function EndgamesPage({ route }: PageProps) {
           <Stat value={String(fromGames.length)} label="from your games" />
         </div>
       </div>
-      <a className="panel eg-watch" href={href('watch', series ? { series: series.id } : undefined)}>
-        <span className="col">
-          <b>{series ? series.name : 'Lessons'}</b>
-          <span className="muted small">{series ? 'Your endgame series: each video stops at its positions for you to solve first' : 'Videos that stop at each position for you to solve first'}</span>
-        </span>
-        <span aria-hidden>›</span>
-      </a>
       {coreDone && (
         <div className="note small">
           <b>Core done.</b> You know the positions you can’t play without; from here they only come back now and then (the gaps grow to a year). Put
@@ -283,79 +287,81 @@ export function EndgamesPage({ route }: PageProps) {
         </div>
       )}
 
-      <nav className="row eg-jump" aria-label="Sections">
-        {sections.map((s) => {
-          const n = s.items.length;
-          const k = learned(s.items);
+      <div className="row eg-from" role="group" aria-label="Where they’re from">
+        {(Object.keys(FROM) as From[]).map((k) => (
+          <button
+            key={k}
+            className={`small chip-btn ${from === k ? 'active' : ''} ${k === 'games' && scan.running ? 'eg-checking' : ''}`}
+            aria-pressed={from === k}
+            onClick={() => change({ from: k })}
+            {...(k === 'games' && scan.running && { title: checking, style: { '--p': scan.total ? `${(100 * scan.done) / scan.total}%` : '0%' } as CSSProperties })}
+          >
+            {FROM[k][0]} <span className="eg-count">{all.filter(FROM[k][1]).length}</span>
+          </button>
+        ))}
+      </div>
+      {!scan.running && (scan.error || held) && (
+        <div className="row small eg-check">
+          <span className="muted">{held ? 'The last check of your games was cut off before it finished, so it waits for you this time.' : <span className="error-text">{scan.error}</span>}</span>
+          <button
+            className="small"
+            onClick={() => {
+              setHeld(false);
+              void scanGames();
+            }}
+          >
+            {held ? 'Check them now' : 'Try again'}
+          </button>
+        </div>
+      )}
+      <div className="col eg-families">
+        {families.map((f) => {
+          // (Asked for just your games', or yours: they're open. Else the kind you're working on is.)
+          const open = view.open[`${from} ${f.id}`] ?? (from !== 'all' || (!!up && f.items.some((x) => x.id === up.id)));
           return (
-            <button key={s.id} className="small chip-btn" onClick={() => jump(s.id)} style={{ '--p': n ? `${(100 * k) / n}%` : '0%' } as CSSProperties}>
-              {s.name} <span className="muted">{n ? `${k}/${n}` : '0'}</span>
-            </button>
+            <FoldGroup
+              key={f.id}
+              id={f.id}
+              name={f.name}
+              items={f.items}
+              learned={learned(f.items)}
+              due={f.items.filter((p) => isUp(p, now)).length}
+              open={open}
+              onToggle={() => change({ open: { ...view.open, [`${from} ${f.id}`]: !open } })}
+            >
+              <DrillCards items={f.items} now={now} onPlay={setPlaying} />
+            </FoldGroup>
           );
         })}
-      </nav>
-
-      <section className="col eg-section" id="eg-games">
-        <SectionHead name="From your games" items={fromGames} learned={learned(fromGames)}>
-          {!scan.running && (scan.error || held) && (
-            <button
-              className="small"
-              onClick={() => {
-                setHeld(false);
-                void scanGames();
-              }}
-            >
-              {held ? 'Check them now' : 'Try again'}
-            </button>
-          )}
-        </SectionHead>
-        {(scan.running || held || scan.error) && (
-          <div className="muted small lead">
-            {scan.running
-              ? `Checking your games’ endgames…${scan.total ? ` ${scan.done} of ${scan.total}` : ''}${scan.found ? ` · ${scan.found} found` : ''}`
-              : held
-                ? 'The last check of your games was cut off before it finished, so it waits for you this time.'
-                : ''}
-            {scan.error && <span className="error-text"> {scan.error}</span>}
-          </div>
-        )}
-        {scan.running && <div className="eg-scan" style={{ '--p': scan.total ? `${(100 * scan.done) / scan.total}%` : '0%' } as CSSProperties} />}
-        {fromGames.length > 0 ? (
-          <DrillCards items={fromGames} now={now} onPlay={setPlaying} />
-        ) : (
-          !scan.running && <div className="muted small">{scan.total ? 'Nothing to practice in the games checked.' : 'None yet: they show up here as your games are checked.'}</div>
-        )}
-        <details className="how-it-works small muted">
-          <summary>Which ones come here</summary>
-          From your games of the last six months: with 7 pieces or fewer, where the tablebase says you let a win or a draw slip (or resigned, or agreed a
-          draw, too soon); with more, from games the computer has reviewed, where you were clearly winning and didn’t win, or level and lost.
-        </details>
-      </section>
-
-      <section className="col eg-section" id="eg-yours">
-        <SectionHead name="Your positions" items={yours} learned={learned(yours)}>
-          <a className="btn small" href={href('endgames', { add: '1' })}>
-            + Add
-          </a>
-        </SectionHead>
-        {yours.length > 0 ? (
-          <DrillCards items={yours} now={now} onPlay={setPlaying} />
-        ) : (
+        {!families.length && (
           <div className="muted small">
-            None yet: positions from videos, books and lessons, as a FEN, a Lichess link or set up by hand (<b>+ Add</b>).
+            {from === 'yours' ? (
+              <>
+                None yet: positions from videos, books and lessons, as a FEN, a Lichess link or set up by hand (<b>+ Add a position</b>).
+              </>
+            ) : scan.running ? (
+              checking
+            ) : scan.total ? (
+              'Nothing to practice in the games checked.'
+            ) : (
+              'None yet: they show up here as your games are checked.'
+            )}
           </div>
         )}
-      </section>
+      </div>
 
-      {groups.map((g) => (
-        <FoldGroup key={g.id} id={g.id} name={g.name} items={g.items} learned={learned(g.items)} open={!!up && g.items.some((x) => x.id === up.id)}>
-          {g.name === 'Trade or not' && <div className="muted small">Whether to go into a pawn ending (or out of one): count it out before you trade.</div>}
-          <DrillCards items={g.items} now={now} onPlay={setPlaying} />
-        </FoldGroup>
-      ))}
-
+      <a className="panel eg-watch" href={href('watch', series ? { series: series.id } : undefined)}>
+        <span className="col">
+          <b>{series ? series.name : 'Lessons'}</b>
+          <span className="muted small">{series ? 'Your endgame series: each video stops at its positions for you to solve first' : 'Videos that stop at each position for you to solve first'}</span>
+        </span>
+        <span aria-hidden>›</span>
+      </a>
       <EndgameStatsPanel />
-      <EndgameSettings />
+      <details className="eg-settings-fold">
+        <summary>Settings</summary>
+        <EndgameSettings />
+      </details>
     </div>
   );
 }
@@ -433,8 +439,7 @@ function EndgameSettings() {
   const s = useSettings();
   if (!s.loaded) return null;
   return (
-    <section className="col eg-section" id="eg-settings" style={{ gap: 6 }}>
-      <h2 style={{ margin: 0 }}>Settings</h2>
+    <section className="col eg-section" id="eg-settings">
       <label className="check small">
         <input type="checkbox" checked={s.endgameClock} onChange={(e) => void updateSettings({ endgameClock: e.target.checked })} />
         Play drills I know against a clock (after 2 clean finishes in a row: a minute plus 3 seconds a move, more for the long ones)
@@ -466,11 +471,9 @@ function useScan(): ScanState {
  * once was more than a phone's Safari could hold (the page crashed).
  */
 const positions = new Map<string, Chess | null>();
-/** Draws a small board now, ahead of being seen. */
-const drawThumb = new WeakMap<Element, () => void>();
-function Thumb({ fen }: { fen: string }) {
+function Thumb({ fen, first = false }: { fen: string; first?: boolean }) {
   const box = useRef<HTMLSpanElement>(null);
-  const near = useNearScreen(box);
+  const near = useNearScreen(box, first);
   let pos = positions.get(fen);
   if (pos === undefined) {
     const setup = parseFen(fen);
@@ -485,9 +488,9 @@ function Thumb({ fen }: { fen: string }) {
   );
 }
 
-/** Whether the element is within a screen or so of what's shown (in the box that scrolls it). */
-function useNearScreen(ref: RefObject<HTMLElement | null>): boolean {
-  const [near, setNear] = useState(false);
+/** Whether the element is within a screen or so of what's shown (in the box that scrolls it); `first`: taken to be, until it's looked at. */
+function useNearScreen(ref: RefObject<HTMLElement | null>, first: boolean): boolean {
+  const [near, setNear] = useState(first);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -500,7 +503,6 @@ function useNearScreen(ref: RefObject<HTMLElement | null>): boolean {
     while (root && !/(auto|scroll)/.test(getComputedStyle(root).overflowY)) root = root.parentElement;
     const io = new IntersectionObserver((es) => setNear(es[es.length - 1].isIntersecting), { root, rootMargin: '600px 0px' });
     io.observe(el);
-    drawThumb.set(el, () => setNear(true));
     return () => io.disconnect();
   }, [ref]);
   return near;
@@ -529,16 +531,13 @@ function Stat({ value, label, warn }: { value: string; label: string; warn?: boo
   );
 }
 
-/**
- * A group of the classics, as one line until it's opened (the one you're working on starts open): its name, how
- * many are learned, its bar. The jump buttons above open the one they go to.
- */
-function FoldGroup({ id, name, items, learned, open: startOpen, children }: { id: string; name: string; items: Playable[]; learned: number; open: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(startOpen);
+/** A kind of ending, as one line until it's opened: its name, how many are due and learned, its bar. */
+function FoldGroup({ id, name, items, learned, due, open, onToggle, children }: { id: string; name: string; items: Playable[]; learned: number; due: number; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
     <section className={`col eg-section eg-fold ${open ? 'open' : ''}`} id={id}>
-      <button className="eg-fold-head" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button className="eg-fold-head" aria-expanded={open} onClick={onToggle}>
         <SectionHead name={name} items={items} learned={learned}>
+          {due > 0 && <span className="badge due">{due} due</span>}
           <span className="eg-fold-chev" aria-hidden>
             {open ? '▾' : '▸'}
           </span>
@@ -575,7 +574,7 @@ function SectionHead({ name, items, learned, children }: { name: string; items: 
 const DrillCards = memo(function DrillCards({ items, now, onPlay }: { items: Playable[]; now: number; onPlay: (p: Playable) => void }) {
   return (
     <div className="eg-cards">
-      {items.map((p) => {
+      {items.map((p, i) => {
         const pr = p.progress;
         const tried = !!pr?.tries;
         const due = tried && isDue(pr, now);
@@ -583,15 +582,16 @@ const DrillCards = memo(function DrillCards({ items, now, onPlay }: { items: Pla
         const pips = REVIEW_DAYS.length - 1;
         const time = videoTime(p.custom?.url);
         return (
-          <button key={p.id} className={`eg-card${due || (fresh && p.game) ? ' due' : ''}`} onClick={() => onPlay(p)} title={tried ? `${pr!.clean} of ${pr!.tries} clean` : undefined}>
+          <button key={p.id} className={`eg-card${due || (fresh && (p.game || p.custom)) ? ' due' : ''}`} onClick={() => onPlay(p)} title={tried ? `${pr!.clean} of ${pr!.tries} clean` : undefined}>
             <span className="eg-thumb">
-              <Thumb fen={p.fen} />
+              {/* (A kind just opened: its first boards come with it, not a moment later.) */}
+              <Thumb fen={p.fen} first={i < 6} />
             </span>
             <span className="eg-card-body">
               <span className="eg-card-title">
-                {p.title}
-                {p.core && <span className="eg-tag core">Core</span>}
-                {p.hard && <span className="eg-tag">Hard</span>}
+                {p.title}{' '}
+                {p.game && <span className="eg-tag from">Your game</span>} {p.custom && <span className="eg-tag from">Added</span>}{' '}
+                {p.core && <span className="eg-tag from">Core</span>} {p.hard && <span className="eg-tag">Hard</span>}{' '}
                 {p.practical && <span className="eg-tag practical" title="More than 7 pieces: against Stockfish, judged by the result">Practical</span>}
               </span>
               <GoalChip p={p} />
@@ -606,7 +606,7 @@ const DrillCards = memo(function DrillCards({ items, now, onPlay }: { items: Pla
                 {due ? (
                   <span className="badge due">Due</span>
                 ) : fresh ? (
-                  p.game ? <span className="badge due">New</span> : <span className="faint small">Not tried yet</span>
+                  p.game || p.custom ? <span className="badge due">New</span> : <span className="faint small">Not tried yet</span>
                 ) : (
                   <>
                     <span className="eg-pips" aria-label={`${Math.min(pr!.step, pips)} of ${pips}`}>

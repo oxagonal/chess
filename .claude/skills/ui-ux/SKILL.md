@@ -165,6 +165,8 @@ their words if short) in the same commit as the change. A question they haven't 
   guesses and *It just looked natural*, none picked for them. Why the better move is better stays typed.
 - **Study's topics can take turns** ("can i have the openings endgames and positional switch in a rotation?"): one topic at a time,
   1, 2 or 4 weeks each, set once on Plan and never asked about again. Picking a focus by hand starts its turn.
+- **Endgames goes by kind of ending** ("endgames A", when asked "what's the best way to organize my endgame stuff?"): your games', the
+  added and the classic ones together, due first, a gray tag for where each is from. *Practice due* stays mixed.
 - **Friction on purpose stays**: puzzles never give the answer away or skip the thinking ("the friction should make
   me learn"); in a review Stockfish stays hidden until they've answered, and their better move
   is **sealed** in the signed envelope until they open it (one extra tap on purpose, at every mistake), and why its move
