@@ -107,9 +107,26 @@ export function allAnswered(t: MomentThought | undefined): boolean {
   return !!t && !!t.note?.trim() && (!!t.wrong?.trim() || !!t.reason) && !!t.works?.trim() && !!t.next?.trim();
 }
 
-/** All three whys answered (a reason tapped answers why it isn't ideal) — or skipped, as one you can't learn from yet. */
+/** How many of the three whys are still to answer (a reason tapped answers why it isn't ideal); none at one you skipped. */
+export function whysLeft(t: MomentThought | undefined): number {
+  if (t?.skipped) return 0;
+  return [t?.note?.trim(), t?.wrong?.trim() || t?.reason, t?.works?.trim()].filter((a) => !a).length;
+}
+
+/** All three whys answered — or skipped, as one you can't learn from yet. */
 export function isDone(t: MomentThought | undefined): boolean {
-  return !!t && (!!t.skipped || !!(t.note?.trim() && (t.wrong?.trim() || t.reason) && t.works?.trim()));
+  return whysLeft(t) === 0;
+}
+
+/**
+ * What keeps a review from being done: its moments' whys, never an extra one's, and not what you'll do next time (which
+ * is up to you). In words, "2 moments left", and within the last one "1 question left"; undefined when it's all there.
+ */
+export function stillToAnswer(moments: readonly Moment[], thinking: Record<string, MomentThought> = {}): string | undefined {
+  const open = moments.filter((m) => !m.extra && !isDone(thinking[String(m.ply)]));
+  if (!open.length) return undefined;
+  const n = open.length > 1 ? open.length : whysLeft(thinking[String(open[0].ply)]);
+  return `${n} ${open.length > 1 ? 'moments' : n === 1 ? 'question' : 'questions'} left`;
 }
 
 /** What you wrote at a moment, for the scoresheet (under the move, like a comment). */

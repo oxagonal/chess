@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allAnswered, isDone, pickMoments, thoughtText } from '../lib/threeWhys';
+import { allAnswered, isDone, pickMoments, stillToAnswer, thoughtText, whysLeft } from '../lib/threeWhys';
 import { mergeGame } from '../lib/syncMerge';
 import type { GameReview } from '../lib/review';
 
@@ -57,6 +57,19 @@ describe('3×3 review', () => {
     // A reason tapped answers why it isn't ideal (the words under it are optional).
     expect(isDone({ note: 'a', reason: 'calc', works: 'c' })).toBe(true);
     expect(isDone({ note: 'a', reason: 'calc' })).toBe(false);
+  });
+
+  it('says what keeps a review from being done: its moments, then the questions of the last one', () => {
+    const m = (ply: number, extra?: boolean) => ({ ply, extra }) as Parameters<typeof stillToAnswer>[0][number];
+    const full = { note: 'a', reason: 'calc', works: 'c' } as const;
+    expect(whysLeft(undefined)).toBe(3);
+    expect(stillToAnswer([m(2), m(6), m(10)])).toBe('3 moments left');
+    expect(stillToAnswer([m(2), m(6), m(10)], { '2': full, '6': { note: 'a' } })).toBe('2 moments left');
+    expect(stillToAnswer([m(2), m(6), m(10)], { '2': full, '6': { note: 'a' }, '10': { skipped: true } })).toBe('2 questions left');
+    // The last one in: neither what you'll do next time nor the extra moments are needed.
+    expect(stillToAnswer([m(2), m(6), m(12, true)], { '2': full, '6': { ...full, next: undefined } })).toBeUndefined();
+    // A clean game has nothing to answer.
+    expect(stillToAnswer([])).toBeUndefined();
   });
 
   it('wins a slip back with all four answered, a reason tapped counting for why it is not ideal', () => {

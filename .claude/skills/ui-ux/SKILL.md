@@ -163,6 +163,12 @@ their words if short) in the same commit as the change. A question they haven't 
 - **On a phone a review asks in its Review tab, nothing over the tabs** ("not use pop ups for the questions, instead putting them in
   the review tab now that we have more space. this will make it easier to press"): the moments are buttons 44 px high, the
   question is right under them, 1 2 3 4 and *Next question* at the tab's foot, and the tab comes to it by itself.
+- **On a computer the review pane is one menu and one open question** ("review pane is getting kind of cluttered now. maybe we
+  should have a dropdown for it too?", then "C" of three): the menu at the top says where in the review you are, the question
+  you're on has the room, the answered ones are a line each, and what's pressed once in a while is in a ⋯.
+- **Done reviewing waits for the answers** ("done reviewing shouldn't be available until ive filled everything needed"): needed
+  is the three whys at each of the three moments, or *Skip it*; *Next time I will…* and extra moments aren't. While it's locked it
+  says what's left, and there's always a button to that (`stillToAnswer`, src/lib/threeWhys.ts, is the one rule).
 - **While Stockfish's lines are hidden, a phone's box is one line** ("when the engine is hidden it takes up a lot of blank
   space"): the board moves up and keeps its size, and moves down when the lines are back. They picked it knowing it moves; it's
   the one thing that may move the board. A computer's box keeps its rows.

@@ -44,8 +44,16 @@ Downloading your games, and reviewing them.
   **3×3** (after Noël Studer, part of the quick review): three moments of a game, your costliest mistakes (a
   cleaner game makes up three with its biggest inaccuracies), or a move you pick because something
   felt wrong (take one out with *Not this moment*, and the next costliest takes its place). Any other mistake is
-  listed under them, *2 more, if you want them*, and is never the next step: after the three comes *Done reviewing*. (On a phone
-  each is a button 44 px high, and what's asked about the one you're at is right under them, in the Review tab.) Three whys at
+  listed under them, *2 more, if you want them*, and is never the next step: after the three comes *Done reviewing*. **It waits
+  until everything needed is answered**: the three whys at each of the three moments, or *Skip it* there. Till then it's gray, with
+  what's missing beside it (*2 moments left*, *1 question left*), and *Next: 20.Rc1 →* leads there. *Next time I will…*, the extra
+  moments and the step on your prep are up to you, and a game with nothing to go over can be done at once. (On a phone
+  each moment is a button 44 px high, and what's asked about the one you're at is right under them, in the Review tab; at the last question with
+  an earlier one still empty, the green button goes back to it.) On a computer the top of the Review pane is one
+  menu that says where you are (*20.Rc1?? 2 of 3*) and opens the list: where your prep ended, the three moments with a ✓ on those
+  done, and the others. Under it the moment's questions are a list with one open at a time, the others a line each with your answer; tapping
+  a ready answer goes on to the next question, and *Skip it* and *Not this moment* are in the ⋯ at its foot. When and where
+  the game was played, and its link, are in the ⋯ at the top of the page. Three whys at
   each moment: why did I play it, why isn't it ideal, why is the better move better; then *Next time I will…*. *Why did I
   play it* starts with up to three guesses to tap (*Win the pawn on e5*, *Get my knight out of attack*, *Play Ba3 next*) and *It just looked
   natural*; a tap writes it in the box (on a phone *Other…* at their end is for your own words, and the two evaluations wait for the third question, where they help; the choices go over two or three rows, or in one that goes on sideways where the tab is low), and nothing is picked for you: only you know. They're read off the board (what the move takes,
@@ -98,7 +106,7 @@ Downloading your games, and reviewing them.
   answer scrolls in its box; Stockfish, the tabs, the move buttons and the tab bar come back when the keyboard goes. The quick review's first step is where the game left your prep, with what to do about it there (and, if the game
   came back into your prep later, a button to that move). On a phone all of it is in the Review tab too: nothing opens over
   the tabs, and the tab comes to what's asked by itself (`reveal`, PhoneStudio). *Done reviewing* is the
-  quick review's last step (with the last moment open on a computer, that moment's own ending: it's there once), and then there's one button on: opened from Today, what's next
+  review's last step (it's there once), and then there's one button on: opened from Today, what's next
   today; opened from your games, the **next game to review**: your newest picked game not reviewed yet (see Game picks; of the Games tab's period) or over-the-board game, which opens
   on the Review tab on a phone.
 - **Games** — downloads your Lichess and Chess.com games (incrementally), and takes **over-the-board games** you

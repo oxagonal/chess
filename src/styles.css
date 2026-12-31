@@ -2145,14 +2145,13 @@ button.src-tab.active, button.src-tab.active:hover:not(:disabled) { background: 
 /* The studio's review pane: the game, the computer review and your takeaways, one after another. */
 .review-pane > .panel { border: none; box-shadow: none; border-radius: 0; background: transparent; margin: 0; }
 .review-pane > .panel + .panel { border-top: 1px solid var(--border-soft); }
-.review-pane > .points-line { margin: var(--sp-16) var(--sp-16) 0; }
 /* Long-pressing a move annotates it: no text selection or iOS callout getting in the way. */
 .review-moves .ml-move, .review-moves .ml-comment { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
 .review-moves .ml-move.book:not(.current) { color: var(--good-soft); }
 .review-moves .ml-move.deviation { box-shadow: inset 0 0 0 2px var(--bad); }
 /* The move that brought the game back into your prep (a transposition). */
 .review-moves .ml-move.rejoin { box-shadow: inset 3px 0 0 var(--good-soft); }
-.rejoin-note { overflow-wrap: anywhere; margin-top: var(--sp-8); padding-top: var(--sp-8); border-top: 1px solid var(--border-soft); font-size: var(--fs-14); }
+.rejoin-note { overflow-wrap: anywhere; margin-top: var(--sp-8); padding-top: var(--sp-8); border-top: 1px solid var(--border-soft); font-size: var(--fs-13); }
 .rejoin-note b:first-child { color: var(--good-soft); }
 /* The move you strayed with, in your file since: said, with a way to take it out. */
 .stray-move { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-8) var(--sp-12); }
@@ -2866,8 +2865,18 @@ button.engine-switch.on > span { left: 17px; background: var(--white); }
 .same-mistake a { position: relative; white-space: nowrap; }
 .same-mistake a::before { content: ''; position: absolute; inset: -10px -4px; }
 .whys-foot { gap: var(--sp-10); flex-wrap: wrap; }
-/* (A narrow pane: the longest of them wraps rather than running past its edge.) */
-.whys-foot .linklike { white-space: normal; text-align: left; }
+/* On a computer, the questions as a list: one open, the others a line each with their answer. */
+.whys-list { border: 1px solid var(--border-soft); border-radius: var(--radius-8); overflow: clip; }
+.whys-item + .whys-item { border-top: 1px solid var(--border-soft); }
+button.whys-ask { width: 100%; min-height: 36px; justify-content: flex-start; gap: var(--sp-8); padding: 0 var(--sp-10); background: transparent; border: 0; border-radius: 0; font-size: var(--fs-13); font-weight: var(--fw-text); text-align: left; }
+button.whys-ask:hover:not(:disabled) { background: var(--panel2); }
+.whys-item.on > .whys-ask { font-weight: var(--fw-heading); }
+.whys-no { flex: none; width: 14px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.whys-no.filled { color: var(--good); }
+.whys-asked { flex: none; max-width: 75%; }
+.whys-said { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.whys-ask > .chev { margin-left: auto; }
+.whys-item > .whys-field { gap: var(--sp-6); padding: var(--sp-2) var(--sp-10) var(--sp-10); }
 /* On a phone, one question at a time: the question, its box, and the questions as numbers to go back to. */
 .whys-q { font-weight: var(--fw-heading); }
 .whys-q-row { gap: var(--sp-4) var(--sp-10); flex-wrap: wrap; align-items: baseline; }
@@ -2915,6 +2924,7 @@ button.whys-step.on, button.whys-step.on:hover:not(:disabled) { background: var(
 .qr-steps li.qr-finish { color: var(--text); }
 .done-next { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); min-width: 0; }
 .done-next { max-width: 100%; }
+:is(.whys-foot, .qr-foot) > .done-next { margin-left: auto; }
 /* A lost game's rematch, under a finished review: what it is on the left, its button on the right. */
 .rematch-card { display: flex; align-items: center; gap: var(--sp-12); margin-top: var(--sp-6); padding: var(--sp-10) var(--sp-12); border-radius: var(--radius-5); background: var(--panel2); }
 .rematch-card > .col { flex: 1; min-width: 0; gap: var(--sp-2); }
@@ -2922,7 +2932,6 @@ button.whys-step.on, button.whys-step.on:hover:not(:disabled) { background: var(
 /* In the games list, beside Lost where there's room and under it on a phone. */
 .rematch-won { margin-left: var(--sp-4); }
 .btn.next-game { display: inline-block; white-space: normal; text-align: left; }
-.qr-active { font-weight: var(--fw-heading); }
 .qr-steps { margin: 0; padding-left: var(--sp-20); display: flex; flex-direction: column; gap: var(--sp-4); font-size: var(--fs-13); }
 .qr-steps li { overflow-wrap: anywhere; }
 .qr-steps li.done { color: var(--muted); }
@@ -2934,11 +2943,22 @@ button.whys-step.on, button.whys-step.on:hover:not(:disabled) { background: var(
 .qr-detail > .row { margin-top: 0 !important; }
 /* Where a game left your lines: how often it comes up, then your move there to add. */
 .prep-next { margin-top: var(--sp-8); align-self: flex-start; }
-.review-game-head { align-items: flex-start; gap: var(--sp-10); flex-wrap: nowrap; }
-.review-game-title { gap: var(--sp-2); min-width: 0; }
 .qr-steps li.done::marker { content: '✓  '; color: var(--good); }
-.qr-steps .linklike { font-weight: var(--fw-heading); }
-.qr-steps .linklike.qr-seen { color: var(--muted); font-weight: var(--fw-control); }
+/* On a computer: one menu that says where in the review you are, then what's asked there. */
+.qr-top { gap: var(--sp-8); }
+.qr-top .menu-pop { left: 0; right: auto; min-width: 230px; }
+.menu-trigger.qr-where { gap: var(--sp-8); min-height: 34px; padding: 0 var(--sp-10); background: var(--panel2); font-size: var(--fs-14); letter-spacing: normal; font-variant-numeric: tabular-nums; }
+.qr-where > .muted { font-weight: var(--fw-text); font-size: var(--fs-13); }
+.qr-top .menu-pop button { gap: var(--sp-8); }
+.qr-top .menu-pop .qr-tick { flex: none; width: 14px; text-align: center; }
+.qr-top .menu-pop button.on, .qr-top .menu-pop button.on:hover:not(:disabled) { background: var(--blue-fill); color: var(--white); }
+.qr-top .menu-pop button.on :is(.muted, .qr-tick) { color: inherit; }
+.qr-more-of { padding: var(--sp-8) var(--sp-12) var(--sp-4); border-top: 1px solid var(--border-soft); margin-top: var(--sp-4); }
+.qr-prep-line { font-size: var(--fs-13); overflow-wrap: anywhere; }
+.qr-foot { gap: var(--sp-10); align-items: center; }
+/* A small ⌄ at the end of what opens. */
+.chev { flex: none; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: translateY(-2px) rotate(45deg); }
+[aria-expanded='true'] > .chev { transform: translateY(2px) rotate(-135deg); }
 .review-timer { font-size: var(--fs-13); font-weight: var(--fw-strong); font-variant-numeric: tabular-nums; color: var(--good); white-space: nowrap; }
 .review-timer.near { color: var(--warn); }
 .review-timer.over { color: var(--bad); }
@@ -4147,7 +4167,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; padding: 1px 
 .whys-reasons { gap: var(--sp-4); flex-wrap: wrap; }
 .whys-reasons .chip { border-radius: var(--radius-5); padding: var(--sp-4) var(--sp-10); background: var(--panel2); }
 .whys-reasons button.chip.active, .whys-reasons button.chip.active:hover { background: var(--blue-fill); color: var(--white); }
-.whys-tip { text-align: left; white-space: normal; }
+button.whys-tip { text-align: left; white-space: normal; font-size: var(--fs-13); }
 /* What Stockfish sees in its move: what each line answers, then the line. */
 .move-idea.open { display: flex; flex-direction: column; gap: var(--sp-4); line-height: 1.4; }
 .idea-result { white-space: nowrap; }
@@ -4570,6 +4590,8 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
   .lm-back::before { right: -28px; }
   /* Links that wrap onto a second line, and a list of games, stand a little further apart. */
   .today-choices, .miss-links, .study-card-links, .glance-weak { row-gap: var(--sp-20); }
+  /* (A sealed move is a link too: the choices under it keep their room to press off it.) */
+  .today-adjourned + .today-choices { margin-top: var(--sp-10); }
   .glance-weak + .glance-weak { margin-top: var(--sp-8); }
   .study-card-go { row-gap: var(--sp-16); }
   .settings-page .row:has(> label.check) { row-gap: var(--sp-16); }

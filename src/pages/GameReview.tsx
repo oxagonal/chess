@@ -80,7 +80,7 @@ import { markFound, saveThought, ThreeWhys } from '../components/ThreeWhys';
 import { lookAhead, sideBySide } from '../services/tactics';
 import { openedThought, openMove, sealMove, unseal, useSealedMoves, writeIdea, type OpenedMove } from '../services/sealedMoves';
 import { OpenedSlips, SealedCard } from '../components/SealedMove';
-import { isDone, pickMoments, thoughtText, type Moment } from '../lib/threeWhys';
+import { isDone, stillToAnswer, pickMoments, thoughtText, type Moment } from '../lib/threeWhys';
 import { typingIn } from '../lib/typing';
 import { gamesListHref } from './gamesPlace';
 import { PointsLine, useWonBack } from './WinBack';
@@ -389,14 +389,6 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
       )}
     </>
   );
-  const pageMenu = (
-    <MoreMenu label="More">
-      {rarely}
-      <button onClick={() => setLayoutVersion((v) => v + 1)} title="Back to the standard arrangement of panels">
-        Reset layout
-      </button>
-    </MoreMenu>
-  );
   /** Go to a move of the game itself (side lines stay in the scoresheet). */
   const goTo = (ply: number) => {
     setCursor(Math.max(0, Math.min(last, ply)));
@@ -576,6 +568,41 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   // The line to the board's position (through a side line you're trying), and the game's opening.
   const lineKeys = inLine ? [...gameKeys.slice(0, selLine.from + 1), ...tried.positions.slice(1, at + 1).map(keyOf)] : gameKeys.slice(0, cur + 1);
   const gameOpening = openingLabel(openingAlong(gameKeys, openingIndex, nicknames)) ?? game.opening;
+  /** When and where it was played, and its links: at the end of the page's ⋯. */
+  const aboutGame = (
+    <>
+      <div className="menu-note muted small keep-case">
+        {fmtDate(game.playedAt)} · {sourceName(game.source)} {game.timeClass}
+        {game.event ? ` · ${game.event}` : ''} · {game.result}
+        {gameOpening ? ` · ${gameOpening}` : ''}
+      </div>
+      {game.url && <button onClick={() => window.open(game.url, '_blank', 'noreferrer')}>Open on {sourceName(game.source)} ↗</button>}
+      {game.source === 'otb' && (
+        <>
+          <button onClick={() => navigate(`games/edit/${encodeURIComponent(game.id)}`)}>Edit game</button>
+          <button
+            className="danger"
+            onClick={async () => {
+              if (!confirm('Delete this game?')) return;
+              await db.games.delete(game.id);
+              navigate('games');
+            }}
+          >
+            Delete game…
+          </button>
+        </>
+      )}
+    </>
+  );
+  const pageMenu = (
+    <MoreMenu label="More">
+      {rarely}
+      <button onClick={() => setLayoutVersion((v) => v + 1)} title="Back to the standard arrangement of panels">
+        Reset layout
+      </button>
+      {aboutGame}
+    </MoreMenu>
+  );
   const orientation = flipped ? opposite(game.userColor) : game.userColor;
 
   // Arrows: where you left your prep (your prepared moves vs what was played), and at the computer's
@@ -1054,24 +1081,34 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   const reviewWaits = !doneReview && !reviewRun.progress;
   // (Where the game left your prep, with your move picked: adding it is the next step.)
   const prepLead = !!prepStep && !!prepDraft.move && !outBad && atPrepHere;
-  const finish = <DoneReviewing game={game} plain={reviewWaits} />;
+  // (Not before its moments are answered: "done reviewing shouldn't be available until ive filled everything needed".)
+  const unanswered = doneReview ? stillToAnswer(moments, game.thinking) : reviewWaits ? 'Analyze the game first' : 'Stockfish is still going through the game';
+  const finish = <DoneReviewing game={game} plain={reviewWaits} left={unanswered} />;
   // The quick review's copy is plain while a moment's questions have the green one ("Next question", or this same
   // button after the last moment), or a sealed move has it ("Open it").
   const whysLead = !!activeMoment && (!finding || !!sealedHere) && (phone || !nextMoment || !!sealedHere);
-  const momentHead = activeMoment && (
-    <div className="small whys-head">
-      <b>
-        {moveNumberPrefix(activeMoment.ply, true)}
-        {replay.sans[activeMoment.ply]}
-        {activeMoment.judgement && !wonBack.has(activeMoment.ply) ? JUDGEMENT_GLYPH[activeMoment.judgement] : ''}
-      </b>
-      {wonBack.has(activeMoment.ply) && (
+  const nextLabel = nextMoment && `${moveNumberPrefix(nextMoment.ply, true)}${replay.sans[nextMoment.ply]}`;
+  // (On a computer the menu just above names the move.)
+  const tookHere = activeMoment && times[activeMoment.ply];
+  const momentHead = activeMoment && (phone || tookHere !== undefined) && (
+    <div className={`small whys-head ${phone ? '' : 'named'}`}>
+      {phone && (
         <>
-          {' '}
-          <SlipMark won judgement={activeMoment.judgement} />
+          <b>
+            {moveNumberPrefix(activeMoment.ply, true)}
+            {replay.sans[activeMoment.ply]}
+            {activeMoment.judgement && !wonBack.has(activeMoment.ply) ? JUDGEMENT_GLYPH[activeMoment.judgement] : ''}
+          </b>
+          {wonBack.has(activeMoment.ply) && (
+            <>
+              {' '}
+              <SlipMark won judgement={activeMoment.judgement} />
+            </>
+          )}
+          {tookHere !== undefined && <span className="muted"> · </span>}
         </>
       )}
-      {times[activeMoment.ply] !== undefined && <span className="muted"> · you took {formatMoveTime(times[activeMoment.ply]!)}</span>}
+      {tookHere !== undefined && <span className="muted">{phone ? 'you' : 'You'} took {formatMoveTime(tookHere)}</span>}
     </div>
   );
   const findFirst = finding && activeMoment && (
@@ -1156,10 +1193,11 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
       // (The review's number there is its own best move's: never beside another, such as the better move you found.)
       bestEval={(openedHere?.ok ? openedHere.mine : undefined) ?? activeThought?.betterEval ?? (activeBest === review?.best[activeMoment.ply] ? (review?.evals[activeMoment.ply] ?? undefined) : undefined)}
       playedEval={review?.evals[activeMoment.ply + 1] ?? undefined}
-      next={nextMoment && { ply: nextMoment.ply, label: `${moveNumberPrefix(nextMoment.ply, true)}${replay.sans[nextMoment.ply]}` }}
+      next={nextMoment && { ply: nextMoment.ply, label: nextLabel! }}
       onNext={goTo}
       finish={finish}
       compared={!!openedHere}
+      named={!phone}
       again={openedHere ? undefined : again}
       stepped={phone}
       onStep={() => setMovedOn(activeMoment.ply)}
@@ -1214,51 +1252,23 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
       visited={visitedRef.current.plies}
       done={!!game.reviewedAt}
       // (Not twice: the last moment's questions, right above, end with the same.)
-      finish={whysLead && !finding && !nextMoment ? undefined : <DoneReviewing game={game} plain={reviewWaits || whysLead || prepLead} />}
+      finish={
+        whysLead && !finding && !nextMoment ? undefined : !activeMoment && nextMoment && !game.reviewedAt ? (
+          // (At none of them yet: on to the first still to do.)
+          <span className="done-next">
+            <span className="muted">{unanswered}</span>
+            <button className={`small ${prepLead ? '' : 'primary next-step'}`} onClick={() => goTo(nextMoment.ply)}>
+              Next: {nextLabel} →
+            </button>
+          </span>
+        ) : (
+          <DoneReviewing game={game} plain={reviewWaits || whysLead || prepLead} left={unanswered} />
+        )
+      }
       after={<RematchCard game={game} />}
       onGo={goTo}
     />
   );
-  const gamePanel = (
-    <div className="panel col review-game" style={{ gap: 10 }}>
-      <div className="row review-game-head">
-        <div className="col review-game-title">
-        <div className="keep-case review-players">
-          <b>{game.white}</b> {!hideRatings && game.whiteElo ? <span className="muted">({game.whiteElo})</span> : null} – <b>{game.black}</b>{' '}
-          {!hideRatings && game.blackElo ? <span className="muted">({game.blackElo})</span> : null}
-        </div>
-        <div className="muted small">
-          {fmtDate(game.playedAt)} · {sourceName(game.source)} {game.timeClass}
-          {game.event ? ` · ${game.event}` : ''} · {game.result}
-          {gameOpening ? ` · ${gameOpening}` : ''}{' '}
-          {game.url && (
-            <a href={game.url} target="_blank" rel="noreferrer">
-              open on site ↗
-            </a>
-          )}
-        </div>
-        </div>
-        <span className="spacer" />
-        {game.source === 'otb' && (
-          <MoreMenu label="Game">
-            <button onClick={() => navigate(`games/edit/${encodeURIComponent(game.id)}`)}>Edit game</button>
-            <button
-              className="danger"
-              onClick={async () => {
-                if (!confirm('Delete this game?')) return;
-                await db.games.delete(game.id);
-                navigate('games');
-              }}
-            >
-              Delete…
-            </button>
-          </MoreMenu>
-        )}
-      </div>
-      {quick}
-    </div>
-  );
-
   const reviewPanel = (
     <GameReviewPanel
       game={game}
@@ -1424,12 +1434,14 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   // What the game says to work on, filled in from its mistakes, and when you reviewed it.
   const takeaways = <TakeawaysPanel key={game.id} game={game} sans={replay.sans} onGo={goTo} />;
   // The studio's one review pane: the game and the quick review, the computer review, your takeaways.
-  // The game's points, one line at the top of the review's own content: what's left to win back, and what's next.
+  // The game's points, one line: what's left to win back, and what's next.
   const pointsLine = <PointsLine game={game} onGo={goTo} />;
   const reviewPane = (
     <div className="col review-pane">
-      {pointsLine}
-      {gamePanel}
+      <div className="panel col">
+        {quick}
+        {pointsLine}
+      </div>
       {reviewPanel}
       {takeaways}
     </div>
@@ -1455,27 +1467,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
         )}
         <button onClick={() => setFlipped(!flipped)}>Flip the board</button>
         {rarely}
-        <div className="menu-note muted small keep-case">
-          {fmtDate(game.playedAt)} · {sourceName(game.source)} {game.timeClass}
-          {game.event ? ` · ${game.event}` : ''} · {game.result}
-          {gameOpening ? ` · ${gameOpening}` : ''}
-        </div>
-        {game.url && <button onClick={() => window.open(game.url, '_blank', 'noreferrer')}>Open on {sourceName(game.source)} ↗</button>}
-        {game.source === 'otb' && (
-          <>
-            <button onClick={() => navigate(`games/edit/${encodeURIComponent(game.id)}`)}>Edit game</button>
-            <button
-              className="danger"
-              onClick={async () => {
-                if (!confirm('Delete this game?')) return;
-                await db.games.delete(game.id);
-                navigate('games');
-              }}
-            >
-              Delete game…
-            </button>
-          </>
-        )}
+        {aboutGame}
         <PositionMenuItems pos={pos} ply={plyHere} orientation={orientation} />
       </>
     );

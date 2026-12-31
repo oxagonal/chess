@@ -36,14 +36,24 @@ function AfterReview({ game, className }: { game: StoredGame; className: string 
 
 /**
  * The end of a review, wherever it's reached (the quick review, the last moment): "Done reviewing", then one button on
- * (AfterReview). `plain`: not the screen's green button (another step has it).
+ * (AfterReview). `plain`: not the screen's green button (another step has it). `left`: what's still to fill in ("2 questions
+ * left"), said beside the button, which waits for it.
  */
-export function DoneReviewing({ game, plain = false }: { game: StoredGame; plain?: boolean }) {
+export function DoneReviewing({ game, plain = false, left }: { game: StoredGame; plain?: boolean; left?: string }) {
   if (game.reviewedAt)
     return (
       <span className="done-next">
         <span>Reviewed.</span>
         <AfterReview game={game} className={plain ? 'btn small' : 'btn small primary next-step'} />
+      </span>
+    );
+  if (left)
+    return (
+      <span className="done-next">
+        <span className="muted">{left}</span>
+        <button className="small" disabled title="Once everything's answered (or skipped)">
+          ✓ Done reviewing
+        </button>
       </span>
     );
   return (

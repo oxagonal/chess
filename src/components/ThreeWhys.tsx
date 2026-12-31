@@ -4,7 +4,7 @@
  * shown under the move in the scoresheet. Skip a moment whose better move you can't see the point of
  * yet (a wrong lesson is worse than none), or swap it for another.
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Chess } from 'chessops/chess';
 import { db } from '../db/db';
 import { useSettings } from '../db/settings';
@@ -21,6 +21,7 @@ import { NoteInput } from './NoteInput';
 import { MoveIdea } from './MoveIdea';
 import { NoteBox } from './NoteText';
 import { SlipMark } from './SlipMark';
+import { MoreMenu } from './ui';
 
 /** Save one answer (in a transaction: two boxes left in quick succession mustn't undo each other). */
 export async function saveThought(gameId: string, ply: number, patch: Partial<MomentThought>) {
@@ -73,6 +74,7 @@ export function ThreeWhys({
   onNext,
   finish,
   compared = false,
+  named = false,
   again,
   stepped = false,
   onStep,
@@ -110,9 +112,11 @@ export function ThreeWhys({
   finish?: ReactNode;
   /** Your sealed move and Stockfish's are side by side just above: the line on top needn't name them again. */
   compared?: boolean;
+  /** The move is named just above (the review's menu): the line on top says only how it went. */
+  named?: boolean;
   /** A mistake you keep making, with the earlier ones ("4th time in a month"). */
   again?: ReactNode;
-  /** One question at a time, with Next under your thumb (a phone, where the keyboard takes half the screen). */
+  /** One question at a time, with Next under your thumb (a phone, where the keyboard takes half the screen). Else all four are listed, one of them open. */
   stepped?: boolean;
   /** Then: another question picked, and what goes under the box, above the buttons at the foot. */
   onStep?: () => void;
@@ -254,6 +258,21 @@ export function ThreeWhys({
     if (typing) box.current?.focus();
   };
 
+  // Listed: the one that's open, the first not answered yet (none: all are), the others a line each with your answer.
+  const [open, setOpen] = useState(() => FIELDS.findIndex((f) => !answered(f)));
+  const list = useRef<HTMLDivElement>(null);
+  const write = useRef(false);
+  /** Open one, with the cursor in its box where there's nothing to tap first. */
+  const openAt = (i: number) => {
+    flush();
+    write.current = i > 1;
+    setOpen(i);
+  };
+  useEffect(() => {
+    if (write.current) list.current?.querySelector<HTMLTextAreaElement>('.whys-item.on textarea')?.focus();
+    write.current = false;
+  }, [open]);
+
   // Stockfish's idea behind its move, once you've said yours. (Your saved answer, so it can't open while you write it.)
   const top = stockfish?.best ?? best;
   const against = stockfish?.against ?? playSan(pos, played)?.uci;
@@ -261,18 +280,13 @@ export function ThreeWhys({
     <MoveIdea id={`${gameId ?? ''}|${m.ply}|${top}`} pos={pos} best={top} against={against} ply={m.ply} ready={!!t.works?.trim() || !!t.skipped} orientation={orientation} onShow={onShowMove} />
   );
 
-  const skip = (label: string) => (
-    <button className="linklike small" title="A wrong lesson is worse than none" onClick={() => save({ skipped: true, ...(!t.better && best ? { better: best } : {}) })}>
-      {label}
-    </button>
-  );
-  const notThis = (
-    <button className="linklike small" onClick={() => save({ dropped: true, picked: undefined })}>
-      Not this moment
-    </button>
-  );
+  const skipIt = () => save({ skipped: true, ...(!t.better && best ? { better: best } : {}) });
+  const dropIt = () => save({ dropped: true, picked: undefined });
+  // (Green once this one's answered: it's the next step then.)
+  const open3 = t.skipped ? -1 : FIELDS.slice(0, 3).findIndex((f) => !answered(f));
+  const ready = open3 < 0;
   const onward = next ? (
-    <button className="small" onClick={() => onNext(next.ply)}>
+    <button className={`small ${ready ? 'primary next-step' : ''}`} onClick={() => onNext(next.ply)}>
       Next: {next.label} →
     </button>
   ) : (
@@ -294,33 +308,53 @@ export function ThreeWhys({
       <b>{points(evals.current.played)}%</b> after {played}.
     </div>
   );
+  const evalsSaid = evals.current && (
+    <span className="muted whys-evals">
+      {' '}
+      {evals.current.best ? `(${formatEvalShort(evals.current.best)}, not ${formatEvalShort(evals.current.played)})` : `(${played} was ${formatEvalShort(evals.current.played)})`}
+    </span>
+  );
+  // (First on its line, with the move named above it.)
+  const lead = named && took === undefined;
+  const said: ReactNode[] = [
+    !named && (
+      <>
+        <b>
+          {no}
+          {played}
+          {m.judgement && !wonBack ? JUDGEMENT_GLYPH[m.judgement] : ''}
+        </b>
+        {wonBack && (
+          <>
+            {' '}
+            <SlipMark won judgement={m.judgement} />
+          </>
+        )}
+      </>
+    ),
+    took !== undefined && <span className="muted">{named ? 'You' : 'you'} took {formatMoveTime(took)}</span>,
+    !compared && t.found !== undefined && <span className={t.found ? 'good-text' : 'bad-text'}>{t.found ? `${lead ? 'You' : 'you'} found a better move` : lead ? 'Missed' : 'missed'}</span>,
+    compared && evals.current && <span className="muted">{formatEvalShort(evals.current.played)} after it</span>,
+    !compared && !named && better && (
+      <>
+        better: <b>{better}</b>
+        {evalsSaid}
+      </>
+    ),
+  ].filter(Boolean);
   const head = (
-    <div className="small whys-head">
-      <b>
-        {no}
-        {played}
-        {m.judgement && !wonBack ? JUDGEMENT_GLYPH[m.judgement] : ''}
-      </b>
-      {wonBack && (
-        <>
-          {' '}
-          <SlipMark won judgement={m.judgement} />
-        </>
-      )}
-      {took !== undefined && <span className="muted"> · you took {formatMoveTime(took)}</span>}
-      {!compared && t.found !== undefined && <span className={t.found ? 'good-text' : 'bad-text'}> · {t.found ? 'you found a better move' : 'missed'}</span>}
-      {compared && evals.current && <span className="muted"> · {formatEvalShort(evals.current.played)} after it</span>}
-      {!compared && better && (
-        <>
-          {' '}
-          · better: <b>{better}</b>
-          {evals.current && (
-            <span className="muted whys-evals">
-              {' '}
-              {evals.current.best ? `(${formatEvalShort(evals.current.best)}, not ${formatEvalShort(evals.current.played)})` : `(${played} was ${formatEvalShort(evals.current.played)})`}
-            </span>
-          )}
-        </>
+    <div className={`small whys-head ${named ? 'named' : ''}`}>
+      {said.map((x, i) => (
+        <Fragment key={i}>
+          {i > 0 && <span className="muted"> · </span>}
+          {x}
+        </Fragment>
+      ))}
+      {!compared && named && better && (
+        <div>
+          Better: <b>{better}</b>
+          {evalsSaid}
+        </div>
       )}
       {level}
       {again}
@@ -369,8 +403,20 @@ export function ThreeWhys({
               </label>
               <span className="spacer" />
               {/* (the less used ways out, where they apply) */}
-              {step === 0 && <span className="whys-way-out" data-typing-hide>{notThis}</span>}
-              {step === 2 && <span className="whys-way-out" data-typing-hide>{skip("Can't see why? Skip it")}</span>}
+              {step === 0 && (
+                <span className="whys-way-out" data-typing-hide>
+                  <button className="linklike small" onClick={dropIt}>
+                    Not this moment
+                  </button>
+                </span>
+              )}
+              {step === 2 && (
+                <span className="whys-way-out" data-typing-hide>
+                  <button className="linklike small" title="A wrong lesson is worse than none" onClick={skipIt}>
+                    Can't see why? Skip it
+                  </button>
+                </span>
+              )}
               {steps('line')}
             </div>
             {q.field === 'note' && whyChips}
@@ -407,6 +453,11 @@ export function ThreeWhys({
             <button className="small primary next-step" onMouseDown={keepFocus} onClick={() => goStep(step + 1)}>
               Next question →
             </button>
+          ) : !ready && !next && finish ? (
+            // (The review can't be done yet: back to the one that's missing.)
+            <button className="small primary next-step" onMouseDown={keepFocus} onClick={() => goStep(open3)}>
+              ← Question {open3 + 1}
+            </button>
           ) : (
             onward
           )}
@@ -418,33 +469,55 @@ export function ThreeWhys({
   return (
     <div className="whys col">
       {head}
-      {skipped ||
-        questions.map((q) => (
-          <div key={q.field} className="col whys-field" data-typing-with>
-            {(q.field === 'wrong' || (q.field === 'note' && whyChips)) && (
-              <>
-                <span className="small muted">{q.text}</span>
-                {q.field === 'note' ? whyChips : reasonChips}
-              </>
-            )}
-            <NoteBox
-              className="whys-box"
-              placeholder={q.field === 'wrong' ? 'A few words (optional)' : q.field === 'note' && whyChips ? 'Or in your own words' : q.text}
-              value={drafts[q.field]}
-              onChange={(v) => edit(q.field, v)}
-              onBlur={flush}
-              ctx={ctxOf(q.field)}
-              orientation={orientation}
-              onShow={onShowMove}
-            />
-            {q.field === 'next' && useTip}
-            {q.field === 'works' && idea}
-          </div>
-        ))}
+      {skipped || (
+        <div className="whys-list" ref={list}>
+          {questions.map((q, i) => {
+            const on = i === open;
+            const chips = q.field === 'note' ? whyChips : q.field === 'wrong' && reasonChips;
+            const tapped = q.field === 'wrong' && reason && WHY_REASONS.find((r) => r.key === reason)?.short;
+            const answer = [tapped, drafts[q.field].trim()].filter(Boolean).join('. ');
+            return (
+              <div key={q.field} className={`whys-item ${on ? 'on' : ''}`}>
+                <button className="whys-ask" aria-expanded={on} title={(!on && answer) || undefined} onClick={() => (on ? openAt(-1) : openAt(i))}>
+                  <span className={`whys-no ${answered(q.field) ? 'filled' : ''}`}>{answered(q.field) ? '✓' : i + 1}</span>
+                  <span className="whys-asked">{q.text}</span>
+                  {!on && <span className="whys-said">{answer || (q.field === 'next' && 'optional')}</span>}
+                  <span className="chev" aria-hidden />
+                </button>
+                {on && (
+                  <div className="col whys-field" data-typing-with>
+                    {/* (A ready answer tapped goes on to the next question; one taken out again doesn't.) */}
+                    {chips && <div onClick={(e) => (e.target as Element).closest('button[aria-pressed="false"]') && openAt(i + 1)}>{chips}</div>}
+                    <NoteBox
+                      className="whys-box"
+                      placeholder={q.field === 'wrong' ? 'A few words (optional)' : chips ? 'Or in your own words' : q.field === 'next' ? 'Optional' : 'In a line or two'}
+                      value={drafts[q.field]}
+                      onChange={(v) => edit(q.field, v)}
+                      onBlur={flush}
+                      ctx={ctxOf(q.field)}
+                      orientation={orientation}
+                      onShow={onShowMove}
+                    />
+                    {q.field === 'next' && useTip}
+                    {q.field === 'works' && idea}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
       {skipped && idea}
       <div className="row small whys-foot">
-        {!t.skipped && skip(`Can't see why ${better ?? 'it'}'s better? Skip it`)}
-        {notThis}
+        {/* (The less used ways out.) */}
+        <MoreMenu label="This moment">
+          {!t.skipped && (
+            <button title="A wrong lesson is worse than none" onClick={skipIt}>
+              Can't see why {better ?? 'it'}'s better? Skip it
+            </button>
+          )}
+          <button onClick={dropIt}>Not this moment</button>
+        </MoreMenu>
         <span className="spacer" />
         {onward}
       </div>
