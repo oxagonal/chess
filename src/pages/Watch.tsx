@@ -682,12 +682,14 @@ function LessonView({
   const moveStop = (s: Stop, to: number) =>
     saveWork(id, (w) => ({ moved: { ...w.moved, [s.id]: Math.round(to * 10) / 10 } }));
 
-  /** "Solve this position": the one on the video's board now, a stop from here on. */
+  /**
+   * "Solve this position": the one on the video's board now, a stop from here on. (By the page's own time, as the
+   * board is: YouTube's says 0:00 until it's started, wherever you left off.)
+   */
   const [settingUp, setSettingUp] = useState(false);
   const solveNow = async () => {
     player?.pause();
-    const at = player?.time() ?? now.current;
-    const s = lesson && stopHere(lesson, stops, at);
+    const s = lesson && stopHere(lesson, stops, now.current);
     if (!s) return setSettingUp(true);
     if (!stops.some((x) => x.id === s.id)) await addStop(s);
     openStop(s, 'here');
@@ -792,7 +794,7 @@ function LessonView({
                 onCancel={() => setSettingUp(false)}
                 onDone={async (key) => {
                   setSettingUp(false);
-                  const s: Stop = { id: stopId(key), sec: Math.round((player?.time() ?? now.current) * 10) / 10, key, sure: true, from: 'yours' };
+                  const s: Stop = { id: stopId(key), sec: Math.round(now.current * 10) / 10, key, sure: true, from: 'yours' };
                   await addStop(s);
                   await setSide(s, key.split(' ')[1] as 'w' | 'b');
                   openStop(s, 'here');

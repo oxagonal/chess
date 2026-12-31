@@ -18,6 +18,8 @@ export function fakePlayerApi() {
   class Player implements YTPlayer {
     private at: number;
     private since?: number;
+    /** Played or moved yet. Until then YouTube's says 0:00, wherever it's going to start. */
+    private begun = false;
     private readonly length: number;
     private readonly box = document.createElement('div');
     private readonly text = document.createElement('div');
@@ -49,10 +51,12 @@ export function fakePlayerApi() {
       this.button.textContent = this.since === undefined ? 'Play' : 'Pause';
       this.text.textContent = `${say(this.getCurrentTime())} / ${say(this.length)}`;
     }
-    getCurrentTime = () => Math.min(this.length, this.at + (this.since === undefined ? 0 : ((performance.now() - this.since) / 1000) * window.fakePlayer!.rate));
+    getCurrentTime = () => (this.begun ? this.spot() : 0);
+    private spot = () => Math.min(this.length, this.at + (this.since === undefined ? 0 : ((performance.now() - this.since) / 1000) * window.fakePlayer!.rate));
     getDuration = () => this.length;
     getVideoData = () => ({ title: lessonTitle(this.opts.videoId), author: 'Example Chess Coach' });
     seekTo(sec: number) {
+      this.begun = true;
       this.at = Math.max(0, Math.min(this.length, sec));
       if (this.since !== undefined) this.since = performance.now();
       this.draw();
@@ -62,15 +66,16 @@ export function fakePlayerApi() {
       this.playVideo();
     }
     playVideo() {
+      this.begun = true;
       if (this.since === undefined) this.since = performance.now();
       this.draw();
     }
     pauseVideo() {
-      this.at = this.getCurrentTime();
+      this.at = this.spot();
       this.since = undefined;
       this.button.textContent = 'Play';
     }
-    getPlayerState = () => (this.since === undefined ? 2 : 1);
+    getPlayerState = () => (!this.begun ? 5 : this.since === undefined ? 2 : 1);
     destroy() {
       clearInterval(this.timer);
       this.box.remove();
