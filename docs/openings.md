@@ -272,7 +272,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   a new line is going, the note on a move you're shown). A note training shows while a move is still being asked has its
   squares only: a blue move there would point at the answer.
   **While you write**, the same moves are marked in the box (underlined): point at one for the
-  position after it on the page's board, or tap it on a phone for a small one, until you type on (`src/components/NoteInput.tsx`; also in plans, the note menu's comment and a
+  position after it on the page's board, until you type on. On a phone a tap on one shows it there without opening the box or the keyboard (the
+  same tap again, or one anywhere else, takes it away); a tap on the other words is to write (`src/components/NoteInput.tsx`; also in plans, the note menu's comment and a
   model game's notes). The box grows with what's in it.
   **A square isn't a move**: in "the knight goes to h6 or e7" and "pressure on f7" the squares stay words, told
   apart from pawn moves ("White plays h4") by the words around them (`src/lib/squareOrMove.ts`, learned from free

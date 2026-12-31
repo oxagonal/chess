@@ -1,6 +1,7 @@
 /**
  * The box a note is written in, its moves marked as you type: the same moves that are links once you leave it
- * (lib/noteMoves). Point at one for the position after it on the page's board (or tap it, for a small board), or at a square to circle it there. An ordinary text box, so the keyboard, undo
+ * (lib/noteMoves). Point at one for the position after it on the page's board, or at a square to circle it there. On a touch
+ * screen a tap on a move shows it too, without opening the box or its keyboard; a tap anywhere else in it is to write. An ordinary text box, so the keyboard, undo
  * and the cursor are the browser's; the marks are on a copy of the text behind it, set in the same type and
  * wrapped at the same width. The box grows with what's in it.
  */
@@ -39,6 +40,10 @@ const follow = (box: HTMLTextAreaElement, words: HTMLElement) => {
   words.style.transform = box.scrollTop ? `translateY(${-box.scrollTop}px)` : '';
 };
 
+/** A finger's room around a marked move, and what still counts as a tap. */
+const NEAR = { x: 6, y: 11 };
+const TAP = { moved: 10, ms: 500 };
+
 export function NoteInput({
   value,
   ctx,
@@ -67,10 +72,10 @@ export function NoteInput({
     matchCopy(area.current, copy.current);
     follow(area.current, words.current);
   };
-  const [preview, setPreview] = useState<{ i: number; m: NoteMove; board?: Element; x: number; y: number }>();
+  const [preview, setPreview] = useState<{ i: number; m: NoteMove; board?: Element; x: number; y: number; pinned?: boolean }>();
   useBoardPeek(
     useMemo(
-      (): Peek | undefined => preview?.board && { board: preview.board, pos: preview.m.pos, lastMove: preview.m.uci, caption: preview.m.later ? laterWords(preview.m) : undefined, onClose: () => setPreview(undefined) },
+      (): Peek | undefined => preview?.board && { board: preview.board, pos: preview.m.pos, lastMove: preview.m.uci, caption: preview.m.later ? laterWords(preview.m) : undefined, pinned: preview.pinned, onClose: () => setPreview(undefined) },
       [preview],
     ),
   );
@@ -100,14 +105,36 @@ export function NoteInput({
   /** The move or square at this point of the screen: the marks are behind the box. */
   const markAt = (x: number, y: number) =>
     document.elementsFromPoint(x, y).find((e) => e instanceof HTMLElement && (e.dataset.move ?? e.dataset.square) !== undefined && copy.current?.contains(e)) as HTMLElement | undefined;
+  /** The marked move under a finger, or the nearest one with it in its room. */
+  const moveUnder = (x: number, y: number) => {
+    let best: { el: HTMLElement; off: number } | undefined;
+    for (const el of copy.current?.querySelectorAll<HTMLElement>('[data-move]') ?? [])
+      for (const r of el.getClientRects()) {
+        const dx = Math.max(r.left - x, 0, x - r.right);
+        const dy = Math.max(r.top - y, 0, y - r.bottom);
+        if (dx <= NEAR.x && dy <= NEAR.y && dx + dy < (best?.off ?? Infinity)) best = { el, off: dx + dy };
+      }
+    return best?.el;
+  };
+  const finger = useRef<{ x: number; y: number; at: number } | undefined>(undefined);
+  // A tap anywhere else takes a tapped move's position away (the page's board takes its own tap).
+  useEffect(() => {
+    if (!preview?.pinned) return;
+    const { board } = preview;
+    const away = (e: PointerEvent) => {
+      const at = e.target as Element;
+      if (at !== area.current && !board?.contains(at)) setPreview(undefined);
+    };
+    window.addEventListener('pointerdown', away, true);
+    return () => window.removeEventListener('pointerdown', away, true);
+  }, [preview?.pinned, preview?.board]);
   const show = (x: number, y: number, tap?: boolean) => {
     const el = markAt(x, y);
     point(el?.dataset.square, tap ? TAP_MS : undefined);
     const i = el?.dataset.move !== undefined ? Number(el.dataset.move) : -1;
     const m = segs[i]?.move;
     if (!el || !m) return setPreview(undefined);
-    // (Tapped, the small board: the keyboard is about to cover or move the page's.)
-    setPreview((p) => (p?.i === i && p.m === m ? p : { i, m, board: tap ? undefined : boardInView(), ...previewAt(el, m, area.current) }));
+    setPreview((p) => (p?.i === i && p.m === m ? p : { i, m, board: boardInView(), ...previewAt(el, m, area.current) }));
   };
 
   return (
@@ -152,6 +179,26 @@ export function NoteInput({
           point(undefined);
         }}
         onPointerDown={(e) => (touched.current = e.pointerType !== 'mouse')}
+        // A tap on a move in a box you aren't writing in: its position, and no keyboard (stopping the tap here keeps the
+        // cursor out). The same move again takes it away.
+        onTouchStart={(e) => {
+          const t = e.touches.length === 1 && document.activeElement !== e.currentTarget ? e.touches[0] : undefined;
+          finger.current = t && { x: t.clientX, y: t.clientY, at: performance.now() };
+          box.onTouchStart?.(e);
+        }}
+        onTouchEnd={(e) => {
+          box.onTouchEnd?.(e);
+          const from = finger.current;
+          const t = e.changedTouches[0];
+          finger.current = undefined;
+          if (!from || !e.cancelable || Math.hypot(t.clientX - from.x, t.clientY - from.y) > TAP.moved || performance.now() - from.at > TAP.ms) return;
+          const el = moveUnder(from.x, from.y);
+          const i = Number(el?.dataset.move ?? -1);
+          const m = segs[i]?.move;
+          if (!el || !m) return;
+          e.preventDefault();
+          setPreview(preview?.i === i && preview.m === m ? undefined : { i, m, pinned: true, board: boardInView(), ...previewAt(el, m, area.current) });
+        }}
         onPointerMove={(e) => e.pointerType === 'mouse' && !e.buttons && show(e.clientX, e.clientY)}
         onPointerLeave={(e) => {
           if (e.pointerType !== 'mouse') return;
@@ -180,7 +227,7 @@ export function NoteInput({
       {preview &&
         !preview.board &&
         createPortal(
-          <div className="engine-preview" style={{ left: preview.x, top: preview.y }}>
+          <div className={`engine-preview ${preview.pinned ? 'pinned' : ''}`} onClick={() => setPreview(undefined)} style={{ left: preview.x, top: preview.y }}>
             <NotePreview m={preview.m} orientation={orientation} />
           </div>,
           document.body,

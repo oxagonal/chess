@@ -262,6 +262,7 @@ function views(s) {
     { name: 'a review: they left your prep, which chapter?', end: ['leftPrep', 'tie'], tab: 'Review', click: ['.ps-tab .prep-move button', '.ps-tab .prep-go .primary'], expect: '.ps-tab .prep-chapters button' },
     { name: 'a review: a mate missed twice in the game', end: ['mateTwice'], tab: 'Review', click: 'button:text-is("Show it")', expect: '.whys-head .same-mistake button' },
     { name: 'a review: a mate missed twice in the game, the envelope opened', end: ['mateTwice', 'sealed'], tab: 'Review', click: '.sealed-card .next-step', expect: '.slips-box .same-mistake button' },
+    { name: 'a review opened from Today: its own title row', today: true, go: 'games/' + enc('lichess:fx-00002'), expect: '.phone-studio .review-frame' },
     { name: "a game that isn't here any more", go: 'games/' + enc('lichess:gone'), expect: '.empty a' },
     { name: 'Play it out: who plays the other side', go: 'playout?game=' + enc('lichess:fx-00002') + '&ply=28', expect: '.po-picks button.active' },
     { name: 'Play it out: a move played', play: 'd3a6', expect: '.ex-layout .po-moves, .endgame-phone .menu-trigger' },
@@ -340,6 +341,7 @@ async function showView(page, base, v, { wait = 900, then = 500 } = {}) {
   for (let again = !!v.end || v.go !== undefined; ; again = false) {
     try {
       if (v.end) await openEnd(page, base, v.end);
+      if (v.today) await page.evaluate(async (h) => (await import('/src/services/fromToday.ts')).noteFromToday('#/' + h), v.go);
       if (v.go !== undefined) {
         await page.evaluate((h) => (window.location.hash = '#/' + h), v.go);
         await page.waitForTimeout(v.wait ?? wait);

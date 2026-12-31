@@ -4348,6 +4348,15 @@ button.pp-open { align-self: flex-start; text-align: left; white-space: normal; 
 /* (A puzzle's screen between puzzles, and an endgame drill: the bar's gap to what's under it, as while solving.) */
 .pz-live > .frame-bar { margin-bottom: var(--sp-6); }
 .fb-extras .review-head-meta { white-space: nowrap; }
+@media (max-width: 700px) {
+  /* A review opened from Today: the bar is as low as a review's own title row, with no room kept for a track it never
+     has, so Stockfish's first line is right under it (it was 12px further down than in the same game from Games). */
+  .phone-studio .review-frame { gap: 0; }
+  .phone-studio .review-frame > .fb-row { height: 30px; }
+  .phone-studio .review-frame > .fb-track { display: none; }
+  /* (⋯ is right above Stockfish's switch and ⚙ here: their room goes down instead, beside the lines.) */
+  .phone-studio:has(> .ps-head > .review-frame) .engine-top-buttons > button::before { bottom: -29px; }
+}
 /* A computer: the bar above the board comes out of the board's height (the board still fits the window); the
    page's top margin gives some of it back. */
 @media (min-width: 701px) {
