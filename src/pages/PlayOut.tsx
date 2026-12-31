@@ -26,6 +26,7 @@ import { PHONE_QUERY, useActivityClock, useMediaQuery } from '../hooks';
 import { formatLine, keyOf, moveNumberPrefix, playTried, playUci, startPos, type Color } from '../lib/chess';
 import { MAIA_RATINGS, yourMaiaRating } from '../lib/maia';
 import { decided, fromTo, opponentPicks, pickHuman, standing, whereItSlipped, type Costly, type Opponent, type YourMove } from '../lib/playOut';
+import { judgeLine } from '../lib/judgeLine';
 import { formatEvalShort, type Score } from '../lib/review';
 import type { Third } from '../lib/types';
 import { backTarget, href, pageName, pageOf } from '../router';
@@ -346,6 +347,14 @@ function PlayOut({ source }: { source: Source }) {
         startPly={startPly}
         backLabel="Back"
         onClose={() => setAnalysis(false)}
+        judged={judgeLine(
+          line.map((p) => {
+            const j = judge.at(p.pos);
+            return j ? { ...j.eval, best: j.best } : undefined;
+          }),
+          line.slice(1).map((p) => p.uci!),
+          start.turn === 'white',
+        )}
       />
     );
 

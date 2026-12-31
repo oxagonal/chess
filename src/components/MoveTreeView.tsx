@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { glyphClass } from '../lib/annotations';
 import { moveNumberPrefix } from '../lib/chess';
 import type { MoveTree, TreeNode } from '../lib/moveTree';
 
@@ -15,6 +16,7 @@ export function MoveTreeView({
   wrong,
   from,
   plyOffset = 0,
+  mark,
 }: {
   tree: MoveTree;
   cursor: string;
@@ -25,6 +27,8 @@ export function MoveTreeView({
   from?: string;
   /** Plies before the tree's start (for move numbers: a tree from move 40, Black to move, is 79). */
   plyOffset?: number;
+  /** Stockfish's mark on a move (?!, ?, ??), after it and in its color, and what it says when pointed at. */
+  mark?: (id: string) => { glyph: string; title: string } | undefined;
 }) {
   const box = useRef<HTMLDivElement>(null);
   // Long groups of replies with the same answer show their first few until opened.
@@ -52,15 +56,31 @@ export function MoveTreeView({
     seen.observe(b);
     return () => seen.disconnect();
   }, [cursor, size]);
+  // A move you clicked keeps the keyboard's focus. Stepping on with the arrows takes it along: its outline would stay
+  // behind on the move you left.
+  useEffect(() => {
+    const at = document.activeElement;
+    if (!(at instanceof HTMLElement) || !at.matches('.mt-move:not(.current)') || !box.current?.contains(at)) return;
+    const el = box.current.querySelector<HTMLElement>('.mt-move.current');
+    if (el) el.focus({ preventScroll: true });
+    else at.blur();
+  }, [cursor]);
 
   const cls = (n: TreeNode) =>
     n.tags.includes('game') ? 'mt-game' : n.id === wrong ? 'mt-wrong' : n.tags.includes('solution') ? 'mt-solution' : n.tags.includes('extra') ? 'mt-extra' : n.tags.includes('mine') ? 'mt-mine' : 'mt-explore';
+  const button = (n: TreeNode) => {
+    const m = mark?.(n.id);
+    return (
+      <button className={`mt-move ${cls(n)} ${m ? glyphClass(m.glyph) : ''} ${n.id === cursor ? 'current' : ''}`} title={m?.title} onClick={() => onSelect(n.id)}>
+        {n.san}
+        {m?.glyph}
+      </button>
+    );
+  };
   const move = (n: TreeNode, numbered: boolean) => (
     <span key={n.id} className="mt-step">
       {(numbered || (n.ply + plyOffset) % 2 === 1) && <span className="mt-num">{moveNumberPrefix(n.ply + plyOffset - 1, numbered)}</span>}
-      <button className={`mt-move ${cls(n)} ${n.id === cursor ? 'current' : ''}`} onClick={() => onSelect(n.id)}>
-        {n.san}
-      </button>
+      {button(n)}
     </span>
   );
   const line = (fromId: string, numbered: boolean): ReactNode[] => {
@@ -110,9 +130,7 @@ export function MoveTreeView({
               {shown.map((a, i) => (
                 <span key={a.id} className="mt-step">
                   {i === 0 ? <span className="mt-num">{moveNumberPrefix(a.ply + plyOffset - 1, true)}</span> : <span className="mt-sep">·</span>}
-                  <button className={`mt-move ${cls(a)} ${a.id === cursor ? 'current' : ''}`} onClick={() => onSelect(a.id)}>
-                    {a.san}
-                  </button>
+                  {button(a)}
                 </span>
               ))}
               {short && (

@@ -170,6 +170,8 @@ their words if short) in the same commit as the change. A question they haven't 
   guesses and *It just looked natural*, none picked for them. Why the better move is better stays typed.
 - **Study's topics can take turns** ("can i have the openings endgames and positional switch in a rotation?"): one topic at a time,
   1, 2 or 4 weeks each, set once on Plan and never asked about again. Picking a focus by hand starts its turn.
+- **Moves that were played have Stockfish's ??, ? and ?! wherever they're listed after the game** ("also use engine annotations ?? ? etc",
+  on a play-out's analysis board): the same symbols and colors as in a review. Never while it's still being played.
 - **A tap on a marked move shows the move**, in a note you read and in a box you wrote in ("clicking Nh5 opens the text box instead of
   the preview"): the keyboard only comes for a tap on the other words.
 - **Nothing between a phone's title row and Stockfish's first line** ("seems like there's a gap between first row and stockfish"): no room

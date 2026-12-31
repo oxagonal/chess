@@ -46,8 +46,8 @@ import { PlanBox } from '../components/PlanBox';
 import { annotateProps } from '../components/NotePopover';
 import { AnnotationMenu, type AnnotationTarget } from '../components/AnnotationMenu';
 import { glyphClass, glyphName, moveGlyph, sanWithGlyphs } from '../lib/annotations';
-import { formatEvalShort, JUDGEMENT_GLYPH } from '../lib/review';
-import { judgeLine } from '../lib/judgeLine';
+import { JUDGEMENT_GLYPH } from '../lib/review';
+import { judgeLine, markTitle } from '../lib/judgeLine';
 import { useLineEvals } from '../services/lineEvals';
 import { beforePaint, MoveList, revealInBox, type SideLine } from '../components/MoveList';
 import { EnginePanel } from '../components/EnginePanel';
@@ -641,9 +641,7 @@ export function Builder({
     if (!j || (edge && (moveGlyph(edge) || edge.onPurpose))) return undefined;
     const from = display[i] && posFromFen(display[i].fromKey);
     const bestSan = j.before.best && from ? playUci(from, j.before.best)?.san : undefined;
-    const glyph = JUDGEMENT_GLYPH[j.judgement];
-    const label = j.judgement === 'inaccuracy' ? 'An inaccuracy' : j.judgement === 'mistake' ? 'A mistake' : 'A blunder';
-    return { glyph, title: `${label}, by Lichess's cloud analysis (${formatEvalShort(j.before)} → ${formatEvalShort(j.after)}${bestSan ? `; best was ${bestSan}` : ''})` };
+    return { glyph: JUDGEMENT_GLYPH[j.judgement], title: markTitle(j, "Lichess's cloud analysis", bestSan) };
   };
   const goTo = (plies: number) => {
     if (plies > line.length) setLine(display.slice(0, plies));

@@ -29,7 +29,9 @@ import { MoreMenu } from './ui';
 import type { StudioPanelDef } from './Studio';
 import { Studio } from './LateStudio';
 import { MoveTree, type NodeTag } from '../lib/moveTree';
-import type { Color } from '../lib/chess';
+import { playUci, type Color } from '../lib/chess';
+import { markTitle, type MoveJudgement } from '../lib/judgeLine';
+import { JUDGEMENT_GLYPH } from '../lib/review';
 import { typingIn } from '../lib/typing';
 import { holds, outcomeOf } from '../lib/endgame';
 import { probe } from '../services/tablebase';
@@ -55,6 +57,7 @@ export function EndgameAnalysis({
   onClose,
   tryFrom,
   review,
+  judged,
 }: {
   /** The drill's name. */
   title: string;
@@ -84,6 +87,8 @@ export function EndgameAnalysis({
    * try. `finish`: said at its last mistake, when there's somewhere to go on to.
    */
   review?: { drillId: string; tryId?: string; open?: boolean; front?: boolean; finish?: (close: () => void) => ReactNode };
+  /** Stockfish's verdict on each of `moves` (?!, ?, ??), as in a game's review; they may come in while the board is open. */
+  judged?: readonly (MoveJudgement | undefined)[];
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
   // The buttons around the board (Settings → Board): the strip under an iPad's board in the compact layout.
@@ -94,13 +99,15 @@ export function EndgameAnalysis({
   // Built once: the tree is changed in place as you play (the version redraws).
   const seeded = useMemo(() => {
     const tree = new MoveTree(start);
+    const at = new Map<string, number>();
     let id = tree.root;
     for (const m of moves) {
       const next = tree.add(id, m.uci, m.tag);
       if (!next) break;
+      at.set(next, at.size);
       id = next;
     }
-    return { tree, last: id };
+    return { tree, last: id, at };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const { tree } = seeded;
@@ -167,6 +174,13 @@ export function EndgameAnalysis({
   });
 
   const wrong = shownSlip?.id ?? slipped?.id;
+  const markOf = (id: string) => {
+    const i = seeded.at.get(id);
+    const j = i !== undefined ? judged?.[i] : undefined;
+    if (!j) return undefined;
+    const before = tree.get(tree.get(id).parent!).pos;
+    return { glyph: JUDGEMENT_GLYPH[j.judgement], title: markTitle(j, 'Stockfish', j.before.best && playUci(before, j.before.best)?.san) };
+  };
   const ply = startPly + node.ply;
 
   // Try from here: on your move, once the tablebase says the goal still holds (its answer is shared
@@ -236,7 +250,7 @@ export function EndgameAnalysis({
       </div>
       <div className="moves-body">
         {tree.children(tree.root).length ? (
-          <MoveTreeView tree={tree} cursor={cursor} onSelect={setCursor} wrong={wrong} plyOffset={startPly} />
+          <MoveTreeView tree={tree} cursor={cursor} onSelect={setCursor} wrong={wrong} plyOffset={startPly} mark={markOf} />
         ) : (
           <div className="muted small">Play a move on the board, or tap one in the Tablebase list.</div>
         )}
@@ -379,7 +393,8 @@ export function EndgameAnalysis({
     <div className="builder studio endgame-studio">
       {head}
       <div className="studio-wrap">
-        <Studio storageKey="endgame-studio-v2" panels={panels} defaultLayout={(api, narrow) => defaultLayout(api, narrow, !!reviewPanel)} resetSignal={layoutVersion} front={review?.front ? 'review' : undefined} />
+        {/* (Without tries: a layout of its own, first the drills' one without their tab.) */}
+        <Studio {...(reviewPanel ? { storageKey: 'endgame-studio-v2' } : { storageKey: 'endgame-studio-plain', startFrom: 'endgame-studio-v2' })} panels={panels} defaultLayout={(api, narrow) => defaultLayout(api, narrow, !!reviewPanel)} resetSignal={layoutVersion} front={review?.front ? 'review' : undefined} />
       </div>
     </div>
   );

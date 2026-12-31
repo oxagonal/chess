@@ -390,7 +390,9 @@ Downloading your games, and reviewing them.
     already over 4.5, 3 pawns more than that). *Play on* goes on from there.
   - **At the end** the board shows where it slipped: the move that cost you the most (10 points of win chance or more), yours in
     red and Stockfish's in green, with the evaluation before and after it (+1.4 → +0.2). *Again from move 23* starts
-    there; your other mistakes are a tap away; *From the start*, and *Go over it* for all of it on the analysis board.
+    there; your other mistakes are a tap away; *From the start*, and *Go over it* for all of it on the analysis board,
+    where both sides' moves have Stockfish's ??, ? and ?!, as in a game's review (point at one for the numbers and the best
+    move). Moves you try there have none.
     Nothing is saved but the time.
   - **How well Maia plays a whole game** (played on from 78 Lichess games of June 2024 between players rated 2000–2250):
     it gave away 4.2 points of win chance a move in middlegames and 3.0 in endings, where the people in those games

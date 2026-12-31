@@ -248,6 +248,8 @@ function PaneTab(props: IDockviewPanelHeaderProps<{ type?: string }>) {
 interface StudioProps {
   /** Where the layout is saved (per device; the narrow layout under this plus ":narrow"). */
   storageKey: string;
+  /** Nothing saved there yet: the layout saved here is the start, without the panels this page doesn't have. */
+  startFrom?: string;
   panels: StudioPanelDef[];
   /** Builds the starting layout (also used by Reset); `narrow`: for a narrow window. */
   defaultLayout: (api: DockviewApi, narrow: boolean) => void;
@@ -259,10 +261,10 @@ interface StudioProps {
 
 export function Studio(props: StudioProps) {
   const narrow = useMediaQuery(NARROW_STUDIO_QUERY);
-  return <StudioDock key={narrow ? 'narrow' : 'wide'} {...props} narrow={narrow} storageKey={narrow ? `${props.storageKey}:narrow` : props.storageKey} />;
+  return <StudioDock key={narrow ? 'narrow' : 'wide'} {...props} narrow={narrow} storageKey={narrow ? `${props.storageKey}:narrow` : props.storageKey} startFrom={props.startFrom && narrow ? `${props.startFrom}:narrow` : props.startFrom} />;
 }
 
-function StudioDock({ storageKey, panels, defaultLayout, resetSignal = 0, narrow, front }: StudioProps & { narrow: boolean }) {
+function StudioDock({ storageKey, startFrom, panels, defaultLayout, resetSignal = 0, narrow, front }: StudioProps & { narrow: boolean }) {
   const apiRef = useRef<DockviewApi | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Saving waits a moment after the last change and then looks at the workspace as it is: when the
@@ -363,9 +365,11 @@ function StudioDock({ storageKey, panels, defaultLayout, resetSignal = 0, narrow
           apiRef.current = api;
           let restored = false;
           try {
-            const saved = localStorage.getItem(storageKey);
+            const own = localStorage.getItem(storageKey);
+            const saved = own ?? (startFrom ? localStorage.getItem(startFrom) : null);
             if (saved) {
               api.fromJSON(JSON.parse(saved));
+              if (!own) for (const p of [...api.panels]) if (!defs.has(p.id.replace(/-\d+$/, ''))) api.removePanel(p);
               // (A panel of a kind that no longer exists just says so; you can close it.)
               restored = api.panels.length > 0;
             }
