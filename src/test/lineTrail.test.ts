@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { rgb, sideArrow, sideArrows, trailFade, trailStep, type TrailSide } from '../lib/lineTrail';
+import { rgb, sideArrow, sideArrows, trailFade, trailStep, VERDICT, type TrailSide } from '../lib/lineTrail';
 
 /** WCAG contrast of white text on a #rrggbb background. */
 function contrastWithWhite(hex: string): number {
@@ -37,6 +38,15 @@ describe("a written line's arrows as a color trail", () => {
     const contrast = (i: number, side: TrailSide) => contrastWithWhite(trailStep(i, 8, side).arrow.color);
     for (let i = 0; i < 8; i++) expect(Math.abs(contrast(i, 'mine') - contrast(i, 'theirs'))).toBeLessThan(0.35);
     expect(Math.abs(contrastWithWhite(sideArrow(true).color) - contrastWithWhite(sideArrow(false).color))).toBeLessThan(0.35);
+  });
+
+  it('the best move and the mistake are seen in the app’s own green and red, on a light square', () => {
+    const css = readFileSync('src/styles.css', 'utf8');
+    const token = (name: string) => new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(css)![1];
+    const light = [240, 217, 181]; // (chessground's brown board)
+    const seen = (color: string) => rgb(color).map((x, i) => x * 0.54 + light[i] * 0.46);
+    for (const [color, name] of [[VERDICT.good, 'good'], [VERDICT.bad, 'bad']])
+      seen(color).forEach((x, i) => expect(Math.abs(x - rgb(token(name))[i])).toBeLessThan(2));
   });
 
   it('several moves at once weigh by how often each is played, the wide ones underneath', () => {

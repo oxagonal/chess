@@ -22,6 +22,8 @@ change for it to come up again. Newest first in each part.
 - **A squircle logo**: "barely noticeable and not needed". **Shadows on switches**: taken out the same day.
 - **All arrows blue, deep amber squares, a gap cut around crossing arrows, rounded arrow corners, wider arrows**: turned down
   one by one before the arrows there are now.
+- **Arrows and last-move squares drawn as fine dots** (a grainy fade, three versions): asked for, mocked up, "i don't like the grain".
+- **Another piece set** to look less like Lichess: cburnett is "kind of a classic".
 - **Highlighting the whole square under the pointer**: a circle, as on Lichess.
 
 ## Flow

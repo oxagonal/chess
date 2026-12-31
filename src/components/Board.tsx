@@ -8,7 +8,7 @@ import { liveQuery } from 'dexie';
 import { fenOf, isPromotion, legalDests, playUci, uciSquares, type Color } from '../lib/chess';
 import { DEFAULT_SETTINGS, getSettings } from '../db/settings';
 import { arrowSvg, squaresAway, type ArrowLook } from '../lib/arrowShape';
-import { sideArrow } from '../lib/lineTrail';
+import { sideArrow, VERDICT } from '../lib/lineTrail';
 import { addBoard, closePeek, onPeek, peekOn } from '../lib/boardPeek';
 import { kindOfSan, soundBetween, soundKey } from '../lib/moveSound';
 import { onPointedSquare, pointedSquare } from '../lib/pointedSquare';
@@ -177,7 +177,7 @@ export function Board(props: BoardProps) {
         },
       },
       draggable: { showGhost: true },
-      drawable: { enabled: true, visible: true, brushes: { [DRAWN_BRUSH]: drawnBrush } as Partial<DrawBrushes> as DrawBrushes },
+      drawable: { enabled: true, visible: true, brushes: { ...verdictBrushes, [DRAWN_BRUSH]: drawnBrush } as unknown as DrawBrushes },
       // (---cg-width: the squares' own width, a few pixels short of the box's: chessground rounds it to whole squares.)
       addDimensionsCssVarsTo: wrap.current!,
     });
@@ -412,6 +412,9 @@ export function Board(props: BoardProps) {
     </div>
   );
 }
+
+/** Chessground's green and red are Lichess's: the board's are the app's own (it keeps the rest of each brush). */
+const verdictBrushes = { green: { color: VERDICT.good }, paleGreen: { color: VERDICT.good }, red: { color: VERDICT.bad } };
 
 /** One of chessground's brushes as an arrow's own look (as see-through as the others: lineTrail.ts). */
 function brushLook(brushes: DrawBrushes, name: string): ArrowPaint {
