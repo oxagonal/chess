@@ -87,6 +87,8 @@ their words if short) in the same commit as the change. A question they haven't 
   Green and red on a board are verdicts only (best move, right, wrong).
   They're the app's green and red, not Lichess's ("the green and red can be tabiya's green and red though"): `VERDICT`, picked so
   that half see-through over a light square they come out as `--good` and `--bad`. The exact tokens go pale and olive there.
+- **Two blues on a board, and they have to look different**: their moves (`sideArrow(false)`) and another move worth showing, such as
+  the game's in Positional (`OTHER_MOVE`, deeper). A sky blue was tried and sat too close to theirs.
 - **The pieces stay cburnett**: "kind of a classic … no need to change something familiar". Don't propose other sets.
 - **Several saved moves: each arrow's weight is how often it's played** (`sideArrows`; picked over all alike and over one
   bold move), the wide ones underneath. A puzzle's written line is one thickness, its older moves darker and a little fainter

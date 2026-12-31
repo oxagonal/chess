@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { rgb, sideArrow, sideArrows, trailFade, trailStep, VERDICT, type TrailSide } from '../lib/lineTrail';
+import { OTHER_MOVE, rgb, sideArrow, sideArrows, trailFade, trailStep, VERDICT, type TrailSide } from '../lib/lineTrail';
 
 /** WCAG contrast of white text on a #rrggbb background. */
 function contrastWithWhite(hex: string): number {
@@ -47,6 +47,20 @@ describe("a written line's arrows as a color trail", () => {
     const seen = (color: string) => rgb(color).map((x, i) => x * 0.54 + light[i] * 0.46);
     for (const [color, name] of [[VERDICT.good, 'good'], [VERDICT.bad, 'bad']])
       seen(color).forEach((x, i) => expect(Math.abs(x - rgb(token(name))[i])).toBeLessThan(2));
+  });
+
+  it('the blue of another move stands apart from the blue of their moves, on both woods', () => {
+    const lab = (c: number[]) => {
+      const [r, g, b] = c.map((x) => (x / 255 <= 0.04045 ? x / 255 / 12.92 : ((x / 255 + 0.055) / 1.055) ** 2.4));
+      const [l, m, s] = [0.4122 * r + 0.5363 * g + 0.0514 * b, 0.2119 * r + 0.6807 * g + 0.1074 * b, 0.0883 * r + 0.2817 * g + 0.63 * b].map(Math.cbrt);
+      return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s];
+    };
+    for (const wood of [[240, 217, 181], [191, 174, 144]]) {
+      const over = (color: string, alpha: number) => lab(rgb(color).map((x, i) => x * alpha + wood[i] * (1 - alpha)));
+      const apart = (a: number[], b: number[]) => Math.hypot(...a.map((x, i) => x - b[i]));
+      expect(apart(over(OTHER_MOVE, 0.54), over(sideArrow(false).color, 0.54))).toBeGreaterThan(0.1);
+      expect(apart(over(OTHER_MOVE, 0.54), over('#88bcf3', 0.76))).toBeGreaterThan(0.15); // (--board-theirs-to)
+    }
   });
 
   it('several moves at once weigh by how often each is played, the wide ones underneath', () => {

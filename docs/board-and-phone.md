@@ -92,7 +92,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   moves each arrow's weight is how often it's played: thick for the commonest, thin for the rarest (their moves by the
   explorer's games, asked for one position at a time below your goal, yours by the shares you've set; alike when
   that isn't known), the wide ones underneath. In lists, your move's name is amber and theirs light blue. Green and red on a board stay verdicts: the best move, the right answer, a mistake. They're
-  the app's own green and red (`VERDICT`, src/lib/lineTrail.ts), not the ones that come with chessground.
+  the app's own green and red (`VERDICT`, src/lib/lineTrail.ts), not the ones that come with chessground. A move that's neither
+  (the game's beside Stockfish's best, another idea as good) is a deeper blue than their moves (`OTHER_MOVE`).
 - **Arrows the app draws** have Lichess's shape (sharp, with square barbs) and a short fade where they start: clear in the
   middle of the piece, so it stays easy to see, and in full by the edge of its square. They're about half see-through, so
   where two lie on each other (e6 and e5, Be3 and Bf4) both shapes show.

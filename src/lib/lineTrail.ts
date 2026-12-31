@@ -44,6 +44,11 @@ export const sideArrow = (mine: boolean): TrailStep['arrow'] => ({ color: SIDE[m
  */
 export const VERDICT = { good: '#0a9e0e', bad: '#e50619' };
 /**
+ * A move that's neither a verdict nor a side's: the game's move beside Stockfish's, another idea as good. A deeper blue than
+ * their moves', far enough from their arrows and last-move squares to tell apart on both woods (OKLab), and not gray.
+ */
+export const OTHER_MOVE = '#0047cc';
+/**
  * What you draw on a board yourself (components/drawnShapes): purple, the study purple's hue (--third-study) a step
  * deeper, as at one lightness purple and the blue are the same color to some colorblind readers.
  */
