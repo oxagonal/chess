@@ -3,7 +3,8 @@
  *
  *  1. Lichess cloud eval — instant, deep analysis of common positions (several best lines).
  *  2. Stockfish 19 (lite NNUE, single-threaded WASM) running in a Web Worker — offline too, deepening
- *     until the depth set in Settings.
+ *     until the depth set in Settings. On a computer with the helper connected (services/engineHere), full
+ *     Stockfish there does the searching instead, and this one takes over whenever the helper isn't there.
  *
  * Scores are reported from White's point of view, like every chess site.
  */
@@ -13,6 +14,7 @@ import { parseFen } from 'chessops/fen';
 import { legalMoves, playUci, posFromFen } from '../lib/chess';
 import { LineSet } from '../lib/engineLines';
 import { depthOf, fromKept, KEEP_FROM_DEPTH, meetsDepth, pickKept, toKept, type KeptSet } from '../lib/keptLines';
+import { askHelper, helperKnown, helperReady } from './engineHere';
 import { keepLines, keptFor, keptNow, whileSearching } from './keptLines';
 
 export interface MoveEval {
@@ -141,7 +143,17 @@ interface Job {
 class Stockfish {
   private worker?: Worker;
   private ready?: Promise<void>;
-  private current?: Job & { said: LineSet<EngineLine>; whiteToMove: boolean; stopped?: boolean };
+  /** It has loaded. */
+  private running = false;
+  private current?: Job & {
+    said: LineSet<EngineLine>;
+    whiteToMove: boolean;
+    stopped?: boolean;
+    /** Searching with the helper on this computer: this stops it there. */
+    there?: AbortController;
+    /** What the helper had found when it was lost: it stands until the browser's search is past it. */
+    had?: { lines: EngineLine[]; depth: number };
+  };
   /** Waiting to run: one-off searches (kept, in order), then at most one of the box's. */
   private waiting: Job[] = [];
   private idleTimer?: ReturnType<typeof setTimeout>;
@@ -163,6 +175,7 @@ class Stockfish {
         if (line === 'uciok') w.postMessage('isready');
         else if (line === 'readyok') {
           w.onmessage = (m: MessageEvent<string>) => this.onLine(String(m.data));
+          this.running = true;
           resolve();
         }
       };
@@ -175,40 +188,95 @@ class Stockfish {
   private gone(w: Worker) {
     if (this.worker !== w) return;
     w.terminate();
-    const unanswered = [...(this.current ? [this.current] : []), ...this.waiting];
+    // (What the helper is searching goes on.)
+    const mine = this.current?.there ? undefined : this.current;
+    const unanswered = [...(mine ? [mine] : []), ...this.waiting];
     this.worker = undefined;
     this.ready = undefined;
+    this.running = false;
     this.lastFen = undefined;
-    this.current = undefined;
+    if (mine) this.current = undefined;
     this.waiting = [];
-    for (const job of unanswered) job.resolve([]);
+    for (const job of unanswered) job.resolve(job === mine ? (mine.had?.lines ?? []) : []);
   }
 
   private onLine(line: string) {
     const job = this.current;
-    if (!job) return;
+    if (!job || job.there) return;
     if (line.startsWith('info ') && line.includes(' pv ')) {
       const depth = Number(/ depth (\d+)/.exec(line)?.[1] ?? 0);
       const score = / score (cp|mate) (-?\d+)/.exec(line);
       const slot = Number(/ multipv (\d+)/.exec(line)?.[1] ?? 1);
       const pv = / pv (.+)$/.exec(line)?.[1]?.trim().split(/\s+/);
       if (!score || !pv?.length || depth < 1) return;
-      const v = Number(score[2]) * (job.whiteToMove ? 1 : -1); // engine reports side-to-move POV
-      const ev: MoveEval = score[1] === 'cp' ? { cp: v, depth, source: 'local' } : { mate: v, depth, source: 'local' };
-      // (Told to stop, Stockfish says its lines once more, a depth further than it got.)
-      if (job.said.hear(slot, / (lower|upper)bound/.test(line) ? undefined : { eval: ev, moves: pv })) job.onUpdate(job.said.lines, depth, !job.stopped);
+      this.hear(job, slot, depth, score[1] as 'cp' | 'mate', Number(score[2]), pv, / (lower|upper)bound/.test(line));
     } else if (line.startsWith('bestmove')) {
-      this.current = undefined;
       const best = /^bestmove (\S+)/.exec(line)?.[1];
-      job.resolve(job.said.lines, best && best !== '(none)' ? best : undefined);
-      const next = this.waiting.shift();
-      if (next) this.run(next);
+      this.finish(best && best !== '(none)' ? best : undefined);
     }
   }
 
-  private run(job: Job) {
+  private hear(job: NonNullable<typeof this.current>, slot: number, depth: number, kind: 'cp' | 'mate', score: number, moves: string[], bound: boolean) {
+    const v = score * (job.whiteToMove ? 1 : -1); // engine reports side-to-move POV
+    const ev: MoveEval = kind === 'cp' ? { cp: v, depth, source: 'local' } : { mate: v, depth, source: 'local' };
+    // (Told to stop, Stockfish says its lines once more, a depth further than it got.)
+    if (!job.said.hear(slot, bound ? undefined : { eval: ev, moves })) return;
+    if (job.had && (depth <= job.had.depth || job.said.lines.length < job.had.lines.length)) return;
+    job.had = undefined;
+    job.onUpdate(job.said.lines, depth, !job.stopped);
+  }
+
+  /** The search is over: its answer, and on to the next. */
+  private finish(best?: string) {
+    const job = this.current!;
+    this.current = undefined;
+    job.resolve(job.had?.lines ?? job.said.lines, best);
+    const next = this.waiting.shift();
+    if (next) this.run(next);
+  }
+
+  /** The next search: with the helper on this computer when it's there, else with the browser's Stockfish. Never both. */
+  private run(job: Job, had?: { lines: EngineLine[]; depth: number }) {
+    this.current = { ...job, said: new LineSet(), whiteToMove: job.fen.split(' ')[1] !== 'b', there: undefined, had };
+    const mine = this.current;
+    if (!had && helperReady()) return void this.runThere(mine);
+    if (this.running) return this.runHere(job);
+    // (Not loaded yet: until now the helper did the searching.)
+    this.start().then(
+      () => {
+        if (this.current !== mine) return;
+        if (mine.stopped) this.finish();
+        else this.runHere(job);
+      },
+      () => {
+        if (this.current === mine) this.finish();
+      },
+    );
+  }
+
+  /** A search by the helper. Lost before it's done, the browser's Stockfish does it over. */
+  private async runThere(job: NonNullable<typeof this.current>) {
+    const ctrl = (job.there = new AbortController());
+    const { fen, depth, multiPv, movetime, searchMoves, keep } = job;
+    let deepest = 0;
+    let best: string | null;
+    try {
+      const ask = { fen, depth: Math.min(depth, 99), lines: Math.max(1, multiPv), ...(movetime ? { ms: movetime } : {}), ...(searchMoves?.length ? { moves: searchMoves } : {}), ...(keep ? { first: true } : {}) };
+      best = await askHelper(ask, (l) => {
+        if (this.current !== job || job.stopped) return;
+        this.hear(job, l.line, l.depth, l.mate === undefined ? 'cp' : 'mate', l.mate ?? l.cp ?? 0, l.moves, !!l.bound);
+        deepest = job.said.lines[0]?.eval.depth ?? 0;
+      }, ctrl.signal);
+    } catch {
+      if (this.current !== job) return; // (stopped: answered already)
+      const lines = job.said.lines;
+      return this.run(job, lines.length ? { lines, depth: deepest } : { lines: [], depth: 0 });
+    }
+    if (this.current === job) this.finish(best ?? undefined);
+  }
+
+  private runHere(job: Job) {
     const w = this.worker!;
-    this.current = { ...job, said: new LineSet(), whiteToMove: job.fen.split(' ')[1] !== 'b' };
     // A new position starts Stockfish afresh; the same one again (a search ahead, then the question about your
     // move there) keeps what it found, so the second search starts most of the way there.
     if (job.fen !== this.lastFen) w.postMessage('ucinewgame');
@@ -223,7 +291,8 @@ class Stockfish {
   }
 
   async analyse(job: Job) {
-    await this.start();
+    await helperKnown();
+    if (!helperReady()) await this.start();
     if (!this.current) return this.run(job);
     // The box's search: replaces the box's search that was waiting (a newer position wins).
     if (!job.keep) {
@@ -238,8 +307,14 @@ class Stockfish {
   }
 
   private stopCurrent() {
-    if (this.current) this.current.stopped = true;
-    this.worker?.postMessage('stop');
+    const job = this.current;
+    if (!job) return;
+    job.stopped = true;
+    if (job.there) {
+      // (Closing the connection stops it there. What it had found is its answer, at once.)
+      job.there.abort();
+      this.finish();
+    } else if (this.running) this.worker?.postMessage('stop');
   }
 
   /** Let the worker go (and its memory) once it has had nothing to do for `ms`; it starts again when asked. */
@@ -250,6 +325,7 @@ class Stockfish {
       this.worker.terminate();
       this.worker = undefined;
       this.ready = undefined;
+      this.running = false;
       this.lastFen = undefined;
     }, ms);
   }

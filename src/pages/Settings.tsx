@@ -27,6 +27,7 @@ import { useSyncStatus } from '../services/cloudSync';
 import { AnswerTimerInput } from '../components/AnswerTimerInput';
 import { AppBadgeSetting } from '../components/AppBadgeSetting';
 import { MemoryFitSetting } from '../components/MemoryFitSetting';
+import { EngineHereSetting } from '../components/EngineHereSetting';
 import { VideoListSettings } from '../components/VideoListSettings';
 import { UsagePanel } from '../components/UsagePanel';
 import { PageHeader } from '../components/ui';
@@ -433,6 +434,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
               Common positions show Lichess's cloud evaluations instantly; Stockfish 19 then runs in your browser (offline too) to evaluate every
               move you see. Higher depth is more accurate but slower, especially on a phone.
             </p>
+            <EngineHereSetting />
           </div>
         </>
       )}

@@ -367,6 +367,20 @@ of the training data or in backups) and brings them up to date when the Videos p
 A pack's head also says which pawn structures and kinds of endgame are on the board for 20 seconds or more in each video
 (`kindsOf`), for *The same pawns*. A list made before that is read from the program once more, whole.
 
+### Stockfish on this computer
+
+`src/services/engine.ts` picks for each search: the helper at `http://127.0.0.1:47616` when this browser is connected to it (`src/services/engineHere.ts`) and it answers,
+else the worker with the browser's Stockfish. Never both for one question.
+
+- `GET /v1/engine` says it's there. `POST /v1/search` takes a position, depth, number of lines, time and moves (never Stockfish's own commands) and answers with a
+  line of JSON per line found, `{"best"}` last. Closing the connection stops the search. It runs one search at a time for all of the app's four engines, a
+  question that something waits on (`keep`) before the Stockfish box.
+- An answer that ends without `{"best"}`, 8 seconds of silence, or a refusal: the browser's Stockfish does the search over, and what was shown stays until it's deeper.
+- A helper that's gone is looked for again when there's something to search, at most every 30 seconds, and nothing waits for that. A page's first search waits up
+  to a quarter of a second to hear whether it's there.
+- Being connected is kept in this browser's `localStorage`: it's about this computer, so it isn't synced.
+- The stand-ins (`?fake`) answer for everything on 127.0.0.1, so with them on the helper is never there.
+
 ### Lessons
 
 `src/pages/Watch.tsx` plays a series in YouTube's embedded player (`src/services/ytPlayer.ts`, the IFrame Player API: no

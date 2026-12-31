@@ -152,6 +152,10 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   more lines asked for than were kept, the kept ones fill in until the search has them all at depth 12. Lichess's
   lines are kept too: the deepest wins. Kept on each device for the last 5,000 positions, from depth 12 on
   (`src/services/keptLines.ts`). Judging your moves never uses them.
+- **Stockfish on this computer**: with the helper program running and *Connect* pressed once (Settings → Board → Engine, computers only), every search
+  uses full Stockfish there instead of the browser's small one, one at a time and at most a minute each, so the computer stays cool. Without the helper, or
+  if it's lost halfway, the browser's Stockfish does it by itself. Phones and other computers aren't affected
+  (`src/services/engineHere.ts`; [architecture](architecture.md)).
 - **On a phone the box is one line while its lines are hidden** (a review's questions, a puzzle you're solving): it says why
   (*Hidden while you work it out ›*, and in a review a tap goes to what's asked), and the board and everything under it move up by the
   rows that aren't drawn: with 5 lines and Maia's row, 100 px. The board keeps its size (`closedBy`, PhoneStudio): it
