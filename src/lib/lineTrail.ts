@@ -39,10 +39,13 @@ const SIDE: Record<TrailSide, string> = { mine: '#c77815', theirs: '#3a8df5' };
 export const sideArrow = (mine: boolean): TrailStep['arrow'] => ({ color: SIDE[mine ? 'mine' : 'theirs'], opacity: OPACITY[1], lineWidth: 10 });
 /**
  * The verdicts, Stockfish's best (or the right) move and the mistake: the app's own green and red (--good, --bad) as *seen*.
- * About half see-through over a tan square the exact ones go pale and olive, so these are the colors that come out as them
- * on a light square.
+ * About half see-through over a tan square the exact ones go pale and olive, so the green is the color that comes out as its
+ * own on a light square. The app's red is a light one, made for near-black: on cream a light red is what people call pink, so
+ * the board's has the same hue, deeper, and less of the square shows through it.
  */
-export const VERDICT = { good: '#0a9e0e', bad: '#e50619' };
+export const VERDICT = { good: '#0a9e0e', bad: '#d00d14' };
+/** How much of a verdict's arrow shows (0–1). */
+export const VERDICT_OPACITY = { good: OPACITY[1], bad: 0.68 };
 /**
  * A move that's neither a verdict nor a side's: the game's move beside Stockfish's, another idea as good. A deeper blue than
  * their moves', far enough from their arrows and last-move squares to tell apart on both woods (OKLab), and not gray.

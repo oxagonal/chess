@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { OTHER_MOVE, rgb, sideArrow, sideArrows, trailFade, trailStep, VERDICT, type TrailSide } from '../lib/lineTrail';
+import { OTHER_MOVE, rgb, sideArrow, sideArrows, trailFade, trailStep, VERDICT, VERDICT_OPACITY, type TrailSide } from '../lib/lineTrail';
+import { toOklch } from '../../scripts/color.mjs';
 
 /** WCAG contrast of white text on a #rrggbb background. */
 function contrastWithWhite(hex: string): number {
@@ -40,13 +41,17 @@ describe("a written line's arrows as a color trail", () => {
     expect(Math.abs(contrastWithWhite(sideArrow(true).color) - contrastWithWhite(sideArrow(false).color))).toBeLessThan(0.35);
   });
 
-  it('the best move and the mistake are seen in the app’s own green and red, on a light square', () => {
+  it('the best move is seen in the app’s own green on a light square, the mistake in its red a step deeper', () => {
     const css = readFileSync('src/styles.css', 'utf8');
     const token = (name: string) => new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(css)![1];
     const light = [240, 217, 181]; // (chessground's brown board)
-    const seen = (color: string) => rgb(color).map((x, i) => x * 0.54 + light[i] * 0.46);
-    for (const [color, name] of [[VERDICT.good, 'good'], [VERDICT.bad, 'bad']])
-      seen(color).forEach((x, i) => expect(Math.abs(x - rgb(token(name))[i])).toBeLessThan(2));
+    const seen = (which: 'good' | 'bad') => rgb(VERDICT[which]).map((x, i) => x * VERDICT_OPACITY[which] + light[i] * (1 - VERDICT_OPACITY[which]));
+    seen('good').forEach((x, i) => expect(Math.abs(x - rgb(token('good'))[i])).toBeLessThan(2));
+    // (As light as the token it looked pink there: the same hue, darker and no paler.)
+    const [bad, own] = [seen('bad'), rgb(token('bad'))].map((c) => toOklch(`#${c.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('')}`));
+    expect(Math.abs(bad.h - own.h)).toBeLessThan(3);
+    expect(own.l - bad.l).toBeGreaterThan(0.05);
+    expect(bad.c).toBeGreaterThan(own.c);
   });
 
   it('the blue of another move stands apart from the blue of their moves, on both woods', () => {

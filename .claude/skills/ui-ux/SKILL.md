@@ -86,7 +86,9 @@ their words if short) in the same commit as the change. A question they haven't 
   colors already in the site"): arrows from `sideArrow`/`trailStep` in src/lib/lineTrail.ts, names `--mine`/`--theirs`.
   Green and red on a board are verdicts only (best move, right, wrong).
   They're the app's green and red, not Lichess's ("the green and red can be tabiya's green and red though"): `VERDICT`, picked so
-  that half see-through over a light square they come out as `--good` and `--bad`. The exact tokens go pale and olive there.
+  that half see-through over a light square the green comes out as `--good`. The exact tokens go pale and olive there. The red is
+  `--bad`'s hue but deeper and less see-through ("the red arrow kind of looks pinkish", then "A looks good"): a light red is
+  pink on cream, though it's red on near-black.
 - **Two blues on a board, and they have to look different**: their moves (`sideArrow(false)`) and another move worth showing, such as
   the game's in Positional (`OTHER_MOVE`, deeper). A sky blue was tried and sat too close to theirs.
 - **The pieces stay cburnett**: "kind of a classic … no need to change something familiar". Don't propose other sets.

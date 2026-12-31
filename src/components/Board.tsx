@@ -8,7 +8,7 @@ import { liveQuery } from 'dexie';
 import { fenOf, isPromotion, legalDests, playUci, uciSquares, type Color } from '../lib/chess';
 import { DEFAULT_SETTINGS, getSettings } from '../db/settings';
 import { arrowSvg, squaresAway, type ArrowLook } from '../lib/arrowShape';
-import { OTHER_MOVE, sideArrow, VERDICT } from '../lib/lineTrail';
+import { OTHER_MOVE, sideArrow, VERDICT, VERDICT_OPACITY } from '../lib/lineTrail';
 import { addBoard, closePeek, onPeek, peekOn } from '../lib/boardPeek';
 import { kindOfSan, soundBetween, soundKey } from '../lib/moveSound';
 import { onPointedSquare, pointedSquare } from '../lib/pointedSquare';
@@ -416,10 +416,10 @@ export function Board(props: BoardProps) {
 /** Chessground's green, red and blue are Lichess's: the board's are the app's own (it keeps the rest of each brush). */
 const ownBrushes = { green: { color: VERDICT.good }, paleGreen: { color: VERDICT.good }, red: { color: VERDICT.bad }, blue: { color: OTHER_MOVE }, paleBlue: { color: OTHER_MOVE } };
 
-/** One of chessground's brushes as an arrow's own look (as see-through as the others: lineTrail.ts). */
+/** One of chessground's brushes as an arrow's own look (as see-through as the others, the red a little less: lineTrail.ts). */
 function brushLook(brushes: DrawBrushes, name: string): ArrowPaint {
   const b = brushes[name] ?? brushes.green;
-  return { color: b.color, opacity: b.opacity * 0.54, lineWidth: b.lineWidth };
+  return { color: b.color, opacity: b.opacity * (name === 'red' ? VERDICT_OPACITY.bad : VERDICT_OPACITY.good), lineWidth: b.lineWidth };
 }
 
 function roleName(r: PromoRole) {
