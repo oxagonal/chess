@@ -24,6 +24,18 @@ const SAME = [
 /** iPhones and iPads set a text box's words 3px further in than its padding says. */
 const INSET = typeof CSS !== 'undefined' && CSS.supports?.('-webkit-touch-callout', 'none') ? 3 : 0;
 
+/**
+ * The box is as tall as its words, so it scrolls only where the page limits its height. (A scrollbar shown for a moment as a
+ * line filled up made the copy wrap a line further, so the box grew and the scrollbar went, and back again on every
+ * frame: the last line was seen twice.)
+ */
+function scrollIfLimited(box: HTMLTextAreaElement, copy: HTMLElement, words: HTMLElement) {
+  const cs = getComputedStyle(copy);
+  const over = words.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) > copy.clientHeight + 1;
+  const to = over ? 'auto' : 'hidden';
+  if (box.style.overflowY !== to) box.style.overflowY = to;
+}
+
 function matchCopy(box: HTMLTextAreaElement, copy: HTMLElement) {
   const cs = getComputedStyle(box);
   for (const p of SAME) if (copy.style[p] !== cs[p]) copy.style[p] = cs[p];
@@ -69,6 +81,7 @@ export function NoteInput({
   const words = useRef<HTMLDivElement>(null);
   const match = () => {
     if (!area.current || !copy.current || !words.current) return;
+    scrollIfLimited(area.current, copy.current, words.current);
     matchCopy(area.current, copy.current);
     follow(area.current, words.current);
   };

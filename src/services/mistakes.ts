@@ -23,7 +23,9 @@ const READ = 20;
 const SLICE_MS = 8;
 
 const told = new Map<string, { version: string; mistakes: Mistake[] }>();
-const versionOf = (g: StoredGame) => `${g.sans.length}|${g.review?.analyzedAt}|${g.review?.evals.length}|${g.review?.complete}|${Object.keys(g.liveEvals ?? {}).length}|${Object.keys(g.bestLines ?? {}).length}`;
+/** Your reasons at its moments, which say what a mistake was where the review can't. */
+const reasonsOf = (g: StoredGame) => Object.entries(g.thinking ?? {}).map(([ply, t]) => (t.reason && !t.dropped ? `${ply}${t.reason}` : '')).join('');
+const versionOf = (g: StoredGame) => `${reasonsOf(g)}|${g.sans.length}|${g.review?.analyzedAt}|${g.review?.evals.length}|${g.review?.complete}|${Object.keys(g.liveEvals ?? {}).length}|${Object.keys(g.bestLines ?? {}).length}`;
 
 export function mistakesOf(g: StoredGame): Mistake[] {
   if (!g.review) return [];

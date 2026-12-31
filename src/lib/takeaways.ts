@@ -11,7 +11,8 @@ import type { StudyTopic } from './types';
 export function mistakePart({ how, pattern, phase }: Pick<Mistake, 'how' | 'pattern' | 'phase'>): LessonPart | undefined {
   if (pattern?.endsWith(':mate')) return 'tactics';
   if (phase === 'endgame') return 'endgames';
-  if (how === 'allowed' || how === 'missed' || (how === 'miscalc' && phase === 'middlegame')) return 'tactics';
+  // (Wherever the game still counts as the opening: at move 18, with a side's pieces at home, a bishop given away is calculation.)
+  if (how === 'allowed' || how === 'missed' || how === 'miscalc') return 'tactics';
   if (phase === 'opening') return 'openings';
   return how === 'positional' ? 'positional' : undefined;
 }

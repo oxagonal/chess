@@ -84,7 +84,10 @@ Downloading your games, and reviewing them.
   told, next to yours. What you write saves as you type and shows under the move
   in the scoresheet, and each *Next time I will…* shows in the game's **takeaways**, which the app fills in by itself: each
   mistake you've answered, with what it was ("15.Ba6 you walked into a fork") and the part of your training it
-  belongs to, sorted as a lesson's positions are (`src/lib/takeaways.ts`). Nothing shows there before you've answered, since
+  belongs to, sorted as a lesson's positions are (`src/lib/takeaways.ts`). A miscalculation is calculation however early it
+  comes, and once a side is clearly ahead (2.5 pawns) no mistake counts as an opening one. Where Stockfish's lines can't
+  tell what a mistake was, your own answer does: *Missed their reply*, *Miscalculated* or *Stopped too soon* is tactics,
+  *Misjudged it* positional. Nothing shows there before you've answered, since
   it would tell you what to look for. A note you wrote on a game before that stays there, to read or change. The better move a moment asks about stays the one you opened it with (and is kept with your
   answers), even when a deeper search prefers another. On a phone the questions come one at a time, in the Review tab,
   with 1 2 3 4 and *Next question* at its foot (the keyboard's return key goes on to the next). While you type, the screen above the keyboard holds just the

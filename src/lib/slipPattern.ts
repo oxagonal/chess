@@ -15,7 +15,8 @@ import type { NormalMove, Role } from 'chessops/types';
 import { parseUci } from 'chessops/util';
 import { opposite, playUci, type Color } from './chess';
 import { swings, type Score } from './review';
-import { MATE_SOON, settle, tellGameSlips, type Mechanism } from './slipKinds';
+import { MATE_SOON, settle, tagKind, tellGameSlips, type Mechanism } from './slipKinds';
+import type { MomentThought } from './threeWhys';
 import type { StoredGame } from './types';
 import { clockBefore, phaseOf, SCRAMBLE, type Phase, type Replay, type Slip } from './winback';
 
@@ -86,12 +87,24 @@ export interface Mistake {
   ply: number;
   how: Mechanism | 'untold';
   pattern?: Pattern;
-  /** The game's phase there (lib/divider). */
+  /** The game's phase there (lib/divider); the opening is over once a side is clearly ahead. */
   phase: Phase;
 }
 
+/** Past this (centipawns, either way) a side is clearly ahead: a mistake there isn't one of the opening, however many pieces are still at home. */
+const OPENING_WON = 250;
+
+/**
+ * What your own answer at a moment says a mistake was, where the review can't tell or sees nothing lost by force:
+ * "Missed their reply" is a tactic, and "Misjudged it" a positional one.
+ */
+function saidThere(seen: Mechanism | 'untold', thought: MomentThought | undefined): Mechanism | undefined {
+  if (!thought?.reason || thought.dropped || !['unclear', 'untold', 'positional'].includes(seen)) return undefined;
+  return tagKind({ why: thought.reason }) ?? (thought.reason === 'eval' ? 'positional' : undefined);
+}
+
 /** Your mistakes and blunders in a reviewed game, out of time trouble (there it was the clock). */
-export function mistakesIn(game: Pick<StoredGame, 'userColor' | 'clocks'>, replay: Replay): Mistake[] {
+export function mistakesIn(game: Pick<StoredGame, 'userColor' | 'clocks' | 'thinking'>, replay: Replay): Mistake[] {
   const r = replay.review;
   if (!r) return [];
   const slips: Slip[] = swings(r).flatMap((s) => {
@@ -104,9 +117,12 @@ export function mistakesIn(game: Pick<StoredGame, 'userColor' | 'clocks'>, repla
   });
   const told = tellGameSlips(replay, slips);
   return slips.map(({ ply, before, after }) => {
-    const how = told.get(ply) ?? 'untold';
+    const seen = told.get(ply) ?? 'untold';
+    const how = saidThere(seen, game.thinking?.[String(ply)]) ?? seen;
+    const played = phaseOf(replay.division, ply);
+    const phase = played === 'opening' && (before.mate !== undefined || Math.abs(before.cp ?? 0) > OPENING_WON) ? 'middlegame' : played;
     const motif = how === 'allowed' ? motifOf(replay.positions[ply + 1], r.lines?.[ply + 1], after) : how === 'missed' ? motifOf(replay.positions[ply], r.lines?.[ply], before) : undefined;
-    return { ply, how, phase: phaseOf(replay.division, ply), ...(motif ? { pattern: `${how as 'allowed' | 'missed'}:${motif}` as const } : {}) };
+    return { ply, how, phase, ...(motif ? { pattern: `${how as 'allowed' | 'missed'}:${motif}` as const } : {}) };
   });
 }
 

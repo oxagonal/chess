@@ -53,6 +53,35 @@ describe('your mistakes in a game', () => {
     // (3.Nxe5 took something: a line of yours that lost, so it has no pattern.)
     expect(m).toEqual({ ply: 4, how: 'miscalc', phase: 'middlegame' });
   });
+  it('goes by your own answer where the lines can’t tell, and isn’t an opening mistake once a side is clearly ahead', () => {
+    // 1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 4.Ba4 d6 5.h3 b5: 5.h3 costs, with nothing won or lost along the lines.
+    const sans = ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Ba4', 'd6', 'h3', 'b5'];
+    const at = (from: number, thinking?: StoredGame['thinking'], cost = 160) => {
+      const g = {
+        id: 'y',
+        sans,
+        userColor: 'white',
+        thinking,
+        review: {
+          depth: 10,
+          analyzedAt: 1,
+          complete: true,
+          evals: [...sans, ''].map((_, i) => ({ cp: i > 8 ? from - cost : from })),
+          best: sans.map((_, i) => (i === 8 ? 'e1g1' : i === 9 ? 'g8f6' : null)),
+          second: sans.map((_, i) => (i === 8 ? { cp: from - 10 } : i === 9 ? { cp: from - 150 } : null)),
+          lines: sans.map((_, i) => (i === 8 ? ['e1g1', 'g8f6', 'f1e1'] : i === 9 ? ['g8f6', 'e1g1', 'f8e7'] : null)),
+        },
+      } as unknown as StoredGame;
+      return mistakesIn(g, { ...replayOf(g), division: { middle: 30 } });
+    };
+    expect(at(40)).toEqual([{ ply: 8, how: 'positional', phase: 'opening' }]);
+    expect(at(-300, undefined, 300)[0].phase).toBe('middlegame');
+    expect(at(40, { 8: { reason: 'defence' } })[0].how).toBe('allowed');
+    expect(at(40, { 8: { reason: 'rushed' } })[0].how).toBe('positional');
+    expect(at(40, { 8: { reason: 'defence', dropped: true } })[0].how).toBe('positional');
+    // (Where the lines do tell, they go first.)
+    expect(mistakesIn({ ...game, thinking: { 4: { reason: 'eval' } } }, replayOf(game))[0].how).toBe('miscalc');
+  });
   it('leaves out the other side, and time trouble', () => {
     expect(mistakesIn({ ...game, userColor: 'black' }, replayOf(game))).toEqual([]);
     expect(mistakesIn({ ...game, clocks: [60, 60, 5, 60, 4, 60] }, replayOf(game))).toEqual([]);

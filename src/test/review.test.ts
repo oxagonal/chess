@@ -199,6 +199,8 @@ describe('what a game says to work on', () => {
     expect(mistakePart({ how: 'allowed', phase: 'middlegame' })).toBe('tactics');
     expect(mistakePart({ how: 'miscalc', phase: 'middlegame' })).toBe('tactics');
     expect(mistakePart({ how: 'missed', phase: 'opening' })).toBe('tactics');
+    expect(mistakePart({ how: 'miscalc', phase: 'opening' })).toBe('tactics');
+    expect(mistakePart({ how: 'miscalc', phase: 'endgame' })).toBe('endgames');
     expect(mistakePart({ how: 'unclear', phase: 'opening' })).toBe('openings');
     expect(mistakePart({ how: 'positional', phase: 'middlegame' })).toBe('positional');
     expect(mistakePart({ how: 'missed', phase: 'endgame' })).toBe('endgames');
