@@ -165,17 +165,17 @@ export interface FrameQuit {
 
 /**
  * ⋯ on a phone's bar: one sheet hanging from the bar, over the board, with the day's three parts (each with how far
- * it's come, and Open Today), End early where there is one (with what it does), then the exercise's settings (what ⚙
- * opens on a computer). Tap ⋯ again, outside it, or Esc, and it goes.
+ * it's come, and Open Today), the exercise's rows (End early, training's Skip line, each with what it does), then its
+ * settings (what ⚙ opens on a computer). Tap ⋯ again, outside it, or Esc, and it goes.
  */
-function FrameMore({ part, quit, children }: { part: Third; quit?: FrameQuit; children?: ReactNode }) {
+function FrameMore({ part, rows, children }: { part: Third; rows: FrameQuit[]; children?: ReactNode }) {
   const strip = useDayStrip(part);
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useDismiss(open, ref, () => setOpen(false));
   // (Nothing to put in it, before there's a Today, on a screen with no settings: its room kept.)
-  if (!strip && !quit && !children) return <span className="fb-more-gap" aria-hidden />;
-  const label = [strip && 'Today', quit?.label, children && 'settings'].filter(Boolean).join(', ');
+  if (!strip && !rows.length && !children) return <span className="fb-more-gap" aria-hidden />;
+  const label = [strip && 'Today', ...rows.map((r) => r.label), children && 'settings'].filter(Boolean).join(', ');
   return (
     <div className="fb-settings" ref={ref}>
       <button type="button" className={`fb-more ${open ? 'active' : ''}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-label={label} title={label}>
@@ -184,21 +184,21 @@ function FrameMore({ part, quit, children }: { part: Third; quit?: FrameQuit; ch
       {open && (
         <div className="fb-pop panel col fb-more-pop" role="dialog" aria-label={label}>
           {strip && <DayParts strip={strip} />}
-          {quit && (
-            <div className="fb-sec fb-quit">
-              <span className="muted small">{quit.note}</span>
+          {rows.map((r) => (
+            <div key={r.label} className="fb-sec fb-quit">
+              <span className="muted small">{r.note}</span>
               <button
                 type="button"
                 className="small"
                 onClick={() => {
                   setOpen(false);
-                  quit.onClick();
+                  r.onClick();
                 }}
               >
-                {quit.label}
+                {r.label}
               </button>
             </div>
-          )}
+          ))}
           {children && (
             <InMoreSheet.Provider value>
               <CloseMore.Provider value={() => setOpen(false)}>{children}</CloseMore.Provider>
@@ -245,7 +245,8 @@ export function FrameSettings({ children, label = 'Settings', open: shown, onOpe
 /**
  * The top bar of every exercise screen. `title`: what you're doing ("Tactics · 3 of 10"); `detail`: more about
  * it, where there's room (a computer); `extras`: the exercise's own small things (✓ and ✗ so far, a clock, the
- * misses left in a run); `quit`: ending it early (End early); `tools`: a computer's extra buttons (the game
+ * misses left in a run); `quit`: ending it early (End early); `more`: a phone's rows for ⋯ alone (training's Skip line
+ * and End the session, which a computer has by the board); `tools`: a computer's extra buttons (the game
  * review's); `track`: the thin bar under it (a block's puzzles, a session's moves), drawn empty when there's none
  * so the bar is always the same height. On a phone the day's parts, `quit` and `settings` go into ⋯'s sheet.
  */
@@ -256,6 +257,7 @@ export function FrameBar({
   detail,
   extras,
   quit,
+  more,
   tools,
   track,
   settings,
@@ -267,6 +269,7 @@ export function FrameBar({
   detail?: ReactNode;
   extras?: ReactNode;
   quit?: FrameQuit;
+  more?: FrameQuit[];
   tools?: ReactNode;
   track?: ReactNode;
   settings?: ReactNode;
@@ -296,7 +299,7 @@ export function FrameBar({
         {tools && <span className="fb-tools">{tools}</span>}
         {at.day === 'bar' && <DayProgress part={part} />}
         {at.more ? (
-          <FrameMore part={part} quit={at.quit === 'sheet' ? quit : undefined}>
+          <FrameMore part={part} rows={[...(quit && at.quit === 'sheet' ? [quit] : []), ...(more ?? [])]}>
             {at.settings === 'sheet' && settings}
           </FrameMore>
         ) : (

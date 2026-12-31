@@ -34,8 +34,9 @@ import { friendlyError } from '../lib/friendlyError';
 
 /**
  * The overview's buttons: the scope in the builder (a chapter, or all of a color's chapters as one tree;
- * `colors`, for All chapters: a button for each color's tree), New chapter and Import. `here`: the builder the
- * overview is over (the phone's pull-down, the Overview pane), which needs no button to open it.
+ * `colors`, for All chapters: a button for each color's tree) and New chapter, with Import in its box. `here`: the
+ * builder the overview is over (the phone's pull-down, the Overview pane), which needs no button to open it.
+ * `help`: more for the ? (how the page's lists work).
  */
 export function RepertoireActions({
   color,
@@ -45,6 +46,7 @@ export function RepertoireActions({
   empty,
   onImport,
   newOpen,
+  help,
 }: {
   color: Color;
   colors?: Color[];
@@ -55,11 +57,12 @@ export function RepertoireActions({
   onImport: () => void;
   /** New chapter's box open from the start (Home's Make my own). */
   newOpen?: boolean;
+  help?: ReactNode;
 }) {
   const others = colors?.filter((c) => c !== here);
   return (
     <>
-      <HelpButton />
+      <HelpButton>{help}</HelpButton>
       <span className="spacer" />
       {empty ? null : chapter ? (
         chapter.id !== here && (
@@ -84,10 +87,7 @@ export function RepertoireActions({
           </a>
         )
       )}
-      <NewChapterButton color={color} startOpen={newOpen} />
-      <button onClick={onImport} title="Import a Lichess study (yours too, private or unlisted) or a PGN">
-        Import
-      </button>
+      <NewChapterButton color={color} startOpen={newOpen} onImport={onImport} />
     </>
   );
 }
@@ -190,7 +190,7 @@ function usePopover(startOpen = false) {
   return { open, setOpen, box };
 }
 
-function NewChapterButton({ color: initial, primary, startOpen }: { color: Color; primary?: boolean; startOpen?: boolean }) {
+function NewChapterButton({ color: initial, startOpen, onImport }: { color: Color; startOpen?: boolean; onImport: () => void }) {
   const { open, setOpen, box } = usePopover(startOpen);
   const [name, setName] = useState('');
   const [color, setColor] = useState<Color>(initial);
@@ -204,8 +204,8 @@ function NewChapterButton({ color: initial, primary, startOpen }: { color: Color
   };
   return (
     <div className="pop-anchor" ref={box}>
-      <button className={primary ? 'primary' : undefined} onClick={() => setOpen(!open)} aria-expanded={open}>
-        + New chapter
+      <button onClick={() => setOpen(!open)} aria-expanded={open}>
+        + New chapter ▾
       </button>
       {open && (
         <div className="pop-box col takes-green" style={{ gap: 8 }}>
@@ -230,18 +230,30 @@ function NewChapterButton({ color: initial, primary, startOpen }: { color: Color
               Create
             </button>
           </div>
+          <div className="new-import">
+            <button
+              className="small"
+              onClick={() => {
+                setOpen(false);
+                onImport();
+              }}
+              title="A Lichess study (yours too, private or unlisted) or a PGN"
+            >
+              Import a PGN or Lichess study
+            </button>
+          </div>
         </div>
       )}
     </div>
   );
 }
 
-/** What chapters and repertoires are — on demand, not taking up the page. */
-function HelpButton() {
+/** What chapters and repertoires are, and how the page's lists work (`children`): on demand, not taking up the page. */
+function HelpButton({ children }: { children?: ReactNode }) {
   const { open, setOpen, box } = usePopover();
   return (
     <div className="pop-anchor" ref={box}>
-      <button className="help-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="What are chapters and repertoires?">
+      <button className="help-btn" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="How this page works">
         ?
       </button>
       {open && (
@@ -258,6 +270,7 @@ function HelpButton() {
             A <b>repertoire</b> is a set of chapters you play together — to cram before a tournament. Training “All White” covers every White
             chapter.
           </p>
+          {children}
         </div>
       )}
     </div>

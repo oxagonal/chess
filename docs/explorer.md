@@ -79,6 +79,7 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
 - **The explorer's top row** — the sources (Lichess, Masters, OTB, My games, Players) as one strip with an icon
   and color each, *Table* / *List* beside it, and ⚙ for the columns, which of your games count (My games;
   the period also shows in the Σ row, and ⚙ gets a dot when it's not the usual year) and the Lichess pool.
+  In a game review *Table* / *List* is in ⚙, so the sources get the room.
   On a narrow pane the strip drops its icons and says *Mine*, each tab as wide as its name. *Players* is one row: the player, their color,
   which of their games, ⓘ for where the games come from, and ⋯.
 - **OTB** — over-the-board games of every level, from Lumbra's Gigabase, counted position by position (up to
@@ -89,7 +90,7 @@ The explorer's sources (Lichess, Masters, OTB, your games, players you scout), i
   built on your computer from the Gigabase download and deployed to Cloudflare (`gamesdb/POSITIONS.md`);
   until then the tab says it isn't set up yet. The same export files strong games (both players 2200+) by
   their pawn structure, for position search in Positional.
-- **Table or List** — each explorer pane has two views, switched at the top (remembered per pane):
+- **Table or List** — each explorer pane has two views, switched at the top (in a game review, in ⚙; remembered per pane):
   *Table*, the moves played here, or *List*, the games. In *My games* and *Players*, *List* shows every game that reached the
   position (any move order), newest first, with the date, players and ratings, result (yours in color), time
   control, the move played here and the moves after it, and ↗ to open one of your games at that move. In

@@ -252,7 +252,7 @@ export function SettingsPage({ route }: Partial<PageProps> = {}) {
               </label>
             </div>
             </More>
-            <label className="check">
+            <label className="check" title="Needs a Coverage run for the color or repertoire; without one, every new move is learned">
               <input type="checkbox" checked={s.trainOnlyLikely} onChange={(e) => set({ trainOnlyLikely: e.target.checked })} />
               Only learn new moves in positions as common as my coverage goal (moves I've learned keep coming up; rarer ones stay in my file, untrained)
             </label>

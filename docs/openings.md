@@ -33,7 +33,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   - *Today*, one line: what's due and what's new within your daily limit, that today's session on Home does
     them (*Today ›*), and Review / Learn to do just your openings now. They're plain buttons: green is for today's
     session, so every tab's buttons stay quiet (Learn is blue while there's something new and nothing due; with
-    nothing new it's *Add moves*, the builder). Under *Learn and Review*: how they work, and "only learn new moves as common as your goal" (on by
+    nothing new it's *Add moves*, the builder). How they work, and how *From your games* does, is in the **?** beside the page's title. *Only learn new
+    moves in positions as common as my coverage goal* is in Settings → Training (on by
     default: new moves in positions rarer than your coverage goal stay in your file but aren't learned, the ones
     you add after a game included (the one-move rule is about adding them); moves you've already learned keep coming up in reviews however rare, and a review line
     stops before a rare position whose move you haven't learned). When more than 60 moves are due, Learn waits until you've caught up (Solon: stop adding when
@@ -42,8 +43,8 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
     a ⋯ menu, and one status from your games: *N to drill* (places you forgot your move), *N to answer*
     (places they left your lines) or ✓ with its number of games. Black's chapters go by the opening's own
     first move, so a Slav you reach by 1.c4 c6 2.d4 d5 sits under *vs 1.d4* with the rest of your Slavs; a
-    chapter named for an opening goes with it. Plus New chapter, Import and Open all (with no chapters yet,
-    *+ New chapter* is the main button and there's nothing to open). A chapter's name opens
+    chapter named for an opening goes with it. At the page's top: Open all, and *+ New chapter*, with
+    *Import a PGN or Lichess study* in its box (with no chapters yet, *Import* is on the page, beside the sample opening). A chapter's name opens
     its own page: its own places from your games, its model games (below), its lines by strength and, when
     its lines go far deeper than its games (5+ moves, 5+ games that left them), a note: "Your lines go to
     about move 14, but your games leave them around move 6."
@@ -116,7 +117,7 @@ page (or the pull-down on a phone, or the pane in the builder) about a scope, *B
   the holes, and weak patches (`src/lib/linesMap.ts`, `src/components/LinesMap.tsx`).
 - **Split into chapters** — a chapter's ⋯ menu suggests chapters from the opening names of its lines (by
   position, so transposed move orders land together); rename, merge or leave out suggestions first.
-- **Import wizard** — the overview's *Import* (a Lichess study or a PGN): study chapters become chapters (or go into
+- **Import wizard** — *+ New chapter → Import a PGN or Lichess study* on the overview: study chapters become chapters (or go into
   existing ones), opponent replies rarer than 1 in N can be trimmed, and every position where the study gives
   you more than one move — or a different move from one of your other chapters (a clash with your prep, found
   by position, transpositions too) — is shown on a board, with explorer stats, to keep one, some or all.

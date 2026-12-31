@@ -23,7 +23,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import type { PageProps } from '../App';
 import { ALL_SCOPE, colorName, colorsWithChapters, scopeOf, useChaptersAndSets, type Scope } from '../db/scopes';
-import { updateSettings, useSettings } from '../db/settings';
+import { useSettings } from '../db/settings';
 import { learnedTodayCount, loadTrainingData, trainCounts, type TrainCounts, type TrainingData } from '../db/training';
 import { SessionButtons } from '../components/SessionButtons';
 import { SampleButton } from '../components/GettingStarted';
@@ -57,7 +57,7 @@ import { ModelGamesPanel } from '../components/ModelGames';
 import { openIn, type InboxRow } from '../lib/prepPayoff';
 import { barTitle, LinesBelowBar, useLinesWeighed } from './Weighed';
 import { DetailLinks, DueForecast, isView, StrengthHistory, ViewTabs, type ViewKind } from './RepertoireViews';
-import { FromYourGames, useInboxRows } from './FromYourGames';
+import { FromYourGames, FromYourGamesHelp, useInboxRows } from './FromYourGames';
 
 const SCOPE_KEY = 'chess-prep:mapScope';
 const VIEW_KEY = 'chess-prep:mapView';
@@ -156,6 +156,16 @@ export function RepertoireHub({
             here={builder}
             empty={chapters.length === 0}
             onImport={() => setWizard(true)}
+            help={
+              <div className="col help-more">
+                <div className="how-row">
+                  <FromYourGamesHelp />
+                </div>
+                <div className="how-row">
+                  <LearnReviewHelp />
+                </div>
+              </div>
+            }
             newOpen={route.query.get('new') === '1'}
           />
         </div>
@@ -166,6 +176,7 @@ export function RepertoireHub({
           No chapters yet. Paste your moves as PGN or bring in a Lichess study with Import, or make a New chapter and play its moves on the board.
           <div className="row empty-go">
             <SampleButton className="primary">Try a sample opening</SampleButton>
+            <button onClick={() => setWizard(true)}>Import</button>
           </div>
         </Empty>
       ) : (
@@ -322,7 +333,6 @@ interface Training {
   newLeft: number;
   /** Reviews have piled up past BACKLOG: catch up before learning anything new. */
   backlog: boolean;
-  learnedToday?: number;
   countsOf: (scopeId: string, chapterIds?: readonly string[]) => TrainCounts | undefined;
 }
 
@@ -340,7 +350,7 @@ function MapTraining({ children }: { children: (t: Training) => ReactNode }) {
   const countsOf = (scopeId: string, chapterIds?: readonly string[]) => (data ? trainCounts(scopeId, data, now, chapterIds) : undefined);
   const backlog = (countsOf('all')?.due ?? 0) > BACKLOG;
   const newLeft = backlog ? 0 : Math.max(0, settings.newPerDay - (learnedToday ?? 0));
-  return <>{children({ data, now, newLeft, backlog, learnedToday, countsOf })}</>;
+  return <>{children({ data, now, newLeft, backlog, countsOf })}</>;
 }
 
 /**
@@ -379,34 +389,29 @@ function TodayPanel({ train, bothColors }: { train: Training; bothColors: boolea
         {all && dose && <SessionButtons rep="all" due={all.due} dose={dose.left} fresh={Math.min(all.fresh, train.newLeft)} unlearned={all.fresh} />}
       </div>
       {all && train.backlog && all.fresh > 0 && <div className="backlog-note small">Over {BACKLOG} reviews are waiting: catch up on them before learning new moves.</div>}
-      <details className="how-it-works small">
-        <summary>Learn and Review: how they work, and a setting</summary>
-        {/* Learn to your coverage goal: a move 1 in 100,000 games deep isn't worth learning (what you know stays). */}
-        <label className="check" title="Needs a Coverage run for the color or repertoire; without one, every new move is learned">
-          <input type="checkbox" checked={settings.trainOnlyLikely} onChange={(e) => updateSettings({ trainOnlyLikely: e.target.checked })} />
-          <span className="small">Only learn new moves as common as your goal</span>
-        </label>
-        <div className="muted small" style={{ marginTop: 4 }}>{train.learnedToday ?? 0} learned today.</div>
-      <div className="how-row">
-        <HowCounted label="How do Learn and Review work?">
-          <b>Learn</b> shows you new moves line by line, then has you replay them from memory; moves you already know are played for you.
-          Moves from positions you've reached in your own games (in your games range) come first.{' '}
-          <b>Review</b> quizzes moves that are due: you play the whole line from move 1 to the end of the branch, so you meet them as they
-          arise in a game, and a move on the way you haven't learned yet is taught right there. A day has a share of what's due (40 moves, 20
-          when your study focus is something else), the most useful first: how often the position comes up, and how likely you are to have
-          forgotten your move. A prep move you play right in a real game counts as its review (Settings → Training). <b>Drill</b> (on a chapter's row, or your
-          weakest moves) practices whenever you like. Scheduling uses FSRS; the answer timer (⚙ in a session) makes slow answers Hard and
-          instant ones on well-known moves Easy. When more than {BACKLOG} moves are due, Learn waits until you've caught up: a few
-          minutes of reviews a day keeps what you know, and new moves on top of a pile only make it bigger.{' '}
-          <b>Only learn new moves as common as your goal</b> leaves new moves in rarer positions out of Learn, also the ones
-          you add after a game (the one-move rule: in your file, not drilled). Moves you've already learned keep coming up in Review however rare they are. A review line
-          goes on as far as you know your moves and stops before a rare position whose move you haven't learned. The rarer
-          moves stay in your file. Single moves you don't want trained at all: right-click them in the
-          builder.
-        </HowCounted>
-      </div>
-      </details>
     </div>
+  );
+}
+
+/** How Learn and Review work, in the ? at the page's top. */
+function LearnReviewHelp() {
+  return (
+    <HowCounted label="How do Learn and Review work?">
+      <b>Learn</b> shows you new moves line by line, then has you replay them from memory; moves you already know are played for you.
+      Moves from positions you've reached in your own games (in your games range) come first.{' '}
+      <b>Review</b> quizzes moves that are due: you play the whole line from move 1 to the end of the branch, so you meet them as they
+      arise in a game, and a move on the way you haven't learned yet is taught right there. A day has a share of what's due (40 moves, 20
+      when your study focus is something else), the most useful first: how often the position comes up, and how likely you are to have
+      forgotten your move. A prep move you play right in a real game counts as its review (Settings → Training). <b>Drill</b> (on a chapter's row, or your
+      weakest moves) practices whenever you like. Scheduling uses FSRS; the answer timer (⚙ in a session) makes slow answers Hard and
+      instant ones on well-known moves Easy. When more than {BACKLOG} moves are due, Learn waits until you've caught up: a few
+      minutes of reviews a day keeps what you know, and new moves on top of a pile only make it bigger.{' '}
+      <b>Only learn new moves in positions as common as my coverage goal</b> (Settings → Training) leaves new moves in rarer positions out of Learn, also the ones
+      you add after a game (the one-move rule: in your file, not drilled). Moves you've already learned keep coming up in Review however rare they are. A review line
+      goes on as far as you know your moves and stops before a rare position whose move you haven't learned. The rarer
+      moves stay in your file. Single moves you don't want trained at all: right-click them in the
+      builder.
+    </HowCounted>
   );
 }
 
@@ -495,7 +500,7 @@ function MapView({
         {chapter && <ModelGamesPanel chapter={chapter} />}
         <Empty>
           No lines here yet. Play the moves on the board in the <a href={href(`repertoire/${scope.kind === 'repertoire' ? scope.color : scope.id}`)}>builder</a> and
-          press + Add line, or paste them as PGN with Import (at the top).
+          press + Add line, or paste them as PGN with Import (in + New chapter, at the top).
         </Empty>
         {chapters_}
         {sets}

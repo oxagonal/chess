@@ -31,6 +31,7 @@ const KNOWN = [
   ['.menu-pop button', 'a row of a menu, as wide as the menu'],
   ['.fb-menu button', 'a row of a menu, as wide as the menu'],
   ['.list-actions button', 'as tall as its row of the table'],
+  ['.anno-glyph', 'a note’s symbols, nine in one row across the screen (pressed again, one goes)'],
   ['.engine-line-moves', 'in Stockfish’s lines'],
   [' select', 'a field, 40 px like the buttons beside it'],
 ];

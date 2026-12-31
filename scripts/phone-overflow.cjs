@@ -155,7 +155,7 @@ function measure() {
  * The views that need the seeded data or the stand-ins, in order (each goes on from the one before unless it
  * has `go`). `tab`: the phone studio's tab to open (by its label, or its place); `label`: what that tab must be
  * called (the review's third tab is named for the game's stage); `click` (one or a list), `clickIf` (when it's
- * there), `key` and `play` (a move on the board, before any click): what to do then; `expect`: what must show (the data), else the view fails.
+ * there), `rightClick`, `key` and `play` (a move on the board, before any click): what to do then; `expect`: what must show (the data), else the view fails.
  */
 // (In the Bottom bar and Named buttons, LAYOUT, an exercise's big button and its ⋯ are in the bar along the bottom.)
 const NEXT = ':is(.continue-btn, .board-bar .primary, .board-bar button:has-text("Skip"))';
@@ -168,8 +168,8 @@ function views(s) {
     { name: 'review in the opening: Review', tab: 'Review', expect: '.ps-tab:not([hidden]) *' },
     { name: 'review in the opening: Explorer (Lichess)', tab: 3, label: 'Explorer', expect: '.ps-tab:not([hidden]) table.data tbody tr' },
     { name: 'review in the opening: Explorer (Masters)', click: '.ps-tab:not([hidden]) .src-tab.s-masters', expect: '.ps-tab:not([hidden]) table.data tbody tr' },
-    { name: 'review in the opening: Explorer (Masters, its games)', click: '.ps-tab:not([hidden]) .ex-view button[aria-label="List"]', expect: '.ps-tab:not([hidden]) .ex-games-table tr' },
-    { name: 'review in the opening: Explorer (OTB)', click: ['.ps-tab:not([hidden]) .ex-view button[aria-label="Table"]', '.ps-tab:not([hidden]) .src-tab.s-otb'], expect: '.ps-tab:not([hidden]) table.data tbody tr' },
+    { name: 'review in the opening: Explorer (Masters, its games)', click: ['.ps-tab:not([hidden]) .explorer-cols', '.columns-pop button[aria-label="List"]'], expect: '.ps-tab:not([hidden]) .ex-games-table tr' },
+    { name: 'review in the opening: Explorer (OTB)', click: ['.columns-pop button[aria-label="Table"]', '.ps-tab:not([hidden]) .explorer-cols', '.ps-tab:not([hidden]) .src-tab.s-otb'], expect: '.ps-tab:not([hidden]) table.data tbody tr' },
     { name: 'review in the opening: Explorer (back to Lichess)', click: '.ps-tab:not([hidden]) .src-tab.s-lichess', expect: '.ps-tab:not([hidden]) table.data tbody tr' },
     { name: 'review in the middlegame: Similar games', go: game(s.review.middlegame), tab: 3, label: 'Similar games', expect: '.ps-tab:not([hidden]) .ss-game' },
     { name: 'review in the middlegame: Similar games, a game opened', click: '.ps-tab:not([hidden]) .ss-game-head >> nth=0', expect: '.ps-tab:not([hidden]) .ss-game.open .ss-game-body' },
@@ -196,6 +196,11 @@ function views(s) {
     { name: 'typing in a game’s note', typing: true, go: `games/${enc(s.review.reviewed)}`, tab: 'Review', click: '.takeaways-text', expect: '[data-typing-part=board]' },
     { name: 'typing an idea of a model game', typing: true, go: `model/${enc(s.modelGames.chapter)}/notes`, click: '.mg-ideas-fields textarea', expect: '[data-typing-part=board]' },
     { name: 'typing a plan for a structure', typing: true, go: 'positional', click: ['button:text-is("Find the plan")', '.sn-editor textarea'], expect: '[data-typing-part=board]' },
+    // (The page over the builder: its ? with both explanations open, and + New chapter with Import in it.)
+    { name: 'Openings: ? open', go: 'repertoire?scope=all', click: ['.help-btn:visible', '.help-more .how-link:visible >> nth=0', '.help-more .how-link:visible >> nth=1'], both: true, expect: '.help-pop .how-text >> nth=1' },
+    { name: 'Openings: + New chapter open', click: ['.help-btn:visible', 'button:has-text("+ New chapter"):visible'], both: true, expect: '.pop-box .new-import' },
+    { name: 'a move’s note, More symbols open', both: true, go: `repertoire/${enc(s.chapters.qgd)}`, rightClick: '.ml-move >> nth=2', click: '.anno-more', expect: '.anno-section >> nth=2' },
+    { name: 'Learn openings: ⋯ open, Skip and End in it', go: 'train?rep=all&mode=learn', click: '.frame-bar .fb-more', expect: '.bb-compact .fb-more-pop .fb-quit + .fb-quit, :is(.bb-bar, .bb-named) .fb-more-pop' },
     { name: 'Solve again', go: 'solve', expect: '.cg-wrap' },
     // (The exercise bar's ⋯: the day's parts, End early, the settings, in a sheet over the board.)
     { name: 'Solve again: ⋯ open', click: '.frame-bar .fb-more', expect: '.fb-more-pop .fb-quit' },
@@ -348,6 +353,7 @@ async function showView(page, base, v, { wait = 900, then = 500 } = {}) {
       }
       if (v.tab !== undefined && !(v.both && page.viewportSize().width > 900)) await tabOf(page, v).click({ timeout: 5000 });
       if (v.play) await playMove(page, v.play);
+      if (v.rightClick) await page.locator(v.rightClick).first().click({ button: 'right', timeout: 5000 });
       for (const c of [v.click ?? []].flat()) await page.locator(c).first().click({ timeout: 5000 });
       if (v.clickIf && (await page.locator(v.clickIf).count())) await page.locator(v.clickIf).first().click({ timeout: 5000 }).catch(() => {}); // (gone by now: `expect` says whether it's there)
       if (v.key) await page.keyboard.press(v.key);

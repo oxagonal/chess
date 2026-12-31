@@ -41,7 +41,7 @@ function more(s) {
     { name: 'the builder', go: `repertoire/${enc(s.chapters.qgd)}`, expect: '.cg-wrap' },
     { name: 'the builder: a move that isn’t in the chapter', go: `repertoire/${enc(s.chapters.caro)}?line=${enc('e4 c6 a4')}`, expect: '.cg-wrap' },
     { name: 'Openings', go: 'repertoire?scope=all', expect: 'main' },
-    { name: 'Openings: a new chapter', click: 'button:text-is("+ New chapter")', expect: '.pop-box .primary', only: 'computer' },
+    { name: 'Openings: a new chapter', click: 'button:has-text("+ New chapter")', expect: '.pop-box .primary', only: 'computer' },
     { name: 'a chapter’s page, that form still open', go: `repertoire?scope=${enc(s.chapters.caro)}`, expect: 'main', only: 'computer' },
     { name: 'a chapter’s page', click: 'main h2', expect: 'main', only: 'computer' },
     { name: 'a chapter’s page, on a phone', only: 'phone', go: `repertoire?scope=${enc(s.chapters.caro)}`, expect: 'main' },

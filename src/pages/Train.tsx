@@ -4,7 +4,7 @@ import { MoveStrip, StripButton } from '../components/MoveStrip';
 import { San } from '../components/PieceIcon';
 import { BAR_ICONS } from '../components/icons';
 import { TodayContinue, useTodayOn } from '../components/TodayCard';
-import { FeedbackSheet, FrameBar, FrameSettings, useExerciseBoard, type FrameBack, type SheetKind } from '../components/ExerciseFrame';
+import { FeedbackSheet, FrameBar, FrameSettings, useExerciseBoard, type FrameBack, type FrameQuit, type SheetKind } from '../components/ExerciseFrame';
 import { SessionEnd, saidFacts, useFact, type EndFix } from '../components/SessionEnd';
 import { moveToFix, openingFacts, sessionFact, USUAL_DAYS } from '../lib/sessionEnd';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -1139,6 +1139,9 @@ function Session({ setup }: { setup: SessionSetup }) {
   const midLine = !!line && !line.repeat && idx > 0 && idx < line.steps.length;
   const endSession = () => {
     if (midLine && !confirm('End the session in the middle of this line? What you’ve answered so far is saved.')) return;
+    leaveSession();
+  };
+  const leaveSession = () => {
     endedRef.current = true;
     dropTrainSession(setup.t);
     window.location.hash = backHref;
@@ -1219,9 +1222,20 @@ function Session({ setup }: { setup: SessionSetup }) {
   // The frame's bar, the same on every exercise screen: the way back, what this is ("Review · 4 of 7"), the day's
   // parts with Study lit, ⚙; the session's progress as its track.
   const back = frameBack(backHref);
+  // A phone's ⋯: skipping and ending, off the moves' strip, where a thumb turning it could press them. (Its row says
+  // what's kept, so ending from there doesn't ask again. The other two layouts have them in their bar.)
+  const skipRest = () => (setLine(null), setFinished(true));
+  const phoneMore: FrameQuit[] | undefined =
+    phone && !bars
+      ? [
+          ...(holdAtEnd ? [] : [line?.repeat ? { label: 'Skip the rest', note: 'Straight to how it went.', onClick: skipRest } : { label: 'Skip line', note: 'On to the next line.', onClick: skipLine }]),
+          { label: 'End the session', note: 'What you’ve answered is saved.', onClick: leaveSession },
+        ]
+      : undefined;
   const frameBar = (
     <FrameBar
       part="study"
+      more={phoneMore}
       back={back}
       title={`${modeName} · ${barCount}`}
       detail={rep?.name}
@@ -1459,7 +1473,7 @@ function Session({ setup }: { setup: SessionSetup }) {
             </button>
           )}
           {line?.repeat ? (
-            <button onClick={() => (setLine(null), setFinished(true))} title="End the session here">
+            <button onClick={skipRest} title="End the session here">
               Skip the rest
             </button>
           ) : (
@@ -1472,37 +1486,24 @@ function Session({ setup }: { setup: SessionSetup }) {
     </>
   );
 
-  // On a phone, slim icon buttons with the move strip (on your thumb's side): no bottom bar. The main ones
-  // under it, where the thumb comes from; the rest above it.
-  const phoneButtons = (
+  // On a phone, slim icon buttons with the move strip (on your thumb's side): no bottom bar. The main one under it,
+  // where the thumb comes from; at a line's end, the rest above it. (Skip and End are in the frame bar's ⋯.)
+  const phoneButtons = holdAtEnd ? (
     <div className="ps-strip-buttons ps-main tp-buttons">
-      {holdAtEnd ? (
-        <StripButton icon={BAR_ICONS.next} label="Continue" onClick={continueAfterLine} />
-      ) : (
-        <>
-          {line?.phase === 'quiz' && <StripButton icon={BAR_ICONS.hint} label="Show move" onClick={showAnswer} disabled={!waiting || hint || step?.kind === 'show'} />}
-          {line?.repeat ? (
-            <StripButton icon={BAR_ICONS.skip} label="Skip the rest: end the session here" onClick={() => (setLine(null), setFinished(true))} />
-          ) : (
-            <StripButton icon={BAR_ICONS.skip} label="Skip line" onClick={skipLine} />
-          )}
-        </>
-      )}
+      <StripButton icon={BAR_ICONS.next} label="Continue" onClick={continueAfterLine} />
     </div>
-  );
-  const phoneExtras = (
+  ) : line?.phase === 'quiz' ? (
+    <div className="ps-strip-buttons ps-main tp-buttons">
+      <StripButton icon={BAR_ICONS.hint} label="Show move" onClick={showAnswer} disabled={!waiting || hint || step?.kind === 'show'} />
+    </div>
+  ) : null;
+  const phoneExtras = holdAtEnd ? (
     <div className="ps-strip-buttons ps-extras">
-      {holdAtEnd ? (
-        <>
-          <StripButton icon={BAR_ICONS.edit} label="Edit line: open it in the builder, then continue training" onClick={editLine} />
-          {/* Chessable / Copy FEN in one tap, of the position on the board (only once the line is over). */}
-          <FenButton slim pos={viewed?.pos ?? pos} ply={view ?? pathSoFar.length} />
-        </>
-      ) : (
-        <StripButton icon={BAR_ICONS.end} label="End the session" onClick={endSession} />
-      )}
+      <StripButton icon={BAR_ICONS.edit} label="Edit line: open it in the builder, then continue training" onClick={editLine} />
+      {/* Chessable / Copy FEN in one tap, of the position on the board (only once the line is over). */}
+      <FenButton slim pos={viewed?.pos ?? pos} ply={view ?? pathSoFar.length} />
     </div>
-  );
+  ) : null;
 
   // The bottom-bar layouts (Settings → Board): the same buttons named, with ⋯ (End, or at a line's end Edit line
   // and the position elsewhere) and the arrows, in a bar at the foot; the strip alone under or beside the board.
@@ -1530,7 +1531,7 @@ function Session({ setup }: { setup: SessionSetup }) {
           : [
               line?.phase === 'quiz' && { id: 'show', label: 'Show move', icon: BAR_ICONS.hint, onClick: showAnswer, disabled: !waiting || hint || step?.kind === 'show' },
               line?.repeat
-                ? { id: 'skip', label: 'Skip the rest: end the session here', short: 'Skip the rest', icon: BAR_ICONS.skip, side: true, onClick: () => (setLine(null), setFinished(true)) }
+                ? { id: 'skip', label: 'Skip the rest: end the session here', short: 'Skip the rest', icon: BAR_ICONS.skip, side: true, onClick: skipRest }
                 : { id: 'skip', label: 'Skip line', icon: BAR_ICONS.skip, side: true, onClick: skipLine },
             ]
       }

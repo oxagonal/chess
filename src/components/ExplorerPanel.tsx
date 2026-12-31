@@ -115,7 +115,7 @@ function useMoveEvals(key: string, ucis: string[], enabled: boolean): Map<string
  * button or above it when there's no room — clear of the phone's tab bar — and follows the button
  * when the page or a pane scrolls.
  */
-function ColumnsMenu({ value, top, marked }: { value: ExplorerColumn[]; top?: ReactNode; marked?: boolean }) {
+function ColumnsMenu({ value, view, top, marked }: { value: ExplorerColumn[]; view?: ReactNode; top?: ReactNode; marked?: boolean }) {
   const [open, setOpen] = useState(false);
   const [at, setAt] = useState<{ top: number; left: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -170,7 +170,7 @@ function ColumnsMenu({ value, top, marked }: { value: ExplorerColumn[]; top?: Re
       <button
         ref={button}
         className={`small ghost explorer-cols ${open ? 'is-open' : ''} ${marked ? 'marked' : ''}`}
-        title="Explorer settings: columns and which games"
+        title={view ? 'Explorer settings: the moves or the games, columns and which games' : 'Explorer settings: columns and which games'}
         aria-label="Explorer settings"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -180,6 +180,7 @@ function ColumnsMenu({ value, top, marked }: { value: ExplorerColumn[]; top?: Re
       {open &&
         createPortal(
           <div ref={pop} className="menu-pop columns-pop" role="dialog" aria-label="Explorer settings" style={at ? { top: at.top, left: at.left } : { visibility: 'hidden' }}>
+            {view && <div className="columns-top columns-view">{view}</div>}
             {top && <div className="columns-top">{top}</div>}
             <div className="menu-note muted small">Columns</div>
             {COLUMNS.map((c) => (
@@ -227,6 +228,8 @@ interface Props {
   ply?: number;
   /** Remembers the tab under this name (per device): each explorer pane keeps its own. */
   remember?: string;
+  /** Table or List as a line in ⚙ rather than a switch beside the sources (a game's review: its tabs get the room). */
+  viewInMenu?: boolean;
   /**
    * Your lines (all of the color's chapters), your coverage goal and what you've learned: To know
    * counts your moves under the moves you have.
@@ -295,7 +298,7 @@ function monthName(month: string): string {
   return new Date(Date.UTC(y, (m || 1) - 1, 1)).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
-export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, ply, remember, weigh }: Props) {
+export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay, onAdd, onDelete, onOpening, reachHere, lastSan, ply, remember, viewInMenu, weigh }: Props) {
   const settings = useSettings();
   const cols = new Set(settings.explorerColumns);
   // On your own turn every move you choose is reached as often as the position itself, so it's only useful for replies.
@@ -593,6 +596,23 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
       )
     );
   };
+  const viewSwitch = (
+    <div className="ex-view" role="group" aria-label="Show">
+      {(['moves', 'games'] as View[]).map((v) => (
+        <button
+          key={v}
+          className={view === v ? 'active' : ''}
+          onClick={() => setView(v)}
+          aria-pressed={view === v}
+          title={v === 'moves' ? 'Table: the moves played here, how often and how they scored' : 'List: the games through this position, newest first, with the moves after it'}
+          aria-label={v === 'moves' ? 'Table' : 'List'}
+        >
+          {VIEW_ICONS[v]}
+          <span className="ex-view-label">{v === 'moves' ? 'Table' : 'List'}</span>
+        </button>
+      ))}
+    </div>
+  );
   return (
     <div className="panel explorer">
       {title && <h3>{title}</h3>}
@@ -614,23 +634,10 @@ export function ExplorerPanel({ fenKey, color, saved = [], notes, title, onPlay,
             </button>
           ))}
         </div>
-        <div className="ex-view" role="group" aria-label="Show">
-          {(['moves', 'games'] as View[]).map((v) => (
-            <button
-              key={v}
-              className={view === v ? 'active' : ''}
-              onClick={() => setView(v)}
-              aria-pressed={view === v}
-              title={v === 'moves' ? 'Table: the moves played here, how often and how they scored' : 'List: the games through this position, newest first, with the moves after it'}
-              aria-label={v === 'moves' ? 'Table' : 'List'}
-            >
-              {VIEW_ICONS[v]}
-              <span className="ex-view-label">{v === 'moves' ? 'Table' : 'List'}</span>
-            </button>
-          ))}
-        </div>
+        {!viewInMenu && viewSwitch}
         <ColumnsMenu
           value={settings.explorerColumns}
+          view={viewInMenu ? viewSwitch : undefined}
           marked={tab === 'mine' && settings.opponentRange !== DEFAULT_SETTINGS.opponentRange}
           top={
             tab === 'mine' ? (

@@ -44,7 +44,7 @@ import { PANE_ICONS } from '../components/paneIcons';
 import { BoardControls, PaneButton, StepButtons, useBoardWidth } from '../components/BoardControls';
 import { BoardBar, SlimButtons, useBoardLayout, type BoardAction } from '../components/BoardButtons';
 import { MoveStrip } from '../components/MoveStrip';
-import { BAR_ICONS, STEP_ICONS } from '../components/icons';
+import { BAR_ICONS } from '../components/icons';
 import { divide } from '../lib/divider';
 import { MoveNote } from '../components/MoveNote';
 import { NoteText } from '../components/NoteText';
@@ -596,6 +596,11 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   );
   const pageMenu = (
     <MoreMenu label="More">
+      {leftPly !== undefined && <button onClick={() => goTo(leftPly)}>Where you left prep</button>}
+      <button onClick={() => setFlipped(!flipped)}>Flip the board (x)</button>
+      <button onClick={fitBoard} title="Snap the board's pane to the board, no spare space around it">
+        Fit the pane to the board
+      </button>
       {rarely}
       <button onClick={() => setLayoutVersion((v) => v + 1)} title="Back to the standard arrangement of panels">
         Reset layout
@@ -838,31 +843,23 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
           {strip(orientation)}
         </div>
       </div>
+      {/* (Start and End are the Home and End keys; what's pressed once in a while is in the page's ⋯.) */}
       <BoardControls
+        oneRow={!touch}
         moves={
           touch ? (
             reviewStrip(false, 'bp-strip')
           ) : (
             <StepButtons
-              first={() => goTo(0)}
               back={() => nav.current.back()}
               forward={() => nav.current.forward()}
-              last={() => goTo(last)}
               atStart={plyHere === 0}
               atEnd={inLine ? at >= selLine.sans.length : cur >= last}
-              lastTitle="End (End)"
             />
           )
         }
       >
-        <PaneButton icon={BAR_ICONS.flip} title="Flip the board (x)" onClick={() => setFlipped(!flipped)} />
         <PaneButton icon={BAR_ICONS.pass} title={`${passTitle}${canPass ? ' (p)' : ''}`} onClick={pass} disabled={passAction.disabled} />
-        <PaneButton icon={STEP_ICONS.fit} title="Fit: snap this pane to the board, no spare space around it" onClick={(e) => fitBoard(e.currentTarget)} />
-        {leftPly !== undefined && (
-          <button className="small bp-text" onClick={() => goTo(leftPly)}>
-            Where you left prep
-          </button>
-        )}
         <span className="spacer" />
         <PositionButtons pos={pos} ply={plyHere} orientation={orientation} play={playHere} />
       </BoardControls>
@@ -1327,7 +1324,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
     />
   );
   // The explorer shows what's played here; picking a move plays it like a move on the board.
-  const explorerIn = (remember: string) => <ExplorerPanel remember={remember} fenKey={key} ply={lineKeys.length - 1} color={game.userColor} onPlay={(san) => play({ san })} />;
+  const explorerIn = (remember: string) => <ExplorerPanel viewInMenu remember={remember} fenKey={key} ply={lineKeys.length - 1} color={game.userColor} onPlay={(san) => play({ san })} />;
   const menuLine = menu?.lineId ? lines.find((l) => l.id === menu.lineId) : undefined;
   const annotationMenu = menu && (!menu.lineId || menuLine) && (
     <AnnotationMenu
@@ -1805,9 +1802,9 @@ function defaultReviewLayout(api: DockviewApi, narrow: boolean) {
 }
 
 /** Snap the board's pane to the board (see the builder's Fit button). */
-function fitBoard(from: HTMLElement) {
-  const fit = from.closest('.studio-body')?.querySelector('.board-fit') as HTMLElement | null;
-  const api = (from.closest('.studio-body') as (HTMLElement & { __dvPanelApi?: DockviewPanelApi }) | null)?.__dvPanelApi;
+function fitBoard() {
+  const fit = document.querySelector<HTMLElement>('.review-studio .board-fit');
+  const api = (fit?.closest('.studio-body') as (HTMLElement & { __dvPanelApi?: DockviewPanelApi }) | null)?.__dvPanelApi;
   if (!fit || !api) return;
   const { clientWidth: w, clientHeight: h } = fit;
   // The players' strips above and below the board take some of the height.

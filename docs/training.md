@@ -70,13 +70,14 @@ How your moves are learned and reviewed.
   cursor; once you've written a note, Ctrl/⌘+Enter saves it and goes on). Whichever you pick, a move you've never learned is shown first
   (then replayed from memory at the line's end), never asked cold: drilling a line you just added teaches its new
   moves. It keeps your place:
-  leave it for another tab, press Back or reload, and its address picks it up where you were (End asks first
+  leave it for another tab, press Back or reload, and its address picks it up where you were (on a computer End asks first
   in the middle of a line). On a phone the line is the same move strip as the builder's (turn it back to look
-  at an earlier position, to the last move to carry on), with slim icon buttons at its end or under it: *Show
-  move*, *Skip line* and *End* (at a line's end *Continue*, *Edit line* and *Chessable* / *Copy FEN*); the session is in
+  at an earlier position, to the last move to carry on), with *Show move* (the light bulb) beside it, and at a line's end
+  *Continue*, *Edit line* and *Chessable* / *Copy FEN*. *Skip line* (*Skip the rest* while your misses come back) and *End the session* are in ⋯ at the top, away
+  from the thumb that turns the strip (Settings → Board's other two layouts keep them in their bar); the session is in
   the frame every exercise shares ([the board](board-and-phone.md)): its bar on top ("Review · 4 of 7", the ✓ and ✗
   counts, the day's three parts with Study lit, and ⚙, whose options hang over the board so nothing under it moves;
-  on a phone the day's parts and the options are in ⋯; the session's progress is the bar's track), and what to do
+  on a phone the day's parts, Skip, End and the options are in ⋯; the session's progress is the bar's track), and what to do
   in the feedback sheet under the board (on a computer the board as big as the window allows, and beside it the
   line, the step buttons and the sheet right under them, with Show move, Skip line and End, or Continue and Edit
   line, in its row; in Compact on a phone *Continue* is full width at its foot at a line's end). At the end, in the same frame: [the end of

@@ -34,18 +34,19 @@ export function useBoardWidth() {
 
 /**
  * Under the board in a studio pane: the move buttons (or the strip on a touch screen), then the tools, on one
- * row when the board is wide, else the moves on a row of their own with the tools under them.
+ * row when the board is wide, else the moves on a row of their own with the tools under them. `oneRow`: few
+ * enough to be one row on any board.
  */
-export function BoardControls({ moves, children }: { moves: ReactNode; children?: ReactNode }) {
+export function BoardControls({ moves, children, oneRow = false }: { moves: ReactNode; children?: ReactNode; oneRow?: boolean }) {
   return (
-    <div className="bp-controls">
+    <div className={`bp-controls ${oneRow ? 'one-row' : ''}`}>
       {moves}
       {children && <div className="bp-tools">{children}</div>}
     </div>
   );
 }
 
-/** Start, back, forward, end: equal buttons across the board, like Chess.com's under its move list. */
+/** Start, back, forward, end: equal buttons across the board, like Chess.com's under its move list. (Without `first` and `last`, only the two between: Home and End do those.) */
 export function StepButtons({
   first,
   back,
@@ -56,10 +57,10 @@ export function StepButtons({
   firstTitle = 'Start (Home)',
   lastTitle = 'End of the line (End)',
 }: {
-  first: () => void;
+  first?: () => void;
   back: () => void;
   forward: () => void | boolean;
-  last: () => void;
+  last?: () => void;
   atStart?: boolean;
   atEnd?: boolean;
   firstTitle?: string;
@@ -67,18 +68,22 @@ export function StepButtons({
 }) {
   return (
     <div className="bp-steps">
-      <button type="button" onClick={first} disabled={atStart} title={firstTitle} aria-label="Start">
-        {STEP_ICONS.first}
-      </button>
+      {first && (
+        <button type="button" onClick={first} disabled={atStart} title={firstTitle} aria-label="Start">
+          {STEP_ICONS.first}
+        </button>
+      )}
       <HoldButton onStep={back} disabled={atStart} title="Back (←; hold to keep going)" label="Back">
         {STEP_ICONS.back}
       </HoldButton>
       <HoldButton onStep={forward} disabled={atEnd} title="Forward (→; hold to keep going)" label="Forward">
         {STEP_ICONS.forward}
       </HoldButton>
-      <button type="button" onClick={last} disabled={atEnd} title={lastTitle} aria-label="End">
-        {STEP_ICONS.last}
-      </button>
+      {last && (
+        <button type="button" onClick={last} disabled={atEnd} title={lastTitle} aria-label="End">
+          {STEP_ICONS.last}
+        </button>
+      )}
     </div>
   );
 }

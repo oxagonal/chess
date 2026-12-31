@@ -134,12 +134,16 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   server when the page shows it, not copied into the app.
 - **Under the board in a studio** (the builder, game review and the endgame analysis board, on a computer or
   an iPad): the move buttons (start, back, forward, end) in an even row across the board, like Chess.com's, then small buttons for
-  Flip, Fit (the pane snaps to the board), Next gap (the builder) or *Where you left prep* (a review), ▷ *Play* (the
+  Flip, Fit (the pane snaps to the board), Next gap (the builder), ▷ *Play* (the
   position [played out](games.md) against Maia or Stockfish), and the position elsewhere: *Lichess* (its analysis board), *Chessable* (its opening explorer, with the position's FEN
   copied as it opens) and *FEN* (copies it). They keep to the board's edges; on a small board the moves get a row
-  of their own and these four show just their icons (pointing at one says what it does). On a touch screen
+  of their own and these four show just their icons (pointing at one says what it does). **In a game review on a
+  computer it's one row**, and the board gets the other row's height: back and forward, *Pass*, ▷, *Lichess*, *Chessable* and *FEN*.
+  Start and end are the Home and End keys (or a press on a move), and *Where you left prep*, *Flip the board* (**x**) and
+  *Fit the pane to the board* are in the page's ⋯, top right. On a touch screen
   (an iPad) with the Compact layout the move strip, the phone's wheel, takes the move buttons' place: flick it to
   go through the line.
+- **A pane's ✕ and +** (close it, add another here) show while the mouse is on the pane, or on Tab; on a touch screen they're always there.
 - **Stockfish's lines**: click a line to play its first move, or a move in it to play the line up to there. With a
   mouse, pointing at a move in a line shows the position after it on the page's board, darkened, as a note's moves do
   (docs/openings.md), or on a small board where that one can't be seen whole (always, with
@@ -166,7 +170,8 @@ Things every board shares (material, piece icons, Stockfish, the buttons under i
   box keeps its room.
 - **What people play (Maia)**, in the same box as Stockfish's lines. On a computer the pane is called **Engine**, and
   *Maia* beside its ⚙ turns it on or off; on a phone it's in ⚙ (each keeps its own, and it starts off). It's there in
-  the opening builder, the game review and the endgame analysis, not in puzzles. Maia is a neural network trained on
+  the opening builder, the game review, the endgame analysis and
+  the exercises (puzzles, your own mistakes, a lesson's positions), where it stays hidden with Stockfish's lines until you've answered. Maia is a neural network trained on
   Lichess games (Maia-3, by the CSSLab at the University of Toronto) that guesses the move a player of a given rating
   makes, so it says what you'll face once the explorer has no more games.
   - Beside each of Stockfish's lines, how many of 100 such players play its first move.

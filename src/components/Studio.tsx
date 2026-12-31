@@ -187,7 +187,7 @@ function AddMenu({ containerApi, group }: IDockviewHeaderActionsProps) {
   }, [open]);
   return (
     <div className="studio-actions" ref={box}>
-      <button className="studio-add" title="Add a panel here" onClick={() => setOpen((v) => !v)}>
+      <button className="studio-add" title="Add a panel here" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         +
       </button>
       {open && (

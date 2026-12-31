@@ -134,7 +134,8 @@ their words if short) in the same commit as the change. A question they haven't 
   to show maia or not show maia"; first it was a tab of its own): shares beside Stockfish's lines and one more line for
   the top human move they leave out. Every evaluation stays Stockfish's, and nothing of Maia is teal ("don't like the teal").
   That line is searched as deep as the rest, and goes where its evaluation puts it ("shouldn't we have it at the top?").
-  Evaluations shown side by side come from searches about as deep as each other.
+  Evaluations shown side by side come from searches about as deep as each other. It's in the exercises' box too ("want maia
+  here", a lesson's solved position), hidden with Stockfish's lines until they've answered.
 - **A threat is shown by passing** (`--`, as ChessBase writes it; `p` in a review): "so i can show the mate instead of
   making a random move in between". Only in lines tried in a game, never in the repertoire.
 - **What an evaluation is worth at their level is said, never judged by** ("At your level White wins 61% after e4", one line
@@ -216,6 +217,11 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Board sounds are Walnut** ("short slide, walnut"): real wood, and one hit each ("lichess and chess.com have the capture
   as a single sound"); castling slides, then lands once. "Bad sounds make it feel cheap": no beeps, no jingles, and a new
   sound is heard on a page before it goes in.
+- **What they never press goes behind ⋯, ⚙ or ?, not away** (six picks from their own usage counts, "1A but keep the FEN button.
+  2A. 3A. 4A. 5A. 6A."): one row under a review's board on a computer (back, forward, Pass, Play it out, Lichess, Chessable, FEN;
+  the board took the other row's height); a phone's training strip has only Show move beside it, Skip and End are in ⋯; a
+  pane's ✕ and + show with the mouse; a review's Table/List is in the explorer's ⚙ (the builder keeps its switch); Openings
+  has one ? and one + New chapter, with Import in it; a note's position and idea symbols are under More symbols.
 - **Names for pet lines**: the owner's own name for a position is beside the move that reaches it everywhere the line is
   shown, and saving one says so with Undo ("i was too scared to try it bc what if it didn't work how i thought").
 

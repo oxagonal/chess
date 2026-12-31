@@ -20,7 +20,7 @@ export interface AnnotationTarget {
 
 /**
  * Lichess-style annotation menu for a move, opened by right-click (or a long press on touch screens):
- * move symbols, position assessment, observations and a comment. Symbols save as you click them;
+ * move symbols, a comment, and under More symbols the position assessments and observations. Symbols save as you click them;
  * the comment saves when you leave the box or close the menu.
  */
 export function AnnotationMenu({
@@ -50,6 +50,8 @@ export function AnnotationMenu({
   const [comment, setComment] = useState(annotation?.comment ?? '');
   // Symbols update here at once; saving to the game happens in the background.
   const [glyphs, setGlyphs] = useState<string[]>(annotation?.glyphs ?? []);
+  // The ones for the position and the ideas, under More symbols (open when the move has one of them).
+  const [more, setMore] = useState(() => (annotation?.glyphs ?? []).some((g) => !MOVE_GLYPHS.some((m) => m.symbol === g)));
   const latest = useRef({ annotation, comment, onChange });
   latest.current = { annotation, comment, onChange };
   const commentBox = useRef<HTMLTextAreaElement>(null);
@@ -164,8 +166,14 @@ export function AnnotationMenu({
         </button>
       </div>
       {section('Move', MOVE_GLYPHS)}
-      {section('Position', POSITION_GLYPHS)}
-      {section('Observation', OBSERVATION_GLYPHS)}
+      <button className="ghost small anno-more" aria-expanded={more} onClick={() => setMore(!more)} data-typing-hide>
+        More symbols
+        <span className="anno-caret" aria-hidden>
+          ›
+        </span>
+      </button>
+      {more && section('Position', POSITION_GLYPHS)}
+      {more && section('Observation', OBSERVATION_GLYPHS)}
       <NoteInput
         boxRef={commentBox}
         ctx={ctx}

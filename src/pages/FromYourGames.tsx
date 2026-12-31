@@ -195,21 +195,25 @@ export function FromYourGames({
           )}
         </div>
       )}
-      <div className="how-row">
-        <HowCounted label="How does this list work?">
-          After each game, add the first move you'd play differently, with a note on why: that's how lines stick. Each row is the first place
-          one of your recent games (the Games tab's period) left your lines, newest first; games that left at the same place share a row.{' '}
-          <b>They played</b> a move you have no answer to: <b>Add a move</b> opens the builder there, with the explorer. <b>You played</b>{' '}
-          something other than your move: <b>Drill</b> practices it. <b>Your line ended</b>: add the next move. A row goes away once you've
-          added the move, made the move you played your own, or answered your move right since (in a review or a drill, or in the missed
-          positions at the end of a session after a miss; a miss or Show move doesn't count). Each game is checked against your lines as
-          they were when you played it. "At your level" is how players at your rating on Lichess score from there, next to how you did. The
-          line on losses counts the losses with an evaluation where they left your prep: level or better means not clearly worse (−0.35 or
-          better for you). After such a loss in the last {REVISIT_DAYS} days, the chapter's model game comes up to go back over (one you
-          studied longest ago), until you have; with none yet, Find model games.
-        </HowCounted>
-      </div>
     </div>
+  );
+}
+
+/** How the list works, in the ? at the page's top. */
+export function FromYourGamesHelp() {
+  return (
+    <HowCounted label="How does From your games work?">
+      After each game, add the first move you'd play differently, with a note on why: that's how lines stick. Each row is the first place
+      one of your recent games (the Games tab's period) left your lines, newest first; games that left at the same place share a row.{' '}
+      <b>They played</b> a move you have no answer to: <b>Add a move</b> opens the builder there, with the explorer. <b>You played</b>{' '}
+      something other than your move: <b>Drill</b> practices it. <b>Your line ended</b>: add the next move. A row goes away once you've
+      added the move, made the move you played your own, or answered your move right since (in a review or a drill, or in the missed
+      positions at the end of a session after a miss; a miss or Show move doesn't count). Each game is checked against your lines as
+      they were when you played it. "At your level" is how players at your rating on Lichess score from there, next to how you did. The
+      line on losses counts the losses with an evaluation where they left your prep: level or better means not clearly worse (−0.35 or
+      better for you). After such a loss in the last {REVISIT_DAYS} days, the chapter's model game comes up to go back over (one you
+      studied longest ago), until you have; with none yet, Find model games.
+    </HowCounted>
   );
 }
 

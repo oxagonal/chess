@@ -1539,8 +1539,11 @@ export function PuzzleSolver({
   // it). Its box is there from the start, its lines hidden while there's something to find. A phone's closes to one line
   // meanwhile: the board is as big as it'll be with them, only higher, and the sheet under it has their room.
   const engineHidden = asking ? 'Hidden while you find the only move' : relearning ? 'Hidden while you replay it' : phase !== 'done' || more ? 'Hidden while you solve' : undefined;
+  // (The positions on the way here, for what people play: Maia guesses better with them.)
+  const pathHere: string[] = [];
+  for (let id = node.parent; id && pathHere.length < 7; id = tree.get(id).parent) pathHere.unshift(tree.get(id).key);
   const engineEl = (
-    <EnginePanel top={phone} fenKey={node.key} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} hidden={engineHidden} asleep={!!engineHidden} />
+    <EnginePanel top={phone} fenKey={node.key} path={pathHere} ply={node.ply} onPlay={(san) => onSan([san])} onJump={(sans) => onSan(sans)} orientation={orientation ?? you} hidden={engineHidden} asleep={!!engineHidden} />
   );
   // On a phone its height comes out of the board's allowance (styles.css, .pp-board). Not its ⚙'s row: while that's
   // open the sheet under the board gives up the room.
