@@ -8,6 +8,7 @@
  */
 import type { Color } from './chess';
 import { swings, type GameReview, type Judgement, type Score } from './review';
+import { clockBefore, SCRAMBLE } from './winback';
 
 /** What went wrong in your thinking at a moment (one tap). */
 export type WhyReason = 'unseen' | 'defence' | 'calc' | 'short' | 'eval' | 'doubted' | 'rushed' | 'time';
@@ -67,6 +68,8 @@ export interface Moment {
   picked?: boolean;
   /** Past the three: there to open if you want it, never the next step. */
   extra?: boolean;
+  /** Played in time trouble (under SCRAMBLE seconds): what you had left. */
+  clock?: number;
 }
 
 const wrote = (t: MomentThought | undefined) => !!t && !!(t.note || t.wrong || t.works || t.next || t.reason || t.skipped);
@@ -74,9 +77,13 @@ const wrote = (t: MomentThought | undefined) => !!t && !!(t.note || t.wrong || t
 /**
  * The game's moments: the ones you picked or wrote about, then your biggest swings (any judgment)
  * until there are three, and the mistakes and blunders left as extra — leaving out ones you took out. In game order.
+ *
+ * `clocks`: a move played in time trouble isn't one of the three, whatever it cost (with half a second left it says how the
+ * time went, not how you think): it's extra, unless there's nothing else to go over.
  */
-export function pickMoments(review: GameReview | undefined, you: Color, thinking: Record<string, MomentThought> = {}): Moment[] {
+export function pickMoments(review: GameReview | undefined, you: Color, thinking: Record<string, MomentThought> = {}, clocks?: readonly number[]): Moment[] {
   const t = (ply: number) => thinking[String(ply)];
+  const rushed = (ply: number) => (clockBefore(clocks, ply) ?? SCRAMBLE) < SCRAMBLE;
   const yours = review ? swings(review).filter((s) => s.mover === you && s.judgement) : [];
   const bySwing = new Map(yours.map((s) => [s.ply, s]));
   const chosen = new Map<number, Moment>();
@@ -84,18 +91,23 @@ export function pickMoments(review: GameReview | undefined, you: Color, thinking
     const s = bySwing.get(ply);
     // The better move your answers were written about, else the engine's.
     const best = t(ply)?.better ?? s?.best ?? review?.best[ply];
-    chosen.set(ply, { ply, loss: s?.loss ?? 0, ...(s?.judgement ? { judgement: s.judgement } : {}), ...(best ? { best } : {}), ...(picked ? { picked } : {}) });
+    chosen.set(ply, { ply, loss: s?.loss ?? 0, ...(s?.judgement ? { judgement: s.judgement } : {}), ...(best ? { best } : {}), ...(picked ? { picked } : {}), ...(rushed(ply) ? { clock: clockBefore(clocks, ply) } : {}) });
   };
   for (const [k, v] of Object.entries(thinking)) if (!v.dropped && (v.picked || wrote(v))) add(Number(k), !!v.picked);
-  // Every mistake and blunder of yours (past the three, extra); inaccuracies only to make up three.
-  for (const s of [...yours].sort((a, b) => b.loss - a.loss)) {
+  // Every mistake and blunder of yours (past the three, extra); inaccuracies only to make up three, and with time to think.
+  for (const s of [...yours].sort((a, b) => Number(rushed(a.ply)) - Number(rushed(b.ply)) || b.loss - a.loss)) {
     const serious = s.judgement === 'mistake' || s.judgement === 'blunder';
-    if (!serious && chosen.size >= MOMENTS) continue;
+    if (!serious && (chosen.size >= MOMENTS || rushed(s.ply))) continue;
     if (!chosen.has(s.ply) && !t(s.ply)?.dropped) add(s.ply);
   }
   // (Ranked by what they cost, so writing about an extra one never pushes out one of the three.)
   const all = [...chosen.values()].sort((a, b) => b.loss - a.loss);
-  for (const m of all.slice(MOMENTS)) if (!m.picked && !wrote(t(m.ply))) m.extra = true;
+  const keeps = (m: Moment) => m.picked || wrote(t(m.ply));
+  const calm = all.filter((m) => m.clock === undefined);
+  const hurried = all.filter((m) => m.clock !== undefined);
+  // (One in time trouble you wrote about all the same is one of the three.)
+  const spots = Math.max(0, MOMENTS - hurried.filter((m) => !m.picked && keeps(m)).length);
+  for (const m of [...calm.slice(spots), ...(calm.length || hurried.some(keeps) ? hurried : hurried.slice(1))]) if (!keeps(m)) m.extra = true;
   return all.sort((a, b) => a.ply - b.ply);
 }
 

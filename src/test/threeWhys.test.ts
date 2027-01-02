@@ -35,6 +35,24 @@ describe('3×3 review', () => {
     expect(pickMoments(undefined, 'white')).toEqual([]);
   });
 
+  it('leaves out what you played in time trouble, whatever it cost, unless it’s all there is', () => {
+    const clock = (at: Record<number, number>) => Array.from({ length: 8 }, (_, i) => at[i + 2] ?? 60);
+    // The costliest (move 6) with 0.4 seconds left: the other three are asked, and it's there to open, with its clock.
+    const ms = pickMoments(review, 'white', {}, clock({ 6: 0.4 }));
+    expect(asked(ms)).toEqual([0, 2, 4]);
+    expect(ms[3]).toMatchObject({ ply: 6, extra: true, clock: 0.4 });
+    // Ten seconds is time enough.
+    expect(asked(pickMoments(review, 'white', {}, clock({ 6: 10 })))).toEqual([2, 4, 6]);
+    // Two of them: two moments are asked, no third to fill up.
+    expect(asked(pickMoments(review, 'white', {}, clock({ 4: 8, 6: 0.4 })))).toEqual([0, 2]);
+    // Written about before (or anyway): it's one of the three.
+    expect(asked(pickMoments(review, 'white', { '6': { note: 'no time' } }, clock({ 6: 0.4 })))).toEqual([2, 4, 6]);
+    // One you picked yourself is asked for too, as any other.
+    expect(asked(pickMoments(review, 'white', { '6': { picked: true } }, clock({ 6: 0.4 })))).toEqual([0, 2, 4, 6]);
+    // Nothing else went wrong: the costliest of them.
+    expect(asked(pickMoments(review, 'white', { '0': { dropped: true } }, clock({ 2: 9, 4: 5, 6: 0.4 })))).toEqual([6]);
+  });
+
   it('makes up three with your biggest inaccuracies in a cleaner game', () => {
     // One mistake (move 0), then three inaccuracies, the last two the bigger.
     const clean: GameReview = { ...review, evals: [{ cp: 0 }, { cp: -150 }, { cp: 0 }, { cp: -70 }, { cp: 0 }, { cp: -80 }, { cp: 0 }, { cp: -90 }, { cp: 0 }] };

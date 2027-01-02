@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { judgeChances, judgeOutcomes, judgedMoves, marksText, tryMoments, tryReviewed, type EndgameTry } from '../lib/endgameTries';
+import { judgeChances, judgeOutcomes, judgedMoves, marksText, tryMarkTitle, tryMoments, tryReviewed, type EndgameTry } from '../lib/endgameTries';
 
 const base: EndgameTry = { id: 'd|1', drillId: 'd', title: 'Test', fen: '8/8/8/8/8/8/8/8 w - - 0 1', you: 'white', goal: 'win', moves: ['a1a2', 'h8h7', 'a2a3', 'h7h6'], at: 1, result: 'done' };
 
@@ -26,6 +26,13 @@ describe('endgame tries', () => {
     expect(tryMoments(t).map((m) => m.key)).toEqual(['s1', 's0']);
     expect(marksText(t)).toBe('1 blunder, 1 mistake, 1 inaccuracy');
     expect(marksText({ ...base, marks: {} })).toBe('no mistakes');
+  });
+
+  it('says a mark in words, and who says so', () => {
+    expect(tryMarkTitle({ judgement: 'mistake', loss: 50, had: 'win', left: 'draw' }, 'Rg3')).toBe('A mistake, by the tablebase (a win became a draw; best was Rg3)');
+    expect(tryMarkTitle({ judgement: 'blunder', loss: 30, bestEval: { cp: 30 }, playedEval: { cp: -210 } }, 'Rg3')).toBe('A blunder, by Stockfish (+0.3 → −2.1; best was Rg3)');
+    expect(tryMarkTitle({ judgement: 'mistake', loss: 50 }, 'Kd5')).toBe('A mistake (best was Kd5)');
+    expect(tryMarkTitle({ loss: 0 })).toBeUndefined();
   });
 
   it('is reviewed once every mistake and blunder has its answers, or was skipped or set aside', () => {

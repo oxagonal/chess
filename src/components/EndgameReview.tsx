@@ -11,9 +11,10 @@ import { parseFen } from 'chessops/fen';
 import { db } from '../db/db';
 import { moveNumberPrefix, playUci, type Color } from '../lib/chess';
 import { judgedMoves, marksText, tryMoments, type EndgameTry, type TryMoment } from '../lib/endgameTries';
+import { becameText } from '../lib/lessonAnswer';
 import { formatEvalShort, JUDGEMENT_GLYPH } from '../lib/review';
 import { isDone } from '../lib/threeWhys';
-import { judgeTry, saveTryThought } from '../services/endgameTries';
+import { judgeTry, knowTry, saveTryThought, wantsJudging } from '../services/endgameTries';
 import { ThreeWhys } from './ThreeWhys';
 
 const RESULT: Record<EndgameTry['result'], string> = { done: 'Done', slipped: 'Slipped', 'given up': 'Given up' };
@@ -59,8 +60,8 @@ export function EndgameReview({
   orientation: Color;
   /** One question at a time (a phone). */
   stepped?: boolean;
-  /** Show a try's position on the analysis board: its moves from the start, and a move taken back there. */
-  onShow: (moves: string[], slip?: string) => void;
+  /** Show a try's position on the analysis board: its moves from the start, the ones it went on with, and a move taken back there. */
+  onShow: (moves: string[], rest: string[], slip?: string) => void;
   /** At the last mistake: what comes next, beside "That's every mistake". */
   finish?: ReactNode;
 }) {
@@ -68,13 +69,24 @@ export function EndgameReview({
   const sorted = useMemo(() => (tries ?? []).slice().sort((a, b) => b.at - a.at), [tries]);
   const [picked, setPicked] = useState(current);
   const t = sorted.find((x) => x.id === picked) ?? sorted[0];
-  // A practical drill's try not judged yet (the page closed while it was): now.
+  // A practical drill's try not judged yet (the page closed while it was), or only at the old depth: now. Judged: the
+  // move list marks its moves the same way.
+  const [gaveUp, setGaveUp] = useState<string>();
   useEffect(() => {
-    if (t && !t.marks && !t.slips) void judgeTry(t.id).catch(() => undefined);
+    if (!t) return;
+    if (!wantsJudging(t)) return knowTry(t);
+    let off = false;
+    const done = () => !off && setGaveUp(t.id);
+    judgeTry(t.id).then(done, done);
+    return () => {
+      off = true;
+    };
   }, [t]);
   const positions = useMemo(() => (t ? positionsOf(t) : []), [t?.id, t?.moves.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const judged = t ? judgedMoves(t) : [];
-  const ask = t ? tryMoments(t) : [];
+  // (Being judged again: its old marks would change under you.)
+  const shown = t && !(wantsJudging(t) && gaveUp !== t.id) ? t : undefined;
+  const judged = shown ? judgedMoves(shown) : [];
+  const ask = shown ? tryMoments(shown) : [];
   // The mistake whose questions are up (null: none, the last one was set aside).
   const [open, setOpen] = useState<string | null>();
   const firstOpen = ask.find((m) => !done(t?.thinking?.[m.key]))?.key;
@@ -93,8 +105,8 @@ export function EndgameReview({
     );
   const sanOf = (m: TryMoment) => (positions[m.at] ? playUci(positions[m.at], m.uci)?.san : undefined) ?? m.uci;
   const bestOf = (m: TryMoment) => (m.mark.best && positions[m.at] ? playUci(positions[m.at], m.mark.best)?.san : undefined);
-  const show = (m: TryMoment) => onShow(t.moves.slice(0, m.at), m.slip ? m.uci : undefined);
-  const judging = !t.marks && !t.slips;
+  const show = (m: TryMoment) => onShow(t.moves.slice(0, m.at), t.moves.slice(m.at), m.slip ? m.uci : undefined);
+  const judging = wantsJudging(t) && gaveUp !== t.id;
   const idx = active ? ask.indexOf(active) : -1;
   const next = idx >= 0 ? ask.slice(idx + 1).find((m) => !done(t.thinking?.[m.key])) : undefined;
   return (
@@ -128,7 +140,7 @@ export function EndgameReview({
         <div className="eg-marks">
           {judged.map((m) => {
             const best = bestOf(m);
-            const why = m.mark.had && m.mark.left ? `${m.mark.had === 'win' ? 'a win' : 'a draw'} became ${m.mark.left === 'win' ? 'a win' : m.mark.left === 'draw' ? 'a draw' : 'a loss'}` : m.mark.bestEval && m.mark.playedEval ? `${formatEvalShort(m.mark.bestEval)} to ${formatEvalShort(m.mark.playedEval)}` : '';
+            const why = m.mark.had && m.mark.left ? becameText(m.mark.had, m.mark.left) : m.mark.bestEval && m.mark.playedEval ? `${formatEvalShort(m.mark.bestEval)} to ${formatEvalShort(m.mark.playedEval)}` : '';
             return (
               <button key={m.key} className={`eg-mark ${m.mark.judgement} ${m.key === activeKey ? 'on' : ''}`} onClick={() => (show(m), setOpen(m.key))}>
                 <span className="mono">

@@ -619,7 +619,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
   // The 3×3 review: the moments (your three costliest mistakes, or ones you pick; the rest extra), three whys at each. The board
   // at one — or in a line tried from it — brings up its questions.
   const doneReview = review?.complete !== false ? review : undefined;
-  const moments = pickMoments(doneReview, game.userColor, game.thinking);
+  const moments = pickMoments(doneReview, game.userColor, game.thinking, game.clocks);
   const momentAt = inLine ? selLine.from : cur;
   const activeMoment = moments.find((m) => m.ply === momentAt);
   const fixedBest = (mo: Moment) => {
@@ -1237,6 +1237,7 @@ export function GameReview({ id, initialPly, initialLine, fresh, backTo }: { id:
               done: isDone(game.thinking?.[String(m.ply)]),
               active: m.ply === activeMoment?.ply,
               extra: m.extra,
+              left: m.clock !== undefined ? `${formatMoveTime(m.clock)} left` : undefined,
             }))
           : undefined
       }

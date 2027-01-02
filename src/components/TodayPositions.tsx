@@ -110,8 +110,8 @@ export function endgamePosition(e: EndgameProgress, href: string): TodayPosition
  * A game to review as a Today position (your games' row, once Win back is done): the first of its moments to look at,
  * as the review asks about it (before your move, their move the last one); without a computer review yet, how it ended.
  */
-export function reviewPosition(g: Pick<StoredGame, 'sans' | 'userColor' | 'review' | 'thinking'>, href: string): TodayPosition | undefined {
-  const moments = pickMoments(g.review, g.userColor, g.thinking).filter((m) => !m.extra);
+export function reviewPosition(g: Pick<StoredGame, 'sans' | 'userColor' | 'review' | 'thinking' | 'clocks'>, href: string): TodayPosition | undefined {
+  const moments = pickMoments(g.review, g.userColor, g.thinking, g.clocks).filter((m) => !m.extra);
   const upTo = moments[0]?.ply ?? g.sans.length;
   let pos = startPos();
   let lastMove: string | undefined;

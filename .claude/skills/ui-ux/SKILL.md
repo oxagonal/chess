@@ -180,7 +180,11 @@ their words if short) in the same commit as the change. A question they haven't 
 - **Study's topics can take turns** ("can i have the openings endgames and positional switch in a rotation?"): one topic at a time,
   1, 2 or 4 weeks each, set once on Plan and never asked about again. Picking a focus by hand starts its turn.
 - **Moves that were played have Stockfish's ??, ? and ?! wherever they're listed after the game** ("also use engine annotations ?? ? etc",
-  on a play-out's analysis board): the same symbols and colors as in a review. Never while it's still being played.
+  on a play-out's analysis board; "auto populate annotations here", on an endgame's): the same symbols and colors as in a review,
+  without a press. Never while it's still being played.
+- **Time trouble isn't one of a review's three moments** ("this one is with 0.4s left. use different ones as main 3 not time trouble"):
+  under 10 seconds (`SCRAMBLE`, the same line Win back draws) it's with the extra ones, its clock beside it, and it comes back to
+  solve only when nothing else does.
 - **A tap on a marked move shows the move**, in a note you read and in a box you wrote in ("clicking Nh5 opens the text box instead of
   the preview"): the keyboard only comes for a tap on the other words.
 - **Nothing between a phone's title row and Stockfish's first line** ("seems like there's a gap between first row and stockfish"): no room

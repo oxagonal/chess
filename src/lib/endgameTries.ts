@@ -6,6 +6,8 @@
  */
 import type { Color } from './chess';
 import type { Outcome } from './endgame';
+import { markTitle } from './judgeLine';
+import { becameText } from './lessonAnswer';
 import { judge, type Judgement, type Score } from './review';
 import type { MomentThought } from './threeWhys';
 
@@ -52,6 +54,10 @@ export interface EndgameTry {
   result: 'done' | 'slipped' | 'given up';
   /** Your moves judged, by their index in `moves` (once, after the try; none for a drill's kept moves). */
   marks?: Record<string, TryMark>;
+  /** The other side's moves that gave something up, the same way (the marks in the analysis board's move list). */
+  theirs?: Record<string, TryMark>;
+  /** How deep Stockfish looked at each position for these (none: before Jan 2027, at depth 12). */
+  judgedTo?: number;
   /** The moves you took back (drills against the tablebase), in order. */
   slips?: TrySlip[];
   /** The four questions at each mistake and blunder, by its key (momentKey). */
@@ -75,6 +81,15 @@ export function judgeOutcomes(had: Outcome, left: Outcome): { judgement?: Judgem
 export function judgeChances(best: number, after: number): { judgement?: Judgement; loss: number } {
   const loss = Math.max(0, best - after);
   return { judgement: judge(loss), loss };
+}
+
+/** A mark in words, for when the move is pointed at: "A mistake, by the tablebase (a win became a draw; best was Rg3)". */
+export function tryMarkTitle(m: TryMark, bestSan?: string): string | undefined {
+  if (!m.judgement) return undefined;
+  if (m.bestEval && m.playedEval) return markTitle({ judgement: m.judgement, loss: m.loss, before: m.bestEval, after: m.playedEval }, 'Stockfish', bestSan);
+  const label = m.judgement === 'inaccuracy' ? 'An inaccuracy' : m.judgement === 'mistake' ? 'A mistake' : 'A blunder';
+  const why = [m.had && m.left ? becameText(m.had, m.left) : '', bestSan ? `best was ${bestSan}` : ''].filter(Boolean).join('; ');
+  return `${label}${m.had && m.left ? ', by the tablebase' : ''}${why ? ` (${why})` : ''}`;
 }
 
 /** One of a try's judged moves: a kept move (key: its index in `moves`) or a slip taken back (`s${k}`). */

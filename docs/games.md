@@ -43,7 +43,9 @@ Downloading your games, and reviewing them.
   on: try again if you miss, or *Show it*. Each position is asked once.
   **3×3** (after Noël Studer, part of the quick review): three moments of a game, your costliest mistakes (a
   cleaner game makes up three with its biggest inaccuracies), or a move you pick because something
-  felt wrong (take one out with *Not this moment*, and the next costliest takes its place). Any other mistake is
+  felt wrong (take one out with *Not this moment*, and the next costliest takes its place). A move you played with under 10
+  seconds on your clock isn't one of the three, whatever it cost: the next costliest is, and it's with the others, with the time you had
+  (*51...Kc7?? 0.4s left*). Only when nothing else went wrong is the costliest of those the one to go over. Any other mistake is
   listed under them, *2 more, if you want them*, and is never the next step: after the three comes *Done reviewing*. **It waits
   until everything needed is answered**: the three whys at each of the three moments, or *Skip it* there. Till then it's gray, with
   what's missing beside it (*2 moments left*, *1 question left*), and *Next: 20.Rc1 →* leads there. *Next time I will…*, the extra
@@ -240,7 +242,7 @@ Downloading your games, and reviewing them.
   "13.Qxh7+ is due to solve again now" (*Solve it*), "the endgame from 31.Kd3 is due to play out" (*Play it out*),
   "answer the questions at 24.Rd1 to win it back" (*Go there*); before the review, which slips come back once you're
   done ("8.c3 and 12.Nbd2, the costliest of 4, come back to solve again once you're done reviewing"); and "0.49 won
-  back" once it all is. Two mistakes a game come back, the ones that cost most, and any you marked ? or ?? yourself
+  back" once it all is. Two mistakes a game come back, the ones that cost most (one in time trouble only when there's no other), and any you marked ? or ?? yourself
   ([tactics.md](tactics.md), "Keeping the pile small").
   Old addresses still work: #/winback opens the Games tab, #/winback/<game> that game's review, and
   #/winback/session Win back (or the Games tab with nothing to solve).

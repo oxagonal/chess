@@ -710,9 +710,10 @@ export const LINE_KEPT = 12;
 
 /**
  * Evaluate one position for the computer review (on its own engine). Resolves `undefined` if the
- * position is over (mate/stalemate) or the engine couldn't say.
+ * position is over (mate/stalemate) or the engine couldn't say. `movetime` (ms): stop there if `depth` isn't
+ * reached by then.
  */
-export function evaluatePosition(fen: string, depth: number, multiPv = 1): Promise<PositionEval | undefined> {
+export function evaluatePosition(fen: string, depth: number, multiPv = 1, movetime?: number): Promise<PositionEval | undefined> {
   if (!(depth > 0)) depth = 18; // a review needs a finite search
   return new Promise<PositionEval | undefined>((resolve) => {
     let best: EngineLine | undefined;
@@ -721,6 +722,7 @@ export function evaluatePosition(fen: string, depth: number, multiPv = 1): Promi
         fen,
         multiPv,
         depth,
+        movetime,
         keep: true,
         onUpdate: (lines) => {
           if (lines[0]) best = lines[0];

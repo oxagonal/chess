@@ -43,6 +43,8 @@ export interface MomentChip {
   active: boolean;
   /** Past the three: listed after them, to open if you want it. */
   extra?: boolean;
+  /** In time trouble: what was on your clock ("0.4s left"), which is why it isn't one of the three. */
+  left?: string;
 }
 
 /**
@@ -105,6 +107,7 @@ export function QuickReview({
         {m.done && <span className="qr-tick">✓</span>}
         {m.label}
         {m.mark}
+        {m.left && <span className="qr-left">{m.left}</span>}
       </button>
     ));
   const chip = <span className={`qr-chip ${prep.tone}`}>{prep.label}</span>;
@@ -124,7 +127,7 @@ export function QuickReview({
         {label}
       </button>
     );
-    const moment = (m: MomentChip) => row(m.ply, m.active, m.done, <span>{m.label}{m.mark}</span>); // prettier-ignore
+    const moment = (m: MomentChip) => row(m.ply, m.active, m.done, <span>{m.label}{m.mark}{m.left && <span className="muted"> {m.left}</span>}</span>); // prettier-ignore
     return (
       <div className="quick-review col">
         <div className="row qr-top">

@@ -66,6 +66,11 @@ describe("a game's two costliest mistakes come back", () => {
     const three = { ...FOUR, annotations: { 10: { glyphs: ['?'] }, 18: { glyphs: ['??'] }, 22: { glyphs: ['?'] } } } as unknown as StoredGame;
     expect(toComeBack(three).map((m) => m.ply)).toEqual([10, 18, 22]);
   });
+  it('the ones in time trouble only when there’s nothing else', () => {
+    const clocks = (at: Record<number, number>) => SANS.map((_, i) => at[i + 2] ?? 90);
+    expect(toComeBack({ ...FOUR, clocks: clocks({ 14: 0.4 }) }).map((m) => m.ply)).toEqual([18, 22]);
+    expect(toComeBack({ ...FOUR, clocks: clocks({ 14: 0.4, 18: 3, 10: 9 }) }).map((m) => m.ply)).toEqual([14, 22]);
+  });
   it("no third one once a game has its cards, whatever became of them; a move marked later still joins", () => {
     expect(toComeBack(FOUR, undefined, new Set([10, 18])).map((m) => m.ply)).toEqual([]);
     expect(toComeBack(FOUR, undefined, new Set([10])).map((m) => m.ply)).toEqual([14]);

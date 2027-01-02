@@ -2036,7 +2036,7 @@ button.gap-btn { flex-direction: column; justify-content: center; gap: 0; line-h
 .movelist2.empty { display: block; font-size: 14px; }
 .ml-num { color: var(--faint); font-size: 12.5px; text-align: right; padding: 4px 10px 4px 0; background: var(--panel2); border-bottom: 1px solid var(--bg2); }
 .ml-move { padding: 4px 10px; cursor: pointer; font-weight: 600; border-bottom: 1px solid var(--bg2); border-radius: 0; }
-.ml-move:hover { background: var(--panel3); }
+@media (hover: hover) { .ml-move:hover { background: var(--panel3); } }
 .ml-move.current { background: var(--move-on); color: var(--white); }
 .ml-move.out { color: var(--muted); font-style: italic; }
 /* A position to come back to: its cell's corner is folded, as the board's is there. */
@@ -2997,6 +2997,8 @@ button.qr-prep { display: block; width: 100%; min-height: 44px; padding: var(--s
 button.qr-moment { flex: 1 1 0; min-width: max-content; max-width: 50%; min-height: 44px; padding: 0 var(--sp-10); justify-content: center; gap: var(--sp-4); font-size: var(--fs-14); font-weight: var(--fw-heading); background: var(--panel2); border-radius: var(--radius-5); }
 .qr-extra > .qr-moments > .qr-moment { flex: 0 1 auto; }
 button.qr-moment.qr-seen { color: var(--muted); }
+.qr-left { color: var(--muted); font-size: var(--fs-12); font-weight: var(--fw-control); }
+.qr-moment.active .qr-left { color: inherit; }
 button.qr-moment.active, button.qr-moment.active:hover:not(:disabled) { background: var(--blue-fill); color: var(--white); }
 .qr-tick { color: var(--good); }
 .qr-moment.active .qr-tick { color: inherit; }
@@ -3008,7 +3010,8 @@ button.qr-moment.active, button.qr-moment.active:hover:not(:disabled) { backgrou
 .mt-step { white-space: nowrap; margin-right: var(--sp-4); }
 .mt-num { color: var(--faint); margin: 0 var(--sp-4) 0 var(--sp-6); font-variant-numeric: tabular-nums; font-size: var(--fs-13); }
 .mt-move { background: none; border: none; padding: 1px var(--sp-4); border-radius: var(--radius-5); font: inherit; font-weight: var(--fw-heading); color: var(--text); cursor: pointer; min-height: 0; }
-.mt-move:hover { background: var(--panel3); }
+/* (Not by touch: the move you tapped last kept the gray after you'd stepped on.) */
+@media (hover: hover) { .mt-move:hover { background: var(--panel3); } }
 .mt-move.g-dubious { color: var(--glyph-dubious); }
 .mt-move.g-mistake { color: var(--warn); }
 .mt-move.g-blunder { color: var(--bad); }
@@ -3023,7 +3026,7 @@ button.qr-moment.active, button.qr-moment.active:hover:not(:disabled) { backgrou
 .mt-extra { color: color-mix(in oklab, var(--good) 58%, var(--white)); }
 .mt-mine { color: var(--text); }
 .mt-explore { color: var(--muted); font-style: italic; font-weight: var(--fw-control); }
-.mt-wrong { color: var(--bad); text-decoration: line-through; }
+.mt-wrong, .mt-move.mt-wrong:not(.current) { color: var(--bad); text-decoration: line-through; }
 .mt-var { color: var(--muted); }
 .mt-var .mt-num:first-child { margin-left: var(--sp-2); }
 .title-badge { color: var(--warn); font-weight: var(--fw-strong); margin-right: var(--sp-4); font-size: 0.92em; }
@@ -4095,7 +4098,7 @@ button.eg-mark:hover { background: var(--panel2); }
 button.eg-mark.on { background: var(--panel2); border-color: var(--border); }
 .eg-mark.blunder .mono { color: var(--bad); }
 .eg-mark.mistake .mono { color: var(--warn); }
-.eg-mark.inaccuracy .mono { color: var(--glyph-inaccuracy); }
+.eg-mark.inaccuracy .mono { color: var(--glyph-dubious); }
 /* Positional: practice first (a strong game with your pawns to play through). */
 .ss-practice { margin-top: var(--sp-8); display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8) var(--sp-12); }
 .ss-practice > .muted { flex: 1 1 220px; min-width: 0; }

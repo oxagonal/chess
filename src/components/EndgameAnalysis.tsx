@@ -31,12 +31,14 @@ import { Studio } from './LateStudio';
 import { MoveTree, type NodeTag } from '../lib/moveTree';
 import { playUci, type Color } from '../lib/chess';
 import { markTitle, type MoveJudgement } from '../lib/judgeLine';
+import { tryMarkTitle } from '../lib/endgameTries';
 import { JUDGEMENT_GLYPH } from '../lib/review';
 import { typingIn } from '../lib/typing';
 import { holds, outcomeOf } from '../lib/endgame';
 import { probe } from '../services/tablebase';
 import { saveTryAnalysis } from '../services/endgameTries';
 import { EndgameReview } from './EndgameReview';
+import { useMoveMarks } from './useMoveMarks';
 import { PHONE_QUERY, useMediaQuery } from '../hooks';
 
 export interface SeedMove {
@@ -87,7 +89,10 @@ export function EndgameAnalysis({
    * try. `finish`: said at its last mistake, when there's somewhere to go on to.
    */
   review?: { drillId: string; tryId?: string; open?: boolean; front?: boolean; finish?: (close: () => void) => ReactNode };
-  /** Stockfish's verdict on each of `moves` (?!, ?, ??), as in a game's review; they may come in while the board is open. */
+  /**
+   * Stockfish's verdict on each of `moves` (?!, ?, ??), where the page has them already; they may come in while the
+   * board is open. Without them, and for every other move on the board, the board judges them itself (useMoveMarks).
+   */
   judged?: readonly (MoveJudgement | undefined)[];
 }) {
   const phone = useMediaQuery(PHONE_QUERY);
@@ -130,12 +135,14 @@ export function EndgameAnalysis({
     setCursor(id);
     setVersion((v) => v + 1);
   };
-  // A try's position from the Review tab: its moves added to the tree (they share what's there), and a
-  // move taken back there shown beside it, in red.
+  // A try's position from the Review tab: its moves added to the tree (they share what's there), the ones after it too,
+  // and a move taken back there shown beside it, in red.
   const [shownSlip, setShownSlip] = useState<{ parent: string; id: string; san: string }>();
-  const showLine = (ucis: string[], slipUci?: string) => {
+  const showLine = (ucis: string[], rest: string[], slipUci?: string) => {
     let id = tree.root;
     for (const uci of ucis) id = tree.add(id, uci, 'mine') ?? id;
+    let on: string | undefined = id;
+    for (const uci of rest) on = on && tree.add(on, uci, 'mine');
     const slipId = slipUci ? tree.add(id, slipUci, 'mine') : undefined;
     setShownSlip(slipId ? { parent: id, id: slipId, san: tree.get(slipId).san } : undefined);
     setCursor(id);
@@ -174,12 +181,17 @@ export function EndgameAnalysis({
   });
 
   const wrong = shownSlip?.id ?? slipped?.id;
+  const markHere = useMoveMarks(tree, review?.tryId, (n) => !!judged && seeded.at.has(n.id));
   const markOf = (id: string) => {
     const i = seeded.at.get(id);
-    const j = i !== undefined ? judged?.[i] : undefined;
-    if (!j) return undefined;
     const before = tree.get(tree.get(id).parent!).pos;
-    return { glyph: JUDGEMENT_GLYPH[j.judgement], title: markTitle(j, 'Stockfish', j.before.best && playUci(before, j.before.best)?.san) };
+    const san = (best?: string) => best && playUci(before, best)?.san;
+    if (judged && i !== undefined) {
+      const j = judged[i];
+      return j && { glyph: JUDGEMENT_GLYPH[j.judgement], title: markTitle(j, 'Stockfish', san(j.before.best)) };
+    }
+    const m = markHere(id);
+    return m?.judgement && { glyph: JUDGEMENT_GLYPH[m.judgement], title: tryMarkTitle(m, san(m.best))! };
   };
   const ply = startPly + node.ply;
 

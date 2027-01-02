@@ -1,12 +1,12 @@
 /**
- * Which of a game's mistakes come back to solve again: the PER_GAME that cost most, and any you marked ? or ??
+ * Which of a game's mistakes come back to solve again: the PER_GAME that cost most (with time on the clock), and any you marked ? or ??
  * yourself. The rest stay marked in the game, and are won back by answering their questions in the review. (All of
  * them used to come back, about three a game: more than anyone solves twice each, so the pile only grew.) Pure.
  */
 import { cardReady, gameMistakes, marked, mistakeAt, worthACard, type GameMistake } from './tacticCards';
 import { winFor } from './review';
 import type { StoredGame } from './types';
-import { gamePoints, type GamePoints } from './winback';
+import { clockBefore, gamePoints, SCRAMBLE, type GamePoints } from './winback';
 
 /** Mistakes of a game that come back by themselves. */
 export const PER_GAME = 2;
@@ -15,7 +15,8 @@ export const PER_GAME = 2;
 const costOf = (game: StoredGame, m: GameMistake) => (m.before && m.after ? winFor(m.before, game.userColor) - winFor(m.after, game.userColor) : 0);
 
 /**
- * Everything in the game that could come back, in the order it's taken: what you marked yourself, then the costliest.
+ * Everything in the game that could come back, in the order it's taken: what you marked yourself, then the costliest, the
+ * ones played in time trouble last (with time to think you'd have seen them: there's little to learn from solving one).
  * The mistakes worth a card (gameMistakes) and the slips its points count (lib/winback), each once. `points`: the game's, when they're known.
  */
 export function mistakesByCost(game: StoredGame, points: Pick<GamePoints, 'slips'> | undefined = gamePoints(game)): GameMistake[] {
@@ -26,7 +27,8 @@ export function mistakesByCost(game: StoredGame, points: Pick<GamePoints, 'slips
     if (worthACard(game, m)) at.set(s.ply, m);
   }
   const mine = (m: GameMistake) => Number(marked(game, m.ply));
-  return [...at.values()].sort((x, y) => mine(y) - mine(x) || costOf(game, y) - costOf(game, x) || x.ply - y.ply);
+  const rushed = (m: GameMistake) => Number((clockBefore(game.clocks, m.ply) ?? SCRAMBLE) < SCRAMBLE);
+  return [...at.values()].sort((x, y) => mine(y) - mine(x) || rushed(x) - rushed(y) || costOf(game, y) - costOf(game, x) || x.ply - y.ply);
 }
 
 /**

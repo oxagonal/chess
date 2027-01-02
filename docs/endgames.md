@@ -64,13 +64,18 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   done, **Go over it** opens the same board. **Try from here** carries the drill on from the analysis board's
   position, on your move while the goal still holds (before you're done it's help; once done, it's practice and
   the drill's result stands).
+  **The moves in its list are marked** ?!, ? and ?? by themselves, both sides' and the ones you try on the board, as in a
+  game's review (point at one for what it lost and the better move): by the tablebase with 7 pieces or fewer, where only a result thrown
+  away counts, and otherwise by Stockfish at depth 20 (or 2.5 seconds a position; at 12, which it used before, about two
+  marks in five were ones a deeper look takes back). They fill in from the first move (`src/components/useMoveMarks.ts`).
   Every try is kept (`src/services/endgameTries.ts`; synced, in backups), and the analysis board has a **Your tries**
   tab (beside the Tablebase; it opens on it once a drill is done): your tries apart, newest first, and in each
   your moves marked inaccuracy ?!, mistake ? or blunder ??. In a drill against the tablebase those are the moves
   you took back, judged as you played them (a win thrown to a draw is a mistake, to a loss a blunder; a third
   repetition a mistake); in a practical endgame from your games, every move of yours is judged once it ends, by
   the tablebase with 7 pieces or fewer and otherwise by Stockfish (the win chance it lost). Tap a move to see its
-  position on the board (a move you took back is shown in red beside it). At every mistake and blunder come the
+  position on the board, with the whole try in the move list (a move you took back is shown in red beside it). The marks there and here
+  are the same ones; a try from before Jan 2027 is judged again, deeper, when you open it, unless you've written about it. At every mistake and blunder come the
   four questions, as in a game's review (why you played it, why it isn't ideal, why the better move is better,
   next time I will…), saved with the try, and the lines you try on the board are kept with it too.
   Help of any kind (the analysis board too, before you're done) means it comes back tomorrow. The other side
