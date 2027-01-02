@@ -143,7 +143,7 @@ describe('the other side in a drill', () => {
     answers.set(key(pos), tb('draw', [mv('e5d5', 'Kd5', 'draw'), mv('e5f5', 'Kf5', 'draw'), mv('e5d4', 'Kd4', 'draw')]));
     answers.set(after('e5d5'), tb('draw', [mv('e7d7', 'Kd7', 'draw'), mv('e7e8', 'Ke8', 'draw'), mv('e7f8', 'Kf8', 'draw'), mv('e7d8', 'Kd8', 'win')]));
     answers.set(after('e5f5'), tb('draw', [mv('e7f7', 'Kf7', 'draw'), mv('e7d6', 'Kd6', 'win')]));
-    answers.set(after('e5d4'), tb('draw', [mv('e7d6', 'Kd6', 'draw'), mv('e7e6', 'Ke6', 'draw')]));
+    answers.set(after('e5d4'), tb('draw', [mv('e7d6', 'Kd6', 'draw'), mv('e7e6', 'Ke6', 'draw'), mv('e7f7', 'Kf7', 'win')]));
     const r = await chooseReply(pos, 'draw', { ends: () => false });
     expect(r?.move.san).toBe('Kf5');
     // With the answer for the position it leaves you.

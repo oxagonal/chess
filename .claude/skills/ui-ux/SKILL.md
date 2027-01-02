@@ -126,6 +126,7 @@ their words if short) in the same commit as the change. A question they haven't 
   one"): an icon, a chip and a number share their label's vertical center; all text in a panel starts at one left edge
   (a wider thing, like a row's hover box, hangs out over it); less space inside a group than between groups; a
   container's padding is bigger than the gap between containers. Judge it by what's drawn, with the real font loaded.
+  A mark alone in a button that ever shows its box (pressed, open) sits in the middle of it ("three dots off center").
 - **A text box beside a board, on a phone: the box on top and the whole board under it while typing**, everything else
   away ("use the text box keyboard behavior from game review on all text boxes"). It works by itself
   (`src/components/useTypingView.ts`); mark a new box's question and buttons `data-typing-with`, extras

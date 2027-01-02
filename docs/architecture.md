@@ -209,7 +209,8 @@ would plug into that viewer or a new `review` tab.
   screen by what's drawn, with the real font: rows out of line by more than half a pixel (it exits with an error), and,
   to look through, text edges a few pixels apart, gaps off the scale and corners that aren't concentric.
 - **White text on green, never dark text.** The button green is `--accent-strong` (white at 3.08:1, accepted); hover
-  and press go deeper (`--accent-hover`, `--accent-press`), never lighter. A blue fill is `--blue-fill` (white at
+  and press go deeper (`--accent-hover`, `--accent-press`), never lighter. The buttons' hover looks are under
+  `@media (hover: hover)`: a phone keeps the hover look on the last button touched. A blue fill is `--blue-fill` (white at
   3.09:1).
 - **Evaluations are always from White's side** (+ White is better, − Black is better), in text and in color.
 

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it, vi } from 'vitest';
 import { fenOf, playUci, posFromFen } from '../lib/chess';
-import { kingToPawns, materialLost, type TbAnswer } from '../lib/endgame';
+import { kingToPawns, letsQueen, materialLost, pickReply, stopsQueening, type TbAnswer, type TbMove } from '../lib/endgame';
 import { playedReplies, sameKey, testsYou } from '../lib/endgameLines';
 import { SAAVEDRA } from './fixtures/saavedraTb';
 
@@ -125,5 +125,56 @@ describe('another line, as long as it tests you', () => {
     // One that goes back to a position they've had isn't another line.
     expect(await go(['e2d2'], ['e2e3'])).toBe('e2f3');
     expect(await go([], ['e2d2'])).toBe('e2e3');
+  });
+});
+
+describe('holding a draw with your pawn about to queen', () => {
+  // A bishop's pawn on the seventh against a queen, their king far away: every sensible move draws.
+  const now = pos('6K1/5P2/8/8/3q4/8/8/1k6 b - - 0 1');
+  const of = (uci: string) => playUci(now, uci)!.pos;
+  // (The tablebase's: which moves hold after each of these, of all there are.)
+  const after: Record<string, [string[], string[]]> = {
+    d4b4: [['g8g7', 'f7f8q'], ['g8h8', 'g8h7', 'f7f8r', 'f7f8b', 'f7f8n']],
+    d4e5: [['g8f8', 'g8h7', 'f7f8q'], ['f7f8r', 'f7f8b', 'f7f8n']],
+    b1a1: [['g8f8', 'g8h7', 'f7f8q'], ['f7f8r', 'f7f8b', 'f7f8n']],
+    d4d5: [['g8h8', 'g8f8', 'g8g7'], ['g8h7']],
+    d4c4: [['g8h8', 'g8f8', 'g8g7'], ['g8h7']],
+    d4g4: [['g8h8', 'g8f8', 'g8h7'], []],
+    d4g1: [['g8h8', 'g8f8', 'g8h7'], []],
+  };
+  const tb = says('draw', Object.fromEntries(Object.keys(after).map((u) => [u, 'draw'])));
+  answers.set(boardKey(fenOf(now)), tb);
+  for (const [u, [hold, lose]] of Object.entries(after)) answers.set(boardKey(fenOf(of(u))), says('draw', Object.fromEntries([...hold.map((m) => [m, 'draw']), ...lose.map((m) => [m, 'loss'])])));
+
+  it('a move that only waits lets you queen, and so does a queen given for the pawn; a pin and a check don’t', () => {
+    expect(['d4e5', 'b1a1', 'd4b4'].map((u) => letsQueen(of(u)))).toEqual([true, true, true]);
+    expect(['d4d5', 'd4c4', 'd4g4', 'd4g1'].map((u) => letsQueen(of(u)))).toEqual([false, false, false, false]);
+    // (Queening that loses the queen for nothing, or the game, isn't letting you.)
+    expect(letsQueen(pos('8/8/8/8/8/1K6/5k1p/R7 b - - 0 1'))).toBe(false);
+    expect(letsQueen(of('b1a1'), says('draw', { g8f8: 'draw', f7f8q: 'loss' }))).toBe(false);
+  });
+
+  it('asks about the ones that stop the pawn, quiet ones and checks in turns', () => {
+    expect(stopsQueening(now, tb)?.stop.map((m) => m.uci)).toEqual(['d4d5', 'd4g4', 'd4c4', 'd4g1']);
+    expect(stopsQueening(now, tb)?.rest.map((m) => m.uci)).toEqual(['d4b4', 'd4e5', 'b1a1']);
+    expect(stopsQueening(pos('8/8/8/4k3/8/3P4/4K3/8 w - - 0 1'), says('draw', { e2d2: 'draw', e2e3: 'draw' }))).toBeUndefined();
+  });
+
+  it('plays one of those, whatever you’ve had before', async () => {
+    const go = async (...played: string[]) =>
+      (await chooseReply(now, 'draw', { ends: () => false, played: playedReplies(played.map((u) => ({ fen: fenOf(now), you: 'white' as const, moves: [u] }))) }))?.move.uci;
+    expect(await go()).toBe('d4d5');
+    expect(await go('d4d5')).toBe('d4c4');
+    expect(await go('d4d5', 'd4c4')).toBe('d4d5');
+  });
+
+  it('a check every answer to which holds is no test, and neither is a forced move', () => {
+    const m = (uci: string) => ({ uci, san: uci, category: 'draw', dtz: 0, dtm: null }) as unknown as TbMove;
+    const forced = says('draw', { a1a2: 'draw' });
+    const some = says('draw', { a1a2: 'draw', a1b1: 'draw', a1b2: 'loss' });
+    expect(pickReply([{ move: m('a'), after: forced }, { move: m('b'), after: some }], 'draw')?.uci).toBe('b');
+    // (Winning, a forced move on the way to a trick still comes first.)
+    const win = says('win', { a1a2: 'win' });
+    expect(pickReply([{ move: m('a'), after: win }, { move: m('b'), after: says('win', { a1a2: 'win', a1b1: 'win', a1b2: 'draw' }) }], 'win')?.uci).toBe('a');
   });
 });

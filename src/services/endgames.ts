@@ -12,8 +12,10 @@ import {
   afterTry,
   keepersOf,
   kingToPawns,
+  letsQueen,
   otherTries,
   queensAtOnce,
+  stopsQueening,
   testingReplies,
   wantsEngine,
   materialLost,
@@ -52,6 +54,8 @@ import { friendlyError } from '../lib/friendlyError';
 
 /** At most this many of the other side's equal best replies are weighed. */
 const REPLY_CHOICES = 6;
+/** (With this few pieces and your pawn about to queen, every drawing move is 0.00 to Stockfish too: it isn't asked.) */
+const PLAIN_DRAW = 4;
 /**
  * Weighing them (a question to the tablebase each, one at a time) stops after this long: on a slow
  * connection six questions took 16 seconds, and the drill looked frozen. The best weighed so far will do.
@@ -98,16 +102,18 @@ export interface DrillSoFar {
 /**
  * The other side's reply in a drill: the best defense (the tablebase's, and Stockfish's where the tablebase can't tell
  * them apart) and, of equally good moves, the one that loses no material, repeats nothing and leaves you the fewest moves
- * keeping the goal, and doesn't end the drill if another doesn't. Played against it before, or it goes back to a position
- * you've had? Then another reply that tests you, if there is one (anotherLine). Also the tablebase's answer for the
- * position it leaves you (when known).
+ * keeping the goal, and doesn't end the drill if another doesn't. Holding a draw with your pawn about to queen, one that
+ * stops it (stopsQueening). Played against it before, or it goes back to a position you've had? Then another reply that
+ * tests you, if there is one (anotherLine). Also the tablebase's answer for the position it leaves you (when known).
  */
 export async function chooseReply(pos: Chess, goal: 'win' | 'draw', soFar: DrillSoFar): Promise<Reply | undefined> {
   const { ends, again, signal } = soFar;
   let started = Date.now();
   const tb = await probe(makeFen(pos.toSetup()), signal);
   const asked = Date.now();
-  const strongest = await strongestDefense(pos, tb);
+  const stops = goal === 'draw' && !movesByOutcome(tb).win.length ? stopsQueening(pos, tb) : undefined;
+  const engine = stops && pieceCount(pos) <= PLAIN_DRAW ? [] : await strongestDefense(pos, tb);
+  const strongest = stops ? stoppingFirst(pos, stops, engine, soFar) : engine;
   started += Date.now() - asked; // (Stockfish's time is its own.)
   // (Weighed: the ones that don't give material away, in a draw there can be dozens.)
   const tied = strongest.slice(0, REPLY_CHOICES);
@@ -120,7 +126,7 @@ export async function chooseReply(pos: Chess, goal: 'win' | 'draw', soFar: Drill
     const until = started + WEIGH_MS;
     const after = tied.length > 1 && until > Date.now() ? await askUntil(r.pos, until, signal) : undefined;
     const risk = after ? materialLost(pos, move.uci, r.pos, after, goal) : materialRisk(pos, move.uci);
-    options.push({ move, after, ends: ends(r.pos), risk, again: again?.(r.pos), times: timesPlayed(r.pos, soFar), far: kingToPawns(r.pos, pos.turn) });
+    options.push({ move, after, ends: ends(r.pos), risk, again: again?.(r.pos), times: timesPlayed(r.pos, soFar), far: kingToPawns(r.pos, pos.turn), lets: goal === 'draw' && letsQueen(r.pos, after) });
     if (tied.length > 1 && !after) break;
   }
   const move = pickReply(options, goal) ?? tb.moves[0];
@@ -128,6 +134,19 @@ export async function chooseReply(pos: Chess, goal: 'win' | 'draw', soFar: Drill
   const best: Reply = { move, after: options.find((o) => o.move === move)?.after };
   const chosen = (goal === 'win' && (await harderReply(pos, tb, best, soFar))) || best;
   return (await anotherLine(pos, tb, goal, chosen, strongest, soFar)) ?? chosen;
+}
+
+/** The ones that stop your pawn (Stockfish's first, where it had a say), then the ones that don't, then the ones that only repeat or end the drill. */
+function stoppingFirst(pos: Chess, { stop, rest }: { stop: TbMove[]; rest: TbMove[] }, engine: readonly TbMove[], { ends, again }: DrillSoFar): TbMove[] {
+  const good = new Set(engine);
+  const old = new Set(
+    stop.filter((m) => {
+      const next = playUci(pos, m.uci)?.pos;
+      return !next || ends(next) || again?.(next);
+    }),
+  );
+  const fresh = stop.filter((m) => !old.has(m));
+  return [...fresh.filter((m) => good.has(m)), ...fresh.filter((m) => !good.has(m)), ...rest, ...old];
 }
 
 /** In how many of the lines you've played this position came after their reply (your move now). */

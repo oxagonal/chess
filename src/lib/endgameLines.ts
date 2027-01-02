@@ -5,7 +5,7 @@
  */
 import type { Position } from 'chessops/chess';
 import { playUci, posFromFen, type Color } from './chess';
-import { keepersOf, materialTaken, queensAtOnce, type TbAnswer } from './endgame';
+import { keepersOf, letsQueen, materialTaken, queensAtOnce, type TbAnswer } from './endgame';
 import type { EndgameTry } from './endgameTries';
 
 /** A position, the same for its mirror image, moved along the files, and with the colors swapped (`you`: the side you play). */
@@ -45,11 +45,12 @@ const FEW = 2;
 const SHARE = 3;
 /**
  * A reply that tests you, though it isn't the best defense: you have a choice and only a few of your moves keep the
- * goal, more than taking what was left there, and it doesn't let you queen at once. `next`: the position after it, your move.
+ * goal, more than taking what was left there, and it doesn't let you queen at once. Holding a draw, a check you can answer
+ * wrong is a test too, with three moves to choose from. `next`: the position after it, your move.
  */
 export function testsYou(next: Position, after: TbAnswer, goal: 'win' | 'draw'): boolean {
   const keep = keepersOf(after, goal);
-  if (!keep.length || after.moves.length < CHOICE || (keep.length > FEW && keep.length * SHARE > after.moves.length)) return false;
+  if (!keep.length || keep.length === after.moves.length || after.moves.length < (goal === 'draw' ? CHOICE - 1 : CHOICE) || (keep.length > FEW && keep.length * SHARE > after.moves.length)) return false;
   if (keep.every((m) => materialTaken(next, m.uci) > 0)) return false;
-  return goal === 'draw' || !queensAtOnce(next, after);
+  return goal === 'draw' ? !letsQueen(next, after) : !queensAtOnce(next, after);
 }

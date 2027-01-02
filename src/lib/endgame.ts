@@ -269,6 +269,7 @@ export interface ReplyOption {
   again?: boolean;
   times?: number;
   far?: number;
+  lets?: boolean;
 }
 /** How far a side's king is from the pawns it has business with: the other side's, or with none of those its own. */
 export function kingToPawns(pos: Position, side: Color): number {
@@ -283,17 +284,64 @@ export function kingToPawns(pos: Position, side: Color): number {
  * (the hardest to answer). `after`: the tablebase's answer once it's played (unknown: after the known
  * ones); `ends`: it would end the drill (a repetition, a draw locked in…), only if they all do; `risk`:
  * material it gives away (materialLost), only if they all do; `again`: it brings back a position already on the board, only
- * if they all do; `times`: how often you've played against it, fewest first of those that test you as much; `far`: its king's
- * way to the pawns, the shortest of those. Ties keep the order given.
+ * if they all do; `lets`: it lets you queen, in a draw (letsQueen), only if the rest repeat or lose something; `times`: how
+ * often you've played against it, fewest first of those that test you as much; `far`: its king's way to the pawns, the
+ * shortest of those. Ties keep the order given. In a draw, one you can't answer wrong (every move holds, or you have only
+ * one) is no test, however few they are: after those that are.
  */
 export function pickReply(options: ReplyOption[], goal: Outcome): TbMove | undefined {
-  const score = (o: ReplyOption) => (o.ends ? 1e6 : 0) + (o.risk ?? 0) * 1e4 + (o.again ? 5e3 : 0) + (o.after ? keepersOf(o.after, goal).length : 1e3);
+  const left = (after: TbAnswer) => {
+    const n = keepersOf(after, goal).length;
+    return n + (goal === 'draw' && n === after.moves.length ? NO_TEST : 0);
+  };
+  const score = (o: ReplyOption) => (o.ends ? 1e6 : 0) + (o.risk ?? 0) * 1e4 + (o.again ? 5e3 : 0) + (o.lets ? 4e3 : 0) + (o.after ? left(o.after) : 1e3);
   const least = Math.min(...options.map(score));
   const tied = options.filter((o) => score(o) === least);
   // (Only of the same kind: a draw the 50-move rule alone saves is harder than another.)
   const same = tied.filter((o) => o.move.category === tied[0].move.category);
   const by = (o: ReplyOption) => (o.times ?? 0) * 100 + (o.far ?? 0);
   return same.reduce<ReplyOption | undefined>((best, o) => (best && by(best) <= by(o) ? best : o), undefined)?.move;
+}
+
+/** (More than the moves there are in any ending.) */
+const NO_TEST = 200;
+
+/**
+ * You can queen at once and have something for it: nothing takes the new queen, or you take back what does (a queen given
+ * for the pawn: 1...Qb4 2.f8=Q Qxf8+ 3.Kxf8). Holding a draw, that's the end of the test. Your move; `after`: the tablebase's answer
+ * for it, if it's there (queening has to hold the draw).
+ */
+export function letsQueen(pos: Position, after?: TbAnswer): boolean {
+  const last = pos.turn === 'white' ? 7 : 0;
+  const holds = after && new Set(keepersOf(after, 'draw').map((m) => m.uci));
+  return movesFrom(pos).some((m) => {
+    if (!pos.board.pawn.has(m.from) || m.to >> 3 !== last) return false;
+    const queen: NormalMove = { ...m, promotion: 'queen' };
+    if (holds && !holds.has(makeUci(queen))) return false;
+    const queened = played(pos, queen);
+    return movesFrom(queened).every((t) => t.to !== m.to || canTake(played(queened, t), m.to));
+  });
+}
+
+/**
+ * A draw where your pawn is about to queen (queen or rook against it): the other side's drawing moves that don't let it, for
+ * the tablebase to weigh. Every one of them is 0.00 to it and to Stockfish, and there can be thirty, most of them just
+ * waiting while you queen. `stop`: in turns, the quiet ones (a pin, a guard on the last square) and the checks, those that
+ * leave you the fewest moves first, a piece left to be taken last; `rest`: the ones that let you queen. Undefined: nothing to
+ * choose, no move of theirs does or they all do.
+ */
+export function stopsQueening(pos: Position, tb: TbAnswer): { stop: TbMove[]; rest: TbMove[] } | undefined {
+  const all = movesByOutcome(tb).draw.flatMap((m) => {
+    const move = parseUci(m.uci);
+    if (!move) return [];
+    const next = played(pos, move);
+    return [{ m, lets: letsQueen(next), check: next.isCheck(), replies: movesFrom(next).length, risk: materialRisk(pos, m.uci) }];
+  });
+  if (!all.some((x) => x.lets) || all.every((x) => x.lets)) return undefined;
+  const stops = all.filter((x) => !x.lets).sort((a, b) => a.risk - b.risk || a.replies - b.replies);
+  const [quiet, checks] = [stops.filter((x) => !x.check), stops.filter((x) => x.check)];
+  const turns = stops.flatMap((_, i) => [quiet[i], checks[i]]).filter((x) => !!x);
+  return { stop: [...turns.filter((x) => !x.risk), ...turns.filter((x) => x.risk)].map((x) => x.m), rest: all.filter((x) => x.lets).map((x) => x.m) };
 }
 
 /**

@@ -91,6 +91,10 @@ The endgames worth knowing, drills against perfect defense, and endgames from yo
   so the stalemate trick never came up, and a king alone with its pawn holds out longest by walking away from it. So a losing side
   doesn't let you queen at once or drop something while another losing move goes on (`harderReply`): of those, one where queening runs
   into a check that costs the queen or is stalemate is asked about first (`queeningTrapped`), then checks, then the slowest.
+  Holding a draw with your pawn about to queen (queen or rook against it), every drawing move counts the same to the tablebase and
+  to Stockfish, and most of them only wait while you queen (1.Kg8 Qb4, and 2.f8=Q ends the test). So the ones that stop the pawn, a
+  pin or a check, are weighed first (`stopsQueening`, `letsQueen`), and one you can't answer wrong comes after one you can. It lets
+  you queen only when everything else repeats a position or gives something away.
   **A different line each time**: it remembers every line you've played in a drill (all your tries, the ones that went wrong and the
   ones you started again too; the same position mirrored, moved along or with the colors swapped counts as the same:
   `src/lib/endgameLines.ts`). Where you've met its reply before, it looks for one you've met less often, and plays it only if that one
